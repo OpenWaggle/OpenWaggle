@@ -34,6 +34,8 @@ describe('the build measurement', () => {
 
     expect(measured).toMatchObject({
       'main.boot.bytes': 29 * KIBIBYTE,
+      // The Host's boot entry, apart from the worker scripts (ADR 0090).
+      'main.host-boot.bytes': 90,
       'main.startup.gui.bytes': 1_000,
       'main.startup.session-host.bytes': 1_000,
       'main.startup.hive.bytes': 1_000,
@@ -59,6 +61,8 @@ describe('the build measurement', () => {
 
     expect(measured).toMatchObject({
       'main.startup.gui.bytes': 1_000,
+      // The Host's Node entry is its startup bundle, not a worker (ADR 0090).
+      'main.startup.host-node.bytes': 700,
       'main.workers.bytes': 100,
       'main.lazy-modules.bytes': 300 * MAIN_LAZY_MODULE_FILES.length,
     })

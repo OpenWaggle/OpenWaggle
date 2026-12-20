@@ -22,16 +22,39 @@ import { Context } from 'effect'
 import type { Effect as EffectType } from 'effect/Effect'
 
 /**
+ * A browser action failure the desktop can show happened before the action changed anything. The
+ * desktop executor reports it as a plain failure with its reason; any other failure of an action
+ * may have acted first, so it stays uncertain and is never replayed.
+ */
+export abstract class BrowserPreviewDefiniteFailureError extends Error {
+  abstract readonly code: string
+}
+
+/**
  * The desktop refused the operation before it acted on anything: the Session has no such preview,
  * no window shows it, or agent browser access is off. Unlike a failure part way through, the
  * desktop is unchanged, so the agent gets the reason and can act on it (open a preview first).
  */
-export class BrowserPreviewActionRefusedError extends Error {
+export class BrowserPreviewActionRefusedError extends BrowserPreviewDefiniteFailureError {
   readonly code = 'browser_preview_action_refused'
 
   constructor(message: string) {
     super(message)
     this.name = 'BrowserPreviewActionRefusedError'
+  }
+}
+
+/**
+ * The action started but failed at a step that provably came before its first effect: a script
+ * that did not parse, so no code ran; a click target never found, so no input was dispatched; a
+ * navigation whose connection failed before any request reached a server (#581).
+ */
+export class BrowserPreviewActionNotPerformedError extends BrowserPreviewDefiniteFailureError {
+  readonly code = 'browser_preview_action_not_performed'
+
+  constructor(message: string) {
+    super(message)
+    this.name = 'BrowserPreviewActionNotPerformedError'
   }
 }
 

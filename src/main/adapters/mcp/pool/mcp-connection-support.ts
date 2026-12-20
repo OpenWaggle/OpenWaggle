@@ -93,6 +93,15 @@ export const DISCARDING_ERRORS = new Set([
   'McpConnectionClosedError',
 ])
 
+/**
+ * The discarding errors that mean the server needs a sign-in. Pi tells them by their type, so a
+ * client's `initialize` that hit one fails with the error itself (`McpConnectionHandshake.answer`).
+ */
+export const AUTH_REQUIRED_ERRORS = new Set([
+  'McpAuthRequiredError',
+  'McpOAuthAuthorizationRequiredError',
+])
+
 export const INITIALIZE = 'initialize'
 export const INITIALIZED = 'notifications/initialized'
 export const CANCELLED = 'notifications/cancelled'

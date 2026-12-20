@@ -13,6 +13,7 @@ import {
   chatFolderFate,
   type DeletedSessionsSubject,
   keptChatFoldersNotice,
+  keptWorktreesNotice,
   movedChatFolderFate,
   savedNotesKeptNotice,
   searchForgetsSentence,
@@ -132,6 +133,7 @@ function deletionProblem(result: ArchivedSessionsDeletion) {
       ? `Deleted, but could not clean up the local layout of ${sessionsLabel(result.cleanupFailed.length)}: ${firstCleanup.message}`
       : null,
     keptChatFoldersNotice(result.keptChatFolders),
+    keptWorktreesNotice(result.keptWorktrees ?? []),
     result.savedNotes?.failure
       ? savedNotesKeptNotice(result.savedNotes.failure, result.deleted.length)
       : null,

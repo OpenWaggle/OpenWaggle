@@ -10,6 +10,7 @@ export type AgentErrorCode =
   | 'api-key-invalid'
   | 'session-expired'
   | 'insufficient-credits'
+  | 'usage-limit-reached'
   | 'rate-limited'
   | 'provider-down'
   | 'model-not-found'
@@ -31,6 +32,11 @@ export interface AgentErrorInfo {
   readonly message: string
   readonly userMessage: string
   readonly suggestion?: string
+  /**
+   * The provider's own words, shown under the headline when they carry what the user needs, such
+   * as when a usage limit resets or who can raise it.
+   */
+  readonly providerMessage?: string
   readonly retryable: boolean
 }
 

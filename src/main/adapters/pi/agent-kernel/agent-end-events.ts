@@ -1,4 +1,6 @@
 import { Schema } from '@shared/schema'
+import { classifyAgentError } from '../../../agent/error-classifier'
+import { userFacingErrorDetail } from '../../../utils/describe-error'
 import { Option } from 'effect'
 import type { AgentTransportAgentEndEvent } from '@shared/types/stream'
 
@@ -69,4 +71,27 @@ export function getAgentEndError(messages: readonly unknown[]) {
     return undefined
   }
   return { message: assistantMessage.errorMessage }
+}
+
+/**
+ * Whether the failed response that ended an attempt pauses the Run for the person (ADR 0092): its
+ * `agent_end` then says the Run goes on, as Pi's own retry does.
+ */
+export function agentEndPausesForPerson(
+  messages: readonly unknown[],
+  pauses: ((errorMessage: string) => boolean) | undefined,
+) {
+  const message = getAgentEndError(messages)?.message
+  return message !== undefined && pauses?.(message) === true
+}
+
+/**
+ * The error a failed `agent_end` carries, classified as the Host classifies a terminal error: this
+ * event is the Run's only terminal failure event, so it names the code and a redacted detail.
+ */
+export function classifiedAgentEndError(messages: readonly unknown[]) {
+  const error = getAgentEndError(messages)
+  if (!error) return undefined
+  const classified = classifyAgentError(new Error(error.message))
+  return { message: userFacingErrorDetail(classified.message), code: classified.code }
 }

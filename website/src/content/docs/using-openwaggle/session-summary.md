@@ -1,13 +1,13 @@
 ---
 title: "Session Summary and resources"
-description: "Check a session's working directory and Git state, follow its Hive, actions and schedules, and find the files, links and images it used or produced."
+description: "Check a session's working directory and Git state, follow its Hive, actions and schedules, see how much of your provider plan is used, and find the files, links and images it used or produced."
 order: 7
 section: "Using OpenWaggle"
 kind: "guide"
-aliases: "session hub, hub, session resources"
+aliases: "session hub, hub, session resources, provider usage, usage limits, rate limits"
 ---
 
-The Session Summary is a panel on the right side of a conversation. It shows where the session works, its Git branch and changes, its project actions and scheduled tasks, its Hive, and the files, links and images that went into the conversation or came out of it. Use it to find something from the session without scrolling back through every message, or to commit and open a pull request from the session's own checkout. In OpenWaggle's code and design documents it is called the Session Hub, and the app calls it the Session Summary.
+The Session Summary is a panel on the right side of a conversation. It shows where the session works, its Git branch and changes, its project actions and scheduled tasks, how much of your provider plan is used, its Hive, and the files, links and images that went into the conversation or came out of it. Use it to find something from the session without scrolling back through every message, or to commit and open a pull request from the session's own checkout. In OpenWaggle's code and design documents it is called the Session Hub, and the app calls it the Session Summary.
 
 ![The Session Summary card of a Queen session, with the workspace section, two scheduled heartbeats, the Hive row, Outputs and Sources](/screenshots/session-summary.png)
 
@@ -38,6 +38,7 @@ Sections appear only when they have something to show, in this order. **Sources*
 | **Workspace** | The working directory, branch and changes, **Commit or push**, and the pull or merge request for the current branch. |
 | **Actions** | Running and recent [project actions](/docs/configuration/project-actions), such as a development server. |
 | **Scheduled** | The Heartbeats that run in this session, or the Launch schedule that started it. |
+| **Usage** | How much of the usage allowance of the session's model provider is used, for OpenAI Codex, Anthropic and OpenRouter. |
 | **Workspace setup** | The setup command for the session's workspace, its progress and output, with retry and review controls. |
 | **Pull requests** or **Merge requests** | Other requests this session created. The title starts with **Other** when the current branch's request is already in **Workspace**. |
 | Extension sections | Sections that [OpenWaggle extensions](/docs/extending/openwaggle-extensions) add, before and after **Hive** and at the end. |
@@ -93,6 +94,27 @@ OpenWaggle creates requests through the `gh` or `glab` command-line tool, signed
 **Scheduled** lists the Heartbeats that send their prompt into this session, with their schedule. Hover a row to see its next run. Right-click it for **Run now**, **Pause**, **Edit** and **Delete**. The **+** at the top of the section adds a Heartbeat for this session. A session started by a Launch schedule shows **Started by** and the task's name instead.
 
 A Heartbeat whose last wake check found no work shows **Nothing to do**. See [Scheduled tasks](/docs/using-openwaggle/scheduled-tasks).
+
+## Check your provider usage
+
+**Usage** shows how much of your plan or key the provider of the session's model has used up, so you can slow down or switch models before a request fails. It names the provider and the plan, then gives one row for each limit the provider counts, such as **5 hours**, **Week** or **Credits**. A row shows a bar, the percent used and when the limit resets. A balance with no limit, such as credits, shows the amount without a bar. **Updated 3 min ago** under the rows says when the provider reported the numbers.
+
+A row tagged **Near limit** has used 80% or more of its allowance. **Limit reached** means 100%, and requests counted against that limit fail until it resets. The thresholds are fixed, and there is no setting for them.
+
+OpenWaggle reads the numbers when the Summary opens, and again every 5 minutes while it stays open. For an Anthropic API key, the section follows each reply within 30 seconds, since those numbers come with the replies. Click **Refresh usage**, the arrow at the top of the section, to read them now. If you click it again within 10 seconds, you get the same numbers.
+
+| Provider | Where the numbers come from |
+| --- | --- |
+| OpenAI Codex | The usage page the Codex CLI reads for a ChatGPT Plus or Pro sign-in: the 5-hour and weekly limits, and credits when you have them. |
+| Anthropic, Claude sign-in | Your Claude subscription's usage: 5 hours, the week, per-model weeks and extra usage. |
+| Anthropic, API key | The per-minute request and token limits in the latest reply from Anthropic. The section fills in after that reply. |
+| OpenRouter | Your key's spending limit, when it has one, and what it spent this month. |
+
+Other providers have no **Usage** section. That includes **Sign in with ChatGPT** on the OpenAI provider, because OpenAI refuses its sign-in on the Codex usage page and offers no other. OpenWaggle never estimates usage it cannot read.
+
+OpenWaggle reads usage with the sign-in or key Pi already has, and only the numbers reach the window. It never renews a sign-in to read usage. When the sign-in has expired, the section says so, and your next message with that provider usually renews it. If it does not, sign in again in **Settings > Connections**. When the provider refuses a sign-in or key, OpenWaggle does not send it again until you sign in again or change the key. When a provider asks OpenWaggle to wait, the section keeps the last numbers, says when it will ask again, and sends nothing before then. OpenWaggle does not run a key command (a key that starts with `!` in Pi's `auth.json`) to read usage.
+
+**Usage** is about your provider plan. The [Usage & Cost page](/docs/using-openwaggle/usage-and-cost) adds up the tokens and costs of your sessions instead.
 
 ## Follow a Hive
 

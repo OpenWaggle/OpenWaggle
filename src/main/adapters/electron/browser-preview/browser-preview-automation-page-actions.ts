@@ -75,7 +75,7 @@ export function clickBrowserPreviewPage(
       const point =
         locator === null
           ? { x: input.x ?? 0, y: input.y ?? 0 }
-          : await retryBrowserPreviewClickPoint(context, locator)
+          : await retryBrowserPreviewClickPoint(context, locator, timeoutMs)
       const viewport = decodeBrowserPreviewViewport(
         await context.callPageFunction(browserPreviewPageViewport),
       )

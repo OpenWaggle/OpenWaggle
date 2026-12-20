@@ -15,6 +15,7 @@ import type {
   SETTINGS_KEY_MEMORY_PERSONAL_NOTES_IN_PROJECTS,
   SETTINGS_KEY_MEMORY_PROVIDER,
   SETTINGS_KEY_MEMORY_VAULT,
+  SETTINGS_KEY_VOICE_LANGUAGE,
   SETTINGS_KEY_WEB_SEARCH,
 } from './keys'
 import {
@@ -30,11 +31,15 @@ import {
   resolveNextMemoryVaultSettings,
   resolveStoredMemoryVaultSettings,
 } from './memory-vault-settings'
+import {
+  resolveNextVoiceLanguageSettings,
+  resolveStoredVoiceLanguageSettings,
+} from './voice-language-settings'
 import { resolveNextWebSearchSettings, resolveStoredWebSearchSettings } from './web-search-settings'
 
 /**
- * The Chat instructions (ADR 0076), Settings > Memory (#622) and Settings > Web search (ADR 0077),
- * resolved together to keep the settings snapshot within its line budget.
+ * The Chat instructions (ADR 0076), Settings > Memory (#622), Settings > Web search (ADR 0077) and
+ * the Voice language (#512), resolved together to keep the settings snapshot within its line budget.
  */
 export function resolveStoredSettings(storedSettings: {
   readonly [SETTINGS_KEY_CHAT_INSTRUCTIONS]?: unknown
@@ -49,6 +54,7 @@ export function resolveStoredSettings(storedSettings: {
   readonly [SETTINGS_KEY_MEMORY_FIRST_SAVE_EXPLANATION]?: unknown
   readonly [SETTINGS_KEY_MEMORY_EXISTING_USER_SETUP]?: unknown
   readonly [SETTINGS_KEY_WEB_SEARCH]?: unknown
+  readonly [SETTINGS_KEY_VOICE_LANGUAGE]?: unknown
 }) {
   return {
     ...resolveStoredChatInstructionsSettings(storedSettings),
@@ -57,6 +63,7 @@ export function resolveStoredSettings(storedSettings: {
     ...resolveStoredMemorySettings(storedSettings),
     ...resolveStoredMemoryFirstSaveSettings(storedSettings),
     ...resolveStoredWebSearchSettings(storedSettings),
+    ...resolveStoredVoiceLanguageSettings(storedSettings),
   }
 }
 
@@ -68,5 +75,6 @@ export function resolveNextSettings(current: Settings, partial: Partial<Settings
     ...resolveNextMemorySettings(current, partial),
     ...resolveNextMemoryFirstSaveSettings(current, partial),
     ...resolveNextWebSearchSettings(current, partial),
+    ...resolveNextVoiceLanguageSettings(current, partial),
   }
 }

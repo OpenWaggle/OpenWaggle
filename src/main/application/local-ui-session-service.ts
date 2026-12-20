@@ -191,9 +191,10 @@ function executeLocalUiMutation(command: Exclude<LocalUiCommand, RenewFollowUpEd
               stillArchived,
             ),
           ),
-          Effect.map(({ keptChatFolderPath }) => ({
+          Effect.map(({ keptChatFolderPath, keptWorktreePath }) => ({
             effect: 'session-deleted' as const,
             ...(keptChatFolderPath === null ? {} : { keptChatFolderPath }),
+            ...(keptWorktreePath === null ? {} : { keptWorktreePath }),
           })),
         )
       })
@@ -255,6 +256,7 @@ export function executeLocalUiSessionCommand(input: {
         ...('keptChatFolderPath' in outcome
           ? { keptChatFolderPath: outcome.keptChatFolderPath }
           : {}),
+        ...('keptWorktreePath' in outcome ? { keptWorktreePath: outcome.keptWorktreePath } : {}),
       },
     }
     return result

@@ -122,6 +122,7 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       partial.enableAgentBrowserAccess,
     ),
     webSearch: nextSetting(current.webSearch, partial.webSearch),
+    voiceLanguage: nextSetting(current.voiceLanguage, partial.voiceLanguage),
   }
 }
 

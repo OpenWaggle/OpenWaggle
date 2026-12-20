@@ -1,4 +1,9 @@
-export { chatFolderFate, keptChatFoldersNotice, movedChatFolderFate } from './chat-folder-copy'
+export {
+  chatFolderFate,
+  keptChatFoldersNotice,
+  keptWorktreesNotice,
+  movedChatFolderFate,
+} from './chat-folder-copy'
 export {
   type DeletedSessionsSubject,
   savedNotesKeptNotice,

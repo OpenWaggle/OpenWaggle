@@ -5,12 +5,14 @@
  * Dynamic `import()` is how the window loads Pi-backed features on first use, so it is not
  * followed here.
  */
-import { existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-
-const REPOSITORY_ROOT = path.resolve(__dirname, '../../..')
-const MAIN_ROOT = path.join(REPOSITORY_ROOT, 'src/main')
+import {
+  displayName,
+  importChain,
+  MAIN_ROOT,
+  staticImportGraph,
+} from '../test-support/main-import-graph'
 
 /** What the GUI process evaluates while it starts: its entry and what that entry loads at once. */
 const GUI_STARTUP_ROOTS = [
@@ -52,73 +54,6 @@ const FORBIDDEN_MODULES: readonly { readonly label: string; readonly pattern: Re
     pattern: /^src\/main\/application\/host-(?:attachment|image-attachment|workspace-file)-/u,
   },
 ]
-
-const STATIC_IMPORT = /^\s*(?:import|export)\s+(?!type\s)(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/gmu
-const TYPE_ONLY_NAMED_IMPORT = /^\s*import\s*\{([^}]*)\}\s*from/u
-const SOURCE_EXTENSIONS = ['.ts', '.tsx', '/index.ts'] as const
-
-function importBase(fromFile: string, specifier: string) {
-  if (specifier.startsWith('@shared/')) {
-    return path.join(REPOSITORY_ROOT, 'src/shared', specifier.slice('@shared/'.length))
-  }
-  if (specifier.startsWith('.')) return path.resolve(path.dirname(fromFile), specifier)
-  return null
-}
-
-function resolveImport(fromFile: string, specifier: string) {
-  const base = importBase(fromFile, specifier)
-  if (base === null) return `package:${specifier}`
-  for (const extension of ['', ...SOURCE_EXTENSIONS]) {
-    const candidate = `${base}${extension}`
-    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate
-  }
-  return null
-}
-
-function isTypeOnly(statement: string) {
-  const named = statement.match(TYPE_ONLY_NAMED_IMPORT)
-  if (!named?.[1]) return false
-  const names = named[1].split(',').filter((name) => name.trim() !== '')
-  return names.length > 0 && names.every((name) => /^\s*type\s/u.test(name))
-}
-
-function staticImportGraph(roots: readonly string[]) {
-  const parents = new Map<string, string | null>()
-  const queue: string[] = []
-  for (const root of roots) {
-    const file = path.join(MAIN_ROOT, root)
-    parents.set(file, null)
-    queue.push(file)
-  }
-  while (queue.length > 0) {
-    const file = queue.shift()
-    if (!file) break
-    if (file.startsWith('package:')) continue
-    for (const match of readFileSync(file, 'utf8').matchAll(STATIC_IMPORT)) {
-      const specifier = match[1]
-      if (!specifier || isTypeOnly(match[0])) continue
-      const resolved = resolveImport(file, specifier)
-      if (!resolved || parents.has(resolved)) continue
-      parents.set(resolved, file)
-      queue.push(resolved)
-    }
-  }
-  return parents
-}
-
-function displayName(file: string) {
-  return file.startsWith('package:') ? file : path.relative(REPOSITORY_ROOT, file)
-}
-
-function importChain(parents: ReadonlyMap<string, string | null>, file: string) {
-  const chain: string[] = []
-  let current: string | null | undefined = file
-  while (current) {
-    chain.unshift(displayName(current))
-    current = parents.get(current)
-  }
-  return chain.join(' -> ')
-}
 
 describe('the desktop window composition root (A-F5)', () => {
   const graph = staticImportGraph(GUI_STARTUP_ROOTS)

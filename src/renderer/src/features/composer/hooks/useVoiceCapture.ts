@@ -1,8 +1,9 @@
 import { TIME_UNIT } from '@shared/constants/time'
-import { VOICE_MODEL_BASE } from '@shared/types/voice'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { VOICE_MODEL_BASE, type VoiceModelStatus } from '@shared/types/voice'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useVoiceVisualizer } from 'react-voice-visualizer'
 import { useComposerStore } from '@/features/composer/state/composer-store'
+import { usePreferencesStore } from '@/features/settings/state'
 import { withFinally } from '@/shared/lib/async-outcome'
 import { api } from '@/shared/lib/ipc'
 import {
@@ -13,11 +14,19 @@ import {
   WHISPER_TARGET_SAMPLE_RATE,
 } from '../lib/voice-utils'
 import { useComposerInputGuard } from './useComposerInputGuard'
+import { useVoiceModelGate } from './useVoiceModelGate'
 
 type VoiceSubmitAction = 'insert' | 'send'
 const VOICE_DURATION_PAD_LENGTH = 2
 
-export type VoiceRecorderMode = 'idle' | 'recording' | 'transcribing'
+interface VoiceError {
+  readonly message: string
+  /** The voice model's download failed, so the error offers Retry (#464). */
+  readonly modelDownloadFailed: boolean
+}
+
+/** `preparing`: voice input waits for the voice model's download (#464). */
+export type VoiceRecorderMode = 'idle' | 'preparing' | 'recording' | 'transcribing'
 export type VoiceVisualizerControls = ReturnType<typeof useVoiceVisualizer>
 
 interface UseVoiceCaptureOptions {
@@ -35,6 +44,10 @@ export interface VoiceCaptureController {
   error: string | null
   isActive: boolean
   mode: VoiceRecorderMode
+  /** The voice model's download, which `preparing` shows. */
+  modelStatus: VoiceModelStatus
+  /** Starts the failed voice model download again, when that is what `error` says. */
+  retryModelDownload: (() => void) | null
   stopAndSend: () => void
   stopCapture: () => void
   toggleVoice: () => void
@@ -73,10 +86,13 @@ async function transcribeRecordedBlob(blob: Blob, input: RecordedBlobTranscripti
       return
     }
 
+    // Whisper detects no language: left out, the main process uses the system's (#512).
+    const language = usePreferencesStore.getState().settings.voiceLanguage
     const result = await api.transcribeVoiceLocal({
       pcm16: toPcm16(trimmedSamples),
       sampleRate: WHISPER_TARGET_SAMPLE_RATE,
       model: VOICE_MODEL_BASE,
+      ...(language === null ? {} : { language }),
     })
     if (!isCurrentDraft()) return
     const transcript = result.text.trim()
@@ -112,7 +128,12 @@ export function useVoiceCapture({
   sendComposed,
   sendAfterInsert = null,
 }: UseVoiceCaptureOptions) {
-  const [error, setError] = useState<string | null>(null)
+  const [voiceError, setVoiceError] = useState<VoiceError | null>(null)
+  const setError = (message: string | null) =>
+    setVoiceError(message === null ? null : { message, modelDownloadFailed: false })
+  const modelGate = useVoiceModelGate({
+    onFailed: (message) => setVoiceError({ message, modelDownloadFailed: true }),
+  })
   const [isTranscribing, setIsTranscribing] = useState(false)
   const [lastElapsedSeconds, setLastElapsedSeconds] = useState(0)
 
@@ -127,11 +148,7 @@ export function useVoiceCapture({
 
   const isRecording =
     visualizerControls.isRecordingInProgress || visualizerControls.isProcessingStartRecording
-  const mode: VoiceRecorderMode = isTranscribing
-    ? 'transcribing'
-    : isRecording
-      ? 'recording'
-      : 'idle'
+  const mode = recorderMode({ isTranscribing, isRecording, waitingForModel: modelGate.waiting })
   const recordingSeconds = Math.floor(
     visualizerControls.recordingTime / TIME_UNIT.MILLISECONDS_PER_SECOND,
   )
@@ -196,9 +213,7 @@ export function useVoiceCapture({
     void handleRecordedBlob(recordedBlob, pendingSubmitActionRef.current)
   }, [visualizerControls.recordedBlob])
 
-  function startCapture() {
-    if (disabled) return
-    const isCurrentDraft = captureInputGuard()
+  function beginRecording(isCurrentDraft: () => boolean) {
     if (!isCurrentDraft()) return
     recordingDraftRef.current = isCurrentDraft
     pendingSubmitActionRef.current = 'insert'
@@ -207,6 +222,32 @@ export function useVoiceCapture({
     setLastElapsedSeconds(0)
     visualizerControls.clearCanvas()
     visualizerControls.startRecording()
+  }
+
+  // A start that waited for the voice model runs with the recorder of the latest render.
+  const beginRecordingRef = useRef(beginRecording)
+  useLayoutEffect(() => {
+    beginRecordingRef.current = beginRecording
+  })
+
+  function captureDraft() {
+    if (disabled) return null
+    const isCurrentDraft = captureInputGuard()
+    return isCurrentDraft() ? isCurrentDraft : null
+  }
+
+  function startCapture() {
+    const isCurrentDraft = captureDraft()
+    if (!isCurrentDraft) return
+    setError(null)
+    modelGate.request(() => beginRecordingRef.current(isCurrentDraft))
+  }
+
+  function retryModelDownload() {
+    const isCurrentDraft = captureDraft()
+    if (!isCurrentDraft) return
+    setError(null)
+    modelGate.retry(() => beginRecordingRef.current(isCurrentDraft))
   }
 
   function stopRecorder(action: VoiceSubmitAction) {
@@ -225,6 +266,10 @@ export function useVoiceCapture({
 
   function toggleVoice() {
     if (mode === 'transcribing') return
+    if (mode === 'preparing') {
+      modelGate.cancel()
+      return
+    }
     if (isRecording) {
       stopCapture()
       return
@@ -240,15 +285,28 @@ export function useVoiceCapture({
     canStart: !disabled && mode === 'idle',
     clearError,
     elapsedSeconds,
-    error,
+    error: voiceError?.message ?? null,
     isActive: mode !== 'idle',
     mode,
+    modelStatus: modelGate.status,
+    retryModelDownload: voiceError?.modelDownloadFailed ? retryModelDownload : null,
     stopAndSend,
     stopCapture,
     toggleVoice,
     visualizerControls,
   }
   return controller
+}
+
+function recorderMode(input: {
+  readonly isTranscribing: boolean
+  readonly isRecording: boolean
+  readonly waitingForModel: boolean
+}) {
+  if (input.isTranscribing) return 'transcribing' satisfies VoiceRecorderMode
+  if (input.isRecording) return 'recording' satisfies VoiceRecorderMode
+  if (input.waitingForModel) return 'preparing' satisfies VoiceRecorderMode
+  return 'idle' satisfies VoiceRecorderMode
 }
 
 export function formatVoiceDuration(totalSeconds: number) {

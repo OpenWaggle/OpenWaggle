@@ -21,7 +21,11 @@ export type AgentCompactionStatus =
       readonly attempt: number
       readonly maxAttempts: number
       readonly delayMs: number
+      /** When a wait for a usage limit to reset ends (ADR 0092); no other retry has one. */
+      readonly retriesAt?: number
       readonly errorMessage: string
+      /** The provider whose rate-limit wait this is (#511). */
+      readonly rateLimitedBy?: string
       readonly previousCompactionStatus: Exclude<
         AgentCompactionStatus,
         { readonly type: 'retrying' }

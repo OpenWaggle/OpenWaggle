@@ -125,6 +125,8 @@ export function applyCompactionSnapshotEvent(
       maxAttempts: event.maxAttempts,
       delayMs: event.delayMs,
       errorMessage: event.errorMessage,
+      ...(event.retriesAt === undefined ? {} : { retriesAt: event.retriesAt }),
+      ...(event.rateLimitedBy === undefined ? {} : { rateLimitedBy: event.rateLimitedBy }),
       previousCompactionStatus: getTimelineCompactionStatus(status),
     } satisfies AgentCompactionStatus
   }

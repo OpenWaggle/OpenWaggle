@@ -21,8 +21,12 @@ import { osShell } from './desktop-shell/os-shell'
 import { systemIntegration } from './desktop-shell/system-integration'
 import { systemNotifications } from './desktop-shell/system-notifications'
 import { launchDetachedProcess } from './boot/detached-process'
+import {
+  type ExternalEditorOpenRequest,
+  openWorkspaceFileInExternalEditor,
+} from './adapters/workspace-external-editor-launcher'
 import { getSafeChildEnv } from './env'
-import { launchWindowsHeadlessProcess } from './windows-headless-process'
+import { desktopAppLaunchCommand } from './session-link-forwarding'
 
 /**
  * The audited desktop UI boundary of the main process. Everything OS-visible goes through here,
@@ -31,6 +35,7 @@ import { launchWindowsHeadlessProcess } from './windows-headless-process'
  * or does nothing.
  */
 export { AutomationDesktopUiError, assertExternalApplicationLaunchAllowed, isAutomationMode }
+export { launchHeadlessBackgroundProcess } from './headless-background-process'
 
 /** The app window that has keyboard focus, a picture-in-picture viewer included. */
 export function getFocusedBrowserWindow() {
@@ -75,25 +80,26 @@ export function showItemInFolder(targetPath: string) {
   return osShell.showItemInFolder(targetPath)
 }
 
-/**
- * Launch an OpenWaggle-owned process that is guaranteed not to create native UI.
- *
- * Unlike external applications, a headless authority such as the Session Host must remain
- * available during non-disruptive automation. Keeping detached process creation here makes that
- * exception explicit and preserves the repository's fail-closed desktop UI boundary.
- */
-export function launchHeadlessBackgroundProcess(input: {
-  readonly command: string
-  readonly args: readonly string[]
-  readonly environment: Readonly<Record<string, string | undefined>>
-}) {
-  if (process.platform === 'win32') return launchWindowsHeadlessProcess(input)
-  return launchDetachedProcess(input)
-}
-
 export function launchExternalApplication(command: string, args: readonly string[]) {
   assertExternalApplicationLaunchAllowed()
   return launchDetachedProcess({ command, args, environment: getSafeChildEnv() })
+}
+
+/**
+ * Opens a file in the external editor `request` names: the app builds the editor's command line
+ * from its own definitions.
+ */
+export function openInExternalEditor(request: ExternalEditorOpenRequest) {
+  return openWorkspaceFileInExternalEditor(request, launchExternalApplication)
+}
+
+/**
+ * Starts this app's own executable, on the Session `link` names when there is one (ADR 0056), for
+ * an Electron-run Host or for a Host that asked over the desktop relay (ADR 0090).
+ */
+export function openDesktopApp(link: string | null) {
+  const { command, args } = desktopAppLaunchCommand(process.execPath, link)
+  return launchExternalApplication(command, args)
 }
 
 export function showErrorBox(title: string, content: string) {

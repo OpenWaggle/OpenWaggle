@@ -115,6 +115,7 @@ const DEFERRED_CHAT_SURFACES = [
   'features/command-palette/components/GlobalCommandPalette.tsx',
   'features/workspace-files/components/index.ts',
   'features/hive-panel/components/index.ts',
+  'features/composer/components/VoiceModelDownloadProgress.tsx',
 ] as const
 
 describe('renderer startup import graph', () => {

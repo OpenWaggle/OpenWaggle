@@ -150,6 +150,16 @@ export const agentTransportAutoRetryStartEventSchema = transportEvent('auto_retr
   maxAttempts: Schema.Number,
   delayMs: Schema.Number,
   errorMessage: Schema.String,
+  /**
+   * The provider whose rate limit the wait is for. `delayMs` is then the provider's own wait, and
+   * `attempt` 0 means this Run is waiting out a rate limit another Run on the connection got.
+   */
+  rateLimitedBy: optionalString,
+  /**
+   * When a wait the person chose for a usage limit to reset ends (ADR 0092), in epoch milliseconds.
+   * Only that wait carries it (Local Session revision 38).
+   */
+  retriesAt: Schema.optionalKey(Schema.Number),
 })
 
 export const agentTransportAutoRetryEndEventSchema = transportEvent('auto_retry_end', {

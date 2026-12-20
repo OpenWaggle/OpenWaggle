@@ -12,6 +12,7 @@ import { createPeerAgentReportExtension } from '../peer-agent-report-extension'
 import { buildClassicRunMessages } from '../pi-run-result'
 import { notePiRunForUsageStatistics } from '../pi-usage-statistics'
 import { createRunAttributionExtension } from '../run-attribution-extension'
+import { createUsageLimitPauseExtension } from '../usage-limit-pause-extension'
 import { promptPiSessionForHiveWake } from './hive-wake-prompt'
 import { piEntryNodeIds } from './pi-entry-node-ids'
 import { registerPiLiveRun } from './pi-live-run-registry'
@@ -74,6 +75,7 @@ export type ClassicRunExtensionInput = Pick<
   | 'toolAllowlist'
   | 'mcpServerAllowlist'
   | 'memory'
+  | 'usageLimitPause'
 > & {
   readonly sessionsExtensionFactory?: ExtensionFactory
   readonly extensionFactories?: readonly InlineExtension[]
@@ -110,6 +112,8 @@ export function classicRunInlineExtensions(input: ClassicRunExtensionInput) {
     input.sessionsExtensionFactory,
     // The Run's notes in its opening and its note tools (#622); absent when it gets no Memory.
     input.memory ? createMemoryExtension(input.memory) : undefined,
+    // A usage limit or exhausted credits waits for the person before the Run settles (ADR 0092).
+    input.usageLimitPause ? createUsageLimitPauseExtension(input.usageLimitPause) : undefined,
     ...(input.extensionFactories ?? []),
     ...(input.sessionIdentityContext
       ? [
@@ -158,7 +162,7 @@ export async function runPiSession(
   const projectPath = input.workingPath
   const inline = classicRunInlineExtensions(input)
   const { extensionFactories } = inline
-  const { model, session } = await createPiRunSessionRuntime({
+  const { model, session, retryRateLimitedBy } = await createPiRunSessionRuntime({
     // The Session's own selection may continue on its last answering model (as Pi resumes).
     modelFallback: 'last-answering-model',
     session: input.session,
@@ -203,7 +207,9 @@ export async function runPiSession(
         ...input,
         sessionEntries: session.sessionManager,
         nodeIds: piEntryNodeIds(input.session),
+        ...(input.usageLimitPause ? { pausesOnError: input.usageLimitPause.pauses } : {}),
         ...piResponseUsageInput(session),
+        retryRateLimitedBy,
       },
       input.runId,
     ),

@@ -136,6 +136,27 @@ describe('guided action editor', () => {
     expect(panel.getByLabelText('Command')).toHaveValue('pnpm run test')
   })
 
+  it('says why a script in a folder that is not a workspace cannot run', async () => {
+    discovery = {
+      tasks: [],
+      // Diagnostics alone would leave a missing script undecided; the refusal still explains it.
+      diagnostics: [{ source: 'package.json', message: 'Could not read manifest' }],
+      refused: [
+        {
+          reference: TEST_TASK.reference,
+          refusal: { type: 'not-a-workspace', directory: 'website', declaredIn: 'package.json' },
+        },
+      ],
+    }
+    serve({ ...actionCatalog(), actions: [{ source: 'local', definition: linkedTest }] })
+    const panel = await openEditor(TEST_ACTION.id)
+    expect(await panel.findByRole('status')).toHaveTextContent(
+      'The test script in website/package.json can’t run yet. website is not a workspace of this project. Add it to "workspaces" in package.json to run its scripts. Nothing changes unless you choose.',
+    )
+    expect(panel.queryByText(/script isn’t in this workspace’s/)).toBeNull()
+    expect(panel.getByRole('button', { name: 'Keep it linked' })).toBeEnabled()
+  })
+
   it('says when it has never seen the missing script’s command', async () => {
     discovery = { tasks: [], diagnostics: [] }
     serve({ ...actionCatalog(), actions: [{ source: 'local', definition: linkedTest }] })

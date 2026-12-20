@@ -15,8 +15,6 @@ import {
   captureMessage,
   dedupeIntegration,
   type ElectronMainOptions,
-  type Event,
-  type EventHint,
   electronContextIntegration,
   eventFiltersIntegration,
   flush,
@@ -28,29 +26,28 @@ import {
   onUnhandledRejectionIntegration,
 } from '@sentry/electron/main'
 import {
-  ERROR_REPORT_ORIGIN_TAG,
   ERROR_REPORTING_PLACEHOLDER_DSN,
   ERROR_REPORTING_TUNNEL_URL,
   errorReportingDataCollection,
-  isErrorReportOrigin,
 } from '@shared/error-reporting/error-report-constants'
-import { scrubErrorReportEvent } from '@shared/error-reporting/error-report-scrubbing'
 import { app, ipcMain } from 'electron'
 import { describeError } from '../../../error-description'
 import { createLogger } from '../../../logger'
-import type { ErrorReporter, ErrorReportOrigin } from '../../../ports/error-reporter'
+import type {
+  ErrorReporter,
+  ErrorReporterStartInput,
+  ErrorReportOrigin,
+} from '../../../ports/error-reporter'
+import {
+  flushWithin,
+  PROCESS_TAG,
+  reportedOriginHint,
+  sentryReportGate,
+} from '../../error-reporting/sentry-report-gate'
 import { createGatedElectronTransport } from './sentry-gated-transport'
 
 const logger = createLogger('sentry-main-error-reporter')
 
-/** Tag naming the OpenWaggle process that reported an error. */
-const PROCESS_TAG = 'openwaggle.process'
-/**
- * Event hint data naming the origin this adapter reported an error with. It is the only source
- * of a report's origin tag: a renderer can set scope tags over the SDK's IPC bridge, and a hint
- * never crosses it.
- */
-const REPORTED_ORIGIN_HINT_KEY = 'openwaggleReportedOrigin'
 /**
  * The SDK's IPC channel on which a renderer sets this process's scope: its default namespace,
  * `sentry-ipc`, and the `scope` channel. Only the SDK's scope-to-main integration uses it, which
@@ -81,17 +78,7 @@ type SentryIntegration = Extract<
   readonly unknown[]
 >[number]
 
-export interface SentryMainErrorReporterInput {
-  readonly process: 'gui' | 'session-host'
-  readonly release: string
-  readonly environment: string
-  readonly homeDirectory: string
-  readonly temporaryDirectory: string
-  /** Whether a report may leave the machine right now. */
-  readonly isEnabled: () => boolean
-  readonly operatingSystem: { readonly name: string; readonly version: string }
-  readonly arch: string
-}
+export type SentryMainErrorReporterInput = ErrorReporterStartInput
 
 type ProcessExitListener = (exitedProcess: string, reason: string) => void
 
@@ -128,49 +115,10 @@ export function processExitIntegration(
   } satisfies SentryIntegration
 }
 
-function reportedOrigin(hint: EventHint) {
-  const data: unknown = hint.data
-  const origin: unknown =
-    typeof data === 'object' && data !== null
-      ? Reflect.get(data, REPORTED_ORIGIN_HINT_KEY)
-      : undefined
-  return isErrorReportOrigin(origin) ? origin : undefined
-}
-
-/**
- * Replaces any origin tag with the one this adapter's own capture gave, or removes it. An
- * `application` origin keeps the message text, so a tag from the scope, which a renderer page can
- * set, or from a renderer's own report must never count.
- */
-function keepReportedOriginOnly(event: Event, hint: EventHint) {
-  if (event.tags) delete event.tags[ERROR_REPORT_ORIGIN_TAG]
-  const origin = reportedOrigin(hint)
-  if (origin) event.tags = { ...event.tags, [ERROR_REPORT_ORIGIN_TAG]: origin }
-}
-
-function scrubbedWhileEnabled<Report extends Event>(
-  input: SentryMainErrorReporterInput,
-  scrubbed: WeakSet<object>,
-) {
-  return (event: Report, hint: EventHint) => {
-    if (!input.isEnabled()) return null
-    keepReportedOriginOnly(event, hint)
-    scrubErrorReportEvent(event, {
-      homeDirectory: input.homeDirectory,
-      temporaryDirectory: input.temporaryDirectory,
-      originalException: hint.originalException,
-    })
-    scrubbed.add(event)
-    return event
-  }
-}
-
 /** The complete Sentry options for a main process. */
 export function createSentryMainOptions(input: SentryMainErrorReporterInput) {
   // The events `beforeSend` scrubbed; the transport sends no other event.
-  const scrubbed = new WeakSet<object>()
-  const wasScrubbed = (event: unknown) =>
-    typeof event === 'object' && event !== null && scrubbed.has(event)
+  const gate = sentryReportGate(input)
   const options: ElectronMainOptions = {
     dsn: ERROR_REPORTING_PLACEHOLDER_DSN,
     tunnel: ERROR_REPORTING_TUNNEL_URL,
@@ -212,24 +160,11 @@ export function createSentryMainOptions(input: SentryMainErrorReporterInput) {
         device: { arch: input.arch },
       },
     },
-    transport: createGatedElectronTransport(input.isEnabled, wasScrubbed),
+    transport: createGatedElectronTransport(input.isEnabled, gate.wasScrubbed),
     beforeBreadcrumb: () => null,
-    beforeSend: scrubbedWhileEnabled(input, scrubbed),
+    beforeSend: gate.beforeSend,
   }
   return options
-}
-
-/** Waits for the SDK's flush, which can take up to twice its timeout, for `timeoutMs` at most. */
-async function flushWithin(timeoutMs: number) {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const deadline = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, timeoutMs)
-  })
-  try {
-    await Promise.race([flush(timeoutMs), deadline])
-  } finally {
-    clearTimeout(timer)
-  }
 }
 
 /** Initializes Sentry in this main process and returns the error reporting port. */
@@ -240,14 +175,14 @@ export function startSentryMainErrorReporter(input: SentryMainErrorReporterInput
   return {
     captureException: (error: unknown, origin?: ErrorReportOrigin) => {
       try {
-        captureException(error, origin ? { data: { [REPORTED_ORIGIN_HINT_KEY]: origin } } : {})
+        captureException(error, reportedOriginHint(origin))
       } catch (captureError) {
         logger.warn('Could not record an error report', describeError(captureError))
       }
     },
     flush: async (timeoutMs) => {
       try {
-        await flushWithin(timeoutMs)
+        await flushWithin(flush, timeoutMs)
       } catch (flushError) {
         logger.warn('Pending error reports were not sent', describeError(flushError))
       }

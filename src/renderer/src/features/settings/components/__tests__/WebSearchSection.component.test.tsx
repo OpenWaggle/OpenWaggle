@@ -14,6 +14,8 @@ const mocks = await vi.hoisted(async () => {
   return {
     api: {
       listWebSearchKeys: vi.fn<() => Promise<readonly string[]>>(),
+      listUnopenedSecrets:
+        vi.fn<() => Promise<{ webSearchKeys: readonly string[]; mcpSecrets: readonly string[] }>>(),
       saveWebSearchKey:
         vi.fn<(input: { service: string; key: string }) => Promise<readonly string[]>>(),
       removeWebSearchKey: vi.fn<(service: string) => Promise<readonly string[]>>(),
@@ -34,6 +36,7 @@ import { WebSearchSection } from '../sections/WebSearchSection'
 function useSettings(change: Partial<WebSearchSettings> = {}, keys: readonly string[] = []) {
   mocks.preferences.settings.webSearch = { ...DEFAULT_WEB_SEARCH_SETTINGS, ...change }
   mocks.api.listWebSearchKeys.mockResolvedValue(keys)
+  mocks.api.listUnopenedSecrets.mockResolvedValue({ webSearchKeys: [], mcpSecrets: [] })
 }
 
 function lastSaved() {
@@ -141,6 +144,22 @@ describe('Settings > Web search', () => {
 
     fireEvent.click(brave)
     expect(lastSaved()).toMatchObject({ service: 'brave' })
+  })
+
+  it('asks again for a key an older version saved that the keychain would not open', async () => {
+    mocks.api.listUnopenedSecrets.mockResolvedValue({ webSearchKeys: ['brave'], mcpSecrets: [] })
+    renderWithQueryClient(<WebSearchSection />)
+
+    expect(
+      await within(serviceRow('Brave Search')).findByText(
+        'Saved by an older version of OpenWaggle; enter it again.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(serviceRow('Tavily')).queryByText(
+        'Saved by an older version of OpenWaggle; enter it again.',
+      ),
+    ).not.toBeInTheDocument()
   })
 
   it('removes a key, and goes back to Automatic when that service was chosen', async () => {

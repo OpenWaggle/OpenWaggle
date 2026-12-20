@@ -26,6 +26,7 @@ import type { StartupMark } from './startup-timing'
 import type * as SettingsStore from './store/settings'
 import type * as UsageStatisticsGuiModule from './usage-statistics/usage-statistics-gui'
 import { userFacingErrorDetail } from './utils/describe-error'
+import { scheduleVoiceModelDownload } from './voice/voice-model'
 
 let sessionHostLifecycleOnce: GuiSessionHostLifecycle | null = null
 /** Shared, so two attempts never prepare (and cut a legacy store over) twice. */
@@ -170,6 +171,8 @@ export async function startGuiBackend(input: {
   releaseGuiBackendGate()
   startupMark('gui-backend-ready')
   if (!isAutomationMode()) void startGuiAutoUpdater()
+  // After the window's backend is up, never on its way (#464).
+  scheduleVoiceModelDownload()
 }
 
 export function publishStartupStatus(startupMark: StartupMark, status: GuiStartupStatus) {

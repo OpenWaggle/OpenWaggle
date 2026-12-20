@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setPiProviderApiKey } from '../pi-provider-api-key'
+import { piProviderSignsInWithSubscription, setPiProviderApiKey } from '../pi-provider-api-key'
 import { createTempProject, fs, path } from './pi-provider-catalog.test-utils'
 
 async function useAgentDirectory() {
@@ -66,5 +66,21 @@ describe('setPiProviderApiKey', () => {
       apiKeySource: 'environment-or-custom',
       oauthConnected: false,
     })
+  })
+})
+
+describe('piProviderSignsInWithSubscription', () => {
+  const runtime = {
+    listCredentials: async () =>
+      [
+        { providerId: 'openai', type: 'oauth' },
+        { providerId: 'anthropic', type: 'api_key' },
+      ] as const,
+  }
+
+  it('is true only for a provider whose stored credential is a sign-in', async () => {
+    expect(await piProviderSignsInWithSubscription(runtime, 'openai')).toBe(true)
+    expect(await piProviderSignsInWithSubscription(runtime, 'anthropic')).toBe(false)
+    expect(await piProviderSignsInWithSubscription(runtime, 'groq')).toBe(false)
   })
 })

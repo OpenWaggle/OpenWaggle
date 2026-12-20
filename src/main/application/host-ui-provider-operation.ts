@@ -1,8 +1,21 @@
+import { Schema } from '@shared/schema'
 import { SupportedModelId } from '@shared/types/brand'
 import { generateDisplayName, type ProviderCatalogScope } from '@shared/types/llm'
 import * as Effect from 'effect/Effect'
 import { ProviderService } from '../ports/provider-service'
+import { ProviderUsageService } from '../ports/provider-usage-service'
 import { validateProjectPath } from '../utils/project-path-validation'
+import {
+  requiredHostUiString,
+  requireHostUiArgCount,
+  TWO_ARGUMENTS,
+} from './host-ui-operation-validation'
+import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
+
+/** `providers:get-usage`'s second argument: Refresh reads again even after a recent read. */
+const providerUsageReadOptionsSchema = Schema.Struct({
+  refresh: Schema.optionalKey(Schema.Boolean),
+})
 
 /**
  * Pi's provider catalog for the renderer. The `available` scope keeps every provider's metadata
@@ -38,5 +51,23 @@ export function getHostUiProviderModels(
           ...(model.virtual ? { virtual: true } : {}),
         })),
     }))
+  })
+}
+
+/**
+ * The Session Summary's Usage section (#511, ADR 0091): the provider's usage as normalized rows,
+ * or null when OpenWaggle has no reader for it. The credential is read and sent here, in the
+ * Session Host, and never crosses to the window.
+ */
+export function getHostUiProviderUsage(args: readonly unknown[]) {
+  return Effect.gen(function* () {
+    yield* requireHostUiArgCount(args, 1, TWO_ARGUMENTS)
+    const providerId = yield* requiredHostUiString(args[0], 'Provider')
+    const options =
+      args[1] === undefined
+        ? {}
+        : yield* decodeSessionOperationArgument(providerUsageReadOptionsSchema, args[1])
+    const usage = yield* ProviderUsageService
+    return yield* usage.read(providerId, options)
   })
 }

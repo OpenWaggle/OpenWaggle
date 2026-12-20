@@ -37,8 +37,7 @@ describe('buildChatRows retry status', () => {
     expect(rows.find((row) => row.type === 'retry-status')).toEqual({
       type: 'retry-status',
       attempt: 1,
-      maxAttempts: 2,
-      delayMs: 2_500,
+      label: 'Retrying (1/2) in 3s…',
     })
     expect(rows.some((row) => row.type === 'phase-indicator')).toBe(false)
     expect(
@@ -46,5 +45,34 @@ describe('buildChatRows retry status', () => {
         (row): row is MessageChatRow => row.type === 'message' && row.message.id === 'assistant-1',
       )?.isStreaming,
     ).toBe(false)
+  })
+
+  it('names the provider of a rate-limit wait on the row', () => {
+    const rows = buildChatRows({
+      messages: [createUserMessage('user-1', 'continue')],
+      isLoading: true,
+      error: undefined,
+      lastUserMessage: 'continue',
+      dismissedError: null,
+      sessionId: 'session-rate-limited',
+      waggleMetadataLookup: {},
+      phase: { current: null, completed: [], totalElapsedMs: 0 },
+      compactionStatus: {
+        type: 'retrying',
+        attempt: 0,
+        maxAttempts: 3,
+        delayMs: 23_000,
+        errorMessage:
+          'Rate limited by Anthropic: another Run on this connection was asked to wait.',
+        rateLimitedBy: 'Anthropic',
+        previousCompactionStatus: null,
+      },
+    })
+
+    expect(rows.find((row) => row.type === 'retry-status')).toEqual({
+      type: 'retry-status',
+      attempt: 0,
+      label: 'Rate limited by Anthropic, continuing in 23 s…',
+    })
   })
 })

@@ -8,159 +8,18 @@ import {
   type SessionDeletionOutcome,
   type SessionProjectionRepositoryShape,
 } from '../ports/session-projection-repository'
-import type { SessionTranscriptLocation } from '../ports/session-transcript-files'
-import type { pruneSessionWorktree } from '../services/git/session-worktree-prune'
-import type {
-  abandonSessionDeletion,
-  clearSessionWorktree,
-  commitSessionDeletion,
-  forgetUnboundPendingWorktrees,
-  getBoundWorkspaceResource,
-  getSessionDeletion,
-  getSessionDetail,
-  listPendingSessionDeletions,
-  listSessionWorktreeRefs,
-  markSessionDeletionExternalCleanupComplete,
-  markSessionPiFileCleanupComplete,
-  prepareSessionCheckpointRefCleanup,
-  prepareSessionDeletion,
-  prepareSessionPiFileCleanup,
-} from '../store/session-details'
-import {
-  completeJournaledSessionFileDeletion,
-  removeSessionFiles,
-} from '../store/session-details/file-deletion'
+import { completeJournaledSessionFileDeletion } from '../store/session-details/file-deletion'
 import type { SessionDeletionRecord } from '../store/session-details/session-deletion-journal'
-import type { UnusedHandoffSeed } from '../store/session-details/session-row-deletion'
-import type { CheckpointRefSnapshot } from './git/turn-checkpoint-refs'
-import type { removeGitWorktree } from './git/worktree'
+import { disposeDeletedSessionChatFolder } from './sqlite-session-chat-folder-disposal'
 import {
-  type ChatFolderDisposalDependencies,
-  disposeDeletedSessionChatFolder,
-} from './sqlite-session-chat-folder-disposal'
-
-interface SessionDeletionStore extends Pick<
-  ChatFolderDisposalDependencies['store'],
-  'forgetChatFolderWorkspace' | 'readDeletedSessionChatFolder'
-> {
-  readonly abandonSessionDeletion: typeof abandonSessionDeletion
-  readonly clearSessionWorktree: typeof clearSessionWorktree
-  readonly commitSessionDeletion: typeof commitSessionDeletion
-  readonly forgetUnboundPendingWorktrees: typeof forgetUnboundPendingWorktrees
-  readonly getBoundWorkspaceResource: typeof getBoundWorkspaceResource
-  readonly getSessionDeletion: typeof getSessionDeletion
-  readonly getSessionDetail: typeof getSessionDetail
-  readonly listPendingSessionDeletions: typeof listPendingSessionDeletions
-  readonly listSessionWorktreeRefs: typeof listSessionWorktreeRefs
-  readonly markSessionDeletionExternalCleanupComplete: typeof markSessionDeletionExternalCleanupComplete
-  readonly markSessionPiFileCleanupComplete: typeof markSessionPiFileCleanupComplete
-  readonly prepareSessionDeletion: typeof prepareSessionDeletion
-  readonly prepareSessionCheckpointRefCleanup: typeof prepareSessionCheckpointRefCleanup
-  readonly prepareSessionPiFileCleanup: typeof prepareSessionPiFileCleanup
-}
+  type DeletionDependencies,
+  journaledTranscriptFile,
+  logRecoveryFailure,
+  pruneWorktreeForSession,
+  removeTranscriptCopies,
+} from './sqlite-session-deletion-steps'
 
 const logger = createLogger('sqlite-session-projection/deletion')
-
-interface DeletionDependencies {
-  readonly removeWorktree?: (
-    projectPath: string,
-    payload: Parameters<typeof removeGitWorktree>[1],
-    recovering: boolean,
-  ) => ReturnType<typeof removeGitWorktree>
-  readonly store: SessionDeletionStore
-  /** Releases the snapshots that deleted planned worktrees were to start from. Never rejects. */
-  readonly releaseHandoffSeeds: (seeds: readonly UnusedHandoffSeed[]) => Promise<void>
-  readonly pruneSessionWorktree: typeof pruneSessionWorktree
-  readonly deleteCheckpointRefs: (
-    projectPath: string,
-    sessionId: string,
-    beforeDelete?: (refs: readonly CheckpointRefSnapshot[]) => Promise<void>,
-  ) => Promise<readonly CheckpointRefSnapshot[]>
-  readonly restoreCheckpointRefs: (
-    projectPath: string,
-    refs: readonly CheckpointRefSnapshot[],
-  ) => Promise<void>
-  readonly listTranscriptFiles: (location: SessionTranscriptLocation) => Promise<readonly string[]>
-  readonly trashChatFolder: ChatFolderDisposalDependencies['trashChatFolder']
-}
-
-type DeletableSession = NonNullable<Awaited<ReturnType<SessionDeletionStore['getSessionDetail']>>>
-
-/**
- * The transcript file the deletion journal records for a Session.
- *
- * A Session that never recorded a file can still have a transcript: its first run writes one
- * that is recorded only once the run's snapshot is saved, and the runtime rediscovers it by the
- * Session's transcript id. The journal outlives the Session row, so it records that file instead:
- * its name carries the transcript id that Pi file cleanup needs to find every copy after the row
- * is gone.
- */
-async function journaledTranscriptFile(input: DeletionDependencies, session: DeletableSession) {
-  if (session.piSessionFile || !session.piSessionId) return session.piSessionFile ?? null
-  const files = await input.listTranscriptFiles({
-    transcriptId: session.piSessionId,
-    transcriptFile: null,
-    projectPath: session.projectPath,
-    worktreePath: session.worktreePath ?? null,
-  })
-  return files[0] ?? null
-}
-
-/**
- * Removes every other file of the deleted Session's transcript. The runtime would reopen any of
- * them as the Session's transcript, and listing them again from the journal makes the removal
- * safe to repeat when recovery resumes an interrupted cleanup.
- *
- * A Pi file the cleanup keeps (no staged path: a discovered Pi session's, ADR 0051) is the user's
- * history in the program that made it, and so is every file with its Pi session id, the kept file
- * included, so none is removed.
- */
-async function removeTranscriptCopies(input: DeletionDependencies, cleanup: SessionDeletionRecord) {
-  if (!cleanup.piSessionFile || cleanup.stagedPiSessionFile === null) return
-  const copies = await input.listTranscriptFiles({
-    transcriptFile: cleanup.piSessionFile,
-    projectPath: cleanup.projectPath,
-    worktreePath: cleanup.worktreePath,
-  })
-  await removeSessionFiles(copies)
-}
-
-async function pruneWorktreeForSession(
-  input: DeletionDependencies,
-  deletion: SessionDeletionRecord,
-  id: SessionId,
-  reason: 'delete' | 'archive',
-  allowMissingWorktree = false,
-  validateOnly = false,
-  recovering = false,
-) {
-  return input.pruneSessionWorktree(
-    {
-      sessionId: String(id),
-      projectPath: deletion.worktreeProjectPath ?? deletion.projectPath,
-      worktreePath: deletion.worktreePath,
-      reason,
-      allowMissingWorktree,
-      allowMissingWorkspaceReference: allowMissingWorktree,
-      validateOnly,
-    },
-    {
-      ...(input.removeWorktree
-        ? {
-            removeWorktree: (
-              projectPath: string,
-              payload: Parameters<typeof removeGitWorktree>[1],
-            ) =>
-              input.removeWorktree
-                ? input.removeWorktree(projectPath, payload, recovering)
-                : Promise.reject(new Error('Worktree removal service disappeared.')),
-          }
-        : {}),
-      listWorktreeRefs: () => input.store.listSessionWorktreeRefs(),
-      clearWorktree: (sessionId) => input.store.clearSessionWorktree(SessionId(sessionId)),
-    },
-  )
-}
 
 async function commitPreparedSessionDeletion(
   input: DeletionDependencies,
@@ -175,6 +34,68 @@ async function commitPreparedSessionDeletion(
     return await input.store.commitSessionDeletion(id)
   } catch (error) {
     await input.store.abandonSessionDeletion(id)
+    throw error
+  }
+}
+
+/**
+ * Puts the journaled checkpoint refs back after a failed cleanup. A restore that fails, as into a
+ * project folder that is gone, is logged and must not hide why the cleanup failed.
+ */
+async function restoreRefsAfterFailedCleanup(
+  input: DeletionDependencies,
+  projectPath: string,
+  refs: SessionDeletionRecord['checkpointRefs'],
+  id: SessionId,
+) {
+  try {
+    await input.restoreCheckpointRefs(projectPath, refs)
+  } catch (restoreError) {
+    logger.warn('Could not put checkpoint refs back after a failed Session cleanup', {
+      sessionId: String(id),
+      error: restoreError instanceof Error ? restoreError.message : String(restoreError),
+    })
+  }
+}
+
+/**
+ * Deletes the Session's checkpoint refs and removes or keeps its worktree. A worktree that cannot
+ * be dealt with puts the journaled refs back, and the deletion stays pending.
+ */
+async function cleanUpRefsAndWorktree(
+  input: DeletionDependencies,
+  deletion: SessionDeletionRecord,
+  id: SessionId,
+  recovering: boolean,
+) {
+  // The first pass already deleted the journaled refs before this step, so this call may find
+  // none: what to put back is the journal's list.
+  let removed = deletion.checkpointRefs.length > 0
+  try {
+    if (deletion.projectPath) {
+      const removedNow = await input.deleteCheckpointRefs(deletion.projectPath, String(id))
+      removed ||= removedNow.length > 0
+    }
+    const pruning = await pruneWorktreeForSession(
+      input,
+      deletion,
+      id,
+      'delete',
+      true,
+      false,
+      recovering,
+    )
+    if (pruning.status === 'retained') {
+      throw new Error(`Session cleanup could not remove its Workspace (${pruning.reason}).`)
+    }
+    // The project folder came back since an earlier try kept the worktree: nothing is kept now.
+    if (pruning.keptWorktreePath === undefined && deletion.keptWorktreePath !== null) {
+      await input.store.recordSessionDeletionKeptWorktree(id, null)
+    }
+  } catch (error) {
+    if (deletion.projectPath && removed) {
+      await restoreRefsAfterFailedCleanup(input, deletion.projectPath, deletion.checkpointRefs, id)
+    }
     throw error
   }
 }
@@ -196,7 +117,7 @@ async function deleteSessionDurably(
   if (!deletion) return NOTHING_KEPT
   if (deletion.phase === 'pi-file-cleanup-complete') {
     await input.store.abandonSessionDeletion(id)
-    return NOTHING_KEPT
+    return { ...NOTHING_KEPT, keptWorktreePath: deletion.keptWorktreePath }
   }
   if (deletion.phase === 'prepared') {
     const committed = await commitPreparedSessionDeletion(input, deletion, id)
@@ -213,30 +134,7 @@ async function deleteSessionDurably(
   }
   let keptChatFolderPath: string | null = null
   if (deletion.phase === 'checkpoint-ref-cleanup-pending') {
-    let removed = false
-    try {
-      if (deletion.projectPath) {
-        await input.deleteCheckpointRefs(deletion.projectPath, String(id))
-        removed = true
-      }
-      const pruning = await pruneWorktreeForSession(
-        input,
-        deletion,
-        id,
-        'delete',
-        true,
-        false,
-        recovering,
-      )
-      if (pruning.status === 'retained') {
-        throw new Error(`Session cleanup could not remove its Workspace (${pruning.reason}).`)
-      }
-    } catch (error) {
-      if (deletion.projectPath && removed) {
-        await input.restoreCheckpointRefs(deletion.projectPath, deletion.checkpointRefs)
-      }
-      throw error
-    }
+    await cleanUpRefsAndWorktree(input, deletion, id, recovering)
     keptChatFolderPath = await disposeDeletedSessionChatFolder(input, deletion, id)
     await input.store.markSessionDeletionExternalCleanupComplete(id)
   }
@@ -248,7 +146,11 @@ async function deleteSessionDurably(
   await removeTranscriptCopies(input, cleanup)
   await input.store.markSessionPiFileCleanupComplete(id)
   await input.store.abandonSessionDeletion(id)
-  return { keptChatFolderPath } satisfies SessionDeletionOutcome
+  // From the journal, so a worktree an earlier, interrupted try kept is named too.
+  return {
+    keptChatFolderPath,
+    keptWorktreePath: cleanup.keptWorktreePath,
+  } satisfies SessionDeletionOutcome
 }
 
 function recoverPendingDeletions(input: DeletionDependencies) {
@@ -267,12 +169,12 @@ function recoverPendingDeletions(input: DeletionDependencies) {
     }
     for (const id of await input.store.listPendingSessionDeletions()) {
       try {
-        await deleteSessionDurably(input, id, true, {})
+        const outcome = await deleteSessionDurably(input, id, true, {})
+        if (outcome.keptWorktreePath !== null) {
+          input.holdKeptWorktreeNotice?.({ sessionId: id, path: outcome.keptWorktreePath })
+        }
       } catch (error) {
-        logger.error('Pending Session deletion recovery failed; Session remains visible.', {
-          error: String(error),
-          sessionId: String(id),
-        })
+        await logRecoveryFailure(input, id, error)
       }
     }
   })

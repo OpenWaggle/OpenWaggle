@@ -144,13 +144,26 @@ const UNION_SCHEMA = {
   ],
 }
 
+/** Playwright MCP's shape (#586): `scale` is required and has a default. */
+const DEFAULTED_REQUIRED_SCHEMA = {
+  type: 'object',
+  properties: {
+    filename: { type: 'string' },
+    scale: { default: 'css', type: 'string', enum: ['css', 'device'] },
+  },
+  required: ['filename', 'scale'],
+}
+
 const SCENARIOS: Record<McpStdioServerScenario, () => Scenario> = {
   whoami: () => ({ handle: whoami }),
   'whoami-ignoring-stdin-close': () => ({ handle: whoami, ignoresStdinClose: true }),
   union: () => ({
     handle: server({
       name: 'union',
-      tools: [{ name: 'find', inputSchema: UNION_SCHEMA }],
+      tools: [
+        { name: 'find', inputSchema: UNION_SCHEMA },
+        { name: 'screenshot', inputSchema: DEFAULTED_REQUIRED_SCHEMA },
+      ],
       call: (message) => text(JSON.stringify(message.params?.arguments)),
     }),
   }),

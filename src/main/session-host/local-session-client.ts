@@ -8,6 +8,7 @@ import {
 import { decodeLocalSessionCommandPayload } from '@shared/schemas/local-session-protocol'
 import { HOST_UI_REVISION_37_FIRST_RUN_CHANNELS } from '@shared/types/host-ui-protocol'
 import {
+  LOCAL_SESSION_KEPT_WORKTREES_REVISION,
   LOCAL_SESSION_MEMORY_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
   type LocalSessionCommandPayload,
@@ -41,7 +42,15 @@ function isFirstRunRequest(channel: string) {
 }
 
 function unsupportedHostUiMessage(request: HostUiPayload['request']) {
-  if (requiredHostUiRevision(request) === LOCAL_SESSION_MEMORY_REVISION) {
+  const revision = requiredHostUiRevision(request)
+  if (revision === LOCAL_SESSION_KEPT_WORKTREES_REVISION) {
+    // Revision 38 also carries the Summary's Usage section.
+    if (request.channel === 'providers:get-usage') {
+      return 'The connected Session Host does not support reading provider usage.'
+    }
+    return 'The connected Session Host does not support naming the worktrees a deleted Session kept.'
+  }
+  if (revision === LOCAL_SESSION_MEMORY_REVISION) {
     // Revision 37 also carries the first-run dialog's requests.
     return isFirstRunRequest(request.channel)
       ? "The connected Session Host does not support the welcome dialog's requests."

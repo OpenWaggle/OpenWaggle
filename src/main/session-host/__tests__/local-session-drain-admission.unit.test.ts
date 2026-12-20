@@ -221,6 +221,8 @@ describe('commands a draining Session Host still accepts', () => {
       'memory:import-sources',
       'memory:import-preview',
       'first-run:detect-ollama', // One request to a local Ollama, bounded at 1.5 s.
+      // One GET to the provider's usage endpoint, bounded at 15 s; no Pi runtime is built.
+      'providers:get-usage',
     ])
     const refused = new Set<HostBackedGuiChannel>([
       'agent:get-context-usage',

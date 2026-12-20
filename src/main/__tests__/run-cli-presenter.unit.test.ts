@@ -94,6 +94,26 @@ describe('run CLI presenter', () => {
       'openwaggle: worktree setup failed: branch exists\nopenwaggle: error: rate limited\n',
     )
   })
+
+  it("reports a wait for another Run's provider rate limit as a wait, not a retry (#511)", () => {
+    const { instance, stderr } = presenter()
+    instance.present({
+      kind: 'session-transport',
+      sessionId: 's',
+      event: {
+        type: 'auto_retry_start',
+        timestamp: 1,
+        attempt: 0,
+        maxAttempts: 3,
+        delayMs: 22_100,
+        errorMessage:
+          'Rate limited by Anthropic: another Run on this connection was asked to wait.',
+        rateLimitedBy: 'Anthropic',
+      },
+    })
+
+    expect(stderr.join('')).toBe('openwaggle: rate limited by Anthropic, continuing in 23 s\n')
+  })
 })
 
 describe('run CLI presenter on a terminal', () => {

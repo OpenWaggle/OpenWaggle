@@ -17,7 +17,8 @@ const logger = createRendererLogger('settings')
 const SELECT_ID = 'session-title-model'
 
 export const TitleModelCopy = {
-  automaticHelp: "Uses the cheapest available model from each session's own provider.",
+  automaticHelp:
+    "Uses the cheapest available model from each session's own provider, or the session's own model on a subscription sign-in.",
   offHelp: 'Sessions keep their first message as the title.',
   selectedModelNote:
     "Each session's first message and Worker objectives, and the conversation when a title is refined or regenerated, are sent to this model's provider. If it fails, the session's own model is used.",

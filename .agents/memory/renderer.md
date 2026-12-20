@@ -174,3 +174,9 @@ Responsive sidebar layout must retain the main subtree across docked/sheet break
 Closed responsive sidebars keep their content mounted for transitions and state retention. Pair `inert` with `aria-hidden` on the closed container so accessible-role queries and assistive navigation cannot expose offscreen controls. Exercise both docked and sheet breakpoints explicitly instead of relying on the runner's native viewport.
 
 Composer draft hydration must finish before editing or sending becomes available. The selected Session can render before its workspace arrives; restoring a blank scoped draft later erases newly typed slash commands. Existing Session draft keys must use that workspace's project path, not separately hydrated global project settings, or a second context switch can erase input after the first restore. New-session drafts still use the selected project.
+
+## The inlined mark (December 2026)
+
+`openwaggle-mark.png?inline` (base64 in the first load, on purpose: `performance.md`, startup frame) was re-encoded at zlib 9 with its `gAMA`/`cHRM` chunks kept and metadata dropped: identical decoded pixels, -4,248 B `renderer.initial.bytes`. sharp's `effort`/`quality`/`colours` turn on lossy palette quantization.
+
+`openwaggle-lockup.png` (sidebar and startup skeleton, a hashed asset) followed for #511 part C: rewritten with every row unfiltered (filter 0) at zlib 9, which beat each other filter and the per-row minimum-sum heuristic, 174,005 to 151,167 B of `renderer.assets.bytes`. `scripts/__tests__/renderer-lockup-encoding.unit.test.ts` pins the SHA-256 of its decoded RGBA through sharp. The favicons gain under 25 B each that way. No PNG optimizer (oxipng, zopflipng) is installed; Node's `zlib` and a small filter/re-encode script do the job.

@@ -50,7 +50,10 @@ import {
   dispatchHostUiGitOperation,
   isHostUiGitChannel,
 } from '../../application/host-ui-git-dispatcher'
-import { getHostUiProviderModels } from '../../application/host-ui-provider-operation'
+import {
+  getHostUiProviderModels,
+  getHostUiProviderUsage,
+} from '../../application/host-ui-provider-operation'
 import {
   dispatchHostUiConfigOperation,
   isHostUiConfigChannel,
@@ -232,6 +235,7 @@ export function legacyHostOperations(dependencies: LegacyHostOperationDependenci
       Effect.flatMap(optionalHostUiProviderCatalogScope(scope), (validScope) =>
         getHostUiProviderModels(projectPath, validScope),
       ),
+    'providers:get-usage': (_event, ...args: readonly unknown[]) => getHostUiProviderUsage(args),
     'settings:get': () => getSettingsOperation(),
     'settings:update': (_event, raw: unknown) => updateSettingsOperation(raw),
     'settings:set-enabled-models': (_event, models: unknown) => setEnabledModelsOperation(models),

@@ -4,6 +4,7 @@ import {
   WEB_ACCESS_MODULE_FILE_NAME,
   WEB_ACCESS_PEER_PACKAGES,
 } from '../../src/main/adapters/pi/web-access/web-access-module-file'
+import { FILE_FORMAT_LAZY_MODULES } from './file-format-lazy-modules'
 import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from './highlight-languages-lazy-module'
 import { HTTP_SERVER_LAZY_MODULE } from './http-server-lazy-module'
 import { JITI_LAZY_MODULE } from './jiti-lazy-module'
@@ -98,6 +99,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   PI_INTERACTIVE_LAZY_MODULE,
   PI_PROVIDER_APIS_LAZY_MODULE,
   MEMORY_VAULT_LAZY_MODULE,
+  ...FILE_FORMAT_LAZY_MODULES,
 ]
 
 const PEER_MODULE_PREFIX = '\0openwaggle-lazy-module-peer:'

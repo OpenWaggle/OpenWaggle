@@ -1,18 +1,22 @@
 import { platformPath } from '../../../platform/platform-services'
-import { secureStorage } from '../../../desktop-shell/secure-storage'
 import { createLogger } from '../../../logger'
 import {
   mcpBuildStateDirectory,
   sharedMcpStateDirectory,
 } from '../../mcp/credentials/mcp-build-state-paths'
 import { writeMigratedOAuthState } from '../../mcp/credentials/mcp-migrated-oauth-state'
-import { createMcpOAuthStateBackend } from '../../mcp/credentials/mcp-oauth-state-backend'
+import { importMcpOAuthLayer } from '../../mcp/credentials/mcp-oauth-layer-import'
+import { HOST_SEALED_FILE_NAMES } from '../../secrets/host-sealed-files'
+import { liveHostSecretSealing } from '../../secrets/host-secret-sealing'
+import {
+  createMcpOAuthStateBackend,
+  type McpOAuthStateBackendOptions,
+} from '../../mcp/credentials/mcp-oauth-state-backend'
+import type { OwnLayer } from '../../mcp/credentials/mcp-oauth-store-file'
 import { getPiAgentDir } from '../pi-provider-catalog'
 import { OpenWaggleMcpCredentialStore } from './openwaggle-mcp-credential-store'
 
 const logger = createLogger('mcp-credentials')
-
-const OAUTH_STORE_FILE_NAME = 'oauth-states.json'
 
 let credentials: OpenWaggleMcpCredentialStore | undefined
 let backend: ReturnType<typeof createMcpOAuthStateBackend> | undefined
@@ -22,22 +26,37 @@ function piAuthPath() {
 }
 
 function storePath() {
-  return platformPath().join(mcpBuildStateDirectory(), OAUTH_STORE_FILE_NAME)
+  return platformPath().join(mcpBuildStateDirectory(), HOST_SEALED_FILE_NAMES.mcpOAuthStates)
 }
 
 /**
  * The OAuth state store every Pi MCP extension in the Host shares: OpenWaggle's encrypted store
- * first, Pi's `mcp-auth.json` read as a fallback and never written.
+ * first, Pi's `mcp-auth.json` read as a fallback and never written. It is sealed with the Session
+ * Host's key (ADR 0090); the desktop app moves the keychain-sealed store's sign-ins into it, the
+ * shared one's included (`keychain-secret-move.ts`), so it takes nothing over itself.
  */
-function getBackend() {
-  backend ??= createMcpOAuthStateBackend({
+function backendOptions() {
+  const options: McpOAuthStateBackendOptions = {
     piAuthPath: piAuthPath(),
     storePath: storePath(),
-    legacyStorePath: platformPath().join(sharedMcpStateDirectory(), OAUTH_STORE_FILE_NAME),
-    encryption: secureStorage,
+    encryption: liveHostSecretSealing.mcpOAuth,
     onWarning: (message, context) => logger.warn(message, context),
-  })
+  }
+  return options
+}
+
+function getBackend() {
+  backend ??= createMcpOAuthStateBackend(backendOptions())
   return backend
+}
+
+/**
+ * Adds the sign-ins the desktop app moved from the keychain-sealed store (ADR 0090); with
+ * `replaceUnchangedSince`, they replace the Host's for the same keys unless the Host signed them in
+ * or out after that time (`importMcpOAuthLayer`).
+ */
+export function importOpenWaggleMcpOAuthLayer(layer: OwnLayer, replaceUnchangedSince?: number) {
+  return importMcpOAuthLayer(backendOptions(), layer, replaceUnchangedSince)
 }
 
 export function getOpenWaggleMcpCredentials() {

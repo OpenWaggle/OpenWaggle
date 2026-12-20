@@ -13,7 +13,7 @@ import { useRefreshMemoryNotes } from './use-memory-notes'
 
 const logger = createRendererLogger('settings/memory')
 
-/** Folders Obsidian keeps for itself, which the agent never reads (ADR 0090). */
+/** Folders Obsidian keeps for itself, which the agent never reads (ADR 0093). */
 const ALWAYS_LEFT_OUT = ['.obsidian/', '.trash/'] as const
 
 /** Saves a vault setting and reads the notes again; a failure is a sentence for the person. */
@@ -203,7 +203,7 @@ function LeftOutRow(props: {
 }
 
 /**
- * The Obsidian vault's setup (#622 decision 24, ADR 0090): the vault folder, never created; the
+ * The Obsidian vault's setup (#622 decision 24, ADR 0093): the vault folder, never created; the
  * agent's folder; and the left-out folders, beside the line that says private pages are
  * searchable until left out. Before the vault is in use, a button switches to it.
  */

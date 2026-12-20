@@ -1,4 +1,3 @@
-import { TIME_UNIT } from '@shared/constants/time'
 import { ExtensionAgentLoopSurface } from '@/features/extensions'
 import { cn } from '@/shared/lib/cn'
 import { formatElapsed } from '@/shared/lib/format'
@@ -44,11 +43,6 @@ function CoreStatusIndicator({
   )
 }
 
-function retryLabel(row: Extract<StatusChatRow, { readonly type: 'retry-status' }>) {
-  const seconds = Math.ceil(row.delayMs / TIME_UNIT.MILLISECONDS_PER_SECOND)
-  return `Retrying (${String(row.attempt)}/${String(row.maxAttempts)}) in ${String(seconds)}s…`
-}
-
 export function StatusRow({
   row,
   extensions,
@@ -58,7 +52,7 @@ export function StatusRow({
 }) {
   const isRetry = row.type === 'retry-status'
   const label = isRetry
-    ? retryLabel(row)
+    ? row.label
     : row.elapsedMs > 0
       ? `${row.label} for ${formatElapsed(row.elapsedMs)}`
       : `${row.label}...`

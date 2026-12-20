@@ -121,6 +121,7 @@ export const DEFAULT_SETTINGS: Settings = {
   browserAutoShowFloatingPreview: DEFAULT_BROWSER_PREVIEW_AUTO_SHOW_FLOATING,
   enableAgentBrowserAccess: true,
   webSearch: DEFAULT_WEB_SEARCH_SETTINGS,
+  voiceLanguage: null,
   compactionThresholdPercent: DEFAULT_COMPACTION_THRESHOLD_PERCENT,
   codemodeEnabled: true,
   cacheWarming: 'streaming',

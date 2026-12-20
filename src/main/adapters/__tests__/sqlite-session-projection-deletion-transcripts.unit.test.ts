@@ -37,6 +37,7 @@ function record(phase: SessionDeletionRecord['phase'], piSessionFile: string | n
     worktreePath: WORKTREE_PATH,
     checkpointRefs: [],
     chatFolderWorkspaceId: null,
+    keptWorktreePath: null,
   } satisfies SessionDeletionRecord
 }
 

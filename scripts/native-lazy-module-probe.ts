@@ -3,8 +3,11 @@
  * the packaged Electron, run as Node, requires each from the main directory inside `app.asar`, as
  * the main bundle does when it first needs one. A file that is in the archive but does not load
  * there would otherwise show only as a Session with no web search, no extension loaded from a
- * file, a Run on an OpenAI, Google, Anthropic or Amazon Bedrock model that fails, or highlighting
- * that never learns more than 21 languages, or Memory that cannot reach the user's vault.
+ * file, a Run on an OpenAI, Google, Anthropic or Amazon Bedrock model that fails, highlighting
+ * that never learns more than 21 languages, a syntax import, Session export, Office attachment,
+ * MCP bundle install or Codex import that fails, Cargo and Hatch tasks that never show, a
+ * Session whose messages' images and links are never found, or Memory that cannot reach the
+ * user's vault.
  */
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -21,6 +24,11 @@ import { ANTHROPIC_MODULE_FILE_NAME } from '../src/main/adapters/pi/anthropic/an
 import { AWS_SDK_MODULE_FILE_NAME } from '../src/main/adapters/pi/aws-sdk/aws-sdk-module-file'
 import { PI_INTERACTIVE_MODULE_FILE_NAME } from '../src/main/adapters/pi/interactive/pi-interactive-module-file'
 import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../src/main/adapters/pi/provider-apis/pi-provider-apis-module-file'
+import { PLIST_MODULE_FILE_NAME } from '../src/main/adapters/plist/plist-module-file'
+import { JSZIP_MODULE_FILE_NAME } from '../src/main/adapters/jszip/jszip-module-file'
+import { MARKDOWN_PARSER_MODULE_FILE_NAME } from '../src/main/adapters/markdown-parser/markdown-parser-module-file'
+import { YAUZL_MODULE_FILE_NAME } from '../src/main/adapters/yauzl/yauzl-module-file'
+import { TOML_MODULE_FILE_NAME } from '../src/main/adapters/toml/toml-module-file'
 import { MEMORY_VAULT_MODULE_FILE_NAME } from '../src/main/adapters/memory/memory-vault-module-file'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
@@ -45,6 +53,11 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: AWS_SDK_MODULE_FILE_NAME, exportName: 'BedrockRuntimeClient' },
   { fileName: PI_INTERACTIVE_MODULE_FILE_NAME, exportName: 'loadPiInteractive' },
   { fileName: PI_PROVIDER_APIS_MODULE_FILE_NAME, exportName: 'loadPiProviderApi' },
+  { fileName: PLIST_MODULE_FILE_NAME, exportName: 'parse' },
+  { fileName: JSZIP_MODULE_FILE_NAME, exportName: 'JSZip' },
+  { fileName: MARKDOWN_PARSER_MODULE_FILE_NAME, exportName: 'parseMarkdown' },
+  { fileName: YAUZL_MODULE_FILE_NAME, exportName: 'fromBuffer' },
+  { fileName: TOML_MODULE_FILE_NAME, exportName: 'parse' },
   { fileName: MEMORY_VAULT_MODULE_FILE_NAME, exportName: 'loadMemoryVault' },
 ] as const
 

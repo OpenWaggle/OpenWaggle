@@ -84,7 +84,7 @@ When you click something that needs the main window, the session returns there w
 - **Open diff** on a changed-files card, which opens that turn and file.
 - A link to a file.
 - A Session Summary item that opens a panel or the terminal.
-- The running workers in the header, which open the Hive panel.
+- The running workers in the header, which open the Hive panel with only those workers listed.
 
 A link to another session, Settings or a new session opens in the main window, and the pop-out stays where it is. A fork or a copy you make in the pop-out also opens in the main window.
 

@@ -1,7 +1,8 @@
 /** The `voice:transcribe-local` request: the one source of `VoiceTranscriptionRequest`. */
-import { AUDIO_RECORDING, AUDIO_SAMPLE_RATE, LANGUAGE_CODE } from '@shared/constants/audio-config'
+import { AUDIO_RECORDING, AUDIO_SAMPLE_RATE } from '@shared/constants/audio-config'
 import { Schema, SchemaCheck } from '@shared/schema'
 import { VOICE_MODEL_BASE, VOICE_MODEL_TINY } from '@shared/types/voice'
+import { WHISPER_LANGUAGE_CODES } from '@shared/voice-languages'
 
 export const voiceTranscriptionRequestSchema = Schema.Struct({
   pcm16: Schema.Uint8Array.pipe(
@@ -19,12 +20,7 @@ export const voiceTranscriptionRequestSchema = Schema.Struct({
     Schema.check(SchemaCheck.greaterThanOrEqualTo(AUDIO_SAMPLE_RATE.MIN_HZ)),
     Schema.check(SchemaCheck.lessThanOrEqualTo(AUDIO_SAMPLE_RATE.MAX_HZ)),
   ),
-  language: Schema.optionalKey(
-    Schema.String.pipe(
-      Schema.check(SchemaCheck.trimmed()),
-      Schema.check(SchemaCheck.minLength(LANGUAGE_CODE.MIN_LENGTH)),
-      Schema.check(SchemaCheck.maxLength(LANGUAGE_CODE.MAX_LENGTH)),
-    ),
-  ),
+  /** The Whisper language to transcribe as; left out, the system's (`voice:get-system-language`). */
+  language: Schema.optionalKey(Schema.Literals(WHISPER_LANGUAGE_CODES)),
   model: Schema.optionalKey(Schema.Literals([VOICE_MODEL_TINY, VOICE_MODEL_BASE])),
 })

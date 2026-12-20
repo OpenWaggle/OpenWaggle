@@ -1,6 +1,6 @@
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import type { ProjectTaskDiscovery, ProjectTaskReference } from '@shared/types/action-definitions'
-import { parse } from 'smol-toml'
+import { parseToml } from '../toml/toml'
 import {
   isInvocableTaskName,
   type ProjectTaskReader,
@@ -77,7 +77,7 @@ async function list(workspace: string, requested?: ProjectTaskReference) {
       const discovery: ProjectTaskDiscovery = { tasks: [], diagnostics: [] }
       return discovery
     }
-    const data: unknown = parse(raw)
+    const data = await parseToml(raw)
     const aliases = decodeUnknownOrThrow(cargoSchema, data).alias ?? {}
     const diagnostics = []
     const tasks = []

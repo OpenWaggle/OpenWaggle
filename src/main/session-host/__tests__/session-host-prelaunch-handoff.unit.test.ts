@@ -3,6 +3,7 @@ import {
   hasSessionHostPrelaunch,
   recordSessionHostPrelaunch,
   type SessionHostPrelaunch,
+  sessionHostPrelaunchClaim,
   takeSessionHostPrelaunch,
 } from '../session-host-prelaunch-handoff'
 
@@ -11,6 +12,7 @@ function prelaunch(userDataRoot: string, ended = false) {
     userDataRoot,
     ended: new Promise(() => undefined),
     hasEnded: () => ended,
+    launchClaim: 'boot-claim',
   } satisfies SessionHostPrelaunch
 }
 
@@ -35,6 +37,16 @@ describe('Session Host prelaunch hand-off', () => {
     expect(Reflect.get(scope, Symbol.for('openwaggle.session-host-prelaunch'))).toMatchObject({
       userDataRoot: '/profiles/a',
     })
+  })
+
+  it("tells the boot shim's launch claim without taking its Host, ended or not", () => {
+    const scope = {}
+    recordSessionHostPrelaunch(prelaunch('/profiles/a', true), scope)
+
+    expect(sessionHostPrelaunchClaim('/profiles/b', scope)).toBeNull()
+    expect(sessionHostPrelaunchClaim('/profiles/a/', scope)).toBe('boot-claim')
+    expect(hasSessionHostPrelaunch('/profiles/a', scope)).toBe(true)
+    expect(sessionHostPrelaunchClaim('/profiles/a', {})).toBeNull()
   })
 
   it('gives no Host launched for another profile, or one that already ended', () => {

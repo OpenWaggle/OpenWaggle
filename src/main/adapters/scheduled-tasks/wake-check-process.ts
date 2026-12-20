@@ -10,7 +10,7 @@ import type { PlatformError } from 'effect/PlatformError'
 import * as ChildProcess from 'effect/process/ChildProcess'
 import type { ExitStatus } from 'effect/process/ChildProcessSpawner'
 import * as Stream from 'effect/Stream'
-import { appLifecycle } from '../../desktop-shell/app-lifecycle'
+import { appLifecycle } from '../../host-shell/app-lifecycle'
 import type {
   WakeCheckExecution,
   WakeCheckRequest,

@@ -68,15 +68,15 @@ describe('navigateBrowserPreviewAndWait', () => {
         failed.events.emit(
           'did-fail-load',
           {},
-          -102,
-          'Connection refused',
+          -101,
+          'ERR_CONNECTION_RESET',
           'https://example.com/failing',
           true,
         )
         return load.operation
       },
     })
-    await expect(failure).rejects.toThrow('Connection refused')
+    await expect(failure).rejects.toThrow('navigation failed (-101): ERR_CONNECTION_RESET')
     expect(failed.events.listenerCount('did-finish-load')).toBe(0)
   })
 

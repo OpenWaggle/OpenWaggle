@@ -17,7 +17,8 @@ const nonNegativeIntegerSchema = Schema.Number.pipe(
   Schema.check(SchemaCheck.int()),
   Schema.check(SchemaCheck.greaterThanOrEqualTo(0)),
 )
-const filePositionSchema = Schema.Number.pipe(
+/** A 1-based line or column in a file. */
+export const filePositionSchema = Schema.Number.pipe(
   Schema.check(SchemaCheck.int()),
   Schema.check(SchemaCheck.greaterThan(0)),
 )

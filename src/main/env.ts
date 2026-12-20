@@ -48,6 +48,8 @@ const envSchema = Schema.Struct({
   OPENWAGGLE_AUTOMATION_PI_EXTENSIONS: optionalString, // Hidden QA Pi fixtures
   OPENWAGGLE_AUTOMATION_LEASE_TOKEN: optionalString,
   OPENWAGGLE_AUTOMATION_PROJECT_PATH: optionalString,
+  /** Hidden QA downloads the voice model in the background too, as a first launch does (#464). */
+  OPENWAGGLE_AUTOMATION_VOICE_MODEL: optionalFlag,
   OPENWAGGLE_USER_DATA_DIR: optionalString,
   OPENWAGGLE_DISABLE_SINGLE_INSTANCE: optionalString,
   OPENWAGGLE_LOG_LEVEL: Schema.optionalKey(LOG_LEVEL),
@@ -130,6 +132,15 @@ export function takeShellEnvironmentRefreshedSince() {
   const since = Number(process.env[SHELL_ENVIRONMENT_REFRESHED_SINCE_VARIABLE])
   Reflect.deleteProperty(process.env, SHELL_ENVIRONMENT_REFRESHED_SINCE_VARIABLE)
   return Number.isSafeInteger(since) && since > 0 ? since : undefined
+}
+
+/**
+ * A Host Electron's binary runs as Node (ADR 0090) takes `ELECTRON_RUN_AS_NODE` out of its own
+ * environment once running, so the agent's tools and terminals it starts do not run an Electron
+ * app as Node; its child scripts set it again (`makeNodeChildScriptRuntime`).
+ */
+export function dropElectronRunAsNode() {
+  Reflect.deleteProperty(process.env, 'ELECTRON_RUN_AS_NODE')
 }
 
 /** Fills a missing Linux session bus address in this process before Electron is ready. */

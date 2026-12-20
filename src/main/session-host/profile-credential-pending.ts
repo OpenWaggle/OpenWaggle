@@ -44,10 +44,11 @@ function credentialNamespace(input: CredentialScope) {
 }
 
 async function decodePendingCredential(
-  destination: ProfileCredentialDestination,
+  scope: Pick<CredentialScope, 'destination' | 'profileName'>,
   content: Buffer,
   location: string,
 ) {
+  const { destination } = scope
   try {
     if (
       destination.kind === 'credential-store' &&
@@ -55,7 +56,7 @@ async function decodePendingCredential(
     ) {
       throw new Error('A plaintext credential cannot be recovered into the platform store.')
     }
-    const credential = await decodeCredentialContent(destination, content)
+    const credential = await decodeCredentialContent(destination, scope.profileName, content)
     validateProfileCredential(credential)
     return credential
   } catch (cause) {
@@ -82,7 +83,7 @@ async function legacyCandidates(input: CredentialScope, profileIdentity: string)
     ) {
       continue
     }
-    await decodePendingCredential(input.destination, file.content, location)
+    await decodePendingCredential(input, file.content, location)
     compatible.push(name)
   }
   return compatible
@@ -106,8 +107,7 @@ export async function markInstalledPendingCredentials(
     const pending = await readOwnedFile(input.stagingDirectory, name)
     if (!pending.content || !pending.fileIdentity) continue
     if (
-      (await decodePendingCredential(input.destination, pending.content, sourceLocation)) !==
-      input.credential
+      (await decodePendingCredential(input, pending.content, sourceLocation)) !== input.credential
     ) {
       continue
     }
@@ -148,11 +148,7 @@ async function foreignPendingName(
     const sourceLocation = platformPath().join(input.stagingDirectory, name)
     const pending = await readOwnedFile(input.stagingDirectory, name)
     if (!pending.content || !pending.fileIdentity) continue
-    const credential = await decodePendingCredential(
-      input.destination,
-      pending.content,
-      sourceLocation,
-    )
+    const credential = await decodePendingCredential(input, pending.content, sourceLocation)
     if (await isConsumedPending(input, prefix, name, pending.fileIdentity)) continue
     if (installedCredential === credential) {
       await markConsumedPending(input, prefix, name, pending.fileIdentity)
@@ -182,11 +178,7 @@ async function copyForeignPending(
     if (!source.content || source.fileIdentity !== foreign.fileIdentity) {
       throw new Error('The protected credential changed during recovery.')
     }
-    const credential = await decodePendingCredential(
-      input.destination,
-      source.content,
-      sourceLocation,
-    )
+    const credential = await decodePendingCredential(input, source.content, sourceLocation)
     const sourceWasInstalled = async () => {
       if (await isConsumedPending(input, prefix, foreign.name, foreign.fileIdentity)) return true
       if ((await installedStoreCredential(input)) !== credential) return false
@@ -231,7 +223,7 @@ async function copyForeignPending(
 async function createFreshPending(input: CredentialStagingInput, temporaryName: string) {
   await input.beforeCreate?.()
   const contentHandle = await openUnlinkedCredentialSource(
-    await credentialContent(input.destination, input.credential),
+    await credentialContent(input.destination, input.profileName, input.credential),
   )
   try {
     await writeOwnedFile({
@@ -273,7 +265,7 @@ export async function preparePendingCredential(input: CredentialStagingInput) {
     throw new Error('Credential staging produced no recoverable content or file identity.')
   }
   const selectedCredential = await decodePendingCredential(
-    input.destination,
+    input,
     pendingFile.content,
     platformPath().join(input.stagingDirectory, temporaryName),
   )

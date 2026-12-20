@@ -44,6 +44,9 @@ function isOwnEvent(event: React.SyntheticEvent<HTMLElement>) {
   )
 }
 
+/** What a greyed path row is, for assistive technology: its greying says it visually (#639). */
+const HIVE_PATH_CONTEXT_LABEL = 'shown as the path to running Workers'
+
 function workersLabel(count: number) {
   return `${String(count)} ${count === 1 ? 'Worker' : 'Workers'}`
 }
@@ -121,13 +124,13 @@ export function HiveTreeItemRow({
       aria-posinset={item.posInSet}
       aria-expanded={item.expanded === null ? undefined : item.expanded}
       aria-current={isCurrent ? 'true' : undefined}
-      aria-label={hiveRowAccessibleName(
-        view,
-        item.parentTitle,
-        meta.map((part) => part.text),
-      )}
+      aria-label={hiveRowAccessibleName(view, item.parentTitle, [
+        ...meta.map((part) => part.text),
+        ...(item.context ? [HIVE_PATH_CONTEXT_LABEL] : []),
+      ])}
       tabIndex={tabbable ? 0 : -1}
       data-dimmed={item.dimmed ? 'true' : undefined}
+      data-path-context={item.context ? 'true' : undefined}
       // A row opens its Session on click, like the sidebar's row buttons; as a plain `div` it
       // otherwise showed the text cursor over its words and selected them on a double-click.
       className={cn(

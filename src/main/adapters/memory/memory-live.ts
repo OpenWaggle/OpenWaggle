@@ -12,7 +12,7 @@ import {
   withSecretScrubbing,
 } from '../../application/memory/secret-scrubbing-memory-provider'
 import { selectedMemoryProvider } from '../../application/memory/selected-memory-provider'
-import { appPaths } from '../../desktop-shell/app-paths'
+import { appPaths } from '../../host-shell/app-paths'
 import { EnvironmentIdentity } from '../../ports/environment-identity'
 import { MemoryActivityLog } from '../../ports/memory-activity-log'
 import { MemoryProvider, MemoryProviderError } from '../../ports/memory-provider'

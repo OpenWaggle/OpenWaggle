@@ -48,6 +48,7 @@ import { appendSessionTitleSettingsWrites } from './session-title-settings'
 import { appendChangedSetting, type SettingsPatchWrite } from './settings-patch-writes'
 import { appendSourceControlSettingsWrites } from './source-control-settings'
 import { appendUsageStatisticsSettingsWrites } from './usage-statistics-settings'
+import { appendVoiceLanguageSettingsWrites } from './voice-language-settings'
 import { appendWebSearchSettingsWrites } from './web-search-settings'
 import { appendWorktreeRemovalSettingsWrites } from './worktree-removal-settings'
 
@@ -293,6 +294,7 @@ export function collectSettingsPatchWrites(partial: Partial<Settings>, next: Set
   appendProviderRestrictionSettingsWrites(writes, partial, next)
   appendPiSessionContinuationSettingsWrites(writes, partial, next)
   appendSourceControlSettingsWrites(writes, partial, next)
+  appendVoiceLanguageSettingsWrites(writes, partial, next)
 
   return writes
 }

@@ -9,6 +9,8 @@ import { createCipheriv, createDecipheriv } from 'node:crypto'
 
 const AES_256_GCM = 'aes-256-gcm'
 const AES_128_CBC = 'aes-128-cbc'
+/** GCM's whole tag: a shorter one, which GCM would otherwise verify, is refused. */
+const GCM_TAG_BYTES = 16
 
 /** Encrypts `plaintext` under a 32-byte `key` and a 12-byte `iv`, binding `additionalData`. */
 export function aes256GcmSeal(input: {
@@ -17,7 +19,9 @@ export function aes256GcmSeal(input: {
   readonly plaintext: Uint8Array
   readonly additionalData: Uint8Array
 }) {
-  const cipher = createCipheriv(AES_256_GCM, input.key, input.iv)
+  const cipher = createCipheriv(AES_256_GCM, input.key, input.iv, {
+    authTagLength: GCM_TAG_BYTES,
+  })
   cipher.setAAD(input.additionalData)
   const ciphertext: Uint8Array = Buffer.concat([cipher.update(input.plaintext), cipher.final()])
   const tag: Uint8Array = cipher.getAuthTag()
@@ -26,7 +30,8 @@ export function aes256GcmSeal(input: {
 
 /**
  * Decrypts AES-256-GCM with a 16-byte `tag`, binding `additionalData` when given (as
- * {@link aes256GcmSeal} sealed it); throws when the tag, key, iv or data differ.
+ * {@link aes256GcmSeal} sealed it); throws when the tag, key, iv or data differ, or the tag is
+ * shorter than 16 bytes.
  */
 export function aes256GcmOpen(input: {
   readonly key: Uint8Array
@@ -35,7 +40,9 @@ export function aes256GcmOpen(input: {
   readonly tag: Uint8Array
   readonly additionalData?: Uint8Array
 }) {
-  const decipher = createDecipheriv(AES_256_GCM, input.key, input.iv)
+  const decipher = createDecipheriv(AES_256_GCM, input.key, input.iv, {
+    authTagLength: GCM_TAG_BYTES,
+  })
   if (input.additionalData) decipher.setAAD(input.additionalData)
   decipher.setAuthTag(input.tag)
   const plaintext: Uint8Array = Buffer.concat([decipher.update(input.ciphertext), decipher.final()])

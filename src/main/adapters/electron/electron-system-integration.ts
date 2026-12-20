@@ -54,6 +54,12 @@ export const electronSystemIntegration: SystemIntegrationShape = {
       app.off('open-url', handler)
     }
   },
+  preferredSystemLanguages: () => {
+    const preferred = app.getPreferredSystemLanguages()
+    if (preferred.length > 0) return preferred
+    const locale = app.getSystemLocale()
+    return locale === '' ? [] : [locale]
+  },
   onProcessGone: (listener) => {
     const childGone = (
       _event: unknown,

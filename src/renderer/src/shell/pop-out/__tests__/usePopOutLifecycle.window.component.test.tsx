@@ -66,7 +66,7 @@ describe('its Git status', () => {
 
 describe('controls for what it cannot show', () => {
   // Without the pop-out's own controller, Running Workers reached none and did nothing.
-  it('gives a Queen back to the main window with her Hive panel open', async () => {
+  it('gives a Queen back to the main window with her Hive panel on her Running Workers', async () => {
     const queen = catalogSummary({
       lineage: {
         role: 'queen',
@@ -79,13 +79,13 @@ describe('controls for what it cannot show', () => {
     bridge.api = ipc.api
     await renderPopOutRoot(`/sessions/${POPPED_OUT}?branch=b`)
 
-    fireEvent.click(await screen.findByRole('button', { name: /open Hive panel/u }))
+    fireEvent.click(await screen.findByRole('button', { name: /show them in the Hive panel/u }))
 
     await waitFor(() =>
       expect(ipc.members.returnSessionPopOut).toHaveBeenCalledExactlyOnceWith({
         sessionId: POPPED_OUT,
         search: '?branch=b',
-        reveal: { kind: 'surface', surface: 'hive' },
+        reveal: { kind: 'running-workers' },
       }),
     )
   })

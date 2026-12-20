@@ -1,5 +1,5 @@
 /**
- * The Vault provider (ADR 0090, #622 decision 24): Notes over the user's own Obsidian vault. This
+ * The Vault provider (ADR 0093, #622 decision 24): Notes over the user's own Obsidian vault. This
  * is the part the main bundle keeps: it reads the vault settings at each operation and runs the
  * operation in the Vault provider's code (vault-operations.ts), which a built app loads from a file
  * of its own on the first operation (memory-vault-module-file.ts), so no process that never uses a

@@ -10,6 +10,7 @@ import {
 } from '../../ports/session-projection-repository'
 import { SessionTranscriptFiles } from '../../ports/session-transcript-files'
 import { createSession } from '../../store/session-details'
+import type { SessionDeletionPhase } from '../../store/session-details/session-deletion-journal'
 import { runStoreEffect } from '../../store/store-runtime'
 import { resolveLifecycleWorkspace } from '../sqlite-session-lifecycle-support'
 import { SqliteSessionProjectionRepositoryLive } from '../sqlite-session-projection-repository'
@@ -112,3 +113,30 @@ export async function deletionRows(sessionId: string, workspaceId: string) {
 }
 
 export const ALL_GONE = { session: 0, binding: 0, workspace: 0, journal: 0 }
+
+/** A journal a Host stopped in at `phase`, after its durable delete removed the Session's row. */
+export async function journalLeftAt(input: {
+  readonly sessionId: SessionId
+  readonly phase: SessionDeletionPhase
+  readonly projectPath: string
+  readonly worktreePath: string | null
+}) {
+  await runStoreEffect(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const now = Date.now()
+      yield* sql`
+        INSERT INTO session_deletion_operations (
+          session_id, phase, project_path, worktree_project_path, worktree_path,
+          created_at, updated_at
+        ) VALUES (
+          ${input.sessionId}, ${input.phase}, ${input.projectPath},
+          ${input.worktreePath === null ? null : input.projectPath}, ${input.worktreePath},
+          ${now}, ${now}
+        )
+      `
+      yield* sql`DELETE FROM session_workspace_bindings WHERE session_id = ${input.sessionId}`
+      yield* sql`DELETE FROM sessions WHERE id = ${input.sessionId}`
+    }),
+  )
+}

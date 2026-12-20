@@ -47,6 +47,11 @@ export interface RightPanelController {
   readonly toggleSurface: (id: RightPanelSurfaceId) => void
   /** Shows the surface and never closes the Right panel. */
   readonly showSurface: (id: RightPanelSurfaceId) => void
+  /**
+   * Shows the Hive panel with only the open Session's Running Workers (#639): the header's
+   * `n Workers running`. Every other way to the Hive panel shows the whole Hive.
+   */
+  readonly showRunningWorkers: () => void
   /** Shows the Right panel on its remembered surface, or closes it when open. */
   readonly togglePanel: () => void
   readonly closePanel: () => void
@@ -79,6 +84,10 @@ export function toggleRightPanelSurface(id: RightPanelSurfaceId) {
 
 export function showRightPanelSurface(id: RightPanelSurfaceId) {
   controller?.showSurface(id)
+}
+
+export function showRunningWorkers() {
+  controller?.showRunningWorkers()
 }
 
 export function toggleRightPanel() {

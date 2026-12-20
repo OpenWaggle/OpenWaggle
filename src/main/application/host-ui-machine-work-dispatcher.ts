@@ -23,6 +23,10 @@ import {
   isHostUiConfigChannel,
 } from './host-ui-config-dispatcher'
 import {
+  dispatchDesktopRelayMachineOperation,
+  isDesktopRelayMachineChannel,
+} from './host-ui-desktop-relay-dispatcher'
+import {
   dispatchGitMachineOperation,
   dispatchHostUiGitOperation,
   isGitMachineChannel,
@@ -93,6 +97,9 @@ function dispatchMachineChannel(
     return dispatchAttachmentsMachineOperation(channel, args, context)
   }
   if (isConfigMachineChannel(channel)) return dispatchConfigMachineOperation(channel, args, context)
+  if (isDesktopRelayMachineChannel(channel)) {
+    return dispatchDesktopRelayMachineOperation(channel, args, context)
+  }
   return unroutedAreaChannel(channel)
 }
 

@@ -155,6 +155,8 @@ const config = {
     { from: channelIcon, to: 'icon.png' },
     { from: 'build/openwaggle-docs', to: 'openwaggle-docs' },
     { from: 'scripts/install.sh', to: 'openwaggle-install.sh' },
+    // The AppImage Session Host launcher the app reads at launch (ADR 0090).
+    { from: 'scripts/appimage-session-host.sh', to: 'appimage-session-host.sh' },
     // MIT notices for code adapted from other projects (generated Session titles, ADR 0043).
     { from: 'THIRD_PARTY_NOTICES.md', to: 'THIRD_PARTY_NOTICES.md' },
   ],

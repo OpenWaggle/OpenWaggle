@@ -14,12 +14,14 @@ import {
   SessionChangeRequestsSection,
 } from './SessionSummarySections'
 import type { SessionSummaryHubInput } from './session-summary-hub-types'
+import { UsageSummarySection } from './UsageSummarySection'
 import type { SessionSummaryHubController } from './use-session-summary-hub-controller'
 
 const SESSION_SUMMARY_SECTION_IDENTITIES = [
   { id: 'workspace', label: 'Workspace' },
   { id: 'actions', label: 'Actions' },
   { id: 'scheduled', label: 'Scheduled' },
+  { id: 'usage', label: 'Usage' },
   { id: 'preparation', label: 'Workspace setup' },
   { id: 'change-requests', label: 'Change requests' },
   { id: 'extensions-context', label: 'Extension context' },
@@ -89,6 +91,7 @@ export function createSessionSummaryPanelSections(context: SessionSummarySection
     scheduled: (
       <ScheduledSummarySection sessionId={String(session.id)} chat={isChatSession(session)} />
     ),
+    usage: <UsageSummarySection model={session.executionModel} />,
     workspace: (
       <WorkspaceSummarySection
         input={{

@@ -14,7 +14,7 @@ export interface AgentLoopSessionState {
   readonly interactionEvents: readonly AgentInteractionEvent[]
 }
 
-interface AgentLoopEventState {
+export interface AgentLoopEventState {
   readonly sessionsById: ReadonlyMap<SessionId, AgentLoopSessionState>
   applyEvent: (sessionId: SessionId, event: AgentTransportEvent) => void
   dismissNotification: (sessionId: SessionId, interactionId: string) => void

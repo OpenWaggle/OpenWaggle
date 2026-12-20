@@ -17,10 +17,10 @@ export function createBrowserPreviewAutomationPageFixture(
   let devToolsOpen = options.devToolsOpen ?? false
   let destroyed = false
   const sendCommand = vi.fn(async (method: string, params?: CdpCommandParams) => {
-    return (
+    const response: unknown =
       answerBrowserPreviewPageFunctionCommand(method, params, () => FIXTURE_PAGE_FUNCTION_RESULT) ??
       {}
-    )
+    return response
   })
   const browserDebugger = fromPartial<Debugger>({
     on: debuggerEvents.on.bind(debuggerEvents),

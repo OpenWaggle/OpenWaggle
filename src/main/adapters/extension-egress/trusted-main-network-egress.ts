@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { EventEmitter } from 'node:events'
-import { networkFetch } from '../../desktop-shell/network-fetch'
+import { networkFetch } from '../../host-shell/network-fetch'
 import {
   isAuthorizedHostname,
   isAuthorizedSocketTarget,

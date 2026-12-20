@@ -59,6 +59,7 @@ export const SETTINGS_KEY_ENABLE_AGENT_BROWSER_ACCESS = 'enableAgentBrowserAcces
 export const SETTINGS_KEY_WEB_SEARCH = 'webSearch'
 export const SETTINGS_KEY_CODEMODE_ENABLED = 'codemodeEnabled'
 export const SETTINGS_KEY_CACHE_WARMING = 'cacheWarming'
+export const SETTINGS_KEY_VOICE_LANGUAGE = 'voiceLanguage'
 
 /** Known persisted fields. Unknown retired keys are ignored until an explicit migration removes them. */
 export const SETTINGS_KEY_CHANGE_REQUEST_OPEN_DESTINATION = 'changeRequestOpenDestination'
@@ -132,6 +133,7 @@ export const CURRENT_SETTINGS_KEYS = [
   SETTINGS_KEY_WEB_SEARCH,
   SETTINGS_KEY_CODEMODE_ENABLED,
   SETTINGS_KEY_CACHE_WARMING,
+  SETTINGS_KEY_VOICE_LANGUAGE,
   SETTINGS_KEY_CHANGE_REQUEST_OPEN_DESTINATION,
   SETTINGS_KEY_CHANGE_REQUEST_OPEN_DESTINATION_BY_PROJECT,
   SETTINGS_KEY_SOURCE_CONTROL_HOST_PROVIDERS,

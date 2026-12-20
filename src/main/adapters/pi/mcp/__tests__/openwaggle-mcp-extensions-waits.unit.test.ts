@@ -15,12 +15,25 @@ interface ConfiguredServer {
 const mocks = vi.hoisted(() => {
   const servers: ConfiguredServer[] = []
   const loads: unknown[] = []
+  /** An answer the test holds back until it releases it. */
+  function heldAnswer() {
+    let release = () => {}
+    const answered = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    return { answered, release }
+  }
+  // The old sign-ins' keychain read and the login shell, which answer when the test says.
+  const held = { signIns: heldAnswer(), shell: heldAnswer() }
   return {
     servers,
     loads,
-    // A keychain or a login shell that never answers.
-    signIns: vi.fn(() => new Promise<void>(() => {})),
-    shell: vi.fn(() => new Promise<void>(() => {})),
+    held,
+    heldAnswer,
+    signIns: vi.fn(() => held.signIns.answered),
+    shell: vi.fn(() => held.shell.answered),
+    // What the start reads once it has waited: whether it has, so far.
+    refusal: vi.fn(async () => () => undefined),
   }
 })
 
@@ -56,7 +69,7 @@ vi.mock('../../../mcp/config/mcp-runtime-config', () => ({
 }))
 // The `/mcp` refusal reads where the MCP files lead when the extension loads; nothing waits here.
 vi.mock('../openwaggle-mcp-configuration', () => ({
-  openWaggleMcpUpdateRefusal: async () => () => undefined,
+  openWaggleMcpUpdateRefusal: mocks.refusal,
 }))
 vi.mock('../openwaggle-mcp-credentials', () => ({
   getOpenWaggleMcpCredentials: () => ({}),
@@ -71,24 +84,39 @@ const input = fromPartial<Parameters<typeof createOpenWaggleMcpExtensions>[0]>({
   projectPath: '/p',
 })
 const SETTLED = 'settled'
+const WAITING = 'waiting'
+/**
+ * How long a start that waits for nothing may take: its configuration and tool catalogs are real
+ * file reads, which took over 20 ms under a loaded pre-push run. A start that waits hangs on the
+ * held answers, so it never settles within any time.
+ */
+const SETTLE_WITHIN_MS = 5_000
 
-function settledSoon(promise: Promise<unknown>) {
+/** Lets every pending callback and timer of this turn run. */
+const nextMacrotask = () => new Promise((resolve) => setImmediate(resolve))
+
+function settledWithin(promise: Promise<unknown>, milliseconds: number) {
   return Promise.race([
     promise.then(() => SETTLED),
-    new Promise((resolve) => setTimeout(() => resolve('waiting'), 20)),
+    new Promise((resolve) => setTimeout(() => resolve(WAITING), milliseconds)),
   ])
 }
 
 beforeEach(() => {
+  mocks.held.signIns = mocks.heldAnswer()
+  mocks.held.shell = mocks.heldAnswer()
   mocks.signIns.mockClear()
   mocks.shell.mockClear()
+  mocks.refusal.mockClear()
 })
 
 describe("a Run's MCP start", () => {
   it('waits for nothing when no server is turned on', async () => {
     mocks.servers = [{ name: 'off', config: { command: 'x', enabled: false } }]
 
-    await expect(settledSoon(createOpenWaggleMcpExtensions(input))).resolves.toBe(SETTLED)
+    await expect(
+      settledWithin(createOpenWaggleMcpExtensions(input), SETTLE_WITHIN_MS),
+    ).resolves.toBe(SETTLED)
     expect(mocks.signIns).not.toHaveBeenCalled()
     expect(mocks.shell).not.toHaveBeenCalled()
   })
@@ -96,10 +124,16 @@ describe("a Run's MCP start", () => {
   it("waits for the login shell's environment, not old sign-ins, when a command server is on", async () => {
     mocks.servers = [{ name: 'docs', config: { command: 'docs-mcp' } }]
 
-    await expect(settledSoon(createOpenWaggleMcpExtensions(input))).resolves.toBe('waiting')
+    const start = createOpenWaggleMcpExtensions(input)
+    await vi.waitFor(() => expect(mocks.shell).toHaveBeenCalled())
+    await nextMacrotask()
+
+    // Nothing after the wait has run while the shell holds its answer.
+    expect(mocks.refusal).not.toHaveBeenCalled()
+    mocks.held.shell.release()
+    await expect(settledWithin(start, SETTLE_WITHIN_MS)).resolves.toBe(SETTLED)
     // Only a URL server signs in, so only one waits for the old sign-ins' keychain read.
     expect(mocks.signIns).not.toHaveBeenCalled()
-    expect(mocks.shell).toHaveBeenCalled()
   })
 
   it('waits for old sign-ins when a URL server is on', async () => {
@@ -108,9 +142,16 @@ describe("a Run's MCP start", () => {
       { name: 'remote', config: { url: 'https://mcp.example.com' } },
     ]
 
-    await expect(settledSoon(createOpenWaggleMcpExtensions(input))).resolves.toBe('waiting')
-    expect(mocks.signIns).toHaveBeenCalledWith('/p')
+    const start = createOpenWaggleMcpExtensions(input)
+    await vi.waitFor(() => expect(mocks.signIns).toHaveBeenCalledWith('/p'))
     expect(mocks.shell).toHaveBeenCalled()
+    mocks.held.shell.release()
+    await nextMacrotask()
+
+    // The shell answered; the old sign-ins still hold theirs, so nothing after the wait has run.
+    expect(mocks.refusal).not.toHaveBeenCalled()
+    mocks.held.signIns.release()
+    await expect(settledWithin(start, SETTLE_WITHIN_MS)).resolves.toBe(SETTLED)
   })
 
   it('loads the configuration without reading the keychain: secrets are read on connect', async () => {

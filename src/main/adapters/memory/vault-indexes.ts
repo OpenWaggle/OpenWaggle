@@ -4,7 +4,7 @@
  * operations on one vault run one at a time, so a walk never races a write. Beside each index is
  * the vault's write lock, which every Session Host takes before it changes the vault, and the
  * backup of a user's page while a pin rewrites it: in the data folder, so OpenWaggle writes nothing
- * in the vault outside the agent's folder (ADR 0090). After
+ * in the vault outside the agent's folder (ADR 0093). After
  * each operation the meaning index catches up in the background (`vault-meaning.ts`).
  */
 import { withFileSystem } from '../../platform/platform-file-errors'

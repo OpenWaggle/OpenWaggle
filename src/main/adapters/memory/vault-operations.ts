@@ -1,5 +1,5 @@
 /**
- * The Vault provider's operations (ADR 0090, #622 decision 24), as Promise code over the user's own
+ * The Vault provider's operations (ADR 0093, #622 decision 24), as Promise code over the user's own
  * Obsidian vault, read from its Markdown files directly. Every page of the vault is a note of
  * Personal notes except in left-out folders, hidden folders and project folders, and pages marked
  * `openwaggle: never`. Pages marked `openwaggle: always` load at the start of a Session. The agent

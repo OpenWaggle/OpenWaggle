@@ -301,11 +301,16 @@ describe('Archived items Host UI operations', () => {
     })
   })
 
-  it('reports the Chat folder of a deleted session that stayed where it was', async () => {
+  // A Chat folder the Trash refused, and a worktree whose project folder is gone (#634).
+  it('reports the Chat folder and the worktree of a deleted session that stayed', async () => {
     dispatchLocalSessionCommandMock.mockImplementation(() =>
       Effect.succeed({
         contract: 'local-ui-v1',
-        response: { requestId: 'r', keptChatFolderPath: '/home/me/.openwaggle/chats/rent' },
+        response: {
+          requestId: 'r',
+          keptChatFolderPath: '/home/me/.openwaggle/chats/rent',
+          keptWorktreePath: '/home/me/.openwaggle/worktrees/rent',
+        },
       }),
     )
     const result = await run(deleteArchivedSessions([[sessionRef.sessionId]]))
@@ -314,6 +319,9 @@ describe('Archived items Host UI operations', () => {
       deleted: [sessionRef.sessionId],
       keptChatFolders: [
         { sessionId: sessionRef.sessionId, path: '/home/me/.openwaggle/chats/rent' },
+      ],
+      keptWorktrees: [
+        { sessionId: sessionRef.sessionId, path: '/home/me/.openwaggle/worktrees/rent' },
       ],
     })
   })

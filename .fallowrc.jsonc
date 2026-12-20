@@ -25,6 +25,12 @@
     "src/main/adapters/process-entries/profile-credential-installer-entry.ts",
     "src/main/adapters/process-entries/profile-credential-owned-file-entry.ts",
     "src/main/adapters/process-entries/pinned-directory-creator-entry.ts",
+    // The Session Host's Node entry: the main build emits it beside the bundle as host-main.js
+    // (scripts/vite/main-host-entry.ts), and the desktop app and the CLI start it by path.
+    "src/main/host-main.ts",
+    // Its boot entry, emitted as host-boot.js (the same plugin): every Host launch starts it by
+    // path, and it loads host-main.js by path after turning on the compile cache.
+    "src/main/boot/host-boot.ts",
     // The main bundle's lazy module entries: the main build emits each beside the bundle by path
     // (scripts/vite/main-lazy-modules.ts), and the main bundle requires it by file name.
     "src/main/adapters/pi/web-access/web-access-module-entry.ts",
@@ -58,6 +64,13 @@
     "src/main/adapters/http-server/http-server-module-entry.ts",
     // The entry the build makes memory-vault-module.js from (scripts/vite/memory-vault-lazy-module.ts).
     "src/main/adapters/memory/memory-vault-module-entry.ts",
+    // The entries the build makes plist-module.js, jszip-module.js, markdown-parser-module.js,
+    // yauzl-module.js and toml-module.js from (scripts/vite/file-format-lazy-modules.ts).
+    "src/main/adapters/plist/plist-module-entry.ts",
+    "src/main/adapters/jszip/jszip-module-entry.ts",
+    "src/main/adapters/markdown-parser/markdown-parser-module-entry.ts",
+    "src/main/adapters/yauzl/yauzl-module-entry.ts",
+    "src/main/adapters/toml/toml-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).

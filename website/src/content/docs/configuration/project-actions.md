@@ -41,6 +41,8 @@ Each script in the list shows its package or group and the file it comes from, s
 
 An action made from a script stays linked to it. Each run uses the script as it is in the session's workspace, from the package's folder, so editing the script in the repository changes the next run. If the script disappears, for example on another branch, the action becomes unavailable instead of running an old copy. Editing the action then tells you which script is missing, and lets you keep the link or pick another script. If OpenWaggle saw the command that script ran on this computer, it also offers to use that command instead.
 
+Only the root `package.json` and the ones in declared workspace packages count. A `package.json` in any other folder is skipped on purpose, even when an action names it, so its scripts never appear in the list and an action linked to one can't run. The panel says why, for example `frontend is not a workspace of this project. Add it to "workspaces" in package.json to run its scripts.` In a pnpm project it names `packages` in `pnpm-workspace.yaml` instead. Add the folder to the workspaces to run its scripts, or give the action a command and set its folder to `frontend`.
+
 **Copy it as my own command instead** replaces the link with a command you maintain yourself, run in the same folder. The script list rereads the project by itself. If reading fails, choose **Try again** or type a command.
 
 ## Run and stop an action
@@ -49,7 +51,7 @@ The Project Actions panel lists every saved action under **Run in this sessionâ€
 
 ![The Project Actions panel with a running dev server, a test action not run yet, a failed lint, and a completed build](/screenshots/project-actions-panel.png)
 
-- **Run** starts the action in the selected session's workspace. A row is unavailable, with the reason beside it, when its script no longer exists in this workspace.
+- **Run** starts the action in the selected session's workspace. A row is unavailable, with the reason beside it, when its script no longer exists in this workspace or its folder is not a workspace package.
 - **Stop** ends the run. **Restart** stops it, waits for it to end, then starts a new run with the action's current settings.
 - **Show output** opens the latest run's output, status, and controls in the panel.
 - The terminal icon, **Open in terminal**, shows the same output in the terminal drawer. See [Follow output in the terminal](#follow-output-in-the-terminal).

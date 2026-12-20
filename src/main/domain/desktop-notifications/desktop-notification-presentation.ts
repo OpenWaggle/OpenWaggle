@@ -3,7 +3,10 @@ import type {
   DesktopNotification,
   DesktopNotificationSettings,
 } from '@shared/types/desktop-notification'
-import { isBundledNotificationSound } from '@shared/types/desktop-notification'
+import {
+  desktopNotificationSessionId,
+  isBundledNotificationSound,
+} from '@shared/types/desktop-notification'
 
 /** Where the person is when a notification arrives, as the desktop app sees it. */
 export interface DesktopNotificationAudience {
@@ -44,9 +47,8 @@ export function desktopNotificationPresentation(
   // The Host already showed it while no desktop app was connected.
   if (notification.presentedBy === 'host') return NOTHING
   const sound = settings.sounds[notification.category]
-  const viewing =
-    notification.target.kind === 'session' &&
-    audience.viewingSessionId === notification.target.sessionId
+  const sessionId = desktopNotificationSessionId(notification.target)
+  const viewing = sessionId !== null && audience.viewingSessionId === sessionId
   if (audience.focused && viewing) return NOTHING
   const show = !audience.focused || settings.whileFocused === 'show'
   if (audience.focused && settings.whileFocused === 'nothing') return NOTHING

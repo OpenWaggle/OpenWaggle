@@ -134,7 +134,7 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   the block when missing, drops only a `human:` one from an unconfirmed note, and keeps another
   actor's.
 
-## The Vault provider (ADR 0090, slice 14)
+## The Vault provider (ADR 0093, slice 14)
 
 - `memoryProvider` (`comb` default, `vault`) and `memoryVault` (`folder`, `agentFolder`,
   `excludedFolders`, `projects`) in `store/settings/memory-vault-settings.ts`; folders inside the
@@ -189,7 +189,7 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   across two passages, and `run-memory.ts`
   scrubs read-only pages at the opening (`scrubbedUserPage`, after the limit is applied to the
   page as stored); the page on disk is untouched.
-- Agent pages (`vault-agent-page.ts`, maintainer decision 2026-12-18, ADR 0090 amendment): text
+- Agent pages (`vault-agent-page.ts`, maintainer decision 2026-12-18, ADR 0093 amendment): text
   is the first body line, details after a blank line; flat `memory-*` keys (`id`, `saved`,
   `created` only when another minute, `author: user` only when the person wrote it, `confirmed`,
   `expires`, `source`, `environment`) plus `openwaggle: always`. Times are local
@@ -207,7 +207,7 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   directly: what it needs of them goes through modules the main bundle hands over
   (`MEMORY_VAULT_PEER_FILES`, `vault-rows.ts` for the SQLite row decoders), or the build fails.
   Handing `effect/Effect` and `effect/Option` themselves cost 31 KB of startup bytes (measured).
-- ADR 0090's timings come from a throwaway script (5,000 seeded pages in 25 × 7 folders, run with
+- ADR 0093's timings come from a throwaway script (5,000 seeded pages in 25 × 7 folders, run with
   `bun` over `createVaultOperations`). Take walk and word-search figures from runs without the
   model: while passages embed in the background every operation runs two to three times slower.
   Re-measure when the index or refresh path changes.
@@ -482,3 +482,7 @@ rewrites a hand-edited note. Logs name kinds only.
   `searchForgetsSentence` ("The agent won't find this chat/session in searches anymore.", "these
   sessions" for several, which Remove project's confirmation also says; it has no notes option, as
   a project's notes are stage 7's question). Copy is lowercase, as the dialog's own text.
+
+## Testing note saves
+
+- A test that saves through `save_note` pays 5 fsyncs per save (note, `index.md`, `log.md`, `activity.json`, the Session's seen notes). Pass the always-loaded limit with the longest notes (three 300-character notes fit the 400-token minimum), not dozens of saves: 20 saves timed out at 60 s on a slow CI disk, and the loop then recreated its temp folder after teardown.

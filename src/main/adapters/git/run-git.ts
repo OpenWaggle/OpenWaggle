@@ -1,6 +1,8 @@
 import { DOUBLE_FACTOR } from '@shared/constants/math'
 import { BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
+import type { PlatformError } from 'effect/PlatformError'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
+import { failureCode } from '../../platform/platform-file-errors'
 import { runPlatformEffect } from '../../platform/platform-services'
 import {
   gitMutationChildBound,
@@ -36,6 +38,12 @@ export interface GitExecResult {
   readonly aborted?: boolean
   /** The child never returned a normal numeric Git exit status (for example ENOENT/EAGAIN/signal). */
   readonly executionFailed?: boolean
+  /**
+   * Why Git could not start, or its pipes failed: the system's error code (`ENOENT`, `EACCES`) or,
+   * without one, the platform's reason (`PermissionDenied`). Never the error's message, which
+   * names paths and arguments. Absent when Git ran, whatever its exit.
+   */
+  readonly executionError?: string
 }
 
 export interface RunGitOptions {
@@ -64,6 +72,27 @@ export function childLimits(options: RunGitOptions) {
   return { timeoutMs, signal }
 }
 
+const SYSTEM_ERROR_CODE = /^E[A-Z0-9]+$/
+
+/** The code a log or an error may carry for a Git child that could not run; see `executionError`. */
+function executionErrorOf(error: PlatformError) {
+  const code = failureCode(error)
+  return code !== undefined && SYSTEM_ERROR_CODE.test(code) ? code : error.reason._tag
+}
+
+/**
+ * Why a Git child did not succeed, in words an error or a log line may carry: its time limit, a
+ * cancel, its output limit, the code it could not start with, or its exit code. Never its output.
+ */
+export function gitFailureReason(result: GitExecResult) {
+  if (result.timedOut === true) return 'Git ran past its time limit and was stopped'
+  if (result.aborted === true) return 'Git was stopped because its operation was cancelled'
+  if (result.maxBufferExceeded === true) return 'Git printed more than its output limit'
+  if (result.executionError !== undefined) return `Git could not run (${result.executionError})`
+  if (result.executionFailed === true) return 'Git did not exit normally'
+  return `Git exited with code ${String(result.code)}`
+}
+
 /** What a caller reads of a Git child's end: its output, its code and why it ended early. */
 function gitExecResult(end: GitChildEnd, stop: GitChildStop | null) {
   const exitCode = end.exit?._tag === 'Exited' ? end.exit.code : null
@@ -75,6 +104,7 @@ function gitExecResult(end: GitChildEnd, stop: GitChildStop | null) {
     ...(stop === 'timeout' ? { timedOut: true } : {}),
     ...(stop === 'abort' ? { aborted: true } : {}),
     ...(exitCode === null || end.maxBufferExceeded ? { executionFailed: true } : {}),
+    ...(end.error === null ? {} : { executionError: executionErrorOf(end.error) }),
   }
   return result
 }

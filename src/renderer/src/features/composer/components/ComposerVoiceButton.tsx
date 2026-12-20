@@ -40,5 +40,6 @@ function getVoiceButtonTone(isTranscribing: boolean, isListening: boolean) {
 
 function getVoiceButtonTitle(mode: VoiceRecorderMode) {
   if (mode === 'transcribing') return 'Transcribing audio'
+  if (mode === 'preparing') return 'Cancel voice input'
   return mode === 'recording' ? 'Stop voice input' : 'Start voice input'
 }

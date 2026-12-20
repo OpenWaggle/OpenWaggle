@@ -20,6 +20,7 @@ import type { GuiStartupStatus } from './gui-startup'
 import type { IpcAttachmentInvokeChannelMap } from './ipc-invoke-attachments'
 import type { IpcGitInvokeChannelMap } from './ipc-invoke-git'
 import type { IpcTerminalInvokeChannelMap } from './ipc-invoke-terminal'
+import type { IpcVoiceInvokeChannelMap } from './ipc-invoke-voice'
 import type { IpcWorkspaceFileInvokeChannelMap } from './ipc-invoke-workspace-files'
 import type { ProviderCredentialState, SupportedModelId } from './llm'
 import type { DesktopNativeRecoveryOutcome } from './openwaggle-desktop-api'
@@ -32,7 +33,6 @@ import type {
 import type { TurnCheckpointSummary, TurnDiff, TurnDiffFileSummary } from './turn-diff'
 import type { UpdateChannel } from './update-channel'
 import type { UpdateStatus } from './updater'
-import type { VoiceTranscriptionRequest, VoiceTranscriptionResult } from './voice'
 import type { WaggleConfig, WagglePreset } from './waggle'
 
 // ─── IPC Channel Map ─────────────────────────────────────────
@@ -44,7 +44,8 @@ export interface IpcIntegrationInvokeChannelMap
     IpcAttachmentInvokeChannelMap,
     IpcWorkspaceFileInvokeChannelMap,
     IpcGitInvokeChannelMap,
-    IpcTerminalInvokeChannelMap {
+    IpcTerminalInvokeChannelMap,
+    IpcVoiceInvokeChannelMap {
   'agent:get-phase': {
     args: [sessionId: SessionId]
     return: AgentPhaseState | null
@@ -61,10 +62,6 @@ export interface IpcIntegrationInvokeChannelMap
   'agent:list-active-runs': {
     args: []
     return: ActiveRunInfo[]
-  }
-  'voice:transcribe-local': {
-    args: [payload: VoiceTranscriptionRequest]
-    return: VoiceTranscriptionResult
   }
   'standards:get-status': {
     args: [projectPath: string]

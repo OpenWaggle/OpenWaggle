@@ -1,7 +1,9 @@
-import { VOICE_MODEL_BASE } from '@shared/types/voice'
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { VOICE_MODEL_BASE, type VoiceModelStatus } from '@shared/types/voice'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useComposerStore } from '@/features/composer/state/composer-store'
+import { usePreferencesStore } from '@/features/settings/state'
 import type { VoiceVisualizerControls } from '../../hooks/useVoiceCapture'
 
 const mocks = vi.hoisted(() => ({
@@ -11,13 +13,15 @@ const mocks = vi.hoisted(() => ({
     samples: new Float32Array([0.04, 0.32, -0.54, 0.72]),
   })),
   transcribeVoiceLocal: vi.fn(async () => ({ text: 'draft transcript' })),
+  getVoiceModelStatus: vi.fn<() => Promise<VoiceModelStatus>>(),
   useVoiceVisualizer: vi.fn(),
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: {
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
     transcribeVoiceLocal: mocks.transcribeVoiceLocal,
-  },
+    getVoiceModelStatus: mocks.getVoiceModelStatus,
+  }),
 }))
 
 vi.mock('@/features/composer/lib/voice-utils', async () => {
@@ -36,6 +40,7 @@ vi.mock('react-voice-visualizer', () => ({
 }))
 
 import { useVoiceCapture } from '../../hooks/useVoiceCapture'
+import { settleModelStatus } from './voice-capture.test-support'
 
 function createVisualizerControls() {
   return {
@@ -75,31 +80,39 @@ function createVisualizerControls() {
   }
 }
 
+/** A recorder whose start and stop act like the library's: stopping leaves a recorded blob. */
+function createRecordingVisualizerControls() {
+  const controls: VoiceVisualizerControls = createVisualizerControls()
+  controls.startRecording = vi.fn(() => {
+    controls.isRecordingInProgress = true
+    controls.recordingTime = 9000
+  })
+  controls.stopRecording = vi.fn(() => {
+    controls.isRecordingInProgress = false
+    controls.recordedBlob = new Blob(['voice'], { type: 'audio/webm' })
+  })
+  return controls
+}
+
 describe('useVoiceCapture', () => {
   let visualizerControls: VoiceVisualizerControls
 
   beforeEach(() => {
     useComposerStore.setState(useComposerStore.getInitialState())
+    usePreferencesStore.setState({ settings: DEFAULT_SETTINGS })
     mocks.decodeAudioBlob.mockClear()
     mocks.transcribeVoiceLocal.mockClear()
-    visualizerControls = createVisualizerControls()
-    visualizerControls.startRecording = vi.fn(() => {
-      visualizerControls.isRecordingInProgress = true
-      visualizerControls.recordingTime = 9000
-    })
-    visualizerControls.stopRecording = vi.fn(() => {
-      visualizerControls.isRecordingInProgress = false
-      visualizerControls.recordedBlob = new Blob(['voice'], { type: 'audio/webm' })
-    })
+    mocks.getVoiceModelStatus.mockReset().mockResolvedValue({ state: 'ready' })
+    visualizerControls = createRecordingVisualizerControls()
     mocks.useVoiceVisualizer.mockImplementation(() => visualizerControls)
   })
 
-  function renderVoiceHook(sendComposed = vi.fn(() => true)) {
+  async function renderVoiceHook(sendComposed = vi.fn(() => true)) {
     const insertText = vi.fn((text: string) => {
       const store = useComposerStore.getState()
       store.setInput(store.input + text)
     })
-    return {
+    const hook = {
       sendComposed,
       insertText,
       ...renderHook(() =>
@@ -109,10 +122,12 @@ describe('useVoiceCapture', () => {
         }),
       ),
     }
+    await settleModelStatus()
+    return hook
   }
 
-  it('starts recording and exposes the inline recording mode', () => {
-    const hook = renderVoiceHook()
+  it('starts recording and exposes the inline recording mode', async () => {
+    const hook = await renderVoiceHook()
 
     act(() => {
       hook.result.current.toggleVoice()
@@ -124,13 +139,14 @@ describe('useVoiceCapture', () => {
     expect(hook.result.current.elapsedSeconds).toBe(9)
   })
 
-  it('cannot start voice capture until the draft is enabled', () => {
+  it('cannot start voice capture until the draft is enabled', async () => {
     const insertText = vi.fn()
     const sendComposed = vi.fn(() => true)
     const hook = renderHook(
       ({ disabled }) => useVoiceCapture({ disabled, insertText, sendComposed }),
       { initialProps: { disabled: true } },
     )
+    await settleModelStatus()
     act(() => hook.result.current.toggleVoice())
     expect(visualizerControls.startRecording).not.toHaveBeenCalled()
     expect(hook.result.current.canStart).toBe(false)
@@ -153,6 +169,7 @@ describe('useVoiceCapture', () => {
       ({ disabled }) => useVoiceCapture({ disabled, insertText, sendComposed }),
       { initialProps: { disabled: false } },
     )
+    await settleModelStatus()
     act(() => hook.result.current.toggleVoice())
     hook.rerender({ disabled: false })
     act(() => hook.result.current.stopAndSend())
@@ -170,32 +187,41 @@ describe('useVoiceCapture', () => {
     expect(sendComposed).not.toHaveBeenCalled()
   })
 
-  it('stops and transcribes into the composer input', async () => {
-    const hook = renderVoiceHook()
+  // #512: a picked Voice language reaches the transcription; none lets main use the system's.
+  it.each([
+    { voiceLanguage: null, language: {} },
+    { voiceLanguage: 'de', language: { language: 'de' } },
+  ] as const)(
+    'stops and transcribes into the composer input (voice language $voiceLanguage)',
+    async ({ voiceLanguage, language }) => {
+      usePreferencesStore.setState({ settings: { ...DEFAULT_SETTINGS, voiceLanguage } })
+      const hook = await renderVoiceHook()
 
-    act(() => {
-      hook.result.current.toggleVoice()
-    })
-    hook.rerender()
+      act(() => {
+        hook.result.current.toggleVoice()
+      })
+      hook.rerender()
 
-    act(() => {
-      hook.result.current.stopCapture()
-    })
-    hook.rerender()
+      act(() => {
+        hook.result.current.stopCapture()
+      })
+      hook.rerender()
 
-    await waitFor(() => expect(hook.result.current.mode).toBe('idle'))
-    expect(mocks.transcribeVoiceLocal).toHaveBeenCalledWith({
-      pcm16: expect.any(Uint8Array),
-      sampleRate: 16_000,
-      model: VOICE_MODEL_BASE,
-    })
-    expect(useComposerStore.getState().input).toBe('draft transcript')
-  })
+      await waitFor(() => expect(hook.result.current.mode).toBe('idle'))
+      expect(mocks.transcribeVoiceLocal).toHaveBeenCalledWith({
+        pcm16: expect.any(Uint8Array),
+        sampleRate: 16_000,
+        model: VOICE_MODEL_BASE,
+        ...language,
+      })
+      expect(useComposerStore.getState().input).toBe('draft transcript')
+    },
+  )
 
   it('stops and sends the transcript in one action', async () => {
     useComposerStore.setState({ input: 'prefix' })
     const sendComposed = vi.fn(() => true)
-    const hook = renderVoiceHook(sendComposed)
+    const hook = await renderVoiceHook(sendComposed)
 
     act(() => {
       hook.result.current.toggleVoice()
@@ -222,6 +248,7 @@ describe('useVoiceCapture', () => {
       store.setInput(store.input + text)
     })
     const hook = renderHook(() => useVoiceCapture({ insertText, sendComposed, sendAfterInsert }))
+    await settleModelStatus()
 
     act(() => hook.result.current.toggleVoice())
     hook.rerender()
@@ -234,7 +261,7 @@ describe('useVoiceCapture', () => {
 
   it('surfaces the no-speech message when transcription is empty', async () => {
     mocks.transcribeVoiceLocal.mockResolvedValueOnce({ text: '   ' })
-    const hook = renderVoiceHook()
+    const hook = await renderVoiceHook()
 
     act(() => {
       hook.result.current.toggleVoice()
@@ -252,7 +279,7 @@ describe('useVoiceCapture', () => {
 
   it('clears the voice error on dismiss', async () => {
     mocks.transcribeVoiceLocal.mockResolvedValueOnce({ text: '   ' })
-    const hook = renderVoiceHook()
+    const hook = await renderVoiceHook()
 
     act(() => {
       hook.result.current.toggleVoice()

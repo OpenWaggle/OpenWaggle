@@ -16,8 +16,8 @@
  * launch before the compile cache exists.
  */
 import type { ChildProcess } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import path from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { isAbsolute } from 'node:path'
 import { type DetachedProcessLaunch, spawnDetachedProcess } from './detached-process'
 import { buildNpmCompatiblePath } from '../environment-paths'
 import type { BootEnvironment } from './boot-environment'
@@ -26,13 +26,17 @@ import { legacyDatabaseFileStateSync } from './legacy-database-file-state'
 import {
   legacySessionDatabasePath,
   sessionHostDatabasePath,
+  sessionHostLaunchClaimPath,
+  sessionHostStateRoot,
   unixSessionHostEndpoint,
 } from './session-host-layout'
 import {
   type SessionHostLaunchSwitches,
   type SessionHostLogLevel,
   sessionHostChildEnvironmentFrom,
-  sessionHostLaunchCommandFor,
+  sessionHostLaunch,
+  appImageSessionHostLauncherPath,
+  sessionHostLaunchCommand,
   sessionHostSafeEnvironment,
   startupTimingsRequestedBy,
 } from '../session-host/session-host-launch-command'
@@ -81,7 +85,7 @@ export function sessionHostPrelaunchDecision(input: SessionHostPrelaunchDecision
     const decision: SessionHostPrelaunchDecision = skip('windows-named-pipe')
     return decision
   }
-  if (!path.isAbsolute(input.userDataRoot)) {
+  if (!isAbsolute(input.userDataRoot)) {
     const decision: SessionHostPrelaunchDecision = skip('relative-profile')
     return decision
   }
@@ -124,8 +128,28 @@ export interface SessionHostPrelaunchInput {
   readonly now?: () => number
   readonly pathExists?: (target: string) => boolean
   readonly legacyStorePresent?: (databasePath: string) => boolean
+  /** Reads an AppImage's Session Host launcher from the app's resources. */
+  readonly readLauncher?: (filePath: string) => string
   readonly spawn?: (launch: DetachedProcessLaunch) => ChildProcess
   readonly record?: (prelaunch: SessionHostPrelaunch) => void
+  /** Claims the launch for this process in the Host state root; answers the claim's token. */
+  readonly claimLaunch?: (stateRoot: string) => string
+}
+
+const readLauncherFile = (filePath: string) => readFileSync(filePath, 'utf8')
+
+/**
+ * Writes this process's id and a token of its own as the profile's launch claim, so a client that
+ * starts while the Host loads waits for it (`session-host/host-launch-claim.ts`). The GUI releases
+ * it with that token once it has waited for, or attached past, this Host.
+ */
+function claimLaunch(stateRoot: string) {
+  const token = globalThis.crypto.randomUUID()
+  mkdirSync(stateRoot, { recursive: true })
+  // `<pid> <token>`, as `host-launch-claim.ts` writes and reads it. It holds no secret: the file's
+  // mode is the umask's.
+  writeFileSync(sessionHostLaunchClaimPath(stateRoot), `${String(process.pid)} ${token}\n`)
+  return token
 }
 
 const LOG_LEVELS = new Set<string>(['debug', 'info', 'warn', 'error'])
@@ -182,7 +206,7 @@ function prelaunchEnvironment(input: SessionHostPrelaunchInput, userDataRoot: st
   })
 }
 
-function trackLaunchedHost(child: ChildProcess, userDataRoot: string) {
+function trackLaunchedHost(child: ChildProcess, userDataRoot: string, launchClaim: string) {
   let ended = false
   const { promise, resolve } = Promise.withResolvers<void>()
   const end = () => {
@@ -192,7 +216,12 @@ function trackLaunchedHost(child: ChildProcess, userDataRoot: string) {
   child.once('spawn', () => child.unref())
   child.once('error', end)
   child.once('exit', end)
-  const prelaunch: SessionHostPrelaunch = { userDataRoot, ended: promise, hasEnded: () => ended }
+  const prelaunch: SessionHostPrelaunch = {
+    userDataRoot,
+    ended: promise,
+    hasEnded: () => ended,
+    launchClaim,
+  }
   return prelaunch
 }
 
@@ -219,19 +248,28 @@ export function startSessionHostPrelaunch(input: SessionHostPrelaunchInput) {
       return result
     }
     const appImagePath = launchEnvironment(input).APPIMAGE
-    const command = sessionHostLaunchCommandFor({
+    const target = {
       platform: input.platform,
       isPackaged: input.app.isPackaged,
-      executablePath: input.executablePath,
       appPath: input.app.getAppPath(),
       ...(appImagePath ? { appImagePath } : {}),
-      commandLine: input.app.commandLine,
+    }
+    const launcherPath = appImageSessionHostLauncherPath(target)
+    const command = sessionHostLaunchCommand({
+      ...target,
+      executablePath: input.executablePath,
+      ...(launcherPath === undefined
+        ? {}
+        : { appImageLauncher: (input.readLauncher ?? readLauncherFile)(launcherPath) }),
     })
-    const child = (input.spawn ?? spawnDetachedProcess)({
-      ...command,
-      environment: prelaunchEnvironment(input, userDataRoot),
-    })
-    ;(input.record ?? recordSessionHostPrelaunch)(trackLaunchedHost(child, userDataRoot))
+    // Before the spawn: a client that starts while this Host loads must find the launch claimed.
+    const launchClaim = (input.claimLaunch ?? claimLaunch)(sessionHostStateRoot(userDataRoot))
+    const child = (input.spawn ?? spawnDetachedProcess)(
+      sessionHostLaunch(command, prelaunchEnvironment(input, userDataRoot)),
+    )
+    ;(input.record ?? recordSessionHostPrelaunch)(
+      trackLaunchedHost(child, userDataRoot, launchClaim),
+    )
     const result: SessionHostPrelaunchDecision | null = decision
     return result
   } catch {

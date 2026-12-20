@@ -21,6 +21,12 @@ vi.mock('../../../adapters/git/worktree', () => ({
   validateGitWorktreeRemoval: validateGitWorktreeRemovalMock,
 }))
 
+// The project folders here are made up; a missing one is its own case (#634, its own test file).
+vi.mock('../../../adapters/git/platform-files', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../adapters/git/platform-files')>()),
+  pathNotFound: async () => false,
+}))
+
 const { pruneSessionWorktree } = await import('../session-worktree-prune')
 
 function deps(refs: SessionWorktreeRef[]) {

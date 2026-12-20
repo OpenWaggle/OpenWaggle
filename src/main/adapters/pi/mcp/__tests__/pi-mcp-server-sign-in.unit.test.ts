@@ -21,7 +21,7 @@ vi.mock('@earendil-works/pi-coding-agent', async (importOriginal) => {
     },
   }
 })
-vi.mock('../../../../desktop-ui', () => ({ openExternal: mocks.openExternal }))
+vi.mock('../../../../host-shell/desktop-ui', () => ({ openExternal: mocks.openExternal }))
 vi.mock('../../pi-provider-catalog', () => ({ getPiAgentDir: () => '/home/user/.pi/agent' }))
 vi.mock('../../../mcp/config/mcp-runtime-config', () => ({
   loadMcpRuntimeConfig: async () => ({
