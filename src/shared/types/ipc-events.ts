@@ -47,7 +47,8 @@ export interface AgentRunCompletedPayload {
   readonly continues?: true
   /**
    * The window settled the Run itself: the Host's event stream ended and nothing listens at its
-   * endpoint, so the Host exited before the Run finished. Never sent by a Host.
+   * endpoint, or the next Host's stream says the Host restarted, so the Host exited before the Run
+   * finished. Never sent by a Host.
    */
   readonly hostLost?: true
 }

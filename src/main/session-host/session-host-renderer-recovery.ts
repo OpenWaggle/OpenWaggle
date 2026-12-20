@@ -66,7 +66,14 @@ interface RemoteSessionHostRendererPumpHandlers {
    */
   readonly onReachability?: (reachable: boolean) => void
   readonly hostGone?: HostGoneWatch
-  readonly onSnapshot: (snapshots: readonly BackgroundRunSnapshot[]) => void
+  /**
+   * `hostRestarted`: the snapshot follows the Host's `host-restarted` resync, so the Host that ran
+   * the Runs the window relayed exited, even when another was listening by the time it looked.
+   */
+  readonly onSnapshot: (
+    snapshots: readonly BackgroundRunSnapshot[],
+    context: { readonly hostRestarted: boolean },
+  ) => void
   readonly onResyncRequired: (reason: string) => void
   readonly onEvent: (event: SessionHostEventEnvelope) => void
 }
@@ -231,7 +238,9 @@ export async function runRemoteSessionHostRendererPump(input: {
           onSnapshot: (snapshots) => {
             markEstablished()
             input.handlers.onReachability?.(true)
-            input.handlers.onSnapshot(snapshots)
+            input.handlers.onSnapshot(snapshots, {
+              hostRestarted: pendingResyncReason === 'host-restarted',
+            })
             if (!pendingResyncReason) return
             const reason = pendingResyncReason
             pendingResyncReason = undefined

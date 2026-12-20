@@ -103,6 +103,72 @@ describe('a Run the Host was running when its event stream ended', () => {
   })
 })
 
+/**
+ * Streams a snapshot with a Run in it and loses the stream while a Host still listens at the
+ * endpoint. The next subscription ends with `resyncReason`, and the one after it streams a
+ * snapshot without the Run. Resolves once the bridge subscribes a fourth time.
+ */
+async function resyncWithoutTheRun(resyncReason: 'host-restarted' | 'cursor-expired') {
+  let reportResubscribed: (() => void) | undefined
+  const resubscribed = new Promise<void>((resolve) => {
+    reportResubscribed = resolve
+  })
+  const cursor = { hostInstanceId: 'host-before', sequence: 4 }
+  const watch = vi.fn<(input: LocalSessionWatchInput) => Promise<LocalSessionWatchResult>>(
+    async (input) => {
+      const call = watch.mock.calls.length
+      if (call === 1) {
+        await input.onSnapshot?.([activeRun])
+        await input.onCursor?.(cursor)
+        throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET', syscall: 'read' })
+      }
+      if (call === 2) return { status: 'resync-required', reason: resyncReason, cursor }
+      if (call === 3) {
+        await input.onSnapshot?.([])
+        return { status: 'closed' }
+      }
+      reportResubscribed?.()
+      return new Promise<LocalSessionWatchResult>(() => {})
+    },
+  )
+  const stop = startRemoteSessionHostRendererBridge(
+    { paths, clientVersion: 'test' },
+    {
+      watch,
+      ensure: async () => undefined,
+      wait: async () => undefined,
+      logger: { warn: vi.fn(), error: vi.fn() },
+      hasNoListener: async () => false,
+    },
+  )
+  await resubscribed
+  await stop()
+}
+
+/*
+ * Review of #663: when the window noticed a Host's death only after the next Host was up, the
+ * probe found that Host listening, and the resync settled the Run as an ordinary missed
+ * settlement. The sidebar read the Run as done until the catalog showed it interrupted.
+ */
+describe('a Run missing from the snapshot of a resync', () => {
+  afterEach(() => {
+    broadcastToWindowsMock.mockReset()
+    clearStreamBuffer(SESSION_ID)
+  })
+
+  it('settles as lost with the Host when the Host restarted since the stream ended', async () => {
+    await resyncWithoutTheRun('host-restarted')
+
+    expect(runCompletions()).toEqual([{ sessionId: SESSION_ID, runId: 'run-1', hostLost: true }])
+  })
+
+  it('settles as a missed settlement when the same Host only dropped the cursor', async () => {
+    await resyncWithoutTheRun('cursor-expired')
+
+    expect(runCompletions()).toEqual([{ sessionId: SESSION_ID, runId: 'run-1' }])
+  })
+})
+
 describe('the endpoint probe', () => {
   it('finds no listener where no socket file is', async () => {
     await expect(
