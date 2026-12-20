@@ -1,3 +1,5 @@
+import { interruptGuideline } from './sessions-tool-interrupt-guideline'
+
 /** Whether the Session's grant permits a hive action. */
 type Permits = (action: string) => boolean
 
@@ -12,5 +14,6 @@ export function readStatusGuidelines(permits: Permits) {
     permits('read') || permits('status')
       ? "read and status report the Session's current model and thinkingLevel; list and search do not."
       : undefined,
+    interruptGuideline(permits),
   ]
 }

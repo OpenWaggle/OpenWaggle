@@ -16,7 +16,6 @@ import type { AgentTransportEvent } from '@shared/types/stream'
 import type { WaggleConfig, WaggleStreamMetadata, WaggleTurnEvent } from '@shared/types/waggle'
 import * as Effect from 'effect/Effect'
 import { FileConflictTracker } from '../agent/file-conflict-tracker'
-import { createLogger } from '../logger'
 import {
   type AgentKernelRunControl,
   type AgentKernelRunInput,
@@ -30,6 +29,7 @@ import {
   type DurableAgentLoopEvent,
   isDurableAgentLoopEvent,
 } from './agent-run/agent-loop-events'
+import { trackRunActivity } from './agent-run/run-activity'
 import { createWorktreeLaunchEventCollector } from './agent-run/worktree-launch-event'
 import { resolveLatestAssistantNodeId } from './agent-run-service'
 import { listRuntimeEnabledOpenWaggleExtensionPackagePaths } from './extension-runtime-service'
@@ -37,7 +37,7 @@ import { waggleRunMemory } from './memory/run-memory'
 import { loadSessionForRun } from './pi-session-projection-refresh'
 import { assignSessionTitleFromUserText, hydratePayloadAttachments } from './run-handler-utils'
 import { mapPersistedRunResourceNodes } from './session-resource-node-mapping'
-import { extractFilePath } from './waggle-run/metadata'
+import { extractFilePath, logWaggleStart } from './waggle-run/metadata'
 import {
   configRequiresInheritedModel,
   resolveInitialWaggleRuntimeModel,
@@ -63,8 +63,6 @@ import {
   toWaggleKernelExecutionContext,
   type WaggleExecutionContext,
 } from './waggle-run-execution-context'
-
-const logger = createLogger('waggle-run-service')
 
 export interface WaggleRunInput extends Partial<WaggleExecutionContext> {
   readonly sessionId: SessionId
@@ -164,6 +162,7 @@ function runPreparedWaggle(
   prepared: PreparedWaggleRun,
   setActiveRunIdentity: (identity: WaggleActiveRunIdentity) => void,
   markReachedAgent: () => void,
+  observeActivity: (event: AgentTransportEvent) => void,
 ) {
   return Effect.gen(function* () {
     const sessionRepo = yield* SessionRepository
@@ -204,6 +203,7 @@ function runPreparedWaggle(
         config: input.config,
         inheritedModel: prepared.inheritedModel,
         onWaggleEvent: (event, meta) => {
+          observeActivity(event)
           if (isDurableAgentLoopEvent(event)) {
             durableAgentLoopEvents.push(event)
           }
@@ -278,19 +278,12 @@ function runPreparedWaggle(
   })
 }
 
-function logWaggleStart(input: WaggleRunInput) {
-  logger.info('Starting Pi-native Waggle collaboration', {
-    sessionId: input.sessionId,
-    agents: input.config.agents.map((agent) => agent.label),
-    maxTurns: input.config.stop.maxTurnsSafety,
-    stopCondition: input.config.stop.primary,
-  })
-}
-
 export function executeWaggleRun(input: WaggleRunInput) {
   let activeRunIdentity: WaggleActiveRunIdentity | null = null
   // Whether the agent took the turn: a failure after that point is not a refused send.
   let reachedAgent = false
+  // `turns` and `status` report the Run's live progress while it is active (#667).
+  const activity = trackRunActivity(input.runId)
 
   return Effect.gen(function* () {
     const prepared = yield* prepareWaggleRun(input)
@@ -304,6 +297,7 @@ export function executeWaggleRun(input: WaggleRunInput) {
       () => {
         reachedAgent = true
       },
+      activity.observe,
     )
   }).pipe(
     /*
@@ -318,6 +312,7 @@ export function executeWaggleRun(input: WaggleRunInput) {
       recoverWaggleRunFailure({ error, input, reachedAgent: () => reachedAgent }),
     ),
     Effect.ensuring(clearDurableWaggleActiveRun(() => activeRunIdentity)),
+    Effect.ensuring(Effect.sync(activity.dispose)),
   )
 }
 

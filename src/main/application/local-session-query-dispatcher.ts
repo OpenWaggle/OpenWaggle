@@ -24,6 +24,7 @@ import {
 } from './local-session-command-authorization'
 import { canListInteraction } from './local-session-request-listing'
 import { refreshBeforeSessionQuery } from './pi-session-projection-refresh'
+import { withLiveRunActivity } from './session-query-run-activity'
 
 function resolveAuthorizedSessionQueryCaller(
   caller: LocalSessionCallerIdentity,
@@ -270,7 +271,8 @@ export function dispatchSessionRepositoryQuery(
       })
     }
     yield* resolveAuthorizedSessionQueryCaller(caller, payload, resolveLiveCaller)
-    return { contract: 'session-query-v2', response } as const
+    // An active Run stores its nodes when it settles; its live progress is read here (#667).
+    return { contract: 'session-query-v2', response: withLiveRunActivity(response) } as const
   }).pipe(answerRemovedSession(payload))
   return observeSessionQueryWithSignal(operation, signal)
 }

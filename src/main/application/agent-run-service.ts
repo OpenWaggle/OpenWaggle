@@ -196,6 +196,7 @@ export function executeAgentRun(input: AgentRunInput) {
       }),
     ),
     Effect.ensuring(clearDurableActiveRun(() => activeRunIdentity)),
+    Effect.ensuring(Effect.sync(observers.dispose)),
   )
 }
 

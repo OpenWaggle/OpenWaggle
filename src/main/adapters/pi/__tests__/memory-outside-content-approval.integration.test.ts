@@ -60,6 +60,7 @@ async function chatRun(answer: Answer) {
   const observers = createAgentRunObservers(
     {
       sessionId: SESSION_ID,
+      runId: RUN_ID,
       onEvent: (event) => {
         if (event.type !== 'agent_interaction_request') return
         const interaction = event.interaction

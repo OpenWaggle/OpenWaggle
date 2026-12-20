@@ -19,6 +19,7 @@ import type {
   SessionQuerySummary,
 } from './session-query-discovery'
 import type { SessionItemsOutcome } from './session-query-items'
+import type { SessionRunActivity, SessionRunStarter } from './session-run-activity'
 import type { ThinkingLevel } from './settings'
 import type { SessionWaitState } from './session-wait'
 
@@ -89,6 +90,10 @@ export type SessionQueryOutcome =
         readonly stateRevision: number
         readonly activeRunId: string | null
         readonly activeRunStatus?: string
+        /** Who started the active Run. */
+        readonly activeRunStartedBy?: SessionRunStarter
+        /** The active Run's live progress, while this Host runs it. */
+        readonly activeRunActivity?: SessionRunActivity
       }
       readonly queue: {
         readonly state: 'running' | 'paused'
@@ -112,7 +117,13 @@ export type SessionQueryOutcome =
         readonly status: string
         readonly createdAt: number
         readonly updatedAt: number
+        /**
+         * Transcript nodes stored for the Run. A Run stores them when it settles, so an active Run
+         * counts 0 here however long it has worked: read `activity` for its progress.
+         */
         readonly nodeCount: number
+        /** An active Run's live progress, while this Host runs it. Settled Runs have none. */
+        readonly activity?: SessionRunActivity
         readonly firstCreatedOrder?: number
         readonly lastCreatedOrder?: number
       }[]
@@ -131,6 +142,10 @@ export type SessionQueryOutcome =
       readonly queueRevision: number
       readonly activeRunId: string | null
       readonly activeRunStatus?: string
+      /** Who started the active Run: the person, another Session's agent, or a client. */
+      readonly activeRunStartedBy?: SessionRunStarter
+      /** The active Run's live progress, while this Host runs it. */
+      readonly activeRunActivity?: SessionRunActivity
       readonly pendingFollowUpCount: number
       /** Earliest live Follow-up edit hold: the queue is waiting on the user's edit. */
       readonly followUpEditHeldAt?: number
