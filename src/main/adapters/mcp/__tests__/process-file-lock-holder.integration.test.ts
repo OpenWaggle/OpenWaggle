@@ -8,9 +8,14 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { runPlatformEffect } from '../../../platform/platform-services'
+import { installFileSystemOverrides } from '../../../test-support/platform-file-system'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { ProcessFileLockTimeoutError, withProcessFileLock } from '../process-file-lock'
-import { recordLockHolder, takeOverAbandonedLock } from '../process-file-lock-holder'
+import {
+  forgetLockHolder,
+  recordLockHolder,
+  takeOverAbandonedLock,
+} from '../process-file-lock-holder'
 
 /** Far below the 120 s age rule, so only a takeover by holder can finish in time. */
 const WAIT_MS = 3000
@@ -45,6 +50,8 @@ async function pidNamespace() {
 interface LeftLockOptions {
   /** The record is about another folder than the one there. */
   readonly otherFolder?: boolean
+  /** The record names the folder by its inode alone, as one without a birth time would be. */
+  readonly inodeOnly?: boolean
   /** Where the record says its holder was; `none` for a record that names no place. */
   readonly place?: { readonly host: string; readonly pidNamespace: string } | 'none'
 }
@@ -62,9 +69,17 @@ async function leftLock(target: string, pid: number, options: LeftLockOptions = 
     BigInt(Option.getOrElse(info.ino, () => 0)) + BigInt(options.otherFolder === true ? 1 : 0)
   const born = Option.getOrUndefined(info.birthtime)?.getTime() ?? 0
   const place = options.place ?? { host: os.hostname(), pidNamespace: await pidNamespace() }
-  const fields = [String(pid), `${String(inode)}:${String(born)}`]
+  const identity =
+    options.inodeOnly === true
+      ? `${String(inode)}:0`
+      : `${String(info.dev)}:${String(inode)}:${String(born)}`
+  const fields = [String(pid), identity]
   if (place !== 'none') {
-    fields.push(encodeURIComponent(place.host), encodeURIComponent(place.pidNamespace))
+    fields.push(
+      encodeURIComponent(place.host),
+      encodeURIComponent(place.pidNamespace),
+      'left-token',
+    )
   }
   await fs.writeFile(`${folder}.holder`, `${fields.join(' ')}\n`)
   return `${folder}.holder`
@@ -199,5 +214,53 @@ describe.skipIf(process.platform === 'win32')('taking over an abandoned lock', (
 
     expect(judged).toBe(2)
     expect(await fs.readdir(path.dirname(target))).toContain('migration.json.lock')
+  })
+})
+
+/** For the rest of the test, lock folders have no birth time, as on Linux without `statx`'s. */
+function lockFoldersWithoutBirthTime() {
+  const { restore } = installFileSystemOverrides((node) => ({
+    stat: (path) =>
+      Effect.map(node.stat(path), (info) =>
+        path.endsWith('.lock') ? { ...info, birthtime: Option.none() } : info,
+      ),
+  }))
+  onTestFinished(restore)
+}
+
+describe.skipIf(process.platform === 'win32')('a lock folder without a birth time', () => {
+  it('gets no holder record, since its inode alone can be reused', async () => {
+    lockFoldersWithoutBirthTime()
+    const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
+    await fs.mkdir(`${target}.lock`)
+    const place = Effect.succeed({ host: os.hostname(), pidNamespace: await pidNamespace() })
+
+    await runPlatformEffect(recordLockHolder(target, { pid: process.pid, place }))
+
+    expect(await fs.readdir(path.dirname(target))).toEqual(['migration.json.lock'])
+  })
+
+  it('stays held even when a record names its reused inode', async () => {
+    lockFoldersWithoutBirthTime()
+    const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
+    await leftLock(target, await deadProcessId(), { inodeOnly: true })
+
+    await expect(lockAndRun(target)).rejects.toBeInstanceOf(ProcessFileLockTimeoutError)
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('forgetting a lock holder', () => {
+  it('leaves a record another holding wrote', async () => {
+    const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
+    await fs.mkdir(`${target}.lock`)
+    const place = Effect.succeed({ host: os.hostname(), pidNamespace: await pidNamespace() })
+    await runPlatformEffect(recordLockHolder(target, { pid: process.pid, place }))
+    const ours = await fs.readFile(`${target}.lock.holder`, 'utf8')
+    const theirs = `${ours.trim().split(' ').slice(0, -1).join(' ')} their-token\n`
+    await fs.writeFile(`${target}.lock.holder`, theirs)
+
+    await runPlatformEffect(forgetLockHolder(target))
+
+    expect(await fs.readFile(`${target}.lock.holder`, 'utf8')).toBe(theirs)
   })
 })
