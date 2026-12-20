@@ -25,6 +25,16 @@ const LOCK_RETRY_FACTOR = 1.4
 const LOCK_RETRY_MIN_TIMEOUT_MS = 20
 const LOCK_RETRY_MAX_TIMEOUT_MS = 300
 
+/**
+ * How long a call waits after its `attempt`th contended try, `random` in [0, 1): the backoff
+ * proper-lockfile's own retries used (the `retry` package's, randomized), capped after the random
+ * factor as it was, so no wait between tries is longer than `LOCK_RETRY_MAX_TIMEOUT_MS`.
+ */
+export function lockRetryDelayMs(attempt: number, random: number) {
+  const randomized = (1 + random) * LOCK_RETRY_MIN_TIMEOUT_MS * LOCK_RETRY_FACTOR ** attempt
+  return Math.min(LOCK_RETRY_MAX_TIMEOUT_MS, Math.round(randomized))
+}
+
 interface ProcessFileLockOptions {
   readonly waitUntilAvailable?: boolean
   /** With `waitUntilAvailable`, how long to wait before failing; unbounded when omitted. */
@@ -125,12 +135,8 @@ async function runWithProcessFileLock<T>(
         if (deadline !== undefined && Date.now() >= deadline) {
           return Effect.fail(new ProcessFileLockTimeoutError(targetPath, error))
         }
-        const timeout = Math.min(
-          LOCK_RETRY_MAX_TIMEOUT_MS,
-          LOCK_RETRY_MIN_TIMEOUT_MS * LOCK_RETRY_FACTOR ** attempt,
-        )
         return Effect.andThen(
-          Effect.sleep(timeout * (1 + Math.random())),
+          Effect.sleep(lockRetryDelayMs(attempt, Math.random())),
           Effect.suspend(() => acquireFrom(attempt + 1)),
         )
       }),
