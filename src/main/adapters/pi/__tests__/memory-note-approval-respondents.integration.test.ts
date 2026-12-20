@@ -97,6 +97,7 @@ function readThenSave(folder: string) {
     const observers = createAgentRunObservers(
       {
         sessionId: turn.sessionId,
+        runId: turn.runId,
         onEvent: (event) => {
           if (event.type === 'agent_interaction_request' && event.interaction.kind === 'confirm') {
             card.resolve(event.interaction)

@@ -20,8 +20,8 @@ In these tables, `<session>` is a session ID or a session link copied from the d
 | `search` | `hive search <query> [--mode hybrid\|lexical\|semantic] [--full-transcript] [--include-archived]` | Searches sessions. |
 | `read` | `hive read <session>` | Reads one session's summary and state, with its model and thinking level. |
 | `read --full` | `hive read <session> --full --jsonl` | Streams the whole transcript. |
-| `status` | `hive status <session>` | Shows the current run, with its ID, the queue, and the session's model and thinking level. |
-| `turns` | `hive turns <session> [--limit <n>] [--cursor <cursor>]` | Pages through turns. |
+| `status` | `hive status <session>` | Shows the current run, with its ID, who started it and its progress, the queue, and the session's model and thinking level. |
+| `turns` | `hive turns <session> [--limit <n>] [--cursor <cursor>]` | Pages through turns. A turn still running carries its progress in `activity`. |
 | `items` | `hive items <session> [--after <order>] [--limit <n>]` | Pages through transcript items. |
 | `wait` | `hive wait <session>... [--condition <condition>] --timeout-ms <ms>` | Waits until one of the sessions meets a condition, `idle` by default. See [Wait and watch](#wait-and-watch). |
 | `watch` | `hive watch [<session>...] [--after-host <id> --after-sequence <n>]` | Streams the Session Host's events. |

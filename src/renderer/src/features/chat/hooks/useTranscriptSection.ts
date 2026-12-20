@@ -4,6 +4,7 @@ import type { UIMessage } from '@shared/types/chat-ui'
 import type { ExtensionContributionRegistryView } from '@shared/types/extensions'
 import type { SupportedModelId } from '@shared/types/llm'
 import type { SessionDetail, SessionWorkspace } from '@shared/types/session'
+import type { SessionRunStopper } from '@shared/types/session-run-activity'
 import type { AgentTransportCustomEvent } from '@shared/types/stream'
 import type { TurnCheckpointSummary } from '@shared/types/turn-diff'
 import type { WaggleCollaborationStatus } from '@shared/types/waggle'
@@ -101,6 +102,7 @@ export interface TranscriptSectionParams {
   readonly turnsByAnchorNodeId: ReadonlyMap<string, TurnCheckpointSummary>
   /** Durable per-turn durations keyed by terminal assistant message id (turn checkpoints). */
   readonly turnDurationsByAnchorMessageId?: ReadonlyMap<string, number>
+  readonly runStoppersByAnchorMessageId?: ReadonlyMap<string, SessionRunStopper>
   readonly pendingSend: PendingSend | null
   readonly onPendingSendConsumed: () => void
   readonly compactionStatus: AgentCompactionStatus | null
@@ -254,6 +256,7 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
     compactionAnchorMessages: messages,
     expandedTurnKeys,
     turnDurationsByAnchorMessageId: params.turnDurationsByAnchorMessageId,
+    runStoppersByAnchorMessageId: params.runStoppersByAnchorMessageId,
     extensionStatus,
     ...movedFromChatOf(activeSession, activeSessionId),
   })

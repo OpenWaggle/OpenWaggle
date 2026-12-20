@@ -2,6 +2,7 @@ import type { RunMode, WorktreeLaunchSnapshot } from '@shared/types/background-r
 import type { SessionBranchId, SupportedModelId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import type { MemoryTranscriptMarker } from '@shared/types/memory'
+import type { SessionRunStopper } from '@shared/types/session-run-activity'
 import type {
   AgentTransportCustomEvent,
   AgentTransportInteractionRequestEvent,
@@ -107,6 +108,8 @@ export type ChatRow =
   | { type: 'memory-marker'; id: string; marker: MemoryTranscriptMarker }
   /** Where a Chat moved to a project, in its transcript (ADR 0076). */
   | { type: 'moved-to-project'; id: string; projectPath: string }
+  /** Who stopped an interrupted turn, under its last message (#667). */
+  | { type: 'run-stopped'; id: string; stopper: SessionRunStopper }
   | {
       type: 'compaction-summary'
       id: string

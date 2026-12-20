@@ -122,6 +122,8 @@ describe('commands a draining Session Host still accepts', () => {
       action({ type: 'stop', runId: 'run-1' }),
       action({ type: 'output', runId: 'run-1', afterOffset: 0 }),
       action({ type: 'stop-setup', attemptId: 'attempt-1' }),
+      // Restart now on an update stops the Runs a drain waits for (#667).
+      hostUi('agent:interrupt-runs-for-update', []),
     ]) {
       expect(isAdmittedWhileDraining(payload)).toBe(true)
     }

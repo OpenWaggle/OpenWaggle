@@ -5,6 +5,7 @@ import { isFollowUpQueuePauseReason } from '@shared/types/session-control-queue'
 import type { SessionQueryRequest } from '@shared/types/session-query'
 import { returnedSteerProvenance } from '@shared/utils/returned-steer-provenance'
 import * as Effect from 'effect/Effect'
+import { type ActiveRunStarterRow, activeRunStartedBy } from './sqlite-run-callers'
 import { listFollowUpEditHeldSessions } from './sqlite-follow-up-edit-holds'
 import {
   followUpDeliveryView,
@@ -37,9 +38,10 @@ export function readSession(sql: SqlClient.SqlClient, request: SessionQueryReque
         queue_state: 'running' | 'paused'
         queue_revision: number
         pending_follow_up_count: number
-        current_specification_revision: number | null
-        latest_submission_revision: number
-      }
+      } & ActiveRunStarterRow & {
+          current_specification_revision: number | null
+          latest_submission_revision: number
+        }
     >`
       SELECT
         sessions.id AS session_id, sessions.title, sessions.project_path, sessions.archived,
@@ -70,6 +72,10 @@ export function readSession(sql: SqlClient.SqlClient, request: SessionQueryReque
         session_control_states.state_revision,
         session_control_states.active_run_id,
         active_session_run.status AS active_run_status,
+        json_extract(active_session_run.intent_json, '$.callerId') AS active_run_caller_id,
+        json_extract(active_session_run.intent_json, '$.authorCallerId')
+          AS active_run_author_caller_id,
+        json_extract(active_session_run.intent_json, '$.hiveWake') AS active_run_hive_wake,
         session_control_states.queue_state,
         session_control_states.queue_revision,
         (SELECT COUNT(*) FROM session_follow_ups
@@ -112,6 +118,7 @@ export function readSession(sql: SqlClient.SqlClient, request: SessionQueryReque
         stateRevision: row.state_revision,
         activeRunId: row.active_run_id,
         ...(row.active_run_status ? { activeRunStatus: row.active_run_status } : {}),
+        ...activeRunStartedBy(row),
       },
       queue: {
         state: row.queue_state,
@@ -146,16 +153,18 @@ export function readStatus(sql: SqlClient.SqlClient, request: SessionQueryReques
   if (request.query.operation !== 'status') throw new Error('Expected status query.')
   const query = request.query
   return Effect.gen(function* () {
-    const rows = yield* sql<{
-      state_revision: number
-      queue_state: 'running' | 'paused'
-      queue_pause_reason: string | null
-      queue_revision: number
-      active_run_id: string | null
-      active_run_status: string | null
-      pending_follow_up_count: number
-      profile_json: string | null
-    }>`
+    const rows = yield* sql<
+      {
+        state_revision: number
+        queue_state: 'running' | 'paused'
+        queue_pause_reason: string | null
+        queue_revision: number
+        active_run_id: string | null
+        active_run_status: string | null
+        pending_follow_up_count: number
+        profile_json: string | null
+      } & ActiveRunStarterRow
+    >`
       SELECT
         session_control_states.state_revision,
         session_control_states.queue_state,
@@ -163,6 +172,9 @@ export function readStatus(sql: SqlClient.SqlClient, request: SessionQueryReques
         session_control_states.queue_revision,
         session_control_states.active_run_id,
         session_runs.status AS active_run_status,
+        json_extract(session_runs.intent_json, '$.callerId') AS active_run_caller_id,
+        json_extract(session_runs.intent_json, '$.authorCallerId') AS active_run_author_caller_id,
+        json_extract(session_runs.intent_json, '$.hiveWake') AS active_run_hive_wake,
         (SELECT COUNT(*) FROM session_follow_ups
           WHERE session_follow_ups.session_id = session_control_states.session_id)
           AS pending_follow_up_count,
@@ -191,6 +203,7 @@ export function readStatus(sql: SqlClient.SqlClient, request: SessionQueryReques
       queueRevision: row.queue_revision,
       activeRunId: row.active_run_id,
       ...(row.active_run_status ? { activeRunStatus: row.active_run_status } : {}),
+      ...activeRunStartedBy(row),
       pendingFollowUpCount: row.pending_follow_up_count,
       ...(followUpEditHeldAt === undefined ? {} : { followUpEditHeldAt }),
       ...sessionSettingsFields(row.profile_json),

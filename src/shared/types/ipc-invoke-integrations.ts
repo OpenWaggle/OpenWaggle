@@ -63,6 +63,14 @@ export interface IpcIntegrationInvokeChannelMap
     args: []
     return: ActiveRunInfo[]
   }
+  /**
+   * Restart now on an update stops every active Run and compaction in the Session Host, which
+   * records the app's update as what stopped each Run (#667). Only the main process calls it.
+   */
+  'agent:interrupt-runs-for-update': {
+    args: []
+    return: undefined
+  }
   'standards:get-status': {
     args: [projectPath: string]
     return: { agents: AgentsInstructionStatus; agentsPath: string; error?: string }

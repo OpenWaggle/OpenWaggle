@@ -63,6 +63,8 @@ describe('Local Session kept-worktrees revision (38)', () => {
     ['sessions:acknowledge-kept-worktree-notices', ['claim-1']],
     // The Summary's Usage section joined 38 before it shipped (#511).
     ['providers:get-usage', ['anthropic']],
+    // Restart now's stop as the app's update joined 38 before it shipped (#667).
+    ['agent:interrupt-runs-for-update', []],
   ] as const)('sends %s only to a revision-38 Host', (channel, args) => {
     expect(HOST_UI_REVISION_38_REQUIRED_CHANNELS).toContain(channel)
     const command = hostUi(channel, args)
@@ -81,6 +83,10 @@ describe('Local Session kept-worktrees revision (38)', () => {
       'The connected Session Host does not support naming the worktrees a deleted Session kept.',
     ],
     ['providers:get-usage', 'The connected Session Host does not support reading provider usage.'],
+    [
+      'agent:interrupt-runs-for-update',
+      'The connected Session Host does not support stopping Runs for an update.',
+    ],
   ] as const)('names what a revision-37 Host lacks before sending %s', async (channel, message) => {
     vi.mocked(openLocalSessionConnection).mockResolvedValue(
       fromPartial({
