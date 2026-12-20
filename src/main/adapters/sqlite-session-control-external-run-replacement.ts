@@ -51,6 +51,7 @@ export function replaceWithExternal(
   return sql
     .withTransaction(
       Effect.gen(function* () {
+        replacedRun = undefined
         const state = yield* loadSessionControlState(sql, input.sessionId)
         const replaced = replaceWithExternalSessionRun(
           state,
