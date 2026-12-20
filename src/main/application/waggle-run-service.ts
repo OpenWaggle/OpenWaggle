@@ -278,7 +278,7 @@ function runPreparedWaggle(
   })
 }
 
-export function executeWaggleRun(input: WaggleRunInput) {
+function executeWaggleRunNow(input: WaggleRunInput) {
   let activeRunIdentity: WaggleActiveRunIdentity | null = null
   // Whether the agent took the turn: a failure after that point is not a refused send.
   let reachedAgent = false
@@ -317,3 +317,7 @@ export function executeWaggleRun(input: WaggleRunInput) {
 }
 
 export type WaggleRunResult = Effect.Success<ReturnType<typeof executeWaggleRun>>
+
+// Built on run: an Effect that never runs tracks no activity it would leave behind.
+export const executeWaggleRun = (input: WaggleRunInput) =>
+  Effect.suspend(() => executeWaggleRunNow(input))
