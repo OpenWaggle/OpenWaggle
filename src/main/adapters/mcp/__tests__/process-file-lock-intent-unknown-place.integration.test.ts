@@ -37,6 +37,19 @@ async function intentWithNoPlace(target: string, pid: number, token: string) {
   return file
 }
 
+/** The intent a process on another host wrote, to a folder both hosts share. */
+async function intentFromAnotherHost(target: string, pid: number, token: string) {
+  const file = `${target}.lock.intent-${token}`
+  await fs.writeFile(file, `${String(pid)} another-host 4026531836 ${token}\n`)
+  return file
+}
+
+/** Dates `files` `ago` milliseconds back. */
+async function datedAgo(ago: number, ...files: readonly string[]) {
+  const then = new Date(Date.now() - ago)
+  await Promise.all(files.map((file) => fs.utimes(file, then, then)))
+}
+
 describe('a process that cannot tell its place', () => {
   it("still writes its intent, with '?' for its host and pid namespace", async () => {
     const target = await lockTarget()
@@ -66,21 +79,29 @@ describe.skipIf(process.platform === 'win32')("an intent with '?' for its place"
 
 // POSIX, as above: the killed process is a shell child's.
 describe.skipIf(process.platform === 'win32')(
-  "an intent with '?' for its place, left by a killed process",
+  'an intent no one can judge, left by a killed process',
   () => {
     it('is removed by the next lock once it is old, and kept until then', async () => {
+      // '?' for its place, or another host's: this host cannot tell whether its process is gone.
       const target = await lockTarget()
       const pid = await deadProcessId()
-      const old = await intentWithNoPlace(target, pid, 'killed-long-ago')
-      const recent = await intentWithNoPlace(target, pid, 'killed-recently')
-      const longAgo = new Date(Date.now() - UNJUDGED_INTENT_STALE_MS - 60_000)
-      const aWhileAgo = new Date(Date.now() - UNJUDGED_INTENT_STALE_MS / 2)
-      await fs.utimes(old, longAgo, longAgo)
-      await fs.utimes(recent, aWhileAgo, aWhileAgo)
+      const old = [
+        await intentWithNoPlace(target, pid, 'no-place-long-ago'),
+        await intentFromAnotherHost(target, pid, 'other-host-long-ago'),
+      ]
+      const recent = [
+        await intentWithNoPlace(target, pid, 'no-place-recently'),
+        await intentFromAnotherHost(target, pid, 'other-host-recently'),
+      ]
+      await datedAgo(UNJUDGED_INTENT_STALE_MS + 60_000, ...old)
+      await datedAgo(UNJUDGED_INTENT_STALE_MS / 2, ...recent)
 
       await expect(lockAndRun(target)).resolves.toBe('ran')
 
-      expect(await fs.readdir(path.dirname(target))).toEqual([path.basename(recent)])
+      // In name order: Linux (ext4) lists a folder in hash order.
+      expect((await fs.readdir(path.dirname(target))).toSorted()).toEqual(
+        recent.map((file) => path.basename(file)).toSorted(),
+      )
     })
   },
 )
