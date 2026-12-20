@@ -1,4 +1,5 @@
 import type { SessionSummary } from '@shared/types/session'
+import { useId } from 'react'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
@@ -41,8 +42,10 @@ function chatHighlight(chat: SessionSummary, active: SidebarChatsActive) {
  * row reports the ones that need you.
  *
  * Its own section (ADR 0093): as tall as its rows up to the height the person dragged it to, then
- * it scrolls. With nothing to list it shows only its heading, whose controls stay: "Detailed rows",
- * "New chat" and the menu with the Section order item.
+ * it scrolls, or to the spare height while Projects is folded. With nothing to list it shows only
+ * its heading, whose controls stay: "Detailed rows", "New chat" and the menu with the Section order
+ * item. The heading folds the section to itself and back; the fold is the person's and never opens
+ * on its own, and the heading keeps its count.
  */
 export function SidebarChatsSection({
   chats,
@@ -53,16 +56,23 @@ export function SidebarChatsSection({
   scroll,
 }: SidebarChatsSectionProps) {
   const detailed = useSidebarViewStore((state) => state.detailedRows.chats)
-  const empty = chats.length === 0 && !draftChat.open
+  const folded = useSidebarViewStore((state) => state.chatsFolded)
+  const setFolded = useSidebarViewStore((state) => state.setChatsFolded)
+  const listId = useId()
+  const listShown = !folded && (chats.length > 0 || draftChat.open)
   return (
     <section aria-label="Chats" data-qa="sidebar-section-chats" className="shrink-0">
-      <SidebarSectionHead label="Chats" count={chats.length}>
+      <SidebarSectionHead
+        label="Chats"
+        count={chats.length}
+        fold={{ folded, onToggle: () => setFolded(!folded), controls: listShown ? listId : null }}
+      >
         {/* "New chat" opens the same draft as the New chat action row and the draft's row. */}
         <SidebarChatsHeadActions onNewChat={draftChat.onSelect} />
       </SidebarSectionHead>
-      {empty ? null : (
+      {listShown ? (
         <SidebarScroller maxHeightPx={scroll.maxHeightPx} onNearEnd={scroll.onNearEnd}>
-          <ul className="space-y-0.5">
+          <ul id={listId} className="space-y-0.5">
             {draftChat.open ? (
               <li>
                 <SidebarDraftRow
@@ -87,7 +97,7 @@ export function SidebarChatsSection({
             ))}
           </ul>
         </SidebarScroller>
-      )}
+      ) : null}
     </section>
   )
 }

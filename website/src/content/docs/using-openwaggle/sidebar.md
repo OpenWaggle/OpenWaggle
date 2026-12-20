@@ -24,7 +24,16 @@ From top to bottom:
 
 **Pinned**, **Projects** and **Chats** each scroll on their own, so a long list in one never pushes another out of sight. **Projects** takes the height that is left over. **Pinned** shows up to five rows before it scrolls. A section with nothing to list shrinks to its heading.
 
-To set how tall **Chats** grows before it scrolls, drag the edge between **Chats** and **Projects**. You can also press `Tab` until the edge has focus and use the up and down arrow keys, which move it one row at a time. **Chats** keeps at least two rows.
+To set how tall **Chats** grows before it scrolls, drag the line between **Chats** and **Projects**. The line brightens when you point at it. You can also press `Tab` until the line has focus and use the up and down arrow keys, which move it one row at a time. **Chats** keeps at least two rows.
+
+### Fold Projects or Chats
+
+Click **Projects** or **Chats** on its heading to fold the section to its heading, and click it again to unfold it. The heading keeps its count and its buttons while it is folded. From the keyboard, press `Tab` until the heading has focus, then press `Enter` or `Space`.
+
+- When you fold **Chats**, **Projects** takes the space **Chats** used.
+- When you fold **Projects**, **Chats** grows into the space **Projects** used, up to the height of all its rows.
+
+While either section is folded, the line between them is gone, because there is nothing to share. The height you dragged **Chats** to comes back when you unfold. A folded section stays folded until you unfold it, even when you open one of its sessions from search.
 
 To hide the sidebar, click **Hide sidebar** or press `Cmd+B` on macOS or `Ctrl+B` on Windows and Linux. **Show sidebar** at the top left of the window brings it back.
 
@@ -36,6 +45,8 @@ The sidebar itself never scrolls. When the window is too short for everything, *
 2. **Chats** gives up rows, down to two.
 3. **Pinned** gives up rows, down to two.
 4. **Pages** folds to its heading.
+
+When you fold **Projects**, it keeps no room, and **Chats** takes what the other sections leave.
 
 As the window grows, the rows come back in the reverse order. Your page order stays as you set it.
 
@@ -64,7 +75,7 @@ The other four are behind **More**:
 
 A page's row shows only its name, with two exceptions. **Usage & Cost** shows what you spent today, once you have spent something. **Scheduled tasks** shows a dot when a task needs your attention. When **Scheduled tasks** is behind **More**, the dot shows on **More**.
 
-Click **Pages** to fold the section to its heading, and click it again to unfold it. OpenWaggle remembers the fold.
+Click **Pages** to fold the section to its heading, and click it again to unfold it. OpenWaggle remembers the fold. **Projects** and **Chats** fold the same way, as [Fold Projects or Chats](#fold-projects-or-chats) describes.
 
 ### Arrange the pages
 
@@ -160,7 +171,7 @@ The controls on each section's heading are always visible.
 
 **Pinned options** has its own sort: **Manual**, **Recent**, **Oldest** or **Name (A->Z)**. With **Manual**, drag the pinned rows into the order you want. `Cmd+1` to `Cmd+9` on macOS, or `Ctrl+1` to `Ctrl+9` on Windows and Linux, open the first nine pinned sessions in the order **Pinned** shows them.
 
-OpenWaggle remembers the sorts, which projects you collapsed, the order of **Projects** and **Chats**, the height of **Chats**, your page order, whether **Pages** is folded and each section's **Detailed rows** between launches. [Data and file locations](/docs/reference/data-locations) says where.
+OpenWaggle remembers the sorts, which projects you collapsed, the order of **Projects** and **Chats**, the height of **Chats**, your page order, which of **Pages**, **Projects** and **Chats** you folded, and each section's **Detailed rows** between launches. [Data and file locations](/docs/reference/data-locations) says where.
 
 ## Find and restore archived sessions
 

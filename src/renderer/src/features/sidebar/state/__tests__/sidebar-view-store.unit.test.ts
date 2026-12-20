@@ -211,11 +211,13 @@ describe('sidebar view store', () => {
     await vi.advanceTimersByTimeAsync(WRITE_DRAIN_MS)
 
     expect(persistedStateKeys()).toEqual([
+      'chatsFolded',
       'chatsHeightPx',
       'detailedRows',
       'pageOrder',
       'pagesFolded',
       'projectExpandedByPath',
+      'projectsFolded',
       'sectionOrder',
       'sessionSortMode',
     ])

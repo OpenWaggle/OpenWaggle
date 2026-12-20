@@ -10,6 +10,7 @@ export const LAYOUT: SidebarSectionLayout = {
   pagesFoldedForSpace: false,
   pinnedRows: 0,
   chatsBodyPx: 0,
+  chatsResizable: false,
   chatsHeightLimitPx: null,
 }
 

@@ -32,6 +32,10 @@ Heights matter more than they look. The prototype sidebar needs about 1,020px to
 - **Heading controls are always visible.** Projects has "Detailed rows", "Open project folder" and a menu that holds the sort and the order item. Chats has "Detailed rows", "New chat" and a menu with the order item. Pinned has "Detailed rows" and a menu with its sort. The sort in the Projects menu orders Chats too, as before. A project's own heading does not change.
 - **The lockup sits in the title bar strip.** It keeps its 28px height beside the window buttons, the strip stays in fullscreen to hold it, and its own row goes. A "Hide sidebar" button sits at the far end of the strip. Until now only the shortcut and the command palette hid the sidebar.
 
+## Amendment of 2026-12-20: Projects and Chats fold
+
+The Projects and Chats headings fold their section to the heading and back, as the Pages heading does, and the sidebar remembers each fold (spec decision 24). A folded Chats leaves Projects the spare height. A folded Projects gives Chats the height it frees, up to its rows. The edge between them is drawn at rest so the person can find it, and it is offered only while both are open. The height dragged before a fold comes back on unfold. Pinned does not fold.
+
 ## Considered options
 
 - **Keep one scroll area and put Projects first.** The smallest change. Rejected, because the section that comes second is then below the fold instead, and a long project list hides every Chat.

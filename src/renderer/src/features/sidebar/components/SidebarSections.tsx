@@ -1,3 +1,5 @@
+import { useId } from 'react'
+import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import {
   SIDEBAR_SQUEEZED_MIN_ROWS,
@@ -40,7 +42,8 @@ interface SidebarSectionsProps {
  * The sidebar's sections between the action rows and the State strip (ADR 0093): Pages, Pinned,
  * then Projects and Chats in the person's order. Each keeps its own height and scrolls inside
  * itself; Projects takes the spare height, and `useSidebarSectionLayout` decides how much the
- * others take, by the short-window rule.
+ * others take, by the short-window rule. Folded Projects gives the spare height to Chats, which
+ * then has no handle; the height dragged before stays stored for when Projects unfolds.
  *
  * This element takes the sidebar's spare height (`flex-1 min-h-0`) whatever it holds, which is
  * what makes measuring it safe: the sections it sizes cannot change the height it reports.
@@ -76,20 +79,19 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
       renderState={renderState}
     />
   )
-  // With no Chat the section is only its heading, and there is no height to drag.
-  const handle =
-    chatCount === 0 ? null : (
-      <SidebarChatsResizeHandle
-        key="chats-resize"
-        order={sectionOrder}
-        heightPx={chatsHeightPx}
-        minPx={minChatsPx}
-        // Before the sidebar is measured there is no room to keep, only the stored bound.
-        maxPx={layout.chatsHeightLimitPx ?? CHATS_HEIGHT_STORED_MAX_PX}
-        rowPx={rowPx.chats}
-        onResize={setChatsHeightPx}
-      />
-    )
+  // No handle with no Chat, a folded Chats, or a folded Projects: there is no height to drag.
+  const handle = layout.chatsResizable ? (
+    <SidebarChatsResizeHandle
+      key="chats-resize"
+      order={sectionOrder}
+      heightPx={chatsHeightPx}
+      minPx={minChatsPx}
+      // Before the sidebar is measured there is no room to keep, only the stored bound.
+      maxPx={layout.chatsHeightLimitPx ?? CHATS_HEIGHT_STORED_MAX_PX}
+      rowPx={rowPx.chats}
+      onResize={setChatsHeightPx}
+    />
+  ) : null
   const chats = (
     <SidebarChatsSection
       key="chats"
@@ -129,16 +131,23 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
   )
 }
 
-/** Projects: its heading, then the project groups, which take the spare height and scroll. */
+/**
+ * Projects: its heading, then the project groups, which take the spare height and scroll. Folded
+ * by the person, it is its heading alone and takes no more height than that.
+ */
 function SidebarProjectsSection({ controller, actions, renderState }: SidebarSectionsProps) {
+  const folded = useSidebarViewStore((state) => state.projectsFolded)
+  const setFolded = useSidebarViewStore((state) => state.setProjectsFolded)
+  const listId = useId()
   return (
     <section
       aria-label="Projects"
       data-qa="sidebar-section-projects"
-      className="flex min-h-0 flex-1 flex-col"
+      className={cn('flex min-h-0 flex-col', folded ? 'shrink-0' : 'flex-1')}
     >
       <SidebarProjectsHeader
         projectCount={controller.sessionGroups.projects.length}
+        fold={{ folded, onToggle: () => setFolded(!folded), controls: folded ? null : listId }}
         sortMenuOpen={controller.sortMenuOpen}
         sortMode={controller.sortMode}
         onOpenProject={() => {
@@ -147,21 +156,43 @@ function SidebarProjectsSection({ controller, actions, renderState }: SidebarSec
         onSetSortMenuOpen={controller.setSortMenuOpen}
         onSetSortMode={controller.setSortMode}
       />
-      <SidebarScroller className="min-h-0 flex-1 pb-3" onNearEnd={controller.loadMoreSessions}>
-        <SidebarProjectList
-          sessionGroups={controller.sessionGroups}
-          projectRollUp={controller.projectRollUp}
+      {folded ? null : (
+        <SidebarProjectsList
+          listId={listId}
+          controller={controller}
+          actions={actions}
           renderState={renderState}
-          displayProjectName={controller.displayProjectName}
-          projectActions={actions.project}
-          sessionActions={actions.session}
-          branchActions={actions.branch}
         />
-        {controller.hasMoreSessions ? (
-          <SidebarLoadMoreButton loadMore={controller.loadMoreSessions} />
-        ) : null}
-      </SidebarScroller>
+      )}
     </section>
+  )
+}
+
+function SidebarProjectsList({
+  listId,
+  controller,
+  actions,
+  renderState,
+}: SidebarSectionsProps & { readonly listId: string }) {
+  return (
+    <SidebarScroller
+      id={listId}
+      className="min-h-0 flex-1 pb-3"
+      onNearEnd={controller.loadMoreSessions}
+    >
+      <SidebarProjectList
+        sessionGroups={controller.sessionGroups}
+        projectRollUp={controller.projectRollUp}
+        renderState={renderState}
+        displayProjectName={controller.displayProjectName}
+        projectActions={actions.project}
+        sessionActions={actions.session}
+        branchActions={actions.branch}
+      />
+      {controller.hasMoreSessions ? (
+        <SidebarLoadMoreButton loadMore={controller.loadMoreSessions} />
+      ) : null}
+    </SidebarScroller>
   )
 }
 

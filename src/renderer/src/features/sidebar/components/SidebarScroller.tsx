@@ -17,11 +17,14 @@ const SESSION_LOAD_MORE_THRESHOLD_PX = 240
  * that holds catalog rows, Chats or Projects.
  */
 export function SidebarScroller({
+  id,
   maxHeightPx,
   onNearEnd,
   className,
   children,
 }: {
+  /** For a heading that folds the list (`aria-controls`). */
+  readonly id?: string
   /** The most the list grows to; none for a list that fills the height it is given. */
   readonly maxHeightPx?: number
   readonly onNearEnd?: () => void
@@ -30,6 +33,7 @@ export function SidebarScroller({
 }) {
   return (
     <div
+      id={id}
       className={cn('no-drag sidebar-scroll', className)}
       style={maxHeightPx === undefined ? undefined : { maxHeight: maxHeightPx }}
       onScroll={

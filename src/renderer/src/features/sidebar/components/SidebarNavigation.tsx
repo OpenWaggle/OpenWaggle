@@ -6,7 +6,11 @@ import type { SidebarSessionSortMode } from '../lib/sidebar-sort'
 import { SidebarActionRow } from './SidebarActionRow'
 import { SidebarProjectsOptionsMenu } from './SidebarProjectsOptionsMenu'
 import { type SidebarSearchFieldModel, SidebarSearchRow } from './SidebarSearchBox'
-import { SidebarIconButton, SidebarSectionHead } from './SidebarSectionHead'
+import {
+  SidebarIconButton,
+  type SidebarSectionFold,
+  SidebarSectionHead,
+} from './SidebarSectionHead'
 import { SidebarDetailedRowsButton } from './SidebarSectionOptions'
 import { SidebarUpdateButton } from './SidebarUpdateButton'
 
@@ -53,6 +57,7 @@ export function SidebarPrimaryActions({
  */
 export function SidebarProjectsHeader({
   projectCount,
+  fold,
   sortMenuOpen,
   sortMode,
   onOpenProject,
@@ -60,6 +65,7 @@ export function SidebarProjectsHeader({
   onSetSortMode,
 }: {
   readonly projectCount: number
+  readonly fold: SidebarSectionFold
   readonly sortMenuOpen: boolean
   readonly sortMode: SidebarSessionSortMode
   readonly onOpenProject: () => void
@@ -67,7 +73,7 @@ export function SidebarProjectsHeader({
   readonly onSetSortMode: (mode: SidebarSessionSortMode) => void
 }) {
   return (
-    <SidebarSectionHead label="Projects" count={projectCount}>
+    <SidebarSectionHead label="Projects" count={projectCount} fold={fold}>
       <SidebarDetailedRowsButton section="projects" />
       <SidebarIconButton label="Open project folder" onClick={onOpenProject}>
         <FolderPlus className="size-3.5" />

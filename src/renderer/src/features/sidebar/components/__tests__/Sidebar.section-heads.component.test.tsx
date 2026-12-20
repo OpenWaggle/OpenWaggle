@@ -108,6 +108,8 @@ function resetStores() {
     chatsHeightPx: DEFAULT_CHATS_HEIGHT_PX,
     pageOrder: SIDEBAR_PAGE_IDS,
     pagesFolded: false,
+    projectsFolded: false,
+    chatsFolded: false,
     detailedRows: DEFAULT_DETAILED_ROWS,
   })
   navigateMock.mockReset()
@@ -121,7 +123,7 @@ const twoLineRows = (name: string) =>
   region(name).querySelectorAll('[data-qa="sidebar-row-line2"]').length
 const sectionHeads = () =>
   [...document.querySelectorAll('[data-qa="sidebar-section-head"]')].map(
-    (head) => head.firstElementChild?.textContent,
+    (head) => head.querySelector('span')?.textContent,
   )
 const menuItems = (menu: HTMLElement) =>
   [...menu.querySelectorAll('[role^="menuitem"]')].map((item) => [
@@ -141,6 +143,8 @@ describe('Sidebar section headings (ADR 0093, decisions 14 to 23)', () => {
     const controls = (name: string) =>
       within(region(name))
         .getAllByRole('button')
+        // The heading's fold button comes first; the controls sit beside it.
+        .filter((control) => control.dataset.qa !== 'sidebar-section-fold')
         .slice(0, 3)
         .map((control) => control.getAttribute('aria-label'))
     expect(controls('Projects')).toEqual([

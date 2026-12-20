@@ -19,6 +19,8 @@ function resetSections() {
     chatsHeightPx: DEFAULT_CHATS_HEIGHT_PX,
     pageOrder: SIDEBAR_PAGE_IDS,
     pagesFolded: false,
+    projectsFolded: false,
+    chatsFolded: false,
     detailedRows: DEFAULT_DETAILED_ROWS,
   })
 }
@@ -43,13 +45,15 @@ describe('sidebar view store: section preferences', () => {
     vi.useRealTimers()
   })
 
-  it('starts with Projects first, five rows of Chats, the default pages, and one-line rows', async () => {
+  it('starts with Projects first, five rows of Chats, the default pages, nothing folded, and one-line rows', async () => {
     const state = await relaunchWith({})
 
     expect(state.sectionOrder).toBe('projects-first')
     expect(state.chatsHeightPx).toBe(DEFAULT_CHATS_HEIGHT_PX)
     expect(state.pageOrder).toEqual(SIDEBAR_PAGE_IDS)
     expect(state.pagesFolded).toBe(false)
+    expect(state.projectsFolded).toBe(false)
+    expect(state.chatsFolded).toBe(false)
     expect(state.detailedRows).toEqual({ pinned: false, projects: false, chats: false })
     // Five one-line Chat rows, each 32px with the gap under it.
     expect(DEFAULT_CHATS_HEIGHT_PX).toBe(5 * SIDEBAR_ROW_PX.chatOneLine)
@@ -61,6 +65,8 @@ describe('sidebar view store: section preferences', () => {
     store.setChatsHeightPx(320)
     store.setPageOrder(['mcp', ...SIDEBAR_PAGE_IDS.filter((id) => id !== 'mcp')])
     store.setPagesFolded(true)
+    store.setProjectsFolded(true)
+    store.setChatsFolded(true)
     store.toggleDetailedRows('chats')
     await vi.advanceTimersByTimeAsync(WRITE_DRAIN_MS)
     const onDisk = window.localStorage.getItem(STORAGE_KEY)
@@ -75,6 +81,8 @@ describe('sidebar view store: section preferences', () => {
     expect(state.chatsHeightPx).toBe(320)
     expect(state.pageOrder[0]).toBe('mcp')
     expect(state.pagesFolded).toBe(true)
+    expect(state.projectsFolded).toBe(true)
+    expect(state.chatsFolded).toBe(true)
     expect(state.detailedRows).toEqual({ pinned: false, projects: false, chats: true })
   })
 
@@ -84,6 +92,8 @@ describe('sidebar view store: section preferences', () => {
       chatsHeightPx: 'tall',
       pageOrder: 'scheduled',
       pagesFolded: 'yes',
+      projectsFolded: 1,
+      chatsFolded: null,
       detailedRows: { pinned: true, projects: 'no' },
     })
 
@@ -91,6 +101,8 @@ describe('sidebar view store: section preferences', () => {
     expect(state.chatsHeightPx).toBe(DEFAULT_CHATS_HEIGHT_PX)
     expect(state.pageOrder).toEqual(SIDEBAR_PAGE_IDS)
     expect(state.pagesFolded).toBe(false)
+    expect(state.projectsFolded).toBe(false)
+    expect(state.chatsFolded).toBe(false)
     expect(state.detailedRows).toEqual({ pinned: true, projects: false, chats: false })
   })
 
@@ -123,6 +135,8 @@ describe('sidebar view store: section preferences', () => {
     before.setChatsHeightPx(DEFAULT_CHATS_HEIGHT_PX)
     before.setPageOrder([...SIDEBAR_PAGE_IDS])
     before.setPagesFolded(false)
+    before.setProjectsFolded(false)
+    before.setChatsFolded(false)
 
     expect(useSidebarViewStore.getState()).toBe(before)
   })
