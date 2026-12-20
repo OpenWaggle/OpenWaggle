@@ -25,7 +25,10 @@
  *
  * Intents of processes that are gone, and temporary files older than `TAKEOVER_LOCK_STALE_MS`,
  * are removed when a contender lists them and when a process takes the lock
- * (`sweepLeftIntents`), so a contender killed while it waited leaves nothing for long.
+ * (`sweepLeftIntents`), so a contender killed while it waited leaves nothing for long. An intent
+ * that cannot be judged (`?` for its place, another host's, or not an intent) is removed when a
+ * process takes the lock, once it is `UNJUDGED_INTENT_STALE_MS` old: no other process holds the
+ * lock then, and a contender still waiting has dated its intent again at its last try.
  */
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
@@ -50,6 +53,11 @@ import {
 export const INTENT_WINDOW_MS = 10_000
 /** How long after a lock folder's birth its maker's intent can be dated, by the file system. */
 export const INTENT_BIRTH_SLACK_MS = 2000
+/**
+ * How old an intent no one can judge is before the process that takes the lock removes it: ten
+ * times the lock's 120 s age rule, far past the longest wait between a contender's tries.
+ */
+export const UNJUDGED_INTENT_STALE_MS = 20 * 60_000
 /** The place fields of a process that cannot tell its place: never judged. */
 const UNKNOWN_PLACE_FIELDS = '? ?'
 const INTENT_INFIX = '.lock.intent-'
@@ -182,10 +190,11 @@ const intentGone = (intent: SeenIntent, judge: LockHolderJudge, knownLive: Set<s
   })
 
 /**
- * Removes the intents beside `targetPath`'s lock whose process no longer exists, and old
- * temporary files, once this process holds the lock: a contender killed while it waited leaves
- * them, and nothing else would remove them without contention. Only a process id that names no
- * process is judged here, which reads no start time. Best effort.
+ * Removes the intents beside `targetPath`'s lock whose process no longer exists, those that
+ * cannot be judged once they are `UNJUDGED_INTENT_STALE_MS` old, and old temporary files, once
+ * this process holds the lock: a contender killed while it waited leaves them, and nothing else
+ * would remove them without contention. Only a process id that names no process is judged here,
+ * which reads no start time. Best effort.
  */
 export const sweepLeftIntents = (
   targetPath: string,
@@ -196,7 +205,11 @@ export const sweepLeftIntents = (
     const { rest } = yield* listIntents(fs, targetPath, null, null)
     for (const intent of rest) {
       const named = yield* judgedIntent(intent, judge)
-      if (named === null) continue
+      if (named === null) {
+        const age = Date.now() - intent.seen.modifiedAt
+        if (age >= UNJUDGED_INTENT_STALE_MS) yield* fs.remove(intent.path).pipe(Effect.ignore)
+        continue
+      }
       const gone =
         named.pid === judge.pid ? !liveIntents.has(named.token) : !judge.isProcessAlive(named.pid)
       if (gone) yield* fs.remove(intent.path).pipe(Effect.ignore)

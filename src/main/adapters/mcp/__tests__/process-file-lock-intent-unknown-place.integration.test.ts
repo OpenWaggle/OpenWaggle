@@ -5,7 +5,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { runPlatformEffect } from '../../../platform/platform-services'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { ProcessFileLockTimeoutError, withProcessFileLock } from '../process-file-lock'
-import { removeLockIntent, writeLockIntent } from '../process-file-lock-intent'
+import {
+  removeLockIntent,
+  UNJUDGED_INTENT_STALE_MS,
+  writeLockIntent,
+} from '../process-file-lock-intent'
 import { deadProcessId } from './process-file-lock.test-support'
 
 vi.mock('../../../logger', () => ({
@@ -59,3 +63,24 @@ describe.skipIf(process.platform === 'win32')("an intent with '?' for its place"
     expect(await fs.readdir(path.dirname(target))).toContain('migration.json.lock')
   })
 })
+
+// POSIX, as above: the killed process is a shell child's.
+describe.skipIf(process.platform === 'win32')(
+  "an intent with '?' for its place, left by a killed process",
+  () => {
+    it('is removed by the next lock once it is old, and kept until then', async () => {
+      const target = await lockTarget()
+      const pid = await deadProcessId()
+      const old = await intentWithNoPlace(target, pid, 'killed-long-ago')
+      const recent = await intentWithNoPlace(target, pid, 'killed-recently')
+      const longAgo = new Date(Date.now() - UNJUDGED_INTENT_STALE_MS - 60_000)
+      const aWhileAgo = new Date(Date.now() - UNJUDGED_INTENT_STALE_MS / 2)
+      await fs.utimes(old, longAgo, longAgo)
+      await fs.utimes(recent, aWhileAgo, aWhileAgo)
+
+      await expect(lockAndRun(target)).resolves.toBe('ran')
+
+      expect(await fs.readdir(path.dirname(target))).toEqual([path.basename(recent)])
+    })
+  },
+)
