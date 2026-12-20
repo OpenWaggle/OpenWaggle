@@ -227,7 +227,7 @@ function scheduledTaskRunOutcomeMethods(sql: SqlClient.SqlClient) {
         SELECT ${sql.unsafe(SCHEDULED_TASK_RUN_COLUMNS)} FROM scheduled_task_runs
         WHERE run_id = ${sessionRunId} AND session_id IS NOT NULL
           AND status IN ('started', 'dispatching')
-        ORDER BY fired_at DESC LIMIT 1
+        ORDER BY fired_at DESC, id DESC LIMIT 1
       `.pipe(
         Effect.map((rows) => {
           const row = rows[0]
