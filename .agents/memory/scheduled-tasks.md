@@ -35,3 +35,7 @@ Heartbeats and Launch schedules are Host-only SQLite records (`scheduled_tasks`,
 ## Heartbeats of a moved Chat (December 2026, issue #577 slice 6)
 
 A Heartbeat into a Chat records no project. Moving the Chat sets `scheduled_tasks.project_path` to the project for every Heartbeat whose `target_session_id` is the Chat, in the move's transaction, and it keeps firing (`chat-move-hive.integration.test.ts` fires it through `fireScheduledTask` and sees the Run work in the project). No scheduled-task event is published for that change; a Scheduled panel already open reads it on its next refresh.
+
+## Testing several firings of one task
+
+- Scheduled-task runs are ordered by `fired_at` then a random id, and the Heartbeat `recordSessionRun` takes the latest started run with no tiebreak, so a test that fires one task several times must give each firing its own millisecond (two firings in one millisecond made the outcome test flake).
