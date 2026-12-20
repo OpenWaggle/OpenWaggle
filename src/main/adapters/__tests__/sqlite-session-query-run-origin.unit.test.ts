@@ -22,7 +22,7 @@ describe('who started the active Run', () => {
     await fs.rm(temporaryRoot, { recursive: true, force: true })
   })
 
-  async function workerWithActiveRun(name: string, intent: Record<string, unknown> | null) {
+  async function workerWithActiveRun(name: string, intent: { readonly callerId: string } | null) {
     const runtime = makeRuntime(path.join(temporaryRoot, `${name}.sqlite`))
     runtimes.push(runtime)
     await runtime.runPromise(

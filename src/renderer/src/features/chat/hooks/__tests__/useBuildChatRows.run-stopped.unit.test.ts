@@ -58,12 +58,10 @@ describe('buildChatRows for an interrupted turn', () => {
       parts: [
         {
           type: 'tool-call',
-          toolCall: {
-            id: 'call-sleep',
-            name: 'bash',
-            args: { command: 'sleep 60' },
-            state: 'input-complete',
-          },
+          id: 'call-sleep',
+          name: 'bash',
+          arguments: '{"command":"sleep 60"}',
+          state: 'input-complete',
         },
       ],
     } satisfies UIMessage
@@ -73,14 +71,10 @@ describe('buildChatRows for an interrupted turn', () => {
       parts: [
         {
           type: 'tool-result',
-          toolResult: {
-            id: 'call-sleep',
-            name: 'bash',
-            args: {},
-            result: 'Command aborted',
-            isError: true,
-            duration: 0,
-          },
+          toolCallId: 'call-sleep',
+          content: 'Command aborted',
+          state: 'error',
+          error: 'Command aborted',
         },
       ],
     } satisfies UIMessage
