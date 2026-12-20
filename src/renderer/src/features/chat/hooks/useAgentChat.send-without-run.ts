@@ -170,15 +170,16 @@ function dropOptimisticSend(input: {
 }
 
 /**
- * Whether a failed first send leaves nothing to recover: the Host refused it, the window never
- * sent it (`isMessageNotSent`), or its call failed behind a later send, before any Run, so the
- * message goes back to the composer. A worktree launch that failed is reported refused too,
+ * Whether a failed first send leaves nothing to recover: the Host refused it, never confirmed it
+ * (`isSendUnconfirmed`: not reached, or not answered), or its call failed behind a later send,
+ * before any Run, so the message goes back to the composer. A message the Host took after all
+ * starts a Run, so its Session is not left empty for a Retry row. A worktree launch that failed is reported refused too,
  * but its row offers Retry and keeps the draft, so its recovery stays.
  */
 export function refusalLeavesNothingToRecover(sessionId: SessionId, error: unknown) {
   const refused =
     (error instanceof MessageNotDelivered && error.outcome === 'refused') ||
-    (error instanceof Error && isMessageNotSent(error))
+    (error instanceof Error && isSendUnconfirmed(error))
   if (!refused && !(error instanceof SendFailedOutOfView)) return false
   return useBackgroundRunStore.getState().getWorktreeLaunch(sessionId) === null
 }

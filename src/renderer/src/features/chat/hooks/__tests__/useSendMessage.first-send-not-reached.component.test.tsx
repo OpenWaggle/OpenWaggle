@@ -1,4 +1,7 @@
-import { SESSION_HOST_SEND_NOT_SENT_MESSAGE } from '@shared/domain/session-host-unreachable'
+import {
+  SESSION_HOST_SEND_NOT_SENT_MESSAGE,
+  SESSION_HOST_SEND_UNANSWERED_MESSAGE,
+} from '@shared/domain/session-host-unreachable'
 import type { AgentSendPayload } from '@shared/types/agent'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
@@ -12,6 +15,7 @@ const SESSION_ID = SessionId('created-worktree-session')
 const MODEL = SupportedModelId('openai/gpt-5.4')
 const PAYLOAD: AgentSendPayload = { text: 'first message', attachments: [] }
 const NOT_SENT = `Error invoking remote method 'agent:send-message': GuiSessionMessageNotSentError: ${SESSION_HOST_SEND_NOT_SENT_MESSAGE}`
+const UNANSWERED = `Error invoking remote method 'agent:send-message': GuiSessionMessageUnansweredError: ${SESSION_HOST_SEND_UNANSWERED_MESSAGE}`
 
 /** The new worktree Session as the Host keeps it: nothing was sent, so it has no messages. */
 const createdSession: SessionDetail = {
@@ -58,8 +62,12 @@ const { useSendMessage } = await import('../useSendMessage')
  * message the composer already holds a second time.
  */
 describe("a new Session's first send that never reached the Session Host", () => {
-  it('leaves nothing to retry once the Session is reconciled', async () => {
-    sendMessageMock.mockRejectedValueOnce(new Error(NOT_SENT))
+  // An unanswered first send goes back to the composer too; one the Host took starts a Run.
+  it.each([
+    ['not sent', NOT_SENT],
+    ['not answered', UNANSWERED],
+  ])('leaves nothing to retry once the Session is reconciled (%s)', async (_case, failed) => {
+    sendMessageMock.mockRejectedValueOnce(new Error(failed))
     getSessionDetailMock.mockResolvedValue(createdSession)
     useChatStore.setState({ sessionById: new Map([[SESSION_ID, createdSession]]) })
     const { result } = renderHook(() =>
