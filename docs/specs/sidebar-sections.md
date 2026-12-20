@@ -132,7 +132,11 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
     the maintainer did not find it. It is there only while both are open, and the height dragged
     before a fold comes back on unfold. This holds in either order. Pinned does not fold.
     Rejected: Chats keeping its dragged height while Projects is folded, which leaves a gap under
-    a short Chats that nothing can use.
+    a short Chats that nothing can use. A section's own add or move action unfolds it, so its
+    result shows: "New chat" in the Chats heading unfolds Chats, and opening a project folder,
+    starting a session in a project and moving a Chat to a project unfold Projects. Opening a
+    Session from search, the palette or a Hive leaves the folds as they are. Rejected: no action
+    unfolds, which left a new draft or a moved Chat shown nowhere in the sidebar.
 
 ## As built
 
@@ -188,9 +192,12 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   `chatsFolded` are Sidebar view preferences. In `sidebar-section-layout.ts` a folded Projects is
   its heading with no minimum and Chats' list is the room left (`chatsBodyPx`, still squeezed in
   the decision 9 order), a folded Chats is its heading, and `chatsResizable` says when the handle
-  is drawn. Not in the decision and chosen while building: a folded section never unfolds on its
-  own, not even when a search opens one of its Sessions (the State chips still count its Runs);
-  and an empty section still shows only its heading, whatever its fold. "Load more sessions" ends
+  is drawn. The add and move actions unfold through `revealProject` in the view store (project
+  drafts from the sidebar, `openwaggle <path>` and navigation requests, and Move chat to project)
+  and `setChatsFolded(false)` in the Chats heading's "New chat"; the New chat row and its shortcut
+  leave Chats folded. Not in the decision and chosen while building: opening a Session elsewhere
+  leaves a fold alone (the State chips still count its Runs); and an empty section still shows
+  only its heading, whatever its fold. "Load more sessions" ends
   the Projects list, so while Projects is folded and the catalog has more, Chats ends with that row
   instead, counted as one Chat row: a Chats list that fits never scrolls, so scrolling alone could
   not reach older Chats.

@@ -149,6 +149,16 @@ describe('folding Projects and Chats from their headings', () => {
     expect(foldButton('Chats')).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('unfolds Chats when its own New chat opens a draft, so the draft row shows', async () => {
+    useSidebarViewStore.setState({ chatsFolded: true })
+    render(<Sidebar />)
+
+    fireEvent.click(within(region('Chats')).getByRole('button', { name: 'New chat' }))
+
+    expect(useSidebarViewStore.getState().chatsFolded).toBe(false)
+    expect(await within(region('Chats')).findByRole('button', { name: /Draft chat/ })).toBeVisible()
+  })
+
   it('opens folded from the stored preference', () => {
     useSidebarViewStore.setState({ projectsFolded: true, chatsFolded: true })
     render(<Sidebar />)

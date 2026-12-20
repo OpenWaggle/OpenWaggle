@@ -59,6 +59,11 @@ interface SidebarViewState {
   readonly detailedRows: SidebarDetailedRows
   readonly setSessionSortMode: (mode: SidebarSessionSortMode) => void
   readonly setProjectExpanded: (projectPath: string, expanded: boolean) => void
+  /**
+   * Show a project the person just added to or moved into: expand it and unfold Projects, so the
+   * result of their own action is in view (`docs/specs/sidebar-sections.md`, decision 24).
+   */
+  readonly revealProject: (projectPath: string) => void
   readonly toggleProjectExpanded: (projectPath: string) => void
   readonly forgetProject: (projectPath: string) => void
   readonly setSectionOrder: (order: SidebarSectionOrder) => void
@@ -191,6 +196,16 @@ export const useSidebarViewStore = create<SidebarViewState>()(
           if (isProjectExpanded(state.projectExpandedByPath, projectPath) === expanded) return state
           return {
             projectExpandedByPath: { ...state.projectExpandedByPath, [projectPath]: expanded },
+          }
+        }),
+
+      revealProject: (projectPath) =>
+        set((state) => {
+          const expanded = isProjectExpanded(state.projectExpandedByPath, projectPath)
+          if (expanded && !state.projectsFolded) return state
+          return {
+            projectsFolded: false,
+            projectExpandedByPath: { ...state.projectExpandedByPath, [projectPath]: true },
           }
         }),
 

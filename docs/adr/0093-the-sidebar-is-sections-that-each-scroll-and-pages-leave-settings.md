@@ -34,7 +34,7 @@ Heights matter more than they look. The prototype sidebar needs about 1,020px to
 
 ## Amendment of 2026-12-20: Projects and Chats fold
 
-The Projects and Chats headings fold their section to the heading and back, as the Pages heading does, and the sidebar remembers each fold (spec decision 24). A folded Chats leaves Projects the spare height. A folded Projects gives Chats the height it frees, up to its rows. The edge between them is drawn at rest so the person can find it, and it is offered only while both are open. The height dragged before a fold comes back on unfold. Pinned does not fold.
+The Projects and Chats headings fold their section to the heading and back, as the Pages heading does, and the sidebar remembers each fold (spec decision 24). A folded Chats leaves Projects the spare height. A folded Projects gives Chats the height it frees, up to its rows. The edge between them is drawn at rest so the person can find it, and it is offered only while both are open. The height dragged before a fold comes back on unfold. A section's own add or move action unfolds it so the result shows; opening a Session from elsewhere does not. Pinned does not fold.
 
 ## Considered options
 

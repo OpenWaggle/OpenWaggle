@@ -149,6 +149,19 @@ describe('sidebar view store', () => {
     setItem.mockRestore()
   })
 
+  it('reveals a project: expands it and unfolds Projects, and changes nothing when both hold', () => {
+    useSidebarViewStore.setState({ projectsFolded: true })
+    useSidebarViewStore.getState().setProjectExpanded(PROJECT_A, false)
+
+    useSidebarViewStore.getState().revealProject(PROJECT_A)
+
+    expect(useSidebarViewStore.getState().projectsFolded).toBe(false)
+    expect(useSidebarViewStore.getState().projectExpandedByPath[PROJECT_A]).toBe(true)
+    const before = useSidebarViewStore.getState()
+    useSidebarViewStore.getState().revealProject(PROJECT_A)
+    expect(useSidebarViewStore.getState()).toBe(before)
+  })
+
   it('keeps state identity stable for a no-op mutation', () => {
     const before = useSidebarViewStore.getState().projectExpandedByPath
     useSidebarViewStore.getState().setProjectExpanded(PROJECT_A, true)

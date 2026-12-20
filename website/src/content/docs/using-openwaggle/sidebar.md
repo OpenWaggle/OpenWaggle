@@ -33,7 +33,7 @@ Click **Projects** or **Chats** on its heading to fold the section to its headin
 - When you fold **Chats**, **Projects** takes the space **Chats** used.
 - When you fold **Projects**, **Chats** grows into the space **Projects** used, up to the height of all its rows.
 
-While either section is folded, the line between them is gone, because there is nothing to share. The height you dragged **Chats** to comes back when you unfold. A folded section stays folded until you unfold it, even when you open one of its sessions from search.
+While either section is folded, the line between them is gone, because there is nothing to share. The height you dragged **Chats** to comes back when you unfold. A folded section unfolds when you add to it from its own buttons: **New chat** on the **Chats** heading unfolds **Chats**, and opening a project folder, starting a session in a project or moving a chat to a project unfolds **Projects**. Opening a session from search or anywhere else leaves it folded.
 
 To hide the sidebar, click **Hide sidebar** or press `Cmd+B` on macOS or `Ctrl+B` on Windows and Linux. **Show sidebar** at the top left of the window brings it back.
 
