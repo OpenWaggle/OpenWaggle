@@ -75,7 +75,7 @@ The transcript names who stopped a run, under the turn it stopped:
 | Another session's agent | **Interrupted by** and that session's title |
 | An access profile or an MCP client | **Interrupted by** and the profile's name, or **Interrupted by a CLI or MCP client** |
 
-A run lost when OpenWaggle or the Session Host closed keeps its **Run interrupted** notice instead. The Session Host also logs every stop with the session, the run, the caller and the run's state before it.
+A run stopped before its agent wrote anything has no turn of its own to show the line under, so it shows none. A run lost when OpenWaggle or the Session Host closed keeps its **Run interrupted** notice instead. The Session Host also logs every stop with the session, the run, the caller and the run's state before it.
 
 Before an agent stops a run that looks stuck, it should check the run's progress and who started it, as [Check a run's progress](#check-a-runs-progress) describes. The `hive` tool's `help` says so for `interrupt`, `interrupt_descendants` and `replace`. A run you started in a worker yourself is yours: an agent should not stop it unless you ask. The Session Host does not refuse the stop.
 

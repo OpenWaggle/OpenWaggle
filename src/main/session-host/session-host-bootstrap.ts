@@ -58,8 +58,8 @@ function machineDispatcher(runEffect: AppEffectRunner) {
 
 /**
  * How this Host stops every active Run: at a drain's deadline, as itself (the returned function),
- * and for Restart now on an update, as the app's update (#667), which reaches it as a Host UI
- * request and is registered here.
+ * and for Restart now on an update, as the app's update (#667). The update's stop reaches the Host
+ * as a Host UI request, so this also registers it, once, as the Host starts.
  */
 function hostRunInterruptions(runEffect: AppEffectRunner) {
   registerUpdateRunInterruption(() => runEffect(interruptAllSessionRunsForUpdate()))
