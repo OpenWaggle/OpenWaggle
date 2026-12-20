@@ -47,6 +47,7 @@ export function replaceWithExternal(
     NonNullable<SessionControlRunLifecycleRepositoryShape['replaceWithExternal']>
   >[0],
 ) {
+  let replacedRun: { readonly runId: string; readonly previousState: string } | undefined
   return sql
     .withTransaction(
       Effect.gen(function* () {
@@ -77,13 +78,7 @@ export function replaceWithExternal(
             UPDATE session_runs SET status = ${'interrupted'}, updated_at = ${now}
             WHERE id = ${state.run.runId} AND session_id = ${input.sessionId}
           `
-          // Every stop is logged with its cause (#667).
-          logger.info('Run replaced by an external Run', {
-            sessionId: input.sessionId,
-            runId: state.run.runId,
-            callerId: input.intent.callerId,
-            previousState: state.run.state,
-          })
+          replacedRun = { runId: state.run.runId, previousState: state.run.state }
         }
         yield* persistSessionControlState(sql, replaced.state, now)
         return {
@@ -98,6 +93,17 @@ export function replaceWithExternal(
         cause instanceof SessionControlRepositoryError
           ? cause
           : repositoryError('replace-with-external-run', cause),
+      ),
+      // Every stop is logged with its cause (#667), once the replacement committed.
+      Effect.tap((result) =>
+        Effect.sync(() => {
+          if (!result.accepted || replacedRun === undefined) return
+          logger.info('Run replaced by an external Run', {
+            sessionId: input.sessionId,
+            ...replacedRun,
+            callerId: input.intent.callerId,
+          })
+        }),
       ),
     )
 }
