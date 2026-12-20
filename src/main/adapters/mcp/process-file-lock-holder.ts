@@ -20,7 +20,8 @@
  * from another host or pid namespace or names neither, only proper-lockfile's age rule applies.
  *
  * A takeover runs under `<lock>.takeover` (`stale-lock-takeover.ts`) and judges again there with
- * the record unchanged, removes the folder and then the record, and the caller takes the lock
+ * the record unchanged, checks once more that the folder is the one the record is about, removes
+ * the folder and then the record, and the caller takes the lock
  * afresh.
  */
 import * as Effect from 'effect/Effect'
@@ -131,6 +132,18 @@ export const forgetLockHolder = (targetPath: string) =>
     yield* fs.remove(holderFileOf(targetPath))
   }).pipe(Effect.ignore)
 
+/** A record's fields: `<pid> <folder> <host> <pid namespace>`, as `recordText` writes them. */
+function recordFields(record: SeenLockFile) {
+  return record.text.trim().split(' ')
+}
+
+/** Whether the lock folder there now is still the one `record` is about. */
+const sameFolder = (fs: FileSystem.FileSystem, targetPath: string, record: SeenLockFile) =>
+  Effect.map(folderIdentity(fs, lockDirectoryOf(targetPath)), (folder) => {
+    const [, identity] = recordFields(record)
+    return folder !== null && folder === identity
+  })
+
 /** A record field as written; empty when it is not one this module wrote. */
 function decodeField(field: string) {
   try {
@@ -151,7 +164,7 @@ const recordedHolder = (
   judge: LockHolderJudge,
 ) =>
   Effect.gen(function* () {
-    const [pidText = '', identity = '', host, pidNamespace] = record.text.trim().split(' ')
+    const [pidText = '', , host, pidNamespace] = recordFields(record)
     const pid = Number.parseInt(pidText, DECIMAL_RADIX)
     if (!Number.isInteger(pid) || pid <= 0) return null
     const place = yield* judge.place
@@ -159,8 +172,7 @@ const recordedHolder = (
     if (decodeField(host) !== place.host || decodeField(pidNamespace) !== place.pidNamespace) {
       return null
     }
-    const folder = yield* folderIdentity(fs, lockDirectoryOf(targetPath))
-    return folder !== null && folder === identity ? pid : null
+    return (yield* sameFolder(fs, targetPath, record)) ? pid : null
   })
 
 /**
@@ -227,6 +239,8 @@ export const takeOverAbandonedLock = (
         if (Option.isNone(record)) return false
         const holderFile = holderFileOf(targetPath)
         if (!(yield* lockFileUnchanged(fs, holderFile, record.value))) return false
+        // Judging took time: a folder replaced since is another holder's and stays.
+        if (!(yield* sameFolder(fs, targetPath, record.value))) return false
         yield* fs.remove(directory, { recursive: true })
         yield* fs.remove(holderFile)
         return true

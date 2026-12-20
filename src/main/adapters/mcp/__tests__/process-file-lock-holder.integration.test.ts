@@ -1,13 +1,16 @@
 import { spawn } from 'node:child_process'
+import { mkdirSync, rmSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { runPlatformEffect } from '../../../platform/platform-services'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { ProcessFileLockTimeoutError, withProcessFileLock } from '../process-file-lock'
+import { recordLockHolder, takeOverAbandonedLock } from '../process-file-lock-holder'
 
 /** Far below the 120 s age rule, so only a takeover by holder can finish in time. */
 const WAIT_MS = 3000
@@ -162,6 +165,39 @@ describe('a process file lock lost while its operation runs', () => {
     })
 
     expect(result).toBe('ran')
+    expect(await fs.readdir(path.dirname(target))).toContain('migration.json.lock')
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('taking over an abandoned lock', () => {
+  it('leaves a lock folder replaced after the holder was judged gone', async () => {
+    const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
+    const folder = `${target}.lock`
+    await fs.mkdir(folder)
+    const place = Effect.succeed({ host: os.hostname(), pidNamespace: await pidNamespace() })
+    await runPlatformEffect(recordLockHolder(target, { pid: await deadProcessId(), place }))
+    let judged = 0
+    const judge = {
+      pid: process.pid,
+      place,
+      processStartedAt: () => Effect.succeed(null),
+      // The second judgement is the one under the takeover lock. Right after it the folder is
+      // removed by the age rule and made again by a new holder.
+      isProcessAlive: () => {
+        judged += 1
+        if (judged === 2) {
+          rmSync(folder, { recursive: true })
+          mkdirSync(folder)
+        }
+        return false
+      },
+    }
+
+    await expect(
+      runPlatformEffect(takeOverAbandonedLock(target, judge, new Set(), Date.now)),
+    ).resolves.toBe(false)
+
+    expect(judged).toBe(2)
     expect(await fs.readdir(path.dirname(target))).toContain('migration.json.lock')
   })
 })
