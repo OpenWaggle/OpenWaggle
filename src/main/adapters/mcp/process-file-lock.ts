@@ -1,7 +1,14 @@
 import * as Effect from 'effect/Effect'
 import lockfile from 'proper-lockfile'
-import { platformPath } from '../../platform/platform-services'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { withFileSystem } from '../../platform/platform-file-errors'
+import { readProcessStartTime } from '../node-host/node-process-start-time'
+import {
+  forgetLockHolder,
+  type LockHolderJudge,
+  recordLockHolder,
+  takeOverAbandonedLock,
+} from './process-file-lock-holder'
 
 const LOCK_STALE_MS = 120_000
 const LOCK_UPDATE_MS = 30_000
@@ -17,6 +24,24 @@ interface ProcessFileLockOptions {
 }
 
 const waitQueues = new Map<string, Promise<void>>()
+
+/** `process.kill(pid, 0)` answers whether the process exists; EPERM means it does, as another user's. */
+function isProcessAlive(pid: number) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error instanceof Error && 'code' in error && error.code === 'EPERM'
+  }
+}
+
+/** How this process judges another lock holder (`process-file-lock-holder.ts`). */
+const holderJudge: LockHolderJudge = {
+  pid: process.pid,
+  isProcessAlive,
+  processStartedAt: (pid) =>
+    readProcessStartTime({ platform: process.platform, pid, now: Date.now }),
+}
 
 async function withLocalWaitQueue<T>(targetPath: string, operation: () => Promise<T>) {
   const previous = waitQueues.get(targetPath) ?? Promise.resolve()
@@ -50,6 +75,18 @@ async function runWithProcessFileLock<T>(
     update: LOCK_UPDATE_MS,
   } as const
   const acquireOnce = () => lockfile.lock(targetPath, lockOptions)
+  // Records already judged live, so a long wait reads each holder's start time once.
+  const knownLive = new Set<string>()
+  /** After contention: takes the lock over at once when its recorded holder is gone. */
+  const afterContention = async (error: unknown) => {
+    if (!isLockContention(error)) throw error
+    const takenOver = await runPlatformEffect(
+      takeOverAbandonedLock(targetPath, holderJudge, knownLive, Date.now),
+    )
+    if (!takenOver) throw error
+    return acquireOnce()
+  }
+  const acquireJudged = () => acquireOnce().catch(afterContention)
   const acquireWithRetries = () =>
     lockfile.lock(targetPath, {
       ...lockOptions,
@@ -63,7 +100,7 @@ async function runWithProcessFileLock<T>(
     })
   const deadline = maxWaitMs === undefined ? undefined : Date.now() + maxWaitMs
   const acquireFrom = (attempt: number): Effect.Effect<() => Promise<void>, unknown> =>
-    Effect.tryPromise({ try: acquireOnce, catch: (error) => error }).pipe(
+    Effect.tryPromise({ try: acquireJudged, catch: (error) => error }).pipe(
       Effect.catch((error) => {
         if (!isLockContention(error)) return Effect.fail(error)
         // A live holder keeps its lock fresh, so contention alone would wait forever.
@@ -82,10 +119,12 @@ async function runWithProcessFileLock<T>(
     )
   const release = await (waitUntilAvailable
     ? Effect.runPromise(acquireFrom(0))
-    : acquireWithRetries())
+    : acquireWithRetries().catch(afterContention))
+  await runPlatformEffect(recordLockHolder(targetPath, process.pid))
   try {
     return await operation()
   } finally {
+    await runPlatformEffect(forgetLockHolder(targetPath))
     await release()
   }
 }
@@ -105,7 +144,10 @@ function isLockContention(error: unknown) {
 /**
  * Serializes a filesystem transaction across the desktop app and MCP CLI.
  * The target does not have to exist yet; proper-lockfile owns a sibling lock
- * directory and refreshes it while the transaction is running.
+ * directory and refreshes it while the transaction is running. The holder's process id is
+ * recorded beside it, so a lock whose holder is gone is taken over at once rather than after
+ * `LOCK_STALE_MS`, its age rule, which still applies to a holder that is alive or that cannot be
+ * judged (`process-file-lock-holder.ts`).
  */
 export async function withProcessFileLock<T>(
   targetPath: string,
