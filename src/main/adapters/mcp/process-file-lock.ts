@@ -5,13 +5,13 @@ import { platformPath, runPlatformEffect } from '../../platform/platform-service
 import { withFileSystem } from '../../platform/platform-file-errors'
 import { readProcessStartTime } from '../node-host/node-process-start-time'
 import {
-  currentHolderPlace,
   dropLockHolderMark,
   forgetLockHolder,
-  type LockHolderJudge,
   recordLockHolder,
   takeOverAbandonedLock,
 } from './process-file-lock-holder'
+import { removeLockIntent, touchLockIntent, writeLockIntent } from './process-file-lock-intent'
+import { currentHolderPlace, type LockHolderJudge } from './process-file-lock-judge'
 
 const LOCK_STALE_MS = 120_000
 const LOCK_UPDATE_MS = 30_000
@@ -91,19 +91,23 @@ async function runWithProcessFileLock<T>(
       })
     },
   } as const
+  // Written before the lock folder can be made, so a holder killed before its record is judged.
+  const intent = await runPlatformEffect(writeLockIntent(targetPath, holderJudge))
+  const touchIntent = () => runPlatformEffect(touchLockIntent(targetPath, intent))
   const acquireOnce = () => lockfile.lock(targetPath, lockOptions)
   // Records already judged live, so a long wait reads each holder's start time once.
   const knownLive = new Set<string>()
-  /** After contention: takes the lock over at once when its recorded holder is gone. */
+  /** After contention: takes the lock over at once when its holder is gone. */
   const afterContention = async (error: unknown) => {
     if (!isLockContention(error)) throw error
     const takenOver = await runPlatformEffect(
-      takeOverAbandonedLock(targetPath, holderJudge, knownLive, Date.now),
+      takeOverAbandonedLock(targetPath, holderJudge, knownLive, Date.now, intent),
     )
     if (!takenOver) throw error
+    await touchIntent()
     return acquireOnce()
   }
-  const acquireJudged = () => acquireOnce().catch(afterContention)
+  const acquireJudged = () => touchIntent().then(acquireOnce).catch(afterContention)
   const acquireWithRetries = () =>
     lockfile.lock(targetPath, {
       ...lockOptions,
@@ -134,10 +138,16 @@ async function runWithProcessFileLock<T>(
         )
       }),
     )
-  const release = await (waitUntilAvailable
-    ? Effect.runPromise(acquireFrom(0))
-    : acquireWithRetries().catch(afterContention))
-  await runPlatformEffect(recordLockHolder(targetPath, holderJudge))
+  let release: () => Promise<void>
+  try {
+    release = await (waitUntilAvailable
+      ? Effect.runPromise(acquireFrom(0))
+      : acquireWithRetries().catch(afterContention))
+    await runPlatformEffect(recordLockHolder(targetPath, holderJudge))
+  } finally {
+    // Held with its record written, or given up: either way the intent has done its part.
+    await runPlatformEffect(removeLockIntent(targetPath, intent))
+  }
   let result: T
   try {
     result = await operation()
@@ -213,9 +223,10 @@ function isLockContention(error: unknown) {
  * Serializes a filesystem transaction across the desktop app and MCP CLI.
  * The target does not have to exist yet; proper-lockfile owns a sibling lock
  * directory and refreshes it while the transaction is running. The holder's process id is
- * recorded beside it, so a lock whose holder is gone is taken over at once rather than after
+ * recorded beside it, and each contender writes its intent before it tries, so a lock whose holder
+ * is gone, even one killed before it wrote its record, is taken over at once rather than after
  * `LOCK_STALE_MS`, its age rule, which still applies to a holder that is alive or that cannot be
- * judged (`process-file-lock-holder.ts`). A lock found compromised while the operation runs (its
+ * judged (`process-file-lock-holder.ts`, `process-file-lock-intent.ts`). A lock found compromised while the operation runs (its
  * folder removed, or its mtime changed by another process) is logged, and the operation finishes
  * without taking the lock again or releasing a lock that may be another holder's; then the call
  * rejects with {@link ProcessFileLockLostError}, which carries the operation's result, so the

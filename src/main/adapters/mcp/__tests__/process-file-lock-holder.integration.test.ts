@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import { mkdirSync, rmSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -20,6 +19,7 @@ import {
   recordLockHolder,
   takeOverAbandonedLock,
 } from '../process-file-lock-holder'
+import { deadProcessId, liveProcessId, pidNamespace } from './process-file-lock.test-support'
 
 const logger = vi.hoisted(() => ({ warn: vi.fn() }))
 vi.mock('../../../logger', () => ({
@@ -31,30 +31,6 @@ const WAIT_MS = 3000
 const HOUR_MS = 3_600_000
 /** proper-lockfile's refresh interval in `process-file-lock.ts`, and a little over. */
 const LOCK_REFRESH_MS = 31_000
-
-/** A process that has exited: its id names no process now. */
-async function deadProcessId() {
-  const child = spawn('/bin/sh', ['-c', 'exit 0'], { stdio: 'ignore' })
-  await new Promise((resolve) => child.once('exit', resolve))
-  if (child.pid === undefined) throw new Error('the child has no pid')
-  return child.pid
-}
-
-/** A process alive until the test ends. */
-async function liveProcessId() {
-  const child = spawn('/bin/sh', ['-c', 'sleep 30'], { stdio: 'ignore' })
-  await new Promise((resolve) => child.once('spawn', resolve))
-  onTestFinished(() => {
-    child.kill('SIGKILL')
-  })
-  if (child.pid === undefined) throw new Error('the child has no pid')
-  return child.pid
-}
-
-/** This process's pid namespace as the holder records it: the Linux link, `-` elsewhere. */
-async function pidNamespace() {
-  return process.platform === 'linux' ? fs.readlink('/proc/self/ns/pid') : '-'
-}
 
 interface LeftLockOptions {
   /** The record is about another folder than the one there. */

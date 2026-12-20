@@ -7,7 +7,7 @@ import {
   restoreNodePlatformServices,
 } from '../../../test-support/platform-file-system'
 import { hostName } from '../../platform/platform-info'
-import { currentHolderPlace } from '../process-file-lock-holder'
+import { currentHolderPlace } from '../process-file-lock-judge'
 
 afterEach(restoreNodePlatformServices)
 
