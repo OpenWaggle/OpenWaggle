@@ -49,6 +49,60 @@ describe('buildChatRows for an interrupted turn', () => {
   it('adds nothing to turns nobody stopped', () => {
     expect(rowsOf(new Map())).toEqual(['ask', 'partial', 'again', 'done'])
   })
+
+  // QA found the line between a call and its aborted result, which then showed as its own card.
+  it('follows the stopped tool call’s result, which still nests into the call', () => {
+    const call = {
+      id: 'call-message',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-call',
+          toolCall: {
+            id: 'call-sleep',
+            name: 'bash',
+            args: { command: 'sleep 60' },
+            state: 'input-complete',
+          },
+        },
+      ],
+    } satisfies UIMessage
+    const result = {
+      id: 'result-message',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-result',
+          toolResult: {
+            id: 'call-sleep',
+            name: 'bash',
+            args: {},
+            result: 'Command aborted',
+            isError: true,
+            duration: 0,
+          },
+        },
+      ],
+    } satisfies UIMessage
+    const rows = buildChatRows({
+      messages: [message('ask', 'user'), call, result],
+      isLoading: false,
+      error: undefined,
+      lastUserMessage: null,
+      dismissedError: null,
+      sessionId: 'session-stopped',
+      waggleMetadataLookup: {},
+      phase: { current: null, completed: [], totalElapsedMs: 0 },
+      runStoppersByAnchorMessageId: new Map([['call-message', { kind: 'user' }]]),
+    })
+    expect(
+      rows.map((row) =>
+        row.type === 'message'
+          ? `${row.message.id}:${row.message.parts.map((part) => part.type).join('+')}`
+          : row.type,
+      ),
+    ).toEqual(['ask:text', 'call-message:tool-call+tool-result', 'run-stopped'])
+  })
 })
 
 describe('runStoppedLabel', () => {

@@ -1,6 +1,7 @@
 import { matchBy } from '@diegogbrisa/ts-match'
 import type { UIMessage } from '@shared/types/chat-ui'
 import type { SessionRunStopper } from '@shared/types/session-run-activity'
+import { isToolResultOnlyMessage } from './chat-message-row-model'
 import type { ChatRow } from './types-chat-row'
 
 /** What the line under an interrupted turn says (#667). Host loss keeps its own notice. */
@@ -19,8 +20,23 @@ export function runStoppedLabel(stopper: SessionRunStopper) {
 }
 
 /**
+ * The message a stop line follows: the anchor, or the tool results after it. A row between a call
+ * and its result would keep the result from nesting into the call.
+ */
+function afterToolResults(messages: readonly UIMessage[], anchorIndex: number) {
+  let index = anchorIndex
+  while (index + 1 < messages.length) {
+    const next = messages[index + 1]
+    if (!next || !isToolResultOnlyMessage(next)) break
+    index += 1
+  }
+  return index
+}
+
+/**
  * The stop lines of the transcript's interrupted turns, by the index of the message each follows:
- * the turn's last assistant message, which its turn checkpoint is anchored to.
+ * the turn's last assistant message, which its turn checkpoint is anchored to, or the tool
+ * results that answer it.
  */
 export function runStoppedRowsByMessageIndex(
   messages: readonly UIMessage[],
@@ -31,7 +47,11 @@ export function runStoppedRowsByMessageIndex(
   for (const [index, message] of messages.entries()) {
     const stopper = stoppers.get(message.id)
     if (stopper) {
-      rows.set(index, { type: 'run-stopped', id: `run-stopped:${message.id}`, stopper })
+      rows.set(afterToolResults(messages, index), {
+        type: 'run-stopped',
+        id: `run-stopped:${message.id}`,
+        stopper,
+      })
     }
   }
   return rows
