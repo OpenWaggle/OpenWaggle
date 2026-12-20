@@ -91,16 +91,22 @@ export const OUTPUT = resource('output', {
   locator: 'https://github.com/openwaggle/openwaggle/pull/1',
 })
 
-const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
+/*
+ * Only `HTMLElement.prototype`'s own property is kept and put back. Reading the property would
+ * also find an `Element.prototype.scrollIntoView` another file of the same reused worker defined,
+ * and writing that back as an own property hid every later spy on `Element.prototype`
+ * (`Sidebar.search-keys`).
+ */
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(
+  HTMLElement.prototype,
+  'scrollIntoView',
+)
 export const scrollIntoView: Mock<() => void> = vi.fn()
 
 export function restoreSessionResourcesPanelEnvironment() {
   vi.useRealTimers()
   if (originalScrollIntoView) {
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
-      configurable: true,
-      value: originalScrollIntoView,
-    })
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView)
   } else {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   }
