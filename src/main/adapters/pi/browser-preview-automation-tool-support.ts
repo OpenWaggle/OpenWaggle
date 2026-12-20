@@ -9,10 +9,10 @@ import {
   BROWSER_PREVIEW_ACTION_STOPPED,
   BROWSER_PREVIEW_AUTOMATION_LIMITS,
 } from '@shared/types/browser-preview-automation'
-import { Effect } from 'effect'
+import { Cause, Effect, Exit } from 'effect'
 import type { Effect as EffectType } from 'effect/Effect'
 import { BrowserPreviewAutomationNotices } from '../../ports/browser-preview-automation-service'
-import { runEffectWithAbortSignal } from '../../utils/run-effect-with-abort-signal'
+import { runEffectExitWithAbortSignal } from '../../utils/run-effect-with-abort-signal'
 import { getOpenWaggleAuthorize } from './agent-kernel/openwaggle-authorize-channel'
 
 const PREVIEW_REQUESTER_ID = 'openwaggle:browser-preview'
@@ -115,7 +115,8 @@ export function browserPreviewTextResult(operation: string, result: unknown) {
  * Runs a browser operation. With `update`, what the operation waits for (the Session Host's first
  * browser download, ADR 0093) shows in the tool's row while it runs. An operation Stop or Ctrl-C
  * ends fails with the words its action timeline records, not Effect's "All fibers interrupted
- * without error".
+ * without error": an interruption or an AbortError once the signal aborted. An error of its own
+ * keeps its message, even when it came after Stop.
  */
 export async function runBrowserPreviewEffect<A>(
   effect: EffectType<A, Error>,
@@ -138,10 +139,16 @@ export async function runBrowserPreviewEffect<A>(
             }),
           ),
         )
-  try {
-    return await runEffectWithAbortSignal(run, signal)
-  } catch (error) {
-    if (signal?.aborted === true) throw new Error(BROWSER_PREVIEW_ACTION_STOPPED, { cause: error })
-    throw error
+  const exit = await runEffectExitWithAbortSignal(run, signal)
+  if (Exit.isSuccess(exit)) return exit.value
+  const error = Cause.squash(exit.cause)
+  if (signal?.aborted === true && (Cause.hasInterruptsOnly(exit.cause) || isAbortError(error))) {
+    throw new Error(BROWSER_PREVIEW_ACTION_STOPPED, { cause: error })
   }
+  throw error
+}
+
+/** A failure that only says the operation was aborted, as a fetch or Playwright call says it. */
+function isAbortError(error: unknown) {
+  return error instanceof Error && error.name === 'AbortError'
 }
