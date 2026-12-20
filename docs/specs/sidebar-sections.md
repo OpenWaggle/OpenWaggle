@@ -135,7 +135,9 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
     a short Chats that nothing can use. A section's own add or move action unfolds it, so its
     result shows: "New chat" in the Chats heading unfolds Chats, and opening a project folder,
     starting a session in a project and moving a Chat to a project unfold Projects. Opening a
-    Session from search, the palette or a Hive leaves the folds as they are. Rejected: no action
+    Session from search, the palette or a Hive leaves the folds as they are, and so do the New
+    session and New chat action rows, their shortcuts and the palette's new-session commands, which
+    belong to no section. Rejected: no action
     unfolds, which left a new draft or a moved Chat shown nowhere in the sidebar.
 
 ## As built
@@ -195,9 +197,10 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   is drawn. The add and move actions unfold through `revealProject` in the view store (project
   drafts from the sidebar, `openwaggle <path>` and navigation requests, and Move chat to project)
   and `setChatsFolded(false)` in the Chats heading's "New chat"; the New chat row and its shortcut
-  leave Chats folded. Not in the decision and chosen while building: opening a Session elsewhere
-  leaves a fold alone (the State chips still count its Runs); and an empty section still shows
-  only its heading, whatever its fold. "Load more sessions" ends
+  leave Chats folded, as the New session row, its shortcut and the palette leave Projects. Not in
+  the decision and chosen while building: opening a Session elsewhere leaves a fold alone (the
+  State chips still count its Runs); and an empty section still shows only its heading, whatever
+  its fold, except an empty Chats holding the "Load more sessions" row below. "Load more sessions" ends
   the Projects list, so while Projects is folded and the catalog has more, Chats ends with that row
   instead, counted as one Chat row: a Chats list that fits never scrolls, so scrolling alone could
   not reach older Chats.

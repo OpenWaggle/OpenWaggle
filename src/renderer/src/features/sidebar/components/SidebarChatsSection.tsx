@@ -1,5 +1,6 @@
 import type { SessionSummary } from '@shared/types/session'
 import { useId } from 'react'
+import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
@@ -112,7 +113,9 @@ export function SidebarChatsSection({
                 workerAttention={workerAttentionOf(String(chat.id))}
               />
             ))}
-            {scroll.loadMore === null ? null : <ChatsLoadMoreRow loadMore={scroll.loadMore} />}
+            {scroll.loadMore === null ? null : (
+              <ChatsLoadMoreRow loadMore={scroll.loadMore} detailed={detailed} />
+            )}
           </ul>
         </SidebarScroller>
       ) : null}
@@ -120,15 +123,28 @@ export function SidebarChatsSection({
   )
 }
 
-/** "Load more sessions" as the last Chats row: 30px plus the list's 2px gap, a one-line Chat row. */
-function ChatsLoadMoreRow({ loadMore }: { readonly loadMore: () => void }) {
+/**
+ * "Load more sessions" as the last Chats row, as tall as a Chat row with the list's 2px gap under
+ * it (`sidebarChatRowPx`): 30px one-line, 48px with "Detailed rows", since the layout counts it as
+ * one row.
+ */
+function ChatsLoadMoreRow({
+  loadMore,
+  detailed,
+}: {
+  readonly loadMore: () => void
+  readonly detailed: boolean
+}) {
   return (
     <li className="px-2">
       <Button
         type="button"
         variant="unstyled"
         onClick={() => loadMore()}
-        className="h-7.5 w-full rounded-md px-2 text-left text-xs font-medium text-accent hover:bg-bg-hover"
+        className={cn(
+          'w-full rounded-md px-2 text-left text-xs font-medium text-accent hover:bg-bg-hover',
+          detailed ? 'h-12' : 'h-7.5',
+        )}
       >
         Load more sessions
       </Button>

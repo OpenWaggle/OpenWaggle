@@ -146,4 +146,21 @@ describe('Sidebar catalog pagination', () => {
     expect(screen.queryByRole('button', { name: 'Load more sessions' })).toBeNull()
     expect(useSidebarViewStore.getState().projectsFolded).toBe(true)
   })
+
+  it('draws that row as tall as a Chat row, one line or detailed, as the layout counts it', async () => {
+    useSidebarViewStore.setState({
+      projectsFolded: true,
+      detailedRows: { ...useSidebarViewStore.getState().detailedRows, chats: true },
+    })
+    await renderInMemoryRouter(
+      <QueryClientProvider client={createRendererQueryClient()}>
+        <Sidebar />
+      </QueryClientProvider>,
+    )
+    const chats = screen.getByRole('region', { name: 'Chats' })
+    expect(within(chats).getByRole('button', { name: 'Load more sessions' })).toHaveClass('h-12')
+
+    await userEvent.click(within(chats).getByRole('button', { name: 'Detailed rows in Chats' }))
+    expect(within(chats).getByRole('button', { name: 'Load more sessions' })).toHaveClass('h-7.5')
+  })
 })
