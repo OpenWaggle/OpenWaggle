@@ -112,6 +112,7 @@ describe.skipIf(process.platform === 'win32')('a lock whose holder is alive', ()
   })
 })
 
+// POSIX, as above: the holders and the killed contender are shell children.
 describe.skipIf(process.platform === 'win32')("a contender's intent", () => {
   it('is kept while its process holds the lock, and removed once it releases it', async () => {
     const target = await lockTarget()
