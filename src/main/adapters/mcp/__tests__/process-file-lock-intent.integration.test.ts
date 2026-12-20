@@ -66,7 +66,8 @@ describe.skipIf(process.platform === 'win32')('a process file lock with no recor
     await lockLeftBeforeItsRecord(target, await liveProcessId())
 
     await expect(lockAndRun(target)).rejects.toBeInstanceOf(ProcessFileLockTimeoutError)
-    expect((await fs.readdir(path.dirname(target))).sort()).toEqual([
+    // In name order: Linux (ext4) lists a folder in hash order.
+    expect((await fs.readdir(path.dirname(target))).toSorted()).toEqual([
       'migration.json.lock',
       'migration.json.lock.holder',
       'migration.json.lock.intent-killed-holder',
