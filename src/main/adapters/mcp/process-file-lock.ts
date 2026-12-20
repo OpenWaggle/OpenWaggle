@@ -140,11 +140,15 @@ async function runWithProcessFileLock<T>(
     return await operation()
   } finally {
     // A lost lock may be another process's now, with its record: neither is this one's to remove.
+    // The refresh that finds it lost can land at any await here, so a release it beat is not an
+    // error either; `forgetLockHolder` removes a record only while it carries this holding's token.
+    if (!compromised) await runPlatformEffect(forgetLockHolder(targetPath))
     if (compromised) {
       dropLockHolderMark(targetPath)
     } else {
-      await runPlatformEffect(forgetLockHolder(targetPath))
-      await release()
+      await release().catch((error: unknown) => {
+        if (!compromised) throw error
+      })
     }
   }
 }

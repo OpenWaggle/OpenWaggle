@@ -17,6 +17,11 @@ import {
   takeOverAbandonedLock,
 } from '../process-file-lock-holder'
 
+const logger = vi.hoisted(() => ({ warn: vi.fn() }))
+vi.mock('../../../logger', () => ({
+  createLogger: () => ({ error: vi.fn(), warn: logger.warn, info: vi.fn(), debug: vi.fn() }),
+}))
+
 /** Far below the 120 s age rule, so only a takeover by holder can finish in time. */
 const WAIT_MS = 3000
 const HOUR_MS = 3_600_000
@@ -162,6 +167,7 @@ describe.skipIf(process.platform === 'win32')('a process file lock left by its h
 describe('a process file lock lost while its operation runs', () => {
   it('ends the operation normally and leaves the lock folder to whoever has it', async () => {
     // proper-lockfile refreshes the lock every 30 s; fake setTimeout reaches that refresh now.
+    logger.warn.mockClear()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
     onTestFinished(() => {
       vi.useRealTimers()
@@ -173,13 +179,17 @@ describe('a process file lock lost while its operation runs', () => {
       await fs.rm(`${target}.lock`, { recursive: true })
       await fs.mkdir(`${target}.lock`)
       await vi.advanceTimersByTimeAsync(LOCK_REFRESH_MS)
-      // The refresh's stat answers on a real I/O turn.
-      await new Promise((resolve) => setImmediate(resolve))
-      await vi.advanceTimersByTimeAsync(1)
+      // The refresh's stat answers on a real I/O turn, which a loaded machine delays: before it
+      // finds the lock lost, a release would remove the other process's folder.
+      for (let turn = 0; turn < 500 && logger.warn.mock.calls.length === 0; turn += 1) {
+        await new Promise((resolve) => setImmediate(resolve))
+        await vi.advanceTimersByTimeAsync(1)
+      }
       return 'ran'
     })
 
     expect(result).toBe('ran')
+    expect(logger.warn).toHaveBeenCalledOnce()
     expect(await fs.readdir(path.dirname(target))).toContain('migration.json.lock')
   })
 })

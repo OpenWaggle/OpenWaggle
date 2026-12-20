@@ -111,4 +111,27 @@ describe('withProcessFileLock when its lock is compromised', () => {
       expect.objectContaining({ error: 'lock folder is gone' }),
     )
   })
+  /*
+   * Its integration test failed under load: the refresh that found the lock lost landed after the
+   * operation returned, while the holder record was being removed, and the release then rejected.
+   */
+  it('ends normally when the lock is found lost only after the operation returned', async () => {
+    lockMock.mockImplementation(
+      async (_target: string, options: { onCompromised?: (error: Error) => void }) => async () => {
+        options.onCompromised?.(
+          Object.assign(new Error('lock folder is gone'), { code: 'ECOMPROMISED' }),
+        )
+        throw Object.assign(new Error('Lock is already released'), { code: 'ERELEASED' })
+      },
+    )
+
+    await expect(
+      withProcessFileLock(
+        path.join(tmpdir(), 'openwaggle-lock-compromised-late'),
+        async () => 'completed',
+      ),
+    ).resolves.toBe('completed')
+
+    expect(logger.warn).toHaveBeenCalledOnce()
+  })
 })
