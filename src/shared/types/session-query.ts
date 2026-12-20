@@ -19,6 +19,7 @@ import type {
   SessionQuerySummary,
 } from './session-query-discovery'
 import type { SessionItemsOutcome } from './session-query-items'
+import type { ThinkingLevel } from './settings'
 import type { SessionWaitState } from './session-wait'
 
 export type {
@@ -74,6 +75,10 @@ export type SessionQueryOutcome =
   | {
       readonly operation: 'read'
       readonly session: SessionQuerySummary
+      /** The Session's model, from its execution profile; absent when it has none (#443). */
+      readonly model?: string
+      /** The Session's thinking level, from its execution profile; absent when it has none. */
+      readonly thinkingLevel?: ThinkingLevel
       readonly workspace: {
         readonly workspaceId: string
         readonly kind: WorkspaceResourceKind
@@ -129,6 +134,10 @@ export type SessionQueryOutcome =
       readonly pendingFollowUpCount: number
       /** Earliest live Follow-up edit hold: the queue is waiting on the user's edit. */
       readonly followUpEditHeldAt?: number
+      /** The Session's model, from its execution profile; absent when it has none (#443). */
+      readonly model?: string
+      /** The Session's thinking level, from its execution profile; absent when it has none. */
+      readonly thinkingLevel?: ThinkingLevel
     }
   | {
       readonly operation: 'queue-list'

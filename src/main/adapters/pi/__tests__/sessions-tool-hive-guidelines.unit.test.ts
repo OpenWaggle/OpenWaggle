@@ -93,6 +93,22 @@ describe('Hive tool status guidance', () => {
       /status queueState running means the Follow-up queue is not paused.*activeRunId null means the Session is idle/,
     )
   })
+
+  it('says read and status report the Session model and thinking level (#443)', async () => {
+    const registerTool = vi.fn()
+    createSessionsToolExtension({
+      sessionId: 'session-queen',
+      runId: 'run-current',
+      workingDirectory: '/project',
+    })(fromPartial<ExtensionAPI>({ registerTool }))
+
+    for (const topic of ['read', 'status']) {
+      const help = JSON.parse(await hiveHelpText(registerTool.mock.calls[0]?.[0], topic))
+      expect(help.rules.join('\n')).toContain(
+        "read and status report the Session's current model and thinkingLevel",
+      )
+    }
+  })
 })
 
 // Agents read the old "do not assume named roles exist" as "skip them" and wrote each role into

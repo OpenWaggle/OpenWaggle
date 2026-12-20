@@ -157,6 +157,8 @@ function readResult(
   return response({
     operation: 'read',
     session: { sessionId, title: sessionId, projectPath: session.projectPath },
+    model: 'anthropic/claude-opus-4.6',
+    thinkingLevel: 'high',
   })
 }
 

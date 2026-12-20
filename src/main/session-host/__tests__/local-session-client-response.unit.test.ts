@@ -175,6 +175,26 @@ describe('Local Session client Host UI response decoding', () => {
     ).toMatchObject({ response: { report: { runId: 'run-1' } } })
   })
 
+  it.each([
+    { operation: 'read', session: { sessionId: 's' } },
+    { operation: 'status', sessionId: 's', activeRunId: null },
+  ])('keeps the model and thinking level a $operation query reports (#443)', (outcome) => {
+    const settings = { model: 'anthropic/claude-opus-4.6', thinkingLevel: 'high' }
+    expect(
+      decodeLocalSessionCommandResponse(
+        {
+          kind: 'response',
+          requestId: 'wire-request',
+          payload: {
+            contract: 'session-query-v2',
+            response: { contractVersion: 2, requestId: 'r', outcome: { ...outcome, ...settings } },
+          },
+        },
+        'wire-request',
+      ),
+    ).toMatchObject({ response: { outcome: settings } })
+  })
+
   it('rejects a command payload without a response member', () => {
     expect(() =>
       decodeLocalSessionCommandResponse(
