@@ -4,6 +4,7 @@ import type { FirstPartyDocTopic } from '@shared/types/docs'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
 import { appLifecycle } from '../host-shell/app-lifecycle'
+import { appPaths } from '../host-shell/app-paths'
 import { DocsBundleError } from '../errors'
 import { DocsBundleService, type LoadedDocsBundle } from '../ports/docs-bundle-service'
 import { platformPath } from '../platform/platform-services'
@@ -12,13 +13,21 @@ import { readFileText } from './platform-file-access'
 const INSTALLED_DOCS_DIR = 'openwaggle-docs'
 const INSTALLED_DOCS_INDEX = 'index.json'
 
+/**
+ * The installed docs, found from the app, not from the working directory: a Host the CLI starts
+ * keeps the CLI's, often a project's. Packaged, `extraResources` puts them in the resources folder
+ * (`process.resourcesPath`, or the folder holding the app archive, `appRoot`, where Electron sets
+ * none); unpackaged, `docs:generate` writes them to the checkout's `build/`.
+ */
 function getBundleRootPath() {
   const path = platformPath()
+  const appRoot = appPaths.appRoot()
   if (appLifecycle.isPackaged()) {
-    return path.join(process.resourcesPath, INSTALLED_DOCS_DIR)
+    const resourcesPath: string | undefined = process.resourcesPath
+    return path.join(resourcesPath ?? path.dirname(appRoot), INSTALLED_DOCS_DIR)
   }
 
-  return path.resolve(process.cwd(), 'build', INSTALLED_DOCS_DIR)
+  return path.join(appRoot, 'build', INSTALLED_DOCS_DIR)
 }
 
 async function loadBundle() {
