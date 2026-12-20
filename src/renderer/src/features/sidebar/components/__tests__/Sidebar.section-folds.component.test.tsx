@@ -16,6 +16,7 @@ import {
 import { nextFrame } from '@/test-utils/next-frame'
 import { renderWithQueryClient as render } from '@/test-utils/query-test-utils'
 import { DEFAULT_CHATS_HEIGHT_PX } from '../../state/sidebar-view-fields'
+import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
 import { useSidebarViewStore } from '../../state/sidebar-view-store'
 import { Sidebar } from '../Sidebar'
 import { resetSearchStores, session } from './Sidebar.search.test-utils'
@@ -71,6 +72,7 @@ describe('folding Projects and Chats from their headings', () => {
     render(<Sidebar />)
 
     const button = foldButton('Projects')
+    const name = button.getAttribute('aria-label') ?? ''
     const controls = button.getAttribute('aria-controls')
     expect(button).toHaveAttribute('aria-expanded', 'true')
     expect(controls && document.getElementById(controls)).toBeInstanceOf(HTMLElement)
@@ -81,7 +83,8 @@ describe('folding Projects and Chats from their headings', () => {
 
     expect(foldButton('Projects')).toHaveAttribute('aria-expanded', 'false')
     expect(foldButton('Projects')).not.toHaveAttribute('aria-controls')
-    expect(foldButton('Projects').textContent).toBe(button.textContent)
+    expect(name).toMatch(/^Projects, [1-9]\d*$/)
+    expect(foldButton('Projects')).toHaveAccessibleName(name)
     expect(within(region('Projects')).queryAllByRole('listitem')).toHaveLength(0)
     expect(useSidebarViewStore.getState().projectsFolded).toBe(true)
     // A folded heading keeps its controls.
@@ -109,6 +112,41 @@ describe('folding Projects and Chats from their headings', () => {
     expect(foldButton('Chats').getAttribute('aria-controls')).toBe(
       within(region('Chats')).getByRole('list').id,
     )
+  })
+
+  it('folds and unfolds Projects from the keyboard, keeping focus on its heading', async () => {
+    const user = userEvent.setup()
+    render(<Sidebar />)
+
+    foldButton('Projects').focus()
+    await user.keyboard('{Enter}')
+    expect(foldButton('Projects')).toHaveAttribute('aria-expanded', 'false')
+    expect(foldButton('Projects')).toHaveFocus()
+
+    await user.keyboard(' ')
+    expect(foldButton('Projects')).toHaveAttribute('aria-expanded', 'true')
+    expect(foldButton('Projects')).toHaveFocus()
+  })
+
+  it('gives Projects the spare height while Chats is folded', () => {
+    useSidebarViewStore.setState({ chatsFolded: true })
+    render(<Sidebar />)
+
+    expect(region('Projects')).toHaveClass('flex-1')
+    expect(region('Chats')).not.toHaveClass('flex-1')
+  })
+
+  it('keeps both folds through a search', () => {
+    useSidebarViewStore.setState({ projectsFolded: true, chatsFolded: true })
+    render(<Sidebar />)
+
+    // A query replaces the sections with one list of results, and clearing it brings them back.
+    act(() => useSidebarFilterStore.getState().setQuery('Chat 1'))
+    expect(screen.queryByRole('region', { name: 'Projects' })).toBeNull()
+    act(() => useSidebarFilterStore.getState().setQuery(''))
+
+    expect(foldButton('Projects')).toHaveAttribute('aria-expanded', 'false')
+    expect(foldButton('Chats')).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('opens folded from the stored preference', () => {

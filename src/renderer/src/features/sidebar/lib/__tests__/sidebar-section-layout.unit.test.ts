@@ -230,20 +230,34 @@ describe('sidebarSectionLayout with Projects or Chats folded', () => {
       chatsBodyPx: 100,
     })
     let previous = at(400, { ...projectsFolded, chats: chats(20) })
+    // Each regime the checks below cover is reached somewhere in the range.
+    const reached = { pinnedFull: 0, chatsFilling: 0, pagesShowing: 0 }
     for (let height = 400; height <= 1400; height += 1) {
       const layout = at(height, { ...projectsFolded, chats: chats(20) })
       const pagesPx = layout.pagesFolded
         ? 26
         : 26 + (layout.pagesShown + (layout.pagesMore ? 1 : 0)) * 28
       const usedPx = pagesPx + 26 + layout.pinnedRows * 48 + 52 + layout.chatsBodyPx
-      if (layout.pinnedRows > 2) expect(usedPx).toBeLessThanOrEqual(height)
+      if (layout.pinnedRows > 2) {
+        reached.pinnedFull += 1
+        expect(usedPx).toBeLessThanOrEqual(height)
+      }
       // Chats fills the room exactly once nothing else is short of its size.
-      if (layout.chatsBodyPx > 100) expect(usedPx).toBe(height)
-      if (layout.pagesShown > 0) expect(layout.chatsBodyPx).toBeGreaterThanOrEqual(100)
+      if (layout.chatsBodyPx > 100) {
+        reached.chatsFilling += 1
+        expect(usedPx).toBe(height)
+      }
+      if (layout.pagesShown > 0) {
+        reached.pagesShowing += 1
+        expect(layout.chatsBodyPx).toBeGreaterThanOrEqual(100)
+      }
       expect(layout.chatsBodyPx).toBeGreaterThanOrEqual(previous.chatsBodyPx)
       expect(layout.pagesShown).toBeGreaterThanOrEqual(previous.pagesShown)
       previous = layout
     }
+    expect(reached.pinnedFull).toBeGreaterThan(0)
+    expect(reached.chatsFilling).toBeGreaterThan(0)
+    expect(reached.pagesShowing).toBeGreaterThan(0)
   })
 
   it('leaves folded Chats its heading alone, and Projects the spare height, with no handle', () => {
