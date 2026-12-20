@@ -5,7 +5,7 @@ import { draftSessionAllowed, handOffNewSession } from '../state/session-selecti
 import { useComposerModel } from '@/features/composer/hooks'
 import { useGit } from '@/features/git/hooks'
 import { useProject, useSessionNav } from '@/features/sessions/hooks'
-import { useSessionStore } from '@/features/sessions/state'
+import { useHostLostRunStore, useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
@@ -80,6 +80,8 @@ export function useChatPanelEnvironment() {
   function handleDismissInterruptedRun(runId: string, branchId: SessionBranchId) {
     const sessionId = chat.activeSessionId
     if (!sessionId) return
+    // The record names the Run's branch; Dismiss deletes it, and only that branch stays Interrupted.
+    useHostLostRunStore.getState().markDismissed(sessionId, branchId)
     void api
       .dismissInterruptedSessionRun(sessionId, runId)
       .then(() =>

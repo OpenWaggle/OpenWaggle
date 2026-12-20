@@ -1,79 +1,63 @@
-import { SessionId } from '@shared/types/brand'
+import { SessionBranchId, type SessionId } from '@shared/types/brand'
 import { create } from 'zustand'
-import { createRendererLogger } from '@/shared/lib/logger'
 import type { HostLostRun } from '../lib/host-lost-run'
+import {
+  DISMISSED_BRANCH_STORAGE_KEY,
+  finiteNumber,
+  nonEmptyString,
+  persistSessionMap,
+  readSessionMap,
+  WATCHED_SINCE_STORAGE_KEY,
+} from './host-lost-run-storage'
 import { useSessionStatusStore } from './session-status-store'
-
-const logger = createRendererLogger('host-lost-run-store')
-
-/**
- * `watchedSince`, mirrored in `sessionStorage`: it lasts exactly as long as the window and
- * survives a reload of it, so a reloaded window still words a Run the Host stopped while it was
- * open for the Session Host stopping. A new window starts empty, as a reopened app does.
- */
-const WATCHED_SINCE_STORAGE_KEY = 'openwaggle:host-lost-run-watched-since'
-
-function readWatchedSince() {
-  const watchedSince = new Map<SessionId, number>()
-  try {
-    const stored = window.sessionStorage.getItem(WATCHED_SINCE_STORAGE_KEY)
-    const parsed: unknown = stored === null ? null : JSON.parse(stored)
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return watchedSince
-    for (const [id, at] of Object.entries(parsed)) {
-      if (id.length > 0 && typeof at === 'number' && Number.isFinite(at)) {
-        watchedSince.set(SessionId(id), at)
-      }
-    }
-  } catch (error) {
-    logger.warn('Could not read when this window first saw its Sessions run', {
-      error: String(error),
-    })
-  }
-  return watchedSince
-}
-
-function persistWatchedSince(watchedSince: ReadonlyMap<SessionId, number>) {
-  try {
-    window.sessionStorage.setItem(
-      WATCHED_SINCE_STORAGE_KEY,
-      JSON.stringify(Object.fromEntries(watchedSince)),
-    )
-  } catch (error) {
-    logger.warn('Could not keep when this window first saw its Sessions run', {
-      error: String(error),
-    })
-  }
-}
 
 /**
  * The Runs this window settled because the Session Host exited while they ran. The Host's own
  * record of each comes once a Host starts again: it marks the Run interrupted by Host loss, and
- * its newer record replaces this one (`hostLostRunShown`). A Run the Session starts next clears it.
+ * its newer record replaces this one (`hostLostRunShown`). A Run the Session starts next clears it,
+ * and its dismissed branch.
  *
  * `watchedSince` keeps when this window first saw each Session's Run working, as a Host reported
  * it. A Host records an interruption only when it starts after one that died with the Run, so a
  * record newer than that moment means the Host died while this window was open, even when the
- * window noticed only after the next Host was up (`useShownInterruptedRun`). It survives a reload
- * of the window.
+ * window noticed only after the next Host was up (`useShownInterruptedRun`).
+ *
+ * `dismissedBranches` keeps the branch of an interrupted Run whose card the person dismissed:
+ * Dismiss deletes the Host's record, which named the branch, while the Session's latest Run still
+ * reads as lost with its Host, and only that branch's turn reads "Interrupted"
+ * (`useLatestRunLostWithHost`). Both survive a reload of the window (`host-lost-run-storage.ts`).
  */
 interface HostLostRunState {
   readonly runs: ReadonlyMap<SessionId, HostLostRun>
   readonly watchedSince: ReadonlyMap<SessionId, number>
+  readonly dismissedBranches: ReadonlyMap<SessionId, SessionBranchId>
   readonly markLost: (id: SessionId, runId: string | undefined) => void
   readonly markWatched: (id: SessionId) => void
+  readonly markDismissed: (id: SessionId, branchId: SessionBranchId) => void
   readonly clear: (id: SessionId) => void
 }
 
 export const useHostLostRunStore = create<HostLostRunState>((set) => ({
   runs: new Map(),
-  watchedSince: readWatchedSince(),
+  watchedSince: readSessionMap(WATCHED_SINCE_STORAGE_KEY, finiteNumber),
+  dismissedBranches: readSessionMap(DISMISSED_BRANCH_STORAGE_KEY, (value) => {
+    const branchId = nonEmptyString(value)
+    return branchId === undefined ? undefined : SessionBranchId(branchId)
+  }),
   markWatched: (id) =>
     set((state) => {
       if (state.watchedSince.has(id)) return state
       const watchedSince = new Map(state.watchedSince)
       watchedSince.set(id, Date.now())
-      persistWatchedSince(watchedSince)
+      persistSessionMap(WATCHED_SINCE_STORAGE_KEY, watchedSince)
       return { watchedSince }
+    }),
+  markDismissed: (id, branchId) =>
+    set((state) => {
+      const dismissedBranches = new Map(state.dismissedBranches)
+      dismissedBranches.set(id, branchId)
+      persistSessionMap(DISMISSED_BRANCH_STORAGE_KEY, dismissedBranches)
+      return { dismissedBranches }
     }),
   markLost: (id, runId) =>
     set((state) => {
@@ -83,10 +67,14 @@ export const useHostLostRunStore = create<HostLostRunState>((set) => ({
     }),
   clear: (id) =>
     set((state) => {
-      if (!state.runs.has(id)) return state
+      if (!state.runs.has(id) && !state.dismissedBranches.has(id)) return state
       const runs = new Map(state.runs)
       runs.delete(id)
-      return { runs }
+      const dismissedBranches = new Map(state.dismissedBranches)
+      if (dismissedBranches.delete(id)) {
+        persistSessionMap(DISMISSED_BRANCH_STORAGE_KEY, dismissedBranches)
+      }
+      return { runs, dismissedBranches }
     }),
 }))
 

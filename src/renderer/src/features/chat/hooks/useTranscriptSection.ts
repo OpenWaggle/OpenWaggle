@@ -228,7 +228,7 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
     ? null
     : retryableLastUserMessage(transcriptMessages)
   const interruptedRun = useShownInterruptedRun(activeSessionId, activeWorkspace, model)
-  const latestRunLostWithHost = useLatestRunLostWithHost(activeSessionId)
+  const latestRunLostWithHost = useLatestRunLostWithHost(activeSessionId, activeWorkspace)
 
   const chatRows = useChatRows({
     messages: transcriptMessages,

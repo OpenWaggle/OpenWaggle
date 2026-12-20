@@ -1,5 +1,9 @@
 import { SessionBranchId, SessionId, SupportedModelId } from '@shared/types/brand'
-import type { SessionInterruptedRun, SessionWorkspace } from '@shared/types/session'
+import type {
+  SessionInterruptedRun,
+  SessionLatestRunSummary,
+  SessionWorkspace,
+} from '@shared/types/session'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -111,18 +115,36 @@ describe('the interrupted Run a transcript shows', () => {
 })
 
 // QA of #663 (Q5): a dismissed card took the turn's "Interrupted" with it.
-describe("whether the Session's latest Run was lost with its Host", () => {
+describe("whether the active branch's last turn was lost with its Host", () => {
+  const OTHER_BRANCH_ID = SessionBranchId('branch-other')
+
+  function render(
+    status: SessionLatestRunSummary['status'],
+    dismissedOn: SessionBranchId | undefined,
+  ) {
+    useSessionStore.setState({
+      sessions: [fromPartial({ id: SESSION_ID, latestRun: { status, updatedAt: 1 } })],
+    })
+    useHostLostRunStore.setState({
+      dismissedBranches: new Map(dismissedOn === undefined ? [] : [[SESSION_ID, dismissedOn]]),
+    })
+    return renderHook(() => useLatestRunLostWithHost(SESSION_ID, workspace())).result.current
+  }
+
   it.each([
     ['interrupted-by-host-loss', true],
     ['interrupted', false],
     ['completed', false],
-  ] as const)('is %s → %s, whether or not its card shows', (status, lost) => {
-    useSessionStore.setState({
-      sessions: [fromPartial({ id: SESSION_ID, latestRun: { status, updatedAt: 1 } })],
-    })
+  ] as const)('is %s → %s once its card was dismissed on this branch', (status, lost) => {
+    expect(render(status, BRANCH_ID)).toBe(lost)
+  })
 
-    const { result } = renderHook(() => useLatestRunLostWithHost(SESSION_ID))
+  // Review 3 of #663: it read the Session's latest Run, so every branch's last turn turned Interrupted.
+  it('is not the turn of another branch than the one the Run was lost on', () => {
+    expect(render('interrupted-by-host-loss', OTHER_BRANCH_ID)).toBe(false)
+  })
 
-    expect(result.current).toBe(lost)
+  it('is not known where this window never saw the card dismissed', () => {
+    expect(render('interrupted-by-host-loss', undefined)).toBe(false)
   })
 })

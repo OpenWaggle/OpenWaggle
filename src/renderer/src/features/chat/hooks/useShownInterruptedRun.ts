@@ -65,15 +65,26 @@ export function useShownInterruptedRun(
 }
 
 /**
- * Whether the Session's latest Run is one its Session Host lost (`interrupted-by-host-loss`), with
- * or without its interrupted card: dismissing the card clears the Host's record, not the Run's
- * status, and the turn still reads "Interrupted". A Run the person stopped is not counted.
+ * Whether the active branch's last turn is a Run its Session Host lost after its interrupted card
+ * was dismissed: dismissing the card clears the Host's record, not the Run's status
+ * (`interrupted-by-host-loss`), and the turn still reads "Interrupted". The record named the
+ * Run's branch, and the window keeps it from the Dismiss (`dismissedBranches`), so another branch
+ * of the Session is not counted. Neither is a Run the person stopped, nor one dismissed in another
+ * window, whose branch this window cannot know.
  */
-export function useLatestRunLostWithHost(sessionId: SessionId | null) {
-  return useSessionStore(
+export function useLatestRunLostWithHost(
+  sessionId: SessionId | null,
+  workspace: SessionWorkspace | null,
+) {
+  const lost = useSessionStore(
     (state) =>
       sessionId !== null &&
       state.sessions.find((session) => String(session.id) === String(sessionId))?.latestRun
         ?.status === 'interrupted-by-host-loss',
   )
+  const dismissedBranch = useHostLostRunStore((state) =>
+    sessionId ? state.dismissedBranches.get(sessionId) : undefined,
+  )
+  const shown = workspace?.tree.session.id === sessionId ? workspace : null
+  return lost && dismissedBranch !== undefined && dismissedBranch === shown?.activeBranchId
 }

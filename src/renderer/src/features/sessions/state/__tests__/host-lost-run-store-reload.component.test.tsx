@@ -1,4 +1,4 @@
-import { SessionId } from '@shared/types/brand'
+import { SessionBranchId, SessionId } from '@shared/types/brand'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const SESSION_ID = SessionId('session-watched')
@@ -39,6 +39,19 @@ describe('when this window first saw each Session run, across a reload', () => {
     after.getState().markWatched(SESSION_ID)
 
     expect(after.getState().watchedSince.get(SESSION_ID)).toBe(1_000)
+  })
+
+  it('keeps the branch of a dismissed Run lost with its Host until the Session runs again', async () => {
+    const before = await loadStore()
+    before.getState().markDismissed(SESSION_ID, SessionBranchId('branch-1'))
+
+    const after = await loadStore()
+    expect(after.getState().dismissedBranches).toEqual(
+      new Map([[SESSION_ID, SessionBranchId('branch-1')]]),
+    )
+    after.getState().clear(SESSION_ID)
+
+    expect((await loadStore()).getState().dismissedBranches).toEqual(new Map())
   })
 
   it.each([
