@@ -4,8 +4,10 @@
  * `~/.openwaggle/mcp/migration.json.lock` made every next Host wait 30 s for it before listening.
  *
  * The holder writes `<target>.lock.holder` beside proper-lockfile's lock folder: its process id,
- * and the folder's inode and birth time, so a record a dead holder left never names the folder a
- * later holder made. The record is written once, so its time is when the lock was taken. Nothing
+ * the folder's inode and birth time, so a record a dead holder left never names the folder a later
+ * holder made, and where that process id means something: the host name and, on Linux, the pid
+ * namespace (the `/proc/self/ns/pid` link). `~/.openwaggle` can sit on a shared or NFS home, and a
+ * container sees other process ids, so only a record from this host and namespace is judged. The record is written once, so its time is when the lock was taken. Nothing
  * is written inside the folder: proper-lockfile refreshes the folder's mtime and treats a change it
  * did not make as a compromised lock.
  *
@@ -14,8 +16,8 @@
  * (`node-desktop-instance-lock.ts`, `node-process-start-time.ts`). It is abandoned when the process
  * is gone, or when its id now names a process that started well after the record. When the holder
  * is alive, or its start time cannot be read, or the lock has no record for its folder (a build
- * before this one, or a holder between taking the lock and writing the record), only
- * proper-lockfile's age rule applies.
+ * before this one, or a holder between taking the lock and writing the record), or the record is
+ * from another host or pid namespace or names neither, only proper-lockfile's age rule applies.
  *
  * A takeover runs under `<lock>.takeover` (`stale-lock-takeover.ts`) and judges again there with
  * the record unchanged, removes the folder and then the record, and the caller takes the lock
@@ -27,6 +29,7 @@ import * as Option from 'effect/Option'
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner'
 import { isNotFound } from '../../platform/platform-file-errors'
 import { OWNER_START_SLACK_MS } from '../node-host/node-desktop-instance-lock'
+import { hostName } from '../platform/platform-info'
 import {
   lockFileUnchanged,
   readLockFile,
@@ -36,6 +39,9 @@ import {
 
 const HOLDER_SUFFIX = '.holder'
 const DECIMAL_RADIX = 10
+const PID_NAMESPACE_LINK = '/proc/self/ns/pid'
+/** The namespace field of a system without pid namespaces. */
+const NO_PID_NAMESPACES = '-'
 
 /** proper-lockfile's lock folder for `targetPath`. */
 function lockDirectoryOf(targetPath: string) {
@@ -49,8 +55,31 @@ function holderFileOf(targetPath: string) {
 /** The targets whose lock this process holds now: a record naming this process is live only then. */
 const heldInProcess = new Set<string>()
 
+/** Where a process id means something: a host, and on Linux a pid namespace on it. */
+export interface HolderPlace {
+  readonly host: string
+  /** The `/proc/self/ns/pid` link target on Linux; `-` on a system without pid namespaces. */
+  readonly pidNamespace: string
+}
+
+/**
+ * This process's place; none on Linux when its pid namespace cannot be read, so its records are
+ * never written and others' never judged.
+ */
+export const currentHolderPlace = (platform: NodeJS.Platform) =>
+  Effect.gen(function* () {
+    if (platform !== 'linux') {
+      return { host: hostName(), pidNamespace: NO_PID_NAMESPACES } satisfies HolderPlace
+    }
+    const fs = yield* FileSystem.FileSystem
+    const pidNamespace = yield* fs.readLink(PID_NAMESPACE_LINK)
+    return { host: hostName(), pidNamespace } satisfies HolderPlace
+  }).pipe(Effect.orElseSucceed(() => null))
+
 export interface LockHolderJudge {
   readonly pid: number
+  /** Where this process is (`currentHolderPlace`); null when that cannot be told. */
+  readonly place: Effect.Effect<HolderPlace | null, never, FileSystem.FileSystem>
   /** `process.kill(pid, 0)` without the throw: whether a process id is alive. */
   readonly isProcessAlive: (pid: number) => boolean
   /** When a live process started, in epoch ms; `null` when that cannot be read. */
@@ -70,14 +99,23 @@ const folderIdentity = (fs: FileSystem.FileSystem, directory: string) =>
     Effect.catchIf(isNotFound, () => Effect.succeed(null)),
   )
 
-/** Records this process as the holder of `targetPath`'s lock, just taken; best effort. */
-export const recordLockHolder = (targetPath: string, pid: number) =>
+/** A record: `<pid> <folder> <host> <pid namespace>`, the last two URI-encoded to hold no space. */
+const recordText = (pid: number, identity: string, place: HolderPlace) =>
+  `${String(pid)} ${identity} ${encodeURIComponent(place.host)} ${encodeURIComponent(place.pidNamespace)}\n`
+
+/** Records `holder.pid` as the holder of `targetPath`'s lock, just taken; best effort. */
+export const recordLockHolder = (
+  targetPath: string,
+  holder: Pick<LockHolderJudge, 'pid' | 'place'>,
+) =>
   Effect.gen(function* () {
     heldInProcess.add(targetPath)
     const fs = yield* FileSystem.FileSystem
+    const place = yield* holder.place
+    if (place === null) return
     const identity = yield* folderIdentity(fs, lockDirectoryOf(targetPath))
     if (identity === null) return
-    yield* fs.writeFileString(holderFileOf(targetPath), `${String(pid)} ${identity}\n`)
+    yield* fs.writeFileString(holderFileOf(targetPath), recordText(holder.pid, identity, place))
   }).pipe(Effect.ignore)
 
 /** Removes this process's record before the lock is released, so no later holder's is removed. */
@@ -88,12 +126,34 @@ export const forgetLockHolder = (targetPath: string) =>
     yield* fs.remove(holderFileOf(targetPath))
   }).pipe(Effect.ignore)
 
-/** The process a record names, when it is about the lock folder there now. */
-const recordedHolder = (fs: FileSystem.FileSystem, targetPath: string, record: SeenLockFile) =>
+/** A record field as written; empty when it is not one this module wrote. */
+function decodeField(field: string) {
+  try {
+    return decodeURIComponent(field)
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * The process a record names, when the record is about the lock folder there now and from this
+ * process's host and pid namespace, so its process id names a process this one can see.
+ */
+const recordedHolder = (
+  fs: FileSystem.FileSystem,
+  targetPath: string,
+  record: SeenLockFile,
+  judge: LockHolderJudge,
+) =>
   Effect.gen(function* () {
-    const [pidText = '', identity = ''] = record.text.trim().split(' ')
+    const [pidText = '', identity = '', host, pidNamespace] = record.text.trim().split(' ')
     const pid = Number.parseInt(pidText, DECIMAL_RADIX)
     if (!Number.isInteger(pid) || pid <= 0) return null
+    const place = yield* judge.place
+    if (place === null || host === undefined || pidNamespace === undefined) return null
+    if (decodeField(host) !== place.host || decodeField(pidNamespace) !== place.pidNamespace) {
+      return null
+    }
     const folder = yield* folderIdentity(fs, lockDirectoryOf(targetPath))
     return folder !== null && folder === identity ? pid : null
   })
@@ -131,7 +191,7 @@ const abandonedRecord = (
   Effect.gen(function* () {
     const record = yield* readLockFile(fs, holderFileOf(targetPath))
     if (Option.isNone(record)) return Option.none<SeenLockFile>()
-    const pid = yield* recordedHolder(fs, targetPath, record.value)
+    const pid = yield* recordedHolder(fs, targetPath, record.value, judge)
     if (pid === null) return Option.none<SeenLockFile>()
     return (yield* holderGone(pid, record.value, targetPath, judge, knownLive))
       ? record

@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
@@ -31,11 +32,23 @@ async function liveProcessId() {
   return child.pid
 }
 
+/** This process's pid namespace as the holder records it: the Linux link, `-` elsewhere. */
+async function pidNamespace() {
+  return process.platform === 'linux' ? fs.readlink('/proc/self/ns/pid') : '-'
+}
+
+interface LeftLockOptions {
+  /** The record is about another folder than the one there. */
+  readonly otherFolder?: boolean
+  /** Where the record says its holder was; `none` for a record that names no place. */
+  readonly place?: { readonly host: string; readonly pidNamespace: string } | 'none'
+}
+
 /**
  * The lock a holder killed while it held it leaves: proper-lockfile's fresh lock folder, and the
- * holder's record of it beside it, optionally for another folder.
+ * holder's record of it beside it, by default from this host and pid namespace.
  */
-async function leftLock(target: string, pid: number, options: { otherFolder?: boolean } = {}) {
+async function leftLock(target: string, pid: number, options: LeftLockOptions = {}) {
   const folder = `${target}.lock`
   await fs.mkdir(folder)
   // Read as the holder reads it, through the platform FileSystem.
@@ -43,7 +56,12 @@ async function leftLock(target: string, pid: number, options: { otherFolder?: bo
   const inode =
     BigInt(Option.getOrElse(info.ino, () => 0)) + BigInt(options.otherFolder === true ? 1 : 0)
   const born = Option.getOrUndefined(info.birthtime)?.getTime() ?? 0
-  await fs.writeFile(`${folder}.holder`, `${String(pid)} ${String(inode)}:${String(born)}\n`)
+  const place = options.place ?? { host: os.hostname(), pidNamespace: await pidNamespace() }
+  const fields = [String(pid), `${String(inode)}:${String(born)}`]
+  if (place !== 'none') {
+    fields.push(encodeURIComponent(place.host), encodeURIComponent(place.pidNamespace))
+  }
+  await fs.writeFile(`${folder}.holder`, `${fields.join(' ')}\n`)
   return `${folder}.holder`
 }
 
@@ -92,6 +110,30 @@ describe.skipIf(process.platform === 'win32')('a process file lock left by its h
   it('stays held when the record is about another lock folder', async () => {
     const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
     await leftLock(target, await deadProcessId(), { otherFolder: true })
+
+    await expect(lockAndRun(target)).rejects.toBeInstanceOf(ProcessFileLockTimeoutError)
+  })
+
+  // ~/.openwaggle can sit on a shared or NFS home, and a container sees other process ids.
+  it('stays held when its record is from another host', async () => {
+    const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
+    const place = { host: `not-${os.hostname()}`, pidNamespace: await pidNamespace() }
+    await leftLock(target, await deadProcessId(), { place })
+
+    await expect(lockAndRun(target)).rejects.toBeInstanceOf(ProcessFileLockTimeoutError)
+  })
+
+  it('stays held when its record is from another pid namespace', async () => {
+    const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
+    const place = { host: os.hostname(), pidNamespace: 'pid:[1]' }
+    await leftLock(target, await deadProcessId(), { place })
+
+    await expect(lockAndRun(target)).rejects.toBeInstanceOf(ProcessFileLockTimeoutError)
+  })
+
+  it('stays held when its record names no host or pid namespace', async () => {
+    const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
+    await leftLock(target, await deadProcessId(), { place: 'none' })
 
     await expect(lockAndRun(target)).rejects.toBeInstanceOf(ProcessFileLockTimeoutError)
   })

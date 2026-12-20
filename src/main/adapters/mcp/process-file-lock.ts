@@ -4,6 +4,7 @@ import { platformPath, runPlatformEffect } from '../../platform/platform-service
 import { withFileSystem } from '../../platform/platform-file-errors'
 import { readProcessStartTime } from '../node-host/node-process-start-time'
 import {
+  currentHolderPlace,
   forgetLockHolder,
   type LockHolderJudge,
   recordLockHolder,
@@ -38,6 +39,7 @@ function isProcessAlive(pid: number) {
 /** How this process judges another lock holder (`process-file-lock-holder.ts`). */
 const holderJudge: LockHolderJudge = {
   pid: process.pid,
+  place: currentHolderPlace(process.platform),
   isProcessAlive,
   processStartedAt: (pid) =>
     readProcessStartTime({ platform: process.platform, pid, now: Date.now }),
@@ -120,7 +122,7 @@ async function runWithProcessFileLock<T>(
   const release = await (waitUntilAvailable
     ? Effect.runPromise(acquireFrom(0))
     : acquireWithRetries().catch(afterContention))
-  await runPlatformEffect(recordLockHolder(targetPath, process.pid))
+  await runPlatformEffect(recordLockHolder(targetPath, holderJudge))
   try {
     return await operation()
   } finally {
