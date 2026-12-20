@@ -156,4 +156,15 @@ describe.skipIf(process.platform === 'win32')("a contender's intent", () => {
 
     expect(await fs.readdir(path.dirname(target))).toEqual([])
   })
+
+  it('a live contender wrote is kept by the next lock, however old it is', async () => {
+    // A contender still waiting dates its intent again at its next try.
+    const target = await lockTarget()
+    const waiting = await intentOf(target, await liveProcessId(), 'still-waiting')
+    await fs.utimes(waiting, new Date(Date.now() - HOUR_MS), new Date(Date.now() - HOUR_MS))
+
+    await expect(lockAndRun(target)).resolves.toBe('ran')
+
+    expect(await fs.readdir(path.dirname(target))).toEqual([path.basename(waiting)])
+  })
 })
