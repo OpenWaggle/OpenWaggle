@@ -337,7 +337,8 @@ describe('the MCP file migration within one Host process', () => {
     await readStalled
     expect(migrate).toHaveBeenCalledOnce()
 
-    vi.useFakeTimers()
+    // Not setInterval: faked, it stalled a later file's folder watch in this reused Bun worker.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const stopped = stopOpenWaggleMcpSignInMigration()
     await vi.advanceTimersByTimeAsync(MCP_MIGRATION_STOP_WAIT_MS)
     await expect(stopped).resolves.toBeUndefined()
