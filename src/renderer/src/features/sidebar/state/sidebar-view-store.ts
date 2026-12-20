@@ -1,6 +1,22 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
+import { SIDEBAR_PAGE_IDS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
 import { SIDEBAR_SORT_MODES, type SidebarSessionSortMode } from '../lib/sidebar-sort'
+import {
+  clampChatsHeightPx,
+  DEFAULT_CHATS_HEIGHT_PX,
+  DEFAULT_DETAILED_ROWS,
+  DEFAULT_SECTION_ORDER,
+  type SidebarDetailedRows,
+  type SidebarDetailedRowsSection,
+  type SidebarSectionOrder,
+  samePageOrder,
+  sanitizeBoolean,
+  sanitizeChatsHeightPx,
+  sanitizeDetailedRows,
+  sanitizePageOrder,
+  sanitizeSectionOrder,
+} from './sidebar-view-fields'
 
 const STORAGE_KEY = 'openwaggle:sidebar-view:v1'
 const WRITE_DELAY_MS = 500
@@ -10,11 +26,12 @@ export const DEFAULT_SESSION_SORT_MODE: SidebarSessionSortMode = 'recent'
 /**
  * Sidebar view state that outlives a launch.
  *
- * Only preferences the user authored by hand live here. Collapsing nine projects to focus
- * on one is work, and losing it on restart threw that work away. The chip filter is
- * deliberately absent: a filter subtracts sessions, so one left over from three days ago
- * would open the app showing a near-empty list with no memory of why. Sorting and
- * collapsing rearrange, and rearrangement is safe to remember.
+ * Only preferences the user authored by hand live here: the sort, collapsed projects, and the
+ * section preferences of ADR 0093 (`sidebar-view-fields.ts`). Collapsing nine projects to focus
+ * on one is work, and losing it on restart threw that work away. Sidebar search and its State
+ * chip are deliberately absent: a search left over from three days ago would open the app on a
+ * list of results with no memory of why. Sorting and collapsing rearrange, and rearrangement is
+ * safe to remember.
  */
 interface SidebarViewState {
   readonly sessionSortMode: SidebarSessionSortMode
@@ -26,10 +43,25 @@ interface SidebarViewState {
    * the same project and there is no correct way to resolve that.
    */
   readonly projectExpandedByPath: Readonly<Record<string, boolean>>
+  /** Which of Projects and Chats comes first (ADR 0093). Every other section keeps its place. */
+  readonly sectionOrder: SidebarSectionOrder
+  /** The most Chats grows to before it scrolls, set by dragging its edge. */
+  readonly chatsHeightPx: number
+  /** Every Sidebar page once, in the person's order. */
+  readonly pageOrder: readonly SidebarPageId[]
+  /** The person folded Pages to its heading. A short window folding it does not set this. */
+  readonly pagesFolded: boolean
+  /** "Detailed rows" per section: the second line with state, phase and branch. */
+  readonly detailedRows: SidebarDetailedRows
   readonly setSessionSortMode: (mode: SidebarSessionSortMode) => void
   readonly setProjectExpanded: (projectPath: string, expanded: boolean) => void
   readonly toggleProjectExpanded: (projectPath: string) => void
   readonly forgetProject: (projectPath: string) => void
+  readonly setSectionOrder: (order: SidebarSectionOrder) => void
+  readonly setChatsHeightPx: (heightPx: number) => void
+  readonly setPageOrder: (order: readonly SidebarPageId[]) => void
+  readonly setPagesFolded: (folded: boolean) => void
+  readonly toggleDetailedRows: (section: SidebarDetailedRowsSection) => void
 }
 
 /** Projects are expanded until the user collapses one. */
@@ -135,6 +167,11 @@ export const useSidebarViewStore = create<SidebarViewState>()(
     (set) => ({
       sessionSortMode: DEFAULT_SESSION_SORT_MODE,
       projectExpandedByPath: {},
+      sectionOrder: DEFAULT_SECTION_ORDER,
+      chatsHeightPx: DEFAULT_CHATS_HEIGHT_PX,
+      pageOrder: SIDEBAR_PAGE_IDS,
+      pagesFolded: false,
+      detailedRows: DEFAULT_DETAILED_ROWS,
 
       // Every mutator returns the identical state object when nothing changes, so an
       // unchanged click causes no re-render and no write.
@@ -163,6 +200,30 @@ export const useSidebarViewStore = create<SidebarViewState>()(
           const { [projectPath]: _removed, ...projectExpandedByPath } = state.projectExpandedByPath
           return { projectExpandedByPath }
         }),
+
+      setSectionOrder: (order) =>
+        set((state) => (state.sectionOrder === order ? state : { sectionOrder: order })),
+
+      setChatsHeightPx: (heightPx) =>
+        set((state) => {
+          const chatsHeightPx = clampChatsHeightPx(heightPx)
+          return state.chatsHeightPx === chatsHeightPx ? state : { chatsHeightPx }
+        }),
+
+      setPageOrder: (order) =>
+        set((state) => {
+          // Checked like a stored order, so a caller cannot drop or repeat a page.
+          const pageOrder = sanitizePageOrder(order)
+          return samePageOrder(state.pageOrder, pageOrder) ? state : { pageOrder }
+        }),
+
+      setPagesFolded: (folded) =>
+        set((state) => (state.pagesFolded === folded ? state : { pagesFolded: folded })),
+
+      toggleDetailedRows: (section) =>
+        set((state) => ({
+          detailedRows: { ...state.detailedRows, [section]: !state.detailedRows[section] },
+        })),
     }),
     {
       name: STORAGE_KEY,
@@ -171,6 +232,11 @@ export const useSidebarViewStore = create<SidebarViewState>()(
       partialize: (state) => ({
         sessionSortMode: state.sessionSortMode,
         projectExpandedByPath: state.projectExpandedByPath,
+        sectionOrder: state.sectionOrder,
+        chatsHeightPx: state.chatsHeightPx,
+        pageOrder: state.pageOrder,
+        pagesFolded: state.pagesFolded,
+        detailedRows: state.detailedRows,
       }),
       /**
        * Validate on read rather than trusting the payload. A hand-edited or half-written
@@ -183,6 +249,11 @@ export const useSidebarViewStore = create<SidebarViewState>()(
         projectExpandedByPath: sanitizeExpandedByPath(
           readField(persisted, 'projectExpandedByPath'),
         ),
+        sectionOrder: sanitizeSectionOrder(readField(persisted, 'sectionOrder')),
+        chatsHeightPx: sanitizeChatsHeightPx(readField(persisted, 'chatsHeightPx')),
+        pageOrder: sanitizePageOrder(readField(persisted, 'pageOrder')),
+        pagesFolded: sanitizeBoolean(readField(persisted, 'pagesFolded'), false),
+        detailedRows: sanitizeDetailedRows(readField(persisted, 'detailedRows')),
       }),
     },
   ),

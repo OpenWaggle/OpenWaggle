@@ -26,7 +26,7 @@ import { hostBrowserAppArmorProfilePath, USERNS_RESTRICTION_PATH } from '../host
 import { makePlaywrightBrowserInstaller } from '../playwright-browser-installer'
 
 /**
- * The platforms and processors Playwright downloads a headless shell for (ADR 0093). It also needs a
+ * The platforms and processors Playwright downloads a headless shell for (ADR 0094). It also needs a
  * recent enough system (macOS 14, Ubuntu 22.04, Debian 12), which this list does not check.
  */
 const HEADLESS_SHELL_PLATFORMS = new Set([

@@ -32,7 +32,7 @@ import { ArchivedSection } from '../sections/ArchivedSection'
 /** An archived Chat: a Session with no project (ADR 0076). */
 const chatItem = { ...sessionItem, projectPath: null }
 
-/** Deleting an archived Chat from Settings > Archived items moves its folder to the Trash (ADR 0076). */
+/** Deleting an archived Chat from the Archived items page moves its folder to the Trash (ADR 0076). */
 describe('ArchivedSection Chat folders', () => {
   beforeEach(() => {
     for (const mock of Object.values(api)) mock.mockReset()

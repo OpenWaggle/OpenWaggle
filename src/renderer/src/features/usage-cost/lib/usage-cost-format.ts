@@ -7,6 +7,8 @@ const SUB_CENT_PRECISION = 4
 /** Below this a fixed cent readout would round to $0.00 and look broken. */
 const SUB_CENT_THRESHOLD = 0.01
 const PERCENT_MULTIPLIER = 100
+const MS_PER_MINUTE = 60_000
+const ISO_DATE_LENGTH = 10
 
 export function formatUsd(amount: number) {
   if (amount === 0) return '$0.00'
@@ -51,4 +53,13 @@ export function totalCostUsd(bucket: UsageCostBucket) {
 
 export function usageShareOf(bucket: UsageCostBucket, totals: UsageCostBucket) {
   return totals.tokens.total === 0 ? 0 : bucket.tokens.total / totals.tokens.total
+}
+
+/**
+ * The local `YYYY-MM-DD` day `date` falls on, the key of the view's `days` (the Session Host's
+ * `localDayKey`, on the same machine).
+ */
+export function localDayKey(date: Date) {
+  const shifted = new Date(date.getTime() - date.getTimezoneOffset() * MS_PER_MINUTE)
+  return shifted.toISOString().slice(0, ISO_DATE_LENGTH)
 }

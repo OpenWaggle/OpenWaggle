@@ -99,7 +99,7 @@ A [chat](/docs/using-openwaggle/chats) has no project, but it is not a sandbox. 
 
 ## Memory notes
 
-[Memory](/docs/using-openwaggle/memory) keeps short notes about you on your computer, in a folder of Markdown files. The default folder is `memory/personal/` in the app data folder, and [Data and file locations](/docs/reference/data-locations#memory-notes) gives the full path on each platform. You can open it, choose another one, or turn Memory off in **Settings > Memory**.
+[Memory](/docs/using-openwaggle/memory) keeps short notes about you on your computer, in a folder of Markdown files. The default folder is `memory/personal/` in the app data folder, and [Data and file locations](/docs/reference/data-locations#memory-notes) gives the full path on each platform. You can open it, choose another one, or turn Memory off on the [**Memory** page](/docs/using-openwaggle/sidebar#open-a-page).
 
 Notes go to the model's provider like the rest of the conversation. The always-loaded notes are part of the start of the conversation, so they go with every request, and a search of your notes adds the notes it finds. OpenWaggle removes text that looks like a secret before it saves a note, but it cannot recognize every secret. The usage statistics count notes and saves, never their text. See [Memory fields](/docs/reference/usage-statistics-fields#memory-fields).
 

@@ -27,7 +27,7 @@ export function noteSourceLabel(
   titles: ReadonlyMap<string, string> | null,
   currentSessionId: string | null,
 ) {
-  if (sourceSessionId === undefined) return 'written in Settings'
+  if (sourceSessionId === undefined) return 'written on the Memory page'
   if (sourceSessionId === currentSessionId) return 'from this conversation'
   if (titles === null) return null
   const title = titles.get(sourceSessionId)

@@ -52,7 +52,7 @@ describe('MemorySetupDialog', () => {
     ).toHaveAttribute('aria-checked', 'true')
     expect(
       screen.getByText(
-        /Notes stay on this computer and are sent to the model you use, like the rest of the conversation\. You can see, edit and delete them in Settings > Memory\./u,
+        /Notes stay on this computer and are sent to the model you use, like the rest of the conversation\. You can see, edit and delete them on the Memory page\./u,
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument()

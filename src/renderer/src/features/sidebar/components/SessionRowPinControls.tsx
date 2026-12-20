@@ -69,11 +69,21 @@ export function SessionPinButton({
  * as in the prototype, because it is what tells the user a row can be dragged before they
  * touch it. It is absent outside Manual, where a drag would have nothing to write.
  */
-export function SessionDragGripSlot({ draggable }: { readonly draggable: boolean }) {
+export function SessionDragGripSlot({
+  draggable,
+  detailed,
+}: {
+  readonly draggable: boolean
+  /** The row has its second line. A one-line row is exactly its title line tall, so no offset. */
+  readonly detailed: boolean
+}) {
   return (
     <span
       aria-hidden="true"
-      className="mt-0.5 grid h-4.5 w-3.5 flex-none place-items-center text-text-tertiary"
+      className={cn(
+        'grid h-4.5 w-3.5 flex-none place-items-center text-text-tertiary',
+        detailed && 'mt-0.5',
+      )}
     >
       {draggable ? <GripVertical className="size-3" /> : null}
     </span>

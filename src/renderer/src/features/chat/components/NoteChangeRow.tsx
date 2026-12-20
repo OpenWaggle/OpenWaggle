@@ -110,7 +110,7 @@ function ChangeAction({
     return (
       <span
         className="shrink-0 text-xs text-text-muted"
-        title="These notes changed since, in another Session or in Settings."
+        title="These notes changed since, in another Session or on the Memory page."
       >
         Changed since
       </span>

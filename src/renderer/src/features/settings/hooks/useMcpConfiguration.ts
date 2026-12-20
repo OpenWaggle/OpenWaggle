@@ -20,7 +20,7 @@ import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { mcpServerRow, sortMcpServersByAttention } from '../lib/mcp-server-model'
 
 /**
- * Settings > MCP reads and changes Pi's MCP files through the Session Host. Opening it reads the
+ * The MCP page reads and changes Pi's MCP files through the Session Host. Opening it reads the
  * files and every server's known state; only "Check connection" connects to a server.
  */
 

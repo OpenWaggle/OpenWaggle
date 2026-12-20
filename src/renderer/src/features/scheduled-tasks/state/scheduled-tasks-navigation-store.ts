@@ -12,7 +12,8 @@ export interface ScheduledTaskNewDefaults {
 
 /**
  * Where a Scheduled tasks container is: its list, one task's detail, or the editor in place of
- * the detail. The Right panel and the Settings tab each keep one (CONTEXT.md, Scheduled tasks).
+ * the detail. The Right panel and the Scheduled tasks page each keep one (CONTEXT.md, Scheduled
+ * tasks).
  */
 export type ScheduledTasksView =
   | { readonly kind: 'list' }
@@ -20,11 +21,11 @@ export type ScheduledTasksView =
   | { readonly kind: 'edit'; readonly taskId: string }
   | { readonly kind: 'new'; readonly defaults: ScheduledTaskNewDefaults }
 
-export type ScheduledTasksContainer = 'panel' | 'settings'
+export type ScheduledTasksContainer = 'panel' | 'page'
 
 interface ScheduledTasksNavigationState {
   readonly panel: ScheduledTasksView
-  readonly settings: ScheduledTasksView
+  readonly page: ScheduledTasksView
   readonly show: (container: ScheduledTasksContainer, view: ScheduledTasksView) => void
 }
 
@@ -32,7 +33,7 @@ const LIST: ScheduledTasksView = { kind: 'list' }
 
 export const useScheduledTasksNavigationStore = create<ScheduledTasksNavigationState>((set) => ({
   panel: LIST,
-  settings: LIST,
+  page: LIST,
   show: (container, view) => set({ [container]: view }),
 }))
 

@@ -45,10 +45,10 @@ describe('MemoryMarkerRow (Memory)', () => {
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Answers in Spanish')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Open Memory settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open Memory' }))
     expect(mocks.navigate).toHaveBeenCalledWith({
-      to: '/settings/$tab',
-      params: { tab: 'memory' },
+      to: '/pages/$page',
+      params: { page: 'memory' },
     })
   })
 
@@ -86,7 +86,7 @@ describe('MemoryMarkerRow (Memory)', () => {
     expect(await screen.findByText('From “Plan the Lisbon trip”')).toBeInTheDocument()
   })
 
-  it('warns above the reply when Memory was unavailable, with the way to its settings', () => {
+  it('warns above the reply when Memory was unavailable, with the way to its page', () => {
     const { container } = renderWithQueryClient(
       <MemoryMarkerRow
         marker={{
@@ -102,7 +102,7 @@ describe('MemoryMarkerRow (Memory)', () => {
     )
     expect(memoryIconOf(container)).toBe('unavailable')
     expect(container.querySelector('[data-memory-icon]')).toHaveClass('text-warning')
-    fireEvent.click(screen.getByRole('button', { name: 'Open Memory settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open Memory' }))
     expect(mocks.navigate).toHaveBeenCalledOnce()
   })
 })

@@ -48,7 +48,7 @@ export const BROWSER_PREVIEW_NEEDS_APPROVER =
  * Whether a browser tool call may run. A Run asks through the OpenWaggle authorize channel, which
  * lets a YOLO Session through by itself. Every Run OpenWaggle starts has it, with or without a
  * desktop app: the approval waits in the Session Host for `openwaggle run`'s terminal,
- * `hive approval-respond` or an app that connects (ADR 0093). A Pi session with no UI to ask
+ * `hive approval-respond` or an app that connects (ADR 0094). A Pi session with no UI to ask
  * through, which no Run has today, runs the action only when the Session's access lets tools run
  * without an approver, and refuses otherwise.
  */
@@ -113,7 +113,7 @@ export function browserPreviewTextResult(operation: string, result: unknown) {
 
 /**
  * Runs a browser operation. With `update`, what the operation waits for (the Session Host's first
- * browser download, ADR 0093) shows in the tool's row while it runs. An operation Stop or Ctrl-C
+ * browser download, ADR 0094) shows in the tool's row while it runs. An operation Stop or Ctrl-C
  * ends fails with the words its action timeline records, not Effect's "All fibers interrupted
  * without error": an interruption or an AbortError once the signal aborted. An error of its own
  * keeps its message, even when it came after Stop.

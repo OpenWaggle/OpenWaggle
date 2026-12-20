@@ -120,8 +120,8 @@ describe('AllPanelsSurface', () => {
     render(<AllPanelsSurface />)
     fireEvent.click(screen.getByRole('button', { name: 'Browse extensions' }))
     expect(mocks.navigate).toHaveBeenCalledWith({
-      to: '/settings/$tab',
-      params: { tab: 'extensions' },
+      to: '/pages/$page',
+      params: { page: 'extensions' },
     })
   })
 })

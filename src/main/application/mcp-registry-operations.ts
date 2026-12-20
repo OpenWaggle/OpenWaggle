@@ -14,7 +14,7 @@ import { McpSecretVaultService } from '../ports/mcp-secret-vault-service'
 import { decodeMcpProjectRequest, decodeMcpRequest } from './mcp-configuration-operations'
 
 /**
- * MCP Registry search and install for Settings > MCP and `openwaggle mcp registry`. An install is
+ * MCP Registry search and install for the MCP page and `openwaggle mcp registry`. An install is
  * an ordinary Pi entry saved to OpenWaggle's MCP file for the chosen scope (ADR 0051); nothing
  * else is recorded about where it came from.
  */

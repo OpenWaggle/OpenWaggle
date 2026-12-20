@@ -24,7 +24,7 @@ describe('a parent row and its Running Workers', () => {
       })
     const row = (target: ReturnType<typeof session>) => (
       <ul>
-        <SessionListItem session={target} actions={actions()} />
+        <SessionListItem session={target} actions={actions()} detailed />
       </ul>
     )
     const { rerender } = renderRow(queen({ runningWorkerCount: 2 }))

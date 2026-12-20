@@ -122,6 +122,8 @@ describe('commands a draining Session Host still accepts', () => {
       action({ type: 'stop', runId: 'run-1' }),
       action({ type: 'output', runId: 'run-1', afterOffset: 0 }),
       action({ type: 'stop-setup', attemptId: 'attempt-1' }),
+      // Restart now on an update stops the Runs a drain waits for (#667).
+      hostUi('agent:interrupt-runs-for-update', []),
     ]) {
       expect(isAdmittedWhileDraining(payload)).toBe(true)
     }
@@ -212,7 +214,7 @@ describe('commands a draining Session Host still accepts', () => {
       'worktrees:automatic-removal-log',
       // The Host's outstanding Desktop notifications, held in memory.
       'desktop-notifications:list',
-      // Settings > Memory's notes page and counts read the notes folder and a small Host file.
+      // The Memory page's notes list and counts read the notes folder and a small Host file.
       'memory:list-notes',
       'memory:activity-counts',
       'first-run:detect-ollama', // One request to a local Ollama, bounded at 1.5 s.

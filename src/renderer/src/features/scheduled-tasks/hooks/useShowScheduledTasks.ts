@@ -11,6 +11,9 @@ import {
 } from '../state/scheduled-tasks-navigation-store'
 import { useOpenChatSessionId } from './useOpenChatSessionId'
 
+/** The Scheduled tasks page, a Sidebar page (ADR 0093). */
+const SCHEDULED_TASKS_PAGE = { to: '/pages/$page', params: { page: 'scheduled' } } as const
+
 function isChatPath(pathname: string) {
   return pathname === '/' || pathname.startsWith('/sessions/')
 }
@@ -40,8 +43,8 @@ function chatPanelShows(
 
 /**
  * Opens a Scheduled tasks view where the user is: the Right panel's Scheduled surface when a
- * chat for the task's project is open, or the Chat the task belongs to, otherwise Settings ›
- * Scheduled tasks (CONTEXT.md).
+ * chat for the task's project is open, or the Chat the task belongs to, otherwise the Scheduled
+ * tasks page (CONTEXT.md).
  */
 export function useShowScheduledTasks() {
   const navigate = useNavigate()
@@ -66,7 +69,7 @@ export function useShowScheduledTasks() {
         : view.kind === 'new'
           ? (view.defaults.projectPath ?? sessionProjectPath)
           : sessionProjectPath
-    // A task the list does not know yet opens in Settings, which lists every task; the panel
+    // A task the list does not know yet opens on the page, which lists every task; the panel
     // would only fall back to its own project's list.
     return sessionProjectPath !== null && projectPath === sessionProjectPath
   }
@@ -79,17 +82,17 @@ export function useShowScheduledTasks() {
       showRightPanelSurface('scheduled-tasks')
       return
     }
-    showScheduledTasksView('settings', view)
-    void navigate({ to: '/settings/$tab', params: { tab: 'scheduled' } })
+    showScheduledTasksView('page', view)
+    void navigate(SCHEDULED_TASKS_PAGE)
   }
 }
 
-/** Opens Settings › Scheduled tasks, every project, on `view`. */
-export function useOpenScheduledTasksSettings() {
+/** Opens the Scheduled tasks page, every project, on `view`. */
+export function useOpenScheduledTasksPage() {
   const navigate = useNavigate()
   return (view: ScheduledTasksView = { kind: 'list' }) => {
-    showScheduledTasksView('settings', view)
-    void navigate({ to: '/settings/$tab', params: { tab: 'scheduled' } })
+    showScheduledTasksView('page', view)
+    void navigate(SCHEDULED_TASKS_PAGE)
   }
 }
 

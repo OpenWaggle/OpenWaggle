@@ -154,7 +154,7 @@ function invalidateSessionHostQueries(queryClient: QueryClient, refresh: Session
   }
   if (refresh.archivedBranches) {
     // Archiving, restoring, and deleting anywhere (another window, the CLI, Hive cleanup)
-    // changes what Settings > Archived items lists.
+    // changes what the Archived items page lists.
     void queryClient.invalidateQueries({ queryKey: queryKeys.archivedItems })
   }
 }

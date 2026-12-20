@@ -6,7 +6,7 @@ import type {
   MemoryNotesScope,
 } from './memory-notes-page'
 
-/** Settings > Memory (#622 decision 20): the notes page, served by the Session Host. */
+/** The Memory page (#622 decision 20): the notes page, served by the Session Host. */
 export interface IpcMemoryInvokeChannelMap {
   /** One set of notes, grouped as the page lists them, with Comb's folder for it. */
   'memory:list-notes': { args: [scope: MemoryNotesScope]; return: MemoryNotesPage }

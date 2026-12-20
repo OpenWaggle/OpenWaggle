@@ -14,7 +14,7 @@ export function isHostUiMemoryChannel(channel: HostBackedGuiChannel): channel is
   return channel.startsWith('memory:')
 }
 
-/** Settings > Memory's notes page (#622 decision 20), served where the notes live. */
+/** The Memory page's notes page (#622 decision 20), served where the notes live. */
 export function dispatchHostUiMemoryOperation(channel: MemoryChannel, args: readonly unknown[]) {
   return match(channel)
     .with('memory:list-notes', () =>

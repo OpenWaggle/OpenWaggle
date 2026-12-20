@@ -83,7 +83,7 @@ export function useCommandPaletteItems({
   }
   const configureWaggle = () => {
     consumeAndClose()
-    void navigate({ to: '/settings/$tab', params: { tab: 'waggle' } })
+    void navigate({ to: '/pages/$page', params: { page: 'waggle' } })
   }
   const actions: CommandPaletteActionHandlers = {
     closeSlashCommandMenu,

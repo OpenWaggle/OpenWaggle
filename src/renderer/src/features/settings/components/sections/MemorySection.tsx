@@ -12,7 +12,7 @@ import { useMemoryNotes } from './memory/use-memory-notes'
 const PERSONAL_NOTES: MemoryNotesScope = { kind: 'personal' }
 
 /**
- * Settings > Memory (#622 decision 20): the rules for notes, Comb's folder, and every Personal
+ * The Memory page (#622 decision 20): the rules for notes, Comb's folder, and every Personal
  * note grouped as Sessions load them, with the local counts of the last 30 days. A project shows
  * only its "Use my Personal notes here" switch until Project notes ship (stage 7).
  *

@@ -5,7 +5,7 @@ import { BrowserPreviewActionRefusedError } from '../../ports/browser-preview-au
 import { hostBrowserEnvironment } from './host-browser-environment'
 import { HOST_BROWSER_SETUP_COMMAND } from './host-browser-errors'
 
-/** Set to `0` where Chrome's sandbox cannot run (some containers); documented (ADR 0093). */
+/** Set to `0` where Chrome's sandbox cannot run (some containers); documented (ADR 0094). */
 export const HOST_BROWSER_SANDBOX_VARIABLE = 'OPENWAGGLE_HOST_BROWSER_SANDBOX'
 const LAUNCH_TIMEOUT_MS = 30_000
 const ROOT_USER_ID = 0

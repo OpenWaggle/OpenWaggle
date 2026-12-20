@@ -119,7 +119,7 @@ function downloadTimedOut(timeoutMs: number) {
 }
 
 /**
- * Downloads the Host's browser once (ADR 0093): never a browser that was already on the machine,
+ * Downloads the Host's browser once (ADR 0094): never a browser that was already on the machine,
  * always the Chrome Headless Shell build the installed playwright-core pins, into the Host's own
  * folder. One download runs at a time, owned by the Host rather than by the action that started
  * it. A folder without Playwright's completion marker is never used: it is removed before a

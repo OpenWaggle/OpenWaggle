@@ -18,7 +18,7 @@ The Session Host runs scheduled tasks. While any task is turned on, the Session 
 ## Find your tasks
 
 - **Scheduled** on the right panel rail lists the tasks of the project you are in, with Heartbeats into the open session first. In a chat it lists the Heartbeats into that chat under **Into this chat**, and the tasks that start a new chat under **New chat each time**.
-- **Settings > Scheduled tasks** lists every task in every project, with the tasks that belong to no project under **Chats**, and has **Background start**.
+- The [**Scheduled tasks** page](/docs/using-openwaggle/sidebar#open-a-page) lists every task in every project, with the tasks that belong to no project under **Chats**, and has **Background start**.
 - **Scheduled** in the [Session Summary](/docs/using-openwaggle/session-summary) lists the Heartbeats that run in this session, or the Launch schedule that started it. Hover over a row for its next run. Right-click it for **Run now**, **Pause**, **Edit** and **Delete**.
 
 ![The Scheduled panel listing two heartbeats into this session, one of them paused, and a weekday launch schedule](/screenshots/scheduled-tasks.png)
@@ -27,7 +27,7 @@ Opening a task shows its settings and run history where you opened it. **Edit**,
 
 ## Create a task
 
-Choose **New task** in the Scheduled panel or in Settings. To add a Heartbeat for one session, choose **+** in the Scheduled section of its Session Summary. Then fill in the editor:
+Choose **New task** in the Scheduled panel or on the **Scheduled tasks** page. To add a Heartbeat for one session, choose **+** in the Scheduled section of its Session Summary. Then fill in the editor:
 
 1. Under **Prompt**, write what the agent should do each time. The task is named after the start of the prompt until you give it a name.
 2. Under **Runs**, choose **Into a Session** for a Heartbeat, or **New Session each time** for a Launch schedule. In a chat, choose **Into this chat** or **New chat each time**. In a chat, the editor has no project, workspace or agent definition to pick.
@@ -149,13 +149,13 @@ The agent can also archive its own session when it finds nothing to do, if your 
 
 ## Keep tasks running after a restart
 
-To keep tasks firing after you restart or log out, turn on **Background start** in **Settings > Scheduled tasks**. OpenWaggle then starts only the Session Host, with no window, when you log in. It offers this after you create your first task. Background start works in installed builds on macOS (as a LaunchAgent), Windows (as a login item) and Linux (as an autostart entry).
+To keep tasks firing after you restart or log out, turn on **Background start** on the **Scheduled tasks** page. OpenWaggle then starts only the Session Host, with no window, when you log in. It offers this after you create your first task. Background start works in installed builds on macOS (as a LaunchAgent), Windows (as a login item) and Linux (as an autostart entry).
 
 `openwaggle status` lists the tasks that are turned on and when each fires next, so you can always see why the Session Host is running.
 
 ## Choose notifications
 
-A Heartbeat tells you only about failures and tasks that need attention, so a quiet monitor stays quiet. A Launch schedule tells you about every run. You can change this for each task. **Open** on a notification opens the task in the Scheduled panel when you are in its project, and in Settings otherwise. The Scheduled rail icon and the Settings tab show a dot while a task needs attention.
+A Heartbeat tells you only about failures and tasks that need attention, so a quiet monitor stays quiet. A Launch schedule tells you about every run. You can change this for each task. **Open** on a notification opens the task in the Scheduled panel when you are in its project, and on the **Scheduled tasks** page otherwise. The Scheduled rail icon and the **Scheduled tasks** row in the sidebar show a dot while a task needs attention.
 
 ## Manage tasks from the command line
 

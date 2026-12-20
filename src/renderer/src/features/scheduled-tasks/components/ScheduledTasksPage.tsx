@@ -35,7 +35,7 @@ function newTaskDefaults(project: string, openProjectPath: string | null) {
 }
 
 function show(view: ScheduledTasksView) {
-  showScheduledTasksView('settings', view)
+  showScheduledTasksView('page', view)
 }
 
 function selectedTaskId(view: ScheduledTasksView) {
@@ -102,10 +102,10 @@ function EmptyDetail({ hasTasks }: { readonly hasTasks: boolean }) {
   )
 }
 
-/** Settings › Scheduled tasks: every task in every project, as a list and one task’s detail. */
-export function ScheduledTasksSettings() {
+/** The Scheduled tasks page: every task in every project, as a list and one task’s detail. */
+export function ScheduledTasksPage() {
   const tasksQuery = useQuery(scheduledTasksListQueryOptions())
-  const storedView = useScheduledTasksNavigationStore((state) => state.settings)
+  const storedView = useScheduledTasksNavigationStore((state) => state.page)
   const [project, setProject] = useState(ALL_PROJECTS)
   const tasks = tasksQuery.data ?? []
   const view = shownScheduledTasksView(
@@ -145,7 +145,7 @@ export function ScheduledTasksSettings() {
           {view.kind === 'list' ? (
             <EmptyDetail hasTasks={tasks.length > 0} />
           ) : (
-            <ScheduledTasksViewBody container="settings" view={view} layout="wide" />
+            <ScheduledTasksViewBody container="page" view={view} layout="wide" />
           )}
         </div>
       </div>

@@ -18,7 +18,7 @@ import { SettingsService } from '../../../services/settings-service'
 import { memoryActivityCounts } from '../memory-activity'
 import { manageMemoryNotes } from '../notes-management'
 
-/** Settings > Memory over Comb, whose save fails once, at `failingSave` (1 is the first). */
+/** The Memory page over Comb, whose save fails once, at `failingSave` (1 is the first). */
 async function harness(failingSave: number) {
   const comb = await testComb()
   let saves = 0
@@ -50,7 +50,7 @@ async function harness(failingSave: number) {
   }
 }
 
-describe('Undo of a delete in Settings > Memory that stops partway', () => {
+describe('Undo of a delete on the Memory page that stops partway', () => {
   it('names the notes it brought back, counts only them, and finishes when run again', async () => {
     const memory = await harness(2)
     const first = testNote({ text: 'Lives in Lisbon.' })

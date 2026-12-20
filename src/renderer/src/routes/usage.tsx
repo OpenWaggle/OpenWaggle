@@ -1,13 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { useNavigateBackToApp } from '@/features/chat/hooks'
-import { UsageCostPage, useUsageCostView } from '@/features/usage-cost'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+/** A link from before ADR 0093 lands on the Sidebar page. */
 export const Route = createFileRoute('/usage')({
-  component: UsageCostRouteView,
+  beforeLoad: () => {
+    redirect({ to: '/pages/$page', params: { page: 'usage' }, replace: true, throw: true })
+  },
 })
-
-function UsageCostRouteView() {
-  const state = useUsageCostView()
-  const navigateBackToApp = useNavigateBackToApp()
-  return <UsageCostPage state={state} onBack={navigateBackToApp} />
-}

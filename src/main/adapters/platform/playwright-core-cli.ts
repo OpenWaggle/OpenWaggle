@@ -1,7 +1,7 @@
 /**
  * Where the installed playwright-core's own command line is, resolved as Node's loader does
  * (`package-resolution.ts`, ADR 0089). The Session Host runs that command line to download and set
- * up its headless browser (ADR 0093), so the browser is the one this playwright-core release is
+ * up its headless browser (ADR 0094), so the browser is the one this playwright-core release is
  * tested with.
  */
 import { asarUnpackedPath } from '../../utils/asar-unpacked-path'

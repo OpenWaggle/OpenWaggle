@@ -17,7 +17,7 @@ import {
 import { mcpConfigValueSchema } from './mcp'
 
 /**
- * Inputs of the Settings > MCP and `openwaggle mcp` operations. A Pi entry is decoded as a JSON
+ * Inputs of the MCP page and `openwaggle mcp` operations. A Pi entry is decoded as a JSON
  * record, never as a Struct: a Struct drops undeclared keys, and Pi entries carry fields
  * (`oauth`, `timeout`, `cwd`, …) that OpenWaggle does not list. The adapter validates the entry
  * the way Pi does.

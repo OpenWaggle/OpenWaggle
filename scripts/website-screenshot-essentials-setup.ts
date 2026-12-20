@@ -132,7 +132,9 @@ export async function openDraft(page: Page) {
 
 /** Types a message into the composer and sends it. */
 export async function sendMessage(page: Page, text: string) {
-  await editor(page).click()
+  // Focus, not a click: the queue above the composer grows as a message queues, and a busy hidden
+  // window can take longer than the click's wait to report the editor as stable.
+  await editor(page).focus()
   await page.keyboard.insertText(text)
   await page.keyboard.press('Enter')
 }
@@ -165,16 +167,25 @@ async function startLiveSessions(context: CaptureContext) {
     .getByRole('button', { name: 'Allow once', exact: true })
     .waitFor({ timeout: UI_TIMEOUT_MS })
   await startSession(page, WORKING_PROMPT, WORKING_TITLE)
-  await page.getByText('Thinking', { exact: true }).first().waitFor({ timeout: UI_TIMEOUT_MS })
+  // The transcript says Thinking, then Thinking for its time so far.
+  await page
+    .getByText(/^Thinking\b/)
+    .first()
+    .waitFor({ timeout: UI_TIMEOUT_MS })
+  const queued = page.getByRole('list', { name: 'Queued messages' })
   for (const followUp of WORKING_FOLLOW_UPS) {
     await sendMessage(page, followUp)
-    await page.getByText(followUp, { exact: true }).first().waitFor({ timeout: UI_TIMEOUT_MS })
+    // In the queue, not only in the composer: the composer keeps the text until the Host
+    // acknowledges it, and the next message typed before then is added to it.
+    await queued
+      .getByRole('button', { name: followUp, exact: true })
+      .waitFor({ timeout: UI_TIMEOUT_MS })
+    await expect(editor(page)).toHaveText('', { timeout: UI_TIMEOUT_MS })
   }
-  await sidebar(page)
-    .getByRole('listitem')
-    .filter({ hasText: ERROR_TITLE })
-    .getByText('Error', { exact: true })
-    .waitFor({ timeout: UI_TIMEOUT_MS })
+  // A one-line row draws no state label; its hover title starts with the state.
+  await expect(
+    sidebar(page).locator('[data-qa="sidebar-session-row"]').filter({ hasText: ERROR_TITLE }),
+  ).toHaveAttribute('title', /^Error\b/, { timeout: UI_TIMEOUT_MS })
 }
 
 export function ensureLiveSessions(context: CaptureContext) {

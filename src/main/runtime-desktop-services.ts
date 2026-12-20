@@ -53,7 +53,7 @@ export function makeHostTerminalsLive<E, R>(database: Layer.Layer<SqlClient.SqlC
 
 const HostTerminalsLive = makeHostTerminalsLive(AppDatabaseLive)
 
-/** The agent's browser tools (ADR 0093), on the Host's own broker, settings and browser folder. */
+/** The agent's browser tools (ADR 0094), on the Host's own broker, settings and browser folder. */
 const HostBrowserPreviewAutomationLive = Layer.effect(
   BrowserPreviewAutomationService,
   Effect.map(makeHostBrowserPreviewAutomation(), BrowserPreviewAutomationService.of),

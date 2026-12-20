@@ -110,7 +110,7 @@ function TaskSettings({
 }
 
 /**
- * One task's settings, actions and run history. The Right panel and Settings show the same view;
+ * One task's settings, actions and run history. The Right panel and the Scheduled tasks page show the same view;
  * the container owns the way back.
  */
 export function ScheduledTaskDetail({
@@ -141,7 +141,7 @@ export function ScheduledTaskDetail({
           <ScheduledTaskKindIcon task={task} />
         </div>
         <div className="min-w-0 flex-1">
-          {/* The Right panel header already names the task; Settings has no such header. */}
+          {/* The Right panel header already names the task; the page shows only its own name. */}
           {layout === 'wide' ? (
             <h2 className="truncate text-sm font-semibold text-text-primary">{task.name}</h2>
           ) : null}

@@ -1,3 +1,5 @@
+import type { SessionRunStopper } from './session-run-activity'
+
 /**
  * Turn diff types (WS7, ADR 0011): per-turn worktree checkpoints and the diffs
  * computed from them. Kept separate from Pi session (conversation) snapshots.
@@ -32,4 +34,6 @@ export interface TurnCheckpointSummary {
   readonly deletions: number
   /** Persisted assistant node id this turn's diff is anchored to (transcript reveal). */
   readonly anchorNodeId?: string | null
+  /** Who stopped the turn's Run, when it was interrupted and the Host knows by whom (#667). */
+  readonly stoppedBy?: SessionRunStopper
 }

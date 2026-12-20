@@ -4,7 +4,7 @@ import {
   CROP_MARGIN_PX,
   regionOf,
   shootRegion,
-  shootSettingsContent,
+  shootPageContent,
   unionRegion,
 } from './website-screenshot-capture-kit'
 import { WAGGLE_PRESET_NAME, WAGGLE_THREAD_TITLE } from './website-screenshot-feature-fixture'
@@ -16,15 +16,15 @@ import {
 import {
   type CaptureContext,
   closeRightPanel,
-  leaveSettings,
-  openSettingsSection,
+  backToApp,
+  openSidebarPage,
   UI_TIMEOUT_MS,
   withWindowSize,
 } from './website-screenshot-ui'
 
 const RUN_TIMEOUT_MS = 60_000
-/** Settings > Waggle Mode is taller than the window; a taller window shows the whole editor. */
-const WAGGLE_SETTINGS_WINDOW = { width: 1280, height: 1560 } as const
+/** The Waggle Mode page is taller than the window; a taller window shows the whole editor. */
+const WAGGLE_PAGE_WINDOW = { width: 1380, height: 1560 } as const
 /** Each turn reports a little more context than the one before, as a real conversation does. */
 const WAGGLE_TOKENS_PER_TURN = 2_600
 const TWICE = 2
@@ -48,22 +48,31 @@ async function enableWaggleModels(page: Page) {
   }, WAGGLE_MODELS)
 }
 
+/** How long a preset card has to show it is active before the click is retried. */
+const PRESET_SETTLE_MS = 2_000
+
 let wagglePresetSaved = false
 let waggleRunHeld = false
 
 /** Loads the Code Review preset and switches Agent B to another model, so it shows Edited. */
 async function editWagglePreset(page: Page) {
-  // Leave Settings first: the reload that picks up the enabled models keeps the current page.
-  await leaveSettings(page)
+  // Leave the page first: the reload that picks up the enabled models keeps the current route.
+  await backToApp(page)
   await enableWaggleModels(page)
   await page.reload()
   await page
     .getByRole('button', { name: 'Settings', exact: true })
     .first()
     .waitFor({ timeout: UI_TIMEOUT_MS })
-  await openSettingsSection(page, 'Waggle Mode')
-  await page.getByRole('button', { name: new RegExp(`^${WAGGLE_PRESET_NAME} Sequential`) }).click()
-  const modelButtons = page.getByRole('button', { name: 'Claude Opus 4.6' })
+  await openSidebarPage(page, 'waggle')
+  const preset = page.getByRole('button', { name: new RegExp(`^${WAGGLE_PRESET_NAME} Sequential`) })
+  // The page loads the saved active preset after it draws, which can undo an early click.
+  await expect(async () => {
+    await preset.click()
+    await expect(preset).toHaveAttribute('aria-pressed', 'true', { timeout: PRESET_SETTLE_MS })
+  }).toPass({ timeout: UI_TIMEOUT_MS })
+  // The model pickers, not the preset cards, whose names hold the model names too.
+  const modelButtons = page.locator('button[aria-haspopup]').filter({ hasText: 'Claude Opus 4.6' })
   await modelButtons.nth(1).click()
   await page.getByRole('option', { name: /^Claude Sonnet 4\.6/ }).click()
   await page.getByRole('button', { name: 'Save Changes' }).waitFor({ timeout: UI_TIMEOUT_MS })
@@ -74,23 +83,23 @@ async function saveWagglePreset(page: Page) {
   await save.click()
   await save.waitFor({ state: 'hidden', timeout: UI_TIMEOUT_MS })
   wagglePresetSaved = true
-  await leaveSettings(page)
+  await backToApp(page)
 }
 
 /**
- * Settings > Waggle Mode with the Code Review preset loaded and Agent B switched to another
+ * The Waggle Mode page with the Code Review preset loaded and Agent B switched to another
  * model, so it shows Edited and Save Changes. The edit is then saved for the Waggle Run captures.
  */
-export async function captureWaggleSettings(context: CaptureContext) {
+export async function captureWagglePage(context: CaptureContext) {
   const { page } = context
   await editWagglePreset(page)
-  await withWindowSize(context, WAGGLE_SETTINGS_WINDOW, async () => {
+  await withWindowSize(context, WAGGLE_PAGE_WINDOW, async () => {
     const collaboration = await regionOf(
       page.getByRole('heading', { name: 'Collaboration' }).locator('xpath=../..'),
     )
-    await shootSettingsContent(
+    await shootPageContent(
       context,
-      'settings-waggle-mode.png',
+      'waggle-mode-page.png',
       collaboration.y + collaboration.height + TWICE * CROP_MARGIN_PX,
     )
   })
@@ -174,7 +183,7 @@ async function ensureHeldWaggleRun(context: CaptureContext) {
     await editWagglePreset(page)
     await saveWagglePreset(page)
   }
-  await leaveSettings(page)
+  await backToApp(page)
   await startWaggleRun(page)
   await page
     .getByText(new RegExp(`Turn ${String(HELD_WAGGLE_TURN)}/\\d+: Architect`))

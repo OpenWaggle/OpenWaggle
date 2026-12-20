@@ -40,7 +40,7 @@ If you sign in another way or the connection fails, see [Providers and models](/
 
 ## Open your project
 
-OpenWaggle opens on a new [chat](/docs/using-openwaggle/chats), a conversation that belongs to no project. To work on your code, hover over **Projects** in the sidebar, click **Open project folder** and choose your repository. Add more projects the same way.
+OpenWaggle opens on a new [chat](/docs/using-openwaggle/chats), a conversation that belongs to no project. To work on your code, click **Open project folder** on the **Projects** heading in the sidebar and choose your repository. Add more projects the same way.
 
 ## Start a session
 

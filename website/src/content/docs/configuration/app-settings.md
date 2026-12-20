@@ -8,9 +8,11 @@ kind: "guide"
 
 Settings is where you connect models, decide how much the agent may do on its own, and adjust how OpenWaggle looks and behaves. Click **Settings** at the bottom of the sidebar to open it. For a first setup you need two sections: **Connections** to connect a model, and **Permissions** to choose an access mode. Leave the rest alone until you need it. The [Settings reference](/docs/reference/settings) lists every setting, with its values and default.
 
-Most settings apply to the whole app. A few sections have a project picker so you can look at one project's settings. Picking a project there does not switch your conversation to it, so check which project is selected before you change something.
+Settings has ten sections: **General**, **Notifications**, **Browser**, **Web search**, **Project actions**, **Shortcuts**, **Appearance**, **Permissions**, **Worktrees** and **Connections**. The places you come back to are not in Settings. **Scheduled tasks**, **Memory**, **Usage & Cost**, **Archived items**, **Skills**, **Agents**, **Extensions**, **MCP** and **Waggle Mode** are pages, with their own rows in the sidebar, and they open beside it. See [Open a page](/docs/using-openwaggle/sidebar#open-a-page).
 
-The [Settings reference](/docs/reference/settings) goes through every section in the order the sidebar shows them, with each setting's values and default. The sections below cover the changes people make most.
+Most settings apply to the whole app. A few sections have a project picker so you can look at one project's settings. Picking a project there does not switch your conversation to it, so check which project is selected before you change something. A project can also keep its own values for some settings, such as its default model and its worker limits, in a file in its folder. See [Per-project configuration](/docs/configuration/per-project-config).
+
+The [Settings reference](/docs/reference/settings) goes through every section in the order Settings lists them, with each setting's values and default. The sections below cover the changes people make most.
 
 ## Connect a model
 
@@ -25,20 +27,6 @@ Turning a model on only adds it to the selector. A session that already uses ano
 ## Choose how much the agent can do alone
 
 Open **Permissions** and set **Default access mode**. **Ask for Approval** makes the agent ask before protected actions. It is not a read-only mode. A new install starts on **Ask for Approval**. If you used OpenWaggle before that became the default and never chose a mode, you keep **YOLO (Full Access)**. A project can have its own mode under **Selected project**, and **Use default** removes it. See [Approvals and permissions](/docs/configuration/approvals-permissions).
-
-## Let agents share work
-
-In **Agents**, **Agent-created Workers** lets an agent start other sessions to share a task. A worker is a separate conversation with its own messages and tool activity. Read [Hives](/docs/using-openwaggle/hives-and-sessions) before you turn on parallel work.
-
-**Agents** has two limits, both for workers. **Workers per parent** allows 4 runs at a time by the parent's direct workers, and **Active Workers** allows 16 worker runs at a time across the whole app, counting the runs of sessions agents launch, create or fork and the runs agents start in your sessions. A run is one stretch of agent work, not a saved conversation, so saved sessions and queued follow-ups do not count. Your runs in sessions you made never count either, and a message you send, a new session or a reply to a Queen is never refused because of the limits. When a new worker run would pass a limit, OpenWaggle refuses it with an error the agent can retry instead of queuing it. A run OpenWaggle starts for a parent whose workers reported is retried when another run ends, as the [Hive reference](/docs/reference/hive#run-limits) describes. You can raise the limits, but more runs at once can slow your computer and use up your provider quota faster.
-
-A project's `.openwaggle/settings.json` can set its own values for **Agent-created Workers** and **Workers per parent**, and the file wins. If an older version saved per-project values in the app, **Saved project overrides** shows them and **Clear saved value** removes them. Clearing does not change a project file. See [Per-project configuration](/docs/configuration/per-project-config).
-
-Below the limits, pick a project to read its agent definitions, and turn each one on or off for new sessions. OpenWaggle has no built-in roles and no editor for them. You write the Markdown files in your project. See [Agent definitions](/docs/extending/agent-definitions).
-
-## Choose what the agent remembers
-
-**Memory** turns notes on or off in chats and in projects, lists every note the agent saved, and shows the folder they are kept in. See [Memory](/docs/using-openwaggle/memory).
 
 ## Give every chat the same instructions
 
@@ -67,7 +55,7 @@ Until you change these two here, they follow `defaultTools` and `cacheWarming` i
 
 Changing the channel saves it and checks for an update straight away. It never installs an older version. Until the first Stable release is out, Stable has nothing to install and says you are up to date. The app and `openwaggle update` share the channel setting.
 
-Click **Check now** to check again. While an update downloads or waits to install, a button appears at the right of the sidebar footer, next to **Usage & Cost**. Its icon shows the state: a ring that fills as the update downloads, a highlighted button with an up arrow when it is ready, a clock with the number of runs it is waiting for, a warning when the install failed, and a spinner while it installs. Hover it to read the state, or click it for details and the button that installs the update. While the sidebar is hidden, a dot on the **Show sidebar** button at the top left says the sidebar has an update to show. The dot is red when an install failed.
+Click **Check now** to check again. While an update downloads or waits to install, a button appears at the bottom of the sidebar, to the right of **Settings**. Its icon shows the state: a ring that fills as the update downloads, a highlighted button with an up arrow when it is ready, a clock with the number of runs it is waiting for, a warning when the install failed, and a spinner while it installs. Hover it to read the state, or click it for details and the button that installs the update. While the sidebar is hidden, a dot on the **Show sidebar** button at the top left says the sidebar has an update to show. The dot is red when an install failed.
 
 A downloaded update installs only when you click **Restart to update**, in the sidebar or in Settings. Quitting the app the normal way does not install it. Before restarting, OpenWaggle checks again that the update fits your channel.
 
@@ -138,23 +126,6 @@ The card shows when the rule last checked, and the last time it removed somethin
 ### When removal fails
 
 OpenWaggle checks each removal again just before it runs, so it keeps a worktree that came into use after the list loaded. If cleanup fails, the worktree stays in the list with its output and **Retry cleanup**. **Delete anyway** skips cleanup, which can leave outside resources behind, such as a temporary database. **Force remove** also removes worktrees with changes or a lock and can throw away uncommitted work. Save anything you need before you use it.
-
-## Find and restore archived sessions
-
-**Archived items** lists every archived session, and every archived branch of a session you still use, newest first. Use it to bring back a session you archived by mistake.
-
-- **Search** looks in a session's title, its project, the session a branch belongs to, and the conversation itself. Every word you type has to appear somewhere, and you can leave off the end of a word, so `refac` finds "refactor". A match inside the conversation shows the passage it came from.
-- **Project**, **Archived date** (last 24 hours, 7 days, 30 days, or older) and **Type** (sessions or branches) narrow the list. Each option shows how many items you would see if you chose it.
-- While you search, the best matches come first. Otherwise the list groups items by when you archived them: Today, Yesterday, Earlier this week and so on. **Sort** switches to newest or oldest first.
-- **Restore** puts an item back in the sidebar, and the confirmation offers **Undo**, which archives it again with its original date. You can select several items, Shift-click to select a range, or select every match, up to 1,000 in the order the list shows, and restore them together. Changing the search or a filter clears the selection.
-- **Open** shows an archived session without restoring it. It keeps its archived notice and **Restore** button, and stays out of the sidebar until you restore it. Opening a branch opens the session it belongs to.
-- **Delete** deletes archived sessions for good after you confirm, once for the whole selection. You cannot undo it. The agent no longer finds them when it searches past sessions. If the selected sessions saved notes, the confirmation has one checkbox that deletes all of their notes too. It starts off, and **Show notes** lists them. OpenWaggle keeps a selected session that someone restored somewhere else in the meantime, for example in another window. You can restore archived branches here, but not delete them.
-
-The sidebar hides archived branches, and the full Session Tree still marks them.
-
-## Set up MCP servers
-
-MCP connects the agent to tools and services beyond its built-in file and command tools. OpenWaggle reads the same MCP files as Pi, so servers you set up for Pi show up in **MCP** too. Add servers, turn them off or sign in to them there. See [MCP connections](/docs/configuration/mcp).
 
 <a id="logs"></a>
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://openwaggle.ai/schemas/waggle-presets.schema.json",
   "title": "OpenWaggle Waggle presets",
-  "description": "Waggle presets in <project>/.pi/waggle-presets.json or ~/.pi/agent/waggle-presets.json. Settings > Waggle Mode writes this file.",
+  "description": "Waggle presets in <project>/.pi/waggle-presets.json or ~/.pi/agent/waggle-presets.json. The Waggle Mode page writes this file.",
   "type": "object",
   "properties": {
     "wagglePresets": {

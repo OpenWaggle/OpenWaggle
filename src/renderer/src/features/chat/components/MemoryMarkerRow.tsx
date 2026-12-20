@@ -20,10 +20,9 @@ type Marker<Kind extends MemoryTranscriptMarker['kind']> = Extract<
   { kind: Kind }
 >
 
-function useOpenMemorySettings() {
+function useOpenMemoryPage() {
   const navigate = useNavigate()
-  return () =>
-    void navigate({ to: '/settings/$tab', params: { tab: CONVERSATION_MEMORY.SETTINGS_TAB } })
+  return () => void navigate({ to: '/pages/$page', params: { page: CONVERSATION_MEMORY.PAGE } })
 }
 
 function Toggle({
@@ -57,7 +56,7 @@ function Toggle({
 /** "5 Personal notes loaded": the always-loaded notes the conversation opened with. */
 function LoadedNotesLine({ marker }: { readonly marker: Marker<'loaded'> }) {
   const [expanded, setExpanded] = useState(false)
-  const openSettings = useOpenMemorySettings()
+  const openMemoryPage = useOpenMemoryPage()
   const overLimit = overLimitCount(marker)
   return (
     <div className="flex flex-col items-center gap-2" data-memory-marker="loaded">
@@ -89,9 +88,9 @@ function LoadedNotesLine({ marker }: { readonly marker: Marker<'loaded'> }) {
               variant="link"
               size="none"
               className="self-start text-xs"
-              onClick={openSettings}
+              onClick={openMemoryPage}
             >
-              Open Memory settings
+              Open Memory
             </Button>
           ) : null}
         </div>
@@ -157,9 +156,9 @@ function NotesChangedDivider({ marker }: { readonly marker: Marker<'changed'> })
   )
 }
 
-/** The warning above a reply whose Run could not reach Memory, with the way to Settings. */
+/** The warning above a reply whose Run could not reach Memory, with the way to the Memory page. */
 function MemoryUnavailableWarning({ marker }: { readonly marker: Marker<'unavailable'> }) {
-  const openSettings = useOpenMemorySettings()
+  const openMemoryPage = useOpenMemoryPage()
   return (
     <div
       role="status"
@@ -172,8 +171,8 @@ function MemoryUnavailableWarning({ marker }: { readonly marker: Marker<'unavail
           ? 'Notes can’t be saved or searched for this message.'
           : 'Notes weren’t loaded for this message.'}{' '}
         {marker.reason}{' '}
-        <Button variant="link" size="none" className="inline" onClick={openSettings}>
-          Open Memory settings
+        <Button variant="link" size="none" className="inline" onClick={openMemoryPage}>
+          Open Memory
         </Button>
       </p>
     </div>

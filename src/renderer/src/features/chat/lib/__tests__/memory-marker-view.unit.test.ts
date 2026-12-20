@@ -84,7 +84,7 @@ describe('notesChangedLabel', () => {
       'Notes changed in another Chat · 1 added',
     )
     expect(notesChangedLabel({ kind: 'changed', updates: [fromSettings] })).toBe(
-      'Notes changed in Settings · 1 changed, 1 removed',
+      'Notes changed on the Memory page · 1 changed, 1 removed',
     )
     expect(notesChangedLabel({ kind: 'changed', updates: [fromChat, fromSettings] })).toBe(
       'Notes changed elsewhere · 1 added, 1 changed, 1 removed',
@@ -103,7 +103,7 @@ describe('noteOriginLabel', () => {
   it.each([
     [{ kind: 'session', sessionId: 's-trip' } as const, 'From “Plan the Lisbon trip”'],
     [{ kind: 'session', sessionId: 's-gone' } as const, 'From a deleted Chat'],
-    [{ kind: 'settings' } as const, 'From Settings'],
+    [{ kind: 'settings' } as const, 'From the Memory page'],
     [{ kind: 'unknown' } as const, null],
   ])('names %o', (origin, label) => {
     expect(noteOriginLabel(origin, titles)).toBe(label)

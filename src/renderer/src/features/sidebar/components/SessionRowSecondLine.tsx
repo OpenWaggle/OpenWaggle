@@ -40,7 +40,7 @@ export function SessionRowSecondLine({
   readonly shortcutIndex: number | null
   /** A Queen's hidden Workers: "n need you", and a muted "n waiting for ‹Queen›" (ADR 0059). */
   readonly workerAttention?: QueenWorkerAttention
-  /** Name the Worker's parent in text, for Pinned and narrowed flat Worker rows. */
+  /** Name the Worker's parent in text, for a Pinned Worker row. */
   readonly showLineageParent?: boolean
 }) {
   const showShortcut = shortcutIndex !== null && shortcutIndex < PINNED_SHORTCUT_LIMIT
@@ -222,7 +222,7 @@ export function SessionLineageIndicator({
   showParent = false,
 }: {
   readonly session: SessionSummary
-  /** Render the parent's title as text, for pinned and narrowed Worker rows (ADR 0051). */
+  /** Render the parent's title as text, for a Pinned Worker row (ADR 0051). */
   readonly showParent?: boolean
 }) {
   const lineage = sessionLineagePresentation(session)
@@ -277,7 +277,8 @@ function Separator() {
  *
  * Purely additive by design: in flow they displaced the timestamp and shifted the row's
  * content sideways as the pointer arrived. The gradient keeps the title readable where it
- * passes underneath.
+ * passes underneath. Only the buttons take the pointer: the gradient's lead-in lies over the row,
+ * and a press on it must still open the Session.
  */
 export function SessionRowHoverActions({
   onActiveBackground,
@@ -292,7 +293,7 @@ export function SessionRowHoverActions({
   return (
     <span
       className={cn(
-        'absolute top-1.5 right-2 z-10 flex gap-px pl-3.5 transition-opacity',
+        'pointer-events-none absolute top-1.5 right-2 z-10 flex gap-px pl-3.5 transition-opacity *:pointer-events-auto',
         'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
         menuOpen ? 'opacity-100' : null,
         onActiveBackground

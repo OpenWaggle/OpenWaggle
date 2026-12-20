@@ -107,7 +107,7 @@ export async function getSessionDeletion(id: SessionId) {
 }
 
 /**
- * The delete from Settings > Archived items keeps a session restored since it was selected. This
+ * The delete from the Archived items page keeps a session restored since it was selected. This
  * check runs in the transaction that journals the deletion, so a restore either commits before it
  * (the session is kept) or is refused by the removal fence while the delete proceeds.
  */

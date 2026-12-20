@@ -1,5 +1,5 @@
 /**
- * Settings > Waggle sends its preset calls to the Session Host (ADR 0079). The form's real
+ * The Waggle Mode page sends its preset calls to the Session Host (ADR 0079). The form's real
  * arguments, including a new preset's empty id and a Chat's null project, go through
  * `dispatchHostUiRequest`, so a Host argument schema stricter than the form fails here.
  */

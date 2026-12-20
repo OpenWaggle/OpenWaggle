@@ -98,11 +98,11 @@ export interface PreferencesState {
   setChatInstructions: (instructions: string) => Promise<void>
   /** Settings > General > Voice language (#512): the Whisper language voice input uses. */
   setVoiceLanguage: (language: WhisperLanguageCode) => Promise<void>
-  /** Settings > Memory (#622): Notes in Chats. */
+  /** The Memory page (#622): Notes in Chats. */
   setMemoryInChats: (enabled: boolean) => Promise<void>
-  /** Settings > Memory: Use my Personal notes in projects. */
+  /** The Memory page: Use my Personal notes in projects. */
   setMemoryPersonalNotesInProjects: (enabled: boolean) => Promise<void>
-  /** Settings > Memory: Ask me before saving, so every note save waits for the person's OK. */
+  /** The Memory page: Ask me before saving, so every note save waits for the person's OK. */
   setMemoryAskBeforeSaving: (enabled: boolean) => Promise<void>
   setMemoryAlwaysLoadedLimit: (limit: AlwaysLoadedLimit) => Promise<void>
   /** One project's Memory switches; the one not named keeps its value. */

@@ -94,7 +94,7 @@ The package files can be committed with a project. Trust, enablement, permission
 
 | Family | Where it appears | Has an entry module |
 | --- | --- | --- |
-| `settingsSections` | **Settings > Extensions**, under **Extension settings** | Yes |
+| `settingsSections` | The **Extensions** page, under **Extension settings** | Yes |
 | `sidePanels` | The right sidebar, opened from the Panel rail or **All panels** | Yes |
 | `dialogs` | A modal OpenWaggle draws | Yes |
 | `routes` | A route container inside OpenWaggle | Yes |
@@ -145,7 +145,7 @@ OpenWaggle reads an SVG icon once for each installed version of the package cont
 - It drops `<style>` elements, `style` and `class` attributes, event handlers, external `href` references, embedded images, and attribute values that name any resource other than a `url(#id)` inside the file.
 - The file counts toward the package's content hash.
 - A side panel registered at run time may use a Lucide name, or an SVG file that a side panel in the manifest already declares. Any other SVG file fails, as does an `icon` that does not match the schema.
-- A missing or unusable icon shows a letter tile with the first letter of the title, and a `panel-icon-invalid` warning under the contribution registry diagnostics in **Settings > Extensions**.
+- A missing or unusable icon shows a letter tile with the first letter of the title, and a `panel-icon-invalid` warning under the contribution registry diagnostics on the [**Extensions** page](/docs/using-openwaggle/sidebar#open-a-page).
 
 ## Session Summary sections
 

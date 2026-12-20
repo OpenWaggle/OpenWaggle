@@ -129,7 +129,7 @@ describe('the notes a deleted Session saved', () => {
     expect(await personalTexts()).toEqual(['Likes tea.', 'Written in Settings.'])
     const project = await Effect.runPromise(provider.list({ scope: PROJECT, expiry: 'all' }))
     expect(project.notes).toEqual([])
-    // Settings > Memory counts them with the notes deleted there (decision 18).
+    // The Memory page counts them with the notes deleted there (decision 18).
     expect(await counted()).toEqual([
       ['deleted', spanish.id],
       ['deleted', metric.id],

@@ -55,12 +55,12 @@ export function useFirstSaveExplanation(toolCallId: string, eligible: boolean) {
     gotIt: () => void dismiss(toolCallId).catch(logFailure('dismiss the first save explanation')),
     seeNotes: () => {
       void dismiss(toolCallId).catch(logFailure('dismiss the first save explanation'))
-      void navigate({ to: '/settings/$tab', params: { tab: CONVERSATION_MEMORY.SETTINGS_TAB } })
+      void navigate({ to: '/pages/$page', params: { page: CONVERSATION_MEMORY.PAGE } })
     },
     turnOff: () =>
       void dismiss(toolCallId, { turnOff: true })
         .then(() =>
-          useUIStore.getState().showToast('Memory is off. Turn it on again in Settings > Memory.'),
+          useUIStore.getState().showToast('Memory is off. Turn it on again on the Memory page.'),
         )
         .catch((error: unknown) => {
           logFailure('turn off Memory')(error)

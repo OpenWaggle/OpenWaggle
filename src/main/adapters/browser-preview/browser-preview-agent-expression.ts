@@ -28,7 +28,7 @@ type AgentExpressionCommand =
 
 /**
  * Sends one CDP command: the desktop browser's debugger and the Host's headless browser's typed CDP
- * session (ADR 0093) both take these.
+ * session (ADR 0094) both take these.
  */
 type AgentExpressionSend = (command: AgentExpressionCommand) => Promise<unknown>
 

@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
 
-/** Settings > MCP data, read from the Session Host. */
+/** The MCP page data, read from the Session Host. */
 
 export const mcpQueryKeys = {
   configuration: (projectPath: string | null) => ['mcpConfiguration', projectPath] as const,
@@ -24,7 +24,7 @@ export function mcpConfigurationQueryOptions(projectPath: string | null) {
 
 /**
  * Every server's state without connecting: a warm connection's, the last check's, or none yet.
- * Reading it starts no server, so it is safe on every open of Settings > MCP.
+ * Reading it starts no server, so it is safe on every open of the MCP page.
  */
 export function mcpServerStatusesQueryOptions(projectPath: string | null) {
   return queryOptions({

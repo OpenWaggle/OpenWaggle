@@ -47,6 +47,10 @@ export interface ToastData {
   action?: { label: string; url?: string; onClick?: () => void }
 }
 
+/**
+ * The Settings tabs: preferences set once (ADR 0093). Places the person returns to are Sidebar
+ * pages (`shared/lib/sidebar-pages.ts`); `/settings/<page>` redirects to `/pages/<page>`.
+ */
 export const SETTINGS_TABS = [
   'general',
   'notifications',
@@ -55,16 +59,8 @@ export const SETTINGS_TABS = [
   'actions',
   'shortcuts',
   'appearance',
-  'waggle',
-  'extensions',
-  'skills',
-  'agents',
-  'memory',
-  'scheduled',
   'permissions',
-  'mcp',
   'worktrees',
-  'archived',
   'connections',
 ] as const
 
@@ -74,7 +70,6 @@ interface UIState {
   sidebarOpen: boolean
   terminalOpen: boolean
   activeView: 'chat' | 'settings'
-  activeSettingsTab: SettingsTab
   diffRefreshKey: number
   toastMessage: string | null
   toastData: ToastData | null
@@ -98,7 +93,6 @@ interface UIState {
   toggleSidebar: () => void
   toggleTerminal: () => void
   setActiveView: (view: 'chat' | 'settings') => void
-  setActiveSettingsTab: (tab: SettingsTab) => void
   bumpDiffRefreshKey: () => void
   closeTerminal: () => void
   showToast: (message: string, variant?: ToastData['variant']) => void
@@ -144,7 +138,6 @@ export const useUIStore = create<UIState>((set, get) => ({
   sidebarOpen: true,
   terminalOpen: false,
   activeView: 'chat',
-  activeSettingsTab: 'general',
   diffRefreshKey: 0,
   toastMessage: null,
   toastData: null,
@@ -168,10 +161,6 @@ export const useUIStore = create<UIState>((set, get) => ({
 
   setActiveView(view) {
     set({ activeView: view })
-  },
-
-  setActiveSettingsTab(tab) {
-    set({ activeSettingsTab: tab })
   },
 
   bumpDiffRefreshKey() {

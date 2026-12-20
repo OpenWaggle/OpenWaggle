@@ -1,7 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { describe, expect, it } from 'vitest'
-import { buildSidebarProjectGroups, sidebarListsWorkersFlat } from '../sidebar-project-groups'
+import { buildSidebarProjectGroups } from '../sidebar-project-groups'
 
 const CREATED_AT = 10
 const UPDATED_AT_OLD = 20
@@ -63,21 +63,10 @@ describe('buildSidebarProjectGroups Worker exclusion (ADR 0051)', () => {
     expect(group?.allSessions.map((session) => String(session.id))).toContain('hidden')
   })
 
-  it('lists unpinned Workers flat when the sidebar is narrowed', () => {
+  it('lists unpinned Workers with the rest when asked to keep them', () => {
     const [group] = buildSidebarProjectGroups({ ...input, excludeUnpinnedWorkers: false }).projects
     expect(group?.sessions.map((session) => String(session.id))).toEqual(['queen', 'hidden'])
     expect(group?.hoistedPinnedCount).toBe(1)
-  })
-})
-
-describe('sidebarListsWorkersFlat', () => {
-  it('leaves Workers to the Hive panel only while nothing narrows the sidebar', () => {
-    expect(sidebarListsWorkersFlat({ filterState: null, normalizedQuery: '' })).toBe(false)
-  })
-
-  it('lists Workers flat for a status filter or a search', () => {
-    expect(sidebarListsWorkersFlat({ filterState: 'working', normalizedQuery: '' })).toBe(true)
-    expect(sidebarListsWorkersFlat({ filterState: null, normalizedQuery: 'audit' })).toBe(true)
   })
 })
 
@@ -261,12 +250,12 @@ describe('buildSidebarProjectGroups', () => {
 
 describe('a project group carries every session it owns', () => {
   /*
-   * `sessions` is what the tree renders: narrowed by the filter and with pinned rows hoisted out.
+   * `sessions` is what the tree renders: pinned rows hoisted out and hidden Workers left out.
    * A project-wide action must not act on that subset. Archiving from the project menu offered the
    * visible count and archived only those, and a project whose sessions were all pinned reported
    * nothing to archive at all.
    */
-  it('keeps the sessions a filter hid out of the rendered rows', () => {
+  it('keeps the sessions left out of the rendered rows', () => {
     const visible = [makeSession('a', 'Session a', '/repo', 3)]
     const everything = [
       makeSession('a', 'Session a', '/repo', 3),

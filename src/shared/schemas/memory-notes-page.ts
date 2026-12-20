@@ -1,5 +1,5 @@
 /**
- * What the Session Host accepts from Settings > Memory (#622 decision 20): the set of notes to
+ * What the Session Host accepts from the Memory page (#622 decision 20): the set of notes to
  * show, and each change the page asks for. The Host checks the note itself (its text, details and
  * `until`) with Memory's own rules; these only bound the shapes.
  */

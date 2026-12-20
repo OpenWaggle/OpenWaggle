@@ -8,7 +8,6 @@ describe('useUIStore unit', () => {
       sidebarOpen: true,
       terminalOpen: false,
       activeView: 'chat',
-      activeSettingsTab: 'general',
       diffRefreshKey: 0,
       toastMessage: null,
       toastData: null,
@@ -30,11 +29,6 @@ describe('useUIStore unit', () => {
 
       useUIStore.getState().setActiveView('chat')
       expect(useUIStore.getState().activeView).toBe('chat')
-    })
-
-    it('stores the active settings tab projected by the current route', () => {
-      useUIStore.getState().setActiveSettingsTab('waggle')
-      expect(useUIStore.getState().activeSettingsTab).toBe('waggle')
     })
   })
 

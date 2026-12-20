@@ -81,7 +81,7 @@ export function resolveLatestAssistantNodeId(
  * The handler reads the outcome and performs transport actions
  * (IPC emission, stream buffer, active run cleanup).
  */
-export function executeAgentRun(input: AgentRunInput) {
+function executeAgentRunNow(input: AgentRunInput) {
   let assignedTitle: string | undefined
   let activeRunIdentity: ActiveRunIdentity | null = null
   // Whether the agent got the message: a failure after that point is not a refused send.
@@ -196,6 +196,7 @@ export function executeAgentRun(input: AgentRunInput) {
       }),
     ),
     Effect.ensuring(clearDurableActiveRun(() => activeRunIdentity)),
+    Effect.ensuring(Effect.sync(observers.dispose)),
   )
 }
 
@@ -279,4 +280,12 @@ export function dismissInterruptedAgentRun(input: ActiveRunIdentity) {
     const sessionRepo = yield* SessionRepository
     yield* sessionRepo.clearActiveRun(input)
   })
+}
+
+/**
+ * Runs it. Built on run, so a Run's activity is tracked only once the Run starts, and an Effect
+ * that never runs leaves nothing to dispose.
+ */
+export function executeAgentRun(input: AgentRunInput) {
+  return Effect.suspend(() => executeAgentRunNow(input))
 }

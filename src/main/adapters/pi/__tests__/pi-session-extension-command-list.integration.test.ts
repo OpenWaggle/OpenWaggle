@@ -8,7 +8,7 @@ import { FAKE_PROVIDER_MODEL, setUpFakePiProvider } from './pi-session-fake-prov
 /**
  * The slash menu lists the commands a Session's Pi extensions register: for a Session before and
  * after its first message, and for a New session draft in a project, from the project. Pi's own
- * `/mcp`, from the MCP extension every Run loads, is never one: MCP is managed in Settings > MCP.
+ * `/mcp`, from the MCP extension every Run loads, is never one: MCP is managed on the MCP page.
  */
 
 const { state, getPathMock } = vi.hoisted(() => ({

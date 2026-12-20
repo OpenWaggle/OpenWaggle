@@ -185,7 +185,7 @@ export function createEncryptedMcpSecretVault(
           throw new McpVaultError({
             reason: 'secret-not-found',
             secretName: normalized,
-            message: `MCP secret ${JSON.stringify(normalized)} was saved by another OpenWaggle build, which this one cannot read. Save it again under Settings > MCP > Secrets.`,
+            message: `MCP secret ${JSON.stringify(normalized)} was saved by another OpenWaggle build, which this one cannot read. Save it again under Secrets on the MCP page.`,
           })
         }
         throw new McpVaultError({

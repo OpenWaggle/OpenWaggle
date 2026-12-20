@@ -15,6 +15,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SkillsRouteImport } from './routes/skills'
 import { Route as UsageRouteImport } from './routes/usage'
 import { Route as ChatIndexRouteImport } from './routes/_chat.index'
+import { Route as PagesPageRouteImport } from './routes/pages.$page'
 import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
 import { Route as SettingsTabRouteImport } from './routes/settings.$tab'
 import { Route as ExtensionsExtensionIdSplatRouteImport } from './routes/extensions.$extensionId.$'
@@ -48,6 +49,11 @@ const ChatIndexRoute = ChatIndexRouteImport.update({
   path: '/',
   getParentRoute: () => ChatRoute,
 } as any)
+const PagesPageRoute = PagesPageRouteImport.update({
+  id: '/pages/$page',
+  path: '/pages/$page',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
   id: '/sessions/$sessionId',
   path: '/sessions/$sessionId',
@@ -71,6 +77,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRouteWithChildren
   '/skills': typeof SkillsRoute
   '/usage': typeof UsageRoute
+  '/pages/$page': typeof PagesPageRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
   '/settings/$tab': typeof SettingsTabRoute
   '/extensions/$extensionId/$': typeof ExtensionsExtensionIdSplatRoute
@@ -80,6 +87,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRouteWithChildren
   '/skills': typeof SkillsRoute
   '/usage': typeof UsageRoute
+  '/pages/$page': typeof PagesPageRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
   '/settings/$tab': typeof SettingsTabRoute
   '/': typeof ChatIndexRoute
@@ -92,6 +100,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRouteWithChildren
   '/skills': typeof SkillsRoute
   '/usage': typeof UsageRoute
+  '/pages/$page': typeof PagesPageRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
   '/settings/$tab': typeof SettingsTabRoute
   '/_chat/': typeof ChatIndexRoute
@@ -105,6 +114,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/skills'
     | '/usage'
+    | '/pages/$page'
     | '/sessions/$sessionId'
     | '/settings/$tab'
     | '/extensions/$extensionId/$'
@@ -114,6 +124,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/skills'
     | '/usage'
+    | '/pages/$page'
     | '/sessions/$sessionId'
     | '/settings/$tab'
     | '/'
@@ -125,6 +136,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/skills'
     | '/usage'
+    | '/pages/$page'
     | '/sessions/$sessionId'
     | '/settings/$tab'
     | '/_chat/'
@@ -137,6 +149,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRouteWithChildren
   SkillsRoute: typeof SkillsRoute
   UsageRoute: typeof UsageRoute
+  PagesPageRoute: typeof PagesPageRoute
   SessionsSessionIdRoute: typeof SessionsSessionIdRoute
   ExtensionsExtensionIdSplatRoute: typeof ExtensionsExtensionIdSplatRoute
 }
@@ -184,6 +197,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof ChatIndexRouteImport
       parentRoute: typeof ChatRoute
+    }
+    '/pages/$page': {
+      id: '/pages/$page'
+      path: '/pages/$page'
+      fullPath: '/pages/$page'
+      preLoaderRoute: typeof PagesPageRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/sessions/$sessionId': {
       id: '/sessions/$sessionId'
@@ -237,6 +257,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRouteWithChildren,
   SkillsRoute: SkillsRoute,
   UsageRoute: UsageRoute,
+  PagesPageRoute: PagesPageRoute,
   SessionsSessionIdRoute: SessionsSessionIdRoute,
   ExtensionsExtensionIdSplatRoute: ExtensionsExtensionIdSplatRoute,
 }

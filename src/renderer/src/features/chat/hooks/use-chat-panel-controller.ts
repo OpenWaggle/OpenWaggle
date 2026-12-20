@@ -5,7 +5,7 @@ import { useAgentChat } from '@/features/chat/hooks/useAgentChat'
 import { useSendMessage } from '@/features/chat/hooks/useSendMessage'
 import { useSessionFollowUpQueue } from '@/features/chat/hooks/useSessionFollowUpQueue'
 import { useStreamingPhase } from '@/features/chat/hooks/useStreamingPhase'
-import { useTurnReveal } from '@/features/chat/hooks/useTurnReveal'
+import { turnRefreshToken, useTurnReveal } from '@/features/chat/hooks/useTurnReveal'
 import { isCompactionRunning } from '@/features/chat/lib/compaction-lifecycle'
 import { useSkills } from '@/features/skills/hooks'
 import { useWaggleChat } from '@/features/waggle/hooks'
@@ -197,7 +197,7 @@ export function useChatPanelSections() {
     showToast,
   })
 
-  const reveal = useTurnReveal(activeSessionId, navigate, messages.length)
+  const reveal = useTurnReveal(activeSessionId, navigate, turnRefreshToken(messages, isLoading))
 
   const transcript = useTranscriptSection({
     messages,
@@ -231,6 +231,7 @@ export function useChatPanelSections() {
     turnAnchorMessageIds: reveal.turnAnchorMessageIds,
     turnsByAnchorNodeId: reveal.turnsByAnchorNodeId,
     turnDurationsByAnchorMessageId: reveal.turnDurationsByAnchorMessageId,
+    runStoppersByAnchorMessageId: reveal.runStoppersByAnchorMessageId,
     ...pendingSends.transcript,
     streamSignalVersion,
     compactionStatus,

@@ -1,7 +1,7 @@
 import { sha256 } from '../platform/hashing'
 
 /**
- * What `openwaggle browser setup` puts on a Linux host (ADR 0093), modelled on t3code's
+ * What `openwaggle browser setup` puts on a Linux host (ADR 0094), modelled on t3code's
  * `t3 browser setup` (MIT, pingdotgg/t3code apps/server/src/preview/PreviewBrowserHost.ts).
  */
 

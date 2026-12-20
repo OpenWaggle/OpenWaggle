@@ -83,7 +83,7 @@ export const HOST_TEST_FOLDERS = [
 
 /**
  * Test files elsewhere that test the Host's Node entry, its lifecycle, the desktop relay, the
- * AppImage launcher or the routing of the agent's browser tools (ADR 0093), by the name of the file
+ * AppImage launcher or the routing of the agent's browser tools (ADR 0094), by the name of the file
  * they test.
  */
 export const HOST_TEST_NAME_PATTERN =

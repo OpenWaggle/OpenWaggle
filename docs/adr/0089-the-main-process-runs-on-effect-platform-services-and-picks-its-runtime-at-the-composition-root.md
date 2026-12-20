@@ -6,7 +6,7 @@ status: accepted
 
 ADR 0079 makes the Session Host a program of its own that owns machine work. PR 1 moved that work into the Host. PR 2 makes the Host run with no Electron API, so that a server can run it. Its hard part is not Electron. It is that the Host's code calls Node directly in hundreds of places, so the runtime is chosen everywhere at once rather than in one place.
 
-This ADR records how the main process gets off that, and how PR 2 is split. ADR 0090 records the standalone Host on Node 26 and its secrets, and ADR 0093 records the Host's headless browser, the two later PRs. They were first reserved as ADR 0084 and 0085, which the memory ADRs took.
+This ADR records how the main process gets off that, and how PR 2 is split. ADR 0090 records the standalone Host on Node 26 and its secrets, and ADR 0094 records the Host's headless browser, the two later PRs. They were first reserved as ADR 0084 and 0085, which the memory ADRs took.
 
 ## Context
 
@@ -61,7 +61,7 @@ T3 Code's server is the reference. It starts through `NodeRuntime.runMain` with 
 - **Real paths are compared in the letter case the volume stores.** Effect's `FileSystem.realPath` keeps the letter case a path was typed in on a case-insensitive volume. Git prints the stored case. A real path that is compared, used as a key or persisted therefore comes from `realPathAsStored` (`adapters/filesystem/real-path-as-stored.ts`), or from `realPathOf` in Git code, which wraps it. Identity checks use dev and ino. `fs.realPath` stays only where a path is opened and never compared. Bun's file system hides the difference, so a letter-case test must also pass on the Node tier (`test:node-runtime:raw`), and it runs only where the temporary volume ignores case.
 - **One patch to Effect's Node sockets.** `patches/@effect__platform-node-shared@4.2.1.patch` makes a write to a socket that is already destroyed fail with a `SocketWriteError`. Without the patch, 4.2.1 waits for a `drain` that never comes when the peer closed while no read was pending. The Local Session client writes through it. The patch stays until an Effect release carries the fix (`DEPENDENCIES.md`), and `effect-node-socket-closed-write.integration.test.ts` fails without it.
 - **No built-in for performance.** A hot path that measures slower on Effect (git status, file watching, terminal I/O, startup) keeps Effect and is made faster: batch calls into one run, reuse the services instead of building layers per call, keep a long-lived process or stream instead of one spawn per request. Each migration measures its hot paths before and after and records the numbers.
-- **PR 2 ships as three pull requests.** 2a moves `src/main` onto the platform services with this rule (this ADR). 2b is the standalone Host on Node 26 with its composition root and owner-only secret files (ADR 0090). 2c is the Host's headless browser when no app is connected (ADR 0093). They are worked in parallel, and 2a merges first.
+- **PR 2 ships as three pull requests.** 2a moves `src/main` onto the platform services with this rule (this ADR). 2b is the standalone Host on Node 26 with its composition root and owner-only secret files (ADR 0090). 2c is the Host's headless browser when no app is connected (ADR 0094). They are worked in parallel, and 2a merges first.
 
 ## Considered Options
 

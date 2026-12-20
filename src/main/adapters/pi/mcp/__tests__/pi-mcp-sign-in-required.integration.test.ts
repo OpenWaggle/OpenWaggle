@@ -171,7 +171,7 @@ describe('an MCP server a Run reaches that needs a sign-in', () => {
 
     expect(notices.join('\n')).toContain('guarded: needs sign-in')
     expect(notices.join('\n')).not.toContain('connection closed')
-    // A Run never starts a browser sign-in itself: the person signs in from Settings > MCP.
+    // A Run never starts a browser sign-in itself: the person signs in from the MCP page.
     expect(openUrl).not.toHaveBeenCalled()
     expect(server.requests).toContain('POST /mcp')
   }, 60_000)

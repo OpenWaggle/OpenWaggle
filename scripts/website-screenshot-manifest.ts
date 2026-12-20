@@ -16,7 +16,7 @@ export const WEBSITE_SCREENSHOTS = [
   'settings-worktrees.png',
   // Usage & Cost reads every Pi session file, so it runs before any capture starts a real Run.
   'usage-cost-page.png',
-  'usage-cost-sidebar-button.png',
+  'usage-cost-sidebar-row.png',
   'feature-coding-agent.png',
   'feature-git-workflow.png',
   'session-tree-panel.png',
@@ -25,11 +25,11 @@ export const WEBSITE_SCREENSHOTS = [
   'codemode-script-card.png',
   'context-compacted.png',
   'missing-worktree.png',
-  'settings-skills.png',
-  'settings-agents.png',
+  'skills-page.png',
+  'agents-page.png',
   'settings-permissions.png',
   'settings-shortcuts.png',
-  'settings-waggle-mode.png',
+  'waggle-mode-page.png',
   'waggle-conversation.png',
   'feature-waggle.png',
   'context-meter.png',
@@ -82,8 +82,12 @@ export const WEBSITE_SCREENSHOTS = [
   'memory-saved-row.png',
   'memory-approval-card.png',
   'memory-chat-markers.png',
-  'memory-settings.png',
+  'memory-page.png',
   'memory-delete-chat.png',
+  // The sidebar's own images, once Chats holds the Memory Chats (website-screenshot-sidebar-captures.ts).
+  'sidebar.png',
+  'sidebar-search.png',
+  'sidebar-pages-more.png',
   'memory-setup-dialog.png',
 ] as const
 

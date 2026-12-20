@@ -116,7 +116,7 @@ describe('shell surfaces', () => {
     expect(onOpen).toHaveBeenCalledWith()
   })
 
-  it.each(['/', '/settings', '/settings/actions', '/usage'])(
+  it.each(['/', '/settings', '/settings/actions', '/pages/usage', '/pages/memory'])(
     'mounts route-appropriate chrome and shared workspace controls at %s',
     async (pathname) => {
       useUIStore.setState({ feedbackModalOpen: true, activeView: 'chat' })

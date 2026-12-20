@@ -126,8 +126,8 @@ describe('openwaggle mcp import', () => {
 
     expect(result.logs.split('\n')).toEqual([
       'Imported cursor server "github" as "github-2".',
-      'It reads the vault secret GITHUB_2_AUTHORIZATION. Add it in Settings > MCP > Secrets before using it.',
-      'It uses the vault secret GITHUB_2_TOKEN, which already exists; replace it in Settings > MCP > Secrets if it holds another value.',
+      'It reads the vault secret GITHUB_2_AUTHORIZATION. Add it under Secrets on the MCP page before using it.',
+      'It uses the vault secret GITHUB_2_TOKEN, which already exists; replace it under Secrets on the MCP page if it holds another value.',
     ])
   })
 

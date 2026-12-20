@@ -98,6 +98,6 @@ A link to a session can keep the branch, the selected point and the open Session
 
 ## Rename, archive and restore branches
 
-Rename a saved branch inline in the sidebar. Archive a branch other than the main one to hide it from the sidebar, and restore it from Settings when you need it. Archived branches stay visible in the full tree. You can't delete a single conversation branch.
+Rename a saved branch inline in the sidebar. Archive a branch other than the main one to hide it from the sidebar, and restore it from the [**Archived items** page](/docs/using-openwaggle/sidebar#open-a-page) when you need it. Archived branches stay visible in the full tree. You can't delete a single conversation branch.
 
-Archiving the main branch archives the whole session. OpenWaggle doesn't ask first, because you can undo it from **Settings > Archived items**. If you archive the session you have open, OpenWaggle opens the next session in the same part of the sidebar, or the empty home screen when none is left. A session that gets archived somewhere else while you have it open, for example by Hive cleanup, stays on screen with a notice and a **Restore** button.
+Archiving the main branch archives the whole session. OpenWaggle doesn't ask first, because you can undo it from the **Archived items** page. If you archive the session you have open, OpenWaggle opens the next session in the same part of the sidebar, or the empty home screen when none is left. A session that gets archived somewhere else while you have it open, for example by Hive cleanup, stays on screen with a notice and a **Restore** button.

@@ -17,6 +17,7 @@ function navigation(id: SessionId) {
     isSessionListed: () => true,
     selectSession: vi.fn(),
     clearActiveSession: vi.fn(),
+    isOnSidebarPage: () => false,
   }
 }
 

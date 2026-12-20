@@ -34,6 +34,7 @@ const HUMAN_FIELDS: Readonly<
     label: 'Active Run',
     value: (entry) => (entry === null ? 'none (idle)' : undefined),
   },
+  thinkingLevel: { label: 'Thinking Level', value: () => undefined },
 }
 
 const outcomeTitleFieldsSchema = Schema.Struct({

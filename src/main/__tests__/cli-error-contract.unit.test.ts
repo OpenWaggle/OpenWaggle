@@ -133,6 +133,31 @@ describe('CLI contract output (#351)', () => {
     expect(text).not.toContain('running')
   })
 
+  it('shows the Session model and thinking level a status reports (#443)', () => {
+    const response = {
+      contract: 'session-query-v2',
+      response: {
+        outcome: {
+          operation: 'status',
+          sessionId: 's',
+          activeRunId: null,
+          model: 'anthropic/claude-opus-4.6',
+          thinkingLevel: 'high',
+        },
+      },
+    }
+
+    const text = sessionsCliResponseText('hive status', response, false)
+    const json = JSON.parse(sessionsCliResponseText('hive status', response, true))
+
+    expect(text).toContain('Model: anthropic/claude-opus-4.6')
+    expect(text).toContain('Thinking Level: high')
+    expect(json.result.response.outcome).toMatchObject({
+      model: 'anthropic/claude-opus-4.6',
+      thinkingLevel: 'high',
+    })
+  })
+
   it('wraps access output in the Hive envelope and leaves revoked profiles out by default', () => {
     const json = JSON.parse(
       accessCliResponseText({
