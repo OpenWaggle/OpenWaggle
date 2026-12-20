@@ -28,9 +28,11 @@ async function store() {
   const backend = createMcpOAuthStateBackend(options)
   const signIn = (key: string) =>
     backend.withLockAsync(async (current) => {
-      const states: Record<string, unknown> = current === undefined ? {} : JSON.parse(current)
-      states[key] = { tokens: { access_token: key } }
-      return { result: undefined, next: JSON.stringify(states) }
+      // The store's text with one more key: `current` ends in `}`, or there is none yet.
+      const signedInKey = `${JSON.stringify(key)}:{"tokens":{"access_token":"${key}"}}`
+      const next =
+        current === undefined ? `{${signedInKey}}` : `${current.slice(0, -1)},${signedInKey}}`
+      return { result: undefined, next }
     })
   const signedIn = async () =>
     Object.keys(

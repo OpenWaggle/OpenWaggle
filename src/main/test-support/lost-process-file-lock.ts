@@ -17,8 +17,15 @@ export function withLostProcessFileLocks(
   ) => {
     if (losses.count === 0) return actual.withProcessFileLock(targetPath, operation, options)
     losses.count -= 1
-    const before = await readFile(targetPath).catch(() => undefined)
-    const result = await actual.withProcessFileLock(targetPath, operation, options)
+    let before: Buffer | undefined
+    const result = await actual.withProcessFileLock(
+      targetPath,
+      async () => {
+        before = await readFile(targetPath).catch(() => undefined)
+        return operation()
+      },
+      options,
+    )
     if (before === undefined) await rm(targetPath, { force: true })
     else await writeFile(targetPath, before)
     throw new actual.ProcessFileLockLostError(
