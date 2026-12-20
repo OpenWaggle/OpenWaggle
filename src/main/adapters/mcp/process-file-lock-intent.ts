@@ -4,22 +4,28 @@
  * judged, instead of waiting for the 120 s age rule.
  *
  * Before each try, a contender writes, or touches, `<target>.lock.intent-<token>` beside the lock
- * folder: `<pid> <host> <pid namespace> <token>`, written in one step (`writeFileInOneStep`). It
- * removes it once it holds the lock and its record is written, or once it gives up. So the
- * process that made a lock folder had an intent dated no later than the folder's birth, and no
- * earlier than `INTENT_WINDOW_MS` before it (a try touches its intent first, and one call's tries
- * take a few seconds at most), unless it is a build before this one.
+ * folder: `<pid> <host> <pid namespace> <token>`, written in one step (`writeFileInOneStep`). A
+ * process that cannot tell its place writes `?` for both, so its intent is never judged. It keeps
+ * the intent while it holds the lock and removes it once it has released it, or given up. So the
+ * process that made a lock folder had an intent dated in the folder's window, from
+ * `INTENT_WINDOW_MS` before the folder's birth (a try touches its intent first, and a try takes
+ * well under a second) to `INTENT_BIRTH_SLACK_MS` after it: a file system can date the folder's
+ * birth from a coarser clock than the intent's time, up to a clock tick before it, or round both
+ * to a second. A build before this one writes no intent.
  *
- * A lock folder with no record about it is abandoned when the intents dated in that window, other
- * than the judging call's own, name at least one process and only processes that are gone, all on
- * this host and pid namespace. A live contender's intent in the window keeps it held, as it may be
- * the holder that has not written its record yet. Without such an intent (a build before this one
- * made the folder), only the age rule applies. A build before this one that makes a folder within
- * the window after a contender died writing its intent could be taken over: that needs a crash
- * and a mixed-version race within the same seconds.
+ * A lock folder with no record about it, and no record naming a live process, is abandoned when
+ * the intents dated in its window, other than the judging call's own, name at least one process
+ * and only processes that are gone, all on this host and pid namespace. A live process's intent in
+ * the window keeps the lock held, as it may be the holder. A waiting contender touches its intent
+ * at each try, so its intent leaves the window of a folder it did not make within a few tries.
+ * Without an intent in the window (a build before this one made the folder), only the age rule
+ * applies. A build before this one that makes a folder within the window after a contender died
+ * writing its intent could be taken over: that needs a crash and a mixed-version race within the
+ * same seconds.
  *
  * Intents of processes that are gone, and temporary files older than `TAKEOVER_LOCK_STALE_MS`,
- * are removed when a contender lists them.
+ * are removed when a contender lists them and when a process takes the lock
+ * (`sweepLeftIntents`), so a contender killed while it waited leaves nothing for long.
  */
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
@@ -42,6 +48,10 @@ import {
 
 /** How long before a lock folder's birth its maker's intent can be dated. */
 export const INTENT_WINDOW_MS = 10_000
+/** How long after a lock folder's birth its maker's intent can be dated, by the file system. */
+export const INTENT_BIRTH_SLACK_MS = 2000
+/** The place fields of a process that cannot tell its place: never judged. */
+const UNKNOWN_PLACE_FIELDS = '? ?'
 const INTENT_INFIX = '.lock.intent-'
 const TEMPORARY_SUFFIX = '.tmp'
 
@@ -63,11 +73,11 @@ export const writeLockIntent = (
 ) =>
   Effect.gen(function* () {
     const place = yield* holder.place
-    if (place === null) return null
     const fs = yield* FileSystem.FileSystem
     const token = globalThis.crypto.randomUUID()
     liveIntents.add(token)
-    const text = `${String(holder.pid)} ${placeFields(place)} ${token}\n`
+    const fields = place === null ? UNKNOWN_PLACE_FIELDS : placeFields(place)
+    const text = `${String(holder.pid)} ${fields} ${token}\n`
     return yield* writeFileInOneStep(fs, intentFileOf(targetPath, token), text).pipe(
       Effect.as(token),
       Effect.orElseSucceed(() => {
@@ -86,7 +96,7 @@ export const touchLockIntent = (targetPath: string, token: string | null) =>
     yield* fs.utimes(intentFileOf(targetPath, token), now, now)
   }).pipe(Effect.ignore)
 
-/** Removes this process's intent: it holds the lock with its record written, or gave up. */
+/** Removes this process's intent: it released the lock, or gave up. */
 export const removeLockIntent = (targetPath: string, token: string | null) =>
   Effect.gen(function* () {
     if (token === null) return
@@ -104,15 +114,20 @@ export interface SeenIntent {
 interface ListedIntents {
   /** Those dated in `folder`'s window, other than the caller's own. */
   readonly inWindow: readonly SeenIntent[]
-  /** The others. */
+  /** The others, the caller's own excepted; all of them when there is no folder. */
   readonly rest: readonly SeenIntent[]
+}
+
+/** Whether an intent written at `modifiedAt` is dated in the window of a folder born at `bornAt`. */
+function datedInWindow(modifiedAt: number, bornAt: number) {
+  return modifiedAt >= bornAt - INTENT_WINDOW_MS && modifiedAt <= bornAt + INTENT_BIRTH_SLACK_MS
 }
 
 /** The intents beside `targetPath`'s lock, and the temporary files a killed write left removed. */
 const listIntents = (
   fs: FileSystem.FileSystem,
   targetPath: string,
-  folder: LockFolder,
+  folder: LockFolder | null,
   ownToken: string | null,
 ) =>
   Effect.gen(function* () {
@@ -134,26 +149,59 @@ const listIntents = (
         continue
       }
       if (!name.startsWith(intentPrefix) || name === `${intentPrefix}${ownToken ?? ''}`) continue
-      const { modifiedAt } = seen.value
-      const dated = modifiedAt <= folder.bornAt && modifiedAt >= folder.bornAt - INTENT_WINDOW_MS
+      const dated = folder !== null && datedInWindow(seen.value.modifiedAt, folder.bornAt)
       ;(dated ? inWindow : rest).push({ path: file, seen: seen.value })
     }
     const listed: ListedIntents = { inWindow, rest }
     return listed
   })
 
-/** Whether the process an intent names is gone; null when the intent cannot be judged here. */
-const intentGone = (intent: SeenIntent, judge: LockHolderJudge, knownLive: Set<string>) =>
+/**
+ * The process an intent names, when the intent is from this host and pid namespace; null when it
+ * cannot be judged here.
+ */
+const judgedIntent = (intent: SeenIntent, judge: Pick<LockHolderJudge, 'place'>) =>
   Effect.gen(function* () {
     const [pidField, host, pidNamespace, token] = intent.seen.text.trim().split(' ')
     const pid = processIdField(pidField)
     const place = yield* judge.place
     if (pid === null || token === undefined || place === null) return null
     if (!namesPlace(host, pidNamespace, place)) return null
-    if (pid === judge.pid) return !liveIntents.has(token)
-    // Keyed by the text alone: touching an intent dates it again, the process stays the same.
-    return yield* otherProcessGone(judge, pid, intent.seen.modifiedAt, knownLive, intent.seen.text)
+    return { pid, token }
   })
+
+/** Whether the process an intent names is gone; null when the intent cannot be judged here. */
+const intentGone = (intent: SeenIntent, judge: LockHolderJudge, knownLive: Set<string>) =>
+  Effect.gen(function* () {
+    const named = yield* judgedIntent(intent, judge)
+    if (named === null) return null
+    if (named.pid === judge.pid) return !liveIntents.has(named.token)
+    // Keyed by the text alone: touching an intent dates it again, the process stays the same.
+    const { modifiedAt, text } = intent.seen
+    return yield* otherProcessGone(judge, named.pid, modifiedAt, knownLive, text)
+  })
+
+/**
+ * Removes the intents beside `targetPath`'s lock whose process no longer exists, and old
+ * temporary files, once this process holds the lock: a contender killed while it waited leaves
+ * them, and nothing else would remove them without contention. Only a process id that names no
+ * process is judged here, which reads no start time. Best effort.
+ */
+export const sweepLeftIntents = (
+  targetPath: string,
+  judge: Pick<LockHolderJudge, 'pid' | 'place' | 'isProcessAlive'>,
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const { rest } = yield* listIntents(fs, targetPath, null, null)
+    for (const intent of rest) {
+      const named = yield* judgedIntent(intent, judge)
+      if (named === null) continue
+      const gone =
+        named.pid === judge.pid ? !liveIntents.has(named.token) : !judge.isProcessAlive(named.pid)
+      if (gone) yield* fs.remove(intent.path).pipe(Effect.ignore)
+    }
+  }).pipe(Effect.ignore)
 
 /**
  * The intents that tell a lock folder with no record about it was abandoned: those dated in its

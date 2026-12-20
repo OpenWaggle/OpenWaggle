@@ -10,7 +10,12 @@ import {
   recordLockHolder,
   takeOverAbandonedLock,
 } from './process-file-lock-holder'
-import { removeLockIntent, touchLockIntent, writeLockIntent } from './process-file-lock-intent'
+import {
+  removeLockIntent,
+  sweepLeftIntents,
+  touchLockIntent,
+  writeLockIntent,
+} from './process-file-lock-intent'
 import { currentHolderPlace, type LockHolderJudge } from './process-file-lock-judge'
 
 const LOCK_STALE_MS = 120_000
@@ -107,23 +112,15 @@ async function runWithProcessFileLock<T>(
     await touchIntent()
     return acquireOnce()
   }
+  // Each try dates the intent first, so the folder a try makes is born in its intent's window.
   const acquireJudged = () => touchIntent().then(acquireOnce).catch(afterContention)
-  const acquireWithRetries = () =>
-    lockfile.lock(targetPath, {
-      ...lockOptions,
-      retries: {
-        retries: LOCK_RETRIES,
-        factor: LOCK_RETRY_FACTOR,
-        minTimeout: LOCK_RETRY_MIN_TIMEOUT_MS,
-        maxTimeout: LOCK_RETRY_MAX_TIMEOUT_MS,
-        randomize: true,
-      },
-    })
   const deadline = maxWaitMs === undefined ? undefined : Date.now() + maxWaitMs
   const acquireFrom = (attempt: number): Effect.Effect<() => Promise<void>, unknown> =>
     Effect.tryPromise({ try: acquireJudged, catch: (error) => error }).pipe(
       Effect.catch((error) => {
         if (!isLockContention(error)) return Effect.fail(error)
+        // Without a wait, the lock is still another's after LOCK_RETRIES more tries.
+        if (!waitUntilAvailable && attempt >= LOCK_RETRIES) return Effect.fail(error)
         // A live holder keeps its lock fresh, so contention alone would wait forever.
         if (deadline !== undefined && Date.now() >= deadline) {
           return Effect.fail(new ProcessFileLockTimeoutError(targetPath, error))
@@ -138,30 +135,37 @@ async function runWithProcessFileLock<T>(
         )
       }),
     )
+  const removeIntent = () => runPlatformEffect(removeLockIntent(targetPath, intent))
   let release: () => Promise<void>
   try {
-    release = await (waitUntilAvailable
-      ? Effect.runPromise(acquireFrom(0))
-      : acquireWithRetries().catch(afterContention))
-    await runPlatformEffect(recordLockHolder(targetPath, holderJudge))
-  } finally {
-    // Held with its record written, or given up: either way the intent has done its part.
-    await runPlatformEffect(removeLockIntent(targetPath, intent))
+    release = await Effect.runPromise(acquireFrom(0))
+  } catch (error) {
+    await removeIntent()
+    throw error
   }
+  await runPlatformEffect(recordLockHolder(targetPath, holderJudge))
+  await runPlatformEffect(sweepLeftIntents(targetPath, holderJudge))
   let result: T
   try {
     result = await operation()
   } finally {
-    // A lost lock may be another process's now, with its record: neither is this one's to remove.
-    // The refresh that finds it lost can land at any await here, so a release it beat is not an
-    // error either; `forgetLockHolder` removes a record only while it carries this holding's token.
-    if (!compromised) await runPlatformEffect(forgetLockHolder(targetPath))
-    if (compromised) {
-      dropLockHolderMark(targetPath)
-    } else {
-      await release().catch((error: unknown) => {
-        if (!compromised) throw error
-      })
+    try {
+      // A lost lock may be another process's now, with its record: neither is this one's to
+      // remove. The refresh that finds it lost can land at any await here, so a release it beat is
+      // not an error either; `forgetLockHolder` removes a record only while it carries this
+      // holding's token.
+      if (!compromised) await runPlatformEffect(forgetLockHolder(targetPath))
+      if (compromised) {
+        dropLockHolderMark(targetPath)
+      } else {
+        await release().catch((error: unknown) => {
+          if (!compromised) throw error
+        })
+      }
+    } finally {
+      // Kept while the lock is held: a record a contender cannot match to the folder (no birth
+      // time, or one read differently) leaves this live intent to keep the lock held.
+      await removeIntent()
     }
   }
   // Another process may have changed the target meanwhile: what the operation did may be lost.

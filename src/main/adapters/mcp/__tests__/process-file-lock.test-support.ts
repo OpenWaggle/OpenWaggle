@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import { onTestFinished } from 'vitest'
 
 /** A process that has exited: its id names no process now. */
@@ -24,4 +25,12 @@ export async function liveProcessId() {
 /** This process's pid namespace as the holder records it: the Linux link, `-` elsewhere. */
 export async function pidNamespace() {
   return process.platform === 'linux' ? fs.readlink('/proc/self/ns/pid') : '-'
+}
+
+/** The intent a contender writes before it tries `target`'s lock, from this host. */
+export async function intentOf(target: string, pid: number, token: string) {
+  const place = [os.hostname(), await pidNamespace()].map((field) => encodeURIComponent(field))
+  const file = `${target}.lock.intent-${token}`
+  await fs.writeFile(file, `${[String(pid), ...place, token].join(' ')}\n`)
+  return file
 }

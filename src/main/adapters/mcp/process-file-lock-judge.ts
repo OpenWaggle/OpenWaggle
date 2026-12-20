@@ -25,8 +25,8 @@ export interface HolderPlace {
 }
 
 /**
- * This process's place; none on Linux when its pid namespace cannot be read, so its records are
- * never written and others' never judged.
+ * This process's place; none on Linux when its pid namespace cannot be read. Its records and
+ * intents then name no place (`?`), so no one judges them, and it judges no one else's.
  */
 export const currentHolderPlace = (platform: NodeJS.Platform) =>
   Effect.gen(function* () {

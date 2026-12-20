@@ -11,7 +11,12 @@ import {
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { ProcessFileLockTimeoutError, withProcessFileLock } from '../process-file-lock'
 import { recordLockHolder } from '../process-file-lock-holder'
-import { deadProcessId, liveProcessId, pidNamespace } from './process-file-lock.test-support'
+import {
+  deadProcessId,
+  intentOf,
+  liveProcessId,
+  pidNamespace,
+} from './process-file-lock.test-support'
 
 vi.mock('../../../logger', () => ({
   createLogger: () => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }),
@@ -20,14 +25,6 @@ vi.mock('../../../logger', () => ({
 /** Far below the 120 s age rule, so only a takeover by intent can finish in time. */
 const WAIT_MS = 3000
 const HOUR_MS = 3_600_000
-
-/** The intent a contender writes before it tries `target`'s lock, from this host. */
-async function intentOf(target: string, pid: number, token: string) {
-  const place = [os.hostname(), await pidNamespace()].map((field) => encodeURIComponent(field))
-  const file = `${target}.lock.intent-${token}`
-  await fs.writeFile(file, `${[String(pid), ...place, token].join(' ')}\n`)
-  return file
-}
 
 /**
  * What a holder killed between making proper-lockfile's folder and writing its record leaves:
@@ -63,6 +60,8 @@ describe.skipIf(process.platform === 'win32')('a process file lock with no recor
 
   it('stays held while a contender that tried before the folder was made is alive', async () => {
     const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
+    // Another contender died trying in the same seconds: the live one may still be the holder.
+    await intentOf(target, await deadProcessId(), 'died-trying')
     await lockLeftBeforeItsRecord(target, await liveProcessId())
 
     await expect(lockAndRun(target)).rejects.toBeInstanceOf(ProcessFileLockTimeoutError)
@@ -70,8 +69,25 @@ describe.skipIf(process.platform === 'win32')('a process file lock with no recor
     expect((await fs.readdir(path.dirname(target))).toSorted()).toEqual([
       'migration.json.lock',
       'migration.json.lock.holder',
+      'migration.json.lock.intent-died-trying',
       'migration.json.lock.intent-killed-holder',
     ])
+  })
+
+  it('stays held while its recorded holder is alive, though the record names another folder', async () => {
+    // Two processes can read one folder's birth time differently (a runtime that rounds it, or a
+    // file system that reports none to one of them), so a live holder's record may not name the
+    // folder there. A contender that died trying just before the folder was made left an intent.
+    const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
+    await intentOf(target, await deadProcessId(), 'died-trying')
+    await fs.mkdir(`${target}.lock`)
+    const place = [os.hostname(), await pidNamespace()].map((field) => encodeURIComponent(field))
+    const otherFolder = `1:1:${String(Date.now() - HOUR_MS)}`
+    const record = [String(await liveProcessId()), otherFolder, ...place, 'live-token'].join(' ')
+    await fs.writeFile(`${target}.lock.holder`, `${record}\n`)
+
+    await expect(lockAndRun(target)).rejects.toBeInstanceOf(ProcessFileLockTimeoutError)
+    expect(await fs.readdir(path.dirname(target))).toContain('migration.json.lock')
   })
 
   it('stays held when the only intent dates from well before the folder, and drops it', async () => {

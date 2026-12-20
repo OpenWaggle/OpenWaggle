@@ -12,7 +12,8 @@
  *   file system reuses the inode (ext4, tmpfs);
  * - where that process id means something: the host name and, on Linux, the pid namespace (the
  *   `/proc/self/ns/pid` link). `~/.openwaggle` can sit on a shared or NFS home, and a container
- *   sees other process ids, so only a record from this host and namespace is judged;
+ *   sees other process ids, so only a record from this host and namespace is judged. A process
+ *   that cannot read its namespace writes `?` for both, so its record is never judged;
  * - a random token, so the holder removes only its own record.
  *
  * Nothing is written inside the folder, and the folder's times are not used: proper-lockfile sets
@@ -28,7 +29,8 @@
  * when the folder has no birth time, and when the record is from another host or pid namespace or
  * names neither. A folder with no record about it (a holder killed between taking the lock and
  * writing its record, or a build before this one) is judged by the intents its contenders wrote
- * before trying (`process-file-lock-intent.ts`).
+ * before trying (`process-file-lock-intent.ts`), unless a record from here names a live process:
+ * two processes can read one folder's birth time differently, so that record may be the holder's.
  *
  * The host is the host name (`os.hostname()`), which can change with the network: a macOS host
  * name can come from DHCP. A record written before a rename is then from another host, so a lock
@@ -98,11 +100,12 @@ export const recordLockHolder = (
     heldInProcess.set(targetPath, token)
     const fs = yield* FileSystem.FileSystem
     const place = yield* holder.place
-    if (place === null) return
     const folder = yield* lockFolderAt(fs, lockDirectoryOf(targetPath))
     if (folder === null) return
-    // `<pid> <folder> <host> <pid namespace> <token>`
-    const text = `${String(holder.pid)} ${folder.identity} ${placeFields(place)} ${token}\n`
+    // `<pid> <folder> <host> <pid namespace> <token>`; a place this process cannot tell is `? ?`,
+    // so the record keeps the lock held for every contender, which cannot judge it.
+    const fields = place === null ? '? ?' : placeFields(place)
+    const text = `${String(holder.pid)} ${folder.identity} ${fields} ${token}\n`
     yield* writeFileInOneStep(fs, holderFileOf(targetPath), text)
   }).pipe(Effect.ignore)
 
@@ -137,19 +140,26 @@ function recordToken(record: SeenLockFile) {
   return token
 }
 
+/** The process a record names, and whether the record is about the lock folder there now. */
+interface RecordedHolder {
+  readonly pid: number
+  readonly aboutFolder: boolean
+}
+
 /**
- * Whom a record names for `folder`: `none` when it is not about that folder (or is not a record),
- * `elsewhere` when it is from another host or pid namespace or names neither, so its process id
- * cannot be judged here, or the process id it names.
+ * Whom a record names: `none` when it is not a record (empty, as a holder killed while writing it
+ * left one before records were written in one step), `elsewhere` when it is from another host or
+ * pid namespace or names neither, so its process id cannot be judged here, or its process.
  */
 const recordedHolder = (record: SeenLockFile, folder: LockFolder, judge: LockHolderJudge) =>
   Effect.gen(function* () {
     const [pidField, identity, host, pidNamespace] = recordFields(record)
     const pid = processIdField(pidField)
-    if (pid === null || identity !== folder.identity) return 'none' as const
+    if (pid === null || identity === undefined) return 'none' as const
     const place = yield* judge.place
     if (place === null || !namesPlace(host, pidNamespace, place)) return 'elsewhere' as const
-    return pid
+    const holder: RecordedHolder = { pid, aboutFolder: identity === folder.identity }
+    return holder
   })
 
 /**
@@ -198,10 +208,14 @@ const abandonedLock = (
       : ('none' as const)
     if (holder === 'elsewhere') return Option.none<AbandonedLock>()
     if (holder !== 'none' && Option.isSome(record)) {
-      if (!(yield* holderGone(holder, record.value, targetPath, judge, knownLive))) {
+      // A live recorded holder keeps the lock even when its record does not name the folder: two
+      // processes can read one folder's birth time differently, so the record may be its own.
+      if (!(yield* holderGone(holder.pid, record.value, targetPath, judge, knownLive))) {
         return Option.none<AbandonedLock>()
       }
-      return Option.some<AbandonedLock>({ folder, record: record.value, intents: [] })
+      if (holder.aboutFolder) {
+        return Option.some<AbandonedLock>({ folder, record: record.value, intents: [] })
+      }
     }
     const intents = yield* abandonedIntents(fs, targetPath, folder, judge, knownLive, ownIntent)
     return Option.map(intents, (list) => {
