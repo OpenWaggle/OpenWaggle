@@ -5,7 +5,8 @@
  *
  * Before each try, a contender writes, or touches, `<target>.lock.intent-<token>` beside the lock
  * folder: `<pid> <host> <pid namespace> <token>`, written in one step (`writeFileInOneStep`). A
- * process that cannot tell its place writes `?` for both, so its intent is never judged. It keeps
+ * process that cannot tell its place writes `?` for both, so its intent is never judged. A try
+ * whose intent is gone (swept, see below) writes it again, with the same token and text. It keeps
  * the intent while it holds the lock and removes it once it has released it, or given up. So the
  * process that made a lock folder had an intent dated in the folder's window, from
  * `INTENT_WINDOW_MS` before the folder's birth (a try touches its intent first, and a try takes
@@ -28,7 +29,10 @@
  * (`sweepLeftIntents`), so a contender killed while it waited leaves nothing for long. An intent
  * that cannot be judged (`?` for its place, another host's, or not an intent) is removed when a
  * process takes the lock, once it is `UNJUDGED_INTENT_STALE_MS` old: no other process holds the
- * lock then, and a contender still waiting has dated its intent again at its last try.
+ * lock then, and a contender still waiting has dated its intent again at its last try. That
+ * assumes no host's clock runs that far behind this one's and no waiting process is suspended
+ * that long between two tries; one that is loses its intent, and its next try writes it again
+ * before it can make the lock folder.
  */
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
@@ -63,8 +67,11 @@ const UNKNOWN_PLACE_FIELDS = '? ?'
 const INTENT_INFIX = '.lock.intent-'
 const TEMPORARY_SUFFIX = '.tmp'
 
-/** The intents this process has written and not removed: one naming this process is live then. */
-const liveIntents = new Set<string>()
+/**
+ * The intents this process has written and not removed, by token, with their text: one naming this
+ * process is live then.
+ */
+const liveIntents = new Map<string, string>()
 
 function intentFileOf(targetPath: string, token: string) {
   return `${targetPath}${INTENT_INFIX}${token}`
@@ -83,9 +90,9 @@ export const writeLockIntent = (
     const place = yield* holder.place
     const fs = yield* FileSystem.FileSystem
     const token = globalThis.crypto.randomUUID()
-    liveIntents.add(token)
     const fields = place === null ? UNKNOWN_PLACE_FIELDS : placeFields(place)
     const text = `${String(holder.pid)} ${fields} ${token}\n`
+    liveIntents.set(token, text)
     return yield* writeFileInOneStep(fs, intentFileOf(targetPath, token), text).pipe(
       Effect.as(token),
       Effect.orElseSucceed(() => {
@@ -95,13 +102,18 @@ export const writeLockIntent = (
     )
   })
 
-/** Dates this process's intent now, just before a try makes the lock folder; best effort. */
+/**
+ * Dates this process's intent now, just before a try makes the lock folder, or writes it again in
+ * one step when it is gone (another process swept it); best effort.
+ */
 export const touchLockIntent = (targetPath: string, token: string | null) =>
   Effect.gen(function* () {
-    if (token === null) return
+    const text = token === null ? undefined : liveIntents.get(token)
+    if (token === null || text === undefined) return
     const fs = yield* FileSystem.FileSystem
+    const file = intentFileOf(targetPath, token)
     const now = new Date()
-    yield* fs.utimes(intentFileOf(targetPath, token), now, now)
+    yield* fs.utimes(file, now, now).pipe(Effect.catch(() => writeFileInOneStep(fs, file, text)))
   }).pipe(Effect.ignore)
 
 /** Removes this process's intent: it released the lock, or gave up. */

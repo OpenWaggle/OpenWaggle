@@ -74,6 +74,22 @@ async function intentTimesWhile(target: string, trying: Promise<unknown>) {
   return times
 }
 
+/** What `read` gives once it gives something, polled until the wait is over; undefined then. */
+async function polledFor<T>(read: () => Promise<T | undefined>) {
+  const until = Date.now() + WAIT_MS
+  while (Date.now() < until) {
+    const value = await read()
+    if (value !== undefined) return value
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS))
+  }
+  return undefined
+}
+
+/** The text of `file`, or undefined while there is no such file. */
+function textOf(file: string) {
+  return fs.readFile(file, 'utf8').catch(() => undefined)
+}
+
 // POSIX: the processes are shell children. Windows judges them the same way.
 describe.skipIf(process.platform === 'win32')('a lock whose holder is alive', () => {
   it('stays held when its holder dated its intent just after the folder was born', async () => {
@@ -133,6 +149,29 @@ describe.skipIf(process.platform === 'win32')("a contender's intent", () => {
 
     await expect(trying).rejects.toBeInstanceOf(ProcessFileLockTimeoutError)
     expect(times.size).toBeGreaterThan(1)
+  })
+
+  it('is written again, the same, at the next try once another process removed it', async () => {
+    // A process that takes the lock sweeps an intent it cannot judge once it is old: one from a
+    // host whose clock runs far behind, or from a waiter suspended between two tries.
+    const target = await lockTarget()
+    await lockFolder(target)
+    await liveHolderRecord(target)
+    const trying = lockAndRun(target)
+    const intent = await polledFor(async () => {
+      const names = await fs.readdir(path.dirname(target))
+      const name = names.find((entry) => entry.includes('.lock.intent-'))
+      return name === undefined ? undefined : path.join(path.dirname(target), name)
+    })
+    if (intent === undefined) throw new Error('The waiting call wrote no intent')
+    const written = await textOf(intent)
+    await fs.rm(intent)
+
+    const writtenAgain = await polledFor(() => textOf(intent))
+
+    await expect(trying).rejects.toBeInstanceOf(ProcessFileLockTimeoutError)
+    expect(written).toMatch(/^\d+ \S+ \S+ \S+\n$/)
+    expect(writtenAgain).toBe(written)
   })
 
   it('is dated again at each try of a call that does not wait', async () => {
