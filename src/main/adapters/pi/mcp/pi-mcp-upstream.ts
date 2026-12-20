@@ -108,13 +108,20 @@ function openStdio(configured: StdioLaunch, refreshPackage: boolean) {
 
 /** Time the rest of a process group gets after SIGTERM before SIGKILL, as in pi-mcp. */
 const GROUP_KILL_GRACE_MS = 2_000
+/** How often a group sent SIGTERM is checked for having gone. */
+const GROUP_GONE_POLL_MS = 20
 
 /**
  * pi-mcp's `close()` returns early when the process it started has already exited, so a server a
  * launcher left running in the group would survive. After the transport closes, the whole group
  * is stopped anyway. POSIX only: Windows has no process groups, and pi-mcp's `taskkill /T` covers
- * the tree while the launcher is alive. `onStopped` runs once the group is gone or has been sent
- * SIGKILL: it ends the group's record.
+ * the tree while the launcher is alive.
+ *
+ * Resolves once the group is gone or has been sent SIGKILL, after `onStopped` has ended the
+ * group's record. A group still found right after SIGTERM is usually one already exiting: on Linux
+ * a member that exited stays in its group until it is reaped, and a server's children are reaped
+ * by init, not by the Host. So the group is watched until it is gone, and SIGKILL waits only for
+ * one that outlives the grace.
  */
 export async function stopMcpProcessGroup(
   pid: number | undefined,
@@ -125,13 +132,18 @@ export async function stopMcpProcessGroup(
     return
   }
   pendingKills.set(pid, onStopped)
-  setTimeout(() => {
-    const stopped = pendingKills.get(pid)
-    if (stopped === undefined) return
-    pendingKills.delete(pid)
-    signalGroup(pid, 'SIGKILL')
-    void stopped()
-  }, GROUP_KILL_GRACE_MS).unref()
+  const graceEnds = Date.now() + GROUP_KILL_GRACE_MS
+  while (pendingKills.get(pid) === onStopped && signalGroup(pid, 0)) {
+    if (Date.now() >= graceEnds) {
+      signalGroup(pid, 'SIGKILL')
+      break
+    }
+    await new Promise((resolve) => setTimeout(resolve, GROUP_GONE_POLL_MS).unref())
+  }
+  // Host exit may have killed the group meanwhile (`killPendingMcpProcessGroups`), and ended it.
+  if (pendingKills.get(pid) !== onStopped) return
+  pendingKills.delete(pid)
+  await onStopped()
 }
 
 /**
@@ -140,7 +152,7 @@ export async function stopMcpProcessGroup(
  */
 const pendingKills = new Map<number, () => Promise<void>>()
 
-function signalGroup(pid: number, signal: NodeJS.Signals) {
+function signalGroup(pid: number, signal: NodeJS.Signals | 0) {
   try {
     process.kill(-pid, signal)
     return true
