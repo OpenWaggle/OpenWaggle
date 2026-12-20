@@ -5,7 +5,7 @@ import { isFollowUpQueuePauseReason } from '@shared/types/session-control-queue'
 import type { SessionQueryRequest } from '@shared/types/session-query'
 import { returnedSteerProvenance } from '@shared/utils/returned-steer-provenance'
 import * as Effect from 'effect/Effect'
-import { runStarterOf } from '../domain/session-control/run-starter'
+import { type ActiveRunStarterRow, activeRunStartedBy } from './sqlite-active-run-starter'
 import { listFollowUpEditHeldSessions } from './sqlite-follow-up-edit-holds'
 import {
   followUpDeliveryView,
@@ -22,27 +22,6 @@ import {
 import { type QueueListEditContext, queueListEditFields } from './sqlite-session-queue-edit-fields'
 import { queueListSources } from './sqlite-session-queue-sources'
 import type { WorkspaceResourceKind } from '@shared/types/workspace-resource'
-
-/** The active Run's caller columns, read from its stored intent. */
-interface ActiveRunStarterRow {
-  readonly active_run_id: string | null
-  readonly active_run_status: string | null
-  readonly active_run_caller_id: string | null
-  readonly active_run_author_caller_id: string | null
-  readonly active_run_hive_wake: number | null
-}
-
-/** Who started the active Run (#667), so a parent sees the person is working with a Worker. */
-function activeRunStartedBy(row: ActiveRunStarterRow) {
-  if (row.active_run_id === null || row.active_run_status === null) return {}
-  return {
-    activeRunStartedBy: runStarterOf({
-      callerId: row.active_run_caller_id,
-      authorCallerId: row.active_run_author_caller_id,
-      hiveWake: row.active_run_hive_wake === 1,
-    }),
-  }
-}
 
 export function readSession(sql: SqlClient.SqlClient, request: SessionQueryRequest) {
   const sessionId = 'sessionId' in request.query ? request.query.sessionId : ''
