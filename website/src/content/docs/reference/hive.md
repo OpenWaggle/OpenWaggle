@@ -97,8 +97,8 @@ For an agent that archives its own session, see [When an agent archives its own 
 | --- | --- | --- |
 | `list` | `sessions:discover` | Lists sessions. |
 | `search` | `sessions:discover` | Searches sessions by title, task and other summary fields, and their transcripts with `sessions:read`. |
-| `read` | `sessions:read` | Reads a session's summary and state. |
-| `status` | `sessions:read` | Reads a session's current run and queue. |
+| `read` | `sessions:read` | Reads a session's summary and state, with its model and thinking level. |
+| `status` | `sessions:read` | Reads a session's current run and queue, with its model and thinking level. |
 | `turns` | `sessions:read` | Pages through a session's turns. |
 | `items` | `sessions:read` | Pages through a session's transcript items. |
 | `requests_list` | `sessions:read` | Lists questions and approvals a run is waiting on. |
@@ -360,6 +360,8 @@ When you promote a follow-up in the app, its preview moves into the conversation
 ## Model, thinking level and access per run
 
 A session's model and thinking level are session settings. A run uses them when it starts. They can change only while no run is starting, running or stopping. A session that is only waiting on its queue can change them.
+
+`read` and `status` return the current ones as `model` and `thinkingLevel`, so you can check a session's model before you start it again on another one. A session without saved settings has neither field. `list` and `search` do not return them.
 
 | Action | `model` | `thinking` | `authorization` |
 | --- | --- | --- | --- |

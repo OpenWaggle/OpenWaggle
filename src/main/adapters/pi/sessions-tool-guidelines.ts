@@ -8,6 +8,7 @@ import {
   heartbeatOutcomeOnlyGuideline,
   SCHEDULED_TASK_GUIDELINES,
 } from './sessions-tool-schedule-guidelines'
+import { readStatusGuidelines } from './sessions-tool-read-guidelines'
 import { SELF_ARCHIVE_GUIDELINE } from './sessions-tool-self-archive-guideline'
 import { searchEssential, searchGuideline } from './sessions-tool-search-guidelines'
 
@@ -232,9 +233,7 @@ function sessionsToolGuidelines(permits: Permits) {
     ...catalogGuidelines(permits),
     'Wherever a sessionId, sessionIds, parentSessionId, workerSessionId, or report target takes a Session identity, a Session link the user pasted (openwaggle://sessions/<session-id>) works as it is.',
     runControlGuideline(permits),
-    permits('status')
-      ? 'status queueState running means the Follow-up queue is not paused, not that a Run is active; activeRunId null means the Session is idle.'
-      : undefined,
+    ...readStatusGuidelines(permits),
     permits('wait') ? WAIT_ESSENTIAL : undefined,
     sessionSettingsGuideline(permits),
     interactionGuideline(permits),

@@ -16,6 +16,7 @@ import {
   type SessionQuerySummaryRow,
   sessionQueryResponse,
   sessionQuerySummary,
+  sessionSettingsFields,
 } from './sqlite-session-query-support'
 import { type QueueListEditContext, queueListEditFields } from './sqlite-session-queue-edit-fields'
 import { queueListSources } from './sqlite-session-queue-sources'
@@ -100,6 +101,7 @@ export function readSession(sql: SqlClient.SqlClient, request: SessionQueryReque
     return sessionQueryResponse(request, {
       operation: 'read',
       session: sessionQuerySummary(row),
+      ...sessionSettingsFields(row.profile_json),
       workspace: {
         workspaceId: row.workspace_id,
         kind: row.workspace_kind,
@@ -152,6 +154,7 @@ export function readStatus(sql: SqlClient.SqlClient, request: SessionQueryReques
       active_run_id: string | null
       active_run_status: string | null
       pending_follow_up_count: number
+      profile_json: string | null
     }>`
       SELECT
         session_control_states.state_revision,
@@ -162,9 +165,12 @@ export function readStatus(sql: SqlClient.SqlClient, request: SessionQueryReques
         session_runs.status AS active_run_status,
         (SELECT COUNT(*) FROM session_follow_ups
           WHERE session_follow_ups.session_id = session_control_states.session_id)
-          AS pending_follow_up_count
+          AS pending_follow_up_count,
+        session_execution_profiles.profile_json
       FROM session_control_states
       LEFT JOIN session_runs ON session_runs.id = session_control_states.active_run_id
+      LEFT JOIN session_execution_profiles
+        ON session_execution_profiles.session_id = session_control_states.session_id
       WHERE session_control_states.session_id = ${query.sessionId}
       LIMIT 1
     `
@@ -187,6 +193,7 @@ export function readStatus(sql: SqlClient.SqlClient, request: SessionQueryReques
       ...(row.active_run_status ? { activeRunStatus: row.active_run_status } : {}),
       pendingFollowUpCount: row.pending_follow_up_count,
       ...(followUpEditHeldAt === undefined ? {} : { followUpEditHeldAt }),
+      ...sessionSettingsFields(row.profile_json),
     })
   })
 }
