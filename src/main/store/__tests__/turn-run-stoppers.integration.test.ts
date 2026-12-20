@@ -7,7 +7,11 @@ import * as SqlClient from 'effect/sql/SqlClient'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSession } from '../session-details'
 import { runStoreEffect } from '../store-runtime'
-import { listTurnCheckpoints, recordTurnCheckpoint } from '../turn-checkpoints'
+import {
+  listTurnCheckpoints,
+  recordTurnCheckpoint,
+  setTurnCheckpointAnchor,
+} from '../turn-checkpoints'
 
 const { state, getPathMock } = vi.hoisted(() => ({
   state: { userDataDir: '' },
@@ -116,5 +120,23 @@ describe('who stopped a turn', () => {
       'by-host': undefined,
       completed: undefined,
     })
+  })
+
+  // Review of #670: a Run stopped before it stored a reply is anchored to the previous Run's reply.
+  it('labels no earlier turn for a Run stopped before its own reply', async () => {
+    const worker = await makeSession('borrowed-anchor', 'Fix the bug')
+    await insertRun(worker, 'answered', 'completed', null)
+    await insertRun(worker, 'stopped-early', 'interrupted', 'gui:local-user')
+    for (const turnId of ['answered', 'stopped-early']) {
+      await recordTurnCheckpoint({ sessionId: worker, turnId, diff: '', startedAt: 1 })
+      await setTurnCheckpointAnchor(worker, turnId, 'node-answer')
+    }
+
+    const turns = await listTurnCheckpoints(worker)
+
+    expect(turns.map((turn) => [turn.turnId, turn.stoppedBy])).toEqual([
+      ['answered', undefined],
+      ['stopped-early', undefined],
+    ])
   })
 })

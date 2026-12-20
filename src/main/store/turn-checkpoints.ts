@@ -159,8 +159,13 @@ export async function listTurnCheckpoints(sessionId: SessionId) {
         sessionId,
         rows.map((row) => row.turn_id),
       )
+      // A Run stopped before it stored a reply is anchored to an earlier Run's reply, which is not
+      // its own to label: the anchor's first turn owns it.
+      const anchorOwners = new Set<string>()
       return rows.map((row) => {
-        const stoppedBy = stoppers.get(row.turn_id)
+        const borrowsAnchor = row.anchor_node_id !== null && anchorOwners.has(row.anchor_node_id)
+        if (row.anchor_node_id !== null) anchorOwners.add(row.anchor_node_id)
+        const stoppedBy = borrowsAnchor ? undefined : stoppers.get(row.turn_id)
         return {
           turnId: row.turn_id,
           turnIndex: row.turn_index,
