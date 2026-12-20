@@ -53,8 +53,8 @@ function chatHighlight(chat: SessionSummary, active: SidebarChatsActive) {
  *
  * Its own section (ADR 0093): as tall as its rows up to the height the person dragged it to, then
  * it scrolls, or to the spare height while Projects is folded. With nothing to list it shows only
- * its heading, whose controls stay: "Detailed rows", "New chat" and the menu with the Section order
- * item. The heading folds the section to itself and back, and keeps its count; only the person
+ * its heading, unless it holds the "Load more sessions" row of a folded Projects; the heading's
+ * controls stay: "Detailed rows", "New chat" and the menu with the Section order item. The heading folds the section to itself and back, and keeps its count; only the person
  * unfolds it, by the heading or by its "New chat" (decision 24).
  */
 export function SidebarChatsSection({
