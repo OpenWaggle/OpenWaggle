@@ -28,9 +28,25 @@
  * time, or a holder between taking the lock and writing the record), and when the record is from
  * another host or pid namespace or names neither.
  *
+ * The host is the host name (`os.hostname()`), which can change with the network: a macOS host
+ * name can come from DHCP. A record written before a rename is then from another host, so a lock
+ * its dead holder left waits for the age rule, as before this module. That is the safe direction:
+ * a host name that changes only delays a takeover. A machine id (`/etc/machine-id`, macOS's
+ * `IOPlatformUUID`) would not change, but macOS and Windows give it only through a child process
+ * (`ioreg`, `reg query`), and cloned machines share it. Two hosts with one name on one shared
+ * home are the unsafe direction, and only for a folder both see with the same device and inode.
+ *
  * A takeover runs under `<lock>.takeover` (`stale-lock-takeover.ts`). It judges again there with
  * the record unchanged, checks once more that the folder is the one the record is about, removes
- * the folder and then the record, and the caller takes the lock afresh.
+ * the folder and then the record, and the caller takes the lock afresh. That last check narrows the
+ * race with proper-lockfile's own stale rule but cannot close it: a contender that does not take
+ * `<lock>.takeover` (proper-lockfile's 120 s age rule, run inside `lockfile.lock`) can remove the
+ * folder and make its own between the check and the removal. The removal then ends that lock
+ * while its holder runs its change: the holder's next 30 s refresh reports the change as lost
+ * (`ProcessFileLockLostError`), but a change that ends before that refresh is not reported, and
+ * its release removes the folder this takeover made. Only a folder untouched for 120 s can be
+ * removed by that rule, so this needs a holder dead for two minutes and two processes reaching it
+ * within the same few milliseconds.
  */
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
