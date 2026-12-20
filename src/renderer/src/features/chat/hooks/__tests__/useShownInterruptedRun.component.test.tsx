@@ -39,6 +39,7 @@ describe('the interrupted Run a transcript shows', () => {
     useSessionStore.setState({ sessions: [] })
     useHostLostRunStore.setState({
       runs: new Map([[SESSION_ID, { runId: 'run-1', lostAt: LOST_AT }]]),
+      watchedSince: new Map(),
     })
   })
 
@@ -68,15 +69,33 @@ describe('the interrupted Run a transcript shows', () => {
     expect(result.current).toEqual({ ...hostRecord(LOST_AT + 1), hostStopped: true })
   })
 
-  it("is the Host's record, worded for the app closing, when this window never saw the Host stop", () => {
-    useHostLostRunStore.setState({ runs: new Map() })
+  /*
+   * Review of #663 (Q5): a window that noticed the dead Host only once the next Host was up had no
+   * lost Run of its own, and the Host's record said "OpenWaggle closed" though the app stayed open.
+   * Watching the Session's Run before the Host's record came is what says the app was open.
+   */
+  it.each([
+    ['never watched the Session run', undefined, false],
+    ['watched its Run only after the Host recorded the interruption', LOST_AT + 2, false],
+    ['watched its Run before the Host stopped, and noticed late', LOST_AT - 1_000, true],
+  ])(
+    "is the Host's record, worded for the Session Host stopping only when the window %s",
+    (_label, watchedAt, hostStopped) => {
+      useHostLostRunStore.setState({
+        runs: new Map(),
+        watchedSince: new Map(watchedAt === undefined ? [] : [[SESSION_ID, watchedAt]]),
+      })
 
-    const { result } = renderHook(() =>
-      useShownInterruptedRun(SESSION_ID, workspace(hostRecord(LOST_AT + 1)), MODEL),
-    )
+      const { result } = renderHook(() =>
+        useShownInterruptedRun(SESSION_ID, workspace(hostRecord(LOST_AT + 1)), MODEL),
+      )
 
-    expect(result.current).toEqual(hostRecord(LOST_AT + 1))
-  })
+      expect(result.current).toEqual({
+        ...hostRecord(LOST_AT + 1),
+        ...(hostStopped ? { hostStopped: true } : {}),
+      })
+    },
+  )
 
   it('is nothing once the Host says the Run ended some other way', () => {
     useSessionStore.setState({

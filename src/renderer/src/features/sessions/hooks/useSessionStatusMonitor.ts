@@ -43,6 +43,7 @@ async function hydrateLiveSessionStatuses(input: {
 
   for (const run of runs) {
     if (input.completedDuringHydration(run.sessionId)) continue
+    useHostLostRunStore.getState().markWatched(run.sessionId)
     const waggle = run.activity === 'agent-run' && run.mode === 'waggle'
     if (waggle) input.registerWaggleRun(run.sessionId)
     input.setStatus(run.sessionId, waggle ? 'waggle-running' : 'working', run.startedAt)
@@ -187,6 +188,7 @@ export function useSessionStatusMonitor() {
       setPhase(sessionId, phase?.label ?? null)
       if (!phase) return
       useHostLostRunStore.getState().clear(sessionId)
+      useHostLostRunStore.getState().markWatched(sessionId)
       // Don't downgrade waggle-running to working
       if (activeWaggleSessions.has(sessionId)) return
       setTransientStatus(sessionId, 'working', phase.startedAt)

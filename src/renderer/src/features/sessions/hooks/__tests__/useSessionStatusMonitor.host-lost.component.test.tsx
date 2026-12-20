@@ -1,5 +1,7 @@
 import { SessionId } from '@shared/types/brand'
+import type { ActiveRunInfo } from '@shared/types/background-run'
 import type { IpcEventChannelMap } from '@shared/types/ipc-events'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useHostLostRunStore } from '@/features/sessions/state/host-lost-run-store'
@@ -23,7 +25,10 @@ const monitorMocks = vi.hoisted(() => {
       return vi.fn()
     }),
     subscribe: vi.fn(() => vi.fn()),
-    listActiveRuns: vi.fn(async () => []),
+    listActiveRuns: vi.fn(async () => {
+      const runs: ActiveRunInfo[] = []
+      return runs
+    }),
     querySessionControl: vi.fn(async () => ({
       contractVersion: 2,
       requestId: 'empty',
@@ -52,7 +57,7 @@ const SESSION_ID = SessionId('session-host-lost')
 describe('a Run the window settled because its Session Host exited', () => {
   beforeEach(() => {
     useSessionStore.setState({ sessions: [] })
-    useHostLostRunStore.setState({ runs: new Map() })
+    useHostLostRunStore.setState({ runs: new Map(), watchedSince: new Map() })
     useSessionStatusStore.setState({
       statuses: new Map(),
       completedAt: new Map(),
@@ -90,5 +95,41 @@ describe('a Run the window settled because its Session Host exited', () => {
     )
 
     expect(useHostLostRunStore.getState().runs.has(SESSION_ID)).toBe(false)
+  })
+
+  /*
+   * Review of #663 (Q5): the window that sees a Session's Run working keeps when it first did, so
+   * a Host's later record of that Run's interruption says the Session Host stopped, even when the
+   * window noticed only after the next Host was up.
+   */
+  it('keeps when it first saw each Session run, from the Host it reached or a phase', async () => {
+    const hydrated = SessionId('session-running-at-open')
+    monitorMocks.listActiveRuns.mockResolvedValueOnce(
+      fromPartial([{ sessionId: hydrated, activity: 'agent-run', mode: 'classic', startedAt: 1 }]),
+    )
+    const now = vi.spyOn(Date, 'now').mockReturnValue(9_000)
+    renderHook(() => useSessionStatusMonitor())
+    await act(async () => undefined)
+
+    act(() =>
+      monitorMocks.handlers.phase?.({
+        sessionId: SESSION_ID,
+        phase: { label: 'Thinking', startedAt: 1 },
+      }),
+    )
+    now.mockReturnValue(12_000)
+    act(() =>
+      monitorMocks.handlers.phase?.({
+        sessionId: SESSION_ID,
+        phase: { label: 'Writing', startedAt: 2 },
+      }),
+    )
+
+    expect(useHostLostRunStore.getState().watchedSince).toEqual(
+      new Map([
+        [hydrated, 9_000],
+        [SESSION_ID, 9_000],
+      ]),
+    )
   })
 })
