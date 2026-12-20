@@ -5,7 +5,7 @@ import { isFollowUpQueuePauseReason } from '@shared/types/session-control-queue'
 import type { SessionQueryRequest } from '@shared/types/session-query'
 import { returnedSteerProvenance } from '@shared/utils/returned-steer-provenance'
 import * as Effect from 'effect/Effect'
-import { type ActiveRunStarterRow, activeRunStartedBy } from './sqlite-active-run-starter'
+import { type ActiveRunStarterRow, activeRunStartedBy } from './sqlite-run-callers'
 import { listFollowUpEditHeldSessions } from './sqlite-follow-up-edit-holds'
 import {
   followUpDeliveryView,

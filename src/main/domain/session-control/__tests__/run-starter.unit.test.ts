@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { runStarterOf, runStopperCallerOf } from '../run-starter'
+import { runStarterOf, runStopperCallerOf } from '../root-session-project-reach'
 
 describe('runStarterOf', () => {
   // #667: a parent read a Worker's Run the person started as nothing at all.

@@ -3,7 +3,7 @@ import type { AgentTransportEvent } from '@shared/types/stream'
 import { afterEach, describe, expect, it } from 'vitest'
 import { requestedWaggleRunId } from '../../domain/session-control/root-session-project-reach'
 import { runActivityOf, trackRunActivity } from '../agent-run/run-activity'
-import { withLiveRunActivity } from '../session-query-run-activity'
+import { withLiveRunActivity } from '../agent-run/run-activity'
 
 const disposers: (() => void)[] = []
 

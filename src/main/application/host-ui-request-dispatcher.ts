@@ -73,7 +73,7 @@ import {
   testApiKeyOperation,
   updateSettingsOperation,
 } from './settings-operations'
-import { interruptSessionRunsForUpdate } from './update-run-interruption'
+import { interruptSessionRunsForUpdate } from './session-run-interruption-command'
 import { authorizeHostUiWorkspaceProject } from './workspace-project-authorization'
 
 const THREE_ARGUMENTS = 3

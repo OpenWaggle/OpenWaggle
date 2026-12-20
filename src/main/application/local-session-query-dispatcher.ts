@@ -24,7 +24,7 @@ import {
 } from './local-session-command-authorization'
 import { canListInteraction } from './local-session-request-listing'
 import { refreshBeforeSessionQuery } from './pi-session-projection-refresh'
-import { withLiveRunActivity } from './session-query-run-activity'
+import { withLiveRunActivity } from './agent-run/run-activity'
 
 function resolveAuthorizedSessionQueryCaller(
   caller: LocalSessionCallerIdentity,

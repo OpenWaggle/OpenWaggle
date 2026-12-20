@@ -8,7 +8,7 @@ import { McpSecretVaultService } from '../../ports/mcp-secret-vault-service'
 import { ProviderService } from '../../ports/provider-service'
 import { SettingsService } from '../../services/settings-service'
 import { dispatchHostUiRequest } from '../host-ui-request-dispatcher'
-import { registerUpdateRunInterruption } from '../update-run-interruption'
+import { registerUpdateRunInterruption } from '../session-run-interruption-command'
 
 const settingsService = SettingsService.of({
   get: () => Effect.succeed(DEFAULT_SETTINGS),

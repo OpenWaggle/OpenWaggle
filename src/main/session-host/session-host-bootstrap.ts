@@ -12,7 +12,7 @@ import {
   interruptAllSessionRuns,
   interruptAllSessionRunsForUpdate,
 } from '../application/session-run-interruption'
-import { registerUpdateRunInterruption } from '../application/update-run-interruption'
+import { registerUpdateRunInterruption } from '../application/session-run-interruption-command'
 import { LocalSessionProfileRepository } from '../ports/local-session-profile-repository'
 import type { AppServices } from '../runtime'
 import { SettingsService } from '../services/settings-service'

@@ -7,7 +7,7 @@ import {
   sumInsertions,
 } from '@shared/utils/turn-diff-parse'
 import * as Effect from 'effect/Effect'
-import { readRunStoppers } from '../adapters/sqlite-run-stoppers'
+import { readRunStoppers } from '../adapters/sqlite-run-callers'
 import { makeEventLoopSlicer } from '../utils/event-loop-slice'
 import { runStoreEffect } from './store-runtime'
 import {

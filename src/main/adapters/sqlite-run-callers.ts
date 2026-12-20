@@ -2,8 +2,12 @@ import * as SqlClient from 'effect/sql/SqlClient'
 import { matchBy } from '@diegogbrisa/ts-match'
 import type { SessionRunStopper } from '@shared/types/session-run-activity'
 import * as Effect from 'effect/Effect'
-import { durableSessionRunId } from '../domain/session-control/root-session-project-reach'
-import { type RunStopperCaller, runStopperCallerOf } from '../domain/session-control/run-starter'
+import {
+  durableSessionRunId,
+  type RunStopperCaller,
+  runStarterOf,
+  runStopperCallerOf,
+} from '../domain/session-control/root-session-project-reach'
 
 /** The Runs one statement reads, kept under SQLite's bound-parameter limit with room to spare. */
 const RUN_PAGE = 200
@@ -107,4 +111,25 @@ export function readRunStoppers(sessionId: string, runIds: readonly string[]) {
     }
     return stoppers
   })
+}
+
+/** The active Run's caller columns, read from its stored intent. */
+export interface ActiveRunStarterRow {
+  readonly active_run_id: string | null
+  readonly active_run_status: string | null
+  readonly active_run_caller_id: string | null
+  readonly active_run_author_caller_id: string | null
+  readonly active_run_hive_wake: number | null
+}
+
+/** Who started the active Run (#667), so a parent sees the person is working with a Worker. */
+export function activeRunStartedBy(row: ActiveRunStarterRow) {
+  if (row.active_run_id === null || row.active_run_status === null) return {}
+  return {
+    activeRunStartedBy: runStarterOf({
+      callerId: row.active_run_caller_id,
+      authorCallerId: row.active_run_author_caller_id,
+      hiveWake: row.active_run_hive_wake === 1,
+    }),
+  }
 }
