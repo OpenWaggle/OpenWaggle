@@ -9,18 +9,25 @@ const logged = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(),
 const keychain = vi.hoisted(() => {
   const waiting: (() => void)[] = []
   const sessionProjects: string[] = []
+  const stalledReads: (() => void)[] = []
   const state = {
     stalled: false,
     release: () => {
       state.stalled = false
       for (const resolve of waiting.splice(0)) resolve()
     },
+    /** Resolves once a read waits on the stalled keychain. */
+    readStalled: () => new Promise<void>((resolve) => stalledReads.push(resolve)),
   }
   return {
     state,
     sessionProjects,
-    read: () =>
-      state.stalled ? new Promise<void>((resolve) => waiting.push(resolve)) : Promise.resolve(),
+    read: () => {
+      if (!state.stalled) return Promise.resolve()
+      const stalled = new Promise<void>((resolve) => waiting.push(resolve))
+      for (const resolve of stalledReads.splice(0)) resolve()
+      return stalled
+    },
   }
 })
 
@@ -301,32 +308,34 @@ describe('the MCP file migration within one Host process', () => {
       return OK
     })
     keychain.state.stalled = true
-
+    const readStalled = keychain.state.readStalled()
     const signIns = migrateOpenWaggleMcpSignInsOnce('/projects/stalled')
-    const files = migrateOpenWaggleMcpFilesOnce('/projects/new')
+    const signInsSettled = signIns.catch(() => undefined).then(() => true)
+    await readStalled
 
-    // Settings, the catalog and a Run's switch read wait for the files only.
-    await expect(
-      Promise.race([
-        files.then(() => 'migrated'),
-        new Promise((resolve) => setTimeout(() => resolve('waiting'), 300)),
-      ]),
-    ).resolves.toBe('migrated')
+    // Settings, the catalog and a Run's switch read wait for the files only: had they waited for
+    // the sign-ins, this would never resolve, as the keychain answers only below.
+    await migrateOpenWaggleMcpFilesOnce('/projects/new')
+
+    // Still waiting for the keychain.
+    await expect(Promise.race([signInsSettled, Promise.resolve(false)])).resolves.toBe(false)
     keychain.state.release()
     await signIns
   })
 
   // Last: a stopped Host migrates no more sign-ins in this process.
   it('stops the sign-in migration at Host stop, waiting a bounded time for it', async () => {
+    keychain.state.stalled = true
+    const readStalled = keychain.state.readStalled()
     migrate.mockImplementation(async (input) => {
       if (input.oauth) await input.oauth.readOld('oauth.signed-in')
       return OK
     })
-    keychain.state.stalled = true
     keychain.sessionProjects.push('/projects/at-stop')
     const afterStart = migrateOpenWaggleMcpSignInsAfterHostStart()
-    // The first pass starts once the project's real location is read.
-    await vi.waitFor(() => expect(migrate).toHaveBeenCalledOnce())
+    // The first pass ran once the project's real location was read; the vault read now waits.
+    await readStalled
+    expect(migrate).toHaveBeenCalledOnce()
 
     vi.useFakeTimers()
     const stopped = stopOpenWaggleMcpSignInMigration()
