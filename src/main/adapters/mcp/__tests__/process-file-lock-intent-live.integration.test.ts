@@ -85,9 +85,13 @@ async function polledFor<T>(read: () => Promise<T | undefined>) {
   return undefined
 }
 
-/** The text of `file`, or undefined while there is no such file. */
-function textOf(file: string) {
-  return fs.readFile(file, 'utf8').catch(() => undefined)
+/** The text of an intent file and when it was dated, or undefined while there is none. */
+async function seenIntent(file: string) {
+  const [text, info] = await Promise.all([
+    fs.readFile(file, 'utf8').catch(() => undefined),
+    fs.stat(file).catch(() => undefined),
+  ])
+  return text === undefined || info === undefined ? undefined : { text, modifiedAt: info.mtimeMs }
 }
 
 // POSIX: the processes are shell children. Windows judges them the same way.
@@ -164,14 +168,17 @@ describe.skipIf(process.platform === 'win32')("a contender's intent", () => {
       return name === undefined ? undefined : path.join(path.dirname(target), name)
     })
     if (intent === undefined) throw new Error('The waiting call wrote no intent')
-    const written = await textOf(intent)
+    const written = await seenIntent(intent)
     await fs.rm(intent)
 
-    const writtenAgain = await polledFor(() => textOf(intent))
+    // As it first appears again, before a later try dates it once more.
+    const writtenAgain = await polledFor(() => seenIntent(intent))
 
     await expect(trying).rejects.toBeInstanceOf(ProcessFileLockTimeoutError)
-    expect(written).toMatch(/^\d+ \S+ \S+ \S+\n$/)
-    expect(writtenAgain).toBe(written)
+    expect(written?.text).toMatch(/^\d+ \S+ \S+ \S+\n$/)
+    expect(writtenAgain?.text).toBe(written?.text)
+    // Dated now: an intent dated before the sweep would leave a folder's window at once.
+    expect(writtenAgain?.modifiedAt).toBeGreaterThan(written?.modifiedAt ?? Infinity)
   })
 
   it('is dated again at each try of a call that does not wait', async () => {
