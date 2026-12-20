@@ -93,6 +93,25 @@ describe('the record of a tool process group', () => {
     expect(reference).toContain(`| \`${folder.split(path.sep).join('/')}/\` |`)
   })
 
+  // Review 3 of #663: the row named only bash calls, while the Host records three kinds of group.
+  it('is described in that reference for every kind of group the Host records', async () => {
+    const root = path.join(path.sep, 'profile')
+    const folder = path.relative(root, toolProcessGroupsDirectory(root, platformPath()))
+    const reference = await fs.readFile(
+      path.join(process.cwd(), 'website/src/content/docs/reference/data-locations.md'),
+      'utf8',
+    )
+    const row = reference
+      .split('\n')
+      .find((line) => line.startsWith(`| \`${folder.split(path.sep).join('/')}/\` |`))
+
+    // A bash call's shell (pi-bash-operations), a detached command of the Host's own
+    // (process-group-spawns.ts) and a stdio MCP server (pi-mcp).
+    for (const kind of ['`bash` tool call', 'runs detached for itself', 'MCP server']) {
+      expect(row).toContain(kind)
+    }
+  })
+
   it('never reads a group id that would signal the Host or every process', () => {
     for (const pgid of [0, 1, -5, 4242.5]) {
       expect(
