@@ -95,6 +95,7 @@ function searchThenSave(query: string, folder: string) {
     const observers = createAgentRunObservers(
       {
         sessionId: turn.sessionId,
+        runId: turn.runId,
         onEvent: (event) => {
           if (event.type !== 'agent_interaction_request') return
           const { interaction } = event

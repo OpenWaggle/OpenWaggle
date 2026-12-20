@@ -166,7 +166,7 @@ Both limits are for agents' work only. However busy your Hives are, you can alwa
 
 ## Stop workers and clean up
 
-To stop a worker, open it and stop its run, or ask the Queen to stop it. If you stop a run before the agent wrote anything, the transcript gets no empty reply. Whatever it had written stays.
+To stop a worker, open it and stop its run, or ask the Queen to stop it. If you stop a run before the agent wrote anything, the transcript gets no empty reply. Whatever it had written stays. The transcript says who stopped the run, such as **Stopped by you** or **Interrupted by the Queen**. The [Hive reference](/docs/reference/hive#send-messages-and-control-runs) lists every case. The Queen can see that you started a worker's run yourself, and its guidance tells it to leave that run alone.
 
 You do not need to archive finished workers yourself. When the parent agent accepts or cancels a worker's result, OpenWaggle archives that worker for the parent, as long as you never interacted with it. OpenWaggle archives a worker that is still busy once it is idle, with no run going, nothing queued, and no question or approval waiting. The archive is recorded as the parent agent's action, and nothing is deleted.
 

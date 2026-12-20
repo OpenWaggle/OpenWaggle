@@ -17,7 +17,15 @@ const HOST_UI_REVISION_38_KEPT_WORKTREE_CHANNELS = [
 const HOST_UI_REVISION_38_PROVIDER_USAGE_CHANNELS = [
   'providers:get-usage',
 ] as const satisfies readonly IpcInvokeChannel[]
+/**
+ * Restart now on an update stops active Runs as the app's update, not as the person, so their
+ * transcripts say what stopped them (#667). Added before 38 shipped.
+ */
+const HOST_UI_REVISION_38_UPDATE_INTERRUPT_CHANNELS = [
+  'agent:interrupt-runs-for-update',
+] as const satisfies readonly IpcInvokeChannel[]
 export const HOST_UI_REVISION_38_REQUIRED_CHANNELS = [
   ...HOST_UI_REVISION_38_KEPT_WORKTREE_CHANNELS,
   ...HOST_UI_REVISION_38_PROVIDER_USAGE_CHANNELS,
+  ...HOST_UI_REVISION_38_UPDATE_INTERRUPT_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]

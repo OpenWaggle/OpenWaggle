@@ -7,6 +7,7 @@ import {
   sumInsertions,
 } from '@shared/utils/turn-diff-parse'
 import * as Effect from 'effect/Effect'
+import { readRunStoppers } from '../adapters/sqlite-run-callers'
 import { makeEventLoopSlicer } from '../utils/event-loop-slice'
 import { runStoreEffect } from './store-runtime'
 import {
@@ -153,15 +154,29 @@ export async function listTurnCheckpoints(sessionId: SessionId) {
         ORDER BY turn_index ASC
       `
       const totals = yield* readTurnTotals(sessionId, rows)
-      return rows.map((row) => ({
-        turnId: row.turn_id,
-        turnIndex: row.turn_index,
-        createdAt: row.created_at,
-        startedAt: row.started_at,
-        insertions: totals.get(row.turn_id)?.insertions ?? row.insertions,
-        deletions: totals.get(row.turn_id)?.deletions ?? row.deletions,
-        anchorNodeId: row.anchor_node_id ?? null,
-      }))
+      // The transcript names who stopped an interrupted turn (#667).
+      const stoppers = yield* readRunStoppers(
+        sessionId,
+        rows.map((row) => row.turn_id),
+      )
+      // A Run stopped before it stored a reply is anchored to an earlier Run's reply, which is not
+      // its own to label: the anchor's first turn owns it.
+      const anchorOwners = new Set<string>()
+      return rows.map((row) => {
+        const borrowsAnchor = row.anchor_node_id !== null && anchorOwners.has(row.anchor_node_id)
+        if (row.anchor_node_id !== null) anchorOwners.add(row.anchor_node_id)
+        const stoppedBy = borrowsAnchor ? undefined : stoppers.get(row.turn_id)
+        return {
+          turnId: row.turn_id,
+          turnIndex: row.turn_index,
+          createdAt: row.created_at,
+          startedAt: row.started_at,
+          insertions: totals.get(row.turn_id)?.insertions ?? row.insertions,
+          deletions: totals.get(row.turn_id)?.deletions ?? row.deletions,
+          anchorNodeId: row.anchor_node_id ?? null,
+          ...(stoppedBy === undefined ? {} : { stoppedBy }),
+        }
+      })
     }),
   )
 }

@@ -1,17 +1,11 @@
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
-import { SessionId } from '@shared/types/brand'
 import { isUpdateChannel } from '@shared/types/update-channel'
 import type { UpdateStatus } from '@shared/types/updater'
 import * as Effect from 'effect/Effect'
-import {
-  dispatchGuiSessionCommand,
-  GuiSessionCommandNotAttachedError,
-} from '../application/gui-session-command'
+import { GuiSessionCommandNotAttachedError } from '../application/gui-session-command'
 import { invokeConfiguredHostUi } from '../application/gui-session-command-router'
-import { interruptSessionRunThrough } from '../application/session-run-interruption-command'
 import { appLifecycle } from '../desktop-shell/app-lifecycle'
 import { browserWindowFromWebContents, showMessageBox } from '../desktop-ui'
-import { runGuiEffect } from '../gui-runtime'
 import { createLogger } from '../logger'
 import type { DesktopWindow } from '../ports/desktop-shell/desktop-windows'
 import { createUpdateRestartController, type UpdateRestartChoice } from '../update-restart'
@@ -62,14 +56,13 @@ async function listActiveActivities() {
   return decodeUnknownOrThrow(activeActivitiesSchema, remote.result)
 }
 
-/** Stops every active run and compaction; interruptSessionRun handles both. */
+/**
+ * Stops every active run and compaction in the Session Host, which records the app's update as
+ * what stopped each Run, so its transcript does not say the person stopped it (#667).
+ */
 async function interruptActiveRuns() {
-  const sessionIds = new Set((await listActiveActivities()).map((activity) => activity.sessionId))
-  await Promise.all(
-    [...sessionIds].map((sessionId) =>
-      runGuiEffect(interruptSessionRunThrough(dispatchGuiSessionCommand, SessionId(sessionId))),
-    ),
-  )
+  const remote = await invokeConfiguredHostUi('agent:interrupt-runs-for-update', [])
+  if (!remote.handled) throw new GuiSessionCommandNotAttachedError()
 }
 
 /**

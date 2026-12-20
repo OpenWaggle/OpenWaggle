@@ -5,10 +5,13 @@ import * as Effect from 'effect/Effect'
 import type { SessionControlRunIntent } from '../domain/session-control/message-aggregate'
 import { replaceWithExternalSessionRun } from '../domain/session-control/run-lifecycle'
 import { SessionControlRepositoryError } from '../errors'
+import { createLogger } from '../logger'
 import type { SessionControlRunLifecycleRepositoryShape } from '../ports/session-control-run-lifecycle-repository'
 import { loadSessionControlState, persistSessionControlState } from './sqlite-session-control-state'
 import { reservedFollowUpIds } from './sqlite-session-follow-up-reservation'
 import { workerRunAdmissionRefusal } from './sqlite-worker-run-admission'
+
+const logger = createLogger('session-host/run-interruption')
 
 function repositoryError(operation: string, cause: unknown) {
   return new SessionControlRepositoryError({ operation, cause })
@@ -44,9 +47,11 @@ export function replaceWithExternal(
     NonNullable<SessionControlRunLifecycleRepositoryShape['replaceWithExternal']>
   >[0],
 ) {
+  let replacedRun: { readonly runId: string; readonly previousState: string } | undefined
   return sql
     .withTransaction(
       Effect.gen(function* () {
+        replacedRun = undefined
         const state = yield* loadSessionControlState(sql, input.sessionId)
         const replaced = replaceWithExternalSessionRun(
           state,
@@ -74,6 +79,7 @@ export function replaceWithExternal(
             UPDATE session_runs SET status = ${'interrupted'}, updated_at = ${now}
             WHERE id = ${state.run.runId} AND session_id = ${input.sessionId}
           `
+          replacedRun = { runId: state.run.runId, previousState: state.run.state }
         }
         yield* persistSessionControlState(sql, replaced.state, now)
         return {
@@ -88,6 +94,17 @@ export function replaceWithExternal(
         cause instanceof SessionControlRepositoryError
           ? cause
           : repositoryError('replace-with-external-run', cause),
+      ),
+      // Every stop is logged with its cause (#667), once the replacement committed.
+      Effect.tap((result) =>
+        Effect.sync(() => {
+          if (!result.accepted || replacedRun === undefined) return
+          logger.info('Run replaced by an external Run', {
+            sessionId: input.sessionId,
+            ...replacedRun,
+            callerId: input.intent.callerId,
+          })
+        }),
       ),
     )
 }

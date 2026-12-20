@@ -26,8 +26,14 @@ vi.mock('../../logger', () => ({
   createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
 }))
 
-import { HOST_SHUTDOWN_CALLER_ID } from '../../domain/session-control/root-session-project-reach'
-import { interruptAllSessionRuns } from '../session-run-interruption'
+import {
+  APP_UPDATE_CALLER_ID,
+  HOST_SHUTDOWN_CALLER_ID,
+} from '../../domain/session-control/root-session-project-reach'
+import {
+  interruptAllSessionRuns,
+  interruptAllSessionRunsForUpdate,
+} from '../session-run-interruption'
 
 // The dispatcher is mocked, so the services its type names are never used.
 function runWithoutRequirements(effect: Effect.Effect<void, unknown, unknown>) {
@@ -111,6 +117,45 @@ describe('interrupting every Run at a drain deadline', () => {
         },
       },
     })
+  })
+
+  // #667: Restart now stopped Runs as the person, so their transcripts said "Stopped by you".
+  it('stops every Run as the app update for Restart now', async () => {
+    mocks.activities.mockReturnValue([{ sessionId: 'session-a' }])
+    mocks.dispatch.mockImplementation(({ payload }) =>
+      contract(payload) === 'session-query-v2'
+        ? statusResponse('run-a')
+        : { contract: 'session-control-v2', response: {} },
+    )
+
+    await runWithoutRequirements(interruptAllSessionRunsForUpdate())
+
+    const callers = mocks.dispatch.mock.calls
+      .map(([input]) => input)
+      .filter((input) => contract(input.payload) === 'session-control-v2')
+      .map((input) => input.caller)
+    expect(callers).toEqual([{ callerId: APP_UPDATE_CALLER_ID }])
+  })
+
+  // Review of #670: Restart now refused to install over a Run it could not stop, and still does.
+  it('fails Restart now when one Run cannot be stopped, after stopping the others', async () => {
+    mocks.activities.mockReturnValue([{ sessionId: 'session-a' }, { sessionId: 'session-b' }])
+    mocks.dispatch.mockImplementation(({ payload }) => {
+      if (contract(payload) === 'session-query-v2') {
+        if (sessionOf(payload) === 'session-a') throw new Error('Session store is busy')
+        return statusResponse('run-b')
+      }
+      return { contract: 'session-control-v2', response: {} }
+    })
+
+    await expect(runWithoutRequirements(interruptAllSessionRunsForUpdate())).rejects.toThrow(
+      'Could not stop 1 agent run for the update.',
+    )
+    const stopped = mocks.dispatch.mock.calls
+      .map(([input]) => input.payload)
+      .filter((payload) => contract(payload) === 'session-control-v2')
+      .map(sessionOf)
+    expect(stopped).toEqual([SessionId('session-b')])
   })
 
   it('cancels a standalone compaction when the Session has no active Run', async () => {

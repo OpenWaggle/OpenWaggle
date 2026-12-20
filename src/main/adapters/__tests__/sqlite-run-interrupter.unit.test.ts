@@ -6,8 +6,11 @@ import { RunId, SessionId } from '@shared/types/brand'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { HOST_SHUTDOWN_CALLER_ID } from '../../domain/session-control/root-session-project-reach'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  APP_UPDATE_CALLER_ID,
+  HOST_SHUTDOWN_CALLER_ID,
+} from '../../domain/session-control/root-session-project-reach'
 import { SessionControlOperationJournal } from '../../ports/session-control-operation-journal'
 import { SessionControlRunLifecycleRepository } from '../../ports/session-control-run-lifecycle-repository'
 import { persistAndRecordStop } from '../sqlite-run-interrupter'
@@ -18,6 +21,24 @@ import {
   prepareWorkerDelegation,
   startWorkerRun,
 } from './sqlite-session-control-run-lifecycle-test-layer'
+
+const { loggedStops } = vi.hoisted(() => {
+  const stops: unknown[] = []
+  return { loggedStops: stops }
+})
+
+vi.mock('../../logger', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../logger')>()
+  return {
+    ...actual,
+    createLogger: (namespace: string) => {
+      const logger = actual.createLogger(namespace)
+      return namespace === 'session-host/run-interruption'
+        ? { ...logger, info: (_message: string, data?: unknown) => loggedStops.push(data) }
+        : logger
+    },
+  }
+})
 
 /**
  * A client that stops a Worker Run causes that Run's end: its update names the client, so a
@@ -154,6 +175,35 @@ describe('SQLite Run interrupter', () => {
     )
 
     expect(stoppers).toEqual([{ interrupted_by_caller_id: 'profile:first' }])
+  })
+
+  // #667: Restart now on an update stops Runs as the desktop user's own caller, so a Worker it
+  // stops still wakes its parent, and the transcript can name the update.
+  it('names the app update as the cause of a Worker Run it stopped', async () => {
+    const updates = await interruptWorkerRunAs(path.join(temporaryRoot, 'update.sqlite'), [
+      APP_UPDATE_CALLER_ID,
+    ])
+
+    expect(updates).toEqual([{ state: 'needs_attention', trigger_caller_id: APP_UPDATE_CALLER_ID }])
+  })
+
+  // #667: an interruption wrote no line to any log.
+  it('logs each stop with its Session, Run, caller and previous state', async () => {
+    loggedStops.length = 0
+    await interruptWorkerRunAs(path.join(temporaryRoot, 'logged.sqlite'), [
+      'session-agent:queen:run-queen',
+      // A Run already stopping is not stopped again.
+      'local-user',
+    ])
+
+    expect(loggedStops).toEqual([
+      {
+        sessionId: 'worker',
+        runId: expect.any(String),
+        callerId: 'session-agent:queen:run-queen',
+        previousState: 'active',
+      },
+    ])
   })
 
   // The Host stops Runs itself as it shuts down, as the desktop user; that is no client's stop.

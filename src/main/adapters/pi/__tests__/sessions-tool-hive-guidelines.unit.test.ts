@@ -109,6 +109,24 @@ describe('Hive tool status guidance', () => {
       )
     }
   })
+
+  // #667: a Queen read nodeCount 0 on a Worker the person was working with and interrupted it.
+  it.each(['interrupt', 'interrupt_descendants', 'replace'])(
+    'tells an agent to check activity and origin before %s, and not to stop a Run the user started',
+    async (topic) => {
+      const registerTool = vi.fn()
+      createSessionsToolExtension({
+        sessionId: 'session-queen',
+        runId: 'run-current',
+        workingDirectory: '/project',
+      })(fromPartial<ExtensionAPI>({ registerTool }))
+
+      const help = JSON.parse(await hiveHelpText(registerTool.mock.calls[0]?.[0], topic))
+      expect(help.rules.join('\n')).toMatch(
+        /nodeCount stays 0 until a Run settles.*lastActivityAt.*activeRunStartedBy.*Do not stop a Run the user started/,
+      )
+    },
+  )
 })
 
 // Agents read the old "do not assume named roles exist" as "skip them" and wrote each role into

@@ -183,6 +183,12 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * time), the confirm response's `usageLimit` choice (continue on a model or wait for the reset),
  * `auto_retry_start`'s `retriesAt` for the wait the person chose, and the desktop notification
  * target kind and reason `usage-limit` for the one notice per provider.
+ * Revision 38 also carries Restart now's stop (#667), added before 38 shipped: the Host UI channel
+ * `agent:interrupt-runs-for-update` stops every active Run as `local-user:app-update`, so a
+ * transcript says the app's update stopped it. The same change adds optional query fields (an
+ * active turn's `activity`, `status` and `read`'s `activeRunActivity` and `activeRunStartedBy`)
+ * and a turn checkpoint's `stoppedBy`; query outcomes and Host UI results are not decoded exactly,
+ * so those alone would not have needed a revision.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

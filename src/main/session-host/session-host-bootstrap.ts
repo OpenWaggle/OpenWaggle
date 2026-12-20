@@ -8,7 +8,11 @@ import {
 } from '../application/local-session-command-dispatcher'
 import { refreshNamedProfileCaller } from '../application/local-session-derived-authority'
 import { authenticateLocalSessionProfile } from '../application/local-session-profile-authentication'
-import { interruptAllSessionRuns } from '../application/session-run-interruption'
+import {
+  interruptAllSessionRuns,
+  interruptAllSessionRunsForUpdate,
+} from '../application/session-run-interruption'
+import { registerUpdateRunInterruption } from '../application/session-run-interruption-command'
 import { LocalSessionProfileRepository } from '../ports/local-session-profile-repository'
 import type { AppServices } from '../runtime'
 import { SettingsService } from '../services/settings-service'
@@ -50,6 +54,16 @@ function machineDispatcher(runEffect: AppEffectRunner) {
       }),
     )
   return dispatchMachine
+}
+
+/**
+ * How this Host stops every active Run: at a drain's deadline, as itself (the returned function),
+ * and for Restart now on an update, as the app's update (#667). The update's stop reaches the Host
+ * as a Host UI request, so this also registers it, once, as the Host starts.
+ */
+function hostRunInterruptions(runEffect: AppEffectRunner) {
+  registerUpdateRunInterruption(() => runEffect(interruptAllSessionRunsForUpdate()))
+  return () => runEffect(interruptAllSessionRuns())
 }
 
 export async function startAppSessionHost(input: {
@@ -120,7 +134,7 @@ export async function startAppSessionHost(input: {
       mark('host-recovered')
     },
     describeUpgradeBlockers: () => input.runEffect(readSessionHostUpgradeBlockers),
-    interruptRunsAtDrainDeadline: () => input.runEffect(interruptAllSessionRuns()),
+    interruptRunsAtDrainDeadline: hostRunInterruptions(input.runEffect),
     startOwnedServices: async () => {
       await input.startOwnedServices()
       mark('host-owned-services-started')
