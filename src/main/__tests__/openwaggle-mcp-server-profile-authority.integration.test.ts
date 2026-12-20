@@ -94,6 +94,10 @@ describe('OpenWaggle MCP server named access profiles fail closed (#350)', () =>
     const unknown = await read('session-unknown')
 
     expect(inScope.isError).not.toBe(true)
+    // The Session's model and thinking level reach the MCP client as the Host wrote them (#443).
+    expect(inScope.structuredContent).toMatchObject({
+      response: { outcome: { model: 'anthropic/claude-opus-4.6', thinkingLevel: 'high' } },
+    })
     expect(outside.isError).toBe(true)
     expect(JSON.stringify(outside.content)).toContain('target_scope_denied')
     expect(JSON.stringify(outside.content)).not.toContain(host.repos().repoB)

@@ -441,7 +441,7 @@ The opaque caller-bound position within one immutable short-lived Session discov
 _Avoid_: list offset, reusable page token, database cursor
 
 **Session read**:
-The read-only retrieval of one session's metadata, runtime state, queue summary, lineage, semantic status, and optionally a bounded transcript slice.
+The read-only retrieval of one session's metadata, model and thinking level, runtime state, queue summary, lineage, semantic status, and optionally a bounded transcript slice.
 _Avoid_: session resume, subscription, full-history response
 
 **Transcript read snapshot**:

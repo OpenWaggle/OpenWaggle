@@ -3,6 +3,8 @@ import { Option } from 'effect'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
 import type { DelegationState } from '@shared/types/session-collaboration'
+import { THINKING_LEVELS } from '@shared/types/settings'
+import { isRecord } from '@shared/utils/validation'
 import type {
   SessionQueryOutcome,
   SessionQueryRequest,
@@ -48,16 +50,33 @@ export function parseSessionJson(value: string) {
   return parsed
 }
 
-function agentDefinitionName(profileJson: string | null) {
+/** A stored execution profile as a record; a missing or unreadable one reads as none. */
+function executionProfile(profileJson: string | null) {
   if (!profileJson) return undefined
   try {
     const profile = parseSessionJson(profileJson)
-    if (typeof profile !== 'object' || profile === null || !('agentDefinitionName' in profile)) {
-      return undefined
-    }
-    return typeof profile.agentDefinitionName === 'string' ? profile.agentDefinitionName : undefined
+    return isRecord(profile) ? profile : undefined
   } catch {
     return undefined
+  }
+}
+
+function agentDefinitionName(profileJson: string | null) {
+  const name = executionProfile(profileJson)?.agentDefinitionName
+  return typeof name === 'string' ? name : undefined
+}
+
+/**
+ * The Session's model and thinking level from its execution profile, for `read` and `status`
+ * (#443). A Session without a profile, or with a value the Host does not know, reports neither.
+ */
+export function sessionSettingsFields(profileJson: string | null) {
+  const profile = executionProfile(profileJson)
+  const model = profile?.modelId
+  const thinkingLevel = THINKING_LEVELS.find((level) => level === profile?.thinkingLevel)
+  return {
+    ...(typeof model === 'string' && model.length > 0 ? { model } : {}),
+    ...(thinkingLevel ? { thinkingLevel } : {}),
   }
 }
 

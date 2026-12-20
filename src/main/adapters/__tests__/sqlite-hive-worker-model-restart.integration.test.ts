@@ -1,10 +1,12 @@
 import { RunId, SessionId } from '@shared/types/brand'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
+import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { submitSessionMessage } from '../../application/session-control-service'
 import { SessionControlRunLifecycleRepository } from '../../ports/session-control-run-lifecycle-repository'
 import { decodeSessionExecutionProfile } from '../session-run-execution-profile'
+import { readStatus } from '../sqlite-session-query-details'
 import {
   closeHiveNextActorHost,
   openHiveNextActorHost,
@@ -27,9 +29,17 @@ function readWorker() {
       const runs = yield* sql<{ readonly id: string; readonly status: string }>`
         SELECT id, status FROM session_runs WHERE session_id = ${WORKER} ORDER BY created_at, id
       `
+      const statusQuery = {
+        contractVersion: SESSION_QUERY_CONTRACT_VERSION,
+        requestId: 'query-status',
+        query: { operation: 'status' as const, sessionId: WORKER },
+      }
       return {
         model: profile ? decodeSessionExecutionProfile(profile.profile_json).modelId : undefined,
         runs: runs.map((row) => `${row.id}:${row.status}`),
+        // What `hive status` tells the parent about the Worker's model (#443). `read` takes it
+        // from the same profile column (sqlite-session-query-settings.unit.test.ts).
+        status: (yield* readStatus(sql, statusQuery)).outcome,
       }
     }),
   )
@@ -104,6 +114,11 @@ describe('Restarting a Worker whose Run failed on another model', () => {
     })
     const worker = await readWorker()
     expect(worker.model).toBe(NEW_MODEL)
+    expect(worker.status).toMatchObject({
+      activeRunId: 'run-2',
+      model: NEW_MODEL,
+      thinkingLevel: 'medium',
+    })
     // The failed Run stays in the Worker's history; the new one runs in the same Session.
     expect(worker.runs).toEqual(['run-1:failed', 'run-2:active'])
     expect(await withHost(readDelegation)).toMatchObject({
