@@ -12,7 +12,7 @@ import type {
 } from '@shared/types/extensions'
 
 /*
- * What the Extensions page (issue #671, ADR 0095) shows for each installed extension: its scope
+ * What the Extensions page (issue #671, ADR 0096) shows for each installed extension: its scope
  * group, its entry in the extension list (for its label and a newer version), its source and what
  * it can use, in a few words.
  */

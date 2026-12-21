@@ -142,7 +142,7 @@ export const openWaggleExtensionManifestSchema = Schema.Struct({
   ),
   /**
    * The Browse category: memory, workflow, usage, providers, devops, preview-and-files,
-   * agent-setup or themes. Any other value, or none, is listed as Other (ADR 0095).
+   * agent-setup or themes. Any other value, or none, is listed as Other (ADR 0096).
    */
   category: Schema.optionalKey(
     extensionNonEmptyStringSchema.pipe(

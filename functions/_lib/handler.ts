@@ -1,6 +1,6 @@
 /**
  * The endpoint behind `functions/api/v1/[[path]].ts` (ADR 0045, and the extension list of ADR
- * 0095): routing, the one structured log line per request, request accounting and exception
+ * 0096): routing, the one structured log line per request, request accounting and exception
  * reporting.
  */
 import type { BackgroundTasks, IncomingRequest } from './cloudflare'

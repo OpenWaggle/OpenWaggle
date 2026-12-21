@@ -1,5 +1,5 @@
 /**
- * Reporting a listed extension (decision Q42, ADR 0095): the GitHub issue form
+ * Reporting a listed extension (decision Q42, ADR 0096): the GitHub issue form
  * `.github/ISSUE_TEMPLATE/extension-report.yml`, opened with the entry's facts filled in. Browse
  * and the website's extensions page link to the same address. Dependency-free and alias-free,
  * like the rest of this folder, because the website imports it by relative path.

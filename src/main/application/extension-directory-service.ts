@@ -121,7 +121,7 @@ function keptOrShipped(kept: KeptCopy | null, refreshError: string | null) {
 }
 
 /**
- * The list Browse shows (issue #671, ADR 0095). An automation override wins. Otherwise a copy
+ * The list Browse shows (issue #671, ADR 0096). An automation override wins. Otherwise a copy
  * fetched within the hour is shown as it is, unless `fetch` is `always`; a new one is fetched
  * from openwaggle.ai and kept on disk. When that fails, the kept copy is shown, else the copy
  * this release shipped, else an empty list, each with the reason the fetch failed. With `fetch`

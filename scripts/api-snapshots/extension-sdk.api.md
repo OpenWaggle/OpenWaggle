@@ -679,7 +679,7 @@ export type OpenWaggleExtensionManifest = {
     readonly name: string;
     readonly version: string;
     readonly description?: string;
-    /** The Browse category: memory, workflow, usage, providers, devops, preview-and-files, agent-setup or themes. Any other value, or none, is listed as Other (ADR 0095). */
+    /** The Browse category: memory, workflow, usage, providers, devops, preview-and-files, agent-setup or themes. Any other value, or none, is listed as Other (ADR 0096). */
     readonly category?: string;
     readonly sdk: {
         readonly openwaggle: string;
@@ -2629,7 +2629,7 @@ export type OpenWaggleExtensionManifest = {
     readonly name: string;
     readonly version: string;
     readonly description?: string;
-    /** The Browse category: memory, workflow, usage, providers, devops, preview-and-files, agent-setup or themes. Any other value, or none, is listed as Other (ADR 0095). */
+    /** The Browse category: memory, workflow, usage, providers, devops, preview-and-files, agent-setup or themes. Any other value, or none, is listed as Other (ADR 0096). */
     readonly category?: string;
     readonly sdk: {
         readonly openwaggle: string;
@@ -3984,7 +3984,7 @@ export type OpenWaggleExtensionManifest = {
     readonly name: string;
     readonly version: string;
     readonly description?: string;
-    /** The Browse category: memory, workflow, usage, providers, devops, preview-and-files, agent-setup or themes. Any other value, or none, is listed as Other (ADR 0095). */
+    /** The Browse category: memory, workflow, usage, providers, devops, preview-and-files, agent-setup or themes. Any other value, or none, is listed as Other (ADR 0096). */
     readonly category?: string;
     readonly sdk: {
         readonly openwaggle: string;
@@ -4692,7 +4692,7 @@ export type OpenWaggleExtensionManifest = {
     readonly name: string;
     readonly version: string;
     readonly description?: string;
-    /** The Browse category: memory, workflow, usage, providers, devops, preview-and-files, agent-setup or themes. Any other value, or none, is listed as Other (ADR 0095). */
+    /** The Browse category: memory, workflow, usage, providers, devops, preview-and-files, agent-setup or themes. Any other value, or none, is listed as Other (ADR 0096). */
     readonly category?: string;
     readonly sdk: {
         readonly openwaggle: string;
@@ -6069,7 +6069,7 @@ export type OpenWaggleExtensionManifest = {
     readonly name: string;
     readonly version: string;
     readonly description?: string;
-    /** The Browse category: memory, workflow, usage, providers, devops, preview-and-files, agent-setup or themes. Any other value, or none, is listed as Other (ADR 0095). */
+    /** The Browse category: memory, workflow, usage, providers, devops, preview-and-files, agent-setup or themes. Any other value, or none, is listed as Other (ADR 0096). */
     readonly category?: string;
     readonly sdk: {
         readonly openwaggle: string;
@@ -7037,7 +7037,7 @@ export type OpenWaggleExtensionManifest = {
     readonly name: string;
     readonly version: string;
     readonly description?: string;
-    /** The Browse category: memory, workflow, usage, providers, devops, preview-and-files, agent-setup or themes. Any other value, or none, is listed as Other (ADR 0095). */
+    /** The Browse category: memory, workflow, usage, providers, devops, preview-and-files, agent-setup or themes. Any other value, or none, is listed as Other (ADR 0096). */
     readonly category?: string;
     readonly sdk: {
         readonly openwaggle: string;

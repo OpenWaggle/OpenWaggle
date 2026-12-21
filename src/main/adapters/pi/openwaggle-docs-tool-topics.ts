@@ -88,7 +88,7 @@ function firstPartyTopic(topic: FirstPartyDocsTopicSummary) {
 }
 
 /**
- * Docs reach the agent only while their extension runs for the Session's project (ADR 0095):
+ * Docs reach the agent only while their extension runs for the Session's project (ADR 0096):
  * `openwaggle-docs-tool-services.ts` keeps the topics of the packages the runtime itself selects
  * (`listRuntimeEnabledPackagePaths`), which leaves out an extension turned off, turned off for the
  * project, invalid, SDK-incompatible, not built or failed to load. This check is a second guard:

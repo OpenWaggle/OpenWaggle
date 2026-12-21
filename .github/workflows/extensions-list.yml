@@ -1,4 +1,4 @@
-# The extension list (issue #671, ADR 0095), rebuilt every three hours.
+# The extension list (issue #671, ADR 0096), rebuilt every three hours.
 #
 # Searches npm for packages with the `openwaggle-extension` keyword and GitHub for repositories
 # with the `openwaggle-extension` topic, keeps those with a valid openwaggle.extension.json and a

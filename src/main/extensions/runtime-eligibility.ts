@@ -2,7 +2,7 @@ import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type { DiscoveredExtensionPackage, ExtensionLifecycleState } from './types'
 
 /*
- * Whether a found extension runs (ADR 0095). Installing an extension is trusting it: a found
+ * Whether a found extension runs (ADR 0096). Installing an extension is trusting it: a found
  * extension is on unless the person turned it off, in OpenWaggle or for one project. What still
  * keeps it from running is the package itself: an invalid manifest, an incompatible SDK range,
  * an error diagnostic, a local build that has not succeeded for its current sources, or a

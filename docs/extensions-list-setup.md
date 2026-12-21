@@ -1,6 +1,6 @@
 # Extension list setup
 
-This runbook turns on the published extension list (issue #671, ADR 0095). A GitHub workflow, `.github/workflows/extensions-list.yml`, builds the list every three hours and stores it through `https://openwaggle.ai/api/v1/extensions`, the same Pages Functions endpoint as the usage statistics (ADR 0045, [Usage statistics setup](usage-statistics-setup.md)). The website's extensions page and the app's Browse view read it there, and each release ships a copy for offline use.
+This runbook turns on the published extension list (issue #671, ADR 0096). A GitHub workflow, `.github/workflows/extensions-list.yml`, builds the list every three hours and stores it through `https://openwaggle.ai/api/v1/extensions`, the same Pages Functions endpoint as the usage statistics (ADR 0045, [Usage statistics setup](usage-statistics-setup.md)). The website's extensions page and the app's Browse view read it there, and each release ships a copy for offline use.
 
 The code ships with no secret and no namespace id. Until these steps are done the workflow logs a notice and does nothing, `GET /api/v1/extensions` answers 503, releases ship the empty list committed in `build/extensions-directory.json`, and the website builds `/extensions/` from that empty copy and says it is loading until the browser's read of the list fails.
 

@@ -276,7 +276,7 @@ A contribution is in the contribution registry, and can appear, only when all of
 - The user has not turned the extension off.
 - The current project has not opted out.
 
-A found extension is on. There is no Trust, permission grant, build approval, Reload, or update approval step (ADR 0095).
+A found extension is on. There is no Trust, permission grant, build approval, Reload, or update approval step (ADR 0096).
 
 It is mounted once the iframe has loaded the module and `mount(context)` has resolved.
 

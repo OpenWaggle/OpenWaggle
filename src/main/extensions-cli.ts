@@ -14,7 +14,7 @@ import { sessionsCliResponseText, writeSessionsCliError } from './sessions-cli-o
 
 /**
  * `openwaggle extensions install|list|update|remove`, like `pi install|list|update|remove`
- * (issue #671, ADR 0095). Every command runs in the Session Host through the extension install
+ * (issue #671, ADR 0096). Every command runs in the Session Host through the extension install
  * Host UI channels, so the command line and the desktop app change the same folders the same way.
  * Installing turns the extension on with no question: the person installing it trusts it.
  */

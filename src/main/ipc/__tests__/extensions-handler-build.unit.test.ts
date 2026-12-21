@@ -98,7 +98,7 @@ const builtLifecycle: ExtensionLifecycleState = {
   updatedAt: 2000,
 }
 
-// ADR 0095: a local build runs by itself when the package is found; there is no approval channel.
+// ADR 0096: a local build runs by itself when the package is found; there is no approval channel.
 describe('registerExtensionsHandlers local builds', () => {
   beforeEach(() => {
     typedHandleMock.mockReset()

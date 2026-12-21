@@ -1,5 +1,5 @@
 /**
- * The extension list job (issue #671, ADR 0095), run every three hours by
+ * The extension list job (issue #671, ADR 0096), run every three hours by
  * `.github/workflows/extensions-list.yml`. It searches npm for packages with the
  * `openwaggle-extension` keyword and GitHub for repositories with the topic, keeps those with a
  * valid `openwaggle.extension.json` and a repository, applies `.github/extensions-blocklist.json`,

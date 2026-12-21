@@ -1,5 +1,5 @@
 /**
- * `/api/v1/extensions`: the published extension list (issue #671, ADR 0095). The scheduled
+ * `/api/v1/extensions`: the published extension list (issue #671, ADR 0096). The scheduled
  * extensions-list workflow builds it and stores it with `PUT`; the website's extensions page and
  * the app's Browse view read it with `GET`. The list is public, so a read is never refused for
  * coming from a browser, while a write is refused unless it comes from the job.

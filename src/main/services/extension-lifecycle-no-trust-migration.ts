@@ -5,7 +5,7 @@ import { EXTENSION_LIFECYCLE_RELOAD_STATUS_COLUMN } from './database-schema'
 import { EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION_ID } from './session-host-schema-identity'
 
 /**
- * ADR 0095 removed extension Trust: a found extension is on unless the person turned it off.
+ * ADR 0096 removed extension Trust: a found extension is on unless the person turned it off.
  * Migration 99 reads that out of the lifecycle rows written before it. There, a row existed only
  * once a person acted, and many of those actions left `enabled = 0` without the person turning
  * the extension off:
@@ -19,7 +19,7 @@ import { EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION_ID } from './session-host-schema
  *   approval, and an accepted update, which both wrote a second time without the person turning
  *   anything off.
  *
- * It runs once. Rows written after it are read as stored, so a Disable made after ADR 0095 stays.
+ * It runs once. Rows written after it are read as stored, so a Disable made after ADR 0096 stays.
  */
 export const EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION_STATEMENT = `
   UPDATE extension_lifecycle_state

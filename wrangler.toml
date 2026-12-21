@@ -5,7 +5,7 @@ compatibility_date = "2025-01-01"
 # Pages Functions in ./functions serve https://openwaggle.ai/api/v1/* (ADR 0045): the Usage
 # statistics endpoint (/events), the error-report tunnel (/errors), website page views (/web),
 # the daily job's snapshot and flush (/snapshot, /flush), and the extension list (/extensions,
-# ADR 0095). Every setting is optional for the deployment, but each route needs its own to do
+# ADR 0096). Every setting is optional for the deployment, but each route needs its own to do
 # anything:
 #
 #   /events    needs STATS_KV; without it answers 503, which the app retries later. It stores

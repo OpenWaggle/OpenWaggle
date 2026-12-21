@@ -10,7 +10,7 @@ export {
 const DEFAULT_EXTENSION_BUILD_STATUS = OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN
 
 /**
- * `extension_lifecycle_state.reload_status` values. ADR 0095 removed the Reload step; the column
+ * `extension_lifecycle_state.reload_status` values. ADR 0096 removed the Reload step; the column
  * now only says whether the files at `content_hash` failed to load (`failed`). Rows written
  * before it may also hold `succeeded`, which reads as no failure.
  */

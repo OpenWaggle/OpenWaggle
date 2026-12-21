@@ -30,7 +30,7 @@ import { findPackage } from './extension-lifecycle-model'
 
 /*
  * A package that must be built on this computer is built when it is found with sources no build
- * has run for yet: after it is installed, and after its files change (ADR 0095). The person is
+ * has run for yet: after it is installed, and after its files change (ADR 0096). The person is
  * not asked. A failed build is not run again until the sources change, or until the person turns
  * the extension off and on. An extension that is turned off is never built.
  */

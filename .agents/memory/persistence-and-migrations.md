@@ -108,6 +108,6 @@ both apply, and reads the setting through the real store.
 
 98 is `kept-worktree-deletion` (`KEPT_WORKTREE_DELETION_MIGRATION_ID`, `kept-worktree-deletion-migration.ts`): one `ALTER TABLE session_deletion_operations ADD COLUMN kept_worktree_path TEXT`, nullable, with `skipIfColumns: kept_worktree_path` so a fresh target schema skips it. A deletion writes the path before it forgets the Workspace of a worktree whose project folder is gone, and every phase that finishes the deletion reads it back, so recovery after a later failure still names the folder. A downgrade below 98 fails closed as for any new ledger identity. Behaviour: `git-and-worktrees.md`.
 
-## Migration 99 reads Trust out of extension rows (ADR 0095, December 2026)
+## Migration 99 reads Trust out of extension rows (ADR 0096, December 2026)
 
 99 is `extension-lifecycle-no-trust` (`EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION_ID`, `extension-lifecycle-no-trust-migration.ts`), a `run` migration that skips a database without `extension_lifecycle_state` and sets `enabled = 1` on rows with `enabled = 0` that were written once (`installed_at = updated_at`) or record a load failure (`reload_status = 'failed'`). The rule, its reasons and its known misses: `extensions.md`. `SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID` is 99, so a downgrade below it fails closed.

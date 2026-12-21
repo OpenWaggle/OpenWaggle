@@ -88,7 +88,7 @@ export interface ExtensionLifecycleKey {
 }
 
 /**
- * What OpenWaggle remembers about one found extension (ADR 0095). A found extension with no
+ * What OpenWaggle remembers about one found extension (ADR 0096). A found extension with no
  * record is on; installing is trusting, so there is no Trust, grant or approval state.
  */
 export interface ExtensionLifecycleState extends ExtensionLifecycleKey {

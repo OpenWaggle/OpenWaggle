@@ -122,7 +122,7 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/adr/0093-the-sidebar-is-sections-that-each-scroll-and-pages-leave-settings.md`
 - `docs/adr/0094-the-session-host-runs-a-headless-browser-it-downloads-once.md`
 - `docs/adr/0095-a-standalone-linux-host-installs-from-a-verified-tarball.md`
-- `docs/adr/0095-extensions-are-installed-from-npm-git-a-zip-or-a-folder-and-trusted-by-installing.md`
+- `docs/adr/0096-extensions-are-installed-from-npm-git-a-zip-or-a-folder-and-trusted-by-installing.md`
 
 ## Testing
 
@@ -134,7 +134,7 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/dependency-updates.md` — exact dependency pins, when to update, and what to check.
 - `docs/pi-runtime-upgrades.md` — upgrading the matched Pi runtime release.
 - `docs/usage-statistics-setup.md` — connecting the usage statistics endpoint (ADR 0045) to its accounts.
-- `docs/extensions-list-setup.md` — turning on the published extension list (ADR 0095), and blocking an extension.
+- `docs/extensions-list-setup.md` — turning on the published extension list (ADR 0096), and blocking an extension.
 
 ## Specs
 

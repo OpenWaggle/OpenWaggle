@@ -8,7 +8,7 @@ export interface CachedExtensionDirectory {
 }
 
 /**
- * Where Browse's extension list comes from (issue #671, ADR 0095): openwaggle.ai, the copy kept on
+ * Where Browse's extension list comes from (issue #671, ADR 0096): openwaggle.ai, the copy kept on
  * disk after the last fetch, and the copy the release ships. An automation run may name a file
  * that replaces all three. Each method returns the list's JSON text; the service checks it.
  */

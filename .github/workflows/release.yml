@@ -788,7 +788,7 @@ jobs:
               ;;
           esac
 
-      # The extension list this release ships for offline Browse (ADR 0095). It warns and keeps
+      # The extension list this release ships for offline Browse (ADR 0096). It warns and keeps
       # the committed copy when openwaggle.ai cannot serve it, so it never fails the release.
       - name: Refresh the shipped extension list
         run: bun run extensions:snapshot
@@ -971,7 +971,7 @@ jobs:
           esac
           echo "OPENWAGGLE_RELEASE_CHANNEL=$channel" >> "$GITHUB_ENV"
 
-      # The extension list this release ships for offline Browse (ADR 0095). It warns and keeps
+      # The extension list this release ships for offline Browse (ADR 0096). It warns and keeps
       # the committed copy when openwaggle.ai cannot serve it, so it never fails the release.
       - name: Refresh the shipped extension list
         run: bun run extensions:snapshot
@@ -1044,7 +1044,7 @@ jobs:
           esac
           echo "OPENWAGGLE_RELEASE_CHANNEL=$channel" >> "$GITHUB_ENV"
 
-      # The extension list this release ships for offline Browse (ADR 0095). It warns and keeps
+      # The extension list this release ships for offline Browse (ADR 0096). It warns and keeps
       # the committed copy when openwaggle.ai cannot serve it, so it never fails the release.
       - name: Refresh the shipped extension list
         run: bun run extensions:snapshot

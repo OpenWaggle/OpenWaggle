@@ -1,5 +1,5 @@
 /**
- * The extension list (`extensions.json`, issue #671, ADR 0095): what the scheduled list job
+ * The extension list (`extensions.json`, issue #671, ADR 0096): what the scheduled list job
  * publishes, openwaggle.ai serves at {@link EXTENSIONS_DIRECTORY_URL}, the app's Browse view and
  * the website's extensions page read, and each release ships as an offline copy. Shared by the
  * app, the list job, the endpoint and the website, so it stays dependency-free and alias-free.

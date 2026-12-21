@@ -20,7 +20,7 @@ afterEach(async () => {
 })
 
 // What each row becomes is in sqlite-extension-lifecycle-repository-legacy-rows.unit.test.ts.
-describe('extension lifecycle no-Trust migration (ADR 0095)', () => {
+describe('extension lifecycle no-Trust migration (ADR 0096)', () => {
   it('is migration 99, the newest this binary supports', () => {
     expect(EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION.id).toBe(99)
     expect(APP_MIGRATIONS.at(-1)).toBe(EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION)

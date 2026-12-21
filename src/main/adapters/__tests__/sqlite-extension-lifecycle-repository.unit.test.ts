@@ -214,5 +214,5 @@ describe('SqliteExtensionLifecycleRepositoryLive', () => {
     expect(result).toBeNull()
   })
 
-  // ADR 0095 ignores the Trust columns instead of migrating them: what was on stays on, what
+  // ADR 0096 ignores the Trust columns instead of migrating them: what was on stays on, what
 })

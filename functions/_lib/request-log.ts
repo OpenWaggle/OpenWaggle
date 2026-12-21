@@ -21,7 +21,7 @@ export const STATISTICS_ROUTE_PATHS = {
   web: USAGE_STATISTICS_WEB_PATH,
   snapshot: USAGE_STATISTICS_SNAPSHOT_PATH,
   flush: USAGE_STATS_FLUSH_PATH,
-  /** The published extension list (ADR 0095): read by anyone, written by the list job. */
+  /** The published extension list (ADR 0096): read by anyone, written by the list job. */
   extensions: EXTENSIONS_DIRECTORY_PATH,
 } as const
 

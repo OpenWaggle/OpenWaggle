@@ -9,7 +9,7 @@ import { ExtensionLifecycleRepository } from '../../ports/extension-lifecycle-re
 import { makeAutoBuildingExtensionManager } from '../extension-auto-build-service'
 
 /*
- * ADR 0095: a package that must be built on this computer builds when it is found with sources
+ * ADR 0096: a package that must be built on this computer builds when it is found with sources
  * no build has run for yet, with no approval step.
  */
 

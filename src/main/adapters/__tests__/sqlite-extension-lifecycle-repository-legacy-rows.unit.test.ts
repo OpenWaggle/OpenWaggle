@@ -36,7 +36,7 @@ function makeTestLayer(databasePath: string) {
 
 const PROJECT_KEY_ID = 'legacy-extension'
 
-/** The columns a release before ADR 0095 read, as the table stores them. */
+/** The columns a release before ADR 0096 read, as the table stores them. */
 interface LegacyTrustColumns {
   readonly enabled: number
   readonly trusted: number
@@ -67,7 +67,7 @@ function migrateToNoTrust(databasePath: string) {
   )
 }
 
-/** Writes a row through the repository, then rewrites it as a release before ADR 0095 left it. */
+/** Writes a row through the repository, then rewrites it as a release before ADR 0096 left it. */
 async function writeLegacyRow(input: {
   readonly databasePath: string
   readonly projectPath: string
@@ -120,8 +120,8 @@ describe('SqliteExtensionLifecycleRepositoryLive', () => {
   })
 
   // Migration 99 turns on what a person never turned off; everything else is read as stored.
-  describe('rows written before ADR 0095', () => {
-    // Each row is how the last action before ADR 0095 left it. A row written once has
+  describe('rows written before ADR 0096', () => {
+    // Each row is how the last action before ADR 0096 left it. A row written once has
     // installed_at = updated_at; a later write moved updated_at on.
     it.each([
       {

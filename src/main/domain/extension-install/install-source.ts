@@ -1,5 +1,5 @@
 /**
- * What `openwaggle extensions install <source>` and the install box accept (issue #671, ADR 0095):
+ * What `openwaggle extensions install <source>` and the install box accept (issue #671, ADR 0096):
  *
  * - `npm:<name>[@version]`, such as `npm:@scope/name@1.2.0`. An exact version is pinned.
  * - `git:<host>/<owner>/<repo>[@ref]`, or an https, http, ssh, git or `git@host:owner/repo` URL with an

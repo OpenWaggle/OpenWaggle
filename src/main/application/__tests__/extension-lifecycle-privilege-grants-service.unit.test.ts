@@ -17,7 +17,7 @@ import {
 } from './extension-contribution-registry-test-utils'
 
 /*
- * ADR 0095 removed privilege grants: installing an extension is trusting it. A privileged
+ * ADR 0096 removed privilege grants: installing an extension is trusting it. A privileged
  * extension runs with no grant record, and its manifest is still the limit on what it calls.
  */
 

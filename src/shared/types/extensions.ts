@@ -64,7 +64,7 @@ export interface ExtensionManifestSummary {
   readonly name: string
   readonly version: string
   readonly description: string | null
-  /** The manifest's Browse category, listed as `other` when unknown or missing (ADR 0095). */
+  /** The manifest's Browse category, listed as `other` when unknown or missing (ADR 0096). */
   readonly category: ExtensionDirectoryCategory
   readonly sdkRange: string
   readonly sourceFileCount: number
@@ -96,7 +96,7 @@ export interface ExtensionBuildPlanView {
   readonly installSource: ExtensionInstallSource
   readonly command: string | null
   readonly outputCount: number
-  /** The package is built on this computer, automatically, before it runs (ADR 0095). */
+  /** The package is built on this computer, automatically, before it runs (ADR 0096). */
   readonly buildRequired: boolean
   /** Whether a build ran successfully for the package's current sources. */
   readonly built: boolean
@@ -172,7 +172,7 @@ export type ExtensionPrivilegeRequirementView =
 /**
  * What the package needs on this computer and what its manifest declares it may use. The
  * declarations are the limit of what it can use, shown for information: installing it was
- * trusting it, so nothing here asks for consent (ADR 0095).
+ * trusting it, so nothing here asks for consent (ADR 0096).
  */
 export interface ExtensionPackageRequirementsView {
   readonly runtime: readonly ExtensionRuntimeRequirementView[]

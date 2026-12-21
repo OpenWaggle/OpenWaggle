@@ -26,7 +26,7 @@ describe('trusted main extension activation', () => {
     clearTrustedMainExtensionActivationsForTests()
   })
 
-  // ADR 0095: a found package with no lifecycle record is on; only the person's Disable stops it.
+  // ADR 0096: a found package with no lifecycle record is on; only the person's Disable stops it.
   it('activates every found main-process package except the ones turned off', async () => {
     const eligiblePackage = makeTrustedMainPackage({ id: 'eligible-extension' })
     const foundPackage = makeTrustedMainPackage({ id: 'found-extension' })
