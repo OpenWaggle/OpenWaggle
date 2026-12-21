@@ -19,3 +19,28 @@ export const HOST_BOOT_FILE_NAME = 'host-boot.js'
  * holds it to the launches made here.
  */
 export const APPIMAGE_SESSION_HOST_LAUNCHER_NAME = 'openwaggle-appimage-session-host'
+
+/**
+ * The standalone build's `openwaggle` command on Node (ADR 0095): `src/main/boot/cli-boot.ts`,
+ * which the install's `bin/openwaggle` runs. It turns on V8's compile cache, then loads
+ * `cli-main.js`, or `host-main.js` for `openwaggle host run`.
+ */
+export const CLI_BOOT_FILE_NAME = 'cli-boot.js'
+
+/** The bundle of the standalone build's commands, from `src/main/cli-main.ts`. */
+export const CLI_MAIN_FILE_NAME = 'cli-main.js'
+
+/**
+ * The switch of a Host a service manager runs in the foreground (`openwaggle host run`, ADR 0095),
+ * which keeps running while idle until it is stopped: `cli-boot.js` adds it, and the Host reads it
+ * (`session-host-bootstrap.ts`).
+ */
+export const SESSION_HOST_SERVICE_SWITCH = 'openwaggle-host-service'
+
+/**
+ * What a service Host (`openwaggle host run`) exits with when another Host owns the profile, such
+ * as one a command started on demand: sysexits' EX_TEMPFAIL, a failure, so systemd's
+ * `Restart=on-failure` tries again once that Host has exited (ADR 0095). A Host started on demand
+ * exits with 0 then, since the client that launched it uses the other one.
+ */
+export const SERVICE_HOST_PROFILE_OWNED_EXIT_CODE = 75

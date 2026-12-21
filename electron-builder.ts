@@ -109,6 +109,9 @@ const config = {
     // The renderer build manifest only feeds the bundle checks and budgets (scripts/perf-gate/build-metrics.ts).
     '!out/renderer/.vite/**/*',
     '!out/main/.vite/**/*',
+    // The standalone build's commands on Node (ADR 0095): the desktop app runs its own.
+    '!out/main/cli-main.js',
+    '!out/main/cli-boot.js',
     '!**/.vscode/*',
     '!src/*',
     '!tests/**/*',

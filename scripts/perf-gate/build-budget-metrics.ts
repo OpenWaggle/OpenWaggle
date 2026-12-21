@@ -55,6 +55,12 @@ export const MAIN_BUNDLE_BUDGET_METRICS: readonly PerfBudgetMetric[] = [
     'It runs before V8 compile cache exists; keep anything more out of what src/main/boot/host-boot.ts imports.',
   ),
   bundleBytes(
+    'main.cli-boot.bytes',
+    "Standalone build's command boot entry every command compiles from source (cli-boot.js)",
+    BOOT_BYTES_QUANTUM,
+    'It runs before V8 compile cache exists; keep anything more out of what src/main/boot/cli-boot.ts imports.',
+  ),
+  bundleBytes(
     'main.startup.gui.bytes',
     'Main bundle the desktop app loads at startup',
     MAIN_STARTUP_BYTES_QUANTUM,
@@ -69,6 +75,12 @@ export const MAIN_BUNDLE_BUDGET_METRICS: readonly PerfBudgetMetric[] = [
   bundleBytes(
     'main.startup.host-node.bytes',
     'Session Host Node entry each Host the app or Node starts loads (host-main.js)',
+    MAIN_STARTUP_BYTES_QUANTUM,
+    MAIN_STARTUP_FIX,
+  ),
+  bundleBytes(
+    'main.startup.cli-node.bytes',
+    "Standalone build's command bundle each command on Node loads (cli-main.js)",
     MAIN_STARTUP_BYTES_QUANTUM,
     MAIN_STARTUP_FIX,
   ),

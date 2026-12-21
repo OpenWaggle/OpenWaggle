@@ -45,6 +45,18 @@ describe('the Node Host composition root (ADR 0090)', () => {
     expect(source).not.toMatch(/NodeServices\.layer/u)
   })
 
+  // A Host systemd starts (ADR 0095) has no client that pointed Pi at its package for it, and
+  // Pi reads its version from the nearest package.json when it loads: OpenWaggle's, in the bundle.
+  it('points Pi at its own package and restores its temp folder before anything else loads', () => {
+    const source = readFileSync(path.join(MAIN_ROOT, 'host-main.ts'), 'utf8')
+    const specifiers = [...source.matchAll(IMPORT_SPECIFIER)].map((found) => found[1])
+
+    expect(specifiers.slice(1, 3)).toEqual([
+      './restore-host-temporary-directory',
+      './apply-pi-package-directory',
+    ])
+  })
+
   it('installs its failure policy at load, before the Host or error reporting starts (ADR 0090)', () => {
     const source = readFileSync(path.join(MAIN_ROOT, 'host-main.ts'), 'utf8')
     const installed = source.search(/^installHostProcessFailurePolicy\(/mu)

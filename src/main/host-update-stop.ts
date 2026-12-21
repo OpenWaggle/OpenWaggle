@@ -1,6 +1,4 @@
-import { isDesktopAppRunning } from './desktop-instance-probe'
-import { appLifecycle } from './desktop-shell/app-lifecycle'
-import { systemIntegration } from './desktop-shell/system-integration'
+import { commandProcess } from './host-shell/command-process'
 import {
   askRunHandling,
   openPromptTerminal,
@@ -42,7 +40,7 @@ export interface HostRuns {
 
 export interface HostUpdateStopDependencies {
   /** The desktop app owns its Host while it is open; quit it first (the install script does). */
-  readonly desktopAppRunning: () => boolean
+  readonly desktopAppRunning: () => boolean | Promise<boolean>
   /** The Host's active agent Runs, or `null` when none is running. Never starts a Host. */
   readonly countActiveRuns: () => Promise<HostRuns | null>
   readonly chooseRunHandling: (activeRuns: number) => Promise<UpdateRunChoice>
@@ -71,9 +69,9 @@ const INTERRUPTED_EXIT_CODE = 130
 export async function cancelUpdateOnInterrupt<T>(task: () => Promise<T>) {
   const cancel = () => {
     process.stderr.write('\nUpdate cancelled. OpenWaggle was not updated.\n')
-    appLifecycle.exit(INTERRUPTED_EXIT_CODE)
+    commandProcess.exit(INTERRUPTED_EXIT_CODE)
   }
-  const stopCancelling = appLifecycle.onBeforeQuit(() => {
+  const stopCancelling = commandProcess.onQuitRequest(() => {
     stopCancelling()
     cancel()
   })
@@ -106,7 +104,7 @@ async function settleRunsAndRelease(
   dependencies: HostUpdateStopDependencies,
   options: HostUpdateStopOptions,
 ) {
-  if (dependencies.desktopAppRunning()) {
+  if (await dependencies.desktopAppRunning()) {
     const report: HostUpdateStopReport = { state: 'desktop-open', activeRuns: 0 }
     return report
   }
@@ -134,7 +132,7 @@ async function settleRunsAndRelease(
     // Stop them now: the Host's update deadline interrupts Runs still active, recorded as such.
   }
   // The wait can be long, and the user may have opened the app meanwhile to watch the Runs.
-  if (dependencies.desktopAppRunning()) {
+  if (await dependencies.desktopAppRunning()) {
     const report: HostUpdateStopReport = { state: 'desktop-open', activeRuns }
     return report
   }
@@ -189,7 +187,7 @@ export function formatHostUpdateStopReport(
 export function defaultCliHostUpdateStopDependencies(client: LocalSessionCliClientInput) {
   const status = defaultStatusCliDependencies
   return {
-    desktopAppRunning: () => isDesktopAppRunning(systemIntegration),
+    desktopAppRunning: () => commandProcess.desktopAppRunning(),
     countActiveRuns: async () => {
       const host = await probeRunningHost(client, status.probe)
       if (host.state === 'not-running') return null

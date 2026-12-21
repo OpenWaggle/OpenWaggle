@@ -3,9 +3,15 @@ import type { LocalSessionCommandResult } from '@shared/types/local-session-prot
 import { writeCliStdout } from './cli-stdout'
 import { CommandCliUsageError, validateCommandCliOptions } from './command-cli-option-contract'
 import { env } from './env'
+import { runsOnElectron } from './host-shell/child-runtime'
 import {
   refuseAccessProfile,
+  HOST_RUN_HELP,
+  HOST_RUN_USAGE,
+  HOST_STOP_DESKTOP_HELP,
+  HOST_UPDATE_STOP_DESKTOP_HELP,
   refuseIfIdleWithoutUpdate,
+  unsupportedHostCommand,
   waitTimeout,
 } from './host-cli-stop-options'
 import { runHostStart } from './host-start-cli'
@@ -30,7 +36,9 @@ import {
   type StatusCliDependencies,
 } from './status-cli'
 
-export const HOST_CLI_USAGE = `OpenWaggle Session Host
+/** The help of `openwaggle host`; `host run` is listed by the build that runs it. */
+export function hostCliUsage(standalone: boolean) {
+  return `OpenWaggle Session Host
 
 The Session Host is the background process that owns Sessions and agent Runs. It starts
 on demand and exits on its own a few minutes after its last work ends.
@@ -39,29 +47,28 @@ Usage:
   openwaggle host status [--json]
   openwaggle host start [--json]   Start the Host with no window (used by Background start)
   openwaggle host stop [--wait [--timeout-ms <ms>]] [--json]
-  openwaggle host stop --update [--if-idle] [--json]
+  openwaggle host stop --update [--if-idle] [--json]${standalone ? HOST_RUN_USAGE : ''}
 
 'host status' is the same as 'openwaggle status'.
 
 'host stop' refuses new requests at once and lets active Runs, including the Follow-ups
 already queued behind them, finish before the Host exits.
-With --wait it returns only once the Host has exited (default timeout: 2 minutes).
-If the desktop app is open it starts a new Host when it next needs one.
+With --wait it returns only once the Host has exited (default timeout: 2 minutes).${standalone ? '' : HOST_STOP_DESKTOP_HELP}
 
 'host stop --update' is the stop that installing an update uses. If agent Runs are active it
 asks whether to wait for them, stop them now, or cancel. Then the Host gets 10 seconds to finish
 its work, interrupts any Run still active, and exits; the command returns once its process is
-gone. It does nothing while the desktop app is open, because the app stops its own Host when it
-installs an update.
+gone.${standalone ? '' : HOST_UPDATE_STOP_DESKTOP_HELP}
 
 'host stop --update --if-idle' never asks. It never stops a Host that has active agent Runs, and
 exits with status 6 when it finds one, as a cancel does. It is for scripts and package managers
 that cannot answer.
 
-Only the local user can stop the Host; access profiles cannot.
+${standalone ? HOST_RUN_HELP : ''}Only the local user can stop the Host; access profiles cannot.
 
 Options:
   -h, --help`
+}
 
 const STOP_OPTIONS = ['wait', 'timeout-ms', 'json', 'update', 'if-idle'] as const
 const BOOLEAN_OPTIONS = new Set(['wait', 'json', 'update', 'if-idle'])
@@ -308,17 +315,12 @@ export async function runHostCli(
   if (command === 'status') return runStatusCli(rest, dependencies.status, 'host status')
   const parsed = parseMcpCliArguments(args)
   if (command === undefined || isHelp(args, parsed)) {
-    await dependencies.writeStdout(`${HOST_CLI_USAGE}\n`)
+    await dependencies.writeStdout(`${hostCliUsage(!runsOnElectron())}\n`)
     return SESSION_CLI_EXIT.SUCCESS
   }
   if (command === 'stop') return runHostStop(rest, dependencies)
   if (command === 'start') return runHostStart(rest, dependencies)
   return sessionCliExitCodeForError(
-    writeSessionsCliError(
-      new CommandCliUsageError(
-        `Unsupported OpenWaggle host command: ${command}. Expected status or stop.`,
-      ),
-      false,
-    ),
+    writeSessionsCliError(new CommandCliUsageError(unsupportedHostCommand(command, rest)), false),
   )
 }

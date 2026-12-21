@@ -690,11 +690,13 @@ export default defineConfig({
       // Electron runtime); the boot shim, where importing env.ts would compile Effect Schema on
       // every launch; and the package-runner probe, which runs under the user's own Node to report
       // the PATH their runner set, and loads nothing but built-ins. The Session Host's boot entry
-      // reads it for the compile cache's folder for the same reason as the boot shim.
+      // reads it for the compile cache's folder for the same reason as the boot shim, as does the
+      // standalone build's command entry (ADR 0095).
       files: [
         'src/main/env.ts',
         'src/main/boot.ts',
         'src/main/boot/host-boot.ts',
+        'src/main/boot/cli-boot.ts',
         'src/main/adapters/process-entries/mcp-package-runner-probe-entry.ts',
       ],
       rules: { 'node/no-process-env': 'off' },

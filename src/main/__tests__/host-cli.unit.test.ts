@@ -1,6 +1,9 @@
 import type { LocalSessionCommandResult } from '@shared/types/local-session-protocol'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { makeNodeChildScriptRuntime } from '../adapters/node-host/node-child-script-runtime'
+import { bindHostChildScriptRuntime } from '../host-shell/child-runtime'
+import { testChildScriptRuntime } from '../test-support/child-script-sources'
 
 vi.mock('electron', () => ({
   app: { getPath: () => '/tmp', getVersion: () => '1.2.3', on: vi.fn(), off: vi.fn() },
@@ -195,6 +198,11 @@ describe('openwaggle host stop', () => {
     )
     expect(await runHostCli(['stop', 'now'], test.value)).toBe(2)
     expect(await runHostCli(['restart'], test.value)).toBe(2)
+    // Only the standalone build's boot entry runs `host run` (ADR 0095).
+    expect(await runHostCli(['run'], test.value)).toBe(2)
+    expect(stderr).toHaveBeenLastCalledWith(expect.stringContaining('openwaggle host start'))
+    expect(await runHostCli(['run', '--json'], test.value)).toBe(2)
+    expect(stderr).toHaveBeenLastCalledWith(expect.stringContaining('takes no options'))
     expect(test.execute).not.toHaveBeenCalled()
     stderr.mockRestore()
   })
@@ -206,6 +214,8 @@ describe('openwaggle host stop', () => {
     expect(await runHostCli([], test.value)).toBe(0)
     expect(await runHostCli(['--help'], test.value)).toBe(0)
     expect(output.join('')).toContain('openwaggle host stop [--wait')
+    // `host run` is the standalone build's (ADR 0095); the desktop app's binary does not run it.
+    expect(output.join('')).not.toContain('host run')
     const statusOutput: string[] = []
     const status = {
       ...test.value,
@@ -293,5 +303,37 @@ describe('host stop --update', () => {
     const { value } = dependencies({ probes: ['running'], updateStop: updateStop('stopped') })
 
     await expect(runHostCli(['stop', '--update', '--wait'], value)).resolves.toBe(2)
+  })
+})
+
+describe('openwaggle host help on the standalone build (ADR 0095)', () => {
+  afterEach(() => {
+    bindHostChildScriptRuntime(testChildScriptRuntime)
+  })
+
+  it('lists host run, which only that build runs', async () => {
+    bindHostChildScriptRuntime(
+      makeNodeChildScriptRuntime({ executablePath: process.execPath, electronVersion: undefined }),
+    )
+    const output: string[] = []
+    const test = dependencies({ probes: ['gone'], output })
+
+    expect(await runHostCli(['--help'], test.value)).toBe(0)
+    expect(output.join('')).toContain('openwaggle host run ')
+    expect(output.join('')).toContain("'host run' is what the Linux server install's service runs")
+    // No desktop app runs beside it to start a new Host or stop its own for an update.
+    expect(output.join('')).not.toContain('desktop app')
+    expect(output.join('')).toContain('the command returns once its process is\ngone.\n\n')
+  })
+
+  it('keeps telling the desktop build what the open desktop app does', async () => {
+    const output: string[] = []
+    const test = dependencies({ probes: ['gone'], output })
+
+    expect(await runHostCli(['--help'], test.value)).toBe(0)
+    expect(output.join('')).toContain(
+      'If the desktop app is open it starts a new Host when it next needs one.',
+    )
+    expect(output.join('')).toContain('It does nothing while the desktop app is open')
   })
 })

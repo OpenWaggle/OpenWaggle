@@ -1,8 +1,8 @@
 import { asUsageErrors, asUsageErrorsSync, CLI_EXIT, cliExitCodeForKind } from './cli-error'
 import { resolveCliProjectPath } from './cli-project-path'
 import { writeCliStdout } from './cli-stdout'
-import { appLifecycle } from './desktop-shell/app-lifecycle'
-import { appPaths } from './desktop-shell/app-paths'
+import { appLifecycle } from './host-shell/app-lifecycle'
+import { appPaths } from './host-shell/app-paths'
 import {
   formatMcpCliOutput,
   hasFlag,

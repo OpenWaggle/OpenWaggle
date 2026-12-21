@@ -6,7 +6,7 @@ import { SESSION_QUERY_CONTRACT_VERSION, type SessionQuery } from '@shared/types
 import { STATUS_CLI_AGENT_REFUSAL } from './cli-agent-refusals'
 import { writeCliStdout } from './cli-stdout'
 import { validateCommandCliOptions } from './command-cli-option-contract'
-import { appLifecycle } from './desktop-shell/app-lifecycle'
+import { appLifecycle } from './host-shell/app-lifecycle'
 import {
   type LocalSessionCliClientInput,
   prepareLocalSessionCliClientInput,
