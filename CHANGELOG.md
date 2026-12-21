@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **host:** build and attest the standalone Linux Session Host tarball ([#680](https://github.com/OpenWaggle/OpenWaggle/pull/680))
 - **worktrees:** warm worktree inventory and Reclaimable space in the background ([#684](https://github.com/OpenWaggle/OpenWaggle/pull/684))
 - **header:** streamline header with Git capsule and full diff counts ([#681](https://github.com/OpenWaggle/OpenWaggle/pull/681))
 - add one-time GitHub star prompt after five prompts ([#683](https://github.com/OpenWaggle/OpenWaggle/pull/683))
