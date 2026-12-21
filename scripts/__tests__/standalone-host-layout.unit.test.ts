@@ -34,7 +34,14 @@ afterEach(async () => {
   )
 })
 
-async function writeManifest(dir: string, name: string, manifest: Record<string, unknown> = {}) {
+async function writeManifest(
+  dir: string,
+  name: string,
+  manifest: {
+    readonly dependencies?: Readonly<Record<string, string>>
+    readonly optionalDependencies?: Readonly<Record<string, string>>
+  } = {},
+) {
   await fs.mkdir(dir, { recursive: true })
   await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, ...manifest }))
 }
@@ -185,62 +192,45 @@ describe('standalone Host dependency closure', () => {
 
 describe('standalone Host file trimming and metadata', () => {
   it('excludes desktop entries, maps, declarations, and Vite metadata from app/out/main', () => {
-    expect(shouldIncludeHostMainFile('host-boot.js')).toBe(true)
-    expect(shouldIncludeHostMainFile('host-main.js')).toBe(true)
-    expect(shouldIncludeHostMainFile('cli-boot.js')).toBe(true)
-    expect(shouldIncludeHostMainFile('cli-main.js')).toBe(true)
-    expect(shouldIncludeHostMainFile('jiti-module.js')).toBe(true)
-    expect(shouldIncludeHostMainFile('codemode-worker.js')).toBe(true)
-    expect(shouldIncludeHostMainFile('index.js')).toBe(false)
-    expect(shouldIncludeHostMainFile('boot.js')).toBe(false)
-    expect(shouldIncludeHostMainFile('host-main.js.map')).toBe(false)
-    expect(shouldIncludeHostMainFile('host-main.d.ts')).toBe(false)
-    expect(shouldIncludeHostMainFile('.vite/main-chunks.json')).toBe(false)
+    for (const file of [
+      'host-boot.js',
+      'host-main.js',
+      'cli-boot.js',
+      'cli-main.js',
+      'jiti-module.js',
+      'codemode-worker.js',
+    ]) {
+      expect(shouldIncludeHostMainFile(file)).toBe(true)
+    }
+    for (const file of [
+      'index.js',
+      'boot.js',
+      'host-main.js.map',
+      'host-main.d.ts',
+      '.vite/main-chunks.json',
+    ]) {
+      expect(shouldIncludeHostMainFile(file)).toBe(false)
+    }
   })
 
   it('trims foreign native prebuilds, CUDA providers, and unloaded files while preserving LGPL LICENSE', () => {
-    expect(
-      shouldIncludeHostNodeModuleFile(
-        'onnxruntime-node',
-        'bin/napi-v6/linux/x64/libonnxruntime.so.1',
-        'x64',
-      ),
-    ).toBe(true)
-    expect(
-      shouldIncludeHostNodeModuleFile(
-        'onnxruntime-node',
-        'bin/napi-v6/linux/x64/libonnxruntime_providers_cuda.so',
-        'x64',
-      ),
-    ).toBe(false)
-    expect(
-      shouldIncludeHostNodeModuleFile(
-        'onnxruntime-node',
-        'bin/napi-v6/linux/arm64/libonnxruntime.so.1',
-        'x64',
-      ),
-    ).toBe(false)
-    expect(shouldIncludeHostNodeModuleFile('libheif-js', 'LICENSE', 'x64')).toBe(true)
-    expect(shouldIncludeHostNodeModuleFile('libheif-js', 'libheif-wasm/libheif.wasm', 'x64')).toBe(
-      true,
-    )
-    expect(
-      shouldIncludeHostNodeModuleFile('libheif-js', 'libheif-wasm/libheif-bundle.js', 'x64'),
-    ).toBe(false)
-    expect(
-      shouldIncludeHostNodeModuleFile('better-sqlite3', 'prebuilds/linux-x64.node', 'x64'),
-    ).toBe(false)
-    expect(
-      shouldIncludeHostNodeModuleFile('node-pty', 'third_party/conpty/conpty.dll', 'x64'),
-    ).toBe(false)
-    expect(
-      shouldIncludeHostNodeModuleFile('tesseract.js-core', 'tesseract-core-lstm.wasm', 'x64'),
-    ).toBe(true)
-    expect(shouldIncludeHostNodeModuleFile('tesseract.js-core', 'tesseract-core.wasm', 'x64')).toBe(
-      false,
-    )
-    expect(shouldIncludeHostNodeModuleFile('lucide', 'dist/umd/lucide.min.js', 'x64')).toBe(true)
-    expect(shouldIncludeHostNodeModuleFile('lucide', 'dist/cjs/lucide.js', 'x64')).toBe(false)
+    const cases: readonly [string, string, boolean][] = [
+      ['onnxruntime-node', 'bin/napi-v6/linux/x64/libonnxruntime.so.1', true],
+      ['onnxruntime-node', 'bin/napi-v6/linux/x64/libonnxruntime_providers_cuda.so', false],
+      ['onnxruntime-node', 'bin/napi-v6/linux/arm64/libonnxruntime.so.1', false],
+      ['libheif-js', 'LICENSE', true],
+      ['libheif-js', 'libheif-wasm/libheif.wasm', true],
+      ['libheif-js', 'libheif-wasm/libheif-bundle.js', false],
+      ['better-sqlite3', 'prebuilds/linux-x64.node', false],
+      ['node-pty', 'third_party/conpty/conpty.dll', false],
+      ['tesseract.js-core', 'tesseract-core-lstm.wasm', true],
+      ['tesseract.js-core', 'tesseract-core.wasm', false],
+      ['lucide', 'dist/umd/lucide.min.js', true],
+      ['lucide', 'dist/cjs/lucide.js', false],
+    ]
+    for (const [pkg, rel, expected] of cases) {
+      expect(shouldIncludeHostNodeModuleFile(pkg, rel, 'x64')).toBe(expected)
+    }
   })
 
   it('labels linux-x64 supported and linux-arm64 preview in standalone.json and tarball naming', () => {

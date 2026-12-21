@@ -137,8 +137,7 @@ async function downloadOnce(url: string, destinationPath: string, fetchImpl: typ
   if (response.body === null) {
     throw new Error(`Failed to download ${url}: response body was empty.`)
   }
-  const nodeStream = Readable.fromWeb(response.body)
-  await pipeline(nodeStream, createWriteStream(destinationPath))
+  await pipeline(Readable.from(response.body), createWriteStream(destinationPath))
 }
 
 function isRetryableDownloadError(error: unknown) {
