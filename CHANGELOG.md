@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- add one-time GitHub star prompt after five prompts ([#683](https://github.com/OpenWaggle/OpenWaggle/pull/683))
 - **hive:** support opt-in wake on worker reports and Hive panel pending reports tray ([#679](https://github.com/OpenWaggle/OpenWaggle/pull/679))
 - **extensions:** browse and install extensions from npm, git, a zip or a folder, with no Trust step ([#675](https://github.com/OpenWaggle/OpenWaggle/pull/675))
 - **host:** run the openwaggle command and the Session Host on Node without Electron ([#676](https://github.com/OpenWaggle/OpenWaggle/pull/676))
