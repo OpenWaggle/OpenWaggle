@@ -44,6 +44,9 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   (`InMemoryExtensionMemoryProviderRegistryLive`, the same layer object `ExtensionHostServicesLive`
   holds, so one instance) and `DeclaredMemoryProviderCatalogLive` (manifests'
   `contributions.memoryProviders`, global packages, no build) to `MemoryServicesLive`.
+- Notes from an extension provider are outside content (ADR 0088, ADR 0097): `prepareRunMemory`'s
+  `onProviderNotesRead` (the Run's `toolRecord.providerNotesRead`) fires when the opening holds one or a
+  `search_notes` result does, so the Run's saves ask (`OutsideContentKind` `memory-provider`).
 - `save_note` and `search_notes` get a `provider` enum only when more than one provider is on
   (writable ones for save); with Comb alone their schemas are unchanged. Search lines end
   `; in <name>` and quote a provider's `passage`.

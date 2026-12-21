@@ -13,6 +13,7 @@ import { memoryOpeningText } from '../../domain/memory/memory-opening'
 import type { MemoryRunAccess } from '../../domain/memory/memory-run-access'
 import type { NoteScope } from '../../domain/memory/note'
 import type { ScopedNote } from '../../domain/memory/note-changes'
+import { isExtensionProviderNote } from '../../domain/memory/note-provider-ids'
 import { notesInEffect } from '../../domain/memory/notes-in-effect'
 import { createLogger } from '../../logger'
 import type {
@@ -68,6 +69,11 @@ export interface PrepareRunMemoryInput {
   readonly replacedNotes?: ReplacedNotesStoreShape
   /** The Memory providers that are on; with more than one, the note tools take `provider`. */
   readonly providers?: readonly NoteToolProvider[]
+  /**
+   * Notes from an extension's Memory provider reached the Run (in its opening or a search): the
+   * Run has read outside content (ADR 0088, ADR 0097).
+   */
+  readonly onProviderNotesRead?: () => void
   readonly now?: () => number
 }
 
@@ -173,6 +179,7 @@ function noteTools(input: PrepareRunMemoryInput, access: MemoryRunAccess) {
     reads: access.reads,
     provider: input.provider,
     ...(input.providers ? { providers: input.providers } : {}),
+    ...(input.onProviderNotesRead ? { onProviderNotesRead: input.onProviderNotesRead } : {}),
     ...(input.now ? { now: input.now } : {}),
     ...(access.savesTo === null ? { readOnly: access.readOnly } : {}),
   })
@@ -216,6 +223,12 @@ export function prepareRunMemory(input: PrepareRunMemoryInput) {
     const access = runMemoryAccess(input)
     if (!access) return undefined
     const loaded = yield* loadNotes(input, access.reads)
+    if (
+      loaded.kind === 'loaded' &&
+      loaded.notes.some(({ note }) => isExtensionProviderNote(note))
+    ) {
+      input.onProviderNotesRead?.()
+    }
     const updates = yield* noteUpdatesFor(input, loaded)
     const memory: AgentKernelRunMemory = {
       opening: openingOf(loaded),

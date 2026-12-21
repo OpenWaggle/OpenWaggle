@@ -53,6 +53,7 @@ A note loads into every chat after it, so it is a good place to plant an instruc
 - ran a shell command that contains a URL or starts a network program, such as `curl`, `wget`, `git clone`, `git fetch`, `git pull`, `gh`, `npx` or `pip install`
 - read another session's conversation, including a search of past sessions that matched text in another session's transcript
 - received a result or a report from another session, such as a worker's
+- read a note from an extension's [Memory provider](#memory-providers), either among the notes loaded at the start of the run or in the result of a note search. Notes in Comb never count; a vault or another provider's notes might hold text from somewhere else
 - used a tool OpenWaggle does not know
 
 Listing sessions or checking their status does not count. A correction and a removal wait the same way as a save.

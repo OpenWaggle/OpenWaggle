@@ -23,6 +23,15 @@ export interface NoteProviderReference {
   readonly rawId: string
 }
 
+/**
+ * Whether an extension's Memory provider holds the note: its text is not the user's own, so a Run
+ * that reads it has read outside content (ADR 0088, ADR 0097). A note with no provider key is
+ * Comb's.
+ */
+export function isExtensionProviderNote(note: { readonly providerKey?: string }) {
+  return note.providerKey !== undefined && note.providerKey !== COMB_PROVIDER_KEY
+}
+
 /** The ID OpenWaggle shows for an extension provider's note. */
 export function qualifiedNoteId(providerKey: string, rawId: string) {
   return NoteId(`${providerKey}:${rawId}`)

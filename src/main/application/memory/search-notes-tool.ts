@@ -17,6 +17,7 @@ import {
   type NoteSecretKind,
   scrubSecrets,
 } from '../../domain/memory/note-secrets'
+import { isExtensionProviderNote } from '../../domain/memory/note-provider-ids'
 import { notesInEffect } from '../../domain/memory/notes-in-effect'
 import { createLogger } from '../../logger'
 import type {
@@ -94,6 +95,11 @@ export interface SearchNotesToolInput {
    * then takes `provider` and names each match's provider.
    */
   readonly providers?: readonly NoteToolProvider[]
+  /**
+   * Called when a result holds a note an extension's Memory provider keeps, which counts as
+   * outside content for the Run (ADR 0088, ADR 0097).
+   */
+  readonly onProviderNotesRead?: () => void
   readonly now?: () => number
 }
 
@@ -221,6 +227,7 @@ function searchNotes(input: SearchNotesToolInput, args: unknown) {
     ...(chosen.providerKey === undefined ? {} : { providerKey: chosen.providerKey }),
   }).pipe(
     Effect.map((found) => {
+      if (found.notes.some(isExtensionProviderNote)) input.onProviderNotesRead?.()
       const details: SearchedNotesToolDetails = {
         kind: 'searched',
         query,
