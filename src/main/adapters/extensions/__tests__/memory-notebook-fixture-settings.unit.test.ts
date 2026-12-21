@@ -4,29 +4,43 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type {
   ExtensionMainRuntimeContext,
-  MemoryProviderDefinition,
   OpenWaggleExtensionMountContext,
 } from '@openwaggle/extension-sdk'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { OPENWAGGLE_EXTENSION_BROKER } from '@shared/constants/extension-broker'
 import {
   createExtensionBrokerSdkFromInvoke,
   createOpenWaggleExtensionTheme,
+  ExtensionCapabilityError,
   type ExtensionSdkInvoke,
 } from '@shared/extension-sdk'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { extensionQaFixtureSourcePath } from '../../../../../scripts/extension-qa-fixtures'
+import { routeMemoryCapability } from '../../../application/extension-capability-broker-memory'
 import { routeSqliteCapability } from '../../../application/extension-capability-broker-sqlite'
+import { createTrustedMainMemorySdk } from '../../../extensions/trusted-main-memory-sdk'
+import type { DiscoveredExtensionPackage } from '../../../extensions/types'
 import { runPlatformEffect } from '../../../platform/platform-services'
-import { ExtensionSqliteHost } from '../../../ports/extension-sqlite-host'
+import {
+  type ExtensionMemoryProviderChangeEvent,
+  ExtensionMemoryProviderRegistry,
+  extensionMemoryProviderKey,
+} from '../../../ports/extension-memory-provider-registry'
+import {
+  ExtensionSqliteHost,
+  type ExtensionSqliteHostShape,
+} from '../../../ports/extension-sqlite-host'
 import { AppLogger, type AppLoggerService } from '../../../services/logger-service'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { makeBetterSqliteExtensionSqliteHost } from '../better-sqlite-extension-sqlite-host'
+import { makeInMemoryExtensionMemoryProviderRegistry } from '../in-memory-extension-memory-provider-registry'
 
 const EXTENSION_ID = 'openwaggle-memory-notebook'
 const SETTINGS_SECTION_ID = 'notebook.settings'
 const PERSONAL = { kind: 'personal' } as const
+const NOTEBOOK_KEY = extensionMemoryProviderKey(EXTENSION_ID, 'notebook')
 
 const SILENT_LOGGER: AppLoggerService = {
   debug: () => Effect.void,
@@ -59,8 +73,34 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
 })
 
-/** The fixture's modules, and `sdk.sqlite` over the Host's SQLite route for the package. */
-async function fixtureModules() {
+const MEMORY_PROVIDER_ENTRIES = [
+  { id: 'notebook', name: 'Notebook', storageKind: 'local', scopes: ['personal', 'project'] },
+] as const
+
+/** The package the Host authorizes: its manifest declares `contributions.memoryProviders`. */
+function notebookPackage(declaresMemoryProviders: boolean) {
+  return fromPartial<DiscoveredExtensionPackage>({
+    id: EXTENSION_ID,
+    scope: { kind: 'global' },
+    manifest: {
+      id: EXTENSION_ID,
+      name: 'Memory Notebook',
+      ...(declaresMemoryProviders
+        ? { contributions: { memoryProviders: MEMORY_PROVIDER_ENTRIES } }
+        : {}),
+    },
+  })
+}
+
+/**
+ * The fixture's modules, `sdk.sqlite` over the Host's SQLite route for the package, and
+ * `sdk.memory.notifyChanged` over its Memory route, with the provider registry both reach.
+ */
+async function fixtureModules(extensionPackage = notebookPackage(true)) {
+  const registry = makeInMemoryExtensionMemoryProviderRegistry()
+  const events: ExtensionMemoryProviderChangeEvent[] = []
+  const closedHandles: string[] = []
+  registry.subscribe((event) => events.push(event))
   const directory = await temporaryTestDirectory('memory-notebook-settings-')
   const fileSystem = await runPlatformEffect(FileSystem.FileSystem.use((fs) => Effect.succeed(fs)))
   const sqlite = makeBetterSqliteExtensionSqliteHost({
@@ -68,59 +108,64 @@ async function fixtureModules() {
     fileSystem,
   })
   cleanups.push(() => Effect.runPromise(sqlite.closeAll))
+  const host: ExtensionSqliteHostShape = {
+    ...sqlite.host,
+    close: (input) =>
+      sqlite.host
+        .close(input)
+        .pipe(Effect.tap(() => Effect.sync(() => closedHandles.push(input.databaseId)))),
+  }
   const sdkFor = (contributionId: string) => {
-    const invoke: ExtensionSdkInvoke = (request) =>
-      Effect.runPromise(
-        routeSqliteCapability({
-          invocation: {
-            extensionId: EXTENSION_ID,
-            contributionId,
-            capability: request.capability,
-            method: request.method,
-            scope: request.scope,
-            ...(request.payload === undefined ? {} : { payload: request.payload }),
-          },
-          packageScope: { kind: 'global' },
-          timestamp: Date.now(),
-        }).pipe(
-          Effect.provideService(ExtensionSqliteHost, sqlite.host),
+    const invoke: ExtensionSdkInvoke = (request) => {
+      const invocation = {
+        extensionId: EXTENSION_ID,
+        contributionId,
+        capability: request.capability,
+        method: request.method,
+        scope: request.scope,
+        ...(request.payload === undefined ? {} : { payload: request.payload }),
+      }
+      const timestamp = Date.now()
+      const routed =
+        request.capability === OPENWAGGLE_EXTENSION_BROKER.CAPABILITY.MEMORY
+          ? routeMemoryCapability({ invocation, extensionPackage, timestamp })
+          : routeSqliteCapability({
+              invocation,
+              packageScope: { kind: 'global' },
+              timestamp,
+            })
+      return Effect.runPromise(
+        routed.pipe(
+          Effect.provideService(ExtensionSqliteHost, host),
+          Effect.provideService(ExtensionMemoryProviderRegistry, registry),
           Effect.provideService(AppLogger, SILENT_LOGGER),
         ),
       )
+    }
     return createExtensionBrokerSdkFromInvoke(invoke)
   }
   // The sources, as the github-issues fixture's tests load them; the bundles are loaded by path in
   // memory-notebook-fixture.integration.test.ts, which the trusted main loader imports.
   const load = (source: string) =>
     import(pathToFileURL(path.join(extensionQaFixtureSourcePath(EXTENSION_ID), source)).href)
-  return { sdkFor, load }
+  return { sdkFor, load, registry, events, closedHandles, extensionPackage }
 }
 
 describe('Memory Notebook settings section', () => {
   it('shows the note count, and Reset notebook empties the notebook and OpenWaggle hears of it', async () => {
     const fixture = await fixtureModules()
-    const providers = new Map<string, MemoryProviderDefinition>()
-    const notifyChanged = vi.fn<(providerId?: string) => void>()
+    const memory = createTrustedMainMemorySdk({
+      extensionPackage: fixture.extensionPackage,
+      registry: fixture.registry,
+    })
+    cleanups.push(memory.dispose)
     const activate = exported(await fixture.load('main/activate.ts'), 'activate', isActivate)
     const mainSdk = { ...fixture.sdkFor('openwaggle.trusted-main') }
     // No embedding model here: the notebook searches lexically.
     Reflect.deleteProperty(mainSdk, 'embeddings')
-    const stop = await activate(
-      fromPartial({
-        sdk: {
-          ...mainSdk,
-          memory: {
-            registerProvider: (definition: MemoryProviderDefinition) => {
-              providers.set(definition.id, definition)
-              return () => providers.delete(definition.id)
-            },
-            notifyChanged,
-          },
-        },
-      }),
-    )
+    const stop = await activate(fromPartial({ sdk: { ...mainSdk, memory: memory.sdk } }))
     if (stop !== undefined) cleanups.push(stop)
-    const notebook = providers.get('notebook')
+    const notebook = fixture.registry.get(NOTEBOOK_KEY)?.definition
     if (notebook === undefined || notebook.readOnly === true) {
       throw new Error('The fixture must register a read-write notebook.')
     }
@@ -165,8 +210,38 @@ describe('Memory Notebook settings section', () => {
       'Notebook reset. Its notes are gone from Memory.',
     )
     expect((await notebook.list({ scope: PERSONAL })).notes).toEqual([])
-    await vi.waitFor(() => expect(notifyChanged).toHaveBeenCalledWith('notebook'), {
-      timeout: 5000,
+    // The frame told the Host through `sdk.memory.notifyChanged`; no polling is involved.
+    expect(fixture.events.filter((event) => event.kind === 'notes-changed')).toEqual([
+      { kind: 'notes-changed', key: NOTEBOOK_KEY, extensionId: EXTENSION_ID },
+    ])
+
+    // The section closes its own handle on unmount; the main module's handle keeps working.
+    unmount?.()
+    await vi.waitFor(() => expect(fixture.closedHandles).toHaveLength(1))
+    await notebook.save({
+      scope: PERSONAL,
+      note: {
+        id: 'after-unmount',
+        text: 'Saved after the settings section closed its handle',
+        load: 'on-demand',
+        createdAt: 1,
+        updatedAt: 1,
+        generatedBy: 'agent',
+      },
     })
+    expect((await notebook.list({ scope: PERSONAL })).notes.map((note) => note.id)).toEqual([
+      'after-unmount',
+    ])
+  })
+
+  it('refuses notifyChanged for an extension that declares no Memory providers', async () => {
+    const fixture = await fixtureModules(notebookPackage(false))
+    const frameSdk = fixture.sdkFor(SETTINGS_SECTION_ID)
+
+    const refusal = await frameSdk.memory.notifyChanged('notebook').catch((error: unknown) => error)
+
+    expect(refusal).toBeInstanceOf(ExtensionCapabilityError)
+    expect(refusal).toMatchObject({ code: 'undeclared-capability' })
+    expect(fixture.events).toEqual([])
   })
 })

@@ -1,6 +1,6 @@
 import type { ExtensionEmbeddingsSdk } from './embeddings.js'
 import type { JsonValue } from './json.js'
-import type { ExtensionMemorySdk } from './memory.js'
+import type { ExtensionMemoryNotifierSdk, ExtensionMemorySdk } from './memory.js'
 import type { ExtensionSqliteSdk } from './sqlite.js'
 import type {
   ExtensionActionSelectProjectResult,
@@ -253,7 +253,7 @@ export interface ExtensionRuntimeContributionSdk {
   ) => Promise<ExtensionInvokeResult<ExtensionRuntimeUnregisterContributionResult>>
 }
 
-export interface ExtensionBrokerSdk {
+interface ExtensionBrokerSdkCapabilities {
   readonly invoke: ExtensionSdkInvoke
   readonly hostContext: {
     readonly getScope: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult>
@@ -261,15 +261,24 @@ export interface ExtensionBrokerSdk {
   readonly storage: ExtensionPackageStorageSdk
   readonly openWaggle: ExtensionOpenWaggleSdk
   readonly runtime: ExtensionRuntimeContributionSdk
-  /** Present in `trusted.main` extensions on hosts that support extension Memory providers (ADR 0097). */
-  readonly memory?: ExtensionMemorySdk
   /** Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). */
   readonly sqlite?: ExtensionSqliteSdk
   /** Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). */
   readonly embeddings?: ExtensionEmbeddingsSdk
 }
 
+/** The broker SDK a frame (`context.sdk` in a federated module) gets. */
+export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
+  /** `notifyChanged` only; registering a provider is for the `trusted.main` module (ADR 0097). */
+  readonly memory: ExtensionMemoryNotifierSdk
+}
+
+/** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
+export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
+  /** Present on hosts that support extension Memory providers (ADR 0097). */
+  readonly memory?: ExtensionMemorySdk
+}
+
 export interface CreateOpenWaggleSdkOptions {
   readonly openExternal?: (url: string) => Promise<void>
-  readonly memory?: ExtensionMemorySdk
 }

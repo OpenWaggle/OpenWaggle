@@ -263,7 +263,7 @@ const sdk = createExtensionBrokerSdk(transport, {
 })
 ```
 
-The transport receives each call with the identity you passed, and its result goes back to the caller. A success result needs an `audit` entry, as the broker's does. The double checks a success value the way `context.sdk` does, so a fake value of the wrong shape comes back as an `invalid-payload` failure. `createExtensionBrokerSdkFromInvoke` takes an invoke function instead of a transport, and `createNoopExtensionSurfaceSdk` from the main entry gives you a surface SDK for tests.
+The transport receives each call with the identity you passed, and its result goes back to the caller. A success result needs an `audit` entry, as the broker's does. The double checks a success value the way `context.sdk` does, so a fake value of the wrong shape comes back as an `invalid-payload` failure. `createExtensionBrokerSdkFromInvoke` takes an invoke function instead of a transport, `createExtensionMainBrokerSdkFromInvoke` builds the `trusted.main` flavour of the SDK (the one with `memory.registerProvider`), and `createNoopExtensionSurfaceSdk` from the main entry gives you a surface SDK for tests.
 
 ## Memory providers
 
@@ -311,6 +311,19 @@ export const activate: ExtensionMainActivate = ({ sdk }) => {
 - **Optional methods with host fallbacks.** `listBySourceSession` falls back to scanning `list`; `setLoad` on a read-only provider falls back to host-side pinning so users can pin notes without modifying external files; `getStatus` defaults to `{ state: 'ready' }` until an operation fails.
 - **Static manifest metadata (optional).** Declare `contributions.memoryProviders` in `openwaggle.extension.json` (`id`, `name`, `description?`, `storageKind`, `scopes`, `readOnly?`, `settingsSectionId?`) so Settings > Memory and Browse can display provider metadata before the extension activates.
 
+### Notify from a frame
+
+A settings section, side panel or any other contribution that runs in the window gets `context.sdk.memory` too, with `notifyChanged` only. `registerProvider` stays in the `trusted.main` module, and the frame's type has no such method. Call it after the frame changes notes, so Settings > Memory and open Sessions refresh:
+
+```ts
+export async function mount(context: OpenWaggleExtensionMountContext) {
+  // ... delete or edit notes through context.sdk.sqlite, then:
+  await context.sdk.memory.notifyChanged('notebook')
+}
+```
+
+The call goes through OpenWaggle's broker and resolves once the Host accepts it. It needs no `capabilities` entry: an extension whose manifest declares `contributions.memoryProviders` may call it, and any other extension gets an `ExtensionCapabilityError` with the code `undeclared-capability`. It reaches only your own providers, so there is no way to name another extension's. Without `providerId` it notifies all of them, and a provider that is not running yet is skipped. In the `trusted.main` module, `notifyChanged` is the plain synchronous call it was.
+
 ### Test a Memory provider against the contract
 
 `@openwaggle/extension-sdk/testing` exports `runMemoryProviderContractTests`, which works with Vitest (`{ describe, it }`), `bun:test` (`{ describe, test }`), and `node:test` (`{ describe, it }`) with no test-framework coupling:
@@ -357,11 +370,12 @@ if (db) {
 
 Each database is one file the Host places under `extension-data/<extension id>/<name>.sqlite` in OpenWaggle's user data folder. A project-scoped package gets its own folder inside it, so a global and a project install of the same id never share a file. The files and folders are owner-only (`0600` and `0700`). Names are lowercased for the file, so `Index` and `index` are one database.
 
-- **Opening.** The database runs in WAL mode with foreign keys on and a 5 second busy timeout. Opening a name you already hold returns the same handle. An extension may keep 16 databases open at once.
+- **Opening.** The database runs in WAL mode with foreign keys on and a 5 second busy timeout. Every `open` returns a handle of its own, even for a name you already hold, and all handles of one name share one connection. An extension may keep 16 databases open at once, counted by name, not by handle.
 - **Statements.** `query`, `get` and `run` take one statement with positional or named parameters. `boolean` binds as `1` or `0`, a `Uint8Array` binds as a blob and comes back as a `Uint8Array`, and an integer past 2^53 comes back as a decimal string. `ATTACH`, `DETACH`, `VACUUM INTO` and the `temp_store_directory` pragma are refused, because a database is never given a path. A `BEGIN` left open by a call is rolled back when the call ends, so use `transaction`.
 - **`transaction`.** Every statement runs or none does.
 - **`migrate`.** OpenWaggle applies the migrations above the database's `PRAGMA user_version` in ascending order, each in its own transaction together with the version bump. A migration that fails stops the run and keeps the versions before it. Versions must be unique.
-- **Lifetime.** OpenWaggle closes an extension's databases when the extension is disabled, removed or updated, or when a project turns it off. Open them again from `activate`.
+- **Closing.** `close()` ends only the handle you call it on. Any call on that handle afterwards fails with a clear `ExtensionCapabilityError`, while your other handles on the same database keep working. So a settings section can open the database, use it and close it when it unmounts, with no effect on the `trusted.main` module. Declare `close` in the capability and in the contribution's `methods` to call it. The connection itself closes when its last handle does.
+- **Lifetime.** OpenWaggle closes all of an extension's databases when the extension is disabled, removed or updated, or when a project turns it off, whatever handles are still open. Open them again from `activate`.
 
 ### `openwaggle.embeddings`
 
@@ -476,5 +490,6 @@ Version 0.4 adds:
 - The optional `category` field and `contributions.memoryProviders` entries on `OpenWaggleExtensionManifest`, the manifest JSON Schema, and `validateExtensionManifest`.
 - The Memory provider contract (`defineMemoryProvider`, `ExtensionMemorySdk`, `ExtensionMainRuntimeContext`, `ExtensionMainActivate`) and `runMemoryProviderContractTests` in `@openwaggle/extension-sdk/testing`.
 - The opt-in Host-managed `openwaggle.sqlite` (`sdk.sqlite`) and `openwaggle.embeddings` (`sdk.embeddings`) broker capabilities and `ExtensionCapabilityError`.
+- `sdk.memory.notifyChanged` in frames (`ExtensionMemoryNotifierSdk`), and `ExtensionMainBrokerSdk`, the type of `context.sdk` in a `trusted.main` module. `ExtensionBrokerSdk` is now the frame flavour: its `memory` has `notifyChanged` only.
 
 Code and manifests written for 0.3 keep working without changes. A manifest with an empty `category`, one longer than the `name` limit, or a `memoryProviders` entry with empty or duplicate `scopes` fails validation.

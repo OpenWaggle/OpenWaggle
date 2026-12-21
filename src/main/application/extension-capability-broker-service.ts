@@ -15,20 +15,13 @@ import { SessionRepository } from '../ports/session-repository'
 import { SettingsService } from '../services/settings-service'
 import { auditedFailure, cyclicPayloadFailure } from './extension-capability-broker-audit'
 import {
-  contributionEntryDeclaresCapability,
-  contributionEntryDeclaresMethod,
   contributionEntryIsOutOfScope,
   entryMatchesPackage,
   getScopeProjectPath,
   normalizeInput,
   pickInvocationPackage,
 } from './extension-capability-broker-model'
-import { routeAuthorizedInvocation } from './extension-capability-broker-results'
-import {
-  findManifestCapabilityDeclaration,
-  getDeclaredScopes,
-  methodIsDeclared,
-} from './extension-contribution-authorization-model'
+import { routeDeclaredInvocation } from './extension-capability-broker-declared'
 import { listExtensionContributionRegistryView } from './extension-contribution-registry-service'
 import { invocationHasMountedSessionBinding } from './extension-invocation-binding'
 
@@ -285,46 +278,10 @@ export function invokeExtensionCapability(
       })
     }
 
-    const declaration = findManifestCapabilityDeclaration({
-      manifest: extensionPackage.manifest,
-      capability: input.capability,
-    })
-    if (!declaration || !contributionEntryDeclaresCapability({ entry, invocation: input })) {
-      return yield* auditedFailure({
-        invocation: input,
-        code: OPENWAGGLE_EXTENSION_BROKER.FAILURE_CODE.UNDECLARED_CAPABILITY,
-        message: `Capability "${input.capability}" is not declared for contribution "${input.contributionId}".`,
-        timestamp,
-      })
-    }
-
-    if (
-      !contributionEntryDeclaresMethod({ entry, invocation: input }) ||
-      !methodIsDeclared(declaration, input.method)
-    ) {
-      return yield* auditedFailure({
-        invocation: input,
-        code: OPENWAGGLE_EXTENSION_BROKER.FAILURE_CODE.UNDECLARED_METHOD,
-        message: `Method "${input.method}" is not declared for capability "${input.capability}".`,
-        timestamp,
-      })
-    }
-
-    const declaredScopes = getDeclaredScopes(declaration)
-    if (!declaredScopes.includes(input.scope.kind)) {
-      return yield* auditedFailure({
-        invocation: input,
-        code: OPENWAGGLE_EXTENSION_BROKER.FAILURE_CODE.UNDECLARED_SCOPE,
-        message: `Scope "${input.scope.kind}" is not declared for capability "${input.capability}".`,
-        timestamp,
-      })
-    }
-
-    return yield* routeAuthorizedInvocation({
+    return yield* routeDeclaredInvocation({
       invocation: input,
       extensionPackage,
-      packageScope: extensionPackage.scope,
-      declaredScopes,
+      entry,
       timestamp,
     })
   })

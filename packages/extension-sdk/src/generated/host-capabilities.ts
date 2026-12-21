@@ -119,3 +119,12 @@ export type ExtensionEmbeddingsEmbedBrokerResult =
       readonly dimensions: number
       readonly vectors: readonly (readonly number[])[]
     }
+
+/** Broker result for `openwaggle.memory` `notify-changed`. */
+export type ExtensionMemoryNotifyChangedBrokerResult = {
+  readonly extensionId: string
+  readonly contributionId: string
+  readonly capability: 'openwaggle.memory'
+  readonly method: 'notify-changed'
+  readonly notified: true
+}

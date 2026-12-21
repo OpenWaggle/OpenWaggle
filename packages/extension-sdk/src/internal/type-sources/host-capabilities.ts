@@ -1,9 +1,10 @@
 /**
- * Broker result types for Host-managed `openwaggle.sqlite` and `openwaggle.embeddings`
- * capabilities, inferred from their internal schemas and printed into
+ * Broker result types for Host-managed `openwaggle.sqlite`, `openwaggle.embeddings` and
+ * `openwaggle.memory` capabilities, inferred from their internal schemas and printed into
  * `src/generated/host-capabilities.ts` by `scripts/generate-extension-sdk-types.ts`.
  */
 import type * as Embeddings from '../broker-schemas-embeddings.js'
+import type * as Memory from '../broker-schemas-memory.js'
 import type * as Sqlite from '../broker-schemas-sqlite.js'
 import type { SchemaType } from '../schema.js'
 
@@ -42,4 +43,8 @@ export type ExtensionEmbeddingsInfoBrokerResult = SchemaType<
 /** Broker result for `openwaggle.embeddings` `embed`. */
 export type ExtensionEmbeddingsEmbedBrokerResult = SchemaType<
   typeof Embeddings.extensionEmbeddingsEmbedResultSchema
+>
+/** Broker result for `openwaggle.memory` `notify-changed`. */
+export type ExtensionMemoryNotifyChangedBrokerResult = SchemaType<
+  typeof Memory.extensionMemoryNotifyChangedResultSchema
 >

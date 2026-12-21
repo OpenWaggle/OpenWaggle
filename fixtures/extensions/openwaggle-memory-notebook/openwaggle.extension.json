@@ -65,7 +65,7 @@
         "execution": "host-renderer",
         "entry": "dist/settings.js",
         "capability": "openwaggle.sqlite",
-        "methods": ["open", "query", "get", "run", "transaction", "migrate"]
+        "methods": ["open", "query", "get", "run", "transaction", "migrate", "close"]
       }
     ]
   }

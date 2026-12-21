@@ -1,4 +1,4 @@
-import type { ExtensionBrokerSdk } from './sdk-types.js'
+import type { ExtensionMainBrokerSdk } from './sdk-types.js'
 
 /** Whether the extension package was installed globally or for a single project. */
 export type ExtensionMainPackageScope =
@@ -18,7 +18,7 @@ export interface ExtensionMainIdentity {
 /** Context passed by OpenWaggle to a `trusted.main` extension module's `activate(context)`. */
 export interface ExtensionMainRuntimeContext {
   readonly extension: ExtensionMainIdentity
-  readonly sdk: ExtensionBrokerSdk
+  readonly sdk: ExtensionMainBrokerSdk
 }
 
 /** Cleanup callback returned by `activate(context)`, run when the extension stops or reloads. */

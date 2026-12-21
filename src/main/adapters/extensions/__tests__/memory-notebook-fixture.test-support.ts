@@ -12,7 +12,7 @@ import {
   clearTrustedMainExtensionActivationsForTests,
   deactivateTrustedMainExtensionPackage,
 } from '../../../application/extension-trusted-main-activation-service'
-import { routeSqliteCapability } from '../../../application/extension-capability-broker-sqlite'
+import { invokeExtensionCapability } from '../../../application/extension-capability-broker-service'
 import {
   makeTrustedMainActivationHarness,
   makeTrustedMainLifecycle,
@@ -152,34 +152,29 @@ export function memoryNotebookHost(
   }
 
   /**
-   * `sdk.sqlite` as the settings section's frame gets it: the Host's SQLite route for the
-   * package, under the section's contribution ID.
+   * `context.sdk` as the settings section's frame gets it: every call goes through the real
+   * capability broker under the section's contribution ID, so the manifest's capability
+   * declarations (and `contributions.memoryProviders`) authorize it as they do in the app.
    */
-  function settingsSectionSqlite() {
+  function settingsSectionSdk() {
     const invoke: ExtensionSdkInvoke = (request) =>
       runtime.runPromise(
-        routeSqliteCapability({
-          invocation: {
-            extensionId: extensionPackage.id,
-            contributionId: NOTEBOOK_SETTINGS_SECTION_ID,
-            capability: request.capability,
-            method: request.method,
-            scope: request.scope,
-            ...(request.payload === undefined ? {} : { payload: request.payload }),
-          },
-          packageScope: extensionPackage.scope,
-          timestamp: Date.now(),
+        invokeExtensionCapability({
+          extensionId: extensionPackage.id,
+          contributionId: NOTEBOOK_SETTINGS_SECTION_ID,
+          capability: request.capability,
+          method: request.method,
+          scope: request.scope,
+          ...(request.payload === undefined ? {} : { payload: request.payload }),
         }),
       )
-    const { sqlite } = createExtensionBrokerSdkFromInvoke(invoke)
-    if (sqlite === undefined) throw new Error('The broker SDK has no sqlite.')
-    return sqlite
+    return createExtensionBrokerSdkFromInvoke(invoke)
   }
 
   return {
     runtime,
     events,
-    settingsSectionSqlite,
+    settingsSectionSdk,
     registry,
     activate,
     provider,

@@ -7,6 +7,7 @@ import type { ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicResult } fro
 import type {
   ExtensionEmbeddingsEmbedBrokerResult,
   ExtensionEmbeddingsInfoBrokerResult,
+  ExtensionMemoryNotifyChangedBrokerResult,
   ExtensionSqliteCloseBrokerResult,
   ExtensionSqliteGetBrokerResult,
   ExtensionSqliteMigrateBrokerResult,
@@ -47,6 +48,7 @@ export type ExtensionInvokeSuccessValue =
   | ExtensionEmbeddingsEmbedBrokerResult
   | ExtensionEmbeddingsInfoBrokerResult
   | ExtensionHostContextResult
+  | ExtensionMemoryNotifyChangedBrokerResult
   | ExtensionRuntimeRegisterContributionResult
   | ExtensionRuntimeUnregisterContributionResult
   | ExtensionSessionResourcePublishResult

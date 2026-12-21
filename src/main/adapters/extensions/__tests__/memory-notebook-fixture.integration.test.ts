@@ -3,12 +3,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { runMemoryProviderContractTests } from '@openwaggle/extension-sdk/testing'
 import { validateExtensionManifest } from '@openwaggle/extension-sdk/validation'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { DiscoveredExtensionPackage } from '../../../extensions/types'
 import {
   fakeEmbeddings,
   HANDBOOK_KEY,
   installMemoryNotebookFixture,
+  MEMORY_NOTEBOOK_ID,
   memoryNotebookHost,
   NOTEBOOK_KEY,
 } from './memory-notebook-fixture.test-support'
@@ -113,7 +114,7 @@ describe('Memory Notebook fixture package', () => {
     }
   })
 
-  it('tells OpenWaggle when the settings section resets the notebook', async () => {
+  it('tells OpenWaggle when the settings section resets the notebook, with no polling', async () => {
     await host.activate()
     try {
       const notebook = await host.provider(NOTEBOOK_KEY)
@@ -131,22 +132,69 @@ describe('Memory Notebook fixture package', () => {
         },
       })
       host.events.length = 0
-      // What Reset notebook does in the settings section's frame, on the same database.
-      const db = await host.settingsSectionSqlite().open('notes')
-      await db.transaction([
-        { sql: 'DELETE FROM notes' },
-        { sql: "UPDATE meta SET value = value + 1 WHERE key = 'generation'" },
-      ])
+      // What Reset notebook does in the settings section's frame, on the same database: both
+      // calls go through the broker, which authorizes `notifyChanged` by the manifest's
+      // `contributions.memoryProviders`, with no `capabilities` entry for it.
+      const frame = host.settingsSectionSdk()
+      expect(
+        extensionPackage.manifest?.capabilities?.map((capability) => capability.id).sort(),
+      ).toEqual(['openwaggle.embeddings', 'openwaggle.sqlite'])
+      const db = await frame.sqlite?.open('notes')
+      if (db === undefined) throw new Error('The frame has no sqlite.')
+      await db.transaction([{ sql: 'DELETE FROM notes' }])
+      await frame.memory.notifyChanged('notebook')
 
-      await vi.waitFor(
-        () => {
-          expect(host.events).toContainEqual(
-            expect.objectContaining({ kind: 'notes-changed', key: NOTEBOOK_KEY }),
-          )
-        },
-        { timeout: 5000 },
-      )
+      expect(host.events).toEqual([
+        { kind: 'notes-changed', key: NOTEBOOK_KEY, extensionId: MEMORY_NOTEBOOK_ID },
+      ])
       expect((await notebook.list({ scope })).notes).toEqual([])
+    } finally {
+      await host.deactivate()
+    }
+  })
+
+  it('notifies from a frame only for the extension own providers', async () => {
+    await host.activate()
+    try {
+      const frame = host.settingsSectionSdk()
+      host.events.length = 0
+
+      await frame.memory.notifyChanged()
+      expect(host.events.map((event) => event.key)).toEqual([NOTEBOOK_KEY, HANDBOOK_KEY])
+
+      // A provider the extension does not have, such as another extension's, is a no-op.
+      host.events.length = 0
+      await frame.memory.notifyChanged('somebody-elses')
+      expect(host.events).toEqual([])
+    } finally {
+      await host.deactivate()
+    }
+  })
+
+  it('keeps the main module database working when a frame closes its handle', async () => {
+    await host.activate()
+    try {
+      const notebook = await host.provider(NOTEBOOK_KEY)
+      if (notebook.readOnly === true) throw new Error('The notebook must be read-write.')
+      const scope = { kind: 'personal' } as const
+      const db = await host.settingsSectionSdk().sqlite?.open('notes')
+      if (db === undefined) throw new Error('The frame has no sqlite.')
+
+      await db.close()
+
+      await expect(db.query('SELECT 1')).rejects.toThrow(/unknown or closed/u)
+      await notebook.save({
+        scope,
+        note: {
+          id: 'after-close',
+          text: 'Saved after the frame closed its handle',
+          load: 'on-demand',
+          createdAt: 1,
+          updatedAt: 1,
+          generatedBy: 'agent',
+        },
+      })
+      expect((await notebook.list({ scope })).notes.map((note) => note.id)).toEqual(['after-close'])
     } finally {
       await host.deactivate()
     }

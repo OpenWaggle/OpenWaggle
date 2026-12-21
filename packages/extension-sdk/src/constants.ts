@@ -31,6 +31,8 @@ const EXTENSION_BROKER_CAPABILITY = {
   RESOURCES: 'openwaggle.resources',
   SQLITE: 'openwaggle.sqlite',
   EMBEDDINGS: 'openwaggle.embeddings',
+  /** `notifyChanged` from a frame; authorized by `contributions.memoryProviders`, not `capabilities`. */
+  MEMORY: 'openwaggle.memory',
 } as const
 
 const EXTENSION_BROKER_METHOD = {
@@ -60,6 +62,7 @@ const EXTENSION_BROKER_METHOD = {
   CLOSE: 'close',
   INFO: 'info',
   EMBED: 'embed',
+  NOTIFY_CHANGED: 'notify-changed',
 } as const
 
 const EXTENSION_BROKER_STATE_SELECTOR = {

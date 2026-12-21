@@ -53,6 +53,7 @@ describe('the generated public types', () => {
     expectTypeOf<hostCapabilitiesGenerated.ExtensionSqliteCloseBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionSqliteCloseBrokerResult>()
     expectTypeOf<hostCapabilitiesGenerated.ExtensionEmbeddingsInfoBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionEmbeddingsInfoBrokerResult>()
     expectTypeOf<hostCapabilitiesGenerated.ExtensionEmbeddingsEmbedBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionEmbeddingsEmbedBrokerResult>()
+    expectTypeOf<hostCapabilitiesGenerated.ExtensionMemoryNotifyChangedBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionMemoryNotifyChangedBrokerResult>()
     expectTypeOf<manifestGenerated.ExtensionCapabilityScope>().toEqualTypeOf<manifestSource.ExtensionCapabilityScope>()
     expectTypeOf<manifestGenerated.ExtensionContributionFamily>().toEqualTypeOf<manifestSource.ExtensionContributionFamily>()
     expectTypeOf<manifestGenerated.ExtensionContributionRuntime>().toEqualTypeOf<manifestSource.ExtensionContributionRuntime>()

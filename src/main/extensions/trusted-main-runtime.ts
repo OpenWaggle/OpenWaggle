@@ -1,7 +1,7 @@
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
-import type { ExtensionBrokerSdk } from '@shared/extension-sdk'
+import type { ExtensionMainBrokerSdk } from '@shared/extension-sdk'
 import {
   getContentHashRelativePaths,
   getManifestContentHashInput,
@@ -38,7 +38,7 @@ export interface TrustedMainExtensionIdentity {
 
 export interface TrustedMainExtensionContext {
   readonly extension: TrustedMainExtensionIdentity
-  readonly sdk: ExtensionBrokerSdk
+  readonly sdk: ExtensionMainBrokerSdk
 }
 
 export type TrustedMainExtensionCleanup = () => void | Promise<void>

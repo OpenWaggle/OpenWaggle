@@ -15,9 +15,9 @@ import {
   scopeKeyOf,
   scopeOfKey,
 } from './notebook-notes.ts'
+import { NOTEBOOK_PROVIDER_ID } from '../shared/notebook-database.ts'
 import { searchNotebook } from './notebook-search.ts'
 
-export const NOTEBOOK_PROVIDER_ID = 'notebook'
 export const NOTEBOOK_SETTINGS_SECTION_ID = 'notebook.settings'
 
 const NOTE_COLUMN_COUNT = NOTE_COLUMNS.split(',').length

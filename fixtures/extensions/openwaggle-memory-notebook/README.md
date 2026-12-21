@@ -14,12 +14,16 @@ only the public `@openwaggle/extension-sdk`.
     `openUrl` and has no `setLoad`, so pinning one of its notes uses OpenWaggle's host pins.
 - `settings/notebook-settings.ts` is the notebook's settings section (`notebook.settings`, the
   provider's `settingsSectionId`). It shows the note count and has a **Reset notebook** button.
-- `shared/notebook-database.ts` holds the schema both of them open.
+- `shared/notebook-database.ts` holds the schema both of them open, and the provider ID Reset notebook notifies.
 
-The settings section runs in the window, and `sdk.memory` exists only in the main module. So Reset
-notebook bumps a generation in the shared database, and the main module, which checks it every
-second, calls `sdk.memory.notifyChanged('notebook')`. That is the path a file watcher takes for
-edits made outside OpenWaggle.
+The settings section runs in the window. Its `sdk.memory` has `notifyChanged` and no
+`registerProvider`, so Reset notebook deletes the notes through `sdk.sqlite` and then calls
+`sdk.memory.notifyChanged('notebook')` itself. The call is brokered to OpenWaggle, which allows it
+because the manifest declares `contributions.memoryProviders` (no `capabilities` entry needed). A
+file watcher in the main module would call the same method for edits made outside OpenWaggle.
+
+Both modules open the `notes` database by name. Each `open` returns its own handle, so the settings
+section closes its handle when it unmounts and the main module's provider keeps working.
 
 ## Build
 

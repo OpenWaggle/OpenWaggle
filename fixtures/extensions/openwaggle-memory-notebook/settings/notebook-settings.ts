@@ -7,6 +7,7 @@ import {
 } from '@openwaggle/extension-sdk'
 import {
   countNotebookNotes,
+  NOTEBOOK_PROVIDER_ID,
   openNotebookDatabase,
   resetNotebook,
 } from '../shared/notebook-database.ts'
@@ -33,7 +34,8 @@ function problemText(error: unknown) {
 /**
  * The notebook's settings section, shown inline on the Memory page through the provider's
  * `settingsSectionId`: the note count and Reset notebook. It reads the database the main module
- * writes, through the same `sdk.sqlite` name.
+ * writes, through the same `sdk.sqlite` name, and after a reset it tells OpenWaggle through
+ * `sdk.memory.notifyChanged`, which a frame has (it has no `registerProvider`).
  */
 export async function mount(context: OpenWaggleExtensionMountContext) {
   const style = document.createElement('style')
@@ -66,6 +68,7 @@ export async function mount(context: OpenWaggleExtensionMountContext) {
     status.textContent = ''
     opened
       .then((db) => resetNotebook(db))
+      .then(() => context.sdk.memory.notifyChanged(NOTEBOOK_PROVIDER_ID))
       .then(() => refresh())
       .then(() => {
         status.textContent = 'Notebook reset. Its notes are gone from Memory.'
@@ -80,9 +83,10 @@ export async function mount(context: OpenWaggleExtensionMountContext) {
     count.textContent = problemText(error)
   })
 
-  // The database stays open: the main module shares its handle, and OpenWaggle closes it.
+  // Closing this handle leaves the main module's own handle on the database working.
   return () => {
     style.remove()
     panel.remove()
+    opened.then((db) => db.close()).catch(() => undefined)
   }
 }

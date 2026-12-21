@@ -252,6 +252,25 @@ export interface ExtensionMemorySdk {
 }
 
 /**
+ * `context.sdk.memory` in a frame (a settings section, side panel or any other contribution that
+ * runs in the window). A frame cannot register a provider, but it can tell OpenWaggle that notes
+ * changed, for example after a settings action edited them.
+ */
+export interface ExtensionMemoryNotifierSdk {
+  /**
+   * Tell OpenWaggle that this extension's notes changed, so active views and open Sessions can
+   * refresh. Omit `providerId` to notify for every provider this extension registered. It reaches
+   * only this extension's own providers, so no other extension's `providerId` can be named.
+   *
+   * Allowed for any extension whose manifest declares `contributions.memoryProviders`, with no
+   * `capabilities` entry. For any other extension it throws `ExtensionCapabilityError` with the
+   * code `undeclared-capability`. Resolves once the Host has accepted the call; a provider that
+   * is not running yet is skipped.
+   */
+  readonly notifyChanged: (providerId?: string) => Promise<void>
+}
+
+/**
  * Returns a Memory provider definition unchanged, preserving its exact read-only or read-write
  * type and checking its shape at compile time.
  */

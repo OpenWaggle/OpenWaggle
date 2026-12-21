@@ -18,6 +18,7 @@ import {
   extensionEmbeddingsEmbedResultSchema,
   extensionEmbeddingsInfoResultSchema,
 } from './broker-schemas-embeddings.js'
+import { extensionMemoryNotifyChangedResultSchema } from './broker-schemas-memory.js'
 import {
   extensionSessionResourcePublishResultSchema,
   extensionSessionResourcesListResultSchema,
@@ -72,6 +73,7 @@ export const extensionInvokeSuccessValueSchema = Schema.Union([
   extensionSqliteCloseResultSchema,
   extensionEmbeddingsInfoResultSchema,
   extensionEmbeddingsEmbedResultSchema,
+  extensionMemoryNotifyChangedResultSchema,
 ])
 
 /** A broker success whose value is not decoded yet, as the SDK has declared it since 0.1. */

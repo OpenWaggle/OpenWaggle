@@ -6,6 +6,7 @@
 export {
   createExtensionBrokerSdk,
   createExtensionBrokerSdkFromInvoke,
+  createExtensionMainBrokerSdkFromInvoke,
   toInvokeInput,
 } from './internal/broker-sdk.js'
 export { createExtensionEmbeddingsSdk } from './internal/embeddings-sdk.js'
@@ -21,6 +22,7 @@ export type {
   CreateOpenWaggleSdkOptions,
   ExtensionBrokerSdk,
   ExtensionBrokerTransport,
+  ExtensionMainBrokerSdk,
   ExtensionSdkIdentity,
   ExtensionSdkInvoke,
   ExtensionSdkInvokeRequest,

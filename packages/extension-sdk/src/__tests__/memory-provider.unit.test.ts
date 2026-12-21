@@ -4,11 +4,14 @@ import {
   defineMemoryProvider,
   type ExtensionMainActivate,
   type ExtensionMainRuntimeContext,
+  type ExtensionMemoryNotifierSdk,
+  type ExtensionMemorySdk,
   type MemoryProviderDefinition,
   type MemoryProviderWriteNote,
 } from '../index.js'
 import {
   createExtensionBrokerSdk,
+  createExtensionMainBrokerSdkFromInvoke,
   runMemoryProviderContractTests,
   type ExtensionBrokerTransport,
 } from '../testing.js'
@@ -105,14 +108,11 @@ describe('defineMemoryProvider and manifest memoryProviders', () => {
     const unregister = vi.fn()
     const registerProvider = vi.fn(() => unregister)
     const notifyChanged = vi.fn()
-    const transport: ExtensionBrokerTransport = async () => ({
-      ok: false,
-      error: { code: 'transport-failed', message: 'unused' },
-    })
-
-    const sdk = createExtensionBrokerSdk(
-      transport,
-      { extensionId: 'obsidian-memory', contributionId: 'openwaggle.trusted-main' },
+    const sdk = createExtensionMainBrokerSdkFromInvoke(
+      async () => ({
+        ok: false,
+        error: { code: 'transport-failed', message: 'unused' },
+      }),
       { memory: { registerProvider, notifyChanged } },
     )
     const context: ExtensionMainRuntimeContext = {
@@ -140,6 +140,104 @@ describe('defineMemoryProvider and manifest memoryProviders', () => {
     expect(notifyChanged).toHaveBeenCalledWith('test-vault')
     await cleanup?.()
     expect(unregister).toHaveBeenCalledOnce()
+  })
+})
+
+describe('sdk.memory in a frame', () => {
+  const identity = { extensionId: 'obsidian-memory', contributionId: 'obsidian.settings' } as const
+  const refused: ExtensionBrokerTransport = async () => ({
+    ok: false,
+    error: { code: 'undeclared-capability', message: 'declares no contributions.memoryProviders' },
+  })
+
+  it('has notifyChanged and no registerProvider, in its types and at run time', () => {
+    const frame = createExtensionBrokerSdk(refused, identity)
+    expectTypeOf(frame.memory).toEqualTypeOf<ExtensionMemoryNotifierSdk>()
+    expectTypeOf(frame.memory.notifyChanged).toEqualTypeOf<(providerId?: string) => Promise<void>>()
+    expectTypeOf(frame.memory).not.toHaveProperty('registerProvider')
+    expect('registerProvider' in frame.memory).toBe(false)
+
+    const main = createExtensionMainBrokerSdkFromInvoke(async () => ({
+      ok: false,
+      error: { code: 'transport-failed', message: 'unused' },
+    }))
+    expectTypeOf(main.memory).toEqualTypeOf<ExtensionMemorySdk | undefined>()
+    expect(main.memory).toBeUndefined()
+  })
+
+  it('brokers notifyChanged as openwaggle.memory with the provider id, or an empty payload', async () => {
+    const transport = vi.fn<ExtensionBrokerTransport>(async (input) => ({
+      ok: true,
+      value: {
+        extensionId: input.extensionId,
+        contributionId: input.contributionId,
+        capability: 'openwaggle.memory',
+        method: 'notify-changed',
+        notified: true,
+      },
+      audit: {
+        extensionId: input.extensionId,
+        contributionId: input.contributionId,
+        capability: input.capability,
+        method: input.method,
+        scope: input.scope,
+        outcome: 'succeeded',
+        timestamp: 1_765_000_000_000,
+      },
+    }))
+    const { memory } = createExtensionBrokerSdk(transport, identity)
+
+    await memory.notifyChanged('vault')
+    await memory.notifyChanged()
+
+    expect(transport.mock.calls.map(([input]) => input)).toEqual([
+      {
+        ...identity,
+        capability: 'openwaggle.memory',
+        method: 'notify-changed',
+        scope: { kind: 'app' },
+        payload: { providerId: 'vault' },
+      },
+      {
+        ...identity,
+        capability: 'openwaggle.memory',
+        method: 'notify-changed',
+        scope: { kind: 'app' },
+        payload: {},
+      },
+    ])
+  })
+
+  it('throws ExtensionCapabilityError for a refusal, a bad provider id and a bad result', async () => {
+    const { memory } = createExtensionBrokerSdk(refused, identity)
+    await expect(memory.notifyChanged('vault')).rejects.toMatchObject({
+      name: 'ExtensionCapabilityError',
+      code: 'undeclared-capability',
+      capability: 'openwaggle.memory',
+      method: 'notify-changed',
+      message: 'declares no contributions.memoryProviders',
+    })
+    await expect(memory.notifyChanged('')).rejects.toMatchObject({ code: 'invalid-payload' })
+
+    const wrongResult = createExtensionBrokerSdk(
+      async (input) => ({
+        ok: true,
+        value: { not: 'a memory result' },
+        audit: {
+          extensionId: input.extensionId,
+          contributionId: input.contributionId,
+          capability: input.capability,
+          method: input.method,
+          scope: input.scope,
+          outcome: 'succeeded',
+          timestamp: 1,
+        },
+      }),
+      identity,
+    )
+    await expect(wrongResult.memory.notifyChanged()).rejects.toMatchObject({
+      code: 'invalid-payload',
+    })
   })
 })
 

@@ -1,11 +1,14 @@
 import { OPENWAGGLE_EXTENSION_BROKER } from '../constants.js'
+import type { ExtensionMemorySdk } from '../memory.js'
 import { createExtensionEmbeddingsSdk } from './embeddings-sdk.js'
+import { createExtensionMemoryNotifierSdk } from './memory-sdk.js'
 import { createOpenWaggleSdk } from './openwaggle-sdk.js'
 import { createRuntimeContributionSdk } from './runtime-sdk.js'
 import type {
   CreateOpenWaggleSdkOptions,
   ExtensionBrokerSdk,
   ExtensionBrokerTransport,
+  ExtensionMainBrokerSdk,
   ExtensionSdkIdentity,
   ExtensionSdkInvoke,
   ExtensionSdkInvokeRequest,
@@ -28,11 +31,11 @@ export const toInvokeInput: (
   ...(request.payload !== undefined ? { payload: request.payload } : {}),
 })
 
-export function createExtensionBrokerSdkFromInvoke(
+function createBrokerSdkCapabilities(
   invoke: ExtensionSdkInvoke,
-  options: CreateOpenWaggleSdkOptions = {},
+  options: CreateOpenWaggleSdkOptions,
 ) {
-  const sdk: ExtensionBrokerSdk = {
+  return {
     invoke,
     hostContext: {
       getScope: (scope) =>
@@ -48,7 +51,33 @@ export function createExtensionBrokerSdkFromInvoke(
     runtime: createRuntimeContributionSdk(invoke),
     sqlite: createExtensionSqliteSdk(invoke),
     embeddings: createExtensionEmbeddingsSdk(invoke),
-    ...(options.memory !== undefined ? { memory: options.memory } : {}),
+  } satisfies Omit<ExtensionBrokerSdk, 'memory'>
+}
+
+/** The broker SDK of a frame; its `memory` brokers `notifyChanged` to the Host. */
+export function createExtensionBrokerSdkFromInvoke(
+  invoke: ExtensionSdkInvoke,
+  options: CreateOpenWaggleSdkOptions = {},
+) {
+  const sdk: ExtensionBrokerSdk = {
+    ...createBrokerSdkCapabilities(invoke, options),
+    memory: createExtensionMemoryNotifierSdk(invoke),
+  }
+  return sdk
+}
+
+/**
+ * The broker SDK of a `trusted.main` module. Its `memory` is the in-process one the Host built
+ * over its provider registry, and is left out when the Host has none.
+ */
+export function createExtensionMainBrokerSdkFromInvoke(
+  invoke: ExtensionSdkInvoke,
+  options: CreateOpenWaggleSdkOptions & { readonly memory?: ExtensionMemorySdk } = {},
+) {
+  const { memory, ...sdkOptions } = options
+  const sdk: ExtensionMainBrokerSdk = {
+    ...createBrokerSdkCapabilities(invoke, sdkOptions),
+    ...(memory !== undefined ? { memory } : {}),
   }
   return sdk
 }

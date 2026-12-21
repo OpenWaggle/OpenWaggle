@@ -1,5 +1,5 @@
 import {
-  createExtensionBrokerSdkFromInvoke,
+  createExtensionMainBrokerSdkFromInvoke,
   type ExtensionMemorySdk,
   type ExtensionSdkInvoke,
 } from '@shared/extension-sdk'
@@ -49,7 +49,7 @@ export function createTrustedMainExtensionContext(input: {
     },
     // `sqlite` and `embeddings` are always there: the broker answers a call whose capability
     // the manifest does not declare with `undeclared-capability`.
-    sdk: createExtensionBrokerSdkFromInvoke(
+    sdk: createExtensionMainBrokerSdkFromInvoke(
       invoke,
       input.memory !== undefined ? { memory: input.memory } : {},
     ),

@@ -3,17 +3,15 @@ import type { ExtensionSqliteDatabase, ExtensionSqliteMigration } from '@openwag
 /**
  * The notebook's one database, shared by the trusted main module (the Memory provider) and the
  * settings section (the note count and Reset notebook). Both open it by this name through
- * `sdk.sqlite`, so the Host gives them the same file and the same handle.
+ * `sdk.sqlite`, so the Host gives them the same file. Each `open` returns a handle of its own, so
+ * the settings section closes its handle when it unmounts and the main module's keeps working.
  */
 export const NOTEBOOK_DATABASE = 'notes'
 
-const GENERATION_KEY = 'generation'
+/** The `id` of the notebook Memory provider: the manifest's, and what Reset notebook notifies. */
+export const NOTEBOOK_PROVIDER_ID = 'notebook'
 
-/**
- * Notes keyed by scope and provider ID, an FTS5 index kept in step by triggers, and a `meta`
- * generation the settings section bumps on Reset notebook, so the main module can notice the
- * change and tell OpenWaggle (`sdk.memory.notifyChanged`).
- */
+/** Notes keyed by scope and provider ID, and an FTS5 index kept in step by triggers. */
 export const NOTEBOOK_MIGRATIONS: readonly ExtensionSqliteMigration[] = [
   {
     version: 1,
@@ -55,18 +53,12 @@ export const NOTEBOOK_MIGRATIONS: readonly ExtensionSqliteMigration[] = [
           VALUES ('delete', old.row_id, old.text, old.details);
         INSERT INTO notes_fts (rowid, text, details) VALUES (new.row_id, new.text, new.details);
       END`,
-      'CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)',
-      `INSERT INTO meta (key, value) VALUES ('${GENERATION_KEY}', 0)`,
     ],
   },
 ]
 
 interface CountRow {
   readonly count: number
-}
-
-interface GenerationRow {
-  readonly value: number
 }
 
 /** Opens the notebook database and brings its schema up to date. */
@@ -84,16 +76,7 @@ export async function countNotebookNotes(db: ExtensionSqliteDatabase) {
   return row?.count ?? 0
 }
 
-/** The number Reset notebook bumps; the main module compares it to notice a reset. */
-export async function readNotebookGeneration(db: ExtensionSqliteDatabase) {
-  const row = await db.get<GenerationRow>('SELECT value FROM meta WHERE key = ?', [GENERATION_KEY])
-  return row?.value ?? 0
-}
-
-/** Deletes every note in one transaction and bumps the generation. */
+/** Deletes every note in one transaction. */
 export async function resetNotebook(db: ExtensionSqliteDatabase) {
-  await db.transaction([
-    { sql: 'DELETE FROM notes' },
-    { sql: 'UPDATE meta SET value = value + 1 WHERE key = ?', params: [GENERATION_KEY] },
-  ])
+  await db.transaction([{ sql: 'DELETE FROM notes' }])
 }

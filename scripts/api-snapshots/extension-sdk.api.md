@@ -210,8 +210,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly RESOURCES: 'openwaggle.resources';
         readonly SQLITE: 'openwaggle.sqlite';
         readonly EMBEDDINGS: 'openwaggle.embeddings';
+        /** `notifyChanged` from a frame; authorized by `contributions.memoryProviders`, not `capabilities`. */
+        readonly MEMORY: 'openwaggle.memory';
     };
-    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
+    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.memory" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
     readonly CAPABILITY_METHODS: readonly [{
         readonly capability: "openwaggle.host.context";
         readonly methods: readonly ["get-scope"];
@@ -270,8 +272,9 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly CLOSE: 'close';
         readonly INFO: 'info';
         readonly EMBED: 'embed';
+        readonly NOTIFY_CHANGED: 'notify-changed';
     };
-    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
+    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "notify-changed" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
     readonly FAILURE_CODE: {
         readonly INVALID_INPUT: 'invalid-input';
         readonly INVALID_PAYLOAD: 'invalid-payload';
@@ -498,7 +501,7 @@ export declare function createOpenWaggleExtensionSurfaceContext(input: CreateOpe
 ```ts
 import type { ExtensionEmbeddingsSdk } from './embeddings.js';
 import type { JsonValue } from './json.js';
-import type { ExtensionMemorySdk } from './memory.js';
+import type { ExtensionMemoryNotifierSdk, ExtensionMemorySdk } from './memory.js';
 import type { ExtensionSqliteSdk } from './sqlite.js';
 import type { ExtensionActionSelectProjectResult, ExtensionDocsDiscoverPayload, ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicPayload, ExtensionDocsResolveTopicResult, ExtensionInvokeFailure, ExtensionInvokeInput, ExtensionInvokeResult, ExtensionInvokeScope, ExtensionInvokeSuccess, ExtensionModelPreferencesSettingsPatch, ExtensionRuntimeRegisterContributionPayload, ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionPayload, ExtensionRuntimeUnregisterContributionResult, ExtensionSessionResourcePublishPayload, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListPayload, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdatePayload, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './types.js';
 export type ExtensionOperationSuccess<TValue> = ExtensionInvokeSuccess<TValue>;
@@ -591,7 +594,7 @@ export interface ExtensionRuntimeContributionSdk {
     readonly registerContribution: (scope: ExtensionInvokeScope, registration: ExtensionRuntimeRegisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeRegisterContributionResult>>;
     readonly unregisterContribution: (scope: ExtensionInvokeScope, unregistration: ExtensionRuntimeUnregisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeUnregisterContributionResult>>;
 }
-export interface ExtensionBrokerSdk {
+interface ExtensionBrokerSdkCapabilities {
     readonly invoke: ExtensionSdkInvoke;
     readonly hostContext: {
         readonly getScope: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult>;
@@ -599,17 +602,25 @@ export interface ExtensionBrokerSdk {
     readonly storage: ExtensionPackageStorageSdk;
     readonly openWaggle: ExtensionOpenWaggleSdk;
     readonly runtime: ExtensionRuntimeContributionSdk;
-    /** Present in `trusted.main` extensions on hosts that support extension Memory providers (ADR 0097). */
-    readonly memory?: ExtensionMemorySdk;
     /** Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). */
     readonly sqlite?: ExtensionSqliteSdk;
     /** Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). */
     readonly embeddings?: ExtensionEmbeddingsSdk;
 }
-export interface CreateOpenWaggleSdkOptions {
-    readonly openExternal?: (url: string) => Promise<void>;
+/** The broker SDK a frame (`context.sdk` in a federated module) gets. */
+export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /** `notifyChanged` only; registering a provider is for the `trusted.main` module (ADR 0097). */
+    readonly memory: ExtensionMemoryNotifierSdk;
+}
+/** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
+export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /** Present on hosts that support extension Memory providers (ADR 0097). */
     readonly memory?: ExtensionMemorySdk;
 }
+export interface CreateOpenWaggleSdkOptions {
+    readonly openExternal?: (url: string) => Promise<void>;
+}
+export {};
 ```
 
 ### Declarations from `dist/embeddings.d.ts`
@@ -881,6 +892,24 @@ export interface ExtensionMemorySdk {
      * registered by this extension.
      */
     readonly notifyChanged: (providerId?: string) => void;
+}
+/**
+ * `context.sdk.memory` in a frame (a settings section, side panel or any other contribution that
+ * runs in the window). A frame cannot register a provider, but it can tell OpenWaggle that notes
+ * changed, for example after a settings action edited them.
+ */
+export interface ExtensionMemoryNotifierSdk {
+    /**
+     * Tell OpenWaggle that this extension's notes changed, so active views and open Sessions can
+     * refresh. Omit `providerId` to notify for every provider this extension registered. It reaches
+     * only this extension's own providers, so no other extension's `providerId` can be named.
+     *
+     * Allowed for any extension whose manifest declares `contributions.memoryProviders`, with no
+     * `capabilities` entry. For any other extension it throws `ExtensionCapabilityError` with the
+     * code `undeclared-capability`. Resolves once the Host has accepted the call; a provider that
+     * is not running yet is skipped.
+     */
+    readonly notifyChanged: (providerId?: string) => Promise<void>;
 }
 /**
  * Returns a Memory provider definition unchanged, preserving its exact read-only or read-write
@@ -1232,11 +1261,11 @@ export type ExtensionInvokeResult<TValue = unknown> = ExtensionInvokeSuccess<TVa
 ```ts
 import type { ExtensionHostContextResult } from './broker.js';
 import type { ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicResult } from './docs.js';
-import type { ExtensionEmbeddingsEmbedBrokerResult, ExtensionEmbeddingsInfoBrokerResult, ExtensionSqliteCloseBrokerResult, ExtensionSqliteGetBrokerResult, ExtensionSqliteMigrateBrokerResult, ExtensionSqliteOpenBrokerResult, ExtensionSqliteQueryBrokerResult, ExtensionSqliteRunBrokerResult, ExtensionSqliteTransactionBrokerResult } from './host-capabilities.js';
+import type { ExtensionEmbeddingsEmbedBrokerResult, ExtensionEmbeddingsInfoBrokerResult, ExtensionMemoryNotifyChangedBrokerResult, ExtensionSqliteCloseBrokerResult, ExtensionSqliteGetBrokerResult, ExtensionSqliteMigrateBrokerResult, ExtensionSqliteOpenBrokerResult, ExtensionSqliteQueryBrokerResult, ExtensionSqliteRunBrokerResult, ExtensionSqliteTransactionBrokerResult } from './host-capabilities.js';
 import type { ExtensionActionSelectProjectResult, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult } from './openwaggle.js';
 import type { ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './storage.js';
 /** Every result value the broker returns, one per capability method. */
-export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionEmbeddingsEmbedBrokerResult | ExtensionEmbeddingsInfoBrokerResult | ExtensionHostContextResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionSqliteCloseBrokerResult | ExtensionSqliteGetBrokerResult | ExtensionSqliteMigrateBrokerResult | ExtensionSqliteOpenBrokerResult | ExtensionSqliteQueryBrokerResult | ExtensionSqliteRunBrokerResult | ExtensionSqliteTransactionBrokerResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
+export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionEmbeddingsEmbedBrokerResult | ExtensionEmbeddingsInfoBrokerResult | ExtensionHostContextResult | ExtensionMemoryNotifyChangedBrokerResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionSqliteCloseBrokerResult | ExtensionSqliteGetBrokerResult | ExtensionSqliteMigrateBrokerResult | ExtensionSqliteOpenBrokerResult | ExtensionSqliteQueryBrokerResult | ExtensionSqliteRunBrokerResult | ExtensionSqliteTransactionBrokerResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
 ```
 
 ### Declarations from `dist/generated/docs.d.ts`
@@ -1430,6 +1459,14 @@ export type ExtensionEmbeddingsEmbedBrokerResult = {
     readonly modelId: string;
     readonly dimensions: number;
     readonly vectors: readonly (readonly number[])[];
+};
+/** Broker result for `openwaggle.memory` `notify-changed`. */
+export type ExtensionMemoryNotifyChangedBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.memory';
+    readonly method: 'notify-changed';
+    readonly notified: true;
 };
 ```
 
@@ -1721,7 +1758,7 @@ export type ExtensionRuntimeUnregisterContributionResult = {
 ### Declarations from `dist/main-runtime.d.ts`
 
 ```ts
-import type { ExtensionBrokerSdk } from './sdk-types.js';
+import type { ExtensionMainBrokerSdk } from './sdk-types.js';
 /** Whether the extension package was installed globally or for a single project. */
 export type ExtensionMainPackageScope = {
     readonly kind: 'global';
@@ -1741,7 +1778,7 @@ export interface ExtensionMainIdentity {
 /** Context passed by OpenWaggle to a `trusted.main` extension module's `activate(context)`. */
 export interface ExtensionMainRuntimeContext {
     readonly extension: ExtensionMainIdentity;
-    readonly sdk: ExtensionBrokerSdk;
+    readonly sdk: ExtensionMainBrokerSdk;
 }
 /** Cleanup callback returned by `activate(context)`, run when the extension stops or reloads. */
 export type ExtensionMainCleanup = () => void | Promise<void>;
@@ -2427,8 +2464,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly RESOURCES: 'openwaggle.resources';
         readonly SQLITE: 'openwaggle.sqlite';
         readonly EMBEDDINGS: 'openwaggle.embeddings';
+        /** `notifyChanged` from a frame; authorized by `contributions.memoryProviders`, not `capabilities`. */
+        readonly MEMORY: 'openwaggle.memory';
     };
-    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
+    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.memory" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
     readonly CAPABILITY_METHODS: readonly [{
         readonly capability: "openwaggle.host.context";
         readonly methods: readonly ["get-scope"];
@@ -2487,8 +2526,9 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly CLOSE: 'close';
         readonly INFO: 'info';
         readonly EMBED: 'embed';
+        readonly NOTIFY_CHANGED: 'notify-changed';
     };
-    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
+    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "notify-changed" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
     readonly FAILURE_CODE: {
         readonly INVALID_INPUT: 'invalid-input';
         readonly INVALID_PAYLOAD: 'invalid-payload';
@@ -2719,7 +2759,7 @@ export declare function createOpenWaggleExtensionSurfaceContext(input: CreateOpe
 ```ts
 import type { ExtensionEmbeddingsSdk } from './embeddings.js';
 import type { JsonValue } from './json.js';
-import type { ExtensionMemorySdk } from './memory.js';
+import type { ExtensionMemoryNotifierSdk, ExtensionMemorySdk } from './memory.js';
 import type { ExtensionSqliteSdk } from './sqlite.js';
 import type { ExtensionActionSelectProjectResult, ExtensionDocsDiscoverPayload, ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicPayload, ExtensionDocsResolveTopicResult, ExtensionInvokeFailure, ExtensionInvokeInput, ExtensionInvokeResult, ExtensionInvokeScope, ExtensionInvokeSuccess, ExtensionModelPreferencesSettingsPatch, ExtensionRuntimeRegisterContributionPayload, ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionPayload, ExtensionRuntimeUnregisterContributionResult, ExtensionSessionResourcePublishPayload, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListPayload, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdatePayload, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './types.js';
 export type ExtensionOperationSuccess<TValue> = ExtensionInvokeSuccess<TValue>;
@@ -2812,7 +2852,7 @@ export interface ExtensionRuntimeContributionSdk {
     readonly registerContribution: (scope: ExtensionInvokeScope, registration: ExtensionRuntimeRegisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeRegisterContributionResult>>;
     readonly unregisterContribution: (scope: ExtensionInvokeScope, unregistration: ExtensionRuntimeUnregisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeUnregisterContributionResult>>;
 }
-export interface ExtensionBrokerSdk {
+interface ExtensionBrokerSdkCapabilities {
     readonly invoke: ExtensionSdkInvoke;
     readonly hostContext: {
         readonly getScope: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult>;
@@ -2820,17 +2860,25 @@ export interface ExtensionBrokerSdk {
     readonly storage: ExtensionPackageStorageSdk;
     readonly openWaggle: ExtensionOpenWaggleSdk;
     readonly runtime: ExtensionRuntimeContributionSdk;
-    /** Present in `trusted.main` extensions on hosts that support extension Memory providers (ADR 0097). */
-    readonly memory?: ExtensionMemorySdk;
     /** Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). */
     readonly sqlite?: ExtensionSqliteSdk;
     /** Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). */
     readonly embeddings?: ExtensionEmbeddingsSdk;
 }
-export interface CreateOpenWaggleSdkOptions {
-    readonly openExternal?: (url: string) => Promise<void>;
+/** The broker SDK a frame (`context.sdk` in a federated module) gets. */
+export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /** `notifyChanged` only; registering a provider is for the `trusted.main` module (ADR 0097). */
+    readonly memory: ExtensionMemoryNotifierSdk;
+}
+/** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
+export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /** Present on hosts that support extension Memory providers (ADR 0097). */
     readonly memory?: ExtensionMemorySdk;
 }
+export interface CreateOpenWaggleSdkOptions {
+    readonly openExternal?: (url: string) => Promise<void>;
+}
+export {};
 ```
 
 ### Declarations from `dist/embeddings.d.ts`
@@ -3115,6 +3163,24 @@ export interface ExtensionMemorySdk {
     readonly notifyChanged: (providerId?: string) => void;
 }
 /**
+ * `context.sdk.memory` in a frame (a settings section, side panel or any other contribution that
+ * runs in the window). A frame cannot register a provider, but it can tell OpenWaggle that notes
+ * changed, for example after a settings action edited them.
+ */
+export interface ExtensionMemoryNotifierSdk {
+    /**
+     * Tell OpenWaggle that this extension's notes changed, so active views and open Sessions can
+     * refresh. Omit `providerId` to notify for every provider this extension registered. It reaches
+     * only this extension's own providers, so no other extension's `providerId` can be named.
+     *
+     * Allowed for any extension whose manifest declares `contributions.memoryProviders`, with no
+     * `capabilities` entry. For any other extension it throws `ExtensionCapabilityError` with the
+     * code `undeclared-capability`. Resolves once the Host has accepted the call; a provider that
+     * is not running yet is skipped.
+     */
+    readonly notifyChanged: (providerId?: string) => Promise<void>;
+}
+/**
  * Returns a Memory provider definition unchanged, preserving its exact read-only or read-write
  * type and checking its shape at compile time.
  */
@@ -3226,8 +3292,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly RESOURCES: 'openwaggle.resources';
         readonly SQLITE: 'openwaggle.sqlite';
         readonly EMBEDDINGS: 'openwaggle.embeddings';
+        /** `notifyChanged` from a frame; authorized by `contributions.memoryProviders`, not `capabilities`. */
+        readonly MEMORY: 'openwaggle.memory';
     };
-    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
+    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.memory" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
     readonly CAPABILITY_METHODS: readonly [{
         readonly capability: "openwaggle.host.context";
         readonly methods: readonly ["get-scope"];
@@ -3286,8 +3354,9 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly CLOSE: 'close';
         readonly INFO: 'info';
         readonly EMBED: 'embed';
+        readonly NOTIFY_CHANGED: 'notify-changed';
     };
-    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
+    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "notify-changed" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
     readonly FAILURE_CODE: {
         readonly INVALID_INPUT: 'invalid-input';
         readonly INVALID_PAYLOAD: 'invalid-payload';
@@ -3753,11 +3822,11 @@ export type ExtensionHostContextResult = {
 ```ts
 import type { ExtensionHostContextResult } from './broker.js';
 import type { ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicResult } from './docs.js';
-import type { ExtensionEmbeddingsEmbedBrokerResult, ExtensionEmbeddingsInfoBrokerResult, ExtensionSqliteCloseBrokerResult, ExtensionSqliteGetBrokerResult, ExtensionSqliteMigrateBrokerResult, ExtensionSqliteOpenBrokerResult, ExtensionSqliteQueryBrokerResult, ExtensionSqliteRunBrokerResult, ExtensionSqliteTransactionBrokerResult } from './host-capabilities.js';
+import type { ExtensionEmbeddingsEmbedBrokerResult, ExtensionEmbeddingsInfoBrokerResult, ExtensionMemoryNotifyChangedBrokerResult, ExtensionSqliteCloseBrokerResult, ExtensionSqliteGetBrokerResult, ExtensionSqliteMigrateBrokerResult, ExtensionSqliteOpenBrokerResult, ExtensionSqliteQueryBrokerResult, ExtensionSqliteRunBrokerResult, ExtensionSqliteTransactionBrokerResult } from './host-capabilities.js';
 import type { ExtensionActionSelectProjectResult, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult } from './openwaggle.js';
 import type { ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './storage.js';
 /** Every result value the broker returns, one per capability method. */
-export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionEmbeddingsEmbedBrokerResult | ExtensionEmbeddingsInfoBrokerResult | ExtensionHostContextResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionSqliteCloseBrokerResult | ExtensionSqliteGetBrokerResult | ExtensionSqliteMigrateBrokerResult | ExtensionSqliteOpenBrokerResult | ExtensionSqliteQueryBrokerResult | ExtensionSqliteRunBrokerResult | ExtensionSqliteTransactionBrokerResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
+export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionEmbeddingsEmbedBrokerResult | ExtensionEmbeddingsInfoBrokerResult | ExtensionHostContextResult | ExtensionMemoryNotifyChangedBrokerResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionSqliteCloseBrokerResult | ExtensionSqliteGetBrokerResult | ExtensionSqliteMigrateBrokerResult | ExtensionSqliteOpenBrokerResult | ExtensionSqliteQueryBrokerResult | ExtensionSqliteRunBrokerResult | ExtensionSqliteTransactionBrokerResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
 ```
 
 ### Declarations from `dist/generated/docs.d.ts`
@@ -3951,6 +4020,14 @@ export type ExtensionEmbeddingsEmbedBrokerResult = {
     readonly modelId: string;
     readonly dimensions: number;
     readonly vectors: readonly (readonly number[])[];
+};
+/** Broker result for `openwaggle.memory` `notify-changed`. */
+export type ExtensionMemoryNotifyChangedBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.memory';
+    readonly method: 'notify-changed';
+    readonly notified: true;
 };
 ```
 
@@ -4242,7 +4319,7 @@ export type ExtensionRuntimeUnregisterContributionResult = {
 ### Declarations from `dist/main-runtime.d.ts`
 
 ```ts
-import type { ExtensionBrokerSdk } from './sdk-types.js';
+import type { ExtensionMainBrokerSdk } from './sdk-types.js';
 /** Whether the extension package was installed globally or for a single project. */
 export type ExtensionMainPackageScope = {
     readonly kind: 'global';
@@ -4262,7 +4339,7 @@ export interface ExtensionMainIdentity {
 /** Context passed by OpenWaggle to a `trusted.main` extension module's `activate(context)`. */
 export interface ExtensionMainRuntimeContext {
     readonly extension: ExtensionMainIdentity;
-    readonly sdk: ExtensionBrokerSdk;
+    readonly sdk: ExtensionMainBrokerSdk;
 }
 /** Cleanup callback returned by `activate(context)`, run when the extension stops or reloads. */
 export type ExtensionMainCleanup = () => void | Promise<void>;
@@ -5320,194 +5397,31 @@ Types: `dist/testing.d.ts`
  * passes the broker SDK as `context.sdk`; build one here over a transport you control to test code
  * that takes it. This entry bundles the SDK's result decoders.
  */
-export { createExtensionBrokerSdk, createExtensionBrokerSdkFromInvoke, toInvokeInput, } from './internal/broker-sdk.js';
+export { createExtensionBrokerSdk, createExtensionBrokerSdkFromInvoke, createExtensionMainBrokerSdkFromInvoke, toInvokeInput, } from './internal/broker-sdk.js';
 export { createExtensionEmbeddingsSdk } from './internal/embeddings-sdk.js';
 export { type MemoryProviderContractTestContext, type MemoryProviderContractTestRunner, type RunMemoryProviderContractTestsOptions, runMemoryProviderContractTests, } from './internal/memory-contract-tests.js';
 export { createRuntimeContributionSdk } from './internal/runtime-sdk.js';
 export { createExtensionSqliteSdk } from './internal/sqlite-sdk.js';
-export type { CreateOpenWaggleSdkOptions, ExtensionBrokerSdk, ExtensionBrokerTransport, ExtensionSdkIdentity, ExtensionSdkInvoke, ExtensionSdkInvokeRequest, } from './sdk-types.js';
+export type { CreateOpenWaggleSdkOptions, ExtensionBrokerSdk, ExtensionBrokerTransport, ExtensionMainBrokerSdk, ExtensionSdkIdentity, ExtensionSdkInvoke, ExtensionSdkInvokeRequest, } from './sdk-types.js';
 ```
 
 ### Declarations from `dist/internal/broker-sdk.d.ts`
 
 ```ts
-import type { CreateOpenWaggleSdkOptions, ExtensionBrokerSdk, ExtensionBrokerTransport, ExtensionSdkIdentity, ExtensionSdkInvoke, ExtensionSdkInvokeRequest } from '../sdk-types.js';
+import type { ExtensionMemorySdk } from '../memory.js';
+import type { CreateOpenWaggleSdkOptions, ExtensionBrokerSdk, ExtensionBrokerTransport, ExtensionMainBrokerSdk, ExtensionSdkIdentity, ExtensionSdkInvoke, ExtensionSdkInvokeRequest } from '../sdk-types.js';
 import type { ExtensionInvokeInput } from '../types.js';
 export declare const toInvokeInput: (identity: ExtensionSdkIdentity, request: ExtensionSdkInvokeRequest) => ExtensionInvokeInput;
+/** The broker SDK of a frame; its `memory` brokers `notifyChanged` to the Host. */
 export declare function createExtensionBrokerSdkFromInvoke(invoke: ExtensionSdkInvoke, options?: CreateOpenWaggleSdkOptions): ExtensionBrokerSdk;
-export declare function createExtensionBrokerSdk(transport: ExtensionBrokerTransport, identity: ExtensionSdkIdentity, options?: CreateOpenWaggleSdkOptions): ExtensionBrokerSdk;
-```
-
-### Declarations from `dist/sdk-types.d.ts`
-
-```ts
-import type { ExtensionEmbeddingsSdk } from './embeddings.js';
-import type { JsonValue } from './json.js';
-import type { ExtensionMemorySdk } from './memory.js';
-import type { ExtensionSqliteSdk } from './sqlite.js';
-import type { ExtensionActionSelectProjectResult, ExtensionDocsDiscoverPayload, ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicPayload, ExtensionDocsResolveTopicResult, ExtensionInvokeFailure, ExtensionInvokeInput, ExtensionInvokeResult, ExtensionInvokeScope, ExtensionInvokeSuccess, ExtensionModelPreferencesSettingsPatch, ExtensionRuntimeRegisterContributionPayload, ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionPayload, ExtensionRuntimeUnregisterContributionResult, ExtensionSessionResourcePublishPayload, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListPayload, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdatePayload, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './types.js';
-export type ExtensionOperationSuccess<TValue> = ExtensionInvokeSuccess<TValue>;
-export type ExtensionStorageGetOperationResult = ExtensionOperationSuccess<ExtensionStorageGetResult> | ExtensionInvokeFailure;
-export type ExtensionStorageSetOperationResult = ExtensionOperationSuccess<ExtensionStorageSetResult> | ExtensionInvokeFailure;
-export type ExtensionStorageDeleteOperationResult = ExtensionOperationSuccess<ExtensionStorageDeleteResult> | ExtensionInvokeFailure;
-export type ExtensionStorageListOperationResult = ExtensionOperationSuccess<ExtensionStorageListResult> | ExtensionInvokeFailure;
-export type ExtensionRuntimeRegisterContributionOperationResult = ExtensionOperationSuccess<ExtensionRuntimeRegisterContributionResult> | ExtensionInvokeFailure;
-export type ExtensionRuntimeUnregisterContributionOperationResult = ExtensionOperationSuccess<ExtensionRuntimeUnregisterContributionResult> | ExtensionInvokeFailure;
-export type ExtensionStateReadOperationResult = ExtensionOperationSuccess<ExtensionStateReadResult> | ExtensionInvokeFailure;
-export type ExtensionStateCurrentProjectReadOperationResult = ExtensionOperationSuccess<ExtensionStateCurrentProjectReadResult> | ExtensionInvokeFailure;
-export type ExtensionStateCurrentSessionReadOperationResult = ExtensionOperationSuccess<ExtensionStateCurrentSessionReadResult> | ExtensionInvokeFailure;
-export type ExtensionStateCurrentBranchReadOperationResult = ExtensionOperationSuccess<ExtensionStateCurrentBranchReadResult> | ExtensionInvokeFailure;
-export type ExtensionStateRecentProjectsReadOperationResult = ExtensionOperationSuccess<ExtensionStateRecentProjectsReadResult> | ExtensionInvokeFailure;
-export type ExtensionStateModelPreferencesReadOperationResult = ExtensionOperationSuccess<ExtensionStateModelPreferencesReadResult> | ExtensionInvokeFailure;
-export type ExtensionSelectProjectOperationResult = ExtensionOperationSuccess<ExtensionActionSelectProjectResult> | ExtensionInvokeFailure;
-export type ExtensionDocsDiscoverOperationResult = ExtensionOperationSuccess<ExtensionDocsDiscoverResult> | ExtensionInvokeFailure;
-export type ExtensionDocsResolveTopicOperationResult = ExtensionOperationSuccess<ExtensionDocsResolveTopicResult> | ExtensionInvokeFailure;
-export type ExtensionSettingsGetOperationResult = ExtensionOperationSuccess<ExtensionSettingsGetResult> | ExtensionInvokeFailure;
-export type ExtensionSettingsGetSettingOperationResult = ExtensionOperationSuccess<ExtensionSettingsGetSettingResult> | ExtensionInvokeFailure;
-export type ExtensionSettingsUpdateOperationResult = ExtensionOperationSuccess<ExtensionSettingsUpdateResult> | ExtensionInvokeFailure;
-export type ExtensionSettingsUpdateSettingOperationResult = ExtensionOperationSuccess<ExtensionSettingsUpdateSettingResult> | ExtensionInvokeFailure;
-export type ExtensionSessionResourcesListOperationResult = ExtensionOperationSuccess<ExtensionSessionResourcesListResult> | ExtensionInvokeFailure;
-export type ExtensionSessionResourcePublishOperationResult = ExtensionOperationSuccess<ExtensionSessionResourcePublishResult> | ExtensionInvokeFailure;
-export interface ExtensionSdkIdentity {
-    readonly extensionId: string;
-    readonly contributionId: string;
-}
-export interface ExtensionSdkInvokeRequest {
-    readonly capability: string;
-    readonly method: string;
-    readonly scope: ExtensionInvokeScope;
-    readonly payload?: unknown;
-}
-export type ExtensionBrokerTransport = (input: ExtensionInvokeInput) => Promise<ExtensionInvokeResult>;
-export type ExtensionSdkInvoke = (request: ExtensionSdkInvokeRequest) => Promise<ExtensionInvokeResult>;
-export interface ExtensionStorageScopeSdk {
-    readonly get: (scope: ExtensionInvokeScope, key: string) => Promise<ExtensionInvokeResult<ExtensionStorageGetResult>>;
-    readonly set: (scope: ExtensionInvokeScope, key: string, value: JsonValue) => Promise<ExtensionInvokeResult<ExtensionStorageSetResult>>;
-    readonly delete: (scope: ExtensionInvokeScope, key: string) => Promise<ExtensionInvokeResult<ExtensionStorageDeleteResult>>;
-    readonly list: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStorageListResult>>;
-}
-export interface ExtensionPackageStorageKindSdk {
-    readonly global: ExtensionStorageScopeSdk;
-    readonly project: ExtensionStorageScopeSdk;
-}
-export interface ExtensionPackageStorageSdk {
-    readonly packageState: ExtensionPackageStorageKindSdk;
-    readonly packageConfig: ExtensionPackageStorageKindSdk;
-}
-export interface ExtensionOpenWaggleStateSdk {
-    readonly get: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateReadResult>>;
-    readonly readCurrentProject: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateCurrentProjectReadResult>>;
-    readonly readCurrentSession: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateCurrentSessionReadResult>>;
-    readonly readCurrentBranch: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateCurrentBranchReadResult>>;
-    readonly readRecentProjects: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateRecentProjectsReadResult>>;
-    readonly readModelPreferences: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateModelPreferencesReadResult>>;
-}
-export interface ExtensionOpenWaggleSettingsSdk {
-    readonly get: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionSettingsGetResult>>;
-    readonly getModelPreferences: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionSettingsGetSettingResult>>;
-    readonly updateModelPreferences: (scope: ExtensionInvokeScope, value: ExtensionModelPreferencesSettingsPatch) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateSettingResult>>;
-    readonly getProjectDisplayName: (scope: ExtensionInvokeScope, projectPath: string) => Promise<ExtensionInvokeResult<ExtensionSettingsGetSettingResult>>;
-    readonly setProjectDisplayName: (scope: ExtensionInvokeScope, projectPath: string, value: string | null) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateSettingResult>>;
-    readonly update: (scope: ExtensionInvokeScope, settings: ExtensionSettingsUpdatePayload) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateResult>>;
-}
-export interface ExtensionOpenWaggleSdk {
-    readonly state: ExtensionOpenWaggleStateSdk;
-    readonly actions: {
-        readonly selectProject: (scope: ExtensionInvokeScope, projectPath: string) => Promise<ExtensionInvokeResult<ExtensionActionSelectProjectResult>>;
-        readonly openExternal: (url: string) => Promise<void>;
-    };
-    readonly settings: ExtensionOpenWaggleSettingsSdk;
-    readonly docs: {
-        readonly discover: (scope: ExtensionInvokeScope, input?: ExtensionDocsDiscoverPayload) => Promise<ExtensionInvokeResult<ExtensionDocsDiscoverResult>>;
-        readonly resolveTopic: (scope: ExtensionInvokeScope, input: ExtensionDocsResolveTopicPayload) => Promise<ExtensionInvokeResult<ExtensionDocsResolveTopicResult>>;
-    };
-    readonly resources: ExtensionOpenWaggleResourcesSdk;
-}
-export type ExtensionSessionInvokeScope = Extract<ExtensionInvokeScope, {
-    readonly kind: 'session';
-}>;
-export interface ExtensionOpenWaggleResourcesSdk {
-    readonly list: (scope: ExtensionSessionInvokeScope, input?: ExtensionSessionResourcesListPayload) => Promise<ExtensionInvokeResult<ExtensionSessionResourcesListResult>>;
-    readonly publish: (scope: ExtensionSessionInvokeScope, resource: ExtensionSessionResourcePublishPayload) => Promise<ExtensionInvokeResult<ExtensionSessionResourcePublishResult>>;
-}
-/** @deprecated Use {@link ExtensionOpenWaggleResourcesSdk}. */
-export type ExtensionOpenWaggleSessionResourcesSdk = ExtensionOpenWaggleResourcesSdk;
-export interface ExtensionRuntimeContributionSdk {
-    readonly registerContribution: (scope: ExtensionInvokeScope, registration: ExtensionRuntimeRegisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeRegisterContributionResult>>;
-    readonly unregisterContribution: (scope: ExtensionInvokeScope, unregistration: ExtensionRuntimeUnregisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeUnregisterContributionResult>>;
-}
-export interface ExtensionBrokerSdk {
-    readonly invoke: ExtensionSdkInvoke;
-    readonly hostContext: {
-        readonly getScope: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult>;
-    };
-    readonly storage: ExtensionPackageStorageSdk;
-    readonly openWaggle: ExtensionOpenWaggleSdk;
-    readonly runtime: ExtensionRuntimeContributionSdk;
-    /** Present in `trusted.main` extensions on hosts that support extension Memory providers (ADR 0097). */
-    readonly memory?: ExtensionMemorySdk;
-    /** Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). */
-    readonly sqlite?: ExtensionSqliteSdk;
-    /** Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). */
-    readonly embeddings?: ExtensionEmbeddingsSdk;
-}
-export interface CreateOpenWaggleSdkOptions {
-    readonly openExternal?: (url: string) => Promise<void>;
-    readonly memory?: ExtensionMemorySdk;
-}
-```
-
-### Declarations from `dist/embeddings.d.ts`
-
-```ts
 /**
- * Opt-in Host-managed local embeddings capability (`openwaggle.embeddings`) types (ADR 0097).
- *
- * Extensions declare `openwaggle.embeddings` in `openwaggle.extension.json` and call
- * `context.sdk.embeddings?.info()` / `embed(...)` to share OpenWaggle's local embedding model
- * instead of bundling duplicate model weights.
+ * The broker SDK of a `trusted.main` module. Its `memory` is the in-process one the Host built
+ * over its provider registry, and is left out when the Host has none.
  */
-export type ExtensionEmbeddingsUnavailableState = 'missing' | 'downloading' | 'offline' | 'failed';
-export interface ExtensionEmbeddingsUnavailable {
-    readonly available: false;
-    readonly state: ExtensionEmbeddingsUnavailableState;
-    readonly message?: string;
-}
-export interface ExtensionEmbeddingsAvailableInfo {
-    readonly available: true;
-    readonly modelId: string;
-    readonly dimensions: number;
-}
-export type ExtensionEmbeddingsInfo = ExtensionEmbeddingsAvailableInfo | ExtensionEmbeddingsUnavailable;
-export type ExtensionEmbeddingsPurpose = 'query' | 'passage';
-export interface ExtensionEmbeddingsEmbedRequest {
-    readonly texts: readonly string[];
-    readonly purpose: ExtensionEmbeddingsPurpose;
-}
-export interface ExtensionEmbeddingsAvailableResult {
-    readonly available: true;
-    readonly modelId: string;
-    readonly dimensions: number;
-    readonly vectors: readonly (readonly number[])[];
-}
-export type ExtensionEmbeddingsEmbedResult = ExtensionEmbeddingsAvailableResult | ExtensionEmbeddingsUnavailable;
-export interface ExtensionEmbeddingsSdk {
-    /** Report whether the Host local embedding model is ready or why it is currently unavailable. */
-    readonly info: () => Promise<ExtensionEmbeddingsInfo>;
-    /** Embed one or more strings for retrieval (`'query'`) or indexing (`'passage'`). */
-    readonly embed: (request: ExtensionEmbeddingsEmbedRequest) => Promise<ExtensionEmbeddingsEmbedResult>;
-}
-```
-
-### Declarations from `dist/json.d.ts`
-
-```ts
-export type JsonPrimitive = string | number | boolean | null;
-export type JsonValue = JsonPrimitive | JsonObject | JsonArray;
-export interface JsonObject {
-    [key: string]: JsonValue;
-}
-export type JsonArray = JsonValue[];
+export declare function createExtensionMainBrokerSdkFromInvoke(invoke: ExtensionSdkInvoke, options?: CreateOpenWaggleSdkOptions & {
+    readonly memory?: ExtensionMemorySdk;
+}): ExtensionMainBrokerSdk;
+export declare function createExtensionBrokerSdk(transport: ExtensionBrokerTransport, identity: ExtensionSdkIdentity, options?: CreateOpenWaggleSdkOptions): ExtensionBrokerSdk;
 ```
 
 ### Declarations from `dist/memory.d.ts`
@@ -5739,10 +5653,208 @@ export interface ExtensionMemorySdk {
     readonly notifyChanged: (providerId?: string) => void;
 }
 /**
+ * `context.sdk.memory` in a frame (a settings section, side panel or any other contribution that
+ * runs in the window). A frame cannot register a provider, but it can tell OpenWaggle that notes
+ * changed, for example after a settings action edited them.
+ */
+export interface ExtensionMemoryNotifierSdk {
+    /**
+     * Tell OpenWaggle that this extension's notes changed, so active views and open Sessions can
+     * refresh. Omit `providerId` to notify for every provider this extension registered. It reaches
+     * only this extension's own providers, so no other extension's `providerId` can be named.
+     *
+     * Allowed for any extension whose manifest declares `contributions.memoryProviders`, with no
+     * `capabilities` entry. For any other extension it throws `ExtensionCapabilityError` with the
+     * code `undeclared-capability`. Resolves once the Host has accepted the call; a provider that
+     * is not running yet is skipped.
+     */
+    readonly notifyChanged: (providerId?: string) => Promise<void>;
+}
+/**
  * Returns a Memory provider definition unchanged, preserving its exact read-only or read-write
  * type and checking its shape at compile time.
  */
 export declare function defineMemoryProvider<const TProvider extends MemoryProviderDefinition>(provider: TProvider): TProvider;
+```
+
+### Declarations from `dist/sdk-types.d.ts`
+
+```ts
+import type { ExtensionEmbeddingsSdk } from './embeddings.js';
+import type { JsonValue } from './json.js';
+import type { ExtensionMemoryNotifierSdk, ExtensionMemorySdk } from './memory.js';
+import type { ExtensionSqliteSdk } from './sqlite.js';
+import type { ExtensionActionSelectProjectResult, ExtensionDocsDiscoverPayload, ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicPayload, ExtensionDocsResolveTopicResult, ExtensionInvokeFailure, ExtensionInvokeInput, ExtensionInvokeResult, ExtensionInvokeScope, ExtensionInvokeSuccess, ExtensionModelPreferencesSettingsPatch, ExtensionRuntimeRegisterContributionPayload, ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionPayload, ExtensionRuntimeUnregisterContributionResult, ExtensionSessionResourcePublishPayload, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListPayload, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdatePayload, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './types.js';
+export type ExtensionOperationSuccess<TValue> = ExtensionInvokeSuccess<TValue>;
+export type ExtensionStorageGetOperationResult = ExtensionOperationSuccess<ExtensionStorageGetResult> | ExtensionInvokeFailure;
+export type ExtensionStorageSetOperationResult = ExtensionOperationSuccess<ExtensionStorageSetResult> | ExtensionInvokeFailure;
+export type ExtensionStorageDeleteOperationResult = ExtensionOperationSuccess<ExtensionStorageDeleteResult> | ExtensionInvokeFailure;
+export type ExtensionStorageListOperationResult = ExtensionOperationSuccess<ExtensionStorageListResult> | ExtensionInvokeFailure;
+export type ExtensionRuntimeRegisterContributionOperationResult = ExtensionOperationSuccess<ExtensionRuntimeRegisterContributionResult> | ExtensionInvokeFailure;
+export type ExtensionRuntimeUnregisterContributionOperationResult = ExtensionOperationSuccess<ExtensionRuntimeUnregisterContributionResult> | ExtensionInvokeFailure;
+export type ExtensionStateReadOperationResult = ExtensionOperationSuccess<ExtensionStateReadResult> | ExtensionInvokeFailure;
+export type ExtensionStateCurrentProjectReadOperationResult = ExtensionOperationSuccess<ExtensionStateCurrentProjectReadResult> | ExtensionInvokeFailure;
+export type ExtensionStateCurrentSessionReadOperationResult = ExtensionOperationSuccess<ExtensionStateCurrentSessionReadResult> | ExtensionInvokeFailure;
+export type ExtensionStateCurrentBranchReadOperationResult = ExtensionOperationSuccess<ExtensionStateCurrentBranchReadResult> | ExtensionInvokeFailure;
+export type ExtensionStateRecentProjectsReadOperationResult = ExtensionOperationSuccess<ExtensionStateRecentProjectsReadResult> | ExtensionInvokeFailure;
+export type ExtensionStateModelPreferencesReadOperationResult = ExtensionOperationSuccess<ExtensionStateModelPreferencesReadResult> | ExtensionInvokeFailure;
+export type ExtensionSelectProjectOperationResult = ExtensionOperationSuccess<ExtensionActionSelectProjectResult> | ExtensionInvokeFailure;
+export type ExtensionDocsDiscoverOperationResult = ExtensionOperationSuccess<ExtensionDocsDiscoverResult> | ExtensionInvokeFailure;
+export type ExtensionDocsResolveTopicOperationResult = ExtensionOperationSuccess<ExtensionDocsResolveTopicResult> | ExtensionInvokeFailure;
+export type ExtensionSettingsGetOperationResult = ExtensionOperationSuccess<ExtensionSettingsGetResult> | ExtensionInvokeFailure;
+export type ExtensionSettingsGetSettingOperationResult = ExtensionOperationSuccess<ExtensionSettingsGetSettingResult> | ExtensionInvokeFailure;
+export type ExtensionSettingsUpdateOperationResult = ExtensionOperationSuccess<ExtensionSettingsUpdateResult> | ExtensionInvokeFailure;
+export type ExtensionSettingsUpdateSettingOperationResult = ExtensionOperationSuccess<ExtensionSettingsUpdateSettingResult> | ExtensionInvokeFailure;
+export type ExtensionSessionResourcesListOperationResult = ExtensionOperationSuccess<ExtensionSessionResourcesListResult> | ExtensionInvokeFailure;
+export type ExtensionSessionResourcePublishOperationResult = ExtensionOperationSuccess<ExtensionSessionResourcePublishResult> | ExtensionInvokeFailure;
+export interface ExtensionSdkIdentity {
+    readonly extensionId: string;
+    readonly contributionId: string;
+}
+export interface ExtensionSdkInvokeRequest {
+    readonly capability: string;
+    readonly method: string;
+    readonly scope: ExtensionInvokeScope;
+    readonly payload?: unknown;
+}
+export type ExtensionBrokerTransport = (input: ExtensionInvokeInput) => Promise<ExtensionInvokeResult>;
+export type ExtensionSdkInvoke = (request: ExtensionSdkInvokeRequest) => Promise<ExtensionInvokeResult>;
+export interface ExtensionStorageScopeSdk {
+    readonly get: (scope: ExtensionInvokeScope, key: string) => Promise<ExtensionInvokeResult<ExtensionStorageGetResult>>;
+    readonly set: (scope: ExtensionInvokeScope, key: string, value: JsonValue) => Promise<ExtensionInvokeResult<ExtensionStorageSetResult>>;
+    readonly delete: (scope: ExtensionInvokeScope, key: string) => Promise<ExtensionInvokeResult<ExtensionStorageDeleteResult>>;
+    readonly list: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStorageListResult>>;
+}
+export interface ExtensionPackageStorageKindSdk {
+    readonly global: ExtensionStorageScopeSdk;
+    readonly project: ExtensionStorageScopeSdk;
+}
+export interface ExtensionPackageStorageSdk {
+    readonly packageState: ExtensionPackageStorageKindSdk;
+    readonly packageConfig: ExtensionPackageStorageKindSdk;
+}
+export interface ExtensionOpenWaggleStateSdk {
+    readonly get: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateReadResult>>;
+    readonly readCurrentProject: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateCurrentProjectReadResult>>;
+    readonly readCurrentSession: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateCurrentSessionReadResult>>;
+    readonly readCurrentBranch: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateCurrentBranchReadResult>>;
+    readonly readRecentProjects: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateRecentProjectsReadResult>>;
+    readonly readModelPreferences: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateModelPreferencesReadResult>>;
+}
+export interface ExtensionOpenWaggleSettingsSdk {
+    readonly get: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionSettingsGetResult>>;
+    readonly getModelPreferences: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionSettingsGetSettingResult>>;
+    readonly updateModelPreferences: (scope: ExtensionInvokeScope, value: ExtensionModelPreferencesSettingsPatch) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateSettingResult>>;
+    readonly getProjectDisplayName: (scope: ExtensionInvokeScope, projectPath: string) => Promise<ExtensionInvokeResult<ExtensionSettingsGetSettingResult>>;
+    readonly setProjectDisplayName: (scope: ExtensionInvokeScope, projectPath: string, value: string | null) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateSettingResult>>;
+    readonly update: (scope: ExtensionInvokeScope, settings: ExtensionSettingsUpdatePayload) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateResult>>;
+}
+export interface ExtensionOpenWaggleSdk {
+    readonly state: ExtensionOpenWaggleStateSdk;
+    readonly actions: {
+        readonly selectProject: (scope: ExtensionInvokeScope, projectPath: string) => Promise<ExtensionInvokeResult<ExtensionActionSelectProjectResult>>;
+        readonly openExternal: (url: string) => Promise<void>;
+    };
+    readonly settings: ExtensionOpenWaggleSettingsSdk;
+    readonly docs: {
+        readonly discover: (scope: ExtensionInvokeScope, input?: ExtensionDocsDiscoverPayload) => Promise<ExtensionInvokeResult<ExtensionDocsDiscoverResult>>;
+        readonly resolveTopic: (scope: ExtensionInvokeScope, input: ExtensionDocsResolveTopicPayload) => Promise<ExtensionInvokeResult<ExtensionDocsResolveTopicResult>>;
+    };
+    readonly resources: ExtensionOpenWaggleResourcesSdk;
+}
+export type ExtensionSessionInvokeScope = Extract<ExtensionInvokeScope, {
+    readonly kind: 'session';
+}>;
+export interface ExtensionOpenWaggleResourcesSdk {
+    readonly list: (scope: ExtensionSessionInvokeScope, input?: ExtensionSessionResourcesListPayload) => Promise<ExtensionInvokeResult<ExtensionSessionResourcesListResult>>;
+    readonly publish: (scope: ExtensionSessionInvokeScope, resource: ExtensionSessionResourcePublishPayload) => Promise<ExtensionInvokeResult<ExtensionSessionResourcePublishResult>>;
+}
+/** @deprecated Use {@link ExtensionOpenWaggleResourcesSdk}. */
+export type ExtensionOpenWaggleSessionResourcesSdk = ExtensionOpenWaggleResourcesSdk;
+export interface ExtensionRuntimeContributionSdk {
+    readonly registerContribution: (scope: ExtensionInvokeScope, registration: ExtensionRuntimeRegisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeRegisterContributionResult>>;
+    readonly unregisterContribution: (scope: ExtensionInvokeScope, unregistration: ExtensionRuntimeUnregisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeUnregisterContributionResult>>;
+}
+interface ExtensionBrokerSdkCapabilities {
+    readonly invoke: ExtensionSdkInvoke;
+    readonly hostContext: {
+        readonly getScope: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult>;
+    };
+    readonly storage: ExtensionPackageStorageSdk;
+    readonly openWaggle: ExtensionOpenWaggleSdk;
+    readonly runtime: ExtensionRuntimeContributionSdk;
+    /** Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). */
+    readonly sqlite?: ExtensionSqliteSdk;
+    /** Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). */
+    readonly embeddings?: ExtensionEmbeddingsSdk;
+}
+/** The broker SDK a frame (`context.sdk` in a federated module) gets. */
+export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /** `notifyChanged` only; registering a provider is for the `trusted.main` module (ADR 0097). */
+    readonly memory: ExtensionMemoryNotifierSdk;
+}
+/** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
+export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /** Present on hosts that support extension Memory providers (ADR 0097). */
+    readonly memory?: ExtensionMemorySdk;
+}
+export interface CreateOpenWaggleSdkOptions {
+    readonly openExternal?: (url: string) => Promise<void>;
+}
+export {};
+```
+
+### Declarations from `dist/embeddings.d.ts`
+
+```ts
+/**
+ * Opt-in Host-managed local embeddings capability (`openwaggle.embeddings`) types (ADR 0097).
+ *
+ * Extensions declare `openwaggle.embeddings` in `openwaggle.extension.json` and call
+ * `context.sdk.embeddings?.info()` / `embed(...)` to share OpenWaggle's local embedding model
+ * instead of bundling duplicate model weights.
+ */
+export type ExtensionEmbeddingsUnavailableState = 'missing' | 'downloading' | 'offline' | 'failed';
+export interface ExtensionEmbeddingsUnavailable {
+    readonly available: false;
+    readonly state: ExtensionEmbeddingsUnavailableState;
+    readonly message?: string;
+}
+export interface ExtensionEmbeddingsAvailableInfo {
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+}
+export type ExtensionEmbeddingsInfo = ExtensionEmbeddingsAvailableInfo | ExtensionEmbeddingsUnavailable;
+export type ExtensionEmbeddingsPurpose = 'query' | 'passage';
+export interface ExtensionEmbeddingsEmbedRequest {
+    readonly texts: readonly string[];
+    readonly purpose: ExtensionEmbeddingsPurpose;
+}
+export interface ExtensionEmbeddingsAvailableResult {
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+    readonly vectors: readonly (readonly number[])[];
+}
+export type ExtensionEmbeddingsEmbedResult = ExtensionEmbeddingsAvailableResult | ExtensionEmbeddingsUnavailable;
+export interface ExtensionEmbeddingsSdk {
+    /** Report whether the Host local embedding model is ready or why it is currently unavailable. */
+    readonly info: () => Promise<ExtensionEmbeddingsInfo>;
+    /** Embed one or more strings for retrieval (`'query'`) or indexing (`'passage'`). */
+    readonly embed: (request: ExtensionEmbeddingsEmbedRequest) => Promise<ExtensionEmbeddingsEmbedResult>;
+}
+```
+
+### Declarations from `dist/json.d.ts`
+
+```ts
+export type JsonPrimitive = string | number | boolean | null;
+export type JsonValue = JsonPrimitive | JsonObject | JsonArray;
+export interface JsonObject {
+    [key: string]: JsonValue;
+}
+export type JsonArray = JsonValue[];
 ```
 
 ### Declarations from `dist/sqlite.d.ts`
@@ -5850,8 +5962,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly RESOURCES: 'openwaggle.resources';
         readonly SQLITE: 'openwaggle.sqlite';
         readonly EMBEDDINGS: 'openwaggle.embeddings';
+        /** `notifyChanged` from a frame; authorized by `contributions.memoryProviders`, not `capabilities`. */
+        readonly MEMORY: 'openwaggle.memory';
     };
-    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
+    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.memory" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
     readonly CAPABILITY_METHODS: readonly [{
         readonly capability: "openwaggle.host.context";
         readonly methods: readonly ["get-scope"];
@@ -5910,8 +6024,9 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly CLOSE: 'close';
         readonly INFO: 'info';
         readonly EMBED: 'embed';
+        readonly NOTIFY_CHANGED: 'notify-changed';
     };
-    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
+    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "notify-changed" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
     readonly FAILURE_CODE: {
         readonly INVALID_INPUT: 'invalid-input';
         readonly INVALID_PAYLOAD: 'invalid-payload';
@@ -6377,11 +6492,11 @@ export type ExtensionHostContextResult = {
 ```ts
 import type { ExtensionHostContextResult } from './broker.js';
 import type { ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicResult } from './docs.js';
-import type { ExtensionEmbeddingsEmbedBrokerResult, ExtensionEmbeddingsInfoBrokerResult, ExtensionSqliteCloseBrokerResult, ExtensionSqliteGetBrokerResult, ExtensionSqliteMigrateBrokerResult, ExtensionSqliteOpenBrokerResult, ExtensionSqliteQueryBrokerResult, ExtensionSqliteRunBrokerResult, ExtensionSqliteTransactionBrokerResult } from './host-capabilities.js';
+import type { ExtensionEmbeddingsEmbedBrokerResult, ExtensionEmbeddingsInfoBrokerResult, ExtensionMemoryNotifyChangedBrokerResult, ExtensionSqliteCloseBrokerResult, ExtensionSqliteGetBrokerResult, ExtensionSqliteMigrateBrokerResult, ExtensionSqliteOpenBrokerResult, ExtensionSqliteQueryBrokerResult, ExtensionSqliteRunBrokerResult, ExtensionSqliteTransactionBrokerResult } from './host-capabilities.js';
 import type { ExtensionActionSelectProjectResult, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult } from './openwaggle.js';
 import type { ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './storage.js';
 /** Every result value the broker returns, one per capability method. */
-export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionEmbeddingsEmbedBrokerResult | ExtensionEmbeddingsInfoBrokerResult | ExtensionHostContextResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionSqliteCloseBrokerResult | ExtensionSqliteGetBrokerResult | ExtensionSqliteMigrateBrokerResult | ExtensionSqliteOpenBrokerResult | ExtensionSqliteQueryBrokerResult | ExtensionSqliteRunBrokerResult | ExtensionSqliteTransactionBrokerResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
+export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionEmbeddingsEmbedBrokerResult | ExtensionEmbeddingsInfoBrokerResult | ExtensionHostContextResult | ExtensionMemoryNotifyChangedBrokerResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionSqliteCloseBrokerResult | ExtensionSqliteGetBrokerResult | ExtensionSqliteMigrateBrokerResult | ExtensionSqliteOpenBrokerResult | ExtensionSqliteQueryBrokerResult | ExtensionSqliteRunBrokerResult | ExtensionSqliteTransactionBrokerResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
 ```
 
 ### Declarations from `dist/generated/docs.d.ts`
@@ -6575,6 +6690,14 @@ export type ExtensionEmbeddingsEmbedBrokerResult = {
     readonly modelId: string;
     readonly dimensions: number;
     readonly vectors: readonly (readonly number[])[];
+};
+/** Broker result for `openwaggle.memory` `notify-changed`. */
+export type ExtensionMemoryNotifyChangedBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.memory';
+    readonly method: 'notify-changed';
+    readonly notified: true;
 };
 ```
 
@@ -6866,7 +6989,7 @@ export type ExtensionRuntimeUnregisterContributionResult = {
 ### Declarations from `dist/main-runtime.d.ts`
 
 ```ts
-import type { ExtensionBrokerSdk } from './sdk-types.js';
+import type { ExtensionMainBrokerSdk } from './sdk-types.js';
 /** Whether the extension package was installed globally or for a single project. */
 export type ExtensionMainPackageScope = {
     readonly kind: 'global';
@@ -6886,7 +7009,7 @@ export interface ExtensionMainIdentity {
 /** Context passed by OpenWaggle to a `trusted.main` extension module's `activate(context)`. */
 export interface ExtensionMainRuntimeContext {
     readonly extension: ExtensionMainIdentity;
-    readonly sdk: ExtensionBrokerSdk;
+    readonly sdk: ExtensionMainBrokerSdk;
 }
 /** Cleanup callback returned by `activate(context)`, run when the extension stops or reloads. */
 export type ExtensionMainCleanup = () => void | Promise<void>;
@@ -7479,8 +7602,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly RESOURCES: 'openwaggle.resources';
         readonly SQLITE: 'openwaggle.sqlite';
         readonly EMBEDDINGS: 'openwaggle.embeddings';
+        /** `notifyChanged` from a frame; authorized by `contributions.memoryProviders`, not `capabilities`. */
+        readonly MEMORY: 'openwaggle.memory';
     };
-    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
+    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.memory" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
     readonly CAPABILITY_METHODS: readonly [{
         readonly capability: "openwaggle.host.context";
         readonly methods: readonly ["get-scope"];
@@ -7539,8 +7664,9 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly CLOSE: 'close';
         readonly INFO: 'info';
         readonly EMBED: 'embed';
+        readonly NOTIFY_CHANGED: 'notify-changed';
     };
-    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
+    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "notify-changed" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
     readonly FAILURE_CODE: {
         readonly INVALID_INPUT: 'invalid-input';
         readonly INVALID_PAYLOAD: 'invalid-payload';
@@ -8006,11 +8132,11 @@ export type ExtensionHostContextResult = {
 ```ts
 import type { ExtensionHostContextResult } from './broker.js';
 import type { ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicResult } from './docs.js';
-import type { ExtensionEmbeddingsEmbedBrokerResult, ExtensionEmbeddingsInfoBrokerResult, ExtensionSqliteCloseBrokerResult, ExtensionSqliteGetBrokerResult, ExtensionSqliteMigrateBrokerResult, ExtensionSqliteOpenBrokerResult, ExtensionSqliteQueryBrokerResult, ExtensionSqliteRunBrokerResult, ExtensionSqliteTransactionBrokerResult } from './host-capabilities.js';
+import type { ExtensionEmbeddingsEmbedBrokerResult, ExtensionEmbeddingsInfoBrokerResult, ExtensionMemoryNotifyChangedBrokerResult, ExtensionSqliteCloseBrokerResult, ExtensionSqliteGetBrokerResult, ExtensionSqliteMigrateBrokerResult, ExtensionSqliteOpenBrokerResult, ExtensionSqliteQueryBrokerResult, ExtensionSqliteRunBrokerResult, ExtensionSqliteTransactionBrokerResult } from './host-capabilities.js';
 import type { ExtensionActionSelectProjectResult, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult } from './openwaggle.js';
 import type { ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './storage.js';
 /** Every result value the broker returns, one per capability method. */
-export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionEmbeddingsEmbedBrokerResult | ExtensionEmbeddingsInfoBrokerResult | ExtensionHostContextResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionSqliteCloseBrokerResult | ExtensionSqliteGetBrokerResult | ExtensionSqliteMigrateBrokerResult | ExtensionSqliteOpenBrokerResult | ExtensionSqliteQueryBrokerResult | ExtensionSqliteRunBrokerResult | ExtensionSqliteTransactionBrokerResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
+export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionEmbeddingsEmbedBrokerResult | ExtensionEmbeddingsInfoBrokerResult | ExtensionHostContextResult | ExtensionMemoryNotifyChangedBrokerResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionSqliteCloseBrokerResult | ExtensionSqliteGetBrokerResult | ExtensionSqliteMigrateBrokerResult | ExtensionSqliteOpenBrokerResult | ExtensionSqliteQueryBrokerResult | ExtensionSqliteRunBrokerResult | ExtensionSqliteTransactionBrokerResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
 ```
 
 ### Declarations from `dist/generated/docs.d.ts`
@@ -8204,6 +8330,14 @@ export type ExtensionEmbeddingsEmbedBrokerResult = {
     readonly modelId: string;
     readonly dimensions: number;
     readonly vectors: readonly (readonly number[])[];
+};
+/** Broker result for `openwaggle.memory` `notify-changed`. */
+export type ExtensionMemoryNotifyChangedBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.memory';
+    readonly method: 'notify-changed';
+    readonly notified: true;
 };
 ```
 
@@ -8548,7 +8682,7 @@ export interface ExtensionEmbeddingsSdk {
 ### Declarations from `dist/main-runtime.d.ts`
 
 ```ts
-import type { ExtensionBrokerSdk } from './sdk-types.js';
+import type { ExtensionMainBrokerSdk } from './sdk-types.js';
 /** Whether the extension package was installed globally or for a single project. */
 export type ExtensionMainPackageScope = {
     readonly kind: 'global';
@@ -8568,7 +8702,7 @@ export interface ExtensionMainIdentity {
 /** Context passed by OpenWaggle to a `trusted.main` extension module's `activate(context)`. */
 export interface ExtensionMainRuntimeContext {
     readonly extension: ExtensionMainIdentity;
-    readonly sdk: ExtensionBrokerSdk;
+    readonly sdk: ExtensionMainBrokerSdk;
 }
 /** Cleanup callback returned by `activate(context)`, run when the extension stops or reloads. */
 export type ExtensionMainCleanup = () => void | Promise<void>;
@@ -8586,7 +8720,7 @@ export interface ExtensionMainModule {
 ```ts
 import type { ExtensionEmbeddingsSdk } from './embeddings.js';
 import type { JsonValue } from './json.js';
-import type { ExtensionMemorySdk } from './memory.js';
+import type { ExtensionMemoryNotifierSdk, ExtensionMemorySdk } from './memory.js';
 import type { ExtensionSqliteSdk } from './sqlite.js';
 import type { ExtensionActionSelectProjectResult, ExtensionDocsDiscoverPayload, ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicPayload, ExtensionDocsResolveTopicResult, ExtensionInvokeFailure, ExtensionInvokeInput, ExtensionInvokeResult, ExtensionInvokeScope, ExtensionInvokeSuccess, ExtensionModelPreferencesSettingsPatch, ExtensionRuntimeRegisterContributionPayload, ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionPayload, ExtensionRuntimeUnregisterContributionResult, ExtensionSessionResourcePublishPayload, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListPayload, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdatePayload, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './types.js';
 export type ExtensionOperationSuccess<TValue> = ExtensionInvokeSuccess<TValue>;
@@ -8679,7 +8813,7 @@ export interface ExtensionRuntimeContributionSdk {
     readonly registerContribution: (scope: ExtensionInvokeScope, registration: ExtensionRuntimeRegisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeRegisterContributionResult>>;
     readonly unregisterContribution: (scope: ExtensionInvokeScope, unregistration: ExtensionRuntimeUnregisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeUnregisterContributionResult>>;
 }
-export interface ExtensionBrokerSdk {
+interface ExtensionBrokerSdkCapabilities {
     readonly invoke: ExtensionSdkInvoke;
     readonly hostContext: {
         readonly getScope: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult>;
@@ -8687,17 +8821,25 @@ export interface ExtensionBrokerSdk {
     readonly storage: ExtensionPackageStorageSdk;
     readonly openWaggle: ExtensionOpenWaggleSdk;
     readonly runtime: ExtensionRuntimeContributionSdk;
-    /** Present in `trusted.main` extensions on hosts that support extension Memory providers (ADR 0097). */
-    readonly memory?: ExtensionMemorySdk;
     /** Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). */
     readonly sqlite?: ExtensionSqliteSdk;
     /** Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). */
     readonly embeddings?: ExtensionEmbeddingsSdk;
 }
-export interface CreateOpenWaggleSdkOptions {
-    readonly openExternal?: (url: string) => Promise<void>;
+/** The broker SDK a frame (`context.sdk` in a federated module) gets. */
+export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /** `notifyChanged` only; registering a provider is for the `trusted.main` module (ADR 0097). */
+    readonly memory: ExtensionMemoryNotifierSdk;
+}
+/** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
+export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /** Present on hosts that support extension Memory providers (ADR 0097). */
     readonly memory?: ExtensionMemorySdk;
 }
+export interface CreateOpenWaggleSdkOptions {
+    readonly openExternal?: (url: string) => Promise<void>;
+}
+export {};
 ```
 
 ### Declarations from `dist/memory.d.ts`
@@ -8927,6 +9069,24 @@ export interface ExtensionMemorySdk {
      * registered by this extension.
      */
     readonly notifyChanged: (providerId?: string) => void;
+}
+/**
+ * `context.sdk.memory` in a frame (a settings section, side panel or any other contribution that
+ * runs in the window). A frame cannot register a provider, but it can tell OpenWaggle that notes
+ * changed, for example after a settings action edited them.
+ */
+export interface ExtensionMemoryNotifierSdk {
+    /**
+     * Tell OpenWaggle that this extension's notes changed, so active views and open Sessions can
+     * refresh. Omit `providerId` to notify for every provider this extension registered. It reaches
+     * only this extension's own providers, so no other extension's `providerId` can be named.
+     *
+     * Allowed for any extension whose manifest declares `contributions.memoryProviders`, with no
+     * `capabilities` entry. For any other extension it throws `ExtensionCapabilityError` with the
+     * code `undeclared-capability`. Resolves once the Host has accepted the call; a provider that
+     * is not running yet is skipped.
+     */
+    readonly notifyChanged: (providerId?: string) => Promise<void>;
 }
 /**
  * Returns a Memory provider definition unchanged, preserving its exact read-only or read-write
