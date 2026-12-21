@@ -12,10 +12,10 @@ import { DiffStatLabel } from '../DiffStatLabel'
 describe('DiffStatLabel counts', () => {
   it.each([
     [0, 0, '', ''],
-    [1, 0, '+1', ''],
-    [0, 2, '', '-2'],
+    [1, 0, '+1', '-0'],
+    [0, 2, '+0', '-2'],
     [3, 4, '+3', '-4'],
-    [1500, 0, '+1.5k', ''],
+    [1500, 0, '+1.5k', '-0'],
   ])('show %i and %i as shownDiffCounts does', (additions, deletions, plus, minus) => {
     const { container } = render(<DiffStatLabel additions={additions} deletions={deletions} />)
 

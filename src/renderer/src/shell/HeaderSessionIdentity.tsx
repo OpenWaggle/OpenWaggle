@@ -54,12 +54,9 @@ const HIVE_ROLES = {
  */
 export function HeaderSessionIdentity({
   sessionIdentity,
-  indented = true,
   windowHandle = false,
 }: {
   readonly sessionIdentity: HeaderSessionIdentityValue
-  /** Under a title that follows the main header's `#` icon. */
-  readonly indented?: boolean
   readonly windowHandle?: boolean
 }) {
   const role = sessionIdentity.role ? HIVE_ROLES[sessionIdentity.role] : undefined
@@ -69,7 +66,6 @@ export function HeaderSessionIdentity({
       className={cn(
         'mt-0.5 flex min-h-4 items-center gap-1.5 text-xs text-text-tertiary',
         !windowHandle && 'no-drag',
-        indented && 'ml-5',
       )}
       data-qa="header-session-identity"
       title={role?.title ?? `Agent definition: ${sessionIdentity.agentDefinitionName ?? 'default'}`}

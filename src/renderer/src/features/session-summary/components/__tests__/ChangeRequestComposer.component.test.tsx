@@ -277,9 +277,8 @@ describe('ChangeRequestComposer', () => {
 
     await waitFor(() => expect(runStackedGitAction).toHaveBeenCalledOnce())
     const options = runStackedGitAction.mock.calls[0]?.[1]
-    // "+a -d" with a zero side left out, as the Changes panel's navigator writes counts.
-    expect(options.changeRequestBody).toContain('- 1 changed files\n- +30')
-    expect(options.changeRequestBody).not.toContain('-0')
+    // "+a -d" with both sides shown whenever any line changed.
+    expect(options.changeRequestBody).toContain('- 1 changed files\n- +30 -0')
   })
 
   it('does not create a second branch when the default ref is unknown', async () => {

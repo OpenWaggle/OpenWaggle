@@ -46,13 +46,13 @@ describe('the counts in the commit dialog', () => {
     )
 
     expect(screen.getByText('src/both.ts').nextElementSibling).toHaveTextContent(/^\+3 -1$/)
-    expect(screen.getByText('src/added.ts').nextElementSibling).toHaveTextContent(/^\+2$/)
-    expect(screen.getByText('src/gone.ts').nextElementSibling).toHaveTextContent(/^-2$/)
+    expect(screen.getByText('src/added.ts').nextElementSibling).toHaveTextContent(/^\+2 -0$/)
+    expect(screen.getByText('src/gone.ts').nextElementSibling).toHaveTextContent(/^\+0 -2$/)
     expect(screen.getByText(/files selected/)).toHaveTextContent('3/3 files selected • +5 -3')
   })
 
-  // QA round 17: one rule for a zero side, the navigator's, for the total too.
-  it('leaves out a side without lines from the total', () => {
+  // One rule everywhere: show both sides in the total whenever any line changed.
+  it('shows both sides in the total when only one side has lines', () => {
     render(
       <CommitDialog
         projectPath="/repo"
@@ -72,6 +72,6 @@ describe('the counts in the commit dialog', () => {
       />,
     )
 
-    expect(screen.getByText(/files selected/)).toHaveTextContent(/^1\/1 files selected • \+2$/)
+    expect(screen.getByText(/files selected/)).toHaveTextContent(/^1\/1 files selected • \+2 -0$/)
   })
 })

@@ -1,5 +1,6 @@
 import { PanelRight, PanelRightClose } from 'lucide-react'
 import { usePreferencesStore } from '@/features/settings/state'
+import { cn } from '@/shared/lib/cn'
 import { toggleRightPanel } from '@/shared/lib/right-panel-surfaces'
 import { formatAriaShortcutBinding, formatShortcutBinding } from '@/shared/lib/shortcut-display'
 import { Button } from '@/shared/ui/Button'
@@ -26,14 +27,17 @@ export function RightPanelToggleButton({
       aria-pressed={open}
       aria-keyshortcuts={formatAriaShortcutBinding(binding)}
       disabled={disabled}
-      className="no-drag h-7 px-1.5"
+      className={cn(
+        'no-drag size-7',
+        open && 'border border-border-light bg-bg-active text-text-primary',
+      )}
       title={title}
       onClick={toggleRightPanel}
     >
       {open ? (
-        <PanelRightClose aria-hidden="true" className="size-3.5 text-text-secondary" />
+        <PanelRightClose aria-hidden="true" className="size-3.5" />
       ) : (
-        <PanelRight aria-hidden="true" className="size-3.5 text-text-secondary" />
+        <PanelRight aria-hidden="true" className="size-3.5" />
       )}
     </Button>
   )

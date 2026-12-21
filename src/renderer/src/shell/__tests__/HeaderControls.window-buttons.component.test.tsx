@@ -5,7 +5,6 @@ import { HeaderLeft } from '../HeaderControls'
 function renderHeaderLeft() {
   return render(
     <HeaderLeft
-      activeBranchName={null}
       projectPath={null}
       sessionId={null}
       sidebarOpen={false}

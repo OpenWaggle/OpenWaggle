@@ -128,8 +128,12 @@ describe('untracked files in the Changes panel', () => {
       headers.find((element) => element.dataset.cardId === codeViewItemId(path))
     for (const [path, , additions, label] of omitted) {
       expect(header(path)).toHaveTextContent(label)
-      expect(header(path)).not.toHaveTextContent('-0')
-      if (additions > 0) expect(header(path)).toHaveTextContent(`+${String(additions)}`)
+      if (additions > 0) {
+        expect(header(path)).toHaveTextContent(`+${String(additions)}`)
+        expect(header(path)).toHaveTextContent('-0')
+      } else {
+        expect(header(path)).not.toHaveTextContent('-0')
+      }
     }
   })
 

@@ -28,8 +28,8 @@ describe('the Changes navigator rows on a Session switch', () => {
       expect(row.style.containIntrinsicSize).toBe('')
     }
     expect(screen.getAllByRole('treeitem').map((row) => row.textContent)).toEqual([
-      'three.ts+1M',
-      'two.ts+1M',
+      'three.ts+1-0M',
+      'two.ts+1-0M',
     ])
   })
 })

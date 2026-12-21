@@ -41,7 +41,7 @@ export async function waitForUi(page: Page) {
 }
 
 export async function waitForGitStatus(page: Page) {
-  // The header's Changes button carries the Session's Git status state.
+  // The header's actions container carries the Session's Git status state.
   const changes = page.locator('header [data-git-status-state]')
   await changes.waitFor({ timeout: GIT_READY_TIMEOUT_MS })
   await expect(changes).toHaveAttribute('data-git-status-state', 'ready', {
