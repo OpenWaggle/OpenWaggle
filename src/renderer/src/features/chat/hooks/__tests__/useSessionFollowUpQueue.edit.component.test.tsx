@@ -23,7 +23,7 @@ const WAGGLE = {
       { label: 'Builder', model: '$inherit', roleDescription: 'Builds', color: 'blue' },
       { label: 'Reviewer', model: 'openai/gpt-5', roleDescription: 'Reviews', color: 'amber' },
     ],
-    stop: { primary: 'consensus', maxTurnsSafety: 4 },
+    stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
   },
 }
 

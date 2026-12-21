@@ -56,8 +56,8 @@ describe('composer editor text helpers', () => {
     editor.registerUpdateListener(({ tags }) => updateTags.push([...tags]))
 
     // A draft restored as the composer mounts skips Lexical's ancestor-measuring scroll check.
-    setEditorDraft(editor, 'Restored', null, { scrollIntoView: false })
-    setEditorDraft(editor, 'Typed history', null)
+    setEditorDraft(editor, 'Restored', { scrollIntoView: false })
+    setEditorDraft(editor, 'Typed history')
 
     expect(updateTags).toEqual([[SKIP_SCROLL_INTO_VIEW_TAG], []])
   })

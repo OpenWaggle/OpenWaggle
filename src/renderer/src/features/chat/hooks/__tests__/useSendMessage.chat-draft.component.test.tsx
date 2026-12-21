@@ -39,7 +39,7 @@ const WAGGLE: WaggleConfig = {
     { label: 'Planner', model: MODEL, roleDescription: 'Plans', color: 'blue' },
     { label: 'Reviewer', model: MODEL, roleDescription: 'Reviews', color: 'amber' },
   ],
-  stop: { primary: 'consensus', maxTurnsSafety: 2 },
+  stop: { stopEarlyOnAgreement: true, maxTurns: 2 },
 }
 
 const initialChat = useChatStore.getState()

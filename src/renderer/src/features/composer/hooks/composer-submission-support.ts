@@ -1,5 +1,7 @@
+import { MAX_ATTEMPTS_PER_GROUP, MIN_ATTEMPTS_PER_GROUP } from '@shared/constants/parallel-waggle'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import type { AgentSendPayload, PreparedAttachment } from '@shared/types/agent'
+import type { WaggleInvocation, WagglePreset } from '@shared/types/waggle'
 import {
   exceedsAttachmentTotalBytes,
   type ModelAttachmentCapabilities,
@@ -27,6 +29,8 @@ interface SubmitBlockInput {
   readonly requiresText: boolean
   readonly selectedModel: string | undefined
   readonly selectedModelCapabilities?: ModelAttachmentCapabilities
+  /** A Parallel Waggle names its own models, so the composer's single model is not needed. */
+  readonly modelOptional?: boolean
 }
 
 export interface ComposerDraftSnapshot {
@@ -97,12 +101,15 @@ export function getSubmitBlock({
   requiresText,
   selectedModel,
   selectedModelCapabilities,
+  modelOptional = false,
 }: SubmitBlockInput) {
   if (requiresText && !payload.text) return SILENT_SUBMIT_BLOCK
   if (disabled || (!payload.text && payload.attachments.length === 0)) return SILENT_SUBMIT_BLOCK
   const attachmentLimit = attachmentLimitReason(payload.attachments)
   if (attachmentLimit) return toastSubmitBlock(attachmentLimitMessage(attachmentLimit))
-  if (!selectedModel?.trim()) return toastSubmitBlock('Select a model in Settings before sending.')
+  if (!modelOptional && !selectedModel?.trim()) {
+    return toastSubmitBlock('Select a model in Settings before sending.')
+  }
   if (selectedModelCapabilities && payload.attachments.length > 0) {
     const modelRefusal = modelAttachmentLimitError({
       model: selectedModelCapabilities,
@@ -125,6 +132,8 @@ interface CanSendInput {
   readonly hasPreparingTextAttachment: boolean
   readonly selectedModel: string | undefined
   readonly requiresText: boolean
+  /** The attempts of a Parallel Waggle, which replace the single model; null in any other mode. */
+  readonly parallelAttempts?: number | null
 }
 
 export function canSend({
@@ -134,6 +143,7 @@ export function canSend({
   hasPreparingTextAttachment,
   selectedModel,
   requiresText,
+  parallelAttempts = null,
 }: CanSendInput) {
   const hasSubmitContent = requiresText
     ? input.trim().length > 0
@@ -144,6 +154,20 @@ export function canSend({
     !disabled &&
     !hasPreparingTextAttachment &&
     !attachmentLimitReason(attachments) &&
-    Boolean(selectedModel?.trim())
+    (parallelAttempts === null
+      ? Boolean(selectedModel?.trim())
+      : parallelAttempts >= MIN_ATTEMPTS_PER_GROUP && parallelAttempts <= MAX_ATTEMPTS_PER_GROUP)
   )
+}
+
+/** The Sequential Waggle a message carries: its Pair, as this message changed it. */
+export function waggleInvocation(preset: WagglePreset | null) {
+  if (!preset) return {}
+  const waggle: WaggleInvocation = {
+    presetId: preset.id,
+    presetName: preset.name,
+    source: 'user',
+    config: preset.config,
+  }
+  return { waggle }
 }

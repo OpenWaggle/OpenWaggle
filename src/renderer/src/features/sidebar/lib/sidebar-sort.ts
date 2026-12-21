@@ -50,9 +50,12 @@ const DIRECTION_BY_MODE: Readonly<Record<SidebarSessionSortMode, 1 | -1>> = {
   'name-desc': -1,
 }
 
+/** What the sort reads of a row: a Session's, or a Parallel Waggle group's, which sorts among them. */
+type SortableRow = Pick<SessionSummary, 'title' | 'updatedAt'>
+
 export function compareSessionsForSort(mode: SidebarSessionSortMode) {
   const direction = DIRECTION_BY_MODE[mode]
-  return (left: SessionSummary, right: SessionSummary) =>
+  return (left: SortableRow, right: SortableRow) =>
     direction *
     (sidebarSortField(mode) === 'name'
       ? left.title.localeCompare(right.title)

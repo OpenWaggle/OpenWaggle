@@ -19,6 +19,7 @@ import { ComposerHiddenFileInput } from './ComposerHiddenFileInput'
 import { ComposerModeControls } from './ComposerModeControls'
 import type { ComposerRunFinishing } from './ComposerSendControls'
 import { useQueuedMessageEditBars } from './QueuedMessageEditBar'
+import { ComposerWaggleDock } from './waggle/ComposerWaggleDock'
 
 interface ComposerProps {
   readonly sessionId?: string | null
@@ -166,6 +167,7 @@ export function Composer({
         fileInputRef={fileInputRef}
         handleAttachFiles={attachments.fileAttachment.handleAttachFiles}
       />
+      <ComposerWaggleDock />
       <ComposerDropZone
         disabled={disabled}
         editorRef={editorRef}

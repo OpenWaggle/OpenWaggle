@@ -4,6 +4,7 @@ import {
   useBackgroundRunMonitor,
   useSetupActionTerminalReconciliation,
 } from '@/features/chat/hooks'
+import { ActiveParallelWaggleStrip, useParallelWaggleGroupSync } from '@/features/parallel-waggle'
 import { ActionPanelLayout } from '@/features/project-actions'
 import { useScheduledTasksMonitor } from '@/features/scheduled-tasks'
 import { useReaderPlaceStore } from '@/features/sessions/state'
@@ -66,8 +67,11 @@ const LazyGitHubStarPromptCard = lazy(() =>
   })),
 )
 
-/** Settings and a Sidebar page; `/usage` only redirects to its page now. */
-const FULL_PAGE_PATH = /^\/(?:settings|pages)(?:\/|$)/
+/**
+ * Settings, a Sidebar page and a Parallel Waggle Overview, none of which names a Session;
+ * `/usage` only redirects to its page now.
+ */
+const FULL_PAGE_PATH = /^\/(?:settings|pages|parallel-waggle)(?:\/|$)/
 
 function AdmissionNotice({ placement }: { readonly placement: 'top' | 'bottom' }) {
   const shown = useDesktopNativeAdmissionStore((state) => state.notice.kind !== 'hidden')
@@ -90,6 +94,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
   useSetupActionTerminalReconciliation()
   useScheduledTasksMonitor()
   useShellNotices()
+  useParallelWaggleGroupSync()
   usePoppedOutSessionBrowserOwner()
   useRestoredBrowserPreviewOwners()
   const loadDesktopNativeAdmission = useDesktopNativeAdmissionStore((state) => state.load)
@@ -121,6 +126,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {!fullPageOpen && <Header />}
+          {!fullPageOpen && <ActiveParallelWaggleStrip />}
           {!fullPageOpen && <SessionHostUnreachableNotice placement="top" />}
           {!fullPageOpen && <AdmissionNotice placement="top" />}
           <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">

@@ -57,6 +57,7 @@ const TOOL_KINDS_BY_NAME: ReadonlyMap<string, ToolKind> = new Map<string, ToolKi
   ['goal_questionnaire', 'goals'],
   ['propose_goal_draft', 'goals'],
   ['waggle_invoke', 'waggle'],
+  ['waggle_agree', 'waggle'],
   // The tools of OpenWaggle's web search fork, `@openwaggle/web-access`.
   ['web_search', 'web'],
   ['fetch_content', 'web'],

@@ -25,8 +25,11 @@ import {
   getSubmitBlock,
   isCurrentComposerDraft,
   queuedSubmissionKey,
+  waggleInvocation,
 } from './composer-submission-support'
+import { totalGroupAttempts } from '../lib/parallel-waggle-variants'
 import { useComposerModel } from './useComposerModel'
+import { useParallelWaggleSubmit } from './useParallelWaggleSubmit'
 
 const pendingQueuedSubmissions = new Map<string, Promise<boolean>>()
 
@@ -103,7 +106,7 @@ function restoreFailedSendDraft(
     state.setInput(input)
     state.replaceAttachments(attachments)
     state.setSelectedWagglePreset(preset)
-    if (editor) setEditorDraft(editor, input, preset)
+    if (editor) setEditorDraft(editor, input)
     return attachmentLimitReason(attachments)
   }
   if (!contextKey) return null
@@ -136,6 +139,9 @@ export function useComposerSubmission({
 }: UseComposerSubmissionInput) {
   const input = useComposerStore((s) => s.input)
   const selectedWagglePreset = useComposerStore((s) => s.selectedWagglePreset)
+  const parallelAttempts = useComposerStore((s) =>
+    s.parallelWaggle ? totalGroupAttempts(s.parallelWaggle) : null,
+  )
   const reset = useComposerStore((s) => s.reset)
   const pushHistory = useComposerStore((s) => s.pushHistory)
   const selectedModel = useComposerModel().model
@@ -143,6 +149,14 @@ export function useComposerSubmission({
   const selectedModelCapabilities = selectedModel
     ? catalogModel(providerModels, SupportedModelId(selectedModel))
     : undefined
+  const submitParallel = useParallelWaggleSubmit({
+    projectPath,
+    ...(onToast === undefined ? {} : { onToast }),
+    disabled,
+    requiresText,
+    selectedModel,
+    finish: finishSuccessfulSubmission,
+  })
 
   function clearComposerInput(snapshot?: ComposerDraftSnapshot) {
     if (snapshot && !isCurrentComposerDraft(snapshot)) {
@@ -186,6 +200,7 @@ export function useComposerSubmission({
   }
 
   function submitPayload(payload: AgentSendPayload) {
+    if (useComposerStore.getState().parallelWaggle) return submitParallel(payload)
     const draftSnapshot = captureCurrentComposerDraft()
     const pendingKey = queuedSubmissionKey(draftSnapshot, payload)
     const pending = pendingQueuedSubmissions.get(pendingKey)
@@ -255,45 +270,30 @@ export function useComposerSubmission({
     if (clearOnSubmit) clearComposerInput(draftSnapshot)
   }
 
-  function buildSubmissionPayload(
-    text: string,
-    payloadAttachments: readonly PreparedAttachment[],
-    preset: WagglePreset | null,
-  ) {
-    return {
-      text,
-      attachments: payloadAttachments,
-      ...(preset
-        ? {
-            waggle: {
-              presetId: preset.id,
-              presetName: preset.name,
-              source: 'user' as const,
-              config: preset.config,
-            },
-          }
-        : {}),
-    }
-  }
-
   function handleSubmit(text?: string) {
-    return submitPayload(
-      buildSubmissionPayload((text ?? input).trim(), attachments, selectedWagglePreset),
-    )
+    return submitPayload({
+      text: (text ?? input).trim(),
+      attachments,
+      ...waggleInvocation(selectedWagglePreset),
+    })
   }
 
   function sendComposed(text: string) {
     const state = useComposerStore.getState()
-    return submitPayload(
-      buildSubmissionPayload(text, state.attachments, state.selectedWagglePreset),
-    )
+    return submitPayload({
+      text,
+      attachments: state.attachments,
+      ...waggleInvocation(state.selectedWagglePreset),
+    })
   }
 
   function submitCurrentDraft() {
     const state = useComposerStore.getState()
-    void submitPayload(
-      buildSubmissionPayload(state.input.trim(), state.attachments, state.selectedWagglePreset),
-    )
+    void submitPayload({
+      text: state.input.trim(),
+      attachments: state.attachments,
+      ...waggleInvocation(state.selectedWagglePreset),
+    })
   }
 
   return {
@@ -306,6 +306,7 @@ export function useComposerSubmission({
       hasPreparingTextAttachment,
       selectedModel,
       requiresText,
+      parallelAttempts,
     }),
     handleSubmit,
     sendComposed,
