@@ -58,6 +58,11 @@ export interface SaveNoteReceipt {
   readonly note: Note
   /** The notes `replaces` named that the scope held and no longer holds. */
   readonly replaced: readonly NoteId[]
+  /**
+   * Notes `replaces` named in another provider that could not be removed after the new note was
+   * saved (ADR 0097). Absent when every replaced note was removed.
+   */
+  readonly unremoved?: readonly NoteId[]
 }
 
 export interface ListNotesRequest {

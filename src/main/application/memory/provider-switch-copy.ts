@@ -142,7 +142,9 @@ function copyFor(input: CopyNotesInput, note: Note, fits: boolean) {
   const copy: Note = {
     ...fields,
     id,
-    ...(fields.environmentId === '' && input.environmentId !== undefined
+    // Extension notes carry their provider key as `environmentId`; a copy into another provider gets
+    // this Host's Environment identity instead.
+    ...(input.from !== COMB_PROVIDER_KEY && input.environmentId !== undefined
       ? { environmentId: input.environmentId }
       : {}),
     ...(fits ? {} : { load: 'on-demand' as const }),

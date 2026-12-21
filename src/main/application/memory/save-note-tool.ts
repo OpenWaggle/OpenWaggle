@@ -192,7 +192,7 @@ function saveAfterApproval(
     const receipt = yield* writeNote(input, decoded, note)
     const replacedIds = new Set<string>(receipt.replaced)
     const removed = rechecked.replaced.filter((old) => replacedIds.has(old.id))
-    return savedResult(input.scope, receipt.note, removed, answer)
+    return savedResult(input.scope, receipt.note, removed, answer, receipt.unremoved)
   })
 }
 

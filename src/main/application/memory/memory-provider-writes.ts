@@ -6,6 +6,7 @@
  * when it came with another provider's.
  */
 import * as Effect from 'effect/Effect'
+import * as Result from 'effect/Result'
 import {
   formatNoteId,
   isNoteId,
@@ -15,6 +16,7 @@ import {
   type NoteScope,
 } from '../../domain/memory/note'
 import { COMB_PROVIDER_KEY, noteProviderOf } from '../../domain/memory/note-provider-ids'
+import { createLogger } from '../../logger'
 import {
   type DeleteNotesRequest,
   MemoryProviderError,
@@ -30,6 +32,8 @@ import {
   saveDestination,
   usable,
 } from './memory-provider-selection'
+
+const logger = createLogger('memory')
 
 function notRunning(id: string) {
   return new MemoryProviderError(
@@ -171,13 +175,31 @@ export function saveRouted(options: MemoryProviderCoordinatorOptions, request: S
       note: noteFor(options, target, request.note),
       ...(request.replaces === undefined ? {} : { replaces: own }),
     })
-    // A note it replaces in another provider goes once the new one is stored.
+    // A note it replaces in another provider goes once the new one is stored. If that delete fails,
+    // the new note is already saved, so return the receipt and report the IDs that stayed behind.
     const replaced: NoteId[] = [...receipt.replaced]
+    const unremoved: NoteId[] = []
     for (const [owner, ids] of others) {
-      const { deleted } = yield* owner.provider.delete({ scope: request.scope, ids })
-      replaced.push(...deleted)
+      const outcome = yield* Effect.result(owner.provider.delete({ scope: request.scope, ids }))
+      if (Result.isFailure(outcome)) {
+        logger.warn(
+          'A replaced note in another Memory provider could not be removed after saving',
+          {
+            providerKey: owner.key,
+            count: ids.length,
+            error: outcome.failure.message,
+          },
+        )
+        unremoved.push(...ids)
+        continue
+      }
+      replaced.push(...outcome.success.deleted)
     }
-    return { note: attributed(target, receipt.note), replaced }
+    return {
+      note: attributed(target, receipt.note),
+      replaced,
+      ...(unremoved.length === 0 ? {} : { unremoved }),
+    }
   })
 }
 

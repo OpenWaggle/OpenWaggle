@@ -108,6 +108,7 @@ describe('copyMemoryNotes (#622 decisions 5 and 24, ADR 0097)', () => {
 
   it('copies an extension note into Comb under a new Comb ID with its own fields, and a Comb note back under its first ID', async () => {
     const page = extensionNote('Journal/Deploys.md', {
+      environmentId: VAULT_PROVIDER_KEY,
       text: 'Deploys go through staging first',
       details: 'Said in the release chat.',
       load: 'on-demand',
@@ -123,7 +124,7 @@ describe('copyMemoryNotes (#622 decisions 5 and 24, ADR 0097)', () => {
 
     expect(report).toMatchObject({ copied: 2, failed: [] })
     const [copiedPage, copiedBack] = host.notesOf(COMB_PROVIDER_KEY)
-    expect(copiedBack).toEqual(fromComb)
+    expect(copiedBack).toEqual({ ...fromComb, environmentId: 'env-here' })
     expect(isNoteId(copiedPage?.id ?? '')).toBe(true)
     const { id: _id, folder: _folder, openUrl: _openUrl, ...fields } = page
     expect(copiedPage).toEqual({ ...fields, id: copiedPage?.id, environmentId: 'env-here' })

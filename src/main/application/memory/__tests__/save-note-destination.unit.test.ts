@@ -2,7 +2,7 @@ import type { MemoryProvidersEnabled } from '@shared/types/memory'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
 import { type NoteScope, PERSONAL_NOTES } from '../../../domain/memory/note'
-import type { MemoryProviderShape } from '../../../ports/memory-provider'
+import { MemoryProviderError, type MemoryProviderShape } from '../../../ports/memory-provider'
 import type { CoordinatedMemoryProvider } from '../../../ports/memory-providers'
 import { createMemoryProviderCoordinator } from '../memory-provider-coordinator'
 import type { NoteMutationApproval } from '../note-mutation-approval'
@@ -180,5 +180,60 @@ describe('save_note resolves where the note goes before it asks the user (ADR 00
     expect(pages.held.size).toBe(1)
     // Only a given ID is looked up in Comb (`expiry: 'all'`); the limit check lists its pinned notes.
     expect(combList.mock.calls.filter(([request]) => request.expiry === 'all')).toEqual([])
+  })
+
+  // Round-2 review P3: a failed cross-provider replace-delete after saving must return the receipt,
+  // run onWritten, and report the unremoved IDs instead of answering "unavailable".
+  it('returns the saved receipt and reports unremoved IDs when cross-provider replace-delete fails', async () => {
+    const oldId = `${NOTION}:old-1`
+    const pages = inMemoryProvider({
+      key: NOTION,
+      name: 'Notion pages',
+      notes: [testNote(oldId, 'Old preference.')],
+    })
+    const failingDelete: CoordinatedMemoryProvider = {
+      ...pages.coordinated,
+      provider: {
+        ...pages.coordinated.provider,
+        delete: () =>
+          Effect.fail(new MemoryProviderError('unavailable', 'Notion timed out deleting.')),
+      },
+    }
+    const onWritten = vi.fn(() => Effect.void)
+    const comb = inMemoryProvider({
+      key: 'comb',
+      name: 'Comb',
+      notes: [testNote(COMB_ID, 'Answers in Spanish.')],
+    })
+    const made = createMemoryProviderCoordinator({
+      comb: comb.coordinated,
+      extensions: () => [failingDelete],
+      choices: () =>
+        Effect.succeed({
+          memoryProvidersEnabled: { [NOTION]: true },
+          memorySaveDestination: 'comb',
+        }),
+    })
+    const tool = createSaveNoteTool({
+      scope: PERSONAL_NOTES,
+      sourceSessionId: 'chat-1',
+      provider: withSecretScrubbing(made.provider),
+      environment: { current: () => Effect.succeed('env-home') },
+      alwaysLoadedLimit: 800,
+      approval: { decide: () => Promise.resolve({ kind: 'go-ahead' }) },
+      onWritten,
+    })
+
+    const result = await tool.execute({ text: 'New preference.', replaces: [oldId] })
+
+    expect(result.isError).toBeUndefined()
+    expect(result.details?.kind).toBe('saved')
+    expect(result.text).not.toMatch(/unavailable/iu)
+    expect(result.text).toContain(oldId)
+    expect(onWritten).toHaveBeenCalledTimes(1)
+    expect(onWritten).toHaveBeenCalledWith({
+      saved: expect.objectContaining({ text: 'New preference.' }),
+      removed: [],
+    })
   })
 })
