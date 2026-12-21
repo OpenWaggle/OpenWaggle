@@ -41,7 +41,7 @@ Click **Report** on an entry to report a broken, misleading or harmful extension
 
 Two labels mark some entries. Neither one is a review, and OpenWaggle reads no extension's code:
 
-- **By OpenWaggle** means OpenWaggle published it from its own repository.
+- **By OpenWaggle** means OpenWaggle published it.
 - **Verified publisher** means npm provenance proves the package was built from the public repository it links to.
 
 Other entries carry no label. Point at a label to read what it means.

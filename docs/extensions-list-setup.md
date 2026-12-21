@@ -77,6 +77,12 @@ GITHUB_TOKEN=$(gh auth token) bun scripts/extensions-list.ts --dry-run
 3. Run `npx wrangler pages deployment tail --project-name openwaggle` during a workflow run. Each request logs one line with path, outcome, status and latency; the list's requests send nothing to PostHog.
 4. Check the release copy: `bun run extensions:snapshot` writes the published list to `build/extensions-directory.json`. The release workflow runs it before each platform's `bun run build`. When openwaggle.ai cannot serve a valid list it warns and keeps the committed copy, so it never fails a release. Do not commit a refreshed copy by hand; the committed file is the empty seed.
 
+## The By OpenWaggle label
+
+The job labels every npm package in the `@openwaggle/` scope **By OpenWaggle**, with or without provenance, and every repository with the topic that the `openwaggle` GitHub account owns (decision Q43). Nothing else earns it, including a package whose `package.json` names this repository. Anything published to the scope is listed with the label on the next run and takes over any id it declares.
+
+So whoever can publish to `@openwaggle/` can publish a labelled extension. Keep the scope's publish rights to the maintainers and publish from CI. If a token that can publish to the scope leaks, revoke it on npm, deprecate or unpublish what it published, and block the package by name (`"npm"`, below) until it is gone.
+
 ## Handling an extension report
 
 The **Report** link on each entry, in Browse and on the website, opens the **Report an extension** issue form (`.github/ISSUE_TEMPLATE/extension-report.yml`, built by `extensionReportUrl` in `src/shared/extensions-directory/report.ts`). The issue arrives labelled `needs-triage`, titled `[Extension report] <name>`, with the extension's id, repository and version filled in. Reports with details that should not be public come through private vulnerability reporting instead (**Security > Advisories**).

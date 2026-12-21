@@ -57,8 +57,9 @@ export const EXTENSION_CATEGORY_LABELS: Readonly<Record<ExtensionDirectoryCatego
 
 /**
  * The facts a label states, never a review (decision Q39):
- * - `by-openwaggle`: an npm package in the `@openwaggle/` scope with provenance from the
- *   OpenWaggle/OpenWaggle repository, or a GitHub repository the OpenWaggle organisation owns.
+ * - `by-openwaggle`: an npm package in the `@openwaggle/` scope, which only OpenWaggle can publish
+ *   to, with or without provenance (decision Q43), or a GitHub repository the OpenWaggle
+ *   organisation owns.
  * - `verified-publisher`: npm provenance whose source repository is the public repository the
  *   entry lists.
  */
@@ -71,7 +72,7 @@ export const EXTENSION_DIRECTORY_LABEL_TEXT: Readonly<
 > = {
   'by-openwaggle': {
     text: 'By OpenWaggle',
-    description: 'Published by OpenWaggle from its own repository.',
+    description: 'Published by OpenWaggle.',
   },
   'verified-publisher': {
     text: 'Verified publisher',

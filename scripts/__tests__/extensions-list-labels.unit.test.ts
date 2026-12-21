@@ -61,14 +61,28 @@ describe('extension list labels', () => {
     })
   })
 
+  // Decision Q43: only OpenWaggle can publish to the scope, so the scope alone is the fact.
   it.each([
-    ['an @openwaggle/ package without provenance', '@openwaggle/plain', undefined, null],
-    [
-      'an @openwaggle/ package built elsewhere',
-      '@openwaggle/forked',
-      'https://github.com/someone/fork',
-      null,
-    ],
+    ['without provenance', undefined],
+    ['built elsewhere', 'https://github.com/someone/fork'],
+  ])('marks an @openwaggle/ package %s By OpenWaggle', async (_case, provenance) => {
+    const fake = web()
+    serveNpmSearch(fake, ['@openwaggle/plain'])
+    serveGitHubSearch(fake, [[]])
+    servePackage(fake, {
+      name: '@openwaggle/plain',
+      manifest: manifest('ext'),
+      repository: `git+${OPENWAGGLE}.git`,
+      ...(provenance === undefined ? {} : { provenance }),
+    })
+    publicRepository(fake, 'OpenWaggle', 'OpenWaggle')
+
+    expect((await labelOf(fake, 'ext'))?.label).toBe('by-openwaggle')
+  })
+
+  it.each([
+    ['an unscoped package naming the OpenWaggle repository', 'openwaggle-thing', undefined, null],
+    ['another scope naming the OpenWaggle repository', '@other/thing', undefined, null],
     // Built in the repository it lists, which is what Verified publisher states.
     [
       'another scope built in the OpenWaggle repository',

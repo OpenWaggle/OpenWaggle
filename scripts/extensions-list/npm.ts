@@ -30,9 +30,8 @@ const MAX_SEARCH_PAGE_BYTES = 16 * 1024 * 1024
 const MAX_PACKUMENT_BYTES = 64 * 1024 * 1024
 const MAX_TARBALL_BYTES = 32 * 1024 * 1024
 const MAX_DOWNLOADS_BYTES = 64 * 1024
-/** The scope and repository of OpenWaggle's own packages, labelled By OpenWaggle. */
+/** The scope of OpenWaggle's own packages, labelled By OpenWaggle: only OpenWaggle publishes to it. */
 const OPENWAGGLE_SCOPE = '@openwaggle/'
-const OPENWAGGLE_REPOSITORY = 'https://github.com/OpenWaggle/OpenWaggle'
 
 const SHA512_INTEGRITY = /^sha512-(?<digest>[A-Za-z0-9+/=]+)$/u
 
@@ -146,8 +145,10 @@ async function tarballManifest(
 }
 
 /**
- * The facts a label states: By OpenWaggle for an `@openwaggle/` package built in OpenWaggle's
- * repository, Verified publisher for one built in the public repository it lists.
+ * The facts a label states: By OpenWaggle for any `@openwaggle/` package, with or without
+ * provenance, since only OpenWaggle can publish to the scope (decision Q43); Verified publisher
+ * for another package whose provenance names the public repository it lists. A `repository` in
+ * package.json grants nothing by itself: anyone can write OpenWaggle's address there.
  */
 export function npmLabel(
   name: string,
@@ -156,10 +157,8 @@ export function npmLabel(
   repositoryIsPublic: boolean,
 ) {
   const none: ExtensionDirectoryLabel | null = null
+  if (name.startsWith(OPENWAGGLE_SCOPE)) return 'by-openwaggle'
   if (provenance === undefined) return none
-  if (name.startsWith(OPENWAGGLE_SCOPE) && sameRepository(provenance, OPENWAGGLE_REPOSITORY)) {
-    return 'by-openwaggle'
-  }
   if (repositoryIsPublic && sameRepository(provenance, repository.root)) return 'verified-publisher'
   return none
 }

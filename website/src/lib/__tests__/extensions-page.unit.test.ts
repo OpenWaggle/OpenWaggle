@@ -174,7 +174,7 @@ describe('extensionEntryView', () => {
       repositoryLabel: 'OpenWaggle/OpenWaggle',
       label: 'By OpenWaggle',
       labelKind: 'by-openwaggle',
-      labelDescription: 'Published by OpenWaggle from its own repository.',
+      labelDescription: 'Published by OpenWaggle.',
       installSource: 'npm:@openwaggle/obsidian-vault',
       installCommand: 'openwaggle extensions install npm:@openwaggle/obsidian-vault',
       reportUrl:

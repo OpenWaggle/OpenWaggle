@@ -123,7 +123,7 @@ A version published from your own computer has no provenance, so the label goes 
 
 ## By OpenWaggle
 
-**By OpenWaggle** marks OpenWaggle's own extensions: an npm package in the `@openwaggle/` scope with provenance from the OpenWaggle repository, or a repository the OpenWaggle organization owns. No other extension can carry it.
+**By OpenWaggle** marks OpenWaggle's own extensions: any npm package in the `@openwaggle/` scope, or a GitHub repository the OpenWaggle organization owns. Only OpenWaggle can publish to the scope, so the label does not need provenance. Naming OpenWaggle's repository in your `package.json` does not earn it. No other extension can carry it.
 
 ## Pi packages
 
