@@ -94,9 +94,9 @@ export function ExtensionsSection() {
     return settings.projectDisplayNames[projectPath]?.trim() || projectName(projectPath)
   }
   const controller = useExtensionsSectionController(projectPaths)
-  const installs = useExtensionInstallActions()
-  const directory = useExtensionDirectory()
   const packages = controller.view?.packages ?? []
+  const installs = useExtensionInstallActions(packages)
+  const directory = useExtensionDirectory()
   const { tab, selectTab } = useExtensionsTab(
     controller.view === null ? null : packages.length,
     // An install or removal message belongs to the view it came from.

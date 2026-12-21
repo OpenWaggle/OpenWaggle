@@ -53,6 +53,27 @@ describe('ExtensionsSection install box', () => {
     expect(await screen.findByText('quota name')).toBeInTheDocument()
   })
 
+  // Round-4 review: only an install from the same source is a reinstall.
+  it.each([
+    ['the same npm package at another version', 'npm:quota@2.0.0', 'Reinstalled quota name 1.0.0.'],
+    [
+      'another source',
+      'https://github.com/acme/quota',
+      'Replaced quota name, which was installed from npm.',
+    ],
+  ])('says Reinstalled or Replaced over %s', async (_case, source, notice) => {
+    resetExtensionsHost({ packages: [installedPackage('quota')] })
+    renderWithQueryClient(<ExtensionsSection />)
+    await screen.findByRole('tab', { name: 'Installed (1)', selected: true })
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Install from' }), {
+      target: { value: source },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(notice)
+  })
+
   // QA of 5fd648188: the page opened on an empty Installed tab with nothing installed.
   it.each([
     ['Browse when nothing is installed', [], 'Browse'],

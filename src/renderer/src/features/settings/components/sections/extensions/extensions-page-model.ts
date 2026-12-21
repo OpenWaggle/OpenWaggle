@@ -138,6 +138,23 @@ export function gitRepositoryRoot(source: string) {
 }
 
 /**
+ * Whether two installs came from one source: the same npm package, git repository, zip or folder,
+ * whatever version or ref each named.
+ */
+export function sameInstallSource(
+  left: ExtensionInstallSourceView,
+  right: ExtensionInstallSourceView,
+) {
+  if (left.kind !== right.kind) return false
+  if (left.kind === 'npm') return npmPackageName(left.source) === npmPackageName(right.source)
+  if (left.kind === 'git') {
+    const root = gitRepositoryRoot(left.source)
+    return root === null ? left.source === right.source : root === gitRepositoryRoot(right.source)
+  }
+  return left.source === right.source
+}
+
+/**
  * Whether an installed extension came from the list entry's own source: npm by package name, git
  * by repository. A folder, a zip, a fork or another npm package that declares the same manifest id
  * is not the entry, so it gets neither the entry's label nor its newer version.

@@ -1,10 +1,16 @@
 import { match } from '@diegogbrisa/ts-match'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
-import type { ExtensionInstallScope, ExtensionUpdateEntry } from '@shared/types/extension-install'
+import type {
+  ExtensionInstallResult,
+  ExtensionInstallScope,
+  ExtensionInstallSourceKind,
+  ExtensionUpdateEntry,
+} from '@shared/types/extension-install'
 import type { ExtensionPackageSummary } from '@shared/types/extensions'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useProviderStore } from '@/features/providers/state'
+import { sameInstallSource } from '@/features/settings/components/sections/extensions/extensions-page-model'
 import { usePreferencesStore } from '@/features/settings/state'
 import { invalidateExtensionPackageQueries } from '@/queries/extensions'
 import { api } from '@/shared/lib/ipc'
@@ -34,6 +40,44 @@ function titleOf(extensionPackage: ExtensionPackageSummary) {
   return extensionPackage.manifest?.name ?? extensionPackage.id
 }
 
+function sameScope(left: ExtensionInstallScope, right: ExtensionInstallScope) {
+  return left.kind === OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND
+    ? right.kind === left.kind && right.projectPath === left.projectPath
+    : right.kind === left.kind
+}
+
+/** Where a replaced install came from, as the install notice says it. */
+const SOURCE_KIND_WORDS: Readonly<Record<ExtensionInstallSourceKind, string>> = {
+  npm: 'npm',
+  git: 'git',
+  zip: 'a zip',
+  folder: 'a folder',
+}
+
+/**
+ * The notice of an install. `installed` is the page's list from before it, so an install that
+ * replaced the same id from another source (a folder, a zip, another package or repository) says
+ * so instead of calling it a reinstall.
+ */
+function installMessage(
+  result: ExtensionInstallResult,
+  installed: readonly ExtensionPackageSummary[],
+) {
+  const { extension } = result
+  const title = extension.name ?? extension.id
+  const version = extension.version === null ? '' : ` ${extension.version}`
+  if (!result.replaced) return `Installed ${title}${version}.`
+  const previous = installed.find(
+    (each) => each.id === extension.id && sameScope(packageInstallScope(each), extension.scope),
+  )?.installSource
+  if (previous === undefined || previous === null || extension.source === null) {
+    return `Reinstalled ${title}${version}.`
+  }
+  return sameInstallSource(previous, extension.source)
+    ? `Reinstalled ${title}${version}.`
+    : `Replaced ${title}, which was installed from ${SOURCE_KIND_WORDS[previous.kind]}.`
+}
+
 function updateMessage(title: string, entry: ExtensionUpdateEntry | undefined) {
   if (entry === undefined) {
     throw new Error(`${title} has no install source to update from.`)
@@ -52,8 +96,9 @@ function updateMessage(title: string, entry: ExtensionUpdateEntry | undefined) {
 /**
  * Install, update and remove for the Extensions page (issue #671), through the Session Host's
  * install channels. One action runs at a time; `busyKey` names it so its button shows progress.
+ * `installed` is the page's installed list, which an install's notice compares with.
  */
-export function useExtensionInstallActions() {
+export function useExtensionInstallActions(installed: readonly ExtensionPackageSummary[]) {
   const queryClient = useQueryClient()
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [notice, setNotice] = useState<ExtensionInstallNotice | null>(null)
@@ -80,9 +125,7 @@ export function useExtensionInstallActions() {
   function install(source: string) {
     return run(`install:${source}`, async () => {
       const result = await api.installExtension({ source, scope: ALL_PROJECTS })
-      const title = result.extension.name ?? result.extension.id
-      const version = result.extension.version === null ? '' : ` ${result.extension.version}`
-      return result.replaced ? `Reinstalled ${title}${version}.` : `Installed ${title}${version}.`
+      return installMessage(result, installed)
     })
   }
 

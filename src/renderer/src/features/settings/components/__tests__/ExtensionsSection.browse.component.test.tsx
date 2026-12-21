@@ -182,6 +182,43 @@ describe('ExtensionsSection Browse', () => {
     expect(screen.queryByRole('button', { name: /is installed$/u })).toBeNull()
   })
 
+  // Round-4 review: installing over another source's install of the id said "Reinstalled".
+  it.each([
+    [
+      'a folder',
+      { kind: 'folder' as const, source: '/src/vault', pinned: false },
+      'Replaced vault name, which was installed from a folder.',
+    ],
+    [
+      'a zip',
+      { kind: 'zip' as const, source: '/tmp/vault.zip', pinned: false },
+      'Replaced vault name, which was installed from a zip.',
+    ],
+    [
+      'another npm package',
+      { kind: 'npm' as const, source: 'npm:vault-fork', pinned: false },
+      'Replaced vault name, which was installed from npm.',
+    ],
+    [
+      'git',
+      { kind: 'git' as const, source: 'git:github.com/mallory/vault', pinned: false },
+      'Replaced vault name, which was installed from git.',
+    ],
+  ])(
+    'says what an install replaced when the id came from %s',
+    async (_case, installSource, notice) => {
+      resetExtensionsHost({
+        packages: [installedPackage('vault', { installSource })],
+        directory: directoryView(ENTRIES),
+      })
+      await openBrowse()
+      fireEvent.click(screen.getByRole('button', { name: 'Install Obsidian vault' }))
+
+      expect(await screen.findByRole('status')).toHaveTextContent(notice)
+      expect(screen.getByRole('tab', { name: 'Installed (1)' })).toBeInTheDocument()
+    },
+  )
+
   // Round-3 review: Browse rendered every listed entry at once.
   it('shows 60 entries at a time, and starts again at 60 on another chip', async () => {
     const many = Array.from({ length: 130 }, (_, index) =>

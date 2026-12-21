@@ -174,7 +174,14 @@ export const fakeExtensionsApi = {
     const id = idOfSource(input.source)
     const kind = input.source.startsWith('npm:') ? ('npm' as const) : ('git' as const)
     const installSource = { kind, source: input.source, pinned: false }
-    extensionsHost.packages = [...extensionsHost.packages, installedPackage(id, { installSource })]
+    // An install replaces the id's install in the same scope, as the Host does.
+    const replaced = extensionsHost.packages.find(
+      (each) => each.id === id && each.scope.kind === input.scope.kind,
+    )
+    extensionsHost.packages = [
+      ...extensionsHost.packages.filter((each) => each !== replaced),
+      installedPackage(id, { installSource }),
+    ]
     return {
       extension: {
         id,
@@ -186,8 +193,8 @@ export const fakeExtensionsApi = {
         repository: null,
         enabled: true,
       },
-      replacedVersion: null,
-      replaced: false,
+      replacedVersion: replaced?.manifest?.version ?? null,
+      replaced: replaced !== undefined,
     }
   }),
   updateExtensions: vi.fn(async (input: ExtensionUpdateInput) => {
