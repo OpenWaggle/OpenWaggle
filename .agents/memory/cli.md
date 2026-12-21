@@ -88,3 +88,7 @@ A desktop app opened while its Host drains for a Run (after `host stop`, or reop
 - A Host that exits mid-command gives exit 8 (`classifySessionsCliError`), not 1. When nothing listens at the endpoint (`isNoHostListeningError`: ENOENT or ECONNREFUSED), Ctrl-C or a 30 s status check on a silent stream settles the command with exit 8, so `openwaggle run` cannot hang at 0% CPU on a stream left open by a dead Host.
 - After a stall `openwaggle run` follows the Run again with `after` set to its last cursor and the Host replays the gap; if the Host no longer has those events, the CLI prints the Run's final message from `items` once it settles. It prints a tool's waiting notice (the Host browser download) once per call on stderr under the tool line.
 - `openwaggle browser` runs on Electron after `whenReady`, like every CLI command until a Node CLI entry exists (PR 3); whether it starts without a display on Linux is unverified, and the docs say to run it in a desktop session.
+
+## The CLI on Node (PR 3a, ADR 0095)
+
+- A command reaches its process only through `host-shell/command-process.ts`. Electron binds `electronCommandProcess` (places the profile, then waits for `whenReady`); the standalone Node build binds `adapters/node-host/node-command-process.ts`. CLI entries no longer call `configureAppStoragePaths`; the Electron `ready` does. The standalone entry is `out/main/cli-boot.js` → `cli-main.js`, and window routes answer "This OpenWaggle has no desktop app" with exit 2.
