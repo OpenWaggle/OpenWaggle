@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createMcpOAuthStateBackend,
   type McpOAuthEncryption,
@@ -20,6 +20,8 @@ let root: string
 let piAuthPath: string
 let storePath: string
 const stores: OpenWaggleMcpCredentialStore[] = []
+/** Stops a watch test's write loop and settles with it, handled; run before the folder goes. */
+const writeLoops: (() => Promise<unknown>)[] = []
 
 function sealingEncryption() {
   const calls = vi.fn()
@@ -71,7 +73,9 @@ beforeEach(() => {
   mkdirSync(path.dirname(storePath), { recursive: true })
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // A loop still writing would fail on the removed folder, or a save would make it again.
+  for (const stop of writeLoops.splice(0)) await stop()
   for (const store of stores.splice(0)) store.close()
   rmSync(root, { recursive: true, force: true })
 })
@@ -123,20 +127,30 @@ describe("OpenWaggle's MCP sign-in store for Pi", () => {
    * (.agents/memory/testing.md). Each write saves the same sign-in.
    */
   async function writeUntilWatchReads(signedIn: Promise<void>, write: () => unknown) {
-    let read = false
-    void signedIn.then(() => (read = true))
-    // A test that fails writes no more into the folder it removes.
-    onTestFinished(() => {
-      read = true
-    })
+    let stopped = false
+    void signedIn.then(() => (stopped = true))
     const writing = (async () => {
-      while (!read) {
+      while (!stopped) {
         await write()
         await Promise.race([signedIn, new Promise((resolve) => setTimeout(resolve, WATCH_POLL_MS))])
       }
     })()
-    await signedIn
-    await writing
+    // Handled at once: a write that fails after a failed test left is not an unhandled rejection.
+    const outcome = writing.then(
+      () => undefined,
+      (error: unknown) => ({ error }),
+    )
+    // A test that fails stops writing in afterEach, before its folder is removed.
+    writeLoops.push(() => {
+      stopped = true
+      return outcome
+    })
+    const failedWrite = outcome.then((failed) => {
+      if (failed !== undefined) throw failed.error
+    })
+    await Promise.race([signedIn, failedWrite])
+    stopped = true
+    await failedWrite
     await new Promise((resolve) => setImmediate(resolve))
   }
 
