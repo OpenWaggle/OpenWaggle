@@ -1,3 +1,4 @@
+import { recordPromptSent } from '@/features/github-star-prompt'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { isReportableSendFailure, sendFailureText } from './message-delivery'
 
@@ -16,6 +17,7 @@ export async function sendStarterPrompt(input: {
 
   try {
     await input.handleSendText(input.content)
+    void recordPromptSent()
   } catch (sendError) {
     // The person's own Stop is no failure to report.
     if (!isReportableSendFailure(sendError)) return

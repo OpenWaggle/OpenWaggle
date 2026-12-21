@@ -59,6 +59,12 @@ const LazyWorkspaceBrowserFloatingPreview = lazy(() =>
     default: module.WorkspaceBrowserFloatingPreview,
   })),
 )
+// Loaded only once the user qualifies for the one-time GitHub star prompt.
+const LazyGitHubStarPromptCard = lazy(() =>
+  import('@/features/github-star-prompt/components/GitHubStarPromptCard').then((module) => ({
+    default: module.GitHubStarPromptCard,
+  })),
+)
 
 /** Settings and a Sidebar page; `/usage` only redirects to its page now. */
 const FULL_PAGE_PATH = /^\/(?:settings|pages)(?:\/|$)/
@@ -89,6 +95,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
   const loadDesktopNativeAdmission = useDesktopNativeAdmissionStore((state) => state.load)
   useEffect(loadDesktopNativeAdmission, [loadDesktopNativeAdmission])
   const feedbackModalOpen = useUIStore((s) => s.feedbackModalOpen)
+  const githubStarPromptVisible = useUIStore((s) => s.githubStarPromptPhase !== 'hidden')
   const memorySetupPending = usePreferencesStore(
     (state) => state.isLoaded && state.settings.memoryExistingUserSetup === 'pending',
   )
@@ -137,6 +144,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
 
         <ToastOverlay />
         <Suspense fallback={null}>
+          {githubStarPromptVisible && <LazyGitHubStarPromptCard />}
           {feedbackModalOpen && <LazyFeedbackModal />}
           {memorySetupPending && <LazyMemorySetupDialog />}
           {commandSurface === 'commands' && <RightPanelCommandPalette chatRoute={chatRoute} />}
