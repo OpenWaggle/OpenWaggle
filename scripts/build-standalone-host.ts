@@ -23,6 +23,9 @@ import {
 } from '../src/main/host-main-file'
 import {
   resolveStandaloneHostPackagePlan,
+  standaloneHostRequiredRoots,
+} from './standalone-host-closure'
+import {
   STANDALONE_HOST_RESOURCES,
   standaloneHostLauncherScript,
   standaloneHostMetadataJson,
@@ -40,6 +43,7 @@ import {
   trimBundledNodeDirectory,
 } from './standalone-host-node'
 import {
+  assertStagedPackagePlan,
   copyBundledPackageAssets,
   copyFilteredTree,
   pathExists,
@@ -172,7 +176,7 @@ async function stageStandaloneHostRoot(input: {
   )
   await fs.writeFile(
     path.join(appDir, STANDALONE_BUILD_MARKER),
-    `${JSON.stringify(standaloneHostMetadataJson(input.version, input.arch), null, JSON_INDENT_SPACES)}\n`,
+    `${JSON.stringify(standaloneHostMetadataJson(input.version, input.arch, standaloneHostRequiredRoots()), null, JSON_INDENT_SPACES)}\n`,
   )
   await copyFilteredTree(
     path.join(input.projectRoot, 'out', 'main'),
@@ -196,6 +200,7 @@ async function stageStandaloneHostRoot(input: {
       (rel) => shouldIncludeHostNodeModuleFile(placement.name, rel, input.arch),
     )
   }
+  await assertStagedPackagePlan(appNodeModulesDir, plan)
   await copyBundledPackageAssets(input.projectRoot, appNodeModulesDir)
   await rebuildStagedNativeModules({
     projectRoot: input.projectRoot,

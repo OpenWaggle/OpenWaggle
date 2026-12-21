@@ -5,9 +5,12 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parseBuildStandaloneHostArgs } from '../build-standalone-host'
+import { RUNTIME_RESOLVED_PACKAGES } from '../packaged-runtime-packages'
 import {
   resolveStandaloneHostPackagePlan,
   standaloneHostExternalRoots,
+} from '../standalone-host-closure'
+import {
   standaloneHostLauncherScript,
   standaloneHostMetadataJson,
   standaloneHostPackageJson,
@@ -137,6 +140,10 @@ describe('standalone Host dependency closure', () => {
     // Wire isolated node_modules symlinks.
     await fs.symlink(pkgA, path.join(projectRoot, 'node_modules', 'pkg-a'))
     await fs.symlink(pkgB, path.join(projectRoot, 'node_modules', 'pkg-b'))
+    // The closure always starts from the packages the bundles resolve at run time too.
+    for (const name of RUNTIME_RESOLVED_PACKAGES) {
+      await writeManifest(path.join(projectRoot, 'node_modules', name), name)
+    }
     await fs.symlink(sharedV1, path.join(bunStore, 'pkg-a@1.0.0', 'node_modules', 'shared-dep'))
     await fs.symlink(
       linuxX64,
@@ -245,8 +252,13 @@ describe('standalone Host file trimming and metadata', () => {
       version: '1.0.0-beta.57',
       private: true,
     })
-    expect(standaloneHostMetadataJson('1.0.0-beta.57', 'x64').supportTier).toBe('supported')
-    expect(standaloneHostMetadataJson('1.0.0-beta.57', 'arm64').supportTier).toBe('preview')
+    expect(standaloneHostMetadataJson('1.0.0-beta.57', 'x64', ['sharp'])).toMatchObject({
+      supportTier: 'supported',
+      requiredPackages: ['sharp'],
+    })
+    expect(standaloneHostMetadataJson('1.0.0-beta.57', 'arm64', ['sharp']).supportTier).toBe(
+      'preview',
+    )
   })
 
   it('parses CLI arguments and rejects unknown architectures or flags', () => {

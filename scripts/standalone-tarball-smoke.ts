@@ -25,7 +25,7 @@ import {
   assertNoHostNodeOrElectronOnPath,
   createIsolatedSmokeEnvironment,
   readStandaloneMetadata,
-  runBundledNodeRuntimeProbe,
+  runTarballProbe,
   verifyTarballResources,
 } from './standalone-tarball-probe.ts'
 import {
@@ -128,9 +128,13 @@ export async function runStandaloneTarballSmoke(tarballPath: string, options: Ta
     }
 
     if (options.skipRuntimeProbe !== true) {
-      await runBundledNodeRuntimeProbe({
+      // Every required root resolves from app/, then the natives and a lazy module load.
+      await runTarballProbe({
+        executable: path.join(rootDirectory, 'node', 'bin', 'node'),
+        mode: 'runtime',
         rootDirectory,
         expectedNodeVersion: metadata.nodeVersion,
+        requiredPackages: metadata.requiredPackages,
         env,
       })
     }

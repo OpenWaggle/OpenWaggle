@@ -5,6 +5,7 @@
 import { execFile as execFileCallback } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 const execFile = promisify(execFileCallback)
@@ -35,6 +36,8 @@ export interface StandaloneMetadata {
   readonly arch: string
   readonly nodeVersion: string
   readonly supportTier: string
+  /** The roots the Host must resolve from `app/` (scripts/standalone-host-closure.ts). */
+  readonly requiredPackages: readonly string[]
 }
 
 async function isExecutableFile(filePath: string) {
@@ -108,6 +111,19 @@ function readRequiredStringField(fields: ReadonlyMap<string, unknown>, key: stri
   return value
 }
 
+function readRequiredPackages(fields: ReadonlyMap<string, unknown>) {
+  const value = fields.get('requiredPackages')
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    !value.every((name) => typeof name === 'string' && name.length > 0)
+  ) {
+    throw new Error('app/standalone.json is missing a non-empty requiredPackages list.')
+  }
+  const names: readonly string[] = value
+  return names
+}
+
 export async function readStandaloneMetadata(rootDirectory: string) {
   const raw = await fs.readFile(path.join(rootDirectory, 'app', 'standalone.json'), 'utf8')
   const parsed: unknown = JSON.parse(raw)
@@ -126,6 +142,7 @@ export async function readStandaloneMetadata(rootDirectory: string) {
     arch: readRequiredStringField(fields, 'arch'),
     nodeVersion: readRequiredStringField(fields, 'nodeVersion'),
     supportTier: readRequiredStringField(fields, 'supportTier'),
+    requiredPackages: readRequiredPackages(fields),
   } satisfies StandaloneMetadata
 }
 
@@ -150,99 +167,50 @@ export async function verifyTarballResources(rootDirectory: string) {
   }
 }
 
-const TARBALL_RUNTIME_PROBE_SCRIPT = `
-const { createRequire } = require('node:module');
-const path = require('node:path');
-const fs = require('node:fs');
+/** The probe module the tarball's own Node runs by path (Node strips its types). */
+const RUNTIME_PROBE_MODULE = fileURLToPath(
+  new URL('./standalone-tarball-runtime-probe.ts', import.meta.url),
+)
 
-async function main() {
-  const rootDir = process.argv[1];
-  const expectedNodeVersion = process.argv[2];
-  if (process.versions.node !== expectedNodeVersion) {
-    throw new Error('Expected bundled Node ' + expectedNodeVersion + ', got ' + process.versions.node);
-  }
-  if (typeof globalThis.gc !== 'function') {
-    throw new Error('Expected --expose-gc to expose globalThis.gc.');
-  }
-  const appRequire = createRequire(path.join(rootDir, 'app', 'package.json'));
-
-  const Database = appRequire('better-sqlite3');
-  const db = new Database(':memory:');
-  const row = db.prepare('SELECT 1 + 1 AS sum').get();
-  db.close();
-  if (!row || row.sum !== 2) throw new Error('better-sqlite3 query returned unexpected result.');
-
-  const pty = appRequire('node-pty');
-  const ptyOutput = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('node-pty probe timed out.')), 15000);
-    let output = '';
-    const proc = pty.spawn('/bin/sh', ['-c', 'printf host-pty-ok'], {
-      cols: 80,
-      rows: 24,
-      cwd: rootDir,
-      env: process.env,
-    });
-    proc.onData((chunk) => { output += chunk; });
-    proc.onExit(({ exitCode }) => {
-      clearTimeout(timer);
-      if (exitCode !== 0) reject(new Error('node-pty exited with code ' + String(exitCode)));
-      else resolve(output);
-    });
-  });
-  if (!String(ptyOutput).includes('host-pty-ok')) {
-    throw new Error('node-pty probe output missing marker: ' + JSON.stringify(ptyOutput));
-  }
-
-  const sharp = appRequire('sharp');
-  const png = await sharp({
-    create: { width: 1, height: 1, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 1 } },
-  }).png().toBuffer();
-  const meta = await sharp(png).metadata();
-  if (meta.format !== 'png') throw new Error('sharp metadata format was ' + String(meta.format));
-
-  const ort = appRequire('onnxruntime-node');
-  if (!ort || typeof ort.InferenceSession !== 'function') {
-    throw new Error('onnxruntime-node did not export InferenceSession.');
-  }
-
-  const jitiModulePath = path.join(rootDir, 'app', 'out', 'main', 'jiti-module.js');
-  if (!fs.existsSync(jitiModulePath)) {
-    throw new Error('Missing lazy module ' + jitiModulePath);
-  }
-  appRequire(jitiModulePath);
-
-  console.log(JSON.stringify({
-    nodeVersion: process.versions.node,
-    checked: ['better-sqlite3', 'node-pty', 'sharp', 'onnxruntime-node', 'jiti-module', 'expose-gc'],
-  }));
-}
-
-main().catch((error) => {
-  console.error(error instanceof Error ? error.stack || error.message : String(error));
-  process.exit(1);
-});
-`
-
-export async function runBundledNodeRuntimeProbe(input: {
+/**
+ * Runs `scripts/standalone-tarball-runtime-probe.ts` on `executable` in `mode`; throws with the
+ * probe's own message when it fails.
+ */
+export async function runTarballProbe(input: {
+  readonly executable: string
+  readonly mode: 'resolve' | 'runtime'
   readonly rootDirectory: string
-  readonly expectedNodeVersion: string
+  readonly expectedNodeVersion?: string
+  readonly requiredPackages: readonly string[]
   readonly env: NodeJS.ProcessEnv
 }) {
-  const bundledNode = path.join(input.rootDirectory, 'node', 'bin', 'node')
-  const { stdout } = await execFile(
-    bundledNode,
-    [
-      '--expose-gc',
-      '-e',
-      TARBALL_RUNTIME_PROBE_SCRIPT,
-      input.rootDirectory,
-      input.expectedNodeVersion,
-    ],
-    {
-      env: input.env,
-      timeout: PROBE_TIMEOUT_MS,
-      maxBuffer: PROBE_MAX_BUFFER_BYTES,
-    },
-  )
-  return stdout.trim()
+  const modeArgs: readonly string[] =
+    input.mode === 'runtime' ? [input.expectedNodeVersion ?? ''] : []
+  try {
+    const { stdout } = await execFile(
+      input.executable,
+      [
+        '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON',
+        RUNTIME_PROBE_MODULE,
+        input.mode,
+        path.resolve(input.rootDirectory),
+        ...modeArgs,
+        JSON.stringify(input.requiredPackages),
+      ],
+      { env: input.env, timeout: PROBE_TIMEOUT_MS, maxBuffer: PROBE_MAX_BUFFER_BYTES },
+    )
+    return stdout.trim()
+  } catch (error) {
+    const stderr = member(error, 'stderr')
+    throw new Error(
+      `The standalone Host ${input.mode} probe failed: ${typeof stderr === 'string' && stderr.trim() ? stderr.trim() : String(error)}`,
+      { cause: error },
+    )
+  }
+}
+
+function member(target: unknown, key: string) {
+  if (typeof target !== 'object' || target === null) return undefined
+  const value: unknown = Reflect.get(target, key)
+  return value
 }

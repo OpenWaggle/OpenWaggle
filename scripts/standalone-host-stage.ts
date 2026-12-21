@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { BUNDLED_PACKAGE_ASSETS, resolvePackageDirectory } from './packaged-runtime-packages'
+import type { StandaloneHostPackagePlan } from './standalone-host-closure'
 
 const EXECUTABLE_BIT_MASK = 0o111
 
@@ -64,6 +65,36 @@ export async function copyFilteredTree(
     }
   }
   await walk(sourceRoot)
+}
+
+/**
+ * The placements of `plan` with no `package.json` in the staged `app/node_modules`: a filter or
+ * copy that dropped a package the closure says the Host needs.
+ */
+export async function missingStagedPackages(
+  appNodeModulesDirectory: string,
+  plan: StandaloneHostPackagePlan,
+) {
+  const placements = [...plan.hoisted.keys(), ...plan.nested.map((entry) => entry.relativePath)]
+  const missing: string[] = []
+  for (const placement of placements) {
+    if (!(await pathExists(path.join(appNodeModulesDirectory, placement, 'package.json')))) {
+      missing.push(placement)
+    }
+  }
+  return missing
+}
+
+export async function assertStagedPackagePlan(
+  appNodeModulesDirectory: string,
+  plan: StandaloneHostPackagePlan,
+) {
+  const missing = await missingStagedPackages(appNodeModulesDirectory, plan)
+  if (missing.length > 0) {
+    throw new Error(
+      `The staged standalone Host lacks ${missing.length} planned package(s): ${missing.join(', ')}.`,
+    )
+  }
 }
 
 export async function copyBundledPackageAssets(

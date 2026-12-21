@@ -51,6 +51,7 @@ async function buildFakeTarball(
       arch: 'x64',
       nodeVersion: '26.15.0',
       supportTier: 'supported',
+      requiredPackages: ['better-sqlite3'],
     }),
   )
   await fs.writeFile(
