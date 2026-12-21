@@ -75,7 +75,11 @@ Open the **Memory** page. Under **Personal notes**, the page groups your notes t
 
 ![The Memory page with its switches, the notes folder card, and Personal notes grouped into Always loaded and On demand](/screenshots/memory-page.png)
 
-Each note shows where it came from: a link to the chat that saved it, **From a deleted Chat**, or **Written by you** for a note no chat saved. It also shows whether the agent saved it or you edited it, and how long ago.
+Each note shows where it came from: a link to the chat that saved it, **From a deleted Chat**, or **Written by you** for a note no chat saved. It also shows whether the agent saved it or you edited it, and how long ago. A note you imported shows **Imported from** and the file instead.
+
+When more than one [Memory provider](#memory-providers) is on, each note names the provider that has it. Editing or deleting a note changes it there. A note can also show the folder its provider keeps it in, and **Open where it is kept** opens the provider's link to it in your browser. A read-only note shows **Read-only** and offers only **Pin: always load** or **Unpin: load on demand**, never **Edit** or **Delete**.
+
+A group shows its first 200 notes. **Show 200 more** adds the next ones. If a provider that is on does not answer, the list says **Notes from** that provider **are missing** and why, and shows the notes the others gave.
 
 **Edit** opens the note's text, its **Details** and its **Until** date. **Save** keeps your changes, and the note then reads **edited by you**. OpenWaggle checks your text the same way it checks the agent's, including the length limits and [secrets](#secrets-never-reach-your-notes).
 
@@ -147,9 +151,46 @@ On a new install, Memory starts on in chats and in projects. If you used OpenWag
 
 ![The dialog The agent can now keep notes, with Notes in Chats and Use my Personal notes in projects on, and Not now and Turn on](/screenshots/memory-setup-dialog.png)
 
+## Memory providers
+
+A Memory provider keeps your notes. **Comb**, built in, keeps them in a folder of Markdown files on your computer. An extension can add another, such as one that reads an Obsidian vault or a notes service in the cloud. The **Memory providers** card on the **Memory** page lists every provider, each with its own switch.
+
+The agent reads and searches every provider that is on. New notes go to one of them, the one **Save new notes to** names. That list holds only the providers that are on and can take new notes. The provider new notes go to reads **Saves new notes**, and its switch stays locked until you choose another one. Pinned notes from every provider share the one **Always-loaded limit**.
+
+Each row shows:
+
+- **Built in** for Comb, or **Extension**.
+- **Local** or **Cloud**, where the provider keeps your notes.
+- **Personal notes**, **Project notes** or **Personal and project notes**, the notes it can hold.
+- **Read-only** when OpenWaggle can read and search its notes but never save, edit or delete one, such as a vault of pages you wrote yourself.
+- **Ready**, **Needs setup** with what to do, **Unavailable** with why, or **Not running** while its extension is off or still starting.
+
+While a provider is on, its row shows its setup. Comb's is its folder, with **Open folder** and **Change folder…**. An extension's is the settings section the extension adds, the same one its details on the **Extensions** page show. **Manage in Extensions** opens those details. **Find memory extensions** opens **Browse** on the **Extensions** page with **Memory** chosen.
+
+## Copy notes between providers
+
+**Copy notes…** on the **Memory providers** card copies your Personal notes from one provider into another. It shows when two providers that can take new notes are on and running. Pick **From** and **Into**. **Into** starts at the provider new notes go to. The dialog counts the notes first, such as "Copy your 24 notes from Comb into SQLite Memory?", and **Copy** copies them.
+
+Each note keeps its text, details, source, end date and pin. Your notes stay in **From** as they were. A note **Into** already holds, by the same ID or the same text and details, is skipped, so copying twice copies nothing twice. Read-only notes are never copied. A pinned note that would take the always-loaded notes past the limit is copied on demand. The report says how many notes it copied and skipped, lists the notes it copied on demand, and lists each note it could not copy with why.
+
+To move to another provider for good, copy your notes into it, choose it under **Save new notes to**, then turn the old one off.
+
+## Import notes from other tools
+
+**Import from other tools…** on the **Memory** page brings in notes from Hermes or OpenClaw, or from any Markdown file. The dialog lists the memory files it finds on your computer, each with how many entries it holds:
+
+- Hermes: `memories/MEMORY.md` and `USER.md` in `~/.hermes`, or the folder `HERMES_HOME` names, and in each of its profiles.
+- OpenClaw: `MEMORY.md` and `USER.md` in `~/.openclaw/workspace`.
+
+**Choose a file…** picks another Markdown file. OpenWaggle reads these files and never changes them.
+
+Each entry becomes a draft note you can untick, or change with **Edit**, before anything is saved. An entry your notes already hold starts unticked and reads **Already in your notes**. Secrets are removed first, the same way as from a save, and an entry that was only a secret cannot be imported. **Import** saves the ticked notes to the provider new notes go to. They load on demand, so the agent finds them by searching, and each shows **Imported from** and the file.
+
 ## Where notes are kept and who sees them
 
-Notes stay on your computer, in a folder of Markdown files, one file per note. Personal notes are in `memory/personal/` in the [app data folder](/docs/reference/data-locations#memory-notes) unless you chose another folder. **Open folder** on the **Memory** page shows it. **Change folder…** picks another one, such as a folder you sync or a notes vault you already use. Changing the folder does not move your notes. The notes already saved stay in the old folder, and the agent reads the notes the new one holds.
+Comb keeps notes on your computer, in a folder of Markdown files, one file per note. Personal notes are in `memory/personal/` in the [app data folder](/docs/reference/data-locations#memory-notes) unless you chose another folder. **Open folder** in Comb's row on the **Memory** page shows it. **Change folder…** picks another one, such as a folder you sync or a notes vault you already use. Changing the folder does not move your notes. The notes already saved stay in the old folder, and the agent reads the notes the new one holds.
+
+A provider an extension adds keeps notes where that extension says, on your computer or in the cloud, as its **Local** or **Cloud** badge shows.
 
 Notes are sent to the model you use, like the rest of the conversation. The always-loaded notes are part of the start of every session, and a search of your notes adds the notes it finds. [Security and privacy](/docs/configuration/security-privacy#memory-notes) says more. Usage statistics include a few counts about Memory, never the text of a note. [Usage statistics fields](/docs/reference/usage-statistics-fields#memory-fields) lists them.
 

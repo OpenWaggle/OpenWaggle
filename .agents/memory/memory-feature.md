@@ -51,6 +51,13 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   running), `memory:provider-notes-count`, `memory:copy-notes`, `memory:import-sources|preview|notes`;
   the window's own `memory:choose-import-file`. `memory:list-notes` carries each note's provider
   fields and `skippedProviders`.
+- Renderer (`settings/components/sections/memory/`): `MemoryProvidersCard` holds a row per provider
+  (switch, badges, Comb's folder or the extension's `settingsSectionId` through
+  `SettingsContributionSlot`), "Save new notes to", and links that open the Extensions page through
+  `extensions-page-request-store` (Browse on Memory, or one extension's details). Rows name the
+  provider only while two or more are on; a read-only note only pins. `CopyNotesDialog` and
+  `MemoryImportDialog` are lazy views: their hooks (`useNotesCopy`, `useMemoryImport`) run in the
+  page, since a lazy chunk that imported the query hooks split two more startup chunks.
 
 ## Rules per Run and Settings
 
