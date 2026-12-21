@@ -80,10 +80,10 @@ describe('AllPanelsSurface', () => {
           extension: extensionPanel('triage', {
             kind: 'needs',
             label: 'Needs update',
-            reason: 'Trust Linear to run this panel',
+            reason: 'Update Linear on the Extensions page to use this panel.',
           }),
           needsLabel: 'Needs update',
-          disabledReason: 'Trust Linear to run this panel',
+          disabledReason: 'Update Linear on the Extensions page to use this panel.',
         }),
       ],
     }

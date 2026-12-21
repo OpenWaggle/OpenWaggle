@@ -12,9 +12,9 @@ export interface ExtensionSidePanelSurfaceEntry {
   /** Stable Right panel surface id, independent of package path and content hash. */
   readonly surfaceId: ExtensionRightPanelSurfaceId
   readonly entry: ExtensionContributionRegistryEntry
-  /** True when the panel can be shown right now (enabled, trusted, compatible, loadable). */
+  /** True when the panel can be shown right now (on, running, compatible, loadable). */
   readonly openable: boolean
-  /** Enabled and loadable here, but waiting for trust or an update before it can run. */
+  /** Enabled and loadable here, but waiting for an update before it can run. */
   readonly cannotRunYet: boolean
 }
 

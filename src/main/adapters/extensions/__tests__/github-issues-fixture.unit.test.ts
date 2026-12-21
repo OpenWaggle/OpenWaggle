@@ -153,7 +153,7 @@ describe('GitHub Issues Overview extension fixture', () => {
   })
 
   // Regression: the Pi entry imported src/github-api.ts, a source file outside builtArtifacts,
-  // so a copy holding only the trusted, hashed files could not load it.
+  // so a copy holding only the hashed files could not load it.
   it('loads its Pi extension entries from only the files the content hash covers', async () => {
     const projectPath = path.join(tmpRoot, 'project')
     await installGithubIssuesFixture(projectPath)
