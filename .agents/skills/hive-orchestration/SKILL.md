@@ -26,11 +26,12 @@ There is no planner, docs writer, test writer or debugger role. Planning needs t
 the parent does it. The others are an `implementer` whose task names a skill: `write-docs`, `tdd`
 or `diagnose`.
 
-Use Gemini 4 Neon (`google-ai-ultra/gemini-4-neon`) instead of Opus for implementations and
-sessions; from Anthropic, use only Sonnet (`anthropic/claude-sonnet-5-5`) and Haiku
-(`anthropic/claude-haiku-5-5`) when needed. Pass `model` on a spawn only when the maintainer asks
-for another model, or for a short review of a few commits, which runs the `reviewer` on
-`anthropic/claude-haiku-5-5`.
+`implementer` runs on Gemini 4 Neon (`google-ai-ultra/gemini-4-neon`); from Anthropic, use only
+Sonnet (`anthropic/claude-sonnet-5-5`) and Haiku (`anthropic/claude-haiku-5-5`), never Opus unless
+the maintainer asks.
+
+Pass `model` on a spawn only when the maintainer asks for another model, or for a short review of
+a few commits, which runs the `reviewer` on `anthropic/claude-haiku-5-5`.
 
 ## Before you spawn
 
