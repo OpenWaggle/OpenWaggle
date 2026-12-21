@@ -267,7 +267,7 @@ The transport receives each call with the identity you passed, and its result go
 
 ## Memory providers
 
-A `trusted.main` extension can register one or more Memory providers at run time through `context.sdk.memory.registerProvider(...)` and notify OpenWaggle of external edits through `context.sdk.memory.notifyChanged(providerId?)`. All provider methods are plain async TypeScript functions — no Effect types appear in the public contract.
+A `trusted.main` extension can register one or more Memory providers at run time through `context.sdk.memory.registerProvider(...)` and notify OpenWaggle of external edits through `context.sdk.memory.notifyChanged(providerId?)`. All provider methods are plain async TypeScript functions; no Effect types appear in the public contract.
 
 Use `ExtensionMainActivate` and `defineMemoryProvider` so your extension stays end-to-end typed importing only from `@openwaggle/extension-sdk`:
 
@@ -307,7 +307,7 @@ export const activate: ExtensionMainActivate = ({ sdk }) => {
 }
 ```
 
-- **Read-only vs read-write.** Read-only providers (`readOnly: true`) implement only `list` and `search`. Read-write providers (`readOnly?: false`) add `save` (full replace on an existing ID plus atomic removal of `replaces`) and `delete`.
+- **Read-only vs read-write.** Read-only providers (`readOnly: true`) implement only `list` and `search`. Read-write providers (`readOnly?: false`) add `save` (full replace on an existing ID and removes the notes listed in `replaces` in the same write) and `delete`.
 - **Optional methods with host fallbacks.** `listBySourceSession` falls back to scanning `list`; `setLoad` on a read-only provider falls back to host-side pinning so users can pin notes without modifying external files; `getStatus` defaults to `{ state: 'ready' }` until an operation fails.
 - **Static manifest metadata (optional).** Declare `contributions.memoryProviders` in `openwaggle.extension.json` (`id`, `name`, `description?`, `storageKind`, `scopes`, `readOnly?`, `settingsSectionId?`) so Settings > Memory and Browse can display provider metadata before the extension activates.
 
@@ -327,11 +327,11 @@ runMemoryProviderContractTests({
 })
 ```
 
-The suite checks save, list, full replace by ID, atomic `replaces`, delete removal from both `list` and `search`, `sourceSessionId` persistence and lookup, Personal/Project scope isolation, non-ASCII/multilingual round-trip and search, and read-only metadata/`list`/`search`/optional `setLoad`/`getStatus`.
+The suite checks save, list, full replace by ID, `replaces` in the same write, delete removal from both `list` and `search`, `sourceSessionId` persistence and lookup, Personal/Project scope isolation, non-ASCII/multilingual round-trip and search, and read-only metadata/`list`/`search`/optional `setLoad`/`getStatus`.
 
 ## Host-managed SQLite and local embeddings
 
-Extensions that need durable local indexes or semantic search can opt into Host-managed capabilities instead of shipping native SQLite addons or duplicate embedding models.
+Extensions that need local indexes that survive a restart or semantic search can opt into Host-managed capabilities instead of shipping native SQLite addons or duplicate embedding models.
 
 ### `openwaggle.sqlite`
 
@@ -380,7 +380,7 @@ if (info?.available) {
 }
 ```
 
-The model is the one OpenWaggle uses for Session search (multilingual-e5-small, 384 dimensions), so there is one download and one model process for both. It is fetched on first use. While it is not on disk, both calls answer at once with `{ available: false, state: 'missing' | 'downloading' | 'offline' | 'failed', message?: string }` and never wait for the download. Reading the state can start that download, as Session search does.
+The model is the one OpenWaggle uses for session search (multilingual-e5-small, 384 dimensions), so there is one download and one model process for both. It is fetched on first use. While it is not on disk, both calls answer at once with `{ available: false, state: 'missing' | 'downloading' | 'offline' | 'failed', message?: string }` and never wait for the download. Reading the state can start that download, as session search does.
 
 One `embed` call takes at most 64 texts of at most 8,192 characters each. A longer list or text is rejected with an `invalid-payload` error, so split documents into passages and batch them. Use `purpose: 'query'` for the text a person searches with and `'passage'` for the text you index. Broker rejections (such as an undeclared capability or invalid payload) throw `ExtensionCapabilityError`.
 
