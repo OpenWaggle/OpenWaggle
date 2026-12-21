@@ -33,7 +33,7 @@ import { SessionControlIdentityServiceLive } from './adapters/session-control-id
 import { SessionControlRunExecutorLive } from './adapters/session-control-run-executor'
 import { SessionLifecycleIdentityServiceLive } from './adapters/session-lifecycle-identity-service'
 import { SessionLifecyclePreparationServiceLive } from './adapters/session-lifecycle-preparation-service'
-import { SettingsWagglePresetsRepositoryLive } from './adapters/settings-waggle-presets-repository'
+import { WaggleServicesLive } from './adapters/waggle-services'
 import { SharpSessionResourceImageValidatorLive } from './adapters/sharp-session-resource-image-validator'
 import { SharpSessionResourceThumbnailerLive } from './adapters/sharp-session-resource-thumbnailer'
 import { SqliteSessionOutputRetryRepositoryLive } from './adapters/sqlite-session-output-retry-repository'
@@ -60,6 +60,7 @@ import {
   SessionProjectionWithActionsLive as SqliteSessionProjectionRepositoryLive,
 } from './runtime-action-services'
 import { DesktopServicesLive } from './runtime-desktop-services'
+import { installEffectRunners } from './runtime-effect-runners'
 import { ExtensionRuntimeSelectionLive } from './runtime-extension-selection'
 import { ExtensionHostServicesLive } from './runtime-extension-host-services'
 import { MemoryWithExtensionProvidersLive } from './runtime-memory-services'
@@ -80,7 +81,6 @@ import { AppLogger } from './services/logger-service'
 import { SettingsService } from './services/settings-service'
 import { configureSourceControlSettingsAccess } from './services/source-control/source-control-runtime'
 import { PlatformServicesLive } from './platform/platform-services'
-import { setStoreEffectRunner } from './store/store-runtime'
 
 const SqliteSessionRepositoryLive = SqliteSessionRepositoryWithoutRepairLive.pipe(
   Layer.provide(PiSessionTranscriptRepairLive),
@@ -242,7 +242,7 @@ const AppLayer = Layer.mergeAll(
   SqliteUsageCostHostRecordsLive.pipe(Layer.provide(AppDatabaseLive)),
   LazyProjectSyntaxCatalogReaderLive,
   PiThinkingLevelDefaultLive,
-  SettingsWagglePresetsRepositoryLive,
+  WaggleServicesLive, // Presets, Lineups and Parallel Waggle's groups.
   FilesystemWorkspaceFileLive,
   OperationAdapterLive,
   SessionControlServicesLive,
@@ -259,17 +259,13 @@ let stopHostOwnedServices: (() => Promise<void>) | null = null
 /** Resolved once the Host serves clients; the owned services' later part waits for it. */
 let hostListening: Deferred.Deferred<void> | null = null
 
-installStoreEffectRunner()
+installEffectRunners(getAppRuntime)
 
 export type AppServices =
   typeof AppLayer extends Layer.Layer<infer R, infer _E, infer _RIn> ? R : never
 
 function getAppRuntime() {
   return currentRuntime
-}
-
-function installStoreEffectRunner() {
-  setStoreEffectRunner((effect) => getAppRuntime().runPromise(effect))
 }
 
 export async function initializeAppRuntime() {
@@ -348,7 +344,7 @@ export async function stopSessionHostOwnedServices() {
 export async function resetAppRuntimeForTests() {
   await disposeAppRuntime()
   currentRuntime = ManagedRuntime.make(AppLayer)
-  installStoreEffectRunner()
+  installEffectRunners(getAppRuntime)
 }
 
 export function runAppEffect<A, E>(effect: EffectType<A, E, AppServices>) {

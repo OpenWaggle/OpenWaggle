@@ -4,6 +4,8 @@
  * workspace-handoff-module.ts imports it itself.
  */
 export { gitSessionWorkspaceHandoffService } from '../git-session-workspace-handoff-operations'
+export { editedFlaggedFilesOfIndex } from './workspace-handoff-flagged-files'
+export { snapshotCommit, workspaceTrees } from './workspace-handoff-git'
 export {
   applyWorkspaceHandoffSeed,
   releaseWorkspaceHandoffSeed,

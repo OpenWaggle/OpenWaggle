@@ -26,6 +26,7 @@ import {
 } from '@shared/types/host-ui-machine-channels/workspace-files'
 import { HOST_UI_REVISION_35_SETTLING_CHANNELS } from '@shared/types/host-ui-machine-channels/revision-35'
 import { HOST_UI_CONTRACT_VERSION, type HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
+import { HOST_UI_REVISION_39_READ_ONLY_CHANNELS } from '@shared/types/host-ui-revision-39'
 import { describe, expect, it } from 'vitest'
 import { READ_ONLY_HOST_UI_CHANNELS } from '../../application/host-ui-read-only-invocation'
 import { isAdmittedWhileDraining } from '../local-session-drain-admission'
@@ -222,6 +223,7 @@ describe('commands a draining Session Host still accepts', () => {
       'first-run:detect-ollama', // One request to a local Ollama, bounded at 1.5 s.
       // One GET to the provider's usage endpoint, bounded at 15 s; no Pi runtime is built.
       'providers:get-usage',
+      ...HOST_UI_REVISION_39_READ_ONLY_CHANNELS, // A short file read or a Host database read.
     ])
     const refused = new Set<HostBackedGuiChannel>([
       'agent:get-context-usage',

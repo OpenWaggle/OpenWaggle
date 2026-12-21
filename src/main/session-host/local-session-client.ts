@@ -63,9 +63,12 @@ function unsupportedHostUiMessage(request: HostUiPayload['request']) {
     return 'The connected Session Host does not support several Memory providers.'
   }
   if (revision === LOCAL_SESSION_EXTENSION_INSTALL_REVISION) {
-    // Revision 39 also carries report wake's Hive-panel channel.
+    // Revision 39 also carries report wake's Hive-panel channel and Parallel Waggle.
     if (request.channel === 'sessions:wake-for-pending-reports') {
       return 'The connected Session Host does not support waking a Session for pending reports.'
+    }
+    if (request.channel.startsWith('parallel-waggle:')) {
+      return 'The connected Session Host does not support Parallel Waggle.'
     }
     return 'The connected Session Host does not support installing extensions.'
   }

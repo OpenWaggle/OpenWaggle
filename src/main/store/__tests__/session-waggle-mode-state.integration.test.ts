@@ -64,7 +64,7 @@ describe('session Waggle mode-state projection', () => {
           color: 'amber',
         },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: 4 },
+      stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
     }
 
     await persistSessionSnapshot({
@@ -163,7 +163,7 @@ describe('session Waggle mode-state projection', () => {
           color: 'amber',
         },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: 4 },
+      stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
     }
     const visibleNodes = [
       {

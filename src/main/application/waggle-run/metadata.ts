@@ -17,7 +17,7 @@ export function logWaggleStart(input: {
   logger.info('Starting Pi-native Waggle collaboration', {
     sessionId: input.sessionId,
     agents: input.config.agents.map((agent) => agent.label),
-    maxTurns: input.config.stop.maxTurnsSafety,
-    stopCondition: input.config.stop.primary,
+    maxTurns: input.config.stop.maxTurns,
+    stopEarlyOnAgreement: input.config.stop.stopEarlyOnAgreement,
   })
 }
