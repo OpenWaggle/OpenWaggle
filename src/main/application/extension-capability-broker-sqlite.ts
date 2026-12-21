@@ -8,7 +8,7 @@ import {
   extensionSqliteQueryPayloadSchema,
   extensionSqliteRunPayloadSchema,
   extensionSqliteTransactionPayloadSchema,
-} from '@shared/schemas/extension-broker'
+} from '@shared/schemas/extension-broker-host-capabilities'
 import type {
   ExtensionInvokeInput,
   ExtensionInvokeSuccessValue,

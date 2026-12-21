@@ -1,6 +1,6 @@
 import { OPENWAGGLE_EXTENSION_BROKER } from '@shared/constants/extension-broker'
 import { safeDecodeUnknown } from '@shared/schema'
-import { extensionEmbeddingsEmbedPayloadSchema } from '@shared/schemas/extension-broker'
+import { extensionEmbeddingsEmbedPayloadSchema } from '@shared/schemas/extension-broker-host-capabilities'
 import type { ExtensionInvokeInput } from '@shared/types/extension-broker'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
