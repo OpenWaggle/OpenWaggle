@@ -2,8 +2,10 @@
 
 OpenWaggle extension packages after ADR 0094: what decides whether a found extension
 runs, the lifecycle record, migration 99 and how pre-0094 rows are read, automatic local builds, and
-load failures. Load when touching discovery, `src/main/extensions/`, the extension
-lifecycle services or Settings > Extensions; `cli.md` covers `openwaggle extensions`.
+load failures, and the extension list behind Browse. Load when touching discovery,
+`src/main/extensions/`, the extension lifecycle services, the Extensions page or the list
+(`src/shared/extensions-directory/`, `scripts/extensions-list/`); `cli.md` covers
+`openwaggle extensions`.
 
 ## Installing is trusting (ADR 0094, #671)
 
@@ -26,3 +28,11 @@ lifecycle services or Settings > Extensions; `cli.md` covers `openwaggle extensi
 - It must be a migration, not a read rule: rows written after ADR 0094 also have `trusted = 0` and a built-input hash, and a Disable of a found extension with no row is a single write, so a read rule would turn it back on. An older app refuses the database once 99 ran, as for any new ledger identity.
 - An approved successful build counts as built, so nothing rebuilds after the upgrade.
 - Tests: `adapters/__tests__/sqlite-extension-lifecycle-repository-legacy-rows.unit.test.ts` writes a row through the repository, rewrites the old columns with raw SQL, runs migration 99 through the runner and reads each case back (including the misses and a second run).
+
+## The extension list and the Extensions page (#671 slices 3 and 4)
+
+- One contract for everyone: `src/shared/extensions-directory/{contract,validation,browse}.ts`. It must stay alias-free and dependency-free, because `functions/_lib/extensions-route.ts` imports `validation.ts` by relative path; `validation.ts` reads untrusted JSON through a `Partial<Record<FieldName, unknown>>` of the format's own field names (an open `Record<string, unknown>` fails `check:no-cheating`). The source word (`npm`, `GitHub` for a github.com clone URL, else `git`) lives in `browse.ts` so the app and the website agree.
+- The job (`scripts/extensions-list.ts`, modules in `scripts/extensions-list/`) PUTs to `/api/v1/extensions` (KV `EXTENSIONS_KV`, key `extensions-list:v1`, token `EXTENSIONS_LIST_TOKEN`); `GET` serves anyone with `public, max-age=300`, and the handler's `logged` accounting keeps list reads out of PostHog. An npm manifest is read from the integrity-checked tarball (npm's top folder is not always `package/`); a CI-published (trusted publishing) version has `_npmUser.name` "GitHub Actions", so the author falls back to the provenance repository's owner. Provenance: the SLSA v1 statement whose subject is `pkg:npm/%40scope/name@version` with the hex sha512 of `dist.integrity`; the repository is `predicate.buildDefinition.externalParameters.workflow.repository`. `by-openwaggle` is never granted for an npm `repository` URL alone, which anyone can write. Block list: `.github/extensions-blocklist.json`, applied before de-duplication. Setup: `docs/extensions-list-setup.md`.
+- The app never calls npm or GitHub: `application/extension-directory-service.ts` reads override → cache under an hour → fetch → older cache → shipped copy (`process.resourcesPath/extensions-directory.json`, `build/` in dev) → empty, and returns `refreshError` with the fallback. Hidden QA points Browse at a file with `OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY=<file> bun run dev:debug` (forwarded by `start-electron-qa.ts`). To QA install from Browse offline, give an entry a `git` source on a made-up host and write `<qa-profile>/qa-home/.gitconfig` with `url."file://<bare repos>/".insteadOf https://<host>/` after the app starts: the Host's git reads the QA HOME, and `GIT_CONFIG_*` does not pass the safe environment.
+- Renderer: `features/settings/components/sections/extensions/` (rows, details, Browse, install box), `hooks/useExtensionInstallActions.ts` (one busy key; Remove confirms through `api.showConfirm`, a native sheet a hidden QA app cannot answer, so QA removes through `window.api.uninstallExtension` and Refresh), `state/extensions-browse-store.ts` (layout under `openwaggle:extensions-browse:v1`). An **Update to** tag shows only for an unpinned npm or git install whose source is the entry's (`availableUpdate`). The box and Browse install for all projects. Component tests share the fake host in `components/__tests__/extensions-page-test-support.ts`; the website screenshot capture finds a row by its `Show/Hide details of <name>` button and its `<name> on` switch.
+

@@ -3,7 +3,8 @@ import type { IpcInvokeChannel } from './ipc'
 /**
  * Revision 39 (issue #671, ADR 0094): installing extensions from npm, git, a zip or a folder,
  * updating them from that source, removing them, and listing what is installed with where it came
- * from. The desktop app's install box and `openwaggle extensions` use them; a local-machine caller
+ * from, and reading the published extension list for Browse (`extensions:directory`). The desktop
+ * app's install box and Browse, and `openwaggle extensions`, use them; a local-machine caller
  * without a profile may, as for the MCP channels. A revision-38 Host does not know them.
  *
  * Revision 39 also removes extension Trust (ADR 0094): `extensions:set-trusted`,
