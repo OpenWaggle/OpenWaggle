@@ -27,9 +27,15 @@ export const EXTENSIONS_LIST_KEY = 'extensions-list:v1'
 /** How long browsers and the app may reuse a read: the list changes every few hours at most. */
 const LIST_MAX_AGE_SECONDS = 300
 const LIST_CACHE_CONTROL = `public, max-age=${String(LIST_MAX_AGE_SECONDS)}`
+/**
+ * How long each data center reuses its KV read of the list: a new
+ * list reaches every reader within a minute of its publication, and most reads skip the trip to
+ * KV's central store.
+ */
+export const LIST_KV_CACHE_TTL_SECONDS = 60
 
 /** The methods the route serves, for the `Allow` header of a 405. */
-export const EXTENSIONS_ROUTE_METHODS = ['GET', 'PUT'] as const
+export const EXTENSIONS_ROUTE_METHODS = ['GET', 'HEAD', 'PUT'] as const
 
 type Admission =
   | { readonly ok: true; readonly store: KeyValueStore }
@@ -45,11 +51,14 @@ function storeMissing() {
   return result
 }
 
-/** `GET`: the stored list as it was published, or 404 before the first publication. */
+/**
+ * `GET`: the stored list as it was published, or 404 before the first publication. `HEAD`: the
+ * same headers and status, without the body.
+ */
 async function serveList(context: RouteContext) {
   const store = extensionsStore(context.environment)
   if (store === undefined) return storeMissing()
-  const stored = await store.get(EXTENSIONS_LIST_KEY)
+  const stored = await store.get(EXTENSIONS_LIST_KEY, { cacheTtl: LIST_KV_CACHE_TTL_SECONDS })
   if (stored === null) {
     const missing: RouteResult = {
       response: jsonResponse(HTTP_STATUS.notFound, { error: 'no extension list is published' }),
@@ -58,7 +67,7 @@ async function serveList(context: RouteContext) {
     }
     return missing
   }
-  const response = new Response(stored, {
+  const response = new Response(context.request.method === 'HEAD' ? null : stored, {
     status: HTTP_STATUS.ok,
     headers: {
       'Cache-Control': LIST_CACHE_CONTROL,

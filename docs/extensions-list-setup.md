@@ -39,7 +39,7 @@ The workflow searches GitHub and reads manifests with its own `GITHUB_TOKEN`, so
 
 The rate-limiting rule from the usage statistics setup (step 5.6 there) matches every path under `/api/v1/`, so it already covers `/api/v1/extensions`. Nothing to change.
 
-The list itself is public and cheap to serve: the endpoint sends it with `Cache-Control: public, max-age=300`, so a browser or the app reuses a read for five minutes. Cloudflare's edge cache does not keep a Function's answer, so every read that reaches openwaggle.ai is one Functions request and one KV read. If reads ever approach the Free plan's 100,000 Functions requests a day, cache the answer inside the Function with the Workers Cache API.
+The list itself is public and cheap to serve: the endpoint sends it with `Cache-Control: public, max-age=300`, so a browser or the app reuses a read for five minutes. Cloudflare's edge cache does not keep a Function's answer, so every read that reaches openwaggle.ai is one Functions request and one KV read, which KV answers from the data center's own copy for 60 seconds after the first (`cacheTtl`). A new list therefore reaches every reader within about a minute. If reads ever approach the Free plan's 100,000 Functions requests a day, cache the answer inside the Function with the Workers Cache API.
 
 ## 5. First run
 

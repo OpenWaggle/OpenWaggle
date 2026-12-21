@@ -4,6 +4,7 @@ import {
   EXTENSIONS_DIRECTORY_LIMITS,
   EXTENSIONS_DIRECTORY_PATH,
 } from '../../../src/shared/extensions-directory/contract'
+import type { KeyValueGetOptions } from '../cloudflare'
 import { EXTENSIONS_LIST_KEY } from '../extensions-route'
 import { handleStatisticsRequest } from '../handler'
 import {
@@ -15,6 +16,16 @@ import {
 } from './test-support'
 
 const TOKEN = 'extensions-list-token-0123456789'
+
+/** A store that records how each read asked to be served. */
+class ReadRecordingStore extends MemoryKeyValueStore {
+  readonly reads: (KeyValueGetOptions | undefined)[] = []
+
+  override async get(key: string, options?: KeyValueGetOptions) {
+    this.reads.push(options)
+    return super.get(key)
+  }
+}
 
 const LIST = {
   formatVersion: 1,
@@ -101,11 +112,28 @@ describe('GET /api/v1/extensions', () => {
     expect(JSON.parse(text)).toHaveProperty('error')
   })
 
-  it('answers other methods with 405 and names both it serves', async () => {
+  it('answers other methods with 405 and names those it serves', async () => {
     const { response } = await send(listRequest('POST', { body: JSON.stringify(LIST) }))
 
     expect(response.status).toBe(405)
-    expect(response.headers.get('Allow')).toBe('GET, PUT')
+    expect(response.headers.get('Allow')).toBe('GET, HEAD, PUT')
+  })
+
+  // Round-3 review: HEAD got a 405, and every read went to KV's central store.
+  it.each([
+    ['GET', JSON.stringify(LIST)],
+    ['HEAD', ''],
+  ])('answers %s from a read KV may cache for a minute', async (method, body) => {
+    const store = new ReadRecordingStore()
+    await store.put(EXTENSIONS_LIST_KEY, JSON.stringify(LIST))
+    const { response, text } = await send(listRequest(method, { token: null }), {
+      EXTENSIONS_KV: store,
+    })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=300')
+    expect(text).toBe(body)
+    expect(store.reads).toEqual([{ cacheTtl: 60 }])
   })
 })
 
