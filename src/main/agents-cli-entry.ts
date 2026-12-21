@@ -1,15 +1,12 @@
 import { writeAgentsCliError } from './agents-cli-output'
 import { cliExitCodeForKind } from './cli-error'
 import { flushCliOutput } from './cli-output-flush'
-import { appLifecycle } from './desktop-shell/app-lifecycle'
-import { env } from './env'
-import { configureAppStoragePaths } from './session-data'
+import { commandProcess } from './host-shell/command-process'
 
 export function startAgentsCliIfRequested(argv: readonly string[]) {
   if (argv[0] !== 'agents') return false
-  configureAppStoragePaths(env.OPENWAGGLE_USER_DATA_DIR)
-  void appLifecycle
-    .whenReady()
+  void commandProcess
+    .ready()
     .then(async () => {
       // This CLI loads Settings and builds Pi runtimes in-process, as the Host does.
       const { installPiRuntimeIntegration } = await import('./runtime-pi-integration')
@@ -17,7 +14,7 @@ export function startAgentsCliIfRequested(argv: readonly string[]) {
       const { runAgentsCli } = await import('./agents-cli')
       const exitCode = await runAgentsCli(argv.slice(1))
       await flushCliOutput()
-      appLifecycle.exit(exitCode)
+      commandProcess.exit(exitCode)
     })
     .catch(async (error: unknown) => {
       const kind = writeAgentsCliError(
@@ -26,7 +23,7 @@ export function startAgentsCliIfRequested(argv: readonly string[]) {
         process.stderr.write.bind(process.stderr),
       )
       await flushCliOutput().catch(() => undefined)
-      appLifecycle.exit(cliExitCodeForKind(kind))
+      commandProcess.exit(cliExitCodeForKind(kind))
     })
   return true
 }

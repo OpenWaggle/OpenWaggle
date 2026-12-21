@@ -5,6 +5,7 @@ import { beforeAll } from 'vitest'
 import { readLiveEnv } from '../env'
 import { bindHostAppLifecycle } from '../host-shell/app-lifecycle'
 import { bindHostAppPaths } from '../host-shell/app-paths'
+import { bindCommandProcess } from '../host-shell/command-process'
 import { bindHostDesktopUi } from '../host-shell/desktop-ui'
 import { bindHostErrorReporterSdk } from '../host-shell/error-reporter-sdk'
 import { bindHostInstanceLock } from '../host-shell/instance-lock'
@@ -132,6 +133,11 @@ beforeAll(async () => {
   ]).catch(() => undefined)
   if (!desktopShell) return
   const [{ appPaths }, { appLifecycle }, { osShell }] = desktopShell
+  // A command then runs in Electron's process, as the desktop app's binary runs it.
+  const electronProcess = await import('../desktop-shell/electron-command-process').catch(
+    () => undefined,
+  )
+  if (electronProcess) bindCommandProcess(electronProcess.electronCommandProcess)
   if (!identityBoundByTest) {
     const defaults = testPaths(userData)
     bindHostAppPaths({
@@ -192,6 +198,15 @@ bindHostInstanceLock({
   hasSingleInstanceLock: () => false,
   requestSingleInstanceLock: () => true,
   releaseSingleInstanceLock: () => undefined,
+})
+// A command runs at once and no desktop app is open; a test that ends its process binds its own.
+bindCommandProcess({
+  ready: () => Promise.resolve(),
+  exit: (code) => {
+    throw new Error(`A test that ends its command process (code ${code}) binds its own.`)
+  },
+  onQuitRequest: () => () => undefined,
+  desktopAppRunning: () => Promise.resolve(false),
 })
 // Nothing reaches the desktop from a test: a page resolves unopened, the rest refuse.
 bindHostDesktopUi({

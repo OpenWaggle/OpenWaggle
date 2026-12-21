@@ -8,6 +8,7 @@ import * as desktopUi from '../desktop-ui'
 import { bindHostAppLifecycle } from '../host-shell/app-lifecycle'
 import { bindHostAppPaths } from '../host-shell/app-paths'
 import { bindHostChildScriptRuntime } from '../host-shell/child-runtime'
+import { bindCommandProcess } from '../host-shell/command-process'
 import { bindHostDesktopUi } from '../host-shell/desktop-ui'
 import { bindHostErrorReporterSdk } from '../host-shell/error-reporter-sdk'
 import { bindHostInstanceLock } from '../host-shell/instance-lock'
@@ -16,6 +17,7 @@ import { bindHostOsShell } from '../host-shell/os-shell'
 import { appLifecycle } from './app-lifecycle'
 import { appPaths } from './app-paths'
 import { childScriptRuntime } from './child-runtime'
+import { electronCommandProcess } from './electron-command-process'
 import { networkFetch } from './network-fetch'
 import { osShell } from './os-shell'
 import { systemIntegration } from './system-integration'
@@ -43,6 +45,7 @@ export function bindHostShellToElectron() {
     showNativeNotification: desktopUi.showNativeNotification,
     removeDeliveredNativeNotification: desktopUi.removeDeliveredNativeNotification,
   })
+  bindCommandProcess(electronCommandProcess)
 }
 
 bindHostShellToElectron()
