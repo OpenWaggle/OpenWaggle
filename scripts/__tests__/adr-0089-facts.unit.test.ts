@@ -42,9 +42,6 @@ const LATER_CHANGES: readonly { name: string; from: number; to: number }[] = [
   })),
   { name: 'main.startup.modules', from: 5_264, to: 5_200 },
   { name: 'main.lazy-modules.bytes', from: 11_010_048, to: 11_206_656 },
-  // fast-glob moves into a lazy module (scripts/vite/fast-glob-lazy-module.ts), carried by ADR
-  // 0095's extension installs: the startup and lazy modules' bytes stay in their quanta.
-  { name: 'main.startup.modules', from: 5_200, to: 5_184 },
 ]
 /**
  * ADRs that change the same budgets after those changes, in order: a budget one changes starts from
@@ -52,6 +49,7 @@ const LATER_CHANGES: readonly { name: string; from: number; to: number }[] = [
  */
 const ADRS_AFTER_CHANGES = [
   'docs/adr/0094-the-session-host-runs-a-headless-browser-it-downloads-once.md',
+  'docs/adr/0095-extensions-are-installed-from-npm-git-a-zip-or-a-folder-and-trusted-by-installing.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
