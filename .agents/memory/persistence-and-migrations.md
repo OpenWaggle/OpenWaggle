@@ -110,4 +110,8 @@ both apply, and reads the setting through the real store.
 
 ## Migration 99 reads Trust out of extension rows (ADR 0096, December 2026)
 
-99 is `extension-lifecycle-no-trust` (`EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION_ID`, `extension-lifecycle-no-trust-migration.ts`), a `run` migration that skips a database without `extension_lifecycle_state` and sets `enabled = 1` on rows with `enabled = 0` that were written once (`installed_at = updated_at`) or record a load failure (`reload_status = 'failed'`). The rule, its reasons and its known misses: `extensions.md`. `SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID` is 99, so a downgrade below it fails closed.
+99 is `extension-lifecycle-no-trust` (`EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION_ID`, `extension-lifecycle-no-trust-migration.ts`), a `run` migration that skips a database without `extension_lifecycle_state` and sets `enabled = 1` on rows with `enabled = 0` that were written once (`installed_at = updated_at`) or record a load failure (`reload_status = 'failed'`). The rule, its reasons and its known misses: `extensions.md`. A downgrade below 99 fails closed.
+
+## Migration 100 records sender-declared report wake (December 2026)
+
+100 is `report-wake` (`REPORT_WAKE_MIGRATION_ID`, `report-wake-migration.ts`): one `ALTER TABLE cross_session_reports ADD COLUMN wake INTEGER NOT NULL DEFAULT 0 CHECK (wake IN (0, 1))`, with `skipIfColumns: wake` so a fresh target schema skips it. Pre-existing rows default to `0` so historical pending reports never wake an idle parent on upgrade. `SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID` is 100, so a downgrade below it fails closed. Behaviour: `hive-wake.md`.

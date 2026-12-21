@@ -52,6 +52,7 @@ import {
   LOCAL_SESSION_NATIVE_ACTIONS_REVISION,
   LOCAL_SESSION_PENDING_REPORTS_REVISION,
   LOCAL_SESSION_PROJECT_CATALOG_REVISION,
+  LOCAL_SESSION_REPORT_WAKE_REVISION,
   LOCAL_SESSION_RESOURCE_HOST_UI_REVISION,
   LOCAL_SESSION_RUN_START_MODEL_REVISION,
   LOCAL_SESSION_SCHEDULED_TASKS_REVISION,
@@ -113,7 +114,7 @@ function deletesSavedNotes(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
 }
 
 /**
- * Extension installs ship with revision 39, naming the worktrees a Session deletion kept with 38,
+ * Extension installs and report wake ship with revision 39, naming the worktrees a Session deletion kept with 38,
  * Memory and the first-run dialog with 37, pending reports with 36, machine work with 35, Chats
  * with 33, Desktop notifications with 31, Settings > Worktrees across projects with 30, bounded
  * Session reads with 29, the Archived items page with 25, MCP configuration and more with 24.
@@ -251,9 +252,12 @@ function requiredSessionControlRevision(payload: LocalSessionCommandPayload) {
   if (isFollowUpEditCommand(payload)) return LOCAL_SESSION_FOLLOW_UP_EDIT_REVISION
   if (isRunStartModelCommand(payload)) return LOCAL_SESSION_RUN_START_MODEL_REVISION
   if (payload.contract !== 'session-control-v2') return undefined
-  const { operation } = payload.request.command
-  if (operation === 'queue-adopt') return LOCAL_SESSION_SESSION_SETTINGS_REVISION
-  if (operation === 'steer' || operation === 'promote') {
+  const { command } = payload.request
+  if (command.operation === 'report' && command.input.wake !== undefined) {
+    return LOCAL_SESSION_REPORT_WAKE_REVISION
+  }
+  if (command.operation === 'queue-adopt') return LOCAL_SESSION_SESSION_SETTINGS_REVISION
+  if (command.operation === 'steer' || command.operation === 'promote') {
     return LOCAL_SESSION_STEERING_RECEIPT_REVISION
   }
   return undefined

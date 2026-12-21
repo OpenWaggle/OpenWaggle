@@ -13,6 +13,7 @@ import { registerExtensionFrameHandlers } from './extension-frame-handler'
 import { registerExtensionsHandlers } from './extensions-handler'
 import { registerFeedbackHandlers } from './feedback-handler'
 import { registerFirstRunHandlers } from './first-run-handler'
+import { registerGithubStarHandlers } from './github-star-handler'
 import { registerGitHandlers } from './git'
 import { registerInlineVisualizationFrameHandlers } from './inline-visualization-frame-handler'
 import { registerMcpAppFrameHandlers } from './mcp-app-frame-handler'
@@ -85,6 +86,7 @@ export function registerAllIpcHandlers() {
   registerWaggleHandlers()
   registerWagglePresetsHandlers()
   registerFeedbackHandlers()
+  registerGithubStarHandlers()
   registerUpdaterHandlers()
   registerComposerHandlers()
   registerDocsHandlers()

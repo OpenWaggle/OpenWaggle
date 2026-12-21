@@ -30,7 +30,7 @@ const HOT_ACTION_PROPERTIES: ReadonlyMap<string, readonly string[]> = new Map([
   ['wait', ['sessionIds', 'timeoutMs', 'condition']],
   ['status', ['sessionId']],
   ['follow_up', ['sessionId', 'text']],
-  ['report', ['target', 'text']],
+  ['report', ['target', 'text', 'wake']],
   ['delegation_submit', ['delegationId', 'summary']],
   ['delegations_read', ['delegationId']],
   ['delegation_accept', ['delegationId', 'submissionRevision']],

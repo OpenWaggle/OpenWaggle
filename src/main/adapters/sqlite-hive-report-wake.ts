@@ -9,7 +9,8 @@ import * as Effect from 'effect/Effect'
  * sends while the result waits for review, since only an accepted Delegation reopens. A report
  * such a Run sends up the Hive is the only word its parent gets, and it wakes an idle parent or
  * Queen (ADR 0030, amended 2026-12-04).
- * A Worker still on its task answers with its result instead, and a cancelled one is closed.
+ * A Worker still on its task answers with its result instead (unless it opts in with `wake: true`
+ * or `requestReply: true`, ADR 0030 amended 2026-12-21), and a cancelled one is closed.
  */
 export const REPORT_WAKE_DELEGATION_STATES = ['accepted', 'ready_for_review'] as const
 
@@ -29,13 +30,18 @@ export function reportWakeTargets(sql: SqlClient.SqlClient, input: { readonly se
     JOIN delegation_contracts AS delegation
       ON delegation.child_session_id = reports.source_session_id
     WHERE reports.source_session_id = ${input.sessionId}
-      AND reports.source_run_id IS NOT NULL
       AND deliveries.status = ${'pending'}
       AND deliveries.may_wake = ${1}
       AND deliveries.target_session_id IN (
         lineage.parent_session_id, lineage.hive_root_session_id
       )
-      AND delegation.state IN ${sql.in([...REPORT_WAKE_DELEGATION_STATES])}
+      AND (
+        (reports.wake = ${1} AND delegation.state != ${'cancelled'})
+        OR (
+          reports.source_run_id IS NOT NULL
+          AND delegation.state IN ${sql.in([...REPORT_WAKE_DELEGATION_STATES])}
+        )
+      )
     ORDER BY deliveries.target_session_id
   `.pipe(Effect.map((rows) => rows.map((row) => SessionId(row.target_session_id))))
 }

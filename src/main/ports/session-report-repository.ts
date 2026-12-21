@@ -48,6 +48,12 @@ export interface SessionReportRepositoryShape {
       { readonly condition: 'report-delivered' | 'correlated-reply' }
     >
   }) => Effect.Effect<SessionReportWaitObservation, SessionControlRepositoryError>
+  readonly listImmediateWakeTargets: (input: {
+    readonly reportId: string
+  }) => Effect.Effect<readonly string[], SessionControlRepositoryError>
+  readonly sessionPiFileForWake: (input: {
+    readonly sessionId: string
+  }) => Effect.Effect<string | null, SessionControlRepositoryError>
 }
 
 export class SessionReportRepository extends Context.Service<

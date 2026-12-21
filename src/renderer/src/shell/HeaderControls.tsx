@@ -1,15 +1,10 @@
 import type { SessionId } from '@shared/types/brand'
 import { activeShortcutRuleForCommand } from '@shared/utils/shortcut-rules'
-import {
-  ChevronDown,
-  ChevronUp,
-  GitCommitHorizontal,
-  Hash,
-  LayoutList,
-  SquareTerminal,
-} from 'lucide-react'
+import { LayoutList, SquareTerminal } from 'lucide-react'
+import { PopOutSessionButton } from '@/features/session-pop-out'
 import { usePreferencesStore } from '@/features/settings/state'
 import { cn } from '@/shared/lib/cn'
+import { projectName } from '@/shared/lib/format'
 import {
   formatAriaShortcutBinding,
   formatShortcutBinding,
@@ -17,19 +12,14 @@ import {
 } from '@/shared/lib/shortcut-display'
 import { windowButtonsInset } from '@/shared/lib/window-buttons'
 import { Button } from '@/shared/ui/Button'
-import {
-  HeaderSessionIdentity,
-  type HeaderSessionIdentityValue,
-  HeaderSessionPlace,
-} from './HeaderSessionIdentity'
+import { HeaderSessionIdentity, type HeaderSessionIdentityValue } from './HeaderSessionIdentity'
 import { HeaderSessionTitle } from './HeaderSessionTitle'
 import { ShowSidebarButton } from './ShowSidebarButton'
 import { useFullscreen } from './useFullscreen'
 
-export { DiffToggleButton } from './HeaderDiffToggleButton'
+export { HeaderGitCapsule } from './HeaderGitCapsule'
 
 interface HeaderLeftProps {
-  readonly activeBranchName: string | null
   readonly projectPath: string | null
   readonly sidebarOpen: boolean
   /** The selected Session, null for a new-session draft whose title cannot be renamed yet. */
@@ -47,12 +37,6 @@ interface TerminalButtonProps {
   readonly onToggle: () => void
 }
 
-interface CommitButtonProps {
-  readonly isCommitting: boolean
-  readonly projectPath: string | null
-  readonly onOpen: () => void
-}
-
 interface SessionSummaryButtonProps {
   readonly open: boolean
   readonly panelId: string
@@ -61,7 +45,6 @@ interface SessionSummaryButtonProps {
 }
 
 export function HeaderLeft({
-  activeBranchName,
   projectPath,
   sidebarOpen,
   sessionId,
@@ -69,6 +52,7 @@ export function HeaderLeft({
   sessionIdentity,
   onToggleSidebar,
 }: HeaderLeftProps) {
+  const currentProjectName = projectName(projectPath)
   return (
     <div
       data-qa="header-identity"
@@ -77,10 +61,21 @@ export function HeaderLeft({
       {!sidebarOpen && <HeaderShowSidebar onToggleSidebar={onToggleSidebar} />}
 
       <div className="min-w-0 flex-1 overflow-hidden">
-        <div className="flex min-w-0 items-center gap-2" data-qa="header-session-main">
-          <Hash className="no-drag size-3.5 shrink-0 text-text-tertiary" />
+        <div className="flex min-w-0 items-center gap-1.5" data-qa="header-session-main">
           <HeaderSessionTitle key={String(sessionId)} sessionId={sessionId} title={title} />
-          <HeaderSessionPlace branchName={activeBranchName} projectPath={projectPath} />
+          {projectPath ? (
+            <span
+              data-qa="header-session-project"
+              className="no-drag flex min-w-0 max-w-36 shrink-0 items-center gap-1.5 text-xs text-text-tertiary"
+              title={currentProjectName}
+            >
+              <span aria-hidden="true" className="text-text-muted">
+                ·
+              </span>
+              <span className="truncate">{currentProjectName}</span>
+            </span>
+          ) : null}
+          <PopOutSessionButton sessionId={sessionId} />
         </div>
         {sessionIdentity ? <HeaderSessionIdentity sessionIdentity={sessionIdentity} /> : null}
       </div>
@@ -140,7 +135,7 @@ export function TerminalButton({
     )?.shortcut ?? null
   return (
     <Button
-      variant="secondary"
+      variant={open ? 'subtle' : 'ghost'}
       size="none"
       radius="sm"
       aria-label={open ? 'Hide terminal' : 'Open terminal'}
@@ -148,45 +143,14 @@ export function TerminalButton({
       aria-expanded={open}
       onClick={onToggle}
       className={cn(
-        'no-drag h-7 gap-0.5 border-button-border px-1.5',
+        'no-drag size-7',
+        open && 'border border-border-light bg-bg-active text-text-primary',
         !projectPath && 'pointer-events-none opacity-30',
       )}
       disabled={!projectPath}
       title={terminalTitle(projectPath, unavailableTitle, open, shortcut)}
     >
-      <SquareTerminal className="size-3.5 text-text-secondary" />
-      {open ? (
-        <ChevronDown aria-hidden="true" className="size-3 text-text-tertiary" />
-      ) : (
-        <ChevronUp aria-hidden="true" className="size-3 text-text-tertiary" />
-      )}
-    </Button>
-  )
-}
-
-export function CommitButton({ isCommitting, projectPath, onOpen }: CommitButtonProps) {
-  const disabled = !projectPath || isCommitting
-
-  return (
-    <Button
-      variant="primary"
-      size="none"
-      radius="sm"
-      aria-label="Open commit dialog"
-      onClick={onOpen}
-      className={cn(
-        'no-drag h-7 px-2.5 @max-[720px]/header:px-2',
-        disabled && 'pointer-events-none opacity-40',
-      )}
-      disabled={disabled}
-      title={projectPath ? 'Open commit dialog' : 'No project selected'}
-    >
-      <GitCommitHorizontal
-        aria-hidden="true"
-        className="hidden size-3.5 @max-[720px]/header:block"
-      />
-      <span className="text-sm font-semibold text-bg @max-[720px]/header:hidden">Commit</span>
-      <span className="text-xs text-bg/50 @max-[720px]/header:hidden">&#x2228;</span>
+      <SquareTerminal aria-hidden="true" className="size-3.5" />
     </Button>
   )
 }
@@ -201,7 +165,7 @@ export function SessionSummaryButton({
   const title = suppressed ? 'Session Summary is hidden while the side panel is open' : label
   return (
     <Button
-      variant={open ? 'subtle' : 'secondary'}
+      variant={open ? 'subtle' : 'ghost'}
       size="none"
       radius="sm"
       id={`${panelId}-toggle`}
@@ -210,10 +174,13 @@ export function SessionSummaryButton({
       aria-label={label}
       onClick={onToggle}
       disabled={suppressed}
-      className="no-drag h-7 border-button-border px-2 disabled:opacity-40"
+      className={cn(
+        'no-drag size-7 disabled:opacity-40',
+        open && 'border border-border-light bg-bg-active text-text-primary',
+      )}
       title={title}
     >
-      <LayoutList className="size-3.5 text-text-secondary" />
+      <LayoutList aria-hidden="true" className="size-3.5" />
     </Button>
   )
 }

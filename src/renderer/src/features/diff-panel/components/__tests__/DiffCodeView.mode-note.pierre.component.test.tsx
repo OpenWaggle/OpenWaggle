@@ -83,6 +83,6 @@ describe('a change of file mode alone', () => {
     expect(screen.getByText('run.sh').closest('button')).toHaveTextContent(
       'run.shMode 100644 → 100755M',
     )
-    expect(screen.getByText('tool.sh').closest('button')).toHaveTextContent('tool.sh+1M')
+    expect(screen.getByText('tool.sh').closest('button')).toHaveTextContent('tool.sh+1-0M')
   })
 })

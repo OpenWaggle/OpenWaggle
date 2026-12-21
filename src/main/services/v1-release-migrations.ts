@@ -7,6 +7,7 @@ import { HIVE_WAKE_CAUSE_MIGRATION } from './hive-wake-cause-migration'
 import { KEPT_WORKTREE_DELETION_MIGRATION } from './kept-worktree-deletion-migration'
 import { ORCHESTRATION_UPDATE_HISTORY_MIGRATION } from './orchestration-update-history-migration'
 import { REPORT_DELIVERY_WAKE_MIGRATION } from './report-delivery-wake-migration'
+import { REPORT_WAKE_MIGRATION } from './report-wake-migration'
 import { SCHEDULED_TASK_AUTHORITY_LIMITS_MIGRATION } from './scheduled-task-authority-limits-migration'
 import { SESSION_AGENT_ORIGIN_MIGRATION } from './session-agent-origin-migration'
 import { SESSION_PROJECT_MOVE_MIGRATION } from './session-project-move-migration'
@@ -35,4 +36,5 @@ export const V1_RELEASE_MIGRATIONS: readonly AppMigration[] = [
   ORCHESTRATION_UPDATE_HISTORY_MIGRATION,
   KEPT_WORKTREE_DELETION_MIGRATION,
   EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION,
+  REPORT_WAKE_MIGRATION,
 ]

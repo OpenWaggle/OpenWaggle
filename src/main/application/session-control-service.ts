@@ -36,6 +36,8 @@ export interface StartSessionRunInput {
   readonly request: SessionControlStartMutationRequest
   /** The Host's Hive wake of an idle parent (`hive-parent-wake.ts`); no client command sets it. */
   readonly hiveWake?: true
+  /** The desktop user waking an idle Session to read pending reports (`sessions:wake-for-pending-reports`). */
+  readonly manualReportWake?: true
 }
 
 export interface QueueSessionFollowUpInput {
@@ -159,6 +161,7 @@ export function startSessionRun(input: StartSessionRunInput) {
             acceptedAt,
             idempotencyKey: input.request.idempotencyKey,
             ...(input.hiveWake ? { hiveWake: true } : {}),
+            ...(input.manualReportWake ? { manualReportWake: true } : {}),
           },
         })
         return result.accepted

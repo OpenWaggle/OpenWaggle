@@ -149,10 +149,10 @@ describe('Session Summary remote change-request state', () => {
     expect(onCreate).not.toHaveBeenCalled()
   })
 
-  // QA round 17: a worktree whose only change is inside a submodule read "+0 -0" here too.
+  // One rule: no counts when both sides are zero (submodule/binary), both sides when any line changed.
   it.each([
     [0, 0, 'Changes'],
-    [4, 0, 'Changes+4'],
+    [4, 0, 'Changes+4 -0'],
   ])('writes the Changes of +%i -%i as %s', (additions, deletions, text) => {
     render(
       <WorkspaceSummarySection

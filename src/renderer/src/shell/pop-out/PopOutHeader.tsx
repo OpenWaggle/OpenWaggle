@@ -140,11 +140,7 @@ export function PopOutHeader({ sessionId }: { readonly sessionId: SessionId }) {
           ) : null}
         </div>
         {identity ? (
-          <HeaderSessionIdentity
-            sessionIdentity={identity}
-            indented={false}
-            windowHandle={windowHandle}
-          />
+          <HeaderSessionIdentity sessionIdentity={identity} windowHandle={windowHandle} />
         ) : null}
       </div>
       <PopOutSummaryToggle sessionId={sessionId} />

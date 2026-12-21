@@ -76,6 +76,7 @@ function addCollaborationOptions(options: Map<string, string[]>, input: SessionT
   add(options, 'worker', input.workerReference)
   add(options, 'source-run', input.sourceRunId)
   add(options, 'request-reply', input.requestReply)
+  add(options, 'wake', input.wake)
   add(options, 'reply-to', input.replyToReportId)
   if (input.reportTarget === 'session' || input.reportTarget === 'sessions') {
     append(options, 'target', input.targetSessionIds ?? [])

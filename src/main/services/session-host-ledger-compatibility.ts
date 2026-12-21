@@ -56,6 +56,7 @@ import {
   ORCHESTRATION_UPDATE_HISTORY_MIGRATION_ID,
   KEPT_WORKTREE_DELETION_MIGRATION_ID,
   EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION_ID,
+  REPORT_WAKE_MIGRATION_ID,
 } from './session-host-schema-identity'
 
 export const SESSION_HOST_ALPHA_BASELINE_ID = 26
@@ -164,6 +165,7 @@ const currentIdentities = [
   { id: ORCHESTRATION_UPDATE_HISTORY_MIGRATION_ID, name: 'orchestration-update-history' },
   { id: KEPT_WORKTREE_DELETION_MIGRATION_ID, name: 'kept-worktree-deletion' },
   { id: EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION_ID, name: 'extension-lifecycle-no-trust' },
+  { id: REPORT_WAKE_MIGRATION_ID, name: 'report-wake' },
 ]
 
 export interface MigrationIdentity {

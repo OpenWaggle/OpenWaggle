@@ -462,6 +462,11 @@
     max-width: min(28rem, calc(100vw - 2.5rem));
   }
 
+  /* GitHub star prompt card: 22.5rem (360px) wide at most, clearing the right panel rail. */
+  [data-github-star-prompt] {
+    max-width: min(22.5rem, calc(100vw - 4.75rem));
+  }
+
   /* A Session pop-out's startup frame has no sidebar (startup-interface-scale.ts marks it). */
   html[data-window='pop-out'] [data-startup-sidebar] {
     display: none;

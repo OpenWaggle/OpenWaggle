@@ -48,6 +48,7 @@ const BOOLEAN_OPTIONS = new Set([
   'start-from-origin',
   'upstream',
   'queen',
+  'wake',
   'yes',
   'yolo',
 ])

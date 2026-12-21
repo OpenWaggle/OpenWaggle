@@ -118,6 +118,7 @@ export const api: OpenWaggleApi = {
   listHiveSessionCatalogPage: invoke('sessions:list-hive-page'),
   listHiveTreeSessionCatalogPage: invoke('sessions:list-hive-tree-page'),
   listSessionPendingReports: invoke('sessions:list-pending-reports'),
+  wakeSessionForPendingReports: invoke('sessions:wake-for-pending-reports'),
   getSessionDetail: invoke('sessions:get-detail'),
   dismissInterruptedSessionRun: invoke('sessions:dismiss-interrupted-run'),
   listSessionResources: invoke('sessions:resources:list'),
@@ -271,6 +272,8 @@ export const api: OpenWaggleApi = {
   getRecentLogs: invoke('feedback:get-recent-logs'),
   submitFeedback: invoke('feedback:submit'),
   generateFeedbackMarkdown: invoke('feedback:generate-markdown'),
+  checkGithubStar: invoke('github-star:check'),
+  starOpenWaggleRepo: invoke('github-star:star'),
   openExternal: invoke('shell:open-external'),
 
   // Composer

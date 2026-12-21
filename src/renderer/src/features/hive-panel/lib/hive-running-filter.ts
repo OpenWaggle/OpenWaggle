@@ -11,6 +11,11 @@ const LIVE_RUN_SESSION_STATUSES: ReadonlySet<SessionStatus> = new Set([
   'waggle-running',
 ])
 
+/** Whether a live Session status represents a Run the Host still holds. */
+export function isLiveSessionRunning(liveStatus: SessionStatus | undefined) {
+  return liveStatus !== undefined && LIVE_RUN_SESSION_STATUSES.has(liveStatus)
+}
+
 /**
  * Whether a Hive member runs (ADR 0065): it has an active or connecting Run, the rule the header's
  * `n Workers running` counts by. The window's live status answers first, because it follows each

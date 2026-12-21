@@ -84,6 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
   projectPath: null,
   updateChannel: DEFAULT_UPDATE_CHANNEL,
   usageStatisticsEnabled: true,
+  githubStarPromptDismissed: false,
   automaticWorktreeRemoval: DEFAULT_AUTOMATIC_WORKTREE_REMOVAL,
   desktopNotifications: DEFAULT_DESKTOP_NOTIFICATION_SETTINGS,
   recentProjects: [],

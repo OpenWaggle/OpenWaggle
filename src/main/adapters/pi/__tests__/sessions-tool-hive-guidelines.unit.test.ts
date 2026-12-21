@@ -284,7 +284,7 @@ describe('Hive tool guidance for new work after acceptance', () => {
       /Run identity shows delegationState accepted or ready_for_review .*the report wakes them once your Run ends/,
     )
     expect(text).toMatch(
-      /It never steers or reopens a Run, and it starts one only on the idle parent or Queen/,
+      /pass wake: true \(or requestReply: true when expecting a reply\) from a non-cancelled Worker to wake its idle parent or Queen immediately/,
     )
     expect(text).not.toMatch(/must not start|never starts or steers/)
     expect(text).not.toMatch(/After delegation_accept/)

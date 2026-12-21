@@ -200,6 +200,8 @@ export function executeSessionControlMutation(input: {
   readonly request: SessionControlMutationRequest
   /** A `start` the Host sends to wake an idle parent (`hive-parent-wake.ts`). */
   readonly hiveWake?: true
+  /** A `start` the desktop user triggered to read pending reports (`sessions:wake-for-pending-reports`). */
+  readonly manualReportWake?: true
 }) {
   if (isSessionControlInterruption(input.request.command)) {
     const effect: Effect.Effect<
@@ -260,7 +262,12 @@ export function executeSessionControlMutation(input: {
     )
     // Outside the serialization: an inline cleanup pass takes the Worker's serialization itself.
     if (workerCleanupDue) yield* requestCleanupAfterDeferredWorkerSettlement(sessionId)
-    const { hiveWake: _hiveWake, request: review, ...reviewer } = input
+    const {
+      hiveWake: _hiveWake,
+      manualReportWake: _manualReportWake,
+      request: review,
+      ...reviewer
+    } = input
     yield* sendDelegationRevisionToWorker({
       callerId: input.callerId,
       ...(input.caller ? { caller: input.caller } : {}),

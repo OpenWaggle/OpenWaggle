@@ -11,7 +11,7 @@ export function PopOutSessionButton({ sessionId }: { readonly sessionId: Session
   const popOut = usePopOutSession()
   return (
     <Button
-      variant="secondary"
+      variant="ghost"
       size="none"
       radius="sm"
       data-qa="header-pop-out"
@@ -21,9 +21,9 @@ export function PopOutSessionButton({ sessionId }: { readonly sessionId: Session
       onClick={() => {
         if (sessionId !== null) void popOut(sessionId)
       }}
-      className="no-drag h-7 border-button-border px-1.5 disabled:opacity-40"
+      className="no-drag size-6 shrink-0 text-text-muted hover:text-text-primary disabled:opacity-35"
     >
-      <PictureInPicture2 aria-hidden="true" className="size-3.5 text-text-secondary" />
+      <PictureInPicture2 aria-hidden="true" className="size-3.5" />
     </Button>
   )
 }

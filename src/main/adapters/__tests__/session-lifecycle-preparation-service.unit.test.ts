@@ -90,30 +90,17 @@ describe('Session lifecycle preparation service', () => {
         },
       },
     }
-    const profile = {
-      modelId: 'provider/model',
-      thinkingLevel: 'high' as const,
-      sessionCapabilities: [
-        'sessions:spawn',
-        'sessions:message',
-        'delegations:read',
-        'delegations:review',
-      ] as const,
-    }
     const derive = (
       id: string,
       callerId: string,
       callerCapabilities: readonly SessionCapability[],
     ) => {
-      const derived = deriveChildCapabilities(
-        {
-          callerId,
-          callerCapabilities,
-          identities: { sessionId: SessionId(id), workspaceId: WorkspaceId(`${id}-workspace`) },
-          request,
-        },
-        profile,
-      )
+      const derived = deriveChildCapabilities({
+        callerId,
+        callerCapabilities,
+        identities: { sessionId: SessionId(id), workspaceId: WorkspaceId(`${id}-workspace`) },
+        request,
+      })
       if (derived === undefined) throw new Error('A spawn derives its child capabilities.')
       return derived
     }
@@ -291,7 +278,9 @@ Review the delegated change and report findings.
         },
         authorizationCeiling: 'ask-for-approval',
       },
-      derivedCapabilities: ['sessions:read'],
+      // Management grant over the spawned child stays bounded by the caller's grantable
+      // capabilities; the child's own restriction lives on executionSnapshot.profile.sessionCapabilities.
+      derivedCapabilities: ['sessions:read', 'sessions:spawn', 'sessions:message'],
     })
   })
 })

@@ -41,16 +41,18 @@ function report(
     readonly target?: string
     readonly at?: number
     readonly before?: true
+    readonly wake?: true
   },
 ) {
   return Effect.gen(function* () {
     yield* sql`
       INSERT INTO cross_session_reports (
         id, correlation_id, source_session_id, source_run_id, authored_by, content,
-        request_reply, created_at
+        request_reply, wake, created_at
       ) VALUES (
         ${input.id}, ${`correlation-${input.id}`}, ${'session-worker'}, ${'run-worker'},
-        ${WORKER_AGENT}, ${'Jira news: Test 2 is accepted.'}, ${0}, ${input.at ?? 3000}
+        ${WORKER_AGENT}, ${'Jira news: Test 2 is accepted.'}, ${0}, ${input.wake ? 1 : 0},
+        ${input.at ?? 3000}
       )
     `
     yield* sql`
@@ -227,5 +229,46 @@ describe('Hive wake: a report from a Worker whose result is in', () => {
     )
 
     expect(result).toEqual([])
+  })
+
+  it.each(['working', 'revision_requested', 'needs_attention', 'ready_for_review', 'accepted'])(
+    'wakes the idle parent immediately while a %s Worker runs when wake = 1',
+    async (delegation) => {
+      const result = await run(
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient
+          yield* settleParentRun(sql)
+          yield* setWorker(sql, { delegation, run: 'active' })
+          yield* report(sql, { id: 'report-urgent', wake: true })
+          return {
+            whileRunning: yield* candidate(),
+            targets: yield* reportWakeTargets(sql, { sessionId: 'session-worker' }),
+          }
+        }),
+      )
+
+      expect(result.whileRunning).toMatchObject({
+        parentSessionId: 'session-parent',
+        triggerCallerIds: [WORKER_AGENT],
+      })
+      expect(result.targets).toEqual(['session-parent'])
+    },
+  )
+
+  it('never wakes for a cancelled Worker even when wake = 1', async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        yield* settleParentRun(sql)
+        yield* setWorker(sql, { delegation: 'cancelled', run: 'active' })
+        yield* report(sql, { id: 'report-cancelled', wake: true })
+        return {
+          candidate: yield* candidate(),
+          targets: yield* reportWakeTargets(sql, { sessionId: 'session-worker' }),
+        }
+      }),
+    )
+
+    expect(result).toEqual({ candidate: undefined, targets: [] })
   })
 })

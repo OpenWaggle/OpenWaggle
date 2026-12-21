@@ -11,7 +11,7 @@ import type { ExtensionInstallScope } from '@shared/types/extension-install'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import {
-  HOST_UI_REVISION_39_REQUIRED_CHANNELS,
+  HOST_UI_REVISION_39_EXTENSION_INSTALL_CHANNELS,
   type HostUiExtensionInstallChannel,
 } from '@shared/types/host-ui-revision-39'
 import * as Effect from 'effect/Effect'
@@ -38,7 +38,7 @@ import { recordUsageStatisticsObservation } from './usage-statistics-recording'
 export function isHostUiExtensionInstallChannel(
   channel: HostBackedGuiChannel,
 ): channel is HostUiExtensionInstallChannel {
-  return HOST_UI_REVISION_39_REQUIRED_CHANNELS.some((candidate) => candidate === channel)
+  return HOST_UI_REVISION_39_EXTENSION_INSTALL_CHANNELS.some((candidate) => candidate === channel)
 }
 
 function decode<A, I>(schema: Schema.Codec<A, I>, value: unknown) {

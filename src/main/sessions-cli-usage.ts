@@ -72,7 +72,7 @@ Usage:
   openwaggle hive promote <session-id> <follow-up-id> --expected-run <run-id>
   openwaggle hive report <source-session-id> --text <message>
     (--upstream|--queen|--target <id>|--worker <name>)
-    [--source-run <run-id>] [--request-reply] [--reply-to <report-id>]
+    [--source-run <run-id>] [--request-reply] [--wake] [--reply-to <report-id>]
   openwaggle hive delegations-list [--parent <session>] [--worker <session>] [--state <state>]...
     [--limit <n>] [--cursor <cursor>]
   openwaggle hive delegations-read <delegation-id> [--limit <n>] [--cursor <cursor>]
