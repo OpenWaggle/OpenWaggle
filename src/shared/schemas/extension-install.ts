@@ -48,6 +48,9 @@ export const extensionDirectoryInputSchema = Schema.Struct({
    * The window is showing Browse: the Host counts the `extensions_browsed` usage statistics flag
    * for today, through the recorder, so the statistics switch and its opt-outs apply, and answers
    * from the copy it has without fetching, whatever its age (`refresh` is then ignored).
+   * Advisory: any caller allowed `extensions:directory` (the desktop app, or a local-machine
+   * `openwaggle` CLI caller without a profile) can set it, and the Host takes its word; the flag
+   * still passes the statistics switch and its opt-outs.
    */
   browsing: Schema.optionalKey(Schema.Boolean),
 })
