@@ -9,7 +9,8 @@
 import { COMB_MEMORY_PROVIDER_KEY } from '@shared/constants/memory'
 import { isMemoryProviderEnabled } from '@shared/domain/memory-providers'
 import { NOTE_LOAD_KINDS } from '@shared/constants/memory'
-import type { MemoryProviderPins, MemoryProvidersEnabled, NoteLoadKind } from '@shared/types/memory'
+import { safeDecodeUnknown, Schema } from '@shared/schema'
+import type { MemoryProviderPins, MemoryProvidersEnabled } from '@shared/types/memory'
 import type { Settings } from '@shared/types/settings'
 import {
   SETTINGS_KEY_MEMORY_PROVIDER_PINS,
@@ -28,17 +29,18 @@ export class MemorySaveDestinationOffError extends Error {
   }
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
+const enabledSchema = Schema.Record(Schema.String, Schema.Boolean)
+const pinsSchema = Schema.Record(
+  Schema.String,
+  Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Literals(NOTE_LOAD_KINDS))),
+)
 
+/** The stored switches, or none when they were written in a shape OpenWaggle never writes. */
 function resolveEnabled(raw: unknown) {
-  if (!isRecord(raw)) return {}
-  const enabled: MemoryProvidersEnabled = Object.fromEntries(
-    Object.entries(raw).filter(
-      (entry): entry is [string, boolean] => entry[0] !== '' && typeof entry[1] === 'boolean',
-    ),
-  )
+  const decoded = safeDecodeUnknown(enabledSchema, raw)
+  const enabled: MemoryProvidersEnabled = decoded.success
+    ? Object.fromEntries(Object.entries(decoded.data).filter(([key]) => key !== ''))
+    : {}
   return enabled
 }
 
@@ -46,33 +48,10 @@ function resolveDestination(raw: unknown) {
   return typeof raw === 'string' && raw !== '' ? raw : COMB_MEMORY_PROVIDER_KEY
 }
 
-function isLoadKind(value: unknown): value is NoteLoadKind {
-  return NOTE_LOAD_KINDS.some((kind) => kind === value)
-}
-
-function resolveNoteLoads(raw: unknown) {
-  if (!isRecord(raw)) return {}
-  return Object.fromEntries(
-    Object.entries(raw).filter((entry): entry is [string, NoteLoadKind] => isLoadKind(entry[1])),
-  )
-}
-
+/** The stored pins, or none when they were written in a shape OpenWaggle never writes. */
 function resolvePins(raw: unknown) {
-  if (!isRecord(raw)) return {}
-  const pins: MemoryProviderPins = Object.fromEntries(
-    Object.entries(raw).flatMap(([providerKey, sets]) =>
-      isRecord(sets)
-        ? [
-            [
-              providerKey,
-              Object.fromEntries(
-                Object.entries(sets).map(([set, loads]) => [set, resolveNoteLoads(loads)]),
-              ),
-            ] as const,
-          ]
-        : [],
-    ),
-  )
+  const decoded = safeDecodeUnknown(pinsSchema, raw)
+  const pins: MemoryProviderPins = decoded.success ? decoded.data : {}
   return pins
 }
 
