@@ -11,6 +11,7 @@ import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { COLD_IMPORT_TIMEOUT_MS } from '@/test-utils/cold-import'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { COMB_ONLY } from './memory-providers.test-support'
@@ -90,7 +91,7 @@ function importApi() {
 // out the test's wait for it.
 beforeAll(async () => {
   await import('../memory/MemoryImportDialog')
-})
+}, COLD_IMPORT_TIMEOUT_MS)
 
 let api = importApi()
 

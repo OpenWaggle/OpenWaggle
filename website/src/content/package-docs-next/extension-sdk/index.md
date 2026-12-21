@@ -313,7 +313,7 @@ export const activate: ExtensionMainActivate = ({ sdk }) => {
 
 ### Notify from a frame
 
-A settings section, side panel or any other contribution that runs in the window gets `context.sdk.memory` too, with `notifyChanged` only. `registerProvider` stays in the `trusted.main` module, and the frame's type has no such method. Call it after the frame changes notes, so Settings > Memory and open Sessions refresh:
+A settings section, side panel or any other contribution that runs in the window gets `context.sdk.memory` too, with `notifyChanged` only. `registerProvider` stays in the `trusted.main` module, and the frame's type has no such method. Call it after the frame changes notes, so Settings > Memory and open sessions refresh:
 
 ```ts
 export async function mount(context: OpenWaggleExtensionMountContext) {
