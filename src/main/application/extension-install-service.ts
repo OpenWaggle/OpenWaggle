@@ -6,7 +6,6 @@ import type {
   ExtensionUpdateResult,
 } from '@shared/types/extension-install'
 import * as Effect from 'effect/Effect'
-import * as Semaphore from 'effect/Semaphore'
 import type { ExtensionPackageScope } from '../extensions/types'
 import {
   type ExtensionInstallRecord,
@@ -14,13 +13,14 @@ import {
 } from '../ports/extension-install-repository'
 import { ExtensionLifecycleRepository } from '../ports/extension-lifecycle-repository'
 import { clearCachedPackageContributionRegistrations } from './extension-contribution-registry-cache'
-import { installedView, parseSource, scopeKey, sourceView } from './extension-install-model'
+import { installedView, parseSource, sourceView } from './extension-install-model'
 import {
   findScopePackage,
   listScopePackages,
   placeSource,
   releasePackage,
 } from './extension-install-placement'
+import { withScopeLock } from './extension-install-scope-lock'
 import { activateTrustedMainExtensionsForActiveProjectSafely } from './extension-trusted-main-activation-service'
 
 /**
@@ -30,22 +30,6 @@ import { activateTrustedMainExtensionsForActiveProjectSafely } from './extension
  * record, so an extension the person turned off stays off. A folder install runs from its folder;
  * the others are copied into the scope's extension folder as `<root>/<id>`.
  */
-
-/** One install, update or removal at a time per extension folder, so records are never lost. */
-const scopeLocks = new Map<string, Semaphore.Semaphore>()
-
-function withScopeLock<A, E, R>(scope: ExtensionPackageScope, operation: Effect.Effect<A, E, R>) {
-  return Effect.suspend(() => {
-    const key = scopeKey(scope)
-    let lock = scopeLocks.get(key)
-    if (!lock) {
-      lock = Semaphore.makeUnsafe(1)
-      scopeLocks.set(key, lock)
-    }
-    // A copy or download already under way finishes even when the caller goes away.
-    return lock.withPermits(1)(Effect.uninterruptible(operation))
-  })
-}
 
 function deleteLifecycle(scope: ExtensionPackageScope, extensionId: string) {
   return Effect.gen(function* () {
@@ -87,10 +71,8 @@ export function installExtension(input: {
 }) {
   return Effect.gen(function* () {
     const source = yield* parseSource(input.source)
-    return yield* withScopeLock(
-      input.scope,
+    return yield* placeSource({ ...input, source }, ({ staged, previousPackage }) =>
       Effect.gen(function* () {
-        const { staged, previousPackage } = yield* placeSource({ ...input, source })
         // Installing is trusting (ADR 0094): the extension is on, whatever was decided before.
         yield* deleteLifecycle(input.scope, staged.id)
         const extension = yield* installedExtension(input.scope, staged.id)
@@ -124,11 +106,10 @@ function updateEntry(input: {
     }
     const source = yield* parseSource(input.record.source)
     // The lifecycle record stays: an extension the person turned off stays off.
-    const { staged } = yield* placeSource({
-      source,
-      scope: input.scope,
-      expectedId: input.extensionId,
-    })
+    const { staged } = yield* placeSource(
+      { source, scope: input.scope, expectedId: input.extensionId },
+      (placed) => Effect.succeed(placed),
+    )
     const status = staged.version === fromVersion ? 'unchanged' : 'updated'
     return { ...base, status, fromVersion, toVersion: staged.version } as const
   }).pipe(
@@ -149,34 +130,32 @@ export function updateExtensions(input: {
   readonly scope: ExtensionPackageScope
   readonly extensionId?: string
 }) {
-  return withScopeLock(
-    input.scope,
-    Effect.gen(function* () {
-      const repository = yield* ExtensionInstallRepository
-      const records = yield* repository.listRecords(input.scope)
-      const requested = input.extensionId
-      if (requested !== undefined && records[requested] === undefined) {
-        return yield* Effect.fail(
-          new Error(
-            `${requested} was not installed from a source in this scope, so there is nothing to update it from.`,
-          ),
-        )
-      }
-      const targets = Object.entries(records).filter(
-        ([extensionId]) => requested === undefined || extensionId === requested,
+  // Each extension fetches outside the folder's lock and holds it only to place its files.
+  return Effect.gen(function* () {
+    const repository = yield* ExtensionInstallRepository
+    const records = yield* repository.listRecords(input.scope)
+    const requested = input.extensionId
+    if (requested !== undefined && records[requested] === undefined) {
+      return yield* Effect.fail(
+        new Error(
+          `${requested} was not installed from a source in this scope, so there is nothing to update it from.`,
+        ),
       )
-      const extensions: ExtensionUpdateEntry[] = []
-      for (const [extensionId, record] of targets) {
-        extensions.push(yield* updateEntry({ extensionId, record, scope: input.scope }))
-      }
-      if (extensions.some((entry) => entry.status === 'updated' || entry.status === 'unchanged')) {
-        // Placing a package stops its main-process code; the new files start now.
-        yield* activateTrustedMainExtensionsForActiveProjectSafely()
-      }
-      const result: ExtensionUpdateResult = { scope: input.scope, extensions }
-      return result
-    }),
-  )
+    }
+    const targets = Object.entries(records).filter(
+      ([extensionId]) => requested === undefined || extensionId === requested,
+    )
+    const extensions: ExtensionUpdateEntry[] = []
+    for (const [extensionId, record] of targets) {
+      extensions.push(yield* updateEntry({ extensionId, record, scope: input.scope }))
+    }
+    if (extensions.some((entry) => entry.status === 'updated' || entry.status === 'unchanged')) {
+      // Placing a package stops its main-process code; the new files start now.
+      yield* activateTrustedMainExtensionsForActiveProjectSafely()
+    }
+    const result: ExtensionUpdateResult = { scope: input.scope, extensions }
+    return result
+  })
 }
 
 export function uninstallExtension(input: {

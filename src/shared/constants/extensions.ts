@@ -125,6 +125,8 @@ export const OPENWAGGLE_EXTENSION = {
     BUILD_COMMAND_MAX_LENGTH: 500,
     BUILD_LOG_MAX_LENGTH: 4_000,
     BUILD_COMMAND_TIMEOUT_MS: TIME_UNIT.TEN_MINUTES_MS,
+    /** How long an install or update waits for npm or git, the same limit as a build. */
+    INSTALL_FETCH_TIMEOUT_MS: TIME_UNIT.TEN_MINUTES_MS,
   },
   PATTERNS: {
     WINDOWS_ABSOLUTE_PATH: /^[A-Za-z]:[\\/]/,

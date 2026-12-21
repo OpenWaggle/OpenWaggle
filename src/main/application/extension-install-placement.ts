@@ -9,15 +9,18 @@ import {
   type StagedExtensionPackage,
 } from '../ports/extension-install-repository'
 import { ExtensionManagerService } from '../ports/extension-manager-service'
-import { ExtensionPackageFetcher } from '../ports/extension-package-fetcher'
 import { clearCachedPackageContributionRegistrations } from './extension-contribution-registry-cache'
 import { missingFolderHint, scopeKey } from './extension-install-model'
+import { fetchSource } from './extension-install-fetch'
+import { withScopeLock } from './extension-install-scope-lock'
 import { deactivateTrustedMainExtensionPackage } from './extension-trusted-main-activation-service'
 
 /**
  * Puts an extension's files in place for an install or an update (issue #671): links a folder,
  * or fetches npm or git or unpacks a zip into a staging folder and copies the package to
- * `<root>/<id>`, then records the source. The lifecycle record is the caller's to change.
+ * `<root>/<id>`, then records the source. The fetch runs first, can be interrupted and gives up
+ * after `INSTALL_FETCH_TIMEOUT_MS`; only placing the files, recording the source and the caller's
+ * next step hold the folder's lock. The lifecycle record is the caller's to change.
  */
 
 function projectPathOf(scope: ExtensionPackageScope) {
@@ -54,6 +57,15 @@ interface StagedInstall {
   readonly record: Omit<ExtensionInstallRecord, 'installedAt' | 'updatedAt'>
 }
 
+/** The package now in place, and the one it replaced. */
+export interface PlacedPackage {
+  readonly staged: StagedExtensionPackage
+  readonly previousPackage: DiscoveredExtensionPackage | null
+}
+
+/** What the caller does with the placed package while it still holds the folder's lock. */
+type AfterPlace<A, R> = (placed: PlacedPackage) => Effect.Effect<A, Error, R>
+
 export interface InstallRequest {
   readonly source: ExtensionInstallSource
   readonly scope: ExtensionPackageScope
@@ -69,6 +81,16 @@ function requireExpectedId(request: InstallRequest, staged: StagedExtensionPacka
       `The source of ${request.expectedId} now holds the extension ${staged.id}. Remove ${request.expectedId} and install the source again.`,
     ),
   )
+}
+
+/** An update whose extension was removed while it fetched puts nothing back. */
+function requireRecordForUpdate(
+  request: InstallRequest,
+  extensionId: string,
+  record: ExtensionInstallRecord | undefined,
+) {
+  if (request.expectedId === undefined || record !== undefined) return Effect.void
+  return Effect.fail(new Error(`${extensionId} was removed while its update downloaded.`))
 }
 
 /** Refuses to overwrite a package someone put in the extension folder by hand. */
@@ -111,152 +133,115 @@ function saveRecord(input: {
   })
 }
 
-function linkFolder(request: InstallRequest & { readonly source: { readonly kind: 'folder' } }) {
-  return Effect.gen(function* () {
-    const repository = yield* ExtensionInstallRepository
-    const folderPath = yield* repository
-      .resolveLocalSource({
-        path: request.source.path,
-        ...(request.workingDirectory === undefined
-          ? {}
-          : { workingDirectory: request.workingDirectory }),
-        expect: 'directory',
-      })
-      .pipe(Effect.mapError((error) => missingFolderHint(request.source, error)))
-    const staged = yield* repository.readPackage({
-      directory: folderPath,
-      label: folderPath,
-      allowOneTopLevelFolder: false,
-    })
-    yield* requireExpectedId(request, staged)
-    const records = yield* repository.listRecords(request.scope)
-    const previous = records[staged.id]
-    yield* refuseUnrecordedPackage({
-      scope: request.scope,
-      extensionId: staged.id,
-      record: previous,
-    })
-    const previousPackage = yield* findScopePackage(request.scope, staged.id)
-    yield* releasePackage(previousPackage)
-    if (previous !== undefined && previous.kind !== 'folder') {
-      yield* repository.removePackage({ scope: request.scope, extensionId: staged.id })
-    }
-    yield* saveRecord({
-      scope: request.scope,
-      extensionId: staged.id,
-      record: {
-        kind: 'folder',
-        source: folderPath,
-        pinned: false,
-        path: folderPath,
-        repository: staged.repository,
-      },
-      previous,
-    })
-    return { staged, previousPackage }
-  })
-}
-
-function stageSource(
-  request: InstallRequest & {
-    readonly source: Exclude<ExtensionInstallSource, { kind: 'folder' }>
-  },
-  stagingDirectory: string,
+function linkFolder<A, R>(
+  request: InstallRequest & { readonly source: { readonly kind: 'folder' } },
+  afterPlace: AfterPlace<A, R>,
 ) {
-  return Effect.gen(function* () {
-    const repository = yield* ExtensionInstallRepository
-    const source = request.source
-    if (source.kind === 'zip') {
-      const zipPath = yield* repository.resolveLocalSource({
-        path: source.path,
-        ...(request.workingDirectory === undefined
-          ? {}
-          : { workingDirectory: request.workingDirectory }),
-        expect: 'file',
-      })
-      yield* repository.unpackZip({ zipPath, destination: stagingDirectory })
+  // Nothing is fetched: the whole link holds the lock.
+  return withScopeLock(
+    request.scope,
+    Effect.gen(function* () {
+      const repository = yield* ExtensionInstallRepository
+      const folderPath = yield* repository
+        .resolveLocalSource({
+          path: request.source.path,
+          ...(request.workingDirectory === undefined
+            ? {}
+            : { workingDirectory: request.workingDirectory }),
+          expect: 'directory',
+        })
+        .pipe(Effect.mapError((error) => missingFolderHint(request.source, error)))
       const staged = yield* repository.readPackage({
-        directory: stagingDirectory,
-        label: zipPath,
-        allowOneTopLevelFolder: true,
+        directory: folderPath,
+        label: folderPath,
+        allowOneTopLevelFolder: false,
       })
-      return {
-        staged,
-        hoistedDependenciesRoot: null,
-        record: { kind: 'zip', source: zipPath, pinned: false, repository: staged.repository },
-      } as const
-    }
-    const fetcher = yield* ExtensionPackageFetcher
-    const fetched = yield* fetcher.fetch({
-      kind: source.kind,
-      source: source.piSource,
-      stagingDirectory,
-    })
-    const staged = yield* repository.readPackage({
-      directory: fetched.packageRoot,
-      label: source.source,
-      allowOneTopLevelFolder: false,
-    })
-    return {
-      staged,
-      hoistedDependenciesRoot: fetched.hoistedDependenciesRoot,
-      record: {
-        kind: source.kind,
-        source: source.source,
-        pinned: source.pinned,
-        // A git extension lives in the repository it was cloned from.
-        repository: source.kind === 'git' ? source.repositoryUrl : staged.repository,
-      },
-    } as const
-  })
+      yield* requireExpectedId(request, staged)
+      const records = yield* repository.listRecords(request.scope)
+      const previous = records[staged.id]
+      yield* refuseUnrecordedPackage({
+        scope: request.scope,
+        extensionId: staged.id,
+        record: previous,
+      })
+      const previousPackage = yield* findScopePackage(request.scope, staged.id)
+      yield* releasePackage(previousPackage)
+      if (previous !== undefined && previous.kind !== 'folder') {
+        yield* repository.removePackage({ scope: request.scope, extensionId: staged.id })
+      }
+      yield* saveRecord({
+        scope: request.scope,
+        extensionId: staged.id,
+        record: {
+          kind: 'folder',
+          source: folderPath,
+          pinned: false,
+          path: folderPath,
+          repository: staged.repository,
+        },
+        previous,
+      })
+      return yield* afterPlace({ staged, previousPackage })
+    }),
+  )
 }
 
-function copySource(
+function copySource<A, R>(
   request: InstallRequest & {
     readonly source: Exclude<ExtensionInstallSource, { kind: 'folder' }>
   },
+  afterPlace: AfterPlace<A, R>,
 ) {
   return Effect.gen(function* () {
     const repository = yield* ExtensionInstallRepository
     return yield* repository.withStagingDirectory(request.scope, (stagingDirectory) =>
       Effect.gen(function* () {
-        const fetched = yield* stageSource(request, stagingDirectory)
+        const fetched = yield* fetchSource(request, stagingDirectory)
         const { staged } = fetched
         yield* requireExpectedId(request, staged)
-        const records = yield* repository.listRecords(request.scope)
-        const previous = records[staged.id]
-        yield* refuseUnrecordedPackage({
-          scope: request.scope,
-          extensionId: staged.id,
-          record: previous,
-        })
-        const previousPackage = yield* findScopePackage(request.scope, staged.id)
-        yield* releasePackage(previousPackage)
-        if (previous?.kind === 'folder') {
-          yield* repository.removePackage({ scope: request.scope, extensionId: staged.id })
-        }
-        yield* repository.placePackage({
-          scope: request.scope,
-          extensionId: staged.id,
-          packageRoot: staged.packageRoot,
-          hoistedDependenciesRoot: fetched.hoistedDependenciesRoot,
-        })
-        yield* saveRecord({
-          scope: request.scope,
-          extensionId: staged.id,
-          record: fetched.record,
-          previous,
-        })
-        return { staged, previousPackage }
+        return yield* withScopeLock(
+          request.scope,
+          Effect.gen(function* () {
+            const records = yield* repository.listRecords(request.scope)
+            const previous = records[staged.id]
+            yield* requireRecordForUpdate(request, staged.id, previous)
+            yield* refuseUnrecordedPackage({
+              scope: request.scope,
+              extensionId: staged.id,
+              record: previous,
+            })
+            const previousPackage = yield* findScopePackage(request.scope, staged.id)
+            yield* releasePackage(previousPackage)
+            if (previous?.kind === 'folder') {
+              yield* repository.removePackage({ scope: request.scope, extensionId: staged.id })
+            }
+            yield* repository.placePackage({
+              scope: request.scope,
+              extensionId: staged.id,
+              packageRoot: staged.packageRoot,
+              hoistedDependenciesRoot: fetched.hoistedDependenciesRoot,
+            })
+            yield* saveRecord({
+              scope: request.scope,
+              extensionId: staged.id,
+              record: fetched.record,
+              previous,
+            })
+            return yield* afterPlace({ staged, previousPackage })
+          }),
+        )
       }),
     )
   })
 }
 
-/** Places the package and records its source; the lifecycle record is the caller's. */
-export function placeSource(request: InstallRequest) {
+/**
+ * Places the package and records its source, then runs `afterPlace` under the same lock; the
+ * lifecycle record is the caller's.
+ */
+export function placeSource<A, R>(request: InstallRequest, afterPlace: AfterPlace<A, R>) {
   const { source } = request
   return source.kind === 'folder'
-    ? linkFolder({ ...request, source })
-    : copySource({ ...request, source })
+    ? linkFolder({ ...request, source }, afterPlace)
+    : copySource({ ...request, source }, afterPlace)
 }
