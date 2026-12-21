@@ -1,8 +1,11 @@
 /**
- * Packs the staged standalone Host into its `.tar.gz` byte for byte the same from the same
- * commit, so the tarball a release attests can be rebuilt and compared, and so it extracts owned
- * by whoever extracts it as root (`--owner=0`) rather than by the CI runner's uid. GNU tar only:
- * the build runs on the Linux release runners (scripts/build-standalone-host.ts).
+ * Packs the staged standalone Host into its `.tar.gz` with the tar and gzip metadata normalised:
+ * entries in name order, root-owned with numeric ids, one fixed time, normalised modes, and no
+ * name or time in the gzip header. The archive's own bookkeeping then adds no difference between
+ * two builds of one commit, and it extracts owned by whoever extracts it as root (`--owner=0`)
+ * rather than by the CI runner's uid. That is not a byte-for-byte reproducible tarball: the native
+ * addons compiled during the build are not shown to come out the same on another runner or path.
+ * GNU tar only: the build runs on the Linux release runners (scripts/build-standalone-host.ts).
  */
 import { execFile as execFileCallback } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -28,9 +31,9 @@ export function sourceDateEpoch(sourceDateEpochEnv: string | undefined, commitTi
 }
 
 /**
- * GNU tar arguments for a reproducible archive of `rootName` under `stagingDirectory`: entries in
- * name order, root-owned with numeric ids, one fixed time, normalised modes, and gzip without the
- * input's name or time (`gzip -n`).
+ * GNU tar arguments for a metadata-normalised archive of `rootName` under `stagingDirectory`:
+ * entries in name order, root-owned with numeric ids, one fixed time, normalised modes, and gzip
+ * without the input's name or time (`gzip -n`).
  */
 export function reproducibleTarArgs(input: {
   readonly tarballPath: string
