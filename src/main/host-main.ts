@@ -9,6 +9,8 @@
  * process, as in every main entry (ADR 0089), and the Host runs on them.
  */
 import './install-node-platform-services'
+import './restore-host-temporary-directory' // before any module caches a temp path
+import './apply-pi-package-directory' // before any Pi module reads its package.json
 import * as NodeRuntime from '@effect/platform-node/NodeRuntime'
 import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
