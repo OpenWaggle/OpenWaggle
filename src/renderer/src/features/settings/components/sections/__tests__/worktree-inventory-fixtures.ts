@@ -3,12 +3,14 @@ import type {
   ActionManagementResult,
 } from '@shared/types/action-management'
 import type { GitWorktreeMutationResult } from '@shared/types/git'
+import type { SessionHostEventEnvelope } from '@shared/types/session-host-event'
 import type {
   AutomaticWorktreeRemovalLog,
   AutomaticWorktreeRemovalSettings,
   WorktreeInventory,
-  WorktreeMeasurement,
   WorktreeInventoryEntry,
+  WorktreeInventoryOptions,
+  WorktreeMeasurement,
 } from '@shared/types/worktree-inventory'
 import type { WorktreeRemovalPreview } from '@shared/types/worktree-usage'
 import { screen, within } from '@testing-library/react'
@@ -64,8 +66,10 @@ export function preview(
 }
 
 export function createWorktreeApiMocks() {
+  let hostEventListener: ((event: SessionHostEventEnvelope) => void) | null = null
   return {
-    getWorktreeInventory: vi.fn<() => Promise<WorktreeInventory>>(),
+    getWorktreeInventory:
+      vi.fn<(options?: WorktreeInventoryOptions) => Promise<WorktreeInventory>>(),
     measureWorktree: vi.fn<(projectPath: string, path: string) => Promise<WorktreeMeasurement>>(
       async (_projectPath, path) => ({ path, reclaimableBytes: MEGABYTE, measuredAt: 1 }),
     ),
@@ -88,6 +92,19 @@ export function createWorktreeApiMocks() {
       (request: ActionManagementRequest) => Promise<ActionManagementResult>
     >(async (request) => preview(request)),
     revealPath: vi.fn(async () => undefined),
+    onSessionHostEvent: vi.fn((listener: (event: SessionHostEventEnvelope) => void) => {
+      hostEventListener = listener
+      return () => {
+        if (hostEventListener === listener) hostEventListener = null
+      }
+    }),
+    emitHostEvent: (payload: SessionHostEventEnvelope['payload']) => {
+      hostEventListener?.({
+        cursor: { hostInstanceId: 'host', sequence: 1 },
+        timestamp: 1,
+        payload,
+      })
+    },
   }
 }
 

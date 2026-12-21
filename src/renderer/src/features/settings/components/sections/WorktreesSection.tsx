@@ -13,7 +13,11 @@ import { Select } from '@/shared/ui/Select'
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
 import { AutomaticRemovalCard } from './worktrees/AutomaticRemovalCard'
 import { BulkWorktreeRemovalDialog } from './worktrees/BulkWorktreeRemovalDialog'
-import { useWorktreeInventory, useWorktreeSpace } from './worktrees/use-worktree-inventory'
+import {
+  useManualWorktreeRefresh,
+  useWorktreeInventory,
+  useWorktreeSpace,
+} from './worktrees/use-worktree-inventory'
 import { useWorktreeRemoval, type WorktreeRemovalRequest } from './worktrees/use-worktree-removal'
 import { ALL_PROJECTS, WorktreeFilters } from './worktrees/WorktreeFilters'
 import { WorktreeGroup, type WorktreeRowContext } from './worktrees/WorktreeGroup'
@@ -175,6 +179,13 @@ function WorktreeList(props: {
 /** Settings > Worktrees (ADR 0060): what worktrees cost, and removing the ones nothing needs. */
 export function WorktreesSection() {
   const inventory = useWorktreeInventory()
+  const manual = useManualWorktreeRefresh(
+    inventory.isFetching,
+    inventory.data?.refreshing === true,
+    (error) => {
+      logger.warn('Failed to refresh worktrees', { error: String(error) })
+    },
+  )
   const rule = usePreferencesStore((state) => state.settings.automaticWorktreeRemoval)
   const setRule = usePreferencesStore((state) => state.setAutomaticWorktreeRemoval)
   const [chosenProject, setProject] = useState(ALL_PROJECTS)
@@ -213,10 +224,7 @@ export function WorktreesSection() {
 
   return (
     <SettingsSectionContainer className="space-y-5">
-      <WorktreesHeader
-        refreshing={inventory.isFetching}
-        onRefresh={() => void inventory.refetch()}
-      />
+      <WorktreesHeader refreshing={manual.refreshing} onRefresh={manual.refresh} />
       <InventoryProblems
         error={inventory.isError ? inventory.error : null}
         problems={inventory.data?.problems ?? []}
