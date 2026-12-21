@@ -58,10 +58,15 @@ const isTrustedPublisher = isMatching({ _npmUser: { trustedPublisher: P.when(isO
 const hasMaintainer = isMatching({ maintainers: P.nonEmptyArray({ name: P.string }) })
 const isDownloads = isMatching({ downloads: P.number })
 
-/** Every package name npm's search returns for the keyword. A failed page fails the run. */
+/**
+ * Every package name npm's search returns for the keyword. A failed page fails the run, and so
+ * does a search that returns fewer packages than the total it reports: a list built from part of
+ * the results would drop every extension in the rest.
+ */
 export async function searchNpmPackages(options: ListJobOptions) {
   const names = new Set<string>()
   const text = encodeURIComponent(`keywords:${EXTENSIONS_DIRECTORY_LISTING_TAG}`)
+  let total = 0
   for (let page = 0; page < MAX_SEARCH_PAGES; page += 1) {
     const from = page * SEARCH_PAGE_SIZE
     const url = `${NPM_REGISTRY}/-/v1/search?text=${text}&size=${String(SEARCH_PAGE_SIZE)}&from=${String(from)}`
@@ -69,8 +74,14 @@ export async function searchNpmPackages(options: ListJobOptions) {
     if (!read.found || !isSearchPage(read.body)) {
       throw new Error('npm search answered an unexpected shape.')
     }
+    total = Math.max(total, read.body.total)
     for (const result of read.body.objects) names.add(result.package.name)
     if (read.body.objects.length === 0 || from + SEARCH_PAGE_SIZE >= read.body.total) break
+  }
+  if (names.size < total) {
+    throw new Error(
+      `npm search returned ${String(names.size)} of the ${String(total)} packages it found.`,
+    )
   }
   return [...names]
 }

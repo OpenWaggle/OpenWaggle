@@ -74,7 +74,7 @@ function nextPage(link: string | null) {
   return undefined
 }
 
-/** Every public repository with the topic. A failed or unexpected answer fails the run. */
+/** Every public repository with the topic. A failed, incomplete or unexpected answer fails the run. */
 export async function searchGitHubRepositories(options: ListJobOptions) {
   const query = encodeURIComponent(`topic:${EXTENSIONS_DIRECTORY_LISTING_TAG}`)
   const repositories: GitHubRepository[] = []
@@ -86,7 +86,8 @@ export async function searchGitHubRepositories(options: ListJobOptions) {
       throw new Error('GitHub repository search answered an unexpected shape.')
     }
     if (read.body.incomplete_results) {
-      options.log('::warning::GitHub repository search returned incomplete results.')
+      // GitHub stopped searching early; a list built from it would drop what it did not reach.
+      throw new Error('GitHub repository search returned incomplete results.')
     }
     repositories.push(...read.body.items.filter((repository) => !repository.private))
     url = nextPage(read.headers.get('Link'))

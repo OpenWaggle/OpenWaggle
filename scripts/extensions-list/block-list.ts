@@ -59,6 +59,11 @@ function blocks(blocked: BlockedExtension, candidate: ListedCandidate) {
   return root !== undefined && sameRepository(root, candidate.repositoryRoot)
 }
 
+/** Whether any block list entry removes the candidate. */
+export function isBlocked(candidate: ListedCandidate, blockList: readonly BlockedExtension[]) {
+  return blockList.some((each) => blocks(each, candidate))
+}
+
 /** Where a candidate installs from, for log lines. */
 export function describeSource(candidate: ListedCandidate) {
   const { source } = candidate.entry

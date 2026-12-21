@@ -6,8 +6,10 @@
  * A candidate whose author must fix something (no manifest, an invalid one, no repository) is
  * left out with a log line. One that could not be read this run (npm or GitHub failing, an answer
  * of an unexpected shape) keeps its entry from the list published before, with a warning, so an
- * outage never drops an extension from Browse. A failed search fails the run: a list built from
- * part of the results would drop every extension in the rest.
+ * outage never drops an extension from Browse. A failed or partial search fails the run: a list
+ * built from part of the results would drop every extension in the rest. So does a list that
+ * loses more than a tenth of the published entries (and at least three) the block list does not
+ * remove.
  */
 import {
   type ExtensionDirectory,
@@ -21,7 +23,7 @@ import {
   parseExtensionDirectory,
   validateExtensionDirectory,
 } from '../../src/shared/extensions-directory/validation'
-import { applyBlockList, type BlockedExtension, describeSource } from './block-list'
+import { applyBlockList, type BlockedExtension, describeSource, isBlocked } from './block-list'
 import type { ListedCandidate } from './entry'
 import { type GitHubRepository, readGitHubCandidate, searchGitHubRepositories } from './github'
 import {
@@ -36,6 +38,10 @@ import { repositoryAddress } from './repository'
 
 /** Candidates read at once: a few, to stay well inside npm's and GitHub's rate limits. */
 const CANDIDATE_CONCURRENCY = 4
+/** The share of the published entries a run may drop without the block list saying why. */
+const MAX_UNEXPLAINED_DROP_SHARE = 0.1
+/** Fewer dropped entries than this never fail a run, so a small list can lose one or two. */
+const MIN_UNEXPLAINED_DROP_TO_FAIL = 3
 
 /** The endpoint the list is read from and published to. */
 export function listUrl(options: ListJobOptions) {
@@ -162,11 +168,47 @@ function validEntries(
   })
 }
 
+/**
+ * Fails the run when the new list loses more than a tenth of the published entries, and at least
+ * {@link MIN_UNEXPLAINED_DROP_TO_FAIL}, that the block list does not remove: a search or registry
+ * that answers less than it should must not empty Browse. `EXTENSIONS_LIST_ALLOW_DROP=1` lets a
+ * maintainer publish a drop that is real.
+ */
+function checkDrop(
+  options: ListJobOptions,
+  previous: ReadonlyMap<string, ExtensionDirectoryEntry>,
+  entries: readonly ExtensionDirectoryEntry[],
+  blockList: readonly BlockedExtension[],
+) {
+  const listed = new Set(entries.map((entry) => entry.id))
+  const lost = [...previous.values()].filter((entry) => {
+    if (listed.has(entry.id)) return false
+    const root = repositoryAddress(entry.repository)?.root ?? ''
+    return !isBlocked({ entry, repositoryRoot: root }, blockList)
+  })
+  if (
+    lost.length < MIN_UNEXPLAINED_DROP_TO_FAIL ||
+    lost.length <= previous.size * MAX_UNEXPLAINED_DROP_SHARE
+  ) {
+    return
+  }
+  const ids = lost.map((entry) => entry.id).join(', ')
+  const summary = `The new list drops ${String(lost.length)} of the ${String(previous.size)} published extensions that the block list does not name (${ids})`
+  if (configured(options.env.EXTENSIONS_LIST_ALLOW_DROP) === '1') {
+    options.log(`::warning::${summary}; publishing anyway (EXTENSIONS_LIST_ALLOW_DROP=1).`)
+    return
+  }
+  throw new Error(`${summary}; publishing nothing.`)
+}
+
 export interface ListBuildInput {
   readonly blockList: readonly BlockedExtension[]
 }
 
-/** Builds and checks the list; throws when a search fails or the result is not a valid list. */
+/**
+ * Builds and checks the list; throws when a search fails or is partial, when the list drops too
+ * many published entries, or when the result is not a valid list.
+ */
 export async function buildExtensionList(options: ListJobOptions, input: ListBuildInput) {
   const previous = await previousEntries(options)
   const [packages, repositories] = await Promise.all([
@@ -209,6 +251,7 @@ export async function buildExtensionList(options: ListJobOptions, input: ListBui
     entries,
   })
   if (!checked.ok) throw new Error(`The built list is invalid: ${checked.field} ${checked.reason}.`)
+  checkDrop(options, previous, entries, input.blockList)
   const list: ExtensionDirectory = checked.value
   return list
 }

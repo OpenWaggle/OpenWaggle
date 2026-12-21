@@ -8,7 +8,9 @@ import {
   LIST_URL,
   serveEndpoint,
   serveGitHubSearch,
+  repositoryItem,
   serveNpmSearch,
+  serveNpmSearchPage,
   servePackage,
 } from './extensions-list-test-support'
 
@@ -17,14 +19,51 @@ const EMPTY_BLOCK_LIST = '{"blocked": []}'
 
 function run(
   fake: FakeWeb,
-  overrides: { token?: string; dryRun?: boolean; blockList?: string } = {},
+  overrides: { token?: string; dryRun?: boolean; blockList?: string; allowDrop?: boolean } = {},
 ) {
   const { token = TOKEN, dryRun = false, blockList = EMPTY_BLOCK_LIST } = overrides
   return runExtensionList({
-    ...fake.options({ GITHUB_TOKEN: 'workflow-token', EXTENSIONS_LIST_TOKEN: token }),
+    ...fake.options({
+      GITHUB_TOKEN: 'workflow-token',
+      EXTENSIONS_LIST_TOKEN: token,
+      ...(overrides.allowDrop === true ? { EXTENSIONS_LIST_ALLOW_DROP: '1' } : {}),
+    }),
     dryRun,
     blockList,
   })
+}
+
+/** A published list of npm packages on GitLab, `ext-0` to `ext-<count - 1>`. */
+function publishedList(count: number) {
+  return {
+    formatVersion: 1,
+    generatedAt: '2026-12-21T06:00:00.000Z',
+    entries: Array.from({ length: count }, (_, index) => ({
+      id: `ext-${String(index)}`,
+      name: `Extension ${String(index)}`,
+      description: null,
+      author: 'ann',
+      category: 'workflow',
+      version: '1.0.0',
+      source: { kind: 'npm', packageName: `ext-${String(index)}` },
+      repository: `https://gitlab.com/ann/ext-${String(index)}`,
+      stars: null,
+      monthlyDownloads: 10,
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      publishedAt: '2026-06-01T00:00:00.000Z',
+      label: null,
+    })),
+  }
+}
+
+/** Serves the first `count` of {@link publishedList}'s packages, found by npm search. */
+function serveFirstPackages(fake: FakeWeb, count: number) {
+  const names = Array.from({ length: count }, (_, index) => `ext-${String(index)}`)
+  serveNpmSearch(fake, names)
+  serveGitHubSearch(fake, [[]])
+  for (const name of names) {
+    servePackage(fake, { name, repository: `https://gitlab.com/ann/${name}` })
+  }
 }
 
 function oneGitLabPackage(
@@ -119,6 +158,61 @@ describe('runExtensionList', () => {
 
     await expect(run(fake)).rejects.toThrow('answered 502')
     expect(puts(fake)).toEqual([])
+  })
+
+  it('fails without publishing when npm search returns fewer packages than it found', async () => {
+    const fake = new FakeWeb()
+    serveEndpoint(fake)
+    serveNpmSearchPage(fake, 0, ['kanban'], 2)
+    serveGitHubSearch(fake, [[]])
+    servePackage(fake, { name: 'kanban', repository: 'gitlab:ann/kanban' })
+
+    await expect(run(fake)).rejects.toThrow('npm search returned 1 of the 2 packages it found.')
+    expect(puts(fake)).toEqual([])
+  })
+
+  it('fails without publishing when GitHub search returns incomplete results', async () => {
+    const fake = new FakeWeb()
+    serveEndpoint(fake)
+    serveNpmSearch(fake, [])
+    fake.on(GITHUB_SEARCH, () =>
+      json({
+        total_count: 1,
+        incomplete_results: true,
+        items: [repositoryItem({ owner: 'o', name: 'a' })],
+      }),
+    )
+
+    await expect(run(fake)).rejects.toThrow('GitHub repository search returned incomplete results.')
+    expect(puts(fake)).toEqual([])
+  })
+
+  // Round-3 review: a search that answered less than it should published a shorter list.
+  it.each([
+    ['loses 3 of 10 published entries', 7, EMPTY_BLOCK_LIST, false, 'fails'],
+    ['loses 2 of 10, under the floor of 3', 8, EMPTY_BLOCK_LIST, false, 'publishes'],
+    [
+      'loses 3 of 10 that the block list names',
+      7,
+      '{"blocked": [{"id": "ext-7", "reason": "x"}, {"npm": "ext-8", "reason": "x"}, {"repository": "https://gitlab.com/ann/ext-9", "reason": "x"}]}',
+      false,
+      'publishes',
+    ],
+    ['loses 3 of 10 with EXTENSIONS_LIST_ALLOW_DROP=1', 7, EMPTY_BLOCK_LIST, true, 'publishes'],
+  ])('when the new list %s, %s', async (_case, found, blockList, allowDrop, outcome) => {
+    const fake = new FakeWeb()
+    serveEndpoint(fake, publishedList(10))
+    serveFirstPackages(fake, found)
+
+    if (outcome === 'fails') {
+      await expect(run(fake, { blockList, allowDrop })).rejects.toThrow(
+        'The new list drops 3 of the 10 published extensions that the block list does not name (ext-7, ext-8, ext-9); publishing nothing.',
+      )
+      expect(puts(fake)).toEqual([])
+      return
+    }
+    await run(fake, { blockList, allowDrop })
+    expect(published(fake).entries).toHaveLength(found)
   })
 
   it('fails on a block list it cannot read, before reading anything', async () => {

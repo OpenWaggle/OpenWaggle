@@ -14,6 +14,11 @@ export interface ListJobEnvironment {
   readonly GITHUB_TOKEN?: string
   /** Optional endpoint override, for local testing. */
   readonly EXTENSIONS_LIST_URL?: string
+  /**
+   * `1` publishes a list that drops more of the published entries than the job allows, once a
+   * maintainer has checked the extensions are really gone. Never set by the workflow.
+   */
+  readonly EXTENSIONS_LIST_ALLOW_DROP?: string
 }
 
 export interface ListJobOptions {

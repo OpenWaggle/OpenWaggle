@@ -54,7 +54,7 @@ What the log lines mean:
 - `Blocked <id> (<source>): <reason>.` The block list removed it.
 - `::warning::The endpoint stored nothing: <reason>.` The endpoint is not configured yet (step 1 or 2). The run still succeeds.
 
-A failed npm or GitHub search fails the run and publishes nothing, so a partial search never drops extensions from the list.
+A failed or partial npm or GitHub search fails the run and publishes nothing, so a search that answers less than it found never drops extensions from the list: GitHub's `incomplete_results`, or npm returning fewer packages than its `total`. As a last guard, a run fails and publishes nothing when its list loses more than a tenth of the published extensions, and at least three, that the block list does not name; the error names them. When they are really gone (their authors removed the keyword or the topic, or broke their manifests), publish the shorter list once from a terminal with `EXTENSIONS_LIST_ALLOW_DROP=1 EXTENSIONS_LIST_TOKEN=<token> GITHUB_TOKEN=$(gh auth token) bun scripts/extensions-list.ts`; the scheduled runs compare with that list from then on.
 
 To try the job without publishing, run it locally. A dry run needs no list token and prints the list it would publish:
 

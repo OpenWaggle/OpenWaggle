@@ -111,29 +111,29 @@ describe('buildExtensionList', () => {
 
   it('reads every page of npm search and of GitHub search', async () => {
     const fake = web()
-    const names = ['a-ext', 'b-ext', 'c-ext']
+    const names = Array.from({ length: 252 }, (_, index) => `ext-${String(index).padStart(3, '0')}`)
     // npm pages by 250 with `from`; a search that found 252 takes a second page.
-    serveNpmSearchPage(fake, 0, names.slice(0, 2), 252)
-    serveNpmSearchPage(fake, 250, names.slice(2), 252)
+    serveNpmSearchPage(fake, 0, names.slice(0, 250), 252)
+    serveNpmSearchPage(fake, 250, names.slice(250), 252)
     for (const name of names) {
       servePackage(fake, { name, repository: `https://gitlab.com/x/${name}` })
     }
     serveGitHubSearch(fake, [
-      [serveRepository(fake, { owner: 'o', name: 'd-ext' })],
-      [serveRepository(fake, { owner: 'o', name: 'e-ext' })],
+      [serveRepository(fake, { owner: 'o', name: 'gh-d' })],
+      [serveRepository(fake, { owner: 'o', name: 'gh-e' })],
     ])
 
     const ids = (await build(fake)).entries.map((entry) => entry.id)
 
-    expect(ids).toEqual(['a-ext', 'b-ext', 'c-ext', 'd-ext', 'e-ext'])
+    expect(ids).toEqual([...names, 'gh-d', 'gh-e'])
   })
 
-  it('stops reading npm search at an empty page', async () => {
+  it('stops reading npm search at an empty page, and fails a search short of its total', async () => {
     const fake = web()
     serveNpmSearchPage(fake, 0, [], 900)
     serveGitHubSearch(fake, [[]])
 
-    expect((await build(fake)).entries).toEqual([])
+    await expect(build(fake)).rejects.toThrow('npm search returned 0 of the 900 packages it found.')
     expect(fake.requests.filter(({ url }) => url.includes('/-/v1/search'))).toHaveLength(1)
   })
 
