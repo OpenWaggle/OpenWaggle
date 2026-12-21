@@ -36,7 +36,7 @@ export function submitSessionReport(input: {
         ? new Set(
             yield* repository
               .listImmediateWakeTargets({ reportId: response.outcome.reportId })
-              .pipe(Effect.catch(() => Effect.succeed([] as readonly string[]))),
+              .pipe(Effect.catch(() => Effect.succeed<readonly string[]>([]))),
           )
         : null
       yield* Effect.forEach(
