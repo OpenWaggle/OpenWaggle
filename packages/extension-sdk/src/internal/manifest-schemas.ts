@@ -140,6 +140,15 @@ export const openWaggleExtensionManifestSchema = Schema.Struct({
       Schema.check(SchemaCheck.maxLength(OPENWAGGLE_EXTENSION.LIMITS.DESCRIPTION_MAX_LENGTH)),
     ),
   ),
+  /**
+   * The Browse category: memory, workflow, usage, providers, devops, preview-and-files,
+   * agent-setup or themes. Any other value, or none, is listed as Other (ADR 0094).
+   */
+  category: Schema.optionalKey(
+    extensionNonEmptyStringSchema.pipe(
+      Schema.check(SchemaCheck.maxLength(OPENWAGGLE_EXTENSION.LIMITS.NAME_MAX_LENGTH)),
+    ),
+  ),
   sdk: Schema.Struct({ openwaggle: extensionNonEmptyStringSchema }),
   sourceFiles: Schema.Array(extensionRelativePathSchema),
   builtArtifacts: Schema.Array(extensionRelativePathSchema),
