@@ -31,6 +31,11 @@
     // Its boot entry, emitted as host-boot.js (the same plugin): every Host launch starts it by
     // path, and it loads host-main.js by path after turning on the compile cache.
     "src/main/boot/host-boot.ts",
+    // The standalone build's commands (ADR 0095), emitted as cli-main.js and their boot entry
+    // cli-boot.js by the same plugin: the install's bin/openwaggle starts cli-boot.js by path, and
+    // it loads cli-main.js by path after turning on the compile cache.
+    "src/main/cli-main.ts",
+    "src/main/boot/cli-boot.ts",
     // The main bundle's lazy module entries: the main build emits each beside the bundle by path
     // (scripts/vite/main-lazy-modules.ts), and the main bundle requires it by file name.
     "src/main/adapters/pi/web-access/web-access-module-entry.ts",

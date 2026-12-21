@@ -1,4 +1,4 @@
-import { exitAfterOutput, ignoreCliOutputStreamErrors, writeOutputAndExit } from './cli-output-exit'
+import { ignoreCliOutputStreamErrors, writeOutputAndExit } from './cli-output-exit'
 import { bootShell } from './desktop-shell/boot-shell'
 
 export { ignoreCliOutputStreamErrors }
@@ -13,10 +13,6 @@ function exitApp(exitCode: number) {
  */
 export function hideCliFromDock(platform: NodeJS.Platform) {
   if (platform === 'darwin') bootShell.setActivationPolicy('accessory')
-}
-
-export function exitAfterCliOutput(exitCode: number) {
-  return exitAfterOutput(exitCode, exitApp)
 }
 
 /** Writes a command's output, then exits with its code once the output has drained. */
