@@ -35,9 +35,9 @@ import {
 } from './standalone-host-layout'
 import {
   defaultNodeCacheDirectory,
-  ensurePinnedNodeArchive,
   extractPinnedNodeArchive,
   isStandaloneHostArch,
+  privatePinnedNodeArchive,
   STANDALONE_HOST_NODE_DISTRIBUTIONS,
   type StandaloneHostArch,
   trimBundledNodeDirectory,
@@ -234,7 +234,6 @@ async function buildStandaloneHostTarball(
   const version = await readRootVersion(projectRoot)
   const distribution = STANDALONE_HOST_NODE_DISTRIBUTIONS[options.arch]
   const cacheDirectory = options.cacheDirectory ?? defaultNodeCacheDirectory(projectRoot)
-  const nodeArchivePath = await ensurePinnedNodeArchive({ distribution, cacheDirectory })
 
   const rootName = standaloneHostRootName(version, options.arch)
   const tarballFileName = standaloneHostTarballFileName(version, options.arch)
@@ -243,6 +242,12 @@ async function buildStandaloneHostTarball(
   const stagingDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'ow-host-tarball-'))
 
   try {
+    // Extracted from a verified private copy, never the shared cache file (standalone-host-node.ts).
+    const nodeArchivePath = await privatePinnedNodeArchive({
+      distribution,
+      cacheDirectory,
+      privateDirectory: stagingDirectory,
+    })
     await stageStandaloneHostRoot({
       projectRoot,
       packageRoot: path.join(stagingDirectory, rootName),

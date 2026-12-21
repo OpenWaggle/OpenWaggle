@@ -3,7 +3,8 @@
  * standalone Linux Session Host tarball (ADR 0095).
  *
  * Every archive is checked against its pinned SHA-256 from nodejs.org's `SHASUMS256.txt` before it
- * enters the cache or is extracted, and cached copies are re-verified on every build.
+ * enters the cache, cached copies are re-verified on every build, and the build extracts a private
+ * copy it verified after copying, never the shared cache file.
  */
 import { execFile as execFileCallback } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
@@ -58,6 +59,8 @@ const HTTP_REQUEST_TIMEOUT = 408
 const HTTP_TOO_MANY_REQUESTS = 429
 const HTTP_SERVER_ERROR_FLOOR = 500
 const TAR_EXTRACT_TIMEOUT_MS = 180_000
+const PRIVATE_ARCHIVE_MODE = 0o600
+const PRIVATE_COPY_ATTEMPTS = 2
 const TAR_MAX_BUFFER_BYTES = 16 * 1024 * 1024
 const NODE_PRUNED_ENTRIES = [
   'bin/npm',
@@ -183,26 +186,11 @@ function isRetryableDownloadError(error: unknown) {
   return true
 }
 
-/**
- * Returns the path to a verified cached archive of `distribution`, downloading it from nodejs.org
- * on a cache miss and refusing any SHA-256 mismatch on either hit or download.
- */
-export async function ensurePinnedNodeArchive(options: EnsureNodeArchiveOptions) {
+async function downloadVerifiedArchive(options: EnsureNodeArchiveOptions, cachePath: string) {
   const { distribution, cacheDirectory } = options
   const fetchImpl = options.fetchImpl ?? fetch
   const retryDelayMs = options.retryDelayMs ?? DOWNLOAD_RETRY_BASE_MS
   const attemptTimeoutMs = options.attemptTimeoutMs ?? DOWNLOAD_ATTEMPT_TIMEOUT_MS
-  const cachePath = path.join(cacheDirectory, distribution.fileName)
-
-  const cached = await fs.access(cachePath).then(
-    () => true,
-    () => false,
-  )
-  if (cached) {
-    await verifyPinnedNodeArchive(cachePath, distribution)
-    return cachePath
-  }
-
   await fs.mkdir(cacheDirectory, { recursive: true })
   const partPath = path.join(
     cacheDirectory,
@@ -227,6 +215,57 @@ export async function ensurePinnedNodeArchive(options: EnsureNodeArchiveOptions)
   } catch (error) {
     await fs.rm(partPath, { force: true }).catch(() => undefined)
     throw error
+  }
+}
+
+/**
+ * Returns the path to a verified cached archive of `distribution`, downloading it from nodejs.org
+ * on a cache miss and refusing any SHA-256 mismatch of a download. A cached archive that no longer
+ * matches (a damaged or replaced file) is deleted and downloaded again, and the download is
+ * verified like any other.
+ */
+export async function ensurePinnedNodeArchive(options: EnsureNodeArchiveOptions) {
+  const { distribution, cacheDirectory } = options
+  const cachePath = path.join(cacheDirectory, distribution.fileName)
+  const cached = await fs.access(cachePath).then(
+    () => true,
+    () => false,
+  )
+  if (!cached) return downloadVerifiedArchive(options, cachePath)
+  try {
+    await verifyPinnedNodeArchive(cachePath, distribution)
+    return cachePath
+  } catch (error) {
+    console.warn(
+      `${cachePath} does not match its pinned SHA-256; deleting it and downloading it again. ${error instanceof Error ? error.message : String(error)}`,
+    )
+    await fs.rm(cachePath, { force: true })
+    return downloadVerifiedArchive(options, cachePath)
+  }
+}
+
+/**
+ * A private copy of the verified archive in `privateDirectory`, verified again after the copy, for
+ * the build to extract. Extracting the cache file itself would read bytes another process could
+ * replace between the check and the read; the copy is hashed after it is written and read by
+ * nothing else. A copy that does not match means the cache changed meanwhile: it is checked (and
+ * downloaded again if it no longer matches) and copied once more.
+ */
+export async function privatePinnedNodeArchive(
+  options: EnsureNodeArchiveOptions & { readonly privateDirectory: string },
+) {
+  const privatePath = path.join(options.privateDirectory, options.distribution.fileName)
+  for (let attempt = 1; ; attempt += 1) {
+    const cachePath = await ensurePinnedNodeArchive(options)
+    await fs.copyFile(cachePath, privatePath)
+    await fs.chmod(privatePath, PRIVATE_ARCHIVE_MODE)
+    try {
+      await verifyPinnedNodeArchive(privatePath, options.distribution)
+      return privatePath
+    } catch (error) {
+      await fs.rm(privatePath, { force: true })
+      if (attempt >= PRIVATE_COPY_ATTEMPTS) throw error
+    }
   }
 }
 

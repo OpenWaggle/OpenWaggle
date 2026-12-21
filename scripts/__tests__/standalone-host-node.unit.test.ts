@@ -7,6 +7,7 @@ import { NODE_26_SETUP_STEP } from '../release-ci-policy-node-runtime-steps'
 import {
   assertPinnedSha256,
   ensurePinnedNodeArchive,
+  privatePinnedNodeArchive,
   isStandaloneHostArch,
   STANDALONE_HOST_ARCHES,
   STANDALONE_HOST_NODE_DISTRIBUTIONS,
@@ -131,26 +132,54 @@ describe('ensurePinnedNodeArchive', () => {
     expect(entries).toEqual([])
   })
 
-  it('refuses a corrupted cached archive instead of trusting it', async () => {
+  it('deletes a cached archive that no longer matches and downloads a verified one', async () => {
     const cacheDirectory = await makeTempDir('ow-node-cache-')
     const distribution = fakeDistribution('expected-bytes')
-    await fs.writeFile(path.join(cacheDirectory, distribution.fileName), 'corrupted-cache')
-
-    let fetchCalled = false
+    const cachePath = path.join(cacheDirectory, distribution.fileName)
+    await fs.writeFile(cachePath, 'corrupted-cache')
+    let fetches = 0
     const fetchImpl: typeof fetch = async () => {
-      fetchCalled = true
+      fetches += 1
       return new Response('expected-bytes', { status: 200 })
     }
 
     await expect(
-      ensurePinnedNodeArchive({
-        distribution,
-        cacheDirectory,
-        fetchImpl,
-        retryDelayMs: 1,
-      }),
+      ensurePinnedNodeArchive({ distribution, cacheDirectory, fetchImpl, retryDelayMs: 1 }),
+    ).resolves.toBe(cachePath)
+    expect(fetches).toBe(1)
+    expect(await fs.readFile(cachePath, 'utf8')).toBe('expected-bytes')
+  })
+
+  it('still refuses when the download replacing a bad cached archive does not match either', async () => {
+    const cacheDirectory = await makeTempDir('ow-node-cache-')
+    const distribution = fakeDistribution('expected-bytes')
+    await fs.writeFile(path.join(cacheDirectory, distribution.fileName), 'corrupted-cache')
+    const fetchImpl: typeof fetch = async () => new Response('tampered-bytes', { status: 200 })
+
+    await expect(
+      ensurePinnedNodeArchive({ distribution, cacheDirectory, fetchImpl, retryDelayMs: 1 }),
     ).rejects.toThrow(/SHA-256 mismatch/u)
-    expect(fetchCalled).toBe(false)
+    expect(await fs.readdir(cacheDirectory)).toEqual([])
+  })
+
+  it('hands the build a private copy, verified after copying, that only its owner can read', async () => {
+    const cacheDirectory = await makeTempDir('ow-node-cache-')
+    const privateDirectory = await makeTempDir('ow-node-private-')
+    const distribution = fakeDistribution('expected-bytes')
+    const fetchImpl: typeof fetch = async () => new Response('expected-bytes', { status: 200 })
+
+    const privatePath = await privatePinnedNodeArchive({
+      distribution,
+      cacheDirectory,
+      privateDirectory,
+      fetchImpl,
+      retryDelayMs: 1,
+    })
+    expect(privatePath).toBe(path.join(privateDirectory, distribution.fileName))
+    expect(await fs.readFile(privatePath, 'utf8')).toBe('expected-bytes')
+    expect((await fs.stat(privatePath)).mode & 0o777).toBe(0o600)
+    // The shared cache keeps its own copy for the next build.
+    expect(await fs.readdir(cacheDirectory)).toEqual([distribution.fileName])
   })
 
   it('retries transient HTTP 500 errors and fails immediately on HTTP 404', async () => {
