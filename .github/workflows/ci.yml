@@ -163,9 +163,11 @@ jobs:
     # Ubuntu 22.04 keeps the standalone Linux x64 Host tarball's native modules on the glibc 2.35
     # floor, matching release.yml and nightly.yml.
     runs-on: ubuntu-22.04
-    # Main's Unit Tests took 4.7 to 8 minutes over its last eight runs; the Session Host's
-    # smokes and its Node.js 26 tests add about a minute (6m41s on #640 up to its Node 26
-    # tests). Twice the slowest of those, rounded up.
+    # Unmeasured ceiling. Main's Unit Tests took 4.7 to 8 minutes over its last eight runs, and
+    # 20 was twice that before #680. #680 adds the standalone Host tarball build (a Node download
+    # and two node-gyp rebuilds), its glibc floor check and its smoke, none of which had finished
+    # in CI when this was written (#680's first run failed in test:unit at 4m10s). Re-measure from
+    # #680's first green run and set twice the slowest Unit Tests run seen since.
     timeout-minutes: 20
     steps:
       - name: Verify dispatched commit identity
