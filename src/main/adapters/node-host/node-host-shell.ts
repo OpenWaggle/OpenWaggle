@@ -17,19 +17,10 @@ import { makeNodeChildScriptRuntime } from './node-child-script-runtime'
 import { makeNodeDesktopInstanceLock } from './node-desktop-instance-lock'
 import { nodeExtensionEgressGuard } from './node-extension-egress-guard'
 import { makeNodeHostDesktopUi } from './node-host-desktop-ui'
+import { isProcessAlive } from './node-process-alive'
 import { makeHostStateRootPaths } from './node-host-state-root'
 import { readProcessStartTime } from './node-process-start-time'
 import { makeNodeHostOsShell } from './node-host-trash'
-
-/** `process.kill(pid, 0)` answers whether the process exists; EPERM means it does, as another user's. */
-function isProcessAlive(pid: number) {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return error instanceof Error && 'code' in error && error.code === 'EPERM'
-  }
-}
 
 /**
  * Binds every Host shell slot to its Node adapter (ADR 0090), before anything reads one: the Host
