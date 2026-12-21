@@ -182,6 +182,30 @@ describe('ExtensionsSection Browse', () => {
     expect(screen.queryByRole('button', { name: /is installed$/u })).toBeNull()
   })
 
+  // Round-3 review: Browse rendered every listed entry at once.
+  it('shows 60 entries at a time, and starts again at 60 on another chip', async () => {
+    const many = Array.from({ length: 130 }, (_, index) =>
+      listed(`ext-${String(index).padStart(3, '0')}`, {
+        category: index % 2 === 0 ? 'workflow' : 'memory',
+        stars: 1000 - index,
+      }),
+    )
+    resetExtensionsHost({ directory: directoryView(many) })
+    await openBrowse()
+
+    expect(shownNames()).toHaveLength(60)
+    expect(shownNames()[0]).toBe('ext-000 name')
+    fireEvent.click(screen.getByRole('button', { name: 'Show 60 more' }))
+    expect(shownNames()).toHaveLength(120)
+    fireEvent.click(screen.getByRole('button', { name: 'Show 10 more' }))
+    expect(shownNames()).toHaveLength(130)
+    expect(screen.queryByRole('button', { name: /^Show \d+ more$/u })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Memory' }))
+    expect(shownNames()).toHaveLength(60)
+    expect(screen.getByRole('button', { name: 'Show 5 more' })).toBeInTheDocument()
+  })
+
   it('says when the list is the shipped copy, and fetches it again on demand', async () => {
     resetExtensionsHost({
       directory: directoryView(ENTRIES, {

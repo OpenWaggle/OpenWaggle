@@ -30,6 +30,9 @@ import {
 
 const logger = createRendererLogger('extensions')
 
+/** Entries Browse renders at first, and adds with each Show more. */
+const BROWSE_PAGE_SIZE = 60
+
 function filterLabel(filter: ExtensionDirectoryFilter) {
   return filter === 'all' ? 'All' : EXTENSION_CATEGORY_LABELS[filter]
 }
@@ -191,9 +194,22 @@ export function BrowseExtensionsTab({
 }) {
   const [filter, setFilter] = useState<ExtensionDirectoryFilter>('all')
   const [sort, setSort] = useState<ExtensionDirectorySort>(DEFAULT_EXTENSION_DIRECTORY_SORT)
+  const [limit, setLimit] = useState(BROWSE_PAGE_SIZE)
   const layout = useExtensionsBrowseStore((state) => state.layout)
   const entries = view.directory.entries
-  const shown = browseExtensionDirectory(entries, { filter, sort })
+  // The React Compiler keeps this result until the list, the chip or the sort changes, so a
+  // busy key or a layout switch does not sort the whole list again.
+  const matching = browseExtensionDirectory(entries, { filter, sort })
+  const shown = matching.slice(0, limit)
+  const more = Math.min(BROWSE_PAGE_SIZE, matching.length - shown.length)
+  function selectFilter(next: ExtensionDirectoryFilter) {
+    setFilter(next)
+    setLimit(BROWSE_PAGE_SIZE)
+  }
+  function selectSort(next: ExtensionDirectorySort) {
+    setSort(next)
+    setLimit(BROWSE_PAGE_SIZE)
+  }
   function stateOf(entry: ExtensionDirectoryEntry) {
     const source = extensionDirectoryInstallSource(entry.source)
     const state: BrowseEntryState = {
@@ -210,9 +226,9 @@ export function BrowseExtensionsTab({
         <CategoryChips
           filters={extensionDirectoryFilters(entries)}
           selected={filter}
-          onSelect={setFilter}
+          onSelect={selectFilter}
         />
-        <LayoutAndSort sort={sort} onSort={setSort} />
+        <LayoutAndSort sort={sort} onSort={selectSort} />
       </div>
       {shown.length === 0 ? (
         <p className="rounded-lg border border-border bg-bg-secondary/30 px-3 py-6 text-center text-xs text-text-muted">
@@ -250,6 +266,13 @@ export function BrowseExtensionsTab({
           })}
         </ul>
       )}
+      {more > 0 ? (
+        <div className="flex justify-center">
+          <Button size="xs" onClick={() => setLimit(limit + BROWSE_PAGE_SIZE)}>
+            Show {more} more
+          </Button>
+        </div>
+      ) : null}
       <PiPackagesFooter />
     </div>
   )
