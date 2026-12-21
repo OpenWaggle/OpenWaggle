@@ -28,6 +28,7 @@ import { resolveExtensionInstallProject } from './extension-install-project'
 import { dispatchHostUiExtensionOperation } from './host-ui-extension-dispatcher'
 import { isMcpHostUiChannel } from './host-ui-mcp-operation-dispatcher'
 import { oneInput } from './host-ui-operation-validation'
+import { recordUsageStatisticsObservation } from './usage-statistics-recording'
 
 /**
  * The Host UI channels of extension installs (issue #671): the desktop app's install box and
@@ -111,6 +112,9 @@ function listInstalled(raw: unknown) {
 function directory(raw: unknown) {
   return Effect.gen(function* () {
     const input = yield* decode(extensionDirectoryInputSchema, raw)
+    if (input.browsing === true) {
+      yield* recordUsageStatisticsObservation({ kind: 'feature', flag: 'extensions_browsed' })
+    }
     return yield* readExtensionDirectory({ refresh: input.refresh === true })
   })
 }

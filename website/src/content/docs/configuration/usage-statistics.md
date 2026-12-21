@@ -22,7 +22,7 @@ Usage statistics hold:
 - your country, which the endpoint adds from the request before it drops your IP address
 - when the app opens, when a new install first reports, when a higher version first runs, and whether a new install connected a provider, started a run and opened a project on its first day, and how you heard about OpenWaggle if you answered that question
 - for each run: where it started, the provider and model, the thinking level, the access mode, whether it was part of a Waggle, how it ended, how long it took, and its token totals, plus, for a run that failed, the kind of error as a fixed code such as `rate-limited`, never the error's text
-- once a day, which features the install used, which catalog MCP servers and built-in skills it used, and how many extensions are enabled
+- once a day, which features the install used, including whether you opened **Browse** on the **Extensions** page, which catalog MCP servers and built-in skills it used, and how many extensions are enabled
 - once a day, whether Memory's notes are on in chats and in projects, roughly how many notes you have, how many the agent saved and how many of those saves you undid in the last 30 days, and which kind of provider keeps them
 
 Usage statistics never contain:
@@ -105,11 +105,11 @@ GitHub receives your IP address with these requests, and [GitHub's privacy state
 
 When you open **Settings > Extensions**, the app asks `openwaggle.ai` for the list of extensions that **Browse** shows, and keeps the answer for an hour. Within that hour it asks again only when you click **Check for new extensions**. The request carries no identifier and nothing about your projects or the extensions you installed. openwaggle.ai receives your IP address with it, as with any request, and sends nothing about it to PostHog.
 
-The extension list is not usage statistics, so the statistics switch does not stop it, and Dev builds fetch it too. Without a connection, Browse shows the list fetched earlier or the one that shipped with the app.
+The extension list is not usage statistics, so the statistics switch does not stop it, and Dev builds fetch it too. Opening **Browse** is counted separately, as the `extensions_browsed` flag in that day's usage statistics, only while usage statistics are on, like every other feature. Without a connection, Browse shows the list fetched earlier or the one that shipped with the app.
 
 ## The openwaggle.ai website
 
-The website reports to the same endpoint and PostHog project as the app. It sets no cookies, uses no local storage, and loads no third-party analytics script. For each visit it records the pages you view, the referring domain, whether you came from search, social, a referral or directly, the UTM tags in the link you followed, your country, clicks on download and release links, and copies of the install command or the Homebrew command with a **Copy** button. [Website statistics](/docs/reference/usage-statistics-fields#website-statistics) gives the exact form of each.
+The website reports to the same endpoint and PostHog project as the app. It sets no cookies, uses no local storage, and loads no third-party analytics script. For each visit it records the pages you view, the referring domain, whether you came from search, social, a referral or directly, the UTM tags in the link you followed, your country, clicks on download and release links, and copies of the install command or the Homebrew command with a **Copy** button. The [extensions page](https://openwaggle.ai/extensions/) counts as a page like any other, and its **Report** links count as nothing. [Website statistics](/docs/reference/usage-statistics-fields#website-statistics) gives the exact form of each.
 
 To count visitors, and to connect a landing page with a download click later that day, the endpoint derives a visitor key from your IP address, your browser's User-Agent, and a random value that changes every UTC day. PostHog receives the key, never the address or User-Agent, with person profiles and location lookup turned off. Because the random value changes every day and the endpoint never stores your IP address, nobody can link a key to another day's keys or trace it back to an address. App reports never use a visitor key.
 

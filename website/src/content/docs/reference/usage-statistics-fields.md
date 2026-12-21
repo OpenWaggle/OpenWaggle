@@ -155,6 +155,7 @@ These go with `install.active`. The app sends a flag only when the install used 
 | `attachment` | Attachments on messages |
 | `voice` | Voice input |
 | `fork_or_handoff` | Forking a conversation or handing off a session |
+| `extensions_browsed` | **Browse** on the **Extensions** page |
 
 ## Catalog values
 

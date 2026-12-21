@@ -1,11 +1,16 @@
 import type { ExtensionDirectoryEntry } from '@shared/extensions-directory/contract'
+import type { ExtensionDirectoryView } from '@shared/types/extension-directory'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSessions } from '@/features/sessions/hooks'
 import { useExtensionInstallActions } from '@/features/settings/hooks/useExtensionInstallActions'
 import { useExtensionsSectionController } from '@/features/settings/hooks/useExtensionsSectionController'
 import { usePreferences } from '@/features/settings/hooks/useSettings'
-import { extensionDirectoryQueryOptions, refreshExtensionDirectory } from '@/queries/extensions'
+import {
+  extensionDirectoryQueryOptions,
+  readExtensionDirectoryForBrowse,
+  refreshExtensionDirectory,
+} from '@/queries/extensions'
 import { projectName } from '@/shared/lib/format'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
@@ -62,6 +67,21 @@ function useExtensionDirectory() {
 }
 
 /**
+ * Tells the Host each time Browse is shown, once the list has loaded, for the `extensions_browsed`
+ * usage statistics flag (decision Q46). The Host records it only while statistics are on.
+ */
+function useCountBrowseShown(tab: ExtensionsTab, view: ExtensionDirectoryView | null) {
+  const queryClient = useQueryClient()
+  const browseShown = tab === 'browse' && view !== null
+  useEffect(() => {
+    if (!browseShown) return
+    readExtensionDirectoryForBrowse(queryClient).catch((error: unknown) => {
+      logger.warn('Extension list read for Browse failed', { error: String(error) })
+    })
+  }, [browseShown, queryClient])
+}
+
+/**
  * The open tab. Until the person picks one, the page opens on Browse when nothing is installed and
  * on Installed otherwise, decided once the installed list has loaded (`installedCount` is null
  * before), so installing or removing the first extension does not switch tabs under them.
@@ -102,6 +122,7 @@ export function ExtensionsSection() {
     // An install or removal message belongs to the view it came from.
     installs.clearNotice,
   )
+  useCountBrowseShown(tab, directory.view)
   const entries = directory.view?.directory.entries ?? NO_ENTRIES
   const groups = buildScopeGroups({
     packages,

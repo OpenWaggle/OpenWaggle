@@ -2,8 +2,10 @@ import type { HostUiV1Request } from '@shared/types/host-ui-protocol'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { UsageStatisticsObservation } from '../../domain/usage-statistics/usage-statistics-observations'
 import { ExtensionDirectoryRepository } from '../../ports/extension-directory-repository'
+import { UsageStatisticsRecorder } from '../../ports/usage-statistics-recorder'
 import { dispatchHostUiRequest } from '../host-ui-request-dispatcher'
 
 const LIST = '{"formatVersion":1,"generatedAt":"2026-12-21T00:00:00Z","entries":[]}'
@@ -19,6 +21,19 @@ const repository = Layer.succeed(
   }),
 )
 
+const observations: UsageStatisticsObservation[] = []
+
+/** Records like the Host's recorder while statistics are on; its own tests cover the switch. */
+const recorder = Layer.succeed(
+  UsageStatisticsRecorder,
+  UsageStatisticsRecorder.of({
+    record: (observation) => Effect.sync(() => void observations.push(observation)),
+    recordWhenEnabled: () => Effect.void,
+    runStarted: () => Effect.void,
+    runFinished: () => Effect.void,
+  }),
+)
+
 function dispatch(callerId: string, args: HostUiV1Request['args']) {
   const effect = dispatchHostUiRequest({
     caller: { callerId },
@@ -28,19 +43,35 @@ function dispatch(callerId: string, args: HostUiV1Request['args']) {
       channel: 'extensions:directory',
       args,
     },
-  }).pipe(Effect.provide(repository))
+  }).pipe(Effect.provide(Layer.merge(repository, recorder)))
   return Effect.runPromise(
     fromAny<Effect.Effect<Effect.Success<typeof effect>, unknown>, typeof effect>(effect),
   )
 }
 
 describe('extensions:directory', () => {
+  beforeEach(() => {
+    observations.length = 0
+  })
+
   it.each(['gui:local-user', 'local-user:cli'])('answers %s with the list', async (callerId) => {
     const result = await dispatch(callerId, [{ kind: 'value', value: { refresh: true } }])
     expect(result.response.result).toMatchObject({
       kind: 'value',
       value: { origin: 'published', directory: { entries: [] }, refreshError: null },
     })
+  })
+
+  // Decision Q46: Browse shown counts as the extensions_browsed daily feature flag.
+  it('counts extensions_browsed only for a read made while Browse is showing', async () => {
+    await dispatch('gui:local-user', [{ kind: 'value', value: {} }])
+    await dispatch('gui:local-user', [{ kind: 'value', value: { refresh: true } }])
+    expect(observations).toEqual([])
+
+    const result = await dispatch('gui:local-user', [{ kind: 'value', value: { browsing: true } }])
+
+    expect(result.response.result).toMatchObject({ kind: 'value', value: { origin: 'published' } })
+    expect(observations).toEqual([{ kind: 'feature', flag: 'extensions_browsed' }])
   })
 
   it('refuses a request that is not the directory input', async () => {

@@ -44,4 +44,9 @@ export const extensionListInstalledInputSchema = Schema.Struct({
 export const extensionDirectoryInputSchema = Schema.Struct({
   /** Fetch the list again even when the copy on disk is recent. */
   refresh: Schema.optionalKey(Schema.Boolean),
+  /**
+   * The window is showing Browse: the Host counts the `extensions_browsed` usage statistics flag
+   * for today, through the recorder, so the statistics switch and its opt-outs apply.
+   */
+  browsing: Schema.optionalKey(Schema.Boolean),
 })

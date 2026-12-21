@@ -297,6 +297,16 @@ describe('ExtensionsSection Browse', () => {
     expect(screen.getAllByRole('button', { name: /^Report / })).toHaveLength(ENTRIES.length)
   })
 
+  it('tells the Host when Browse is shown, for usage statistics, and not before', async () => {
+    renderWithQueryClient(<ExtensionsSection />)
+    await screen.findByRole('tab', { name: 'Installed (1)', selected: true })
+    expect(fakeExtensionsApi.getExtensionDirectory).not.toHaveBeenCalledWith({ browsing: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Browse' }))
+    await waitFor(() =>
+      expect(fakeExtensionsApi.getExtensionDirectory).toHaveBeenCalledWith({ browsing: true }),
+    )
+  })
+
   it('links to pi.dev/packages for Pi packages', async () => {
     await openBrowse()
     const link = screen.getByRole('button', { name: 'pi.dev/packages' })

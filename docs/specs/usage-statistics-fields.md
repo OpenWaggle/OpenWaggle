@@ -34,7 +34,7 @@ The Session Host sends `install.active` at most once per UTC day, only on a day 
 
 ## Daily feature flags
 
-Booleans for the day, sent with `install.active`: `worker_session`, `waggle`, `worktree`, `terminal`, `browser_preview`, `browser_agent_driven`, `project_action`, `inline_visualization`, `attachment`, `voice`, `fork_or_handoff`. Plus:
+Booleans for the day, sent with `install.active`: `worker_session`, `waggle`, `worktree`, `terminal`, `browser_preview`, `browser_agent_driven`, `project_action`, `inline_visualization`, `attachment`, `voice`, `fork_or_handoff`, `extensions_browsed` (the Browse tab of the Extensions page was shown; decision Q46). Plus:
 
 - `mcp_servers`: MCP catalog IDs whose tools were called that day, otherwise `custom`; a server counts as a catalog server only when its name matches (`-` and `_` alike, as in Pi tool names) and its configuration, read when the call starts, launches exactly as the catalog entry
 - `skills`: built-in skill names used that day, otherwise `custom`
