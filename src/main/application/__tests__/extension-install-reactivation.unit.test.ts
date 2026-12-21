@@ -20,7 +20,8 @@ vi.mock('../extension-trusted-main-activation-service', async (importOriginal) =
   }
 })
 
-const { installExtension, updateExtensions } = await import('../extension-install-service')
+const { installExtension, uninstallExtension, updateExtensions } =
+  await import('../extension-install-service')
 const { failure, GLOBAL_SCOPE, packageFiles, pathExists, runInstall, setupInstallTest, writeZip } =
   await import('./extension-install-test-support')
 
@@ -29,6 +30,14 @@ function failingPlacement(globalRootPath: string) {
   return Layer.succeed(ExtensionInstallRepository, {
     ...makeFilesystemExtensionInstallRepository(globalRootPath),
     placePackage: () => Effect.fail(new Error('The disk is full.')),
+  })
+}
+
+/** The filesystem repository, except that removing a package fails. */
+function failingRemoval(globalRootPath: string) {
+  return Layer.succeed(ExtensionInstallRepository, {
+    ...makeFilesystemExtensionInstallRepository(globalRootPath),
+    removePackage: () => Effect.fail(new Error('The folder is in use.')),
   })
 }
 
@@ -78,6 +87,32 @@ describe('main-process code after a failed replacement', () => {
 
     expect(message).toBe('The disk is full.')
     expect(activations.count).toBe(1)
+  })
+
+  it('starts again when removing the extension failed after it stopped', async () => {
+    const { context } = await installedZip()
+
+    const message = await failure(
+      runInstall(
+        context,
+        uninstallExtension({ scope: GLOBAL_SCOPE, extensionId: 'tool-ext' }).pipe(
+          Effect.provide(failingRemoval(context.globalRootPath)),
+        ),
+      ),
+    )
+
+    expect(message).toBe('The folder is in use.')
+    expect(activations.count).toBe(1)
+    expect(await pathExists(path.join(context.globalRootPath, 'tool-ext'))).toBe(true)
+  })
+
+  it('starts nothing again after a removal that succeeded', async () => {
+    const { context } = await installedZip()
+
+    await runInstall(context, uninstallExtension({ scope: GLOBAL_SCOPE, extensionId: 'tool-ext' }))
+
+    expect(activations.count).toBe(0)
+    expect(await pathExists(path.join(context.globalRootPath, 'tool-ext'))).toBe(false)
   })
 
   it('starts nothing extra when a first install fails before anything was stopped', async () => {

@@ -69,7 +69,7 @@ export function findUnbuiltScopePackage(scope: ExtensionPackageScope, extensionI
 }
 
 /** Stops what the package runs and forgets its contributions before its files change. */
-export function releasePackage(extensionPackage: DiscoveredExtensionPackage | null) {
+function releasePackage(extensionPackage: DiscoveredExtensionPackage | null) {
   return Effect.gen(function* () {
     if (extensionPackage === null) return
     clearCachedPackageContributionRegistrations(extensionPackage)
@@ -78,11 +78,12 @@ export function releasePackage(extensionPackage: DiscoveredExtensionPackage | nu
 }
 
 /**
- * Stops the package being replaced, then runs `place`. When anything fails after the old package
- * stopped, main-process extension code starts again from the files on disk now, so a failed install
- * or update never leaves an extension stopped. On success the caller starts it.
+ * Stops the package being replaced or removed, then runs `place`. When anything fails after the
+ * old package stopped, main-process extension code starts again from the files on disk now, so a
+ * failed install, update or removal never leaves an extension stopped. On success the caller
+ * starts it.
  */
-function replacePackage<A, R>(
+export function replacePackage<A, R>(
   previousPackage: DiscoveredExtensionPackage | null,
   place: Effect.Effect<A, Error, R>,
 ) {

@@ -22,7 +22,7 @@ import {
   findUnbuiltScopePackage,
   listScopePackages,
   placeSource,
-  releasePackage,
+  replacePackage,
 } from './extension-install-placement'
 import { withScopeLock } from './extension-install-scope-lock'
 import { activateTrustedMainExtensionsForActiveProjectSafely } from './extension-trusted-main-activation-service'
@@ -187,21 +187,26 @@ export function uninstallExtension(input: {
       const repository = yield* ExtensionInstallRepository
       // No build under the lock: the package is read as its files are.
       const extensionPackage = yield* findUnbuiltScopePackage(input.scope, input.extensionId)
-      yield* releasePackage(extensionPackage)
-      const removed = yield* repository.removePackage(input)
-      if (removed.removal === 'missing' && extensionPackage === null) {
-        return yield* Effect.fail(
-          new Error(`No extension ${input.extensionId} is installed in this scope.`),
-        )
-      }
-      yield* deleteLifecycle(input.scope, input.extensionId)
-      const result: ExtensionUninstallResult = {
-        id: input.extensionId,
-        scope: input.scope,
-        removal: removed.removal === 'unlinked' ? 'unlinked' : 'deleted',
-        packagePath: removed.packagePath,
-      }
-      return result
+      // A removal that fails after the package stopped starts main-process code again.
+      return yield* replacePackage(
+        extensionPackage,
+        Effect.gen(function* () {
+          const removed = yield* repository.removePackage(input)
+          if (removed.removal === 'missing' && extensionPackage === null) {
+            return yield* Effect.fail(
+              new Error(`No extension ${input.extensionId} is installed in this scope.`),
+            )
+          }
+          yield* deleteLifecycle(input.scope, input.extensionId)
+          const result: ExtensionUninstallResult = {
+            id: input.extensionId,
+            scope: input.scope,
+            removal: removed.removal === 'unlinked' ? 'unlinked' : 'deleted',
+            packagePath: removed.packagePath,
+          }
+          return result
+        }),
+      )
     }),
   )
 }
