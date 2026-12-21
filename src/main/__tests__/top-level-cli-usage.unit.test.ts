@@ -1,5 +1,6 @@
 import { USAGE_STATISTICS_DOCS_URL } from '@shared/constants/usage-statistics'
 import { describe, expect, it } from 'vitest'
+import { standaloneCliUsage } from '../standalone-cli-usage'
 import { topLevelCliUsage } from '../top-level-cli-usage'
 
 const MAX_HELP_LINE_LENGTH = 80
@@ -30,5 +31,19 @@ describe('top-level CLI usage', () => {
 
     expect(paragraph.length).toBeGreaterThan(0)
     for (const line of paragraph) expect(line.length).toBeLessThanOrEqual(MAX_HELP_LINE_LENGTH)
+  })
+
+  // The desktop app's binary opens windows and updates itself; ADR 0095's standalone build does not.
+  it('lists the window routes and the updater in the desktop build only', () => {
+    const desktop = topLevelCliUsage('1.2.3')
+    const standalone = standaloneCliUsage('1.2.3')
+
+    expect(desktop).toContain('Open the desktop app on a project')
+    expect(desktop).toMatch(/^ {2}update {7}Check for/mu)
+    expect(standalone).not.toContain('Open the desktop app')
+    expect(standalone).not.toMatch(/^ {2}update /mu)
+    expect(standalone).toContain('  mcp          Manage MCP servers')
+    expect(standalone).toContain('  recovery     Inspect')
+    expect(standalone).toContain('  openwaggle <command> [args]   Run a command\n')
   })
 })

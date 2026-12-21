@@ -17,7 +17,8 @@ vi.mock('../command-cli-entry', () => ({
   startTopLevelCommand: mocks.command,
 }))
 
-const { NO_DESKTOP_APP_MESSAGE, startNodeCommand } = await import('../node-command-entry')
+const { NO_DESKTOP_APP_MESSAGE, STANDALONE_UPDATE_MESSAGE, startNodeCommand } =
+  await import('../node-command-entry')
 
 const environment = {
   workingDirectory: path.resolve('/work'),
@@ -64,15 +65,39 @@ describe("the standalone build's command entry (ADR 0095)", () => {
     expect(mocks.delegate).toHaveBeenCalledWith(['hive', 'list'])
   })
 
-  // The desktop app's own groups, such as its updater until the standalone one (ADR 0095).
-  it('refuses a group it does not run as an unknown command', async () => {
+  // ADR 0095: the standalone build updates by its install script until `openwaggle update` lands.
+  it.each([[['update']], [['update', '--channel', 'beta']], [['help', 'update']]])(
+    'answers %j with a clear message that updating is not in this build yet',
+    async (argv) => {
+      startNodeCommand(argv, environment)
+
+      await vi.waitFor(() => expect(mocks.exit).toHaveBeenCalledWith(2))
+      expect(mocks.stderr).toHaveBeenCalledWith(process.stderr, STANDALONE_UPDATE_MESSAGE)
+      expect(mocks.delegate).not.toHaveBeenCalled()
+    },
+  )
+
+  it('refuses a command group it does not know as an unknown command', async () => {
     mocks.delegate.mockReturnValueOnce(false)
-    startNodeCommand(['update'], environment)
+    startNodeCommand(['session-host-internal'], environment)
 
     await vi.waitFor(() => expect(mocks.exit).toHaveBeenCalledWith(2))
     expect(mocks.stderr).toHaveBeenCalledWith(
       process.stderr,
-      "openwaggle: unknown command 'update'.\n",
+      "openwaggle: unknown command 'session-host-internal'.\n",
     )
+  })
+
+  // Neither opens a window nor updates here, so the help offers neither.
+  it('prints help without the desktop app or its updater', async () => {
+    startNodeCommand(['--help'], environment)
+
+    await vi.waitFor(() => expect(mocks.exit).toHaveBeenCalledWith(0))
+    const help = String(mocks.stdout.mock.calls[0]?.[0])
+    expect(help).toContain('openwaggle <command> [args]   Run a command\n')
+    expect(help).toContain('  hive ')
+    expect(help).not.toContain('desktop app on')
+    expect(help).not.toContain('Open the desktop app')
+    expect(help).not.toMatch(/^ {2}update /mu)
   })
 })
