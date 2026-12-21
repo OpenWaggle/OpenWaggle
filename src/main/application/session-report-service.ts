@@ -34,9 +34,12 @@ export function submitSessionReport(input: {
         input.request.command.input.wake === true || input.request.command.input.requestReply
       const wakeTargets = wantsWake
         ? new Set(
-            yield* repository
-              .listImmediateWakeTargets({ reportId: response.outcome.reportId })
-              .pipe(Effect.catch(() => Effect.succeed<readonly string[]>([]))),
+            yield* (
+              repository
+                .listImmediateWakeTargets({ reportId: response.outcome.reportId })
+                // Best-effort post-commit lookup: the report is already durable and stays pending if read fails.
+                .pipe(Effect.catch(() => Effect.succeed<readonly string[]>([])))
+            ),
           )
         : null
       yield* Effect.forEach(
