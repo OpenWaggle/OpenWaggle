@@ -15,7 +15,6 @@
  * correction or removal names are read again, and one changed or deleted while the card waited
  * stops the change. Only then does the provider write, and `onWritten` hears it.
  */
-import { safeDecodeUnknown, Schema } from '@shared/schema'
 import { NOTE_LOAD_KINDS, SAVE_NOTE_TOOL_NAME } from '@shared/constants/memory'
 import * as Effect from 'effect/Effect'
 import {
@@ -25,14 +24,8 @@ import {
   NOTE_TEXT_MAX_LENGTH,
   type Note,
   type NoteScope,
-  normalizeNoteDetails,
-  normalizeNoteText,
 } from '../../domain/memory/note'
-import {
-  NOTE_REPLACES_MAX,
-  normalizeReplacedNoteIds,
-  parseNoteUntil,
-} from '../../domain/memory/note-arguments'
+import { NOTE_REPLACES_MAX } from '../../domain/memory/note-arguments'
 import type { OwnNoteWrite } from '../../domain/memory/note-changes'
 import { scrubNoteForSaving } from '../../domain/memory/note-secrets'
 import { createLogger } from '../../logger'
@@ -40,6 +33,13 @@ import type { AgentKernelMemoryTool } from '../../ports/agent-kernel-memory'
 import type { EnvironmentIdentityShape } from '../../ports/environment-identity'
 import type { MemoryProviderShape } from '../../ports/memory-provider'
 import { findReplacedNotes } from './note-corrections'
+import { decodeSaveNoteArguments } from './save-note-arguments'
+import {
+  chosenNoteToolProvider,
+  type NoteToolProvider,
+  withProviderParameter,
+  writableProviders,
+} from './note-tool-providers'
 import { alwaysLoadedRefusal } from './save-note-limit'
 import type { NoteMutationApproval } from './note-mutation-approval'
 import {
@@ -51,14 +51,6 @@ import {
 } from './save-note-approval'
 
 const logger = createLogger('memory')
-
-const saveNoteArgumentsSchema = Schema.Struct({
-  text: Schema.optionalKey(Schema.String),
-  details: Schema.optionalKey(Schema.String),
-  load: Schema.optionalKey(Schema.Literals(NOTE_LOAD_KINDS)),
-  until: Schema.optionalKey(Schema.String),
-  replaces: Schema.optionalKey(Schema.Array(Schema.String)),
-})
 
 const DESCRIPTION = `Save, correct or remove a note in the user's Personal notes in Memory, so their later Chats know it. A note is one short, lasting fact about the user: a preference, a correction, or where something of theirs lives ("Answers in Spanish", "The tax spreadsheet is in Documents/2026"). Save when the user asks you to remember something, states a lasting preference, or corrects you in a way that should last. Do not save what only matters to this conversation, guesses, or secrets such as passwords and keys. The user sees every save in the conversation and can undo it. Some changes wait for the user's approval, such as one after you read a web page; the result says whether they approved, edited or declined it. To correct or merge notes, save the new text with "replaces" naming the old notes' IDs; to remove notes the user wants forgotten, give "replaces" without text. Say a note was saved or removed only after this tool succeeds.`
 
@@ -113,50 +105,14 @@ export interface SaveNoteToolInput {
   readonly randomBytes?: (length: number) => Uint8Array
   /** After each write, before the agent reads the result; never fails. */
   readonly onWritten?: (write: OwnNoteWrite) => Effect.Effect<void>
+  /**
+   * The Memory providers that are on (ADR 0097). With more than one that can be written to, the
+   * tool takes `provider`; a save without it goes to the write destination.
+   */
+  readonly providers?: readonly NoteToolProvider[]
 }
 
-type SaveNoteArguments = typeof saveNoteArgumentsSchema.Type
-
-/** A save without text removes the notes it replaces; a save with text adds one note. */
-function decodeRemoval(data: SaveNoteArguments) {
-  const replaces = normalizeReplacedNoteIds(data.replaces ?? [])
-  if (!replaces.ok) return { ok: false, reason: replaces.reason } as const
-  if (replaces.value.length === 0) {
-    return { ok: false, reason: 'The note text is empty.' } as const
-  }
-  return { ok: true, kind: 'remove', replaces: replaces.value } as const
-}
-
-function decodeSave(data: SaveNoteArguments & { readonly text: string }, now: number) {
-  const text = normalizeNoteText(data.text)
-  if (!text.ok) return { ok: false, reason: text.reason } as const
-  const details = normalizeNoteDetails(data.details)
-  if (!details.ok) return { ok: false, reason: details.reason } as const
-  const until = data.until === undefined ? undefined : parseNoteUntil(data.until, now)
-  if (until?.ok === false) return { ok: false, reason: until.reason } as const
-  const replaces = normalizeReplacedNoteIds(data.replaces ?? [])
-  if (!replaces.ok) return { ok: false, reason: replaces.reason } as const
-  return {
-    ok: true,
-    kind: 'save',
-    text: text.text,
-    ...(details.text === undefined ? {} : { details: details.text }),
-    load: data.load ?? 'always',
-    ...(until === undefined ? {} : { expiresAt: until.value }),
-    replaces: replaces.value,
-  } as const
-}
-
-function decodeArguments(args: unknown, now: number) {
-  const decoded = safeDecodeUnknown(saveNoteArgumentsSchema, args)
-  if (!decoded.success) {
-    return { ok: false, reason: `Invalid arguments: ${decoded.issues.join('; ')}.` } as const
-  }
-  const { text } = decoded.data
-  return !text?.trim() ? decodeRemoval(decoded.data) : decodeSave({ ...decoded.data, text }, now)
-}
-
-type DecodedSave = Extract<ReturnType<typeof decodeArguments>, { kind: 'save' }>
+type DecodedSave = Extract<ReturnType<typeof decodeSaveNoteArguments>, { kind: 'save' }>
 
 /** Saves the note, after the limit and the user's approval allow it. */
 function saveAfterApproval(
@@ -231,15 +187,25 @@ function saveAfterApproval(
       )
       if (answeredOverLimit) return answeredOverLimit
     }
+    const receipt = yield* writeNote(input, decoded, note)
+    const replacedIds = new Set<string>(receipt.replaced)
+    const removed = rechecked.replaced.filter((old) => replacedIds.has(old.id))
+    return savedResult(input.scope, receipt.note, removed, answer)
+  })
+}
+
+/** Writes the note where the agent named, or the provider routes it, and reports the write. */
+function writeNote(input: SaveNoteToolInput, decoded: DecodedSave, note: Note) {
+  return Effect.gen(function* () {
     const receipt = yield* input.provider.save({
       scope: input.scope,
       note,
       ...(decoded.replaces.length === 0 ? {} : { replaces: decoded.replaces }),
+      // Checked against the providers offered before anything was asked.
+      ...(decoded.provider === undefined ? {} : { providerKey: decoded.provider }),
     })
     if (input.onWritten) yield* input.onWritten({ saved: receipt.note, removed: receipt.replaced })
-    const replacedIds = new Set<string>(receipt.replaced)
-    const removed = rechecked.replaced.filter((old) => replacedIds.has(old.id))
-    return savedResult(input.scope, receipt.note, removed, answer)
+    return receipt
   })
 }
 
@@ -249,8 +215,13 @@ function clock(input: SaveNoteToolInput) {
 
 function saveNote(input: SaveNoteToolInput, args: unknown) {
   const now = clock(input)()
-  const decoded = decodeArguments(args, now)
+  const decoded = decodeSaveNoteArguments(args, now)
   if (!decoded.ok) return Effect.succeed(notSaved(decoded.reason))
+  const chosen = chosenNoteToolProvider(
+    writableProviders(input.providers, input.scope),
+    decoded.kind === 'save' ? decoded.provider : undefined,
+  )
+  if (!chosen.ok) return Effect.succeed(notSaved(chosen.reason))
   const action = decoded.kind === 'remove' ? 'removed' : 'saved'
   return Effect.gen(function* () {
     const found = yield* findReplacedNotes(input.provider, input.scope, decoded.replaces)
@@ -288,7 +259,11 @@ export function createSaveNoteTool(input: SaveNoteToolInput) {
     label: 'Save note',
     description: DESCRIPTION,
     promptSnippet: 'Save a lasting fact about the user to their Personal notes',
-    parameters: PARAMETERS,
+    parameters: withProviderParameter(
+      PARAMETERS,
+      writableProviders(input.providers, input.scope),
+      'Where to save the note; leave it out to save where the user chose in Settings > Memory.',
+    ),
     execute: (args) => Effect.runPromise(saveNote(input, args)),
   }
   return tool

@@ -37,6 +37,8 @@ export interface CoordinatedMemoryProvider {
 export interface MemoryProviderDirectoryShape {
   /** Comb and every registered extension provider, on or off. */
   readonly registered: () => Effect.Effect<readonly CoordinatedMemoryProvider[]>
+  /** The providers that are on and usable now, Comb first; the note tools offer a choice of them. */
+  readonly enabled: () => Effect.Effect<readonly CoordinatedMemoryProvider[], MemoryProviderError>
 }
 
 /**

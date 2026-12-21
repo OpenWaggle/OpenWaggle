@@ -12,7 +12,11 @@ import type { FoundNote, SearchedNotesToolDetails } from '@shared/types/memory'
 import * as Effect from 'effect/Effect'
 import type { MemoryReadOnlyReason } from '../../domain/memory/memory-run-access'
 import type { NoteScope } from '../../domain/memory/note'
-import { describeRemovedSecrets, scrubSecrets } from '../../domain/memory/note-secrets'
+import {
+  describeRemovedSecrets,
+  type NoteSecretKind,
+  scrubSecrets,
+} from '../../domain/memory/note-secrets'
 import { notesInEffect } from '../../domain/memory/notes-in-effect'
 import { createLogger } from '../../logger'
 import type {
@@ -20,6 +24,13 @@ import type {
   AgentKernelMemoryToolResult,
 } from '../../ports/agent-kernel-memory'
 import type { MemoryProviderShape, NoteSearchResult } from '../../ports/memory-provider'
+import {
+  choosableProviders,
+  chosenNoteToolProvider,
+  type NoteToolProvider,
+  providerNames,
+  withProviderParameter,
+} from './note-tool-providers'
 
 const logger = createLogger('memory')
 
@@ -35,6 +46,7 @@ const searchNotesArgumentsSchema = Schema.Struct({
       Schema.check(SchemaCheck.between(1, MAX_RESULT_LIMIT)),
     ),
   ),
+  provider: Schema.optionalKey(Schema.String),
 })
 
 const DESCRIPTION = `Search your saved notes in Memory: short, lasting facts about the user saved from their earlier Sessions. The notes that are always loaded are already at the start of this conversation; search finds the on-demand ones too. Search when the user refers to something they told you before, or when a detail of theirs (where a document lives, an account, a preference) may be in their notes. Each match gives the note's ID, its text, whether it is always loaded or on demand, and the Session it was saved from.`
@@ -77,6 +89,11 @@ export interface SearchNotesToolInput {
   readonly provider: MemoryProviderShape
   /** Why the Run may not save, or absent when it may. */
   readonly readOnly?: MemoryReadOnlyReason
+  /**
+   * The Memory providers that are on, when the Run can reach more than one (ADR 0097): the tool
+   * then takes `provider` and names each match's provider.
+   */
+  readonly providers?: readonly NoteToolProvider[]
   readonly now?: () => number
 }
 
@@ -102,9 +119,11 @@ function sourceOf(note: FoundNote) {
   return note.readOnly ? `${source}; read-only` : source
 }
 
-function foundLine(note: FoundNote) {
+function foundLine(note: FoundNote, names: ReadonlyMap<string, string>) {
   const load = note.load === 'always' ? 'always loaded' : 'on demand'
-  const line = `- [${note.noteId}] ${note.text} (${load}; ${sourceOf(note)})`
+  const name = note.providerKey === undefined ? undefined : names.get(note.providerKey)
+  const where = name === undefined ? '' : `; in ${name}`
+  const line = `- [${note.noteId}] ${note.text} (${load}; ${sourceOf(note)}${where})`
   if (note.passage === undefined) return line
   const quoted = note.passage.split('\n').map((passageLine) => `  > ${passageLine}`)
   return [line, ...quoted].join('\n')
@@ -119,23 +138,62 @@ function notSearched(reason: string) {
   return result
 }
 
-function searchScopes(input: SearchNotesToolInput, query: string, limit: number) {
+interface SearchScopesRequest {
+  readonly query: string
+  readonly limit: number
+  readonly providerKey?: string
+}
+
+function searchScopes(input: SearchNotesToolInput, request: SearchScopesRequest) {
   const now = (input.now ?? Date.now)()
+  const { query, limit, providerKey } = request
   return Effect.forEach(input.reads, (scope) =>
-    input.provider.search({ scope, query, limit }).pipe(
-      Effect.map(({ results }) => {
-        const inEffect = new Set(
-          notesInEffect(
-            results.map((result) => result.note),
-            now,
-          ),
-        )
-        return results
-          .filter((result) => inEffect.has(result.note))
-          .map((result) => foundNote(scope, result))
-      }),
-    ),
-  ).pipe(Effect.map((perScope) => perScope.flat().slice(0, limit)))
+    input.provider
+      .search({ scope, query, limit, ...(providerKey === undefined ? {} : { providerKey }) })
+      .pipe(
+        Effect.map(({ results, skipped }) => {
+          const inEffect = new Set(
+            notesInEffect(
+              results.map((result) => result.note),
+              now,
+            ),
+          )
+          const notes = results
+            .filter((result) => inEffect.has(result.note))
+            .map((result) => foundNote(scope, result))
+          return { notes, skipped: skipped ?? [] }
+        }),
+      ),
+  ).pipe(
+    Effect.map((perScope) => ({
+      notes: perScope.flatMap((found) => found.notes).slice(0, limit),
+      skipped: [...new Set(perScope.flatMap((found) => found.skipped.map((entry) => entry.name)))],
+    })),
+  )
+}
+
+function foundText(
+  input: SearchNotesToolInput,
+  query: string,
+  found: { readonly notes: readonly FoundNote[]; readonly skipped: readonly string[] },
+  removed: readonly NoteSecretKind[],
+) {
+  const names = providerNames(choosableProviders(input.providers, input.reads))
+  const scrubNotice =
+    removed.length === 0
+      ? []
+      : [
+          `Removed from the search before it reached the notes: ${describeRemovedSecrets(removed)}. Notes never keep secrets, so search for what the note is about instead.`,
+        ]
+  const lines =
+    found.notes.length === 0
+      ? [`No saved note matches "${query}".`]
+      : [`Notes that match "${query}":`, ...found.notes.map((note) => foundLine(note, names))]
+  const skipped =
+    found.skipped.length === 0
+      ? []
+      : [`Not searched, as it did not answer: ${found.skipped.join(', ')}.`]
+  return [...scrubNotice, ...lines, ...skipped].join('\n')
 }
 
 function searchNotes(input: SearchNotesToolInput, args: unknown) {
@@ -149,28 +207,28 @@ function searchNotes(input: SearchNotesToolInput, args: unknown) {
       notSearched(`The query must be 1 to ${QUERY_MAX_LENGTH} characters of words to look for.`),
     )
   }
+  const chosen = chosenNoteToolProvider(
+    choosableProviders(input.providers, input.reads),
+    decoded.data.provider,
+  )
+  if (!chosen.ok) return Effect.succeed(notSearched(chosen.reason))
   const scrubbed = scrubSecrets(words)
   const query = scrubbed.text
-  return searchScopes(input, query, decoded.data.limit ?? DEFAULT_RESULT_LIMIT).pipe(
-    Effect.map((notes) => {
+  const limit = decoded.data.limit ?? DEFAULT_RESULT_LIMIT
+  return searchScopes(input, {
+    query,
+    limit,
+    ...(chosen.providerKey === undefined ? {} : { providerKey: chosen.providerKey }),
+  }).pipe(
+    Effect.map((found) => {
       const details: SearchedNotesToolDetails = {
         kind: 'searched',
         query,
-        notes,
+        notes: found.notes,
         ...(scrubbed.removed.length === 0 ? {} : { removedSecrets: scrubbed.removed }),
       }
-      const scrubNotice =
-        scrubbed.removed.length === 0
-          ? []
-          : [
-              `Removed from the search before it reached the notes: ${describeRemovedSecrets(scrubbed.removed)}. Notes never keep secrets, so search for what the note is about instead.`,
-            ]
-      const found =
-        notes.length === 0
-          ? [`No saved note matches "${query}".`]
-          : [`Notes that match "${query}":`, ...notes.map(foundLine)]
       const result: AgentKernelMemoryToolResult = {
-        text: [...scrubNotice, ...found].join('\n'),
+        text: foundText(input, query, found, scrubbed.removed),
         details,
       }
       return result
@@ -192,7 +250,11 @@ export function createSearchNotesTool(input: SearchNotesToolInput) {
       ? `${DESCRIPTION} ${READ_ONLY_GUIDANCE[input.readOnly]}`
       : DESCRIPTION,
     promptSnippet: "Search the user's saved notes, on-demand ones included",
-    parameters: PARAMETERS,
+    parameters: withProviderParameter(
+      PARAMETERS,
+      choosableProviders(input.providers, input.reads),
+      'Search only the notes this provider keeps; leave it out to search every one.',
+    ),
     execute: (args) => Effect.runPromise(searchNotes(input, args)),
   }
   return tool

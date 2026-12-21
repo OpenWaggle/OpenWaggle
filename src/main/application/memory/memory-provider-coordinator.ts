@@ -185,6 +185,7 @@ export function createMemoryProviderCoordinator(options: MemoryProviderCoordinat
   }
   const directory: MemoryProviderDirectoryShape = {
     registered: () => Effect.sync(() => registeredProviders(options)),
+    enabled: () => activeProviders(options).pipe(Effect.map((active) => active.providers)),
   }
   return { provider, directory }
 }
