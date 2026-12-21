@@ -47,7 +47,7 @@ function member(target: unknown, key: string) {
 function invoke(target: unknown, method: string, args: readonly unknown[] = []) {
   const fn = member(target, method)
   if (!isFunction(fn)) throw new Error(`${method} is not a method of the loaded module.`)
-  return fn.apply(target, args)
+  return fn.apply(target, [...args])
 }
 
 function parsePackages(json: string | undefined) {
