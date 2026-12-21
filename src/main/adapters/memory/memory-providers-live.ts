@@ -9,6 +9,7 @@
 import { Context, Layer } from 'effect'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
+import * as Semaphore from 'effect/Semaphore'
 import { createMemoryProviderCoordinator } from '../../application/memory/memory-provider-coordinator'
 import { withSecretScrubbing } from '../../application/memory/secret-scrubbing-memory-provider'
 import type { NoteScope } from '../../domain/memory/note'
@@ -29,6 +30,7 @@ import {
   memoryPinSetKey,
 } from '../../ports/memory-providers'
 import { SettingsService, type SettingsServiceShape } from '../../services/settings-service'
+import type { Settings } from '@shared/types/settings'
 import { createExtensionMemoryProvider } from './extension-memory-provider'
 import { publishMemoryProviderChanges } from './memory-provider-change-events'
 
@@ -39,8 +41,24 @@ function settingsUnavailable(cause: unknown) {
   return new MemoryProviderError('unavailable', 'Settings could not be read.', { cause })
 }
 
-/** Host pins kept in the `memoryProviderPins` Setting. */
+/** The pins of every provider, as the `memoryProviderPins` Setting keeps them. */
+type StoredPins = Settings['memoryProviderPins']
+
+/**
+ * Host pins kept in the `memoryProviderPins` Setting. A write reads the Setting, changes it and
+ * writes it back, so writes go one at a time: two pins at once would each start from the same
+ * Setting and the second would undo the first.
+ */
 export function settingsHostPins(settings: SettingsServiceShape) {
+  const oneAtATime = Semaphore.makeUnsafe(1)
+  const change = (mutate: (current: StoredPins) => StoredPins | null) =>
+    oneAtATime.withPermits(1)(
+      Effect.gen(function* () {
+        const current = (yield* settings.get()).memoryProviderPins
+        const next = mutate(current)
+        if (next !== null) yield* settings.update({ memoryProviderPins: next })
+      }).pipe(Effect.mapError(settingsUnavailable)),
+    )
   const pins: MemoryHostPinsShape = {
     read: (providerKey) =>
       settings.get().pipe(
@@ -56,17 +74,29 @@ export function settingsHostPins(settings: SettingsServiceShape) {
         Effect.mapError(settingsUnavailable),
       ),
     write: (providerKey, scope: NoteScope, rawId, load) =>
-      Effect.gen(function* () {
-        const current = (yield* settings.get()).memoryProviderPins
+      change((current) => {
         const provider = current[providerKey] ?? {}
         const set = memoryPinSetKey(scope)
-        yield* settings.update({
-          memoryProviderPins: {
-            ...current,
-            [providerKey]: { ...provider, [set]: { ...provider[set], [rawId]: load } },
-          },
-        })
-      }).pipe(Effect.mapError(settingsUnavailable)),
+        return {
+          ...current,
+          [providerKey]: { ...provider, [set]: { ...provider[set], [rawId]: load } },
+        }
+      }),
+    prune: (providerKey, scope: NoteScope, existingRawIds) =>
+      change((current) => {
+        const set = memoryPinSetKey(scope)
+        const loads = current[providerKey]?.[set]
+        if (loads === undefined) return null
+        const kept = Object.entries(loads).filter(([rawId]) => existingRawIds.has(rawId))
+        if (kept.length === Object.keys(loads).length) return null
+        const { [set]: _gone, ...otherSets } = current[providerKey] ?? {}
+        const provider =
+          kept.length === 0 ? otherSets : { ...otherSets, [set]: Object.fromEntries(kept) }
+        const { [providerKey]: _provider, ...otherProviders } = current
+        return Object.keys(provider).length === 0
+          ? otherProviders
+          : { ...otherProviders, [providerKey]: provider }
+      }),
   }
   return pins
 }

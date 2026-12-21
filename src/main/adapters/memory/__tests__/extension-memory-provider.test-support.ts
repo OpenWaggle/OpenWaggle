@@ -46,6 +46,13 @@ export function memoryPins() {
         sets.set(memoryPinSetKey(scope), set)
         pins.set(providerKey, sets)
       }),
+    prune: (providerKey, scope, existingRawIds) =>
+      Effect.sync(() => {
+        const set = pins.get(providerKey)?.get(memoryPinSetKey(scope))
+        for (const rawId of [...(set?.keys() ?? [])]) {
+          if (!existingRawIds.has(rawId)) set?.delete(rawId)
+        }
+      }),
   }
   return store
 }

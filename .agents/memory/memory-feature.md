@@ -36,7 +36,7 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
 - IDs: Comb keeps `n_…`; an extension note is `<providerKey>:<rawId>` (`note-provider-ids.ts`), with
   `providerKey` set. Saves route by `providerKey`, else the qualified ID, else
   `memorySaveDestination`. Read-only providers and `readOnly` notes are refused by save, replace,
-  delete, edit and move; pinning a note of a provider without `setLoad`, read-only or not, writes a host pin (`memoryProviderPins`) and never round-trips the capped note through `save`; a note OpenWaggle cut when reading it has `shortened: true`, and a copy lists it in `shortened`.
+  delete, edit and move; pinning a note of a provider without `setLoad`, read-only or not, writes a host pin (`memoryProviderPins`) and never round-trips the capped note through `save`; a note OpenWaggle cut when reading it has `shortened: true`, and a copy lists it in `shortened`. `settingsHostPins` writes one at a time and a full (`expiry: 'all'`) list prunes pins of notes that are gone.
 - `adapters/memory/extension-memory-provider.ts` wraps a registered provider: timeouts (list 3 s,
   search 5 s, write 10 s, status 2 s) with an abort signal, every answer's container decoded (`extension-memory-results.ts`: a result
   that does not decode is `unavailable`, never a defect), note validation and caps, and

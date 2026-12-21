@@ -15,7 +15,7 @@ import {
   searchAnswerSchema,
   sourceSessionAnswerSchema,
 } from './extension-memory-results'
-import { noteOf, notesOf, searchResultOf, withPins } from './extension-memory-notes'
+import { noteOf, notesOf, rawIdOf, searchResultOf, withPins } from './extension-memory-notes'
 
 type Context = ExtensionMemoryContext
 
@@ -55,7 +55,15 @@ export function listNotes(context: Context, request: ListNotesRequest) {
         }),
       listAnswerSchema,
     )
-    const notes = withPins(notesOf(sourceOf(context), listed.notes), pins)
+    const read = notesOf(sourceOf(context), listed.notes)
+    // A listing of every note shows which pins are left over; a narrower one could not tell a lost
+    // note from an expired one. A failed prune loses nothing, so it never fails the listing.
+    if (pins.size > 0 && request.expiry === 'all' && context.hostPins !== undefined) {
+      yield* context.hostPins
+        .prune(context.key, request.scope, new Set(read.map((note) => rawIdOf(note.id))))
+        .pipe(Effect.catch(() => Effect.void))
+    }
+    const notes = withPins(read, pins)
     return {
       notes:
         request.load === undefined ? notes : notes.filter((note) => note.load === request.load),

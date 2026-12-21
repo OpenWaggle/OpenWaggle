@@ -91,6 +91,16 @@ export interface MemoryHostPinsShape {
     rawId: string,
     load: NoteLoadKind,
   ) => Effect.Effect<void, MemoryProviderError>
+  /**
+   * Forgets the pins of notes the provider no longer holds: every pin in the set whose raw note ID
+   * is not in `existingRawIds`. A provider whose notes come and go (a vault) would otherwise leave
+   * a pin behind for each note it lost, forever.
+   */
+  readonly prune: (
+    providerKey: string,
+    scope: NoteScope,
+    existingRawIds: ReadonlySet<string>,
+  ) => Effect.Effect<void, MemoryProviderError>
 }
 
 /** The set key host pins use: `personal`, or `project:<projectPath>`. */

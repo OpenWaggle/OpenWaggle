@@ -47,6 +47,43 @@ describe('an extension Memory provider’s notes, links and requests (ADR 0097)'
     expect(always.notes[0]).toMatchObject({ shortened: true, load: 'always' })
   })
 
+  it('prunes the pins of notes a full listing no longer shows, and not on a partial one', async () => {
+    let held = [
+      { id: 'a', text: 'A' },
+      { id: 'b', text: 'B' },
+    ]
+    const definition: MemoryProviderDefinition = {
+      id: 'notion',
+      name: 'Notion',
+      storageKind: 'local',
+      scopes: ['personal'],
+      list: () => Promise.resolve({ notes: held }),
+      search: () => Promise.resolve({ results: [] }),
+      save: (request) => Promise.resolve({ note: request.note, replaced: [] }),
+      delete: () => Promise.resolve({ deleted: [] }),
+    }
+    const pins = memoryPins()
+    const { provider } = adapter(definition, pins)
+    for (const id of ['a', 'b']) {
+      await Effect.runPromise(
+        provider.setLoad?.({ scope: PERSONAL_NOTES, id: NoteId(`${KEY}:${id}`), load: 'always' }) ??
+          Effect.void,
+      )
+    }
+    held = [{ id: 'a', text: 'A' }]
+
+    await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'current' }))
+    expect([...((await Effect.runPromise(pins.read(KEY))).get('personal')?.keys() ?? [])]).toEqual([
+      'a',
+      'b',
+    ])
+
+    await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'all' }))
+    expect([...((await Effect.runPromise(pins.read(KEY))).get('personal')?.keys() ?? [])]).toEqual([
+      'a',
+    ])
+  })
+
   it('keeps an https link to the note and drops every other kind of link, naming only the provider', async () => {
     const coordinated = adapter(
       readOnlyDefinition([
