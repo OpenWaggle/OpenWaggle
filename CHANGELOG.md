@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **host:** run the openwaggle command and the Session Host on Node without Electron ([#676](https://github.com/OpenWaggle/OpenWaggle/pull/676))
 - **host:** run a headless browser on the Session Host ([#663](https://github.com/OpenWaggle/OpenWaggle/pull/663))
 - **sidebar:** fold Projects and Chats from their headings ([#672](https://github.com/OpenWaggle/OpenWaggle/pull/672))
 
