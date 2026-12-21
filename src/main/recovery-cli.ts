@@ -1,6 +1,6 @@
 import { asUsageErrorsSync, CLI_EXIT, CliError, cliExitCodeForKind } from './cli-error'
 import { writeCliStdout } from './cli-stdout'
-import { appPaths } from './desktop-shell/app-paths'
+import { appPaths } from './host-shell/app-paths'
 import { hasFlag, parseMcpCliArguments } from './mcp-cli-arguments'
 import { validateRecoveryCliOptions } from './recovery-cli-option-contract'
 import { recoveryCliResultText, writeRecoveryCliError } from './recovery-cli-output'
