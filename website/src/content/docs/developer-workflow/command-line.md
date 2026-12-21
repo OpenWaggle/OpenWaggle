@@ -323,7 +323,7 @@ openwaggle extensions install ./notes-panel.zip --project
 | Git repository | `git:github.com/acme/notes-panel` | The latest commit |
 | Git repository at a tag | `git:github.com/acme/notes-panel@v1.2.0` | Nothing. A tag, branch or commit after `@` stays pinned |
 | Git URL | `https://github.com/acme/notes-panel#v1.2.0` | As with `git:`. Put the tag, branch or commit after `#` |
-| Zip file | `./notes-panel.zip` | Nothing. Install the new file |
+| Zip file | `./notes-panel.zip` | The zip's new contents. `update` reads the zip again at the path you installed it from, and uses its contents if the file changed |
 | Folder | `./notes-panel` | Nothing. The extension runs from the folder |
 
 OpenWaggle fetches npm and Git sources with Pi's package installer, then copies the extension into the extension folder, named by its ID. An npm package brings its dependencies into its own `node_modules` folder. An `ssh://` or `git://` Git URL works too. A relative path is read from the current folder. If the extension declares a local build, OpenWaggle runs it right after the install, with no question. OpenWaggle stops a fetch that takes longer than 10 minutes and reports it. The extension you installed before stays as it was.
