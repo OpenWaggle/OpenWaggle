@@ -112,3 +112,49 @@ it('stops listening when the page closes', async () => {
   expect(api.listeners.size).toBe(0)
   expect(api.resyncs.size).toBe(0)
 })
+
+// Round-2 review P3: a burst of notifyChanged events throttles to one trailing refresh (~2 s).
+it('throttles rapid memory-providers-changed events with a 2 s trailing refresh', async () => {
+  renderWithQueryClient(<MemorySection />)
+  await screen.findByRole('heading', { name: 'Memory' })
+  await waitFor(() => expect(api.listMemoryProviders).toHaveBeenCalledTimes(1))
+
+  vi.useFakeTimers()
+  try {
+    const fire = () => {
+      for (const listener of api.listeners) {
+        listener(
+          hostEvent({
+            kind: 'memory-providers-changed',
+            change: 'notes-changed',
+            providerKey: 'ext:acme.vault/vault',
+          }),
+        )
+      }
+    }
+
+    // First event fires immediately; three more within 2 s collapse into one trailing refresh.
+    act(() => {
+      fire()
+      fire()
+      fire()
+      fire()
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(api.listMemoryProviders).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1900)
+    })
+    expect(api.listMemoryProviders).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200)
+    })
+    expect(api.listMemoryProviders).toHaveBeenCalledTimes(3)
+  } finally {
+    vi.useRealTimers()
+  }
+})

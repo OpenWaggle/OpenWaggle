@@ -273,3 +273,25 @@ it('with Comb alone, says where memory extensions show up and offers no choice o
   expect(within(card).queryByRole('button', { name: 'Copy notes…' })).toBeNull()
   await waitFor(() => expect(api.listExtensionContributions).not.toHaveBeenCalled())
 })
+
+// Round-2 review P3: keep a provider toggle focusable while its own save is in flight.
+it('keeps the provider switch focusable while saving a toggle change', async () => {
+  let resolveSave: ((result: MemoryProvidersUpdateResult) => void) | undefined
+  api.updateMemoryProviders.mockImplementationOnce(
+    () =>
+      new Promise<MemoryProvidersUpdateResult>((resolve) => {
+        resolveSave = resolve
+      }),
+  )
+  const { user, card } = await renderCard()
+  const sqliteSwitch = within(row(card, 'SQLite Memory')).getByRole('switch', {
+    name: /^SQLite Memory/,
+  })
+
+  await user.click(sqliteSwitch)
+
+  expect(sqliteSwitch).toHaveAttribute('aria-disabled', 'true')
+  expect(sqliteSwitch).not.toBeDisabled()
+  resolveSave?.({ kind: 'done', page: SEVERAL })
+  await waitFor(() => expect(sqliteSwitch).not.toHaveAttribute('aria-disabled', 'true'))
+})

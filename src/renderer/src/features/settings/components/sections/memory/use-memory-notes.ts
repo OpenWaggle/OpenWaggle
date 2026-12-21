@@ -152,6 +152,9 @@ export function useMemoryImportSources() {
   )
 }
 
+/** Minimum interval between event-driven refreshes so a busy watcher cannot flood the Host. */
+const PROVIDER_CHANGE_THROTTLE_MS = 2000
+
 /**
  * Reads the providers and every set's notes again when an extension changed them (ADR 0097): it
  * registered or removed a provider, or called `sdk.memory.notifyChanged` after its files changed.
@@ -161,7 +164,18 @@ export function useMemoryImportSources() {
 export function useRefreshOnMemoryProviderChanges() {
   const queryClient = useQueryClient()
   useEffect(() => {
+    let lastRefreshAt = Number.NEGATIVE_INFINITY
+    let trailingTimer: ReturnType<typeof setTimeout> | null = null
+
+    const clearTrailing = () => {
+      if (trailingTimer === null) return
+      clearTimeout(trailingTimer)
+      trailingTimer = null
+    }
+
     const refresh = () => {
+      clearTrailing()
+      lastRefreshAt = Date.now()
       void Promise.all([
         queryClient.invalidateQueries({ queryKey: MEMORY_PROVIDERS_QUERY_KEY }),
         invalidateEveryScope(queryClient),
@@ -170,11 +184,26 @@ export function useRefreshOnMemoryProviderChanges() {
         }),
       ])
     }
+
+    const scheduleRefresh = () => {
+      const elapsed = Date.now() - lastRefreshAt
+      if (elapsed >= PROVIDER_CHANGE_THROTTLE_MS) {
+        refresh()
+        return
+      }
+      if (trailingTimer !== null) return
+      trailingTimer = setTimeout(() => {
+        trailingTimer = null
+        refresh()
+      }, PROVIDER_CHANGE_THROTTLE_MS - elapsed)
+    }
+
     const unsubscribeEvents = api.onSessionHostEvent((event) => {
-      if (event.payload.kind === 'memory-providers-changed') refresh()
+      if (event.payload.kind === 'memory-providers-changed') scheduleRefresh()
     })
     const unsubscribeResync = api.onSessionHostResyncRequired(refresh)
     return () => {
+      clearTrailing()
       unsubscribeEvents()
       unsubscribeResync()
     }

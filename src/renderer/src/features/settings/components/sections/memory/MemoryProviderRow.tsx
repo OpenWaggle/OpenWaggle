@@ -131,8 +131,8 @@ export function MemoryProviderRow(props: {
           {...(locked ? { describedBy: lockReasonId } : {})}
           checked={provider.enabled}
           disabled={locked || props.busy}
-          // Natively disabled, the switch would never show the lock's tooltip on hover.
-          focusableWhenDisabled={locked}
+          // Keep the lock tooltip hoverable and keyboard focus intact while a toggle saves.
+          focusableWhenDisabled={locked || props.busy}
           onCheckedChange={props.onSetEnabled}
         />
       </span>
