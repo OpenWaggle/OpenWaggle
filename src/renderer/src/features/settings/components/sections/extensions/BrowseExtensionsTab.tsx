@@ -168,6 +168,7 @@ function PiPackagesFooter() {
 }
 
 export interface BrowseInstallState {
+  /** The entries installed from their own source; one with the same id from elsewhere is not. */
   readonly installedIds: ReadonlySet<string>
   readonly busyKey: string | null
   readonly install: (source: string) => void

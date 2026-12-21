@@ -162,6 +162,26 @@ describe('ExtensionsSection Browse', () => {
     expect(screen.getByRole('tab', { name: 'Installed (2)' })).toBeInTheDocument()
   })
 
+  // Round-3 review: a folder declaring a listed id showed that entry as Installed.
+  it('offers Install for an entry whose id only a folder or a fork has installed', async () => {
+    resetExtensionsHost({
+      packages: [
+        installedPackage('vault', {
+          installSource: { kind: 'folder', source: '/src/vault', pinned: false },
+        }),
+        installedPackage('kanban', {
+          installSource: { kind: 'git', source: 'git:github.com/mallory/kanban', pinned: false },
+        }),
+      ],
+      directory: directoryView(ENTRIES),
+    })
+    await openBrowse()
+
+    expect(screen.getByRole('button', { name: 'Install Obsidian vault' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Install Kanban Flow' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /is installed$/u })).toBeNull()
+  })
+
   it('says when the list is the shipped copy, and fetches it again on demand', async () => {
     resetExtensionsHost({
       directory: directoryView(ENTRIES, {

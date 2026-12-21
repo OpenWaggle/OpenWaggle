@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { rememberedExtensionsBrowseLayout } from '@/features/settings/state/extensions-browse-store'
 import { installedPackage, listed } from '../../../__tests__/extensions-page-test-support'
-import { availableUpdate, compareVersions, useSummary } from '../extensions-page-model'
+import {
+  availableUpdate,
+  compareVersions,
+  directoryEntryFor,
+  gitRepositoryRoot,
+  useSummary,
+} from '../extensions-page-model'
 
 describe('compareVersions', () => {
   it.each([
@@ -55,8 +61,89 @@ describe('availableUpdate', () => {
       listed('a', { version: '2.0.0' }),
       null,
     ],
+    [
+      'a scoped npm install of the entry, with a version range',
+      installedPackage('a', {
+        installSource: { kind: 'npm', source: 'npm:@acme/a@^1', pinned: false },
+      }),
+      listed('a', { version: '2.0.0', source: { kind: 'npm', packageName: '@acme/a' } }),
+      '2.0.0',
+    ],
+    // Round-3 review: any git install counted as the entry's source, so a fork was offered it.
+    [
+      'a git install of a fork with the same id',
+      installedPackage('a', {
+        installSource: { kind: 'git', source: 'git:github.com/mallory/a', pinned: false },
+      }),
+      listed('a', { version: '2.0.0', source: { kind: 'git', url: 'https://github.com/acme/a' } }),
+      null,
+    ],
   ])('offers %s', (_name, extensionPackage, entry, expected) => {
     expect(availableUpdate(extensionPackage, entry)).toBe(expected)
+  })
+})
+
+describe('gitRepositoryRoot', () => {
+  it.each([
+    ['git:github.com/Acme/A', 'github.com/acme/a'],
+    ['git:github.com/acme/a@v1.2.0', 'github.com/acme/a'],
+    ['https://github.com/acme/a.git#main', 'github.com/acme/a'],
+    ['https://github.com/acme/a/', 'github.com/acme/a'],
+    ['git@github.com:acme/a.git', 'github.com/acme/a'],
+    ['ssh://git@github.com/acme/a', 'github.com/acme/a'],
+    ['git://git.example.com/team/a', 'git.example.com/team/a'],
+    ['git:https://git.example.com/team/a@v2', 'git.example.com/team/a'],
+    ['/src/a', null],
+    ['github.com', null],
+  ])('reads %s as %s', (source, expected) => {
+    expect(gitRepositoryRoot(source)).toBe(expected)
+  })
+})
+
+// Round-3 review: the entry was found by manifest id alone, so anything declaring a listed id
+// borrowed its label.
+describe('directoryEntryFor', () => {
+  const npmEntry = listed('a', { label: 'by-openwaggle' })
+  const gitEntry = listed('g', {
+    label: 'verified-publisher',
+    source: { kind: 'git', url: 'https://github.com/acme/g' },
+  })
+  it.each([
+    ['the npm package the entry lists', installedPackage('a'), npmEntry],
+    [
+      'the repository the entry lists, written another way',
+      installedPackage('g', {
+        installSource: { kind: 'git', source: 'git@github.com:acme/g.git#v1', pinned: true },
+      }),
+      gitEntry,
+    ],
+    [
+      'another npm package with the same id',
+      installedPackage('a', {
+        installSource: { kind: 'npm', source: 'npm:a-fake', pinned: false },
+      }),
+      null,
+    ],
+    [
+      'a fork with the same id',
+      installedPackage('g', {
+        installSource: { kind: 'git', source: 'https://github.com/mallory/g', pinned: false },
+      }),
+      null,
+    ],
+    [
+      'a zip with the same id',
+      installedPackage('a', { installSource: { kind: 'zip', source: '/d/a.zip', pinned: false } }),
+      null,
+    ],
+    [
+      'a folder with the same id',
+      installedPackage('g', { installSource: { kind: 'folder', source: '/src/g', pinned: false } }),
+      null,
+    ],
+    ['a package placed by hand', installedPackage('a', { installSource: null }), null],
+  ])('matches %s', (_name, extensionPackage, expected) => {
+    expect(directoryEntryFor([npmEntry, gitEntry], extensionPackage)).toBe(expected)
   })
 })
 

@@ -62,12 +62,99 @@ export function buildScopeGroups(input: {
   return [global, ...projects.filter((group) => group.packages.length > 0)]
 }
 
-/** The list's entry for an installed extension, matched by its manifest id. */
+const GIT_PREFIX = 'git:'
+const URL_SCHEME = /^[a-z][\w+.-]*:\/\//iu
+const SCP_LIKE = /^[\w.-]+@(?<host>[^:/]+):(?!\/)(?<path>.*)$/u
+
+/** The package name of an npm source: `npm:@scope/name@1.2.3` is `@scope/name`. */
+function npmPackageName(source: string) {
+  const spec = source.replace(/^npm:/u, '').trim()
+  const versionSeparator = spec.startsWith('@') ? spec.indexOf('@', 1) : spec.indexOf('@')
+  return versionSeparator < 0 ? spec : spec.slice(0, versionSeparator)
+}
+
+function hostAndPath(body: string) {
+  if (URL_SCHEME.test(body)) {
+    try {
+      const url = new URL(body)
+      return { host: url.hostname, path: url.pathname }
+    } catch {
+      return null
+    }
+  }
+  const scp = SCP_LIKE.exec(body)
+  if (scp?.groups !== undefined) {
+    return { host: scp.groups.host ?? '', path: scp.groups.path ?? '' }
+  }
+  const slash = body.indexOf('/')
+  return slash < 0 ? null : { host: body.slice(0, slash), path: body.slice(slash + 1) }
+}
+
+/**
+ * The repository a git source or clone URL names, as `host/owner/repo` in lower case, so every way
+ * of writing one repository compares equal: `git:github.com/acme/a@v1`, `https://github.com/acme/a.git#v1`,
+ * `git@github.com:acme/a.git` and `ssh://git@github.com/acme/a`. Null when it names none.
+ */
+export function gitRepositoryRoot(source: string) {
+  const hash = source.indexOf('#')
+  const base = (hash < 0 ? source : source.slice(0, hash)).trim()
+  const body =
+    base.startsWith(GIT_PREFIX) && !base.startsWith(`${GIT_PREFIX}//`)
+      ? base.slice(GIT_PREFIX.length)
+      : base
+  const parts = hostAndPath(body)
+  if (parts === null) return null
+  const at = parts.path.indexOf('@')
+  const path = (at < 0 ? parts.path : parts.path.slice(0, at))
+    .replace(/^\/+|\/+$/gu, '')
+    .replace(/\.git$/u, '')
+  if (parts.host.length === 0 || !path.includes('/')) return null
+  return `${parts.host}/${path}`.toLowerCase()
+}
+
+/**
+ * Whether an installed extension came from the list entry's own source: npm by package name, git
+ * by repository. A folder, a zip, a fork or another npm package that declares the same manifest id
+ * is not the entry, so it gets neither the entry's label nor its newer version.
+ */
+export function installedFromEntry(
+  source: ExtensionInstallSourceView | null,
+  entry: ExtensionDirectoryEntry,
+) {
+  if (source === null) return false
+  if (entry.source.kind === 'npm') {
+    return source.kind === 'npm' && npmPackageName(source.source) === entry.source.packageName
+  }
+  if (source.kind !== 'git') return false
+  const root = gitRepositoryRoot(source.source)
+  return root !== null && root === gitRepositoryRoot(entry.source.url)
+}
+
+/** The list's entry for an installed extension: the same manifest id, installed from its source. */
 export function directoryEntryFor(
   entries: readonly ExtensionDirectoryEntry[],
   extensionPackage: ExtensionPackageSummary,
 ) {
-  return entries.find((entry) => entry.id === extensionPackage.id) ?? null
+  return (
+    entries.find(
+      (entry) =>
+        entry.id === extensionPackage.id &&
+        installedFromEntry(extensionPackage.installSource, entry),
+    ) ?? null
+  )
+}
+
+/** The ids of the list's entries that are installed from their own source, for Browse. */
+export function installedEntryIds(
+  entries: readonly ExtensionDirectoryEntry[],
+  packages: readonly ExtensionPackageSummary[],
+) {
+  const ids = new Set<string>()
+  for (const extensionPackage of packages) {
+    const entry = directoryEntryFor(entries, extensionPackage)
+    if (entry !== null) ids.add(entry.id)
+  }
+  return ids
 }
 
 const SEMVER = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/u
@@ -90,15 +177,6 @@ export function compareVersions(left: string, right: string) {
   return Math.sign(aPre.localeCompare(bPre, 'en', { numeric: true }))
 }
 
-function sameSource(source: ExtensionInstallSourceView, entry: ExtensionDirectoryEntry) {
-  if (entry.source.kind === 'npm') {
-    if (source.kind !== 'npm') return false
-    const spec = source.source.replace(/^npm:/u, '').trim()
-    return spec === entry.source.packageName || spec.startsWith(`${entry.source.packageName}@`)
-  }
-  return source.kind === 'git'
-}
-
 /**
  * The newer version the list has for an installed extension, when Update would fetch it: the
  * install came from npm or git, is not pinned to a version or ref, and the listed version is
@@ -113,7 +191,7 @@ export function availableUpdate(
   if (entry === null || source === null || source.pinned || installedVersion === undefined) {
     return null
   }
-  if (!sameSource(source, entry)) return null
+  if (!installedFromEntry(source, entry)) return null
   return compareVersions(entry.version, installedVersion) === 1 ? entry.version : null
 }
 

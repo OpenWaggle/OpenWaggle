@@ -172,7 +172,9 @@ export const fakeExtensionsApi = {
   }),
   installExtension: vi.fn(async (input: ExtensionInstallInput) => {
     const id = idOfSource(input.source)
-    extensionsHost.packages = [...extensionsHost.packages, installedPackage(id)]
+    const kind = input.source.startsWith('npm:') ? ('npm' as const) : ('git' as const)
+    const installSource = { kind, source: input.source, pinned: false }
+    extensionsHost.packages = [...extensionsHost.packages, installedPackage(id, { installSource })]
     return {
       extension: {
         id,
@@ -180,7 +182,7 @@ export const fakeExtensionsApi = {
         version: '1.0.0',
         scope: input.scope,
         packagePath: `/home/me/.openwaggle/extensions/${id}`,
-        source: { kind: 'npm' as const, source: input.source, pinned: false },
+        source: installSource,
         repository: null,
         enabled: true,
       },

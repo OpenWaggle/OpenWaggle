@@ -162,6 +162,26 @@ describe('ExtensionsSection Installed', () => {
     expect(within(local).getByText('Uses only its own storage')).toBeInTheDocument()
   })
 
+  // Round-3 review: a zip declaring a listed id showed that entry's label and newer version.
+  it('shows no label or newer version for a same-id extension from another source', async () => {
+    resetExtensionsHost({
+      packages: [
+        installedPackage('quota', {
+          installSource: { kind: 'zip', source: '/downloads/quota.zip', pinned: false },
+        }),
+      ],
+      directory: directoryView([listed('quota', { version: '1.3.0', label: 'by-openwaggle' })]),
+    })
+    renderWithQueryClient(<ExtensionsSection />)
+
+    const quota = await screen.findByRole('button', { name: 'Show details of quota name' })
+    const row = quota.closest('li')
+    if (row === null) throw new Error('no row for quota name')
+    expect(within(row).getByText('from a .zip')).toBeInTheDocument()
+    expect(within(row).queryByText('By OpenWaggle')).toBeNull()
+    expect(within(row).queryByText(/Update to/u)).toBeNull()
+  })
+
   it('opens a row into its details and the extension’s own settings', async () => {
     renderWithQueryClient(<ExtensionsSection />)
     fireEvent.click(await screen.findByRole('button', { name: 'Show details of quota name' }))

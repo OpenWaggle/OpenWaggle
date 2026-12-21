@@ -14,7 +14,7 @@ import { ExtensionsErrorAlert, ExtensionsNotice, ExtensionsTabs } from './Extens
 import { BrowseExtensionsTab } from './extensions/BrowseExtensionsTab'
 import { ExtensionInstallBox } from './extensions/ExtensionInstallBox'
 import { InstalledExtensionsTab } from './extensions/InstalledExtensionsTab'
-import { buildScopeGroups } from './extensions/extensions-page-model'
+import { buildScopeGroups, installedEntryIds } from './extensions/extensions-page-model'
 
 const logger = createRendererLogger('extensions-settings')
 const NO_ENTRIES: readonly ExtensionDirectoryEntry[] = []
@@ -86,7 +86,7 @@ export function ExtensionsSection() {
     projectPaths: controller.view?.projectPaths ?? projectPaths,
     projectLabel,
   })
-  const installedIds = new Set(packages.map((extensionPackage) => extensionPackage.id))
+  const installedIds = installedEntryIds(entries, packages)
 
   return (
     <SettingsSectionContainer className="space-y-4">
