@@ -61,7 +61,7 @@ function hostMemory(comb: MemoryProviderShape, definition: ReadWriteMemoryProvid
     Layer.succeed(SettingsService, fromPartial({ get: () => Effect.succeed(settings) })),
     Layer.succeed(
       ExtensionMemoryProviderRegistry,
-      fromPartial({ listRegistered: () => [registered] }),
+      fromPartial({ listRegistered: () => [registered], subscribe: () => () => undefined }),
     ),
   )
   const read = Effect.gen(function* () {
