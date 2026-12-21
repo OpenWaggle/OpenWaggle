@@ -110,4 +110,164 @@ describe('Reclaimable space of a worktree', () => {
       /Could not measure/,
     )
   })
+
+  it('persists measurements across service instances and prunes removed worktrees', async () => {
+    const cacheFile = path.join(root, 'worktree-removal', 'space-cache.json')
+    const now = 5_000
+    const firstService = createWorktreeSpaceService({
+      now: () => now,
+      measure: async (folder) => (folder.endsWith('a') ? 100 : 200),
+      resolveCacheFile: () => cacheFile,
+      flushDebounceMs: 1,
+    })
+
+    await Effect.runPromise(firstService.measure(path.join(root, 'a')))
+    await Effect.runPromise(firstService.measure(path.join(root, 'b')))
+    await Effect.runPromise(firstService.slim())
+
+    // A restarted service loads persisted sizes immediately without walking disk again.
+    const measureAfterRestart = vi.fn(async () => 999)
+    const restarted = createWorktreeSpaceService({
+      now: () => now + 60_000,
+      measure: measureAfterRestart,
+      resolveCacheFile: () => cacheFile,
+    })
+    await expect(
+      Effect.runPromise(restarted.cached(path.join(root, 'a'), Number.POSITIVE_INFINITY)),
+    ).resolves.toEqual({ reclaimableBytes: 100, measuredAt: 5_000 })
+    expect(measureAfterRestart).not.toHaveBeenCalled()
+
+    await Effect.runPromise(restarted.prune(new Set([path.join(root, 'a')])))
+    await expect(
+      Effect.runPromise(restarted.cached(path.join(root, 'b'), Number.POSITIVE_INFINITY)),
+    ).resolves.toBeNull()
+
+    // Corrupt JSON on disk is ignored cleanly without breaking reads.
+    await fs.writeFile(cacheFile, '{not valid json', 'utf8')
+    const recovered = createWorktreeSpaceService({
+      now: () => now,
+      measure: async () => 42,
+      resolveCacheFile: () => cacheFile,
+    })
+    await expect(
+      Effect.runPromise(recovered.cached(path.join(root, 'a'), Number.POSITIVE_INFINITY)),
+    ).resolves.toBeNull()
+  })
+
+  it('keeps a dirty measurement readable while forcing the next measure to re-walk', async () => {
+    let size = 100
+    const service = createWorktreeSpaceService({ now: () => 1_000, measure: async () => size })
+    await Effect.runPromise(service.measure(root))
+    size = 250
+
+    await Effect.runPromise(service.markDirty(root))
+    await expect(Effect.runPromise(service.isDirty(root))).resolves.toBe(true)
+    await expect(Effect.runPromise(service.cached(root))).resolves.toEqual({
+      reclaimableBytes: 100,
+      measuredAt: 1_000,
+    })
+
+    await expect(Effect.runPromise(service.measure(root))).resolves.toEqual({
+      reclaimableBytes: 250,
+      measuredAt: 1_000,
+    })
+    await expect(Effect.runPromise(service.isDirty(root))).resolves.toBe(false)
+  })
+
+  it('lets a foreground measurement preempt an active background walk', async () => {
+    const order: string[] = []
+    const { WorktreeSpaceWalkCancelledError } =
+      await import('../filesystem-worktree-space-worker-client')
+    let backgroundStarted!: () => void
+    const bgStarted = new Promise<void>((resolve) => {
+      backgroundStarted = resolve
+    })
+    let bgAttempts = 0
+    const service = createWorktreeSpaceService({
+      measure: async (folder, signal) => {
+        const name = path.basename(folder)
+        if (name === 'bg') {
+          bgAttempts += 1
+          if (bgAttempts === 1) {
+            order.push('bg-start-1')
+            backgroundStarted()
+            return await new Promise<number>((_resolve, reject) => {
+              signal?.addEventListener('abort', () => {
+                order.push('bg-aborted')
+                reject(new WorktreeSpaceWalkCancelledError())
+              })
+            })
+          }
+          order.push('bg-finish-2')
+          return 10
+        }
+        order.push('fg-finish')
+        return 20
+      },
+    })
+
+    const bgPromise = Effect.runPromise(
+      service.measure(path.join(root, 'bg'), { priority: 'background' }),
+    )
+    await bgStarted
+    const fgPromise = Effect.runPromise(
+      service.measure(path.join(root, 'fg'), { priority: 'foreground' }),
+    )
+
+    await expect(fgPromise).resolves.toMatchObject({ reclaimableBytes: 20 })
+    await expect(bgPromise).resolves.toMatchObject({ reclaimableBytes: 10 })
+    expect(order).toEqual(['bg-start-1', 'bg-aborted', 'fg-finish', 'bg-finish-2'])
+  })
+
+  it('keeps a worktree dirty when markDirty arrives mid-walk and prunes stale dirty paths', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const service = createWorktreeSpaceService({
+      now: () => 1_000,
+      measure: async () => {
+        await gate
+        return 500
+      },
+    })
+    const walk = Effect.runPromise(service.measure(root))
+    await Promise.resolve()
+    await Effect.runPromise(service.markDirty(root))
+    release()
+    await walk
+    await expect(Effect.runPromise(service.isDirty(root))).resolves.toBe(true)
+
+    const ghost = path.join(root, 'ghost')
+    await Effect.runPromise(service.markDirty(ghost))
+    await Effect.runPromise(service.prune(new Set([root])))
+    await expect(Effect.runPromise(service.isDirty(ghost))).resolves.toBe(false)
+  })
+
+  it('aborts an active walk when its Effect fiber is interrupted', async () => {
+    const { WorktreeSpaceWalkCancelledError } =
+      await import('../filesystem-worktree-space-worker-client')
+    let aborted = false
+    let started!: () => void
+    const walkStarted = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    const service = createWorktreeSpaceService({
+      measure: async (_folder, signal) => {
+        started()
+        return await new Promise<number>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            aborted = true
+            reject(new WorktreeSpaceWalkCancelledError())
+          })
+        })
+      },
+    })
+    const controller = new AbortController()
+    const running = Effect.runPromise(service.measure(root), { signal: controller.signal })
+    await walkStarted
+    controller.abort()
+    await expect(running).rejects.toThrow()
+    expect(aborted).toBe(true)
+  })
 })

@@ -200,4 +200,33 @@ describe('Settings > Worktrees inventory', () => {
       attention: [{ kind: 'unmanaged' }],
     })
   })
+
+  it('records a problem when a repository listing fails so cached space is not pruned', async () => {
+    const failingLayer = Layer.merge(
+      layer,
+      Layer.succeed(
+        GitWorktreeService,
+        fromPartial({
+          list: (projectPath: string) =>
+            projectPath === '/other'
+              ? Effect.die(new Error('index.lock'))
+              : Effect.succeed({
+                  worktrees: (WORKTREES[projectPath] ?? []).map((worktree) => ({
+                    ...worktree,
+                    branch: `branch-of-${worktree.path}`,
+                    head: 'abc',
+                  })),
+                }),
+          countUncommittedChanges: () => Effect.succeed(0),
+          countUnpublishedCommits: () => Effect.succeed(0),
+          checkSubmoduleRemoval: () => Effect.succeed(null),
+        }),
+      ),
+    )
+    const provided = listWorktreeInventory(NOW).pipe(Effect.provide(failingLayer))
+    const listed = await Effect.runPromise(
+      fromAny<Effect.Effect<Effect.Success<typeof provided>, Error>, typeof provided>(provided),
+    )
+    expect(listed.problems).toContain('Could not list worktrees for /other: index.lock')
+  })
 })

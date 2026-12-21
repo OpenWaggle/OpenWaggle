@@ -7,6 +7,7 @@ import type {
 } from '@shared/types/worktree-inventory'
 import { decideAutomaticWorktreeRemoval } from '@shared/utils/automatic-worktree-removal'
 import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
 import {
   classifyWorktree,
   type WorktreeFacts,
@@ -14,8 +15,10 @@ import {
 } from '../domain/worktree-inventory/worktree-classification'
 import { GitWorktreeService } from '../ports/git-worktree-service'
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
+import { WorktreeSpaceService } from '../ports/worktree-space-service'
 import { managedWorktreeRoot } from '../services/git/session-worktree-path'
 import { SettingsService } from '../services/settings-service'
+import { yieldToHostForeground } from './host-background-turn'
 import { listRetainedPreparation } from './retained-workspace-preparation'
 import { readGitState, readSubmoduleRefusal, submoduleCheckPermits } from './worktree-inventory-git'
 import {
@@ -30,6 +33,8 @@ import { platformPath } from '../platform/platform-services'
 const PROJECT_READ_CONCURRENCY = 4
 /** Bounded parallel `git status` and `rev-list` reads, two per worktree. */
 const WORKTREE_CHECK_CONCURRENCY = 6
+const BACKGROUND_WORKTREE_CHECK_CONCURRENCY = 2
+const BACKGROUND_SUBMODULE_CHECK_CONCURRENCY = 1
 
 interface ListedRepository {
   /** The known, authorized project path that listed it; Settings acts through it. */
@@ -43,31 +48,26 @@ interface ListedRepository {
 
 function knownProjectPaths(settings: Settings, managedProjects: readonly string[]) {
   const path = platformPath()
-  const paths = [
+  const raw = [
     ...(settings.projectPath ? [settings.projectPath] : []),
     ...settings.recentProjects,
     ...Object.keys(settings.projectDisplayNames),
     ...managedProjects,
   ]
-  return [...new Set(paths.map((candidate) => path.resolve(candidate)))]
+  return [...new Set(raw.map((candidate) => path.resolve(candidate)))]
 }
 
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error)
-}
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /**
- * One listing per repository: a project opened as a subfolder, or through one of its own
- * worktrees, lists the same worktrees again, so repositories are keyed by their main checkout.
- * A repository keeps the known project path that listed it, not its main checkout, which may
- * be no project OpenWaggle knows: Settings acts through that path, so it must be authorized.
- * A path inside the main checkout is preferred over one inside a linked worktree, which a
- * removal of that worktree could not run from.
+ * One listing per repository keyed by canonical main checkout; retains an authorized project path
+ * (preferring one in the main checkout over a linked worktree) because Settings acts through it.
  */
 function listRepositories(
   projectPaths: readonly string[],
   openedProject: string | null,
   canonical: (candidate: string) => Promise<string>,
+  problems: string[],
 ) {
   return Effect.gen(function* () {
     const gitWorktrees = yield* GitWorktreeService
@@ -76,7 +76,10 @@ function listRepositories(
       (projectPath) =>
         gitWorktrees.list(projectPath).pipe(
           Effect.map((listed) => ({ projectPath, worktrees: listed.worktrees })),
-          Effect.catchDefect(() => Effect.succeed({ projectPath, worktrees: [] })),
+          Effect.catchDefect((defect) => {
+            problems.push(`Could not list worktrees for ${projectPath}: ${errorMessage(defect)}`)
+            return Effect.succeed({ projectPath, worktrees: [] })
+          }),
         ),
       { concurrency: PROJECT_READ_CONCURRENCY },
     )
@@ -96,16 +99,14 @@ function listRepositories(
         canonicalPaths.some((worktreePath) => isWithin(openedCanonical, worktreePath))
       const listedFrom = yield* Effect.promise(() => canonical(listing.projectPath))
       const listedFromMain = !listing.worktrees.some(
-        (worktree, index) =>
-          !worktree.isMain && isWithin(listedFrom, canonicalPaths[index] ?? worktree.path),
+        (wt, i) => !wt.isMain && isWithin(listedFrom, canonicalPaths[i] ?? wt.path),
       )
       const known = repositories.get(canonicalMain)
       if (known) {
-        const projectPath =
-          listedFromMain && !known.listedFromMain ? listing.projectPath : known.projectPath
         repositories.set(canonicalMain, {
           ...known,
-          projectPath,
+          projectPath:
+            listedFromMain && !known.listedFromMain ? listing.projectPath : known.projectPath,
           listedFromMain: known.listedFromMain || listedFromMain,
           opened: known.opened || opened,
         })
@@ -124,10 +125,8 @@ function listRepositories(
 }
 
 /**
- * Every managed worktree across projects, and every worktree of the opened project. A worktree
- * someone made outside OpenWaggle in another project is not OpenWaggle's to show (ADR 0060).
- * Managed means this profile records it: the managed folder is shared with other profiles (a
- * development build, `OPENWAGGLE_USER_DATA_DIR`), whose Sessions this Host cannot see.
+ * Managed worktrees across projects (recorded by this profile, since the managed folder is shared
+ * across profiles) plus every worktree of the opened project (ADR 0060).
  */
 function inventoryCandidates(
   repositories: readonly ListedRepository[],
@@ -162,28 +161,34 @@ function readCleanupFailures(
 ) {
   return Effect.gen(function* () {
     const failures = new Map<string, WorktreeCleanupFailure>()
-    for (const projectPath of projectPaths) {
-      const retained = yield* listRetainedPreparation(projectPath).pipe(
-        Effect.catch((error) =>
-          Effect.sync(() => {
+    const results = yield* Effect.forEach(
+      projectPaths,
+      (projectPath) =>
+        listRetainedPreparation(projectPath).pipe(
+          Effect.map((retained) => ({ projectPath, workspaces: retained?.workspaces ?? [] })),
+          Effect.catch((error) => {
             problems.push(`Could not load cleanup recovery: ${errorMessage(error)}`)
-            return null
+            return Effect.succeed({ projectPath, workspaces: [] })
           }),
         ),
-      )
-      for (const workspace of retained?.workspaces ?? []) {
-        const key = yield* Effect.promise(() => canonical(workspace.path))
-        const { path: _path, ...failure } = workspace
-        failures.set(key, { projectPath, ...failure })
+      { concurrency: PROJECT_READ_CONCURRENCY },
+    )
+    for (const { projectPath, workspaces } of results) {
+      for (const { path: workspacePath, ...failure } of workspaces) {
+        failures.set(yield* Effect.promise(() => canonical(workspacePath)), {
+          projectPath,
+          ...failure,
+        })
       }
     }
     return failures
   })
 }
 
-function projectName(settings: Settings, projectPath: string) {
-  const path = platformPath()
-  return settings.projectDisplayNames[projectPath] ?? (path.basename(projectPath) || projectPath)
+export interface ListWorktreeInventoryOptions {
+  readonly onlyPath?: string
+  readonly background?: boolean
+  readonly isDraining?: () => boolean
 }
 
 /**
@@ -192,47 +197,50 @@ function projectName(settings: Settings, projectPath: string) {
  */
 export function listWorktreeInventory(
   now: number = Date.now(),
-  options: { readonly onlyPath?: string } = {},
+  options: ListWorktreeInventoryOptions = {},
 ) {
   return Effect.gen(function* () {
     const settings = yield* (yield* SettingsService).get()
     const workspaces = yield* SessionWorkspaceResourceRepository
+    const space = Option.getOrNull(yield* Effect.serviceOption(WorktreeSpaceService))
     const canonical = createCanonicalizer()
     const problems: string[] = []
     const resources = yield* workspaces.listManagedWorktreeRemovalCandidates()
     const managedPaths = new Set(
-      yield* Effect.promise(() =>
-        Promise.all(resources.map((resource) => canonical(resource.workingPath))),
-      ),
+      yield* Effect.promise(() => Promise.all(resources.map((r) => canonical(r.workingPath)))),
     )
+    const resourceProjects = resources.map((r) => r.projectPath)
     const repositories = yield* listRepositories(
-      knownProjectPaths(
-        settings,
-        resources.map((resource) => resource.projectPath),
-      ),
+      knownProjectPaths(settings, resourceProjects),
       settings.projectPath,
-      canonical,
-    )
-    const listed = yield* inventoryCandidates(repositories, managedPaths, canonical)
-    const { onlyPath } = options
-    const candidates =
-      onlyPath === undefined
-        ? listed
-        : listed.filter((candidate) => candidate.worktree.path === onlyPath)
-    const { facts } = yield* gatherWorktreeUsageFacts(
-      [],
-      candidates.map((candidate) => candidate.worktree.path),
-    )
-    const cleanupFailures = yield* readCleanupFailures(
-      [...new Set(resources.map((resource) => resource.projectPath))],
       canonical,
       problems,
     )
-    const submodulePermits = yield* submoduleCheckPermits()
-    const entries = yield* Effect.forEach(
+    const listed = yield* inventoryCandidates(repositories, managedPaths, canonical)
+    const { onlyPath, background = false, isDraining } = options
+    const candidates =
+      onlyPath === undefined ? listed : listed.filter((c) => c.worktree.path === onlyPath)
+    const { facts } = yield* gatherWorktreeUsageFacts(
+      [],
+      candidates.map((c) => c.worktree.path),
+    )
+    const cleanupFailures = yield* readCleanupFailures(
+      [...new Set(resourceProjects)],
+      canonical,
+      problems,
+    )
+    const submodulePermits = yield* submoduleCheckPermits(
+      background ? BACKGROUND_SUBMODULE_CHECK_CONCURRENCY : undefined,
+    )
+    const evaluated = yield* Effect.forEach(
       candidates,
       (candidate) =>
         Effect.gen(function* () {
+          if (background) {
+            if (isDraining?.()) return null
+            yield* yieldToHostForeground
+            if (isDraining?.()) return null
+          }
           const usage = usageOfWorktree(candidate.canonicalPath, facts)
           const git = yield* readGitState(candidate.worktree.path)
           const submoduleRefusal = yield* readSubmoduleRefusal(
@@ -240,24 +248,26 @@ export function listWorktreeInventory(
             { ...usage, ...git },
             submodulePermits,
           )
+          const cachedSpace = space
+            ? yield* space.cached(candidate.worktree.path, Number.POSITIVE_INFINITY)
+            : null
           const cleanupFailure = cleanupFailures.get(candidate.canonicalPath)
-          const worktreeFacts: WorktreeFacts = {
-            managed: candidate.managed,
-            underManagedRoot: candidate.underManagedRoot,
-            locked: candidate.worktree.locked === true,
-            sessions: usage.sessions,
-            blockers: usage.blockers,
-            ...git,
-            submoduleRefusal,
-            cleanupFailed: cleanupFailure !== undefined,
-          }
           const classified = {
             managed: candidate.managed,
             blockers: usage.blockers,
             archivedAt: worktreeArchivedAt(usage.sessions),
-            ...classifyWorktree(worktreeFacts),
+            ...classifyWorktree({
+              managed: candidate.managed,
+              underManagedRoot: candidate.underManagedRoot,
+              locked: candidate.worktree.locked === true,
+              sessions: usage.sessions,
+              blockers: usage.blockers,
+              ...git,
+              submoduleRefusal,
+              cleanupFailed: cleanupFailure !== undefined,
+            } satisfies WorktreeFacts),
           }
-          const entry: WorktreeInventoryEntry = {
+          return {
             path: candidate.worktree.path,
             projectPath: candidate.repository.projectPath,
             branch: candidate.worktree.branch,
@@ -270,21 +280,26 @@ export function listWorktreeInventory(
               settings.automaticWorktreeRemoval,
               now,
             ),
-          }
-          return entry
+            ...(cachedSpace === null
+              ? {}
+              : { reclaimableSpace: { path: candidate.worktree.path, ...cachedSpace } }),
+          } satisfies WorktreeInventoryEntry
         }),
-      { concurrency: WORKTREE_CHECK_CONCURRENCY },
+      {
+        concurrency: background
+          ? BACKGROUND_WORKTREE_CHECK_CONCURRENCY
+          : WORKTREE_CHECK_CONCURRENCY,
+      },
     )
+    const entries = evaluated.filter((entry) => entry !== null)
     const projects = repositories
-      .filter(
-        (repository) =>
-          repository.opened ||
-          entries.some((entry) => entry.projectPath === repository.projectPath),
-      )
-      .map((repository) => ({
-        projectPath: repository.projectPath,
-        name: projectName(settings, repository.projectPath),
-        opened: repository.opened,
+      .filter((r) => r.opened || entries.some((e) => e.projectPath === r.projectPath))
+      .map((r) => ({
+        projectPath: r.projectPath,
+        name:
+          settings.projectDisplayNames[r.projectPath] ??
+          (platformPath().basename(r.projectPath) || r.projectPath),
+        opened: r.opened,
       }))
     return { projects, entries, problems } satisfies WorktreeInventory
   })

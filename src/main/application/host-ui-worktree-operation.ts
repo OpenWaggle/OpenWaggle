@@ -23,6 +23,7 @@ import { resolveSessionWorktreeBranch } from '../services/git/session-branch-res
 import { invalidateGitStatusCache } from '../services/git-status-cache'
 import { removePreparedWorktree } from './prepared-worktree-removal'
 import { refusePathWithTerminalsInDoubt } from './terminals-in-doubt'
+import { hostWorktreeInventoryCache } from './worktree-inventory-background'
 import { worktreeRemovalBlockers } from './worktree-usage'
 import * as FileSystem from 'effect/FileSystem'
 import { PlatformServicesLive, platformPath } from '../platform/platform-services'
@@ -181,6 +182,8 @@ export function createHostUiWorktree(rawPath: unknown, rawPayload: unknown) {
         yield* captureCreatedWorktreePreparation(workspace, projectPath)
         invalidateGitStatusCache(path)
         invalidateGitStatusCache(projectPath)
+        const space = yield* Effect.serviceOption(WorktreeSpaceService)
+        hostWorktreeInventoryCache.markWorktreeMutated(path, Option.getOrUndefined(space))
       }
       return result
     }).pipe(Effect.uninterruptible)
@@ -224,6 +227,7 @@ export function removeHostUiWorktree(rawPath: unknown, rawPayload: unknown) {
     if (result.ok) {
       const space = yield* Effect.serviceOption(WorktreeSpaceService)
       if (Option.isSome(space)) yield* space.value.forget(payload.path)
+      hostWorktreeInventoryCache.noteWorktreeRemoved(payload.path)
     }
     return result
   })

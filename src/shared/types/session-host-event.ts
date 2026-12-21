@@ -156,6 +156,14 @@ export type SessionHostEventPayload =
       readonly progress: GitActionProgressEvent
     }
   | {
+      /**
+       * The Session Host's warm worktree inventory or Reclaimable space cache changed. Open
+       * Settings > Worktrees pages re-read the warm snapshot; closed pages do no work.
+       */
+      readonly kind: 'worktree-inventory-changed'
+      readonly revision: number
+    }
+  | {
       readonly kind: 'session-export-changed'
       readonly sessionId: string
       readonly exportOperationId: string
@@ -177,23 +185,27 @@ export type SessionlessHostEventPayload = Extract<
       | 'client-request'
       | 'provider-sign-in-status'
       | 'git-operation-progress'
+      | 'worktree-inventory-changed'
   }
 >
+
+const sessionlessHostEventKinds: ReadonlySet<string> = new Set([
+  'semantic-discovery-readiness-changed',
+  'default-thinking-level-changed',
+  'session-title-model-refused',
+  'session-deletion-kept-worktree',
+  'desktop-notification-shown',
+  'desktop-notification-withdrawn',
+  'client-request',
+  'provider-sign-in-status',
+  'git-operation-progress',
+  'worktree-inventory-changed',
+] satisfies readonly SessionlessHostEventPayload['kind'][])
 
 export function isSessionlessHostEvent(
   payload: SessionHostEventPayload,
 ): payload is SessionlessHostEventPayload {
-  return (
-    payload.kind === 'semantic-discovery-readiness-changed' ||
-    payload.kind === 'default-thinking-level-changed' ||
-    payload.kind === 'session-title-model-refused' ||
-    payload.kind === 'session-deletion-kept-worktree' ||
-    payload.kind === 'desktop-notification-shown' ||
-    payload.kind === 'desktop-notification-withdrawn' ||
-    payload.kind === 'client-request' ||
-    payload.kind === 'provider-sign-in-status' ||
-    payload.kind === 'git-operation-progress'
-  )
+  return sessionlessHostEventKinds.has(payload.kind)
 }
 
 /** The caller the desktop app authenticates as. */
@@ -210,6 +222,7 @@ export const DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS = [
   'provider-sign-in-status',
   'git-operation-progress',
   'session-deletion-kept-worktree',
+  'worktree-inventory-changed',
 ] as const satisfies readonly SessionlessHostEventPayload['kind'][]
 
 const desktopOnlyKinds: ReadonlySet<string> = new Set(DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS)

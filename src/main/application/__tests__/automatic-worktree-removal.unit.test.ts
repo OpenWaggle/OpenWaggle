@@ -92,7 +92,11 @@ function layer(options: {
           ? Effect.succeed({ reclaimableBytes: MEASURED_BYTES, measuredAt: 1 })
           : Effect.fail(new Error('Unreadable.')),
       cached: () => Effect.die('not used'),
+      markDirty: () => Effect.void,
+      isDirty: () => Effect.succeed(false),
+      prune: () => Effect.void,
       forget: () => Effect.void,
+      slim: () => Effect.void,
     }),
   )
 }

@@ -1,3 +1,5 @@
+import * as Effect from 'effect/Effect'
+import { getLiveWorktreeSpaceService } from './adapters/filesystem-worktree-space-service'
 import { defaultSessionEmbeddingModel } from './adapters/multilingual-e5-session-embedding-model'
 import { releaseParsedPiSessionFiles } from './adapters/pi/pi-parsed-session-file-cache'
 import { hostBackgroundGate } from './application/host-background-gate'
@@ -38,6 +40,7 @@ export function installHostIdleSlim() {
   hostBackgroundGate.enable()
   return hostBackgroundGate.onSlim(async () => {
     await hostMcpConnectionPool.closeIdleSessions()
+    await Effect.runPromise(getLiveWorktreeSpaceService().slim())
     defaultSessionEmbeddingModel.dispose()
     releaseParsedPiSessionFiles()
     collectHostGarbage()
