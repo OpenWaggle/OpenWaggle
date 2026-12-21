@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -70,7 +70,7 @@ describe('the MCP file migration when another process keeps the lock', () => {
     const recordPath = migrationRecordPath(homedir())
     // Another Host holds the lock longer than this one waits.
     const otherHost = holdProcessFileLock(recordPath)
-    await vi.waitFor(() => expect(existsSync(`${recordPath}.lock`)).toBe(true))
+    await otherHost.held
 
     await migrateOpenWaggleMcpFilesOnce(project)
 
@@ -94,7 +94,7 @@ describe('the MCP file migration when another process keeps the lock', () => {
     expect((await mcpFileMigrationPending(globalFile))?.error).toBeUndefined()
     const recordPath = migrationRecordPath(homedir())
     const otherHost = holdProcessFileLock(recordPath)
-    await vi.waitFor(() => expect(existsSync(`${recordPath}.lock`)).toBe(true))
+    await otherHost.held
 
     await migrateOpenWaggleMcpFilesOnce(project)
 
@@ -109,7 +109,7 @@ describe('the MCP file migration when another process keeps the lock', () => {
     mkdirSync(added, { recursive: true })
     const recordPath = migrationRecordPath(homedir())
     const otherHost = holdProcessFileLock(recordPath)
-    await vi.waitFor(() => expect(existsSync(`${recordPath}.lock`)).toBe(true))
+    await otherHost.held
 
     await migrateOpenWaggleMcpFilesOnce(added)
 
@@ -123,7 +123,7 @@ describe('the MCP file migration when another process keeps the lock', () => {
     const worktree = path.join(homedir(), '.openwaggle', 'worktrees', 'project', 'session-1')
     const recordPath = migrationRecordPath(homedir())
     const otherHost = holdProcessFileLock(recordPath)
-    await vi.waitFor(() => expect(existsSync(`${recordPath}.lock`)).toBe(true))
+    await otherHost.held
 
     await migrateOpenWaggleMcpFilesOnce(worktree)
 
@@ -146,7 +146,7 @@ describe('the MCP file migration when another process keeps the lock', () => {
     settings.recentProjects = projects
     const recordPath = migrationRecordPath(homedir())
     const otherHost = holdProcessFileLock(recordPath)
-    await vi.waitFor(() => expect(existsSync(`${recordPath}.lock`)).toBe(true))
+    await otherHost.held
     lockCalls.count = 0
 
     await migrateOpenWaggleMcpFilesAtHostStart()

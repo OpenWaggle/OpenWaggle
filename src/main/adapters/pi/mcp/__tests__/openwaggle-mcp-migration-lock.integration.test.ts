@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -21,6 +22,17 @@ vi.mock('../../../mcp/encrypted-mcp-secret-vault-service', () => ({
 
 const { migrateOpenWaggleMcpFilesOnce } = await import('../openwaggle-mcp-migration')
 
+/** Waits, with no deadline but the test's, until `count` processes have an intent on the lock. */
+async function intentsUntil(target: string, count: number) {
+  const intents = async () =>
+    (await readdir(path.dirname(target))).filter((name) =>
+      name.startsWith(`${path.basename(target)}.lock.intent-`),
+    )
+  while ((await intents()).length < count) {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
 describe('the MCP file migration across Host processes', () => {
   it('waits while another process holds the migration lock', async () => {
     const globalFile = path.join(homedir(), '.openwaggle', 'mcp.json')
@@ -31,10 +43,11 @@ describe('the MCP file migration across Host processes', () => {
     )
     const recordPath = migrationRecordPath(homedir())
     const otherHost = holdProcessFileLock(recordPath)
-    await vi.waitFor(() => expect(existsSync(`${recordPath}.lock`)).toBe(true))
+    await otherHost.held
 
     const migration = migrateOpenWaggleMcpFilesOnce(null)
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    // The migration's intent beside the holder's: it is trying for the lock, however slowly.
+    await intentsUntil(recordPath, 2)
     expect(existsSync(recordPath)).toBe(false)
 
     await otherHost.release()
