@@ -73,29 +73,53 @@ function npmPackageName(source: string) {
   return versionSeparator < 0 ? spec : spec.slice(0, versionSeparator)
 }
 
+/** The host of a URL-form source as written, after any user name: where `%` escapes hide. */
+const URL_AUTHORITY = /^[a-z][\w+.-]*:\/\/(?<authority>[^/?#]*)/iu
+/** Hosts that compare owner and repository names case-blind, so their paths are lowercased. */
+const CASE_BLIND_PATH_HOSTS: ReadonlySet<string> = new Set([
+  'github.com',
+  'gitlab.com',
+  'bitbucket.org',
+])
+
+/**
+ * The host (with its port, for a URL) and path of a git source, or null for one whose host is
+ * escaped or whose URL path holds `@`, which URL readers and Pi's `@ref` split in different places.
+ */
 function hostAndPath(body: string) {
   if (URL_SCHEME.test(body)) {
+    const authority = URL_AUTHORITY.exec(body)?.groups?.authority ?? ''
+    if (authority.slice(authority.lastIndexOf('@') + 1).includes('%')) return null
     try {
       const url = new URL(body)
-      return { host: url.hostname, path: url.pathname }
+      return url.pathname.includes('@') ? null : { host: url.host, path: url.pathname }
     } catch {
       return null
     }
   }
   const scp = SCP_LIKE.exec(body)
-  if (scp?.groups !== undefined) {
-    return { host: scp.groups.host ?? '', path: scp.groups.path ?? '' }
-  }
+  const parts =
+    scp?.groups === undefined
+      ? shorthandHostAndPath(body)
+      : { host: scp.groups.host ?? '', path: scp.groups.path ?? '' }
+  return parts === null || parts.host.includes('%') ? null : parts
+}
+
+function shorthandHostAndPath(body: string) {
   const slash = body.indexOf('/')
   return slash < 0 ? null : { host: body.slice(0, slash), path: body.slice(slash + 1) }
 }
 
 /**
- * The repository a git source or clone URL names, as `host/owner/repo` in lower case, so every way
- * of writing one repository compares equal: `git:github.com/acme/a@v1`, `https://github.com/acme/a.git#v1`,
- * `git@github.com:acme/a.git` and `ssh://git@github.com/acme/a`. Null when it names none.
+ * The repository a git source or clone URL names, as `host/owner/repo`, so every way of writing
+ * one repository compares equal: `git:github.com/acme/a@v1`, `https://github.com/acme/a.git#v1`,
+ * `git@github.com:acme/a.git` and `ssh://git@github.com/acme/a`. The host is lowercased and keeps
+ * a URL's port; the path is lowercased only on GitHub, GitLab and Bitbucket, which ignore its case.
+ * Null when it names none, or when it could name another host to another reader: a `\`, a `%` in
+ * the host, or an `@` in a URL's path.
  */
 export function gitRepositoryRoot(source: string) {
+  if (source.includes('\\')) return null
   const hash = source.indexOf('#')
   const base = (hash < 0 ? source : source.slice(0, hash)).trim()
   const body =
@@ -109,7 +133,8 @@ export function gitRepositoryRoot(source: string) {
     .replace(/^\/+|\/+$/gu, '')
     .replace(/\.git$/u, '')
   if (parts.host.length === 0 || !path.includes('/')) return null
-  return `${parts.host}/${path}`.toLowerCase()
+  const host = parts.host.toLowerCase()
+  return `${host}/${CASE_BLIND_PATH_HOSTS.has(host) ? path.toLowerCase() : path}`
 }
 
 /**

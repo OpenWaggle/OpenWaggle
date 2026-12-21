@@ -113,9 +113,24 @@ describe('gitRepositoryRoot', () => {
     ['git@github.com:acme/a.git', 'github.com/acme/a'],
     ['ssh://git@github.com/acme/a', 'github.com/acme/a'],
     ['git://git.example.com/team/a', 'git.example.com/team/a'],
-    ['git:https://git.example.com/team/a@v2', 'git.example.com/team/a'],
+    ['git:https://git.example.com/team/a#v2', 'git.example.com/team/a'],
+    ['https://GitLab.com/Team/A', 'gitlab.com/team/a'],
+    ['git@Bitbucket.org:Team/A.git', 'bitbucket.org/team/a'],
+    // Round-4 review: other hosts may tell names apart by case, and a port is another server.
+    ['https://Git.Example.com/Team/A', 'git.example.com/Team/A'],
+    ['https://github.com:8443/Acme/A', 'github.com:8443/Acme/A'],
+    ['https://github.com:443/acme/a', 'github.com/acme/a'],
     ['/src/a', null],
     ['github.com', null],
+    // Round-4 review: forms another reader could send to another host.
+    ['https://github.com\\@evil.example/acme/a', null],
+    ['git:github.com\\acme/a', null],
+    ['https://git%68ub.com/acme/a', null],
+    ['https://user@git%68ub.com/acme/a', null],
+    ['git@git%68ub.com:acme/a.git', null],
+    ['git:git%68ub.com/acme/a', null],
+    ['https://github.com/acme/a@evil.example/b', null],
+    ['git:https://git.example.com/team/a@v2', null],
   ])('reads %s as %s', (source, expected) => {
     expect(gitRepositoryRoot(source)).toBe(expected)
   })
