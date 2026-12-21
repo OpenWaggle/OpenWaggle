@@ -153,7 +153,7 @@ describe('Sidebar Chats (ADR 0076)', () => {
     await renderSidebar()
 
     const heads = [...document.querySelectorAll('[data-qa="sidebar-section-head"]')]
-    expect(heads.map((head) => head.firstElementChild?.textContent)).toEqual([
+    expect(heads.map((head) => head.querySelector('span')?.textContent)).toEqual([
       'Pages',
       'Projects',
       'Chats',

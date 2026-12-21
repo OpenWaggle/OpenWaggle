@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 
@@ -16,14 +17,20 @@ import { Button } from '@/shared/ui/Button'
  * slid behind it mid-scroll and a half-hidden row collided with the title, which read as a
  * broken layout. The heading now scrolls away with its section, so a row can never render
  * behind it.
+ *
+ * With `fold`, the label, count and a chevron are one button that folds the section to its heading
+ * and back, as the Pages heading does. The controls stay buttons of their own beside it, never
+ * inside it. Pinned has no fold.
  */
 export function SidebarSectionHead({
   label,
   count,
+  fold,
   children,
 }: {
   readonly label: string
   readonly count: number
+  readonly fold?: SidebarSectionFold
   /** Heading controls, always shown. */
   readonly children?: React.ReactNode
 }) {
@@ -32,14 +39,50 @@ export function SidebarSectionHead({
       data-qa="sidebar-section-head"
       className="flex h-6.5 items-center gap-1.5 bg-bg-secondary px-3.5 font-semibold text-xs text-text-tertiary uppercase tracking-wider"
     >
-      <span>{label}</span>
-      <span className="font-medium text-text-muted tracking-normal">{count}</span>
+      {fold === undefined ? (
+        <SidebarSectionTitle label={label} count={count} />
+      ) : (
+        <Button
+          variant="unstyled"
+          type="button"
+          aria-label={`${label}, ${count}`}
+          aria-expanded={!fold.folded}
+          aria-controls={fold.controls ?? undefined}
+          data-qa="sidebar-section-fold"
+          onClick={fold.onToggle}
+          className="flex h-full min-w-0 flex-1 items-center gap-1.5 font-semibold uppercase tracking-wider hover:text-text-secondary"
+        >
+          <SidebarSectionTitle label={label} count={count} />
+          {fold.folded ? (
+            <ChevronRight aria-hidden="true" className="size-3 shrink-0" />
+          ) : (
+            <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
+          )}
+        </Button>
+      )}
       {children === undefined ? null : (
         <span data-qa="sidebar-section-head-actions" className="ml-auto flex gap-0.5">
           {children}
         </span>
       )}
     </div>
+  )
+}
+
+/** A heading's fold: whether it is folded, the toggle, and the id of what it hides. */
+export interface SidebarSectionFold {
+  readonly folded: boolean
+  readonly onToggle: () => void
+  /** The id of the list the heading folds while that list is drawn, else `null`. */
+  readonly controls: string | null
+}
+
+function SidebarSectionTitle({ label, count }: { readonly label: string; readonly count: number }) {
+  return (
+    <>
+      <span>{label}</span>
+      <span className="font-medium text-text-muted tracking-normal">{count}</span>
+    </>
   )
 }
 

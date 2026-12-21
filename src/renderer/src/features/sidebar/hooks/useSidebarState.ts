@@ -82,7 +82,7 @@ export function useSidebarState() {
   const sortMode = useSidebarViewStore((s) => s.sessionSortMode)
   const setSortMode = useSidebarViewStore((s) => s.setSessionSortMode)
   const projectExpandedByPath = useSidebarViewStore((s) => s.projectExpandedByPath)
-  const setProjectExpanded = useSidebarViewStore((s) => s.setProjectExpanded)
+  const revealProject = useSidebarViewStore((s) => s.revealProject)
   const toggleProjectExpanded = useSidebarViewStore((s) => s.toggleProjectExpanded)
   const [sortMenuOpen, setSortMenuOpen] = useState(false)
   const [pinnedSortMenuOpen, setPinnedSortMenuOpen] = useState(false)
@@ -185,7 +185,7 @@ export function useSidebarState() {
     workerAttentionByQueen: workerAttention,
     setPinnedSortMenuOpen,
     setPinnedSortMode,
-    setProjectExpanded,
+    revealProject,
     setSortMenuOpen,
     setSortMode,
     showToast,

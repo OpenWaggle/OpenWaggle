@@ -94,7 +94,7 @@ function createDomainActions(
     clearTransientDraftContext,
     displayProjectName: state.displayProjectName,
     expandProject: (path) => {
-      state.setProjectExpanded(path, true)
+      state.revealProject(path)
     },
     loadChatSessions: state.chat.loadSessions,
     loadSessionTrees: state.sessions.loadSessions,

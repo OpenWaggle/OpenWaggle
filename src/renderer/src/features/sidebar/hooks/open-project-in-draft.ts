@@ -13,6 +13,7 @@ type Navigate = ReturnType<typeof useNavigate>
 export interface ProjectDraftNavigationDeps {
   readonly clearTransientDraftContext: () => void
   readonly startDraftSession: (projectPath: string | null) => void
+  /** Expand the project and unfold Projects, so the new draft's row shows. */
   readonly expandProject: (path: string) => void
   readonly navigate: Navigate
   readonly setProjectPath: (path: string) => Promise<void>
@@ -38,7 +39,7 @@ export function storeProjectDraftNavigation(navigate: Navigate) {
       if (sessions.draftBranch) sessions.clearDraftBranchForSession(sessions.draftBranch.sessionId)
     },
     startDraftSession: (projectPath) => useChatStore.getState().startDraftSession(projectPath),
-    expandProject: (path) => useSidebarViewStore.getState().setProjectExpanded(path, true),
+    expandProject: (path) => useSidebarViewStore.getState().revealProject(path),
     navigate,
     setProjectPath: (path) => usePreferencesStore.getState().setProjectPath(path),
     refreshGit(path) {

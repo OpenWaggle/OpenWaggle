@@ -121,6 +121,8 @@ function resetStores(sessions: readonly SessionSummary[] = [PROJECT_SESSION, CHA
     sessionSortMode: 'recent',
     projectExpandedByPath: {},
     detailedRows: DEFAULT_DETAILED_ROWS,
+    projectsFolded: false,
+    chatsFolded: false,
   })
 }
 
@@ -169,6 +171,21 @@ describe('Moving a Chat to a project from the sidebar', () => {
 
     expect(ipc.moveChatToProject).toHaveBeenCalledWith(CHAT.id, GOSAFE)
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('unfolds Projects and the project, so the moved Chat shows where it went', async () => {
+    useSidebarViewStore.setState({ projectsFolded: true })
+    await openRowMenu(CHAT.title)
+    await userEvent.click(offeredMoveItem())
+    const dialog = screen.getByRole('dialog', { name: `Move "${CHAT.title}" to a project` })
+    await userEvent.selectOptions(
+      within(dialog).getByRole('combobox', { name: 'Project' }),
+      'gosafe',
+    )
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Move' }))
+
+    await vi.waitFor(() => expect(useSidebarViewStore.getState().projectsFolded).toBe(false))
+    expect(useSidebarViewStore.getState().projectExpandedByPath[GOSAFE]).toBe(true)
   })
 
   it('keeps a file from the Chat folder open in the Files panel once the folder is the project', async () => {

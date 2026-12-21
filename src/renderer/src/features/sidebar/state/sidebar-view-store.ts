@@ -51,16 +51,27 @@ interface SidebarViewState {
   readonly pageOrder: readonly SidebarPageId[]
   /** The person folded Pages to its heading. A short window folding it does not set this. */
   readonly pagesFolded: boolean
+  /** The person folded Projects to its heading; Chats then takes the spare height. */
+  readonly projectsFolded: boolean
+  /** The person folded Chats to its heading. */
+  readonly chatsFolded: boolean
   /** "Detailed rows" per section: the second line with state, phase and branch. */
   readonly detailedRows: SidebarDetailedRows
   readonly setSessionSortMode: (mode: SidebarSessionSortMode) => void
   readonly setProjectExpanded: (projectPath: string, expanded: boolean) => void
+  /**
+   * Show a project the person just added to or moved into: expand it and unfold Projects, so the
+   * result of their own action is in view (`docs/specs/sidebar-sections.md`, decision 24).
+   */
+  readonly revealProject: (projectPath: string) => void
   readonly toggleProjectExpanded: (projectPath: string) => void
   readonly forgetProject: (projectPath: string) => void
   readonly setSectionOrder: (order: SidebarSectionOrder) => void
   readonly setChatsHeightPx: (heightPx: number) => void
   readonly setPageOrder: (order: readonly SidebarPageId[]) => void
   readonly setPagesFolded: (folded: boolean) => void
+  readonly setProjectsFolded: (folded: boolean) => void
+  readonly setChatsFolded: (folded: boolean) => void
   readonly toggleDetailedRows: (section: SidebarDetailedRowsSection) => void
 }
 
@@ -171,6 +182,8 @@ export const useSidebarViewStore = create<SidebarViewState>()(
       chatsHeightPx: DEFAULT_CHATS_HEIGHT_PX,
       pageOrder: SIDEBAR_PAGE_IDS,
       pagesFolded: false,
+      projectsFolded: false,
+      chatsFolded: false,
       detailedRows: DEFAULT_DETAILED_ROWS,
 
       // Every mutator returns the identical state object when nothing changes, so an
@@ -183,6 +196,16 @@ export const useSidebarViewStore = create<SidebarViewState>()(
           if (isProjectExpanded(state.projectExpandedByPath, projectPath) === expanded) return state
           return {
             projectExpandedByPath: { ...state.projectExpandedByPath, [projectPath]: expanded },
+          }
+        }),
+
+      revealProject: (projectPath) =>
+        set((state) => {
+          const expanded = isProjectExpanded(state.projectExpandedByPath, projectPath)
+          if (expanded && !state.projectsFolded) return state
+          return {
+            projectsFolded: false,
+            projectExpandedByPath: { ...state.projectExpandedByPath, [projectPath]: true },
           }
         }),
 
@@ -220,6 +243,12 @@ export const useSidebarViewStore = create<SidebarViewState>()(
       setPagesFolded: (folded) =>
         set((state) => (state.pagesFolded === folded ? state : { pagesFolded: folded })),
 
+      setProjectsFolded: (folded) =>
+        set((state) => (state.projectsFolded === folded ? state : { projectsFolded: folded })),
+
+      setChatsFolded: (folded) =>
+        set((state) => (state.chatsFolded === folded ? state : { chatsFolded: folded })),
+
       toggleDetailedRows: (section) =>
         set((state) => ({
           detailedRows: { ...state.detailedRows, [section]: !state.detailedRows[section] },
@@ -236,6 +265,8 @@ export const useSidebarViewStore = create<SidebarViewState>()(
         chatsHeightPx: state.chatsHeightPx,
         pageOrder: state.pageOrder,
         pagesFolded: state.pagesFolded,
+        projectsFolded: state.projectsFolded,
+        chatsFolded: state.chatsFolded,
         detailedRows: state.detailedRows,
       }),
       /**
@@ -253,6 +284,8 @@ export const useSidebarViewStore = create<SidebarViewState>()(
         chatsHeightPx: sanitizeChatsHeightPx(readField(persisted, 'chatsHeightPx')),
         pageOrder: sanitizePageOrder(readField(persisted, 'pageOrder')),
         pagesFolded: sanitizeBoolean(readField(persisted, 'pagesFolded'), false),
+        projectsFolded: sanitizeBoolean(readField(persisted, 'projectsFolded'), false),
+        chatsFolded: sanitizeBoolean(readField(persisted, 'chatsFolded'), false),
         detailedRows: sanitizeDetailedRows(readField(persisted, 'detailedRows')),
       }),
     },
