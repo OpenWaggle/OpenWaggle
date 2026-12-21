@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { readdir } from 'node:fs/promises'
+import { readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -23,22 +23,44 @@ vi.mock('../../../mcp/encrypted-mcp-secret-vault-service', () => ({
 const { migrateOpenWaggleMcpFilesOnce } = await import('../openwaggle-mcp-migration')
 
 /**
- * Waits, with no deadline but the test's, until `count` processes have an intent on the lock: a
- * test that ended, timed out or failed, stops the wait, which then rejects.
+ * The intents beside the lock on `target`, by file name, without one still being written: an
+ * intent is written to a `.tmp` file, then renamed.
  */
-async function intentsUntil(target: string, count: number) {
+async function lockIntents(target: string) {
+  return (await readdir(path.dirname(target))).filter(
+    (name) => name.startsWith(`${path.basename(target)}.lock.intent-`) && !name.endsWith('.tmp'),
+  )
+}
+
+/**
+ * Waits, with no deadline but the test's, until a contender dates its intent again, one not among
+ * `holders`, the intents there before it started: it tried for the lock, found it held, and tries
+ * once more. A test that ended, timed out or failed, stops the wait, which then rejects.
+ */
+async function contenderTriedAgain(target: string, holders: readonly string[]) {
   let testEnded = false
   onTestFinished(() => {
     testEnded = true
   })
-  const intents = async () =>
-    (await readdir(path.dirname(target))).filter((name) =>
-      name.startsWith(`${path.basename(target)}.lock.intent-`),
-    )
-  while ((await intents()).length < count) {
-    if (testEnded) throw new Error('The test ended before the intents were there')
-    await new Promise((resolve) => setTimeout(resolve, 20))
+  const datedAt = async (name: string) =>
+    (await stat(path.join(path.dirname(target), name)).catch(() => undefined))?.mtimeMs
+  const until = async (check: () => Promise<boolean>) => {
+    while (!(await check())) {
+      if (testEnded) throw new Error('The test ended before the contender tried again')
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
   }
+  let contender: string | undefined
+  await until(async () => {
+    contender = (await lockIntents(target)).find((name) => !holders.includes(name))
+    return contender !== undefined
+  })
+  let first: number | undefined
+  await until(async () => {
+    const at = contender === undefined ? undefined : await datedAt(contender)
+    first ??= at
+    return at !== undefined && first !== undefined && at > first
+  })
 }
 
 describe('the MCP file migration across Host processes', () => {
@@ -52,10 +74,12 @@ describe('the MCP file migration across Host processes', () => {
     const recordPath = migrationRecordPath(homedir())
     const otherHost = holdProcessFileLock(recordPath)
     await otherHost.held
+    // Read before the migration starts: the holder keeps its own intent while it holds the lock.
+    const holders = await lockIntents(recordPath)
 
     const migration = migrateOpenWaggleMcpFilesOnce(null)
-    // The migration's intent beside the holder's: it is trying for the lock, however slowly.
-    await intentsUntil(recordPath, 2)
+    // Its second try, however slow: a migration that went on after its first try has written.
+    await contenderTriedAgain(recordPath, holders)
     expect(existsSync(recordPath)).toBe(false)
 
     await otherHost.release()
