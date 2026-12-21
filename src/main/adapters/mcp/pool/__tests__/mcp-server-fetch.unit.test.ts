@@ -125,6 +125,7 @@ describe("the fetch of an MCP server's HTTP transport", () => {
     // The close's grace ends when the test says, however busy the machine is.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 
+    // Checks only that the close ends the body; the never-answers test bounds the grace.
     const closing = fetch.close()
     await vi.advanceTimersByTimeAsync(MCP_FETCH_CLOSE_GRACE_MS)
     await closing
