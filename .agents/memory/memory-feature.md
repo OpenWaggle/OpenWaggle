@@ -36,7 +36,7 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
 - IDs: Comb keeps `n_…`; an extension note is `<providerKey>:<rawId>` (`note-provider-ids.ts`), with
   `providerKey` set. Saves route by `providerKey`, else the qualified ID, else
   `memorySaveDestination`. Read-only providers and `readOnly` notes are refused by save, replace,
-  delete, edit and move; pinning a note of a provider without `setLoad`, read-only or not, writes a host pin (`memoryProviderPins`) and never round-trips the capped note through `save`; a note OpenWaggle cut when reading it has `shortened: true`, and a copy lists it in `shortened`. `settingsHostPins` writes one at a time and a full (`expiry: 'all'`) list prunes pins of notes that are gone.
+  delete, edit and move; pinning a note of a provider without `setLoad`, read-only or not, writes a host pin (`memoryProviderPins`) and never round-trips the capped note through `save`; a note OpenWaggle cut when reading it has `shortened: true`, so Edit, Move and Restore refuse to save the capped copy back and a copy lists it in `shortened`. `settingsHostPins` writes one at a time, and only a non-empty full (`expiry: 'all'`) list where every note decoded prunes pins missing across two consecutive full listings.
 - `adapters/memory/extension-memory-provider.ts` wraps a registered provider: timeouts (list 3 s,
   search 5 s, write 10 s, status 2 s) with an abort signal, every answer's container decoded (`extension-memory-results.ts`: a result
   that does not decode is `unavailable`, never a defect), note validation and caps, and
@@ -62,7 +62,7 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
 - `notifyChanged` and a provider registering or leaving reach the window as the desktop-only
   sessionless Host event `memory-providers-changed` (`adapters/memory/memory-provider-change-events.ts`,
   subscribed in `memoryProvidersLayer`, coalesced 250 ms); `useRefreshOnMemoryProviderChanges`
-  (MemorySection) invalidates the providers, notes and count queries. Open Sessions are not pushed to.
+  (MemorySection) invalidates the providers, notes and count queries with a 2 s trailing throttle. Open Sessions are not pushed to.
 - Renderer (`settings/components/sections/memory/`): `MemoryProvidersCard` holds a row per provider
   (switch labelled with the extension's name, badges (`Extension by <extensionName>`), Comb's folder or the extension's `settingsSectionId` through
   `SettingsContributionSlot`), "Save new notes to", and links that open the Extensions page through
