@@ -1,5 +1,4 @@
 import type {
-  ExtensionApplyPackageRemoveInput,
   ExtensionContributionRegistryView,
   ExtensionListContributionsInput,
   ExtensionListPackagesInput,
@@ -7,6 +6,7 @@ import type {
   ExtensionSetEnabledInput,
   ExtensionSetProjectDisabledInput,
 } from '@shared/types/extensions'
+import type { ExtensionDirectoryView } from '@shared/types/extension-directory'
 import type { OpenWaggleApi } from '@shared/types/openwaggle-api'
 import { type QueryClient, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
@@ -19,7 +19,6 @@ type ExtensionApi = Pick<
   | 'listExtensionPackages'
   | 'setExtensionEnabled'
   | 'setExtensionProjectDisabled'
-  | 'applyExtensionPackageRemove'
 >
 
 const extensionApi: ExtensionApi = api
@@ -64,10 +63,6 @@ function setExtensionEnabled(input: ExtensionSetEnabledInput) {
 
 function setExtensionProjectDisabled(input: ExtensionSetProjectDisabledInput) {
   return extensionApi.setExtensionProjectDisabled(input)
-}
-
-function applyExtensionPackageRemove(input: ExtensionApplyPackageRemoveInput) {
-  return extensionApi.applyExtensionPackageRemove(input)
 }
 
 function syncExtensionQueriesAfterMutation(input: {
@@ -149,13 +144,36 @@ export function useSetExtensionProjectDisabledMutation(projectPaths: readonly st
   })
 }
 
-export function useApplyExtensionPackageRemoveMutation(projectPaths: readonly string[]) {
-  const queryClient = useQueryClient()
+const EXTENSION_DIRECTORY_QUERY_KEY = ['extensionDirectory'] as const
+/** The Host keeps a fetched list for an hour, so the window asks again at most as often. */
+const EXTENSION_DIRECTORY_STALE_MS = 60 * 60 * 1000
 
-  return useMutation<ExtensionManagerView, Error, ExtensionApplyPackageRemoveInput>({
-    mutationFn: applyExtensionPackageRemove,
-    onSuccess: (view) => {
-      return syncExtensionQueriesAfterMutation({ queryClient, projectPaths, view })
-    },
+/** Browse's extension list, read through the Session Host (issue #671). */
+export function extensionDirectoryQueryOptions() {
+  const result: OpenWaggleQueryOptions<
+    ExtensionDirectoryView,
+    Error,
+    ExtensionDirectoryView,
+    typeof EXTENSION_DIRECTORY_QUERY_KEY
+  > = queryOptions({
+    queryKey: EXTENSION_DIRECTORY_QUERY_KEY,
+    queryFn: () => api.getExtensionDirectory({}),
+    staleTime: EXTENSION_DIRECTORY_STALE_MS,
   })
+  return result
+}
+
+/** Fetches the list from openwaggle.ai again, even when the kept copy is recent. */
+export async function refreshExtensionDirectory(queryClient: QueryClient) {
+  const view = await api.getExtensionDirectory({ refresh: true })
+  queryClient.setQueryData(EXTENSION_DIRECTORY_QUERY_KEY, view)
+  return view
+}
+
+/** After an install, update or removal: every package view and contribution list is stale. */
+export function invalidateExtensionPackageQueries(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['extensionPackages'] }),
+    invalidateExtensionContributionsQueries(queryClient),
+  ])
 }

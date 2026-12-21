@@ -1,10 +1,12 @@
 import type { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
+import type { ExtensionDirectoryCategory } from '@shared/extensions-directory/contract'
 import type { SchemaType } from '@shared/schema'
 import type {
   extensionListPackagesInputSchema,
   extensionSetEnabledInputSchema,
   extensionSetProjectDisabledInputSchema,
 } from '@shared/schemas/extensions'
+import type { ExtensionInstallSourceView } from './extension-install'
 import type { ExtensionPackageScopeView } from './extension-package-scope'
 
 type ConstantValue<TObject> = TObject[keyof TObject]
@@ -61,6 +63,9 @@ export interface ExtensionManifestSummary {
   readonly id: string
   readonly name: string
   readonly version: string
+  readonly description: string | null
+  /** The manifest's Browse category, listed as `other` when unknown or missing (ADR 0094). */
+  readonly category: ExtensionDirectoryCategory
   readonly sdkRange: string
   readonly sourceFileCount: number
   readonly builtArtifactCount: number
@@ -200,6 +205,8 @@ export interface ExtensionPackageSummary {
   readonly manifestPath: string
   /** The browsable https repository it was installed from, when its install recorded one. */
   readonly repository: string | null
+  /** Where it was installed from; null for a package placed in the extension folder by hand. */
+  readonly installSource: ExtensionInstallSourceView | null
   readonly manifest: ExtensionManifestSummary | null
   readonly buildPlan: ExtensionBuildPlanView | null
   readonly requirements?: ExtensionPackageRequirementsView

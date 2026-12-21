@@ -1,0 +1,132 @@
+import { match } from '@diegogbrisa/ts-match'
+import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
+import type { ExtensionInstallScope, ExtensionUpdateEntry } from '@shared/types/extension-install'
+import type { ExtensionPackageSummary } from '@shared/types/extensions'
+import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useProviderStore } from '@/features/providers/state'
+import { usePreferencesStore } from '@/features/settings/state'
+import { invalidateExtensionPackageQueries } from '@/queries/extensions'
+import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
+import { createRendererLogger } from '@/shared/lib/logger'
+
+const logger = createRendererLogger('extensions-install')
+
+export interface ExtensionInstallNotice {
+  readonly tone: 'success' | 'error'
+  readonly text: string
+}
+
+/** Browse and the install box install for every project, as `openwaggle extensions install`. */
+const ALL_PROJECTS: ExtensionInstallScope = { kind: OPENWAGGLE_EXTENSION.SCOPE.GLOBAL_KIND }
+
+export function packageInstallScope(extensionPackage: ExtensionPackageSummary) {
+  const { scope } = extensionPackage
+  const installScope: ExtensionInstallScope =
+    scope.kind === OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND && scope.projectPath !== undefined
+      ? { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: scope.projectPath }
+      : ALL_PROJECTS
+  return installScope
+}
+
+function titleOf(extensionPackage: ExtensionPackageSummary) {
+  return extensionPackage.manifest?.name ?? extensionPackage.id
+}
+
+function updateMessage(title: string, entry: ExtensionUpdateEntry | undefined) {
+  if (entry === undefined) {
+    throw new Error(`${title} has no install source to update from.`)
+  }
+  if (entry.status === 'failed') {
+    throw new Error(entry.message ?? `${title} could not be updated.`)
+  }
+  return match(entry.status)
+    .with('updated', () => `Updated ${title} to ${entry.toVersion ?? 'its latest version'}.`)
+    .with('pinned', () => `${title} is pinned to ${entry.fromVersion ?? 'its version'}.`)
+    .with('linked', () => `${title} runs from its folder; edit the folder to change it.`)
+    .with('unchanged', () => `${title} is up to date.`)
+    .exhaustive()
+}
+
+/**
+ * Install, update and remove for the Extensions page (issue #671), through the Session Host's
+ * install channels. One action runs at a time; `busyKey` names it so its button shows progress.
+ */
+export function useExtensionInstallActions() {
+  const queryClient = useQueryClient()
+  const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [notice, setNotice] = useState<ExtensionInstallNotice | null>(null)
+
+  async function run(key: string, action: () => Promise<string | null>) {
+    setBusyKey(key)
+    setNotice(null)
+    try {
+      const message = await action()
+      if (message === null) return false
+      await invalidateExtensionPackageQueries(queryClient)
+      await useProviderStore.getState().loadProviderModels(usePreferencesStore.getState().settings)
+      setNotice({ tone: 'success', text: message })
+      return true
+    } catch (error) {
+      logger.warn('Extension action failed', { key, error: String(error) })
+      setNotice({ tone: 'error', text: ipcFailureMessage(error, 'The extension action failed.') })
+      return false
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  function install(source: string) {
+    return run(`install:${source}`, async () => {
+      const result = await api.installExtension({ source, scope: ALL_PROJECTS })
+      const title = result.extension.name ?? result.extension.id
+      const version = result.extension.version === null ? '' : ` ${result.extension.version}`
+      return result.replaced ? `Reinstalled ${title}${version}.` : `Installed ${title}${version}.`
+    })
+  }
+
+  function chooseAndInstall(kind: 'zip' | 'folder') {
+    return run(`install:${kind}`, async () => {
+      const chosen = await api.selectExtensionInstallSource(kind)
+      if (chosen === null) return null
+      const result = await api.installExtension({ source: chosen, scope: ALL_PROJECTS })
+      return `Installed ${result.extension.name ?? result.extension.id}.`
+    })
+  }
+
+  function update(extensionPackage: ExtensionPackageSummary) {
+    return run(`update:${extensionPackage.packagePath}`, async () => {
+      const result = await api.updateExtensions({
+        scope: packageInstallScope(extensionPackage),
+        extensionId: extensionPackage.id,
+      })
+      return updateMessage(
+        titleOf(extensionPackage),
+        result.extensions.find((entry) => entry.id === extensionPackage.id),
+      )
+    })
+  }
+
+  function remove(extensionPackage: ExtensionPackageSummary) {
+    const title = titleOf(extensionPackage)
+    return run(`remove:${extensionPackage.packagePath}`, async () => {
+      const confirmed = await api.showConfirm(
+        `Remove ${title}?`,
+        extensionPackage.installSource?.kind === 'folder'
+          ? 'OpenWaggle stops it and forgets it. The folder it runs from stays where it is.'
+          : 'OpenWaggle stops it and deletes its files. The data it stored is kept.',
+      )
+      if (!confirmed) return null
+      const result = await api.uninstallExtension({
+        scope: packageInstallScope(extensionPackage),
+        extensionId: extensionPackage.id,
+      })
+      return result.removal === 'unlinked'
+        ? `Removed ${title}; its folder stays.`
+        : `Removed ${title}.`
+    })
+  }
+
+  return { busyKey, notice, install, chooseAndInstall, update, remove }
+}

@@ -16,6 +16,7 @@ export const HOST_UI_REVISION_39_REQUIRED_CHANNELS = [
   'extensions:update',
   'extensions:uninstall',
   'extensions:list-installed',
+  'extensions:directory',
 ] as const satisfies readonly IpcInvokeChannel[]
 
 export type HostUiExtensionInstallChannel = (typeof HOST_UI_REVISION_39_REQUIRED_CHANNELS)[number]

@@ -40,3 +40,8 @@ export const extensionUninstallInputSchema = Schema.Struct({
 export const extensionListInstalledInputSchema = Schema.Struct({
   scope: extensionInstallScopeSchema,
 })
+
+export const extensionDirectoryInputSchema = Schema.Struct({
+  /** Fetch the list again even when the copy on disk is recent. */
+  refresh: Schema.optionalKey(Schema.Boolean),
+})

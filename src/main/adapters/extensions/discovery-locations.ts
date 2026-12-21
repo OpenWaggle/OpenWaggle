@@ -1,7 +1,14 @@
-import type { DiscoveredExtensionPackage, ExtensionDiscoveryRoot } from '../../extensions/types'
+import type {
+  DiscoveredExtensionPackage,
+  ExtensionDiscoveryRoot,
+  ExtensionInstalledFrom,
+} from '../../extensions/types'
 import { failureMessage } from '../../platform/platform-file-errors'
 import { platformPath } from '../../platform/platform-services'
-import type { ExtensionInstallRecords } from '../../ports/extension-install-repository'
+import type {
+  ExtensionInstallRecord,
+  ExtensionInstallRecords,
+} from '../../ports/extension-install-repository'
 import {
   EXTENSION_INSTALL_RECORDS_FILE,
   extensionInstallRecordsPath,
@@ -19,13 +26,26 @@ export interface PackageLocation {
   readonly linked: boolean
   /** The repository its install record names, for the card's link (issue #671). */
   readonly repository: string | null
+  /** Where it was installed from, for the row's source and Update; none when placed by hand. */
+  readonly installSource: ExtensionInstalledFrom | null
 }
 
 export function locationFields(location: PackageLocation) {
   return {
     ...(location.linked ? { linkedFolder: true as const } : {}),
     ...(location.repository === null ? {} : { repository: location.repository }),
+    ...(location.installSource === null ? {} : { installSource: location.installSource }),
   }
+}
+
+function installedFrom(record: ExtensionInstallRecord | undefined) {
+  if (record === undefined) return null
+  const from: ExtensionInstalledFrom = {
+    kind: record.kind,
+    source: record.source,
+    pinned: record.pinned,
+  }
+  return from
 }
 
 function installRecordsFailure(root: ExtensionDiscoveryRoot, error: unknown) {
@@ -61,6 +81,7 @@ export function linkedPackageLocations(records: ExtensionInstallRecords) {
         expectedId: extensionId,
         linked: true,
         repository: record.repository ?? null,
+        installSource: installedFrom(record),
       })
     }
   }
@@ -88,6 +109,7 @@ export function directoryPackageLocations(
       expectedId: packageDirectoryName,
       linked: false,
       repository: records[packageDirectoryName]?.repository ?? null,
+      installSource: installedFrom(records[packageDirectoryName]),
     }
     return location
   })

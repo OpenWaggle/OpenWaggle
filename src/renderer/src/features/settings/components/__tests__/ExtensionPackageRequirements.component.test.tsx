@@ -1,7 +1,7 @@
 import type { ExtensionPackageSummary } from '@shared/types/extensions'
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
-import { ExtensionPackageCard } from '../sections/ExtensionPackageCard'
+import { describe, expect, it } from 'vitest'
+import { ExtensionPackageRequirements } from '../sections/ExtensionPackageRequirements'
 import { RUNNING_LIFECYCLE } from './extension-lifecycle-view-fixtures'
 
 const PRIVILEGED_PACKAGE = {
@@ -13,12 +13,15 @@ const PRIVILEGED_PACKAGE = {
   },
   packagePath: '/tmp/project/.openwaggle/extensions/privileged-extension',
   repository: null,
+  installSource: null,
   manifestPath:
     '/tmp/project/.openwaggle/extensions/privileged-extension/openwaggle.extension.json',
   manifest: {
     id: 'privileged-extension',
     name: 'Privileged Extension',
     version: '1.0.0',
+    description: null,
+    category: 'other',
     sdkRange: '>=0.1.0 <0.2.0',
     sourceFileCount: 1,
     builtArtifactCount: 2,
@@ -93,19 +96,12 @@ const PRIVILEGED_PACKAGE = {
   diagnostics: [],
 } satisfies ExtensionPackageSummary
 
-describe('ExtensionPackageCard requirements', () => {
+describe('ExtensionPackageRequirements', () => {
   it('lists what the manifest declares for information, with nothing to consent to', () => {
     render(
-      <ExtensionPackageCard
-        extensionPackage={PRIVILEGED_PACKAGE}
-        contributionSummary={null}
-        busy={false}
-        projectLabel={(projectPath) => projectPath}
-        actions={{
-          onSetEnabled: vi.fn(),
-          onSetProjectDisabled: vi.fn(),
-          onRemove: vi.fn(),
-        }}
+      <ExtensionPackageRequirements
+        requirements={PRIVILEGED_PACKAGE.requirements}
+        displayRoots={['/tmp/project']}
       />,
     )
 

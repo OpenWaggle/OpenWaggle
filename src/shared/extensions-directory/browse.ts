@@ -81,7 +81,7 @@ export function browseExtensionDirectory(
 ) {
   return entries
     .filter((entry) => options.filter === 'all' || entry.category === options.filter)
-    .toSorted(compare(options.sort))
+    .sort(compare(options.sort))
 }
 
 /** `950`, `1.2k`, `12k`, `1.3M`: the short count an entry shows. */

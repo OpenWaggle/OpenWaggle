@@ -1,6 +1,7 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { type Schema, safeDecodeUnknown } from '@shared/schema'
 import {
+  extensionDirectoryInputSchema,
   extensionInstallInputSchema,
   extensionListInstalledInputSchema,
   extensionUninstallInputSchema,
@@ -22,6 +23,7 @@ import {
   uninstallExtension,
   updateExtensions,
 } from './extension-install-service'
+import { readExtensionDirectory } from './extension-directory-service'
 import { resolveExtensionInstallProject } from './extension-install-project'
 import { dispatchHostUiExtensionOperation } from './host-ui-extension-dispatcher'
 import { isMcpHostUiChannel } from './host-ui-mcp-operation-dispatcher'
@@ -106,6 +108,13 @@ function listInstalled(raw: unknown) {
   })
 }
 
+function directory(raw: unknown) {
+  return Effect.gen(function* () {
+    const input = yield* decode(extensionDirectoryInputSchema, raw)
+    return yield* readExtensionDirectory({ refresh: input.refresh === true })
+  })
+}
+
 export function dispatchHostUiExtensionInstallOperation(
   channel: HostUiExtensionInstallChannel,
   args: readonly unknown[],
@@ -115,6 +124,7 @@ export function dispatchHostUiExtensionInstallOperation(
     .with('extensions:update', () => oneInput(args, update))
     .with('extensions:uninstall', () => oneInput(args, uninstall))
     .with('extensions:list-installed', () => oneInput(args, listInstalled))
+    .with('extensions:directory', () => oneInput(args, directory))
     .exhaustive()
 }
 

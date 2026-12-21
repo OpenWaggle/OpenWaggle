@@ -1,6 +1,7 @@
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { ExtensionBuildRunnerLive } from './adapters/extension-build-runner'
+import { FilesystemExtensionDirectoryRepositoryLive } from './adapters/extensions/extension-directory-repository'
 import { FilesystemExtensionPanelIconResolverLive } from './adapters/extensions/panel-icon-resolver'
 import { FilesystemExtensionInstallRepositoryLive } from './adapters/filesystem-extension-install-repository'
 import { FilesystemExtensionPackageDiscoveryLive } from './adapters/filesystem-extension-manager-service'
@@ -54,4 +55,6 @@ export const ExtensionRuntimeSelectionLive = Layer.mergeAll(
   FilesystemExtensionInstallRepositoryLive,
   PiExtensionPackageFetcherLive,
   ExtensionBuildRunnerLive,
+  // Browse's extension list (issue #671).
+  FilesystemExtensionDirectoryRepositoryLive,
 )

@@ -1,0 +1,194 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useExtensionsBrowseStore } from '@/features/settings/state/extensions-browse-store'
+import { renderWithQueryClient } from '@/test-utils/query-test-utils'
+
+vi.mock('@/shared/lib/ipc', async () => {
+  const support = await import('./extensions-page-test-support')
+  return { api: support.fakeExtensionsApi }
+})
+
+vi.mock('@/features/settings/hooks/useSettings', () => ({
+  usePreferences: () => ({
+    settings: { projectPath: '/tmp/project', recentProjects: [], projectDisplayNames: {} },
+  }),
+}))
+
+vi.mock('@/features/sessions/hooks', () => ({ useSessions: () => ({ sessions: [] }) }))
+
+import { ExtensionsSection } from '../sections/ExtensionsSection'
+import {
+  directoryView,
+  fakeExtensionsApi,
+  installedPackage,
+  listed,
+  resetExtensionsHost,
+} from './extensions-page-test-support'
+
+const ENTRIES = [
+  listed('vault', {
+    name: 'Obsidian vault',
+    category: 'memory',
+    label: 'by-openwaggle',
+    stars: 412,
+    monthlyDownloads: 8300,
+    updatedAt: '2026-12-19T00:00:00Z',
+    publishedAt: '2026-12-20T00:00:00Z',
+  }),
+  listed('kanban', {
+    name: 'Kanban Flow',
+    category: 'workflow',
+    source: { kind: 'git', url: 'https://github.com/naranor/openwaggle-kanban-flow' },
+    stars: 1240,
+    monthlyDownloads: null,
+    updatedAt: '2026-12-15T00:00:00Z',
+    publishedAt: '2026-09-03T00:00:00Z',
+  }),
+  listed('sqlite', {
+    name: 'SQLite Memory',
+    category: 'memory',
+    label: 'verified-publisher',
+    stars: 57,
+    monthlyDownloads: 1900,
+    updatedAt: '2026-11-30T00:00:00Z',
+    publishedAt: '2026-11-02T00:00:00Z',
+  }),
+  listed('gh', {
+    name: 'GitHub Issues',
+    category: 'workflow',
+    stars: 388,
+    monthlyDownloads: 12100,
+    updatedAt: '2026-12-02T00:00:00Z',
+    publishedAt: '2026-06-11T00:00:00Z',
+  }),
+  listed('odd', { name: 'Odd One', category: 'other', stars: 1, monthlyDownloads: 1 }),
+]
+
+function shownNames() {
+  const list = screen.getByRole('list', { name: 'Listed extensions' })
+  return within(list)
+    .getAllByRole('listitem')
+    .map((item) => item.querySelector('.text-sm')?.textContent)
+}
+
+async function openBrowse() {
+  renderWithQueryClient(<ExtensionsSection />)
+  fireEvent.click(await screen.findByRole('tab', { name: 'Browse' }))
+  await screen.findByRole('list', { name: 'Listed extensions' })
+}
+
+describe('ExtensionsSection Browse', () => {
+  beforeEach(() => {
+    useExtensionsBrowseStore.setState({ layout: 'list' })
+    resetExtensionsHost({
+      packages: [installedPackage('gh')],
+      directory: directoryView(ENTRIES),
+    })
+  })
+
+  it('lists the extensions by stars, with their facts, labels and Installed', async () => {
+    await openBrowse()
+
+    expect(shownNames()).toEqual([
+      'Kanban Flow',
+      'Obsidian vault',
+      'GitHub Issues',
+      'SQLite Memory',
+      'Odd One',
+    ])
+    const vault = screen.getByText('Obsidian vault').closest('li')
+    if (vault === null) throw new Error('no vault row')
+    expect(within(vault).getByText('By OpenWaggle')).toBeInTheDocument()
+    expect(within(vault).getByLabelText('412 stars')).toHaveTextContent('412')
+    expect(within(vault).getByLabelText('8300 downloads a month')).toHaveTextContent('8.3k/mo')
+    expect(within(vault).getByText('by acme')).toBeInTheDocument()
+    expect(within(vault).getByText('npm')).toBeInTheDocument()
+    expect(within(vault).getByText('Memory')).toBeInTheDocument()
+    const kanban = screen.getByText('Kanban Flow').closest('li')
+    if (kanban === null) throw new Error('no kanban row')
+    expect(within(kanban).getByText('GitHub')).toBeInTheDocument()
+    expect(within(kanban).queryByLabelText(/downloads a month/u)).toBeNull()
+    expect(screen.getByRole('button', { name: 'GitHub Issues is installed' })).toBeDisabled()
+    expect(screen.queryByText(/not reviewed/iu)).toBeNull()
+  })
+
+  it.each([
+    [
+      'Most downloaded',
+      ['GitHub Issues', 'Obsidian vault', 'SQLite Memory', 'Odd One', 'Kanban Flow'],
+    ],
+    [
+      'Recently updated',
+      ['Obsidian vault', 'Kanban Flow', 'GitHub Issues', 'Odd One', 'SQLite Memory'],
+    ],
+    ['Newest', ['Obsidian vault', 'SQLite Memory', 'Kanban Flow', 'GitHub Issues', 'Odd One']],
+    ['A–Z', ['GitHub Issues', 'Kanban Flow', 'Obsidian vault', 'Odd One', 'SQLite Memory']],
+  ])('sorts by %s', async (label, expected) => {
+    await openBrowse()
+    const sort = screen.getByRole('combobox', { name: 'Sort' })
+    const option = within(sort).getByRole('option', { name: label })
+    fireEvent.change(sort, { target: { value: option.getAttribute('value') } })
+    expect(shownNames()).toEqual(expected)
+  })
+
+  it('keeps the category chip across sorts and both layouts, and remembers the layout', async () => {
+    await openBrowse()
+    fireEvent.click(screen.getByRole('button', { name: 'Memory' }))
+    expect(screen.getByRole('button', { name: 'Memory' })).toHaveAttribute('aria-pressed', 'true')
+    expect(shownNames()).toEqual(['Obsidian vault', 'SQLite Memory'])
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'name' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Grid' }))
+    expect(screen.getByRole('button', { name: 'Grid' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('list', { name: 'Listed extensions' })).toHaveClass('grid')
+    expect(shownNames()).toEqual(['Obsidian vault', 'SQLite Memory'])
+    expect(useExtensionsBrowseStore.getState().layout).toBe('grid')
+    expect(screen.getByRole('button', { name: 'Other' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['Obsidian vault', 'npm:vault'],
+    ['Kanban Flow', 'https://github.com/naranor/openwaggle-kanban-flow'],
+  ])('installs %s from its listed source for every project', async (name, source) => {
+    await openBrowse()
+    fireEvent.click(screen.getByRole('button', { name: `Install ${name}` }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(/^Installed /u)
+    expect(fakeExtensionsApi.installExtension).toHaveBeenCalledWith({
+      source,
+      scope: { kind: 'global' },
+    })
+    expect(await screen.findByRole('button', { name: `${name} is installed` })).toBeDisabled()
+    expect(screen.getByRole('tab', { name: 'Installed (2)' })).toBeInTheDocument()
+  })
+
+  it('says when the list is the shipped copy, and fetches it again on demand', async () => {
+    resetExtensionsHost({
+      directory: directoryView(ENTRIES, {
+        origin: 'snapshot',
+        fetchedAt: null,
+        refreshError: 'Could not reach openwaggle.ai',
+      }),
+    })
+    await openBrowse()
+    expect(screen.getByRole('status')).toHaveTextContent(/list that shipped with OpenWaggle/u)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check for new extensions' }))
+    await waitFor(() =>
+      expect(fakeExtensionsApi.getExtensionDirectory).toHaveBeenLastCalledWith({ refresh: true }),
+    )
+  })
+
+  it('links to pi.dev/packages for Pi packages', async () => {
+    await openBrowse()
+    fireEvent.click(screen.getByRole('button', { name: 'pi.dev/packages' }))
+    expect(fakeExtensionsApi.openExternal).toHaveBeenCalledWith('https://pi.dev/packages')
+  })
+
+  it('says when nothing is listed yet', async () => {
+    resetExtensionsHost({ directory: directoryView([]) })
+    renderWithQueryClient(<ExtensionsSection />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Browse' }))
+    expect(await screen.findByText('No extensions are listed yet.')).toBeInTheDocument()
+  })
+})

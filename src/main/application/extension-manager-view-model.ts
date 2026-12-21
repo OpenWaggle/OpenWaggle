@@ -1,3 +1,4 @@
+import { extensionDirectoryCategory } from '@shared/extensions-directory/contract'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type { ExtensionContributions } from '@shared/schemas/extensions'
 import type {
@@ -67,6 +68,8 @@ function manifestToSummary(manifest: NonNullable<DiscoveredExtensionPackage['man
     id: manifest.id,
     name: manifest.name,
     version: manifest.version,
+    description: manifest.description ?? null,
+    category: extensionDirectoryCategory(manifest.category),
     sdkRange: manifest.sdk.openwaggle,
     sourceFileCount: manifest.sourceFiles.length,
     builtArtifactCount: manifest.builtArtifacts.length,
@@ -177,6 +180,7 @@ export function packageToSummary(input: {
     packagePath: input.extensionPackage.packagePath,
     manifestPath: input.extensionPackage.manifestPath,
     repository: input.extensionPackage.repository ?? null,
+    installSource: input.extensionPackage.installSource ?? null,
     manifest: input.extensionPackage.manifest
       ? manifestToSummary(input.extensionPackage.manifest)
       : null,

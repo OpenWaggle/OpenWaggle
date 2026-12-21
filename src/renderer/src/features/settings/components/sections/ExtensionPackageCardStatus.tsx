@@ -4,7 +4,6 @@ import type {
   ExtensionPackageSummary,
   ExtensionProjectOverrideView,
 } from '@shared/types/extensions'
-import { AlertTriangle, CircleCheck } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 
 type StatusPillTone = 'neutral' | 'good' | 'warning' | 'error'
@@ -182,17 +181,5 @@ export function PackageStatusPills({
       <BuildStatusPill extensionPackage={extensionPackage} />
       <StatusPill tone={sdkStatus.tone}>{sdkStatus.label}</StatusPill>
     </>
-  )
-}
-
-export function PackageStatusIcon({
-  extensionPackage,
-}: {
-  readonly extensionPackage: ExtensionPackageSummary
-}) {
-  return extensionPackage.lifecycle.running ? (
-    <CircleCheck className="size-4 shrink-0 text-success" />
-  ) : (
-    <AlertTriangle className="size-4 shrink-0 text-warning" />
   )
 }

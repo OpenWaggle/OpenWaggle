@@ -17,9 +17,6 @@ const { apiMock } = vi.hoisted(() => ({
     listExtensionContributions: vi.fn(),
     setExtensionEnabled: vi.fn(),
     setExtensionProjectDisabled: vi.fn(),
-    proposeExtensionPackageRemove: vi.fn(),
-    applyExtensionPackageRemove: vi.fn(),
-    showConfirm: vi.fn(),
     getProviderModels: vi.fn(),
     updateSettings: vi.fn(),
   },
@@ -40,11 +37,14 @@ const SAMPLE_PACKAGE: ExtensionPackageSummary = {
   scope: { kind: 'project', label: 'Project', projectPath: PROJECT_PATH },
   packagePath: `${PROJECT_PATH}/.openwaggle/extensions/sample-extension`,
   repository: null,
+  installSource: null,
   manifestPath: `${PROJECT_PATH}/.openwaggle/extensions/sample-extension/openwaggle.extension.json`,
   manifest: {
     id: 'sample-extension',
     name: 'Sample Extension',
     version: '1.0.0',
+    description: null,
+    category: 'other',
     sdkRange: '>=0.1.0 <0.2.0',
     sourceFileCount: 1,
     builtArtifactCount: 1,
@@ -72,12 +72,6 @@ const ENABLED_VIEW: ExtensionManagerView = {
   projectPath: PROJECT_PATH,
   projectPaths: [PROJECT_PATH],
   packages: [SAMPLE_PACKAGE],
-}
-
-const REMOVED_VIEW: ExtensionManagerView = {
-  projectPath: PROJECT_PATH,
-  projectPaths: [PROJECT_PATH],
-  packages: [],
 }
 
 const COMMAND_ENTRY: ExtensionContributionRegistryEntry = {
@@ -126,17 +120,6 @@ describe('useExtensionsSectionController contribution teardown', () => {
     apiMock.listExtensionPackages.mockResolvedValue(ENABLED_VIEW)
     apiMock.listExtensionContributions.mockResolvedValue(EMPTY_REGISTRY)
     apiMock.setExtensionEnabled.mockResolvedValue(ENABLED_VIEW)
-    apiMock.proposeExtensionPackageRemove.mockResolvedValue({
-      extensionId: SAMPLE_PACKAGE.id,
-      scope: SAMPLE_PACKAGE.scope,
-      operation: 'remove',
-      actor: { kind: 'user', userId: 'settings' },
-      proposalHash: 'f'.repeat(64),
-      requiresGlobalConfirmation: false,
-      globalConfirmationRisk: null,
-    })
-    apiMock.applyExtensionPackageRemove.mockResolvedValue(REMOVED_VIEW)
-    apiMock.showConfirm.mockResolvedValue(true)
     apiMock.getProviderModels.mockResolvedValue([])
     apiMock.updateSettings.mockResolvedValue(undefined)
     usePreferencesStore.setState({
@@ -180,47 +163,5 @@ describe('useExtensionsSectionController contribution teardown', () => {
       expect(result.current.contributionRegistry).toEqual(EMPTY_REGISTRY)
     })
     expect(client.getQueryState(otherProjectContributionsKey)?.isInvalidated).toBe(true)
-  })
-
-  it('applies an approved remove workflow and refreshes contribution registry', async () => {
-    apiMock.listExtensionContributions.mockResolvedValueOnce(CONTRIBUTION_REGISTRY)
-    const { result } = renderHookWithQueryClient(() =>
-      useExtensionsSectionController([PROJECT_PATH]),
-    )
-
-    await waitFor(() => {
-      expect(result.current.contributionRegistry?.entries).toHaveLength(1)
-    })
-
-    await act(async () => {
-      await result.current.remove(SAMPLE_PACKAGE)
-    })
-
-    await waitFor(() => {
-      expect(result.current.contributionRegistry).toEqual(EMPTY_REGISTRY)
-    })
-    expect(apiMock.proposeExtensionPackageRemove).toHaveBeenCalledWith({
-      extensionId: 'sample-extension',
-      scope: { kind: 'project', projectPath: PROJECT_PATH },
-      viewProjectPaths: [PROJECT_PATH],
-      actor: { kind: 'user', userId: 'settings' },
-    })
-    expect(apiMock.showConfirm).toHaveBeenCalledWith(
-      'Remove Sample Extension?',
-      expect.stringContaining('deletes the extension package'),
-    )
-    expect(apiMock.applyExtensionPackageRemove).toHaveBeenCalledWith({
-      extensionId: 'sample-extension',
-      scope: { kind: 'project', projectPath: PROJECT_PATH },
-      viewProjectPaths: [PROJECT_PATH],
-      actor: { kind: 'user', userId: 'settings' },
-      userApproval: {
-        approved: true,
-        approvedProposalHash: 'f'.repeat(64),
-        approvedBy: 'settings',
-        approvedAt: expect.any(Number),
-      },
-    })
-    expect(apiMock.listExtensionContributions).toHaveBeenCalledTimes(2)
   })
 })

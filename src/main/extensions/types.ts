@@ -60,6 +60,15 @@ export interface DiscoveredExtensionPackage {
   readonly linkedFolder?: true
   /** The browsable repository its install record names (issue #671). */
   readonly repository?: string
+  /** The source its install record names; none for a package placed by hand (issue #671). */
+  readonly installSource?: ExtensionInstalledFrom
+}
+
+/** Where an installed extension came from, as `update` fetches it again. */
+export interface ExtensionInstalledFrom {
+  readonly kind: 'npm' | 'git' | 'zip' | 'folder'
+  readonly source: string
+  readonly pinned: boolean
 }
 
 export interface ExtensionDiscoveryRoot {

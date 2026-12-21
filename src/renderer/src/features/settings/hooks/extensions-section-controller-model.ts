@@ -26,7 +26,6 @@ export interface ExtensionsSectionController {
     projectPath: string,
     disabled: boolean,
   ) => Promise<void>
-  readonly remove: (extensionPackage: ExtensionPackageSummary) => Promise<void>
 }
 
 interface MutationSnapshot {
@@ -35,7 +34,7 @@ interface MutationSnapshot {
   readonly extensionId: string | null
 }
 
-type MutationSlot = 'enabled' | 'projectDisabled' | 'remove'
+type MutationSlot = 'enabled' | 'projectDisabled'
 export type MutationSnapshots = Readonly<Record<MutationSlot, MutationSnapshot>>
 
 /** The Session Host's reason, without the transport text Electron puts in front of it. */
@@ -60,20 +59,16 @@ export function extensionMutationState(mutations: MutationSnapshots) {
     latestError: mutationError({
       enabledError: mutations.enabled.error,
       projectDisabledError: mutations.projectDisabled.error,
-      removeError: mutations.remove.error,
     }),
     pending: hasPendingMutation({
       enabledPending: mutations.enabled.pending,
       projectDisabledPending: mutations.projectDisabled.pending,
-      removePending: mutations.remove.pending,
     }),
     updatingId: getUpdatingExtensionId({
       enabledPending: mutations.enabled.pending,
       enabledExtensionId: mutations.enabled.extensionId,
       projectDisabledPending: mutations.projectDisabled.pending,
       projectDisabledExtensionId: mutations.projectDisabled.extensionId,
-      removePending: mutations.remove.pending,
-      removeExtensionId: mutations.remove.extensionId,
     }),
   }
 }
@@ -97,15 +92,11 @@ export function getUpdatingExtensionId({
   enabledExtensionId,
   projectDisabledPending,
   projectDisabledExtensionId,
-  removePending,
-  removeExtensionId,
 }: {
   readonly enabledPending: boolean
   readonly enabledExtensionId: string | null
   readonly projectDisabledPending: boolean
   readonly projectDisabledExtensionId: string | null
-  readonly removePending: boolean
-  readonly removeExtensionId: string | null
 }) {
   if (enabledPending) {
     return enabledExtensionId
@@ -113,34 +104,27 @@ export function getUpdatingExtensionId({
   if (projectDisabledPending) {
     return projectDisabledExtensionId
   }
-  if (removePending) {
-    return removeExtensionId
-  }
   return null
 }
 
 export function hasPendingMutation({
   enabledPending,
   projectDisabledPending,
-  removePending,
 }: {
   readonly enabledPending: boolean
   readonly projectDisabledPending: boolean
-  readonly removePending: boolean
 }) {
-  return enabledPending || projectDisabledPending || removePending
+  return enabledPending || projectDisabledPending
 }
 
 export function mutationError({
   enabledError,
   projectDisabledError,
-  removeError,
 }: {
   readonly enabledError: Error | null
   readonly projectDisabledError: Error | null
-  readonly removeError: Error | null
 }) {
-  return enabledError ?? projectDisabledError ?? removeError
+  return enabledError ?? projectDisabledError
 }
 
 export function controllerError({

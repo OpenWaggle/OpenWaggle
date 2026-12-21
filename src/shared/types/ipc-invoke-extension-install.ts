@@ -1,3 +1,4 @@
+import type { ExtensionDirectoryInput, ExtensionDirectoryView } from './extension-directory'
 import type {
   ExtensionInstallInput,
   ExtensionInstallResult,
@@ -26,5 +27,15 @@ export interface IpcExtensionInstallInvokeChannelMap {
   'extensions:list-installed': {
     args: [input: ExtensionListInstalledInput]
     return: ExtensionListInstalledResult
+  }
+  /** The window's file dialog for the install box's Zip… and Folder… buttons. */
+  'extensions:select-install-source': {
+    args: [kind: 'zip' | 'folder']
+    return: string | null
+  }
+  /** Browse's extension list, from openwaggle.ai or the copies kept for offline use. */
+  'extensions:directory': {
+    args: [input: ExtensionDirectoryInput]
+    return: ExtensionDirectoryView
   }
 }

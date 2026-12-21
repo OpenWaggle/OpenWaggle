@@ -10,11 +10,9 @@ import { usePreferencesStore } from '@/features/settings/state'
 import {
   extensionContributionsQueryOptions,
   extensionPackagesQueryOptions,
-  useApplyExtensionPackageRemoveMutation,
   useSetExtensionEnabledMutation,
   useSetExtensionProjectDisabledMutation,
 } from '@/queries/extensions'
-import { runApprovedExtensionRemoveWorkflow } from './extension-remove-workflow'
 import {
   describeExtensionControllerError,
   type ExtensionsSectionController,
@@ -38,14 +36,12 @@ export function useExtensionsSectionController(projectPaths: readonly string[]) 
   )
   const enabledMutation = useSetExtensionEnabledMutation(projectPaths)
   const projectDisabledMutation = useSetExtensionProjectDisabledMutation(projectPaths)
-  const removeMutation = useApplyExtensionPackageRemoveMutation(projectPaths)
   const [actionError, setActionError] = useState<string | null>(null)
   const view: ExtensionManagerView | null = extensionsQuery.data ?? null
   const contributionRegistry = contributionsQuery.data ?? null
   const mutationState = extensionMutationState({
     enabled: mutationSnapshot(enabledMutation),
     projectDisabled: mutationSnapshot(projectDisabledMutation),
-    remove: mutationSnapshot(removeMutation),
   })
   const error =
     extensionControllerError({
@@ -61,7 +57,6 @@ export function useExtensionsSectionController(projectPaths: readonly string[]) 
   function resetMutations() {
     enabledMutation.reset()
     projectDisabledMutation.reset()
-    removeMutation.reset()
   }
 
   async function runExtensionMutation({
@@ -132,17 +127,6 @@ export function useExtensionsSectionController(projectPaths: readonly string[]) 
     })
   }
 
-  async function remove(extensionPackage: ExtensionPackageSummary) {
-    await runApprovedExtensionRemoveWorkflow({
-      extensionPackage,
-      projectPaths,
-      resetMutations,
-      applyRemove: removeMutation.mutateAsync,
-      refreshProviderModels: refreshProviderModelsAfterExtensionMutation,
-      setActionError,
-    })
-  }
-
   const controller: ExtensionsSectionController = {
     view,
     contributionRegistry,
@@ -152,7 +136,6 @@ export function useExtensionsSectionController(projectPaths: readonly string[]) 
     refresh,
     setEnabled,
     setProjectDisabled,
-    remove,
   }
   return controller
 }
