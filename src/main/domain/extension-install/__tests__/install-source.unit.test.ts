@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { looksLikeNpmPackageName, parseExtensionInstallSource } from '../install-source'
+import {
+  looksLikeNpmPackageName,
+  parseExtensionInstallSource,
+  sourceWithoutCredentials,
+} from '../install-source'
 
 function source(raw: string) {
   const parsed = parseExtensionInstallSource(raw)
@@ -114,5 +118,28 @@ describe('extension install sources', () => {
     expect(looksLikeNpmPackageName('name')).toBe(true)
     expect(looksLikeNpmPackageName('./name')).toBe(false)
     expect(looksLikeNpmPackageName('/abs/name')).toBe(false)
+  })
+})
+
+describe('sourceWithoutCredentials', () => {
+  it.each([
+    ['https://user:token@github.com/acme/tool.git#v1', 'https://github.com/acme/tool.git#v1'],
+    ['https://ghp_token@github.com/acme/tool', 'https://github.com/acme/tool'],
+    ['git:https://user:p@ss@gitlab.com/acme/tool@v1', 'git:https://gitlab.com/acme/tool@v1'],
+    ['git+https://user:token@github.com/acme/tool', 'git+https://github.com/acme/tool'],
+    ['ssh://git:secret@github.com/acme/tool', 'ssh://git@github.com/acme/tool'],
+    ['git+ssh://git@github.com/acme/tool', 'git+ssh://git@github.com/acme/tool'],
+  ])('keeps no credential of %s', (source, expected) => {
+    expect(sourceWithoutCredentials(source)).toBe(expected)
+  })
+
+  it.each([
+    'git:github.com/acme/tool@v1.2.0',
+    'git@github.com:acme/tool.git',
+    'https://github.com/acme/tool#main',
+    'npm:@scope/tool@1.0.0',
+    '/Users/me/tools/tool.zip',
+  ])('leaves %s as it is', (source) => {
+    expect(sourceWithoutCredentials(source)).toBe(source)
   })
 })

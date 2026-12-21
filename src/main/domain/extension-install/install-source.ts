@@ -161,6 +161,27 @@ export function parseExtensionInstallSource(rawSource: string) {
   )
 }
 
+/**
+ * A URL's user name and password, up to the last `@` before the path. `[^/?#\s]*` stops at the
+ * path, so Pi's `@ref` after it is never taken for one.
+ */
+const URL_USERINFO = /(?<scheme>[a-z][\w+.-]*:\/\/)(?<userinfo>[^/?#\s]*)@/gi
+const SSH_SCHEME = /(?:^|\+)ssh:\/\/$/i
+
+/**
+ * The source with the credentials of a URL in it removed, as `.installs.json` keeps it and `list`
+ * prints it: a token or password never reaches a file someone may share. An `ssh://` user name
+ * stays, since it is no secret and the clone needs it; its password goes. Other sources are
+ * returned as they are.
+ */
+export function sourceWithoutCredentials(source: string) {
+  return source.replace(URL_USERINFO, (_match, scheme: string, userinfo: string) => {
+    if (!SSH_SCHEME.test(scheme)) return scheme
+    const user = userinfo.split(':', 1)[0] ?? ''
+    return user.length === 0 ? scheme : `${scheme}${user}@`
+  })
+}
+
 /** Whether a missing folder source reads like an npm package name written without `npm:`. */
 export function looksLikeNpmPackageName(source: string) {
   return NPM_PACKAGE_NAME.test(source)

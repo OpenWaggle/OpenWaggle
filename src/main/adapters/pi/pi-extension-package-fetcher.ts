@@ -5,6 +5,7 @@ import {
   ExtensionPackageFetcher,
   type FetchExtensionPackageInput,
 } from '../../ports/extension-package-fetcher'
+import { sourceWithoutCredentials } from '../../domain/extension-install/install-source'
 import { platformPath } from '../../platform/platform-services'
 
 /**
@@ -24,7 +25,11 @@ export interface PiExtensionPackageFetcherOptions {
 
 function fetchFailure(input: FetchExtensionPackageInput, error: unknown) {
   const reason = error instanceof Error ? error.message : String(error)
-  return new Error(`Could not fetch ${input.source}: ${reason}`, { cause: error })
+  // Pi's message names the command it ran, with any token in the URL; the error keeps neither,
+  // so it carries no cause either.
+  return new Error(
+    `Could not fetch ${sourceWithoutCredentials(input.source)}: ${sourceWithoutCredentials(reason)}`,
+  )
 }
 
 export function makePiExtensionPackageFetcher(options: PiExtensionPackageFetcherOptions = {}) {

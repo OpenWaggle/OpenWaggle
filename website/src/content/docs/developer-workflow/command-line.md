@@ -345,6 +345,10 @@ With `--project`, you can run the command from any folder inside a project you o
 
 Each extension folder also holds `.installs.json`, which records where each extension came from. `update` reads it to fetch the same source again, and `list` reads it to show the source and the folder of a folder install. An extension without an entry there was put in by hand, and `update` leaves it alone.
 
+`.installs.json` belongs to your computer: it holds paths on it, such as where a zip file or folder was. Do not commit it, even in a project's `.openwaggle/extensions/` folder.
+
+A Git URL can carry a user name and token, such as `https://user:token@github.com/acme/notes-panel`. OpenWaggle uses them for that install only. `.installs.json`, `list` and `--json` show the URL without them, so `update` fetches without them. To update a private repository, let Git find your credentials itself, for example with a credential helper. An `ssh://` URL keeps its user name.
+
 The record also keeps the web address of the repository the extension lives in, and `list` shows it. A Git install uses the address it was cloned from. An npm package, zip file or folder uses the `repository` field of its `package.json`. OpenWaggle turns the usual forms into a web address, such as `git+https://github.com/acme/notes-panel.git`, `git@github.com:acme/notes-panel.git`, `github:acme/notes-panel` and `acme/notes-panel`. Without one, `list` shows `-`, and `--json` gives `null`.
 
 ### Options and exit status

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makePiExtensionPackageFetcher } from '../../adapters/pi/pi-extension-package-fetcher'
 import { installExtension, updateExtensions } from '../extension-install-service'
 import {
+  failure,
   GLOBAL_SCOPE,
   installTestLayer,
   packageFiles,
@@ -223,5 +224,28 @@ describe("extension installs through Pi's package installer", () => {
       /^Could not fetch git:https:\/\/git\.example\.test\/owner\/missing@v1\.0\.0: git clone/,
     )
     expect(await pathExists(context.globalRootPath)).toBe(false)
+  })
+
+  it('leaves a token in the URL out of the message when Pi cannot fetch it', async () => {
+    const context = await setupInstallTest('ow-extension-pi-')
+    await gitRemote(context.directory)
+    const layer = installTestLayer({ ...context, fetcher: makePiExtensionPackageFetcher() })
+
+    const message = await failure(
+      Effect.runPromise(
+        Effect.provide(
+          installExtension({
+            source: 'https://bot:ghp_secret@git.example.test/owner/missing#v1.0.0',
+            scope: GLOBAL_SCOPE,
+          }),
+          layer,
+        ),
+      ),
+    )
+
+    expect(message).toMatch(
+      /^Could not fetch git:https:\/\/git\.example\.test\/owner\/missing@v1\.0\.0: /,
+    )
+    expect(message).not.toContain('ghp_secret')
   })
 })

@@ -8,6 +8,7 @@ import {
   type ExtensionInstallSource,
   looksLikeNpmPackageName,
   parseExtensionInstallSource,
+  sourceWithoutCredentials,
 } from '../domain/extension-install/install-source'
 import type { DiscoveredExtensionPackage, ExtensionPackageScope } from '../extensions/types'
 import type { ExtensionInstallRecord } from '../ports/extension-install-repository'
@@ -23,7 +24,8 @@ export function scopeKey(scope: ExtensionPackageScope) {
 export function sourceView(record: ExtensionInstallRecord) {
   const view: ExtensionInstallSourceView = {
     kind: record.kind,
-    source: record.source,
+    // A record written before credentials were left out may still hold one.
+    source: sourceWithoutCredentials(record.source),
     pinned: record.pinned,
   }
   return view

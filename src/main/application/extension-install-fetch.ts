@@ -1,7 +1,10 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { TIME_UNIT } from '@shared/constants/time'
 import * as Effect from 'effect/Effect'
-import type { ExtensionInstallSource } from '../domain/extension-install/install-source'
+import {
+  type ExtensionInstallSource,
+  sourceWithoutCredentials,
+} from '../domain/extension-install/install-source'
 import { ExtensionInstallRepository } from '../ports/extension-install-repository'
 import { ExtensionPackageFetcher } from '../ports/extension-package-fetcher'
 
@@ -52,9 +55,11 @@ function stageSource(request: CopiedSourceRequest, stagingDirectory: string) {
       source: source.piSource,
       stagingDirectory,
     })
+    // A token in a URL is used for this fetch only; the record and every message leave it out.
+    const shownSource = sourceWithoutCredentials(source.source)
     const staged = yield* repository.readPackage({
       directory: fetched.packageRoot,
-      label: source.source,
+      label: shownSource,
       allowOneTopLevelFolder: false,
     })
     return {
@@ -62,7 +67,7 @@ function stageSource(request: CopiedSourceRequest, stagingDirectory: string) {
       hoistedDependenciesRoot: fetched.hoistedDependenciesRoot,
       record: {
         kind: source.kind,
-        source: source.source,
+        source: shownSource,
         pinned: source.pinned,
         // A git extension lives in the repository it was cloned from.
         repository: source.kind === 'git' ? source.repositoryUrl : staged.repository,
@@ -73,7 +78,10 @@ function stageSource(request: CopiedSourceRequest, stagingDirectory: string) {
 
 /** Fetches or unpacks the source into the staging folder, giving up after the limit. */
 export function fetchSource(request: CopiedSourceRequest, stagingDirectory: string) {
-  const label = request.source.kind === 'zip' ? request.source.path : request.source.source
+  const label =
+    request.source.kind === 'zip'
+      ? request.source.path
+      : sourceWithoutCredentials(request.source.source)
   return stageSource(request, stagingDirectory).pipe(
     Effect.timeoutOrElse({
       duration: OPENWAGGLE_EXTENSION.LIMITS.INSTALL_FETCH_TIMEOUT_MS,
