@@ -1,0 +1,231 @@
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs/promises'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { afterEach, describe, expect, it } from 'vitest'
+import { execFailure } from '../test-support/exec-failure'
+
+const execFileAsync = promisify(execFile)
+
+function extractBlock(source: string, name: string) {
+  const startMarker = `# BEGIN TESTABLE ${name}`
+  const endMarker = `# END TESTABLE ${name}`
+  const start = source.indexOf(startMarker)
+  const end = source.indexOf(endMarker)
+  if (start < 0 || end <= start) throw new Error(`Missing installer block: ${name}`)
+  return source.slice(start + startMarker.length, end)
+}
+
+async function runInstallerBlock(
+  blocks: readonly string[],
+  command: string,
+  args: readonly string[] = [],
+) {
+  const source = await fs.readFile('scripts/install.sh', 'utf8')
+  const preamble = blocks.map((block) => extractBlock(source, block)).join('\n')
+  const script = `set -euo pipefail\n${preamble}\n${command}`
+  return execFileAsync('bash', ['-c', script, 'installer-server-check-test', ...args]).catch(
+    execFailure,
+  )
+}
+
+function tcpPortOf(server: http.Server) {
+  const address: AddressInfo | string | null = server.address()
+  if (address === null || typeof address === 'string') throw new Error('Server has no TCP address.')
+  return address.port
+}
+
+describe('quick installer --server release checks and root handoff (ADR 0095)', () => {
+  const cleanups: (() => Promise<void>)[] = []
+
+  afterEach(async () => {
+    while (cleanups.length > 0) {
+      await cleanups.pop()?.()
+    }
+  })
+
+  it('refuses root server installs unless --allow-root is passed and offers useradd + sudo -u interactively', async () => {
+    const refused = await runInstallerBlock(['SERVER INSTALL'], 'refuse_root_server_install 0 ""')
+    expect('code' in refused ? refused.code : 0).toBe(1)
+    expect(refused.stderr).toContain('Refusing to install the standalone Session Host as root')
+
+    const allowed = await runInstallerBlock(['SERVER INSTALL'], 'refuse_root_server_install 0 "1"')
+    expect('code' in allowed ? allowed.code : 0).toBe(0)
+
+    const regular = await runInstallerBlock(
+      ['SERVER INSTALL'],
+      'refuse_root_server_install 1000 ""',
+    )
+    expect('code' in regular ? regular.code : 0).toBe(0)
+
+    const nonInteractive = await runInstallerBlock(
+      ['RELEASE RESOLUTION', 'RELEASE VERIFICATION', 'SERVER INSTALL'],
+      'handle_root_server_install 0 "" "1" "scripts/install.sh" --server --yes',
+    )
+    expect('code' in nonInteractive ? nonInteractive.code : 0).toBe(1)
+
+    const badRoot = await runInstallerBlock(['SERVER INSTALL'], 'is_valid_linux_username root')
+    expect('code' in badRoot ? badRoot.code : 0).toBe(1)
+    const badChars = await runInstallerBlock(['SERVER INSTALL'], 'is_valid_linux_username "../bad"')
+    expect('code' in badChars ? badChars.code : 0).toBe(1)
+    const goodName = await runInstallerBlock(
+      ['SERVER INSTALL'],
+      'is_valid_linux_username openwaggle',
+    )
+    expect('code' in goodName ? goodName.code : 0).toBe(0)
+
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-root-handoff-'))
+    cleanups.push(() => fs.rm(dir, { recursive: true, force: true }))
+    const stubs = path.join(dir, 'stubs')
+    const logFile = path.join(dir, 'root.log')
+    const promptFile = path.join(dir, 'prompt.txt')
+    const fakeScript = path.join(dir, 'install.sh')
+    await fs.mkdir(stubs, { recursive: true })
+    await fs.writeFile(promptFile, 'y\nwaggle-svc\n')
+    await fs.writeFile(fakeScript, '#!/usr/bin/env bash\nexit 0\n', { mode: 0o755 })
+    await fs.writeFile(
+      path.join(stubs, 'id'),
+      '#!/bin/sh\n[ "$1" = "-u" ] && [ "$2" = "waggle-svc" ] && exit 1\nexit 0\n',
+      { mode: 0o755 },
+    )
+    await fs.writeFile(
+      path.join(stubs, 'useradd'),
+      `#!/bin/sh\nprintf 'useradd %s\\n' "$*" >> "${logFile}"\nexit 0\n`,
+      { mode: 0o755 },
+    )
+    await fs.writeFile(
+      path.join(stubs, 'sudo'),
+      `#!/bin/sh\nprintf 'sudo %s\\n' "$*" >> "${logFile}"\nexit 0\n`,
+      { mode: 0o755 },
+    )
+
+    const handoff = await runInstallerBlock(
+      ['RELEASE RESOLUTION', 'RELEASE VERIFICATION', 'SERVER INSTALL'],
+      `PATH="${stubs}:$PATH" OPENWAGGLE_INSTALL_PROMPT_INPUT="${promptFile}" OPENWAGGLE_REEXEC_TMPDIR="${dir}" OPENWAGGLE_CHANNEL="beta" handle_root_server_install 0 "" "" "${fakeScript}" --server --no-service`,
+    )
+    expect('code' in handoff ? handoff.code : 0).toBe(20)
+    const calls = await fs.readFile(logFile, 'utf8')
+    expect(calls).toContain('useradd -m -s')
+    expect(calls).toContain('waggle-svc')
+    expect(calls).toContain('sudo -u waggle-svc -H env OPENWAGGLE_CHANNEL=beta bash')
+    expect(calls).toContain('--server --no-service')
+  })
+
+  it('tracks the version each release check arrived in and gates future checks by release version', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-check-versions-'))
+    cleanups.push(() => fs.rm(dir, { recursive: true, force: true }))
+    const artifact = path.join(dir, 'openwaggle-host-1.0.0-linux-x64.tar.gz')
+    await fs.writeFile(artifact, 'payload')
+    const sha = createHash('sha256').update('payload').digest('hex')
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain' })
+      res.end(`${sha}  openwaggle-host-1.0.0-linux-x64.tar.gz\n`)
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    cleanups.push(() => new Promise<void>((resolve) => server.close(() => resolve())))
+    const baseUrl = `http://127.0.0.1:${tcpPortOf(server)}`
+    const releaseJson = JSON.stringify({
+      tag_name: 'v1.0.0',
+      assets: [{ browser_download_url: `${baseUrl}/SHA256SUMS.txt` }],
+    })
+
+    const v1 = await runInstallerBlock(
+      ['RELEASE RESOLUTION', 'RELEASE VERIFICATION'],
+      `fail_future_check() { printf 'future check ran\\n' >&2; return 1; }
+       RELEASE_CHECKS+=("2.0.0:future-attestation:fail_future_check")
+       verify_release_artifact "$1" "$2" "$3" "$4" "v1.0.0"`,
+      [releaseJson, artifact, 'openwaggle-host-1.0.0-linux-x64.tar.gz', baseUrl],
+    )
+    expect('code' in v1 ? v1.code : 0).toBe(0)
+
+    const v2 = await runInstallerBlock(
+      ['RELEASE RESOLUTION', 'RELEASE VERIFICATION'],
+      `fail_future_check() { printf 'future check ran\\n' >&2; return 1; }
+       RELEASE_CHECKS+=("2.0.0:future-attestation:fail_future_check")
+       verify_release_artifact "$1" "$2" "$3" "$4" "v2.0.0"`,
+      [releaseJson, artifact, 'openwaggle-host-1.0.0-linux-x64.tar.gz', baseUrl],
+    )
+    expect('code' in v2 ? v2.code : 0).toBe(1)
+    expect(v2.stderr).toContain('future check ran')
+    await expect(fs.access(artifact)).rejects.toThrow()
+  })
+
+  it('enforces HTTPS except for loopback test API overrides', async () => {
+    const https = await runInstallerBlock(
+      ['RELEASE VERIFICATION'],
+      'release_url_is_allowed "https://github.com/a.tar.gz" ""',
+    )
+    expect('code' in https ? https.code : 0).toBe(0)
+
+    const insecureRemote = await runInstallerBlock(
+      ['RELEASE VERIFICATION'],
+      'release_url_is_allowed "http://evil.example/a.tar.gz" "http://127.0.0.1:9999/rel"',
+    )
+    expect('code' in insecureRemote ? insecureRemote.code : 0).toBe(1)
+
+    const loopbackAllowed = await runInstallerBlock(
+      ['RELEASE VERIFICATION'],
+      'release_url_is_allowed "http://127.0.0.1:9999/a.tar.gz" "http://127.0.0.1:9999/rel"',
+    )
+    expect('code' in loopbackAllowed ? loopbackAllowed.code : 0).toBe(0)
+  })
+
+  it('fails closed on missing SHA256SUMS.txt, missing entry, or checksum mismatch and deletes the download', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-server-verify-'))
+    cleanups.push(() => fs.rm(dir, { recursive: true, force: true }))
+    const artifact = path.join(dir, 'openwaggle-host-1.0.0-linux-x64.tar.gz')
+    await fs.writeFile(artifact, 'payload-bytes')
+    const wrongSums = `${'0'.repeat(64)}  openwaggle-host-1.0.0-linux-x64.tar.gz\n`
+
+    let sumsBody = wrongSums
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain' })
+      res.end(sumsBody)
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    cleanups.push(() => new Promise<void>((resolve) => server.close(() => resolve())))
+    const baseUrl = `http://127.0.0.1:${tcpPortOf(server)}`
+
+    const missingAsset = await runInstallerBlock(
+      ['RELEASE RESOLUTION', 'RELEASE VERIFICATION'],
+      'verify_release_artifact "$1" "$2" "$3" "$4"',
+      [
+        '{"tag_name":"v1.0.0","assets":[]}',
+        artifact,
+        'openwaggle-host-1.0.0-linux-x64.tar.gz',
+        baseUrl,
+      ],
+    )
+    expect('code' in missingAsset ? missingAsset.code : 0).toBe(1)
+    expect(missingAsset.stderr).toContain('does not include SHA256SUMS.txt')
+    await expect(fs.access(artifact)).rejects.toThrow()
+
+    await fs.writeFile(artifact, 'payload-bytes')
+    const releaseJson = JSON.stringify({
+      tag_name: 'v1.0.0',
+      assets: [{ browser_download_url: `${baseUrl}/SHA256SUMS.txt` }],
+    })
+    const mismatch = await runInstallerBlock(
+      ['RELEASE RESOLUTION', 'RELEASE VERIFICATION'],
+      'verify_release_artifact "$1" "$2" "$3" "$4"',
+      [releaseJson, artifact, 'openwaggle-host-1.0.0-linux-x64.tar.gz', baseUrl],
+    )
+    expect('code' in mismatch ? mismatch.code : 0).toBe(1)
+    expect(mismatch.stderr).toContain('Checksum mismatch')
+    await expect(fs.access(artifact)).rejects.toThrow()
+
+    await fs.writeFile(artifact, 'payload-bytes')
+    const validSha = createHash('sha256').update('payload-bytes').digest('hex')
+    sumsBody = `${validSha}  openwaggle-host-1.0.0-linux-x64.tar.gz\n`
+    const valid = await runInstallerBlock(
+      ['RELEASE RESOLUTION', 'RELEASE VERIFICATION'],
+      'verify_release_artifact "$1" "$2" "$3" "$4"',
+      [releaseJson, artifact, 'openwaggle-host-1.0.0-linux-x64.tar.gz', baseUrl],
+    )
+    expect('code' in valid ? valid.code : 0).toBe(0)
+  })
+})

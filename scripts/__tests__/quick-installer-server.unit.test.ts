@@ -1,0 +1,177 @@
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs/promises'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { afterEach, describe, expect, it } from 'vitest'
+import { scriptEnv } from '../support/env'
+import { execFailure } from '../test-support/exec-failure'
+
+const execFileAsync = promisify(execFile)
+
+async function createSyntheticTarball(
+  rootDir: string,
+  version: string,
+  arch: 'x64' | 'arm64',
+  setupStub: string,
+) {
+  const folderName = `openwaggle-host-${version}-linux-${arch}`
+  const stageDir = path.join(rootDir, 'stage')
+  const bundleDir = path.join(stageDir, folderName)
+  await fs.mkdir(path.join(bundleDir, 'bin'), { recursive: true })
+  await fs.mkdir(path.join(bundleDir, 'app'), { recursive: true })
+  await fs.writeFile(path.join(bundleDir, 'bin', 'openwaggle'), setupStub, { mode: 0o755 })
+  await fs.writeFile(
+    path.join(bundleDir, 'app', 'standalone.json'),
+    JSON.stringify({ kind: 'standalone-host', version, platform: 'linux', arch }),
+  )
+  const tarballName = `${folderName}.tar.gz`
+  const tarballPath = path.join(rootDir, tarballName)
+  await execFileAsync('tar', ['-czf', tarballPath, '-C', stageDir, folderName])
+  const bytes = await fs.readFile(tarballPath)
+  const sha256 = createHash('sha256').update(bytes).digest('hex')
+  return { tarballName, tarballPath, bytes, sha256 }
+}
+
+function tcpPortOf(server: http.Server) {
+  const address: AddressInfo | string | null = server.address()
+  if (address === null || typeof address === 'string') throw new Error('Server has no TCP address.')
+  return address.port
+}
+
+describe('quick installer --server end-to-end install (ADR 0095)', () => {
+  const cleanups: (() => Promise<void>)[] = []
+
+  afterEach(async () => {
+    while (cleanups.length > 0) {
+      await cleanups.pop()?.()
+    }
+  })
+
+  it('installs the standalone tarball end-to-end, verifies checksum, links current, and runs setup', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-server-e2e-'))
+    cleanups.push(() => fs.rm(dir, { recursive: true, force: true }))
+    const home = path.join(dir, 'home')
+    const stubs = path.join(dir, 'stubs')
+    const logFile = path.join(dir, 'calls.log')
+    await fs.mkdir(home, { recursive: true })
+    await fs.mkdir(stubs, { recursive: true })
+    await fs.writeFile(
+      path.join(stubs, 'uname'),
+      '#!/bin/sh\n[ "$1" = "-s" ] && echo Linux || echo x86_64\n',
+      { mode: 0o755 },
+    )
+    const { tarballName, bytes, sha256 } = await createSyntheticTarball(
+      dir,
+      '1.0.0-beta.60',
+      'x64',
+      `#!/bin/sh\nprintf 'standalone %s\\n' "$*" >> "${logFile}"\nexit 0\n`,
+    )
+    let servedSha = sha256
+    const server = http.createServer((req, res) => {
+      const base = `http://127.0.0.1:${tcpPortOf(server)}`
+      if (req.url === '/release') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            tag_name: 'v1.0.0-beta.60',
+            assets: [
+              { browser_download_url: `${base}/download/${tarballName}` },
+              { browser_download_url: `${base}/download/SHA256SUMS.txt` },
+            ],
+          }),
+        )
+        return
+      }
+      if (req.url === `/download/${tarballName}`) {
+        res.writeHead(200, { 'content-type': 'application/gzip' })
+        res.end(bytes)
+        return
+      }
+      if (req.url === '/download/SHA256SUMS.txt') {
+        res.writeHead(200, { 'content-type': 'text/plain' })
+        res.end(`${servedSha}  ${tarballName}\n`)
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    cleanups.push(() => new Promise<void>((resolve) => server.close(() => resolve())))
+    const baseUrl = `http://127.0.0.1:${tcpPortOf(server)}`
+    const env = {
+      ...scriptEnv(),
+      PATH: `${stubs}:${scriptEnv().PATH ?? ''}`,
+      HOME: home,
+      TMPDIR: dir,
+      OPENWAGGLE_RELEASE_API_URL: `${baseUrl}/release`,
+    }
+
+    servedSha = 'f'.repeat(64)
+    const tampered = await execFileAsync(
+      'bash',
+      ['scripts/install.sh', '--server', '--yes', '--no-service'],
+      { env },
+    ).catch(execFailure)
+    expect('code' in tampered ? tampered.code : 0).toBe(1)
+    await expect(
+      fs.access(path.join(home, '.local', 'lib', 'openwaggle', 'host')),
+    ).rejects.toThrow()
+
+    servedSha = sha256
+    const ok = await execFileAsync(
+      'bash',
+      ['scripts/install.sh', '--server', '--yes', '--no-service'],
+      { env },
+    )
+    expect(ok.stdout).toContain('Checksum verified')
+    expect(
+      await fs.readlink(path.join(home, '.local', 'lib', 'openwaggle', 'host', 'current')),
+    ).toBe('1.0.0-beta.60')
+    expect(await fs.readFile(logFile, 'utf8')).toContain('standalone setup --yes --no-service')
+    const shim = await fs.readFile(path.join(home, '.local', 'bin', 'openwaggle'), 'utf8')
+    expect(shim).toContain('# Managed by OpenWaggle. Bundled CLI command.')
+    expect(shim).toContain('host/current/bin/openwaggle')
+  })
+
+  it('installs no tarball and configures the desktop app when OpenWaggle.AppImage is already installed', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-server-one-host-'))
+    cleanups.push(() => fs.rm(dir, { recursive: true, force: true }))
+    const home = path.join(dir, 'home')
+    const stubs = path.join(dir, 'stubs')
+    const appDir = path.join(home, '.local', 'lib', 'openwaggle')
+    const logFile = path.join(dir, 'appimage.log')
+    await fs.mkdir(appDir, { recursive: true })
+    await fs.mkdir(stubs, { recursive: true })
+    await fs.writeFile(
+      path.join(stubs, 'uname'),
+      '#!/bin/sh\n[ "$1" = "-s" ] && echo Linux || echo x86_64\n',
+      { mode: 0o755 },
+    )
+    await fs.writeFile(
+      path.join(appDir, 'OpenWaggle.AppImage'),
+      `#!/bin/sh\nprintf 'appimage %s\\n' "$*" >> "${logFile}"\nexit 0\n`,
+      { mode: 0o755 },
+    )
+
+    const result = await execFileAsync(
+      'bash',
+      ['scripts/install.sh', '--server', '--yes', '--no-service'],
+      {
+        env: {
+          ...scriptEnv(),
+          PATH: `${stubs}:${scriptEnv().PATH ?? ''}`,
+          HOME: home,
+          TMPDIR: dir,
+        },
+      },
+    )
+
+    expect(result.stdout).toContain('one Session Host')
+    expect(await fs.readFile(logFile, 'utf8')).toContain('appimage setup --yes --no-service')
+    await expect(fs.access(path.join(appDir, 'host'))).rejects.toThrow()
+  })
+})
