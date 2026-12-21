@@ -7,6 +7,7 @@ import {
   EXTENSIONS_DIRECTORY_LIMITS as LIMITS,
   extensionDirectoryCategory,
 } from '../../src/shared/extensions-directory/contract'
+import { withoutUnsafeCharacters } from '../../src/shared/extensions-directory/validation'
 import type { OpenWaggleExtensionManifest } from '@openwaggle/extension-sdk'
 import { validateExtensionManifest } from '@openwaggle/extension-sdk/validation'
 import { parseJson, SkippedCandidate } from './job'
@@ -40,9 +41,12 @@ export function listedManifest(text: string) {
   return validation.value
 }
 
-/** `value` cut to `limit` characters, with an ellipsis when it was longer. */
+/**
+ * Author-written `value` safe to show (no control or bidirectional characters), cut to `limit`
+ * characters with an ellipsis when it was longer.
+ */
 function clipped(value: string, limit: number) {
-  const trimmed = value.trim()
+  const trimmed = withoutUnsafeCharacters(value).trim()
   return trimmed.length <= limit ? trimmed : `${trimmed.slice(0, limit - 1)}…`
 }
 
@@ -71,7 +75,7 @@ export function directoryEntry(manifest: OpenWaggleExtensionManifest, facts: Ent
     id: manifest.id,
     name: clipped(manifest.name, LIMITS.MAX_NAME_LENGTH),
     description:
-      description === null || description.trim() === ''
+      description === null || withoutUnsafeCharacters(description).trim() === ''
         ? null
         : clipped(description, LIMITS.MAX_DESCRIPTION_LENGTH),
     author: clipped(author, LIMITS.MAX_AUTHOR_LENGTH),

@@ -170,6 +170,28 @@ describe('buildExtensionList', () => {
     expect(fake.lines).toContain(`Skipped npm package bad-ext: ${reason}.`)
   })
 
+  // Round-3 review: a manifest's text reached the list with bidi overrides and controls.
+  it('strips control and bidirectional characters from the name, description and author', async () => {
+    const fake = web()
+    serveNpmSearch(fake, [])
+    serveGitHubSearch(fake, [
+      [
+        serveRepository(fake, {
+          owner: 'o',
+          name: 'tricky',
+          manifest: manifest('tricky', {
+            name: 'Safe\u202Etxt.exe',
+            description: 'One\ntwo\u0007',
+          }),
+        }),
+      ],
+    ])
+
+    const [listed] = (await build(fake)).entries
+
+    expect(listed).toMatchObject({ name: 'Safetxt.exe', description: 'One two', author: 'o' })
+  })
+
   it('skips a repository without a valid manifest, with a log line', async () => {
     const fake = web()
     serveNpmSearch(fake, [])

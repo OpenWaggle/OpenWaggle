@@ -13,7 +13,11 @@ import {
   extensionDirectoryCategory,
   extensionDirectoryInstallSource,
 } from '../contract'
-import { parseExtensionDirectory, validateExtensionDirectory } from '../validation'
+import {
+  parseExtensionDirectory,
+  validateExtensionDirectory,
+  withoutUnsafeCharacters,
+} from '../validation'
 
 function entry(overrides: Partial<ExtensionDirectoryEntry> & { readonly id: string }) {
   const value: ExtensionDirectoryEntry = {
@@ -74,6 +78,16 @@ describe('validateExtensionDirectory', () => {
       list([entry({ id: 'a', source: { kind: 'git', url: 'https://user:pw@github.com/a/b' } })]),
       'entries[0].source.url',
     ],
+    [
+      'a git source with a shell character',
+      list([entry({ id: 'a', source: { kind: 'git', url: "https://github.com/a/b';rm" } })]),
+      'entries[0].source.url',
+    ],
+    [
+      'a name of only control characters',
+      list([entry({ id: 'a', name: '\u202E\u0007' })]),
+      'entries[0].name',
+    ],
     ['a negative star count', list([entry({ id: 'a', stars: -1 })]), 'entries[0].stars'],
     [
       'a date that is not UTC ISO',
@@ -83,6 +97,32 @@ describe('validateExtensionDirectory', () => {
     ['another format version', { ...list([]), formatVersion: 2 }, 'formatVersion'],
   ])('refuses %s', (_name, value, field) => {
     expect(validateExtensionDirectory(value)).toMatchObject({ ok: false, field })
+  })
+
+  // Round-3 review: author text reached Browse and the website with bidi overrides and controls.
+  it('strips control and bidirectional characters from the name, description and author', () => {
+    const value = list([
+      entry({
+        id: 'a',
+        name: 'Safe\u202Etxt.exe',
+        description: 'Line one\nline two\u0000',
+        author: '\u2066mallory\u2069',
+      }),
+    ])
+    expect(validateExtensionDirectory(value)).toMatchObject({
+      ok: true,
+      value: {
+        entries: [{ name: 'Safetxt.exe', description: 'Line one line two', author: 'mallory' }],
+      },
+    })
+  })
+
+  it.each([
+    ['a\u200Fb\u061Cc', 'abc'],
+    ['tab\there', 'tab here'],
+    ['plain', 'plain'],
+  ])('reads %j as %j', (input, expected) => {
+    expect(withoutUnsafeCharacters(input)).toBe(expected)
   })
 
   it('refuses text that is not JSON', () => {

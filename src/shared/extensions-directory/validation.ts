@@ -51,6 +51,27 @@ const NPM_NAME_PATTERN = /^(?:@[a-z0-9][\w.~-]*\/)?[a-z0-9][\w.~-]*$/u
 const ISO_INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u
 const WEB_PROTOCOLS: ReadonlySet<string> = new Set(['https:', 'http:'])
 const GIT_PROTOCOLS: ReadonlySet<string> = new Set(['https:', 'http:', 'git:', 'ssh:'])
+/**
+ * The characters a git source URL may hold: letters, digits and the URL punctuation a clone
+ * address needs. No quote, space, `$`, backtick or `;`, so a printed install command cannot
+ * become another shell command.
+ */
+const GIT_URL_PATTERN = /^[A-Za-z0-9._~:/@%+-]+$/u
+/** Line and paragraph breaks and tabs, which a one-line name or description shows as a space. */
+const BREAKS = /[\t\n\r\u2028\u2029]+/gu
+/**
+ * Control characters and the bidirectional overrides, embeddings, isolates and marks, which can
+ * make shown text read differently from what it is (CVE-2021-42574, "Trojan Source").
+ */
+const UNSAFE_CHARACTERS = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu
+
+/**
+ * Text an author wrote, safe to show on one line: breaks become spaces, and control and
+ * bidirectional formatting characters are removed. The list job and the validation both apply it.
+ */
+export function withoutUnsafeCharacters(value: string) {
+  return value.replace(BREAKS, ' ').replace(UNSAFE_CHARACTERS, '')
+}
 
 class InvalidDirectory extends Error {
   readonly field: string
@@ -83,8 +104,9 @@ function text(value: unknown, field: string, maxLength: number) {
   return value
 }
 
-function optionalText(value: unknown, field: string, maxLength: number) {
-  return value === null ? null : text(value, field, maxLength)
+/** Author-written text, with {@link withoutUnsafeCharacters} applied before it is checked. */
+function shownText(value: unknown, field: string, maxLength: number) {
+  return text(typeof value === 'string' ? withoutUnsafeCharacters(value) : value, field, maxLength)
 }
 
 function count(value: unknown, field: string) {
@@ -149,10 +171,11 @@ function source(value: unknown, field: string) {
   }
   if (value.kind === 'git') {
     const fields = fieldsOf(value, field, new Set(['kind', 'url']))
-    const git: ExtensionDirectorySource = {
-      kind: 'git',
-      url: url(fields.url, `${field}.url`, GIT_PROTOCOLS),
+    const gitUrl = url(fields.url, `${field}.url`, GIT_PROTOCOLS)
+    if (!GIT_URL_PATTERN.test(gitUrl)) {
+      throw new InvalidDirectory(`${field}.url`, 'may hold only URL-safe characters')
     }
+    const git: ExtensionDirectorySource = { kind: 'git', url: gitUrl }
     return git
   }
   throw new InvalidDirectory(`${field}.kind`, 'must be npm or git')
@@ -164,13 +187,12 @@ function entry(value: unknown, field: string) {
   if (!ID_PATTERN.test(id)) throw new InvalidDirectory(`${field}.id`, 'is not an extension id')
   const parsed: ExtensionDirectoryEntry = {
     id,
-    name: text(fields.name, `${field}.name`, LIMITS.MAX_NAME_LENGTH),
-    description: optionalText(
-      fields.description,
-      `${field}.description`,
-      LIMITS.MAX_DESCRIPTION_LENGTH,
-    ),
-    author: text(fields.author, `${field}.author`, LIMITS.MAX_AUTHOR_LENGTH),
+    name: shownText(fields.name, `${field}.name`, LIMITS.MAX_NAME_LENGTH),
+    description:
+      fields.description === null
+        ? null
+        : shownText(fields.description, `${field}.description`, LIMITS.MAX_DESCRIPTION_LENGTH),
+    author: shownText(fields.author, `${field}.author`, LIMITS.MAX_AUTHOR_LENGTH),
     category: category(fields.category, `${field}.category`),
     version: text(fields.version, `${field}.version`, LIMITS.MAX_VERSION_LENGTH),
     source: source(fields.source, `${field}.source`),

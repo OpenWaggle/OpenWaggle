@@ -17,6 +17,7 @@ import {
   loadExtensionDirectoryForBuild,
   readExtensionDirectoryDataBlock,
   readStoredExtensionsLayout,
+  shellQuoted,
 } from '../extensions-page'
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -175,7 +176,7 @@ describe('extensionEntryView', () => {
       labelKind: 'by-openwaggle',
       labelDescription: 'Published by OpenWaggle from its own repository.',
       installSource: 'npm:@openwaggle/obsidian-vault',
-      installCommand: 'openwaggle extensions install npm:@openwaggle/obsidian-vault',
+      installCommand: "openwaggle extensions install 'npm:@openwaggle/obsidian-vault'",
     })
   })
 
@@ -195,8 +196,18 @@ describe('extensionEntryView', () => {
       label: null,
       labelDescription: null,
       installSource: url,
-      installCommand: `openwaggle extensions install ${url}`,
+      installCommand: `openwaggle extensions install '${url}'`,
     })
+  })
+})
+
+// Round-3 review: the printed install command was not quoted.
+describe('shellQuoted', () => {
+  it.each([
+    ['npm:@scope/name', "'npm:@scope/name'"],
+    ["https://h/a';rm -rf ~", "'https://h/a'\\'';rm -rf ~'"],
+  ])('quotes %s as %s', (value, quoted) => {
+    expect(shellQuoted(value)).toBe(quoted)
   })
 })
 

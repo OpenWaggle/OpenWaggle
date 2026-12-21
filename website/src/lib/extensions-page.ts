@@ -172,6 +172,14 @@ export interface ExtensionEntryView {
   readonly installCommand: string
 }
 
+/**
+ * `value` as one single-quoted shell word, so a pasted install command runs nothing but the
+ * install, whatever a source holds.
+ */
+export function shellQuoted(value: string) {
+  return `'${value.replaceAll("'", `'\\''`)}'`
+}
+
 export function extensionEntryView(entry: ExtensionDirectoryEntry) {
   const label = entry.label === null ? null : EXTENSION_DIRECTORY_LABEL_TEXT[entry.label]
   const installSource = extensionDirectoryInstallSource(entry.source)
@@ -196,7 +204,7 @@ export function extensionEntryView(entry: ExtensionDirectoryEntry) {
     labelKind: entry.label,
     labelDescription: label?.description ?? null,
     installSource,
-    installCommand: `openwaggle extensions install ${installSource}`,
+    installCommand: `openwaggle extensions install ${shellQuoted(installSource)}`,
   }
   return view
 }
