@@ -19,6 +19,7 @@ import {
   type DeleteNotesRequest,
   MemoryProviderError,
   type SaveNoteRequest,
+  type SaveTargetRequest,
   type SetNoteLoadRequest,
 } from '../../ports/memory-provider'
 import type { CoordinatedMemoryProvider } from '../../ports/memory-providers'
@@ -68,7 +69,14 @@ function targetOf(options: MemoryProviderCoordinatorOptions, request: SaveNoteRe
       return provider
     }
     const destination = yield* saveDestination(options)
-    if (destination.key === COMB_PROVIDER_KEY || !isNoteId(request.note.id)) return destination
+    // A new note's ID was just made, so Comb cannot hold it: only a given ID is looked up.
+    if (
+      destination.key === COMB_PROVIDER_KEY ||
+      !isNoteId(request.note.id) ||
+      request.newNote === true
+    ) {
+      return destination
+    }
     return (yield* combHolds(options, request.scope, request.note.id)) ? options.comb : destination
   })
 }
@@ -107,6 +115,47 @@ function byOwner(options: MemoryProviderCoordinatorOptions, ids: readonly NoteId
 
 function attributed(provider: CoordinatedMemoryProvider, note: Note) {
   return note.providerKey === provider.key ? note : { ...note, providerKey: provider.key }
+}
+
+function keepsScope(provider: CoordinatedMemoryProvider, scope: NoteScope) {
+  return provider.scopes.includes(scope.kind)
+    ? Effect.void
+    : Effect.fail(
+        new MemoryProviderError(
+          'invalid',
+          `${provider.name} does not keep ${scope.kind === 'personal' ? 'Personal' : 'Project'} notes.`,
+        ),
+      )
+}
+
+/**
+ * Fails with the real reason a save could not be written, before anything asks the user: the
+ * provider the save names, or the write destination, is unknown, not running, read-only or does not
+ * keep the scope, or a note it replaces sits in a provider that cannot change.
+ */
+export function checkSaveTarget(
+  options: MemoryProviderCoordinatorOptions,
+  request: SaveTargetRequest,
+) {
+  return Effect.gen(function* () {
+    const target =
+      request.providerKey === undefined
+        ? yield* saveDestination(options)
+        : findProvider(options, request.providerKey)
+    if (target === undefined) {
+      return yield* Effect.fail(
+        new MemoryProviderError(
+          'unavailable',
+          `The provider ${request.providerKey ?? ''} is not running, so a note cannot be saved there.`,
+        ),
+      )
+    }
+    yield* writable(options, target)
+    yield* keepsScope(target, request.scope)
+    for (const owner of byOwner(options, request.replaces ?? []).keys()) {
+      if (owner !== target) yield* writable(options, owner)
+    }
+  })
 }
 
 export function saveRouted(options: MemoryProviderCoordinatorOptions, request: SaveNoteRequest) {

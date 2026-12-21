@@ -37,6 +37,21 @@ export interface SaveNoteRequest {
    * whose ID names a provider goes there and a new one to the write destination.
    */
   readonly providerKey?: string
+  /**
+   * The note's ID was just made, so no provider holds it yet. Absent, a save of a Comb-style ID to
+   * another destination first asks Comb whether it holds that note (an edit of one, or a record
+   * from before).
+   */
+  readonly newNote?: true
+}
+
+/** What a save would need, to be checked before anything asks the user (ADR 0097). */
+export interface SaveTargetRequest {
+  readonly scope: NoteScope
+  /** The provider the save names; absent, the write destination. */
+  readonly providerKey?: string
+  /** Notes the save replaces; the providers that hold them must be writable too. */
+  readonly replaces?: readonly NoteId[]
 }
 
 export interface SaveNoteReceipt {
@@ -157,6 +172,15 @@ export interface MemoryProviderShape {
    * A read-only note can be pinned only through it (ADR 0097).
    */
   readonly setLoad?: (request: SetNoteLoadRequest) => Effect.Effect<void, MemoryProviderError>
+  /**
+   * Fails with the real reason when a save with these arguments could not be written: the provider
+   * it names, or the write destination, is unknown, not running, read-only or does not keep the
+   * scope. Optional: a provider that is only Comb has nothing to check. `save_note` asks before it
+   * asks the user, so a person is never asked to approve a save that cannot happen.
+   */
+  readonly checkSaveTarget?: (
+    request: SaveTargetRequest,
+  ) => Effect.Effect<void, MemoryProviderError>
 }
 
 /**

@@ -7,7 +7,9 @@
  * With `replaces` it corrects or merges notes, or without text removes them; `until` gives a note
  * an expiry (decision 23).
  *
- * In order: the arguments are decoded, secrets are scrubbed from the note (decision 6), the
+ * In order: the arguments are decoded, where the note goes is checked (a destination that is not
+ * running, read-only or does not keep the scope fails with that reason, before anyone is asked),
+ * secrets are scrubbed from the note (decision 6), the
  * always-loaded limit is checked, and then, in a Run that read outside content or once the user
  * asked to approve every save, the change waits for the user (decision 15) with the scrubbed text.
  * They can decline it, edit a save's text (scrubbed and checked again) or approve it; an approved
@@ -200,6 +202,7 @@ function writeNote(input: SaveNoteToolInput, decoded: DecodedSave, note: Note) {
     const receipt = yield* input.provider.save({
       scope: input.scope,
       note,
+      newNote: true,
       ...(decoded.replaces.length === 0 ? {} : { replaces: decoded.replaces }),
       // Checked against the providers offered before anything was asked.
       ...(decoded.provider === undefined ? {} : { providerKey: decoded.provider }),
@@ -224,6 +227,17 @@ function saveNote(input: SaveNoteToolInput, args: unknown) {
   if (!chosen.ok) return Effect.succeed(notSaved(chosen.reason))
   const action = decoded.kind === 'remove' ? 'removed' : 'saved'
   return Effect.gen(function* () {
+    // Before anything asks the user: they are never asked to approve a save that cannot happen.
+    if (decoded.kind === 'save' && input.provider.checkSaveTarget !== undefined) {
+      const target = yield* Effect.result(
+        input.provider.checkSaveTarget({
+          scope: input.scope,
+          ...(chosen.providerKey === undefined ? {} : { providerKey: chosen.providerKey }),
+          ...(decoded.replaces.length === 0 ? {} : { replaces: decoded.replaces }),
+        }),
+      )
+      if (target._tag === 'Failure') return notSaved(target.failure.message)
+    }
     const found = yield* findReplacedNotes(input.provider, input.scope, decoded.replaces)
     if (!found.ok) return notSaved(found.reason, action)
     if (decoded.kind === 'remove') {

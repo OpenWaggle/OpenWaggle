@@ -65,7 +65,7 @@ function scrubChanged(note: Note, stored: Note | undefined) {
  * destination's kind through a getter (ADR 0097).
  */
 export function withSecretScrubbing(provider: MemoryProviderShape) {
-  const { setLoad } = provider
+  const { setLoad, checkSaveTarget } = provider
   const scrubbing: MemoryProviderShape = {
     get kind() {
       return provider.kind
@@ -74,6 +74,9 @@ export function withSecretScrubbing(provider: MemoryProviderShape) {
     delete: (request) => provider.delete(request),
     listBySourceSession: (request) => provider.listBySourceSession(request),
     ...(setLoad === undefined ? {} : { setLoad: (request) => setLoad(request) }),
+    ...(checkSaveTarget === undefined
+      ? {}
+      : { checkSaveTarget: (request) => checkSaveTarget(request) }),
     save: (request) =>
       Effect.gen(function* () {
         // Nothing to remove, so nothing to compare: most saves read no stored note.

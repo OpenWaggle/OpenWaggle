@@ -222,6 +222,7 @@ describe('importMemoryNotes', () => {
       {
         scope: PERSONAL_NOTES,
         note: expect.objectContaining({ text: 'Prefers tabs', importedFrom: 'OpenClaw MEMORY.md' }),
+        newNote: true,
       },
     ])
     expect(saves[0]).not.toHaveProperty('providerKey')

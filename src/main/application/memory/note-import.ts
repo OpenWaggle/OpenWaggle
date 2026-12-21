@@ -228,7 +228,7 @@ function importOne(
       return
     }
     const saved = yield* context.provider
-      .save({ scope: PERSONAL_NOTES, note: built.note })
+      .save({ scope: PERSONAL_NOTES, note: built.note, newNote: true })
       .pipe(Effect.result)
     if (saved._tag === 'Failure') {
       tally.failed.push({ text: requested.text, reason: saved.failure.message })

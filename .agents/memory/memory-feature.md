@@ -128,7 +128,9 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
 
 ## save_note and search_notes
 
-- Order of a save: decode, scrub secrets, check the limit, ask for approval (with the scrubbed
+- Order of a save: decode, resolve where it goes (`checkSaveTarget`: the named provider or the
+  destination, and the providers of the notes it replaces, must be running, writable and keep the
+  scope, else the tool answers with that reason and asks nobody), scrub secrets, check the limit, ask for approval (with the scrubbed
   text), write, `onWritten`. An edited approval's text is scrubbed and checked against the limit
   again. A removal is asked as `{kind: 'remove', texts}`; a correction's card names the notes it
   replaces ("Update this note?"). Removals and declines live in `save-note-approval.ts`. After an

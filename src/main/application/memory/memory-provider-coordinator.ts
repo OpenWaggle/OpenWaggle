@@ -32,7 +32,7 @@ import {
   registeredProviders,
   saveDestination,
 } from './memory-provider-selection'
-import { deleteRouted, saveRouted, setLoadRouted } from './memory-provider-writes'
+import { checkSaveTarget, deleteRouted, saveRouted, setLoadRouted } from './memory-provider-writes'
 
 const logger = createLogger('memory')
 
@@ -163,14 +163,17 @@ function listBySourceSession(
 /** The coordinator and the directory over the same providers. */
 export function createMemoryProviderCoordinator(options: MemoryProviderCoordinatorOptions) {
   let destinationKind: MemoryProviderKind = options.comb.provider.kind
-  /** Each operation reads the choices; the destination's kind is noted for usage statistics. */
+  /**
+   * A read notes the destination's kind for usage statistics. A destination that cannot be
+   * resolved is no reason to fail a read: the save that needs it fails with the reason itself.
+   */
   const noteDestination = saveDestination(options).pipe(
     Effect.tap((destination) =>
       Effect.sync(() => {
         destinationKind = destination.provider.kind
       }),
     ),
-    Effect.ignore,
+    Effect.catch(() => Effect.void),
   )
   const provider: MemoryProviderShape = {
     get kind() {
@@ -178,10 +181,13 @@ export function createMemoryProviderCoordinator(options: MemoryProviderCoordinat
     },
     list: (request) => Effect.andThen(noteDestination, list(options, request)),
     search: (request) => Effect.andThen(noteDestination, search(options, request)),
+    // The save itself fails with the real reason; a destination that cannot be resolved only means
+    // the kind is not noted.
     save: (request) => Effect.andThen(noteDestination, saveRouted(options, request)),
     delete: (request) => deleteRouted(options, request),
     listBySourceSession: (request) => listBySourceSession(options, request),
     setLoad: (request) => setLoadRouted(options, request),
+    checkSaveTarget: (request) => checkSaveTarget(options, request),
   }
   const directory: MemoryProviderDirectoryShape = {
     registered: () => Effect.sync(() => registeredProviders(options)),
