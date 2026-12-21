@@ -5,6 +5,7 @@ import type { StartedDesktopShellEnvironment } from './desktop-shell-environment
 import { takeShellEnvironmentRefreshedSince } from './env'
 import { appLifecycle } from './host-shell/app-lifecycle'
 import { appPaths } from './host-shell/app-paths'
+import { SERVICE_HOST_PROFILE_OWNED_EXIT_CODE, SESSION_HOST_SERVICE_SWITCH } from './host-main-file'
 import { applyInstallerUpdateChannelIntent } from './installer-update-channel-intent'
 import { createLogger, drainFileLogger, initFileLogger, SESSION_HOST_LOG_FILE_STEM } from './logger'
 import { withLegacySessionWriterFence } from './session-host/legacy-session-writer-fence'
@@ -179,7 +180,9 @@ function importSessionHostStartup() {
 /**
  * Runs the Session Host until it stops: its log file, the profile's ownership, the store's
  * cutover, the runtime and Settings, then serving clients until a stop, a quit or an orphan
- * timeout. A Host that finds the profile owned exits with 0; one that fails exits with 1.
+ * timeout. A Host that finds the profile owned exits with 0, or a service Host with
+ * `SERVICE_HOST_PROFILE_OWNED_EXIT_CODE` so its service manager tries again; one that fails
+ * exits with 1.
  */
 export function runSessionHost(shell: SessionHostProcessShell) {
   return Promise.resolve()
@@ -198,7 +201,11 @@ export function runSessionHost(shell: SessionHostProcessShell) {
         logger.info('Another Session Host owns this profile; exiting without starting')
         await drainFileLogger()
         await flushCliOutput()
-        shell.exit(0)
+        shell.exit(
+          appLifecycle.commandLine.hasSwitch(SESSION_HOST_SERVICE_SWITCH)
+            ? SERVICE_HOST_PROFILE_OWNED_EXIT_CODE
+            : 0,
+        )
         return
       }
       // Started once this Host owns the profile, so a Host that exits at once leaves no probe.

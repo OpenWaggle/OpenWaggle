@@ -1,10 +1,9 @@
 import type { LocalSessionCommandResult } from '@shared/types/local-session-protocol'
 import { isTerminalDescriptor, openLinePrompt } from './adapters/terminal-io/terminal-io'
 import { cliStdoutIsTerminal, writeCliStdout } from './cli-stdout'
-import { appLifecycle } from './desktop-shell/app-lifecycle'
 import { createLocalSessionCliClientInput } from './local-session-cli-client'
 import { hasFlag } from './mcp-cli-arguments'
-import type { AppLifecycleShape } from './ports/desktop-shell/app-lifecycle'
+import { type CommandProcessShape, commandProcess } from './host-shell/command-process'
 import type { CancellableShellEvent } from './ports/desktop-shell/shell-events'
 import { parseRunCliArguments, RUN_CLI_USAGE, type RunCliInvocation } from './run-cli-arguments'
 import { followRun, watchEnd } from './run-cli-follow'
@@ -66,7 +65,7 @@ async function askFromTerminal(question: string, signal: AbortSignal) {
 
 export function listenForInterrupts(
   listener: () => void,
-  host: Pick<AppLifecycleShape, 'onBeforeQuit'> = appLifecycle,
+  host: Pick<CommandProcessShape, 'onQuitRequest'> = commandProcess,
   now: () => number = Date.now,
 ) {
   let lastInterruptAt = Number.NEGATIVE_INFINITY
@@ -76,15 +75,16 @@ export function listenForInterrupts(
     lastInterruptAt = current
     listener()
   }
-  // Electron turns SIGINT and SIGTERM into an app quit. Hold the quit so Ctrl-C interrupts the
-  // Run instead; the command still exits through appLifecycle.exit(), which skips quit events.
+  // Electron turns SIGINT and SIGTERM into an app quit, and the Node entry into a quit request.
+  // Hold the quit so Ctrl-C interrupts the Run instead; the command still exits through
+  // commandProcess.exit(), which skips quit requests.
   const holdQuit = (event: CancellableShellEvent) => {
     event.preventDefault()
     notify()
   }
   process.on('SIGINT', notify)
   process.on('SIGTERM', notify)
-  const stopHoldingQuit = host.onBeforeQuit(holdQuit)
+  const stopHoldingQuit = host.onQuitRequest(holdQuit)
   return () => {
     process.off('SIGINT', notify)
     process.off('SIGTERM', notify)

@@ -1,20 +1,23 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
+import { bindCommandProcess } from '../host-shell/command-process'
 
-const { electronApp } = vi.hoisted(() => {
-  const electronApp: {
-    emitter: import('node:events').EventEmitter | null
-    readonly exit: ReturnType<typeof vi.fn>
-  } = { emitter: null, exit: vi.fn() }
-  return { electronApp }
-})
-vi.mock('electron', () => ({
-  app: {
-    on: (event: string, listener: () => void) => electronApp.emitter?.on(event, listener),
-    off: (event: string, listener: () => void) => electronApp.emitter?.off(event, listener),
-    exit: electronApp.exit,
+/** The command's process: a quit request is a `quit` event on `emitter`. */
+const commandQuits: { emitter: EventEmitter | null; readonly exit: (code: number) => void } = {
+  emitter: null,
+  exit: vi.fn<(code: number) => void>(),
+}
+bindCommandProcess({
+  ready: () => Promise.resolve(),
+  exit: commandQuits.exit,
+  onQuitRequest: (listener) => {
+    const emitter = commandQuits.emitter
+    const quit = () => listener({ preventDefault: () => undefined })
+    emitter?.on('quit', quit)
+    return () => void emitter?.off('quit', quit)
   },
-}))
+  desktopAppRunning: () => Promise.resolve(false),
+})
 
 const { cancelUpdateOnInterrupt, formatHostUpdateStopReport, stopSessionHostForUpdate } =
   await import('../host-update-stop')
@@ -217,18 +220,18 @@ describe('stopping the Session Host for an update from the CLI', () => {
 
   it('cancels with status 130 when Ctrl-C quits the CLI while the Host stops', async () => {
     const emitter = new EventEmitter()
-    electronApp.emitter = emitter
+    commandQuits.emitter = emitter
     vi.spyOn(process.stderr, 'write').mockReturnValue(true)
 
     let finish: () => void = () => undefined
     const stopping = cancelUpdateOnInterrupt(
       () => new Promise<void>((resolve) => (finish = resolve)),
     )
-    emitter.emit('before-quit')
+    emitter.emit('quit')
     finish()
     await stopping
 
-    expect(electronApp.exit).toHaveBeenCalledWith(130)
+    expect(commandQuits.exit).toHaveBeenCalledWith(130)
     expect(process.stderr.write).toHaveBeenCalledWith(
       '\nUpdate cancelled. OpenWaggle was not updated.\n',
     )
@@ -236,12 +239,12 @@ describe('stopping the Session Host for an update from the CLI', () => {
 
   it('lets a later quit, such as the installer quit, proceed once the Host has stopped', async () => {
     const emitter = new EventEmitter()
-    electronApp.emitter = emitter
-    electronApp.exit.mockClear()
+    commandQuits.emitter = emitter
+    vi.mocked(commandQuits.exit).mockClear()
 
     await cancelUpdateOnInterrupt(async () => undefined)
 
-    expect(emitter.listenerCount('before-quit')).toBe(0)
-    expect(electronApp.exit).not.toHaveBeenCalled()
+    expect(emitter.listenerCount('quit')).toBe(0)
+    expect(commandQuits.exit).not.toHaveBeenCalled()
   })
 })

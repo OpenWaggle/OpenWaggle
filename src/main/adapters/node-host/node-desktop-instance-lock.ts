@@ -51,8 +51,13 @@ export interface DesktopInstanceLockInput {
   readonly processStartedAt: (pid: number) => Effect.Effect<number | null>
 }
 
-/** Whether a running desktop app holds Chromium's process singleton in the state root. */
-const desktopAppHoldsSingleton = (input: DesktopInstanceLockInput) =>
+/**
+ * Whether a running desktop app holds Chromium's process singleton in the state root: the lock
+ * below refuses then, and a command of the standalone build asks it before an update stop.
+ */
+export const desktopAppHoldsSingleton = (
+  input: Pick<DesktopInstanceLockInput, 'stateRoot' | 'platform' | 'hostname' | 'isProcessAlive'>,
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path

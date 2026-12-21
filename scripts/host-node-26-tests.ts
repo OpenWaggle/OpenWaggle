@@ -10,7 +10,9 @@ import { nodeRuntime } from './support/node-runtime'
  * named in `HOST_TEST_NAME_PATTERN`, is not listed here.
  */
 export const HOST_NODE_26_UNIT_TESTS = [
+  'src/main/__tests__/cli-entry-graph.unit.test.ts',
   'src/main/__tests__/host-entry-graph.unit.test.ts',
+  'src/main/__tests__/node-command-entry.unit.test.ts',
   'src/main/__tests__/host-process-failure-policy.unit.test.ts',
   'src/main/__tests__/session-host-quit-signals.unit.test.ts',
   'src/main/adapters/__tests__/routed-browser-preview-automation-service.unit.test.ts',
@@ -31,8 +33,10 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/adapters/host-browser/__tests__/host-headless-browser-launch.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/playwright-browser-installer.unit.test.ts',
   'src/main/boot/__tests__/host-early-quit-signals.unit.test.ts',
+  'src/main/boot/__tests__/node-entry-invocation.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-build-identity.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-child-script-runtime.unit.test.ts',
+  'src/main/adapters/node-host/__tests__/node-command-process.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-desktop-instance-lock.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-host-desktop-ui.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-host-state-root.unit.test.ts',
@@ -54,6 +58,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/host-shell/__tests__/error-reporter-sdk.unit.test.ts',
   'src/main/host-shell/__tests__/host-shell-slot.unit.test.ts',
   'src/main/session-host/__tests__/desktop-relay-handler.unit.test.ts',
+  'src/main/session-host/__tests__/local-session-host-launch-node.unit.test.ts',
   'src/main/session-host/__tests__/session-host-launch-command.unit.test.ts',
   'src/main/adapters/tool-process-groups/__tests__/tool-process-group-reaper.unit.test.ts',
   'src/main/adapters/tool-process-groups/__tests__/tool-process-group-tracker.unit.test.ts',
@@ -67,6 +72,7 @@ export const HOST_NODE_26_INTEGRATION_TESTS = [
   'src/main/adapters/host-browser/__tests__/host-browser-download.integration.test.ts',
   'src/main/adapters/host-browser/__tests__/playwright-browser-installer.integration.test.ts',
   'src/main/session-host/__tests__/appimage-session-host-launch.integration.test.ts',
+  'src/main/session-host/__tests__/local-session-host-runtime.integration.test.ts',
   'src/main/session-host/__tests__/desktop-relay.integration.test.ts',
   'src/main/adapters/tool-process-groups/__tests__/host-command-process-groups.integration.test.ts',
   'src/main/adapters/tool-process-groups/__tests__/tool-process-group-reaper.integration.test.ts',
@@ -82,12 +88,13 @@ export const HOST_TEST_FOLDERS = [
 ] as const
 
 /**
- * Test files elsewhere that test the Host's Node entry, its lifecycle, the desktop relay, the
+ * Test files elsewhere that test the Host's Node entry, the standalone build's commands on Node
+ * (ADR 0095), its lifecycle, the desktop relay, the
  * AppImage launcher or the routing of the agent's browser tools (ADR 0094), by the name of the file
  * they test.
  */
 export const HOST_TEST_NAME_PATTERN =
-  /^(?:host-main|host-early-quit-signals|host-entry-graph|host-process-failure-policy|session-host-quit-signals|session-host-run|desktop-relay|gui-desktop-relay|appimage-session-host|session-host-launch-command|host-shell-bindings|routed-browser-preview-automation-service)[.-]/u
+  /^(?:host-main|host-early-quit-signals|host-entry-graph|cli-entry-graph|node-command-entry|node-entry-invocation|host-process-failure-policy|session-host-quit-signals|session-host-run|desktop-relay|gui-desktop-relay|appimage-session-host|session-host-launch-command|host-shell-bindings|routed-browser-preview-automation-service)[.-]/u
 
 const FAILURE_EXIT_CODE = 1
 /** `bun scripts/host-node-26-tests.ts <vitest arguments>`: they follow the runtime and the script. */

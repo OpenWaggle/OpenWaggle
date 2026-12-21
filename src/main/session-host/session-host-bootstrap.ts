@@ -13,6 +13,7 @@ import {
   interruptAllSessionRunsForUpdate,
 } from '../application/session-run-interruption'
 import { registerUpdateRunInterruption } from '../application/session-run-interruption-command'
+import { appLifecycle } from '../host-shell/app-lifecycle'
 import { LocalSessionProfileRepository } from '../ports/local-session-profile-repository'
 import type { AppServices } from '../runtime'
 import { SettingsService } from '../services/settings-service'
@@ -29,6 +30,7 @@ import type { LocalSessionHostPaths } from './local-session-paths'
 import type { LocalSessionServerDependencies } from './local-session-server'
 import { createLocalSessionServerAuthenticator } from './local-session-server-authentication'
 import { ensureLocalUserCredential } from './local-user-credential'
+import { SESSION_HOST_SERVICE_SWITCH } from '../host-main-file'
 import type { SessionHostOwnership } from './session-host-ownership'
 import { recoverHostState } from './session-host-state-recovery'
 import { readSessionHostUpgradeBlockers } from './session-host-upgrade-blockers'
@@ -64,6 +66,25 @@ function machineDispatcher(runEffect: AppEffectRunner) {
 function hostRunInterruptions(runEffect: AppEffectRunner) {
   registerUpdateRunInterruption(() => runEffect(interruptAllSessionRunsForUpdate()))
   return () => runEffect(interruptAllSessionRuns())
+}
+
+/**
+ * How long the Host stays up with nothing to do: the idle grace in Settings, which it re-reads, or
+ * for good when a service manager runs it (`openwaggle host run`, ADR 0095), since systemd
+ * restarts only a Host that failed.
+ */
+function idleLifetime(runEffect: AppEffectRunner, idleGracePeriodMs: number) {
+  return {
+    idleGracePeriodMs,
+    readIdleGracePeriod: () =>
+      runEffect(
+        Effect.gen(function* () {
+          const service = yield* SettingsService
+          return (yield* service.get()).sessionHostIdleGracePeriodMs
+        }),
+      ),
+    keepRunningWhileIdle: appLifecycle.commandLine.hasSwitch(SESSION_HOST_SERVICE_SWITCH),
+  }
 }
 
 export async function startAppSessionHost(input: {
@@ -115,14 +136,7 @@ export async function startAppSessionHost(input: {
     databasePath: input.paths.databasePath,
     ...(isWindowsPipe(input.paths.endpoint) ? { authenticateServer } : {}),
     ...(input.externalOwnership ? { externalOwnership: input.externalOwnership } : {}),
-    idleGracePeriodMs: settings.sessionHostIdleGracePeriodMs,
-    readIdleGracePeriod: () =>
-      input.runEffect(
-        Effect.gen(function* () {
-          const service = yield* SettingsService
-          return (yield* service.get()).sessionHostIdleGracePeriodMs
-        }),
-      ),
+    ...idleLifetime(input.runEffect, settings.sessionHostIdleGracePeriodMs),
     authenticate,
     authorizeEvent: (caller, event) => input.runEffect(authorizeLocalSessionEvent(caller, event)),
     refreshCaller: (caller) => input.runEffect(refreshNamedProfileCaller(caller)),

@@ -224,6 +224,9 @@ jobs:
       - name: Session Host's Node entry on Node.js 26
         run: bun scripts/host-node-smoke.ts "$(command -v node)"
 
+      - name: Standalone openwaggle on Node.js 26
+        run: bun scripts/standalone-cli-smoke.ts "$(command -v node)"
+
   test-integration-component:
     name: Integration & Component Tests
     # Half of the Bun integration tests (Vitest's --shard splits the files by a hash of their

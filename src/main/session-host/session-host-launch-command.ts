@@ -65,12 +65,21 @@ interface SessionHostLaunchTarget {
   readonly isPackaged: boolean
   readonly appPath: string
   readonly appImagePath?: string
+  /**
+   * The executable is Node itself, not Electron: the standalone build's Node entry launching its
+   * own Host (ADR 0095). It runs the entry as is, without Electron's switch, and never as an
+   * AppImage.
+   */
+  readonly onNode?: boolean
 }
 
 /** The AppImage this packaged Linux app runs from, whose Host starts from a mount of its own. */
 function packagedAppImage(input: SessionHostLaunchTarget) {
   // Linux only, where an absolute path starts at `/`.
-  return input.platform === 'linux' && input.isPackaged && input.appImagePath?.startsWith('/')
+  return !input.onNode &&
+    input.platform === 'linux' &&
+    input.isPackaged &&
+    input.appImagePath?.startsWith('/')
     ? input.appImagePath
     : undefined
 }
@@ -141,7 +150,7 @@ export function sessionHostLaunchCommand(
   return {
     command: input.executablePath,
     args: [HOST_NODE_EXPOSE_GC_OPTION, sessionHostNodeEntryPath(input.appPath, input.platform)],
-    environment: RUN_AS_NODE_ENVIRONMENT,
+    environment: input.onNode ? {} : RUN_AS_NODE_ENVIRONMENT,
   }
 }
 

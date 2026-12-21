@@ -44,6 +44,12 @@ const ELECTRON_AS_NODE_HOST_SMOKE_STEP = `      - name: Session Host's Node entr
         run: bun scripts/host-node-smoke.ts --electron-as-node`
 const NODE_26_HOST_NODE_SMOKE_STEP = `      - name: Session Host's Node entry on Node.js 26
         run: bun scripts/host-node-smoke.ts "$(command -v node)"`
+/*
+ * The standalone build's openwaggle (ADR 0095, out/main/cli-boot.js) on the Node.js 26 a server
+ * install ships: its commands, a Host they start on demand, and host run until SIGTERM.
+ */
+const NODE_26_STANDALONE_CLI_SMOKE_STEP = `      - name: Standalone openwaggle on Node.js 26
+        run: bun scripts/standalone-cli-smoke.ts "$(command -v node)"`
 
 /** The Unit Tests steps after `bun run test:unit`. */
 export const NODE_RUNTIME_UNIT_STEPS = [
@@ -53,4 +59,5 @@ export const NODE_RUNTIME_UNIT_STEPS = [
   NODE_26_SETUP_STEP,
   HOST_NODE_26_TESTS_STEP,
   NODE_26_HOST_NODE_SMOKE_STEP,
+  NODE_26_STANDALONE_CLI_SMOKE_STEP,
 ] as const

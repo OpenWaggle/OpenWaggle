@@ -4,11 +4,9 @@ import { loadHostBrowser } from './adapters/host-browser/host-browser-module'
 import { CLI_EXIT } from './cli-error'
 import { flushCliOutput } from './cli-output-flush'
 import { writeCliStdout } from './cli-stdout'
-import { appLifecycle } from './desktop-shell/app-lifecycle'
-import { env } from './env'
 import { PlatformServicesLive } from './platform/platform-services'
 import { HostBrowserDirectory } from './ports/host-browser-directory'
-import { configureAppStoragePaths } from './session-data'
+import { commandProcess } from './host-shell/command-process'
 
 /**
  * `openwaggle browser`, whose code is the Session Host browser module (host-browser-module.ts),
@@ -34,16 +32,15 @@ export function startBrowserCliIfRequested(argv: readonly string[]) {
     const message = error instanceof Error ? error.message : String(error)
     process.stderr.write(`openwaggle browser failed: ${message}\n`)
     await flushCliOutput().catch(() => undefined)
-    appLifecycle.exit(CLI_EXIT.FAILURE)
+    commandProcess.exit(CLI_EXIT.FAILURE)
   }
   try {
-    configureAppStoragePaths(env.OPENWAGGLE_USER_DATA_DIR)
-    void appLifecycle
-      .whenReady()
+    void commandProcess
+      .ready()
       .then(async () => {
         const exitCode = await runBrowserCli(argv.slice(1))
         await flushCliOutput()
-        appLifecycle.exit(exitCode)
+        commandProcess.exit(exitCode)
       })
       .catch(reportFailure)
   } catch (error) {

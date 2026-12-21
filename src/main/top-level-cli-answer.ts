@@ -14,12 +14,17 @@ export interface TopLevelCliAnswer {
  * The output of `help`, `version` and usage errors, or `null` for a route that does more. Both
  * the main bundle (top-level-cli-entry.ts) and the boot shim (boot-top-level-cli.ts) print it,
  * so the answer is the same whichever process gives it.
+ * `usage` is the help text; the standalone build passes its own (`standalone-cli-usage.ts`).
  */
-export function topLevelCliAnswer(route: TopLevelCliRoute, version: string) {
+export function topLevelCliAnswer(
+  route: TopLevelCliRoute,
+  version: string,
+  usage: (version: string) => string = topLevelCliUsage,
+) {
   if (route.kind === 'help') {
     return {
       stream: 'stdout',
-      text: `${topLevelCliUsage(version)}\n`,
+      text: `${usage(version)}\n`,
       exitCode: CLI_EXIT.SUCCESS,
     } satisfies TopLevelCliAnswer
   }
@@ -38,6 +43,6 @@ export function topLevelCliAnswer(route: TopLevelCliRoute, version: string) {
           type: 'error',
           error: { kind: 'usage', message: route.message },
         })}\n`
-      : `openwaggle: ${route.message}\n\n${topLevelCliUsage(version)}\n`
+      : `openwaggle: ${route.message}\n\n${usage(version)}\n`
   return { stream: 'stderr', text, exitCode: CLI_EXIT.USAGE } satisfies TopLevelCliAnswer
 }

@@ -1,6 +1,11 @@
 import path from 'node:path'
 import { build, type InlineConfig, type Plugin, type UserConfig } from 'vite'
-import { HOST_BOOT_FILE_NAME, HOST_MAIN_FILE_NAME } from '../../src/main/host-main-file'
+import {
+  CLI_BOOT_FILE_NAME,
+  CLI_MAIN_FILE_NAME,
+  HOST_BOOT_FILE_NAME,
+  HOST_MAIN_FILE_NAME,
+} from '../../src/main/host-main-file'
 import { frameRuntimeImportPlugin } from './frame-runtime-import'
 import { lazyExternalRequiresPlugin } from './lazy-external-requires'
 import { isLazyMainExternal, rolldownExternalFixPlugin } from './main-externals'
@@ -12,6 +17,10 @@ import { piInteractiveMainPlugin } from './pi-interactive-main-plugin'
 export const MAIN_HOST_ENTRY = path.resolve('src/main/host-main.ts')
 /** The Host's boot entry, which turns on the compile cache before it loads the Host's bundle. */
 export const MAIN_HOST_BOOT_ENTRY = path.resolve('src/main/boot/host-boot.ts')
+/** The standalone build's commands on Node (ADR 0095), built as the Host's entry is. */
+export const MAIN_CLI_ENTRY = path.resolve('src/main/cli-main.ts')
+/** Their boot entry, which loads `cli-main.js`, or `host-main.js` for `openwaggle host run`. */
+export const MAIN_CLI_BOOT_ENTRY = path.resolve('src/main/boot/cli-boot.ts')
 const MAIN_BUNDLE_FILE_NAME = 'index.js'
 
 type ResolveAlias = NonNullable<NonNullable<UserConfig['resolve']>['alias']>
@@ -21,6 +30,7 @@ export interface MainHostBuildInput {
   readonly define: NonNullable<UserConfig['define']>
   readonly alias: ResolveAlias
   readonly entry?: string
+  readonly fileName?: string
 }
 
 /**
@@ -91,7 +101,7 @@ export function mainHostBuildConfig(input: MainHostBuildInput) {
         checks: { bundlerTimings: false },
         output: {
           format: 'cjs',
-          entryFileNames: HOST_MAIN_FILE_NAME,
+          entryFileNames: input.fileName ?? HOST_MAIN_FILE_NAME,
           codeSplitting: false,
           keepNames: true,
           // As the main bundle: V8 keeps an all-Latin-1 source at one byte a character.
@@ -108,7 +118,7 @@ export function mainHostBuildConfig(input: MainHostBuildInput) {
  * small CommonJS file of its own, since every Host start compiles it from source before the cache
  * exists. It loads `host-main.js` at run time, so nothing of the Host's bundle is in it.
  */
-export function mainHostBootBuildConfig(input: Omit<MainHostBuildInput, 'entry'>) {
+export function mainHostBootBuildConfig(input: MainHostBuildInput) {
   const config: InlineConfig = {
     configFile: false,
     logLevel: 'warn',
@@ -117,7 +127,7 @@ export function mainHostBootBuildConfig(input: Omit<MainHostBuildInput, 'entry'>
     ssr: { noExternal: true, target: 'node' },
     plugins: [hostRefusesElectronPlugin()],
     build: {
-      ssr: MAIN_HOST_BOOT_ENTRY,
+      ssr: input.entry ?? MAIN_HOST_BOOT_ENTRY,
       outDir: input.outDir,
       emptyOutDir: false,
       copyPublicDir: false,
@@ -128,7 +138,7 @@ export function mainHostBootBuildConfig(input: Omit<MainHostBuildInput, 'entry'>
         checks: { bundlerTimings: false },
         output: {
           format: 'cjs',
-          entryFileNames: HOST_BOOT_FILE_NAME,
+          entryFileNames: input.fileName ?? HOST_BOOT_FILE_NAME,
           codeSplitting: false,
           keepNames: true,
         },
@@ -141,7 +151,8 @@ export function mainHostBootBuildConfig(input: Omit<MainHostBuildInput, 'entry'>
 /**
  * Emits `out/main/host-main.js` and its boot entry `out/main/host-boot.js` after every main build
  * that wrote the app's `index.js`: the Host the desktop app starts with Electron as Node, and a
- * standalone Host runs on Node (ADR 0090).
+ * standalone Host runs on Node (ADR 0090). Then the standalone build's commands, `cli-main.js`
+ * and their boot entry `cli-boot.js` (ADR 0095), which the desktop app never packages.
  */
 export function mainHostEntryPlugin(runBuild: (config: InlineConfig) => Promise<unknown> = build) {
   let outDir = ''
@@ -159,6 +170,24 @@ export function mainHostEntryPlugin(runBuild: (config: InlineConfig) => Promise<
       if (!(MAIN_BUNDLE_FILE_NAME in bundle)) return
       await runBuild(mainHostBuildConfig({ outDir, define, alias }))
       await runBuild(mainHostBootBuildConfig({ outDir, define, alias }))
+      await runBuild(
+        mainHostBuildConfig({
+          outDir,
+          define,
+          alias,
+          entry: MAIN_CLI_ENTRY,
+          fileName: CLI_MAIN_FILE_NAME,
+        }),
+      )
+      await runBuild(
+        mainHostBootBuildConfig({
+          outDir,
+          define,
+          alias,
+          entry: MAIN_CLI_BOOT_ENTRY,
+          fileName: CLI_BOOT_FILE_NAME,
+        }),
+      )
     },
   } satisfies Plugin
 }

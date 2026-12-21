@@ -276,7 +276,7 @@ describe('interrupt signals', () => {
   it('counts one Ctrl-C once even when Electron also asks to quit', () => {
     const handlers: ((event: { preventDefault(): void }) => void)[] = []
     const host = {
-      onBeforeQuit: (handler: (event: { preventDefault(): void }) => void) => {
+      onQuitRequest: (handler: (event: { preventDefault(): void }) => void) => {
         handlers.push(handler)
         return () => undefined
       },

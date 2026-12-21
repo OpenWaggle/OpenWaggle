@@ -35,6 +35,11 @@ export interface StartLocalSessionHostInput {
   readonly readIdleGracePeriod?: () => Promise<number>
   readonly settingsRefreshIntervalMs?: number
   readonly startupGracePeriodMs?: number
+  /**
+   * A Host a service manager runs (`openwaggle host run`, ADR 0095): it never stops for being
+   * idle, only when it is asked to stop or drains for an upgrade.
+   */
+  readonly keepRunningWhileIdle?: boolean
   readonly eventReplayCapacity?: number
   readonly subscriberCapacity?: number
   readonly recover?: () => Promise<void>
@@ -268,6 +273,8 @@ export async function startLocalSessionHost(input: StartLocalSessionHostInput) {
       input.stopOwnedServices,
     )
     logSessionHostListening(eventHub.hostInstanceId)
+    // Held for the Host's life; a drain does not wait for it.
+    if (input.keepRunningWhileIdle) liveness.acquire('service')
     liveness.armIdleShutdown(
       input.startupGracePeriodMs ??
         Math.max(input.idleGracePeriodMs, SESSION_HOST_STARTUP_GRACE_PERIOD_MS),
