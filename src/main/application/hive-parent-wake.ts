@@ -112,20 +112,16 @@ function manualReportWakeResultOf(response: SessionControlMutationResponse) {
  */
 export function wakeSessionForPendingReports(sessionId: string) {
   return Effect.gen(function* () {
-    const reports = yield* Effect.serviceOption(SessionReportRepository)
-    if (Option.isSome(reports)) {
-      const pending = yield* reports.value.listPending({ targetSessionId: sessionId })
-      if (pending.length === 0) return { status: 'no-pending-reports' } as const
-      const piSessionFile = reports.value.sessionPiFileForWake
-        ? yield* reports.value.sessionPiFileForWake({ sessionId })
-        : null
-      if (yield* piCliWroteLast(piSessionFile)) {
-        return {
-          status: 'refused' as const,
-          code: 'pi_cli_wrote_last',
-          reason:
-            'This Session was last continued in the pi CLI; send a message from the composer to continue it here.',
-        }
+    const reports = yield* SessionReportRepository
+    const pending = yield* reports.listPending({ targetSessionId: sessionId })
+    if (pending.length === 0) return { status: 'no-pending-reports' } as const
+    const piSessionFile = yield* reports.sessionPiFileForWake({ sessionId })
+    if (yield* piCliWroteLast(piSessionFile)) {
+      return {
+        status: 'refused' as const,
+        code: 'pi_cli_wrote_last',
+        reason:
+          'This Session was last continued in the pi CLI; send a message from the composer to continue it here.',
       }
     }
     const settings = yield* SettingsService

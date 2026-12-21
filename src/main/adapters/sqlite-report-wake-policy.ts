@@ -120,8 +120,5 @@ export function selectSessionPiFileForWake(
 ) {
   return sql<{ readonly pi_session_file: string | null }>`
     SELECT pi_session_file FROM sessions WHERE id = ${input.sessionId} LIMIT 1
-  `.pipe(
-    Effect.map((rows) => rows[0]?.pi_session_file ?? null),
-    Effect.catch(() => Effect.succeed<string | null>(null)),
-  )
+  `.pipe(Effect.map((rows) => rows[0]?.pi_session_file ?? null))
 }

@@ -34,9 +34,7 @@ export function submitSessionReport(input: {
         input.request.command.input.wake === true || input.request.command.input.requestReply
       const wakeTargets = wantsWake
         ? new Set(
-            repository.listImmediateWakeTargets
-              ? yield* repository.listImmediateWakeTargets({ reportId: response.outcome.reportId })
-              : response.outcome.targetSessionIds,
+            yield* repository.listImmediateWakeTargets({ reportId: response.outcome.reportId }),
           )
         : null
       yield* Effect.forEach(

@@ -282,7 +282,7 @@ function collaborationEssential(permits: Permits) {
   const uses = [
     ['report', 'report for peer notes (wake wakes idle parent)'],
     ['follow_up', 'follow_up for work after the current Run'],
-    ['steer', 'steer to append to the active Run'],
+    ['steer', 'steer to append to its exact active Run'],
   ].flatMap(([action, use]) => (action && use && permits(action) ? [use] : []))
   return uses.length ? `Use ${both(uses)}.` : undefined
 }
