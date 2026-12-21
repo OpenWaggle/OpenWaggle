@@ -14,11 +14,12 @@ import { RIGHT_PANEL_NEEDS_A_HIVE } from '@/shared/lib/right-panel-catalog'
 import { navigateKeepingRequestedPanel } from '@/shared/lib/session-switch-panel'
 import { Button } from '@/shared/ui/Button'
 import { hiveAgentCounts } from '../lib/hive-agent-presentation'
-import { selectHiveRunningWorkers } from '../lib/hive-running-filter'
+import { isHiveMemberRunning, selectHiveRunningWorkers } from '../lib/hive-running-filter'
 import { buildHiveTreeModel, type HiveStatusOf } from '../lib/hive-tree-model'
 import { buildHiveTreeItems, type HiveTreeItem } from '../lib/hive-tree-structure'
 import { useHiveRunningOnlyFor, useHivePanelViewStore } from '../state/hive-panel-view-store'
 import { HivePanelToolbar } from './HivePanelToolbar'
+import { HivePendingReportsTray } from './HivePendingReportsTray'
 import { HiveRunningRows } from './HiveRunningOnly'
 import { HiveColumnHeader, HiveStateView, loadedCount } from './HiveStateView'
 import { HiveTreeView } from './HiveTreeView'
@@ -110,6 +111,8 @@ export function HivePanel({ sessionId, sessionInHive, onClose }: HivePanelProps)
       </>
     )
 
+  const currentSessionRunning = isCurrentHiveMemberRunning(root, members, sessionId, statusOf)
+
   return (
     <section className="flex h-full min-w-0 flex-col bg-diff-bg" aria-label="Hive">
       <HivePanelHeader memberCount={model.memberCount} partial={partial} onClose={onClose} />
@@ -125,8 +128,26 @@ export function HivePanel({ sessionId, sessionInHive, onClose }: HivePanelProps)
         {rows}
         <HiveLoadMore query={query} />
       </div>
+      <HivePendingReportsTray
+        onOpenSession={openSession}
+        running={currentSessionRunning}
+        sessionId={SessionId(sessionId)}
+      />
     </section>
   )
+}
+
+function isCurrentHiveMemberRunning(
+  root: HiveSession | null,
+  members: readonly HiveSession[],
+  sessionId: string,
+  statusOf: HiveStatusOf,
+) {
+  const member =
+    root !== null && String(root.id) === sessionId
+      ? root
+      : members.find((candidate) => String(candidate.id) === sessionId)
+  return member !== undefined && isHiveMemberRunning(member, statusOf(sessionId))
 }
 
 /** The panel before it has rows: outside a Hive it says so, else the Hive is loading. */
