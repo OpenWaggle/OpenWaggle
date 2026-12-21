@@ -5,7 +5,11 @@ import type { StartedDesktopShellEnvironment } from './desktop-shell-environment
 import { takeShellEnvironmentRefreshedSince } from './env'
 import { appLifecycle } from './host-shell/app-lifecycle'
 import { appPaths } from './host-shell/app-paths'
-import { SERVICE_HOST_PROFILE_OWNED_EXIT_CODE, SESSION_HOST_SERVICE_SWITCH } from './host-main-file'
+import {
+  SERVICE_HOST_DRAIN_RESTART_EXIT_CODE,
+  SERVICE_HOST_PROFILE_OWNED_EXIT_CODE,
+  SESSION_HOST_SERVICE_SWITCH,
+} from './host-main-file'
 import { applyInstallerUpdateChannelIntent } from './installer-update-channel-intent'
 import { createLogger, drainFileLogger, initFileLogger, SESSION_HOST_LOG_FILE_STEM } from './logger'
 import { withLegacySessionWriterFence } from './session-host/legacy-session-writer-fence'
@@ -210,6 +214,7 @@ export function runSessionHost(shell: SessionHostProcessShell) {
       }
       // Started once this Host owns the profile, so a Host that exits at once leaves no probe.
       const shellEnvironment = hydrateSessionHostShellEnvironment()
+      let exitCode = 0
       try {
         // Before any Run: what a Host that died mid-call left running is this Host's to kill.
         await takeOverToolProcessGroups()
@@ -264,6 +269,13 @@ export function runSessionHost(shell: SessionHostProcessShell) {
           releaseQuitHold = holdSessionHostQuit(shell, () => host.stop())
           try {
             await host.waitUntilStopped()
+            const drainReason = host.liveness.drainReason()
+            if (
+              appLifecycle.commandLine.hasSwitch(SESSION_HOST_SERVICE_SWITCH) &&
+              (drainReason === 'recovery' || drainReason === 'upgrade')
+            ) {
+              exitCode = SERVICE_HOST_DRAIN_RESTART_EXIT_CODE
+            }
           } finally {
             clearTimeout(orphanTimer)
             stopWatchingEndpoint()
@@ -279,7 +291,7 @@ export function runSessionHost(shell: SessionHostProcessShell) {
       await drainFileLogger()
       await flushCliOutput()
       await shell.errorReporting.flush()
-      shell.exit(0)
+      shell.exit(exitCode)
     })
     .catch(async (error: unknown) => {
       // The detached Host's stderr reaches nothing; the Host log is where this can be found.

@@ -44,3 +44,10 @@ export const SESSION_HOST_SERVICE_SWITCH = 'openwaggle-host-service'
  * exits with 0 then, since the client that launched it uses the other one.
  */
 export const SERVICE_HOST_PROFILE_OWNED_EXIT_CODE = 75
+
+/**
+ * Exit status a service Host (`openwaggle host run`) uses after a self-recovery or upgrade drain
+ * (ADR 0095), so systemd's `Restart=on-failure` starts the fresh Host automatically while explicit
+ * `openwaggle host stop` and `systemctl --user stop` still exit 0 and stay stopped.
+ */
+export const SERVICE_HOST_DRAIN_RESTART_EXIT_CODE = SERVICE_HOST_PROFILE_OWNED_EXIT_CODE
