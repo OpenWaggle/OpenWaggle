@@ -47,3 +47,11 @@ export function unsupportedHostCommand(command: string, rest: readonly string[])
   if (rest.length > 0) return `openwaggle host run takes no options; got ${rest.join(' ')}.`
   return 'openwaggle host run is for the standalone Session Host for Linux servers; this OpenWaggle starts its Host on demand. Use openwaggle host start to start it now.'
 }
+
+/** `host run`, which only the standalone Session Host for Linux servers runs (ADR 0095). */
+export const HOST_RUN_USAGE = `
+  openwaggle host run              Run the Host in the foreground (Linux server install)`
+export const HOST_RUN_HELP = `'host run' is what the Linux server install's service runs: the Host in this process, kept
+running while idle until a stop or SIGTERM ends it.
+
+`

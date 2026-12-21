@@ -3,8 +3,11 @@ import type { LocalSessionCommandResult } from '@shared/types/local-session-prot
 import { writeCliStdout } from './cli-stdout'
 import { CommandCliUsageError, validateCommandCliOptions } from './command-cli-option-contract'
 import { env } from './env'
+import { runsOnElectron } from './host-shell/child-runtime'
 import {
   refuseAccessProfile,
+  HOST_RUN_HELP,
+  HOST_RUN_USAGE,
   refuseIfIdleWithoutUpdate,
   unsupportedHostCommand,
   waitTimeout,
@@ -31,7 +34,9 @@ import {
   type StatusCliDependencies,
 } from './status-cli'
 
-export const HOST_CLI_USAGE = `OpenWaggle Session Host
+/** The help of `openwaggle host`; `host run` is listed by the build that runs it. */
+export function hostCliUsage(standalone: boolean) {
+  return `OpenWaggle Session Host
 
 The Session Host is the background process that owns Sessions and agent Runs. It starts
 on demand and exits on its own a few minutes after its last work ends.
@@ -40,8 +45,7 @@ Usage:
   openwaggle host status [--json]
   openwaggle host start [--json]   Start the Host with no window (used by Background start)
   openwaggle host stop [--wait [--timeout-ms <ms>]] [--json]
-  openwaggle host stop --update [--if-idle] [--json]
-  openwaggle host run              Run the Host in the foreground (Linux server install)
+  openwaggle host stop --update [--if-idle] [--json]${standalone ? HOST_RUN_USAGE : ''}
 
 'host status' is the same as 'openwaggle status'.
 
@@ -60,13 +64,11 @@ installs an update.
 exits with status 6 when it finds one, as a cancel does. It is for scripts and package managers
 that cannot answer.
 
-'host run' is what the Linux server install's service runs: the Host in this process, kept
-running while idle until a stop or SIGTERM ends it.
-
-Only the local user can stop the Host; access profiles cannot.
+${standalone ? HOST_RUN_HELP : ''}Only the local user can stop the Host; access profiles cannot.
 
 Options:
   -h, --help`
+}
 
 const STOP_OPTIONS = ['wait', 'timeout-ms', 'json', 'update', 'if-idle'] as const
 const BOOLEAN_OPTIONS = new Set(['wait', 'json', 'update', 'if-idle'])
@@ -313,7 +315,7 @@ export async function runHostCli(
   if (command === 'status') return runStatusCli(rest, dependencies.status, 'host status')
   const parsed = parseMcpCliArguments(args)
   if (command === undefined || isHelp(args, parsed)) {
-    await dependencies.writeStdout(`${HOST_CLI_USAGE}\n`)
+    await dependencies.writeStdout(`${hostCliUsage(!runsOnElectron())}\n`)
     return SESSION_CLI_EXIT.SUCCESS
   }
   if (command === 'stop') return runHostStop(rest, dependencies)

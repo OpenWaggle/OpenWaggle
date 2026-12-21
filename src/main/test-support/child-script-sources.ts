@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { bindHostChildScriptRuntime } from '../host-shell/child-runtime'
+import type { ChildScriptRuntimeShape } from '../ports/desktop-shell/child-runtime'
 
 /**
  * Tests run the main process from source, so no main build has emitted the child script entries
@@ -10,7 +11,7 @@ import { bindHostChildScriptRuntime } from '../host-shell/child-runtime'
  * emitted files are started by scripts/__tests__/main-worker-entries.integration.test.ts and
  * packaged-app:smoke.
  */
-bindHostChildScriptRuntime({
+export const testChildScriptRuntime: ChildScriptRuntimeShape = {
   executable: () => process.execPath,
   script: (entryPath) => {
     const source = entryPath.replace(/\.c?js$/u, '.ts')
@@ -21,4 +22,5 @@ bindHostChildScriptRuntime({
   },
   // The Electron shell's runtime, which the desktop app binds; Bun and Node ignore the variable.
   environment: (environment) => ({ ...environment, ELECTRON_RUN_AS_NODE: '1' }),
-})
+}
+bindHostChildScriptRuntime(testChildScriptRuntime)

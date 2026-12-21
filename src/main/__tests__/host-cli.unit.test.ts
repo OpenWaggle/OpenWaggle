@@ -1,6 +1,9 @@
 import type { LocalSessionCommandResult } from '@shared/types/local-session-protocol'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { makeNodeChildScriptRuntime } from '../adapters/node-host/node-child-script-runtime'
+import { bindHostChildScriptRuntime } from '../host-shell/child-runtime'
+import { testChildScriptRuntime } from '../test-support/child-script-sources'
 
 vi.mock('electron', () => ({
   app: { getPath: () => '/tmp', getVersion: () => '1.2.3', on: vi.fn(), off: vi.fn() },
@@ -211,7 +214,8 @@ describe('openwaggle host stop', () => {
     expect(await runHostCli([], test.value)).toBe(0)
     expect(await runHostCli(['--help'], test.value)).toBe(0)
     expect(output.join('')).toContain('openwaggle host stop [--wait')
-    expect(output.join('')).toContain('openwaggle host run ')
+    // `host run` is the standalone build's (ADR 0095); the desktop app's binary does not run it.
+    expect(output.join('')).not.toContain('host run')
     const statusOutput: string[] = []
     const status = {
       ...test.value,
@@ -299,5 +303,23 @@ describe('host stop --update', () => {
     const { value } = dependencies({ probes: ['running'], updateStop: updateStop('stopped') })
 
     await expect(runHostCli(['stop', '--update', '--wait'], value)).resolves.toBe(2)
+  })
+})
+
+describe('openwaggle host help on the standalone build (ADR 0095)', () => {
+  afterEach(() => {
+    bindHostChildScriptRuntime(testChildScriptRuntime)
+  })
+
+  it('lists host run, which only that build runs', async () => {
+    bindHostChildScriptRuntime(
+      makeNodeChildScriptRuntime({ executablePath: process.execPath, electronVersion: undefined }),
+    )
+    const output: string[] = []
+    const test = dependencies({ probes: ['gone'], output })
+
+    expect(await runHostCli(['--help'], test.value)).toBe(0)
+    expect(output.join('')).toContain('openwaggle host run ')
+    expect(output.join('')).toContain("'host run' is what the Linux server install's service runs")
   })
 })
