@@ -2,6 +2,7 @@
  * Names, metadata, and the POSIX launcher of the standalone Linux Session Host tarball
  * (ADR 0095). Its `app/node_modules` closure is `scripts/standalone-host-closure.ts`.
  */
+import type { BuildChannel } from '../src/shared/types/build-identity'
 import { HOST_NODE_EXPOSE_GC_OPTION } from '../src/main/application-cli-arguments'
 import { CLI_BOOT_FILE_NAME } from '../src/main/host-main-file'
 import { STANDALONE_HOST_NODE_VERSION, type StandaloneHostArch } from './standalone-host-node'
@@ -39,12 +40,15 @@ export function standaloneHostPackageJson(version: string) {
 
 /**
  * `app/standalone.json`. `requiredPackages` are the closure's required roots, which the tarball
- * smoke resolves from `app/` (scripts/standalone-host-closure.ts).
+ * smoke resolves from `app/` (scripts/standalone-host-closure.ts). `buildChannel` is the channel the
+ * bundles baked: the builder resolves it as electron-vite did (scripts/build-identity.ts), from the
+ * same job's `OPENWAGGLE_RELEASE_CHANNEL`, and the smoke compares it with `--expect-channel`.
  */
 export function standaloneHostMetadataJson(
   version: string,
   arch: StandaloneHostArch,
   requiredPackages: readonly string[],
+  buildChannel: BuildChannel,
 ) {
   return {
     kind: 'standalone-host',
@@ -53,6 +57,7 @@ export function standaloneHostMetadataJson(
     arch,
     nodeVersion: STANDALONE_HOST_NODE_VERSION,
     supportTier: standaloneHostSupportTier(arch),
+    buildChannel,
     requiredPackages: [...requiredPackages],
   }
 }

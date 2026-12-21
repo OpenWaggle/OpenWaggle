@@ -37,6 +37,8 @@ export interface StandaloneMetadata {
   readonly arch: string
   readonly nodeVersion: string
   readonly supportTier: string
+  /** The Build channel the bundles baked, as the builder recorded it. */
+  readonly buildChannel: string
   /** The roots the Host must resolve from `app/` (scripts/standalone-host-closure.ts). */
   readonly requiredPackages: readonly string[]
 }
@@ -143,6 +145,7 @@ export async function readStandaloneMetadata(rootDirectory: string) {
     arch: readRequiredStringField(fields, 'arch'),
     nodeVersion: readRequiredStringField(fields, 'nodeVersion'),
     supportTier: readRequiredStringField(fields, 'supportTier'),
+    buildChannel: readRequiredStringField(fields, 'buildChannel'),
     requiredPackages: readRequiredPackages(fields),
   } satisfies StandaloneMetadata
 }

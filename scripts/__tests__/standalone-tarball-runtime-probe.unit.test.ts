@@ -67,6 +67,7 @@ describe('standalone tarball required package resolution', () => {
       arch: 'x64',
       nodeVersion: '26.15.0',
       supportTier: 'supported',
+      buildChannel: 'stable',
     }
     await fs.writeFile(path.join(root, 'app', 'standalone.json'), JSON.stringify(metadata))
     await expect(readStandaloneMetadata(root)).rejects.toThrow(/requiredPackages/u)

@@ -8,6 +8,7 @@ import {
   assertNoHostNodeOrElectronOnPath,
   createIsolatedSmokeEnvironment,
 } from '../standalone-tarball-probe'
+import type { SmokeBuildChannel } from '../standalone-tarball-profile'
 import { runStandaloneTarballSmoke } from '../standalone-tarball-smoke'
 
 const execFile = promisify(execFileCallback)
@@ -30,8 +31,13 @@ async function buildFakeTarball(
     readonly competingHostRunExit?: number
     readonly failOnHiveList?: boolean
     readonly stopMarkerPath?: string
-    /** The state root directory the fake Host creates under XDG_CONFIG_HOME. */
-    readonly profileName?: string
+    /**
+     * The channel the fake bundle baked (default stable): it names the compile cache and picks
+     * the state root, `openwaggle` or a dev profile, as the real bundle does.
+     */
+    readonly bakedChannel?: SmokeBuildChannel
+    /** The channel standalone.json records (default: the baked one). */
+    readonly recordedChannel?: SmokeBuildChannel
     /** Whether the fake launcher's foreground Host runs with --expose-gc (default true). */
     readonly exposeGc?: boolean
     /** Whether the tarball ships the extension list copy (default true). */
@@ -45,6 +51,8 @@ async function buildFakeTarball(
   await fs.mkdir(path.join(rootDir, 'node', 'bin'), { recursive: true })
   await fs.mkdir(path.join(rootDir, 'app'), { recursive: true })
   await fs.mkdir(path.join(rootDir, 'openwaggle-docs'), { recursive: true })
+  const bakedChannel = options.bakedChannel ?? 'stable'
+  const profileName = bakedChannel === 'dev' ? 'OpenWaggle Dev (local)' : 'openwaggle'
 
   await fs.writeFile(
     path.join(rootDir, 'app', 'standalone.json'),
@@ -55,6 +63,7 @@ async function buildFakeTarball(
       arch: 'x64',
       nodeVersion: '26.15.0',
       supportTier: 'supported',
+      buildChannel: options.recordedChannel ?? bakedChannel,
       requiredPackages: ['better-sqlite3'],
     }),
   )
@@ -83,7 +92,8 @@ async function buildFakeTarball(
 
   const fakeLauncher = `#!/bin/sh
 set -eu
-PROFILE_DIR="$XDG_CONFIG_HOME/${options.profileName ?? 'openwaggle'}"
+PROFILE_DIR="$XDG_CONFIG_HOME/${profileName}"
+/bin/mkdir -p "$XDG_CACHE_HOME/openwaggle/compile-cache/${bakedChannel}"
 STATE_FILE="$PROFILE_DIR/fake-host-running"
 case "$*" in
   "--version")
@@ -183,8 +193,10 @@ describe('standalone tarball smoke', () => {
   it('refuses a release tarball whose bundle baked the dev channel, and still stops its Host', async () => {
     const markerDir = await makeTempDir('ow-smoke-channel-')
     const stopMarkerPath = path.join(markerDir, 'stop.log')
+    // standalone.json says stable, but the bundle itself baked dev.
     const tarballPath = await buildFakeTarball({
-      profileName: 'OpenWaggle Dev (local)',
+      bakedChannel: 'dev',
+      recordedChannel: 'stable',
       stopMarkerPath,
     })
 
@@ -199,14 +211,37 @@ describe('standalone tarball smoke', () => {
     )
     expect(await fs.readFile(stopMarkerPath, 'utf8')).toContain('stopped')
 
-    // The same dev bundle passes when the caller says it built a dev bundle (ci.yml).
+    // A dev bundle that says so passes when the caller says it built a dev bundle (ci.yml).
     await expect(
-      runStandaloneTarballSmoke(tarballPath, {
+      runStandaloneTarballSmoke(await buildFakeTarball({ bakedChannel: 'dev' }), {
         expectedChannel: 'dev',
         serviceHoldMs: 50,
         skipRuntimeProbe: true,
       }),
     ).resolves.toMatchObject({ version: '1.0.0-test' })
+  })
+
+  it('refuses a stable-stamped bundle that the release says is an rc, before it runs it', async () => {
+    const tarballPath = await buildFakeTarball({ bakedChannel: 'stable' })
+    // Every released channel shares the openwaggle state root, so only the channel itself tells.
+    await expect(
+      runStandaloneTarballSmoke(tarballPath, {
+        expectedChannel: 'rc',
+        serviceHoldMs: 50,
+        skipRuntimeProbe: true,
+      }),
+    ).rejects.toThrow(/app\/standalone\.json records "stable", expected "rc"/u)
+  })
+
+  it('refuses a bundle whose compile cache shows another released channel than recorded', async () => {
+    const tarballPath = await buildFakeTarball({ bakedChannel: 'stable', recordedChannel: 'rc' })
+    await expect(
+      runStandaloneTarballSmoke(tarballPath, {
+        expectedChannel: 'rc',
+        serviceHoldMs: 50,
+        skipRuntimeProbe: true,
+      }),
+    ).rejects.toThrow(/the bundle's compile cache is "stable", expected "rc"/u)
   })
 
   it('refuses a tarball without the extension list the Host reads offline', async () => {

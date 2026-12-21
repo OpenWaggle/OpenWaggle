@@ -29,7 +29,9 @@ import {
   verifyTarballResources,
 } from './standalone-tarball-probe.ts'
 import {
+  assertCompileCacheChannel,
   assertHostProfileChannel,
+  assertMetadataChannel,
   parseTarballSmokeArgs,
   type SmokeBuildChannel,
 } from './standalone-tarball-profile.ts'
@@ -77,6 +79,7 @@ export async function runStandaloneTarballSmoke(tarballPath: string, options: Ta
   try {
     const rootDirectory = await extractTarball(tarballPath, extractDirectory)
     const metadata = await readStandaloneMetadata(rootDirectory)
+    assertMetadataChannel(metadata.buildChannel, options.expectedChannel)
     await verifyTarballResources(rootDirectory)
 
     env = await createIsolatedSmokeEnvironment(workDirectory)
@@ -103,6 +106,7 @@ export async function runStandaloneTarballSmoke(tarballPath: string, options: Ta
       throw new Error('status --json did not report running after host start.')
     }
     await assertHostProfileChannel(env.XDG_CONFIG_HOME ?? '', options.expectedChannel)
+    await assertCompileCacheChannel(env.XDG_CACHE_HOME ?? '', options.expectedChannel)
     const hiveListStdout = await expectLauncherSuccess(
       launcherPath,
       ['hive', 'list', '--json'],

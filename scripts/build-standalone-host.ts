@@ -48,6 +48,7 @@ import {
   rebuildStagedNativeModules,
 } from './standalone-host-stage'
 import { shouldIncludeHostMainFile, shouldIncludeHostNodeModuleFile } from './standalone-host-trim'
+import { resolveBuildChannel } from './build-identity'
 import { assertBuildableDocsBundle } from './standalone-host-docs'
 import { createReproducibleTarball } from './standalone-host-tar'
 import { isInvokedDirectly } from './support/direct-invocation'
@@ -169,7 +170,7 @@ async function stageStandaloneHostRoot(input: {
   )
   await fs.writeFile(
     path.join(appDir, STANDALONE_BUILD_MARKER),
-    `${JSON.stringify(standaloneHostMetadataJson(input.version, input.arch, standaloneHostRequiredRoots()), null, JSON_INDENT_SPACES)}\n`,
+    `${JSON.stringify(standaloneHostMetadataJson(input.version, input.arch, standaloneHostRequiredRoots(), resolveBuildChannel()), null, JSON_INDENT_SPACES)}\n`,
   )
   await copyFilteredTree(
     path.join(input.projectRoot, 'out', 'main'),

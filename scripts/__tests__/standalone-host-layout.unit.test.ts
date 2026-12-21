@@ -252,13 +252,14 @@ describe('standalone Host file trimming and metadata', () => {
       version: '1.0.0-beta.57',
       private: true,
     })
-    expect(standaloneHostMetadataJson('1.0.0-beta.57', 'x64', ['sharp'])).toMatchObject({
+    expect(standaloneHostMetadataJson('1.0.0-beta.57', 'x64', ['sharp'], 'beta')).toMatchObject({
       supportTier: 'supported',
+      buildChannel: 'beta',
       requiredPackages: ['sharp'],
     })
-    expect(standaloneHostMetadataJson('1.0.0-beta.57', 'arm64', ['sharp']).supportTier).toBe(
-      'preview',
-    )
+    expect(
+      standaloneHostMetadataJson('1.0.0-beta.57', 'arm64', ['sharp'], 'stable').supportTier,
+    ).toBe('preview')
   })
 
   it('parses CLI arguments and rejects unknown architectures or flags', () => {

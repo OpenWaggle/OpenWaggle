@@ -1,14 +1,19 @@
 /**
- * The Build channel a standalone Host tarball smoke expects, and the check that the bundle baked
- * it. The bundle bakes its channel at build time (scripts/build-identity.ts); a released Host keeps
- * its state in `<config>/openwaggle`, the desktop app's profile (ADR 0032), and a dev build in
- * `<config>/OpenWaggle Dev (<slug>)`. A release tarball built without the channel stamp would run
- * on a separate, dev profile, with usage statistics off and errors tagged dev, so the smoke runs
- * the Host on its default state root and reads which profile it created.
+ * The Build channel a standalone Host tarball smoke expects, and the checks that the bundle baked
+ * exactly it. The bundle bakes its channel at build time (scripts/build-identity.ts), and a
+ * tarball built without the release stamp would run as dev: a separate profile, usage statistics
+ * off, errors tagged dev. Three facts must all name the expected channel:
+ * - `app/standalone.json`'s `buildChannel`, which the builder records;
+ * - the compile cache directory the running bundle creates, `<cache>/openwaggle/compile-cache/<channel>`
+ *   (src/main/boot/main-compile-cache-location.ts), the one runtime trace of the exact channel;
+ * - the state root the Host creates: a released Host keeps its state in `<config>/openwaggle`, the
+ *   desktop app's profile shared by every released channel (ADR 0032), a dev build in
+ *   `<config>/OpenWaggle Dev (<slug>)`.
  *
  * Dependency-free on purpose, like the smoke that imports it.
  */
 import fs from 'node:fs/promises'
+import path from 'node:path'
 
 const RELEASED_PROFILE_NAME = 'openwaggle'
 const DEV_PROFILE_PREFIX = 'OpenWaggle Dev ('
@@ -59,6 +64,33 @@ export function profileProblem(entries: readonly string[], expectedChannel: Smok
   return released && dev.length === 0
     ? null
     : `expected the ${expectedChannel} build's "${RELEASED_PROFILE_NAME}" state root, the desktop app's; ${found}. Was the bundle built without OPENWAGGLE_RELEASE_CHANNEL?`
+}
+
+/** Throws unless `app/standalone.json` records exactly `expectedChannel`. */
+export function assertMetadataChannel(buildChannel: string, expectedChannel: SmokeBuildChannel) {
+  if (buildChannel !== expectedChannel) {
+    throw new Error(
+      `The standalone Host's Build channel is wrong: app/standalone.json records "${buildChannel}", expected "${expectedChannel}".`,
+    )
+  }
+}
+
+/**
+ * Throws unless the bundle that ran created only `expectedChannel`'s compile cache under
+ * `<cacheHome>/openwaggle/compile-cache`, which it names after the channel it baked.
+ */
+export async function assertCompileCacheChannel(
+  cacheHome: string,
+  expectedChannel: SmokeBuildChannel,
+) {
+  const entries = await fs
+    .readdir(path.join(cacheHome, 'openwaggle', 'compile-cache'))
+    .catch(() => [])
+  if (entries.length !== 1 || entries[0] !== expectedChannel) {
+    throw new Error(
+      `The standalone Host's Build channel is wrong: the bundle's compile cache is ${entries.length === 0 ? 'missing' : entries.map((entry) => `"${entry}"`).join(', ')}, expected "${expectedChannel}".`,
+    )
+  }
 }
 
 /** Throws unless the Host created the state root of `expectedChannel` under `configHome`. */
