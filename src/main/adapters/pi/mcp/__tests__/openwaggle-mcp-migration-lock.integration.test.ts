@@ -33,11 +33,13 @@ async function lockIntents(target: string) {
 }
 
 /**
- * Waits, with no deadline but the test's, until a contender dates its intent again, one not among
- * `holders`, the intents there before it started: it tried for the lock, found it held, and tries
- * once more. A test that ended, timed out or failed, stops the wait, which then rejects.
+ * Waits, with no deadline but the test's, until a contender's intent, one not among `holders` (the
+ * intents there before it started), is dated later than when the test first saw it: the contender
+ * found the lock held and tried for it again after that date. The first date seen can fall within
+ * its first try, so the wait can return after that one try; it does not prove a second. A test that
+ * ended, timed out or failed, stops the wait, which then rejects.
  */
-async function contenderTriedAgain(target: string, holders: readonly string[]) {
+async function contenderTriedAfterFirstSeen(target: string, holders: readonly string[]) {
   let testEnded = false
   onTestFinished(() => {
     testEnded = true
@@ -85,8 +87,9 @@ describe('the MCP file migration across Host processes', () => {
 
     const migration = migrateOpenWaggleMcpFilesOnce(null)
     started.migration = migration
-    // Its second try, however slow: a migration that went on after its first try has written.
-    await contenderTriedAgain(recordPath, holders)
+    // However slow: once the migration has tried again after its first seen date, one that went
+    // on without the lock would have written the record.
+    await contenderTriedAfterFirstSeen(recordPath, holders)
     expect(existsSync(recordPath)).toBe(false)
 
     await otherHost.release()
