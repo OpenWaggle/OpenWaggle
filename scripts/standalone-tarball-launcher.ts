@@ -87,15 +87,33 @@ export async function readHostState(launcherPath: string, env: NodeJS.ProcessEnv
   return state
 }
 
-async function waitForExit(child: ChildProcess, timeoutMs: number) {
-  if (child.exitCode !== null) return child.exitCode
-  return new Promise<number>((resolve, reject) => {
+interface ChildExit {
+  readonly exitCode: number | null
+  readonly signal: NodeJS.Signals | null
+}
+
+/** Whether `child` has ended, with a code or by a signal (its `exitCode` stays null then). */
+export function hasExited(child: ChildProcess) {
+  return child.exitCode !== null || child.signalCode !== null
+}
+
+export function describeExit(exit: ChildExit) {
+  return exit.signal === null ? `code ${String(exit.exitCode)}` : `signal ${exit.signal}`
+}
+
+/** How `child` ended: at once when it already has, else at its `exit` within `timeoutMs`. */
+export async function waitForExit(child: ChildProcess, timeoutMs: number) {
+  if (hasExited(child)) {
+    const ended: ChildExit = { exitCode: child.exitCode, signal: child.signalCode }
+    return ended
+  }
+  return new Promise<ChildExit>((resolve, reject) => {
     const timer = setTimeout(() => {
       reject(new Error(`Foreground host run did not exit within ${String(timeoutMs)} ms.`))
     }, timeoutMs)
-    child.once('close', (code) => {
+    child.once('exit', (exitCode, signal) => {
       clearTimeout(timer)
-      resolve(code ?? -1)
+      resolve({ exitCode, signal })
     })
   })
 }
@@ -107,9 +125,9 @@ async function awaitForegroundRunning(
 ) {
   const deadline = Date.now() + COMMAND_TIMEOUT_MS
   while (Date.now() < deadline) {
-    if (child.exitCode !== null) {
+    if (hasExited(child)) {
       throw new Error(
-        `Foreground openwaggle host run exited early with code ${String(child.exitCode)}.`,
+        `Foreground openwaggle host run exited early with ${describeExit({ exitCode: child.exitCode, signal: child.signalCode })}.`,
       )
     }
     if ((await readHostState(launcherPath, env)) === 'running') return
@@ -136,23 +154,20 @@ export async function verifyForegroundHostRun(input: {
   try {
     await awaitForegroundRunning(input.launcherPath, input.env, child)
     if (input.serviceHoldMs > 0) await sleep(input.serviceHoldMs)
-    if (
-      child.exitCode !== null ||
-      (await readHostState(input.launcherPath, input.env)) !== 'running'
-    ) {
+    if (hasExited(child) || (await readHostState(input.launcherPath, input.env)) !== 'running') {
       throw new Error(
         `Foreground openwaggle host run stopped before SIGTERM.\nstderr: ${stderr.trim()}`,
       )
     }
     child.kill('SIGTERM')
-    const exitCode = await waitForExit(child, STOP_TIMEOUT_MS)
-    if (exitCode !== 0) {
+    const exit = await waitForExit(child, STOP_TIMEOUT_MS)
+    if (exit.exitCode !== 0) {
       throw new Error(
-        `Foreground openwaggle host run exited with code ${String(exitCode)} after SIGTERM (expected 0).\nstderr: ${stderr.trim()}`,
+        `Foreground openwaggle host run exited with ${describeExit(exit)} after SIGTERM (expected code 0).\nstderr: ${stderr.trim()}`,
       )
     }
   } finally {
-    if (child.exitCode === null) {
+    if (!hasExited(child)) {
       child.kill('SIGTERM')
       await waitForExit(child, STOP_TIMEOUT_MS).catch(() => {
         child.kill('SIGKILL')
