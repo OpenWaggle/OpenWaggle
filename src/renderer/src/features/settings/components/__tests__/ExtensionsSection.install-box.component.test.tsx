@@ -59,6 +59,27 @@ describe('ExtensionsSection install box', () => {
     expect(field).toHaveValue('git:nope')
   })
 
+  // QA of 5fd648188: an install error stayed on screen across tabs and pages.
+  it('drops an install error on another tab and when the page is left', async () => {
+    fakeExtensionsApi.installExtension.mockRejectedValueOnce(new Error('Could not reach npm.'))
+    const view = renderWithQueryClient(<ExtensionsSection />)
+    const field = screen.getByRole('textbox', { name: 'Install from' })
+    fireEvent.change(field, { target: { value: 'npm:quota' } })
+    fireEvent.submit(field)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach npm.')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Browse' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    fakeExtensionsApi.installExtension.mockRejectedValueOnce(new Error('Could not reach npm.'))
+    fireEvent.submit(field)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    view.unmount()
+    renderWithQueryClient(<ExtensionsSection />)
+    expect(await screen.findByRole('textbox', { name: 'Install from' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it.each([
     ['Choose a .zip', 'zip', '/tmp/zips/quota'],
     ['Choose a folder', 'folder', '/tmp/quota'],

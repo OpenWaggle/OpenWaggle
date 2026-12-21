@@ -128,5 +128,10 @@ export function useExtensionInstallActions() {
     })
   }
 
-  return { busyKey, notice, install, chooseAndInstall, update, remove }
+  /** Drops the last action's message, once the person moves on (another tab). */
+  function clearNotice() {
+    setNotice(null)
+  }
+
+  return { busyKey, notice, clearNotice, install, chooseAndInstall, update, remove }
 }

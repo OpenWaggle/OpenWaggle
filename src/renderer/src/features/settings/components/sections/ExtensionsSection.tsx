@@ -106,7 +106,11 @@ export function ExtensionsSection() {
       <ExtensionsTabs
         selected={tab}
         installedCount={packages.length}
-        onSelect={setTab}
+        onSelect={(next) => {
+          // An install or removal message belongs to the view it came from.
+          installs.clearNotice()
+          setTab(next)
+        }}
         loading={controller.loading}
         onRefresh={() => void controller.refresh()}
       />
