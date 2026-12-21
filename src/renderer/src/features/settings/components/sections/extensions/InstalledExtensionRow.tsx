@@ -103,6 +103,8 @@ export function InstalledExtensionRow({
           size="compact"
           checked={extensionPackage.lifecycle.enabled}
           disabled={busy.any}
+          // Toggling disables the row until it is saved; the switch keeps focus meanwhile.
+          focusableWhenDisabled
           label={`${title} on`}
           onCheckedChange={actions.onSetEnabled}
         />

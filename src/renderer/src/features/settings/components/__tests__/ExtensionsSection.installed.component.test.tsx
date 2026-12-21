@@ -216,6 +216,28 @@ describe('ExtensionsSection Installed', () => {
     await waitFor(() => expect(within(rowOf('quota name')).getByText('Off')).toBeInTheDocument())
   })
 
+  // QA of 5fd648188: the switch was natively disabled while saving, which dropped focus to the page.
+  it('keeps focus on the switch while its change is saved', async () => {
+    const saved = Promise.withResolvers<void>()
+    const answer = fakeExtensionsApi.setExtensionEnabled.getMockImplementation()
+    fakeExtensionsApi.setExtensionEnabled.mockImplementationOnce(async (input) => {
+      await saved.promise
+      if (answer === undefined) throw new Error('no fake answer')
+      return answer(input)
+    })
+    renderWithQueryClient(<ExtensionsSection />)
+    const toggle = await screen.findByRole('switch', { name: 'quota name on' })
+    toggle.focus()
+    fireEvent.click(toggle)
+
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-disabled', 'true'))
+    expect(toggle).not.toBeDisabled()
+    expect(toggle).toHaveFocus()
+    saved.resolve()
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'))
+    expect(screen.getByRole('switch', { name: 'quota name on' })).toHaveFocus()
+  })
+
   it('updates an extension to the listed version', async () => {
     renderWithQueryClient(<ExtensionsSection />)
     fireEvent.click(await screen.findByRole('button', { name: 'Update quota name to 1.3.0' }))
