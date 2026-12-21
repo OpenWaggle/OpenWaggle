@@ -1,6 +1,5 @@
 import type { NoteRecord } from '@shared/types/memory'
 import type {
-  MemoryAlwaysLoadedGroup,
   MemoryNotesCommand,
   MemoryNotesPage,
   MemoryNotesScope,
@@ -9,20 +8,23 @@ import type {
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
+import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import type { MemoryNoteDraft } from './MemoryNoteEditor'
 import { type MemoryNoteActions, MemoryNoteRow } from './MemoryNoteRow'
 import { AlwaysLoadedMeter } from './AlwaysLoadedMeter'
+import {
+  type Deletion,
+  DeletionLine,
+  OverLimitNotice,
+  plural,
+  SkippedProviders,
+} from './MemoryNotesNotices'
 import { useManageMemoryNotes } from './use-memory-notes'
 
-interface Deletion {
-  readonly notes: readonly NoteRecord[]
-}
-
-function plural(count: number, one: string) {
-  return `${String(count)} ${count === 1 ? one : `${one}s`}`
-}
+/** Rows a group renders at first, and adds at each Show more: a provider can hold thousands. */
+const ROWS_PER_STEP = 200
 
 function NoteGroup(props: {
   readonly title: string
@@ -34,6 +36,8 @@ function NoteGroup(props: {
   readonly aside?: ReactNode
   readonly footer?: ReactNode
 }) {
+  const [shown, setShown] = useState(ROWS_PER_STEP)
+  const more = Math.min(ROWS_PER_STEP, props.notes.length - shown)
   return (
     <section
       aria-label={props.title}
@@ -50,7 +54,7 @@ function NoteGroup(props: {
         <p className="px-5 py-3 text-xs text-text-tertiary">{props.empty}</p>
       ) : (
         <ul>
-          {props.notes.map((note) => (
+          {props.notes.slice(0, shown).map((note) => (
             <MemoryNoteRow
               key={note.id}
               note={note}
@@ -60,23 +64,23 @@ function NoteGroup(props: {
           ))}
         </ul>
       )}
+      {more > 0 ? (
+        <div className="border-t border-border px-5 py-2">
+          <Button size="xs" onClick={() => setShown(shown + ROWS_PER_STEP)}>
+            Show {String(more)} more
+          </Button>
+        </div>
+      ) : null}
     </section>
   )
 }
 
-function OverLimitNotice({ group }: { readonly group: MemoryAlwaysLoadedGroup }) {
-  if (group.overLimit === 0) return null
-  const loaded = group.notes.length - group.overLimit
-  return (
-    <p role="status" className="border-b border-border px-5 py-2 text-xs text-error-text">
-      Over the limit: Sessions load the first {plural(loaded, 'note')} and leave out{' '}
-      {String(group.overLimit)}. Unpin or shorten notes so every pinned note loads.
-    </p>
-  )
-}
-
 /** The changes the page makes, each followed by a fresh read of the list. */
-function useNoteActions(scope: MemoryNotesScope, now: number) {
+function useNoteActions(
+  scope: MemoryNotesScope,
+  now: number,
+  providerNames: ReadonlyMap<string, string> | null,
+) {
   const manage = useManageMemoryNotes()
   const [editingId, setEditingId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -104,6 +108,7 @@ function useNoteActions(scope: MemoryNotesScope, now: number) {
     editingId,
     busy,
     now,
+    providerNames,
     onPin: (note) =>
       run({
         operation: 'set-load',
@@ -118,6 +123,12 @@ function useNoteActions(scope: MemoryNotesScope, now: number) {
     onSave: (note, draft: MemoryNoteDraft) =>
       run({ operation: 'edit', scope, noteId: note.id, ...draft }, () => setEditingId(null)),
     onDelete: (note) => run({ operation: 'delete', scope, noteIds: [note.id] }),
+    onOpen: (note) => {
+      setMessage(null)
+      api.openExternal(note.openUrl ?? '').catch((cause: unknown) => {
+        setMessage(ipcFailureMessage(cause, 'The note could not be opened.'))
+      })
+    },
   }
   return {
     actions,
@@ -129,39 +140,18 @@ function useNoteActions(scope: MemoryNotesScope, now: number) {
   }
 }
 
-function DeletionLine(props: {
-  readonly deletion: Deletion | null
-  readonly busy: boolean
-  readonly onUndo: (notes: readonly NoteRecord[]) => void
-}) {
-  const { deletion } = props
-  if (!deletion) return null
-  const [first] = deletion.notes
-  const what =
-    deletion.notes.length === 1 && first ? `“${first.text}”` : plural(deletion.notes.length, 'note')
-  return (
-    <div
-      role="status"
-      className="flex items-center gap-3 rounded-lg border border-border bg-bg-secondary px-5 py-2 text-xs text-text-secondary"
-    >
-      <span className="min-w-0 flex-1 truncate">Deleted {what}</span>
-      <Button size="xs" disabled={props.busy} onClick={() => props.onUndo(deletion.notes)}>
-        Undo
-      </Button>
-    </div>
-  )
-}
-
 function LoadedNotes(props: {
   readonly page: Extract<MemoryNotesPage, { kind: 'loaded' }>
   readonly scope: MemoryNotesScope
   /** When the page was read, for "saved 2 days ago". */
   readonly readAt: number
+  readonly providerNames: ReadonlyMap<string, string> | null
 }) {
   const { page } = props
-  const notes = useNoteActions(props.scope, props.readAt)
+  const notes = useNoteActions(props.scope, props.readAt, props.providerNames)
   return (
     <div className="space-y-3">
+      <SkippedProviders page={page} />
       <NoteGroup
         title="Always loaded"
         summary={plural(page.alwaysLoaded.notes.length, 'note')}
@@ -207,16 +197,29 @@ function LoadedNotes(props: {
   )
 }
 
-/** Every note of the set, grouped as Sessions load them (#622 decision 20, option A). */
+/**
+ * Every note of the set, grouped as Sessions load them (#622 decision 20, option A), from every
+ * provider that is on (ADR 0097; maintainer's pick: several on, one saves), each row naming its
+ * provider while there are several.
+ */
 export function MemoryNotesList(props: {
   readonly scope: MemoryNotesScope
   readonly query: UseQueryResult<MemoryNotesPage>
+  readonly providerNames: ReadonlyMap<string, string> | null
 }) {
   const { query } = props
   const heading = props.scope.kind === 'personal' ? 'Personal notes' : 'Project notes'
   return (
     <div className="space-y-2">
-      <h3 className="text-sm font-semibold text-text-primary">{heading}</h3>
+      <div className="flex flex-col gap-0.5">
+        <h3 className="text-sm font-semibold text-text-primary">{heading}</h3>
+        {props.providerNames === null ? null : (
+          <p className="text-xs text-text-tertiary">
+            From every provider that is on. Each note stays in the provider that has it; editing or
+            deleting it changes it there.
+          </p>
+        )}
+      </div>
       {query.isPending ? <p className="text-xs text-text-tertiary">Loading notes…</p> : null}
       {query.isError ? (
         <div role="alert" className="flex items-center gap-3 text-xs text-error-text">
@@ -235,7 +238,12 @@ export function MemoryNotesList(props: {
         </p>
       ) : null}
       {query.data?.kind === 'loaded' ? (
-        <LoadedNotes page={query.data} scope={props.scope} readAt={query.dataUpdatedAt} />
+        <LoadedNotes
+          page={query.data}
+          scope={props.scope}
+          readAt={query.dataUpdatedAt}
+          providerNames={props.providerNames}
+        />
       ) : null}
     </div>
   )

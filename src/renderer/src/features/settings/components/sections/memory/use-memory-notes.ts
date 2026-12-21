@@ -1,4 +1,9 @@
-import type { MemoryNotesCommand, MemoryNotesScope } from '@shared/types/memory-notes-page'
+import type {
+  MemoryNotesCommand,
+  MemoryNotesCopyRequest,
+  MemoryNotesScope,
+} from '@shared/types/memory-notes-page'
+import type { MemoryProvidersUpdate } from '@shared/types/memory-providers'
 import { type QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
 
@@ -67,4 +72,81 @@ export function useManageMemoryNotes() {
 export function useRefreshMemoryNotes() {
   const queryClient = useQueryClient()
   return () => invalidateEveryScope(queryClient)
+}
+
+const MEMORY_PROVIDERS_QUERY_KEY = ['memory-providers'] as const
+const MEMORY_PROVIDER_NOTES_COUNT_KEY = 'memory-provider-notes-count'
+
+function memoryProvidersQueryOptions() {
+  return queryOptions({
+    queryKey: MEMORY_PROVIDERS_QUERY_KEY,
+    queryFn: () => api.listMemoryProviders(),
+    // An extension starts, stops or finishes its setup while the page is closed.
+    ...READ_ON_OPEN,
+  })
+}
+
+/** Comb and the extension Memory providers: which are on, their status, where new notes go. */
+export function useMemoryProviders() {
+  return useQuery(memoryProvidersQueryOptions())
+}
+
+/**
+ * Turns a provider on or off, or saves new notes to another. A provider turned on or off adds or
+ * takes away its notes, so the notes are read again with the providers.
+ */
+export function useUpdateMemoryProviders() {
+  const queryClient = useQueryClient()
+  return async (update: MemoryProvidersUpdate) => {
+    try {
+      const result = await api.updateMemoryProviders(update)
+      if (result.kind === 'done') queryClient.setQueryData(MEMORY_PROVIDERS_QUERY_KEY, result.page)
+      return result
+    } finally {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: MEMORY_PROVIDERS_QUERY_KEY }),
+        invalidateEveryScope(queryClient),
+      ])
+    }
+  }
+}
+
+/** How many Personal notes a copy from `providerKey` would take; idle while it is null. */
+export function useMemoryProviderNotesCount(providerKey: string | null) {
+  return useQuery(
+    queryOptions({
+      queryKey: [MEMORY_PROVIDER_NOTES_COUNT_KEY, providerKey] as const,
+      queryFn: () => api.countMemoryProviderNotes(providerKey ?? ''),
+      enabled: providerKey !== null,
+      ...READ_ON_OPEN,
+    }),
+  )
+}
+
+/** Copies one provider's Personal notes into another, then reads the notes and counts again. */
+export function useCopyMemoryNotes() {
+  const queryClient = useQueryClient()
+  return async (request: MemoryNotesCopyRequest) => {
+    try {
+      return await api.copyMemoryNotes(request)
+    } finally {
+      await Promise.all([
+        invalidateEveryScope(queryClient),
+        queryClient.invalidateQueries({
+          predicate: (query) => query.queryKey[0] === MEMORY_PROVIDER_NOTES_COUNT_KEY,
+        }),
+      ])
+    }
+  }
+}
+
+/** Other tools' memory files the Session Host finds, read again each time the dialog opens. */
+export function useMemoryImportSources() {
+  return useQuery(
+    queryOptions({
+      queryKey: ['memory-import-sources'] as const,
+      queryFn: () => api.listMemoryImportSources(),
+      ...READ_ON_OPEN,
+    }),
+  )
 }
