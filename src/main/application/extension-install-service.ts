@@ -19,6 +19,7 @@ import { clearCachedPackageContributionRegistrations } from './extension-contrib
 import { installedView, parseSource, sourceView } from './extension-install-model'
 import {
   findScopePackage,
+  findUnbuiltScopePackage,
   listScopePackages,
   placeSource,
   releasePackage,
@@ -86,22 +87,24 @@ export function installExtension(input: {
 }) {
   return Effect.gen(function* () {
     const source = yield* parseSource(input.source)
-    return yield* placeSource({ ...input, source }, ({ staged, previousPackage }) =>
+    const { staged, previousPackage } = yield* placeSource({ ...input, source }, (placed) =>
       Effect.gen(function* () {
         // Installing is trusting (ADR 0094): the extension is on, whatever was decided before.
-        yield* deleteLifecycle(input.scope, staged.id)
-        yield* clearProjectDisable(input.scope, staged.id)
-        const extension = yield* installedExtension(input.scope, staged.id)
-        // Its main-process code starts now, not at the next project change.
-        yield* activateTrustedMainExtensionsForActiveProjectSafely()
-        const result: ExtensionInstallResult = {
-          extension,
-          replaced: previousPackage !== null,
-          replacedVersion: previousPackage?.manifest?.version ?? null,
-        }
-        return result
+        yield* deleteLifecycle(input.scope, placed.staged.id)
+        yield* clearProjectDisable(input.scope, placed.staged.id)
+        return placed
       }),
     )
+    // The folder's lock is released: reading the package may run its local build.
+    const viewed = yield* Effect.exit(installedExtension(input.scope, staged.id))
+    // Placing the files stopped its main-process code; it starts now, even when the read failed.
+    yield* activateTrustedMainExtensionsForActiveProjectSafely()
+    const result: ExtensionInstallResult = {
+      extension: yield* viewed,
+      replaced: previousPackage !== null,
+      replacedVersion: previousPackage?.manifest?.version ?? null,
+    }
+    return result
   })
 }
 
@@ -182,7 +185,8 @@ export function uninstallExtension(input: {
     input.scope,
     Effect.gen(function* () {
       const repository = yield* ExtensionInstallRepository
-      const extensionPackage = yield* findScopePackage(input.scope, input.extensionId)
+      // No build under the lock: the package is read as its files are.
+      const extensionPackage = yield* findUnbuiltScopePackage(input.scope, input.extensionId)
       yield* releasePackage(extensionPackage)
       const removed = yield* repository.removePackage(input)
       if (removed.removal === 'missing' && extensionPackage === null) {

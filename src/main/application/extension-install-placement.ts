@@ -8,7 +8,11 @@ import {
   ExtensionInstallRepository,
   type StagedExtensionPackage,
 } from '../ports/extension-install-repository'
-import { ExtensionManagerService } from '../ports/extension-manager-service'
+import {
+  ExtensionManagerService,
+  type ExtensionManagerServiceShape,
+  ExtensionPackageDiscovery,
+} from '../ports/extension-manager-service'
 import { clearCachedPackageContributionRegistrations } from './extension-contribution-registry-cache'
 import { missingFolderHint, scopeKey } from './extension-install-model'
 import { fetchSource } from './extension-install-fetch'
@@ -23,27 +27,45 @@ import {
  * or fetches npm or git or unpacks a zip into a staging folder and copies the package to
  * `<root>/<id>`, then records the source. The fetch runs first, can be interrupted and gives up
  * after `INSTALL_FETCH_TIMEOUT_MS`; only placing the files, recording the source and the caller's
- * next step hold the folder's lock. The lifecycle record is the caller's to change.
+ * record changes hold the folder's lock. Nothing under the lock lists packages through the
+ * auto-building `ExtensionManagerService`: a build may take 10 minutes and the lock cannot be
+ * interrupted, so the caller reads the installed package after the lock is released. The lifecycle
+ * record is the caller's to change.
  */
 
 function projectPathOf(scope: ExtensionPackageScope) {
   return scope.kind === OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND ? scope.projectPath : null
 }
 
-export function listScopePackages(scope: ExtensionPackageScope) {
-  return Effect.gen(function* () {
-    const manager = yield* ExtensionManagerService
-    const packages = yield* manager.listPackages({ projectPath: projectPathOf(scope) })
+function packagesInScope(discovery: ExtensionManagerServiceShape, scope: ExtensionPackageScope) {
+  return Effect.map(discovery.listPackages({ projectPath: projectPathOf(scope) }), (packages) => {
     const key = scopeKey(scope)
     return packages.filter((extensionPackage) => scopeKey(extensionPackage.scope) === key)
   })
 }
 
+function packageWithId(packages: readonly DiscoveredExtensionPackage[], extensionId: string) {
+  return packages.find((extensionPackage) => extensionPackage.id === extensionId) ?? null
+}
+
+/** The scope's packages, after any pending local build ran. Never call it under the lock. */
+export function listScopePackages(scope: ExtensionPackageScope) {
+  return Effect.gen(function* () {
+    return yield* packagesInScope(yield* ExtensionManagerService, scope)
+  })
+}
+
+/** The scope's package `extensionId`, after any pending local build ran. Never under the lock. */
 export function findScopePackage(scope: ExtensionPackageScope, extensionId: string) {
-  return Effect.map(
-    listScopePackages(scope),
-    (packages) => packages.find((extensionPackage) => extensionPackage.id === extensionId) ?? null,
-  )
+  return Effect.map(listScopePackages(scope), (packages) => packageWithId(packages, extensionId))
+}
+
+/** The scope's package `extensionId` as its files are, with no build: safe under the lock. */
+export function findUnbuiltScopePackage(scope: ExtensionPackageScope, extensionId: string) {
+  return Effect.gen(function* () {
+    const packages = yield* packagesInScope(yield* ExtensionPackageDiscovery, scope)
+    return packageWithId(packages, extensionId)
+  })
 }
 
 /** Stops what the package runs and forgets its contributions before its files change. */
@@ -82,7 +104,10 @@ export interface PlacedPackage {
   readonly previousPackage: DiscoveredExtensionPackage | null
 }
 
-/** What the caller does with the placed package while it still holds the folder's lock. */
+/**
+ * What the caller changes in its records while it still holds the folder's lock. It must not list
+ * packages through `ExtensionManagerService`, which may run a build.
+ */
 type AfterPlace<A, R> = (placed: PlacedPackage) => Effect.Effect<A, Error, R>
 
 export interface InstallRequest {
@@ -183,7 +208,7 @@ function linkFolder<A, R>(
         extensionId: staged.id,
         record: previous,
       })
-      const previousPackage = yield* findScopePackage(request.scope, staged.id)
+      const previousPackage = yield* findUnbuiltScopePackage(request.scope, staged.id)
       return yield* replacePackage(
         previousPackage,
         Effect.gen(function* () {
@@ -233,7 +258,7 @@ function copySource<A, R>(
               extensionId: staged.id,
               record: previous,
             })
-            const previousPackage = yield* findScopePackage(request.scope, staged.id)
+            const previousPackage = yield* findUnbuiltScopePackage(request.scope, staged.id)
             return yield* replacePackage(
               previousPackage,
               Effect.gen(function* () {

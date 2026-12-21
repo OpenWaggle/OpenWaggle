@@ -11,7 +11,11 @@ import type { ExtensionLifecycleState, ExtensionPackageScope } from '../../exten
 import { ExtensionInstallRepository } from '../../ports/extension-install-repository'
 import { ExtensionProjectOverridesRepository } from '../../ports/extension-project-overrides-repository'
 import { ExtensionLifecycleRepository } from '../../ports/extension-lifecycle-repository'
-import { ExtensionManagerService } from '../../ports/extension-manager-service'
+import {
+  ExtensionManagerService,
+  type ExtensionManagerServiceShape,
+  ExtensionPackageDiscovery,
+} from '../../ports/extension-manager-service'
 import {
   ExtensionPackageFetcher,
   type ExtensionPackageFetcherShape,
@@ -122,29 +126,35 @@ export const UNUSED_FETCHER = ExtensionPackageFetcher.of({
   fetch: () => Effect.fail(new Error('No fetch was expected.')),
 })
 
+/** Discovery of the files under `globalRootPath` and the listed project, with no build. */
+export function filesystemDiscovery(globalRootPath: string) {
+  return ExtensionManagerService.of({
+    listPackages: (listInput) =>
+      Effect.promise(() =>
+        discoverExtensionPackages({
+          projectPath: listInput.projectPath ?? null,
+          globalRootPath,
+          hostSdkVersion: OPENWAGGLE_EXTENSION.SDK_VERSION,
+        }),
+      ),
+  })
+}
+
 export function installTestLayer(input: {
   readonly globalRootPath: string
   readonly lifecycle: ReturnType<typeof memoryLifecycleRepository>
   readonly fetcher?: ExtensionPackageFetcherShape
+  /** The auto-building discovery; the plain filesystem discovery when left out. */
+  readonly manager?: ExtensionManagerServiceShape
 }) {
+  const discovery = filesystemDiscovery(input.globalRootPath)
   return Layer.mergeAll(
     Layer.succeed(
       ExtensionInstallRepository,
       makeFilesystemExtensionInstallRepository(input.globalRootPath),
     ),
-    Layer.succeed(
-      ExtensionManagerService,
-      ExtensionManagerService.of({
-        listPackages: (listInput) =>
-          Effect.promise(() =>
-            discoverExtensionPackages({
-              projectPath: listInput.projectPath ?? null,
-              globalRootPath: input.globalRootPath,
-              hostSdkVersion: OPENWAGGLE_EXTENSION.SDK_VERSION,
-            }),
-          ),
-      }),
-    ),
+    Layer.succeed(ExtensionManagerService, input.manager ?? discovery),
+    Layer.succeed(ExtensionPackageDiscovery, discovery),
     Layer.succeed(ExtensionLifecycleRepository, input.lifecycle.repository),
     Layer.succeed(ExtensionPackageFetcher, input.fetcher ?? UNUSED_FETCHER),
     Layer.succeed(ExtensionProjectOverridesRepository, {

@@ -9,7 +9,10 @@ import { PiExtensionPackageFetcherLive } from './adapters/pi/pi-extension-packag
 import { SqliteExtensionLifecycleRepositoryLive } from './adapters/sqlite-extension-lifecycle-repository'
 import { SqliteExtensionProjectOverridesRepositoryLive } from './adapters/sqlite-extension-project-overrides-repository'
 import { makeAutoBuildingExtensionManager } from './application/extension-auto-build-service'
-import { ExtensionManagerService } from './ports/extension-manager-service'
+import {
+  ExtensionManagerService,
+  ExtensionPackageDiscovery,
+} from './ports/extension-manager-service'
 import { AppDatabaseLive } from './services/database-service'
 
 const ExtensionLifecycleRepositoryLive = SqliteExtensionLifecycleRepositoryLive.pipe(
@@ -23,7 +26,7 @@ const ExtensionProjectOverridesRepositoryLive = SqliteExtensionProjectOverridesR
 const AutoBuildingExtensionManagerLive = Layer.effect(
   ExtensionManagerService,
   Effect.gen(function* () {
-    const discovery = yield* ExtensionManagerService
+    const discovery = yield* ExtensionPackageDiscovery
     return yield* makeAutoBuildingExtensionManager(discovery)
   }),
 ).pipe(
@@ -44,6 +47,8 @@ export const ExtensionRuntimeSelectionLive = Layer.mergeAll(
   ExtensionLifecycleRepositoryLive,
   ExtensionProjectOverridesRepositoryLive,
   AutoBuildingExtensionManagerLive,
+  // The same discovery without the build, for the steps that hold an extension folder's lock.
+  FilesystemExtensionPackageDiscoveryLive,
   FilesystemExtensionPanelIconResolverLive,
   FilesystemExtensionPackageRepositoryLive,
   FilesystemExtensionInstallRepositoryLive,
