@@ -7,7 +7,7 @@ const KEY_SEPARATOR = '\0'
 const SIDES_END = ':'
 const SIDE_MARK = { additions: '+', deletions: '-' } as const
 
-const SUBMODULE_MODE_LINE = /(?<=^|\n)(?:old|new) mode 160000(?=\n|$)/u
+const SUBMODULE_MODE_LINE = /(?<=^|\n)(?:new file|deleted file|old|new) mode 160000(?=\n|$)/u
 
 /**
  * Each row's sides that should be hidden in Pierre's diff card header (`+` additions, `-`

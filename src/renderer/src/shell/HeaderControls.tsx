@@ -77,9 +77,7 @@ export function HeaderLeft({
           ) : null}
           <PopOutSessionButton sessionId={sessionId} />
         </div>
-        {sessionIdentity ? (
-          <HeaderSessionIdentity sessionIdentity={sessionIdentity} indented={false} />
-        ) : null}
+        {sessionIdentity ? <HeaderSessionIdentity sessionIdentity={sessionIdentity} /> : null}
       </div>
     </div>
   )

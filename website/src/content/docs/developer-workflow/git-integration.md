@@ -20,7 +20,7 @@ Every Git view follows the checkout the session works in. For a session with its
 
 ## See how much changed
 
-The header shows the session's uncommitted changes as a green `+N` for added lines and a red `-N` for removed lines. A side with no lines is left out, so a change that only adds lines shows `+N` alone. When no line was added or removed, for example when only a binary file, a file mode or a submodule changed, the header shows **Changes** instead. Click the counts or **Changes** to open or close the diff panel.
+The header's Git capsule shows the session's current branch. When the working tree has uncommitted changes, the capsule expands with a green `+N` for added lines, a red `-N` for removed lines, and **Commit**. Both numbers appear whenever any line changed, such as `+1 -0` or `+0 -2`. When no line was added or removed, for example when only a binary file, a file mode, a rename or a submodule changed, the capsule shows the changed file count instead. Click the counts to open or close the diff panel. When the working tree is clean, the capsule shows only the branch, and you can still open the diff panel from the [panel rail](/docs/using-openwaggle/right-panel) or with `Cmd+D` / `Ctrl+D`.
 
 The numbers refresh when you switch projects or sessions, when a commit finishes, shortly after the agent finishes a turn, when the window gets focus back, when another window changes the same checkout, and when you click **Refresh** in the commit dialog. The diff panel's own **Refresh diff** button reloads only the diff, not the header numbers.
 
@@ -78,7 +78,7 @@ On the default branch itself, the branch and its base are the same commit, so **
 
 ## Read a diff
 
-Pick a file in the changed-file tree. The tree groups files by folder and shows a status letter for each: `A` for added, `M` for modified, `D` for deleted or `R` for renamed. Next to it are the file's counts, as `+a -d`, with a side that has no lines left out. The file's card in the diff shows the same counts. Drag its edge to resize it, or focus the edge and use `ArrowLeft` and `ArrowRight`.
+Pick a file in the changed-file tree. The tree groups files by folder and shows a status letter for each: `A` for added, `M` for modified, `D` for deleted or `R` for renamed. Next to it are the file's counts, as `+a -d`, showing both sides whenever any line changed. The file's card in the diff shows the same counts. Drag its edge to resize it, or focus the edge and use `ArrowLeft` and `ArrowRight`.
 
 Some files have a note in place of their lines or their counts. The note in the tree, and on the file's card in the diff, says why:
 
@@ -139,7 +139,7 @@ From the **Working tree** tab, the bottom bar also has:
 
 ## Commit with the commit dialog
 
-Click **Commit** in the header, labeled **Open commit dialog** when you hover it.
+When the working tree has uncommitted changes, click **Commit** in the header's Git capsule, labeled **Open commit dialog** when you hover it.
 
 1. Review the changed files with their status and line counts.
 2. Tick the files to include. OpenWaggle stages only those.

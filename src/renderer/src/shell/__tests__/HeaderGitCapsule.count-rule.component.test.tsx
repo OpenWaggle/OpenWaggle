@@ -50,7 +50,7 @@ describe('the top bar Git capsule counts', () => {
     expect(button).toHaveAttribute('title', title)
   })
 
-  it('shows +0 -0 and Commit for dirty non-line changes (binary, mode, rename)', () => {
+  it('shows file count without +0 -0 for dirty non-line changes (binary, mode, rename)', () => {
     render(
       <HeaderGitCapsule
         diffOpen={false}
@@ -62,9 +62,13 @@ describe('the top bar Git capsule counts', () => {
       />,
     )
 
+    const shown = shownDiffCounts(0, 0)
+    expect(shown).toEqual({ additions: null, deletions: null })
     const button = screen.getByRole('button', { name: 'Changes' })
-    expect(button.textContent).toBe('+0-0')
-    expect(button).toHaveAttribute('title', 'Changes: +0 -0')
+    expect(button.textContent).toBe('1 file')
+    expect(button).not.toHaveTextContent('+0')
+    expect(button).not.toHaveTextContent('-0')
+    expect(button).toHaveAttribute('title', 'Changes: 1 file')
     expect(screen.getByRole('button', { name: 'Open commit dialog' })).toBeInTheDocument()
   })
 

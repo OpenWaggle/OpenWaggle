@@ -14,20 +14,43 @@ interface HeaderGitCapsuleProps {
 
 /**
  * The one rule for counts (`shownDiffCounts`): whenever any line changed, both "+a" and "-d"
- * appear; a clean tree hides the diff and commit controls altogether. Written out here because the
- * header loads with the page and the lazy diff surfaces share `diff-counts.ts`: importing it here
- * created a chunk of its own before a chat is ready (#610 after #611).
+ * appear; a lineless dirty change (binary, mode, pure rename, submodule) omits line counts rather
+ * than showing "+0 -0"; a clean tree hides the diff and commit controls altogether. Written out
+ * here because the header loads with the page and the lazy diff surfaces share `diff-counts.ts`:
+ * importing it here created a chunk of its own before a chat is ready (#610 after #611).
  */
 function capsuleDiffCounts(status: GitStatusSummary) {
-  const { additions, deletions } = status
+  const { additions, deletions, filesChanged } = status
   const hasLineChanges = additions > 0 || deletions > 0
-  const hasChanges = !status.clean || status.filesChanged > 0 || hasLineChanges
+  const hasChanges = !status.clean || filesChanged > 0 || hasLineChanges
+  const filesLabel =
+    filesChanged > 0 ? `${filesChanged} ${filesChanged === 1 ? 'file' : 'files'}` : null
   return {
     hasChanges,
     hasLineChanges,
-    additions: `+${additions}`,
-    deletions: `-${deletions}`,
+    filesLabel,
+    additions: hasLineChanges ? `+${additions}` : null,
+    deletions: hasLineChanges ? `-${deletions}` : null,
+    title: hasLineChanges
+      ? `Changes: +${additions} -${deletions}`
+      : filesLabel
+        ? `Changes: ${filesLabel}`
+        : 'Changes',
   }
+}
+
+function changesLabel(counts: ReturnType<typeof capsuleDiffCounts>) {
+  if (counts.additions !== null && counts.deletions !== null) {
+    return (
+      <>
+        <span className="text-success @max-[720px]/header:hidden">{counts.additions}</span>
+        <span className="text-error-text @max-[720px]/header:hidden">{counts.deletions}</span>
+      </>
+    )
+  }
+  return counts.filesLabel ? (
+    <span className="@max-[720px]/header:hidden">{counts.filesLabel}</span>
+  ) : null
 }
 
 export function HeaderGitCapsule({
@@ -41,17 +64,15 @@ export function HeaderGitCapsule({
   if (status === null) return null
 
   const branchName = status.branch.trim() || null
-  const { hasChanges, hasLineChanges, additions, deletions } = capsuleDiffCounts(status)
-  if (!branchName && !hasChanges) return null
-
-  const diffTitle = `Changes: ${additions} ${deletions}`
+  const counts = capsuleDiffCounts(status)
+  if (!branchName && !counts.hasChanges) return null
 
   return (
     <div
       data-qa="header-git-capsule"
       className={cn(
         'no-drag inline-flex h-7 items-center overflow-hidden rounded-md border bg-bg-secondary',
-        hasChanges ? 'border-border-light' : 'border-border',
+        counts.hasChanges ? 'border-border-light' : 'border-border',
       )}
     >
       {branchName ? (
@@ -65,7 +86,7 @@ export function HeaderGitCapsule({
         </span>
       ) : null}
 
-      {hasChanges ? (
+      {counts.hasChanges ? (
         <>
           {branchName ? (
             <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-border-light" />
@@ -77,29 +98,21 @@ export function HeaderGitCapsule({
             aria-pressed={diffOpen}
             disabled={!isChatRoute}
             onClick={onToggleDiff}
-            title={diffTitle}
+            title={counts.title}
             className={cn(
-              'no-drag inline-flex h-full items-center gap-1 px-2 font-mono text-xs font-medium tabular-nums transition-colors hover:bg-bg-hover disabled:pointer-events-none disabled:opacity-40',
+              'no-drag inline-flex h-full items-center gap-1 px-2 text-xs font-medium tabular-nums transition-colors hover:bg-bg-hover disabled:pointer-events-none disabled:opacity-40',
+              counts.hasLineChanges ? 'font-mono' : 'text-text-secondary',
               diffOpen && 'bg-bg-active',
             )}
           >
-            <FileDiff aria-hidden="true" className="hidden size-3.5 @max-[720px]/header:block" />
-            <span
+            <FileDiff
+              aria-hidden="true"
               className={cn(
-                'text-success @max-[720px]/header:hidden',
-                !hasLineChanges && 'opacity-75',
+                'size-3.5',
+                counts.hasLineChanges && 'hidden @max-[720px]/header:block',
               )}
-            >
-              {additions}
-            </span>
-            <span
-              className={cn(
-                'text-error-text @max-[720px]/header:hidden',
-                !hasLineChanges && 'opacity-75',
-              )}
-            >
-              {deletions}
-            </span>
+            />
+            {changesLabel(counts)}
           </Button>
           <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-border-light" />
           <Button
