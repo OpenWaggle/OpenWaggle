@@ -27,6 +27,20 @@ const MANIFEST_OVERLAY: JsonSchemaOverlay = {
     description: 'Package version, a semver string raised with each update.',
   },
   '/properties/description': { description: 'Short description.' },
+  '/properties/category': {
+    description:
+      'Where Browse and the website list the extension: memory, workflow, usage, providers, devops, preview-and-files, agent-setup or themes. Any other value, or none, is listed as Other.',
+    examples: [
+      'memory',
+      'workflow',
+      'usage',
+      'providers',
+      'devops',
+      'preview-and-files',
+      'agent-setup',
+      'themes',
+    ],
+  },
   '/properties/sdk/properties/openwaggle': {
     description:
       'The extension API versions of the OpenWaggle host the package works with, a semver range such as ">=0.1.0 <0.2.0". The host API version and the @openwaggle/extension-sdk npm version are separate contracts: an SDK 0.3 package still names the host range.',

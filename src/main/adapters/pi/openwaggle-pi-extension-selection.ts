@@ -1,5 +1,6 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import * as Effect from 'effect/Effect'
+import { defaultExtensionLifecycleState } from '../../extensions/lifecycle-defaults'
 import { isExtensionRuntimeEnabled } from '../../extensions/runtime-eligibility'
 import { applyRuntimeLoadFailureToLifecycle } from '../../extensions/runtime-load-failure'
 import type { DiscoveredExtensionPackage, ExtensionLifecycleState } from '../../extensions/types'
@@ -57,17 +58,13 @@ export function listRuntimeEnabledPackages(
             projectPath,
           })
 
-          if (!lifecycle) {
-            return null
-          }
-
           if (!isExtensionRuntimeEnabled({ extensionPackage, lifecycle, projectOverride })) {
             return null
           }
 
           return {
             extensionPackage,
-            lifecycle,
+            lifecycle: lifecycle ?? defaultExtensionLifecycleState(extensionPackage, Date.now()),
             packagePath: extensionPackage.packagePath,
           } satisfies RuntimeEnabledOpenWaggleExtensionPackage
         }),

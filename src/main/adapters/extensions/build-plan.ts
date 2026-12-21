@@ -84,7 +84,7 @@ export async function getExtensionBuildPlan(
       installSource,
       command: buildCommand,
       outputPaths: getManifestBuildOutputPaths(manifest),
-      approvalRequired: installSource === OPENWAGGLE_EXTENSION.INSTALL_SOURCE.LOCAL_BUILD,
+      buildRequired: installSource === OPENWAGGLE_EXTENSION.INSTALL_SOURCE.LOCAL_BUILD,
       inputHash: buildPlanHash.contentHash,
     },
     diagnostics: [...diagnostics, ...buildPlanHash.diagnostics],

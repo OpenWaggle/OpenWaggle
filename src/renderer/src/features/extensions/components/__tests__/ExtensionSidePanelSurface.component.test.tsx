@@ -44,9 +44,7 @@ const SIDE_PANEL_ENTRY: ExtensionContributionRegistryEntry = {
   eligibility: {
     runtimeEnabled: true,
     enabled: true,
-    trusted: true,
     sdkCompatible: true,
-    updateAvailable: false,
     disabledProjectPaths: [],
   },
   diagnostics: [],

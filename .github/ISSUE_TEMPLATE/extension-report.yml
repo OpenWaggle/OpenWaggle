@@ -1,0 +1,52 @@
+name: Report an extension
+description: Report a listed extension that is broken, misleading, or harmful.
+title: "[Extension report] "
+labels: [needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        OpenWaggle reviews no extension. A report helps the maintainers decide whether to take an
+        extension off the list at https://openwaggle.ai/extensions/. This issue is public.
+
+        Anything sensitive, such as a vulnerability or malware that should not be described in
+        public, goes to GitHub private vulnerability reporting instead:
+        https://github.com/OpenWaggle/OpenWaggle/security/advisories/new
+  - type: input
+    id: extension-id
+    attributes:
+      label: Extension ID
+      description: The extension's manifest `id`. The **Report** link fills it in.
+      placeholder: acme-kanban
+    validations:
+      required: true
+  - type: input
+    id: repository
+    attributes:
+      label: Repository
+      description: The repository the extension lists.
+      placeholder: https://github.com/acme/openwaggle-kanban
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The version you installed or saw listed.
+      placeholder: "1.2.0"
+    validations:
+      required: false
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What the extension did, or what is wrong with its listing, and how you found out.
+    validations:
+      required: true
+  - type: checkboxes
+    id: public-safe
+    attributes:
+      label: Before you submit
+      options:
+        - label: This report holds no secrets, credentials, or exploit details. I sent anything sensitive through private vulnerability reporting.
+          required: true

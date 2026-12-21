@@ -4,8 +4,9 @@ compatibility_date = "2025-01-01"
 
 # Pages Functions in ./functions serve https://openwaggle.ai/api/v1/* (ADR 0045): the Usage
 # statistics endpoint (/events), the error-report tunnel (/errors), website page views (/web),
-# and the daily job's snapshot and flush (/snapshot, /flush). Every setting is optional for the
-# deployment, but each route needs its own to do anything:
+# the daily job's snapshot and flush (/snapshot, /flush), and the extension list (/extensions,
+# ADR 0096). Every setting is optional for the deployment, but each route needs its own to do
+# anything:
 #
 #   /events    needs STATS_KV; without it answers 503, which the app retries later. It stores
 #              requests in STATS_KV and never calls PostHog itself.
@@ -17,6 +18,12 @@ compatibility_date = "2025-01-01"
 #   /web       needs POSTHOG_PROJECT_KEY, else answers 202 and drops the page view; then needs
 #              STATS_KV, else answers 503.
 #   /errors    needs SENTRY_DSN, else answers 204 and drops the report.
+#   /extensions  GET serves the stored list to anyone, browsers included (public, cached for five
+#              minutes); it needs EXTENSIONS_KV, else answers 503, and answers 404 until a list is
+#              published. PUT is the extensions-list workflow publishing a new list: it refuses
+#              browser origins, needs EXTENSIONS_LIST_TOKEN and EXTENSIONS_KV, else answers 503
+#              {"skipped": ...}, and stores only a list that validates and fits in 4 MiB.
+#              Neither is counted in PostHog; each request writes only its log line.
 # functions/install.ts and functions/install.sh.ts serve /install, /install/ and /install.sh, the
 # install script's short addresses: a 302 to the raw script for every request, always. With
 # POSTHOG_PROJECT_KEY each GET is also counted as install_script.fetch; without it they only redirect.
@@ -31,6 +38,7 @@ compatibility_date = "2025-01-01"
 #   POSTHOG_PROJECT_KEY   PostHog project API key (EU project).
 #   SENTRY_DSN            Real DSN of the EU Sentry project behind /api/v1/errors.
 #   STATS_SNAPSHOT_TOKEN  Bearer token shared with the usage-stats GitHub workflow.
+#   EXTENSIONS_LIST_TOKEN Bearer token shared with the extensions-list GitHub workflow.
 #
 # Plain setting, with the only value the code accepts, which is also its default:
 #   POSTHOG_HOST          "https://eu.i.posthog.com"
@@ -45,3 +53,12 @@ compatibility_date = "2025-01-01"
 [[kv_namespaces]]
 binding = "STATS_KV"
 id = "bec4e1063bf945c783a2d414e1ece740"
+
+# KV namespace for the published extension list (/api/v1/extensions), apart from STATS_KV. It
+# holds one key, written by each extensions-list run (eight a day) and read by every GET. Create
+# it with `wrangler kv namespace create EXTENSIONS_KV`, then uncomment the block below and put
+# the printed id in place of the placeholder (docs/extensions-list-setup.md, step 1). Until then
+# GET answers 503 and the workflow's PUT is skipped.
+# [[kv_namespaces]]
+# binding = "EXTENSIONS_KV"
+# id = "<EXTENSIONS_KV namespace id>"

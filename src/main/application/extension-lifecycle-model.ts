@@ -1,31 +1,17 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type {
-  ExtensionAcceptUpdateInput,
   ExtensionLifecycleMutationTarget,
   ExtensionSetEnabledInput,
   ExtensionSetProjectDisabledInput,
-  ExtensionSetTrustedInput,
 } from '@shared/types/extensions'
-import {
-  getExtensionGrantIds,
-  getMissingExtensionGrantIds,
-  isExtensionBuildPlanApproved,
-} from '../extensions/runtime-eligibility'
+import { defaultExtensionLifecycleState } from '../extensions/lifecycle-defaults'
 import type {
   DiscoveredExtensionPackage,
-  ExtensionBuildRunStatus,
-  ExtensionDiagnostic,
   ExtensionLifecycleKey,
   ExtensionLifecycleState,
   ExtensionPackageScope,
   ExtensionProjectOverrideKey,
-  ExtensionReloadStatus,
 } from '../extensions/types'
-
-export type LifecycleMutationInput =
-  | ExtensionSetTrustedInput
-  | ExtensionSetEnabledInput
-  | ExtensionAcceptUpdateInput
 
 function scopeKey(scope: ExtensionPackageScope) {
   return scope.kind === OPENWAGGLE_EXTENSION.SCOPE.GLOBAL_KIND
@@ -37,7 +23,7 @@ function scopeMatches(left: ExtensionPackageScope, right: ExtensionPackageScope)
   return scopeKey(left) === scopeKey(right)
 }
 
-export function getViewProjectPaths(input: LifecycleMutationInput) {
+export function getViewProjectPaths(input: ExtensionSetEnabledInput) {
   if (input.viewProjectPaths !== undefined && input.viewProjectPaths.length > 0) {
     return input.viewProjectPaths
   }
@@ -55,13 +41,13 @@ export function getProjectDisabledViewProjectPaths(input: ExtensionSetProjectDis
   return [input.projectPath]
 }
 
-export function getLifecycleDiscoveryProjectPath(input: LifecycleMutationInput) {
+export function getLifecycleDiscoveryProjectPath(input: ExtensionSetEnabledInput) {
   return input.scope.kind === OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND
     ? input.scope.projectPath
     : null
 }
 
-export function lifecycleKey(input: LifecycleMutationInput) {
+export function lifecycleKey(input: ExtensionSetEnabledInput) {
   return {
     extensionId: input.extensionId,
     scope: input.scope,
@@ -89,203 +75,40 @@ export function findPackage(
   )
 }
 
-function getPackageErrorCodes(extensionPackage: DiscoveredExtensionPackage) {
-  const errorCodes: string[] = []
-  for (const diagnostic of extensionPackage.diagnostics) {
-    if (diagnostic.severity === 'error') {
-      errorCodes.push(diagnostic.code)
-    }
-  }
-  return errorCodes
+const RETRIED_FAILURE_CODES: ReadonlySet<string> = new Set([
+  OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODE.BUILD_FAILED,
+  OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODE.BUILD_ARTIFACTS_INVALID,
+  OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODE.RUNTIME_LOAD_FAILED,
+])
+
+function withoutRetriedFailures(state: ExtensionLifecycleState) {
+  return state.diagnostics.filter((diagnostic) => !RETRIED_FAILURE_CODES.has(diagnostic.code))
 }
 
-function getBuildPlanReadinessError(
-  extensionPackage: DiscoveredExtensionPackage,
-  lifecycle: ExtensionLifecycleState | null,
-) {
-  const buildPlan = extensionPackage.buildPlan
-  if (buildPlan?.approvalRequired !== true) {
-    return OPENWAGGLE_EXTENSION.LIFECYCLE.BUILD_APPROVAL_REQUIRED_ERROR
-  }
-  if (
-    buildPlan.inputHash !== null &&
-    lifecycle?.approvedBuildPlanHash === buildPlan.inputHash &&
-    lifecycle.buildStatus === OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.FAILED
-  ) {
-    return 'the approved local build failed.'
-  }
-  return OPENWAGGLE_EXTENSION.LIFECYCLE.BUILD_APPROVAL_REQUIRED_ERROR
-}
-
-export function getLifecycleReadinessError(
-  extensionPackage: DiscoveredExtensionPackage,
-  action: 'trust' | 'enable',
-  lifecycle: ExtensionLifecycleState | null,
-) {
-  if (!extensionPackage.manifest) {
-    return `Cannot ${action} "${extensionPackage.id}" because its manifest is invalid.`
-  }
-  if (!extensionPackage.contentHash) {
-    return `Cannot ${action} "${extensionPackage.id}" because its content hash is unavailable.`
-  }
-  if (!extensionPackage.sdkCompatibility?.compatible) {
-    return `Cannot ${action} "${extensionPackage.id}" because its SDK range is incompatible.`
-  }
-  if (!isExtensionBuildPlanApproved({ extensionPackage, lifecycle })) {
-    return `Cannot ${action} "${extensionPackage.id}" because ${getBuildPlanReadinessError(extensionPackage, lifecycle)}`
-  }
-  if (action === 'enable' && lifecycle) {
-    const missingGrantIds = getMissingExtensionGrantIds({ extensionPackage, lifecycle })
-    if (missingGrantIds.length > 0) {
-      return `Cannot enable "${extensionPackage.id}" because required permissions have not been granted: ${missingGrantIds.join(', ')}.`
-    }
-  }
-
-  const errorCodes = getPackageErrorCodes(extensionPackage)
-  if (errorCodes.length > 0) {
-    return `Cannot ${action} "${extensionPackage.id}" because package diagnostics include errors: ${errorCodes.join(', ')}.`
-  }
-
-  return null
-}
-
-export function getBuildApprovalReadinessError(extensionPackage: DiscoveredExtensionPackage) {
-  const buildPlan = extensionPackage.buildPlan
-  if (buildPlan?.approvalRequired !== true) {
-    return OPENWAGGLE_EXTENSION.LIFECYCLE.NO_BUILD_APPROVAL_REQUIRED_ERROR
-  }
-  if (buildPlan.inputHash === null) {
-    return OPENWAGGLE_EXTENSION.LIFECYCLE.BUILD_APPROVAL_UNAVAILABLE_ERROR
-  }
-  return null
-}
-
-function pinnedContentHash({
-  extensionPackage,
-  current,
-  trusted,
-  pinCurrentPackage,
-}: {
-  readonly extensionPackage: DiscoveredExtensionPackage
-  readonly current: ExtensionLifecycleState | null
-  readonly trusted: boolean
-  readonly pinCurrentPackage: boolean
-}) {
-  if (!trusted) {
-    return null
-  }
-  return pinCurrentPackage
-    ? extensionPackage.contentHash
-    : (current?.contentHash ?? extensionPackage.contentHash)
-}
-
-function pinnedPackageVersion({
-  extensionPackage,
-  current,
-  trusted,
-  pinCurrentPackage,
-}: {
-  readonly extensionPackage: DiscoveredExtensionPackage
-  readonly current: ExtensionLifecycleState | null
-  readonly trusted: boolean
-  readonly pinCurrentPackage: boolean
-}) {
-  if (!trusted) {
-    return null
-  }
-  return pinCurrentPackage
-    ? (extensionPackage.manifest?.version ?? null)
-    : (current?.packageVersion ?? extensionPackage.manifest?.version ?? null)
-}
-
-interface MakeLifecycleStateInput {
+/**
+ * The state after the person turns an extension on or off. Turning it on is also how they try
+ * again after a failure: it forgets a failed build and a failed runtime load, so the build and
+ * the load run again for the current files.
+ */
+export function makeEnabledLifecycleState(input: {
   readonly extensionPackage: DiscoveredExtensionPackage
   readonly current: ExtensionLifecycleState | null
   readonly enabled: boolean
-  readonly trusted: boolean
-  readonly pinCurrentPackage: boolean
-  readonly approvedBuildPlanHash?: string | null
-  readonly buildStatus?: ExtensionBuildRunStatus
-  readonly buildLog?: string | null
-  readonly reloadStatus?: ExtensionReloadStatus
-  readonly lastReloadedAt?: number | null
-  readonly diagnostics?: readonly ExtensionDiagnostic[]
-}
-
-function lifecycleGrantedCapabilities(input: MakeLifecycleStateInput) {
-  if (!input.trusted) {
-    return []
+  readonly now: number
+}) {
+  const current = input.current ?? defaultExtensionLifecycleState(input.extensionPackage, input.now)
+  if (!input.enabled) {
+    return { ...current, enabled: false, updatedAt: input.now } satisfies ExtensionLifecycleState
   }
-  return input.pinCurrentPackage
-    ? getExtensionGrantIds(input.extensionPackage)
-    : (input.current?.grantedCapabilities ?? getExtensionGrantIds(input.extensionPackage))
-}
 
-function lifecycleApprovedBuildPlanHash(input: MakeLifecycleStateInput) {
-  return input.approvedBuildPlanHash ?? input.current?.approvedBuildPlanHash ?? null
-}
-
-function lifecycleBuildStatus(input: MakeLifecycleStateInput) {
-  return (
-    input.buildStatus ?? input.current?.buildStatus ?? OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN
-  )
-}
-
-function lifecycleBuildLog(input: MakeLifecycleStateInput) {
-  return input.buildLog ?? input.current?.buildLog ?? null
-}
-
-function lifecycleReloadStatus(input: MakeLifecycleStateInput) {
-  return (
-    input.reloadStatus ??
-    input.current?.reloadStatus ??
-    OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED
-  )
-}
-
-function lifecycleLastReloadedAt(input: MakeLifecycleStateInput) {
-  if (input.lastReloadedAt !== undefined) {
-    return input.lastReloadedAt
-  }
-  return input.current?.lastReloadedAt ?? null
-}
-
-function lifecycleSdkRange(input: MakeLifecycleStateInput) {
-  return input.extensionPackage.manifest?.sdk.openwaggle ?? null
-}
-
-function lifecycleSdkCompatible(input: MakeLifecycleStateInput) {
-  return input.extensionPackage.sdkCompatibility?.compatible ?? false
-}
-
-function lifecycleDiagnostics(input: MakeLifecycleStateInput) {
-  return input.diagnostics ?? input.extensionPackage.diagnostics
-}
-
-export function makeLifecycleState(input: MakeLifecycleStateInput) {
-  const now = Date.now()
+  const buildFailed = current.buildStatus === OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.FAILED
   return {
-    extensionId: input.extensionPackage.id,
-    scope: input.extensionPackage.scope,
-    enabled: input.enabled,
-    trusted: input.trusted,
-    grantedCapabilities: lifecycleGrantedCapabilities(input),
-    contentHash: pinnedContentHash(input),
-    packageVersion: pinnedPackageVersion({
-      extensionPackage: input.extensionPackage,
-      current: input.current,
-      trusted: input.trusted,
-      pinCurrentPackage: input.pinCurrentPackage,
-    }),
-    approvedBuildPlanHash: lifecycleApprovedBuildPlanHash(input),
-    buildStatus: lifecycleBuildStatus(input),
-    buildLog: lifecycleBuildLog(input),
-    reloadStatus: lifecycleReloadStatus(input),
-    lastReloadedAt: lifecycleLastReloadedAt(input),
-    sdkRange: lifecycleSdkRange(input),
-    sdkCompatible: lifecycleSdkCompatible(input),
-    diagnostics: lifecycleDiagnostics(input),
-    installedAt: input.current?.installedAt ?? now,
-    updatedAt: now,
-  }
+    ...current,
+    enabled: true,
+    builtInputHash: buildFailed ? null : current.builtInputHash,
+    buildStatus: buildFailed ? OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN : current.buildStatus,
+    loadFailedContentHash: null,
+    diagnostics: withoutRetriedFailures(current),
+    updatedAt: input.now,
+  } satisfies ExtensionLifecycleState
 }

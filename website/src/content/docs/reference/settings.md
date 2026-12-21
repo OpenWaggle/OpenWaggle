@@ -236,7 +236,14 @@ Below the limits, pick a project to read its agent definitions and turn each one
 
 ### Extensions
 
-Lists your OpenWaggle and Pi extension packages, with controls to review, enable, update, disable and remove them. See [Extensions](/docs/extending/plugins).
+An install box at the top takes an npm package, a git address, an https, ssh or git URL, a **Zip…** or a **Folder…**, with the line "An extension runs code on your computer with your permissions. Install only what you trust." Below it are two tabs:
+
+| Tab | What it shows |
+| --- | --- |
+| **Installed (N)** | One row per extension, grouped by all projects and each project, with its version, source, label, repository link, **Update**, **Remove**, an on/off switch and **Disable for project**. Click a row for its details and its own settings sections |
+| **Browse** | The extensions listed on openwaggle.ai, by category, sorted by **Most popular**, **Most downloaded**, **Recently updated**, **Newest** or **A–Z**, in a list or a grid, each with **Install** |
+
+See [Install extensions](/docs/extending/plugins).
 
 ### MCP
 

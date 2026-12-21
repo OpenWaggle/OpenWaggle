@@ -29,7 +29,7 @@ function addFamilyCount(
   counts.push({ family, count: 1 })
 }
 
-export function familyCountsFor(entries: readonly ExtensionContributionRegistryEntry[]) {
+function familyCountsFor(entries: readonly ExtensionContributionRegistryEntry[]) {
   const counts: ExtensionContributionFamilyCount[] = []
   for (const entry of entries) {
     addFamilyCount(counts, entry.family)

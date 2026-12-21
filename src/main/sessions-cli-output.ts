@@ -68,7 +68,15 @@ function humanOutcome(value: unknown) {
 }
 
 /** The `openwaggle` command groups that print the `--json` response envelope. */
-type CliEnvelopeGroup = 'hive' | 'schedules' | 'host' | 'access' | 'agents' | 'mcp' | 'recovery'
+type CliEnvelopeGroup =
+  | 'hive'
+  | 'schedules'
+  | 'host'
+  | 'access'
+  | 'agents'
+  | 'mcp'
+  | 'extensions'
+  | 'recovery'
 
 /**
  * A `--json` envelope's `command`: the command path after `openwaggle`, space-separated, such as

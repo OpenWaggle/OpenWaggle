@@ -15,11 +15,7 @@ import {
   getExtensionContributionRegistryCacheStatsForTests,
 } from '../extension-contribution-registry-cache'
 import { listExtensionContributionRegistryView } from '../extension-contribution-registry-service'
-import {
-  reloadExtension,
-  setExtensionEnabled,
-  setExtensionProjectDisabled,
-} from '../extension-lifecycle-service'
+import { setExtensionEnabled, setExtensionProjectDisabled } from '../extension-lifecycle-service'
 import {
   makeLifecycle,
   makePackage,
@@ -101,7 +97,7 @@ describe('extension lifecycle teardown registration cache', () => {
     clearExtensionContributionRegistryCacheForTests()
   })
 
-  it('clears cached registrations on disable and creates fresh state after reload', async () => {
+  it('clears cached registrations on disable and creates fresh state when turned back on', async () => {
     const harness = makeCacheHarness({
       lifecycle: makeLifecycle(projectPackage),
       packages: [projectPackage],
@@ -135,12 +131,6 @@ describe('extension lifecycle teardown registration cache', () => {
         extensionId: projectPackage.id,
         scope: projectPackage.scope,
         enabled: true,
-      }).pipe(Effect.provide(harness.layer)),
-    )
-    await Effect.runPromise(
-      reloadExtension({
-        extensionId: projectPackage.id,
-        scope: projectPackage.scope,
       }).pipe(Effect.provide(harness.layer)),
     )
 

@@ -9,6 +9,7 @@ const TOP_LEVEL_CLI_GROUPS = [
   'agents',
   'access',
   'mcp',
+  'extensions',
   'update',
   'recovery',
   'browser',

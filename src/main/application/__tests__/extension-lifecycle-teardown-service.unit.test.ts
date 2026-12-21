@@ -68,12 +68,8 @@ describe('extension lifecycle teardown', () => {
     clearExtensionContributionRegistryCacheForTests()
   })
 
-  it('tears down reload state and runtime eligibility when disabling an extension', async () => {
-    const harness = makeTeardownHarness({
-      ...makeLifecycle(extensionPackage),
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
-      lastReloadedAt: 3000,
-    })
+  it('tears down runtime eligibility when disabling an extension', async () => {
+    const harness = makeTeardownHarness(makeLifecycle(extensionPackage))
 
     const view = await Effect.runPromise(
       setExtensionEnabled({
@@ -91,25 +87,16 @@ describe('extension lifecycle teardown', () => {
     expect(harness.getStoredLifecycle()).toMatchObject({
       extensionId: extensionPackage.id,
       enabled: false,
-      trusted: true,
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-      lastReloadedAt: null,
     })
     expect(view.packages[0]?.lifecycle).toMatchObject({
       enabled: false,
-      trusted: true,
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-      lastReloadedAt: null,
+      running: false,
     })
     expect(enabledPackagePaths).toEqual([])
   })
 
   it('removes registered contributions and sandbox module access when disabling an extension', async () => {
-    const harness = makeTeardownHarness({
-      ...makeLifecycle(extensionPackage),
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
-      lastReloadedAt: 3000,
-    })
+    const harness = makeTeardownHarness(makeLifecycle(extensionPackage))
 
     const enabledRegistry = await Effect.runPromise(
       listExtensionContributionRegistryView({ projectPaths: [PROJECT_PATH] }).pipe(
@@ -154,12 +141,10 @@ describe('extension lifecycle teardown', () => {
     expect(disabledModuleAccess).toBe(false)
   })
 
-  it('excludes enabled-but-not-reloaded extensions from runtime startup', async () => {
-    const harness = makeTeardownHarness({
-      ...makeLifecycle(extensionPackage),
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-      lastReloadedAt: null,
-    })
+  it('excludes an extension whose current files failed to load from runtime startup', async () => {
+    const harness = makeTeardownHarness(
+      makeLifecycle(extensionPackage, { loadFailedContentHash: extensionPackage.contentHash }),
+    )
 
     const registry = await Effect.runPromise(
       listExtensionContributionRegistryView({ projectPaths: [PROJECT_PATH] }).pipe(

@@ -55,9 +55,7 @@ function extensionSlashEntry(overrides: Partial<ExtensionContributionRegistryEnt
     eligibility: {
       runtimeEnabled: true,
       enabled: true,
-      trusted: true,
       sdkCompatible: true,
-      updateAvailable: false,
       disabledProjectPaths: [],
     },
     diagnostics: [],

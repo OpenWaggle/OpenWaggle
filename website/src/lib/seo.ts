@@ -115,3 +115,34 @@ export function changelogJsonLd(path: string) {
     about: { '@type': 'SoftwareApplication', name: SITE_NAME },
   } satisfies JsonLd
 }
+
+export const EXTENSIONS_TITLE = 'Extensions | OpenWaggle'
+export const EXTENSIONS_DESCRIPTION =
+  'Extensions for OpenWaggle, listed by their authors: memory, workflows, providers, themes and more, with stars, downloads and how to install each one.'
+
+/** The extensions page: the listed extensions as an item list, each linked to its repository. */
+export function extensionsJsonLd(
+  path: string,
+  entries: readonly { readonly name: string; readonly repository: string }[],
+) {
+  const url = new URL(path, SITE_URL).href
+  return {
+    '@type': 'CollectionPage',
+    name: EXTENSIONS_TITLE,
+    description: EXTENSIONS_DESCRIPTION,
+    url,
+    isPartOf: { '@id': WEBSITE_ID },
+    publisher: { '@id': ORGANIZATION_ID },
+    about: { '@type': 'SoftwareApplication', name: SITE_NAME },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: entries.length,
+      itemListElement: entries.map((entry, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: entry.name,
+        url: entry.repository,
+      })),
+    },
+  } satisfies JsonLd
+}

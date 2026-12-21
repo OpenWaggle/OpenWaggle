@@ -1,12 +1,14 @@
 /**
- * The statistics endpoint behind `functions/api/v1/[[path]].ts` (ADR 0045): routing, the one
- * structured log line per request, request accounting and exception reporting.
+ * The endpoint behind `functions/api/v1/[[path]].ts` (ADR 0045, and the extension list of ADR
+ * 0096): routing, the one structured log line per request, request accounting and exception
+ * reporting.
  */
 import type { BackgroundTasks, IncomingRequest } from './cloudflare'
 import { runtimeDependencies, type StatisticsDependencies } from './dependencies'
 import type { StatisticsEnvironment } from './environment'
 import { handleErrorsRequest } from './errors-route'
 import { handleEventsRequest } from './events-route'
+import { EXTENSIONS_ROUTE_METHODS, handleExtensionsRequest } from './extensions-route'
 import { reportEndpointException } from './exception-report'
 import { handleFlushRequest } from './flush-route'
 import { HTTP_STATUS, jsonResponse } from './http'
@@ -36,18 +38,29 @@ export interface StatisticsFunctionContext extends BackgroundTasks {
  * How a route's requests are counted. `event`: an `endpoint.request` event per request, sent
  * with the route's own PostHog batch when it has one. `buffered`: counted with the buffered
  * statistics and never sent alone, so no app request leaves a trace of its own in PostHog.
+ * `logged`: only the log line, for the extension list, which every Browse view and visit to the
+ * website's extensions page reads.
  */
 interface RouteDefinition {
   readonly handle: (context: RouteContext) => Promise<RouteResult>
-  readonly accounting: 'event' | 'buffered'
+  readonly accounting: 'event' | 'buffered' | 'logged'
+  /** The methods the route answers; any other gets a 405. */
+  readonly methods: readonly string[]
 }
 
+const POST_ONLY = ['POST'] as const
+
 const ROUTES: Readonly<Record<StatisticsRoute, RouteDefinition>> = {
-  events: { handle: handleEventsRequest, accounting: 'buffered' },
-  errors: { handle: handleErrorsRequest, accounting: 'event' },
-  web: { handle: handleWebRequest, accounting: 'event' },
-  snapshot: { handle: handleSnapshotRequest, accounting: 'event' },
-  flush: { handle: handleFlushRequest, accounting: 'event' },
+  events: { handle: handleEventsRequest, accounting: 'buffered', methods: POST_ONLY },
+  errors: { handle: handleErrorsRequest, accounting: 'event', methods: POST_ONLY },
+  web: { handle: handleWebRequest, accounting: 'event', methods: POST_ONLY },
+  snapshot: { handle: handleSnapshotRequest, accounting: 'event', methods: POST_ONLY },
+  flush: { handle: handleFlushRequest, accounting: 'event', methods: POST_ONLY },
+  extensions: {
+    handle: handleExtensionsRequest,
+    accounting: 'logged',
+    methods: EXTENSIONS_ROUTE_METHODS,
+  },
 }
 
 const ROUTES_BY_PATH: ReadonlyMap<string, StatisticsRoute> = new Map(
@@ -89,11 +102,11 @@ function notFound() {
   return result
 }
 
-function methodNotAllowed() {
+function methodNotAllowed(methods: readonly string[]) {
   const response = jsonResponse(
     HTTP_STATUS.methodNotAllowed,
-    { error: 'use POST' },
-    { Allow: 'POST' },
+    { error: `use ${methods.join(' or ')}` },
+    { Allow: methods.join(', ') },
   )
   const result: RouteResult = { response, outcome: 'rejected', field: 'method' }
   return result
@@ -102,8 +115,8 @@ function methodNotAllowed() {
 /**
  * Handles one `/api/v1/*` request. Every request produces exactly one log line, built from its
  * {@link RequestRecord}, and an exception becomes a 500 plus a Sentry report instead of a raw
- * runtime error. Only requests to a route, by POST, are counted in PostHog, so unknown paths
- * and methods cost nothing beyond the log line.
+ * runtime error. Only requests to a route, by a method it serves, are counted in PostHog, so
+ * unknown paths and methods cost nothing beyond the log line.
  */
 export async function handleStatisticsRequest(
   request: IncomingRequest,
@@ -121,8 +134,10 @@ export async function handleStatisticsRequest(
   const route = routeForPath(new URL(request.url).pathname)
   if (route === undefined) return logOnly(UNKNOWN_PATH, notFound())
   const path = STATISTICS_ROUTE_PATHS[route]
-  if (request.method !== 'POST') return logOnly(path, methodNotAllowed())
   const definition = ROUTES[route]
+  if (!definition.methods.includes(request.method)) {
+    return logOnly(path, methodNotAllowed(definition.methods))
+  }
   const context: RouteContext = { request, environment, dependencies, path, startedAt }
   let result: RouteResult
   try {

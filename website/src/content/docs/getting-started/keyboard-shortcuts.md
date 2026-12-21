@@ -78,7 +78,7 @@ Assign them under **Settings > Shortcuts > Panels**. That group lists the built-
 
 Extensions cannot choose shortcuts for their panels. Only you can. A panel shortcut must be unique. OpenWaggle refuses one that a built-in command, a reserved key or another panel already uses, and names what uses it.
 
-An extension panel's shortcut does nothing while the panel cannot be shown, for example while its extension is disabled, untrusted or waiting for an update, and the key goes to whatever has focus. The shortcut is kept when you uninstall the extension. It is listed under **Extensions not installed**, where you can remove it, and it works again if you reinstall the extension.
+An extension panel's shortcut does nothing while the panel cannot be shown, for example while its extension is disabled, not built or failed to load, and the key goes to whatever has focus. The shortcut is kept when you uninstall the extension. It is listed under **Extensions not installed**, where you can remove it, and it works again if you reinstall the extension.
 
 ## Fixed keys
 

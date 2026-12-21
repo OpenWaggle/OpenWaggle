@@ -75,17 +75,10 @@ function enabledLifecycle(extension: DiscoveredExtensionPackage) {
     extensionId: extension.id,
     scope: extension.scope,
     enabled: true,
-    trusted: true,
-    grantedCapabilities: [],
-    contentHash: PACKAGE_HASH,
-    packageVersion: '1.0.0',
-    approvedBuildPlanHash: null,
+    builtInputHash: null,
     buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
     buildLog: null,
-    reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
-    lastReloadedAt: NOW,
-    sdkRange: OPENWAGGLE_EXTENSION.SDK_VERSION,
-    sdkCompatible: true,
+    loadFailedContentHash: null,
     diagnostics: [],
     installedAt: NOW,
     updatedAt: NOW,
@@ -110,33 +103,118 @@ function services(
   })
 }
 
-async function extensionServices(disabledForProject: boolean) {
-  const extension = await extensionPackage()
+interface ExtensionCase {
+  readonly disabledForProject?: boolean
+  readonly lifecycle?: (extension: DiscoveredExtensionPackage) => ExtensionLifecycleState | null
+  readonly extension?: (extension: DiscoveredExtensionPackage) => DiscoveredExtensionPackage
+}
+
+async function extensionServices(input: ExtensionCase = {}) {
+  const found = await extensionPackage()
+  const extension = input.extension?.(found) ?? found
+  const lifecycle = input.lifecycle ? input.lifecycle(extension) : enabledLifecycle(extension)
   return services(
     {},
     {
       manager: fromPartial({ listPackages: () => Effect.succeed([extension]) }),
-      lifecycleRepository: fromPartial({ get: () => Effect.succeed(enabledLifecycle(extension)) }),
+      lifecycleRepository: fromPartial({ get: () => Effect.succeed(lifecycle) }),
       projectOverridesRepository: fromPartial({
-        get: () => Effect.succeed(disabledForProject ? fromPartial({ disabled: true }) : null),
+        get: () =>
+          Effect.succeed(
+            input.disabledForProject === true ? fromPartial({ disabled: true }) : null,
+          ),
       }),
     },
   )
 }
+
+const BUILD_INPUT_HASH = 'build-input-hash'
+
+/** States in which the runtime does not load the extension, so its docs stay out. */
+const NOT_RUNNING: readonly (readonly [string, ExtensionCase])[] = [
+  ['turned off for the project', { disabledForProject: true }],
+  [
+    'turned off',
+    { lifecycle: (extension) => ({ ...enabledLifecycle(extension), enabled: false }) },
+  ],
+  [
+    'SDK-incompatible',
+    {
+      extension: (extension) => ({
+        ...extension,
+        sdkCompatibility: {
+          hostVersion: OPENWAGGLE_EXTENSION.SDK_VERSION,
+          requiredRange: '>=99.0.0',
+          compatible: false,
+        },
+      }),
+    },
+  ],
+  [
+    'invalid',
+    {
+      extension: (extension) => ({
+        ...extension,
+        diagnostics: [
+          {
+            severity: OPENWAGGLE_EXTENSION.DIAGNOSTIC.SEVERITY.ERROR,
+            code: OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODE.BUILD_ARTIFACTS_INVALID,
+            message: 'dist/index.js is missing.',
+          },
+        ],
+      }),
+    },
+  ],
+  [
+    'failed to build',
+    {
+      extension: (extension) => ({
+        ...extension,
+        buildPlan: {
+          installSource: OPENWAGGLE_EXTENSION.INSTALL_SOURCE.LOCAL_BUILD,
+          command: 'bun run build',
+          outputPaths: ['dist/index.js'],
+          buildRequired: true,
+          inputHash: BUILD_INPUT_HASH,
+        },
+      }),
+      lifecycle: (extension) => ({
+        ...enabledLifecycle(extension),
+        builtInputHash: BUILD_INPUT_HASH,
+        buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.FAILED,
+      }),
+    },
+  ],
+  [
+    'failed to load these files',
+    {
+      lifecycle: (extension) => ({
+        ...enabledLifecycle(extension),
+        loadFailedContentHash: PACKAGE_HASH,
+      }),
+    },
+  ],
+]
 
 describe('createOpenWaggleDocsToolServices', () => {
   it('names the bundle root only when the bundle loads', async () => {
     expect(await Effect.runPromise(services({}).availableBundlePath())).toBe(BUNDLE_PATH)
   })
 
-  it('offers docs of extensions the Run loads and not of one disabled for the project', async () => {
-    const input = { projectPaths: [PROJECT_PATH] }
-    const enabled = await Effect.runPromise((await extensionServices(false)).discover(input))
-    expect(enabled.extensionTopics.map((topic) => topic.topic)).toEqual([
+  it('offers docs of an extension the Run loads', async () => {
+    const view = await Effect.runPromise(
+      (await extensionServices()).discover({ projectPaths: [PROJECT_PATH] }),
+    )
+    expect(view.extensionTopics.map((topic) => topic.topic)).toEqual([
       'extension:acme.deploy/usage',
     ])
-    const disabled = await Effect.runPromise((await extensionServices(true)).discover(input))
-    expect(disabled.extensionTopics).toEqual([])
+  })
+
+  it.each(NOT_RUNNING)('leaves out docs of an extension %s', async (_state, extensionCase) => {
+    const view = await Effect.runPromise(
+      (await extensionServices(extensionCase)).discover({ projectPaths: [PROJECT_PATH] }),
+    )
+    expect(view.extensionTopics).toEqual([])
   })
 
   it('turns a missing bundle into null and reports it once per process', async () => {

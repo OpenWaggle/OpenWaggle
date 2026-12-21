@@ -4,6 +4,7 @@ import { startAgentsCliIfRequested } from './agents-cli-entry'
 import { startBrowserCliIfRequested } from './browser-cli-entry'
 import { exitAfterOutput } from './cli-output-exit'
 import { writeWritableChunk } from './cli-stdout'
+import { startExtensionsCliIfRequested } from './extensions-cli-entry'
 import { commandProcess } from './host-shell/command-process'
 import { startMcpCliIfRequested } from './mcp-cli-entry'
 import { startRecoveryCliIfRequested } from './recovery-cli-entry'
@@ -25,7 +26,8 @@ export function startCommandCliIfRequested(argv: readonly string[]) {
     startAgentsCliIfRequested(argv) ||
     startRecoveryCliIfRequested(argv) ||
     startBrowserCliIfRequested(argv) ||
-    startMcpCliIfRequested(argv)
+    startMcpCliIfRequested(argv) ||
+    startExtensionsCliIfRequested(argv)
   )
 }
 

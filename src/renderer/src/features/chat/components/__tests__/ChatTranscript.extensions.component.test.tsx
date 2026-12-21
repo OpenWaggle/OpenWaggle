@@ -71,9 +71,7 @@ function transcriptRendererRegistry() {
     eligibility: {
       runtimeEnabled: true,
       enabled: true,
-      trusted: true,
       sdkCompatible: true,
-      updateAvailable: false,
       disabledProjectPaths: [],
     },
     diagnostics: [],

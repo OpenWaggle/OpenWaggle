@@ -1,7 +1,6 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { getExtensionGrantIds } from '../../extensions/runtime-eligibility'
 import type {
   DiscoveredExtensionPackage,
   ExtensionLifecycleState,
@@ -106,25 +105,16 @@ export function makeTrustedMainLifecycle(
   extensionPackage: DiscoveredExtensionPackage,
   options: {
     readonly enabled?: boolean
-    readonly trusted?: boolean
-    readonly grantedCapabilities?: readonly string[]
   } = {},
 ) {
   const state: ExtensionLifecycleState = {
     extensionId: extensionPackage.id,
     scope: extensionPackage.scope,
     enabled: options.enabled ?? true,
-    trusted: options.trusted ?? true,
-    grantedCapabilities: options.grantedCapabilities ?? getExtensionGrantIds(extensionPackage),
-    contentHash: extensionPackage.contentHash,
-    packageVersion: extensionPackage.manifest?.version ?? null,
-    approvedBuildPlanHash: null,
+    builtInputHash: null,
     buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
     buildLog: null,
-    reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
-    lastReloadedAt: 3000,
-    sdkRange: SDK_RANGE,
-    sdkCompatible: true,
+    loadFailedContentHash: null,
     diagnostics: [],
     installedAt: 1000,
     updatedAt: 2000,

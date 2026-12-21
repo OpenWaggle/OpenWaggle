@@ -36,9 +36,7 @@ function commandEntry(overrides: Partial<ExtensionContributionRegistryEntry> = {
     eligibility: {
       runtimeEnabled: true,
       enabled: true,
-      trusted: true,
       sdkCompatible: true,
-      updateAvailable: false,
       disabledProjectPaths: [],
     },
     diagnostics: [],
@@ -126,9 +124,7 @@ describe('createExtensionCommandItems', () => {
             eligibility: {
               runtimeEnabled: false,
               enabled: false,
-              trusted: true,
               sdkCompatible: true,
-              updateAvailable: false,
               disabledProjectPaths: [],
             },
           }),
@@ -208,9 +204,7 @@ describe('createExtensionSlashCommandItems', () => {
             eligibility: {
               runtimeEnabled: true,
               enabled: true,
-              trusted: false,
-              sdkCompatible: true,
-              updateAvailable: false,
+              sdkCompatible: false,
               disabledProjectPaths: [],
             },
           }),

@@ -1,7 +1,7 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { reloadExtension, setExtensionProjectDisabled } from '../extension-lifecycle-service'
+import { setExtensionEnabled, setExtensionProjectDisabled } from '../extension-lifecycle-service'
 import { clearTrustedMainExtensionActivationsForTests } from '../extension-trusted-main-activation-service'
 import {
   makeTrustedMainActivationHarness,
@@ -15,36 +15,30 @@ describe('extension lifecycle safe startup isolation', () => {
     clearTrustedMainExtensionActivationsForTests()
   })
 
-  it('keeps reload state when active-project trusted main activation cannot start', async () => {
-    const extensionPackage = makeTrustedMainPackage({ id: 'reload-safe-start-extension' })
+  it('keeps the extension on when active-project trusted main activation cannot start', async () => {
+    const extensionPackage = makeTrustedMainPackage({ id: 'enable-safe-start-extension' })
     const harness = makeTrustedMainActivationHarness({
       packages: [extensionPackage],
-      lifecycles: [
-        {
-          ...makeTrustedMainLifecycle(extensionPackage),
-          reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-          lastReloadedAt: null,
-        },
-      ],
+      lifecycles: [{ ...makeTrustedMainLifecycle(extensionPackage), enabled: false }],
       settingsGetFailure: new Error('settings unavailable'),
     })
 
     const view = await Effect.runPromise(
-      reloadExtension({
+      setExtensionEnabled({
         extensionId: extensionPackage.id,
         scope: extensionPackage.scope,
+        enabled: true,
       }).pipe(Effect.provide(harness.layer)),
     )
 
     expect(harness.getLifecycle(extensionPackage.id)).toMatchObject({
       extensionId: extensionPackage.id,
       enabled: true,
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
+      loadFailedContentHash: null,
     })
-    expect(harness.getLifecycle(extensionPackage.id)?.lastReloadedAt).toEqual(expect.any(Number))
     expect(view.packages[0]?.lifecycle).toMatchObject({
       enabled: true,
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
+      loadFailed: false,
     })
     expect(harness.capturedLogs()).toEqual([
       {

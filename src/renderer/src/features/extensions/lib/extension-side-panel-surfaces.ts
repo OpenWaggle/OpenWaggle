@@ -12,9 +12,9 @@ export interface ExtensionSidePanelSurfaceEntry {
   /** Stable Right panel surface id, independent of package path and content hash. */
   readonly surfaceId: ExtensionRightPanelSurfaceId
   readonly entry: ExtensionContributionRegistryEntry
-  /** True when the panel can be shown right now (enabled, trusted, compatible, loadable). */
+  /** True when the panel can be shown right now (on, running, compatible, loadable). */
   readonly openable: boolean
-  /** Enabled and loadable here, but waiting for trust or an update before it can run. */
+  /** Enabled and loadable here, but waiting for an update before it can run. */
   readonly cannotRunYet: boolean
 }
 
@@ -23,9 +23,7 @@ function extensionContributionIsEligible(entry: ExtensionContributionRegistryEnt
   return (
     eligibility.runtimeEnabled &&
     eligibility.enabled &&
-    eligibility.trusted &&
     eligibility.sdkCompatible !== false &&
-    !eligibility.updateAvailable &&
     eligibility.disabledProjectPaths.length === 0
   )
 }
@@ -57,11 +55,11 @@ function cannotRunYet(entry: ExtensionContributionRegistryEntry) {
     eligibility.runtimeEnabled &&
     eligibility.enabled &&
     eligibility.disabledProjectPaths.length === 0 &&
-    (!eligibility.trusted || eligibility.sdkCompatible === false || eligibility.updateAvailable)
+    eligibility.sdkCompatible === false
   )
 }
 
-/** Openable first, then a panel that only needs trust or an update, then one that cannot run. */
+/** Openable first, then a panel whose extension needs an update, then one that cannot run. */
 const SURFACE_RANK = { OPENABLE: 0, CANNOT_RUN_YET: 1, UNAVAILABLE: 2 } as const
 
 function surfaceRank(surface: Pick<ExtensionSidePanelSurfaceEntry, 'openable' | 'cannotRunYet'>) {

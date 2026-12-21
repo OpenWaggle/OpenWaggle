@@ -36,6 +36,7 @@ A command name wins over a folder with the same name, so write `./hive` to open 
 | `agents` | Validates, imports, explains, and edits [agent definitions](/docs/extending/agent-definitions) |
 | `access` | Manages named access profiles for agents and scripts. See [Hive CLI](/docs/developer-workflow/hive-cli#access-profiles) |
 | `mcp` | Adds, lists, and signs in to [MCP servers](/docs/configuration/mcp-reference#command-line), or serves OpenWaggle over MCP |
+| `extensions` | Installs, lists, updates, and removes [OpenWaggle extensions](/docs/extending/openwaggle-extensions). See [extensions](#extensions) |
 | `update` | Checks for and installs updates |
 | `recovery` | Inspects or restores the copy of the database made before a migration |
 | `browser` | Sets up a Linux machine for the Session Host's headless browser. See [browser setup](#browser-setup) |
@@ -54,7 +55,7 @@ openwaggle: unknown command 'hvie'. Did you mean 'hive'?
 OpenWaggle 1.0.0
 
 Usage:
-  openwaggle                    Open the desktop app, or focus it if it is already open
+  openwaggle                    Open the desktop app, or focus it if already open
   ...
 ```
 
@@ -281,3 +282,87 @@ Run it as the user the Session Host runs as, since the profile names that user's
 | `0` | The machine is set up, or there was nothing to do |
 | `1` | A step failed, such as `apt-get` or `sudo` |
 | `2` | An unknown option or command |
+
+## extensions
+
+`openwaggle extensions` installs an OpenWaggle extension from npm, a Git repository, a `.zip` file or a folder, and lists, updates and removes what you installed. There is no confirmation prompt. Installing an extension turns it on.
+
+An extension runs code on your computer with your permissions. Install one only from a source you trust. You do so at your own risk.
+
+Install a published npm package at an exact version:
+
+```sh
+openwaggle extensions install npm:@acme/notes-panel@1.2.0
+```
+
+Install from a Git tag:
+
+```sh
+openwaggle extensions install git:github.com/acme/notes-panel@v1.2.0
+```
+
+Install into the project you are working in instead of for every project:
+
+```sh
+openwaggle extensions install ./notes-panel.zip --project
+```
+
+| Command | What it does |
+| --- | --- |
+| `install <source>` | Installs the extension, or replaces the copy you installed before |
+| `list` | Lists the installed extensions with their ID, version, scope, on or off, source, and repository |
+| `update [<id>]` | Updates one extension, or with no ID every extension installed from a source |
+| `remove <id>` | Removes the extension |
+
+### Sources
+
+| Source | Example | Update moves to |
+| --- | --- | --- |
+| npm package | `npm:@acme/notes-panel` | The latest version |
+| npm package at a version | `npm:@acme/notes-panel@1.2.0` | Nothing. An exact version stays pinned |
+| Git repository | `git:github.com/acme/notes-panel` | The latest commit |
+| Git repository at a tag | `git:github.com/acme/notes-panel@v1.2.0` | Nothing. A tag, branch or commit after `@` stays pinned |
+| Git URL | `https://github.com/acme/notes-panel#v1.2.0` | As with `git:`. Put the tag, branch or commit after `#` |
+| Zip file | `./notes-panel.zip` | The zip's new contents. `update` reads the zip again at the path you installed it from, and uses its contents if the file changed |
+| Folder | `./notes-panel` | Nothing. The extension runs from the folder |
+
+OpenWaggle fetches npm and Git sources with Pi's package installer, then copies the extension into the extension folder, named by its ID. An npm package brings its dependencies into its own `node_modules` folder. An `ssh://` or `git://` Git URL works too. A relative path is read from the current folder. If the extension declares a local build, OpenWaggle runs it right after the install, with no question. If a fetch takes longer than 10 minutes, OpenWaggle stops waiting for it and reports that nothing was installed. The extension you installed before stays as it was. The download may still finish in the background, into a folder OpenWaggle has already removed.
+
+The extension is the folder that holds `openwaggle.extension.json`. In a zip file it can be at the top or inside a single top-level folder. OpenWaggle refuses a source without that file, or with a manifest that is not valid, and names the problem.
+
+A folder install is for developing an extension. OpenWaggle does not copy it, so it runs your edited files the next time it lists extensions, for example when you click **Refresh** on the **Extensions** page. Removing a folder install only forgets the folder. The folder and its files stay.
+
+`install` refuses to replace an extension that you put into the extension folder by hand. Remove it first. Installing again also clears what you set for that extension before, such as turning it off. A project install also clears **Disable for project** in that project. `update` keeps those settings.
+
+### Where extensions go
+
+| Scope | Option | Folder |
+| --- | --- | --- |
+| Every project | None | `extensions` in the [app data folder](/docs/reference/data-locations#app-data-folder) |
+| One project | `--project` or `-l` | `.openwaggle/extensions/` at the root of the open project that holds the current folder |
+
+With `--project`, you can run the command from any folder inside a project you opened in OpenWaggle. OpenWaggle refuses a folder that is in no open project, and names it.
+
+Each extension folder also holds `.installs.json`, which records where each extension came from. `update` reads it to fetch the same source again, and `list` reads it to show the source and the folder of a folder install. An extension without an entry there was put in by hand, and `update` leaves it alone.
+
+`.installs.json` belongs to your computer: it holds paths on it, such as where a zip file or folder was. Do not commit it, even in a project's `.openwaggle/extensions/` folder.
+
+A Git URL can carry a user name and token, such as `https://user:token@github.com/acme/notes-panel`. OpenWaggle uses them for that install only. `.installs.json`, `list` and `--json` show the URL without them, so `update` fetches without them. To update a private repository, let Git find your credentials itself, for example with a credential helper. An `ssh://` URL keeps its user name.
+
+The record also keeps the web address of the repository the extension lives in, and `list` shows it. A Git install uses the address it was cloned from. An npm package, zip file or folder uses the `repository` field of its `package.json`. OpenWaggle turns the usual forms into a web address, such as `git+https://github.com/acme/notes-panel.git`, `git@github.com:acme/notes-panel.git`, `github:acme/notes-panel` and `acme/notes-panel`. Without one, `list` shows `-`, and `--json` gives `null`.
+
+### Options and exit status
+
+| Option | What it does |
+| --- | --- |
+| `--project`, `-l` | Acts on the open project that holds the current folder instead of every project |
+| `--json` | Prints the result as JSON |
+
+| Status | Meaning |
+| --- | --- |
+| `0` | Done |
+| `1` | The install failed, or `update` could not update at least one extension. The others still update |
+| `2` | Usage error |
+| `5` | No extension with that ID is installed in that scope |
+| `6` | `update <id>` named an extension that was put in by hand |
+| `8` | The Session Host is unavailable |

@@ -107,6 +107,13 @@ export function electronEnvironment(
     ...(caller.OPENWAGGLE_AUTOMATION_PI_EXTENSIONS
       ? { OPENWAGGLE_AUTOMATION_PI_EXTENSIONS: caller.OPENWAGGLE_AUTOMATION_PI_EXTENSIONS }
       : {}),
+    // A local extension list for Browse in place of openwaggle.ai's (issue #671).
+    ...(caller.OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY
+      ? {
+          OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY:
+            caller.OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY,
+        }
+      : {}),
   })
 }
 

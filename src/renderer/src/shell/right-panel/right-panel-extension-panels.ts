@@ -45,23 +45,15 @@ function appliesHere(entry: ExtensionContributionRegistryEntry, requested: reado
 }
 
 /**
- * Turned-off or not-applicable panels are hidden; panels that only need trust or an update are
- * listed in All panels, disabled with what they need. Keeping trust as one label among others
- * lets it disappear later without changing the rail.
+ * Turned-off or not-applicable panels are hidden; a panel whose extension needs an update for
+ * this version of OpenWaggle is listed in All panels, disabled with what it needs.
  */
 function entryVisibility(entry: ExtensionContributionRegistryEntry, requested: readonly string[]) {
   const { eligibility } = entry
   if (!eligibility.runtimeEnabled || !eligibility.enabled) return 'hidden' as const
   if (!isLoadable(entry)) return 'hidden' as const
   if (!appliesHere(entry, requested)) return 'hidden' as const
-  if (!eligibility.trusted) {
-    return {
-      kind: 'needs',
-      label: 'Needs trust',
-      reason: `Trust ${entry.extensionName} on the Extensions page to use this panel.`,
-    } satisfies EntryVisibility
-  }
-  if (eligibility.sdkCompatible === false || eligibility.updateAvailable) {
+  if (eligibility.sdkCompatible === false) {
     return {
       kind: 'needs',
       label: 'Needs update',

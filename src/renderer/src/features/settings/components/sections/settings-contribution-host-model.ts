@@ -26,14 +26,8 @@ export function eligibilityPills(entry: ExtensionContributionRegistryEntry) {
   if (!eligibility.enabled) {
     pills.push({ label: 'Disabled', tone: 'neutral' })
   }
-  if (!eligibility.trusted) {
-    pills.push({ label: 'Untrusted', tone: 'warning' })
-  }
   if (eligibility.sdkCompatible === false) {
     pills.push({ label: 'SDK blocked', tone: 'error' })
-  }
-  if (eligibility.updateAvailable) {
-    pills.push({ label: 'Update pending', tone: 'warning' })
   }
   if (eligibility.disabledProjectPaths.length > 0) {
     const disabledCount = eligibility.disabledProjectPaths.length

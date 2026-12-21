@@ -46,7 +46,7 @@ By default the rail stays on the window's right edge when the panel is closed, s
 
 A panel from an extension joins the end of the rail, with a dot and a **New** marker the first time you see it. Its tooltip and the All panels list name the extension, so you can tell it from the built-in panels.
 
-All panels lists a panel whose extension can't run yet, dimmed, with what it needs, such as **Needs trust** or **Needs update**. Choosing it tells you where to fix that on the [**Extensions** page](/docs/using-openwaggle/sidebar#open-a-page). Panels you turned off, or that don't apply to the current project, are hidden and keep their place on the rail for when they come back.
+All panels lists a panel whose extension needs an update for this version of OpenWaggle, dimmed, with **Needs update**. Choosing it tells you to update the extension on the [**Extensions** page](/docs/using-openwaggle/sidebar#open-a-page). Panels you turned off, or that don't apply to the current project, are hidden and keep their place on the rail for when they come back.
 
 Every panel, including extension panels, can have a keyboard shortcut. Set them in **Settings > Shortcuts**, as [Panel shortcuts](/docs/getting-started/keyboard-shortcuts#panel-shortcuts) describes. Extensions can't set shortcuts for you.
 

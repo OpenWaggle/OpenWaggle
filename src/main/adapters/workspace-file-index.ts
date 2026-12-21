@@ -5,6 +5,7 @@ import {
 } from './workspace-file-ignore'
 import { resolveWorkspaceProjectRoot } from './workspace-file-paths'
 import { makeAsyncEventLoopSlicer } from '../utils/event-loop-slice'
+import { loadFastGlob } from './fast-glob/fast-glob'
 
 /**
  * The file name index of each project root, kept 30 s and dropped when the watcher or an entry
@@ -36,8 +37,8 @@ export function invalidateWorkspaceFileIndex(projectRoot: string) {
 }
 
 async function buildProjectIndex(projectRoot: string) {
-  const fg = await import('fast-glob')
-  const paths = await fg.default('**/*', {
+  const glob = await loadFastGlob()
+  const paths = await glob('**/*', {
     cwd: projectRoot,
     ignore: WORKSPACE_FILE_GLOB_IGNORES,
     onlyFiles: true,
@@ -45,7 +46,7 @@ async function buildProjectIndex(projectRoot: string) {
     unique: true,
     dot: true,
   })
-  const filteredPaths = await filterGitignoredWorkspacePaths(projectRoot, paths, fg.default)
+  const filteredPaths = await filterGitignoredWorkspacePaths(projectRoot, paths, glob)
   // The Session Host's event loop runs every Run's stream: the loops give it turns, and only
   // the sort runs whole (about 20 ms for 100,000 files).
   const slice = makeAsyncEventLoopSlicer()

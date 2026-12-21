@@ -95,17 +95,10 @@ function lifecycleState(projectPath: string) {
     extensionId: 'broken-extension',
     scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath },
     enabled: true,
-    trusted: true,
-    grantedCapabilities: [],
-    contentHash: 'abcdef',
-    packageVersion: '1.0.0',
-    approvedBuildPlanHash: null,
+    builtInputHash: null,
     buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
     buildLog: null,
-    reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
-    lastReloadedAt: 3000,
-    sdkRange: '>=0.1.0 <0.2.0',
-    sdkCompatible: true,
+    loadFailedContentHash: null,
     diagnostics: [],
     installedAt: 1000,
     updatedAt: 2000,
@@ -213,8 +206,8 @@ describe('PiProviderProbeLive extension failure isolation', () => {
     expect(probeMocks.createAgentSessionFromServices).toHaveBeenCalledTimes(1)
     expect(probeMocks.prompt).toHaveBeenCalledTimes(1)
     expect(storedLifecycle).toMatchObject({
-      enabled: false,
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.FAILED,
+      enabled: true,
+      loadFailedContentHash: expect.any(String),
       diagnostics: [
         expect.objectContaining({
           code: OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODE.RUNTIME_LOAD_FAILED,

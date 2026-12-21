@@ -93,8 +93,8 @@ describe('Local Session client command timeout', () => {
         request: {
           contractVersion: 1,
           requestId: 'request-host-ui',
-          channel: 'extensions:approve-build',
-          args: [{ kind: 'value', value: { packagePath: '/extension' } }],
+          channel: 'extensions:set-enabled',
+          args: [{ kind: 'value', value: { packagePath: '/extension', enabled: true } }],
         },
       }),
     ).toBeUndefined()

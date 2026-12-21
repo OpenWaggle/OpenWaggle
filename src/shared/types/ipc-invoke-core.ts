@@ -27,10 +27,8 @@ import type {
   ExtensionFrameUnregisterInput,
 } from './extension-frame'
 import type {
-  ExtensionAcceptUpdateInput,
   ExtensionApplyPackageRemoveInput,
   ExtensionApplyPackageWriteInput,
-  ExtensionApproveBuildInput,
   ExtensionContributionRegistryView,
   ExtensionListContributionsInput,
   ExtensionListPackagesInput,
@@ -39,11 +37,9 @@ import type {
   ExtensionPackageWriteProposalView,
   ExtensionProposePackageRemoveInput,
   ExtensionProposePackageWriteInput,
-  ExtensionReloadInput,
   ExtensionRuntimeModuleAccessInput,
   ExtensionSetEnabledInput,
   ExtensionSetProjectDisabledInput,
-  ExtensionSetTrustedInput,
 } from './extensions'
 import type { SessionResourceIpcInvokeChannels } from './ipc-invoke-session-resources'
 import type { IpcSessionInvokeChannelMap } from './ipc-invoke-sessions'
@@ -230,28 +226,12 @@ export interface IpcCoreInvokeChannelMap
     args: [input: ExtensionFrameUnregisterInput]
     return: undefined
   }
-  'extensions:set-trusted': {
-    args: [input: ExtensionSetTrustedInput]
-    return: ExtensionManagerView
-  }
   'extensions:set-enabled': {
     args: [input: ExtensionSetEnabledInput]
     return: ExtensionManagerView
   }
   'extensions:set-project-disabled': {
     args: [input: ExtensionSetProjectDisabledInput]
-    return: ExtensionManagerView
-  }
-  'extensions:accept-update': {
-    args: [input: ExtensionAcceptUpdateInput]
-    return: ExtensionManagerView
-  }
-  'extensions:approve-build': {
-    args: [input: ExtensionApproveBuildInput]
-    return: ExtensionManagerView
-  }
-  'extensions:reload': {
-    args: [input: ExtensionReloadInput]
     return: ExtensionManagerView
   }
   'extensions:authorize-runtime-module': {

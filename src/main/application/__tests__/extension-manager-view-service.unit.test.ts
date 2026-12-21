@@ -52,17 +52,10 @@ const lifecycleState: ExtensionLifecycleState = {
   extensionId: 'sample-extension',
   scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
   enabled: true,
-  trusted: true,
-  grantedCapabilities: ['sample.invoke', OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_MAIN],
-  contentHash: 'abcdef',
-  packageVersion: '1.0.0',
-  approvedBuildPlanHash: null,
+  builtInputHash: null,
   buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
   buildLog: null,
-  reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
-  lastReloadedAt: 3000,
-  sdkRange: '>=0.1.0 <0.2.0',
-  sdkCompatible: true,
+  loadFailedContentHash: null,
   diagnostics: [],
   installedAt: 1000,
   updatedAt: 2000,
@@ -133,10 +126,8 @@ describe('listExtensionPackagesView', () => {
       },
       lifecycle: {
         enabled: true,
-        trusted: true,
-        updateAvailable: false,
-        grantedCapabilities: ['sample.invoke', OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_MAIN],
-        packageVersion: '1.0.0',
+        running: true,
+        loadFailed: false,
       },
       projectOverride: {
         projectPath: PROJECT_PATH,
@@ -153,7 +144,8 @@ describe('listExtensionPackagesView', () => {
     })
   })
 
-  it('treats a stale trust pin as untrusted and disabled in the renderer view', async () => {
+  // ADR 0096: changed files apply with no update approval.
+  it('keeps a changed package on and running in the renderer view', async () => {
     const harness = makeTestHarness({
       packages: [{ ...discoveredPackage, contentHash: 'changed-hash' }],
       lifecycle: lifecycleState,
@@ -166,17 +158,14 @@ describe('listExtensionPackagesView', () => {
     )
 
     expect(view.packages[0]?.lifecycle).toMatchObject({
-      enabled: false,
-      trusted: false,
-      updateAvailable: true,
-      contentHash: 'abcdef',
-      packageVersion: '1.0.0',
+      enabled: true,
+      running: true,
     })
   })
 
   it.each([
     {
-      reason: 'is SDK-incompatible, even when the hash pin matches',
+      reason: 'is SDK-incompatible',
       problem: {
         sdkCompatibility: {
           hostVersion: OPENWAGGLE_EXTENSION.SDK_VERSION,
@@ -198,7 +187,7 @@ describe('listExtensionPackagesView', () => {
         ],
       },
     },
-  ] as const)('treats a package that $reason as effectively untrusted', async ({ problem }) => {
+  ] as const)('shows a package that $reason as on but not running', async ({ problem }) => {
     const harness = makeTestHarness({
       packages: [{ ...discoveredPackage, ...problem }],
       lifecycle: lifecycleState,
@@ -211,10 +200,8 @@ describe('listExtensionPackagesView', () => {
     )
 
     expect(view.packages[0]?.lifecycle).toMatchObject({
-      enabled: false,
-      trusted: false,
-      grantedCapabilities: [],
-      contentHash: 'abcdef',
+      enabled: true,
+      running: false,
     })
   })
 })

@@ -111,6 +111,7 @@ export const developerDocsNav: NavSection[] = [
       { title: 'Build an extension', slug: 'extending/openwaggle-extensions' },
       { title: 'Add to the Session Summary', slug: 'extending/extension-session-summary' },
       { title: 'Extension manifest', slug: 'extending/extension-manifest' },
+      { title: 'List your extension', slug: 'extending/list-your-extension' },
       { title: 'Pi extensions', slug: 'extending/pi-extensions' },
     ],
   },

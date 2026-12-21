@@ -7,23 +7,10 @@ import type {
   ExtensionPrivilegeRequirementView,
   ExtensionRuntimeRequirementView,
 } from '@shared/types/extensions'
-import type { DiscoveredExtensionPackage, ExtensionLifecycleState } from '../extensions/types'
+import type { DiscoveredExtensionPackage } from '../extensions/types'
 
 type ExtensionManifest = NonNullable<DiscoveredExtensionPackage['manifest']>
 type ExtensionCapabilityManifestDeclaration = NonNullable<ExtensionManifest['capabilities']>[number]
-
-function grantIsCurrent(input: {
-  readonly extensionPackage: DiscoveredExtensionPackage
-  readonly lifecycle: ExtensionLifecycleState | null
-  readonly grantId: string
-}) {
-  return (
-    input.lifecycle?.trusted === true &&
-    input.extensionPackage.contentHash !== null &&
-    input.lifecycle.contentHash === input.extensionPackage.contentHash &&
-    input.lifecycle.grantedCapabilities.includes(input.grantId)
-  )
-}
 
 function runtimeRequirementsToView(manifest: ExtensionManifest) {
   const requirements: ExtensionRuntimeRequirementView[] = []
@@ -54,18 +41,11 @@ function runtimeRequirementsToView(manifest: ExtensionManifest) {
   return requirements
 }
 
-function capabilityRequirementToView(
-  extensionPackage: DiscoveredExtensionPackage,
-  lifecycle: ExtensionLifecycleState | null,
-  capability: ExtensionCapabilityManifestDeclaration,
-) {
+function capabilityRequirementToView(capability: ExtensionCapabilityManifestDeclaration) {
   return {
     kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_CAPABILITY,
     id: capability.id,
     label: `Capability: ${capability.id}`,
-    grantId: capability.id,
-    consentRequired: true,
-    granted: grantIsCurrent({ extensionPackage, lifecycle, grantId: capability.id }),
     capabilityId: capability.id,
     ...(capability.methods !== undefined ? { methods: capability.methods } : {}),
     ...(capability.scopes !== undefined ? { scopes: capability.scopes } : {}),
@@ -123,12 +103,7 @@ function networkAccessModes(manifest: ExtensionManifest) {
   return uniqueNetworkAccessModes(modes)
 }
 
-function networkRequirementToView(
-  extensionPackage: DiscoveredExtensionPackage,
-  lifecycle: ExtensionLifecycleState | null,
-  manifest: ExtensionManifest,
-  origins: readonly string[],
-) {
+function networkRequirementToView(manifest: ExtensionManifest, origins: readonly string[]) {
   if (origins.length === 0) {
     return null
   }
@@ -137,25 +112,15 @@ function networkRequirementToView(
     kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_NETWORK,
     id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK,
     label: 'Network access',
-    grantId: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK,
-    consentRequired: true,
-    granted: grantIsCurrent({
-      extensionPackage,
-      lifecycle,
-      grantId: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK,
-    }),
     origins,
     accessModes: networkAccessModes(manifest),
   } satisfies ExtensionNetworkRequirementView
 }
 
-function localBuildRequirementToView(
-  extensionPackage: DiscoveredExtensionPackage,
-  lifecycle: ExtensionLifecycleState | null,
-) {
+function localBuildRequirementToView(extensionPackage: DiscoveredExtensionPackage) {
   const manifest = extensionPackage.manifest
   const requiresLocalBuild =
-    extensionPackage.buildPlan?.approvalRequired === true ||
+    extensionPackage.buildPlan?.buildRequired === true ||
     manifest?.install?.source === OPENWAGGLE_EXTENSION.INSTALL_SOURCE.LOCAL_BUILD
 
   if (!requiresLocalBuild) {
@@ -166,38 +131,20 @@ function localBuildRequirementToView(
     kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_LOCAL_BUILD,
     id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.LOCAL_BUILD,
     label: 'Local build step',
-    grantId: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.LOCAL_BUILD,
-    consentRequired: true,
-    granted: grantIsCurrent({
-      extensionPackage,
-      lifecycle,
-      grantId: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.LOCAL_BUILD,
-    }),
     command: extensionPackage.buildPlan?.command ?? manifest?.build?.command ?? null,
     outputCount:
       extensionPackage.buildPlan?.outputPaths.length ?? manifest?.builtArtifacts.length ?? 0,
   } satisfies ExtensionPrivilegeRequirementView
 }
 
-function trustedRuntimeRequirementsToView(
-  extensionPackage: DiscoveredExtensionPackage,
-  lifecycle: ExtensionLifecycleState | null,
-  manifest: ExtensionManifest,
-) {
+function trustedRuntimeRequirementsToView(manifest: ExtensionManifest) {
   const requirements: ExtensionPrivilegeRequirementView[] = []
 
   if (manifest.trusted?.main !== undefined) {
     requirements.push({
       kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_TRUSTED_MAIN,
       id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_MAIN,
-      label: 'Trusted main-process runtime',
-      grantId: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_MAIN,
-      consentRequired: true,
-      granted: grantIsCurrent({
-        extensionPackage,
-        lifecycle,
-        grantId: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_MAIN,
-      }),
+      label: 'Code in the main process',
       path: manifest.trusted.main,
     })
   }
@@ -205,14 +152,7 @@ function trustedRuntimeRequirementsToView(
     requirements.push({
       kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_TRUSTED_RENDERER,
       id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_RENDERER,
-      label: 'Trusted renderer runtime',
-      grantId: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_RENDERER,
-      consentRequired: true,
-      granted: grantIsCurrent({
-        extensionPackage,
-        lifecycle,
-        grantId: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_RENDERER,
-      }),
+      label: 'Code in the app window',
       path: manifest.trusted.renderer,
     })
   }
@@ -220,10 +160,7 @@ function trustedRuntimeRequirementsToView(
   return requirements
 }
 
-function privilegeRequirementsToView(
-  extensionPackage: DiscoveredExtensionPackage,
-  lifecycle: ExtensionLifecycleState | null,
-) {
+function privilegeRequirementsToView(extensionPackage: DiscoveredExtensionPackage) {
   const manifest = extensionPackage.manifest
   if (!manifest) {
     return [] satisfies readonly ExtensionPrivilegeRequirementView[]
@@ -231,55 +168,30 @@ function privilegeRequirementsToView(
 
   const requirements: ExtensionPrivilegeRequirementView[] = []
   for (const capability of manifest.capabilities ?? []) {
-    requirements.push(capabilityRequirementToView(extensionPackage, lifecycle, capability))
+    requirements.push(capabilityRequirementToView(capability))
   }
 
-  const networkRequirement = networkRequirementToView(
-    extensionPackage,
-    lifecycle,
-    manifest,
-    manifest.network?.origins ?? [],
-  )
+  const networkRequirement = networkRequirementToView(manifest, manifest.network?.origins ?? [])
   if (networkRequirement) {
     requirements.push(networkRequirement)
   }
 
-  const localBuildRequirement = localBuildRequirementToView(extensionPackage, lifecycle)
+  const localBuildRequirement = localBuildRequirementToView(extensionPackage)
   if (localBuildRequirement) {
     requirements.push(localBuildRequirement)
   }
 
-  requirements.push(...trustedRuntimeRequirementsToView(extensionPackage, lifecycle, manifest))
+  requirements.push(...trustedRuntimeRequirementsToView(manifest))
   return requirements
 }
 
-export function requirementsToView(
-  extensionPackage: DiscoveredExtensionPackage,
-  lifecycle: ExtensionLifecycleState | null = null,
-) {
-  if (!extensionPackage.manifest) {
-    const view: ExtensionPackageRequirementsView = {
-      runtime: [],
-      privileges: [],
-      consentRequired: false,
-      missingGrantIds: [],
-    }
-    return view
-  }
-
-  const privileges = privilegeRequirementsToView(extensionPackage, lifecycle)
-  const missingGrantIds: string[] = []
-  for (const requirement of privileges) {
-    if (!requirement.granted) {
-      missingGrantIds.push(requirement.grantId)
-    }
-  }
-
-  const view: ExtensionPackageRequirementsView = {
-    runtime: runtimeRequirementsToView(extensionPackage.manifest),
-    privileges,
-    consentRequired: privileges.length > 0,
-    missingGrantIds,
-  }
+/** The package's runtime needs and the privileges its manifest declares, for information. */
+export function requirementsToView(extensionPackage: DiscoveredExtensionPackage) {
+  const view: ExtensionPackageRequirementsView = extensionPackage.manifest
+    ? {
+        runtime: runtimeRequirementsToView(extensionPackage.manifest),
+        privileges: privilegeRequirementsToView(extensionPackage),
+      }
+    : { runtime: [], privileges: [] }
   return view
 }

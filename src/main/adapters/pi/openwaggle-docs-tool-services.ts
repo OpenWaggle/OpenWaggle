@@ -16,8 +16,9 @@ const logger = createLogger('openwaggle-docs-tool')
 let reportedUnavailableBundle = false
 
 /**
- * Package paths of the extensions a Run in `projectPaths` loads: trusted, enabled, reloaded, and
- * not disabled for the project. When they cannot be listed, no extension docs are offered.
+ * Package paths of the extensions a Run in `projectPaths` loads, by the runtime's own rule
+ * (`isExtensionRuntimeEnabled`): on, not turned off for the project, valid, SDK-compatible, built
+ * and not failed to load. When they cannot be listed, no extension docs are offered.
  */
 function runtimeEnabledPackagePaths(
   projectPaths: readonly string[],

@@ -46,6 +46,7 @@ const envSchema = Schema.Struct({
   OPENWAGGLE_AUTOMATION: optionalFlag,
   OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS: optionalFlag,
   OPENWAGGLE_AUTOMATION_PI_EXTENSIONS: optionalString, // Hidden QA Pi fixtures
+  OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY: optionalString, // Browse's list file for hidden QA
   OPENWAGGLE_AUTOMATION_LEASE_TOKEN: optionalString,
   OPENWAGGLE_AUTOMATION_PROJECT_PATH: optionalString,
   /** Hidden QA downloads the voice model in the background too, as a first launch does (#464). */
