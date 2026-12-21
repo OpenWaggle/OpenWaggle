@@ -62,6 +62,24 @@ function useExtensionDirectory() {
 }
 
 /**
+ * The open tab. Until the person picks one, the page opens on Browse when nothing is installed and
+ * on Installed otherwise, decided once the installed list has loaded (`installedCount` is null
+ * before), so installing or removing the first extension does not switch tabs under them.
+ */
+function useExtensionsTab(installedCount: number | null, onSelect: () => void) {
+  const [chosenTab, setChosenTab] = useState<ExtensionsTab | null>(null)
+  const [openingTab, setOpeningTab] = useState<ExtensionsTab | null>(null)
+  if (openingTab === null && installedCount !== null) {
+    setOpeningTab(installedCount === 0 ? 'browse' : 'installed')
+  }
+  function selectTab(next: ExtensionsTab) {
+    onSelect()
+    setChosenTab(next)
+  }
+  return { tab: chosenTab ?? openingTab ?? 'installed', selectTab }
+}
+
+/**
  * Settings > Extensions (issue #671, ADR 0094): the install box, then Installed (N) and Browse.
  */
 export function ExtensionsSection() {
@@ -78,8 +96,12 @@ export function ExtensionsSection() {
   const controller = useExtensionsSectionController(projectPaths)
   const installs = useExtensionInstallActions()
   const directory = useExtensionDirectory()
-  const [tab, setTab] = useState<ExtensionsTab>('installed')
   const packages = controller.view?.packages ?? []
+  const { tab, selectTab } = useExtensionsTab(
+    controller.view === null ? null : packages.length,
+    // An install or removal message belongs to the view it came from.
+    installs.clearNotice,
+  )
   const entries = directory.view?.directory.entries ?? NO_ENTRIES
   const groups = buildScopeGroups({
     packages,
@@ -106,11 +128,7 @@ export function ExtensionsSection() {
       <ExtensionsTabs
         selected={tab}
         installedCount={packages.length}
-        onSelect={(next) => {
-          // An install or removal message belongs to the view it came from.
-          installs.clearNotice()
-          setTab(next)
-        }}
+        onSelect={selectTab}
         loading={controller.loading}
         onRefresh={() => void controller.refresh()}
       />

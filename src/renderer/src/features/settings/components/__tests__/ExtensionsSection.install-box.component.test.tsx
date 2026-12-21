@@ -16,7 +16,11 @@ vi.mock('@/features/settings/hooks/useSettings', () => ({
 vi.mock('@/features/sessions/hooks', () => ({ useSessions: () => ({ sessions: [] }) }))
 
 import { ExtensionsSection } from '../sections/ExtensionsSection'
-import { fakeExtensionsApi, resetExtensionsHost } from './extensions-page-test-support'
+import {
+  fakeExtensionsApi,
+  installedPackage,
+  resetExtensionsHost,
+} from './extensions-page-test-support'
 
 describe('ExtensionsSection install box', () => {
   beforeEach(() => {
@@ -25,6 +29,8 @@ describe('ExtensionsSection install box', () => {
 
   it('installs a typed source for every project and lists it', async () => {
     renderWithQueryClient(<ExtensionsSection />)
+    // With nothing installed the page opens on Browse, and installing keeps it there.
+    expect(await screen.findByRole('tab', { name: 'Browse', selected: true })).toBeInTheDocument()
     expect(
       screen.getByText(
         'An extension runs code on your computer with your permissions. Install only what you trust.',
@@ -42,8 +48,19 @@ describe('ExtensionsSection install box', () => {
       scope: { kind: 'global' },
     })
     expect(field).toHaveValue('')
+    const installed = await screen.findByRole('tab', { name: 'Installed (1)', selected: false })
+    fireEvent.click(installed)
     expect(await screen.findByText('quota name')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Installed (1)' })).toBeInTheDocument()
+  })
+
+  // QA of 5fd648188: the page opened on an empty Installed tab with nothing installed.
+  it.each([
+    ['Browse when nothing is installed', [], 'Browse'],
+    ['Installed when something is', [installedPackage('quota')], 'Installed (1)'],
+  ])('opens on %s', async (_case, packages, tab) => {
+    resetExtensionsHost({ packages })
+    renderWithQueryClient(<ExtensionsSection />)
+    expect(await screen.findByRole('tab', { name: tab, selected: true })).toBeInTheDocument()
   })
 
   it('keeps the source and says why when the install fails', async () => {
@@ -68,7 +85,7 @@ describe('ExtensionsSection install box', () => {
     fireEvent.submit(field)
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach npm.')
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Browse' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Installed (0)', selected: false }))
     expect(screen.queryByRole('alert')).toBeNull()
 
     fakeExtensionsApi.installExtension.mockRejectedValueOnce(new Error('Could not reach npm.'))
