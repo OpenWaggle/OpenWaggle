@@ -349,7 +349,7 @@ First-party topics are a fixed, typed set, so generated indexes and SDK calls ca
 }
 ```
 
-The docs index lists extension topics whatever their lifecycle state. The `openwaggle_docs` tool includes only the docs of extensions the session's runs load, and reads a file only while it is still inside the package and matches the hash recorded at discovery.
+The docs index lists extension topics whatever their lifecycle state. The `openwaggle_docs` tool includes only the docs of extensions that run for the session's project. An extension that is off, off for that project, not valid, not compatible with this SDK, not built, or failed to load is left out. The tool reads a file only while it is still inside the package and matches the hash recorded at discovery.
 
 ## What needs an OpenWaggle update
 

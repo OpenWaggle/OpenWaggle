@@ -104,7 +104,7 @@ describe('openwaggle_docs search and list', () => {
     expect(discover).toHaveBeenLastCalledWith({ projectPaths: ['/repo'], includeExtensions: false })
   })
 
-  it('leaves out docs of extensions the user has not trusted and enabled', async () => {
+  it('leaves out docs of extensions whose lifecycle is unread or turned off', async () => {
     const hidden = [
       extensionTopic({ topic: 'extension:a/one', aliases: ['hives'] }, { trust: 'untrusted' }),
       extensionTopic({ topic: 'extension:b/one', aliases: ['hives'] }, { trust: 'unknown' }),

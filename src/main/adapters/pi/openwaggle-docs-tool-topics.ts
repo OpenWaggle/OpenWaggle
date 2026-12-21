@@ -88,9 +88,12 @@ function firstPartyTopic(topic: FirstPartyDocsTopicSummary) {
 }
 
 /**
- * Only docs of extensions the user trusted and enabled reach the agent, and only files discovery
- * hashed after confirming they stay inside the package. Docs of an extension that merely sits in a
- * cloned repository are third-party text the user never approved.
+ * Docs reach the agent only while their extension runs for the Session's project (ADR 0094):
+ * `openwaggle-docs-tool-services.ts` keeps the topics of the packages the runtime itself selects
+ * (`listRuntimeEnabledPackagePaths`), which leaves out an extension turned off, turned off for the
+ * project, invalid, SDK-incompatible, not built or failed to load. This check is a second guard:
+ * a topic whose lifecycle could not be read, or that is turned off, never passes. Only files
+ * discovery hashed after confirming they stay inside the package are offered.
  */
 function extensionTopic(topic: ExtensionDocsTopicSummary, rank: number) {
   const { provenance } = topic

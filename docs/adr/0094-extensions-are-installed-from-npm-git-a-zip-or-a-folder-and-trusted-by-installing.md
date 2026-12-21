@@ -38,6 +38,7 @@ Pi installs packages from npm, git, a URL or a path (`pi install`), asks nothing
 - Part of ADR 0005 (Trust, consent, content-hash approval, build approval) is reversed. The Trust records, the readiness checks that depend on them, and the docs in `extending/plugins.md`, `extending/openwaggle-extensions.md` and `extending/extension-manifest.md` change with the implementation.
 - A malicious extension runs as soon as it is installed. The block list is the only response OpenWaggle has after the fact, and it reaches the app on its next list fetch.
 - Opening a cloned repository runs its `.openwaggle/extensions/` code, as it already runs its `.pi/extensions/`.
+- A found extension's docs reach the agent through `openwaggle_docs` while the extension runs for the Session's project, by the same rule that loads it, so the docs in a cloned repository's extension reach the agent as soon as the project opens. They are the author's text, and the tool says so when it returns one.
 - The scheduled job and the published list are a new piece of the website to keep working; an outage leaves the app on the last list it fetched.
 - Still open, decided with the provider contract (issue #622, slices 17 and 18): how an extension adds a choice and its setup to a host picker such as Settings > Memory, and how an extension gets a native module (SQLite) or a downloaded model.
 
