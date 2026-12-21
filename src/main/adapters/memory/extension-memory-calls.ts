@@ -4,11 +4,13 @@
  * provider never holds up a Run or the others.
  */
 import type { MemoryProviderDefinition } from '@openwaggle/extension-sdk'
+import { type DecodingSchema, safeDecodeUnknown } from '@shared/schema'
 import type { MemoryProviderStatusView } from '@shared/types/memory-providers'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
 import { MemoryProviderError } from '../../ports/memory-provider'
 import type { MemoryHostPinsShape } from '../../ports/memory-providers'
+import { statusAnswerSchema } from './extension-memory-results'
 
 const logger = createLogger('memory')
 
@@ -53,18 +55,37 @@ function tooSlow(context: ExtensionMemoryContext, action: string, timeoutMs: num
   )
 }
 
+/** Logs by provider key, never by what the provider answered. */
+function unreadable(context: ExtensionMemoryContext, action: string, issues: unknown) {
+  logger.warn('A Memory provider gave an answer OpenWaggle cannot read', {
+    providerKey: context.key,
+    action,
+    issues,
+  })
+  return Effect.fail(
+    new MemoryProviderError(
+      'unavailable',
+      `${context.name} answered in a way OpenWaggle cannot read when it tried to ${action}.`,
+    ),
+  )
+}
+
 /**
- * One SDK call, failing as `unavailable` when it throws or outlives `timeoutMs`; the signal is
- * aborted either way, so a provider that honours it stops its work.
+ * One SDK call, failing as `unavailable` when it throws, is too slow (`timeoutMs`) or answers with
+ * something `answer` does not decode, so a provider that resolves `undefined` is left out like one
+ * that fails. The signal is aborted when the call fails or times out, so a provider that honours it
+ * stops its work. A timed-out write may still complete in the provider.
  */
-export function callProvider<T>(
+export function callProvider<A>(
   context: ExtensionMemoryContext,
   action: string,
   timeoutMs: number,
-  run: (signal: AbortSignal) => Promise<T>,
+  run: (signal: AbortSignal) => Promise<unknown>,
+  answer: DecodingSchema<A>,
 ) {
   return Effect.tryPromise({
-    try: (signal) => run(signal),
+    // `async` turns a synchronous throw and a non-promise answer into a rejection or a value.
+    try: async (signal) => run(signal),
     catch: (cause) => {
       logger.warn('A Memory provider failed', {
         providerKey: context.key,
@@ -80,6 +101,12 @@ export function callProvider<T>(
       duration: timeoutMs,
       orElse: () => tooSlow(context, action, timeoutMs),
     }),
+    Effect.flatMap((raw) => {
+      const decoded = safeDecodeUnknown(answer, raw)
+      return decoded.success
+        ? Effect.succeed(decoded.data)
+        : unreadable(context, action, decoded.issues)
+    }),
   )
 }
 
@@ -88,8 +115,12 @@ export function providerStatus(context: ExtensionMemoryContext) {
   const { getStatus } = context.definition
   const ready: MemoryProviderStatusView = { state: 'ready' }
   if (getStatus === undefined) return Effect.succeed(ready)
-  return callProvider(context, 'report its status', context.timeouts.statusMs, () =>
-    getStatus(),
+  return callProvider(
+    context,
+    'report its status',
+    context.timeouts.statusMs,
+    () => getStatus(),
+    statusAnswerSchema,
   ).pipe(
     Effect.map((status) => {
       const view: MemoryProviderStatusView = status
