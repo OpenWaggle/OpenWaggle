@@ -301,7 +301,7 @@ Install from a Git tag:
 openwaggle extensions install git:github.com/acme/notes-panel@v1.2.0
 ```
 
-Install into the project in the current folder instead of for every project:
+Install into the project you are working in instead of for every project:
 
 ```sh
 openwaggle extensions install ./notes-panel.zip --project
@@ -332,14 +332,16 @@ The extension is the folder that holds `openwaggle.extension.json`. In a zip fil
 
 A folder install is for developing an extension. OpenWaggle does not copy it, so it runs your edited files the next time it lists extensions, for example when you click **Refresh** on the **Extensions** page. Removing a folder install only forgets the folder. The folder and its files stay.
 
-`install` refuses to replace an extension that you put into the extension folder by hand. Remove it first. Installing again also clears what you set for that extension before, such as turning it off. `update` keeps those settings.
+`install` refuses to replace an extension that you put into the extension folder by hand. Remove it first. Installing again also clears what you set for that extension before, such as turning it off. A project install also clears **Disable for project** in that project. `update` keeps those settings.
 
 ### Where extensions go
 
 | Scope | Option | Folder |
 | --- | --- | --- |
 | Every project | None | `extensions` in the [app data folder](/docs/reference/data-locations#app-data-folder) |
-| One project | `--project` or `-l` | `.openwaggle/extensions/` in the current folder's project |
+| One project | `--project` or `-l` | `.openwaggle/extensions/` at the root of the open project that holds the current folder |
+
+With `--project`, you can run the command from any folder inside a project you opened in OpenWaggle. OpenWaggle refuses a folder that is in no open project, and names it.
 
 Each extension folder also holds `.installs.json`, which records where each extension came from. `update` reads it to fetch the same source again, and `list` reads it to show the source and the folder of a folder install. An extension without an entry there was put in by hand, and `update` leaves it alone.
 
@@ -349,7 +351,7 @@ The record also keeps the web address of the repository the extension lives in, 
 
 | Option | What it does |
 | --- | --- |
-| `--project`, `-l` | Acts on the project in the current folder instead of every project |
+| `--project`, `-l` | Acts on the open project that holds the current folder instead of every project |
 | `--json` | Prints the result as JSON |
 
 | Status | Meaning |

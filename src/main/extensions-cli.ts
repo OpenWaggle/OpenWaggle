@@ -61,8 +61,9 @@ Sources:
   <path>                         A folder, which runs from where it is (for development)
 
 Options:
-  --project, -l                  Install into, or act on, the project in the current folder
-                                 (.openwaggle/extensions/); without it, for every project
+  --project, -l                  Install into, or act on, the open project that holds the
+                                 current folder (.openwaggle/extensions/ at its root);
+                                 without it, for every project
   --json                         Print the result as JSON
 
 Installing an extension turns it on: it runs code on your computer with your permissions, at

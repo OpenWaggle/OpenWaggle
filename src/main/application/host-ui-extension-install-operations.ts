@@ -16,13 +16,13 @@ import {
 import * as Effect from 'effect/Effect'
 import { match } from '@diegogbrisa/ts-match'
 import type { ExtensionPackageScope } from '../extensions/types'
-import { validateProjectPath } from '../utils/project-path-validation'
 import {
   installExtension,
   listInstalledExtensions,
   uninstallExtension,
   updateExtensions,
 } from './extension-install-service'
+import { resolveExtensionInstallProject } from './extension-install-project'
 import { dispatchHostUiExtensionOperation } from './host-ui-extension-dispatcher'
 import { isMcpHostUiChannel } from './host-ui-mcp-operation-dispatcher'
 import { oneInput } from './host-ui-operation-validation'
@@ -45,17 +45,20 @@ function decode<A, I>(schema: Schema.Codec<A, I>, value: unknown) {
     : Effect.fail(new Error(`Invalid extension install request: ${decoded.issues.join('; ')}`))
 }
 
-/** The scope with its project path as the file system spells it, which must be a folder. */
+/**
+ * The scope with its project path resolved to the root of the open project that contains it, as
+ * the file system spells it.
+ */
 function validateScope(scope: ExtensionInstallScope) {
   return Effect.gen(function* () {
     if (scope.kind === OPENWAGGLE_EXTENSION.SCOPE.GLOBAL_KIND) {
       const global: ExtensionPackageScope = { kind: OPENWAGGLE_EXTENSION.SCOPE.GLOBAL_KIND }
       return global
     }
-    const projectPath = yield* validateProjectPath(scope.projectPath)
-    if (!projectPath) {
+    if (scope.projectPath.trim().length === 0) {
       return yield* Effect.fail(new Error('A project install needs the project folder.'))
     }
+    const projectPath = yield* resolveExtensionInstallProject(scope.projectPath)
     const project: ExtensionPackageScope = {
       kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND,
       projectPath,

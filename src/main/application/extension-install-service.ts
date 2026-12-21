@@ -5,6 +5,8 @@ import type {
   ExtensionUpdateEntry,
   ExtensionUpdateResult,
 } from '@shared/types/extension-install'
+import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
+import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
 import type { ExtensionPackageScope } from '../extensions/types'
 import {
@@ -12,6 +14,7 @@ import {
   ExtensionInstallRepository,
 } from '../ports/extension-install-repository'
 import { ExtensionLifecycleRepository } from '../ports/extension-lifecycle-repository'
+import { ExtensionProjectOverridesRepository } from '../ports/extension-project-overrides-repository'
 import { clearCachedPackageContributionRegistrations } from './extension-contribution-registry-cache'
 import { installedView, parseSource, sourceView } from './extension-install-model'
 import {
@@ -40,6 +43,18 @@ function deleteLifecycle(scope: ExtensionPackageScope, extensionId: string) {
       )
     }
     yield* lifecycleRepository.delete({ extensionId, scope })
+  })
+}
+
+/** A project install turns the extension back on in that project if it was turned off there. */
+function clearProjectDisable(scope: ExtensionPackageScope, extensionId: string) {
+  return Effect.gen(function* () {
+    if (scope.kind !== OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND) return
+    const overrides = yield* ExtensionProjectOverridesRepository
+    const current = yield* overrides.get({ extensionId, scope, projectPath: scope.projectPath })
+    if (current?.disabled !== true) return
+    const now = yield* Clock.currentTimeMillis
+    yield* overrides.upsert({ ...current, disabled: false, updatedAt: now })
   })
 }
 
@@ -75,6 +90,7 @@ export function installExtension(input: {
       Effect.gen(function* () {
         // Installing is trusting (ADR 0094): the extension is on, whatever was decided before.
         yield* deleteLifecycle(input.scope, staged.id)
+        yield* clearProjectDisable(input.scope, staged.id)
         const extension = yield* installedExtension(input.scope, staged.id)
         // Its main-process code starts now, not at the next project change.
         yield* activateTrustedMainExtensionsForActiveProjectSafely()
