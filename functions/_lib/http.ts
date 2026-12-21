@@ -24,7 +24,7 @@ const API_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 } as const
 
-const JSON_CONTENT_TYPE = 'application/json; charset=utf-8'
+export const JSON_CONTENT_TYPE = 'application/json; charset=utf-8'
 
 export function jsonResponse(
   status: number,

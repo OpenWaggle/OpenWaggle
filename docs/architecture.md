@@ -133,6 +133,8 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 
 - `docs/dependency-updates.md` — exact dependency pins, when to update, and what to check.
 - `docs/pi-runtime-upgrades.md` — upgrading the matched Pi runtime release.
+- `docs/usage-statistics-setup.md` — connecting the usage statistics endpoint (ADR 0045) to its accounts.
+- `docs/extensions-list-setup.md` — turning on the published extension list (ADR 0094), and blocking an extension.
 
 ## Specs
 
