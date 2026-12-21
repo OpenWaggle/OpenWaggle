@@ -7,10 +7,12 @@ import type {
   ExtensionProjectOverrideView,
 } from '@shared/types/extensions'
 import {
+  hasRuntimeLoadFailure,
   isExtensionBuildReady,
   isExtensionPackageRunnable,
   isExtensionTurnedOn,
 } from '../extensions/runtime-eligibility'
+import { currentLifecycleDiagnostics } from '../extensions/runtime-load-failure'
 import type {
   DiscoveredExtensionPackage,
   ExtensionDiagnostic,
@@ -122,11 +124,10 @@ function lifecycleToView(
       isExtensionPackageRunnable({ extensionPackage, lifecycle: state }),
     buildStatus: state?.buildStatus ?? OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
     buildLog: state?.buildLog ?? null,
-    loadFailed:
-      state?.loadFailedContentHash !== undefined &&
-      state.loadFailedContentHash !== null &&
-      state.loadFailedContentHash === extensionPackage.contentHash,
-    diagnostics: diagnosticsToView(state?.diagnostics ?? []),
+    loadFailed: hasRuntimeLoadFailure({ extensionPackage, lifecycle: state }),
+    diagnostics: diagnosticsToView(
+      currentLifecycleDiagnostics({ extensionPackage, lifecycle: state }),
+    ),
   }
   return view
 }

@@ -48,7 +48,8 @@ export function isExtensionBuildPending(input: {
   )
 }
 
-function hasRuntimeLoadFailure(input: {
+/** Whether the package's current files are the ones that failed to load. */
+export function hasRuntimeLoadFailure(input: {
   readonly extensionPackage: DiscoveredExtensionPackage
   readonly lifecycle: ExtensionLifecycleState | null
 }) {

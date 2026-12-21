@@ -1,6 +1,7 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type { ExtensionContributionRegistryEntry } from '@shared/types/extensions'
 import { isExtensionRuntimeEnabled, isExtensionTurnedOn } from '../extensions/runtime-eligibility'
+import { currentLifecycleDiagnostics } from '../extensions/runtime-load-failure'
 import type {
   DiscoveredExtensionPackage,
   ExtensionDiagnostic,
@@ -82,7 +83,7 @@ function buildPackageEligibility(input: {
     projectPaths: enabledProjectPaths,
     diagnostics: diagnosticsToView([
       ...input.extensionPackage.diagnostics,
-      ...(input.lifecycle?.diagnostics ?? []),
+      ...currentLifecycleDiagnostics(input),
       ...input.projectOverrides.flatMap((projectOverride) => projectOverride.diagnostics),
     ]),
     eligibility: {

@@ -1,5 +1,6 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { formatErrorMessage } from '@shared/utils/node-error'
+import { hasRuntimeLoadFailure } from './runtime-eligibility'
 import type {
   DiscoveredExtensionPackage,
   ExtensionDiagnostic,
@@ -44,4 +45,19 @@ export function applyRuntimeLoadFailureToLifecycle(input: {
     updatedAt: input.now,
   }
   return state
+}
+
+/**
+ * The lifecycle diagnostics that still describe the package's current files. A load failure is
+ * dropped once the files changed (`loadFailedContentHash` no longer matches), because those files
+ * run again by themselves and the old error no longer applies.
+ */
+export function currentLifecycleDiagnostics(input: {
+  readonly extensionPackage: DiscoveredExtensionPackage
+  readonly lifecycle: ExtensionLifecycleState | null
+}) {
+  const diagnostics = input.lifecycle?.diagnostics ?? []
+  return hasRuntimeLoadFailure(input)
+    ? diagnostics
+    : withoutPreviousRuntimeLoadFailures(diagnostics)
 }
