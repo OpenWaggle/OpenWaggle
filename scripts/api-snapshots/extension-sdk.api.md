@@ -856,8 +856,8 @@ export interface MemoryProviderBaseDefinition {
      */
     readonly listBySourceSession?: (request: MemoryProviderListBySourceSessionRequest) => Promise<MemoryProviderListBySourceSessionResult>;
     /**
-     * Optional: pin or unpin a note. When omitted on a read-only provider, OpenWaggle stores pins
-     * host-side without modifying the provider's underlying source.
+     * Optional: pin or unpin a note. When omitted, read-only or not, OpenWaggle stores pins
+     * host-side and never rewrites the note through `save` to pin it.
      */
     readonly setLoad?: (request: MemoryProviderSetLoadRequest) => Promise<void>;
     /**
@@ -3125,8 +3125,8 @@ export interface MemoryProviderBaseDefinition {
      */
     readonly listBySourceSession?: (request: MemoryProviderListBySourceSessionRequest) => Promise<MemoryProviderListBySourceSessionResult>;
     /**
-     * Optional: pin or unpin a note. When omitted on a read-only provider, OpenWaggle stores pins
-     * host-side without modifying the provider's underlying source.
+     * Optional: pin or unpin a note. When omitted, read-only or not, OpenWaggle stores pins
+     * host-side and never rewrites the note through `save` to pin it.
      */
     readonly setLoad?: (request: MemoryProviderSetLoadRequest) => Promise<void>;
     /**
@@ -5615,8 +5615,8 @@ export interface MemoryProviderBaseDefinition {
      */
     readonly listBySourceSession?: (request: MemoryProviderListBySourceSessionRequest) => Promise<MemoryProviderListBySourceSessionResult>;
     /**
-     * Optional: pin or unpin a note. When omitted on a read-only provider, OpenWaggle stores pins
-     * host-side without modifying the provider's underlying source.
+     * Optional: pin or unpin a note. When omitted, read-only or not, OpenWaggle stores pins
+     * host-side and never rewrites the note through `save` to pin it.
      */
     readonly setLoad?: (request: MemoryProviderSetLoadRequest) => Promise<void>;
     /**
@@ -9033,8 +9033,8 @@ export interface MemoryProviderBaseDefinition {
      */
     readonly listBySourceSession?: (request: MemoryProviderListBySourceSessionRequest) => Promise<MemoryProviderListBySourceSessionResult>;
     /**
-     * Optional: pin or unpin a note. When omitted on a read-only provider, OpenWaggle stores pins
-     * host-side without modifying the provider's underlying source.
+     * Optional: pin or unpin a note. When omitted, read-only or not, OpenWaggle stores pins
+     * host-side and never rewrites the note through `save` to pin it.
      */
     readonly setLoad?: (request: MemoryProviderSetLoadRequest) => Promise<void>;
     /**

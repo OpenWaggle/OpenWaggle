@@ -16,6 +16,9 @@
  * - A note the target already holds, by that ID or by the same text and details, is skipped, so
  *   copying back and forth copies nothing twice. A read-only note is never copied: it stays where
  *   its owner keeps it.
+ * - A note that OpenWaggle had to shorten when it read it (text over 300 characters, details over
+ *   4,000) is copied as read, and the report lists it as shortened: the copy is not the whole note.
+ *   Nothing writes it back to its source.
  * - The originals are never changed, and one note that fails does not stop the rest.
  */
 import type {
@@ -64,6 +67,7 @@ interface CopyTally {
   skipped: number
   readonly failed: MemoryNoteCopyFailure[]
   readonly unpinned: MemoryCopiedNote[]
+  readonly shortened: MemoryCopiedNote[]
   readonly unread: { readonly scope: typeof PERSONAL_NOTES; readonly reason: string }[]
 }
 
@@ -123,7 +127,13 @@ class HeldNotes {
 
 /** The note as the target saves it: OpenWaggle's fields only, under an ID the target takes. */
 function copyFor(input: CopyNotesInput, note: Note, fits: boolean) {
-  const { providerKey: _provider, folder: _folder, openUrl: _openUrl, ...fields } = note
+  const {
+    providerKey: _provider,
+    folder: _folder,
+    openUrl: _openUrl,
+    shortened: _shortened,
+    ...fields
+  } = note
   const rawId = rawIdOf(note)
   const id =
     input.to !== COMB_PROVIDER_KEY || isNoteId(rawId)
@@ -158,7 +168,14 @@ function sharedAlwaysLoaded(input: CopyNotesInput, target: readonly Note[]) {
 
 function copyNotesBetween(input: CopyNotesInput) {
   return Effect.gen(function* () {
-    const tally: CopyTally = { copied: 0, skipped: 0, failed: [], unpinned: [], unread: [] }
+    const tally: CopyTally = {
+      copied: 0,
+      skipped: 0,
+      failed: [],
+      unpinned: [],
+      shortened: [],
+      unread: [],
+    }
     const listed = yield* providerNotes(input.provider, input.from)
     if (!listed.ok) {
       tally.unread.push({ scope: PERSONAL_NOTES, reason: listed.reason })
@@ -196,6 +213,7 @@ function copyNotesBetween(input: CopyNotesInput) {
       held.add(copy)
       if (loadsAlways(copy, input.now)) alwaysLoaded.push(copy)
       if (!fits) tally.unpinned.push({ noteId: note.id, text: note.text })
+      if (note.shortened === true) tally.shortened.push({ noteId: note.id, text: note.text })
     }
     return tally
   })
@@ -223,6 +241,7 @@ function unreadReport(reason: string) {
     skipped: 0,
     failed: [],
     unpinned: [],
+    shortened: [],
     unread: [{ scope: PERSONAL_NOTES, reason }],
   }
   return report
@@ -248,6 +267,7 @@ export function copyMemoryNotes(
         skipped: 0,
         failed: [],
         unpinned: [],
+        shortened: [],
         unread: [],
       }
       return nothing
@@ -275,6 +295,7 @@ export function copyMemoryNotes(
       skipped: tally.skipped,
       failed: tally.failed.length,
       unpinned: tally.unpinned.length,
+      shortened: tally.shortened.length,
       unread: tally.unread.length,
     })
     const report: MemoryNotesCopyReport = { ...tally }

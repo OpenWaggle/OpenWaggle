@@ -178,6 +178,52 @@ describe('an extension Memory provider as the Host runs it (ADR 0097)', () => {
     expect(always.notes.map((note) => note.id)).toEqual([`${KEY}:Travel.md`])
   })
 
+  it('pins a read-write provider’s long, multi-line note host-side and never saves it back', async () => {
+    const longText = `${'Line one of a long note. '.repeat(20)}\nLine two.\n  Line three.`
+    const longDetails = `Details\n${'more '.repeat(900)}`
+    const saves: unknown[] = []
+    const definition: MemoryProviderDefinition = {
+      id: 'notion',
+      name: 'Notion',
+      storageKind: 'local',
+      scopes: ['personal'],
+      list: () =>
+        Promise.resolve({ notes: [{ id: 'Long', text: longText, details: longDetails }] }),
+      search: () => Promise.resolve({ results: [] }),
+      save: (request) => {
+        saves.push(request)
+        return Promise.resolve({ note: request.note, replaced: [] })
+      },
+      delete: () => Promise.resolve({ deleted: [] }),
+    }
+    const coordinated = adapter(definition, memoryPins())
+
+    await Effect.runPromise(
+      coordinated.provider.setLoad?.({
+        scope: PERSONAL_NOTES,
+        id: NoteId(`${KEY}:Long`),
+        load: 'always',
+      }) ?? Effect.void,
+    )
+    const always = await Effect.runPromise(
+      coordinated.provider.list({ scope: PERSONAL_NOTES, load: 'always' }),
+    )
+
+    expect(saves).toEqual([])
+    expect(always.notes.map((note) => note.id)).toEqual([`${KEY}:Long`])
+    expect(always.notes[0]).toMatchObject({ shortened: true, load: 'always' })
+  })
+
+  it('does not mark a note shortened when nothing was cut', async () => {
+    const coordinated = adapter(
+      readOnlyDefinition([{ id: 'Short', text: 'Travel\nplans', details: 'Fits.' }]),
+    )
+
+    const { notes } = await Effect.runPromise(coordinated.provider.list({ scope: PERSONAL_NOTES }))
+
+    expect(notes[0]).not.toHaveProperty('shortened')
+  })
+
   it('finds a Session’s notes by filtering list when the provider cannot, and is ready without a status', async () => {
     const coordinated = adapter(
       readOnlyDefinition([

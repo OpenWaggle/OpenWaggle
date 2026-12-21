@@ -41,6 +41,16 @@ function CopyReport(props: { readonly report: MemoryNotesCopyReport }) {
           </ul>
         </div>
       ) : null}
+      {report.shortened.length > 0 ? (
+        <div>
+          <p>Copied shortened, because the source note was longer than a note can be:</p>
+          <ul className="list-disc pl-5">
+            {report.shortened.map((note) => (
+              <li key={note.noteId}>{note.text}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {report.failed.length > 0 || report.unread.length > 0 ? (
         <div role="alert" className="text-error-text">
           <p>Not copied:</p>

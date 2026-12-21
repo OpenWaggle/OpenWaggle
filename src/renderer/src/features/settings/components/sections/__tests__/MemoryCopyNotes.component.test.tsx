@@ -40,6 +40,7 @@ const REPORT: MemoryNotesCopyReport = {
   skipped: 2,
   failed: [{ noteId: 'n_3', text: 'Deploys go through staging', reason: 'The disk is full.' }],
   unpinned: [{ noteId: 'n_4', text: 'Writes UI copy in short sentences' }],
+  shortened: [],
   unread: [{ scope: { kind: 'personal' }, reason: 'The folder is missing.' }],
 }
 

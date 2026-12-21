@@ -121,6 +121,22 @@ function refuseReadOnlyNotes(context: Context, scope: NoteScope, ids: readonly s
   })
 }
 
+/**
+ * A save with its own load kind overrules a host pin the note had, so the pin does not bring back
+ * a kind the save just replaced.
+ */
+function keepPinInStep(context: Context, request: SaveNoteRequest) {
+  return Effect.gen(function* () {
+    if (context.definition.setLoad !== undefined || context.hostPins === undefined) return
+    const rawId = rawIdOf(request.note.id)
+    const pins = yield* pinsFor(context, request.scope)
+    const pinned = pins.get(rawId)
+    if (pinned !== undefined && pinned !== request.note.load) {
+      yield* context.hostPins.write(context.key, request.scope, rawId, request.note.load)
+    }
+  }).pipe(Effect.catch(() => Effect.void))
+}
+
 function saveNote(context: Context, request: SaveNoteRequest) {
   return Effect.gen(function* () {
     const definition = yield* writable(context)
@@ -156,6 +172,7 @@ function saveNote(context: Context, request: SaveNoteRequest) {
       )
     }
     const replaced: NoteId[] = saved.replaced.map((id) => qualifiedNoteId(context.key, id))
+    if (own) yield* keepPinInStep(context, request)
     return { note, replaced }
   })
 }
@@ -218,10 +235,8 @@ function setLoad(context: Context, scope: NoteScope, id: NoteId, load: NoteLoadK
         new MemoryProviderError('invalid', `${context.name} no longer holds this note.`),
       )
     }
-    if (note.readOnly !== true) {
-      yield* saveNote(context, { scope, note: { ...note, load } })
-      return
-    }
+    // OpenWaggle's note is normalized and capped, so it never goes back through `save`: a pin on
+    // a provider without `setLoad` is only ever a host pin, never a rewrite of the provider's note.
     if (hostPins === undefined) {
       return yield* Effect.fail(
         new MemoryProviderError('invalid', `${context.name} cannot pin its notes.`),

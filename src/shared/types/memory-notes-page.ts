@@ -189,6 +189,11 @@ export interface MemoryNotesCopyReport {
    * notes past the limit (#622 decision 16).
    */
   readonly unpinned: readonly MemoryCopiedNote[]
+  /**
+   * Notes whose text or details OpenWaggle had cut to its limits when it read them from the
+   * source, so the copy holds less than the original does.
+   */
+  readonly shortened: readonly MemoryCopiedNote[]
   /** Sets of notes the source could not read, so none of their notes were copied. */
   readonly unread: readonly { readonly scope: MemoryNotesScope; readonly reason: string }[]
 }

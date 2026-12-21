@@ -58,6 +58,14 @@ function capped(text: string, max: number) {
   return text.length <= max ? text : `${text.slice(0, max - ELLIPSIS.length)}${ELLIPSIS}`
 }
 
+/** Whether capping `text` or `details` to the limits of a note cut something off. */
+function wasShortened(text: string, details: string | undefined) {
+  return (
+    text.length > NOTE_TEXT_MAX_LENGTH ||
+    (details !== undefined && details.length > NOTE_DETAILS_MAX_LENGTH)
+  )
+}
+
 /** The optional text fields a note keeps only when the provider gave them a value. */
 function presentTexts(read: ReadNote) {
   const details = read.details?.trim()
@@ -101,6 +109,7 @@ export function noteOf(source: ExtensionNoteSource, raw: unknown) {
     generatedBy: read.generatedBy ?? 'user',
     providerKey: source.key,
     ...(source.readOnly || read.readOnly === true ? { readOnly: true } : {}),
+    ...(wasShortened(text, read.details?.trim()) ? { shortened: true as const } : {}),
     ...presentTexts(read),
     ...times(read),
   }

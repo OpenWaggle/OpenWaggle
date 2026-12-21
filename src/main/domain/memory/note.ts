@@ -66,6 +66,12 @@ export interface Note {
   readonly folder?: string
   /** A link that opens the note where the provider keeps it (`obsidian://…`, `https://…`). */
   readonly openUrl?: string
+  /**
+   * OpenWaggle cut the provider's text or details to its limits when it read the note, so this
+   * note is not the provider's whole note. A provider's own copy is never rewritten from it, and
+   * a copy of it into another provider is reported as shortened.
+   */
+  readonly shortened?: true
 }
 
 /** A one-line note that fits an always-loaded list; longer facts belong in `details`. */

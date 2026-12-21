@@ -55,7 +55,14 @@ describe('copyMemoryNotes (#622 decisions 5 and 24, ADR 0097)', () => {
 
     const report = await copy(host.provider, TO_VAULT)
 
-    expect(report).toEqual({ copied: 3, skipped: 0, failed: [], unpinned: [], unread: [] })
+    expect(report).toEqual({
+      copied: 3,
+      skipped: 0,
+      failed: [],
+      unpinned: [],
+      shortened: [],
+      unread: [],
+    })
     expect(host.saves.map((save) => [save.providerKey, save.scope])).toEqual([
       [VAULT_PROVIDER_KEY, PERSONAL_NOTES],
       [VAULT_PROVIDER_KEY, PERSONAL_NOTES],
@@ -63,6 +70,18 @@ describe('copyMemoryNotes (#622 decisions 5 and 24, ADR 0097)', () => {
     ])
     expect(host.notesOf(VAULT_PROVIDER_KEY)).toEqual([pinned, onDemand, imported])
     expect(host.notesOf(COMB_PROVIDER_KEY)).toEqual([pinned, onDemand, imported])
+  })
+
+  it('lists a note OpenWaggle had to shorten as shortened, and copies it as read', async () => {
+    const whole = extensionNote('Whole.md', { text: 'Fits whole' })
+    const cut = extensionNote('Long.md', { text: `${'x'.repeat(299)}…`, shortened: true })
+    const host = coordinator({ comb: [], [VAULT_PROVIDER_KEY]: [whole, cut] })
+
+    const report = await copy(host.provider, TO_COMB)
+
+    expect(report.copied).toBe(2)
+    expect(report.shortened).toEqual([{ noteId: `${VAULT_PROVIDER_KEY}:Long.md`, text: cut.text }])
+    expect(host.saves.every((save) => save.note.shortened === undefined)).toBe(true)
   })
 
   it('skips what the target already holds, by ID or by text and details, so a second copy copies nothing twice', async () => {
@@ -180,6 +199,7 @@ describe('copyMemoryNotes (#622 decisions 5 and 24, ADR 0097)', () => {
       skipped: 0,
       failed: [{ noteId: two.id, text: 'Two', reason: 'Refused Two.' }],
       unpinned: [],
+      shortened: [],
       unread: [],
     })
     expect(host.notesOf(VAULT_PROVIDER_KEY).map((note) => note.text)).toEqual(['One', 'Three'])
@@ -215,6 +235,7 @@ describe('copyMemoryNotes (#622 decisions 5 and 24, ADR 0097)', () => {
       skipped: 0,
       failed: [],
       unpinned: [],
+      shortened: [],
       unread: [],
     })
     expect(host.saves).toEqual([])
