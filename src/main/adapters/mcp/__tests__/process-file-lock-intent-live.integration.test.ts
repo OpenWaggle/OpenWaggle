@@ -51,6 +51,14 @@ async function liveHolderRecord(target: string) {
 }
 
 /**
+ * Whether `name` is an intent beside a lock, not one still being written: an intent is written to
+ * a `.tmp` file, then renamed.
+ */
+function isIntent(name: string) {
+  return name.includes('.lock.intent-') && !name.endsWith('.tmp')
+}
+
+/**
  * The times a contender's own intent had while `trying` ran: it is the only intent beside a lock
  * whose holder writes none.
  */
@@ -64,7 +72,7 @@ async function intentTimesWhile(target: string, trying: Promise<unknown>) {
   void trying.then(settle, settle)
   while (!settled) {
     const names = await fs.readdir(path.dirname(target))
-    const intent = names.find((name) => name.includes('.lock.intent-'))
+    const intent = names.find(isIntent)
     if (intent !== undefined) {
       const info = await fs.stat(path.join(path.dirname(target), intent)).catch(() => undefined)
       if (info) times.add(info.mtimeMs)
@@ -180,7 +188,7 @@ describe.skipIf(process.platform === 'win32')("a contender's intent", () => {
     })
     const intent = await polledFor(async () => {
       const names = await fs.readdir(path.dirname(target))
-      const name = names.find((entry) => entry.includes('.lock.intent-'))
+      const name = names.find(isIntent)
       return name === undefined ? undefined : path.join(path.dirname(target), name)
     })
     const written = await seenIntent(intent)
