@@ -72,12 +72,19 @@ describe('the MCP file migration across Host processes', () => {
       JSON.stringify({ mcpServers: { fs: { command: 'fs', directTools: true } } }),
     )
     const recordPath = migrationRecordPath(homedir())
+    const started: { migration?: Promise<void> } = {}
+    // Registered before the holder's release, so it runs after it (last registered, first run):
+    // the migration a failed assert left gets the lock then, and its outcome is handled here.
+    onTestFinished(async () => {
+      await started.migration?.catch(() => undefined)
+    })
     const otherHost = holdProcessFileLock(recordPath)
     await otherHost.held
     // Read before the migration starts: the holder keeps its own intent while it holds the lock.
     const holders = await lockIntents(recordPath)
 
     const migration = migrateOpenWaggleMcpFilesOnce(null)
+    started.migration = migration
     // Its second try, however slow: a migration that went on after its first try has written.
     await contenderTriedAgain(recordPath, holders)
     expect(existsSync(recordPath)).toBe(false)
