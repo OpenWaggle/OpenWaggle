@@ -152,20 +152,23 @@ function PiPackagesFooter() {
   return (
     <p className="flex items-center gap-1.5 text-xs text-text-tertiary">
       <ExternalLink className="size-3" aria-hidden="true" />
-      Looking for Pi packages? They are listed on
-      <Button
-        variant="link"
-        size="none"
-        className="text-xs"
-        onClick={() => {
-          api.openExternal(PI_PACKAGES_URL).catch((error: unknown) => {
-            logger.warn('Failed to open pi.dev/packages', { error: String(error) })
-          })
-        }}
-      >
-        pi.dev/packages
-      </Button>
-      .
+      {/* One inline run, so the flex gap stays between the icon and the text, not before the stop. */}
+      <span>
+        Looking for Pi packages? They are listed on{' '}
+        <Button
+          variant="link"
+          size="none"
+          className="text-xs"
+          onClick={() => {
+            api.openExternal(PI_PACKAGES_URL).catch((error: unknown) => {
+              logger.warn('Failed to open pi.dev/packages', { error: String(error) })
+            })
+          }}
+        >
+          pi.dev/packages
+        </Button>
+        .
+      </span>
     </p>
   )
 }

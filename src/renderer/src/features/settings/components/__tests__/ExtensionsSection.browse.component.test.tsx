@@ -247,7 +247,13 @@ describe('ExtensionsSection Browse', () => {
 
   it('links to pi.dev/packages for Pi packages', async () => {
     await openBrowse()
-    fireEvent.click(screen.getByRole('button', { name: 'pi.dev/packages' }))
+    const link = screen.getByRole('button', { name: 'pi.dev/packages' })
+    // QA of 5fd648188: the link and the full stop were flex items, with a gap between them.
+    expect(link.parentElement?.tagName).toBe('SPAN')
+    expect(link.parentElement?.textContent).toBe(
+      'Looking for Pi packages? They are listed on pi.dev/packages.',
+    )
+    fireEvent.click(link)
     expect(fakeExtensionsApi.openExternal).toHaveBeenCalledWith('https://pi.dev/packages')
   })
 
