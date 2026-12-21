@@ -1,4 +1,4 @@
-import { withFileSystem } from '../../platform/platform-file-errors'
+import { failureCode, isNotFound, withFileSystem } from '../../platform/platform-file-errors'
 import { platformPath } from '../../platform/platform-services'
 import { nulSeparatedEntries, streamGit } from './stream-git'
 import { readableName } from './unreadable-name'
@@ -32,7 +32,10 @@ export async function untrackedRepository(folder: string) {
         fs.lstat(platformPath().join(folder, ...name.split('/'), '.git')),
       ).then(
         () => true,
-        () => false,
+        (error: unknown) => {
+          if (isNotFound(error) || failureCode(error) === 'ENOTDIR') return false
+          throw error
+        },
       ),
     ),
   )

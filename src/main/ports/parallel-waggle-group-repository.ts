@@ -142,10 +142,13 @@ export interface ParallelWaggleGroupRepositoryShape {
     claimedAt: number,
   ) => Effect.Effect<boolean>
   /**
-   * Releases the claims that never planned a Fusion (`started`, no member), back to `waiting`; the
-   * number released. A claim that has a member is kept whatever became of that member.
+   * Releases claims that never planned a Fusion (`started`, no member), back to `waiting`; the
+   * number released. When `groupId` is given, only that group's unrecorded claim is released.
+   * A claim that has a member is kept whatever became of that member.
    */
-  readonly releaseUnrecordedAutoFusionClaims: () => Effect.Effect<number>
+  readonly releaseUnrecordedAutoFusionClaims: (
+    groupId?: ParallelWaggleGroupId,
+  ) => Effect.Effect<number>
   /** Plans the automatic Fusion's member and records it on the claim, in one transaction. */
   readonly insertAutoFusionMember: (member: ParallelWaggleMemberRecord) => Effect.Effect<void>
 }

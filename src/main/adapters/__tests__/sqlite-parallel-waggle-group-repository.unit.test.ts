@@ -159,10 +159,10 @@ describe('the Parallel Waggle group repository on SQLite', () => {
     expect(result.recorded?.autoFusionMemberId).toBe('fusion-1')
   })
 
-  it('releases a claim that planned no Fusion and keeps one that did', async () => {
+  it('releases unrecorded claims globally or for one group and keeps one that planned a Fusion', async () => {
     const result = await run(({ repository }) =>
       Effect.gen(function* () {
-        for (const id of ['lost', 'planned']) {
+        for (const id of ['lost', 'other-lost', 'planned']) {
           yield* repository.insertGroup(groupRecord(id), [memberRecord(`m-${id}`, id)])
           yield* repository.claimAutoFusion(ParallelWaggleGroupId(id), 5)
         }
@@ -173,15 +173,28 @@ describe('the Parallel Waggle group repository on SQLite', () => {
             fusion: { mode: 'answers', sourceMemberIds: [] },
           }),
         )
+        const scoped = yield* repository.releaseUnrecordedAutoFusionClaims(
+          ParallelWaggleGroupId('other-lost'),
+        )
+        const stillClaimed = (yield* repository.getGroup(ParallelWaggleGroupId('lost')))
+          ?.autoFusionState
         const released = yield* repository.releaseUnrecordedAutoFusionClaims()
+        const stateOf = (id: string) =>
+          repository.getGroup(ParallelWaggleGroupId(id)).pipe(Effect.map((g) => g?.autoFusionState))
         return {
+          scoped,
+          stillClaimed,
           released,
-          lost: (yield* repository.getGroup(ParallelWaggleGroupId('lost')))?.autoFusionState,
-          planned: (yield* repository.getGroup(ParallelWaggleGroupId('planned')))?.autoFusionState,
+          states: yield* Effect.all([stateOf('lost'), stateOf('other-lost'), stateOf('planned')]),
         }
       }),
     )
-    expect(result).toEqual({ released: 1, lost: 'waiting', planned: 'started' })
+    expect(result).toEqual({
+      scoped: 1,
+      stillClaimed: 'started',
+      released: 1,
+      states: ['waiting', 'waiting', 'started'],
+    })
   })
 
   it('removes a member row with its Session, and the claim still names the deleted Fusion', async () => {
