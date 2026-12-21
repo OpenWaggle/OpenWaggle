@@ -5,6 +5,8 @@ import {
   decodeLocalSessionCommandPayloadForRevision,
 } from '../../../shared/schemas/local-session-protocol'
 import { HOST_UI_REVISION_39_REQUIRED_CHANNELS } from '../../../shared/types/host-ui-protocol'
+import { HOST_UI_REVISION_39_EXTENSION_INSTALL_CHANNELS } from '../../../shared/types/host-ui-revision-39'
+import { isHostUiExtensionInstallChannel } from '../../application/host-ui-extension-install-operations'
 import {
   LOCAL_SESSION_CURRENT_REVISION,
   LOCAL_SESSION_REPORT_WAKE_REVISION,
@@ -30,7 +32,8 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
 /*
  * Revision 38 shipped in beta.57 without sender-declared `wake` on `report` and without the
  * Hive panel's `sessions:wake-for-pending-reports` Host UI channel (ADR 0030 & ADR 0059
- * amendments). Both take revision 39 (`sessions:report-wake-v1`).
+ * amendments). Both joined revision 39 (`sessions:report-wake-v1`) beside extension installs,
+ * before 39 shipped.
  */
 describe('Local Session report-wake revision (39)', () => {
   it('is the only revision the Host supports, and advertises report wake from it', () => {
@@ -43,6 +46,11 @@ describe('Local Session report-wake revision (39)', () => {
 
   it('sends sessions:wake-for-pending-reports only to a revision-39 Host', () => {
     expect(HOST_UI_REVISION_39_REQUIRED_CHANNELS).toContain('sessions:wake-for-pending-reports')
+    // The extension list also admits a local-machine caller without a profile; the wake must not.
+    expect(HOST_UI_REVISION_39_EXTENSION_INSTALL_CHANNELS).not.toContain(
+      'sessions:wake-for-pending-reports',
+    )
+    expect(isHostUiExtensionInstallChannel('sessions:wake-for-pending-reports')).toBe(false)
     const command = hostUi('sessions:wake-for-pending-reports', ['session-queen'])
     expect(supportedRevisionsForCommand(command)).toEqual([39])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 38)).toThrow(/revision 39/)

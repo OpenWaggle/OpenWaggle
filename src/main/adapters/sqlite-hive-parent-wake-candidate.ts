@@ -41,7 +41,7 @@ function runAuthorizationOverride(value: string | null) {
  * A report counts like an update in two cases when addressed to the Worker's parent or Queen and
  * recorded with `may_wake = 1` (migration 90): (1) once the sending Run has ended, from a Worker
  * whose result is already in (`sqlite-hive-report-wake.ts`); or (2) immediately while the Run is
- * still active, from any non-cancelled Worker that opted in (`reports.wake = 1`, migration 99,
+ * still active, from any non-cancelled Worker that opted in (`reports.wake = 1`, migration 100,
  * set by `wake: true` or `requestReply: true`). A passive report from a still-working Worker
  * waits for its result or next Run.
  * An update with `may_wake` 0 never wakes either (migration 97): a Worker Run the Host lost long
