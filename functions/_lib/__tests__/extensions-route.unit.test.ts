@@ -105,17 +105,19 @@ describe('GET /api/v1/extensions', () => {
     ['nothing was published yet', { EXTENSIONS_KV: new MemoryKeyValueStore() }, 404],
     ['the KV namespace is not bound', {}, 503],
   ])('answers without a list when %s', async (_case, overrides, status) => {
-    const { response, text } = await send(listRequest('GET', { token: null }), overrides)
+    const { response, text, requests } = await send(listRequest('GET', { token: null }), overrides)
 
     expect(response.status).toBe(status)
+    expect(requests).toEqual([])
     expect(response.headers.get('Cache-Control')).toBe('no-store')
     expect(JSON.parse(text)).toHaveProperty('error')
   })
 
   it('answers other methods with 405 and names those it serves', async () => {
-    const { response } = await send(listRequest('POST', { body: JSON.stringify(LIST) }))
+    const { response, requests } = await send(listRequest('POST', { body: JSON.stringify(LIST) }))
 
     expect(response.status).toBe(405)
+    expect(requests).toEqual([])
     expect(response.headers.get('Allow')).toBe('GET, HEAD, PUT')
   })
 
@@ -160,12 +162,14 @@ describe('PUT /api/v1/extensions', () => {
     ['a wrong token', { token: 'wrong' }, 401, 'authorization'],
   ])('refuses %s and stores nothing', async (_case, init, status, field) => {
     const store = new MemoryKeyValueStore()
-    const { response, lines } = await send(
+    const { response, lines, requests } = await send(
       listRequest('PUT', { body: JSON.stringify(LIST), ...init }),
       { EXTENSIONS_KV: store },
     )
 
     expect(response.status).toBe(status)
+    // The list route sends no endpoint.request event, whatever the outcome: only its log line.
+    expect(requests).toEqual([])
     expect(JSON.parse(lines[0] ?? '')).toMatchObject({ outcome: 'rejected', field })
     expect(store.writes).toEqual([])
   })

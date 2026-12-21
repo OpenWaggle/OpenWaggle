@@ -321,7 +321,7 @@ The endpoint writes one log line for each request it handles, with only these fi
 | `status` | The HTTP status code |
 | `latency_ms` | How long the request took |
 
-It never logs your IP address, request headers, or the values you sent. The endpoint counts requests to `/events` only inside the daily totals, as `endpoint.requests`. Requests to the other `/api/v1/` routes also send an `endpoint.request` event with the same fields to PostHog. A download of the install script sends only its `install_script.fetch` event, and a Download button's redirect sends nothing. A request to a path it does not serve is only logged. Cloudflare's stored request logs stay off for the endpoint, because they can include the client IP address. Exceptions inside the endpoint go to Sentry.
+It never logs your IP address, request headers, or the values you sent. The endpoint counts requests to `/events` only inside the daily totals, as `endpoint.requests`. Requests to `/extensions`, the extension list that **Browse** and the website's extensions page read, are only logged and send nothing to PostHog. Requests to the other `/api/v1/` routes also send an `endpoint.request` event with the same fields to PostHog. A download of the install script sends only its `install_script.fetch` event, and a Download button's redirect sends nothing. A request to a path it does not serve is only logged. Cloudflare's stored request logs stay off for the endpoint, because they can include the client IP address. Exceptions inside the endpoint go to Sentry.
 
 ## Website statistics
 
