@@ -88,20 +88,17 @@ function readAndInsertMethods(sql: SqlClient.SqlClient) {
           }),
         )
         .pipe(Effect.orDie),
-    releaseUnrecordedAutoFusionClaims: (groupId) =>
-      (groupId === undefined
-        ? sql<{ readonly id: string }>`UPDATE parallel_waggle_groups
-            SET auto_fusion_state = 'waiting', auto_fusion_claimed_at = NULL, updated_at = ${Date.now()}
-            WHERE status = 'active' AND auto_fusion_state = 'started'
-              AND auto_fusion_member_id IS NULL RETURNING id`
-        : sql<{ readonly id: string }>`UPDATE parallel_waggle_groups
-            SET auto_fusion_state = 'waiting', auto_fusion_claimed_at = NULL, updated_at = ${Date.now()}
-            WHERE id = ${groupId} AND status = 'active' AND auto_fusion_state = 'started'
-              AND auto_fusion_member_id IS NULL RETURNING id`
-      ).pipe(
+    releaseUnrecordedAutoFusionClaims: (groupId) => {
+      const target = groupId ?? null
+      return sql<{ readonly id: string }>`UPDATE parallel_waggle_groups
+        SET auto_fusion_state = 'waiting', auto_fusion_claimed_at = NULL, updated_at = ${Date.now()}
+        WHERE status = 'active' AND auto_fusion_state = 'started'
+          AND auto_fusion_member_id IS NULL
+          AND (${target} IS NULL OR id = ${target}) RETURNING id`.pipe(
         Effect.map((rows) => rows.length),
         Effect.orDie,
-      ),
+      )
+    },
     insertAutoFusionMember: (member) =>
       sql
         .withTransaction(
