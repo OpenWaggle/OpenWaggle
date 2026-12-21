@@ -48,6 +48,7 @@ import {
   rebuildStagedNativeModules,
 } from './standalone-host-stage'
 import { shouldIncludeHostMainFile, shouldIncludeHostNodeModuleFile } from './standalone-host-trim'
+import { assertBuildableDocsBundle } from './standalone-host-docs'
 import { createReproducibleTarball } from './standalone-host-tar'
 import { isInvokedDirectly } from './support/direct-invocation'
 
@@ -144,10 +145,7 @@ async function assertBuildPrerequisites(projectRoot: string, arch: StandaloneHos
       throw new Error(`Missing ${filePath}; run \`bunx electron-vite build\` first.`)
     }
   }
-  const docsIndex = path.join(projectRoot, 'build', 'openwaggle-docs', 'index.json')
-  if (!(await pathExists(docsIndex))) {
-    throw new Error(`Missing ${docsIndex}; run \`bun run docs:generate\` first.`)
-  }
+  await assertBuildableDocsBundle(path.join(projectRoot, 'build', 'openwaggle-docs'))
 }
 
 async function stageStandaloneHostRoot(input: {
@@ -214,6 +212,9 @@ async function stageStandaloneHostRoot(input: {
       dereference: true,
     })
   }
+
+  // The staged copy, which is what ships, must still load.
+  await assertBuildableDocsBundle(path.join(input.packageRoot, 'openwaggle-docs'))
 
   await fs.mkdir(binDir, { recursive: true })
   const launcherPath = path.join(binDir, 'openwaggle')
