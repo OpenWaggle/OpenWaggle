@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { runPlatformEffect } from '../../../platform/platform-services'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { ProcessFileLockTimeoutError, withProcessFileLock } from '../process-file-lock'
@@ -74,10 +74,18 @@ async function intentTimesWhile(target: string, trying: Promise<unknown>) {
   return times
 }
 
-/** What `read` gives once it gives something, polled with no deadline but the test's. */
+/**
+ * What `read` gives once it gives something, polled with no deadline but the test's: a test that
+ * ended, timed out or failed, stops the poll, which then rejects.
+ */
 async function polledFor<T>(read: () => Promise<T | undefined>) {
+  let testEnded = false
+  onTestFinished(() => {
+    testEnded = true
+  })
   let value = await read()
   while (value === undefined) {
+    if (testEnded) throw new Error('The test ended before the poll saw a value')
     await new Promise((resolve) => setTimeout(resolve, POLL_MS))
     value = await read()
   }
@@ -163,6 +171,13 @@ describe.skipIf(process.platform === 'win32')("a contender's intent", () => {
     await lockFolder(target)
     await liveHolderRecord(target)
     const trying = withProcessFileLock(target, async () => 'ran', { waitUntilAvailable: true })
+    // Run before the folder's removal (last registered, first run): a test that fails before it
+    // removes the holder's lock still ends the call, which would otherwise wait on forever.
+    onTestFinished(async () => {
+      await fs.rm(`${target}.lock.holder`, { force: true })
+      await fs.rm(`${target}.lock`, { recursive: true, force: true })
+      await trying.catch(() => undefined)
+    })
     const intent = await polledFor(async () => {
       const names = await fs.readdir(path.dirname(target))
       const name = names.find((entry) => entry.includes('.lock.intent-'))
