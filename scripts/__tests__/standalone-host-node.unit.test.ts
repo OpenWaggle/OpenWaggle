@@ -191,6 +191,44 @@ describe('ensurePinnedNodeArchive', () => {
   })
 })
 
+describe('ensurePinnedNodeArchive download deadline', () => {
+  it('abandons a request whose headers or body stall and retries it', async () => {
+    const cacheDirectory = await makeTempDir('ow-node-cache-stall-')
+    const payload = 'node-after-stalls'
+    const distribution = fakeDistribution(payload)
+    let attempts = 0
+    const stallingFetch: typeof fetch = async (_url, init) => {
+      attempts += 1
+      const signal = init?.signal
+      if (attempts === 1) {
+        // Headers never arrive; only the attempt's deadline ends the wait.
+        return new Promise<Response>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason))
+        })
+      }
+      if (attempts === 2) {
+        // Headers arrive, then the body stops after its first bytes.
+        const body = new ReadableStream<Uint8Array>({
+          start: (controller) => controller.enqueue(new TextEncoder().encode('partial')),
+        })
+        return new Response(body, { status: 200 })
+      }
+      return new Response(payload, { status: 200 })
+    }
+
+    const archivePath = await ensurePinnedNodeArchive({
+      distribution,
+      cacheDirectory,
+      fetchImpl: stallingFetch,
+      retryDelayMs: 1,
+      attemptTimeoutMs: 50,
+    })
+    expect(attempts).toBe(3)
+    expect(await fs.readFile(archivePath, 'utf8')).toBe(payload)
+    expect(await fs.readdir(cacheDirectory)).toEqual([distribution.fileName])
+  })
+})
+
 describe('trimBundledNodeDirectory', () => {
   it('keeps bin/node and LICENSE while removing npm, headers, lib, and share', async () => {
     const nodeDir = await makeTempDir('ow-node-trim-')

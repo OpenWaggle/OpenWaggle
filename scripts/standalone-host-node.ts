@@ -10,7 +10,6 @@ import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 
@@ -50,6 +49,11 @@ export const STANDALONE_HOST_NODE_DISTRIBUTIONS: Readonly<
 
 const DOWNLOAD_MAX_ATTEMPTS = 3
 const DOWNLOAD_RETRY_BASE_MS = 2_000
+/**
+ * One attempt's whole budget, headers and body: the 30 MB archive takes seconds on a runner, so a
+ * stalled connection fails the attempt and the next one starts instead of hanging the job.
+ */
+const DOWNLOAD_ATTEMPT_TIMEOUT_MS = 180_000
 const HTTP_REQUEST_TIMEOUT = 408
 const HTTP_TOO_MANY_REQUESTS = 429
 const HTTP_SERVER_ERROR_FLOOR = 500
@@ -121,10 +125,42 @@ export interface EnsureNodeArchiveOptions {
   readonly cacheDirectory: string
   readonly fetchImpl?: typeof fetch
   readonly retryDelayMs?: number
+  readonly attemptTimeoutMs?: number
 }
 
-async function downloadOnce(url: string, destinationPath: string, fetchImpl: typeof fetch) {
-  const response = await fetchImpl(url)
+/**
+ * The body's chunks until `signal` aborts. Cancelling the reader ends a read that is waiting on a
+ * stalled connection, which destroying a `Readable.from` stream does not.
+ */
+async function* abortableChunks(body: ReadableStream<Uint8Array>, signal: AbortSignal) {
+  const reader = body.getReader()
+  const cancel = () => {
+    reader.cancel(signal.reason).catch(() => undefined)
+  }
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    let chunk = await reader.read()
+    while (!chunk.done) {
+      signal.throwIfAborted()
+      yield chunk.value
+      chunk = await reader.read()
+    }
+    signal.throwIfAborted()
+  } finally {
+    signal.removeEventListener('abort', cancel)
+    reader.releaseLock()
+  }
+}
+
+async function downloadOnce(
+  url: string,
+  destinationPath: string,
+  fetchImpl: typeof fetch,
+  attemptTimeoutMs: number,
+) {
+  // Aborts the request and the body stream alike; an abort is retried like a network error.
+  const signal = AbortSignal.timeout(attemptTimeoutMs)
+  const response = await fetchImpl(url, { signal })
   if (!response.ok) {
     const error = Object.assign(
       new Error(
@@ -137,7 +173,7 @@ async function downloadOnce(url: string, destinationPath: string, fetchImpl: typ
   if (response.body === null) {
     throw new Error(`Failed to download ${url}: response body was empty.`)
   }
-  await pipeline(Readable.from(response.body), createWriteStream(destinationPath))
+  await pipeline(abortableChunks(response.body, signal), createWriteStream(destinationPath))
 }
 
 function isRetryableDownloadError(error: unknown) {
@@ -155,6 +191,7 @@ export async function ensurePinnedNodeArchive(options: EnsureNodeArchiveOptions)
   const { distribution, cacheDirectory } = options
   const fetchImpl = options.fetchImpl ?? fetch
   const retryDelayMs = options.retryDelayMs ?? DOWNLOAD_RETRY_BASE_MS
+  const attemptTimeoutMs = options.attemptTimeoutMs ?? DOWNLOAD_ATTEMPT_TIMEOUT_MS
   const cachePath = path.join(cacheDirectory, distribution.fileName)
 
   const cached = await fs.access(cachePath).then(
@@ -174,7 +211,7 @@ export async function ensurePinnedNodeArchive(options: EnsureNodeArchiveOptions)
   try {
     for (let attempt = 1; attempt <= DOWNLOAD_MAX_ATTEMPTS; attempt += 1) {
       try {
-        await downloadOnce(distribution.url, partPath, fetchImpl)
+        await downloadOnce(distribution.url, partPath, fetchImpl, attemptTimeoutMs)
         break
       } catch (error) {
         await fs.rm(partPath, { force: true }).catch(() => undefined)
