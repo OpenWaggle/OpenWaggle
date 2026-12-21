@@ -160,6 +160,11 @@ export function installedEntryIds(
 const SEMVER = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/u
 const SEMVER_PARTS = 3
 
+/** Whether a version is a semver pre-release, such as `2.0.0-beta.1`. */
+function isPrerelease(version: string) {
+  return SEMVER.exec(version.trim())?.[SEMVER_PARTS + 1] !== undefined
+}
+
 /** Compares two versions as semver; null when either is not one. Prereleases sort first. */
 export function compareVersions(left: string, right: string) {
   const a = SEMVER.exec(left.trim())
@@ -180,7 +185,7 @@ export function compareVersions(left: string, right: string) {
 /**
  * The newer version the list has for an installed extension, when Update would fetch it: the
  * install came from npm or git, is not pinned to a version or ref, and the listed version is
- * higher than the installed one.
+ * higher than the installed one. A pre-release is offered only when the installed version is one.
  */
 export function availableUpdate(
   extensionPackage: ExtensionPackageSummary,
@@ -192,6 +197,8 @@ export function availableUpdate(
     return null
   }
   if (!installedFromEntry(source, entry)) return null
+  // A release stays on releases: a pre-release is offered only to an install of a pre-release.
+  if (isPrerelease(entry.version) && !isPrerelease(installedVersion)) return null
   return compareVersions(entry.version, installedVersion) === 1 ? entry.version : null
 }
 

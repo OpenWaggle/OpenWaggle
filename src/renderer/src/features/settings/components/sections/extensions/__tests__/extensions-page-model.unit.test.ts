@@ -23,6 +23,11 @@ describe('compareVersions', () => {
   })
 })
 
+function requiredManifest(extensionPackage: ReturnType<typeof installedPackage>) {
+  if (extensionPackage.manifest === null) throw new Error('no manifest')
+  return extensionPackage.manifest
+}
+
 describe('availableUpdate', () => {
   it.each([
     [
@@ -32,6 +37,21 @@ describe('availableUpdate', () => {
       '1.1.0',
     ],
     ['the same version', installedPackage('a'), listed('a'), null],
+    // QA of 5fd648188: a release install was offered a listed pre-release.
+    [
+      'a pre-release to a release',
+      installedPackage('a'),
+      listed('a', { version: '2.0.0-beta.1' }),
+      null,
+    ],
+    [
+      'a newer pre-release to a pre-release',
+      installedPackage('a', {
+        manifest: { ...requiredManifest(installedPackage('a')), version: '2.0.0-beta.1' },
+      }),
+      listed('a', { version: '2.0.0-beta.2' }),
+      '2.0.0-beta.2',
+    ],
     ['an older listed version', installedPackage('a'), listed('a', { version: '0.9.0' }), null],
     ['no entry in the list', installedPackage('a'), null, null],
     [
@@ -153,8 +173,7 @@ describe('directoryEntryFor', () => {
 describe('packageCategory', () => {
   const withCategory = (category: 'other' | 'usage') => {
     const extensionPackage = installedPackage('a')
-    if (extensionPackage.manifest === null) throw new Error('no manifest')
-    return { ...extensionPackage, manifest: { ...extensionPackage.manifest, category } }
+    return { ...extensionPackage, manifest: { ...requiredManifest(extensionPackage), category } }
   }
   it.each([
     [
