@@ -45,11 +45,13 @@ const WEB_PROTOCOLS: ReadonlySet<string> = new Set(['https:', 'http:'])
 const GIT_PROTOCOLS: ReadonlySet<string> = new Set(['https:', 'http:', 'git:', 'ssh:'])
 
 class InvalidDirectory extends Error {
-  constructor(
-    readonly field: string,
-    readonly reason: string,
-  ) {
+  readonly field: string
+  readonly reason: string
+
+  constructor(field: string, reason: string) {
     super(`${field}: ${reason}`)
+    this.field = field
+    this.reason = reason
   }
 }
 
