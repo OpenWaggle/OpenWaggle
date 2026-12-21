@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest'
+import { requiredHostUiRevision } from '../../../shared/schemas/local-session-command-revision'
+import {
+  decodeLocalSessionCommandPayload,
+  decodeLocalSessionCommandPayloadForRevision,
+} from '../../../shared/schemas/local-session-protocol'
+import { HOST_UI_REVISION_39_REQUIRED_CHANNELS } from '../../../shared/types/host-ui-protocol'
+import {
+  LOCAL_SESSION_CURRENT_REVISION,
+  LOCAL_SESSION_REPORT_WAKE_REVISION,
+  LOCAL_SESSION_REVISION_38_CAPABILITIES,
+  LOCAL_SESSION_REVISION_39_CAPABILITIES,
+  LOCAL_SESSION_SUPPORTED_REVISIONS,
+} from '../../../shared/types/local-session-protocol-revisions'
+import { supportedRevisionsForCommand } from '../local-session-client'
+import { negotiateLocalSessionProtocol } from '../local-session-negotiation'
+
+function hostUi(channel: string, args: readonly unknown[] = []) {
+  return decodeLocalSessionCommandPayload({
+    contract: 'host-ui-v1',
+    request: {
+      contractVersion: 1,
+      requestId: `request-${channel}`,
+      channel,
+      args: args.map((value) => ({ kind: 'value', value })),
+    },
+  })
+}
+
+/*
+ * Revision 38 shipped in beta.57 without sender-declared `wake` on `report` and without the
+ * Hive panel's `sessions:wake-for-pending-reports` Host UI channel (ADR 0030 & ADR 0059
+ * amendments). Both take revision 39 (`sessions:report-wake-v1`).
+ */
+describe('Local Session report-wake revision (39)', () => {
+  it('is the only revision the Host supports, and advertises report wake from it', () => {
+    expect(LOCAL_SESSION_REPORT_WAKE_REVISION).toBe(39)
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(39)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([39])
+    expect(LOCAL_SESSION_REVISION_38_CAPABILITIES).not.toContain('sessions:report-wake-v1')
+    expect(LOCAL_SESSION_REVISION_39_CAPABILITIES).toContain('sessions:report-wake-v1')
+  })
+
+  it('sends sessions:wake-for-pending-reports only to a revision-39 Host', () => {
+    expect(HOST_UI_REVISION_39_REQUIRED_CHANNELS).toContain('sessions:wake-for-pending-reports')
+    const command = hostUi('sessions:wake-for-pending-reports', ['session-queen'])
+    expect(supportedRevisionsForCommand(command)).toEqual([39])
+    expect(() => decodeLocalSessionCommandPayloadForRevision(command, 38)).toThrow(/revision 39/)
+    expect(decodeLocalSessionCommandPayloadForRevision(command, 39)).toEqual(command)
+    expect(requiredHostUiRevision({ channel: 'sessions:wake-for-pending-reports', args: [] })).toBe(
+      39,
+    )
+  })
+
+  it('sends a report with wake set only to a revision-39 Host', () => {
+    const command = decodeLocalSessionCommandPayload({
+      contract: 'session-control-v2',
+      request: {
+        contractVersion: 2,
+        requestId: 'req-report-wake',
+        idempotencyKey: 'idem-report-wake',
+        command: {
+          operation: 'report',
+          sessionId: 'session-worker',
+          target: { type: 'upstream' },
+          input: { text: 'CI on main is failing', requestReply: false, wake: true },
+        },
+      },
+    })
+    expect(supportedRevisionsForCommand(command)).toEqual([39])
+    expect(() => decodeLocalSessionCommandPayloadForRevision(command, 38)).toThrow(/revision 39/)
+    expect(decodeLocalSessionCommandPayloadForRevision(command, 39)).toEqual(command)
+  })
+
+  it('refuses a revision-38 client at the handshake', () => {
+    expect(
+      negotiateLocalSessionProtocol(
+        {
+          protocol: 'openwaggle-local-session',
+          supportedRevisions: [38],
+          clientKind: 'gui',
+          clientVersion: 'beta.57',
+        },
+        'host',
+      ),
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [39] })
+  })
+})

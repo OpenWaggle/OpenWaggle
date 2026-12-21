@@ -59,7 +59,10 @@ function followUpAs(callerId: string, text: string) {
   return controlCommandAs(callerId, 'worker-run', command)
 }
 
-function reportToQueen(runId: string) {
+function reportToQueen(
+  runId: string,
+  options?: { readonly wake?: boolean; readonly requestReply?: boolean },
+) {
   return submitSessionReport({
     callerId: `session-agent:worker:${runId}`,
     request: {
@@ -71,7 +74,11 @@ function reportToQueen(runId: string) {
         sessionId: 'worker',
         sourceRunId: runId,
         target: { type: 'queen' },
-        input: { text: NEWS, requestReply: false },
+        input: {
+          text: NEWS,
+          requestReply: options?.requestReply ?? false,
+          ...(options?.wake !== undefined ? { wake: options.wake } : {}),
+        },
       },
     },
   })

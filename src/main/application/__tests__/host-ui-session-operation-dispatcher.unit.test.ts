@@ -33,6 +33,7 @@ import {
 } from '../host-ui-session-operation-dispatcher'
 
 const EXPECTED_SESSION_CHANNELS = [
+  'sessions:wake-for-pending-reports',
   'sessions:claim-kept-worktree-notices',
   'sessions:acknowledge-kept-worktree-notices',
   'sessions:note-change-state',

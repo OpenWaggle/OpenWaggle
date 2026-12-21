@@ -96,7 +96,10 @@ import {
   isSessionChannelOutsideMachineAreas,
 } from './host-ui-session-resource-operation-dispatcher'
 import { readSessionNoteChangeState, revertSessionNoteChange } from './host-ui-session-note-changes'
-import { listSessionPendingReports } from './host-ui-session-pending-reports'
+import {
+  listSessionPendingReports,
+  wakeSessionForPendingReportsOperation,
+} from './host-ui-session-pending-reports'
 import { listSavedNotesOfSessions } from './host-ui-session-saved-notes'
 import { regenerateSessionTitleOperation } from './host-ui-session-title-operation'
 
@@ -166,6 +169,7 @@ function dispatchSessionOperation(channel: HostBackedSessionGuiChannel, args: re
     .with('sessions:list-hive-page', () => listHiveSessionCatalogPage(args))
     .with('sessions:list-hive-tree-page', () => listHiveTreeSessionCatalogPage(args))
     .with('sessions:list-pending-reports', () => listSessionPendingReports(args))
+    .with('sessions:wake-for-pending-reports', () => wakeSessionForPendingReportsOperation(args))
     .with('sessions:claim-kept-worktree-notices', () => claimKeptWorktreeNotices(args))
     .with('sessions:acknowledge-kept-worktree-notices', () => acknowledgeKeptWorktreeNotices(args))
     .with('sessions:note-change-state', () => readSessionNoteChangeState(args))

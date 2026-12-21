@@ -241,7 +241,7 @@ function sessionsToolGuidelines(permits: Permits) {
       ? 'authorization_set changes a persistent Session boundary and requires its stronger dedicated grant.'
       : undefined,
     permits('report')
-      ? "Use report for provenance-labelled peer context. It never steers or reopens a Run, and it starts one only on the idle parent or Queen of a Worker whose result is in, once that Worker's Run ends."
+      ? "Use report for provenance-labelled peer context that never steers a Run. Plain reports from a working Worker wait for the target's next Run; pass wake: true (or requestReply: true when expecting a reply) from a non-cancelled Worker to wake its idle parent or Queen immediately when they must act now, not for routine progress. Reports from an accepted or ready_for_review Worker also wake an idle parent or Queen once that Run ends."
       : undefined,
     delegationGuideline(permits),
     ...reviewGuidelines(permits),
@@ -280,7 +280,7 @@ export function sessionsToolPromptGuidelines(grant: SessionsToolActionGrant) {
 
 function collaborationEssential(permits: Permits) {
   const uses = [
-    ['report', 'report for peer context that never steers a Run'],
+    ['report', 'report for peer context that never steers a Run (wake: true wakes an idle parent)'],
     ['follow_up', "follow_up for work after a Session's current Run"],
     ['steer', 'steer to append to its exact active Run'],
   ].flatMap(([action, use]) => (action && use && permits(action) ? [use] : []))

@@ -29,13 +29,18 @@ export function reportWakeTargets(sql: SqlClient.SqlClient, input: { readonly se
     JOIN delegation_contracts AS delegation
       ON delegation.child_session_id = reports.source_session_id
     WHERE reports.source_session_id = ${input.sessionId}
-      AND reports.source_run_id IS NOT NULL
       AND deliveries.status = ${'pending'}
       AND deliveries.may_wake = ${1}
       AND deliveries.target_session_id IN (
         lineage.parent_session_id, lineage.hive_root_session_id
       )
-      AND delegation.state IN ${sql.in([...REPORT_WAKE_DELEGATION_STATES])}
+      AND (
+        (reports.wake = ${1} AND delegation.state != ${'cancelled'})
+        OR (
+          reports.source_run_id IS NOT NULL
+          AND delegation.state IN ${sql.in([...REPORT_WAKE_DELEGATION_STATES])}
+        )
+      )
     ORDER BY deliveries.target_session_id
   `.pipe(Effect.map((rows) => rows.map((row) => SessionId(row.target_session_id))))
 }

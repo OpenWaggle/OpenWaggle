@@ -113,8 +113,8 @@ describe('default Workspace kind saved by an older release', () => {
     const { getSettings } = await loadSettingsModule()
 
     // 97 rebuilds the orchestration updates (ADR 0030, amended 2026-12-14) on the same profile,
-    // 98 journals a kept worktree's path (#634), and 99 turns on extensions the person never
-    // turned off (ADR 0096).
+    // 98 journals a kept worktree's path (#634), 99 turns on extensions the person never turned
+    // off (ADR 0096), and 100 records sender-declared report wake.
     await expect(readLedgerIds()).resolves.toEqual([95, 96, 97, 98, 99])
     expect(getSettings().defaultWorkspaceKind).toBe('worktree')
     expect(getSettings().updateChannel).toBe('beta')

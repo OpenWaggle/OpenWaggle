@@ -74,13 +74,16 @@ export function selectHiveParentWakeCandidate(
               )
             )
         ) AS trigger_caller_ids,
-        -- Reports from a Worker whose result is in, sent here as its parent or Queen by a Run
-        -- that has ended, claimed like updates; each names its author as the cause.
+        -- Reports from a Worker addressed to its parent or Queen, claimed like updates; each names
+        -- its author as the cause. A report with wake = 1 (explicit wake: true or
+        -- requestReply: true) from any non-cancelled Worker wakes immediately, even while its
+        -- source Run is active (ADR 0030, amended 2026-12-21). A passive report (wake = 0) wakes
+        -- only once its source Run ends and the Worker's result is already in (2026-12-04).
         (
           SELECT json_group_array(reports.authored_by)
           FROM cross_session_report_deliveries AS deliveries
           JOIN cross_session_reports AS reports ON reports.id = deliveries.report_id
-          JOIN session_runs AS source_runs
+          LEFT JOIN session_runs AS source_runs
             ON source_runs.id = reports.source_run_id
             AND source_runs.session_id = reports.source_session_id
           JOIN session_spawn_lineage AS source_lineage
@@ -91,11 +94,17 @@ export function selectHiveParentWakeCandidate(
             AND sessions.id IN (
               source_lineage.parent_session_id, source_lineage.hive_root_session_id
             )
-            AND source_runs.status NOT IN ${sql.in([...LIVE_RUN_STATUSES])}
             AND EXISTS (
               SELECT 1 FROM delegation_contracts AS source_delegation
               WHERE source_delegation.child_session_id = reports.source_session_id
-                AND source_delegation.state IN ${sql.in([...REPORT_WAKE_DELEGATION_STATES])}
+                AND (
+                  (reports.wake = ${1} AND source_delegation.state != ${'cancelled'})
+                  OR (
+                    source_runs.id IS NOT NULL
+                    AND source_runs.status NOT IN ${sql.in([...LIVE_RUN_STATUSES])}
+                    AND source_delegation.state IN ${sql.in([...REPORT_WAKE_DELEGATION_STATES])}
+                  )
+                )
             )
             AND (
               deliveries.created_at > latest.created_at

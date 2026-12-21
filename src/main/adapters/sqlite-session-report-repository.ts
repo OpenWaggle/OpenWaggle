@@ -18,6 +18,7 @@ import {
   SessionReportRepository,
 } from '../ports/session-report-repository'
 import { openHelpRequestFields } from './sqlite-report-open-help-requests'
+import { evaluateReportWakePolicy } from './sqlite-report-wake-policy'
 import { decodeStoredSessionControlMutationOutcome } from './sqlite-session-control-outcome-decoder'
 import {
   listPendingReports,
@@ -120,6 +121,7 @@ function rejectReport(
   requestJson: string,
   sessionId: string,
   code: SessionHostRefusalCode,
+  message?: string,
 ) {
   return Effect.gen(function* () {
     const outcome = {
@@ -127,6 +129,78 @@ function rejectReport(
       effect: 'rejected',
       sessionId,
       ...sessionHostRefusal(code),
+      ...(message ? { message } : {}),
+    } as const
+    yield* storeOutcome(sql, input, requestJson, outcome)
+    return response(input, false, outcome)
+  })
+}
+
+function loadReportSource(sql: SqlClient.SqlClient, sessionId: string) {
+  return sql<ReportSourceRow>`
+    SELECT sessions.id AS session_id,
+      session_spawn_lineage.parent_session_id,
+      session_spawn_lineage.hive_root_session_id
+    FROM sessions
+    LEFT JOIN session_spawn_lineage ON session_spawn_lineage.child_session_id = sessions.id
+    WHERE sessions.id = ${sessionId}
+    LIMIT 1
+  `.pipe(Effect.map((rows) => rows[0]))
+}
+
+function persistAcceptedReport(
+  sql: SqlClient.SqlClient,
+  input: ExecuteSessionReportInput,
+  requestJson: string,
+  params: {
+    readonly source: ReportSourceRow
+    readonly targetIds: readonly string[]
+    readonly correlationId: string
+    readonly wake: boolean
+    readonly idleAncestorNote?: string
+  },
+) {
+  return Effect.gen(function* () {
+    const replyTo = input.request.command.input.replyToReportId
+    yield* sql`
+      INSERT INTO cross_session_reports (
+        id, correlation_id, reply_to_report_id, source_session_id, source_run_id,
+        authored_by, content, request_reply, wake, created_at
+      ) VALUES (
+        ${input.reportId}, ${params.correlationId}, ${replyTo ?? null}, ${params.source.session_id},
+        ${reportSourceRunId(input)}, ${input.callerId},
+        ${input.request.command.input.text},
+        ${input.request.command.input.requestReply ? 1 : 0},
+        ${params.wake ? 1 : 0}, ${input.now}
+      )
+    `
+    for (const targetSessionId of params.targetIds) {
+      yield* sql`
+        INSERT INTO cross_session_report_deliveries (
+          report_id, target_session_id, status, created_at, may_wake
+        ) VALUES (${input.reportId}, ${targetSessionId}, ${'pending'}, ${input.now}, ${1})
+      `
+    }
+    const helpRequestFields = yield* openHelpRequestFields(sql, {
+      sourceSessionId: params.source.session_id,
+      targetSessionIds: params.targetIds,
+    })
+    const note = 'note' in helpRequestFields ? helpRequestFields.note : params.idleAncestorNote
+    const outcome = {
+      operation: 'report',
+      effect: 'accepted-report',
+      sessionId: params.source.session_id,
+      reportId: input.reportId,
+      correlationId: params.correlationId,
+      targetSessionIds: params.targetIds,
+      deliveryStates: params.targetIds.map((sessionId) => ({
+        sessionId,
+        status: 'pending' as const,
+      })),
+      ...(helpRequestFields.openHelpRequests
+        ? { openHelpRequests: helpRequestFields.openHelpRequests }
+        : {}),
+      ...(note ? { note } : {}),
     } as const
     yield* storeOutcome(sql, input, requestJson, outcome)
     return response(input, false, outcome)
@@ -135,34 +209,20 @@ function rejectReport(
 
 function executeReport(sql: SqlClient.SqlClient, input: ExecuteSessionReportInput) {
   const requestJson = canonicalJson(input.request.command)
+  const reject = (sessionId: string, code: Parameters<typeof rejectReport>[4], message?: string) =>
+    rejectReport(sql, input, requestJson, sessionId, code, message)
+
   return sql.withTransaction(
     Effect.gen(function* () {
       const replay = yield* findReplay(sql, input, requestJson)
       if (replay) return replay
-      const sourceRows = yield* sql<ReportSourceRow>`
-        SELECT sessions.id AS session_id,
-          session_spawn_lineage.parent_session_id,
-          session_spawn_lineage.hive_root_session_id
-        FROM sessions
-        LEFT JOIN session_spawn_lineage ON session_spawn_lineage.child_session_id = sessions.id
-        WHERE sessions.id = ${input.request.command.sessionId}
-        LIMIT 1
-      `
-      const source = sourceRows[0]
-      if (!source) {
-        return yield* rejectReport(
-          sql,
-          input,
-          requestJson,
-          input.request.command.sessionId,
-          'source_not_found',
-        )
-      }
+      const source = yield* loadReportSource(sql, input.request.command.sessionId)
+      if (!source) return yield* reject(input.request.command.sessionId, 'source_not_found')
       if (input.request.command.input.text.trim().length === 0) {
-        return yield* rejectReport(sql, input, requestJson, source.session_id, 'report_empty')
+        return yield* reject(source.session_id, 'report_empty')
       }
       if (yield* namesUnknownReportTarget(sql, input.request.command.target)) {
-        return yield* rejectReport(sql, input, requestJson, source.session_id, 'session_not_found')
+        return yield* reject(source.session_id, 'session_not_found')
       }
       const authorizedCandidates = yield* loadAuthorizedReportCandidates(sql, {
         source,
@@ -180,74 +240,32 @@ function executeReport(sql: SqlClient.SqlClient, input: ExecuteSessionReportInpu
         },
         authorizedCandidates,
       })
-      if (!resolution.resolved) {
-        return yield* rejectReport(sql, input, requestJson, source.session_id, resolution.code)
-      }
+      if (!resolution.resolved) return yield* reject(source.session_id, resolution.code)
       if (!(yield* sourceRunAuthorized(sql, input, source.session_id))) {
-        return yield* rejectReport(
-          sql,
-          input,
-          requestJson,
-          source.session_id,
-          'source_run_not_authorized',
-        )
+        return yield* reject(source.session_id, 'source_run_not_authorized')
       }
       const targetIds = resolution.targetSessionIds.map(String)
       if (targetIds.some((id) => !authorizedCandidates.some((row) => row.sessionId === id))) {
-        return yield* rejectReport(
-          sql,
-          input,
-          requestJson,
-          source.session_id,
-          'target_not_authorized',
-        )
+        return yield* reject(source.session_id, 'target_not_authorized')
       }
-      const replyTo = input.request.command.input.replyToReportId
       const correlation = yield* resolveReportCorrelationId(sql, input, targetIds)
-      if (!correlation.valid) {
-        return yield* rejectReport(
-          sql,
-          input,
-          requestJson,
-          source.session_id,
-          'reply_target_mismatch',
-        )
-      }
-      const correlationId = correlation.correlationId
-      yield* sql`
-        INSERT INTO cross_session_reports (
-          id, correlation_id, reply_to_report_id, source_session_id, source_run_id,
-          authored_by, content, request_reply, created_at
-        ) VALUES (
-          ${input.reportId}, ${correlationId}, ${replyTo ?? null}, ${source.session_id},
-          ${reportSourceRunId(input)}, ${input.callerId},
-          ${input.request.command.input.text},
-          ${input.request.command.input.requestReply ? 1 : 0}, ${input.now}
-        )
-      `
-      for (const targetSessionId of targetIds) {
-        yield* sql`
-          INSERT INTO cross_session_report_deliveries (
-            report_id, target_session_id, status, created_at, may_wake
-          ) VALUES (${input.reportId}, ${targetSessionId}, ${'pending'}, ${input.now}, ${1})
-        `
-      }
-      const helpRequestFields = yield* openHelpRequestFields(sql, {
-        sourceSessionId: source.session_id,
+      if (!correlation.valid) return yield* reject(source.session_id, 'reply_target_mismatch')
+      const wakePolicy = yield* evaluateReportWakePolicy(sql, {
+        source,
         targetSessionIds: targetIds,
+        explicitWake: input.request.command.input.wake === true,
+        requestReply: input.request.command.input.requestReply,
       })
-      const outcome = {
-        operation: 'report',
-        effect: 'accepted-report',
-        sessionId: source.session_id,
-        reportId: input.reportId,
-        correlationId,
-        targetSessionIds: targetIds,
-        deliveryStates: targetIds.map((sessionId) => ({ sessionId, status: 'pending' as const })),
-        ...helpRequestFields,
-      } as const
-      yield* storeOutcome(sql, input, requestJson, outcome)
-      return response(input, false, outcome)
+      if (wakePolicy.refused) {
+        return yield* reject(source.session_id, 'report_wake_requires_ancestor', wakePolicy.message)
+      }
+      return yield* persistAcceptedReport(sql, input, requestJson, {
+        source,
+        targetIds,
+        correlationId: correlation.correlationId,
+        wake: wakePolicy.wake,
+        ...(wakePolicy.idleAncestorNote ? { idleAncestorNote: wakePolicy.idleAncestorNote } : {}),
+      })
     }),
   )
 }

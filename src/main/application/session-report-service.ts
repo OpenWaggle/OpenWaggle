@@ -7,6 +7,7 @@ import * as Effect from 'effect/Effect'
 import { SessionControlIdentityService } from '../ports/session-control-identity-service'
 import { SessionReportDeliveryService } from '../ports/session-report-delivery-service'
 import { SessionReportRepository } from '../ports/session-report-repository'
+import { requestHiveParentWake } from './hive-parent-wake-request'
 
 export function submitSessionReport(input: {
   readonly callerId: string
@@ -29,9 +30,20 @@ export function submitSessionReport(input: {
       now,
     })
     if (!response.replayed && response.outcome.effect === 'accepted-report') {
+      const wantsWake =
+        input.request.command.input.wake === true || input.request.command.input.requestReply
       yield* Effect.forEach(
         response.outcome.targetSessionIds,
-        (targetSessionId) => delivery.deliverPendingToActiveRun({ targetSessionId }),
+        (targetSessionId) =>
+          delivery
+            .deliverPendingToActiveRun({ targetSessionId })
+            .pipe(
+              Effect.flatMap((delivered) =>
+                !delivered && wantsWake
+                  ? requestHiveParentWake({ parentSessionId: targetSessionId })
+                  : Effect.void,
+              ),
+            ),
         { discard: true },
       )
     }

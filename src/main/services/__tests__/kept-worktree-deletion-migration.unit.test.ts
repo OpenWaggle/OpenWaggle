@@ -5,7 +5,7 @@ import { KEPT_WORKTREE_DELETION_MIGRATION } from '../kept-worktree-deletion-migr
 import { SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID } from '../session-host-schema-identity'
 
 describe('kept worktree deletion migration (#634)', () => {
-  it('is migration 98, which this binary supports', () => {
+  it('is migration 98, within the range this binary supports', () => {
     expect(KEPT_WORKTREE_DELETION_MIGRATION.id).toBe(98)
     expect(APP_MIGRATIONS).toContain(KEPT_WORKTREE_DELETION_MIGRATION)
     expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(

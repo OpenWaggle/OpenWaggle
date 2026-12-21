@@ -114,6 +114,7 @@ export const mcpSessionControlOperationSchemasV2 = [
     workerReference: optional(boundedString({ min: 1, max: SESSION_REPORT_REFERENCE_MAX_LENGTH })),
     message: optional(mcpSessionTextSchemaV2),
     requestReply: optional(booleanFlag),
+    wake: optional(booleanFlag),
     replyToReportId: optional(mcpSessionIdSchemaV2),
     ...idempotency,
   }),

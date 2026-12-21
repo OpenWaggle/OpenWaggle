@@ -13,6 +13,7 @@ export interface OpenWaggleSessionCatalogApi {
   listHiveSessionCatalogPage: IpcInvokeMethod<'sessions:list-hive-page'>
   listHiveTreeSessionCatalogPage: IpcInvokeMethod<'sessions:list-hive-tree-page'>
   listSessionPendingReports: IpcInvokeMethod<'sessions:list-pending-reports'>
+  wakeSessionForPendingReports: IpcInvokeMethod<'sessions:wake-for-pending-reports'>
   getSessionNoteChangeState: IpcInvokeMethod<'sessions:note-change-state'>
   revertSessionNoteChange: IpcInvokeMethod<'sessions:revert-note-change'>
   queryArchivedItems: IpcInvokeMethod<'sessions:query-archived-items'>

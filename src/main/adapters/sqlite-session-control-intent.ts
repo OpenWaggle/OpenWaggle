@@ -39,6 +39,7 @@ const storedIntentSchema = Schema.Struct({
   runAuthorizationOverride: Schema.optionalKey(Schema.Literals(AGENT_AUTHORIZATION_MODES)),
   authorCallerId: Schema.optionalKey(Schema.String),
   hiveWake: Schema.optionalKey(Schema.Literal(true)),
+  manualReportWake: Schema.optionalKey(Schema.Literal(true)),
 })
 
 export function decodeRunIntent(raw: string) {
@@ -59,6 +60,7 @@ export function decodeFollowUpIntent(raw: string) {
     thinkingLevel: _thinkingLevel,
     runAuthorizationOverride: _runAuthorizationOverride,
     hiveWake: _hiveWake,
+    manualReportWake: _manualReportWake,
     ...intent
   } = decodeRunIntent(raw)
   return intent

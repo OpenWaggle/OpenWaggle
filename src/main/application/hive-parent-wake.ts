@@ -11,6 +11,7 @@ import {
   type HiveParentWakeCandidate,
   SessionOrchestrationUpdateRepository,
 } from '../ports/session-orchestration-update-repository'
+import { SessionReportRepository } from '../ports/session-report-repository'
 import { SettingsService } from '../services/settings-service'
 import type { HiveParentWakeRequest } from './hive-parent-wake-request'
 import { executeSessionControlMutation } from './session-control-command-service'
@@ -74,6 +75,70 @@ function outcomeOf(response: SessionControlMutationResponse) {
     return 'not-needed' as const
   }
   return 'refused' as const
+}
+
+const DESKTOP_APP_CALLER_ID = 'gui:local-user'
+
+const BUSY_SESSION_REFUSALS: ReadonlySet<string> = new Set([
+  'run_already_active',
+  'session_run_active',
+  'session_not_idle',
+])
+
+function manualReportWakeResultOf(response: SessionControlMutationResponse) {
+  const { outcome } = response
+  if (outcome.effect === 'started-run') {
+    return { status: 'started' as const, runId: outcome.runId }
+  }
+  if (outcome.effect === 'rejected') {
+    if (BUSY_SESSION_REFUSALS.has(outcome.code)) return { status: 'already-running' as const }
+    if (outcome.code === HIVE_WAKE_NOT_NEEDED) return { status: 'no-pending-reports' as const }
+    return {
+      status: 'refused' as const,
+      code: outcome.code,
+      reason: outcome.message ?? outcome.code,
+    }
+  }
+  return {
+    status: 'refused' as const,
+    code: 'command_failed',
+    reason: 'Unexpected start outcome.',
+  }
+}
+
+/**
+ * Starts a Host wake Run on an idle Session at the desktop user's explicit request so the agent
+ * reads its pending FYI reports without the user sending a chat prompt (ADR 0059 amendment).
+ */
+export function wakeSessionForPendingReports(sessionId: string) {
+  return Effect.gen(function* () {
+    const reports = yield* Effect.serviceOption(SessionReportRepository)
+    if (Option.isSome(reports)) {
+      const pending = yield* reports.value.listPending({ targetSessionId: sessionId })
+      if (pending.length === 0) return { status: 'no-pending-reports' } as const
+    }
+    const settings = yield* SettingsService
+    const snapshot = yield* settings.get()
+    const key = `manual-report-wake:${sessionId}:${globalThis.crypto.randomUUID()}`
+    const response = yield* executeSessionControlMutation({
+      callerId: DESKTOP_APP_CALLER_ID,
+      hostRunCeiling: snapshot.sessionHostRunCeiling,
+      hiveWake: true,
+      manualReportWake: true,
+      request: {
+        contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
+        requestId: key,
+        idempotencyKey: key,
+        command: {
+          operation: 'start',
+          sessionId,
+          input: { text: HIVE_WAKE_RUN_TEXT, attachmentIds: [] },
+        },
+      },
+    })
+    publishControlResponse(response)
+    return manualReportWakeResultOf(response)
+  })
 }
 
 /** Starts a wake Run on the parent when it is idle and holds Worker updates no Run acted on. */

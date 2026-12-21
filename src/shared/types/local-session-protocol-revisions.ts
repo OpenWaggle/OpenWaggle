@@ -1,5 +1,6 @@
 export const LOCAL_SESSION_CURRENT_REVISION = 39 as const
 export const LOCAL_SESSION_EXTENSION_INSTALL_REVISION = 39 as const
+export const LOCAL_SESSION_REPORT_WAKE_REVISION = 39 as const
 export const LOCAL_SESSION_KEPT_WORKTREES_REVISION = 38 as const
 export const LOCAL_SESSION_MEMORY_REVISION = 37 as const
 export const LOCAL_SESSION_FIRST_RUN_REVISION = 37 as const
@@ -191,11 +192,14 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * and a turn checkpoint's `stoppedBy`; query outcomes and Host UI results are not decoded exactly,
  * so those alone would not have needed a revision.
  * Revision 39 installs extensions from npm, git, a zip or a folder (issue #671, ADR 0096); revision
- * 38 shipped in beta.57. Its Host UI channels (`HOST_UI_REVISION_39_REQUIRED_CHANNELS`) install,
+ * 38 shipped in beta.57. Its Host UI channels (`HOST_UI_REVISION_39_EXTENSION_INSTALL_CHANNELS`) install,
  * update, remove and list installed extensions, for the desktop app and `openwaggle extensions`,
  * which may call them as a local-machine caller without a profile. A revision-38 Host does not know
  * the channels, so the window narrows to 39: an older client is refused, and a revision-39 app that
  * finds a revision-38 Host waits for it to drain (`host_upgrade_pending`).
+ * Revision 39 also carries report wake, added before 39 shipped: sender-declared `wake` on
+ * `report` (`sessions:report-wake-v1`, ADR 0030 amendment) and `sessions:wake-for-pending-reports`
+ * (`HOST_UI_REVISION_39_REPORT_WAKE_CHANNELS`, ADR 0059 amendment).
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 
