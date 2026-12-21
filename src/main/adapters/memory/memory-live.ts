@@ -1,16 +1,16 @@
 /**
  * The Host's Memory services: Comb over the folders in OpenWaggle's user data, or the ones the
- * user chose on the Memory page, the Environment identity every Note records (#622 decision
- * 21), and what each Session was shown of its notes, for the updates it gets when they change
- * (decision 3).
+ * user chose on the Memory page, run together with the extension Memory providers the person
+ * turned on (ADR 0097, `memory-providers-live.ts`); the Environment identity every Note records
+ * (#622 decision 21), and what each Session was shown of its notes, for the updates it gets when
+ * they change (decision 3).
  */
 import * as Effect from 'effect/Effect'
 import { Layer } from 'effect'
-import { withSecretScrubbing } from '../../application/memory/secret-scrubbing-memory-provider'
 import { appPaths } from '../../host-shell/app-paths'
 import { EnvironmentIdentity } from '../../ports/environment-identity'
 import { MemoryActivityLog } from '../../ports/memory-activity-log'
-import { MemoryProvider, MemoryProviderError } from '../../ports/memory-provider'
+import { MemoryProviderError } from '../../ports/memory-provider'
 import { MemoryStoreFolders } from '../../ports/memory-store-folder'
 import { ReplacedNotesStore } from '../../ports/replaced-notes-store'
 import { SeenNotesStore } from '../../ports/seen-notes-store'
@@ -25,6 +25,7 @@ import {
 import { combStoreFolder } from './comb-folders'
 import { createCombMemoryProvider } from './comb-memory-provider'
 import { createFileMemoryActivityLog } from './file-memory-activity-log'
+import { memoryProvidersLayer } from './memory-providers-live'
 import { createFileReplacedNotesStore } from './file-replaced-notes-store'
 import { createFileSeenNotesStore } from './file-seen-notes-store'
 import { createFileStoppedUndosStore } from './file-stopped-undos-store'
@@ -65,12 +66,13 @@ function combFolderOptions(settings: SettingsServiceShape) {
   }
 }
 
-/** Comb, reaching every caller through secret scrubbing (#622 decision 6). */
-const CombMemoryProviderLive = Layer.effect(
-  MemoryProvider,
+/**
+ * Comb and the extension providers, reaching every caller through the coordinator and secret
+ * scrubbing (#622 decision 6, ADR 0097).
+ */
+const MemoryProviderLive = memoryProvidersLayer(
   Effect.gen(function* () {
-    const settings = yield* SettingsService
-    return withSecretScrubbing(createCombMemoryProvider(combFolderOptions(settings)))
+    return createCombMemoryProvider(combFolderOptions(yield* SettingsService))
   }),
 ).pipe(Layer.provide(SettingsService.Live))
 
@@ -86,7 +88,7 @@ const CombStoreFoldersLive = Layer.effect(
 ).pipe(Layer.provide(SettingsService.Live))
 
 export const MemoryServicesLive = Layer.mergeAll(
-  CombMemoryProviderLive,
+  MemoryProviderLive,
   Layer.sync(EnvironmentIdentity, () =>
     createFileEnvironmentIdentity(
       platformPath().join(sessionHostStateRoot(appPaths.userData()), ENVIRONMENT_IDENTITY_FILE),

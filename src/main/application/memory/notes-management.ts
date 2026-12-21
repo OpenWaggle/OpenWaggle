@@ -42,6 +42,10 @@ const GONE =
 
 const UNTIL_REFUSED = 'Choose a date that has not passed yet, such as 2026-12-31.'
 
+/** A read-only note (ADR 0097): it can be read, searched and pinned, never changed here. */
+const READ_ONLY =
+  'This note is read-only: it can be pinned or unpinned, but only where it is kept can it be changed or deleted.'
+
 function refused(message: string) {
   const result: MemoryNotesCommandResult = { kind: 'refused', message }
   return result
@@ -123,6 +127,7 @@ function editNote(
   return Effect.gen(function* () {
     const { notes, note } = yield* findNote(context, command.scope, command.noteId)
     if (!note) return refused(GONE)
+    if (note.readOnly) return refused(READ_ONLY)
     const edited = editedNote(note, command, context.now)
     if (!edited.ok) return refused(edited.reason)
     if (edited.unchanged) return DONE
@@ -158,7 +163,10 @@ function setNoteLoad(
       allowNoGrowth: false,
     })
     if (!check.fits) return refused(overLimitMessage(check, true))
-    yield* context.provider.save({ scope: command.scope, note: next })
+    const { setLoad } = context.provider
+    yield* setLoad === undefined
+      ? context.provider.save({ scope: command.scope, note: next })
+      : setLoad({ scope: command.scope, id: note.id, load: command.load })
     return DONE
   })
 }
@@ -189,19 +197,22 @@ function deleteNamedNotes(
 ) {
   return Effect.gen(function* () {
     const wanted = new Set(command.noteIds)
-    const notes = yield* allNotes(context, command.scope)
-    return yield* deleteNotes(
-      context,
-      command.scope,
-      notes.filter((note) => wanted.has(note.id)),
-    )
+    const named = (yield* allNotes(context, command.scope)).filter((note) => wanted.has(note.id))
+    if (named.some((note) => note.readOnly)) return refused(READ_ONLY)
+    return yield* deleteNotes(context, command.scope, named)
   })
 }
 
 function deleteExpiredNotes(context: ManageContext, scope: NoteScope) {
-  return context.provider
-    .list({ scope, expiry: 'expired' })
-    .pipe(Effect.flatMap(({ notes }) => deleteNotes(context, scope, notes)))
+  return context.provider.list({ scope, expiry: 'expired' }).pipe(
+    Effect.flatMap(({ notes }) =>
+      deleteNotes(
+        context,
+        scope,
+        notes.filter((note) => !note.readOnly),
+      ),
+    ),
+  )
 }
 
 /** A restore that failed: nothing changed, or which notes came back before it stopped. */
@@ -259,6 +270,7 @@ function moveToPersonal(
     const project: NoteScope = { kind: 'project', projectPath: command.projectPath }
     const { note } = yield* findNote(context, project, command.noteId)
     if (!note) return refused(GONE)
+    if (note.readOnly) return refused(READ_ONLY)
     yield* context.provider.save({
       scope: PERSONAL_NOTES,
       note: { ...note, load: 'on-demand' },
