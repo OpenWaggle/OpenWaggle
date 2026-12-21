@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { migrationRecordPath } from '../../../mcp/migration/migration-record'
 import { holdProcessFileLock } from '../../../../test-support/held-process-file-lock'
 
@@ -22,13 +22,21 @@ vi.mock('../../../mcp/encrypted-mcp-secret-vault-service', () => ({
 
 const { migrateOpenWaggleMcpFilesOnce } = await import('../openwaggle-mcp-migration')
 
-/** Waits, with no deadline but the test's, until `count` processes have an intent on the lock. */
+/**
+ * Waits, with no deadline but the test's, until `count` processes have an intent on the lock: a
+ * test that ended, timed out or failed, stops the wait, which then rejects.
+ */
 async function intentsUntil(target: string, count: number) {
+  let testEnded = false
+  onTestFinished(() => {
+    testEnded = true
+  })
   const intents = async () =>
     (await readdir(path.dirname(target))).filter((name) =>
       name.startsWith(`${path.basename(target)}.lock.intent-`),
     )
   while ((await intents()).length < count) {
+    if (testEnded) throw new Error('The test ended before the intents were there')
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
 }
