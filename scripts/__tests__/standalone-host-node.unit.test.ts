@@ -220,6 +220,43 @@ describe('ensurePinnedNodeArchive', () => {
   })
 })
 
+describe('privatePinnedNodeArchive when the cache changes between its check and the copy', () => {
+  async function setup() {
+    const cacheDirectory = await makeTempDir('ow-node-cache-swap-')
+    const privateDirectory = await makeTempDir('ow-node-private-swap-')
+    const distribution = fakeDistribution('expected-bytes')
+    const fetchImpl: typeof fetch = async () => new Response('expected-bytes', { status: 200 })
+    return { cacheDirectory, privateDirectory, distribution, fetchImpl, retryDelayMs: 1 }
+  }
+
+  it('checks the cache again and copies once more when the first copy does not match', async () => {
+    const options = await setup()
+    let copies = 0
+    // The first copy reads a cache file another process replaced after it was checked.
+    const copyFile = async (source: string, destination: string) => {
+      copies += 1
+      if (copies === 1) await fs.writeFile(source, 'replaced-bytes')
+      await fs.copyFile(source, destination)
+    }
+
+    const privatePath = await privatePinnedNodeArchive({ ...options, copyFile })
+    expect(copies).toBe(2)
+    expect(await fs.readFile(privatePath, 'utf8')).toBe('expected-bytes')
+  })
+
+  it('refuses and leaves no private copy when every copy differs from the pinned hash', async () => {
+    const options = await setup()
+    const copyFile = async (_source: string, destination: string) => {
+      await fs.writeFile(destination, 'replaced-bytes')
+    }
+
+    await expect(privatePinnedNodeArchive({ ...options, copyFile })).rejects.toThrow(
+      /SHA-256 mismatch/u,
+    )
+    expect(await fs.readdir(options.privateDirectory)).toEqual([])
+  })
+})
+
 describe('ensurePinnedNodeArchive download deadline', () => {
   it('abandons a request whose headers or body stall and retries it', async () => {
     const cacheDirectory = await makeTempDir('ow-node-cache-stall-')

@@ -254,12 +254,17 @@ export async function ensurePinnedNodeArchive(options: EnsureNodeArchiveOptions)
  * downloaded again if it no longer matches) and copied once more.
  */
 export async function privatePinnedNodeArchive(
-  options: EnsureNodeArchiveOptions & { readonly privateDirectory: string },
+  options: EnsureNodeArchiveOptions & {
+    readonly privateDirectory: string
+    /** Copies the cache file; a test swaps it to change the cache between check and copy. */
+    readonly copyFile?: (source: string, destination: string) => Promise<void>
+  },
 ) {
   const privatePath = path.join(options.privateDirectory, options.distribution.fileName)
+  const copyFile = options.copyFile ?? fs.copyFile
   for (let attempt = 1; ; attempt += 1) {
     const cachePath = await ensurePinnedNodeArchive(options)
-    await fs.copyFile(cachePath, privatePath)
+    await copyFile(cachePath, privatePath)
     await fs.chmod(privatePath, PRIVATE_ARCHIVE_MODE)
     try {
       await verifyPinnedNodeArchive(privatePath, options.distribution)
