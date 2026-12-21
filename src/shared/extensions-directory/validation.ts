@@ -19,7 +19,15 @@ export type ExtensionDirectoryValidation<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly field: string; readonly reason: string }
 
-type Fields = Readonly<Record<string, unknown>>
+/** Every field name the list format has; `fieldsOf` refuses any other. */
+type FieldName =
+  | keyof ExtensionDirectory
+  | keyof ExtensionDirectoryEntry
+  | 'kind'
+  | 'packageName'
+  | 'url'
+/** An object read from the list, before each field is checked. */
+type Fields = { readonly [Key in FieldName]?: unknown }
 
 const ENTRY_KEYS: ReadonlySet<string> = new Set([
   'id',
