@@ -1,8 +1,9 @@
 /**
  * The Host's Memory provider (ADR 0097): Comb and every extension provider an active extension
  * registered and the person turned on, behind OpenWaggle's coordinator and secret scrubbing. The
- * extension registry is optional, read once when the layer is built: provide it to
- * `MemoryServicesLive` for extension providers to run; without it only Comb does. Nothing here
+ * extension registry is optional, read once when the layer is built: `runtime-memory-services.ts`
+ * provides it to `MemoryServicesLive` for extension providers to run; without it only Comb does
+ * (tests). Nothing here
  * loads an extension or calls a provider until an operation asks.
  */
 import { Context, Layer } from 'effect'

@@ -13,7 +13,6 @@ import { FilesystemSessionExportResourceResolverLive } from './adapters/filesyst
 import { FilesystemSessionResourceStoreLive } from './adapters/filesystem-session-resource-store'
 import { FilesystemWorkspaceFileLive } from './adapters/filesystem-workspace-file-service'
 import { LocalSessionCredentialVerifierLive } from './adapters/local-session-credential-verifier'
-import { MemoryServicesLive } from './adapters/memory/memory-live'
 import { PiSessionTranscriptRepairLive } from './adapters/pi/agent-kernel/snapshot-entry-id-repair'
 import { PiAgentSteeringServiceLive } from './adapters/pi/pi-agent-steering-adapter'
 import { registerPiBundledOAuthFlows } from './adapters/pi/pi-bundled-oauth'
@@ -62,6 +61,7 @@ import {
 import { DesktopServicesLive } from './runtime-desktop-services'
 import { ExtensionRuntimeSelectionLive } from './runtime-extension-selection'
 import { ExtensionHostServicesLive } from './runtime-extension-host-services'
+import { MemoryWithExtensionProvidersLive } from './runtime-memory-services'
 import { HiveWorkerCleanupServicesLive } from './runtime-hive-cleanup-services'
 import {
   type HostServiceOptions,
@@ -185,7 +185,7 @@ const SessionControlRunExecutorWithDependenciesLive = SessionControlRunExecutorL
       AppDatabaseLive,
       SessionControlPersistenceLive,
       PiSessionContinuationServicesLive.pipe(Layer.provide(ExtensionRuntimeSelectionLive)),
-      MemoryServicesLive,
+      MemoryWithExtensionProvidersLive,
     ),
   ),
 )
@@ -248,7 +248,8 @@ const AppLayer = Layer.mergeAll(
   FilesystemInlineVisualizationLive,
   DesktopServicesLive,
   UsageStatisticsServicesLive,
-  MemoryServicesLive, // Memory's Host UI channels; the Run executor's layer too, one instance.
+  // Memory's Host UI channels; the Run executor's layer too, one instance.
+  MemoryWithExtensionProvidersLive,
 )
 
 let currentRuntime = ManagedRuntime.make(AppLayer)
