@@ -31,6 +31,20 @@ function hostFor(model: SessionEmbeddingModel) {
 }
 
 describe('embeddings capability host', () => {
+  it('answers an empty list of texts with no vectors, without running the model', async () => {
+    const { model, embedQueries, embedPassages } = fakeModel({ state: 'ready' })
+    const host = hostFor(model)
+
+    const query = await Effect.runPromise(host.embed({ texts: [], purpose: 'query' }))
+    const passage = await Effect.runPromise(host.embed({ texts: [], purpose: 'passage' }))
+
+    const empty = { available: true, modelId: 'test/e5', dimensions: 3, vectors: [] }
+    expect(query).toEqual(empty)
+    expect(passage).toEqual(empty)
+    expect(embedQueries).not.toHaveBeenCalled()
+    expect(embedPassages).not.toHaveBeenCalled()
+  })
+
   it('reports the model and embeds queries and passages when it is ready', async () => {
     const { model, embedQueries, embedPassages } = fakeModel({ state: 'ready' })
     const host = hostFor(model)

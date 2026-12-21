@@ -70,8 +70,9 @@ export interface ExtensionSqliteDatabase {
 export interface ExtensionSqliteSdk {
   /**
    * Open or create an extension-scoped SQLite database managed by the OpenWaggle Host.
-   * `name` must be a simple identifier (letters, digits, `.`, `_`, `-`, starting with a letter or
-   * digit).
+   * `name` must be a simple identifier of at most 64 characters (letters, digits, `.`, `_`, `-`,
+   * starting with a letter or digit) whose part before the first dot is not a name Windows
+   * reserves for a device (`con`, `prn`, `aux`, `nul`, `com1`-`com9`, `lpt1`-`lpt9`).
    */
   readonly open: (name: string) => Promise<ExtensionSqliteDatabase>
 }

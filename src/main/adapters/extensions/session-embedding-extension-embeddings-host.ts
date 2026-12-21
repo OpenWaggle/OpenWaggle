@@ -103,10 +103,13 @@ export function makeSessionEmbeddingExtensionEmbeddingsHost(
     const model = await loadModel()
     const notReady = await ready(model)
     if (notReady !== null) return notReady
+    // Nothing to embed: the answer is known, and the model is not run for it.
     const vectors =
-      request.purpose === 'query'
-        ? await model.embedQueries(request.texts)
-        : await model.embedPassages(request.texts)
+      request.texts.length === 0
+        ? []
+        : request.purpose === 'query'
+          ? await model.embedQueries(request.texts)
+          : await model.embedPassages(request.texts)
     return {
       available: true,
       modelId: model.metadata.id,

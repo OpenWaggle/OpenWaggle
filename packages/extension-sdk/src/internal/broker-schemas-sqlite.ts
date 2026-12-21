@@ -7,15 +7,33 @@ import * as SchemaCheck from './schema-checks.js'
 const SQLITE_DATABASE_NAME_MAX_LENGTH = 64
 const SQLITE_DATABASE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
-function isSqliteDatabaseName(value: string) {
+/**
+ * Windows reserves these device names for any file whose name starts with one, with or without an
+ * extension (`con.sqlite`, `aux.v2.sqlite`): opening one does not create a file there.
+ */
+const WINDOWS_RESERVED_DEVICE_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/iu
+
+/**
+ * Why `value` cannot name a database, or `true`. One rule for the SDK, the broker and the Host's
+ * SQLite adapter, since the name becomes a file name there.
+ */
+export function extensionSqliteDatabaseNameProblem(value: string) {
   if (value !== value.trim()) return 'Must not have leading or trailing whitespace.'
   if (value.length > SQLITE_DATABASE_NAME_MAX_LENGTH) {
     return `Must be at most ${SQLITE_DATABASE_NAME_MAX_LENGTH} characters.`
   }
-  return (
-    SQLITE_DATABASE_NAME_PATTERN.test(value) ||
-    'Use letters, numbers, dots, underscores, and dashes; start with a letter or number.'
-  )
+  if (!SQLITE_DATABASE_NAME_PATTERN.test(value)) {
+    return 'Use letters, numbers, dots, underscores, and dashes; start with a letter or number.'
+  }
+  const [stem = ''] = value.split('.')
+  if (WINDOWS_RESERVED_DEVICE_NAME.test(stem)) {
+    return `"${stem}" is a reserved device name on Windows; choose another name.`
+  }
+  return true
+}
+
+function isSqliteDatabaseName(value: string) {
+  return extensionSqliteDatabaseNameProblem(value)
 }
 
 const nonNegativeIntSchema = Schema.Number.pipe(

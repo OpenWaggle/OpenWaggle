@@ -1,3 +1,4 @@
+import { extensionSqliteDatabaseNameProblem } from '@openwaggle/extension-sdk/internal/broker-schemas-sqlite'
 import type Database from 'better-sqlite3'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
@@ -138,6 +139,16 @@ export function makeBetterSqliteExtensionSqliteHost(
 
   const open: ExtensionSqliteHostShape['open'] = ({ owner, name }) =>
     Effect.gen(function* () {
+      // The name becomes a file name, so the adapter checks it itself and trusts no caller.
+      const problem = extensionSqliteDatabaseNameProblem(name)
+      if (problem !== true) {
+        return yield* Effect.fail(
+          new ExtensionSqliteHostError({
+            operation: 'open',
+            message: `"${name}" cannot name a database: ${problem}`,
+          }),
+        )
+      }
       const ownerKey = extensionSqliteOwnerKey(owner)
       const nameKey = name.toLowerCase()
       const existing = connections.get(nameSlot(ownerKey, nameKey))

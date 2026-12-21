@@ -6,6 +6,22 @@ import type { ExtensionSqliteOwner } from '../../../ports/extension-sqlite-host'
 import { MAX_OPEN_EXTENSION_DATABASES } from '../better-sqlite-extension-sqlite-host'
 import { makeHost, notes, opened, other } from './extension-sqlite-test-support'
 
+describe('the SQLite host checks a database name itself', () => {
+  it.each(['con', 'NUL', 'com3', 'lpt1', 'aux.v2', '../escape', 'a/b', '', ' main', '.hidden'])(
+    'refuses "%s" without creating a file',
+    async (name) => {
+      const made = await makeHost()
+
+      const failure = await Effect.runPromise(Effect.flip(made.host.open({ owner: notes, name })))
+
+      expect(failure).toMatchObject({ operation: 'open' })
+      expect(failure.message).toContain('cannot name a database')
+      expect(fs.existsSync(path.join(made.root, 'notes-ext'))).toBe(false)
+      await made.closeAll()
+    },
+  )
+})
+
 describe('Host-managed extension SQLite databases', () => {
   it('keeps each database owner-only under extension-data/<extension id>', async () => {
     const made = await makeHost()

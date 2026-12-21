@@ -372,13 +372,14 @@ if (db) {
 }
 ```
 
-Each database is one file the Host places under `extension-data/<extension id>/<name>.sqlite` in OpenWaggle's user data folder. A project-scoped package gets its own folder inside it, so a global and a project install of the same id never share a file. The files and folders are owner-only (`0600` and `0700`). Names are lowercased for the file, so `Index` and `index` are one database.
+Each database is one file the Host places under `extension-data/<extension id>/<name>.sqlite` in OpenWaggle's user data folder. A project-scoped package gets its own folder inside it, so a global and a project install of the same id never share a file. The files and folders are owner-only (`0600` and `0700`). Names are lowercased for the file, so `Index` and `index` are one database. A name is at most 64 characters of letters, digits, dots, underscores and dashes, starting with a letter or digit, and its part before the first dot is not a name Windows reserves for a device (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`, in any case): `open` rejects `con` and `aux.v2` with an `invalid-payload` error, whichever system you run on, so a package opens everywhere.
 
 - **Opening.** The database runs in WAL mode with foreign keys on and a 5 second busy timeout. Every `open` returns a handle of its own, even for a name you already hold, and all handles of one name share one connection. An extension may keep 16 databases open at once, counted by name, not by handle.
 - **Statements.** `query`, `get` and `run` take one statement with positional or named parameters. `boolean` binds as `1` or `0`, a `Uint8Array` binds as a blob and comes back as a `Uint8Array`, and an integer past 2^53 comes back as a decimal string. `ATTACH`, `DETACH`, `VACUUM INTO` and the `temp_store_directory` pragma are refused, because a database is never given a path. A `BEGIN` left open by a call is rolled back when the call ends, so use `transaction`.
 - **`transaction`.** Every statement runs or none does.
 - **`migrate`.** OpenWaggle applies the migrations above the database's `PRAGMA user_version` in ascending order, each in its own transaction together with the version bump. A migration that fails stops the run and keeps the versions before it. Versions must be unique.
 - **Closing.** `close()` ends only the handle you call it on. Any call on that handle afterwards fails with a clear `ExtensionCapabilityError`, while your other handles on the same database keep working. So a settings section can open the database, use it and close it when it unmounts, with no effect on the `trusted.main` module. Declare `close` in the capability and in the contribution's `methods` to call it. The connection itself closes when its last handle does.
+- **Audit log.** OpenWaggle logs every capability call. A successful `query` or `get`, and a successful `embed`, log at debug level, since an index runs them in thousands; every other call, and any refused one, logs at info.
 - **Lifetime.** OpenWaggle closes all of an extension's databases when the extension is disabled, removed or updated, or when a project turns it off, whatever handles are still open. Open them again from `activate`.
 
 ### `openwaggle.embeddings`
@@ -400,7 +401,7 @@ if (info?.available) {
 
 The model is the one OpenWaggle uses for session search (multilingual-e5-small, 384 dimensions), so there is one download and one model process for both. It is fetched on first use. While it is not on disk, both calls answer at once with `{ available: false, state: 'missing' | 'downloading' | 'offline' | 'failed', message?: string }` and never wait for the download. Reading the state can start that download, as session search does.
 
-One `embed` call takes at most 64 texts of at most 8,192 characters each. A longer list or text is rejected with an `invalid-payload` error, so split documents into passages and batch them. Use `purpose: 'query'` for the text a person searches with and `'passage'` for the text you index. Broker rejections (such as an undeclared capability or invalid payload) throw `ExtensionCapabilityError`.
+One `embed` call takes at most 64 texts of at most 8,192 characters each. A longer list or text is rejected with an `invalid-payload` error, so split documents into passages and batch them. An empty `texts` list answers with `vectors: []` at once and does not run the model. Use `purpose: 'query'` for the text a person searches with and `'passage'` for the text you index. Broker rejections (such as an undeclared capability or invalid payload) throw `ExtensionCapabilityError`.
 
 ## Session resources
 
