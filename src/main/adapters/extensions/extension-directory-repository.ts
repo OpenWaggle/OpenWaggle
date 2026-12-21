@@ -154,9 +154,22 @@ export function makeFilesystemExtensionDirectoryRepository(options: {
 }
 
 /**
+ * The file that replaces the list in an automated run (hidden QA and tests): the one
+ * `OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY` names, only while `OPENWAGGLE_AUTOMATION=1`, as
+ * every other automation setting. Outside automation the variable is ignored, so a stray
+ * environment cannot replace what Browse lists.
+ */
+export function automationExtensionDirectoryPath(environment: {
+  readonly OPENWAGGLE_AUTOMATION?: string
+  readonly OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY?: string
+}) {
+  if (environment.OPENWAGGLE_AUTOMATION !== '1') return null
+  return environment.OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY ?? null
+}
+
+/**
  * The list from openwaggle.ai with its copy in the app data folder and the copy the release
- * ships. `OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY` names a file that replaces them, for
- * hidden QA and tests.
+ * ships, or, in an automated run, the file {@link automationExtensionDirectoryPath} names.
  */
 export const FilesystemExtensionDirectoryRepositoryLive = Layer.sync(
   ExtensionDirectoryRepository,
@@ -164,7 +177,7 @@ export const FilesystemExtensionDirectoryRepositoryLive = Layer.sync(
     makeFilesystemExtensionDirectoryRepository({
       cachePath: platformPath().join(appPaths.userData(), CACHE_FILE),
       snapshotPath: snapshotPath(),
-      overridePath: env.OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY ?? null,
+      overridePath: automationExtensionDirectoryPath(env),
       fetchResource: (url, init) => fetch(url, init),
     }),
 )

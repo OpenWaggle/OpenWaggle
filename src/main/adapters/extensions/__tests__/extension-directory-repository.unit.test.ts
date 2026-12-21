@@ -8,6 +8,7 @@ import {
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  automationExtensionDirectoryPath,
   type ExtensionDirectoryFetch,
   fetchPublishedExtensionDirectory,
   makeFilesystemExtensionDirectoryRepository,
@@ -19,6 +20,21 @@ function answering(response: Response) {
   const fetchResource = vi.fn<ExtensionDirectoryFetch>(() => Promise.resolve(response))
   return fetchResource
 }
+
+// Round-3 review: the override applied without OPENWAGGLE_AUTOMATION=1.
+describe('automationExtensionDirectoryPath', () => {
+  it.each([
+    [
+      { OPENWAGGLE_AUTOMATION: '1', OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY: '/qa.json' },
+      '/qa.json',
+    ],
+    [{ OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY: '/qa.json' }, null],
+    [{ OPENWAGGLE_AUTOMATION: '0', OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY: '/qa.json' }, null],
+    [{ OPENWAGGLE_AUTOMATION: '1' }, null],
+  ])('reads %j as %s', (environment, expected) => {
+    expect(automationExtensionDirectoryPath(environment)).toBe(expected)
+  })
+})
 
 describe('fetchPublishedExtensionDirectory', () => {
   it('reads the list from openwaggle.ai as JSON', async () => {
