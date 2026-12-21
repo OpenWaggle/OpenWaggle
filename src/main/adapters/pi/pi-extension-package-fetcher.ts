@@ -5,8 +5,12 @@ import {
   ExtensionPackageFetcher,
   type FetchExtensionPackageInput,
 } from '../../ports/extension-package-fetcher'
+import { fetchFailureReason } from '../../domain/extension-install/fetch-failure'
 import { sourceWithoutCredentials } from '../../domain/extension-install/install-source'
+import { createLogger } from '../../logger'
 import { platformPath } from '../../platform/platform-services'
+
+const logger = createLogger('extension-install')
 
 /**
  * Fetches an extension's npm package or git repository with Pi's own package installer, the one
@@ -24,12 +28,13 @@ export interface PiExtensionPackageFetcherOptions {
 }
 
 function fetchFailure(input: FetchExtensionPackageInput, error: unknown) {
-  const reason = error instanceof Error ? error.message : String(error)
-  // Pi's message names the command it ran, with any token in the URL; the error keeps neither,
-  // so it carries no cause either.
-  return new Error(
-    `Could not fetch ${sourceWithoutCredentials(input.source)}: ${sourceWithoutCredentials(reason)}`,
-  )
+  const reason = sourceWithoutCredentials(error instanceof Error ? error.message : String(error))
+  const source = sourceWithoutCredentials(input.source)
+  // Pi's message names the command it ran, its staging folder and everything it printed: the log
+  // keeps that, the person reads the cause. Neither keeps a token from the URL, and the error
+  // carries no cause, which would.
+  logger.warn('Extension fetch failed', { source, error: reason })
+  return new Error(`Could not fetch ${source}: ${fetchFailureReason(reason, input.kind)}`)
 }
 
 export function makePiExtensionPackageFetcher(options: PiExtensionPackageFetcherOptions = {}) {

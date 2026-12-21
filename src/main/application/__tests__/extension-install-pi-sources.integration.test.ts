@@ -221,7 +221,7 @@ describe("extension installs through Pi's package installer", () => {
         ),
       ),
     ).rejects.toThrow(
-      /^Could not fetch git:https:\/\/git\.example\.test\/owner\/missing@v1\.0\.0: git clone/,
+      /^Could not fetch git:https:\/\/git\.example\.test\/owner\/missing@v1\.0\.0: fatal: /,
     )
     expect(await pathExists(context.globalRootPath)).toBe(false)
   })
