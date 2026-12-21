@@ -153,7 +153,7 @@ it('with one provider on, leaves the rows without a provider name', async () => 
   api.listMemoryNotes.mockResolvedValue(page([BUN]))
   renderWithQueryClient(<MemorySection />)
   const onDemand = await screen.findByRole('region', { name: 'On demand' })
-  await screen.findByRole('listitem', { name: 'Comb' })
+  await screen.findByText('Built in')
 
   expect(noteRow(onDemand, BUN.text)).not.toHaveTextContent('In Comb')
   expect(screen.queryByText(/^From every provider that is on\./)).toBeNull()

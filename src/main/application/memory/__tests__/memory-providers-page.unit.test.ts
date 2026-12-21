@@ -23,6 +23,7 @@ function harness(options: { readonly vaultReadOnly?: boolean } = {}) {
     ...inMemoryProvider({ key: VAULT, name: 'Vault', readOnly: options.vaultReadOnly === true })
       .coordinated,
     extensionId: 'obsidian',
+    extensionName: 'Obsidian',
     status: () => Effect.succeed({ state: 'needs-setup', message: 'Choose a vault.' }),
   }
   const wiki = inMemoryProvider({ key: WIKI, name: 'Archive' }).coordinated
@@ -92,6 +93,7 @@ describe('the Memory providers page (ADR 0097)', () => {
       key: MEM0,
       name: 'Mem0',
       extensionId: 'mem0',
+      extensionName: 'Mem0',
       registered: false,
       status: { state: 'not-running' },
       readOnly: false,
@@ -103,6 +105,7 @@ describe('the Memory providers page (ADR 0097)', () => {
     })
     expect(page.providers[3]).toMatchObject({
       name: 'Vault',
+      extensionName: 'Obsidian',
       status: { state: 'needs-setup', message: 'Choose a vault.' },
       enabled: false,
     })

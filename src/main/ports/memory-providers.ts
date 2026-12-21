@@ -22,6 +22,8 @@ export interface CoordinatedMemoryProvider {
   readonly description?: string
   /** The extension that registered it; absent for Comb. */
   readonly extensionId?: string
+  /** The name of that extension, as its manifest gives it; absent for Comb. */
+  readonly extensionName?: string
   /** Every note is read-only and nothing can be saved to it. */
   readonly readOnly: boolean
   readonly storageKind: MemoryProviderStorageKind

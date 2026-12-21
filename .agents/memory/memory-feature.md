@@ -64,7 +64,7 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   subscribed in `memoryProvidersLayer`, coalesced 250 ms); `useRefreshOnMemoryProviderChanges`
   (MemorySection) invalidates the providers, notes and count queries. Open Sessions are not pushed to.
 - Renderer (`settings/components/sections/memory/`): `MemoryProvidersCard` holds a row per provider
-  (switch, badges, Comb's folder or the extension's `settingsSectionId` through
+  (switch labelled with the extension's name, badges (`Extension by <extensionName>`), Comb's folder or the extension's `settingsSectionId` through
   `SettingsContributionSlot`), "Save new notes to", and links that open the Extensions page through
   `extensions-page-request-store` (Browse on Memory, or one extension's details). Rows name the
   provider only while two or more are on; a read-only note only pins. `CopyNotesDialog` and

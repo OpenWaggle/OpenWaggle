@@ -2,6 +2,7 @@
  * A Note in Memory (#622): one short, lasting fact the agent carries from one Session to the next.
  * This model is OpenWaggle's own; a Memory provider only stores it (decision 13).
  */
+import { NOTE_DETAILS_MAX_LENGTH, NOTE_TEXT_MAX_LENGTH } from '@shared/constants/memory'
 import type { NoteLoadKind } from '@shared/types/memory'
 import { Brand } from 'effect'
 
@@ -74,9 +75,7 @@ export interface Note {
   readonly shortened?: true
 }
 
-/** A one-line note that fits an always-loaded list; longer facts belong in `details`. */
-export const NOTE_TEXT_MAX_LENGTH = 300
-export const NOTE_DETAILS_MAX_LENGTH = 4000
+export { NOTE_DETAILS_MAX_LENGTH, NOTE_TEXT_MAX_LENGTH }
 
 const NOTE_ID_PREFIX = 'n_'
 /** Crockford's base32 in lower case: no i, l, o or u, so an ID reads back unambiguously. */

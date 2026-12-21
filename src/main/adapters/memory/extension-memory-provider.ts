@@ -57,6 +57,7 @@ export function createExtensionMemoryProvider(options: ExtensionMemoryProviderOp
       ? {}
       : { description: registered.definition.description }),
     extensionId: registered.extensionId,
+    extensionName: registered.extensionName,
     readOnly: registered.definition.readOnly === true,
     storageKind: registered.definition.storageKind,
     scopes: registered.definition.scopes,

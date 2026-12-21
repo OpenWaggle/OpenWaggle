@@ -157,6 +157,9 @@ it('imports only the ticked notes, as edited, then reports and reads the notes a
   await user.type(text, 'Name: Sam, backend engineer')
   await user.clear(within(review).getByRole('textbox', { name: /Details/ }))
   await user.click(within(review).getByRole('button', { name: 'Done' }))
+  expect(
+    within(review).getByRole('button', { name: 'Edit “Name: Sam, backend engineer”' }),
+  ).toHaveFocus()
   await user.click(
     draft(review, 'Staging deploy token is [REDACTED_GITHUB_TOKEN], rotated monthly'),
   )
@@ -173,6 +176,23 @@ it('imports only the ticked notes, as edited, then reports and reads the notes a
   await waitFor(() => expect(api.listMemoryNotes.mock.calls.length).toBeGreaterThan(notesRead))
   await user.click(within(done).getByRole('button', { name: 'Done' }))
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('returns focus to Edit when an editor is cancelled', async () => {
+  const { user } = await openImport()
+  await user.click(await screen.findByRole('button', { name: /Hermes · USER\.md/ }))
+  const review = await screen.findByRole('dialog', { name: 'Review Hermes USER.md' })
+
+  await user.click(
+    within(review).getByRole('button', { name: 'Edit “Name: Sam, a backend engineer in Lisbon”' }),
+  )
+  const editor = within(review).getByRole('textbox', { name: 'Note' }).closest('form')
+  if (editor === null) throw new Error('The editor is not a form.')
+  await user.click(within(editor).getByRole('button', { name: 'Cancel' }))
+
+  expect(
+    within(review).getByRole('button', { name: 'Edit “Name: Sam, a backend engineer in Lisbon”' }),
+  ).toHaveFocus()
 })
 
 it('reports skipped and failed notes', async () => {

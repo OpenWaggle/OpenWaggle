@@ -17,6 +17,13 @@ export const NOTE_SECRET_KINDS = [
   'random-token',
 ] as const
 
+/**
+ * A note's limits: a one-line note fits an always-loaded list, and a longer fact belongs in
+ * `details`. The Host enforces them and the Settings editors cap their fields by them.
+ */
+export const NOTE_TEXT_MAX_LENGTH = 300
+export const NOTE_DETAILS_MAX_LENGTH = 4000
+
 /** The longest link a note keeps to open it where its provider holds it (`openUrl`). */
 export const NOTE_OPEN_URL_MAX_LENGTH = 4096
 

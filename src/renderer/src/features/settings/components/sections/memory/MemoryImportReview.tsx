@@ -1,12 +1,10 @@
-import { useId, useState } from 'react'
+import { NOTE_DETAILS_MAX_LENGTH, NOTE_TEXT_MAX_LENGTH } from '@shared/constants/memory'
+import { useId, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { Checkbox } from '@/shared/ui/Checkbox'
 import { Textarea } from '@/shared/ui/Textarea'
 import type { ReviewDraft } from './use-memory-import'
 
-/** A note's one line and its details are kept within Memory's limits (#622 decision 16). */
-const NOTE_TEXT_MAX_LENGTH = 300
-const NOTE_DETAILS_MAX_LENGTH = 4000
 const TEXT_ROWS = 2
 const DETAILS_ROWS = 4
 
@@ -91,6 +89,12 @@ function DraftRow(props: {
 }) {
   const { draft } = props
   const [editing, setEditing] = useState(false)
+  // The editor takes the Edit button's place and gives it back, so its closing returns focus there.
+  const focusEditButton = useRef(false)
+  const closeEditor = () => {
+    focusEditButton.current = true
+    setEditing(false)
+  }
   if (editing) {
     return (
       <li className="rounded-md border border-border p-3">
@@ -98,9 +102,9 @@ function DraftRow(props: {
           draft={draft}
           onDone={(edit) => {
             props.onEdit(edit)
-            setEditing(false)
+            closeEditor()
           }}
-          onCancel={() => setEditing(false)}
+          onCancel={closeEditor}
         />
       </li>
     )
@@ -129,6 +133,12 @@ function DraftRow(props: {
           size="xs"
           variant="ghost"
           aria-label={`Edit “${draft.text}”`}
+          ref={(button) => {
+            if (button !== null && focusEditButton.current) {
+              focusEditButton.current = false
+              button.focus()
+            }
+          }}
           onClick={() => setEditing(true)}
         >
           Edit

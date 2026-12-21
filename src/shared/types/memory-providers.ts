@@ -22,6 +22,8 @@ export interface MemoryProviderView {
   readonly description?: string
   /** The extension that provides it; absent for Comb. */
   readonly extensionId?: string
+  /** The name of that extension, for "Extension by <name>"; absent for Comb. */
+  readonly extensionName?: string
   /** Whether its extension registered it at run time; Comb always is. */
   readonly registered: boolean
   readonly status: MemoryProviderStatusView

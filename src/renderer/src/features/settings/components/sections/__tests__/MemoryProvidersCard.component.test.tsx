@@ -46,6 +46,7 @@ const SQLITE = extensionProvider({
   key: 'ext:mbrandt.sqlite/notes',
   name: 'SQLite Memory',
   extensionId: 'mbrandt.sqlite',
+  extensionName: 'Matt Brandt',
   storageKind: 'cloud',
   scopes: ['personal', 'project'],
   status: { state: 'unavailable', message: 'The database file is locked.' },
@@ -123,12 +124,17 @@ async function renderCard() {
   const user = userEvent.setup()
   renderWithQueryClient(<MemoryProvidersCard combSetup={<p>Comb’s folder</p>} />)
   const card = await screen.findByRole('region', { name: 'Memory providers' })
-  await within(card).findByRole('listitem', { name: 'Comb' })
+  await within(card).findByText('Built in')
   return { user, card }
 }
 
+/** The provider's row: the list item whose provider name is `name`. */
 function row(card: HTMLElement, name: string) {
-  return within(card).getByRole('listitem', { name })
+  const found = within(card)
+    .getAllByRole('listitem')
+    .find((item) => within(item).queryByText(name, { selector: 'span.font-medium' }) !== null)
+  if (found === undefined) throw new Error(`No provider row for ${name}.`)
+  return found
 }
 
 it('shows each provider with its badges, its status and why it is not ready', async () => {
@@ -155,20 +161,35 @@ it('shows each provider with its badges, its status and why it is not ready', as
   expect(within(row(card, 'Sleepy notes')).getByText('Not running')).toBeInTheDocument()
 })
 
+it('names the extension a provider comes from, in its badge and in its switch', async () => {
+  const { card } = await renderCard()
+
+  const sqlite = row(card, 'SQLite Memory')
+  expect(within(sqlite).getByText('Extension by Matt Brandt')).toBeInTheDocument()
+  expect(
+    within(sqlite).getByRole('switch', { name: 'SQLite Memory, extension by Matt Brandt' }),
+  ).toBeInTheDocument()
+  expect(within(row(card, 'Comb')).getByRole('switch', { name: 'Comb' })).toBeInTheDocument()
+})
+
 it('turns a provider on and off, and locks the switch of the one new notes go to', async () => {
   const { user, card } = await renderCard()
 
   const combSwitch = within(row(card, 'Comb')).getByRole('switch', { name: 'Comb' })
   expect(combSwitch).toHaveAttribute('aria-disabled', 'true')
-  expect(combSwitch.parentElement).toHaveAttribute(
-    'title',
-    'New notes are saved here. Choose another place to save before turning it off.',
-  )
+  const lock = 'New notes are saved here. Choose another place to save before turning it off.'
+  expect(combSwitch.parentElement).toHaveAttribute('title', lock)
+  expect(combSwitch).toHaveAccessibleDescription(lock)
+  expect(
+    within(row(card, 'SQLite Memory'))
+      .getByRole('switch', { name: /^SQLite Memory/ })
+      .getAttribute('aria-describedby'),
+  ).toBeNull()
   await user.click(combSwitch)
   expect(api.updateMemoryProviders).not.toHaveBeenCalled()
 
   await user.click(
-    within(row(card, 'SQLite Memory')).getByRole('switch', { name: 'SQLite Memory' }),
+    within(row(card, 'SQLite Memory')).getByRole('switch', { name: /^SQLite Memory/ }),
   )
   expect(api.updateMemoryProviders).toHaveBeenCalledWith({
     operation: 'set-enabled',
@@ -176,7 +197,7 @@ it('turns a provider on and off, and locks the switch of the one new notes go to
     enabled: true,
   })
   await user.click(
-    within(row(card, 'Obsidian vault')).getByRole('switch', { name: 'Obsidian vault' }),
+    within(row(card, 'Obsidian vault')).getByRole('switch', { name: /^Obsidian vault/ }),
   )
   expect(api.updateMemoryProviders).toHaveBeenLastCalledWith({
     operation: 'set-enabled',
