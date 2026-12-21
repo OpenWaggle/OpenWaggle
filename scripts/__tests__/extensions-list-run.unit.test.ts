@@ -215,6 +215,37 @@ describe('runExtensionList', () => {
     expect(published(fake).entries).toHaveLength(found)
   })
 
+  // Round-4 review: an unreadable published list let a run drop entries the drop check never saw.
+  it.each([
+    ['answers 500', () => new Response('down', { status: 500 }), `${LIST_URL} answered 500: down`],
+    ['is not a list', () => json({ formatVersion: 9 }), 'formatVersion'],
+  ])('fails without publishing when the published list %s', async (_case, answer, reason) => {
+    const fake = new FakeWeb()
+    fake.on(LIST_URL, (init) => (init.method === 'PUT' ? json({ stored: 1 }) : answer()))
+    oneGitLabPackage(fake)
+
+    await expect(run(fake)).rejects.toThrow(
+      /^The published list could not be read \(.*\); publishing nothing\.$/u,
+    )
+    await expect(run(fake)).rejects.toThrow(reason)
+    expect(puts(fake)).toEqual([])
+  })
+
+  it('publishes without an unreadable published list with EXTENSIONS_LIST_ALLOW_DROP=1', async () => {
+    const fake = new FakeWeb()
+    fake.on(LIST_URL, (init) =>
+      init.method === 'PUT' ? json({ stored: 1 }) : new Response('down', { status: 500 }),
+    )
+    oneGitLabPackage(fake)
+
+    await run(fake, { allowDrop: true })
+
+    expect(published(fake).entries).toMatchObject([{ id: 'kanban' }])
+    expect(fake.lines).toContain(
+      `::warning::The published list could not be read (${LIST_URL} answered 500: down); building without it (EXTENSIONS_LIST_ALLOW_DROP=1).`,
+    )
+  })
+
   it('fails on a block list it cannot read, before reading anything', async () => {
     const fake = new FakeWeb()
 

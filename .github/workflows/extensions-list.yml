@@ -13,8 +13,8 @@
 #   the job logs a notice and succeeds without reading or sending anything.
 #
 # GitHub search and contents are read with the workflow token. An extension npm or GitHub cannot
-# serve this run keeps the entry it had in the published list; a failed search fails the run and
-# publishes nothing. docs/extensions-list-setup.md covers the setup and how to block an extension.
+# serve this run keeps the entry it had in the published list; a failed search, or a published
+# list it cannot read (a 404 before the first run is fine), fails the run and publishes nothing. docs/extensions-list-setup.md covers the setup and how to block an extension.
 name: Extensions List
 
 on:

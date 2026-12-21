@@ -8,9 +8,9 @@
  * left out with a log line. One that could not be read this run (npm or GitHub failing, an answer
  * of an unexpected shape) keeps its entry from the list published before, with a warning, so an
  * outage never drops an extension from Browse. A failed or partial search fails the run: a list
- * built from part of the results would drop every extension in the rest. So does a list that
- * loses more than a tenth of the published entries (and at least three) the block list does not
- * remove.
+ * built from part of the results would drop every extension in the rest. So does a published list
+ * that cannot be read, and a list that loses more than a tenth of the published entries (and at
+ * least three) the block list does not remove.
  */
 import {
   type ExtensionDirectory,
@@ -52,7 +52,11 @@ function sourceKey(entry: ExtensionDirectoryEntry) {
   return entry.source.kind === 'npm' ? `npm:${entry.source.packageName}` : `git:${entry.source.url}`
 }
 
-/** The entries of the list published before, by source; none when it cannot be read. */
+/**
+ * The entries of the list published before, by source; none before the first run (a 404). A list
+ * that cannot be read fails the run, since without it nothing keeps a failing candidate's entry,
+ * an id its source, or the drop check its count; `EXTENSIONS_LIST_ALLOW_DROP=1` runs without it.
+ */
 async function previousEntries(options: ListJobOptions) {
   const entries = new Map<string, ExtensionDirectoryEntry>()
   try {
@@ -68,8 +72,13 @@ async function previousEntries(options: ListJobOptions) {
     for (const entry of parsed.value.entries) entries.set(sourceKey(entry), entry)
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
+    if (configured(options.env.EXTENSIONS_LIST_ALLOW_DROP) !== '1') {
+      throw new Error(`The published list could not be read (${reason}); publishing nothing.`, {
+        cause: error,
+      })
+    }
     options.log(
-      `::warning::The published list could not be read (${reason}); nothing failing this run keeps an entry.`,
+      `::warning::The published list could not be read (${reason}); building without it (EXTENSIONS_LIST_ALLOW_DROP=1).`,
     )
   }
   return entries
