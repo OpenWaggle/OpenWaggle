@@ -27,7 +27,7 @@ type FieldName =
   | 'packageName'
   | 'url'
 /** An object read from the list, before each field is checked. */
-type Fields = { readonly [Key in FieldName]?: unknown }
+type Fields = Readonly<Partial<Record<FieldName, unknown>>>
 
 const ENTRY_KEYS: ReadonlySet<string> = new Set([
   'id',

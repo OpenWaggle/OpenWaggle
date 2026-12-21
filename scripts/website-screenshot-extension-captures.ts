@@ -1,11 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import {
-  around,
-  regionOf,
-  settleForShot,
-  shootRegion,
-  writeScreenshot,
-} from './website-screenshot-capture-kit'
+import { around, regionOf, settleForShot, shootRegion } from './website-screenshot-capture-kit'
 import {
   deleteFixtureExtension,
   FIXTURE_EXTENSION_NAME,
@@ -15,7 +9,6 @@ import {
   installFixtureExtension,
 } from './website-screenshot-extension-fixture'
 import { HIVE_QUEEN_TITLE } from './website-screenshot-hive-fixture'
-import type { WebsiteScreenshot } from './website-screenshot-manifest'
 import {
   backToApp,
   type CaptureContext,
@@ -28,11 +21,12 @@ import {
 } from './website-screenshot-ui'
 
 const HTTP_OK = 200
-/** The Extensions page titles its section with an h2 and each package card with an h3. */
+/** The Extensions page titles its section with an h2. */
 const PAGE_HEADING_LEVEL = 2
-const PACKAGE_HEADING_LEVEL = 3
 /** Space kept between the crop's bottom edge and the Save button it leaves out. */
 const SAVE_BUTTON_GAP_PX = 6
+/** How much of What it declares the review image keeps under its heading. */
+const DECLARED_LIST_PX = 220
 /** Text every issue-summary surface of the fixture shows once it has read `githubIssuesFixture`. */
 const SUMMARY_TEXT = '6 open, 3 ready-for-agent, 1 stale'
 const FIRST_ISSUE_TEXT = '#2184 Remember the last Settings section per window'
@@ -42,8 +36,16 @@ function extensionFrame(surface: Locator, contributionTitle: string) {
   return surface.locator(`iframe[title="Extension module: ${contributionTitle}"]`).contentFrame()
 }
 
-function packageButton(page: Page, action: string) {
-  return page.getByRole('button', { name: `${action} ${FIXTURE_EXTENSION_NAME}`, exact: true })
+/** The row's name, which shows or hides its details. */
+function detailsToggle(page: Page) {
+  return page.getByRole('button', {
+    name: new RegExp(`^(?:Show|Hide) details of ${FIXTURE_EXTENSION_NAME}$`, 'u'),
+  })
+}
+
+/** The row's on/off switch. */
+function packageSwitch(page: Page) {
+  return page.getByRole('switch', { name: `${FIXTURE_EXTENSION_NAME} on`, exact: true })
 }
 
 function settingsContributions(page: Page) {
@@ -66,18 +68,9 @@ async function useFixtureRepository(page: Page) {
   await form.getByText(/^Configuration saved\./).waitFor({ timeout: UI_TIMEOUT_MS })
 }
 
-/** The package's card on the Extensions page. */
-function packageCard(page: Page) {
-  return page
-    .locator('div')
-    .filter({
-      has: page.getByRole('heading', {
-        name: FIXTURE_EXTENSION_NAME,
-        level: PACKAGE_HEADING_LEVEL,
-      }),
-    })
-    .filter({ has: packageButton(page, 'Remove') })
-    .last()
+/** The package's row in Installed, with its details when they are open. */
+function packageRow(page: Page) {
+  return page.getByRole('listitem').filter({ has: detailsToggle(page) })
 }
 
 async function projectPath(page: Page) {
@@ -123,50 +116,58 @@ async function answerGithubWithFixture(page: Page) {
   )
 }
 
-/** Installs the development fixture in the project and shows its card on the Extensions page. */
+/** Installs the development fixture in the project and shows its row on the Extensions page. */
 async function installAndDiscover(page: Page) {
   await answerGithubWithFixture(page)
   await installFixtureExtension(await projectPath(page))
   await openExtensionsPage(page)
   await page.getByRole('button', { name: 'Refresh', exact: true }).click()
-  await packageCard(page).waitFor({ timeout: UI_TIMEOUT_MS })
+  await packageRow(page).waitFor({ timeout: UI_TIMEOUT_MS })
 }
 
 /**
- * A found package is on (ADR 0094). Turns it back on if an earlier capture left it off, then
- * waits for its settings section.
+ * A found package is on (ADR 0094). Turns it back on if an earlier capture left it off, opens its
+ * details, then waits for its settings section there.
  */
 async function loadFixtureExtension(page: Page) {
-  if (await packageButton(page, 'Enable').isVisible()) await packageButton(page, 'Enable').click()
-  await packageButton(page, 'Disable').waitFor({ timeout: UI_TIMEOUT_MS })
+  if (!(await packageSwitch(page).isChecked())) await packageSwitch(page).click()
+  await page
+    .getByRole('switch', { name: `${FIXTURE_EXTENSION_NAME} on`, checked: true })
+    .waitFor({ timeout: UI_TIMEOUT_MS })
+  if ((await detailsToggle(page).getAttribute('aria-expanded')) !== 'true') {
+    await detailsToggle(page).click()
+  }
   await settingsSave(page).waitFor({ timeout: UI_TIMEOUT_MS })
 }
 
 /**
- * Leaves no extension behind for later captures. The page's Remove asks through a native dialog a
- * hidden capture cannot answer, so this disables the package, deletes its scratch copy, and
+ * Leaves no extension behind for later captures. The row's Remove asks through a native dialog a
+ * hidden capture cannot answer, so this turns the package off, deletes its scratch copy, and
  * refreshes discovery.
  */
 async function uninstall(page: Page) {
   if (!(await extensionsHeading(page).isVisible())) {
     await openExtensionsPage(page)
   }
-  if (await packageButton(page, 'Disable').isVisible()) {
-    // Disabling revokes module access, so a settings frame still importing its modules would
+  if (await packageSwitch(page).isChecked()) {
+    // Turning it off revokes module access, so a settings frame still importing its modules would
     // log a 404 for each one. Let it finish first.
-    await settingsSave(page).waitFor({ timeout: UI_TIMEOUT_MS })
-    await packageButton(page, 'Disable').click()
-    await packageButton(page, 'Enable').waitFor({ timeout: UI_TIMEOUT_MS })
+    if ((await detailsToggle(page).getAttribute('aria-expanded')) === 'true') {
+      await settingsSave(page).waitFor({ timeout: UI_TIMEOUT_MS })
+    }
+    await packageSwitch(page).click()
+    await page
+      .getByRole('switch', { name: `${FIXTURE_EXTENSION_NAME} on`, checked: false })
+      .waitFor({ timeout: UI_TIMEOUT_MS })
   }
   // Nothing may still load the package's files once they are gone.
   await page
-    .getByRole('region', { name: 'Extension contribution summary' })
-    .getByText(/^0\s*Registry contributions/)
+    .locator('iframe[title^="Extension module: "]')
     .first()
-    .waitFor({ timeout: UI_TIMEOUT_MS })
+    .waitFor({ state: 'detached', timeout: UI_TIMEOUT_MS })
   await deleteFixtureExtension(await projectPath(page))
   await page.getByRole('button', { name: 'Refresh', exact: true }).click()
-  await packageCard(page).waitFor({ state: 'detached', timeout: UI_TIMEOUT_MS })
+  await packageRow(page).waitFor({ state: 'detached', timeout: UI_TIMEOUT_MS })
   await leaveExtensionsPage(page)
 }
 
@@ -179,20 +180,20 @@ async function withFixtureExtension(page: Page, run: () => Promise<void>) {
   }
 }
 
-/** One element at the screen's pixel density, so its small text stays readable. */
-async function shootElement(context: CaptureContext, element: Locator, file: WebsiteScreenshot) {
-  await element.scrollIntoViewIfNeeded()
-  await settleForShot(context.page)
-  const image = await element.screenshot({ animations: 'disabled', scale: 'device' })
-  await writeScreenshot(context, file, image)
-}
-
-/** A package just found in a project: running, with what its manifest declares. */
+/**
+ * A package just found in a project: its row, and the top of its details, running, with what its
+ * manifest declares.
+ */
 export async function captureExtensionReview(context: CaptureContext) {
   const { page } = context
   await withFixtureExtension(page, async () => {
     await loadFixtureExtension(page)
-    await shootElement(context, packageCard(page), 'extensions-review.png')
+    await packageRow(page).evaluate((row) => row.scrollIntoView({ block: 'start' }))
+    await shootRegion(context, 'extensions-review.png', async () => {
+      const crop = around(await regionOf(packageRow(page)))
+      const declared = await regionOf(page.getByRole('heading', { name: 'What it declares' }))
+      return { ...crop, height: Math.min(crop.height, declared.y + DECLARED_LIST_PX - crop.y) }
+    })
   })
 }
 

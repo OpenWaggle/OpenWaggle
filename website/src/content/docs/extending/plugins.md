@@ -106,13 +106,13 @@ Click a row to open its details:
 
 The details show **Running** when the extension works. They show **Not running** with the reason, such as **Build failed**, **Failed to load**, an SDK range that does not include your version, or missing files. Fix what they name, then turn the extension off and on again with its switch to try again.
 
-![The GitHub Issues Overview package on the Extensions page, Running, with what its manifest declares](/screenshots/extensions-review.png)
+![The GitHub Issues Overview row in Installed with its details open, Running, with its contributions and what its manifest declares](/screenshots/extensions-review.png)
 
 When the install recorded the repository the extension lives in, the row and the details link to it. **What it declares** lists the capabilities, network origins, local build and main-process code the manifest declares. It is there for your information. The extension can use only what it declares, and nothing asks you to approve it.
 
 A running extension's settings sections appear in its details. Each one runs in its own frame.
 
-![Extension settings on the Extensions page, showing the GitHub Issues Settings form with repository owner, repository name, and tracked labels](/screenshots/extensions-settings-section.png)
+![Extension settings in an extension's details, showing the GitHub Issues Settings form with repository owner, repository name, and tracked labels](/screenshots/extensions-settings-section.png)
 
 To see where an extension's side panels, transcript cards, and status widgets appear, see [Build an extension](/docs/extending/openwaggle-extensions#choose-where-your-extension-appears).
 
