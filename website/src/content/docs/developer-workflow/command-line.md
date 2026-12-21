@@ -326,7 +326,7 @@ openwaggle extensions install ./notes-panel.zip --project
 | Zip file | `./notes-panel.zip` | Nothing. Install the new file |
 | Folder | `./notes-panel` | Nothing. The extension runs from the folder |
 
-OpenWaggle fetches npm and Git sources with Pi's package installer, then copies the extension into the extension folder, named by its ID. An npm package brings its dependencies into its own `node_modules` folder. An `ssh://` Git URL works too. A relative path is read from the current folder. If the extension declares a local build, OpenWaggle runs it right after the install, with no question. OpenWaggle stops a fetch that takes longer than 10 minutes and reports it. The extension you installed before stays as it was.
+OpenWaggle fetches npm and Git sources with Pi's package installer, then copies the extension into the extension folder, named by its ID. An npm package brings its dependencies into its own `node_modules` folder. An `ssh://` or `git://` Git URL works too. A relative path is read from the current folder. If the extension declares a local build, OpenWaggle runs it right after the install, with no question. OpenWaggle stops a fetch that takes longer than 10 minutes and reports it. The extension you installed before stays as it was.
 
 The extension is the folder that holds `openwaggle.extension.json`. In a zip file it can be at the top or inside a single top-level folder. OpenWaggle refuses a source without that file, or with a manifest that is not valid, and names the problem.
 

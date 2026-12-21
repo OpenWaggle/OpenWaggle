@@ -71,6 +71,24 @@ describe('extension install sources', () => {
       pinned: false,
       repositoryUrl: 'https://gitlab.com/group/project',
     })
+    expect(source('git://example.com/owner/repo')).toEqual({
+      kind: 'git',
+      source: 'git://example.com/owner/repo',
+      piSource: 'git:git://example.com/owner/repo',
+      ref: null,
+      pinned: false,
+      repositoryUrl: 'https://example.com/owner/repo',
+    })
+    expect(source('git://example.com/owner/repo.git#v3')).toMatchObject({
+      piSource: 'git:git://example.com/owner/repo.git@v3',
+      ref: 'v3',
+      pinned: true,
+      repositoryUrl: 'https://example.com/owner/repo',
+    })
+    expect(source('git:git://example.com/owner/repo')).toMatchObject({
+      piSource: 'git:git://example.com/owner/repo',
+      repositoryUrl: 'https://example.com/owner/repo',
+    })
     expect(refusal('git:github.com/only-owner')).toContain('is not a git repository')
     expect(refusal('https://example.com/')).toContain('is not a git repository')
     expect(refusal('git:github.com/owner/repo@v1#v2')).toBe(

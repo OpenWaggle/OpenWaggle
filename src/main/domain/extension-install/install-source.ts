@@ -2,7 +2,7 @@
  * What `openwaggle extensions install <source>` and the install box accept (issue #671, ADR 0094):
  *
  * - `npm:<name>[@version]`, such as `npm:@scope/name@1.2.0`. An exact version is pinned.
- * - `git:<host>/<owner>/<repo>[@ref]`, or an https, http, ssh or `git@host:owner/repo` URL with an
+ * - `git:<host>/<owner>/<repo>[@ref]`, or an https, http, ssh, git or `git@host:owner/repo` URL with an
  *   optional `#ref` (Pi's own `@ref` form works too). A ref is pinned.
  * - A path to a `.zip` file.
  * - A path to a folder, which runs from where it is.
@@ -43,6 +43,8 @@ export type ExtensionInstallSourceParse =
 const NPM_PREFIX = 'npm:'
 const GIT_PREFIX = 'git:'
 const URL_SCHEME = /^(?:https?|ssh|git):\/\//i
+/** A `git://` URL starts with `git:` too, but that is its scheme, not Pi's prefix. */
+const GIT_PROTOCOL_URL = /^git:\/\//i
 const SCP_LIKE = /^[\w.-]+@[^:/]+:(?!\/)/
 const ZIP_EXTENSION = /\.zip$/i
 /** An npm package name, scoped or not, as npm accepts it. */
@@ -114,7 +116,8 @@ function gitRepositoryPath(body: string) {
 
 function parseGitSource(source: string) {
   const { base, ref: hashRef } = splitHashRef(source)
-  const body = base.startsWith(GIT_PREFIX) ? base.slice(GIT_PREFIX.length).trim() : base
+  const hasPiPrefix = base.startsWith(GIT_PREFIX) && !GIT_PROTOCOL_URL.test(base)
+  const body = hasPiPrefix ? base.slice(GIT_PREFIX.length).trim() : base
   const repositoryPath = gitRepositoryPath(body)
   if (repositoryPath === null || !repositoryPath.includes('/')) {
     return refused(
@@ -128,7 +131,9 @@ function parseGitSource(source: string) {
   }
   const ref = hashRef ?? (atRef && atRef.length > 0 ? atRef : null)
   const cloneUrl = atRef === null ? body : body.slice(0, body.length - atRef.length - 1)
-  // Pi reads a git source without `git:` only as a protocol URL, and a ref only after `@`.
+  // Pi reads a git source without `git:` only as a protocol URL, and a ref only after `@`. It
+  // strips a leading `git:` before anything else, so a `git://` URL keeps working only with the
+  // prefix in front of it.
   return parsed({
     kind: 'git',
     source,
