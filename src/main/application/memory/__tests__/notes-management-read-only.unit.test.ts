@@ -66,7 +66,10 @@ function harness() {
   const layer = Layer.mergeAll(
     Layer.succeed(MemoryProvider, provider),
     Layer.succeed(MemoryProviderDirectory, directory),
-    Layer.succeed(MemoryActivityLog, fromPartial({ record: () => Effect.void })),
+    Layer.succeed(
+      MemoryActivityLog,
+      fromPartial({ record: () => Effect.void, forget: () => Effect.void }),
+    ),
     Layer.succeed(SettingsService, fromPartial({ get: () => Effect.succeed(DEFAULT_SETTINGS) })),
   )
   const manage = (command: Parameters<typeof manageMemoryNotes>[0]) =>
@@ -162,5 +165,29 @@ describe('the notes page and read-only notes (ADR 0097)', () => {
     })
     expect(restoredNote(original)).toBeNull()
     expect(notion.held.get(LONG_NOTE)?.text).toBe(original.text)
+
+    // Mixed restore: restores non-shortened notes while still refusing the shortened one.
+    const normalNote = testNote('n_01kcm3x5r0a1b2c3d4e5f6g7h9', 'Regular note', {
+      load: 'on-demand',
+    })
+    const mixed = await manage({
+      operation: 'restore',
+      scope,
+      notes: [normalNote, original],
+    })
+    expect(mixed).toEqual({
+      kind: 'refused',
+      message:
+        'This note is longer than Memory shows, so it cannot be restored without losing the rest. Restore it where it is kept, in Notion.',
+    })
+    const afterMixed = await manage({
+      operation: 'delete',
+      scope,
+      noteIds: [normalNote.id],
+    })
+    expect(afterMixed).toMatchObject({
+      kind: 'deleted',
+      notes: [expect.objectContaining({ id: normalNote.id })],
+    })
   })
 })

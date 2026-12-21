@@ -31,15 +31,27 @@ export function DeletionLine(props: {
   const [first] = deletion.notes
   const what =
     deletion.notes.length === 1 && first ? `“${first.text}”` : plural(deletion.notes.length, 'note')
+  // Shortened notes cannot be restored without overwriting the provider's full note (ADR 0097).
+  const restorable = deletion.notes.filter((note) => note.shortened !== true)
+  const skippedShortened = deletion.notes.length - restorable.length
   return (
     <div
       role="status"
       className="flex items-center gap-3 rounded-lg border border-border bg-bg-secondary px-5 py-2 text-xs text-text-secondary"
     >
-      <span className="min-w-0 flex-1 truncate">Deleted {what}</span>
-      <Button size="xs" disabled={props.busy} onClick={() => props.onUndo(deletion.notes)}>
-        Undo
-      </Button>
+      <span className="min-w-0 flex-1 truncate">
+        Deleted {what}
+        {restorable.length === 0
+          ? ' · shortened notes cannot be undone here.'
+          : skippedShortened > 0
+            ? ` · ${plural(skippedShortened, 'shortened note')} cannot be undone here.`
+            : ''}
+      </span>
+      {restorable.length > 0 ? (
+        <Button size="xs" disabled={props.busy} onClick={() => props.onUndo(restorable)}>
+          Undo
+        </Button>
+      ) : null}
     </div>
   )
 }

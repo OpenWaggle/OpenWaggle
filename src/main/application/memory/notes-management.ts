@@ -218,11 +218,15 @@ function restoreNotes(
   command: Extract<MemoryNotesCommand, { operation: 'restore' }>,
 ) {
   return Effect.gen(function* () {
-    const shortened = command.notes.find((note) => note.shortened === true)
-    if (shortened !== undefined) {
-      return refusedResult(shortenedRestoreMessage(yield* providerNameOf(shortened.providerKey)))
+    const shortened = command.notes.filter((note) => note.shortened === true)
+    const restorable = command.notes.filter((note) => note.shortened !== true)
+    const [firstShortened] = shortened
+    if (firstShortened !== undefined && restorable.length === 0) {
+      return refusedResult(
+        shortenedRestoreMessage(yield* providerNameOf(firstShortened.providerKey)),
+      )
     }
-    const notes = command.notes.map(restoredNote)
+    const notes = restorable.map(restoredNote)
     const valid = notes.filter((note): note is Note => note !== null)
     if (valid.length !== notes.length) return refusedResult('These notes cannot be restored.')
     const held = new Map((yield* allNotes(context, command.scope)).map((note) => [note.id, note]))
@@ -240,7 +244,13 @@ function restoreNotes(
       'deleted',
       restored.map((note) => note.id),
     )
-    return failure === null ? DONE : restoreFailedResult(restored, failure)
+    if (failure !== null) return restoreFailedResult(restored, failure)
+    if (firstShortened !== undefined) {
+      return refusedResult(
+        shortenedRestoreMessage(yield* providerNameOf(firstShortened.providerKey)),
+      )
+    }
+    return DONE
   })
 }
 

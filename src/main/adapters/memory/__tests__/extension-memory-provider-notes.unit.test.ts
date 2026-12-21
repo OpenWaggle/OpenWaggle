@@ -145,6 +145,14 @@ describe('an extension Memory provider’s notes, links and requests (ADR 0097)'
     expect(notes[0]?.details).toContain('[REDACTED')
     expect(results[0]?.passage).not.toContain(API_KEY.slice(0, 12))
     expect(results[0]?.passage).toContain('[REDACTED')
+
+    // A note that exceeded the cap before scrubbing stays marked shortened even if redaction shrinks it.
+    const shrunkByRedaction = `${'d'.repeat(275)} ${API_KEY}`
+    expect(shrunkByRedaction.length).toBeGreaterThan(300)
+    const shrunk = adapter(readOnlyDefinition([{ id: 'Shrunk.md', text: shrunkByRedaction }]))
+    const listedShrunk = await Effect.runPromise(shrunk.provider.list({ scope: PERSONAL_NOTES }))
+    expect(listedShrunk.notes[0]?.text.length).toBeLessThanOrEqual(300)
+    expect(listedShrunk.notes[0]?.shortened).toBe(true)
   })
 
   it('keeps an https link to the note and drops every other kind of link, naming only the provider', async () => {

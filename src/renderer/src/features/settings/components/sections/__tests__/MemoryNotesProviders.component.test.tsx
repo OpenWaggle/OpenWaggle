@@ -224,4 +224,12 @@ it('disables Edit on a shortened note with an accessible reason, and hides Confi
   expect(editButton).toHaveAccessibleDescription(
     'This note is longer than Memory shows. Edit it where it is kept, in Notion.',
   )
+
+  // Deleting a shortened note shows a status line with no dead Undo button.
+  const user = userEvent.setup()
+  api.manageMemoryNotes.mockResolvedValueOnce({ kind: 'deleted', notes: [shortenedExtension] })
+  await user.click(within(extRow).getByRole('button', { name: 'Delete' }))
+  const status = await screen.findByRole('status')
+  expect(status).toHaveTextContent(/shortened notes cannot be undone here/u)
+  expect(within(status).queryByRole('button', { name: 'Undo' })).toBeNull()
 })

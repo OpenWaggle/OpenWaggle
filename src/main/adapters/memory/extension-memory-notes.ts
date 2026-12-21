@@ -113,6 +113,20 @@ function times(read: ReadNote) {
   }
 }
 
+/** Scrubs uncapped text and details first, then checks whether capping either loses content. */
+function scrubbedContentOf(source: ExtensionNoteSource, read: ReadNote) {
+  const rawOneLine = noteTextAsOneLine(read.text)
+  const rawDetails = read.details?.trim()
+  const scrubbedText = scrubSecrets(read.text)
+  const text = noteTextAsOneLine(scrubbedText.text)
+  const scrubbedDetails = read.details === undefined ? undefined : scrubSecrets(read.details)
+  const details = scrubbedDetails?.text.trim()
+  const removed = [...new Set([...scrubbedText.removed, ...(scrubbedDetails?.removed ?? [])])]
+  logRemovedSecrets('a note a provider returned', source.key, removed)
+  const shortened = wasShortened(rawOneLine, rawDetails) || wasShortened(text, details)
+  return { text, details, shortened }
+}
+
 /** A note the provider returned, in OpenWaggle's model, or null (logged) when it cannot be read. */
 export function noteOf(source: ExtensionNoteSource, raw: unknown) {
   const decoded = safeDecodeUnknown(readNoteSchema, raw)
@@ -124,13 +138,7 @@ export function noteOf(source: ExtensionNoteSource, raw: unknown) {
     return null
   }
   const read = decoded.data
-  // Scrub uncapped text and details first, so a secret straddling the cap cannot survive the cut.
-  const scrubbedText = scrubSecrets(read.text)
-  const text = noteTextAsOneLine(scrubbedText.text)
-  const scrubbedDetails = read.details === undefined ? undefined : scrubSecrets(read.details)
-  const details = scrubbedDetails?.text.trim()
-  const removed = [...new Set([...scrubbedText.removed, ...(scrubbedDetails?.removed ?? [])])]
-  logRemovedSecrets('a note a provider returned', source.key, removed)
+  const { text, details, shortened } = scrubbedContentOf(source, read)
   const note: Note = {
     id: qualifiedNoteId(source.key, read.id),
     // The provider does not say which Session Host wrote the note; its key says where it lives.
@@ -140,7 +148,7 @@ export function noteOf(source: ExtensionNoteSource, raw: unknown) {
     generatedBy: read.generatedBy ?? 'user',
     providerKey: source.key,
     ...(source.readOnly || read.readOnly === true ? { readOnly: true } : {}),
-    ...(wasShortened(text, details) ? { shortened: true as const } : {}),
+    ...(shortened ? { shortened: true as const } : {}),
     ...presentTexts(source, read, details),
     ...times(read),
   }
