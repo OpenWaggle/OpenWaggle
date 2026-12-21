@@ -57,7 +57,7 @@ function testLayer(
 }
 
 describe('listExtensionPackagesView requirements', () => {
-  it('projects runtime and privileged requirements before trust or enablement', async () => {
+  it('projects what the manifest declares, for information only', async () => {
     const privilegedManifest = {
       manifestVersion: 1,
       id: 'sample-extension',
@@ -120,7 +120,7 @@ describe('listExtensionPackagesView requirements', () => {
         installSource: OPENWAGGLE_EXTENSION.INSTALL_SOURCE.LOCAL_BUILD,
         command: 'pnpm build',
         outputPaths: ['dist/index.js'],
-        approvalRequired: true,
+        buildRequired: true,
         inputHash: 'build-plan-hash',
       },
     }
@@ -152,9 +152,6 @@ describe('listExtensionPackagesView requirements', () => {
         kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_CAPABILITY,
         id: 'sample.invoke',
         label: 'Capability: sample.invoke',
-        grantId: 'sample.invoke',
-        consentRequired: true,
-        granted: false,
         capabilityId: 'sample.invoke',
         methods: ['run'],
         scopes: ['project'],
@@ -163,9 +160,6 @@ describe('listExtensionPackagesView requirements', () => {
         kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_NETWORK,
         id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK,
         label: 'Network access',
-        grantId: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK,
-        consentRequired: true,
-        granted: false,
         origins: ['https://api.github.com'],
         accessModes: [
           OPENWAGGLE_EXTENSION.NETWORK_ACCESS_MODE.DIRECT,
@@ -176,39 +170,23 @@ describe('listExtensionPackagesView requirements', () => {
         kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_LOCAL_BUILD,
         id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.LOCAL_BUILD,
         label: 'Local build step',
-        grantId: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.LOCAL_BUILD,
-        consentRequired: true,
-        granted: false,
         command: 'pnpm build',
         outputCount: 1,
       },
       {
         kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_TRUSTED_MAIN,
         id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_MAIN,
-        label: 'Trusted main-process runtime',
-        grantId: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_MAIN,
-        consentRequired: true,
-        granted: false,
+        label: 'Code in the main process',
         path: 'dist/main.js',
       },
       {
         kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_TRUSTED_RENDERER,
         id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_RENDERER,
-        label: 'Trusted renderer runtime',
-        grantId: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_RENDERER,
-        consentRequired: true,
-        granted: false,
+        label: 'Code in the app window',
         path: 'dist/renderer.js',
       },
     ])
-    expect(view.packages[0]?.requirements?.consentRequired).toBe(true)
-    expect(view.packages[0]?.requirements?.missingGrantIds).toEqual([
-      'sample.invoke',
-      OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK,
-      OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.LOCAL_BUILD,
-      OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_MAIN,
-      OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_RENDERER,
-    ])
+    expect(view.packages[0]?.lifecycle).toMatchObject({ enabled: true })
   })
 
   it('projects empty requirement details for legacy manifests', async () => {
@@ -221,12 +199,10 @@ describe('listExtensionPackagesView requirements', () => {
     expect(view.packages[0]?.requirements).toEqual({
       runtime: [],
       privileges: [],
-      consentRequired: false,
-      missingGrantIds: [],
     })
   })
 
-  it('marks current trust grants as granted for the active package hash', async () => {
+  it('projects the same declared network access whether the extension is on or off', async () => {
     const networkPackage: DiscoveredExtensionPackage = {
       ...discoveredPackage,
       manifest: {
@@ -238,17 +214,10 @@ describe('listExtensionPackagesView requirements', () => {
       extensionId: 'sample-extension',
       scope: discoveredPackage.scope,
       enabled: false,
-      trusted: true,
-      grantedCapabilities: [OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK],
-      contentHash: 'abcdef',
-      packageVersion: '1.0.0',
-      approvedBuildPlanHash: null,
+      builtInputHash: null,
       buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
       buildLog: null,
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-      lastReloadedAt: null,
-      sdkRange: '>=0.1.0 <0.2.0',
-      sdkCompatible: true,
+      loadFailedContentHash: null,
       diagnostics: [],
       installedAt: 1000,
       updatedAt: 2000,
@@ -265,13 +234,10 @@ describe('listExtensionPackagesView requirements', () => {
         kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_NETWORK,
         id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK,
         label: 'Network access',
-        grantId: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK,
-        consentRequired: true,
-        granted: true,
         origins: ['https://api.github.com'],
         accessModes: [OPENWAGGLE_EXTENSION.NETWORK_ACCESS_MODE.BROKERED],
       },
     ])
-    expect(view.packages[0]?.requirements?.missingGrantIds).toEqual([])
+    expect(view.packages[0]?.lifecycle).toMatchObject({ enabled: false, running: false })
   })
 })

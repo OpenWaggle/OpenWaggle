@@ -32,9 +32,7 @@ function entryCanServeRuntimeModule(
     entry.entryPath !== undefined &&
     entry.eligibility.runtimeEnabled &&
     entry.eligibility.enabled &&
-    entry.eligibility.trusted &&
     entry.eligibility.sdkCompatible !== false &&
-    !entry.eligibility.updateAvailable &&
     (entry.sessionId === undefined || entry.sessionId === input.sessionId) &&
     requestedProjectsAreCovered(entry, input.projectPaths)
   )

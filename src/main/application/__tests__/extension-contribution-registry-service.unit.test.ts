@@ -19,7 +19,7 @@ describe('listExtensionContributionRegistryView', () => {
     clearExtensionContributionRegistryCacheForTests()
   })
 
-  it('excludes disabled and untrusted packages', async () => {
+  it('excludes packages turned off or whose current files failed to load', async () => {
     const disabledPackage = makePackage({
       id: 'disabled-extension',
       name: 'Disabled Extension',
@@ -28,20 +28,20 @@ describe('listExtensionContributionRegistryView', () => {
         commands: [{ id: 'disabled.run', title: 'Run Disabled' }],
       },
     })
-    const untrustedPackage = makePackage({
-      id: 'untrusted-extension',
-      name: 'Untrusted Extension',
+    const failedPackage = makePackage({
+      id: 'failed-extension',
+      name: 'Failed Extension',
       scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.GLOBAL_KIND },
       contributions: {
-        commands: [{ id: 'untrusted.run', title: 'Run Untrusted' }],
+        commands: [{ id: 'failed.run', title: 'Run Failed' }],
       },
     })
 
     const registry = await loadRegistry({
-      packages: [disabledPackage, untrustedPackage],
+      packages: [disabledPackage, failedPackage],
       lifecycles: [
         makeLifecycle(disabledPackage, { enabled: false }),
-        makeLifecycle(untrustedPackage, { trusted: false }),
+        makeLifecycle(failedPackage, { loadFailedContentHash: failedPackage.contentHash }),
       ],
       projectPaths: [PROJECT_PATH],
     })

@@ -35,7 +35,7 @@ function extensionDialogEntry({
   packagePath = `${PROJECT_PATH}/.openwaggle/extensions/github-fixture`,
   manifestPath = `${PROJECT_PATH}/.openwaggle/extensions/github-fixture/openwaggle.extension.json`,
   contentHash = 'abcdef',
-  trusted = true,
+  sdkCompatible = true,
 }: {
   readonly kind: string
   readonly title?: string
@@ -43,7 +43,7 @@ function extensionDialogEntry({
   readonly packagePath?: string
   readonly manifestPath?: string
   readonly contentHash?: string
-  readonly trusted?: boolean
+  readonly sdkCompatible?: boolean
 }) {
   const entry: ExtensionContributionRegistryEntry = {
     extensionId: 'github-fixture',
@@ -66,9 +66,7 @@ function extensionDialogEntry({
     eligibility: {
       runtimeEnabled: true,
       enabled: true,
-      trusted,
-      sdkCompatible: true,
-      updateAvailable: false,
+      sdkCompatible,
       disabledProjectPaths: [],
     },
     diagnostics: [],
@@ -215,7 +213,7 @@ describe('ChatComposerExtensionDialogs', () => {
               packagePath: '/test/user-data/extensions/github-fixture',
               manifestPath: '/test/user-data/extensions/github-fixture/openwaggle.extension.json',
               contentHash: 'global-hash',
-              trusted: false,
+              sdkCompatible: false,
             }),
             extensionDialogEntry({
               kind: 'confirm',

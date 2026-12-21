@@ -80,6 +80,7 @@ function loadLifecycle(extensionPackage: DiscoveredExtensionPackage) {
             ({
               extensionPackage,
               lifecycle,
+              lifecycleAvailable: true,
               diagnostics: [],
             }) satisfies ExtensionPackageWithLifecycle,
         ),
@@ -87,6 +88,7 @@ function loadLifecycle(extensionPackage: DiscoveredExtensionPackage) {
           Effect.succeed({
             extensionPackage,
             lifecycle: null,
+            lifecycleAvailable: false,
             diagnostics: [
               packageLoadDiagnostic({
                 operation: `Failed to read lifecycle for extension "${extensionPackage.id}"`,

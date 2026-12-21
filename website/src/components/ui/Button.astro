@@ -1,7 +1,7 @@
 ---
 interface Props {
-  variant?: 'primary' | 'secondary' | 'ghost';
-  size?: 'default' | 'large' | 'small' | 'icon';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'chip';
+  size?: 'default' | 'large' | 'small' | 'icon' | 'chip';
   href?: string;
   type?: 'button' | 'submit' | 'reset';
   class?: string;
@@ -10,6 +10,8 @@ interface Props {
   'aria-label'?: string;
   'aria-expanded'?: string | boolean;
   'aria-pressed'?: string | boolean;
+  hidden?: boolean;
+  [dataAttribute: `data-${string}`]: string;
 }
 
 const {
@@ -22,22 +24,26 @@ const {
 } = Astro.props;
 
 const baseClasses =
-  'inline-flex items-center justify-center gap-2 rounded-lg font-sans font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40';
+  'inline-flex items-center justify-center gap-2 font-sans font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40';
 
 const sizeClasses = {
   default: 'px-7 py-3.5 text-[15px]',
   large: 'px-8 py-4 text-base',
   small: 'min-h-11 px-2 py-2 text-xs',
   icon: 'h-8 w-8 p-0',
+  chip: 'px-3 py-1.5 text-xs',
 };
 
 const variantClasses = {
   primary: 'bg-gradient-to-b from-accent to-accent-dim text-bg font-semibold hover:brightness-110',
   secondary: 'border border-border-light text-text-secondary hover:bg-bg-hover hover:text-text-primary',
   ghost: 'text-text-tertiary hover:bg-bg-hover hover:text-text-primary',
+  // A toggle in a row of filters: aria-pressed marks the chosen one.
+  chip: 'border border-border-light bg-bg-secondary text-text-secondary hover:bg-bg-hover hover:text-text-primary aria-pressed:border-accent/60 aria-pressed:bg-accent/15 aria-pressed:text-accent',
 };
 
-const classes = `${baseClasses} ${sizeClasses[size]} ${variantClasses[variant]} ${className ?? ''}`;
+const rounding = variant === 'chip' ? 'rounded-full' : 'rounded-lg';
+const classes = `${baseClasses} ${rounding} ${sizeClasses[size]} ${variantClasses[variant]} ${className ?? ''}`;
 const externalAttributes = href?.startsWith('https://')
   ? { target: '_blank', rel: 'noopener noreferrer' }
   : {};

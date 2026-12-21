@@ -135,16 +135,13 @@ describe('invokeExtensionCapability', () => {
     expectFailure(result, OPENWAGGLE_EXTENSION_BROKER.FAILURE_CODE.DISABLED_EXTENSION)
   })
 
-  it('rejects enabled extensions that have not been reloaded', async () => {
+  it('rejects an extension whose current files failed to load', async () => {
     const extensionPackage = makeBrokerPackage()
     const result = await runBroker({
       invocation: makeProjectInvocation(),
       packages: [extensionPackage],
       lifecycles: [
-        makeLifecycle(extensionPackage, {
-          reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-          lastReloadedAt: null,
-        }),
+        makeLifecycle(extensionPackage, { loadFailedContentHash: extensionPackage.contentHash }),
       ],
     })
 

@@ -1,3 +1,4 @@
+import { EXTENSIONS_DIRECTORY_PATH } from '../../src/shared/extensions-directory/contract'
 import {
   USAGE_STATISTICS_ERROR_TUNNEL_PATH,
   USAGE_STATISTICS_EVENTS_PATH,
@@ -20,6 +21,8 @@ export const STATISTICS_ROUTE_PATHS = {
   web: USAGE_STATISTICS_WEB_PATH,
   snapshot: USAGE_STATISTICS_SNAPSHOT_PATH,
   flush: USAGE_STATS_FLUSH_PATH,
+  /** The published extension list (ADR 0096): read by anyone, written by the list job. */
+  extensions: EXTENSIONS_DIRECTORY_PATH,
 } as const
 
 export type StatisticsRoute = keyof typeof STATISTICS_ROUTE_PATHS

@@ -48,7 +48,7 @@ interface RightPanelRailState extends RightPanelRailPersistedState {
     surface: RightPanelSurfaceId,
     move: RailMove,
     known: readonly RightPanelSurfaceId[],
-    /** Also listed but not on the rail now (needs trust or an update); they keep their slot. */
+    /** Also listed but not on the rail now (needs an update); they keep their slot. */
     listed?: readonly RightPanelSurfaceId[],
   ) => void
   readonly setPinned: (surface: RightPanelSurfaceId, pinned: boolean) => void

@@ -2,14 +2,17 @@ import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { Effect, Layer } from 'effect'
 import { appPaths } from '../host-shell/app-paths'
 import { ExtensionDiscoveryError } from '../errors'
-import { ExtensionManagerService } from '../ports/extension-manager-service'
+import { ExtensionPackageDiscovery } from '../ports/extension-manager-service'
 import { discoverExtensionPackages } from './extensions/discovery'
 import { getGlobalExtensionRoot } from './extensions/extension-paths'
-import { FilesystemExtensionPanelIconResolverLive } from './extensions/panel-icon-resolver'
 
-const FilesystemExtensionPackageDiscoveryLive = Layer.succeed(
-  ExtensionManagerService,
-  ExtensionManagerService.of({
+/**
+ * Filesystem-backed extension package discovery, with no build. The auto-building
+ * `ExtensionManagerService` wraps it (runtime-extension-selection.ts).
+ */
+export const FilesystemExtensionPackageDiscoveryLive = Layer.succeed(
+  ExtensionPackageDiscovery,
+  ExtensionPackageDiscovery.of({
     listPackages: (input) =>
       Effect.tryPromise({
         try: () =>
@@ -21,10 +24,4 @@ const FilesystemExtensionPackageDiscoveryLive = Layer.succeed(
         catch: (cause) => new ExtensionDiscoveryError({ operation: 'list-packages', cause }),
       }),
   }),
-)
-
-/** Filesystem-backed extension package discovery plus side panel icon files from those packages. */
-export const FilesystemExtensionManagerLive = Layer.merge(
-  FilesystemExtensionPackageDiscoveryLive,
-  FilesystemExtensionPanelIconResolverLive,
 )

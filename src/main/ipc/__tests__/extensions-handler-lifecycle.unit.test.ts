@@ -50,21 +50,14 @@ const discoveredPackage: DiscoveredExtensionPackage = {
   diagnostics: [],
 }
 
-const trustedLifecycleState: ExtensionLifecycleState = {
+const disabledLifecycleState: ExtensionLifecycleState = {
   extensionId: 'sample-extension',
   scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.GLOBAL_KIND },
   enabled: false,
-  trusted: true,
-  grantedCapabilities: ['sample.invoke'],
-  contentHash: 'abcdef',
-  packageVersion: '1.0.0',
-  approvedBuildPlanHash: null,
+  builtInputHash: null,
   buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
   buildLog: null,
-  reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-  lastReloadedAt: null,
-  sdkRange: '>=0.1.0 <0.2.0',
-  sdkCompatible: true,
+  loadFailedContentHash: null,
   diagnostics: [],
   installedAt: 1000,
   updatedAt: 2000,
@@ -122,28 +115,8 @@ describe('registerExtensionsHandlers lifecycle mutations', () => {
     listPackagesMock.mockReturnValue([discoveredPackage])
   })
 
-  it('registers extensions:set-trusted and persists trusted lifecycle state', async () => {
-    const layer = makeTestLayer()
-    registerExtensionsHandlers()
-    const handler = getRegisteredHandler('extensions:set-trusted', layer)
-
-    await handler?.(
-      {},
-      { extensionId: 'sample-extension', scope: { kind: 'global' }, trusted: true },
-    )
-
-    expect(upsertLifecycleMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        extensionId: 'sample-extension',
-        trusted: true,
-        enabled: false,
-        contentHash: 'abcdef',
-      }),
-    )
-  })
-
-  it('registers extensions:set-enabled and persists enabled lifecycle state', async () => {
-    const layer = makeTestLayer(trustedLifecycleState)
+  it('registers extensions:set-enabled and turns a disabled extension back on', async () => {
+    const layer = makeTestLayer(disabledLifecycleState)
     registerExtensionsHandlers()
     const handler = getRegisteredHandler('extensions:set-enabled', layer)
 
@@ -155,60 +128,40 @@ describe('registerExtensionsHandlers lifecycle mutations', () => {
     expect(upsertLifecycleMock).toHaveBeenCalledWith(
       expect.objectContaining({
         extensionId: 'sample-extension',
-        trusted: true,
         enabled: true,
-        contentHash: 'abcdef',
       }),
     )
   })
 
-  it('registers extensions:reload and persists reload lifecycle state', async () => {
-    const layer = makeTestLayer({ ...trustedLifecycleState, enabled: true })
+  it('turns off a found extension that has no lifecycle record', async () => {
+    const layer = makeTestLayer()
     registerExtensionsHandlers()
-    const handler = getRegisteredHandler('extensions:reload', layer)
+    const handler = getRegisteredHandler('extensions:set-enabled', layer)
 
-    await handler?.({}, { extensionId: 'sample-extension', scope: { kind: 'global' } })
-
-    expect(upsertLifecycleMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        extensionId: 'sample-extension',
-        trusted: true,
-        enabled: true,
-        reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
-        lastReloadedAt: expect.any(Number),
-      }),
+    await handler?.(
+      {},
+      { extensionId: 'sample-extension', scope: { kind: 'global' }, enabled: false },
     )
-  })
-
-  it('registers extensions:accept-update and persists the approved package pin', async () => {
-    const updatedPackage: DiscoveredExtensionPackage = {
-      ...discoveredPackage,
-      manifest: discoveredPackage.manifest
-        ? { ...discoveredPackage.manifest, version: '1.1.0' }
-        : null,
-      contentHash: 'changed-hash',
-    }
-    listPackagesMock.mockReturnValue([updatedPackage])
-    const layer = makeTestLayer({
-      ...trustedLifecycleState,
-      enabled: true,
-      contentHash: 'abcdef',
-      packageVersion: '1.0.0',
-    })
-    registerExtensionsHandlers()
-    const handler = getRegisteredHandler('extensions:accept-update', layer)
-
-    await handler?.({}, { extensionId: 'sample-extension', scope: { kind: 'global' } })
 
     expect(upsertLifecycleMock).toHaveBeenCalledWith(
       expect.objectContaining({
         extensionId: 'sample-extension',
-        trusted: true,
         enabled: false,
-        contentHash: 'changed-hash',
-        packageVersion: '1.1.0',
       }),
     )
+  })
+
+  it('no longer registers the removed Trust, update, build approval and Reload channels', () => {
+    registerExtensionsHandlers()
+
+    for (const channel of [
+      'extensions:set-trusted',
+      'extensions:accept-update',
+      'extensions:approve-build',
+      'extensions:reload',
+    ]) {
+      expect(getRegisteredHandler(channel)).toBeUndefined()
+    }
   })
 
   it('rejects malformed lifecycle mutation payloads before discovery', async () => {

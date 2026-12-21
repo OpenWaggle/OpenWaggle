@@ -16,7 +16,7 @@ function missingRequestedProject(
   return requestedProjectPaths.some((projectPath) => !availableProjectPaths.has(projectPath))
 }
 
-/** Whether a contribution cannot run here: off, untrusted, outdated, or not in every requested project. */
+/** Whether a contribution cannot run here: off, not running, outdated, or not in every requested project. */
 export function isBlockedExtensionEntry(
   entry: ExtensionContributionRegistryEntry,
   requestedProjectPaths: readonly string[],
@@ -24,9 +24,7 @@ export function isBlockedExtensionEntry(
   return (
     !entry.eligibility.runtimeEnabled ||
     !entry.eligibility.enabled ||
-    !entry.eligibility.trusted ||
     entry.eligibility.sdkCompatible === false ||
-    entry.eligibility.updateAvailable ||
     disabledForRequestedProject(entry, requestedProjectPaths) ||
     missingRequestedProject(entry, requestedProjectPaths)
   )

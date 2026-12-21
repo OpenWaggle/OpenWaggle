@@ -1,4 +1,16 @@
-import { hostHandle } from './typed-ipc'
+import * as Effect from 'effect/Effect'
+import { browserWindowFromWebContents, showOpenDialog } from '../desktop-ui'
+import type { OpenDialogRequest } from '../ports/desktop-shell/dialogs'
+import { hostHandle, typedHandle } from './typed-ipc'
+
+const INSTALL_SOURCE_DIALOGS = {
+  zip: {
+    title: 'Install an extension from a .zip',
+    properties: ['openFile'],
+    filters: [{ name: 'Zip archives', extensions: ['zip'] }],
+  },
+  folder: { title: 'Install an extension from a folder', properties: ['openDirectory'] },
+} satisfies Record<'zip' | 'folder', OpenDialogRequest>
 
 export function registerExtensionsHandlers() {
   hostHandle('extensions:list-packages')
@@ -13,15 +25,27 @@ export function registerExtensionsHandlers() {
 
   hostHandle('extensions:apply-package-remove')
 
-  hostHandle('extensions:set-trusted')
-
   hostHandle('extensions:set-enabled')
 
   hostHandle('extensions:set-project-disabled')
 
-  hostHandle('extensions:accept-update')
+  hostHandle('extensions:install')
 
-  hostHandle('extensions:approve-build')
+  hostHandle('extensions:update')
 
-  hostHandle('extensions:reload')
+  hostHandle('extensions:uninstall')
+
+  hostHandle('extensions:list-installed')
+
+  hostHandle('extensions:directory')
+
+  // The install box's Zip… and Folder… buttons: the window's own dialog, then extensions:install.
+  typedHandle('extensions:select-install-source', (event, kind) =>
+    Effect.gen(function* () {
+      const owner = browserWindowFromWebContents(event.sender)
+      const request = kind === 'zip' ? INSTALL_SOURCE_DIALOGS.zip : INSTALL_SOURCE_DIALOGS.folder
+      const result = yield* Effect.promise(() => showOpenDialog(owner, request))
+      return result.canceled ? null : (result.filePaths[0] ?? null)
+    }),
+  )
 }

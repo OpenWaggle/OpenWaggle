@@ -18,6 +18,7 @@ This page lists the fields of `openwaggle.extension.json`, what OpenWaggle check
 | `name` | string | Yes | | Display name |
 | `version` | semver string | Yes | | Package version, raised with each update |
 | `description` | string | No | | Short description |
+| `category` | string | No | Other | Where [openwaggle.ai/extensions](https://openwaggle.ai/extensions/) and **Browse** list the extension: `memory`, `workflow`, `usage`, `providers`, `devops`, `preview-and-files`, `agent-setup` or `themes`. Any other value, or none, lists it as Other. See [List your extension](/docs/extending/list-your-extension#pick-a-category) |
 | `sdk.openwaggle` | semver range | Yes | | Versions of OpenWaggle's extension API the package works with, such as `">=0.1.0 <0.2.0"`. This isn't the `@openwaggle/extension-sdk` npm version |
 | `sourceFiles` | paths | Yes | | Every source file in the package |
 | `builtArtifacts` | paths | Yes | | Every built file OpenWaggle loads, local build outputs included |
@@ -29,7 +30,7 @@ This page lists the fields of `openwaggle.extension.json`, what OpenWaggle check
 | `capabilities` | list | No | | SDK capabilities, methods, and scopes. See [Capabilities](#capabilities) |
 | `contributions` | object | No | | Contributions by family. See [Contribution families](#contribution-families) |
 | `pi.resourceRoots` | paths | No | | Folders of Pi resources (skills, extensions, prompts, themes) the package adds, loaded ahead of `.pi` |
-| `trusted.main` | path | No | | Trusted local code that runs in the main process |
+| `trusted.main` | path | No | | Local code that runs in the main process |
 | `trusted.renderer` | path | With `trusted-renderer` contributions | | Privileged renderer code, which every contribution with `runtime: "trusted-renderer"` needs |
 | `runtimeRequirements` | list | No | | Programs the package needs. See [Runtime requirements](#runtime-requirements) |
 
@@ -88,7 +89,7 @@ Each entry in `runtimeRequirements` names one program the package needs. OpenWag
 | Project | `<project>/.openwaggle/extensions/<extension-id>/` |
 | Global | `extensions/<extension-id>/` in the [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder) |
 
-The package files can be committed with a project. Trust, enablement, permission grants, build approvals, project opt-outs, lifecycle records, and extension storage stay on the user's machine.
+The package files can be committed with a project. Whether the extension is turned off, its build status, project opt-outs, lifecycle records, and extension storage stay on the user's machine.
 
 ## Contribution families
 
@@ -210,7 +211,7 @@ A rejected call returns one of these codes:
 | `invalid-input` | The call's input is malformed |
 | `invalid-payload` | The payload does not match the schema |
 | `unknown-extension` | No such extension |
-| `disabled-extension` | The extension is not enabled |
+| `disabled-extension` | The extension is turned off, is not built, or its files failed to load |
 | `unknown-contribution` | No such contribution |
 | `undeclared-capability` | The manifest does not declare the capability |
 | `undeclared-method` | The manifest does not declare the method |
@@ -270,38 +271,38 @@ A contribution is in the contribution registry, and can appear, only when all of
 - The manifest matches the schema.
 - Every referenced file exists.
 - The SDK range is compatible with the installed OpenWaggle.
-- The content hash matches the trusted record.
-- A required local build was approved and succeeded.
-- The extension is trusted.
-- The extension is enabled.
-- The extension was reloaded after its last trust, enable, build, or update change.
+- A required local build succeeded for the current sources. OpenWaggle runs it by itself.
+- The current files did not fail to load.
+- The user has not turned the extension off.
 - The current project has not opted out.
+
+A found extension is on. There is no Trust, permission grant, build approval, Reload, or update approval step (ADR 0096).
 
 It is mounted once the iframe has loaded the module and `mount(context)` has resolved.
 
 ## Permissions
 
-The trust review shows each of these:
+An extension runs code on the user's computer with their permissions, at their own risk. Installing it is trusting it. The manifest limits what it can use through OpenWaggle, and the package card lists each of these under **What it declares**, for information only:
 
 | Permission | Declared by | What it allows |
 | --- | --- | --- |
-| Trusted visual modules | `federated-module` entries | Run in OpenWaggle's contribution containers after trust, enabling, and reload |
-| Trusted renderer | `trusted.renderer` | Reviewed as privileged. `trusted-renderer` entries still mount in the sandboxed extension frame |
-| Trusted local main code | `trusted.main` | Code that runs in the main process. Needs explicit trust |
-| Network access | `network.origins` | External origins the package may reach. Origins not declared are not approved |
-| Build script | `install.source: "local-build"` and `build.command` | Runs local code at build time. Approved separately from trust |
-| Runtime requirements | `runtimeRequirements` | Programs the package needs. A missing one blocks trust or use until it is installed |
+| Visual modules | `federated-module` entries | Run in OpenWaggle's contribution containers |
+| Code in the app window | `trusted.renderer` | `trusted-renderer` entries. They still mount in the sandboxed extension frame |
+| Code in the main process | `trusted.main` | Code that runs in the main process when the extension loads |
+| Network access | `network.origins` | External origins the package may reach. Origins not declared are refused |
+| Build script | `install.source: "local-build"` and `build.command` | Runs local code at build time. OpenWaggle runs it when it finds the extension and after its sources change |
+| Runtime requirements | `runtimeRequirements` | Programs the package needs. A missing one keeps the extension from running until it is installed |
 | SDK capabilities | `capabilities` | The capabilities, methods, and scopes above |
 | Session resources | `openwaggle.resources` | Listing and publishing credential-free HTTPS links and images in `session` scope. Never exposes stored bytes or private locators |
 
-Trust records the package's content hash. Editing the manifest, source files, built files, or build plan changes the hash, and the change becomes an update the user must approve.
+Editing the manifest, source files, built files, or build plan changes the package's content hash. OpenWaggle runs the changed package with no question, after building it if it needs a build.
 
 How OpenWaggle enforces them in version 1:
 
 - Frame-mounted visual contributions run in a sandboxed iframe, with a CSP that limits network `connect-src` to `network.origins`.
-- Trusted main-process code gets only the public SDK. While the module activates and cleans up, and in the callbacks it registers, OpenWaggle guards direct `fetch`, `node:http`, `node:https`, `electron.net`, raw `node:net`, raw `node:tls`, UDP sockets, direct DNS lookups, `node:http2`, `WebSocket`, child processes, cluster forks, and worker threads, however the module imports them. It allows only the exact HTTPS origins in `network.origins`. The guard does not follow redirects, and a target it cannot resolve fails. It rejects custom fetch agents, dispatchers and proxies, custom Node HTTP agents, connection factories, and DNS lookup functions, Unix socket paths, raw sockets, and ways out of the process or isolate.
-- The guard runs in the same process as the extension, so it is not a sandbox. Trust a package only if you trust its code. Code can still reach the network through native code (a native addon). It can also change a shared object so that OpenWaggle's own code makes a request later. The guard does not stop the module from listening for incoming connections.
-- Trusted renderer code mounts in a frame. Importing it straight into the app's renderer is not supported, so it uses the SDK and mount context like any other contribution.
+- Main-process code gets only the public SDK. While the module activates and cleans up, and in the callbacks it registers, OpenWaggle guards direct `fetch`, `node:http`, `node:https`, `electron.net`, raw `node:net`, raw `node:tls`, UDP sockets, direct DNS lookups, `node:http2`, `WebSocket`, child processes, cluster forks, and worker threads, however the module imports them. It allows only the exact HTTPS origins in `network.origins`. The guard does not follow redirects, and a target it cannot resolve fails. It rejects custom fetch agents, dispatchers and proxies, custom Node HTTP agents, connection factories, and DNS lookup functions, Unix socket paths, raw sockets, and ways out of the process or isolate.
+- The guard runs in the same process as the extension, so it is not a sandbox. Install a package only if you trust its code. Code can still reach the network through native code (a native addon). It can also change a shared object so that OpenWaggle's own code makes a request later. The guard does not stop the module from listening for incoming connections.
+- `trusted.renderer` code mounts in a frame. Importing it straight into the app's renderer is not supported, so it uses the SDK and mount context like any other contribution.
 
 ## Docs topics
 
@@ -349,7 +350,7 @@ First-party topics are a fixed, typed set, so generated indexes and SDK calls ca
 }
 ```
 
-The docs index lists extension topics whatever their trust or lifecycle state. The `openwaggle_docs` tool includes only the docs of extensions the session's runs load, and reads a file only while it is still inside the package and matches the hash recorded at discovery.
+The docs index lists extension topics whatever their lifecycle state. The `openwaggle_docs` tool includes only the docs of extensions that run for the session's project. An extension that is off, off for that project, not valid, not compatible with this SDK, not built, or failed to load is left out. The tool reads a file only while it is still inside the package and matches the hash recorded at discovery.
 
 ## What needs an OpenWaggle update
 
@@ -362,7 +363,7 @@ You can ship these without an OpenWaggle update:
 - More use of SDK capabilities, methods, and scopes the installed SDK already has.
 - Package storage keys and package configuration.
 - UI code that uses the existing optional SDK, theme, and UI helpers and still mounts through `mount(context)`.
-- Added or removed network origins, local build commands, or runtime requirements, after the user approves them.
+- Added or removed network origins, local build commands, or runtime requirements. They apply with the update, with no question.
 
 These need an OpenWaggle update:
 
@@ -373,7 +374,7 @@ These need an OpenWaggle update:
 - A new shared SDK, theme, or UI helper that OpenWaggle must supply instead of the extension bundling it.
 - A new fallback renderer for a standard question kind.
 - A new Pi question type that OpenWaggle must understand in the desktop app.
-- Changes to how trust works, which folders OpenWaggle searches for packages, how the content hash is calculated, network approval, CSP or protocol behavior, or build approval.
+- Changes to which folders OpenWaggle searches for packages, how the content hash is calculated, network origin enforcement, CSP or protocol behavior, or when local builds run.
 - A change to how the packaged app is distributed, such as shipping a first-party extension, or changing how the installed OpenWaggle and Pi docs are generated.
 
 If the installed app reports `sdk.openwaggle` as incompatible, changing the extension's code cannot fix it. Target the installed SDK range, or update OpenWaggle.

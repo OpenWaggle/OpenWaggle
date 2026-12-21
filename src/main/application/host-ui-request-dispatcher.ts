@@ -28,7 +28,10 @@ import {
   dispatchHostUiRevision35Operation,
   isHostUiRevision35Channel,
 } from './host-ui-machine-work-dispatcher'
-import { dispatchHostUiExtensionOperation } from './host-ui-extension-dispatcher'
+import {
+  dispatchHostUiExtensionChannel,
+  isGuiOrLocalMachineCliCaller,
+} from './host-ui-extension-install-operations'
 import * as McpHostUi from './host-ui-mcp-operation-dispatcher'
 import {
   hostUiStringValue,
@@ -173,7 +176,7 @@ function dispatchHostUiChannel(
     return dispatchSettingsOperation(channel, args)
   }
   if (isExtensionChannel(channel)) {
-    return dispatchHostUiExtensionOperation(channel, args)
+    return dispatchHostUiExtensionChannel(channel, args)
   }
   if (isSkillsChannel(channel)) {
     return dispatchHostUiSkillsOperation(channel, args)
@@ -270,11 +273,7 @@ export function dispatchHostUiRequest(input: {
   readonly signal?: AbortSignal
 }) {
   const operation = Effect.gen(function* () {
-    const localMachineMcpCaller =
-      McpHostUi.isMcpHostUiChannel(input.request.channel) &&
-      input.caller.profileAuthority === undefined &&
-      input.caller.callerId.startsWith('local-user:')
-    if (input.caller.callerId !== 'gui:local-user' && !localMachineMcpCaller) {
+    if (!isGuiOrLocalMachineCliCaller(input.caller, input.request.channel)) {
       return yield* invalidHostUiInput(
         'Host UI operations are only available to the local OpenWaggle GUI or an authenticated local-machine MCP client.',
       )

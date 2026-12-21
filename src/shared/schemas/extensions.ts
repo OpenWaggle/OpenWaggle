@@ -141,11 +141,6 @@ export const extensionApplyPackageRemoveInputSchema = Schema.Struct({
 
 export const openWaggleExtensionManifestSchema = publicOpenWaggleExtensionManifestSchema
 
-export const extensionSetTrustedInputSchema = Schema.Struct({
-  ...lifecycleTargetFields,
-  trusted: Schema.Boolean,
-})
-
 export const extensionSetEnabledInputSchema = Schema.Struct({
   ...lifecycleTargetFields,
   enabled: Schema.Boolean,
@@ -156,10 +151,6 @@ export const extensionSetProjectDisabledInputSchema = Schema.Struct({
   projectPath: nonEmptyStringSchema,
   disabled: Schema.Boolean,
 })
-
-export const extensionAcceptUpdateInputSchema = extensionLifecycleMutationTargetSchema
-export const extensionApproveBuildInputSchema = extensionLifecycleMutationTargetSchema
-export const extensionReloadInputSchema = extensionLifecycleMutationTargetSchema
 
 export type OpenWaggleExtensionManifest = PublicOpenWaggleExtensionManifest
 export type ExtensionDocsTopicDeclaration = PublicExtensionDocsTopicDeclaration

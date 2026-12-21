@@ -146,7 +146,7 @@ describe('extension runtime requirement discovery diagnostics', () => {
     ])
   })
 
-  it('diagnoses missing package command runtime requirements before trust', async () => {
+  it('diagnoses missing package command runtime requirements before it runs', async () => {
     const { projectPath } = await writeRuntimeRequirementPackage([
       {
         kind: 'command',

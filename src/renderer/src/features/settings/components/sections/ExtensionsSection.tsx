@@ -1,221 +1,110 @@
-import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
-import type {
-  ExtensionContributionRegistryView,
-  ExtensionPackageSummary,
-} from '@shared/types/extensions'
+import type { ExtensionDirectoryEntry } from '@shared/extensions-directory/contract'
+import type { ExtensionDirectoryView } from '@shared/types/extension-directory'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { useSessions } from '@/features/sessions/hooks'
+import { useExtensionInstallActions } from '@/features/settings/hooks/useExtensionInstallActions'
 import { useExtensionsSectionController } from '@/features/settings/hooks/useExtensionsSectionController'
 import { usePreferences } from '@/features/settings/hooks/useSettings'
+import {
+  countBrowseShown,
+  extensionDirectoryQueryOptions,
+  refreshExtensionDirectory,
+} from '@/queries/extensions'
 import { projectName } from '@/shared/lib/format'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
+import { createRendererLogger } from '@/shared/lib/logger'
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
-import { ExtensionContributionSummary } from './ExtensionContributionSummary'
-import { ExtensionDiagnostics } from './ExtensionDiagnostics'
-import { ExtensionPackageCard } from './ExtensionPackageCard'
-import { ExtensionsErrorAlert, ExtensionsSectionHeading } from './ExtensionsSectionPanels'
-import { summarizePackageContributions } from './extension-contribution-summary-model'
-import type { ExtensionPackageCardActions } from './extension-package-card-model'
-import { SettingsContributionHost } from './SettingsContributionHost'
+import { ExtensionsErrorAlert, ExtensionsNotice, ExtensionsTabs } from './ExtensionsSectionPanels'
+import { BrowseExtensionsTab } from './extensions/BrowseExtensionsTab'
+import { ExtensionInstallBox } from './extensions/ExtensionInstallBox'
+import { InstalledExtensionsTab } from './extensions/InstalledExtensionsTab'
+import { buildScopeGroups, installedEntryIds } from './extensions/extensions-page-model'
 
-interface ExtensionScopeGroup {
-  readonly key: string
-  readonly title: string
-  readonly subtitle: string
-  readonly packages: readonly ExtensionPackageSummary[]
-}
+const logger = createRendererLogger('extensions-settings')
+const NO_ENTRIES: readonly ExtensionDirectoryEntry[] = []
 
-interface ExtensionMutationHandlers {
-  readonly setTrusted: (extensionPackage: ExtensionPackageSummary, trusted: boolean) => void
-  readonly setEnabled: (extensionPackage: ExtensionPackageSummary, enabled: boolean) => void
-  readonly setProjectDisabled: (
-    extensionPackage: ExtensionPackageSummary,
-    projectPath: string,
-    disabled: boolean,
-  ) => void
-  readonly acceptUpdate: (extensionPackage: ExtensionPackageSummary) => void
-  readonly approveBuild: (extensionPackage: ExtensionPackageSummary) => void
-  readonly reload: (extensionPackage: ExtensionPackageSummary) => void
-  readonly remove: (extensionPackage: ExtensionPackageSummary) => void
-}
+type ExtensionsTab = 'installed' | 'browse'
 
-function packageActions(
-  extensionPackage: ExtensionPackageSummary,
-  handlers: ExtensionMutationHandlers,
-) {
-  return {
-    onSetTrusted: (trusted) => handlers.setTrusted(extensionPackage, trusted),
-    onSetEnabled: (enabled) => handlers.setEnabled(extensionPackage, enabled),
-    onSetProjectDisabled: (projectPath, disabled) =>
-      handlers.setProjectDisabled(extensionPackage, projectPath, disabled),
-    onAcceptUpdate: () => handlers.acceptUpdate(extensionPackage),
-    onApproveBuild: () => handlers.approveBuild(extensionPackage),
-    onReload: () => handlers.reload(extensionPackage),
-    onRemove: () => handlers.remove(extensionPackage),
-  } satisfies ExtensionPackageCardActions
-}
-
-function addProjectPath(projectPaths: string[], projectPath: string | null) {
-  const trimmed = projectPath?.trim()
-  if (trimmed && !projectPaths.includes(trimmed)) {
-    projectPaths.push(trimmed)
-  }
-}
-
-function buildProjectPaths({
-  selectedProjectPath,
-  recentProjects,
-  sessionProjectPaths,
-}: {
+function requestedProjectPaths(input: {
   readonly selectedProjectPath: string | null
   readonly recentProjects: readonly string[]
   readonly sessionProjectPaths: readonly (string | null)[]
 }) {
-  const projectPaths: string[] = []
-  addProjectPath(projectPaths, selectedProjectPath)
-  for (const projectPath of recentProjects) {
-    addProjectPath(projectPaths, projectPath)
+  const paths = new Set<string>()
+  for (const candidate of [
+    input.selectedProjectPath,
+    ...input.recentProjects,
+    ...input.sessionProjectPaths,
+  ]) {
+    const trimmed = candidate?.trim()
+    if (trimmed) paths.add(trimmed)
   }
-  for (const projectPath of sessionProjectPaths) {
-    addProjectPath(projectPaths, projectPath)
+  return [...paths]
+}
+
+function useExtensionDirectory() {
+  const queryClient = useQueryClient()
+  const query = useQuery(extensionDirectoryQueryOptions())
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshError, setRefreshError] = useState<string | null>(null)
+  async function refresh() {
+    setRefreshing(true)
+    setRefreshError(null)
+    try {
+      await refreshExtensionDirectory(queryClient)
+    } catch (error) {
+      logger.warn('Extension list refresh failed', { error: String(error) })
+      setRefreshError(ipcFailureMessage(error, 'The extension list could not be read.'))
+    } finally {
+      setRefreshing(false)
+    }
   }
-  return projectPaths
+  const error =
+    refreshError ??
+    (query.error ? ipcFailureMessage(query.error, 'The extension list could not be read.') : null)
+  return { view: query.data ?? null, loading: query.isPending, refreshing, error, refresh }
 }
 
-function packageKey(extensionPackage: ExtensionPackageSummary) {
-  const scopeId =
-    extensionPackage.scope.kind === OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND
-      ? extensionPackage.scope.projectPath
-      : OPENWAGGLE_EXTENSION.SCOPE.GLOBAL_ID
-  return `${extensionPackage.scope.kind}:${scopeId}:${extensionPackage.id}`
+/**
+ * Tells the Host each time Browse is shown, once the list has loaded, for the `extensions_browsed`
+ * usage statistics flag (decision Q46). The Host records it only while statistics are on.
+ */
+function useCountBrowseShown(tab: ExtensionsTab, view: ExtensionDirectoryView | null) {
+  const browseShown = tab === 'browse' && view !== null
+  useEffect(() => {
+    if (!browseShown) return
+    countBrowseShown().catch((error: unknown) => {
+      logger.warn('Extension list read for Browse failed', { error: String(error) })
+    })
+  }, [browseShown])
 }
 
-function packagesForProject(packages: readonly ExtensionPackageSummary[], projectPath: string) {
-  return packages.filter(
-    (extensionPackage) =>
-      extensionPackage.scope.kind === OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND &&
-      extensionPackage.scope.projectPath === projectPath,
-  )
-}
-
-function packageContributionSummary(
-  registry: ExtensionContributionRegistryView | null,
-  extensionPackage: ExtensionPackageSummary,
-) {
-  if (!registry) {
-    return null
+/**
+ * The open tab. Until the person picks one, the page opens on Browse when nothing is installed and
+ * on Installed otherwise, decided once the installed list has loaded (`installedCount` is null
+ * before), so installing or removing the first extension does not switch tabs under them.
+ */
+function useExtensionsTab(installedCount: number | null, onSelect: () => void) {
+  const [chosenTab, setChosenTab] = useState<ExtensionsTab | null>(null)
+  const [openingTab, setOpeningTab] = useState<ExtensionsTab | null>(null)
+  if (openingTab === null && installedCount !== null) {
+    setOpeningTab(installedCount === 0 ? 'browse' : 'installed')
   }
-
-  const entries = registry.entries.filter(
-    (entry) =>
-      entry.extensionId === extensionPackage.id &&
-      entry.packagePath === extensionPackage.packagePath,
-  )
-  return entries.length > 0 ? summarizePackageContributions(entries) : null
-}
-
-function buildScopeGroups({
-  packages,
-  projectPaths,
-  projectLabel,
-}: {
-  readonly packages: readonly ExtensionPackageSummary[]
-  readonly projectPaths: readonly string[]
-  readonly projectLabel: (projectPath: string) => string
-}) {
-  const globalPackages = packages.filter(
-    (extensionPackage) => extensionPackage.scope.kind === OPENWAGGLE_EXTENSION.SCOPE.GLOBAL_KIND,
-  )
-  const projectGroups = projectPaths.map((projectPath) => ({
-    key: `project:${projectPath}`,
-    title: projectLabel(projectPath),
-    subtitle: 'Project extensions and overrides.',
-    packages: packagesForProject(packages, projectPath),
-  }))
-
-  return [
-    {
-      key: 'global',
-      title: 'Global scope',
-      subtitle: 'Available to every project unless a project opts out.',
-      packages: globalPackages,
-    },
-    ...projectGroups,
-  ] satisfies readonly ExtensionScopeGroup[]
-}
-
-function ExtensionScopeSection({
-  group,
-  contributionRegistry,
-  busyExtensionId,
-  projectLabel,
-  handlers,
-}: {
-  readonly group: ExtensionScopeGroup
-  readonly contributionRegistry: ExtensionContributionRegistryView | null
-  readonly busyExtensionId: string | null
-  readonly projectLabel: (projectPath: string) => string
-  readonly handlers: ExtensionMutationHandlers
-}) {
-  return (
-    <section className="space-y-3 rounded-xl border border-border bg-bg-secondary/30 p-3">
-      <div>
-        <h3 className="text-xs font-semibold text-text-secondary">{group.title}</h3>
-        <p className="mt-0.5 text-xs text-text-muted">{group.subtitle}</p>
-      </div>
-      {group.packages.length > 0 ? (
-        <div className="space-y-3">
-          {group.packages.map((extensionPackage) => (
-            <ExtensionPackageCard
-              key={packageKey(extensionPackage)}
-              extensionPackage={extensionPackage}
-              contributionSummary={packageContributionSummary(
-                contributionRegistry,
-                extensionPackage,
-              )}
-              busy={busyExtensionId === extensionPackage.id}
-              projectLabel={projectLabel}
-              actions={packageActions(extensionPackage, handlers)}
-            />
-          ))}
-        </div>
-      ) : (
-        <p className="rounded-lg border border-border/70 bg-bg p-4 text-xs text-text-muted">
-          No extension packages in this scope.
-        </p>
-      )}
-    </section>
-  )
-}
-
-function ContributionRegistryDiagnostics({
-  registry,
-}: {
-  readonly registry: ExtensionContributionRegistryView | null
-}) {
-  const diagnostics = registry?.diagnostics ?? []
-  if (diagnostics.length === 0) {
-    return null
+  function selectTab(next: ExtensionsTab) {
+    onSelect()
+    setChosenTab(next)
   }
-
-  return (
-    <section
-      aria-label="Extension contribution registry diagnostics"
-      className="rounded-xl border border-border bg-bg-secondary/30 p-3"
-    >
-      <h3 className="text-xs font-semibold text-text-secondary">
-        Contribution registry diagnostics
-      </h3>
-      <p className="mt-0.5 text-xs text-text-muted">
-        Some extension contributions could not be registered.
-      </p>
-      <ExtensionDiagnostics diagnostics={diagnostics} />
-    </section>
-  )
+  return { tab: chosenTab ?? openingTab ?? 'installed', selectTab }
 }
 
+/**
+ * Settings > Extensions (issue #671, ADR 0096): the install box, then Installed (N) and Browse.
+ */
 export function ExtensionsSection() {
   const { settings } = usePreferences()
   const { sessions } = useSessions()
-  const requestedProjectPaths = buildProjectPaths({
+  const projectPaths = requestedProjectPaths({
     selectedProjectPath: settings.projectPath,
     recentProjects: settings.recentProjects,
     sessionProjectPaths: sessions.map((session) => session.projectPath),
@@ -223,71 +112,88 @@ export function ExtensionsSection() {
   function projectLabel(projectPath: string) {
     return settings.projectDisplayNames[projectPath]?.trim() || projectName(projectPath)
   }
-
-  const {
-    view,
-    contributionRegistry,
-    loading,
-    updatingExtensionId,
-    error,
-    refresh,
-    setTrusted,
-    setEnabled,
-    setProjectDisabled,
-    acceptUpdate,
-    approveBuild,
-    reload,
-    remove,
-  } = useExtensionsSectionController(requestedProjectPaths)
-  const packages = view?.packages ?? []
-  const projectPaths = view?.projectPaths ?? requestedProjectPaths
-  const scopeGroups = buildScopeGroups({ packages, projectPaths, projectLabel })
-  const hasUnrecoveredError = error !== null && view === null
-  const handlers: ExtensionMutationHandlers = {
-    setTrusted: (extensionPackage, trusted) => void setTrusted(extensionPackage, trusted),
-    setEnabled: (extensionPackage, enabled) => void setEnabled(extensionPackage, enabled),
-    setProjectDisabled: (extensionPackage, projectPath, disabled) =>
-      void setProjectDisabled(extensionPackage, projectPath, disabled),
-    acceptUpdate: (extensionPackage) => void acceptUpdate(extensionPackage),
-    approveBuild: (extensionPackage) => void approveBuild(extensionPackage),
-    reload: (extensionPackage) => void reload(extensionPackage),
-    remove: (extensionPackage) => void remove(extensionPackage),
-  }
+  const controller = useExtensionsSectionController(projectPaths)
+  const packages = controller.view?.packages ?? []
+  const installs = useExtensionInstallActions(packages)
+  const directory = useExtensionDirectory()
+  const { tab, selectTab } = useExtensionsTab(
+    controller.view === null ? null : packages.length,
+    // An install or removal message belongs to the view it came from.
+    installs.clearNotice,
+  )
+  useCountBrowseShown(tab, directory.view)
+  const entries = directory.view?.directory.entries ?? NO_ENTRIES
+  const groups = buildScopeGroups({
+    packages,
+    projectPaths: controller.view?.projectPaths ?? projectPaths,
+    projectLabel,
+  })
+  const installedIds = installedEntryIds(entries, packages)
 
   return (
-    <SettingsSectionContainer className="space-y-6">
-      <ExtensionsSectionHeading
-        projectCount={projectPaths.length}
-        loading={loading}
-        onRefresh={() => void refresh()}
+    <SettingsSectionContainer className="space-y-4">
+      <div className="space-y-1">
+        <h2 className="text-xl font-semibold text-text-primary">Extensions</h2>
+        <p className="text-xs text-text-tertiary">
+          Add panels, settings, commands and agent tools. Install from npm, git, a .zip or a folder.
+        </p>
+      </div>
+      <ExtensionInstallBox
+        busyKey={installs.busyKey}
+        onInstall={installs.install}
+        onChoose={(kind) => void installs.chooseAndInstall(kind)}
       />
-      <ExtensionsErrorAlert message={error} />
-      {view ? (
-        <ExtensionContributionSummary registry={contributionRegistry} packages={packages} />
-      ) : null}
-      <ContributionRegistryDiagnostics registry={contributionRegistry} />
-      <SettingsContributionHost registry={contributionRegistry} />
-      {loading && !view ? (
-        <p className="rounded-lg border border-border bg-bg px-4 py-6 text-xs text-text-muted">
-          Loading extensions…
-        </p>
-      ) : hasUnrecoveredError ? null : scopeGroups.length > 0 ? (
-        <div className="space-y-3">
-          {scopeGroups.map((group) => (
-            <ExtensionScopeSection
-              key={group.key}
-              group={group}
-              contributionRegistry={contributionRegistry}
-              busyExtensionId={updatingExtensionId}
-              projectLabel={projectLabel}
-              handlers={handlers}
-            />
-          ))}
-        </div>
+      <ExtensionsNotice notice={installs.notice} />
+      <ExtensionsErrorAlert message={controller.error} />
+      <ExtensionsTabs
+        selected={tab}
+        installedCount={packages.length}
+        onSelect={selectTab}
+        loading={controller.loading}
+        onRefresh={() => void controller.refresh()}
+      />
+      {tab === 'installed' ? (
+        controller.view === null ? (
+          <p className="text-xs text-text-muted">
+            {controller.loading ? 'Loading extensions…' : 'Extensions could not be listed.'}
+          </p>
+        ) : (
+          <InstalledExtensionsTab
+            groups={groups}
+            entries={entries}
+            registry={controller.contributionRegistry}
+            busy={{ mutatingId: controller.updatingExtensionId, actionKey: installs.busyKey }}
+            projectLabel={projectLabel}
+            actions={{
+              setEnabled: (extensionPackage, enabled) =>
+                void controller.setEnabled(extensionPackage, enabled),
+              setProjectDisabled: (extensionPackage, projectPath, disabled) =>
+                void controller.setProjectDisabled(extensionPackage, projectPath, disabled),
+              update: (extensionPackage) => void installs.update(extensionPackage),
+              remove: (extensionPackage) => void installs.remove(extensionPackage),
+            }}
+          />
+        )
       ) : (
-        <p className="rounded-lg border border-border bg-bg px-4 py-6 text-xs text-text-muted">
-          No extension packages discovered.
-        </p>
+        <>
+          <ExtensionsErrorAlert message={directory.error} />
+          {directory.view === null ? (
+            <p className="text-xs text-text-muted">
+              {directory.loading ? 'Loading the extension list…' : null}
+            </p>
+          ) : (
+            <BrowseExtensionsTab
+              view={directory.view}
+              refreshing={directory.refreshing}
+              onRefresh={() => void directory.refresh()}
+              installs={{
+                installedIds,
+                busyKey: installs.busyKey,
+                install: (source) => void installs.install(source),
+              }}
+            />
+          )}
+        </>
       )}
     </SettingsSectionContainer>
   )

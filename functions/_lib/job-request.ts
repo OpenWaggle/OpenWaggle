@@ -8,9 +8,10 @@ import type { RouteContext } from './route-context'
 
 /**
  * Answers a job request the endpoint cannot serve as configured. The `skipped` body tells the
- * snapshot workflow that nothing is wrong with the request, so it warns instead of failing.
+ * snapshot and extensions-list workflows that nothing is wrong with the request, so they warn
+ * instead of failing.
  */
-function notConfigured(reason: string) {
+export function notConfigured(reason: string) {
   const result: RouteResult = {
     response: jsonResponse(HTTP_STATUS.serviceUnavailable, { skipped: reason }),
     outcome: 'skipped',
@@ -18,7 +19,8 @@ function notConfigured(reason: string) {
   return result
 }
 
-function refused(status: number, field: string, error: string) {
+/** A refused request: `field` names what was wrong, from a fixed list. */
+export function refused(status: number, field: string, error: string) {
   return {
     response: jsonResponse(status, { error }),
     outcome: 'rejected',

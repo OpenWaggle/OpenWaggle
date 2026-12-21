@@ -45,19 +45,17 @@ function contentHash(extensionPackage: DiscoveredExtensionPackage) {
 
 function runAccessCheck(input: {
   readonly extensionPackage: DiscoveredExtensionPackage
-  readonly trusted?: boolean
   readonly enabled?: boolean
+  readonly loadFailed?: boolean
   readonly projectDisabled?: boolean
   readonly contentHash?: string
-  readonly grantedCapabilities?: readonly string[]
   readonly sessionId?: string
 }) {
   const lifecycle = makeLifecycle(input.extensionPackage, {
-    ...(input.trusted === undefined ? {} : { trusted: input.trusted }),
     ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
-    ...(input.grantedCapabilities === undefined
-      ? {}
-      : { grantedCapabilities: input.grantedCapabilities }),
+    ...(input.loadFailed === true
+      ? { loadFailedContentHash: input.extensionPackage.contentHash }
+      : {}),
   })
   const projectOverrides =
     input.projectDisabled === true
@@ -112,10 +110,9 @@ describe('isExtensionRuntimeModuleAccessAllowed', () => {
     })
 
     await expect(runAccessCheck({ extensionPackage })).resolves.toBe(true)
-    await expect(runAccessCheck({ extensionPackage, grantedCapabilities: [] })).resolves.toBe(false)
   })
 
-  it('denies disabled, untrusted, and stale-hash package files', async () => {
+  it('denies disabled, failed-to-load, and stale-hash package files', async () => {
     const extensionPackage = makePackage({
       id: 'sample-extension',
       name: 'Sample Extension',
@@ -124,7 +121,7 @@ describe('isExtensionRuntimeModuleAccessAllowed', () => {
     })
 
     await expect(runAccessCheck({ extensionPackage, enabled: false })).resolves.toBe(false)
-    await expect(runAccessCheck({ extensionPackage, trusted: false })).resolves.toBe(false)
+    await expect(runAccessCheck({ extensionPackage, loadFailed: true })).resolves.toBe(false)
     await expect(runAccessCheck({ extensionPackage, contentHash: 'stale' })).resolves.toBe(false)
   })
 

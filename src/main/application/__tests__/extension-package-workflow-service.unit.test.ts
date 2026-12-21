@@ -121,7 +121,8 @@ describe('extension package workflow service', () => {
     expect(harness.getWrites()).toEqual([])
   })
 
-  it('disables runtime loading and unregisters contributions after an approved package update', async () => {
+  // ADR 0096: an approved write is an update, which applies without a further question.
+  it('runs the new files after an approved package update, keeping the extension on', async () => {
     const extensionPackage = makePackage({
       id: 'workflow-update-extension',
       name: 'Workflow Update Extension',
@@ -172,15 +173,22 @@ describe('extension package workflow service', () => {
       ).pipe(Effect.provide(harness.layer)),
     )
 
-    const disabledRegistry = await Effect.runPromise(
+    const updatedRegistry = await Effect.runPromise(
       listExtensionContributionRegistryView({ projectPaths: [PROJECT_PATH] }).pipe(
         Effect.provide(harness.layer),
       ),
     )
-    const disabledModuleAccess = await Effect.runPromise(
+    const updatedModuleAccess = await Effect.runPromise(
       isExtensionRuntimeModuleAccessAllowed({
         packagePath: updatedPackage.packagePath,
         contentHash: updatedPackage.contentHash ?? '',
+        projectPaths: [PROJECT_PATH],
+      }).pipe(Effect.provide(harness.layer)),
+    )
+    const staleModuleAccess = await Effect.runPromise(
+      isExtensionRuntimeModuleAccessAllowed({
+        packagePath: extensionPackage.packagePath,
+        contentHash: extensionPackage.contentHash ?? '',
         projectPaths: [PROJECT_PATH],
       }).pipe(Effect.provide(harness.layer)),
     )
@@ -192,13 +200,14 @@ describe('extension package workflow service', () => {
     expect(enabledModuleAccess).toBe(true)
     expect(harness.getStoredLifecycle()).toMatchObject({
       extensionId: extensionPackage.id,
-      enabled: false,
-      trusted: true,
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-      lastReloadedAt: null,
+      enabled: true,
     })
-    expect(disabledRegistry.entries).toEqual([])
-    expect(disabledModuleAccess).toBe(false)
+    expect(updatedRegistry.entries.map((entry) => entry.contentHash)).toEqual([
+      'updated-content-hash',
+      'updated-content-hash',
+    ])
+    expect(updatedModuleAccess).toBe(true)
+    expect(staleModuleAccess).toBe(false)
   })
 
   it('removes package files, lifecycle state, contributions, and sandbox module access on uninstall', async () => {

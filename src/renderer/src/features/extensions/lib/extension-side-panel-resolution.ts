@@ -129,7 +129,7 @@ export function resolveExtensionSidePanelContribution({
       status: 'blocked',
       title: 'Extension side panel blocked',
       message:
-        'This side panel is disabled, untrusted, SDK-incompatible, pending update approval, or outside the active project scope.',
+        'This side panel is turned off, cannot run, needs an update for this version of OpenWaggle, or is outside the active project scope.',
     } satisfies ExtensionSidePanelResolution
   }
 

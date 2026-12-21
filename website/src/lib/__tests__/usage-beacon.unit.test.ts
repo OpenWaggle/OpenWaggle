@@ -185,6 +185,8 @@ describe('download links', () => {
 
   it.each([
     'https://github.com/OpenWaggle/OpenWaggle',
+    // An extension's Report link on /extensions/.
+    'https://github.com/OpenWaggle/OpenWaggle/issues/new?template=extension-report.yml&extension-id=a',
     'https://github.com/someone/else/releases',
     'https://evil.example/docs/getting-started/installation/',
     'https://evil.example/install',

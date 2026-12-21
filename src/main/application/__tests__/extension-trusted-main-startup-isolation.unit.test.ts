@@ -63,15 +63,14 @@ describe('trusted main extension startup isolation', () => {
     ])
     expect(activatedIds).toEqual(['module-load-viable-extension'])
     expect(harness.getLifecycle('module-load-failing-extension')).toMatchObject({
-      enabled: false,
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.FAILED,
-      lastReloadedAt: null,
+      enabled: true,
+      loadFailedContentHash: expect.any(String),
       updatedAt: 6000,
       diagnostics: [{ code: OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODE.RUNTIME_LOAD_FAILED }],
     })
     expect(harness.getLifecycle('module-load-viable-extension')).toMatchObject({
       enabled: true,
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
+      loadFailedContentHash: null,
     })
   })
 

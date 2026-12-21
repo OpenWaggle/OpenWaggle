@@ -165,6 +165,8 @@ const config = {
     { from: 'scripts/appimage-session-host.sh', to: 'appimage-session-host.sh' },
     // MIT notices for code adapted from other projects (generated Session titles, ADR 0043).
     { from: 'THIRD_PARTY_NOTICES.md', to: 'THIRD_PARTY_NOTICES.md' },
+    // The extension list Browse reads offline, refreshed by `bun run extensions:snapshot` (ADR 0096).
+    { from: 'build/extensions-directory.json', to: 'extensions-directory.json' },
   ],
   mac: {
     // Release builds sign with the Developer ID certificate in CSC_LINK and notarize with the

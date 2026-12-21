@@ -40,7 +40,7 @@ describe('extension project overrides', () => {
     clearTrustedMainExtensionActivationsForTests()
   })
 
-  it('applies project opt-out as an effective disable without clearing the trust pin', async () => {
+  it('applies project opt-out as a stop for that project without turning the extension off', async () => {
     const harness = makeProjectOverridesHarness({
       packages: [discoveredPackage],
       lifecycle: lifecycleState,
@@ -61,10 +61,8 @@ describe('extension project overrides', () => {
     )
 
     expect(view.packages[0]?.lifecycle).toMatchObject({
-      enabled: false,
-      trusted: true,
-      grantedCapabilities: [],
-      contentHash: 'abcdef',
+      enabled: true,
+      running: false,
     })
     expect(view.packages[0]?.projectOverride).toEqual({
       projectPath: PROJECT_PATH,

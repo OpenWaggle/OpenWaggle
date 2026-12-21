@@ -44,12 +44,20 @@ function packageRuntimeEnabledSafely(input: {
   readonly projectOverridesRepository: ExtensionProjectOverridesRepositoryShape
 }) {
   return Effect.gen(function* () {
-    const lifecycle = yield* input.lifecycleRepository
+    // A failed read may hide the person's choice to turn the extension off, so it does not run.
+    const lifecycleRead = yield* input.lifecycleRepository
       .get({
         extensionId: input.extensionPackage.id,
         scope: input.extensionPackage.scope,
       })
-      .pipe(Effect.catch(() => Effect.succeed(null)))
+      .pipe(
+        Effect.map((lifecycle) => ({ available: true, lifecycle }) as const),
+        Effect.catch(() => Effect.succeed({ available: false } as const)),
+      )
+    if (!lifecycleRead.available) {
+      return false
+    }
+    const lifecycle = lifecycleRead.lifecycle
     const projectOverride = yield* input.projectOverridesRepository
       .get({
         extensionId: input.extensionPackage.id,

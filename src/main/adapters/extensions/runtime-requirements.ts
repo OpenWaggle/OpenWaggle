@@ -59,7 +59,7 @@ function missingRuntimeRequirementDiagnostic(requirement: RuntimeRequirement, bi
   return {
     severity: OPENWAGGLE_EXTENSION.DIAGNOSTIC.SEVERITY.ERROR,
     code: OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODE.RUNTIME_REQUIREMENT_MISSING,
-    message: `Missing runtime requirement "${requirement.label}". Install "${binary}" and ensure it is available on PATH before trusting or enabling this extension. OpenWaggle does not install system binaries automatically.`,
+    message: `Missing runtime requirement "${requirement.label}". Install "${binary}" and ensure it is available on PATH. The extension does not run until it is. OpenWaggle does not install system binaries automatically.`,
   } satisfies ExtensionDiagnostic
 }
 

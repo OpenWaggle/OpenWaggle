@@ -6,35 +6,27 @@ import {
   safeDecodeUnknown,
 } from '@shared/schema'
 import {
-  extensionAcceptUpdateInputSchema,
   extensionApplyPackageRemoveInputSchema,
   extensionApplyPackageWriteInputSchema,
-  extensionApproveBuildInputSchema,
   extensionListContributionsInputSchema,
   extensionListPackagesInputSchema,
   extensionProposePackageRemoveInputSchema,
   extensionProposePackageWriteInputSchema,
-  extensionReloadInputSchema,
   extensionSetEnabledInputSchema,
   extensionSetProjectDisabledInputSchema,
-  extensionSetTrustedInputSchema,
 } from '@shared/schemas/extensions'
 import type {
   ExtensionApplyPackageWriteInput,
   ExtensionProposePackageWriteInput,
 } from '@shared/types/extension-package-workflow'
 import type {
-  ExtensionAcceptUpdateInput,
   ExtensionApplyPackageRemoveInput,
-  ExtensionApproveBuildInput,
   ExtensionListContributionsInput,
   ExtensionListPackagesInput,
   ExtensionPackageLifecycleScope,
   ExtensionProposePackageRemoveInput,
-  ExtensionReloadInput,
   ExtensionSetEnabledInput,
   ExtensionSetProjectDisabledInput,
-  ExtensionSetTrustedInput,
 } from '@shared/types/extensions'
 import * as Effect from 'effect/Effect'
 import { validateProjectPath, validateRequiredProjectPath } from '../utils/project-path-validation'
@@ -144,14 +136,6 @@ function normalizeLifecycleTargetInput<
   })
 }
 
-export function normalizeHostUiExtensionTrustedInput(raw: unknown) {
-  const effect: Effect.Effect<ExtensionSetTrustedInput, Error> = Effect.gen(function* () {
-    const decoded = yield* decodeSchema(extensionSetTrustedInputSchema, raw)
-    return yield* normalizeLifecycleTargetInput(decoded)
-  })
-  return effect
-}
-
 export function normalizeHostUiExtensionProposePackageWriteInput(raw: unknown) {
   const effect: Effect.Effect<ExtensionProposePackageWriteInput, Error> = Effect.gen(function* () {
     const decoded = yield* decodeSchema(extensionProposePackageWriteInputSchema, raw)
@@ -198,30 +182,6 @@ export function normalizeHostUiExtensionProjectDisabledInput(raw: unknown) {
     const normalized = yield* normalizeLifecycleTargetInput(decoded)
     const projectPath = yield* validateRequiredProjectPath(decoded.projectPath)
     return { ...normalized, projectPath }
-  })
-  return effect
-}
-
-export function normalizeHostUiExtensionAcceptUpdateInput(raw: unknown) {
-  const effect: Effect.Effect<ExtensionAcceptUpdateInput, Error> = Effect.gen(function* () {
-    const decoded = yield* decodeSchema(extensionAcceptUpdateInputSchema, raw)
-    return yield* normalizeLifecycleTargetInput(decoded)
-  })
-  return effect
-}
-
-export function normalizeHostUiExtensionApproveBuildInput(raw: unknown) {
-  const effect: Effect.Effect<ExtensionApproveBuildInput, Error> = Effect.gen(function* () {
-    const decoded = yield* decodeSchema(extensionApproveBuildInputSchema, raw)
-    return yield* normalizeLifecycleTargetInput(decoded)
-  })
-  return effect
-}
-
-export function normalizeHostUiExtensionReloadInput(raw: unknown) {
-  const effect: Effect.Effect<ExtensionReloadInput, Error> = Effect.gen(function* () {
-    const decoded = yield* decodeSchema(extensionReloadInputSchema, raw)
-    return yield* normalizeLifecycleTargetInput(decoded)
   })
   return effect
 }
