@@ -50,16 +50,18 @@ afterEach(removeTemporaryFolders)
 
 describe('the Parallel Waggle workspaces on Git', { timeout: TEST_TIMEOUT_MS }, () => {
   it('removes a clean worktree through the Settings operation without force', async () => {
+    const repository = await createRepository()
+    const worktree = await worktreeOf(repository, 'clean')
     removeHostUiWorktree.mockReturnValue(Effect.succeed({ ok: true }))
     const outcome = await Effect.runPromise(
       workspaces().removeWorktree({
-        projectPath: '/projects/app',
-        worktreePath: '/worktrees/a',
+        projectPath: repository,
+        worktreePath: worktree,
         force: false,
       }),
     )
     expect(outcome).toEqual({ removed: true })
-    expect(removeHostUiWorktree).toHaveBeenCalledWith('/projects/app', { path: '/worktrees/a' })
+    expect(removeHostUiWorktree).toHaveBeenCalledWith(repository, { path: worktree })
   })
 
   it('forces the removal of a snapshotted worktree whose changes a snapshot holds', async () => {
@@ -88,16 +90,26 @@ describe('the Parallel Waggle workspaces on Git', { timeout: TEST_TIMEOUT_MS }, 
   })
 
   it('reports what the Host refused, and lets a defect through', async () => {
+    const repository = await createRepository()
+    const worktree = await worktreeOf(repository, 'busy')
     removeHostUiWorktree.mockReturnValueOnce(
       Effect.succeed({ ok: false, code: 'worktree-in-use', message: 'This worktree is in use.' }),
     )
     const refused = await Effect.runPromise(
-      workspaces().removeWorktree({ projectPath: '/p', worktreePath: '/w', force: false }),
+      workspaces().removeWorktree({
+        projectPath: repository,
+        worktreePath: worktree,
+        force: false,
+      }),
     )
     expect(refused).toEqual({ removed: false, reason: 'This worktree is in use.' })
     removeHostUiWorktree.mockReturnValueOnce(Effect.die(new Error('boom')))
     const exit = await Effect.runPromiseExit(
-      workspaces().removeWorktree({ projectPath: '/p', worktreePath: '/w', force: false }),
+      workspaces().removeWorktree({
+        projectPath: repository,
+        worktreePath: worktree,
+        force: false,
+      }),
     )
     expect(Exit.isFailure(exit) && Exit.hasDies(exit)).toBe(true)
   })

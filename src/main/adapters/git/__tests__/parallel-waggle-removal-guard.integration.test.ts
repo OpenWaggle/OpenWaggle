@@ -93,7 +93,15 @@ describe('snapshotRemovalBlocker', { timeout: TEST_TIMEOUT_MS }, () => {
     await git(cloned, ['init'])
     await writeFile(path.join(cloned, 'notes.txt'), 'local commits\n')
     await git(cloned, ['add', 'notes.txt'])
-    await git(cloned, ['commit', '-m', 'Nested commit'])
+    await git(cloned, [
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.com',
+      'commit',
+      '-m',
+      'Nested commit',
+    ])
     expect(await snapshotRemovalBlocker(worktree)).toContain('cloned-repo')
   })
 })
