@@ -195,11 +195,12 @@ function validateRequiredJobContract(job: ReleaseCiWorkflowJob, violations: stri
   const jobKeys = job.keys
   // A job may carry a job-level `if` only if it is registered in
   // ALLOWED_JOB_CONDITIONS with an exact condition (the release-pr-skipped test jobs).
-  // Every required job runs on ubuntu-latest.
+  // Unit Tests runs on ubuntu-22.04 so its standalone Linux x64 Host tarball compiles native
+  // addons against the glibc 2.35 floor; every other required job runs on ubuntu-latest.
   const expectedKeys = ALLOWED_JOB_CONDITIONS.has(job.name)
     ? [...REQUIRED_JOB_KEYS, 'if']
     : [...REQUIRED_JOB_KEYS]
-  const contractRunner = 'ubuntu-latest'
+  const contractRunner = job.name === 'Unit Tests' ? 'ubuntu-22.04' : 'ubuntu-latest'
   const hasExactJobContract =
     jobKeys.length === expectedKeys.length &&
     expectedKeys.every((key) => jobKeys.includes(key)) &&

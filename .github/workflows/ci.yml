@@ -160,7 +160,9 @@ jobs:
     # suite would re-validate a tree already proven on the feature PRs and on push to main.
     # The release-pr gate tier accepts this skip; every ordinary PR still runs it.
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main' && github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-latest
+    # Ubuntu 22.04 keeps the standalone Linux x64 Host tarball's native modules on the glibc 2.35
+    # floor, matching release.yml and nightly.yml.
+    runs-on: ubuntu-22.04
     # Main's Unit Tests took 4.7 to 8 minutes over its last eight runs; the Session Host's
     # smokes and its Node.js 26 tests add about a minute (6m41s on #640 up to its Node 26
     # tests). Twice the slowest of those, rounded up.
@@ -226,6 +228,15 @@ jobs:
 
       - name: Standalone openwaggle on Node.js 26
         run: bun scripts/standalone-cli-smoke.ts "$(command -v node)"
+
+      - name: Standalone Linux x64 Host tarball
+        run: bun run docs:generate && bun scripts/build-standalone-host.ts --arch x64 --out .tmp/standalone-host
+
+      - name: Check standalone Linux x64 Host native platform floor
+        run: bun scripts/check-native-platform-floor.ts .tmp/standalone-host/openwaggle-host-*.tar.gz
+
+      - name: Smoke standalone Linux x64 Host tarball
+        run: bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz
 
   test-integration-component:
     name: Integration & Component Tests
