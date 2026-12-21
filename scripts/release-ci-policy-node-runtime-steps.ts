@@ -62,6 +62,8 @@ const STANDALONE_HOST_TARBALL_FLOOR_STEP = `      - name: Check standalone Linux
         run: bun scripts/check-native-platform-floor.ts .tmp/standalone-host/openwaggle-host-*.tar.gz`
 const STANDALONE_HOST_TARBALL_SMOKE_STEP = `      - name: Smoke standalone Linux x64 Host tarball
         run: bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz --expect-channel dev`
+const STANDALONE_HOST_INSTALL_SMOKE_STEP = `      - name: Smoke standalone Linux x64 Host install script
+        run: bun scripts/standalone-install-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz`
 
 /** The Unit Tests steps after `bun run test:unit`. */
 export const NODE_RUNTIME_UNIT_STEPS = [
@@ -75,4 +77,5 @@ export const NODE_RUNTIME_UNIT_STEPS = [
   STANDALONE_HOST_TARBALL_BUILD_STEP,
   STANDALONE_HOST_TARBALL_FLOOR_STEP,
   STANDALONE_HOST_TARBALL_SMOKE_STEP,
+  STANDALONE_HOST_INSTALL_SMOKE_STEP,
 ] as const
