@@ -1,9 +1,33 @@
 import { RefreshCw } from 'lucide-react'
+import type { KeyboardEvent } from 'react'
 import type { ExtensionInstallNotice } from '@/features/settings/hooks/useExtensionInstallActions'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 
 type ExtensionsTab = 'installed' | 'browse'
+
+const TAB_KEYS: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End'])
+
+/**
+ * The WAI-ARIA tabs keys, as the terminal's tab strip has them: Left and Right move to the
+ * previous and next tab, wrapping, Home and End to the first and last, and each selects its tab.
+ */
+function moveBetweenTabs(event: KeyboardEvent<HTMLButtonElement>) {
+  if (!TAB_KEYS.has(event.key)) return
+  event.preventDefault()
+  const tablist = event.currentTarget.closest('[role="tablist"]')
+  const tabs = [...(tablist?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])]
+  const current = tabs.indexOf(event.currentTarget)
+  const step = event.key === 'ArrowRight' ? 1 : -1
+  const next =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? tabs.length - 1
+        : (current + step + tabs.length) % tabs.length
+  tabs[next]?.focus()
+  tabs[next]?.click()
+}
 
 /** Installed (N) and Browse, with a way to look for extensions again. */
 export function ExtensionsTabs({
@@ -32,7 +56,9 @@ export function ExtensionsTabs({
             variant="unstyled"
             role="tab"
             aria-selected={selected === tab.id}
+            tabIndex={selected === tab.id ? 0 : -1}
             onClick={() => onSelect(tab.id)}
+            onKeyDown={moveBetweenTabs}
             className={cn(
               '-mb-px border-b-2 py-2 text-sm',
               selected === tab.id

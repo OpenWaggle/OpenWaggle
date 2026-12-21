@@ -206,6 +206,28 @@ describe('ExtensionsSection Browse', () => {
     expect(screen.getByRole('button', { name: 'Show 5 more' })).toBeInTheDocument()
   })
 
+  // QA of 5fd648188: the tabs did not answer the arrow keys of the WAI-ARIA tabs pattern.
+  it('moves between Installed and Browse with the arrow keys, Home and End', async () => {
+    renderWithQueryClient(<ExtensionsSection />)
+    const installed = await screen.findByRole('tab', { name: 'Installed (1)' })
+    const browse = screen.getByRole('tab', { name: 'Browse' })
+    expect(installed).toHaveAttribute('tabindex', '0')
+    expect(browse).toHaveAttribute('tabindex', '-1')
+
+    fireEvent.keyDown(installed, { key: 'ArrowRight' })
+    expect(browse).toHaveFocus()
+    expect(browse).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(browse, { key: 'ArrowRight' })
+    expect(installed).toHaveFocus()
+    expect(installed).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(installed, { key: 'ArrowLeft' })
+    expect(browse).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(browse, { key: 'Home' })
+    expect(installed).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(installed, { key: 'End' })
+    expect(browse).toHaveFocus()
+  })
+
   it('says when the list is the shipped copy, and fetches it again on demand', async () => {
     resetExtensionsHost({
       directory: directoryView(ENTRIES, {
