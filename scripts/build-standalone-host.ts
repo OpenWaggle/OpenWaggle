@@ -8,12 +8,10 @@
  * and `out/main`. Compiles `better-sqlite3` and `node-pty` from source inside staging against the
  * bundled Node 26.15.0 headers so the checkout's own `node_modules` is never mutated.
  */
-import { execFile as execFileCallback } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { promisify } from 'node:util'
 import { STANDALONE_BUILD_MARKER } from '../src/main/adapters/node-host/node-build-identity'
 import {
   CLI_BOOT_FILE_NAME,
@@ -50,16 +48,13 @@ import {
   rebuildStagedNativeModules,
 } from './standalone-host-stage'
 import { shouldIncludeHostMainFile, shouldIncludeHostNodeModuleFile } from './standalone-host-trim'
+import { createReproducibleTarball } from './standalone-host-tar'
 import { isInvokedDirectly } from './support/direct-invocation'
-
-const execFile = promisify(execFileCallback)
 
 const FIRST_CLI_ARGUMENT = 2
 const JSON_INDENT_SPACES = 2
 const EXECUTABLE_MODE = 0o755
 const BYTES_PER_MEGABYTE = 1024 * 1024
-const TAR_CREATE_TIMEOUT_MS = 300_000
-const TAR_MAX_BUFFER_BYTES = 16 * 1024 * 1024
 
 const REQUIRED_MAIN_FILES = [
   HOST_BOOT_FILE_NAME,
@@ -258,9 +253,11 @@ async function buildStandaloneHostTarball(
     await fs.mkdir(outDirectory, { recursive: true })
     const tempTarball = path.join(outDirectory, `${tarballFileName}.part-${randomUUID()}`)
     try {
-      await execFile('tar', ['-czf', tempTarball, '-C', stagingDirectory, rootName], {
-        timeout: TAR_CREATE_TIMEOUT_MS,
-        maxBuffer: TAR_MAX_BUFFER_BYTES,
+      await createReproducibleTarball({
+        projectRoot,
+        tarballPath: tempTarball,
+        stagingDirectory,
+        rootName,
       })
       await fs.rename(tempTarball, tarballPath)
     } catch (error) {
