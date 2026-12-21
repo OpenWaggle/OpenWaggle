@@ -195,6 +195,11 @@ describe('openwaggle host stop', () => {
     )
     expect(await runHostCli(['stop', 'now'], test.value)).toBe(2)
     expect(await runHostCli(['restart'], test.value)).toBe(2)
+    // Only the standalone build's boot entry runs `host run` (ADR 0095).
+    expect(await runHostCli(['run'], test.value)).toBe(2)
+    expect(stderr).toHaveBeenLastCalledWith(expect.stringContaining('openwaggle host start'))
+    expect(await runHostCli(['run', '--json'], test.value)).toBe(2)
+    expect(stderr).toHaveBeenLastCalledWith(expect.stringContaining('takes no options'))
     expect(test.execute).not.toHaveBeenCalled()
     stderr.mockRestore()
   })

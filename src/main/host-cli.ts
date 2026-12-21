@@ -8,6 +8,7 @@ import {
   refuseIfIdleWithoutUpdate,
   waitTimeout,
 } from './host-cli-stop-options'
+import { unsupportedHostCommand } from './host-cli-unsupported'
 import { runHostStart } from './host-start-cli'
 import {
   cancelUpdateOnInterrupt,
@@ -314,11 +315,6 @@ export async function runHostCli(
   if (command === 'stop') return runHostStop(rest, dependencies)
   if (command === 'start') return runHostStart(rest, dependencies)
   return sessionCliExitCodeForError(
-    writeSessionsCliError(
-      new CommandCliUsageError(
-        `Unsupported OpenWaggle host command: ${command}. Expected status or stop.`,
-      ),
-      false,
-    ),
+    writeSessionsCliError(new CommandCliUsageError(unsupportedHostCommand(command, rest)), false),
   )
 }

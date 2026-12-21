@@ -19,3 +19,13 @@ export const HOST_BOOT_FILE_NAME = 'host-boot.js'
  * holds it to the launches made here.
  */
 export const APPIMAGE_SESSION_HOST_LAUNCHER_NAME = 'openwaggle-appimage-session-host'
+
+/**
+ * The standalone build's `openwaggle` command on Node (ADR 0095): `src/main/boot/cli-boot.ts`,
+ * which the install's `bin/openwaggle` runs. It turns on V8's compile cache, then loads
+ * `cli-main.js`, or `host-main.js` for `openwaggle host run`.
+ */
+export const CLI_BOOT_FILE_NAME = 'cli-boot.js'
+
+/** The bundle of the standalone build's commands, from `src/main/cli-main.ts`. */
+export const CLI_MAIN_FILE_NAME = 'cli-main.js'
