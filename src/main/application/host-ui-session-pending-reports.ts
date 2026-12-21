@@ -4,6 +4,7 @@ import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import { SessionReportRepository } from '../ports/session-report-repository'
 import { SessionRepository } from '../ports/session-repository'
+import { runManualReportWake } from './hive-parent-wake-request'
 import { invalid, requireArgCount, validateSessionId } from './host-ui-session-operation-validation'
 
 /**
@@ -36,5 +37,17 @@ export function listSessionPendingReports(args: readonly unknown[]) {
           createdAt: report.createdAt,
         }) satisfies SessionPendingReport,
     )
+  })
+}
+
+/**
+ * Wakes an idle Session at the desktop user's request so it reads its pending FYI reports without
+ * the user sending a chat prompt (ADR 0059 amendment).
+ */
+export function wakeSessionForPendingReportsOperation(args: readonly unknown[]) {
+  return Effect.gen(function* () {
+    yield* requireArgCount(args, 1)
+    const sessionId = yield* validateSessionId(args[0])
+    return yield* runManualReportWake(String(sessionId))
   })
 }

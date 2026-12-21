@@ -45,6 +45,10 @@ function isFirstRunRequest(channel: string) {
 function unsupportedHostUiMessage(request: HostUiPayload['request']) {
   const revision = requiredHostUiRevision(request)
   if (revision === LOCAL_SESSION_EXTENSION_INSTALL_REVISION) {
+    // Revision 39 also carries report wake's Hive-panel channel.
+    if (request.channel === 'sessions:wake-for-pending-reports') {
+      return 'The connected Session Host does not support waking a Session for pending reports.'
+    }
     return 'The connected Session Host does not support installing extensions.'
   }
   if (revision === LOCAL_SESSION_KEPT_WORKTREES_REVISION) {
@@ -88,6 +92,9 @@ function unsupportedRevisionMessage(payload: LocalSessionCommandPayload) {
     return "The connected Session Host does not support changing a Session's model from a message or start."
   }
   if (payload.contract === 'session-control-v2') {
+    if (payload.request.command.operation === 'report') {
+      return 'The connected Session Host does not support report wake.'
+    }
     return payload.request.command.operation === 'queue-adopt'
       ? 'The connected Session Host does not support sending a queued message as yourself.'
       : 'The connected Session Host does not support steering delivery receipts.'

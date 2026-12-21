@@ -41,6 +41,7 @@ vi.mock('../../application/hive-parent-wake-request', () => ({
     mocks.state.handler = handler
     return () => {}
   },
+  installManualReportWakeHandler: () => () => {},
 }))
 vi.mock('../../logger', () => ({
   createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),

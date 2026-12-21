@@ -89,8 +89,10 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
     [36, 'beta.55', []],
     [37, 'beta.56', [LIVE_RUN]],
     [37, 'beta.56', []],
+    [38, 'beta.57', [LIVE_RUN]],
+    [38, 'beta.57', []],
   ] as const)(
-    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-38 Host',
+    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-39 Host',
     async (revision, _release, blockingRuns) => {
       const offered: unknown[] = []
       const oldHost = await listenReleasedHost(paths.endpoint, offered, revision, blockingRuns)
@@ -135,7 +137,7 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
         accepted: true,
         revision: 39,
         hostInstanceId: 'host-current',
-        capabilities: expect.arrayContaining(['host:machine-work-v1']),
+        capabilities: expect.arrayContaining(['host:machine-work-v1', 'sessions:report-wake-v1']),
       })
     },
   )

@@ -41,7 +41,7 @@ In these tables, `<session>` is a session ID or a session link copied from the d
 | `replace` | `hive replace <session> --expected-run <run-id> --text <message>` | Stops the current run and starts a new one in its place. |
 | `interrupt` | `hive interrupt <session> --expected-run <run-id>` | Stops the current run. |
 | `interrupt-descendants` | `hive interrupt-descendants <session>` | Stops the runs of every worker below the session. |
-| `report` | `hive report <session> --text <message> (--upstream \| --queen \| --target <session> \| --worker <name>)` | Passes a note to another session. It starts no run, except on the idle parent or Queen of a worker whose result is already in ([details](/docs/reference/hive#when-a-worker-reports-to-an-idle-parent)). `--worker` picks a worker by its ID, title or agent definition name. |
+| `report` | `hive report <session> --text <message> (--upstream \| --queen \| --target <session> \| --worker <name>) [--wake] [--request-reply]` | Passes a note to another session. A plain report starts no run while a worker works, except on the idle parent or Queen of a worker whose result is already in once its run ends; `--wake` (or `--request-reply`) from a non-cancelled worker wakes an idle parent or Queen right away ([details](/docs/reference/hive#when-a-worker-reports-to-an-idle-parent)). `--worker` picks a worker by its ID, title or agent definition name. |
 
 ### Manage sessions
 
@@ -495,7 +495,7 @@ The current local session protocol revision is 39, and the Session Host accepts 
 
 | Revision | What it added |
 | --- | --- |
-| 39 | Installing, updating, listing and removing extensions (`openwaggle extensions`), and no extension Trust step |
+| 39 | Installing, updating, listing and removing extensions (`openwaggle extensions`), no extension Trust step, sender-declared `wake` on `report`, `report_wake_requires_ancestor`, and waking an idle session to read pending reports |
 | 38 | Naming the worktree folder a session deletion kept because its project folder is gone |
 | 37 | Memory: notes, their approval, and searching chats alone. The welcome dialog's Ollama, sample project and agent definition requests |
 | 36 | A sentence that says why in a rejected outcome, and reports a session has not read yet |
@@ -531,13 +531,15 @@ The current local session protocol revision is 39, and the Session Host accepts 
 
 Revision 39 added extension installs. The Session Host installs an extension from npm, a Git repository, a `.zip` file or a folder, updates it, lists what you installed and removes it, for the `openwaggle extensions` command. It also removed the extension Trust, Approve and build, Approve update and Reload requests, because an installed extension is on (ADR 0096). A revision 38 Session Host does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 38 client when it connects.
 
+Revision 39 also added sender-declared `wake` on `report`, `report_wake_requires_ancestor`, and `sessions:wake-for-pending-reports` for waking an idle session from the Hive panel's pending reports bar.
+
 Revision 38 added the worktree folder a session deletion kept. When you delete a session whose project folder no longer exists, Git cannot check its worktree, so the Session Host keeps the folder on disk and finishes the delete. The answer to the delete names the folder, and the desktop app shows it. A deletion the Session Host finishes after a restart is named to the first window that asks. A revision 37 desktop app reads these events strictly, so the Session Host refuses it when it connects. The desktop app waits for a revision 37 Session Host to finish its runs and hand over.
 
 Revision 37 added Memory. The desktop app reads and manages notes on the **Memory** page, undoes or restores a saved note from the conversation, and offers to delete the notes a session saved when you delete the session. A request can say that only a person answers it. The Session Host refuses an answer to it from the CLI, an MCP client or an agent with `interaction-requires-person`. A chat's `hive search` looks only at chats and their workers (`chats: true`). A revision 36 client reads these strictly, so the Session Host refuses it when it connects. The desktop app waits for a revision 36 Session Host to finish its runs and hand over. Revision 37 also added the requests the welcome dialog of a new install sends to the Session Host: they look for Ollama on your computer, connect it, and write the sample project. One more looks for the agent definitions you keep for other coding tools, such as Codex or Gemini CLI, and plans how each would be imported.
 
 Revision 36 added a sentence to a rejected outcome. When the Session Host can say why it refused, the outcome carries `message` next to `code` and `kind`. A refused workspace handoff names the submodule, or the state of the target workspace, that stopped it, and says what to do. The desktop app shows that sentence where you asked for the handoff. **Settings > Worktrees** also names work in a submodule that removing a worktree would lose. A revision 35 client reads outcomes strictly and would fail on the new field, so the Session Host refuses it when it connects.
 
-Revision 36 also added a read of the reports sent to a session that no model request has read yet, with each sender's title. The desktop app lists them above the composer until the session reads them.
+Revision 36 also added a read of the reports sent to a session that no model request has read yet, with each sender's title. The desktop app originally listed them above the composer; revision 39 moved them into the Hive panel's pending reports bar with **Wake to read**.
 
 Revision 35 added machine work in the Session Host. The desktop app keeps one more connection open to the Session Host, for terminals and workspace files. Other work that moved into the Session Host, such as git, uses ordinary Host UI calls. Requests on it carry a `laneKey`. Requests with the same lane key run in order, and different lanes run at the same time. A connection holds at most 256 lanes, 64 waiting requests per lane, and 1,024 requests or 16 MiB of requests that are not answered yet. Past any of these, the Session Host refuses the request with `machine_lane_backpressure` and keeps the connection open. The desktop app holds its own requests inside these bounds, so it never meets that refusal. Only the desktop app may send these requests. The Session Host closes any other connection that sends one, with `machine_work_requires_desktop_user`. Terminal output and file changes reach the app as streams on that connection. Git progress, provider sign-in status and requests to open a sign-in page in your browser are sessionless events. Only the desktop app's unscoped subscription receives them, so `openwaggle hive watch` never shows a sign-in link.
 

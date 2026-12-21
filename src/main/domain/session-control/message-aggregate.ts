@@ -81,6 +81,12 @@ export type SessionControlRunIntent = SessionControlIntentSnapshot &
      * message, and no client command can set it.
      */
     readonly hiveWake?: true
+    /**
+     * Set only by the Host alongside `hiveWake` when the desktop user clicks "Wake to read" on an
+     * idle Session with pending reports (`sessions:wake-for-pending-reports`). Admits any
+     * unarchived idle Session with pending reports instead of requiring automatic wake eligibility.
+     */
+    readonly manualReportWake?: true
   }
 
 export interface SessionControlFollowUp extends FollowUpQueueItem {

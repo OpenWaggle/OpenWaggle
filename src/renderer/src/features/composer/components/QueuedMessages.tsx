@@ -1,5 +1,4 @@
 import type { SessionId } from '@shared/types/brand'
-import type { SessionPendingReport } from '@shared/types/session-pending-report'
 import { type ComponentProps, useRef, useState } from 'react'
 import { type SessionFollowUpQueueSnapshot, useSessionFollowUpQueue } from '@/features/chat/hooks'
 import {
@@ -24,7 +23,6 @@ import {
 } from '../state/composer-activity-store'
 import { useComposerStore } from '../state/composer-store'
 import { ComposerDock } from './ComposerDock'
-import { PendingReportList } from './PendingReportList'
 import { QueueHeader } from './QueueHeader'
 import { QueuedMessagesFoldedLine } from './QueueHeaderRow'
 import { QueuedMessageList } from './QueuedMessageList'
@@ -36,11 +34,7 @@ interface QueuedMessagesProps {
   readonly onSteer: (messageId: string) => Promise<void>
   readonly isStreaming: boolean
   readonly onToast: (message: string) => void
-  /** Reports sent to the Session that no model request has read yet (`useSessionPendingReports`). */
-  readonly pendingReports?: readonly SessionPendingReport[]
 }
-
-const NO_PENDING_REPORTS: readonly SessionPendingReport[] = []
 
 /**
  * Queued messages panel that docks above the Composer, the last of the docked cards, so nothing
@@ -152,7 +146,6 @@ function useQueueInDock(sessionId: SessionId | null, count: number) {
 
 export function QueuedMessages(props: QueuedMessagesProps) {
   const { sessionId, onSteer, isStreaming, onToast } = props
-  const reports = props.pendingReports ?? NO_PENDING_REPORTS
   const { snapshot, error, refresh, withdraw } = useSessionFollowUpQueue(sessionId)
   const controls = useQueueControls(sessionId, onToast)
   const pendingPromotions = useOptimisticSteerStore(selectPendingSteerFollowUps(sessionId))
@@ -210,8 +203,7 @@ export function QueuedMessages(props: QueuedMessagesProps) {
     onPause: () => void controls.changeQueueState(true),
   }
   const queueUnavailable = sessionId !== null && error !== null
-  const showDock =
-    sessionId !== null && (queue.length > 0 || queueUnavailable || reports.length > 0)
+  const showDock = sessionId !== null && (queue.length > 0 || queueUnavailable)
 
   return (
     <>
@@ -233,7 +225,6 @@ export function QueuedMessages(props: QueuedMessagesProps) {
           ref={shellRef}
         >
           {queueUnavailable ? <QueueUnavailableNotice error={error} onRetry={refresh} /> : null}
-          <PendingReportList reports={reports} running={snapshot.activeRunId !== null} />
 
           {queue.length > 0 ? (
             <div

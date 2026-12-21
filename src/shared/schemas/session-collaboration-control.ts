@@ -69,6 +69,7 @@ export const reportCommandSchema = Schema.Struct({
   input: Schema.Struct({
     text: sessionInputTextSchema,
     requestReply: Schema.Boolean,
+    wake: Schema.optionalKey(Schema.Boolean),
     replyToReportId: Schema.optionalKey(sessionInputIdSchema),
   }),
 })

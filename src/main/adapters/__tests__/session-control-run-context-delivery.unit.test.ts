@@ -28,6 +28,8 @@ function repositoryWithAcknowledgement(
     listPending: () => Effect.succeed([]),
     markDelivered: acknowledgement,
     observeWaitCondition: () => Effect.die(new Error('not used')),
+    listImmediateWakeTargets: () => Effect.succeed([]),
+    sessionPiFileForWake: () => Effect.succeed(null),
   } satisfies SessionReportRepositoryShape
 }
 

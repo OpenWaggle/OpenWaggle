@@ -120,7 +120,6 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'listSessionProjectPage',
   'listHiveSessionCatalogPage',
   'listHiveTreeSessionCatalogPage',
-  'listSessionPendingReports',
   'getSessionDetail',
   'dismissInterruptedSessionRun',
   'listTurnCheckpoints',

@@ -116,6 +116,8 @@ export function createSessionWaitTestHarness(options: SessionWaitTestHarnessOpti
       execute: () => Effect.die('Unexpected report execution.'),
       listPending: () => Effect.succeed([]),
       markDelivered: () => Effect.void,
+      listImmediateWakeTargets: () => Effect.succeed([]),
+      sessionPiFileForWake: () => Effect.succeed(null),
       observeWaitCondition: ({ target }) => {
         if (target.condition === 'report-delivered') {
           return Effect.succeed({

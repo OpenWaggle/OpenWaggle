@@ -42,8 +42,8 @@ function hello(supportedRevisions: readonly number[]) {
 describe('Local Session machine work revision (ADR 0079)', () => {
   it('supports no revision before 35, so a Host never meets a window that owns PTYs again', () => {
     expect(LOCAL_SESSION_MACHINE_WORK_REVISION).toBe(35)
-    // Revision 36 added refusal messages, 37 Memory, 38 kept worktrees and 39 extension installs;
-    // all keep machine work.
+    // Revision 36 added refusal messages, 37 Memory, 38 kept worktrees, and 39 extension installs
+    // and report wake; all keep machine work.
     expect(LOCAL_SESSION_CURRENT_REVISION).toBe(39)
     expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([39])
     // Revision 34 shipped in beta.53 as the run-start model revision and keeps that meaning.

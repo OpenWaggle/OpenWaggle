@@ -54,6 +54,7 @@ describe('Local Session protocol negotiation', () => {
         'host-ui:first-run-v1',
         'sessions:kept-worktrees-v1',
         'extensions:install-v1',
+        'sessions:report-wake-v1',
       ]),
     })
   })

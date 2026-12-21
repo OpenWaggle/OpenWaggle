@@ -178,6 +178,8 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   target_is_source: 'conflict',
   targets_empty: 'conflict',
   reply_target_mismatch: 'conflict',
+  // Explicit `wake: true` on a report applies only from a non-cancelled Worker to its parent or Queen.
+  report_wake_requires_ancestor: 'conflict',
   delegation_conflict_already_acknowledged: 'conflict',
   delegation_conflict_resolved: 'conflict',
   delegation_dependencies_unmet: 'conflict',

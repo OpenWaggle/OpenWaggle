@@ -1,10 +1,7 @@
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { ResolvedAgentDefinitionSnapshot } from '@shared/types/agent-definition'
-import {
-  DEFAULT_SESSION_AGENT_CAPABILITIES,
-  type SessionCapability,
-} from '@shared/types/session-capability'
+import type { SessionCapability } from '@shared/types/session-capability'
 import type {
   ResolvedSessionExecutionProfile,
   SessionLifecycleCommand,
@@ -241,15 +238,18 @@ export function buildLifecycleExecutionProfile(input: {
   }
 }
 
-export function deriveChildCapabilities(
-  input: PrepareSessionLifecycleInput,
-  profile: ResolvedSessionExecutionProfile,
-) {
+/**
+ * Management grant stored in `derived_child_management_grants` when spawning a Worker.
+ *
+ * This grant authorizes the parent (and origin caller) to inspect, steer, message, and review the
+ * child, so it is bounded only by `GRANTABLE_CHILD_CAPABILITIES` and the spawning caller's own
+ * capabilities — never by the child's Agent definition `sessionCapabilities` (for example a
+ * read-only `reviewer` with `sessionCapabilities: []`). The child's own execution profile still
+ * intersects its runtime capabilities with `profile.sessionCapabilities` everywhere it acts.
+ */
+export function deriveChildCapabilities(input: PrepareSessionLifecycleInput) {
   if (input.request.command.operation !== 'spawn') return undefined
-  const configured = profile.sessionCapabilities ?? DEFAULT_SESSION_AGENT_CAPABILITIES
   return GRANTABLE_CHILD_CAPABILITIES.filter(
-    (capability) =>
-      configured.includes(capability) &&
-      (!input.callerCapabilities || input.callerCapabilities.includes(capability)),
+    (capability) => !input.callerCapabilities || input.callerCapabilities.includes(capability),
   )
 }
