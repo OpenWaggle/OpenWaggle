@@ -1,17 +1,14 @@
 import { cliExitCodeForKind } from './cli-error'
 import { flushCliOutput } from './cli-output-flush'
 import { writeCliStdout } from './cli-stdout'
-import { appLifecycle } from './desktop-shell/app-lifecycle'
-import { env } from './env'
-import { configureAppStoragePaths } from './session-data'
+import { commandProcess } from './host-shell/command-process'
 import { writeSessionsCliError } from './sessions-cli-output'
 
 export function startExtensionsCliIfRequested(argv: readonly string[]) {
   if (argv[0] !== 'extensions') return false
 
-  configureAppStoragePaths(env.OPENWAGGLE_USER_DATA_DIR)
-  void appLifecycle
-    .whenReady()
+  void commandProcess
+    .ready()
     .then(async () => {
       // Every command runs in the Session Host; this process only sends it.
       const [{ runExtensionsCli }, { createExtensionsCliHost }] = await Promise.all([
@@ -25,7 +22,7 @@ export function startExtensionsCliIfRequested(argv: readonly string[]) {
         workingDirectory: process.cwd(),
       })
       await flushCliOutput()
-      appLifecycle.exit(exitCode)
+      commandProcess.exit(exitCode)
     })
     .catch(async (error: unknown) => {
       const kind = writeSessionsCliError(
@@ -34,7 +31,7 @@ export function startExtensionsCliIfRequested(argv: readonly string[]) {
         process.stderr.write.bind(process.stderr),
       )
       await flushCliOutput().catch(() => undefined)
-      appLifecycle.exit(cliExitCodeForKind(kind))
+      commandProcess.exit(cliExitCodeForKind(kind))
     })
   return true
 }
