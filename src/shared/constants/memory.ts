@@ -59,3 +59,6 @@ export const OPENWAGGLE_MEMORY_UNAVAILABLE_CUSTOM_TYPE = 'openwaggle-memory-unav
  * the dialog is answered; `answered` once Turn on, Not now or a dismissal closed it.
  */
 export const MEMORY_EXISTING_USER_SETUP_STATES = ['not-needed', 'pending', 'answered'] as const
+
+/** The built-in Memory provider's key (ADR 0097); an extension's is `ext:<extensionId>/<providerId>`. */
+export const COMB_MEMORY_PROVIDER_KEY = 'comb'

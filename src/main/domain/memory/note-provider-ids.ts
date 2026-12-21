@@ -4,10 +4,11 @@
  * provider key is `ext:<extensionId>/<providerId>` and the raw ID is whatever non-empty string the
  * provider chose (a vault path, a database key). Edits and deletes route by this prefix.
  */
+import { COMB_MEMORY_PROVIDER_KEY } from '@shared/constants/memory'
 import { isNoteId, NoteId } from './note'
 
 /** The built-in provider's key. */
-export const COMB_PROVIDER_KEY = 'comb'
+export const COMB_PROVIDER_KEY = COMB_MEMORY_PROVIDER_KEY
 
 /**
  * An extension provider's qualified note ID: its key (an extension ID has no `/` or `:`, and a

@@ -163,6 +163,20 @@ export interface MemoryFirstSaveExplanation {
 
 export const DEFAULT_MEMORY_COMB_FOLDERS: MemoryCombFolders = { personal: null, projects: {} }
 
+/**
+ * Which Memory providers are on, by provider key (ADR 0097): `comb` or
+ * `ext:<extensionId>/<providerId>`. A key not listed is its default: Comb on, an extension off.
+ */
+export type MemoryProvidersEnabled = Readonly<Record<string, boolean>>
+
+/**
+ * Pins OpenWaggle keeps for notes of a provider that cannot pin them itself (ADR 0097): by provider
+ * key, then by set (`personal`, or `project:<projectPath>`), then by the provider's own note ID.
+ */
+export type MemoryProviderPins = Readonly<
+  Record<string, Readonly<Record<string, Readonly<Record<string, NoteLoadKind>>>>>
+>
+
 /** Who made a change to a note, as far as the note says. */
 export type NoteChangeOrigin =
   | { readonly kind: 'session'; readonly sessionId: string }
