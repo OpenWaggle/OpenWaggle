@@ -1,3 +1,4 @@
+import { NOTE_DETAILS_MAX_LENGTH, NOTE_TEXT_MAX_LENGTH } from '@shared/constants/memory'
 import type {
   MemoryImportDraft,
   MemoryImportPreviewRequest,
@@ -125,6 +126,7 @@ export function useMemoryImport() {
   return {
     state,
     error,
+    limits: NOTE_LENGTH_LIMITS,
     sources,
     destination,
     reviewFound: (path: string) => {
@@ -146,6 +148,19 @@ export function useMemoryImport() {
       void importTicked(state.origin, state.drafts).catch(fail('The notes could not be imported.'))
     },
   }
+}
+
+/** A note's one line and its details are kept within Memory's limits (#622 decision 16). */
+export interface NoteLengthLimits {
+  readonly text: number
+  readonly details: number
+}
+
+// The limits reach the import dialog from here, in the page's chunk: imported in the dialog's own
+// chunk, the shared Memory constants would split into one more chunk the chat surface loads.
+const NOTE_LENGTH_LIMITS: NoteLengthLimits = {
+  text: NOTE_TEXT_MAX_LENGTH,
+  details: NOTE_DETAILS_MAX_LENGTH,
 }
 
 export type MemoryImportControls = ReturnType<typeof useMemoryImport>

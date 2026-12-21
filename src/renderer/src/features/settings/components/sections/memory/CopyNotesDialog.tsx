@@ -4,8 +4,18 @@ import { useId } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
 import { Select } from '@/shared/ui/Select'
-import { Spinner } from '@/shared/ui/Spinner'
 import type { NotesCopyControls } from './use-copy-notes'
+
+// The shared Spinner would become a chunk of its own once these dialogs load on demand, one more
+// request before a chat is ready; this is the same small ring.
+function BusyIndicator() {
+  return (
+    <output
+      aria-label="Loading"
+      className="block size-3 animate-spin rounded-full border-2 border-current border-t-transparent opacity-70"
+    />
+  )
+}
 
 function notesCount(count: number) {
   return `${String(count)} ${count === 1 ? 'note' : 'notes'}`
@@ -112,7 +122,7 @@ function CopyQuestion(props: { readonly controls: NotesCopyControls }) {
   if (count.isPending) {
     return (
       <p className="flex items-center gap-2 text-xs text-text-tertiary">
-        <Spinner size="sm" /> Counting the notes in {from.name}…
+        <BusyIndicator /> Counting the notes in {from.name}…
       </p>
     )
   }
@@ -174,7 +184,7 @@ function ChooseStep(props: {
       ) : null}
       {busy ? (
         <p className="mt-3 flex items-center gap-2 text-xs text-text-tertiary">
-          <Spinner size="sm" /> Copying notes…
+          <BusyIndicator /> Copying notes…
         </p>
       ) : null}
       <div className="mt-5 flex justify-end gap-2">

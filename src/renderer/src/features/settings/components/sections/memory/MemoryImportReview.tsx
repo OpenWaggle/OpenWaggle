@@ -1,9 +1,8 @@
-import { NOTE_DETAILS_MAX_LENGTH, NOTE_TEXT_MAX_LENGTH } from '@shared/constants/memory'
 import { useId, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { Checkbox } from '@/shared/ui/Checkbox'
 import { Textarea } from '@/shared/ui/Textarea'
-import type { ReviewDraft } from './use-memory-import'
+import type { NoteLengthLimits, ReviewDraft } from './use-memory-import'
 
 const TEXT_ROWS = 2
 const DETAILS_ROWS = 4
@@ -36,6 +35,7 @@ function fieldText(form: FormData, name: string) {
 /** The draft's text and details, edited in place; nothing is saved until Import. */
 function DraftEditor(props: {
   readonly draft: ReviewDraft
+  readonly limits: NoteLengthLimits
   readonly onDone: (edit: { readonly text: string; readonly details: string }) => void
   readonly onCancel: () => void
 }) {
@@ -56,7 +56,7 @@ function DraftEditor(props: {
         id={ids.text}
         name="text"
         rows={TEXT_ROWS}
-        maxLength={NOTE_TEXT_MAX_LENGTH}
+        maxLength={props.limits.text}
         defaultValue={props.draft.text}
         required
       />
@@ -67,7 +67,7 @@ function DraftEditor(props: {
         id={ids.details}
         name="details"
         rows={DETAILS_ROWS}
-        maxLength={NOTE_DETAILS_MAX_LENGTH}
+        maxLength={props.limits.details}
         defaultValue={props.draft.details ?? ''}
       />
       <div className="flex gap-2">
@@ -84,6 +84,7 @@ function DraftEditor(props: {
 
 function DraftRow(props: {
   readonly draft: ReviewDraft
+  readonly limits: NoteLengthLimits
   readonly onToggle: () => void
   readonly onEdit: (edit: { readonly text: string; readonly details: string }) => void
 }) {
@@ -100,6 +101,7 @@ function DraftRow(props: {
       <li className="rounded-md border border-border p-3">
         <DraftEditor
           draft={draft}
+          limits={props.limits}
           onDone={(edit) => {
             props.onEdit(edit)
             closeEditor()
@@ -152,6 +154,7 @@ function DraftRow(props: {
 export function MemoryImportReview(props: {
   readonly origin: string
   readonly drafts: readonly ReviewDraft[]
+  readonly limits: NoteLengthLimits
   readonly onToggle: (key: number) => void
   readonly onEdit: (key: number, edit: { readonly text: string; readonly details: string }) => void
 }) {
@@ -166,6 +169,7 @@ export function MemoryImportReview(props: {
         <DraftRow
           key={draft.key}
           draft={draft}
+          limits={props.limits}
           onToggle={() => props.onToggle(draft.key)}
           onEdit={(edit) => props.onEdit(draft.key, edit)}
         />

@@ -2,11 +2,21 @@ import type { MemoryImportSource, MemoryNotesImportReport } from '@shared/types/
 import { useId } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
-import { Spinner } from '@/shared/ui/Spinner'
 import { MemoryImportReview } from './MemoryImportReview'
 import type { MemoryImportControls } from './use-memory-import'
 
 const TOOL_NAMES = { hermes: 'Hermes', openclaw: 'OpenClaw' } as const
+
+// The shared Spinner would become a chunk of its own once these dialogs load on demand, one more
+// request before a chat is ready; this is the same small ring.
+function BusyIndicator() {
+  return (
+    <output
+      aria-label="Loading"
+      className="block size-3 animate-spin rounded-full border-2 border-current border-t-transparent opacity-70"
+    />
+  )
+}
 
 function notesCount(count: number) {
   return `${String(count)} ${count === 1 ? 'note' : 'notes'}`
@@ -28,7 +38,7 @@ function SourceList(props: { readonly controls: MemoryImportControls }) {
   if (sources.isPending) {
     return (
       <p className="mt-3 flex items-center gap-2 text-xs text-text-tertiary">
-        <Spinner size="sm" /> Looking for memory files…
+        <BusyIndicator /> Looking for memory files…
       </p>
     )
   }
@@ -114,7 +124,7 @@ function ReviewFooter(props: {
     <div className="mt-5 flex items-center justify-end gap-2">
       {busy ? (
         <span className="mr-auto flex items-center gap-2 text-xs text-text-tertiary">
-          <Spinner size="sm" /> Importing notes…
+          <BusyIndicator /> Importing notes…
         </span>
       ) : null}
       <Button variant="ghost" size="sm" disabled={busy} onClick={props.controls.back}>
@@ -142,7 +152,7 @@ function DialogBody(props: { readonly controls: MemoryImportControls }) {
   if (state.step === 'reading') {
     return (
       <p className="mt-3 flex items-center gap-2 text-xs text-text-tertiary">
-        <Spinner size="sm" /> Reading the file…
+        <BusyIndicator /> Reading the file…
       </p>
     )
   }
@@ -151,6 +161,7 @@ function DialogBody(props: { readonly controls: MemoryImportControls }) {
     <MemoryImportReview
       origin={state.origin}
       drafts={state.drafts}
+      limits={controls.limits}
       onToggle={controls.toggle}
       onEdit={controls.edit}
     />
