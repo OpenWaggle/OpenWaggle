@@ -3,14 +3,13 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { registerRightPanelController } from '@/shared/lib/right-panel-surfaces'
 import {
-  CommitButton,
-  DiffToggleButton,
+  HeaderGitCapsule,
   HeaderLeft,
   SessionSummaryButton,
   TerminalButton,
 } from '../HeaderControls'
 
-function gitStatus() {
+function gitStatus(overrides?: Partial<GitStatusSummary>) {
   return {
     branch: 'main',
     additions: 12,
@@ -20,16 +19,16 @@ function gitStatus() {
     clean: false,
     ahead: 0,
     behind: 0,
+    ...overrides,
   } satisfies GitStatusSummary
 }
 
 describe('HeaderControls', () => {
-  it('renders the collapsed-sidebar header affordance and project label', () => {
+  it('renders the collapsed-sidebar header affordance, project label, and inline Pop out', () => {
     const onToggleSidebar = vi.fn()
 
     render(
       <HeaderLeft
-        activeBranchName="feature/test"
         projectPath="/Users/demo/OpenWaggle"
         sessionId={null}
         sidebarOpen={false}
@@ -41,15 +40,14 @@ describe('HeaderControls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show sidebar' }))
 
     expect(screen.getByText('Working session')).toBeInTheDocument()
-    expect(screen.getByText('/ feature/test')).toBeInTheDocument()
     expect(screen.getByText('OpenWaggle')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pop out' })).toBeDisabled()
     expect(onToggleSidebar).toHaveBeenCalledOnce()
   })
 
   it('renders Hive identity on a quiet second line below the session title', () => {
     render(
       <HeaderLeft
-        activeBranchName="main"
         projectPath="/Users/demo/OpenWaggle"
         sessionId={null}
         sidebarOpen
@@ -81,7 +79,6 @@ describe('HeaderControls', () => {
     })
     const { rerender } = render(
       <HeaderLeft
-        activeBranchName="main"
         projectPath="/Users/demo/OpenWaggle"
         sessionId={null}
         sidebarOpen
@@ -104,7 +101,6 @@ describe('HeaderControls', () => {
 
     rerender(
       <HeaderLeft
-        activeBranchName="main"
         projectPath="/Users/demo/OpenWaggle"
         sessionId={null}
         sidebarOpen
@@ -117,7 +113,6 @@ describe('HeaderControls', () => {
 
     rerender(
       <HeaderLeft
-        activeBranchName="main"
         projectPath="/Users/demo/OpenWaggle"
         sessionId={null}
         sidebarOpen
@@ -132,7 +127,6 @@ describe('HeaderControls', () => {
   it('shows an Agent definition without inventing Hive lineage for an independent Session', () => {
     render(
       <HeaderLeft
-        activeBranchName="main"
         projectPath="/Users/demo/OpenWaggle"
         sessionId={null}
         sidebarOpen
@@ -148,22 +142,30 @@ describe('HeaderControls', () => {
     expect(identity).not.toHaveTextContent('Worker')
   })
 
-  it('disables terminal and commit buttons without a project', () => {
+  it('disables terminal without a project and hides the Git capsule when status is null', () => {
     render(
       <>
         <TerminalButton open={false} projectPath={null} onToggle={vi.fn()} />
-        <CommitButton isCommitting={false} projectPath={null} onOpen={vi.fn()} />
+        <HeaderGitCapsule
+          diffOpen={false}
+          isChatRoute
+          isCommitting={false}
+          status={null}
+          onToggleDiff={vi.fn()}
+          onOpenCommit={vi.fn()}
+        />
       </>,
     )
 
     expect(screen.getByRole('button', { name: 'Open terminal' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Open commit dialog' })).toBeDisabled()
+    expect(document.querySelector('[data-qa="header-git-capsule"]')).toBeNull()
   })
 
-  it('delegates enabled terminal, session-summary and diff actions', () => {
+  it('delegates enabled terminal, session-summary, diff and commit actions', () => {
     const onToggleTerminal = vi.fn()
     const onToggleSummary = vi.fn()
     const onToggleDiff = vi.fn()
+    const onOpenCommit = vi.fn()
 
     render(
       <>
@@ -174,14 +176,13 @@ describe('HeaderControls', () => {
           suppressed={false}
           onToggle={onToggleSummary}
         />
-        <DiffToggleButton
-          error={null}
+        <HeaderGitCapsule
+          diffOpen={false}
           isChatRoute
-          isLoading={false}
-          open={false}
-          projectPath="/repo"
+          isCommitting={false}
           status={gitStatus()}
-          onToggle={onToggleDiff}
+          onToggleDiff={onToggleDiff}
+          onOpenCommit={onOpenCommit}
         />
       </>,
     )
@@ -190,9 +191,11 @@ describe('HeaderControls', () => {
     const summaryButton = screen.getByRole('button', { name: 'Hide Session Summary' })
     fireEvent.click(summaryButton)
     const diffToggle = screen.getByRole('button', { name: 'Changes' })
-    expect(diffToggle).toHaveAttribute('data-git-status-state', 'ready')
     fireEvent.click(diffToggle)
+    const commitButton = screen.getByRole('button', { name: 'Open commit dialog' })
+    fireEvent.click(commitButton)
 
+    expect(screen.getByText('main')).toBeInTheDocument()
     expect(screen.getByText('+12')).toBeInTheDocument()
     expect(screen.getByText('-3')).toBeInTheDocument()
     expect(onToggleTerminal).toHaveBeenCalledOnce()
@@ -201,6 +204,7 @@ describe('HeaderControls', () => {
     expect(summaryButton.querySelector('.lucide-layout-list')).toBeInTheDocument()
     expect(onToggleSummary).toHaveBeenCalledOnce()
     expect(onToggleDiff).toHaveBeenCalledOnce()
+    expect(onOpenCommit).toHaveBeenCalledOnce()
   })
 
   it('keeps the Summary control visible but disabled while another side panel owns the space', () => {
@@ -221,59 +225,17 @@ describe('HeaderControls', () => {
     )
   })
 
-  it('shows non-status diff text for loading and error states', () => {
-    const { rerender } = render(
-      <DiffToggleButton
-        error={null}
-        isChatRoute
-        isLoading
-        open={false}
-        projectPath="/repo"
-        status={null}
-        onToggle={vi.fn()}
-      />,
-    )
-
-    expect(screen.getByText('Loading diff…')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Changes' })).toHaveAttribute(
-      'data-git-status-state',
-      'loading',
-    )
-
-    rerender(
-      <DiffToggleButton
-        error="not a git repo"
-        isChatRoute
-        isLoading={false}
-        open={false}
-        projectPath="/repo"
-        status={null}
-        onToggle={vi.fn()}
-      />,
-    )
-
-    expect(screen.getByText('Git unavailable')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Changes' })).toHaveAttribute(
-      'data-git-status-state',
-      'error',
-    )
-  })
-
   it('retains accessible actions and diff totals when compact labels collapse', () => {
     const onCommit = vi.fn()
     render(
-      <>
-        <CommitButton isCommitting={false} projectPath="/repo" onOpen={onCommit} />
-        <DiffToggleButton
-          error={null}
-          isChatRoute
-          isLoading={false}
-          open={false}
-          projectPath="/repo"
-          status={gitStatus()}
-          onToggle={vi.fn()}
-        />
-      </>,
+      <HeaderGitCapsule
+        diffOpen={false}
+        isChatRoute
+        isCommitting={false}
+        status={gitStatus()}
+        onToggleDiff={vi.fn()}
+        onOpenCommit={onCommit}
+      />,
     )
     const commit = screen.getByRole('button', { name: 'Open commit dialog' })
     expect(commit.querySelector('.lucide-git-commit-horizontal')).toHaveAttribute(
@@ -286,30 +248,27 @@ describe('HeaderControls', () => {
     expect(diff).toHaveAttribute('title', 'Changes: +12 -3')
     expect(diff.querySelector('.lucide-file-diff')).toHaveAttribute('aria-hidden', 'true')
   })
-  /*
-   * QA round 17: a worktree whose only change is inside a submodule read "+0 -0" in the top bar.
-   * The top bar and Session Summary's Changes follow the one rule for counts: no counts when
-   * both sides are zero, and a side without lines left out.
-   */
-  it.each([
-    [0, 0, 'Changes', 'Changes'],
-    [5, 0, '+5', 'Changes: +5'],
-    [0, 2, '-2', 'Changes: -2'],
-  ])('shows +%i -%i as %s', (additions, deletions, text, title) => {
+
+  it('shows only the informational branch when the tree is clean', () => {
     render(
-      <DiffToggleButton
-        error={null}
+      <HeaderGitCapsule
+        diffOpen={false}
         isChatRoute
-        isLoading={false}
-        open={false}
-        projectPath="/repo"
-        status={{ ...gitStatus(), additions, deletions }}
-        onToggle={vi.fn()}
+        isCommitting={false}
+        status={gitStatus({
+          branch: 'feat/clean',
+          additions: 0,
+          deletions: 0,
+          filesChanged: 0,
+          clean: true,
+        })}
+        onToggleDiff={vi.fn()}
+        onOpenCommit={vi.fn()}
       />,
     )
 
-    const diff = screen.getByRole('button', { name: 'Changes' })
-    expect(diff).toHaveTextContent(new RegExp(`^${text.replace('+', '\\+')}$`))
-    expect(diff).toHaveAttribute('title', title)
+    expect(screen.getByText('feat/clean')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Changes' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open commit dialog' })).toBeNull()
   })
 })

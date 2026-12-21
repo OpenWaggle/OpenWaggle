@@ -39,7 +39,6 @@ function StoreBackedHeader({ sessionId }: { readonly sessionId: SessionId | null
   )
   return (
     <HeaderLeft
-      activeBranchName={null}
       projectPath="/repo"
       sessionId={sessionId}
       sidebarOpen

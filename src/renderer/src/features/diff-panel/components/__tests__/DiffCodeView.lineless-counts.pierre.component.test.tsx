@@ -95,6 +95,14 @@ const FILE_TO_SUBMODULE = {
   diff: 'diff --git a/plugins b/plugins\nold mode 100644\nnew mode 160000\nindex 4cb29ea..689b99a\n--- a/plugins\n+++ b/plugins\n@@ -1,2 +1 @@\n-first\n-second\n+Subproject commit 689b99a746eff7ad75320fbd28201c4d5db8f56a\n',
 } satisfies GitFileDiff
 
+/** Real Git two-section output for a file replaced by a submodule (file deleted, gitlink created). */
+const TWO_SECTION_FILE_TO_SUBMODULE = {
+  path: 'vendor-two',
+  additions: 0,
+  deletions: 2,
+  diff: 'diff --git a/vendor-two b/vendor-two\ndeleted file mode 100644\nindex 4cb29ea..0000000\n--- a/vendor-two\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-first\n-second\ndiff --git a/vendor-two b/vendor-two\nnew file mode 160000\nindex 0000000..689b99a\n--- /dev/null\n+++ b/vendor-two\n@@ -0,0 +1 @@\n+Subproject commit 689b99a746eff7ad75320fbd28201c4d5db8f56a\n',
+} satisfies GitFileDiff
+
 const BINARY = {
   path: 'bin.dat',
   additions: 0,
@@ -174,8 +182,8 @@ describe('the counts in a Changes card header', () => {
     expect(countsByTitle(view.container)).toEqual({
       'mode.sh': '',
       'pure new.txt': '',
-      'edited.txt': '+1',
-      'trimmed.txt': '-1',
+      'edited.txt': '+1 -0',
+      'trimmed.txt': '+0 -1',
       'bin.dat': '',
     })
     // A binary card keeps its note.
@@ -238,8 +246,8 @@ describe('the counts in a Changes card header', () => {
 
       await waitFor(() => expect(headersByTitle(view.container).size).toBe(3))
       expect(countsByTitle(view.container)).toEqual({
-        vendor: '+3',
-        plugins: '-2',
+        vendor: '+3 -0',
+        plugins: '+0 -2',
         'both.txt': '+1 -1',
       })
       // Each card still draws its "Subproject commit" line.
@@ -247,4 +255,39 @@ describe('the counts in a Changes card header', () => {
       expect(screen.queryByText('Submodule')).not.toBeInTheDocument()
     },
   )
+
+  it('hides the submodule side on real Git two-section file-to-submodule patches', async () => {
+    const view = renderCards([TWO_SECTION_FILE_TO_SUBMODULE, BOTH])
+
+    await waitFor(() => expect(headersByTitle(view.container).size).toBe(2))
+    expect(countsByTitle(view.container)).toEqual({
+      'vendor-two': '+0 -2',
+      'both.txt': '+1 -1',
+    })
+  })
+
+  it('removes the injected zero-count span when a card updates from one-sided to both sides', async () => {
+    const view = renderCards([EDITED])
+
+    await waitFor(() => expect(countsByTitle(view.container)).toEqual({ 'edited.txt': '+1 -0' }))
+    const updated = {
+      ...BOTH,
+      path: EDITED.path,
+      diff: BOTH.diff.replaceAll('both.txt', EDITED.path),
+    } satisfies GitFileDiff
+    view.rerender(
+      <DiffCodeView
+        files={[updated]}
+        isLoading={false}
+        loadError={null}
+        onRetryLoad={vi.fn()}
+        viewOptions={VIEW_OPTIONS}
+        review={REVIEW}
+      />,
+    )
+
+    await waitFor(() => expect(countsByTitle(view.container)).toEqual({ 'edited.txt': '+1 -1' }))
+    const header = headersByTitle(view.container).get(EDITED.path)
+    expect(header?.querySelectorAll('[data-openwaggle-zero-count]')).toHaveLength(0)
+  })
 })

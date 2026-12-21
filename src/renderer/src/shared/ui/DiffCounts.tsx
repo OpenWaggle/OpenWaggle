@@ -1,8 +1,8 @@
 import { shownDiffCounts } from '@/shared/lib/diff-counts'
 
 /**
- * A change's "+a -d" in green and red, with a zero side left out and nothing for a change
- * without added or removed lines (`shownDiffCounts`).
+ * A change's "+a -d" in green and red, showing both sides when any line changed and nothing for a
+ * change without added or removed lines (`shownDiffCounts`).
  */
 export function DiffCounts(props: {
   readonly additions: number

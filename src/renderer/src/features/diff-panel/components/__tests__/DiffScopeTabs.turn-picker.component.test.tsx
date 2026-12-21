@@ -37,9 +37,8 @@ describe('turn picker', () => {
     ])
   })
 
-  // QA round 17: "(+5 -0)" where the navigator writes "+5". One rule: a side without lines is
-  // left out.
-  it('leaves out a side without lines', () => {
+  // One rule everywhere: whenever any line changed, both sides appear ("+5 -0", "+0 -2").
+  it('shows both sides when only one side has lines', () => {
     render(
       <DiffScopeTabs
         selection={{ kind: 'turn', turnId: 'turn-1', filePath: null, revealRequestId: 0 }}
@@ -54,8 +53,8 @@ describe('turn picker', () => {
     )
 
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'Turn 1 (+5)',
-      'Turn 2 (-2)',
+      'Turn 1 (+5 -0)',
+      'Turn 2 (+0 -2)',
     ])
   })
 })

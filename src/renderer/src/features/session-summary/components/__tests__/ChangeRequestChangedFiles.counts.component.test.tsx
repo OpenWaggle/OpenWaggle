@@ -49,13 +49,12 @@ describe('the change request’s changed files', () => {
       'src/panel.tsx+4 -1',
       'assets/logo.png',
       'scripts/run.sh',
-      'src/new.ts+3',
+      'src/new.ts+3 -0',
     ])
   })
 
-  // QA round 17: one rule for a zero side, the navigator's. The totals read "+4 -1" only when
-  // both sides have lines.
-  it('leaves out a side without lines, in a row and in the totals', () => {
+  // One rule for counts everywhere: whenever any line changed, both sides appear ("+7 -0", "+3 -0").
+  it('shows both sides when only additions changed, in a row and in the totals', () => {
     render(
       <ChangeRequestChangedFiles
         details={{ ...DETAILS, additions: 7, deletions: 0 }}
@@ -64,7 +63,7 @@ describe('the change request’s changed files', () => {
       />,
     )
 
-    expect(screen.getByText('+7').parentElement?.textContent).toBe('+7')
-    expect(screen.getByText('src/new.ts').parentElement?.textContent).toBe('src/new.ts+3')
+    expect(screen.getByText('+7').parentElement?.textContent).toBe('+7 -0')
+    expect(screen.getByText('src/new.ts').parentElement?.textContent).toBe('src/new.ts+3 -0')
   })
 })
