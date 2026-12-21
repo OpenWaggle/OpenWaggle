@@ -272,6 +272,8 @@ export const api: OpenWaggleApi = {
   getRecentLogs: invoke('feedback:get-recent-logs'),
   submitFeedback: invoke('feedback:submit'),
   generateFeedbackMarkdown: invoke('feedback:generate-markdown'),
+  checkGithubStar: invoke('github-star:check'),
+  starOpenWaggleRepo: invoke('github-star:star'),
   openExternal: invoke('shell:open-external'),
 
   // Composer

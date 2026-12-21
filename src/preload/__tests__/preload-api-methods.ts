@@ -289,6 +289,8 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'getRecentLogs',
   'submitFeedback',
   'generateFeedbackMarkdown',
+  'checkGithubStar',
+  'starOpenWaggleRepo',
   'openExternal',
   // Composer
   'suggestFiles',

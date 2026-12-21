@@ -12,5 +12,7 @@ export interface OpenWaggleFeedbackApi {
   getRecentLogs: IpcInvokeMethod<'feedback:get-recent-logs'>
   submitFeedback: IpcInvokeMethod<'feedback:submit'>
   generateFeedbackMarkdown: IpcInvokeMethod<'feedback:generate-markdown'>
+  checkGithubStar: IpcInvokeMethod<'github-star:check'>
+  starOpenWaggleRepo: IpcInvokeMethod<'github-star:star'>
   openExternal: IpcInvokeMethod<'shell:open-external'>
 }

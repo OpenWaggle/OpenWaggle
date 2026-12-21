@@ -3,8 +3,13 @@ import {
   resolveNextChatInstructionsSettings,
   resolveStoredChatInstructionsSettings,
 } from './chat-instructions-settings'
+import {
+  resolveNextGithubStarPromptSettings,
+  resolveStoredGithubStarPromptSettings,
+} from './github-star-prompt-settings'
 import type {
   SETTINGS_KEY_CHAT_INSTRUCTIONS,
+  SETTINGS_KEY_GITHUB_STAR_PROMPT_DISMISSED,
   SETTINGS_KEY_MEMORY_ALWAYS_LOADED_LIMIT,
   SETTINGS_KEY_MEMORY_ASK_BEFORE_SAVING,
   SETTINGS_KEY_MEMORY_BY_PROJECT,
@@ -37,6 +42,7 @@ import { resolveNextWebSearchSettings, resolveStoredWebSearchSettings } from './
  */
 export function resolveStoredSettings(storedSettings: {
   readonly [SETTINGS_KEY_CHAT_INSTRUCTIONS]?: unknown
+  readonly [SETTINGS_KEY_GITHUB_STAR_PROMPT_DISMISSED]?: unknown
   readonly [SETTINGS_KEY_MEMORY_IN_CHATS]?: unknown
   readonly [SETTINGS_KEY_MEMORY_COMB_FOLDERS]?: unknown
   readonly [SETTINGS_KEY_MEMORY_PERSONAL_NOTES_IN_PROJECTS]?: unknown
@@ -50,6 +56,7 @@ export function resolveStoredSettings(storedSettings: {
 }) {
   return {
     ...resolveStoredChatInstructionsSettings(storedSettings),
+    ...resolveStoredGithubStarPromptSettings(storedSettings),
     ...resolveStoredMemoryCombFolderSettings(storedSettings),
     ...resolveStoredMemorySettings(storedSettings),
     ...resolveStoredMemoryFirstSaveSettings(storedSettings),
@@ -61,6 +68,7 @@ export function resolveStoredSettings(storedSettings: {
 export function resolveNextSettings(current: Settings, partial: Partial<Settings>) {
   return {
     ...resolveNextChatInstructionsSettings(current, partial),
+    ...resolveNextGithubStarPromptSettings(current, partial),
     ...resolveNextMemoryCombFolderSettings(current, partial),
     ...resolveNextMemorySettings(current, partial),
     ...resolveNextMemoryFirstSaveSettings(current, partial),
