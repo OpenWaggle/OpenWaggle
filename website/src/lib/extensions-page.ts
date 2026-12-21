@@ -1,4 +1,4 @@
-// The website's extensions page (issue #671, ADR 0094): the list it is built from, what each entry
+// The website's extensions page (issue #671, ADR 0095): the list it is built from, what each entry
 // shows, and the browser's refresh from the same origin. The list's format, categories, labels,
 // sorts and counts come from src/shared/extensions-directory, the copy the app's Browse view uses.
 import {

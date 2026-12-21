@@ -1,5 +1,5 @@
 /**
- * Refreshes the extension list each release ships (`build/extensions-directory.json`, ADR 0094),
+ * Refreshes the extension list each release ships (`build/extensions-directory.json`, ADR 0095),
  * which the app's Browse view reads when it cannot reach openwaggle.ai. The release workflow runs
  * it before each platform's build (`bun run extensions:snapshot`).
  *

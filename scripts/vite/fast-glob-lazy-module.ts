@@ -60,7 +60,7 @@ function fastGlobSyncStandInPlugin() {
 /**
  * fast-glob (src/main/adapters/fast-glob/fast-glob-module-file.ts), for a project's file index and
  * its JavaScript workspace packages. The file bundles fast-glob and the packages only it brings;
- * micromatch, which project task discovery also imports, is handed over. Carried by ADR 0094's
+ * micromatch, which project task discovery also imports, is handed over. Carried by ADR 0095's
  * extension installs, whose own modules would otherwise have grown `main.startup.modules`.
  */
 export const FAST_GLOB_LAZY_MODULE: MainLazyModule = {

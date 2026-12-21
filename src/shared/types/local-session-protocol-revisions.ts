@@ -190,7 +190,7 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * active turn's `activity`, `status` and `read`'s `activeRunActivity` and `activeRunStartedBy`)
  * and a turn checkpoint's `stoppedBy`; query outcomes and Host UI results are not decoded exactly,
  * so those alone would not have needed a revision.
- * Revision 39 installs extensions from npm, git, a zip or a folder (issue #671, ADR 0094); revision
+ * Revision 39 installs extensions from npm, git, a zip or a folder (issue #671, ADR 0095); revision
  * 38 shipped in beta.57. Its Host UI channels (`HOST_UI_REVISION_39_REQUIRED_CHANNELS`) install,
  * update, remove and list installed extensions, for the desktop app and `openwaggle extensions`,
  * which may call them as a local-machine caller without a profile. A revision-38 Host does not know

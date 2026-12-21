@@ -5,7 +5,7 @@ import type { extensionDirectoryInputSchema } from '@shared/schemas/extension-in
 export type ExtensionDirectoryInput = SchemaType<typeof extensionDirectoryInputSchema>
 
 /**
- * Where the list Browse shows came from (issue #671, ADR 0094): openwaggle.ai now, the copy kept
+ * Where the list Browse shows came from (issue #671, ADR 0095): openwaggle.ai now, the copy kept
  * from an earlier fetch, the copy this release shipped, or an automation run's file.
  */
 export type ExtensionDirectoryOrigin = 'published' | 'cache' | 'snapshot' | 'override'

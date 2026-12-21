@@ -121,7 +121,7 @@ describe('extension package workflow service', () => {
     expect(harness.getWrites()).toEqual([])
   })
 
-  // ADR 0094: an approved write is an update, which applies without a further question.
+  // ADR 0095: an approved write is an update, which applies without a further question.
   it('runs the new files after an approved package update, keeping the extension on', async () => {
     const extensionPackage = makePackage({
       id: 'workflow-update-extension',

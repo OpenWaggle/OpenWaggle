@@ -7,7 +7,7 @@ import type {
   extensionUpdateInputSchema,
 } from '@shared/schemas/extension-install'
 
-/** Where an installed extension came from (issue #671, ADR 0094). */
+/** Where an installed extension came from (issue #671, ADR 0095). */
 export type ExtensionInstallSourceKind = 'npm' | 'git' | 'zip' | 'folder'
 
 export type ExtensionInstallScope = SchemaType<typeof extensionInstallScopeSchema>

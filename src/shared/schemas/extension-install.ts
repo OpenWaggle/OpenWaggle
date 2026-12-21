@@ -3,7 +3,7 @@ import { Schema } from '@shared/schema'
 import { isNonEmptyTrimmed } from './extension-schema-primitives'
 
 /*
- * The install requests the window and `openwaggle extensions` send (issue #671, ADR 0094). Each
+ * The install requests the window and `openwaggle extensions` send (issue #671, ADR 0095). Each
  * schema is the one source of its type in `@shared/types/extension-install`; the Host decodes the
  * request with it before it validates the project path.
  */

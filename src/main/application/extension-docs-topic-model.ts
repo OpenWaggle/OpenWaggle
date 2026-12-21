@@ -60,7 +60,7 @@ function scopeToView(scope: ExtensionPackageScope) {
 }
 
 /*
- * The provenance keeps the SDK's `trust` field, which ADR 0094 reduced to whether the lifecycle
+ * The provenance keeps the SDK's `trust` field, which ADR 0095 reduced to whether the lifecycle
  * could be read: an installed extension is trusted by installing it, and a found extension with
  * no lifecycle record is on.
  */

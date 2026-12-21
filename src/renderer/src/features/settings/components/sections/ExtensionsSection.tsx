@@ -99,7 +99,7 @@ function useExtensionsTab(installedCount: number | null, onSelect: () => void) {
 }
 
 /**
- * Settings > Extensions (issue #671, ADR 0094): the install box, then Installed (N) and Browse.
+ * Settings > Extensions (issue #671, ADR 0095): the install box, then Installed (N) and Browse.
  */
 export function ExtensionsSection() {
   const { settings } = usePreferences()

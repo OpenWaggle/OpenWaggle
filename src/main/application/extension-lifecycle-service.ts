@@ -25,7 +25,7 @@ import {
 } from './extension-trusted-main-activation-service'
 
 /*
- * The person's two choices about a found extension (ADR 0094): turn it off or on, everywhere or
+ * The person's two choices about a found extension (ADR 0095): turn it off or on, everywhere or
  * for one project. Installing it was trusting it, so there is nothing to approve.
  */
 

@@ -2266,7 +2266,7 @@ _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory 
 - A **Docs discovery capability** returns local paths, titles, anchors, keywords, aliases, and source metadata inside **Agent-facing installed documentation** for known documentation topics.
 - A **Docs discovery capability** resolves closed first-party **Docs discovery topics** instead of arbitrary strings.
 - A **Docs discovery capability** exposes discovered **Extension package documentation** through a structured extension namespace without allowing extensions to override first-party **Docs discovery topics**.
-- **Extension package documentation** is discoverable whether the extension is on or off, with lifecycle, scope, package path, and content hash reported as provenance metadata. There is no Trust step (ADR 0094); the SDK's `trust` field remains for compatibility and reads `trusted` whenever the lifecycle store can be read.
+- **Extension package documentation** is discoverable whether the extension is on or off, with lifecycle, scope, package path, and content hash reported as provenance metadata. There is no Trust step (ADR 0095); the SDK's `trust` field remains for compatibility and reads `trusted` whenever the lifecycle store can be read.
 - A **Docs discovery capability** is available to extension code through the **Extension SDK surface** and to OpenWaggle's **Self-modifying agent context**.
 - An **OpenWaggle state read capability** exposes selected OpenWaggle state through the **Extension SDK surface**.
 - An **OpenWaggle action capability** exposes selected OpenWaggle behavior changes through the **Extension SDK surface**.

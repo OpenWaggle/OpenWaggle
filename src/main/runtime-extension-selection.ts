@@ -23,7 +23,7 @@ const ExtensionProjectOverridesRepositoryLive = SqliteExtensionProjectOverridesR
   Layer.provide(AppDatabaseLive),
 )
 
-/** Discovery that runs a found package's pending local build before it answers (ADR 0094). */
+/** Discovery that runs a found package's pending local build before it answers (ADR 0095). */
 const AutoBuildingExtensionManagerLive = Layer.effect(
   ExtensionManagerService,
   Effect.gen(function* () {

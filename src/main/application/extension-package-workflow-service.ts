@@ -193,7 +193,7 @@ export function createOrUpdateExtensionPackage(input: ExtensionPackageWriteWorkf
     const existingPackage = yield* loadWorkflowPackage(input)
     yield* validateWriteModeAgainstPackage({ mode: input.mode, existingPackage })
 
-    // An approved write is an update, which applies without a further question (ADR 0094): the
+    // An approved write is an update, which applies without a further question (ADR 0095): the
     // person's on/off choice is kept and the new files load in place of the old ones.
     if (existingPackage) {
       yield* unregisterPackage(existingPackage)

@@ -144,7 +144,7 @@ describe('listExtensionPackagesView', () => {
     })
   })
 
-  // ADR 0094: changed files apply with no update approval.
+  // ADR 0095: changed files apply with no update approval.
   it('keeps a changed package on and running in the renderer view', async () => {
     const harness = makeTestHarness({
       packages: [{ ...discoveredPackage, contentHash: 'changed-hash' }],

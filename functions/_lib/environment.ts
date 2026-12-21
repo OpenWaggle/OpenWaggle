@@ -13,7 +13,7 @@ import type { KeyValueStore } from './cloudflare'
  * - `STATS_KV`: KV namespace for buffered statistics, the daily website salt and the snapshot's
  *   last forwarded totals.
  * - `EXTENSIONS_LIST_TOKEN` (secret): bearer token of the extensions-list workflow, which
- *   publishes the extension list with `PUT /api/v1/extensions` (ADR 0094).
+ *   publishes the extension list with `PUT /api/v1/extensions` (ADR 0095).
  * - `EXTENSIONS_KV`: KV namespace holding the published extension list, apart from the
  *   statistics so neither can fill or clear the other.
  */

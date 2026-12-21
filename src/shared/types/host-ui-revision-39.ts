@@ -1,13 +1,13 @@
 import type { IpcInvokeChannel } from './ipc'
 
 /**
- * Revision 39 (issue #671, ADR 0094): installing extensions from npm, git, a zip or a folder,
+ * Revision 39 (issue #671, ADR 0095): installing extensions from npm, git, a zip or a folder,
  * updating them from that source, removing them, and listing what is installed with where it came
  * from, and reading the published extension list for Browse (`extensions:directory`). The desktop
  * app's install box and Browse, and `openwaggle extensions`, use them; a local-machine caller
  * without a profile may, as for the MCP channels. A revision-38 Host does not know them.
  *
- * Revision 39 also removes extension Trust (ADR 0094): `extensions:set-trusted`,
+ * Revision 39 also removes extension Trust (ADR 0095): `extensions:set-trusted`,
  * `extensions:accept-update`, `extensions:approve-build` and `extensions:reload` are gone, and the
  * package view's lifecycle is `{ enabled, running, buildStatus, buildLog, loadFailed, diagnostics }`
  * with no Trust fields. A revision-38 window would call channels this Host no longer has.

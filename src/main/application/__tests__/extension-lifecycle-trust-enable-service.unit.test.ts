@@ -11,7 +11,7 @@ import { listExtensionPackagesView } from '../extension-manager-view-service'
 import { TrustedMainActivationDependenciesTestLayer } from './extension-trusted-main-activation-test-layer'
 
 /*
- * ADR 0094: installing an extension is trusting it. A found extension is on until the person
+ * ADR 0095: installing an extension is trusting it. A found extension is on until the person
  * turns it off, there is no Trust, grant or Reload step, and turning it on again retries it.
  */
 

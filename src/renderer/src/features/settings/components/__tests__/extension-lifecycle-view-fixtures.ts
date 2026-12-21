@@ -1,6 +1,6 @@
 import type { ExtensionLifecycleView } from '@shared/types/extensions'
 
-/** A found extension with no record: on, and running (ADR 0094). */
+/** A found extension with no record: on, and running (ADR 0095). */
 export const RUNNING_LIFECYCLE: ExtensionLifecycleView = {
   enabled: true,
   running: true,

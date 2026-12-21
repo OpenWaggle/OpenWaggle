@@ -1,7 +1,7 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type { DiscoveredExtensionPackage, ExtensionLifecycleState } from './types'
 
-/** The state of a found extension OpenWaggle holds no record for: on, never built (ADR 0094). */
+/** The state of a found extension OpenWaggle holds no record for: on, never built (ADR 0095). */
 export function defaultExtensionLifecycleState(
   extensionPackage: Pick<DiscoveredExtensionPackage, 'id' | 'scope'>,
   now: number,

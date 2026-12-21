@@ -126,7 +126,7 @@ async function installAndDiscover(page: Page) {
 }
 
 /**
- * A found package is on (ADR 0094). Turns it back on if an earlier capture left it off, opens its
+ * A found package is on (ADR 0095). Turns it back on if an earlier capture left it off, opens its
  * details, then waits for its settings section there.
  */
 async function loadFixtureExtension(page: Page) {

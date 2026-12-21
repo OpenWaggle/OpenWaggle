@@ -29,7 +29,7 @@ import { activateTrustedMainExtensionsForActiveProjectSafely } from './extension
 
 /**
  * Installs extensions from npm, git, a zip or a folder, updates them from the source they came
- * from, and removes them (issue #671, ADR 0094). Installing is trusting: an install turns the
+ * from, and removes them (issue #671, ADR 0095). Installing is trusting: an install turns the
  * extension on by deleting its lifecycle record, with no question asked. An update keeps that
  * record, so an extension the person turned off stays off. A folder install runs from its folder;
  * the others are copied into the scope's extension folder as `<root>/<id>`.
@@ -89,7 +89,7 @@ export function installExtension(input: {
     const source = yield* parseSource(input.source)
     const { staged, previousPackage } = yield* placeSource({ ...input, source }, (placed) =>
       Effect.gen(function* () {
-        // Installing is trusting (ADR 0094): the extension is on, whatever was decided before.
+        // Installing is trusting (ADR 0095): the extension is on, whatever was decided before.
         yield* deleteLifecycle(input.scope, placed.staged.id)
         yield* clearProjectDisable(input.scope, placed.staged.id)
         return placed

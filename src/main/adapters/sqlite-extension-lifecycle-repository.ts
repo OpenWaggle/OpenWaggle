@@ -19,7 +19,7 @@ import {
 } from './sqlite-extension-scope-columns'
 
 /*
- * ADR 0094 removed Trust, capability grants, build approval, Reload and update approval. The
+ * ADR 0095 removed Trust, capability grants, build approval, Reload and update approval. The
  * table keeps its columns, and rows written before it are read as they are:
  *
  * - `enabled` is the person's choice. Migration 99 (extension-lifecycle-no-trust-migration.ts)
