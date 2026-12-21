@@ -76,8 +76,6 @@ export const api: OpenWaggleApi = {
   callMcpAppTool: invoke('mcp:call-app-tool'),
   listExtensionPackages: invoke('extensions:list-packages'),
   listExtensionContributions: invoke('extensions:list-contributions'),
-  proposeExtensionPackageWrite: invoke('extensions:propose-package-write'),
-  applyExtensionPackageWrite: invoke('extensions:apply-package-write'),
   invokeExtension: invoke('extensions:invoke'),
   registerExtensionFrame: invoke('extensions:register-frame'),
   unregisterExtensionFrame: invoke('extensions:unregister-frame'),

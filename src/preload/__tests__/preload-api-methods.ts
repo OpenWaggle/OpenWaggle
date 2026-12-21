@@ -60,8 +60,6 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   ...PRELOAD_MCP_METHODS,
   'listExtensionPackages',
   'listExtensionContributions',
-  'proposeExtensionPackageWrite',
-  'applyExtensionPackageWrite',
   'invokeExtension',
   'registerExtensionFrame',
   'unregisterExtensionFrame',
