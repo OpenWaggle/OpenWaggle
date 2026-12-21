@@ -2,6 +2,7 @@
 // SDK's broker client decodes them with, and decodes their payloads with the same schemas. The
 // schemas are internal to the SDK (ADR 0066), so the host imports them from its source modules.
 export * from './extension-broker-core'
+export * from './extension-broker-host-capabilities'
 export * from './extension-broker-openwaggle'
 export * from './extension-broker-resources'
 export {

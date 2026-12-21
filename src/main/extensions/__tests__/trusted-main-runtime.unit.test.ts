@@ -7,10 +7,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { discoverExtensionPackages } from '../../adapters/extensions/discovery'
 import { removeTemporaryEntries } from '../../test-support/temporary-test-directory'
 import { TRUSTED_MAIN_MODULE, trustedMainEgress } from '../../test-support/trusted-main-fixtures'
-import {
-  activateTrustedMainExtension,
-  importTrustedMainExtensionModule,
-} from '../trusted-main-runtime'
+import { activateTrustedMainExtension } from '../trusted-main-activation'
+import { importTrustedMainExtensionModule } from '../trusted-main-runtime'
 import type { DiscoveredExtensionPackage } from '../types'
 import { listenLocalHttpsServer } from './trusted-main-test-server'
 

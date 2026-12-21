@@ -1,12 +1,7 @@
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
-import {
-  createExtensionBrokerSdkFromInvoke,
-  type ExtensionBrokerSdk,
-  type ExtensionSdkInvoke,
-} from '@shared/extension-sdk'
-import type { ExtensionBrokerTransport } from '@shared/extension-sdk-core'
+import type { ExtensionBrokerSdk } from '@shared/extension-sdk'
 import {
   getContentHashRelativePaths,
   getManifestContentHashInput,
@@ -17,11 +12,6 @@ import {
   calculateContentHash,
   resolveSafePackageFilePath,
 } from '../adapters/extensions/package-files'
-import {
-  createTrustedMainNetworkPolicy,
-  runWithTrustedMainNetworkPolicy,
-} from '../adapters/extension-egress/trusted-main-network-egress'
-import { env } from '../env'
 import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import type { DiscoveredExtensionPackage, ExtensionPackageScope } from './types'
 
@@ -268,70 +258,4 @@ export async function importTrustedMainExtensionModule(
   }
 
   return { module, entryPath }
-}
-
-export function createTrustedMainExtensionContext(input: {
-  readonly extensionPackage: DiscoveredExtensionPackage
-  readonly contentHash: string
-  readonly transport: ExtensionBrokerTransport
-}) {
-  const manifest = input.extensionPackage.manifest
-  const invoke: ExtensionSdkInvoke = (request) =>
-    input.transport({
-      extensionId: input.extensionPackage.id,
-      contributionId: TRUSTED_MAIN_CONTRIBUTION_ID,
-      capability: request.capability,
-      method: request.method,
-      scope: request.scope,
-      ...(request.payload !== undefined ? { payload: request.payload } : {}),
-    })
-
-  return {
-    extension: {
-      id: input.extensionPackage.id,
-      name: manifest?.name ?? input.extensionPackage.id,
-      version: manifest?.version ?? '',
-      packagePath: input.extensionPackage.packagePath,
-      scope: input.extensionPackage.scope,
-      contentHash: input.contentHash,
-    },
-    sdk: createExtensionBrokerSdkFromInvoke(invoke),
-  } satisfies TrustedMainExtensionContext
-}
-
-export async function activateTrustedMainExtension(input: {
-  readonly extensionPackage: DiscoveredExtensionPackage
-  readonly contentHash: string
-  readonly transport: ExtensionBrokerTransport
-  readonly loadModule?: TrustedMainExtensionModuleLoader
-}) {
-  if (env.OPENWAGGLE_AUTOMATION === '1') {
-    throw new TrustedMainAutomationDisabledError(input.extensionPackage.id)
-  }
-  const loader = input.loadModule ?? importTrustedMainExtensionModule
-  const networkPolicy = createTrustedMainNetworkPolicy(input.extensionPackage)
-  const loaded = await runWithTrustedMainNetworkPolicy(networkPolicy, () =>
-    loader(input.extensionPackage, input.contentHash),
-  )
-  const cleanup = await runWithTrustedMainNetworkPolicy(networkPolicy, () => {
-    const context = createTrustedMainExtensionContext({
-      extensionPackage: input.extensionPackage,
-      contentHash: input.contentHash,
-      transport: input.transport,
-    })
-    return loaded.module.activate(context)
-  })
-  if (cleanup !== undefined && typeof cleanup !== 'function') {
-    throw new Error(
-      'Trusted main extension activate(context) must return a cleanup function or void.',
-    )
-  }
-
-  return {
-    entryPath: loaded.entryPath,
-    cleanup:
-      cleanup === undefined
-        ? null
-        : () => runWithTrustedMainNetworkPolicy(networkPolicy, () => cleanup()),
-  }
 }

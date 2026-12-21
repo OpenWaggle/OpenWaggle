@@ -355,6 +355,14 @@ if (db) {
 }
 ```
 
+Each database is one file the Host places under `extension-data/<extension id>/<name>.sqlite` in OpenWaggle's user data folder. A project-scoped package gets its own folder inside it, so a global and a project install of the same id never share a file. The files and folders are owner-only (`0600` and `0700`). Names are lowercased for the file, so `Index` and `index` are one database.
+
+- **Opening.** The database runs in WAL mode with foreign keys on and a 5 second busy timeout. Opening a name you already hold returns the same handle. An extension may keep 16 databases open at once.
+- **Statements.** `query`, `get` and `run` take one statement with positional or named parameters. `boolean` binds as `1` or `0`, a `Uint8Array` binds as a blob and comes back as a `Uint8Array`, and an integer past 2^53 comes back as a decimal string. `ATTACH`, `DETACH`, `VACUUM INTO` and the `temp_store_directory` pragma are refused, because a database is never given a path. A `BEGIN` left open by a call is rolled back when the call ends, so use `transaction`.
+- **`transaction`.** Every statement runs or none does.
+- **`migrate`.** OpenWaggle applies the migrations above the database's `PRAGMA user_version` in ascending order, each in its own transaction together with the version bump. A migration that fails stops the run and keeps the versions before it. Versions must be unique.
+- **Lifetime.** OpenWaggle closes an extension's databases when the extension is disabled, removed or updated, or when a project turns it off. Open them again from `activate`.
+
 ### `openwaggle.embeddings`
 
 Declare `openwaggle.embeddings` with `info` and/or `embed` in `capabilities`, then call `context.sdk.embeddings`. Both methods return a discriminated union so extensions fall back cleanly to lexical search when the local embedding model is not ready:
@@ -372,7 +380,9 @@ if (info?.available) {
 }
 ```
 
-When unavailable, both calls return `{ available: false, state: 'missing' | 'downloading' | 'offline' | 'failed', message?: string }`. Broker rejections (such as an undeclared capability or invalid payload) throw `ExtensionCapabilityError`.
+The model is the one OpenWaggle uses for Session search (multilingual-e5-small, 384 dimensions), so there is one download and one model process for both. It is fetched on first use. While it is not on disk, both calls answer at once with `{ available: false, state: 'missing' | 'downloading' | 'offline' | 'failed', message?: string }` and never wait for the download. Reading the state can start that download, as Session search does.
+
+One `embed` call takes at most 64 texts of at most 8,192 characters each. A longer list or text is rejected with an `invalid-payload` error, so split documents into passages and batch them. Use `purpose: 'query'` for the text a person searches with and `'passage'` for the text you index. Broker rejections (such as an undeclared capability or invalid payload) throw `ExtensionCapabilityError`.
 
 ## Session resources
 
