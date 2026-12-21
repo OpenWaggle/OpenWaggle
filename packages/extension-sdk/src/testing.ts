@@ -15,7 +15,7 @@ export {
   type MemoryProviderContractTestRunner,
   type RunMemoryProviderContractTestsOptions,
   runMemoryProviderContractTests,
-} from './internal/memory-contract-tests.js'
+} from './internal/memory-contract-suite.js'
 export { createRuntimeContributionSdk } from './internal/runtime-sdk.js'
 export { createExtensionSqliteSdk } from './internal/sqlite-sdk.js'
 export type {

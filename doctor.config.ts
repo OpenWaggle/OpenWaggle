@@ -56,7 +56,7 @@ const config: DoctorConfig = {
         // need not accept concurrent writes, and each step's assertion depends on the writes
         // before it. memory-provider.unit.test runs the cases against sequential fakes.
         files: [
-          'packages/extension-sdk/src/internal/memory-contract-tests.ts',
+          'packages/extension-sdk/src/internal/memory-contract-suite.ts',
           'packages/extension-sdk/src/internal/memory-contract-write-cases.ts',
         ],
         rules: ['react-doctor/async-await-in-loop'],

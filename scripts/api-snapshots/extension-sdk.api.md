@@ -5399,7 +5399,7 @@ Types: `dist/testing.d.ts`
  */
 export { createExtensionBrokerSdk, createExtensionBrokerSdkFromInvoke, createExtensionMainBrokerSdkFromInvoke, toInvokeInput, } from './internal/broker-sdk.js';
 export { createExtensionEmbeddingsSdk } from './internal/embeddings-sdk.js';
-export { type MemoryProviderContractTestContext, type MemoryProviderContractTestRunner, type RunMemoryProviderContractTestsOptions, runMemoryProviderContractTests, } from './internal/memory-contract-tests.js';
+export { type MemoryProviderContractTestContext, type MemoryProviderContractTestRunner, type RunMemoryProviderContractTestsOptions, runMemoryProviderContractTests, } from './internal/memory-contract-suite.js';
 export { createRuntimeContributionSdk } from './internal/runtime-sdk.js';
 export { createExtensionSqliteSdk } from './internal/sqlite-sdk.js';
 export type { CreateOpenWaggleSdkOptions, ExtensionBrokerSdk, ExtensionBrokerTransport, ExtensionMainBrokerSdk, ExtensionSdkIdentity, ExtensionSdkInvoke, ExtensionSdkInvokeRequest, } from './sdk-types.js';
@@ -7133,7 +7133,7 @@ import type { ExtensionSdkInvoke } from '../sdk-types.js';
 export declare function createExtensionEmbeddingsSdk(invoke: ExtensionSdkInvoke): ExtensionEmbeddingsSdk;
 ```
 
-### Declarations from `dist/internal/memory-contract-tests.d.ts`
+### Declarations from `dist/internal/memory-contract-suite.d.ts`
 
 ```ts
 import type { MemoryProviderDefinition } from '../memory.js';
