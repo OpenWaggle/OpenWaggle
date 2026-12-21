@@ -34,6 +34,8 @@ import {
 interface LifecycleLookup {
   readonly extensionPackage: DiscoveredExtensionPackage
   readonly lifecycle: ExtensionLifecycleState | null
+  /** False when the record could not be read; the extension does not run then. */
+  readonly lifecycleAvailable: boolean
 }
 
 interface ProjectOverrideLookup {
@@ -71,6 +73,7 @@ function loadLifecycle(extensionPackage: DiscoveredExtensionPackage) {
             ({
               extensionPackage,
               lifecycle,
+              lifecycleAvailable: true,
             }) satisfies LifecycleLookup,
         ),
         Effect.catch((error) =>
@@ -85,6 +88,7 @@ function loadLifecycle(extensionPackage: DiscoveredExtensionPackage) {
               }),
             ),
             lifecycle: null,
+            lifecycleAvailable: false,
           } satisfies LifecycleLookup),
         ),
       )
@@ -164,6 +168,7 @@ export function listExtensionPackagesView(input: ExtensionListPackagesInput) {
         return packageToSummary({
           extensionPackage: extensionPackageWithDiagnostics,
           lifecycle: lifecycleLookup.lifecycle,
+          lifecycleAvailable: lifecycleLookup.lifecycleAvailable,
           projectOverride,
           projectOverrides,
         })

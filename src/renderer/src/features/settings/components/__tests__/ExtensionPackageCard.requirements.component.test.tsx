@@ -2,6 +2,7 @@ import type { ExtensionPackageSummary } from '@shared/types/extensions'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ExtensionPackageCard } from '../sections/ExtensionPackageCard'
+import { RUNNING_LIFECYCLE } from './extension-lifecycle-view-fixtures'
 
 const PRIVILEGED_PACKAGE = {
   id: 'privileged-extension',
@@ -11,6 +12,7 @@ const PRIVILEGED_PACKAGE = {
     projectPath: '/tmp/project',
   },
   packagePath: '/tmp/project/.openwaggle/extensions/privileged-extension',
+  repository: null,
   manifestPath:
     '/tmp/project/.openwaggle/extensions/privileged-extension/openwaggle.extension.json',
   manifest: {
@@ -43,9 +45,6 @@ const PRIVILEGED_PACKAGE = {
         kind: 'privileged-capability',
         id: 'openwaggle.storage',
         label: 'Capability: openwaggle.storage',
-        grantId: 'openwaggle.storage',
-        consentRequired: true,
-        granted: false,
         capabilityId: 'openwaggle.storage',
         methods: ['get', 'set'],
         scopes: ['project'],
@@ -54,34 +53,23 @@ const PRIVILEGED_PACKAGE = {
         kind: 'privileged-network',
         id: 'openwaggle.privilege.network',
         label: 'Network access',
-        grantId: 'openwaggle.privilege.network',
-        consentRequired: true,
-        granted: false,
         origins: ['https://api.github.com'],
         accessModes: ['restricted'],
       },
       {
         kind: 'privileged-trusted-main',
         id: 'openwaggle.privilege.trusted-main',
-        label: 'Trusted main-process runtime',
-        grantId: 'openwaggle.privilege.trusted-main',
-        consentRequired: true,
-        granted: false,
+        label: 'Code in the main process',
         path: 'dist/main.js',
       },
       {
         kind: 'privileged-local-build',
         id: 'openwaggle.privilege.local-build',
         label: 'Local build step',
-        grantId: 'openwaggle.privilege.local-build',
-        consentRequired: true,
-        granted: false,
         command: 'pnpm build',
         outputCount: 1,
       },
     ],
-    consentRequired: true,
-    missingGrantIds: ['openwaggle.storage', 'network', 'trusted-main', 'local-build'],
   },
   contentHash: '1234567890abcdef',
   sdkCompatibility: {
@@ -89,7 +77,7 @@ const PRIVILEGED_PACKAGE = {
     requiredRange: '>=0.1.0 <0.2.0',
     compatible: true,
   },
-  lifecycle: null,
+  lifecycle: RUNNING_LIFECYCLE,
   projectOverride: {
     projectPath: '/tmp/project',
     disabled: false,
@@ -106,7 +94,7 @@ const PRIVILEGED_PACKAGE = {
 } satisfies ExtensionPackageSummary
 
 describe('ExtensionPackageCard requirements', () => {
-  it('shows privileged consent details before trust can be granted', () => {
+  it('lists what the manifest declares for information, with nothing to consent to', () => {
     render(
       <ExtensionPackageCard
         extensionPackage={PRIVILEGED_PACKAGE}
@@ -114,19 +102,15 @@ describe('ExtensionPackageCard requirements', () => {
         busy={false}
         projectLabel={(projectPath) => projectPath}
         actions={{
-          onSetTrusted: vi.fn(),
           onSetEnabled: vi.fn(),
           onSetProjectDisabled: vi.fn(),
-          onAcceptUpdate: vi.fn(),
-          onApproveBuild: vi.fn(),
-          onReload: vi.fn(),
           onRemove: vi.fn(),
         }}
       />,
     )
 
-    expect(screen.getByText('Extension requirements')).toBeInTheDocument()
-    expect(screen.getByText('4 consent pending')).toBeInTheDocument()
+    expect(screen.getByText('What it declares')).toBeInTheDocument()
+    expect(screen.queryByText(/consent/i)).not.toBeInTheDocument()
     expect(screen.getByText('Capability: openwaggle.storage')).toBeInTheDocument()
     expect(
       screen.getByText('Capability openwaggle.storage; methods get, set; scopes project'),
@@ -135,12 +119,12 @@ describe('ExtensionPackageCard requirements', () => {
     expect(
       screen.getByText('Origins https://api.github.com; access restricted'),
     ).toBeInTheDocument()
-    expect(screen.getByText('Trusted main-process runtime')).toBeInTheDocument()
+    expect(screen.getByText('Code in the main process')).toBeInTheDocument()
     expect(screen.getByText('Main-process entry dist/main.js')).toBeInTheDocument()
     expect(screen.getByText('Local build step')).toBeInTheDocument()
     expect(screen.getByText('Build command pnpm build; outputs 1')).toBeInTheDocument()
     expect(screen.getByText('Git CLI')).toBeInTheDocument()
     expect(screen.getByText('Binary: git')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Trust Privileged Extension' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Trust / })).not.toBeInTheDocument()
   })
 })

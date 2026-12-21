@@ -14,12 +14,8 @@ vi.mock('@/shared/lib/ipc', () => ({
       projectPaths: ['/tmp/project'],
       entries: [],
     }),
-    setExtensionTrusted: vi.fn(),
     setExtensionEnabled: vi.fn(),
     setExtensionProjectDisabled: vi.fn(),
-    acceptExtensionUpdate: vi.fn(),
-    approveExtensionBuild: vi.fn(),
-    reloadExtension: vi.fn(),
     proposeExtensionPackageRemove: vi.fn(),
     applyExtensionPackageRemove: vi.fn(),
     showConfirm: vi.fn(),
@@ -41,6 +37,7 @@ vi.mock('@/features/sessions/hooks', () => ({
 }))
 
 import { ExtensionsSection } from '../sections/ExtensionsSection'
+import { RUNNING_LIFECYCLE } from './extension-lifecycle-view-fixtures'
 
 const RUNTIME_FAILED_VIEW: ExtensionManagerView = {
   projectPath: '/tmp/project',
@@ -50,6 +47,7 @@ const RUNTIME_FAILED_VIEW: ExtensionManagerView = {
       id: 'sample-extension',
       scope: { kind: 'project', label: 'Project', projectPath: '/tmp/project' },
       packagePath: '/tmp/project/.openwaggle/extensions/sample-extension',
+      repository: null,
       manifestPath:
         '/tmp/project/.openwaggle/extensions/sample-extension/openwaggle.extension.json',
       manifest: {
@@ -74,28 +72,16 @@ const RUNTIME_FAILED_VIEW: ExtensionManagerView = {
         compatible: true,
       },
       lifecycle: {
-        enabled: false,
-        trusted: true,
-        updateAvailable: false,
-        grantedCapabilities: [],
-        contentHash: '1234567890abcdef',
-        packageVersion: '1.0.0',
-        approvedBuildPlanHash: null,
-        buildStatus: 'not-run',
-        buildLog: null,
-        reloadStatus: 'failed',
-        lastReloadedAt: null,
-        sdkRange: '>=0.1.0 <0.2.0',
-        sdkCompatible: true,
+        ...RUNNING_LIFECYCLE,
+        running: false,
+        loadFailed: true,
         diagnostics: [
           {
             severity: 'error',
             code: 'runtime-load-failed',
-            message: 'Extension runtime loading failed and the extension was disabled.',
+            message: 'Extension runtime loading failed, so it does not run until its files change.',
           },
         ],
-        installedAt: 1000,
-        updatedAt: 2000,
       },
       projectOverride: {
         projectPath: '/tmp/project',
@@ -124,10 +110,13 @@ describe('ExtensionsSection runtime failure diagnostics', () => {
 
     renderWithQueryClient(<ExtensionsSection />)
 
-    expect(await screen.findByText('Reload failed')).toBeInTheDocument()
+    expect(await screen.findByText('Failed to load')).toBeInTheDocument()
+    expect(screen.getByText('Not running')).toBeInTheDocument()
     expect(screen.getByText('runtime-load-failed')).toBeInTheDocument()
     expect(
-      screen.getByText(': Extension runtime loading failed and the extension was disabled.'),
+      screen.getByText(
+        ': Extension runtime loading failed, so it does not run until its files change.',
+      ),
     ).toBeInTheDocument()
   })
 })

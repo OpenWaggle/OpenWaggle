@@ -37,7 +37,7 @@ describe('Local Session authorization grant revision', () => {
         },
       })
 
-      expect(supportedRevisionsForCommand(payload)).toEqual([38])
+      expect(supportedRevisionsForCommand(payload)).toEqual([39])
       expect(() => decodeLocalSessionCommandPayloadForRevision(payload, 16)).toThrow(/revision 17/)
       expect(decodeLocalSessionCommandPayloadForRevision(payload, 17)).toEqual(payload)
     },
@@ -55,7 +55,7 @@ describe('Local Session authorization grant revision', () => {
       accepted: false,
       protocol: hello.protocol,
       code: 'incompatible_protocol',
-      supportedRevisions: [38],
+      supportedRevisions: [39],
     })
     expect(LOCAL_SESSION_CAPABILITIES).toContain('host-ui:authorization-grants-v1')
     expect(LOCAL_SESSION_REVISION_10_CAPABILITIES).toContain('host-ui:authorization-grants-v1')
@@ -77,11 +77,11 @@ describe('Local Session authorization grant revision', () => {
     expect(decodeLocalSessionNegotiationResult(current)).toEqual(current)
 
     const latest = negotiateLocalSessionProtocol(
-      { ...hello, supportedRevisions: [38, 37, 36, 35] },
+      { ...hello, supportedRevisions: [39, 38, 37, 36] },
       'latest',
     )
     if (!latest.accepted) throw new Error('Expected revision-twenty-five negotiation.')
-    expect(latest.revision).toBe(38)
+    expect(latest.revision).toBe(39)
     expect(latest.capabilities).toEqual(LOCAL_SESSION_CAPABILITIES)
     expect(latest.capabilities).toContain('desktop:services-v1')
     expect(latest.capabilities).toContain('host-ui:session-project-catalog-v1')

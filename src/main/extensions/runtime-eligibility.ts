@@ -1,106 +1,76 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type { DiscoveredExtensionPackage, ExtensionLifecycleState } from './types'
 
+/*
+ * Whether a found extension runs (ADR 0094). Installing an extension is trusting it: a found
+ * extension is on unless the person turned it off, in OpenWaggle or for one project. What still
+ * keeps it from running is the package itself: an invalid manifest, an incompatible SDK range,
+ * an error diagnostic, a local build that has not succeeded for its current sources, or a
+ * runtime that failed to load these exact files.
+ */
+
 function hasErrorDiagnostics(extensionPackage: DiscoveredExtensionPackage) {
   return extensionPackage.diagnostics.some((diagnostic) => diagnostic.severity === 'error')
 }
 
-function uniqueGrantIds(grantIds: readonly string[]) {
-  const uniqueIds: string[] = []
-  const seenIds = new Set<string>()
-  for (const grantId of grantIds) {
-    if (!seenIds.has(grantId)) {
-      seenIds.add(grantId)
-      uniqueIds.push(grantId)
-    }
-  }
-  return uniqueIds
+/** A found extension with no lifecycle record is on. */
+export function isExtensionTurnedOn(lifecycle: ExtensionLifecycleState | null) {
+  return lifecycle?.enabled ?? true
 }
 
-export function getExtensionGrantIds(extensionPackage: DiscoveredExtensionPackage) {
-  const manifest = extensionPackage.manifest
-  if (!manifest) {
-    return []
-  }
-
-  const grantIds = manifest.capabilities?.map((capability) => capability.id) ?? []
-
-  if (manifest.trusted?.main !== undefined) {
-    grantIds.push(OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_MAIN)
-  }
-  if (manifest.trusted?.renderer !== undefined) {
-    grantIds.push(OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_RENDERER)
-  }
-  if (manifest.network?.origins !== undefined && manifest.network.origins.length > 0) {
-    grantIds.push(OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK)
-  }
-  if (extensionPackage.buildPlan?.approvalRequired === true) {
-    grantIds.push(OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.LOCAL_BUILD)
-  }
-
-  return uniqueGrantIds(grantIds)
-}
-
-export function getMissingExtensionGrantIds(input: {
-  readonly extensionPackage: DiscoveredExtensionPackage
-  readonly lifecycle: ExtensionLifecycleState
-}) {
-  const requiredGrantIds = getExtensionGrantIds(input.extensionPackage)
-  const grantedCapabilities = new Set(input.lifecycle.grantedCapabilities)
-  return requiredGrantIds.filter((grantId) => !grantedCapabilities.has(grantId))
-}
-
-function hasRequiredGrants(input: {
-  readonly extensionPackage: DiscoveredExtensionPackage
-  readonly lifecycle: ExtensionLifecycleState
-}) {
-  return getMissingExtensionGrantIds(input).length === 0
-}
-
-export function isExtensionBuildPlanApproved(input: {
+/** Whether a package that must be built locally was built from its current sources. */
+export function isExtensionBuildReady(input: {
   readonly extensionPackage: DiscoveredExtensionPackage
   readonly lifecycle: ExtensionLifecycleState | null
 }) {
-  if (input.extensionPackage.buildPlan?.approvalRequired !== true) {
+  if (input.extensionPackage.buildPlan?.buildRequired !== true) {
     return true
   }
 
   return (
     input.extensionPackage.buildPlan.inputHash !== null &&
-    input.lifecycle?.approvedBuildPlanHash === input.extensionPackage.buildPlan.inputHash &&
+    input.lifecycle?.builtInputHash === input.extensionPackage.buildPlan.inputHash &&
     input.lifecycle.buildStatus === OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.SUCCEEDED
   )
 }
 
-export function isExtensionCurrentTrustPin(input: {
+/** Whether the build for the package's current sources still has to run. */
+export function isExtensionBuildPending(input: {
   readonly extensionPackage: DiscoveredExtensionPackage
-  readonly lifecycle: ExtensionLifecycleState
+  readonly lifecycle: ExtensionLifecycleState | null
 }) {
+  const buildPlan = input.extensionPackage.buildPlan
   return (
-    input.lifecycle.trusted &&
-    input.extensionPackage.contentHash !== null &&
-    input.lifecycle.contentHash === input.extensionPackage.contentHash &&
-    input.extensionPackage.sdkCompatibility?.compatible === true &&
-    isExtensionBuildPlanApproved(input) &&
-    hasRequiredGrants(input) &&
-    !hasErrorDiagnostics(input.extensionPackage)
+    buildPlan?.buildRequired === true &&
+    buildPlan.command !== null &&
+    buildPlan.inputHash !== null &&
+    input.lifecycle?.builtInputHash !== buildPlan.inputHash
   )
 }
 
-export function isExtensionUpdateAvailable(input: {
+function hasRuntimeLoadFailure(input: {
   readonly extensionPackage: DiscoveredExtensionPackage
   readonly lifecycle: ExtensionLifecycleState | null
 }) {
   return (
-    input.lifecycle?.trusted === true &&
-    input.lifecycle.contentHash !== null &&
     input.extensionPackage.contentHash !== null &&
-    input.lifecycle.contentHash !== input.extensionPackage.contentHash
+    input.lifecycle?.loadFailedContentHash === input.extensionPackage.contentHash
   )
 }
 
-function isExtensionReloaded(lifecycle: ExtensionLifecycleState) {
-  return lifecycle.reloadStatus === OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED
+/** Whether the package's current files can run, whatever the person chose. */
+export function isExtensionPackageRunnable(input: {
+  readonly extensionPackage: DiscoveredExtensionPackage
+  readonly lifecycle: ExtensionLifecycleState | null
+}) {
+  return (
+    input.extensionPackage.manifest !== null &&
+    input.extensionPackage.contentHash !== null &&
+    input.extensionPackage.sdkCompatibility?.compatible === true &&
+    isExtensionBuildReady(input) &&
+    !hasRuntimeLoadFailure(input) &&
+    !hasErrorDiagnostics(input.extensionPackage)
+  )
 }
 
 export function isExtensionRuntimeEnabled(input: {
@@ -108,17 +78,9 @@ export function isExtensionRuntimeEnabled(input: {
   readonly lifecycle: ExtensionLifecycleState | null
   readonly projectOverride: { readonly disabled: boolean } | null
 }) {
-  if (!input.lifecycle) {
-    return false
-  }
-
   return (
-    input.lifecycle.enabled &&
-    isExtensionReloaded(input.lifecycle) &&
-    isExtensionCurrentTrustPin({
-      extensionPackage: input.extensionPackage,
-      lifecycle: input.lifecycle,
-    }) &&
-    input.projectOverride?.disabled !== true
+    isExtensionTurnedOn(input.lifecycle) &&
+    input.projectOverride?.disabled !== true &&
+    isExtensionPackageRunnable(input)
   )
 }

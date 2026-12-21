@@ -36,6 +36,7 @@ Each line names a topic file and when to load it:
 - [`changes-panel-diff`](.agents/memory/changes-panel-diff.md): touching the Changes panel's diffs, Status counts, untracked files, the clean-filter retry, or diff-panel rows, cards and notes.
 - [`project-actions`](.agents/memory/project-actions.md): touching Project Actions, Setup/cleanup preparation, action bindings or action output.
 - [`terminals-and-browser-preview`](.agents/memory/terminals-and-browser-preview.md): touching Session-bound terminals, node-pty/xterm, or the Session-owned Browser preview.
+- [`extensions`](.agents/memory/extensions.md): OpenWaggle extensions.
 - [`session-resources`](.agents/memory/session-resources.md): touching Session resources, captured images, the resource protocol or extension resource contributions.
 - [`session-pop-out`](.agents/memory/session-pop-out.md): touching the Session pop-out (ADR 0082): the second window and its role, `PopOutShell`, the pop-out's guards, the draft handover, the held close or window types per platform, or anything that assumes one window.
 - [`electron-shell`](.agents/memory/electron-shell.md): touching Electron main-process startup, the desktop shell ports and Electron adapters, packaging, native addons, hidden QA, visualizations or `bun run dev:debug`.
@@ -44,7 +45,7 @@ Each line names a topic file and when to load it:
 - [`ci-reliability`](.agents/memory/ci-reliability.md): a nightly, release or CI run is red or slow, or before changing a runner, a cache, a required check or the `main` ruleset: measured failure causes, flaky tests and timings.
 - [`tooling`](.agents/memory/tooling.md): touching lint, format, TypeScript config, dependencies, repository standards or scripts.
 - [`testing`](.agents/memory/testing.md): writing or debugging tests: tiers, timeouts, fixtures, temp files, component tests.
-- [`main-bundle`](.agents/memory/main-bundle.md): touching what the main bundle holds: a lazy module file beside it (`scripts/vite/main-lazy-modules.ts`), a stand-in for a package Pi imports, `check:main-bundle`, the bundle smoke, or a large main-process dependency.
+- [`main-bundle`](.agents/memory/main-bundle.md): the main bundle: lazy modules (`scripts/vite/main-lazy-modules.ts`), Pi import stand-ins, `check:main-bundle`, the bundle smoke, a large main-process dependency.
 - [`host-memory`](.agents/memory/host-memory.md): reading a Session's nodes, messages or Pi entries in the Host, touching the Pi session-file patch, or diagnosing Host memory.
 - [`performance`](.agents/memory/performance.md): measuring or budgeting performance: first-turn prefix, startup, benchmarks, probes.
 - [`website-and-docs`](.agents/memory/website-and-docs.md): touching `website/`, docs routing, screenshots, diagrams, schemas or SEO.

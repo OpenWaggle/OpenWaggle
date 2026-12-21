@@ -4,15 +4,18 @@ import type {
   ExtensionPackageSummary,
   ExtensionProjectOverrideView,
 } from '@shared/types/extensions'
-import { AlertTriangle, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, CircleCheck } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
-import {
-  hasErrorDiagnostics,
-  isBuildPlanApproved,
-  isSdkCompatible,
-} from './extension-package-card-model'
 
 type StatusPillTone = 'neutral' | 'good' | 'warning' | 'error'
+
+function hasErrorDiagnostics(extensionPackage: ExtensionPackageSummary) {
+  return extensionPackage.diagnostics.some((diagnostic) => diagnostic.severity === 'error')
+}
+
+function isSdkCompatible(extensionPackage: ExtensionPackageSummary) {
+  return extensionPackage.sdkCompatibility?.compatible ?? false
+}
 
 function StatusPill({
   children,
@@ -113,23 +116,31 @@ function ProjectStatusPills({
   )
 }
 
+function lifecycleStatus(lifecycle: ExtensionPackageSummary['lifecycle']) {
+  if (!lifecycle.enabled) {
+    return { tone: 'neutral', label: 'Disabled' } satisfies {
+      readonly tone: StatusPillTone
+      readonly label: string
+    }
+  }
+  return (
+    lifecycle.running
+      ? { tone: 'good', label: 'Running' }
+      : { tone: 'warning', label: 'Not running' }
+  ) satisfies { readonly tone: StatusPillTone; readonly label: string }
+}
+
 function LifecycleStatusPills({
   lifecycle,
 }: {
   readonly lifecycle: ExtensionPackageSummary['lifecycle']
 }) {
+  const status = lifecycleStatus(lifecycle)
   return (
     <>
-      <StatusPill tone={lifecycle?.enabled ? 'good' : 'neutral'}>
-        {lifecycle?.enabled ? 'Enabled' : 'Disabled'}
-      </StatusPill>
-      <StatusPill tone={lifecycle?.trusted ? 'good' : 'warning'}>
-        {lifecycle?.trusted ? 'Trusted' : 'Untrusted'}
-      </StatusPill>
-      {lifecycle?.updateAvailable ? (
-        <StatusPill tone="warning">
-          {OPENWAGGLE_EXTENSION.LIFECYCLE.UPDATE_AVAILABLE_LABEL}
-        </StatusPill>
+      <StatusPill tone={status.tone}>{status.label}</StatusPill>
+      {lifecycle.loadFailed ? (
+        <StatusPill tone="error">{OPENWAGGLE_EXTENSION.LIFECYCLE.LOAD_FAILED_LABEL}</StatusPill>
       ) : null}
     </>
   )
@@ -140,50 +151,19 @@ function BuildStatusPill({
 }: {
   readonly extensionPackage: ExtensionPackageSummary
 }) {
-  if (!extensionPackage.buildPlan?.approvalRequired) {
+  if (extensionPackage.buildPlan?.buildRequired !== true) {
     return null
   }
 
-  if (extensionPackage.lifecycle?.buildStatus === OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.FAILED) {
+  if (extensionPackage.buildPlan.built) {
+    return (
+      <StatusPill tone="good">{OPENWAGGLE_EXTENSION.LIFECYCLE.BUILD_SUCCEEDED_LABEL}</StatusPill>
+    )
+  }
+  if (extensionPackage.lifecycle.buildStatus === OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.FAILED) {
     return <StatusPill tone="error">{OPENWAGGLE_EXTENSION.LIFECYCLE.BUILD_FAILED_LABEL}</StatusPill>
   }
-
-  const succeeded = isBuildPlanApproved(extensionPackage)
-  return (
-    <StatusPill tone={succeeded ? 'good' : 'warning'}>
-      {succeeded
-        ? OPENWAGGLE_EXTENSION.LIFECYCLE.BUILD_SUCCEEDED_LABEL
-        : OPENWAGGLE_EXTENSION.LIFECYCLE.BUILD_APPROVAL_REQUIRED_LABEL}
-    </StatusPill>
-  )
-}
-
-function ReloadStatusPill({
-  lifecycle,
-}: {
-  readonly lifecycle: ExtensionPackageSummary['lifecycle']
-}) {
-  return match(lifecycle)
-    .with(null, () => null)
-    .with({ reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED }, () => (
-      <StatusPill tone="good">{OPENWAGGLE_EXTENSION.LIFECYCLE.RELOAD_SUCCEEDED_LABEL}</StatusPill>
-    ))
-    .with({ reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.FAILED }, () => (
-      <StatusPill tone="error">{OPENWAGGLE_EXTENSION.LIFECYCLE.RELOAD_FAILED_LABEL}</StatusPill>
-    ))
-    .with(
-      {
-        enabled: true,
-        reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-      },
-      () => (
-        <StatusPill tone="warning">
-          {OPENWAGGLE_EXTENSION.LIFECYCLE.RELOAD_REQUIRED_LABEL}
-        </StatusPill>
-      ),
-    )
-    .with({ reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED }, () => null)
-    .exhaustive()
+  return <StatusPill tone="warning">{OPENWAGGLE_EXTENSION.LIFECYCLE.BUILDING_LABEL}</StatusPill>
 }
 
 export function PackageStatusPills({
@@ -200,19 +180,18 @@ export function PackageStatusPills({
       <ProjectStatusPills extensionPackage={extensionPackage} />
       <LifecycleStatusPills lifecycle={lifecycle} />
       <BuildStatusPill extensionPackage={extensionPackage} />
-      <ReloadStatusPill lifecycle={lifecycle} />
       <StatusPill tone={sdkStatus.tone}>{sdkStatus.label}</StatusPill>
     </>
   )
 }
 
-export function PackageTrustIcon({
+export function PackageStatusIcon({
   extensionPackage,
 }: {
   readonly extensionPackage: ExtensionPackageSummary
 }) {
-  return extensionPackage.lifecycle?.trusted ? (
-    <ShieldCheck className="size-4 shrink-0 text-success" />
+  return extensionPackage.lifecycle.running ? (
+    <CircleCheck className="size-4 shrink-0 text-success" />
   ) : (
     <AlertTriangle className="size-4 shrink-0 text-warning" />
   )

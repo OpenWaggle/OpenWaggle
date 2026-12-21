@@ -1,15 +1,11 @@
 import type {
-  ExtensionAcceptUpdateInput,
   ExtensionApplyPackageRemoveInput,
-  ExtensionApproveBuildInput,
   ExtensionContributionRegistryView,
   ExtensionListContributionsInput,
   ExtensionListPackagesInput,
   ExtensionManagerView,
-  ExtensionReloadInput,
   ExtensionSetEnabledInput,
   ExtensionSetProjectDisabledInput,
-  ExtensionSetTrustedInput,
 } from '@shared/types/extensions'
 import type { OpenWaggleApi } from '@shared/types/openwaggle-api'
 import { type QueryClient, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -23,10 +19,6 @@ type ExtensionApi = Pick<
   | 'listExtensionPackages'
   | 'setExtensionEnabled'
   | 'setExtensionProjectDisabled'
-  | 'setExtensionTrusted'
-  | 'acceptExtensionUpdate'
-  | 'approveExtensionBuild'
-  | 'reloadExtension'
   | 'applyExtensionPackageRemove'
 >
 
@@ -66,28 +58,12 @@ function extensionContributionsInput(input: {
   return result
 }
 
-function setExtensionTrusted(input: ExtensionSetTrustedInput) {
-  return extensionApi.setExtensionTrusted(input)
-}
-
 function setExtensionEnabled(input: ExtensionSetEnabledInput) {
   return extensionApi.setExtensionEnabled(input)
 }
 
 function setExtensionProjectDisabled(input: ExtensionSetProjectDisabledInput) {
   return extensionApi.setExtensionProjectDisabled(input)
-}
-
-function acceptExtensionUpdate(input: ExtensionAcceptUpdateInput) {
-  return extensionApi.acceptExtensionUpdate(input)
-}
-
-function approveExtensionBuild(input: ExtensionApproveBuildInput) {
-  return extensionApi.approveExtensionBuild(input)
-}
-
-function reloadExtension(input: ExtensionReloadInput) {
-  return extensionApi.reloadExtension(input)
 }
 
 function applyExtensionPackageRemove(input: ExtensionApplyPackageRemoveInput) {
@@ -151,17 +127,6 @@ export function extensionContributionsQueryOptions(
   return result
 }
 
-export function useSetExtensionTrustedMutation(projectPaths: readonly string[]) {
-  const queryClient = useQueryClient()
-
-  return useMutation<ExtensionManagerView, Error, ExtensionSetTrustedInput>({
-    mutationFn: setExtensionTrusted,
-    onSuccess: (view) => {
-      return syncExtensionQueriesAfterMutation({ queryClient, projectPaths, view })
-    },
-  })
-}
-
 export function useSetExtensionEnabledMutation(projectPaths: readonly string[]) {
   const queryClient = useQueryClient()
 
@@ -178,39 +143,6 @@ export function useSetExtensionProjectDisabledMutation(projectPaths: readonly st
 
   return useMutation<ExtensionManagerView, Error, ExtensionSetProjectDisabledInput>({
     mutationFn: setExtensionProjectDisabled,
-    onSuccess: (view) => {
-      return syncExtensionQueriesAfterMutation({ queryClient, projectPaths, view })
-    },
-  })
-}
-
-export function useAcceptExtensionUpdateMutation(projectPaths: readonly string[]) {
-  const queryClient = useQueryClient()
-
-  return useMutation<ExtensionManagerView, Error, ExtensionAcceptUpdateInput>({
-    mutationFn: acceptExtensionUpdate,
-    onSuccess: (view) => {
-      return syncExtensionQueriesAfterMutation({ queryClient, projectPaths, view })
-    },
-  })
-}
-
-export function useApproveExtensionBuildMutation(projectPaths: readonly string[]) {
-  const queryClient = useQueryClient()
-
-  return useMutation<ExtensionManagerView, Error, ExtensionApproveBuildInput>({
-    mutationFn: approveExtensionBuild,
-    onSuccess: (view) => {
-      return syncExtensionQueriesAfterMutation({ queryClient, projectPaths, view })
-    },
-  })
-}
-
-export function useReloadExtensionMutation(projectPaths: readonly string[]) {
-  const queryClient = useQueryClient()
-
-  return useMutation<ExtensionManagerView, Error, ExtensionReloadInput>({
-    mutationFn: reloadExtension,
     onSuccess: (view) => {
       return syncExtensionQueriesAfterMutation({ queryClient, projectPaths, view })
     },

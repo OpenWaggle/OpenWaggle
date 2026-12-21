@@ -13,6 +13,13 @@ import { platformPath, runPlatformEffect } from '../../platform/platform-service
 import { getExtensionBuildPlan } from './build-plan'
 import { getManifestContentHashInput } from './content-hash-input'
 import { getProjectExtensionRoot } from './extension-paths'
+import {
+  directoryPackageLocations,
+  linkedPackageLocations,
+  locationFields,
+  type PackageLocation,
+  readRootInstallRecords,
+} from './discovery-locations'
 import { loadExtensionManifest } from './manifest-loader'
 import { calculateContentHash, validateDeclaredFiles } from './package-files'
 import { diagnoseRuntimeRequirements } from './runtime-requirements'
@@ -123,17 +130,17 @@ function contentHashDiagnosticsForView(input: {
 
 async function discoverPackage(
   root: ExtensionDiscoveryRoot,
-  packageDirectoryName: string,
+  location: PackageLocation,
   hostSdkVersion: string,
 ) {
-  const packagePath = platformPath().join(root.rootPath, packageDirectoryName)
+  const { packagePath, expectedId } = location
   const manifestPath = getManifestPath(packagePath)
   const manifestResult = await loadExtensionManifest(manifestPath)
   const baseDiagnostics: ExtensionDiagnostic[] = [...manifestResult.diagnostics]
 
   if (!manifestResult.manifest || !manifestResult.rawManifest) {
     const result: DiscoveredExtensionPackage = {
-      id: packageDirectoryName,
+      id: expectedId,
       scope: root.scope,
       packagePath,
       manifestPath,
@@ -142,17 +149,20 @@ async function discoverPackage(
       contentHash: null,
       sdkCompatibility: null,
       diagnostics: baseDiagnostics,
+      ...locationFields(location),
     }
     return result
   }
 
   const { manifest, rawManifest } = manifestResult
 
-  if (manifest.id !== packageDirectoryName) {
+  if (manifest.id !== expectedId) {
     baseDiagnostics.push({
       severity: 'error',
       code: 'manifest-id-mismatch',
-      message: `Manifest id "${manifest.id}" must match extension directory "${packageDirectoryName}".`,
+      message: location.linked
+        ? `Manifest id "${manifest.id}" must match the id "${expectedId}" this folder was installed as. Install the folder again.`
+        : `Manifest id "${manifest.id}" must match extension directory "${expectedId}".`,
       path: manifestPath,
     })
   }
@@ -204,6 +214,7 @@ async function discoverPackage(
       ...runtimeRequirementDiagnostics,
       ...sdkDiagnostics(sdkCompatibility),
     ],
+    ...locationFields(location),
   }
   return result
 }
@@ -211,11 +222,18 @@ async function discoverPackage(
 async function discoverRoot(root: ExtensionDiscoveryRoot, hostSdkVersion: string) {
   try {
     const packageDirectoryNames = await listPackageDirectories(root.rootPath)
-    return await Promise.all(
-      packageDirectoryNames.map((packageDirectoryName) =>
-        discoverPackage(root, packageDirectoryName, hostSdkVersion),
+    const installed = await readRootInstallRecords(root)
+    const directoryLocations = directoryPackageLocations(
+      root,
+      packageDirectoryNames,
+      installed.records,
+    )
+    const packages = await Promise.all(
+      [...directoryLocations, ...linkedPackageLocations(installed.records)].map((location) =>
+        discoverPackage(root, location, hostSdkVersion),
       ),
     )
+    return installed.failure === null ? packages : [...packages, installed.failure]
   } catch (error) {
     const result: readonly DiscoveredExtensionPackage[] = [
       {

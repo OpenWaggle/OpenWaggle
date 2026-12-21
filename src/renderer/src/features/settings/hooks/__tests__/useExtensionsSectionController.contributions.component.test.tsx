@@ -15,12 +15,8 @@ const { apiMock } = vi.hoisted(() => ({
   apiMock: {
     listExtensionPackages: vi.fn(),
     listExtensionContributions: vi.fn(),
-    setExtensionTrusted: vi.fn(),
     setExtensionEnabled: vi.fn(),
     setExtensionProjectDisabled: vi.fn(),
-    acceptExtensionUpdate: vi.fn(),
-    approveExtensionBuild: vi.fn(),
-    reloadExtension: vi.fn(),
     proposeExtensionPackageRemove: vi.fn(),
     applyExtensionPackageRemove: vi.fn(),
     showConfirm: vi.fn(),
@@ -34,6 +30,7 @@ vi.mock('@/shared/lib/ipc', () => ({
 }))
 
 import { useExtensionsSectionController } from '../useExtensionsSectionController'
+import { RUNNING_LIFECYCLE } from '../../components/__tests__/extension-lifecycle-view-fixtures'
 
 const PROJECT_PATH = '/tmp/project'
 const OTHER_PROJECT_PATH = '/tmp/other-project'
@@ -42,6 +39,7 @@ const SAMPLE_PACKAGE: ExtensionPackageSummary = {
   id: 'sample-extension',
   scope: { kind: 'project', label: 'Project', projectPath: PROJECT_PATH },
   packagePath: `${PROJECT_PATH}/.openwaggle/extensions/sample-extension`,
+  repository: null,
   manifestPath: `${PROJECT_PATH}/.openwaggle/extensions/sample-extension/openwaggle.extension.json`,
   manifest: {
     id: 'sample-extension',
@@ -64,24 +62,7 @@ const SAMPLE_PACKAGE: ExtensionPackageSummary = {
     requiredRange: '>=0.1.0 <0.2.0',
     compatible: true,
   },
-  lifecycle: {
-    enabled: true,
-    trusted: true,
-    updateAvailable: false,
-    grantedCapabilities: ['provider.models'],
-    contentHash: '1234567890abcdef',
-    packageVersion: '1.0.0',
-    approvedBuildPlanHash: null,
-    buildStatus: 'not-run',
-    buildLog: null,
-    reloadStatus: 'not-reloaded',
-    lastReloadedAt: null,
-    sdkRange: '>=0.1.0 <0.2.0',
-    sdkCompatible: true,
-    diagnostics: [],
-    installedAt: 1000,
-    updatedAt: 2000,
-  },
+  lifecycle: RUNNING_LIFECYCLE,
   projectOverride: { projectPath: PROJECT_PATH, disabled: false, updatedAt: null },
   projectOverrides: [{ projectPath: PROJECT_PATH, disabled: false, updatedAt: null }],
   diagnostics: [],
@@ -118,9 +99,7 @@ const COMMAND_ENTRY: ExtensionContributionRegistryEntry = {
   eligibility: {
     runtimeEnabled: true,
     enabled: true,
-    trusted: true,
     sdkCompatible: true,
-    updateAvailable: false,
     disabledProjectPaths: [],
   },
   diagnostics: [],

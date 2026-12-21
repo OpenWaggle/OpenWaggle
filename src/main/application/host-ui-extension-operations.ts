@@ -9,14 +9,7 @@ import type { ExtensionInvokeFailure } from '@shared/types/extension-broker'
 import type { ExtensionListContributionsInput } from '@shared/types/extensions'
 import * as Effect from 'effect/Effect'
 import { invokeExtensionCapability } from './extension-capability-broker-service'
-import {
-  acceptExtensionUpdate,
-  approveExtensionBuild,
-  reloadExtension,
-  setExtensionEnabled,
-  setExtensionProjectDisabled,
-  setExtensionTrusted,
-} from './extension-lifecycle-service'
+import { setExtensionEnabled, setExtensionProjectDisabled } from './extension-lifecycle-service'
 import { listExtensionPackagesView } from './extension-manager-view-service'
 import {
   createOrUpdateExtensionPackage,
@@ -29,16 +22,12 @@ import { isExtensionRuntimeModuleAccessAllowed } from './extension-runtime-modul
 import {
   decodeHostUiExtensionListContributionsInput,
   decodeHostUiExtensionListPackagesInput,
-  normalizeHostUiExtensionAcceptUpdateInput,
   normalizeHostUiExtensionApplyPackageRemoveInput,
   normalizeHostUiExtensionApplyPackageWriteInput,
-  normalizeHostUiExtensionApproveBuildInput,
   normalizeHostUiExtensionEnabledInput,
   normalizeHostUiExtensionProjectDisabledInput,
   normalizeHostUiExtensionProposePackageRemoveInput,
   normalizeHostUiExtensionProposePackageWriteInput,
-  normalizeHostUiExtensionReloadInput,
-  normalizeHostUiExtensionTrustedInput,
 } from './host-ui-extension-input'
 
 export function listHostUiExtensionPackages(input?: unknown) {
@@ -103,13 +92,6 @@ export function applyHostUiExtensionPackageRemove(input: unknown) {
   })
 }
 
-export function setHostUiExtensionTrusted(input: unknown) {
-  return Effect.gen(function* () {
-    const normalized = yield* normalizeHostUiExtensionTrustedInput(input)
-    return yield* setExtensionTrusted(normalized)
-  })
-}
-
 export function setHostUiExtensionEnabled(input: unknown) {
   return Effect.gen(function* () {
     const normalized = yield* normalizeHostUiExtensionEnabledInput(input)
@@ -121,27 +103,6 @@ export function setHostUiExtensionProjectDisabled(input: unknown) {
   return Effect.gen(function* () {
     const normalized = yield* normalizeHostUiExtensionProjectDisabledInput(input)
     return yield* setExtensionProjectDisabled(normalized)
-  })
-}
-
-export function acceptHostUiExtensionUpdate(input: unknown) {
-  return Effect.gen(function* () {
-    const normalized = yield* normalizeHostUiExtensionAcceptUpdateInput(input)
-    return yield* acceptExtensionUpdate(normalized)
-  })
-}
-
-export function approveHostUiExtensionBuild(input: unknown) {
-  return Effect.gen(function* () {
-    const normalized = yield* normalizeHostUiExtensionApproveBuildInput(input)
-    return yield* approveExtensionBuild(normalized)
-  })
-}
-
-export function reloadHostUiExtension(input: unknown) {
-  return Effect.gen(function* () {
-    const normalized = yield* normalizeHostUiExtensionReloadInput(input)
-    return yield* reloadExtension(normalized)
   })
 }
 

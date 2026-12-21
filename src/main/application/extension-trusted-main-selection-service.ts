@@ -1,4 +1,5 @@
 import * as Effect from 'effect/Effect'
+import { defaultExtensionLifecycleState } from '../extensions/lifecycle-defaults'
 import { isExtensionRuntimeEnabled } from '../extensions/runtime-eligibility'
 import { hasTrustedMainRuntime } from '../extensions/trusted-main-runtime'
 import type { DiscoveredExtensionPackage } from '../extensions/types'
@@ -53,6 +54,9 @@ function listPackagesSafely(projectPath: string | null) {
   })
 }
 
+/** A lifecycle read that failed: the extension may be turned off, so it does not run. */
+const LIFECYCLE_UNAVAILABLE: unique symbol = Symbol('lifecycle-unavailable')
+
 function loadLifecycleSafely(extensionPackage: DiscoveredExtensionPackage) {
   return Effect.gen(function* () {
     const logger = yield* AppLogger
@@ -69,7 +73,7 @@ function loadLifecycleSafely(extensionPackage: DiscoveredExtensionPackage) {
               extensionId: extensionPackage.id,
               error: describeError(error),
             })
-            .pipe(Effect.as(null)),
+            .pipe(Effect.as<typeof LIFECYCLE_UNAVAILABLE>(LIFECYCLE_UNAVAILABLE)),
         ),
       )
   })
@@ -117,13 +121,20 @@ function toRuntimeEnabledTrustedMainPackage(input: {
       input.projectPath,
     )
 
-    return lifecycle &&
-      isExtensionRuntimeEnabled({
-        extensionPackage: input.extensionPackage,
-        lifecycle,
-        projectOverride,
-      })
-      ? { extensionPackage: input.extensionPackage, lifecycle }
+    if (lifecycle === LIFECYCLE_UNAVAILABLE) {
+      return null
+    }
+
+    return isExtensionRuntimeEnabled({
+      extensionPackage: input.extensionPackage,
+      lifecycle,
+      projectOverride,
+    })
+      ? {
+          extensionPackage: input.extensionPackage,
+          lifecycle:
+            lifecycle ?? defaultExtensionLifecycleState(input.extensionPackage, Date.now()),
+        }
       : null
   })
 }

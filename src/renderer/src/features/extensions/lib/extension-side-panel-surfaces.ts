@@ -23,9 +23,7 @@ function extensionContributionIsEligible(entry: ExtensionContributionRegistryEnt
   return (
     eligibility.runtimeEnabled &&
     eligibility.enabled &&
-    eligibility.trusted &&
     eligibility.sdkCompatible !== false &&
-    !eligibility.updateAvailable &&
     eligibility.disabledProjectPaths.length === 0
   )
 }
@@ -57,11 +55,11 @@ function cannotRunYet(entry: ExtensionContributionRegistryEntry) {
     eligibility.runtimeEnabled &&
     eligibility.enabled &&
     eligibility.disabledProjectPaths.length === 0 &&
-    (!eligibility.trusted || eligibility.sdkCompatible === false || eligibility.updateAvailable)
+    eligibility.sdkCompatible === false
   )
 }
 
-/** Openable first, then a panel that only needs trust or an update, then one that cannot run. */
+/** Openable first, then a panel whose extension needs an update, then one that cannot run. */
 const SURFACE_RANK = { OPENABLE: 0, CANNOT_RUN_YET: 1, UNAVAILABLE: 2 } as const
 
 function surfaceRank(surface: Pick<ExtensionSidePanelSurfaceEntry, 'openable' | 'cannotRunYet'>) {

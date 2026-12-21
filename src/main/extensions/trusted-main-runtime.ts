@@ -221,7 +221,9 @@ export async function resolveTrustedMainEntryFilePath(
     !manifestResult.manifest ||
     !manifestResult.rawManifest ||
     manifestResult.manifest.id !== extensionPackage.id ||
-    manifestResult.manifest.id !== platformPath().basename(extensionPackage.packagePath)
+    // A folder install runs from a folder named as its author likes (issue #671).
+    (extensionPackage.linkedFolder !== true &&
+      manifestResult.manifest.id !== platformPath().basename(extensionPackage.packagePath))
   ) {
     return null
   }

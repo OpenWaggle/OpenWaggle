@@ -10,6 +10,7 @@ import type {
   ExtensionPackageScope,
 } from '../extensions/types'
 import { ExtensionLifecycleRepository } from '../ports/extension-lifecycle-repository'
+import { EXTENSION_LIFECYCLE_RELOAD_STATUS_COLUMN } from '../services/database-schema'
 import {
   booleanToSqlite,
   scopeFromColumns,
@@ -17,26 +18,46 @@ import {
   sqliteToBoolean,
 } from './sqlite-extension-scope-columns'
 
+/*
+ * ADR 0094 removed Trust, capability grants, build approval, Reload and update approval. The
+ * table keeps its columns, and rows written before it are read as they are (no migration):
+ *
+ * - `enabled` carries over. An extension that was on stays on; one that was off, because the
+ *   person turned it off or never finished turning it on, stays off until they turn it on.
+ *   A found extension with no row is on.
+ * - `approved_build_plan_hash` with `build_status` is the last automatic build: an approved build
+ *   that succeeded counts as built, so nothing is built again after the upgrade.
+ * - `reload_status = 'failed'` with `content_hash` marks files that failed to load.
+ * - `trusted`, `granted_capabilities_json`, `package_version`, `last_reloaded_at`, `sdk_range` and
+ *   `sdk_compatible` are no longer read. An update leaves them, and `content_hash`, as they were,
+ *   so an older app opened on this database keeps its own Trust pins; a new row gets values that
+ *   an older app reads as untrusted, which keeps it off there.
+ * - `diagnostics_json` keeps only the build and load failures the row owns. Older rows also hold
+ *   copies of package diagnostics from when they were written; discovery reports those fresh.
+ */
 interface ExtensionLifecycleRow {
   readonly extension_id: string
   readonly scope_kind: string
   readonly scope_id: string
   readonly enabled: number
-  readonly trusted: number
-  readonly granted_capabilities_json: string
   readonly content_hash: string | null
-  readonly package_version: string | null
   readonly approved_build_plan_hash: string | null
   readonly build_status: string
   readonly build_log: string | null
   readonly reload_status: string
-  readonly last_reloaded_at: number | null
-  readonly sdk_range: string | null
-  readonly sdk_compatible: number
   readonly diagnostics_json: string
   readonly installed_at: number
   readonly updated_at: number
 }
+
+const LIFECYCLE_OWNED_DIAGNOSTIC_CODES: ReadonlySet<string> = new Set([
+  OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODE.BUILD_FAILED,
+  OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODE.BUILD_ARTIFACTS_INVALID,
+  OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODE.RUNTIME_LOAD_FAILED,
+])
+
+const UNTRUSTED_IN_OLDER_RELEASES = 0
+const NO_GRANTS_JSON = '[]'
 
 const extensionDiagnosticsSchema = Schema.mutable(
   Schema.Array(
@@ -48,9 +69,7 @@ const extensionDiagnosticsSchema = Schema.mutable(
     }),
   ),
 )
-const stringArraySchema = Schema.mutable(Schema.Array(Schema.String))
 const buildStatusSchema = Schema.Literals(OPENWAGGLE_EXTENSION.BUILD_RUN_STATUSES)
-const reloadStatusSchema = Schema.Literals(OPENWAGGLE_EXTENSION.RELOAD_STATUSES)
 
 function decodeJsonField<A, I>(schema: Schema.Codec<A, I>, raw: string, fieldName: string) {
   const parsed = parseJsonUnknown(raw)
@@ -66,38 +85,30 @@ function rowToLifecycleState(row: ExtensionLifecycleRow) {
   if (!decodedBuildStatus.success) {
     throw new Error(`Invalid build_status: ${decodedBuildStatus.issues.join('; ')}`)
   }
-  const decodedReloadStatus = safeDecodeUnknown(reloadStatusSchema, row.reload_status)
-  if (!decodedReloadStatus.success) {
-    throw new Error(`Invalid reload_status: ${decodedReloadStatus.issues.join('; ')}`)
-  }
+  const diagnostics = decodeJsonField(
+    extensionDiagnosticsSchema,
+    row.diagnostics_json,
+    'diagnostics_json',
+  )
 
-  return {
+  const state: ExtensionLifecycleState = {
     extensionId: row.extension_id,
     scope: scopeFromColumns(row.scope_kind, row.scope_id, 'extension lifecycle'),
     enabled: sqliteToBoolean(row.enabled),
-    trusted: sqliteToBoolean(row.trusted),
-    grantedCapabilities: decodeJsonField(
-      stringArraySchema,
-      row.granted_capabilities_json,
-      'granted_capabilities_json',
-    ),
-    contentHash: row.content_hash,
-    packageVersion: row.package_version,
-    approvedBuildPlanHash: row.approved_build_plan_hash,
+    builtInputHash: row.approved_build_plan_hash,
     buildStatus: decodedBuildStatus.data,
     buildLog: row.build_log,
-    reloadStatus: decodedReloadStatus.data,
-    lastReloadedAt: row.last_reloaded_at,
-    sdkRange: row.sdk_range,
-    sdkCompatible: sqliteToBoolean(row.sdk_compatible),
-    diagnostics: decodeJsonField(
-      extensionDiagnosticsSchema,
-      row.diagnostics_json,
-      'diagnostics_json',
+    loadFailedContentHash:
+      row.reload_status === EXTENSION_LIFECYCLE_RELOAD_STATUS_COLUMN.FAILED
+        ? row.content_hash
+        : null,
+    diagnostics: diagnostics.filter((diagnostic) =>
+      LIFECYCLE_OWNED_DIAGNOSTIC_CODES.has(diagnostic.code),
     ),
     installedAt: row.installed_at,
     updatedAt: row.updated_at,
   }
+  return state
 }
 
 function mapRepositoryError(operation: string, cause: unknown) {
@@ -120,17 +131,11 @@ function getLifecycleState(sql: SqlClient.SqlClient, key: ExtensionLifecycleKey)
         scope_kind,
         scope_id,
         enabled,
-        trusted,
-        granted_capabilities_json,
         content_hash,
-        package_version,
         approved_build_plan_hash,
         build_status,
         build_log,
         reload_status,
-        last_reloaded_at,
-        sdk_range,
-        sdk_compatible,
         diagnostics_json,
         installed_at,
         updated_at
@@ -154,17 +159,11 @@ function listLifecycleStates(sql: SqlClient.SqlClient, scope: ExtensionPackageSc
         scope_kind,
         scope_id,
         enabled,
-        trusted,
-        granted_capabilities_json,
         content_hash,
-        package_version,
         approved_build_plan_hash,
         build_status,
         build_log,
         reload_status,
-        last_reloaded_at,
-        sdk_range,
-        sdk_compatible,
         diagnostics_json,
         installed_at,
         updated_at
@@ -180,6 +179,10 @@ function listLifecycleStates(sql: SqlClient.SqlClient, scope: ExtensionPackageSc
 function upsertLifecycleState(sql: SqlClient.SqlClient, state: ExtensionLifecycleState) {
   return Effect.gen(function* () {
     const scope = scopeToColumns(state.scope)
+    const reloadStatus =
+      state.loadFailedContentHash === null
+        ? EXTENSION_LIFECYCLE_RELOAD_STATUS_COLUMN.NOT_RELOADED
+        : EXTENSION_LIFECYCLE_RELOAD_STATUS_COLUMN.FAILED
     yield* sql`
       INSERT INTO extension_lifecycle_state (
         extension_id,
@@ -189,14 +192,10 @@ function upsertLifecycleState(sql: SqlClient.SqlClient, state: ExtensionLifecycl
         trusted,
         granted_capabilities_json,
         content_hash,
-        package_version,
         approved_build_plan_hash,
         build_status,
         build_log,
         reload_status,
-        last_reloaded_at,
-        sdk_range,
-        sdk_compatible,
         diagnostics_json,
         installed_at,
         updated_at
@@ -206,34 +205,24 @@ function upsertLifecycleState(sql: SqlClient.SqlClient, state: ExtensionLifecycl
         ${scope.scopeKind},
         ${scope.scopeId},
         ${booleanToSqlite(state.enabled)},
-        ${booleanToSqlite(state.trusted)},
-        ${JSON.stringify(state.grantedCapabilities)},
-        ${state.contentHash},
-        ${state.packageVersion},
-        ${state.approvedBuildPlanHash},
+        ${UNTRUSTED_IN_OLDER_RELEASES},
+        ${NO_GRANTS_JSON},
+        ${state.loadFailedContentHash},
+        ${state.builtInputHash},
         ${state.buildStatus},
         ${state.buildLog},
-        ${state.reloadStatus},
-        ${state.lastReloadedAt},
-        ${state.sdkRange},
-        ${booleanToSqlite(state.sdkCompatible)},
+        ${reloadStatus},
         ${JSON.stringify(state.diagnostics)},
         ${state.installedAt},
         ${state.updatedAt}
       )
       ON CONFLICT(extension_id, scope_kind, scope_id) DO UPDATE SET
         enabled = excluded.enabled,
-        trusted = excluded.trusted,
-        granted_capabilities_json = excluded.granted_capabilities_json,
-        content_hash = excluded.content_hash,
-        package_version = excluded.package_version,
+        content_hash = COALESCE(excluded.content_hash, extension_lifecycle_state.content_hash),
         approved_build_plan_hash = excluded.approved_build_plan_hash,
         build_status = excluded.build_status,
         build_log = excluded.build_log,
         reload_status = excluded.reload_status,
-        last_reloaded_at = excluded.last_reloaded_at,
-        sdk_range = excluded.sdk_range,
-        sdk_compatible = excluded.sdk_compatible,
         diagnostics_json = excluded.diagnostics_json,
         updated_at = excluded.updated_at
     `

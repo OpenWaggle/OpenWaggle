@@ -44,8 +44,8 @@ export async function runApprovedExtensionRemoveWorkflow(
     const confirmed = await api.showConfirm(
       `Remove ${title}?`,
       proposal.requiresGlobalConfirmation
-        ? 'This deletes the global extension package, unregisters its contributions, revokes runtime access, clears trust and enablement pins, and affects every project unless reinstalled.'
-        : 'This deletes the extension package, unregisters its contributions, revokes runtime access, and clears trust and enablement pins. Extension-owned storage is not deleted.',
+        ? 'This deletes the global extension package, stops it, forgets whether it was turned off, and affects every project unless it is installed again.'
+        : 'This deletes the extension package, stops it, and forgets whether it was turned off. Extension-owned storage is not deleted.',
     )
 
     if (!confirmed) {

@@ -37,9 +37,7 @@ function sidePanelEntry(overrides: Partial<ExtensionContributionRegistryEntry> =
     eligibility: {
       runtimeEnabled: true,
       enabled: true,
-      trusted: true,
       sdkCompatible: true,
-      updateAvailable: false,
       disabledProjectPaths: [],
     },
     diagnostics: [],
@@ -142,7 +140,7 @@ describe('useWorkspaceLifecycle Right panel shortcuts', () => {
       projectPaths: ['/repo'],
       entries: [
         sidePanelEntry({
-          eligibility: { ...sidePanelEntry().eligibility, trusted: false },
+          eligibility: { ...sidePanelEntry().eligibility, sdkCompatible: false },
         }),
       ],
     }

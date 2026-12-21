@@ -1,10 +1,6 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type { ExtensionContributionRegistryEntry } from '@shared/types/extensions'
-import {
-  isExtensionCurrentTrustPin,
-  isExtensionRuntimeEnabled,
-  isExtensionUpdateAvailable,
-} from '../extensions/runtime-eligibility'
+import { isExtensionRuntimeEnabled, isExtensionTurnedOn } from '../extensions/runtime-eligibility'
 import type {
   DiscoveredExtensionPackage,
   ExtensionDiagnostic,
@@ -81,13 +77,6 @@ function buildPackageEligibility(input: {
     return null
   }
 
-  const trusted = input.lifecycle
-    ? isExtensionCurrentTrustPin({
-        extensionPackage: input.extensionPackage,
-        lifecycle: input.lifecycle,
-      })
-    : false
-
   const result: ContributionPackageEligibility = {
     contentHash: input.extensionPackage.contentHash,
     projectPaths: enabledProjectPaths,
@@ -98,13 +87,8 @@ function buildPackageEligibility(input: {
     ]),
     eligibility: {
       runtimeEnabled: true,
-      enabled: input.lifecycle?.enabled ?? false,
-      trusted,
+      enabled: isExtensionTurnedOn(input.lifecycle),
       sdkCompatible: input.extensionPackage.sdkCompatibility?.compatible ?? null,
-      updateAvailable: isExtensionUpdateAvailable({
-        extensionPackage: input.extensionPackage,
-        lifecycle: input.lifecycle,
-      }),
       disabledProjectPaths,
     },
   }

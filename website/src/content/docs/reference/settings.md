@@ -236,7 +236,7 @@ Below the limits, pick a project to read its agent definitions and turn each one
 
 ### Extensions
 
-Lists your OpenWaggle and Pi extension packages, with controls to review, enable, update, disable and remove them. See [Extensions](/docs/extending/plugins).
+Lists your OpenWaggle and Pi extension packages, with what each one declares and controls to disable, enable and remove them. See [Extensions](/docs/extending/plugins).
 
 ### MCP
 

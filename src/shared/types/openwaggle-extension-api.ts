@@ -10,10 +10,6 @@ export interface OpenWaggleExtensionApi {
   invokeExtension: IpcInvokeMethod<'extensions:invoke'>
   registerExtensionFrame: IpcInvokeMethod<'extensions:register-frame'>
   unregisterExtensionFrame: IpcInvokeMethod<'extensions:unregister-frame'>
-  setExtensionTrusted: IpcInvokeMethod<'extensions:set-trusted'>
   setExtensionEnabled: IpcInvokeMethod<'extensions:set-enabled'>
   setExtensionProjectDisabled: IpcInvokeMethod<'extensions:set-project-disabled'>
-  acceptExtensionUpdate: IpcInvokeMethod<'extensions:accept-update'>
-  approveExtensionBuild: IpcInvokeMethod<'extensions:approve-build'>
-  reloadExtension: IpcInvokeMethod<'extensions:reload'>
 }

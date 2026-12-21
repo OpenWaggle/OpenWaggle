@@ -14,12 +14,8 @@ vi.mock('@/shared/lib/ipc', () => ({
       projectPaths: ['/tmp/project'],
       entries: [],
     }),
-    setExtensionTrusted: vi.fn(),
     setExtensionEnabled: vi.fn(),
     setExtensionProjectDisabled: vi.fn(),
-    acceptExtensionUpdate: vi.fn(),
-    approveExtensionBuild: vi.fn(),
-    reloadExtension: vi.fn(),
     proposeExtensionPackageRemove: vi.fn(),
     applyExtensionPackageRemove: vi.fn(),
     showConfirm: vi.fn(),
@@ -43,6 +39,7 @@ vi.mock('@/features/sessions/hooks', () => ({
 }))
 
 import { ExtensionsSection } from '../sections/ExtensionsSection'
+import { RUNNING_LIFECYCLE } from './extension-lifecycle-view-fixtures'
 
 const samplePackage: ExtensionManagerView['packages'][number] = {
   id: 'sample-extension',
@@ -52,6 +49,7 @@ const samplePackage: ExtensionManagerView['packages'][number] = {
     projectPath: '/tmp/project',
   },
   packagePath: '/tmp/project/.openwaggle/extensions/sample-extension',
+  repository: null,
   manifestPath: '/tmp/project/.openwaggle/extensions/sample-extension/openwaggle.extension.json',
   manifest: {
     id: 'sample-extension',
@@ -74,7 +72,7 @@ const samplePackage: ExtensionManagerView['packages'][number] = {
     requiredRange: '>=0.1.0 <0.2.0',
     compatible: true,
   },
-  lifecycle: null,
+  lifecycle: RUNNING_LIFECYCLE,
   projectOverride: {
     projectPath: '/tmp/project',
     disabled: false,
@@ -99,6 +97,7 @@ const otherProjectPackage: ExtensionManagerView['packages'][number] = {
     projectPath: '/tmp/other-project',
   },
   packagePath: '/tmp/other-project/.openwaggle/extensions/other-extension',
+  repository: null,
   manifestPath:
     '/tmp/other-project/.openwaggle/extensions/other-extension/openwaggle.extension.json',
   manifest: samplePackage.manifest
@@ -155,6 +154,7 @@ describe('ExtensionsSection scope inventory', () => {
         projectPath: '/tmp/canonical-project',
       },
       packagePath: '/tmp/canonical-project/.openwaggle/extensions/sample-extension',
+      repository: null,
       manifestPath:
         '/tmp/canonical-project/.openwaggle/extensions/sample-extension/openwaggle.extension.json',
       projectOverride: {

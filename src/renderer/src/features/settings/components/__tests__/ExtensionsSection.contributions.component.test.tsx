@@ -25,12 +25,8 @@ vi.mock('@/shared/lib/ipc', () => ({
   api: {
     listExtensionPackages: listExtensionPackagesMock,
     listExtensionContributions: listContributionsMock,
-    setExtensionTrusted: vi.fn(),
     setExtensionEnabled: vi.fn(),
     setExtensionProjectDisabled: vi.fn(),
-    acceptExtensionUpdate: vi.fn(),
-    approveExtensionBuild: vi.fn(),
-    reloadExtension: vi.fn(),
     proposeExtensionPackageRemove: vi.fn(),
     applyExtensionPackageRemove: vi.fn(),
     showConfirm: vi.fn(),
@@ -56,6 +52,7 @@ vi.mock('@/features/sessions/hooks', () => ({
 }))
 
 import { ExtensionsSection } from '../sections/ExtensionsSection'
+import { RUNNING_LIFECYCLE } from './extension-lifecycle-view-fixtures'
 
 const EMPTY_VIEW: ExtensionManagerView = {
   projectPath: '/tmp/project',
@@ -71,6 +68,7 @@ const SAMPLE_PACKAGE: ExtensionManagerView['packages'][number] = {
     projectPath: '/tmp/project',
   },
   packagePath: '/tmp/project/.openwaggle/extensions/sample-extension',
+  repository: null,
   manifestPath: '/tmp/project/.openwaggle/extensions/sample-extension/openwaggle.extension.json',
   manifest: {
     id: 'sample-extension',
@@ -93,7 +91,7 @@ const SAMPLE_PACKAGE: ExtensionManagerView['packages'][number] = {
     requiredRange: '>=0.1.0 <0.2.0',
     compatible: true,
   },
-  lifecycle: null,
+  lifecycle: RUNNING_LIFECYCLE,
   projectOverride: {
     projectPath: '/tmp/project',
     disabled: false,
@@ -134,9 +132,7 @@ const COMMAND_ENTRY: ExtensionContributionRegistryEntry = {
   eligibility: {
     runtimeEnabled: false,
     enabled: false,
-    trusted: false,
-    sdkCompatible: true,
-    updateAvailable: false,
+    sdkCompatible: false,
     disabledProjectPaths: [],
   },
   diagnostics: [],

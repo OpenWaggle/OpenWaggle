@@ -18,6 +18,7 @@ Commands:
   agents       Validate, import, explain, and edit Agent definitions
   access       Manage named access profiles for agents and scripts
   mcp          Manage MCP servers, or serve OpenWaggle over MCP
+  extensions   Install, list, update, and remove OpenWaggle extensions
   update       Check for and install OpenWaggle updates
   recovery     Inspect or restore the pre-migration database copy
   browser      Set up Linux for the headless browser

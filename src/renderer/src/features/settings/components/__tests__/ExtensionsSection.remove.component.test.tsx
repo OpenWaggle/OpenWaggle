@@ -21,12 +21,8 @@ vi.mock('@/shared/lib/ipc', () => ({
   api: {
     listExtensionPackages: listExtensionPackagesMock,
     listExtensionContributions: listExtensionContributionsMock,
-    setExtensionTrusted: vi.fn(),
     setExtensionEnabled: vi.fn(),
     setExtensionProjectDisabled: vi.fn(),
-    acceptExtensionUpdate: vi.fn(),
-    approveExtensionBuild: vi.fn(),
-    reloadExtension: vi.fn(),
     proposeExtensionPackageRemove: proposeExtensionPackageRemoveMock,
     applyExtensionPackageRemove: applyExtensionPackageRemoveMock,
     showConfirm: showConfirmMock,
@@ -46,11 +42,13 @@ vi.mock('@/features/sessions/hooks', () => ({
 }))
 
 import { ExtensionsSection } from '../sections/ExtensionsSection'
+import { RUNNING_LIFECYCLE } from './extension-lifecycle-view-fixtures'
 
 const ENABLED_PACKAGE: ExtensionManagerView['packages'][number] = {
   id: 'sample-extension',
   scope: { kind: 'project', label: 'Project', projectPath: '/tmp/project' },
   packagePath: '/tmp/project/.openwaggle/extensions/sample-extension',
+  repository: null,
   manifestPath: '/tmp/project/.openwaggle/extensions/sample-extension/openwaggle.extension.json',
   manifest: {
     id: 'sample-extension',
@@ -73,24 +71,7 @@ const ENABLED_PACKAGE: ExtensionManagerView['packages'][number] = {
     requiredRange: '>=0.1.0 <0.2.0',
     compatible: true,
   },
-  lifecycle: {
-    enabled: true,
-    trusted: true,
-    updateAvailable: false,
-    grantedCapabilities: ['sample.invoke'],
-    contentHash: '1234567890abcdef',
-    packageVersion: '1.0.0',
-    approvedBuildPlanHash: null,
-    buildStatus: 'not-run',
-    buildLog: null,
-    reloadStatus: 'not-reloaded',
-    lastReloadedAt: null,
-    sdkRange: '>=0.1.0 <0.2.0',
-    sdkCompatible: true,
-    diagnostics: [],
-    installedAt: 1000,
-    updatedAt: 2000,
-  },
+  lifecycle: RUNNING_LIFECYCLE,
   projectOverride: { projectPath: '/tmp/project', disabled: false, updatedAt: null },
   projectOverrides: [{ projectPath: '/tmp/project', disabled: false, updatedAt: null }],
   diagnostics: [],
@@ -143,7 +124,7 @@ describe('ExtensionsSection remove workflow', () => {
       })
       expect(showConfirmMock).toHaveBeenCalledWith(
         'Remove Sample Extension?',
-        expect.stringContaining('clears trust and enablement pins'),
+        expect.stringContaining('forgets whether it was turned off'),
       )
       expect(applyExtensionPackageRemoveMock).toHaveBeenCalledWith({
         extensionId: 'sample-extension',

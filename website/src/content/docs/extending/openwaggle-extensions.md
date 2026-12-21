@@ -33,7 +33,7 @@ my-project/
           README.md
 ```
 
-The folder name must match the manifest's `id`. A global extension lives in the `extensions/` folder of OpenWaggle's [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder) instead. A global extension can affect every project where it is enabled, so manage it through the [**Extensions** page](/docs/using-openwaggle/sidebar#open-a-page) or through the approved package workflow described in [Let an agent write an extension](#let-an-agent-write-an-extension).
+The folder name must match the manifest's `id`. A global extension lives in the `extensions/` folder of OpenWaggle's [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder) instead. A global extension runs in every project where it is not turned off. Install it with `openwaggle extensions install`, and manage it on the [**Extensions** page](/docs/using-openwaggle/sidebar#open-a-page) or through the approved package workflow described in [Let an agent write an extension](#let-an-agent-write-an-extension).
 
 Write the manifest first. This one adds a settings section, a side panel, and a Session Summary section, and asks for project storage:
 
@@ -125,16 +125,23 @@ export async function mount(context: OpenWaggleExtensionMountContext) {
 
 ## Load it in OpenWaggle
 
-1. Open the **Extensions** page and click **Refresh**, so OpenWaggle finds the new package.
-2. Check what the package card shows: the package path, SDK range, content hash, install source, build command, capabilities, network origins, trusted local code, runtime requirements, docs topics, Pi resource folders, and any diagnostics.
-3. If the package has a local build, approve and run it with **Approve and build**. See [Add a build step](#add-a-build-step).
-4. Click **Trust**. Trust records the package as it is now: its version, SDK range, the permissions you granted, and its content hash.
-5. Click **Enable**.
-6. Click **Reload**, so the extension's contributions appear where they belong.
+While you write an extension, install it from its folder, so OpenWaggle runs it from where you edit it:
 
-When you develop a project extension by hand, you can put the files straight into `.openwaggle/extensions/<extension-id>/`. Only the package files belong to the project, though. Trust, enablement, build approval, permission grants, project opt-outs, and extension storage stay with you, on your machine, and are never committed with the package.
+```bash
+openwaggle extensions install ./openwaggle-github-issues-overview --project
+```
 
-A contribution shows up only once every check passes: the manifest is valid, its files exist, the SDK range matches, the content hash matches what you trusted, any required build succeeded, the extension is trusted, enabled, and reloaded since its last change, and the current project has not opted out. The [manifest reference](/docs/extending/extension-manifest#readiness-checks) lists these checks.
+You can also put the files straight into `.openwaggle/extensions/<extension-id>/`. Then:
+
+1. Open the **Extensions** page and click **Refresh**, so OpenWaggle finds the new package. It is on as soon as OpenWaggle finds it. If it has a local build, OpenWaggle runs it first. See [Add a build step](#add-a-build-step).
+2. Check what the package card shows: the package path, SDK range, content hash, install source, build command, what the manifest declares, runtime requirements, docs topics, Pi resource folders, and any diagnostics.
+3. Check that the card shows **Running** and that your contributions appear where they belong.
+
+When you change the files, click **Refresh** again. OpenWaggle builds the new files if they need it and runs them. There is nothing to approve.
+
+Only the package files belong to the project. Whether the extension is turned off, its build status, project opt-outs and extension storage stay with you, on your machine, and are never committed with the package.
+
+A contribution shows up only once every check passes: the manifest is valid, its files exist, the SDK range matches, any required build succeeded, its current files did not fail to load, the extension is not turned off, and the current project has not opted out. The [manifest reference](/docs/extending/extension-manifest#readiness-checks) lists these checks.
 
 ## Choose where your extension appears
 
@@ -154,7 +161,7 @@ Choose where the extension shows up by what it does, not by the framework you re
 
 OpenWaggle owns each container: where it goes, its frame, size, docking, what shows when the extension fails, and what it remembers. Your extension owns what it draws inside. Extensions add to OpenWaggle's screens. They cannot replace the main layout or the global navigation, and they cannot install themes for the whole app.
 
-The [development fixture](#test-with-the-development-fixture) uses most of these. Once trusted, enabled, and reloaded, its **GitHub Issues Overview** side panel opens from its icon on the Panel rail, with **Extension side panel** in the header above the panel's title. The icon of its second side panel carries a dot until you open that panel or **All panels**. A **GitHub Issues Transcript Summary** card sits at the end of the transcript, and the **GitHub Issues Status** widget sits above the composer. Settings sections do not appear here. They are on the **Extensions** page, under **Extension settings** (see [Install extensions](/docs/extending/plugins#review-and-enable-a-package)).
+The [development fixture](#test-with-the-development-fixture) uses most of these. Once OpenWaggle finds it, its **GitHub Issues Overview** side panel opens from its icon on the Panel rail, with **Extension side panel** in the header above the panel's title. The icon of its second side panel carries a dot until you open that panel or **All panels**. A **GitHub Issues Transcript Summary** card sits at the end of the transcript, and the **GitHub Issues Status** widget sits above the composer. Settings sections do not appear here. They are on the **Extensions** page, under **Extension settings** (see [Install extensions](/docs/extending/plugins#review-and-enable-a-package)).
 
 ![A session with the GitHub Issues Overview extension, its side panel open on the right, a transcript summary card, and a status widget above the composer](/screenshots/extensions-surfaces.png)
 
@@ -255,9 +262,8 @@ flowchart TD
   A["1. You install or edit an extension package"] --> B["2. OpenWaggle reads the manifest"]
   B --> C["3. OpenWaggle checks files, SDK range, paths, hashes, and lifecycle state"]
   C --> D{"Does it need a local build?"}
-  D -- "Yes" --> E["4a. You approve the build"]
-  E --> F["4b. OpenWaggle runs build.command and checks build outputs"]
-  D -- "No" --> G["5. You trust, enable, and reload the extension"]
+  D -- "Yes" --> F["4. OpenWaggle runs build.command and checks build outputs"]
+  D -- "No" --> G["5. OpenWaggle turns the extension on, unless you turned it off"]
   F --> G
   G --> H["6. OpenWaggle builds the contribution registry"]
   H --> I["7. A surface asks for the contribution: settings, side panel, transcript, tool card, dialog, etc."]
@@ -273,9 +279,7 @@ OpenWaggle shows a generic loading state only until `mount(context)` resolves. S
 
 An extension can be slow to appear when:
 
-- it is not trusted, enabled, or reloaded yet
-- it needs a local build
-- it changed and is waiting for update approval
+- it needs a local build, which runs the first time OpenWaggle finds it and after its sources change
 - OpenWaggle has many extension folders or project scopes to search
 - the module is large or imports a large UI framework
 - it does slow work inside `mount(context)`, or fetches network data
@@ -300,14 +304,14 @@ Most extensions ship JavaScript that is already built, listed in `builtArtifacts
 }
 ```
 
-A local build runs only when the user asks for it:
+OpenWaggle runs the build by itself, with no question:
 
-- The user approves the build with **Approve and build** before OpenWaggle runs it. Approving the build is separate from trusting the extension.
+- It runs the build when it first finds the extension, and again whenever the source files or the build plan change.
 - The command runs in the extension's package folder, for up to 10 minutes.
 - OpenWaggle keeps the build status and the last 4,000 characters of the build log.
 - List build outputs in `builtArtifacts` too.
-- A failed build keeps the extension from being trusted or enabled for use.
-- Changing source files changes the build plan's hash, so the build needs approval again.
+- A failed build keeps the extension from running. OpenWaggle does not run a failed build again until the sources change, or until the user chooses **Disable** and **Enable**.
+- An extension the user turned off is never built.
 
 The build takes as long as your build command does. Drawing the extension never runs the build again.
 
@@ -411,11 +415,11 @@ A side panel registered this way can use a Lucide icon, or an SVG file that a si
 
 ## Update, disable, or remove an extension
 
-To update an extension, replace the package with the new version and raise its `version`. OpenWaggle sees that the content hash changed and treats it as an update. Approve it with **Approve update**, then enable and reload the extension again if the update turned it off. An update never swaps in silently. Editing the manifest, source files, built files, or the build plan all change the hash.
+To update an installed extension, run `openwaggle extensions update`. To update one you placed by hand, replace the package with the new version and raise its `version`. Either way the update applies with no question. OpenWaggle sees that the content hash changed, builds the new files if they need a build, and runs them. An extension the user turned off stays off.
 
-To stop an extension without deleting it, click **Disable** on the **Extensions** page. OpenWaggle removes all its contributions, closes its sandboxed frames and runtime subscriptions as their surfaces unmount, blocks its module access, and marks it as not reloaded. For a global extension, use the project availability controls to turn it off in one project only.
+To stop an extension without deleting it, click **Disable** on the **Extensions** page. OpenWaggle removes all its contributions, closes its sandboxed frames and runtime subscriptions as their surfaces unmount, and blocks its module access. It stays off until the user clicks **Enable**, including after updates. For a global extension, use the project availability controls to turn it off in one project only.
 
-To delete an extension, click **Remove** and confirm. OpenWaggle removes its contributions, ends its runtime and module access, deletes its trust and enablement records, and deletes the package folder:
+To delete an extension, click **Remove** and confirm. OpenWaggle removes its contributions, ends its runtime and module access, forgets whether it was turned off, and deletes the package folder:
 
 - A project extension's folder is `<project>/.openwaggle/extensions/<extension-id>/`.
 - A global extension's folder is `extensions/<extension-id>/` in the app data folder, and removing it needs a second confirmation because it affects every project.
@@ -436,25 +440,27 @@ Agents can help write project or global extensions, but writing package files is
 
 A `create` proposal is valid only when the package does not exist yet, and an `update` proposal only when it does. If the package changes between the proposal and your approval, OpenWaggle rejects the old proposal before writing any file.
 
-An approved update replaces the whole package folder, so files that are not in the new proposal are deleted. The extension stays off until you review it, trust it or approve the update, enable it, and reload it again.
+An approved update replaces the whole package folder, so files that are not in the new proposal are deleted. OpenWaggle then runs the new files, unless you turned the extension off.
 
 An approved removal shuts the extension down before OpenWaggle returns the new extension list. Its contributions leave the registry, its sandboxed modules lose access, and Pi no longer loads the package.
 
-## Review what an extension may do
+## What an extension may do
 
-An extension is local software that you choose to trust. Finding a package never trusts it. Before you trust it, OpenWaggle reads the manifest, checks the declared files and SDK range, calculates the content hash, checks runtime requirements, and shows diagnostics. After you trust it, it still runs only while it is enabled, up to date, built, reloaded, not turned off for the project, and eligible for each surface.
+An extension runs code on the user's computer with their permissions, at their own risk. Installing it is trusting it, and OpenWaggle does not review it or ask the user to approve the extension. A project's extensions run when the project opens, so opening a repository runs the code in its `.openwaggle/extensions/` folder.
 
-The review shows what the extension may do: run visual modules, run trusted code in the main process, reach network origins, run a build script, need external programs, call SDK capabilities, and publish session resources. The extension can reach only the origins in `network.origins`, such as `https://api.github.com`. The [manifest reference](/docs/extending/extension-manifest#permissions) describes each permission and how OpenWaggle enforces it.
+The manifest still limits what the extension can use through OpenWaggle. It cannot call an SDK capability, method or scope, use storage, or reach a network origin its manifest does not declare. That is the contract, not a question to the user. The card on the **Extensions** page lists what the manifest declares, under **What it declares**: visual modules, code in the main process, network origins, a build script, external programs, SDK capabilities, and session resources. The extension can reach only the origins in `network.origins`, such as `https://api.github.com`. The [manifest reference](/docs/extending/extension-manifest#permissions) describes each one and how OpenWaggle enforces it.
+
+An extension runs only while it is not turned off, built, its current files did not fail to load, not turned off for the project, and eligible for each surface.
 
 ## Recover from a broken extension
 
 A broken extension never stops OpenWaggle from starting.
 
-- An invalid manifest, a missing file, an incompatible SDK range, a missing runtime requirement, a failed build, or a stale trust record becomes a diagnostic on the **Extensions** page, and keeps the package or contribution out of the registry.
+- An invalid manifest, a missing file, an incompatible SDK range, a missing runtime requirement, a failed build, or files that failed to load become a diagnostic on the **Extensions** page, and keeps the package or contribution out of the registry.
 - When one contribution fails to register, other extensions' contributions still load.
 - When a contribution fails to mount, the failure stays in its own container where possible.
 - Standard Pi questions keep OpenWaggle's fallback UI, so a tool does not hang when a custom renderer is missing. A `custom` question with no renderer shows an unsupported-question fallback with a reject button.
-- **Disable**, **Untrust**, turning the extension off for a project, **Approve update**, **Approve and build**, and **Reload** always stay in OpenWaggle's hands, so you can always recover.
+- **Disable**, **Enable**, turning the extension off for a project, and **Remove** always stay in OpenWaggle's hands, so you can always recover. **Enable** after **Disable** also runs a failed build or load again.
 
 ## Test with the development fixture
 
@@ -482,7 +488,7 @@ From an OpenWaggle checkout, run the service and Settings component tests for th
 bun run test:unit && bun run test:integration && bun run test:component
 ```
 
-They cover discovery, trust, enabling, reloading, storage through the SDK, teardown, and the Settings controls. Component tests do not prove that a packaged Electron iframe loads and draws, so check that separately in the real app.
+They cover discovery, automatic builds, turning extensions off and on, storage through the SDK, teardown, and the Settings controls. Component tests do not prove that a packaged Electron iframe loads and draws, so check that separately in the real app.
 
 ### Check it in the real app
 
@@ -507,7 +513,7 @@ This uses the visible debug app. Agents must not run it unless the maintainer ap
    ```
 
 4. Open the **Extensions** page and click **Refresh**.
-5. Trust **GitHub Issues Overview**, enable it, then click **Reload**.
+5. Check that **GitHub Issues Overview** shows **Running**. If it shows **Disabled**, click **Enable**.
 6. Check that **GitHub Issues Settings** appears under **Extension settings**, and that the frame titled `Extension module: GitHub Issues Settings` shows the fixture's form.
 7. Save the configuration from inside the frame, to prove that storage through the SDK works.
 8. Disable the extension and check that the settings contribution disappears.
@@ -516,13 +522,13 @@ This uses the visible debug app. Agents must not run it unless the maintainer ap
 
 ## Ship docs with your extension
 
-Put Markdown docs in your package's `docs/` folder and declare each one under `docs.topics` in the manifest, with an `id`, a `title`, and its `path`. OpenWaggle lists them under your extension's own namespace, such as `extension:openwaggle-github-issues-overview/configuration`, with the extension id and its trust and lifecycle state attached. Your docs can never replace OpenWaggle's or Pi's topics. The docs index and `openWaggle.docs.discover` list every extension's docs, whether or not the extension is trusted or enabled. The `openwaggle_docs` tool is stricter, as the list below says.
+Put Markdown docs in your package's `docs/` folder and declare each one under `docs.topics` in the manifest, with an `id`, a `title`, and its `path`. OpenWaggle lists them under your extension's own namespace, such as `extension:openwaggle-github-issues-overview/configuration`, with the extension id and its lifecycle state attached. Your docs can never replace OpenWaggle's or Pi's topics. The docs index and `openWaggle.docs.discover` list every extension's docs, whether or not the extension is turned off. The `openwaggle_docs` tool is stricter, as the list below says.
 
 Agents read these docs, and the rest of the installed docs, with the `openwaggle_docs` tool:
 
 - `list` and `search` return topic ids and details, with OpenWaggle topics first.
 - `read` returns one topic's Markdown, in pages, like Pi's `read` tool.
-- The tool includes docs only from extensions that the session's runs load: trusted, enabled, reloaded, and not turned off for the session's project. It reads an extension doc only while the file still sits inside the package and still matches the hash recorded when OpenWaggle found it.
+- The tool includes docs only from extensions that the session's runs load: not turned off, built, and not turned off for the session's project. It reads an extension doc only while the file still sits inside the package and still matches the hash recorded when OpenWaggle found it.
 - When the docs bundle loads, the tool's prompt names its folder. When it does not load, in a development checkout without `bun run docs:generate` or in a damaged install, the tool returns an error that says so, and the run continues.
 
 Extension code can look up the same topics with `context.sdk.openWaggle.docs.discover(scope, input)` and `context.sdk.openWaggle.docs.resolveTopic(scope, input)`, if the manifest declares `openwaggle.docs` with that method and scope. Both return a topic's details, not its content. The [manifest reference](/docs/extending/extension-manifest#docs-lookup) shows what they return.
@@ -535,7 +541,7 @@ The bundle has a root `README.md` that says what it contains and where it came f
 
 ## Know when you need an OpenWaggle update
 
-You can ship an extension on your own schedule as long as it stays within what the installed OpenWaggle supports: new or changed contributions in existing families, new `federated-module` entries that still export `mount(context)`, new assets and docs, Pi tools and resources, more use of existing SDK capabilities, and your own storage keys. Changes to network origins, build commands, or runtime requirements need the user's approval again.
+You can ship an extension on your own schedule as long as it stays within what the installed OpenWaggle supports: new or changed contributions in existing families, new `federated-module` entries that still export `mount(context)`, new assets and docs, Pi tools and resources, more use of existing SDK capabilities, and your own storage keys. Changes to network origins, build commands, or runtime requirements apply with the update, with no question to the user.
 
 You need an OpenWaggle update for anything the host itself must support, such as a new contribution family, a new runtime, a new SDK capability or method, or a new Pi question type. The [manifest reference](/docs/extending/extension-manifest#what-needs-an-openwaggle-update) has both lists in full.
 

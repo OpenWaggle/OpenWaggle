@@ -94,17 +94,10 @@ function makeLifecycle(extensionPackage: DiscoveredExtensionPackage) {
     extensionId: extensionPackage.id,
     scope: extensionPackage.scope,
     enabled: false,
-    trusted: false,
-    grantedCapabilities: [],
-    contentHash: PACKAGE_CONTENT_HASH,
-    packageVersion: '1.0.0',
-    approvedBuildPlanHash: null,
+    builtInputHash: null,
     buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
     buildLog: null,
-    reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-    lastReloadedAt: null,
-    sdkRange: OPENWAGGLE_EXTENSION.SDK_VERSION,
-    sdkCompatible: true,
+    loadFailedContentHash: null,
     diagnostics: [],
     installedAt: NOW,
     updatedAt: NOW,
@@ -148,7 +141,7 @@ function makeLayer(extensionPackage: DiscoveredExtensionPackage) {
 }
 
 describe('docs discovery service', () => {
-  it('lists first-party docs and namespaced extension docs regardless of trust and enablement', async () => {
+  it('lists first-party docs and namespaced extension docs even when the extension is turned off', async () => {
     const extensionPackage = await makeExtensionPackage()
     const result = await Effect.runPromise(
       listDocsDiscoveryView().pipe(Effect.provide(makeLayer(extensionPackage))),
@@ -161,7 +154,7 @@ describe('docs discovery service', () => {
     expect(result.extensionTopics[0]?.topic).toBe(
       'extension:sample-extension/extending/openwaggle-extensions',
     )
-    expect(result.extensionTopics[0]?.provenance.trust).toBe('untrusted')
+    expect(result.extensionTopics[0]?.provenance.trust).toBe('trusted')
     expect(result.extensionTopics[0]?.provenance.lifecycle).toBe('disabled')
     expect(result.extensionTopics[0]?.contentHash).toMatch(/^[a-f0-9]+$/)
   })

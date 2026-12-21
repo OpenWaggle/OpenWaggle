@@ -55,21 +55,14 @@ describe('SqliteExtensionLifecycleRepositoryLive', () => {
           extensionId: 'sample-extension',
           scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath },
           enabled: true,
-          trusted: true,
-          grantedCapabilities: ['settings.read'],
-          contentHash: 'abc123',
-          packageVersion: '1.0.0',
-          approvedBuildPlanHash: 'build-plan-hash',
+          builtInputHash: 'build-plan-hash',
           buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
           buildLog: null,
-          reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-          lastReloadedAt: null,
-          sdkRange: '>=0.1.0 <0.2.0',
-          sdkCompatible: true,
+          loadFailedContentHash: null,
           diagnostics: [
             {
-              severity: 'warning',
-              code: 'filesystem-error',
+              severity: 'error',
+              code: 'build-failed',
               message: 'diagnostic kept for display',
             },
           ],
@@ -87,21 +80,14 @@ describe('SqliteExtensionLifecycleRepositoryLive', () => {
       extensionId: 'sample-extension',
       scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath },
       enabled: true,
-      trusted: true,
-      grantedCapabilities: ['settings.read'],
-      contentHash: 'abc123',
-      packageVersion: '1.0.0',
-      approvedBuildPlanHash: 'build-plan-hash',
+      builtInputHash: 'build-plan-hash',
       buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
       buildLog: null,
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-      lastReloadedAt: null,
-      sdkRange: '>=0.1.0 <0.2.0',
-      sdkCompatible: true,
+      loadFailedContentHash: null,
       diagnostics: [
         {
-          severity: 'warning',
-          code: 'filesystem-error',
+          severity: 'error',
+          code: 'build-failed',
           message: 'diagnostic kept for display',
         },
       ],
@@ -121,17 +107,10 @@ describe('SqliteExtensionLifecycleRepositoryLive', () => {
           extensionId: 'global-extension',
           scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.GLOBAL_KIND },
           enabled: true,
-          trusted: false,
-          grantedCapabilities: [],
-          contentHash: null,
-          packageVersion: null,
-          approvedBuildPlanHash: null,
+          builtInputHash: null,
           buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
           buildLog: null,
-          reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-          lastReloadedAt: null,
-          sdkRange: null,
-          sdkCompatible: false,
+          loadFailedContentHash: null,
           diagnostics: [],
           installedAt: Date.now(),
           updatedAt: Date.now(),
@@ -140,17 +119,10 @@ describe('SqliteExtensionLifecycleRepositoryLive', () => {
           extensionId: 'project-extension',
           scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath },
           enabled: false,
-          trusted: false,
-          grantedCapabilities: [],
-          contentHash: null,
-          packageVersion: null,
-          approvedBuildPlanHash: null,
+          builtInputHash: null,
           buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
           buildLog: null,
-          reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-          lastReloadedAt: null,
-          sdkRange: null,
-          sdkCompatible: false,
+          loadFailedContentHash: null,
           diagnostics: [],
           installedAt: Date.now(),
           updatedAt: Date.now(),
@@ -165,7 +137,7 @@ describe('SqliteExtensionLifecycleRepositoryLive', () => {
     expect(result.map((entry) => entry.extensionId)).toEqual(['project-extension'])
   })
 
-  it('persists reload lifecycle state across repository restarts', async () => {
+  it('persists a runtime load failure across repository restarts', async () => {
     const databasePath = path.join(tmpRoot, 'extensions.sqlite')
     const projectPath = path.join(tmpRoot, 'project')
     const firstLayer = makeTestLayer(databasePath)
@@ -178,17 +150,10 @@ describe('SqliteExtensionLifecycleRepositoryLive', () => {
           extensionId: 'sample-extension',
           scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath },
           enabled: true,
-          trusted: true,
-          grantedCapabilities: ['settings.read'],
-          contentHash: 'abc123',
-          packageVersion: '1.0.0',
-          approvedBuildPlanHash: null,
+          builtInputHash: null,
           buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
           buildLog: null,
-          reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
-          lastReloadedAt: reloadedAt,
-          sdkRange: '>=0.1.0 <0.2.0',
-          sdkCompatible: true,
+          loadFailedContentHash: 'failed-content-hash',
           diagnostics: [],
           installedAt: reloadedAt,
           updatedAt: reloadedAt,
@@ -209,8 +174,8 @@ describe('SqliteExtensionLifecycleRepositoryLive', () => {
 
     expect(result).toMatchObject({
       extensionId: 'sample-extension',
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
-      lastReloadedAt: reloadedAt,
+      enabled: true,
+      loadFailedContentHash: 'failed-content-hash',
     })
   })
 
@@ -229,17 +194,10 @@ describe('SqliteExtensionLifecycleRepositoryLive', () => {
         yield* repository.upsert({
           ...key,
           enabled: true,
-          trusted: true,
-          grantedCapabilities: ['settings.read'],
-          contentHash: 'abc123',
-          packageVersion: '1.0.0',
-          approvedBuildPlanHash: null,
+          builtInputHash: null,
           buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
           buildLog: null,
-          reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
-          lastReloadedAt: now,
-          sdkRange: '>=0.1.0 <0.2.0',
-          sdkCompatible: true,
+          loadFailedContentHash: null,
           diagnostics: [],
           installedAt: now,
           updatedAt: now,
@@ -255,4 +213,6 @@ describe('SqliteExtensionLifecycleRepositoryLive', () => {
 
     expect(result).toBeNull()
   })
+
+  // ADR 0094 ignores the Trust columns instead of migrating them: what was on stays on, what
 })

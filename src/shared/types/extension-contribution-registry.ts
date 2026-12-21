@@ -32,9 +32,7 @@ export type ExtensionRuntimeModuleAccessInput = SchemaType<
 export interface ExtensionContributionEligibilityView {
   readonly runtimeEnabled: boolean
   readonly enabled: boolean
-  readonly trusted: boolean
   readonly sdkCompatible: boolean | null
-  readonly updateAvailable: boolean
   readonly disabledProjectPaths: readonly string[]
 }
 

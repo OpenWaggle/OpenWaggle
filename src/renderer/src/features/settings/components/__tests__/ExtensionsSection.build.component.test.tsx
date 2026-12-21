@@ -1,11 +1,10 @@
-import type { ExtensionManagerView } from '@shared/types/extensions'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import type { ExtensionBuildPlanView, ExtensionManagerView } from '@shared/types/extensions'
+import { screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 
-const { listExtensionPackagesMock, approveExtensionBuildMock } = vi.hoisted(() => ({
+const { listExtensionPackagesMock } = vi.hoisted(() => ({
   listExtensionPackagesMock: vi.fn(),
-  approveExtensionBuildMock: vi.fn(),
 }))
 
 vi.mock('@/shared/lib/ipc', () => ({
@@ -15,12 +14,8 @@ vi.mock('@/shared/lib/ipc', () => ({
       projectPaths: ['/tmp/project'],
       entries: [],
     }),
-    setExtensionTrusted: vi.fn(),
     setExtensionEnabled: vi.fn(),
     setExtensionProjectDisabled: vi.fn(),
-    acceptExtensionUpdate: vi.fn(),
-    approveExtensionBuild: approveExtensionBuildMock,
-    reloadExtension: vi.fn(),
     proposeExtensionPackageRemove: vi.fn(),
     applyExtensionPackageRemove: vi.fn(),
     showConfirm: vi.fn(),
@@ -44,6 +39,16 @@ vi.mock('@/features/sessions/hooks', () => ({
 }))
 
 import { ExtensionsSection } from '../sections/ExtensionsSection'
+import { RUNNING_LIFECYCLE } from './extension-lifecycle-view-fixtures'
+
+const LOCAL_BUILD_PLAN = {
+  installSource: 'local-build',
+  command: 'pnpm build',
+  outputCount: 1,
+  buildRequired: true,
+  built: false,
+  inputHash: 'build-plan-hash',
+} satisfies ExtensionBuildPlanView
 
 const LOCAL_BUILD_PACKAGE: ExtensionManagerView['packages'][number] = {
   id: 'sample-extension',
@@ -53,6 +58,7 @@ const LOCAL_BUILD_PACKAGE: ExtensionManagerView['packages'][number] = {
     projectPath: '/tmp/project',
   },
   packagePath: '/tmp/project/.openwaggle/extensions/sample-extension',
+  repository: null,
   manifestPath: '/tmp/project/.openwaggle/extensions/sample-extension/openwaggle.extension.json',
   manifest: {
     id: 'sample-extension',
@@ -68,21 +74,14 @@ const LOCAL_BUILD_PACKAGE: ExtensionManagerView['packages'][number] = {
     trustedRenderer: false,
     runtimeRequirementCount: 0,
   },
-  buildPlan: {
-    installSource: 'local-build',
-    command: 'pnpm build',
-    outputCount: 1,
-    approvalRequired: true,
-    approved: false,
-    inputHash: 'build-plan-hash',
-  },
+  buildPlan: LOCAL_BUILD_PLAN,
   contentHash: '1234567890abcdef',
   sdkCompatibility: {
     hostVersion: '0.1.0',
     requiredRange: '>=0.1.0 <0.2.0',
     compatible: true,
   },
-  lifecycle: null,
+  lifecycle: { ...RUNNING_LIFECYCLE, running: false },
   projectOverride: {
     projectPath: '/tmp/project',
     disabled: false,
@@ -98,123 +97,62 @@ const LOCAL_BUILD_PACKAGE: ExtensionManagerView['packages'][number] = {
   diagnostics: [],
 }
 
-const LOCAL_BUILD_VIEW: ExtensionManagerView = {
-  projectPath: '/tmp/project',
-  projectPaths: ['/tmp/project'],
-  packages: [LOCAL_BUILD_PACKAGE],
+function viewWith(packageView: ExtensionManagerView['packages'][number]) {
+  return {
+    projectPath: '/tmp/project',
+    projectPaths: ['/tmp/project'],
+    packages: [packageView],
+  } satisfies ExtensionManagerView
 }
 
-const BUILD_APPROVED_VIEW: ExtensionManagerView = {
-  ...LOCAL_BUILD_VIEW,
-  packages: [
-    {
-      ...LOCAL_BUILD_PACKAGE,
-      buildPlan: {
-        installSource: 'local-build',
-        command: 'pnpm build',
-        outputCount: 1,
-        approvalRequired: true,
-        approved: true,
-        inputHash: 'build-plan-hash',
-      },
-      lifecycle: {
-        enabled: false,
-        trusted: false,
-        updateAvailable: false,
-        grantedCapabilities: [],
-        contentHash: null,
-        packageVersion: null,
-        approvedBuildPlanHash: 'build-plan-hash',
-        buildStatus: 'succeeded',
-        buildLog: null,
-        reloadStatus: 'not-reloaded',
-        lastReloadedAt: null,
-        sdkRange: '>=0.1.0 <0.2.0',
-        sdkCompatible: true,
-        diagnostics: [],
-        installedAt: 1000,
-        updatedAt: 2000,
-      },
-    },
-  ],
-}
+const PENDING_VIEW = viewWith(LOCAL_BUILD_PACKAGE)
 
-const BUILD_FAILED_VIEW: ExtensionManagerView = {
-  ...LOCAL_BUILD_VIEW,
-  packages: [
-    {
-      ...LOCAL_BUILD_PACKAGE,
-      lifecycle: {
-        enabled: false,
-        trusted: false,
-        updateAvailable: false,
-        grantedCapabilities: [],
-        contentHash: null,
-        packageVersion: null,
-        approvedBuildPlanHash: 'build-plan-hash',
-        buildStatus: 'failed',
-        buildLog: 'stderr: missing artifact',
-        reloadStatus: 'not-reloaded',
-        lastReloadedAt: null,
-        sdkRange: '>=0.1.0 <0.2.0',
-        sdkCompatible: true,
-        diagnostics: [
-          {
-            severity: 'error',
-            code: 'build-failed',
-            message: 'Build command failed with exit code 1.',
-          },
-        ],
-        installedAt: 1000,
-        updatedAt: 2000,
-      },
-      diagnostics: [
-        {
-          severity: 'error',
-          code: 'build-failed',
-          message: 'Build command failed with exit code 1.',
-        },
-      ],
-    },
-  ],
-}
+const BUILT_VIEW = viewWith({
+  ...LOCAL_BUILD_PACKAGE,
+  buildPlan: { ...LOCAL_BUILD_PLAN, built: true },
+  lifecycle: { ...RUNNING_LIFECYCLE, buildStatus: 'succeeded' },
+})
 
-describe('ExtensionsSection build approval', () => {
+const BUILD_FAILED_VIEW = viewWith({
+  ...LOCAL_BUILD_PACKAGE,
+  lifecycle: {
+    ...RUNNING_LIFECYCLE,
+    running: false,
+    buildStatus: 'failed',
+    buildLog: 'stderr: missing artifact',
+    diagnostics: [
+      {
+        severity: 'error',
+        code: 'build-failed',
+        message: 'Build command failed with exit code 1.',
+      },
+    ],
+  },
+})
+
+describe('ExtensionsSection local builds', () => {
   beforeEach(() => {
     listExtensionPackagesMock.mockReset()
-    approveExtensionBuildMock.mockReset()
   })
 
-  it('approves a local-build plan from settings', async () => {
-    listExtensionPackagesMock.mockResolvedValueOnce(LOCAL_BUILD_VIEW)
-    approveExtensionBuildMock.mockResolvedValueOnce(BUILD_APPROVED_VIEW)
+  it.each([
+    ['waiting for its automatic build', PENDING_VIEW, 'Builds when it next loads'],
+    ['built', BUILT_VIEW, 'Built'],
+    ['whose build failed', BUILD_FAILED_VIEW, 'Build failed'],
+  ])('shows an extension %s with no approval control', async (_state, view, label) => {
+    listExtensionPackagesMock.mockResolvedValueOnce(view)
 
     renderWithQueryClient(<ExtensionsSection />)
 
-    expect(await screen.findByText('Build approval required')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Approve and build Sample Extension' }))
-
-    await waitFor(() => {
-      expect(approveExtensionBuildMock).toHaveBeenCalledWith({
-        extensionId: 'sample-extension',
-        scope: { kind: 'project', projectPath: '/tmp/project' },
-        viewProjectPaths: ['/tmp/project'],
-      })
-    })
-    expect(await screen.findByText('Build succeeded')).toBeInTheDocument()
+    expect(await screen.findByText(label)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument()
   })
 
-  it('renders failed build state returned by the build approval mutation', async () => {
-    listExtensionPackagesMock.mockResolvedValueOnce(LOCAL_BUILD_VIEW)
-    approveExtensionBuildMock.mockResolvedValueOnce(BUILD_FAILED_VIEW)
+  it('shows the log of a failed automatic build', async () => {
+    listExtensionPackagesMock.mockResolvedValueOnce(BUILD_FAILED_VIEW)
 
     renderWithQueryClient(<ExtensionsSection />)
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Approve and build Sample Extension' }),
-    )
-
-    expect(await screen.findByText('Build failed')).toBeInTheDocument()
-    expect(screen.getByText('stderr: missing artifact')).toBeInTheDocument()
+    expect(await screen.findByText('stderr: missing artifact')).toBeInTheDocument()
   })
 })

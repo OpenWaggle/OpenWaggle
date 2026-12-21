@@ -132,13 +132,13 @@ async function installAndDiscover(page: Page) {
   await packageCard(page).waitFor({ timeout: UI_TIMEOUT_MS })
 }
 
-/** Trust, Enable, then Reload, from whatever lifecycle state an earlier capture left. */
+/**
+ * A found package is on (ADR 0094). Turns it back on if an earlier capture left it off, then
+ * waits for its settings section.
+ */
 async function loadFixtureExtension(page: Page) {
-  if (await packageButton(page, 'Trust').isVisible()) await packageButton(page, 'Trust').click()
-  await packageButton(page, 'Untrust').waitFor({ timeout: UI_TIMEOUT_MS })
   if (await packageButton(page, 'Enable').isVisible()) await packageButton(page, 'Enable').click()
-  await packageButton(page, 'Reload').waitFor({ timeout: UI_TIMEOUT_MS })
-  await packageButton(page, 'Reload').click()
+  await packageButton(page, 'Disable').waitFor({ timeout: UI_TIMEOUT_MS })
   await settingsSave(page).waitFor({ timeout: UI_TIMEOUT_MS })
 }
 
@@ -187,13 +187,11 @@ async function shootElement(context: CaptureContext, element: Locator, file: Web
   await writeScreenshot(context, file, image)
 }
 
-/** A newly discovered package on the Extensions page, waiting for review before Trust. */
+/** A package just found in a project: running, with what its manifest declares. */
 export async function captureExtensionReview(context: CaptureContext) {
   const { page } = context
   await withFixtureExtension(page, async () => {
-    const untrust = packageButton(page, 'Untrust')
-    if (await untrust.isVisible()) await untrust.click()
-    await packageButton(page, 'Trust').waitFor({ timeout: UI_TIMEOUT_MS })
+    await loadFixtureExtension(page)
     await shootElement(context, packageCard(page), 'extensions-review.png')
   })
 }

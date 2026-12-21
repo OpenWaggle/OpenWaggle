@@ -35,9 +35,7 @@ function sidePanel(
     eligibility: {
       runtimeEnabled: true,
       enabled: true,
-      trusted: true,
       sdkCompatible: true,
-      updateAvailable: false,
       disabledProjectPaths: [],
       ...eligibility,
     },
@@ -64,15 +62,9 @@ describe('railExtensionPanels', () => {
     })
   })
 
-  it('labels panels that need trust or an update instead of hiding them', () => {
-    const panels = list([
-      sidePanel('a', {}, { trusted: false }),
-      sidePanel('b', {}, { updateAvailable: true }),
-      sidePanel('c', {}, { sdkCompatible: false }),
-    ])
+  it('labels a panel whose extension needs an SDK update instead of hiding it', () => {
+    const panels = list([sidePanel('a', {}, { sdkCompatible: false })])
     expect(panels.map((panel) => panel.status.kind === 'needs' && panel.status.label)).toEqual([
-      'Needs trust',
-      'Needs update',
       'Needs update',
     ])
   })
@@ -94,7 +86,7 @@ describe('railExtensionPanels', () => {
 
   it('keeps one entry per surface, preferring a runnable package scope', () => {
     const panels = list([
-      sidePanel('issues', { contentHash: 'old' }, { trusted: false }),
+      sidePanel('issues', { contentHash: 'old' }, { sdkCompatible: false }),
       sidePanel('issues', { contentHash: 'new' }),
     ])
     expect(panels).toHaveLength(1)

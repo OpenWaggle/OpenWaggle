@@ -24,9 +24,7 @@ export function isBlockedExtensionEntry(
   return (
     !entry.eligibility.runtimeEnabled ||
     !entry.eligibility.enabled ||
-    !entry.eligibility.trusted ||
     entry.eligibility.sdkCompatible === false ||
-    entry.eligibility.updateAvailable ||
     disabledForRequestedProject(entry, requestedProjectPaths) ||
     missingRequestedProject(entry, requestedProjectPaths)
   )

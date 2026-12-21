@@ -13,7 +13,7 @@ function runtimeLoadFailedDiagnostic(input: {
   return {
     severity: 'error',
     code: OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODE.RUNTIME_LOAD_FAILED,
-    message: `Extension runtime loading failed and the extension was disabled: ${formatErrorMessage(input.error)}`,
+    message: `Extension runtime loading failed, so it does not run until its files change: ${formatErrorMessage(input.error)}`,
     path: input.extensionPackage.packagePath,
   } satisfies ExtensionDiagnostic
 }
@@ -24,6 +24,10 @@ function withoutPreviousRuntimeLoadFailures(diagnostics: readonly ExtensionDiagn
   ) satisfies readonly ExtensionDiagnostic[]
 }
 
+/**
+ * Marks the package's current files as failed to load. The person's on/off choice is kept: the
+ * extension loads again once its files change, or when the person turns it off and on.
+ */
 export function applyRuntimeLoadFailureToLifecycle(input: {
   readonly extensionPackage: DiscoveredExtensionPackage
   readonly lifecycle: ExtensionLifecycleState
@@ -32,10 +36,7 @@ export function applyRuntimeLoadFailureToLifecycle(input: {
 }) {
   const state: ExtensionLifecycleState = {
     ...input.lifecycle,
-    enabled: false,
-    grantedCapabilities: [],
-    reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.FAILED,
-    lastReloadedAt: null,
+    loadFailedContentHash: input.extensionPackage.contentHash,
     diagnostics: [
       ...withoutPreviousRuntimeLoadFailures(input.lifecycle.diagnostics),
       runtimeLoadFailedDiagnostic(input),

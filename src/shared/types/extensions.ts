@@ -1,13 +1,9 @@
 import type { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type { SchemaType } from '@shared/schema'
 import type {
-  extensionAcceptUpdateInputSchema,
-  extensionApproveBuildInputSchema,
   extensionListPackagesInputSchema,
-  extensionReloadInputSchema,
   extensionSetEnabledInputSchema,
   extensionSetProjectDisabledInputSchema,
-  extensionSetTrustedInputSchema,
 } from '@shared/schemas/extensions'
 import type { ExtensionPackageScopeView } from './extension-package-scope'
 
@@ -49,14 +45,10 @@ export type {
 } from './extension-package-workflow'
 
 export type ExtensionListPackagesInput = SchemaType<typeof extensionListPackagesInputSchema>
-export type ExtensionSetTrustedInput = SchemaType<typeof extensionSetTrustedInputSchema>
 export type ExtensionSetEnabledInput = SchemaType<typeof extensionSetEnabledInputSchema>
 export type ExtensionSetProjectDisabledInput = SchemaType<
   typeof extensionSetProjectDisabledInputSchema
 >
-export type ExtensionAcceptUpdateInput = SchemaType<typeof extensionAcceptUpdateInputSchema>
-export type ExtensionApproveBuildInput = SchemaType<typeof extensionApproveBuildInputSchema>
-export type ExtensionReloadInput = SchemaType<typeof extensionReloadInputSchema>
 
 export interface ExtensionSdkCompatibilityView {
   readonly hostVersion: string
@@ -82,7 +74,6 @@ export interface ExtensionManifestSummary {
 
 export type ExtensionInstallSource = ConstantValue<typeof OPENWAGGLE_EXTENSION.INSTALL_SOURCE>
 export type ExtensionBuildRunStatus = ConstantValue<typeof OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS>
-export type ExtensionReloadStatus = ConstantValue<typeof OPENWAGGLE_EXTENSION.RELOAD_STATUS>
 export type ExtensionNetworkAccessMode = ConstantValue<
   typeof OPENWAGGLE_EXTENSION.NETWORK_ACCESS_MODE
 >
@@ -100,8 +91,10 @@ export interface ExtensionBuildPlanView {
   readonly installSource: ExtensionInstallSource
   readonly command: string | null
   readonly outputCount: number
-  readonly approvalRequired: boolean
-  readonly approved: boolean
+  /** The package is built on this computer, automatically, before it runs (ADR 0094). */
+  readonly buildRequired: boolean
+  /** Whether a build ran successfully for the package's current sources. */
+  readonly built: boolean
   readonly inputHash: string | null
 }
 
@@ -129,9 +122,6 @@ export interface ExtensionCapabilityRequirementView {
   readonly kind: typeof OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_CAPABILITY
   readonly id: string
   readonly label: string
-  readonly grantId: string
-  readonly consentRequired: true
-  readonly granted: boolean
   readonly capabilityId: string
   readonly methods?: readonly string[]
   readonly scopes?: readonly string[]
@@ -141,9 +131,6 @@ export interface ExtensionNetworkRequirementView {
   readonly kind: typeof OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_NETWORK
   readonly id: typeof OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK
   readonly label: string
-  readonly grantId: typeof OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK
-  readonly consentRequired: true
-  readonly granted: boolean
   readonly origins: readonly string[]
   readonly accessModes: readonly ExtensionNetworkAccessMode[]
 }
@@ -152,9 +139,6 @@ export interface ExtensionLocalBuildRequirementView {
   readonly kind: typeof OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_LOCAL_BUILD
   readonly id: typeof OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.LOCAL_BUILD
   readonly label: string
-  readonly grantId: typeof OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.LOCAL_BUILD
-  readonly consentRequired: true
-  readonly granted: boolean
   readonly command: string | null
   readonly outputCount: number
 }
@@ -163,9 +147,6 @@ export interface ExtensionTrustedMainRequirementView {
   readonly kind: typeof OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_TRUSTED_MAIN
   readonly id: typeof OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_MAIN
   readonly label: string
-  readonly grantId: typeof OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_MAIN
-  readonly consentRequired: true
-  readonly granted: boolean
   readonly path: string
 }
 
@@ -173,9 +154,6 @@ export interface ExtensionTrustedRendererRequirementView {
   readonly kind: typeof OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_TRUSTED_RENDERER
   readonly id: typeof OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_RENDERER
   readonly label: string
-  readonly grantId: typeof OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_RENDERER
-  readonly consentRequired: true
-  readonly granted: boolean
   readonly path: string
 }
 
@@ -186,30 +164,27 @@ export type ExtensionPrivilegeRequirementView =
   | ExtensionTrustedMainRequirementView
   | ExtensionTrustedRendererRequirementView
 
+/**
+ * What the package needs on this computer and what its manifest declares it may use. The
+ * declarations are the limit of what it can use, shown for information: installing it was
+ * trusting it, so nothing here asks for consent (ADR 0094).
+ */
 export interface ExtensionPackageRequirementsView {
   readonly runtime: readonly ExtensionRuntimeRequirementView[]
   readonly privileges: readonly ExtensionPrivilegeRequirementView[]
-  readonly consentRequired: boolean
-  readonly missingGrantIds: readonly string[]
 }
 
+/** The person's choice about an extension, and what happened when it was built and loaded. */
 export interface ExtensionLifecycleView {
+  /** False only when the person turned the extension off; a found extension is on. */
   readonly enabled: boolean
-  readonly trusted: boolean
-  readonly updateAvailable: boolean
-  readonly grantedCapabilities: readonly string[]
-  readonly contentHash: string | null
-  readonly packageVersion: string | null
-  readonly approvedBuildPlanHash: string | null
+  /** Whether it runs now: on, not turned off for the project in view, and its files can run. */
+  readonly running: boolean
   readonly buildStatus: ExtensionBuildRunStatus
   readonly buildLog: string | null
-  readonly reloadStatus: ExtensionReloadStatus
-  readonly lastReloadedAt: number | null
-  readonly sdkRange: string | null
-  readonly sdkCompatible: boolean
+  /** Its current files failed to load; it loads again once they change or it is turned on again. */
+  readonly loadFailed: boolean
   readonly diagnostics: readonly ExtensionDiagnosticView[]
-  readonly installedAt: number
-  readonly updatedAt: number
 }
 
 export interface ExtensionProjectOverrideView {
@@ -223,12 +198,14 @@ export interface ExtensionPackageSummary {
   readonly scope: ExtensionPackageScopeView
   readonly packagePath: string
   readonly manifestPath: string
+  /** The browsable https repository it was installed from, when its install recorded one. */
+  readonly repository: string | null
   readonly manifest: ExtensionManifestSummary | null
   readonly buildPlan: ExtensionBuildPlanView | null
   readonly requirements?: ExtensionPackageRequirementsView
   readonly contentHash: string | null
   readonly sdkCompatibility: ExtensionSdkCompatibilityView | null
-  readonly lifecycle: ExtensionLifecycleView | null
+  readonly lifecycle: ExtensionLifecycleView
   readonly projectOverride: ExtensionProjectOverrideView | null
   readonly projectOverrides: readonly ExtensionProjectOverrideView[]
   readonly diagnostics: readonly ExtensionDiagnosticView[]

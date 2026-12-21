@@ -3,6 +3,7 @@ import type { hostUiV1RequestSchema, hostUiWireValueSchema } from '@shared/schem
 import { HOST_UI_REVISION_35_REQUIRED_CHANNELS } from './host-ui-machine-channels/revision-35'
 import { HOST_UI_REVISION_37_REQUIRED_CHANNELS } from './host-ui-revision-37'
 import { HOST_UI_REVISION_38_REQUIRED_CHANNELS } from './host-ui-revision-38'
+import { HOST_UI_REVISION_39_REQUIRED_CHANNELS } from './host-ui-revision-39'
 import type { IpcInvokeChannel } from './ipc'
 
 export {
@@ -16,6 +17,7 @@ export {
   HOST_UI_REVISION_37_REQUIRED_CHANNELS,
 } from './host-ui-revision-37'
 export { HOST_UI_REVISION_38_REQUIRED_CHANNELS } from './host-ui-revision-38'
+export { HOST_UI_REVISION_39_REQUIRED_CHANNELS } from './host-ui-revision-39'
 
 export const HOST_UI_CONTRACT_VERSION = 1 as const
 /**
@@ -219,6 +221,7 @@ export const HOST_BACKED_MCP_GUI_CHANNELS = [
  * Adding a channel is a protocol change and must be reviewed alongside its Host dispatcher.
  */
 export const HOST_BACKED_GUI_CHANNELS = [
+  ...HOST_UI_REVISION_39_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_38_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_37_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_36_REQUIRED_CHANNELS,
@@ -281,12 +284,8 @@ export const HOST_BACKED_GUI_CHANNELS = [
   'extensions:propose-package-remove',
   'extensions:apply-package-remove',
   'extensions:invoke',
-  'extensions:set-trusted',
   'extensions:set-enabled',
   'extensions:set-project-disabled',
-  'extensions:accept-update',
-  'extensions:approve-build',
-  'extensions:reload',
   'extensions:authorize-runtime-module',
   'providers:get-models',
   'project-config:set-preferences',

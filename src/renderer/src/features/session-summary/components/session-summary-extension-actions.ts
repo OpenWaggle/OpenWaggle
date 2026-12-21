@@ -55,13 +55,7 @@ export interface SessionSummaryExtensionSidePanelTarget {
 
 export function isEligibleSessionSummaryEntry(entry: ExtensionContributionRegistryEntry) {
   const eligibility = entry.eligibility
-  return (
-    eligibility.runtimeEnabled &&
-    eligibility.enabled &&
-    eligibility.trusted &&
-    eligibility.sdkCompatible !== false &&
-    !eligibility.updateAvailable
-  )
+  return eligibility.runtimeEnabled && eligibility.enabled && eligibility.sdkCompatible !== false
 }
 
 export function matchingSessionSummaryAction(input: {

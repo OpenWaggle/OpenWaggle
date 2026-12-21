@@ -20,7 +20,9 @@ export function ExtensionsSectionHeading({
       <div className="space-y-1">
         <h2 className="text-xl font-semibold text-text-primary">Extensions</h2>
         <p className="max-w-190 text-xs leading-5 text-text-tertiary">
-          Manage discovered OpenWaggle extension packages across global and project scopes.
+          Every extension OpenWaggle finds is on, in OpenWaggle and in the project it belongs to. An
+          extension runs code on your computer with your permissions, at your own risk: install only
+          extensions you trust.
         </p>
         <p className="text-xs text-text-muted">{scopeSummary}</p>
       </div>

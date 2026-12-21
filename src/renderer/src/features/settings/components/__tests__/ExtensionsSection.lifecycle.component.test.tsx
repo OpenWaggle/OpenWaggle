@@ -6,29 +6,21 @@ import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 const {
   listExtensionPackagesMock,
   listExtensionContributionsMock,
-  setExtensionTrustedMock,
   setExtensionEnabledMock,
   setExtensionProjectDisabledMock,
-  reloadExtensionMock,
 } = vi.hoisted(() => ({
   listExtensionPackagesMock: vi.fn(),
   listExtensionContributionsMock: vi.fn(),
-  setExtensionTrustedMock: vi.fn(),
   setExtensionEnabledMock: vi.fn(),
   setExtensionProjectDisabledMock: vi.fn(),
-  reloadExtensionMock: vi.fn(),
 }))
 
 vi.mock('@/shared/lib/ipc', () => ({
   api: {
     listExtensionPackages: listExtensionPackagesMock,
     listExtensionContributions: listExtensionContributionsMock,
-    setExtensionTrusted: setExtensionTrustedMock,
     setExtensionEnabled: setExtensionEnabledMock,
     setExtensionProjectDisabled: setExtensionProjectDisabledMock,
-    acceptExtensionUpdate: vi.fn(),
-    approveExtensionBuild: vi.fn(),
-    reloadExtension: reloadExtensionMock,
     proposeExtensionPackageRemove: vi.fn(),
     applyExtensionPackageRemove: vi.fn(),
     showConfirm: vi.fn(),
@@ -48,13 +40,15 @@ vi.mock('@/features/sessions/hooks', () => ({
 }))
 
 import { ExtensionsSection } from '../sections/ExtensionsSection'
+import { DISABLED_LIFECYCLE, RUNNING_LIFECYCLE } from './extension-lifecycle-view-fixtures'
 
-type PackageLifecycle = NonNullable<ExtensionManagerView['packages'][number]['lifecycle']>
+type PackageLifecycle = ExtensionManagerView['packages'][number]['lifecycle']
 
 const SAMPLE_PACKAGE: ExtensionManagerView['packages'][number] = {
   id: 'sample-extension',
   scope: { kind: 'project', label: 'Project', projectPath: '/tmp/project' },
   packagePath: '/tmp/project/.openwaggle/extensions/sample-extension',
+  repository: null,
   manifestPath: '/tmp/project/.openwaggle/extensions/sample-extension/openwaggle.extension.json',
   manifest: {
     id: 'sample-extension',
@@ -77,29 +71,10 @@ const SAMPLE_PACKAGE: ExtensionManagerView['packages'][number] = {
     requiredRange: '>=0.1.0 <0.2.0',
     compatible: true,
   },
-  lifecycle: null,
+  lifecycle: RUNNING_LIFECYCLE,
   projectOverride: { projectPath: '/tmp/project', disabled: false, updatedAt: null },
   projectOverrides: [{ projectPath: '/tmp/project', disabled: false, updatedAt: null }],
   diagnostics: [],
-}
-
-const TRUSTED_LIFECYCLE: PackageLifecycle = {
-  enabled: false,
-  trusted: true,
-  updateAvailable: false,
-  grantedCapabilities: ['sample.invoke'],
-  contentHash: '1234567890abcdef',
-  packageVersion: '1.0.0',
-  approvedBuildPlanHash: null,
-  buildStatus: 'not-run',
-  buildLog: null,
-  reloadStatus: 'not-reloaded',
-  lastReloadedAt: null,
-  sdkRange: '>=0.1.0 <0.2.0',
-  sdkCompatible: true,
-  diagnostics: [],
-  installedAt: 1000,
-  updatedAt: 2000,
 }
 
 function viewWithPackage(packageView: ExtensionManagerView['packages'][number]) {
@@ -114,20 +89,11 @@ function packageWithLifecycle(lifecycle: PackageLifecycle) {
   return { ...SAMPLE_PACKAGE, lifecycle }
 }
 
-const PACKAGE_VIEW = viewWithPackage(SAMPLE_PACKAGE)
-const TRUSTED_VIEW = viewWithPackage(packageWithLifecycle(TRUSTED_LIFECYCLE))
-const ENABLED_VIEW = viewWithPackage(packageWithLifecycle({ ...TRUSTED_LIFECYCLE, enabled: true }))
-const RELOADED_VIEW = viewWithPackage(
-  packageWithLifecycle({
-    ...TRUSTED_LIFECYCLE,
-    enabled: true,
-    reloadStatus: 'succeeded',
-    lastReloadedAt: 2000,
-  }),
-)
+const RUNNING_VIEW = viewWithPackage(SAMPLE_PACKAGE)
+const DISABLED_VIEW = viewWithPackage(packageWithLifecycle(DISABLED_LIFECYCLE))
 const PROJECT_DISABLED_VIEW = viewWithPackage({
   ...SAMPLE_PACKAGE,
-  lifecycle: { ...TRUSTED_LIFECYCLE, enabled: false, grantedCapabilities: [] },
+  lifecycle: { ...RUNNING_LIFECYCLE, running: false },
   projectOverride: { projectPath: '/tmp/project', disabled: true, updatedAt: 3000 },
   projectOverrides: [{ projectPath: '/tmp/project', disabled: true, updatedAt: 3000 }],
 })
@@ -141,75 +107,51 @@ describe('ExtensionsSection lifecycle controls', () => {
     })
   })
 
-  it('trusts a discovered extension package from settings', async () => {
-    listExtensionPackagesMock.mockResolvedValueOnce(PACKAGE_VIEW)
-    setExtensionTrustedMock.mockResolvedValueOnce(TRUSTED_VIEW)
+  it('shows a found extension running, with no Trust, Reload or approval step', async () => {
+    listExtensionPackagesMock.mockResolvedValueOnce(RUNNING_VIEW)
 
     renderWithQueryClient(<ExtensionsSection />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Trust Sample Extension' }))
 
-    await waitFor(() => {
-      expect(setExtensionTrustedMock).toHaveBeenCalledWith({
-        extensionId: 'sample-extension',
-        scope: { kind: 'project', projectPath: '/tmp/project' },
-        viewProjectPaths: ['/tmp/project'],
-        trusted: true,
-      })
-    })
-    expect(await screen.findByText('Trusted')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Enable Sample Extension' })).toBeEnabled()
+    expect(await screen.findByText('Running')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Disable Sample Extension' })).toBeEnabled()
+    expect(screen.getByText(/at your own risk/)).toBeInTheDocument()
+    for (const name of [/^Trust /, /^Untrust /, /^Reload /, /^Approve /]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
   })
 
-  it('shows a mutation error without leaking a rejected click promise', async () => {
-    listExtensionPackagesMock.mockResolvedValueOnce(PACKAGE_VIEW)
-    setExtensionTrustedMock.mockRejectedValueOnce(new Error('Trust failed'))
+  it('turns a running extension off from settings', async () => {
+    listExtensionPackagesMock.mockResolvedValueOnce(RUNNING_VIEW)
+    setExtensionEnabledMock.mockResolvedValueOnce(DISABLED_VIEW)
 
     renderWithQueryClient(<ExtensionsSection />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Trust Sample Extension' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Trust failed')
-    expect(screen.getByRole('button', { name: 'Trust Sample Extension' })).toBeInTheDocument()
-  })
-
-  it('enables a trusted extension package from settings', async () => {
-    listExtensionPackagesMock.mockResolvedValueOnce(TRUSTED_VIEW)
-    setExtensionEnabledMock.mockResolvedValueOnce(ENABLED_VIEW)
-
-    renderWithQueryClient(<ExtensionsSection />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Enable Sample Extension' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Disable Sample Extension' }))
 
     await waitFor(() => {
       expect(setExtensionEnabledMock).toHaveBeenCalledWith({
         extensionId: 'sample-extension',
         scope: { kind: 'project', projectPath: '/tmp/project' },
         viewProjectPaths: ['/tmp/project'],
-        enabled: true,
+        enabled: false,
       })
     })
-    expect(await screen.findByText('Enabled')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Disable Sample Extension' })).toBeInTheDocument()
+    expect(await screen.findByText('Disabled')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enable Sample Extension' })).toBeEnabled()
   })
 
-  it('reloads an enabled extension package from settings', async () => {
-    listExtensionPackagesMock.mockResolvedValueOnce(ENABLED_VIEW)
-    reloadExtensionMock.mockResolvedValueOnce(RELOADED_VIEW)
+  it('shows a mutation error without leaking a rejected click promise', async () => {
+    listExtensionPackagesMock.mockResolvedValueOnce(DISABLED_VIEW)
+    setExtensionEnabledMock.mockRejectedValueOnce(new Error('Enable failed'))
 
     renderWithQueryClient(<ExtensionsSection />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Reload Sample Extension' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Enable Sample Extension' }))
 
-    await waitFor(() => {
-      expect(reloadExtensionMock).toHaveBeenCalledWith({
-        extensionId: 'sample-extension',
-        scope: { kind: 'project', projectPath: '/tmp/project' },
-        viewProjectPaths: ['/tmp/project'],
-      })
-    })
-    expect(await screen.findByText('Reloaded')).toBeInTheDocument()
-    expect(screen.getByText('1970-01-01T00:00:02.000Z')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enable failed')
+    expect(screen.getByRole('button', { name: 'Enable Sample Extension' })).toBeInTheDocument()
   })
 
   it('disables an extension only for the selected project', async () => {
-    listExtensionPackagesMock.mockResolvedValueOnce(ENABLED_VIEW)
+    listExtensionPackagesMock.mockResolvedValueOnce(RUNNING_VIEW)
     setExtensionProjectDisabledMock.mockResolvedValueOnce(PROJECT_DISABLED_VIEW)
 
     renderWithQueryClient(<ExtensionsSection />)
@@ -227,7 +169,7 @@ describe('ExtensionsSection lifecycle controls', () => {
       })
     })
     expect(await screen.findByText('Project disabled')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Enable Sample Extension' })).toBeDisabled()
+    expect(screen.getByText('Not running')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Enable for project Sample Extension' }),
     ).toBeInTheDocument()

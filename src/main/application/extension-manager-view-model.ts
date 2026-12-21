@@ -7,9 +7,9 @@ import type {
   ExtensionProjectOverrideView,
 } from '@shared/types/extensions'
 import {
-  isExtensionBuildPlanApproved,
-  isExtensionCurrentTrustPin,
-  isExtensionUpdateAvailable,
+  isExtensionBuildReady,
+  isExtensionPackageRunnable,
+  isExtensionTurnedOn,
 } from '../extensions/runtime-eligibility'
 import type {
   DiscoveredExtensionPackage,
@@ -90,8 +90,8 @@ function buildPlanToView(
     installSource: buildPlan.installSource,
     command: buildPlan.command,
     outputCount: buildPlan.outputPaths.length,
-    approvalRequired: buildPlan.approvalRequired,
-    approved: isExtensionBuildPlanApproved({ extensionPackage, lifecycle }),
+    buildRequired: buildPlan.buildRequired,
+    built: buildPlan.buildRequired && isExtensionBuildReady({ extensionPackage, lifecycle }),
     inputHash: buildPlan.inputHash,
   }
 }
@@ -106,30 +106,27 @@ function diagnosticsToView(diagnostics: readonly ExtensionDiagnostic[]) {
 }
 
 function lifecycleToView(
-  state: ExtensionLifecycleState,
+  state: ExtensionLifecycleState | null,
+  lifecycleAvailable: boolean,
   extensionPackage: DiscoveredExtensionPackage,
   projectOverride: { readonly disabled: boolean } | null,
 ) {
-  const trusted = isExtensionCurrentTrustPin({ extensionPackage, lifecycle: state })
-  const enabled = state.enabled && trusted && projectOverride?.disabled !== true
-
+  const enabled = isExtensionTurnedOn(state)
   const view: ExtensionLifecycleView = {
     enabled,
-    trusted,
-    updateAvailable: isExtensionUpdateAvailable({ extensionPackage, lifecycle: state }),
-    grantedCapabilities: enabled ? state.grantedCapabilities : [],
-    contentHash: state.contentHash,
-    packageVersion: state.packageVersion,
-    approvedBuildPlanHash: state.approvedBuildPlanHash,
-    buildStatus: state.buildStatus,
-    buildLog: state.buildLog,
-    reloadStatus: state.reloadStatus,
-    lastReloadedAt: state.lastReloadedAt,
-    sdkRange: state.sdkRange,
-    sdkCompatible: state.sdkCompatible,
-    diagnostics: diagnosticsToView(state.diagnostics),
-    installedAt: state.installedAt,
-    updatedAt: state.updatedAt,
+    // An unreadable record may hold the person's Disable, so the extension does not run.
+    running:
+      lifecycleAvailable &&
+      enabled &&
+      projectOverride?.disabled !== true &&
+      isExtensionPackageRunnable({ extensionPackage, lifecycle: state }),
+    buildStatus: state?.buildStatus ?? OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
+    buildLog: state?.buildLog ?? null,
+    loadFailed:
+      state?.loadFailedContentHash !== undefined &&
+      state.loadFailedContentHash !== null &&
+      state.loadFailedContentHash === extensionPackage.contentHash,
+    diagnostics: diagnosticsToView(state?.diagnostics ?? []),
   }
   return view
 }
@@ -169,6 +166,7 @@ function sdkCompatibilityToView(compatibility: DiscoveredExtensionPackage['sdkCo
 export function packageToSummary(input: {
   readonly extensionPackage: DiscoveredExtensionPackage
   readonly lifecycle: ExtensionLifecycleState | null
+  readonly lifecycleAvailable: boolean
   readonly projectOverride: ExtensionProjectOverrideView | null
   readonly projectOverrides: readonly ExtensionProjectOverrideView[]
 }) {
@@ -177,16 +175,20 @@ export function packageToSummary(input: {
     scope: scopeToView(input.extensionPackage.scope),
     packagePath: input.extensionPackage.packagePath,
     manifestPath: input.extensionPackage.manifestPath,
+    repository: input.extensionPackage.repository ?? null,
     manifest: input.extensionPackage.manifest
       ? manifestToSummary(input.extensionPackage.manifest)
       : null,
     buildPlan: buildPlanToView(input.extensionPackage, input.lifecycle),
-    requirements: requirementsToView(input.extensionPackage, input.lifecycle),
+    requirements: requirementsToView(input.extensionPackage),
     contentHash: input.extensionPackage.contentHash,
     sdkCompatibility: sdkCompatibilityToView(input.extensionPackage.sdkCompatibility),
-    lifecycle: input.lifecycle
-      ? lifecycleToView(input.lifecycle, input.extensionPackage, input.projectOverride)
-      : null,
+    lifecycle: lifecycleToView(
+      input.lifecycle,
+      input.lifecycleAvailable,
+      input.extensionPackage,
+      input.projectOverride,
+    ),
     projectOverride: input.projectOverride,
     projectOverrides: input.projectOverrides,
     diagnostics: diagnosticsToView(input.extensionPackage.diagnostics),

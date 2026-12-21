@@ -35,9 +35,7 @@ function routeEntry(overrides: Partial<ExtensionContributionRegistryEntry> = {})
     eligibility: {
       runtimeEnabled: true,
       enabled: true,
-      trusted: true,
       sdkCompatible: true,
-      updateAvailable: false,
       disabledProjectPaths: [],
     },
     diagnostics: [],
@@ -108,9 +106,7 @@ describe('resolveExtensionRouteContribution', () => {
           eligibility: {
             runtimeEnabled: true,
             enabled: true,
-            trusted: true,
             sdkCompatible: true,
-            updateAvailable: false,
             disabledProjectPaths: [PROJECT_PATH],
           },
         }),

@@ -254,7 +254,7 @@ describe('discoverExtensionPackages', () => {
     expect(discoveredPackage?.contentHash).toHaveLength(OPENWAGGLE_EXTENSION.HASH.HEX_LENGTH)
   })
 
-  it('discovers local-build plans with source-sensitive approval hashes', async () => {
+  it('discovers local-build plans with source-sensitive build input hashes', async () => {
     const projectPath = path.join(tmpRoot, 'project')
     const rootPath = path.join(projectPath, '.openwaggle', 'extensions')
     const packagePath = await writeExtensionPackage(
@@ -277,7 +277,7 @@ describe('discoverExtensionPackages', () => {
       installSource: OPENWAGGLE_EXTENSION.INSTALL_SOURCE.LOCAL_BUILD,
       command: 'pnpm build',
       outputPaths: ['dist/index.js'],
-      approvalRequired: true,
+      buildRequired: true,
     })
     expect(before?.buildPlan?.inputHash).toHaveLength(OPENWAGGLE_EXTENSION.HASH.HEX_LENGTH)
     expect(after?.buildPlan?.inputHash).not.toBe(before?.buildPlan?.inputHash)

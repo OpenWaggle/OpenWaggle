@@ -5,9 +5,10 @@ import { tildifyPath } from '@/shared/lib/tildify-path'
 import { ExtensionDiagnostics } from './ExtensionDiagnostics'
 import { ManifestBadges } from './ExtensionManifestBadges'
 import { PackageActions } from './ExtensionPackageCardActions'
-import { PackageStatusPills, PackageTrustIcon } from './ExtensionPackageCardStatus'
+import { PackageStatusPills, PackageStatusIcon } from './ExtensionPackageCardStatus'
 import { PackageMetadata } from './ExtensionPackageMetadata'
 import { ExtensionPackageRequirements } from './ExtensionPackageRequirements'
+import { ExtensionRepositoryLink } from './ExtensionRepositoryLink'
 import type { PackageContributionSummary } from './extension-contribution-summary-model'
 import {
   type ExtensionPackageCardActions,
@@ -48,8 +49,12 @@ export function ExtensionPackageCard({
             <PackageStatusPills extensionPackage={extensionPackage} />
           </div>
           <div className="mt-1 truncate text-xs text-text-muted">{packagePath}</div>
+          <ExtensionRepositoryLink
+            repository={extensionPackage.repository}
+            extensionTitle={packageTitle(extensionPackage)}
+          />
         </div>
-        <PackageTrustIcon extensionPackage={extensionPackage} />
+        <PackageStatusIcon extensionPackage={extensionPackage} />
       </div>
       <PackageMetadata
         extensionPackage={extensionPackage}

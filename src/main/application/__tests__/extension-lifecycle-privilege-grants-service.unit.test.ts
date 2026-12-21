@@ -1,148 +1,68 @@
+import { OPENWAGGLE_EXTENSION_BROKER } from '@shared/constants/extension-broker'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import * as Effect from 'effect/Effect'
-import * as Layer from 'effect/Layer'
 import { describe, expect, it } from 'vitest'
-import type { DiscoveredExtensionPackage, ExtensionLifecycleState } from '../../extensions/types'
-import { ExtensionLifecycleRepository } from '../../ports/extension-lifecycle-repository'
-import { ExtensionManagerService } from '../../ports/extension-manager-service'
-import { ExtensionProjectOverridesRepository } from '../../ports/extension-project-overrides-repository'
-import { setExtensionEnabled, setExtensionTrusted } from '../extension-lifecycle-service'
-import { TrustedMainActivationDependenciesTestLayer } from './extension-trusted-main-activation-test-layer'
+import { listExtensionPackagesView } from '../extension-manager-view-service'
+import { makeExpectBrokerFailure } from './extension-capability-broker-assertions'
+import {
+  makeBrokerPackage,
+  makeProjectInvocation,
+  runBroker,
+  TIMESTAMP,
+} from './extension-capability-broker-test-utils'
+import {
+  makeContributionRegistryTestLayer,
+  makePackage,
+  PROJECT_PATH,
+} from './extension-contribution-registry-test-utils'
 
-const PROJECT_PATH = '/tmp/project'
+/*
+ * ADR 0094 removed privilege grants: installing an extension is trusting it. A privileged
+ * extension runs with no grant record, and its manifest is still the limit on what it calls.
+ */
 
-const discoveredManifest = {
-  manifestVersion: 1,
-  id: 'sample-extension',
-  name: 'Sample Extension',
-  version: '1.0.0',
-  sdk: { openwaggle: '>=0.1.0 <0.2.0' },
-  sourceFiles: ['src/index.ts'],
-  builtArtifacts: ['dist/index.js'],
-  capabilities: [{ id: 'sample.invoke' }],
-} satisfies NonNullable<DiscoveredExtensionPackage['manifest']>
+const expectFailure = makeExpectBrokerFailure(TIMESTAMP)
 
-const discoveredPackage: DiscoveredExtensionPackage = {
-  id: 'sample-extension',
-  scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
-  packagePath: '/tmp/project/.openwaggle/extensions/sample-extension',
-  manifestPath: '/tmp/project/.openwaggle/extensions/sample-extension/openwaggle.extension.json',
-  manifest: discoveredManifest,
-  buildPlan: null,
-  contentHash: 'abcdef',
-  sdkCompatibility: {
-    hostVersion: OPENWAGGLE_EXTENSION.SDK_VERSION,
-    requiredRange: '>=0.1.0 <0.2.0',
-    compatible: true,
-  },
-  diagnostics: [],
-}
+describe('extension privileges without grants', () => {
+  it('runs an extension that declares network access and app-window code with no grant record', async () => {
+    const extensionPackage = makePackage({
+      id: 'privileged-extension',
+      name: 'Privileged Extension',
+      scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
+      capabilities: [{ id: 'sample.invoke' }],
+      network: { origins: ['https://api.github.com'] },
+      trusted: { renderer: 'dist/index.js' },
+      contributions: { commands: [{ id: 'privileged.run', title: 'Run Privileged' }] },
+    })
 
-const lifecycleState: ExtensionLifecycleState = {
-  extensionId: 'sample-extension',
-  scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
-  enabled: true,
-  trusted: true,
-  grantedCapabilities: ['sample.invoke'],
-  contentHash: 'abcdef',
-  packageVersion: '1.0.0',
-  approvedBuildPlanHash: null,
-  buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
-  buildLog: null,
-  reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
-  lastReloadedAt: 3000,
-  sdkRange: '>=0.1.0 <0.2.0',
-  sdkCompatible: true,
-  diagnostics: [],
-  installedAt: 1000,
-  updatedAt: 2000,
-}
-
-function makeTestHarness(input: {
-  readonly packages: readonly DiscoveredExtensionPackage[]
-  readonly lifecycle: ExtensionLifecycleState | null
-}) {
-  let storedLifecycle = input.lifecycle
-  return {
-    layer: Layer.mergeAll(
-      Layer.succeed(ExtensionManagerService, {
-        listPackages: () => Effect.succeed(input.packages),
-      }),
-      Layer.succeed(ExtensionLifecycleRepository, {
-        get: () => Effect.sync(() => storedLifecycle),
-        list: () => Effect.sync(() => (storedLifecycle ? [storedLifecycle] : [])),
-        upsert: (state) =>
-          Effect.sync(() => {
-            storedLifecycle = state
-          }),
-      }),
-      Layer.succeed(ExtensionProjectOverridesRepository, {
-        get: () => Effect.succeed(null),
-        upsert: () => Effect.void,
-      }),
-      TrustedMainActivationDependenciesTestLayer,
-    ),
-    getStoredLifecycle: () => storedLifecycle,
-  }
-}
-
-describe('extension lifecycle privilege grants', () => {
-  it('records consent grants for privileged extension permissions', async () => {
-    const privilegedPackage: DiscoveredExtensionPackage = {
-      ...discoveredPackage,
-      manifest: {
-        ...discoveredManifest,
-        builtArtifacts: ['dist/index.js', 'dist/main.js', 'dist/renderer.js'],
-        network: { origins: ['https://api.github.com'] },
-        trusted: {
-          main: 'dist/main.js',
-          renderer: 'dist/renderer.js',
-        },
-      },
-    }
-    const harness = makeTestHarness({ packages: [privilegedPackage], lifecycle: null })
-
-    await Effect.runPromise(
-      setExtensionTrusted({
-        extensionId: 'sample-extension',
-        scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
-        trusted: true,
-      }).pipe(Effect.provide(harness.layer)),
+    const view = await Effect.runPromise(
+      listExtensionPackagesView({ projectPaths: [PROJECT_PATH] }).pipe(
+        Effect.provide(
+          makeContributionRegistryTestLayer({ packages: [extensionPackage], lifecycles: [] }),
+        ),
+      ),
     )
 
-    expect(harness.getStoredLifecycle()?.grantedCapabilities).toEqual([
+    expect(view.packages[0]?.lifecycle).toMatchObject({ enabled: true, running: true })
+    expect(view.packages[0]?.requirements?.privileges.map((privilege) => privilege.id)).toEqual([
       'sample.invoke',
-      OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_MAIN,
-      OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_RENDERER,
       OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK,
+      OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.TRUSTED_RENDERER,
     ])
   })
 
-  it('rejects enabling when the lifecycle is missing required privilege grants', async () => {
-    const networkPackage: DiscoveredExtensionPackage = {
-      ...discoveredPackage,
-      manifest: {
-        ...discoveredManifest,
-        network: { origins: ['https://api.github.com'] },
-      },
-    }
-    const harness = makeTestHarness({
-      packages: [networkPackage],
-      lifecycle: {
-        ...lifecycleState,
-        enabled: false,
-        grantedCapabilities: ['sample.invoke'],
-      },
+  it('routes a declared capability with no lifecycle record and still refuses an undeclared one', async () => {
+    const extensionPackage = makeBrokerPackage()
+    const declared = await runBroker({
+      invocation: makeProjectInvocation(),
+      packages: [extensionPackage],
+    })
+    const undeclared = await runBroker({
+      invocation: makeProjectInvocation({ capability: 'missing.capability' }),
+      packages: [extensionPackage],
     })
 
-    await expect(
-      Effect.runPromise(
-        setExtensionEnabled({
-          extensionId: 'sample-extension',
-          scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
-          enabled: true,
-        }).pipe(Effect.provide(harness.layer)),
-      ),
-    ).rejects.toThrow(OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.NETWORK)
+    expect(declared.ok).toBe(true)
+    expectFailure(undeclared, OPENWAGGLE_EXTENSION_BROKER.FAILURE_CODE.UNDECLARED_CAPABILITY)
   })
 })

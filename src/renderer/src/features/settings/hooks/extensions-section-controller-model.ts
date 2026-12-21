@@ -17,10 +17,6 @@ export interface ExtensionsSectionController {
   readonly updatingExtensionId: string | null
   readonly error: string | null
   readonly refresh: () => Promise<void>
-  readonly setTrusted: (
-    extensionPackage: ExtensionPackageSummary,
-    trusted: boolean,
-  ) => Promise<void>
   readonly setEnabled: (
     extensionPackage: ExtensionPackageSummary,
     enabled: boolean,
@@ -30,9 +26,6 @@ export interface ExtensionsSectionController {
     projectPath: string,
     disabled: boolean,
   ) => Promise<void>
-  readonly acceptUpdate: (extensionPackage: ExtensionPackageSummary) => Promise<void>
-  readonly approveBuild: (extensionPackage: ExtensionPackageSummary) => Promise<void>
-  readonly reload: (extensionPackage: ExtensionPackageSummary) => Promise<void>
   readonly remove: (extensionPackage: ExtensionPackageSummary) => Promise<void>
 }
 
@@ -42,14 +35,7 @@ interface MutationSnapshot {
   readonly extensionId: string | null
 }
 
-type MutationSlot =
-  | 'trusted'
-  | 'enabled'
-  | 'projectDisabled'
-  | 'update'
-  | 'build'
-  | 'reload'
-  | 'remove'
+type MutationSlot = 'enabled' | 'projectDisabled' | 'remove'
 export type MutationSnapshots = Readonly<Record<MutationSlot, MutationSnapshot>>
 
 /** The Session Host's reason, without the transport text Electron puts in front of it. */
@@ -72,36 +58,20 @@ export function mutationSnapshot(input: {
 export function extensionMutationState(mutations: MutationSnapshots) {
   return {
     latestError: mutationError({
-      trustedError: mutations.trusted.error,
       enabledError: mutations.enabled.error,
       projectDisabledError: mutations.projectDisabled.error,
-      updateError: mutations.update.error,
-      buildError: mutations.build.error,
-      reloadError: mutations.reload.error,
       removeError: mutations.remove.error,
     }),
     pending: hasPendingMutation({
-      trustedPending: mutations.trusted.pending,
       enabledPending: mutations.enabled.pending,
       projectDisabledPending: mutations.projectDisabled.pending,
-      updatePending: mutations.update.pending,
-      buildPending: mutations.build.pending,
-      reloadPending: mutations.reload.pending,
       removePending: mutations.remove.pending,
     }),
     updatingId: getUpdatingExtensionId({
-      trustedPending: mutations.trusted.pending,
-      trustedExtensionId: mutations.trusted.extensionId,
       enabledPending: mutations.enabled.pending,
       enabledExtensionId: mutations.enabled.extensionId,
       projectDisabledPending: mutations.projectDisabled.pending,
       projectDisabledExtensionId: mutations.projectDisabled.extensionId,
-      updatePending: mutations.update.pending,
-      updateExtensionId: mutations.update.extensionId,
-      buildPending: mutations.build.pending,
-      buildExtensionId: mutations.build.extensionId,
-      reloadPending: mutations.reload.pending,
-      reloadExtensionId: mutations.reload.extensionId,
       removePending: mutations.remove.pending,
       removeExtensionId: mutations.remove.extensionId,
     }),
@@ -123,53 +93,25 @@ export function extensionControllerError(input: {
 }
 
 export function getUpdatingExtensionId({
-  trustedPending,
-  trustedExtensionId,
   enabledPending,
   enabledExtensionId,
   projectDisabledPending,
   projectDisabledExtensionId,
-  updatePending,
-  updateExtensionId,
-  buildPending,
-  buildExtensionId,
-  reloadPending,
-  reloadExtensionId,
   removePending,
   removeExtensionId,
 }: {
-  readonly trustedPending: boolean
-  readonly trustedExtensionId: string | null
   readonly enabledPending: boolean
   readonly enabledExtensionId: string | null
   readonly projectDisabledPending: boolean
   readonly projectDisabledExtensionId: string | null
-  readonly updatePending: boolean
-  readonly updateExtensionId: string | null
-  readonly buildPending: boolean
-  readonly buildExtensionId: string | null
-  readonly reloadPending: boolean
-  readonly reloadExtensionId: string | null
   readonly removePending: boolean
   readonly removeExtensionId: string | null
 }) {
-  if (trustedPending) {
-    return trustedExtensionId
-  }
   if (enabledPending) {
     return enabledExtensionId
   }
   if (projectDisabledPending) {
     return projectDisabledExtensionId
-  }
-  if (updatePending) {
-    return updateExtensionId
-  }
-  if (buildPending) {
-    return buildExtensionId
-  }
-  if (reloadPending) {
-    return reloadExtensionId
   }
   if (removePending) {
     return removeExtensionId
@@ -178,59 +120,27 @@ export function getUpdatingExtensionId({
 }
 
 export function hasPendingMutation({
-  trustedPending,
   enabledPending,
   projectDisabledPending,
-  updatePending,
-  buildPending,
-  reloadPending,
   removePending,
 }: {
-  readonly trustedPending: boolean
   readonly enabledPending: boolean
   readonly projectDisabledPending: boolean
-  readonly updatePending: boolean
-  readonly buildPending: boolean
-  readonly reloadPending: boolean
   readonly removePending: boolean
 }) {
-  return (
-    trustedPending ||
-    enabledPending ||
-    projectDisabledPending ||
-    updatePending ||
-    buildPending ||
-    reloadPending ||
-    removePending
-  )
+  return enabledPending || projectDisabledPending || removePending
 }
 
 export function mutationError({
-  trustedError,
   enabledError,
   projectDisabledError,
-  updateError,
-  buildError,
-  reloadError,
   removeError,
 }: {
-  readonly trustedError: Error | null
   readonly enabledError: Error | null
   readonly projectDisabledError: Error | null
-  readonly updateError: Error | null
-  readonly buildError: Error | null
-  readonly reloadError: Error | null
   readonly removeError: Error | null
 }) {
-  return (
-    trustedError ??
-    enabledError ??
-    projectDisabledError ??
-    updateError ??
-    buildError ??
-    reloadError ??
-    removeError
-  )
+  return enabledError ?? projectDisabledError ?? removeError
 }
 
 export function controllerError({

@@ -24,16 +24,12 @@ interface ExtensionScopeGroup {
 }
 
 interface ExtensionMutationHandlers {
-  readonly setTrusted: (extensionPackage: ExtensionPackageSummary, trusted: boolean) => void
   readonly setEnabled: (extensionPackage: ExtensionPackageSummary, enabled: boolean) => void
   readonly setProjectDisabled: (
     extensionPackage: ExtensionPackageSummary,
     projectPath: string,
     disabled: boolean,
   ) => void
-  readonly acceptUpdate: (extensionPackage: ExtensionPackageSummary) => void
-  readonly approveBuild: (extensionPackage: ExtensionPackageSummary) => void
-  readonly reload: (extensionPackage: ExtensionPackageSummary) => void
   readonly remove: (extensionPackage: ExtensionPackageSummary) => void
 }
 
@@ -42,13 +38,9 @@ function packageActions(
   handlers: ExtensionMutationHandlers,
 ) {
   return {
-    onSetTrusted: (trusted) => handlers.setTrusted(extensionPackage, trusted),
     onSetEnabled: (enabled) => handlers.setEnabled(extensionPackage, enabled),
     onSetProjectDisabled: (projectPath, disabled) =>
       handlers.setProjectDisabled(extensionPackage, projectPath, disabled),
-    onAcceptUpdate: () => handlers.acceptUpdate(extensionPackage),
-    onApproveBuild: () => handlers.approveBuild(extensionPackage),
-    onReload: () => handlers.reload(extensionPackage),
     onRemove: () => handlers.remove(extensionPackage),
   } satisfies ExtensionPackageCardActions
 }
@@ -231,12 +223,8 @@ export function ExtensionsSection() {
     updatingExtensionId,
     error,
     refresh,
-    setTrusted,
     setEnabled,
     setProjectDisabled,
-    acceptUpdate,
-    approveBuild,
-    reload,
     remove,
   } = useExtensionsSectionController(requestedProjectPaths)
   const packages = view?.packages ?? []
@@ -244,13 +232,9 @@ export function ExtensionsSection() {
   const scopeGroups = buildScopeGroups({ packages, projectPaths, projectLabel })
   const hasUnrecoveredError = error !== null && view === null
   const handlers: ExtensionMutationHandlers = {
-    setTrusted: (extensionPackage, trusted) => void setTrusted(extensionPackage, trusted),
     setEnabled: (extensionPackage, enabled) => void setEnabled(extensionPackage, enabled),
     setProjectDisabled: (extensionPackage, projectPath, disabled) =>
       void setProjectDisabled(extensionPackage, projectPath, disabled),
-    acceptUpdate: (extensionPackage) => void acceptUpdate(extensionPackage),
-    approveBuild: (extensionPackage) => void approveBuild(extensionPackage),
-    reload: (extensionPackage) => void reload(extensionPackage),
     remove: (extensionPackage) => void remove(extensionPackage),
   }
 

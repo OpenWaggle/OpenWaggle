@@ -30,46 +30,26 @@ import {
   discoverHostUiDocsWith,
 } from '../../application/host-ui-docs-operation'
 import {
-  acceptHostUiExtensionUpdate,
   applyHostUiExtensionPackageRemove,
   applyHostUiExtensionPackageWrite,
-  approveHostUiExtensionBuild,
   invokeHostUiExtension,
   listHostUiExtensionContributions,
   listHostUiExtensionContributionsWith,
   listHostUiExtensionPackages,
   proposeHostUiExtensionPackageRemove,
   proposeHostUiExtensionPackageWrite,
-  reloadHostUiExtension,
   setHostUiExtensionEnabled,
   setHostUiExtensionProjectDisabled,
-  setHostUiExtensionTrusted,
 } from '../../application/host-ui-extension-operations'
 import { optionalHostUiProviderCatalogScope } from '../../application/host-ui-operation-validation'
-import {
-  dispatchHostUiGitOperation,
-  isHostUiGitChannel,
-} from '../../application/host-ui-git-dispatcher'
 import {
   getHostUiProviderModels,
   getHostUiProviderUsage,
 } from '../../application/host-ui-provider-operation'
 import {
-  dispatchHostUiConfigOperation,
-  isHostUiConfigChannel,
-} from '../../application/host-ui-config-dispatcher'
-import {
-  dispatchHostBackedSessionGuiOperation,
-  isHostBackedSessionGuiChannel,
-} from '../../application/host-ui-session-operation-dispatcher'
-import {
   createHostUiWorktree,
   removeHostUiWorktree,
 } from '../../application/host-ui-worktree-operation'
-import {
-  dispatchHostUiWorktreesOperation,
-  isHostUiWorktreesChannel,
-} from '../../application/host-ui-worktrees-dispatcher'
 import {
   callMcpAppToolOperation,
   listMcpAppCatalogOperation,
@@ -125,8 +105,8 @@ import {
 } from '../../application/skill-operations'
 import { loadSessionChangeRequestPanel } from '../../services/source-control/session-change-requests'
 import { decodeSessionRequestArguments } from '../../services/source-control/session-request-arguments'
+import { laterAreaHostOperation } from './legacy-host-area-operations'
 import type {
-  LegacyHostOperation,
   LegacyHostOperationDependencies,
   LegacyHostOperationTable,
 } from './legacy-host-operation-types'
@@ -175,13 +155,9 @@ export function legacyHostOperations(dependencies: LegacyHostOperationDependenci
       proposeHostUiExtensionPackageRemove(input),
     'extensions:apply-package-remove': (_event, input: unknown) =>
       applyHostUiExtensionPackageRemove(input),
-    'extensions:set-trusted': (_event, input: unknown) => setHostUiExtensionTrusted(input),
     'extensions:set-enabled': (_event, input: unknown) => setHostUiExtensionEnabled(input),
     'extensions:set-project-disabled': (_event, input: unknown) =>
       setHostUiExtensionProjectDisabled(input),
-    'extensions:accept-update': (_event, input: unknown) => acceptHostUiExtensionUpdate(input),
-    'extensions:approve-build': (_event, input: unknown) => approveHostUiExtensionBuild(input),
-    'extensions:reload': (_event, input: unknown) => reloadHostUiExtension(input),
     'git:change-request:panel': (_event, rawSessionId, rawPath, rawUrl) => {
       const { sessionId, workingPath, requestUrl } = decodeSessionRequestArguments(
         rawSessionId,
@@ -264,33 +240,10 @@ export function setLegacyHostOperationDependencies(dependencies: LegacyHostOpera
 /** The operation a Host-backed channel ran in the window before A-F5. */
 export function legacyHostOperation<C extends HostBackedGuiChannel>(channel: C) {
   const operation = legacyHostOperations(configuredDependencies)[channel]
-  if (!operation && isHostBackedSessionGuiChannel(channel)) {
-    // Every other `sessions:*` channel ran the Host's own Session operation.
-    return ((_event, ...args) =>
-      dispatchHostBackedSessionGuiOperation(channel, args)) satisfies LegacyHostOperation<C>
-  }
-  if (!operation && isHostUiWorktreesChannel(channel)) {
-    // Settings > Worktrees came after A-F5; its channels run the Host's own operation.
-    return ((_event, ...args) =>
-      dispatchHostUiWorktreesOperation(channel, args)) satisfies LegacyHostOperation<C>
-  }
-  if (!operation && isHostUiGitChannel(channel)) {
-    // Git moved into the Session Host in revision 35 (ADR 0079); it runs the Host's own operation.
-    return ((_event, ...args) =>
-      dispatchHostUiGitOperation(channel, args, {
-        negotiatedRevision: undefined,
-      })) satisfies LegacyHostOperation<C>
-  }
-  if (!operation && isHostUiConfigChannel(channel)) {
-    // Pi and project config moved to the Host in revision 35 (ADR 0079, package G); each channel
-    // runs the Host's own operation. Another area's channel still needs an entry above.
-    return ((_event, ...args) =>
-      dispatchHostUiConfigOperation(channel, args, {
-        negotiatedRevision: undefined,
-      })) satisfies LegacyHostOperation<C>
-  }
-  if (!operation) throw new Error(`No legacy Host operation for ${channel}`)
-  return operation
+  if (operation) return operation
+  const areaOperation = laterAreaHostOperation(channel)
+  if (!areaOperation) throw new Error(`No legacy Host operation for ${channel}`)
+  return areaOperation
 }
 
 /**

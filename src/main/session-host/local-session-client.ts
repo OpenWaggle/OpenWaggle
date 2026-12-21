@@ -8,6 +8,7 @@ import {
 import { decodeLocalSessionCommandPayload } from '@shared/schemas/local-session-protocol'
 import { HOST_UI_REVISION_37_FIRST_RUN_CHANNELS } from '@shared/types/host-ui-protocol'
 import {
+  LOCAL_SESSION_EXTENSION_INSTALL_REVISION,
   LOCAL_SESSION_KEPT_WORKTREES_REVISION,
   LOCAL_SESSION_MEMORY_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
@@ -43,6 +44,9 @@ function isFirstRunRequest(channel: string) {
 
 function unsupportedHostUiMessage(request: HostUiPayload['request']) {
   const revision = requiredHostUiRevision(request)
+  if (revision === LOCAL_SESSION_EXTENSION_INSTALL_REVISION) {
+    return 'The connected Session Host does not support installing extensions.'
+  }
   if (revision === LOCAL_SESSION_KEPT_WORKTREES_REVISION) {
     // Revision 38 also carries the Summary's Usage section and Restart now's stop.
     if (request.channel === 'providers:get-usage') {

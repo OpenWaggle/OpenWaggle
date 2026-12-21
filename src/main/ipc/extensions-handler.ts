@@ -13,15 +13,15 @@ export function registerExtensionsHandlers() {
 
   hostHandle('extensions:apply-package-remove')
 
-  hostHandle('extensions:set-trusted')
-
   hostHandle('extensions:set-enabled')
 
   hostHandle('extensions:set-project-disabled')
 
-  hostHandle('extensions:accept-update')
+  hostHandle('extensions:install')
 
-  hostHandle('extensions:approve-build')
+  hostHandle('extensions:update')
 
-  hostHandle('extensions:reload')
+  hostHandle('extensions:uninstall')
+
+  hostHandle('extensions:list-installed')
 }

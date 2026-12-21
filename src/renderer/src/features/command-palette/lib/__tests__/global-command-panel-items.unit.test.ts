@@ -30,9 +30,7 @@ function sidePanelEntry() {
     eligibility: {
       runtimeEnabled: true,
       enabled: true,
-      trusted: true,
       sdkCompatible: true,
-      updateAvailable: false,
       disabledProjectPaths: [],
     },
     diagnostics: [],
@@ -124,16 +122,16 @@ describe('createPanelCommandItems', () => {
     expect(showSurface).not.toHaveBeenCalled()
   })
 
-  it('lists a panel that only needs trust as disabled with what it needs', () => {
-    const untrusted = sidePanelEntry()
+  it('lists a panel that only needs an SDK update as disabled with what it needs', () => {
+    const outdated = sidePanelEntry()
     const panels = extensionSidePanelSurfaces({
       projectPaths: ['/repo'],
       entries: [
-        { ...untrusted, eligibility: { ...untrusted.eligibility, trusted: false } },
+        { ...outdated, eligibility: { ...outdated.eligibility, sdkCompatible: false } },
         {
-          ...untrusted,
+          ...outdated,
           contributionId: 'off',
-          eligibility: { ...untrusted.eligibility, enabled: false },
+          eligibility: { ...outdated.eligibility, enabled: false },
         },
       ],
     })
@@ -142,12 +140,12 @@ describe('createPanelCommandItems', () => {
       ['off', false],
     ])
 
-    // A turned-off copy listed first does not hide a copy that only needs trust.
+    // A turned-off copy listed first does not hide a copy that only needs an update.
     const [preferred] = extensionSidePanelSurfaces({
       projectPaths: ['/repo'],
       entries: [
-        { ...untrusted, eligibility: { ...untrusted.eligibility, enabled: false } },
-        { ...untrusted, eligibility: { ...untrusted.eligibility, trusted: false } },
+        { ...outdated, eligibility: { ...outdated.eligibility, enabled: false } },
+        { ...outdated, eligibility: { ...outdated.eligibility, sdkCompatible: false } },
       ],
     })
     expect(preferred?.cannotRunYet).toBe(true)

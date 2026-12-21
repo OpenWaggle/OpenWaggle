@@ -2,7 +2,7 @@ import { OPENWAGGLE_EXTENSION as OPENWAGGLE_EXTENSION_SDK } from '@openwaggle/ex
 import { TIME_UNIT } from './time'
 
 // The contribution, runtime, placement and storage vocabulary is the public SDK's; the app adds
-// its own diagnostics, lifecycle and privilege constants below.
+// its own diagnostics, lifecycle and declared-privilege constants below.
 const EXTENSION_CONTRIBUTION_FAMILY = OPENWAGGLE_EXTENSION_SDK.CONTRIBUTION_FAMILY
 const EXTENSION_COMMAND_CONTRIBUTION_FAMILIES =
   OPENWAGGLE_EXTENSION_SDK.COMMAND_CONTRIBUTION_FAMILIES
@@ -50,12 +50,6 @@ const EXTENSION_INSTALL_SOURCE = {
 
 const EXTENSION_BUILD_RUN_STATUS = {
   NOT_RUN: 'not-run',
-  SUCCEEDED: 'succeeded',
-  FAILED: 'failed',
-} as const
-
-const EXTENSION_RELOAD_STATUS = {
-  NOT_RELOADED: 'not-reloaded',
   SUCCEEDED: 'succeeded',
   FAILED: 'failed',
 } as const
@@ -113,29 +107,12 @@ export const OPENWAGGLE_EXTENSION = {
     GLOBAL_CONFIRMATION_RISK: 'global-extension-package-write',
   },
   LIFECYCLE: {
-    UPDATE_AVAILABLE_LABEL: 'Update available',
-    BUILD_APPROVAL_REQUIRED_LABEL: 'Build approval required',
-    BUILD_APPROVED_LABEL: 'Build approved',
-    BUILD_SUCCEEDED_LABEL: 'Build succeeded',
+    BUILDING_LABEL: 'Builds when it next loads',
+    BUILD_SUCCEEDED_LABEL: 'Built',
     BUILD_FAILED_LABEL: 'Build failed',
-    RELOAD_ACTION_LABEL: 'Reload',
-    RELOAD_REQUIRED_LABEL: 'Reload required',
-    RELOAD_SUCCEEDED_LABEL: 'Reloaded',
-    RELOAD_FAILED_LABEL: 'Reload failed',
-    APPROVE_UPDATE_ACTION_LABEL: 'Approve update',
-    APPROVE_BUILD_ACTION_LABEL: 'Approve and build',
-    NO_UPDATE_AVAILABLE_ERROR: 'No extension update is available.',
-    UNTRUSTED_UPDATE_ERROR: 'Trust this extension before approving updates.',
-    APPROVE_UPDATE_REQUIRED_ERROR:
-      'Approve the extension update before trusting the changed package.',
-    NO_BUILD_APPROVAL_REQUIRED_ERROR: 'No local build approval is required for this extension.',
-    BUILD_APPROVAL_UNAVAILABLE_ERROR:
-      'Build approval is unavailable until the extension source files are valid.',
-    BUILD_APPROVAL_REQUIRED_ERROR: 'the local build plan has not been approved.',
-    BUILD_COMMAND_UNAVAILABLE_ERROR: 'The approved local build command is unavailable.',
+    LOAD_FAILED_LABEL: 'Failed to load',
     BUILD_ARTIFACT_VALIDATION_ERROR:
-      'The approved build completed, but declared build artifacts are still invalid.',
-    RELOAD_DISABLED_ERROR: 'Enable this extension before reloading it.',
+      'The build completed, but declared build artifacts are still invalid.',
   },
   LIMITS: {
     ID_MAX_LENGTH: 96,
@@ -235,8 +212,6 @@ export const OPENWAGGLE_EXTENSION = {
   INSTALL_SOURCES: Object.freeze(Object.values(EXTENSION_INSTALL_SOURCE)),
   BUILD_RUN_STATUS: EXTENSION_BUILD_RUN_STATUS,
   BUILD_RUN_STATUSES: Object.freeze(Object.values(EXTENSION_BUILD_RUN_STATUS)),
-  RELOAD_STATUS: EXTENSION_RELOAD_STATUS,
-  RELOAD_STATUSES: Object.freeze(Object.values(EXTENSION_RELOAD_STATUS)),
   PRIVILEGE_GRANT: EXTENSION_PRIVILEGE_GRANT,
   PRIVILEGE_GRANTS: Object.freeze(Object.values(EXTENSION_PRIVILEGE_GRANT)),
   RUNTIME_REQUIREMENT_TYPE: EXTENSION_RUNTIME_REQUIREMENT_TYPE,

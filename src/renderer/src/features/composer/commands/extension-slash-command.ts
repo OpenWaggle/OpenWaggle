@@ -112,9 +112,7 @@ function extensionContributionIsEligible(entry: ExtensionContributionRegistryEnt
   return (
     eligibility.runtimeEnabled &&
     eligibility.enabled &&
-    eligibility.trusted &&
     eligibility.sdkCompatible !== false &&
-    !eligibility.updateAvailable &&
     eligibility.disabledProjectPaths.length === 0
   )
 }

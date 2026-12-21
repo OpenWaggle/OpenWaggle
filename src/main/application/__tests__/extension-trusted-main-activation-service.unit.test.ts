@@ -26,9 +26,10 @@ describe('trusted main extension activation', () => {
     clearTrustedMainExtensionActivationsForTests()
   })
 
-  it('activates only trusted, enabled, reloaded packages with the trusted-main grant', async () => {
+  // ADR 0094: a found package with no lifecycle record is on; only the person's Disable stops it.
+  it('activates every found main-process package except the ones turned off', async () => {
     const eligiblePackage = makeTrustedMainPackage({ id: 'eligible-extension' })
-    const missingGrantPackage = makeTrustedMainPackage({ id: 'missing-grant-extension' })
+    const foundPackage = makeTrustedMainPackage({ id: 'found-extension' })
     const disabledPackage = makeTrustedMainPackage({ id: 'disabled-extension' })
     const activatedIds: string[] = []
     const loader = vi.fn<TrustedMainExtensionModuleLoader>(async (extensionPackage) => ({
@@ -41,10 +42,9 @@ describe('trusted main extension activation', () => {
       },
     }))
     const harness = makeTrustedMainActivationHarness({
-      packages: [eligiblePackage, missingGrantPackage, disabledPackage],
+      packages: [eligiblePackage, foundPackage, disabledPackage],
       lifecycles: [
         makeTrustedMainLifecycle(eligiblePackage),
-        makeTrustedMainLifecycle(missingGrantPackage, { grantedCapabilities: [] }),
         makeTrustedMainLifecycle(disabledPackage, { enabled: false }),
       ],
     })
@@ -55,9 +55,12 @@ describe('trusted main extension activation', () => {
       }).pipe(Effect.provide(harness.layer)),
     )
 
-    expect(results).toEqual([{ extensionId: 'eligible-extension', status: 'activated' }])
-    expect(activatedIds).toEqual(['eligible-extension'])
-    expect(loader).toHaveBeenCalledTimes(1)
+    expect(results).toEqual([
+      { extensionId: 'eligible-extension', status: 'activated' },
+      { extensionId: 'found-extension', status: 'activated' },
+    ])
+    expect(activatedIds).toEqual(['eligible-extension', 'found-extension'])
+    expect(loader).toHaveBeenCalledTimes(2)
   })
 
   it('routes trusted main SDK calls through the broker virtual contribution identity', async () => {
@@ -176,15 +179,14 @@ describe('trusted main extension activation', () => {
     ])
     expect(activatedIds).toEqual(['viable-extension'])
     expect(harness.getLifecycle('failing-extension')).toMatchObject({
-      enabled: false,
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.FAILED,
-      lastReloadedAt: null,
+      enabled: true,
+      loadFailedContentHash: expect.any(String),
       updatedAt: 5000,
       diagnostics: [{ code: OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODE.RUNTIME_LOAD_FAILED }],
     })
     expect(harness.getLifecycle('viable-extension')).toMatchObject({
       enabled: true,
-      reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
+      loadFailedContentHash: null,
     })
   })
 

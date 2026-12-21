@@ -2,235 +2,242 @@ import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { describe, expect, it } from 'vitest'
+import { ExtensionBuildRunnerError, ExtensionLifecycleRepositoryError } from '../../errors'
 import type { DiscoveredExtensionPackage, ExtensionLifecycleState } from '../../extensions/types'
 import { ExtensionBuildRunner } from '../../ports/extension-build-runner'
 import { ExtensionLifecycleRepository } from '../../ports/extension-lifecycle-repository'
-import { ExtensionManagerService } from '../../ports/extension-manager-service'
-import { ExtensionProjectOverridesRepository } from '../../ports/extension-project-overrides-repository'
-import { approveExtensionBuild, setExtensionTrusted } from '../extension-lifecycle-service'
-import { TrustedMainActivationDependenciesTestLayer } from './extension-trusted-main-activation-test-layer'
+import { makeAutoBuildingExtensionManager } from '../extension-auto-build-service'
+
+/*
+ * ADR 0094: a package that must be built on this computer builds when it is found with sources
+ * no build has run for yet, with no approval step.
+ */
 
 const PROJECT_PATH = '/tmp/project'
+const PROJECT_SCOPE = {
+  kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND,
+  projectPath: PROJECT_PATH,
+} as const
 
-const discoveredPackage: DiscoveredExtensionPackage = {
-  id: 'sample-extension',
-  scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
-  packagePath: '/tmp/project/.openwaggle/extensions/sample-extension',
-  manifestPath: '/tmp/project/.openwaggle/extensions/sample-extension/openwaggle.extension.json',
-  manifest: {
-    manifestVersion: 1,
-    id: 'sample-extension',
-    name: 'Sample Extension',
-    version: '1.0.0',
-    sdk: { openwaggle: '>=0.1.0 <0.2.0' },
-    sourceFiles: ['src/index.ts'],
-    builtArtifacts: ['dist/index.js'],
-    capabilities: [{ id: 'sample.invoke' }],
-  },
-  buildPlan: null,
-  contentHash: 'abcdef',
-  sdkCompatibility: {
-    hostVersion: OPENWAGGLE_EXTENSION.SDK_VERSION,
-    requiredRange: '>=0.1.0 <0.2.0',
-    compatible: true,
-  },
-  diagnostics: [],
-}
+const ARTIFACT_MISSING = {
+  severity: 'error',
+  code: 'built-artifact-missing',
+  message: 'Declared built artifact does not exist.',
+  path: 'dist/index.js',
+} as const
 
 function localBuildPackage(
-  overrides: Partial<
-    Pick<DiscoveredExtensionPackage, 'contentHash' | 'diagnostics' | 'sdkCompatibility'>
-  > = {},
+  overrides: Partial<Pick<DiscoveredExtensionPackage, 'contentHash' | 'diagnostics'>> & {
+    readonly inputHash?: string
+  } = {},
 ) {
   return {
-    ...discoveredPackage,
-    ...overrides,
+    id: 'sample-extension',
+    scope: PROJECT_SCOPE,
+    packagePath: '/tmp/project/.openwaggle/extensions/sample-extension',
+    manifestPath: '/tmp/project/.openwaggle/extensions/sample-extension/openwaggle.extension.json',
+    manifest: {
+      manifestVersion: 1,
+      id: 'sample-extension',
+      name: 'Sample Extension',
+      version: '1.0.0',
+      sdk: { openwaggle: '>=0.1.0 <0.2.0' },
+      sourceFiles: ['src/index.ts'],
+      builtArtifacts: ['dist/index.js'],
+    },
     buildPlan: {
       installSource: OPENWAGGLE_EXTENSION.INSTALL_SOURCE.LOCAL_BUILD,
       command: 'pnpm build',
       outputPaths: ['dist/index.js'],
-      approvalRequired: true,
-      inputHash: 'build-plan-hash',
+      buildRequired: true,
+      inputHash: overrides.inputHash ?? 'build-input-hash',
     },
+    contentHash: overrides.contentHash === undefined ? 'abcdef' : overrides.contentHash,
+    sdkCompatibility: {
+      hostVersion: OPENWAGGLE_EXTENSION.SDK_VERSION,
+      requiredRange: '>=0.1.0 <0.2.0',
+      compatible: true,
+    },
+    diagnostics: overrides.diagnostics ?? [],
   } satisfies DiscoveredExtensionPackage
 }
 
-function makeTestHarness({
-  extensionPackage,
-  buildExitCode = 0,
-}: {
-  readonly extensionPackage: DiscoveredExtensionPackage
-  readonly buildExitCode?: number
+type BuildOutcome = 'succeeds' | 'fails' | 'runner-error'
+
+function makeHarness(input: {
+  /** What discovery finds before the build runs. */
+  readonly before: DiscoveredExtensionPackage
+  /** What discovery finds after the build ran; the same package when left out. */
+  readonly after?: DiscoveredExtensionPackage
+  readonly lifecycle?: ExtensionLifecycleState | null
+  readonly lifecycleReadFails?: boolean
+  readonly outcome?: BuildOutcome
 }) {
-  let storedLifecycle: ExtensionLifecycleState | null = null
-  return {
-    layer: Layer.mergeAll(
-      Layer.succeed(ExtensionManagerService, {
-        listPackages: () => Effect.succeed([extensionPackage]),
-      }),
-      Layer.succeed(ExtensionBuildRunner, {
-        run: () =>
-          Effect.succeed({
-            exitCode: buildExitCode,
+  let current = input.before
+  let storedLifecycle = input.lifecycle ?? null
+  const commands: string[] = []
+  const outcome = input.outcome ?? 'succeeds'
+  const discovery = { listPackages: () => Effect.sync(() => [current]) }
+  const layer = Layer.mergeAll(
+    Layer.succeed(ExtensionBuildRunner, {
+      run: ({ command }) =>
+        Effect.suspend(() => {
+          commands.push(command)
+          current = input.after ?? current
+          if (outcome === 'runner-error') {
+            return Effect.fail(
+              new ExtensionBuildRunnerError({ operation: 'run', cause: new Error('spawn failed') }),
+            )
+          }
+          return Effect.succeed({
+            exitCode: outcome === 'succeeds' ? 0 : 1,
             stdout: 'build stdout',
-            stderr: buildExitCode === 0 ? '' : 'build stderr',
-          }),
-      }),
-      Layer.succeed(ExtensionLifecycleRepository, {
-        get: () => Effect.sync(() => storedLifecycle),
-        list: () => Effect.sync(() => (storedLifecycle ? [storedLifecycle] : [])),
-        upsert: (state) =>
-          Effect.sync(() => {
-            storedLifecycle = state
-          }),
-      }),
-      Layer.succeed(ExtensionProjectOverridesRepository, {
-        get: () => Effect.succeed(null),
-        upsert: () => Effect.void,
-      }),
-      TrustedMainActivationDependenciesTestLayer,
-    ),
-    getStoredLifecycle: () => storedLifecycle,
+            stderr: outcome === 'succeeds' ? '' : 'build stderr',
+          })
+        }),
+    }),
+    Layer.succeed(ExtensionLifecycleRepository, {
+      get: () =>
+        input.lifecycleReadFails === true
+          ? Effect.fail(
+              new ExtensionLifecycleRepositoryError({
+                operation: 'get',
+                cause: new Error('database is locked'),
+              }),
+            )
+          : Effect.sync(() => storedLifecycle),
+      list: () => Effect.sync(() => (storedLifecycle ? [storedLifecycle] : [])),
+      upsert: (state) =>
+        Effect.sync(() => {
+          storedLifecycle = state
+        }),
+    }),
+  )
+
+  const listPackages = () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const manager = yield* makeAutoBuildingExtensionManager(discovery)
+        return yield* manager.listPackages({ projectPath: PROJECT_PATH })
+      }).pipe(Effect.provide(layer)),
+    )
+
+  return {
+    listPackages,
+    commands: () => commands,
+    lifecycle: () => storedLifecycle,
+    setFound: (extensionPackage: DiscoveredExtensionPackage) => {
+      current = extensionPackage
+    },
   }
 }
 
-describe('extension local build lifecycle', () => {
-  it('runs and records a successful local build before trust pins the package', async () => {
-    const harness = makeTestHarness({ extensionPackage: localBuildPackage() })
+const unbuilt = localBuildPackage({ contentHash: null, diagnostics: [ARTIFACT_MISSING] })
+const built = localBuildPackage()
 
-    await Effect.runPromise(
-      approveExtensionBuild({
-        extensionId: 'sample-extension',
-        scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
-      }).pipe(Effect.provide(harness.layer)),
-    )
-    const view = await Effect.runPromise(
-      setExtensionTrusted({
-        extensionId: 'sample-extension',
-        scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
-        trusted: true,
-      }).pipe(Effect.provide(harness.layer)),
-    )
+describe('makeAutoBuildingExtensionManager', () => {
+  it('builds a found package with no lifecycle record and answers with the built package', async () => {
+    const harness = makeHarness({ before: unbuilt, after: built })
 
-    expect(harness.getStoredLifecycle()).toMatchObject({
-      approvedBuildPlanHash: 'build-plan-hash',
+    const packages = await harness.listPackages()
+
+    expect(harness.commands()).toEqual(['pnpm build'])
+    expect(packages).toEqual([built])
+    expect(harness.lifecycle()).toMatchObject({
+      enabled: true,
+      builtInputHash: 'build-input-hash',
       buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.SUCCEEDED,
-      grantedCapabilities: ['sample.invoke', OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.LOCAL_BUILD],
-      contentHash: 'abcdef',
-      trusted: true,
+      diagnostics: [],
     })
-    expect(view.packages[0]?.buildPlan).toMatchObject({
-      approvalRequired: true,
-      approved: true,
-    })
+    expect(harness.lifecycle()?.buildLog).toContain('build stdout')
   })
 
-  it('records a failed local build without enabling the build plan', async () => {
-    const harness = makeTestHarness({
-      extensionPackage: localBuildPackage(),
-      buildExitCode: 1,
-    })
+  it('does not build again while the sources are unchanged', async () => {
+    const harness = makeHarness({ before: unbuilt, after: built })
 
-    const view = await Effect.runPromise(
-      approveExtensionBuild({
-        extensionId: 'sample-extension',
-        scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
-      }).pipe(Effect.provide(harness.layer)),
-    )
+    await harness.listPackages()
+    await harness.listPackages()
 
-    expect(harness.getStoredLifecycle()).toMatchObject({
-      approvedBuildPlanHash: 'build-plan-hash',
-      buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.FAILED,
-      diagnostics: expect.arrayContaining([
-        expect.objectContaining({ code: 'build-failed', severity: 'error' }),
-      ]),
-    })
-    expect(harness.getStoredLifecycle()?.buildLog).toContain('build stderr')
-    expect(view.packages[0]?.buildPlan).toMatchObject({
-      approvalRequired: true,
-      approved: false,
-    })
-    expect(view.packages[0]?.lifecycle).toMatchObject({
-      buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.FAILED,
-      trusted: false,
-    })
+    expect(harness.commands()).toEqual(['pnpm build'])
   })
 
-  it('records successful build commands as failed when artifacts are still invalid', async () => {
-    const harness = makeTestHarness({
-      extensionPackage: localBuildPackage({
+  it('records a failed build and does not run it again until the sources change', async () => {
+    const harness = makeHarness({ before: unbuilt, outcome: 'fails' })
+
+    await harness.listPackages()
+    await harness.listPackages()
+
+    expect(harness.commands()).toEqual(['pnpm build'])
+    expect(harness.lifecycle()).toMatchObject({
+      builtInputHash: 'build-input-hash',
+      buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.FAILED,
+      diagnostics: [expect.objectContaining({ code: 'build-failed', severity: 'error' })],
+    })
+    expect(harness.lifecycle()?.buildLog).toContain('build stderr')
+
+    harness.setFound(
+      localBuildPackage({
         contentHash: null,
-        diagnostics: [
-          {
-            severity: 'error',
-            code: 'built-artifact-missing',
-            message: 'Declared built artifact does not exist.',
-            path: 'dist/index.js',
-          },
-        ],
+        diagnostics: [ARTIFACT_MISSING],
+        inputHash: 'changed-input-hash',
       }),
-    })
-
-    const view = await Effect.runPromise(
-      approveExtensionBuild({
-        extensionId: 'sample-extension',
-        scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
-      }).pipe(Effect.provide(harness.layer)),
     )
+    await harness.listPackages()
 
-    expect(harness.getStoredLifecycle()).toMatchObject({
-      approvedBuildPlanHash: 'build-plan-hash',
+    expect(harness.commands()).toEqual(['pnpm build', 'pnpm build'])
+  })
+
+  it('records a build that exits cleanly but leaves invalid artifacts as failed', async () => {
+    const harness = makeHarness({ before: unbuilt })
+
+    await harness.listPackages()
+
+    expect(harness.lifecycle()).toMatchObject({
       buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.FAILED,
-      diagnostics: expect.arrayContaining([
-        expect.objectContaining({ code: 'build-artifacts-invalid', severity: 'error' }),
-      ]),
-    })
-    expect(view.packages[0]?.buildPlan).toMatchObject({
-      approvalRequired: true,
-      approved: false,
+      diagnostics: [expect.objectContaining({ code: 'build-artifacts-invalid' })],
     })
   })
 
-  it('keeps successful builds approved when unrelated package diagnostics still block enablement', async () => {
-    const harness = makeTestHarness({
-      extensionPackage: localBuildPackage({
-        sdkCompatibility: {
-          hostVersion: OPENWAGGLE_EXTENSION.SDK_VERSION,
-          requiredRange: '>=9.0.0',
-          compatible: false,
-        },
-        diagnostics: [
-          {
-            severity: 'error',
-            code: 'sdk-incompatible',
-            message: 'SDK range is incompatible with this OpenWaggle host.',
-          },
-        ],
-      }),
-    })
+  it('records a build runner that cannot start as a failed build', async () => {
+    const harness = makeHarness({ before: unbuilt, outcome: 'runner-error' })
 
-    const view = await Effect.runPromise(
-      approveExtensionBuild({
+    await harness.listPackages()
+
+    expect(harness.lifecycle()).toMatchObject({
+      buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.FAILED,
+    })
+    expect(harness.lifecycle()?.buildLog).toContain('spawn failed')
+  })
+
+  it('never builds an extension the person turned off', async () => {
+    const harness = makeHarness({
+      before: unbuilt,
+      after: built,
+      lifecycle: {
         extensionId: 'sample-extension',
-        scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
-      }).pipe(Effect.provide(harness.layer)),
-    )
-    const diagnosticCodes = harness
-      .getStoredLifecycle()
-      ?.diagnostics.map((diagnostic) => diagnostic.code)
+        scope: PROJECT_SCOPE,
+        enabled: false,
+        builtInputHash: null,
+        buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
+        buildLog: null,
+        loadFailedContentHash: null,
+        diagnostics: [],
+        installedAt: 1000,
+        updatedAt: 2000,
+      },
+    })
 
-    expect(harness.getStoredLifecycle()).toMatchObject({
-      approvedBuildPlanHash: 'build-plan-hash',
-      buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.SUCCEEDED,
-    })
-    expect(diagnosticCodes).toContain('sdk-incompatible')
-    expect(diagnosticCodes).not.toContain('build-artifacts-invalid')
-    expect(view.packages[0]?.buildPlan).toMatchObject({
-      approvalRequired: true,
-      approved: true,
-    })
-    expect(view.packages[0]?.sdkCompatibility).toMatchObject({
-      compatible: false,
-    })
+    const packages = await harness.listPackages()
+
+    expect(harness.commands()).toEqual([])
+    expect(packages).toEqual([unbuilt])
+  })
+
+  it('does not build when the lifecycle record cannot be read', async () => {
+    const harness = makeHarness({ before: unbuilt, after: built, lifecycleReadFails: true })
+
+    await harness.listPackages()
+
+    expect(harness.commands()).toEqual([])
   })
 })
