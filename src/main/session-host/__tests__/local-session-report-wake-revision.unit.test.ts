@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { requiredHostUiRevision } from '../../../shared/schemas/local-session-command-revision'
 import {
   decodeLocalSessionCommandPayload,
@@ -14,8 +15,19 @@ import {
   LOCAL_SESSION_REVISION_39_CAPABILITIES,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
 } from '../../../shared/types/local-session-protocol-revisions'
-import { supportedRevisionsForCommand } from '../local-session-client'
+import { executeLocalSessionCommand, supportedRevisionsForCommand } from '../local-session-client'
+import {
+  openLocalSessionConnection,
+  writeLocalSessionFrame,
+} from '../local-session-client-connection'
 import { negotiateLocalSessionProtocol } from '../local-session-negotiation'
+import { resolveLocalSessionHostPaths } from '../local-session-paths'
+
+vi.mock('../local-session-client-connection', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../local-session-client-connection')>()),
+  openLocalSessionConnection: vi.fn(),
+  writeLocalSessionFrame: vi.fn(),
+}))
 
 function hostUi(channel: string, args: readonly unknown[] = []) {
   return decodeLocalSessionCommandPayload({
@@ -36,6 +48,11 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
  * before 39 shipped.
  */
 describe('Local Session report-wake revision (39)', () => {
+  beforeEach(() => {
+    vi.mocked(openLocalSessionConnection).mockReset()
+    vi.mocked(writeLocalSessionFrame).mockReset()
+  })
+
   it('is the only revision the Host supports, and advertises report wake from it', () => {
     expect(LOCAL_SESSION_REPORT_WAKE_REVISION).toBe(39)
     expect(LOCAL_SESSION_CURRENT_REVISION).toBe(39)
@@ -78,6 +95,43 @@ describe('Local Session report-wake revision (39)', () => {
     expect(supportedRevisionsForCommand(command)).toEqual([39])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 38)).toThrow(/revision 39/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 39)).toEqual(command)
+  })
+
+  // Extension installs share revision 39, so the refusal text is picked by channel.
+  it.each([
+    [
+      'sessions:wake-for-pending-reports',
+      'The connected Session Host does not support waking a Session for pending reports.',
+    ],
+    [
+      'extensions:list-installed',
+      'The connected Session Host does not support installing extensions.',
+    ],
+  ] as const)('names what a revision-38 Host lacks before sending %s', async (channel, message) => {
+    vi.mocked(openLocalSessionConnection).mockResolvedValue(
+      fromPartial({
+        socket: { destroy: vi.fn() },
+        reader: { next: vi.fn() },
+        negotiation: fromAny({
+          accepted: true,
+          protocol: 'openwaggle-local-session',
+          revision: 38,
+          hostInstanceId: 'old-host',
+          capabilities: LOCAL_SESSION_REVISION_38_CAPABILITIES,
+        }),
+      }),
+    )
+
+    await expect(
+      executeLocalSessionCommand({
+        paths: resolveLocalSessionHostPaths({ userDataRoot: '/test-profile' }),
+        payload: hostUi(channel),
+        clientKind: 'gui',
+        clientVersion: 'test',
+        supportedRevisions: [38],
+      }),
+    ).rejects.toThrow(message)
+    expect(writeLocalSessionFrame).not.toHaveBeenCalled()
   })
 
   it('refuses a revision-38 client at the handshake', () => {
