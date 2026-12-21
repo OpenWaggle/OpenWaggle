@@ -36,7 +36,7 @@ Each line names a topic file and when to load it:
 - [`changes-panel-diff`](.agents/memory/changes-panel-diff.md): touching the Changes panel's diffs, Status counts, untracked files, the clean-filter retry, or diff-panel rows, cards and notes.
 - [`project-actions`](.agents/memory/project-actions.md): touching Project Actions, Setup/cleanup preparation, action bindings or action output.
 - [`terminals-and-browser-preview`](.agents/memory/terminals-and-browser-preview.md): touching Session-bound terminals, node-pty/xterm, or the Session-owned Browser preview.
-- [`extensions`](.agents/memory/extensions.md): OpenWaggle extensions.
+- [`extensions`](.agents/memory/extensions.md): touching extension discovery or lifecycle.
 - [`session-resources`](.agents/memory/session-resources.md): touching Session resources, captured images, the resource protocol or extension resource contributions.
 - [`session-pop-out`](.agents/memory/session-pop-out.md): touching the Session pop-out (ADR 0082): the second window and its role, `PopOutShell`, the pop-out's guards, the draft handover, the held close or window types per platform, or anything that assumes one window.
 - [`electron-shell`](.agents/memory/electron-shell.md): touching Electron main-process startup, the desktop shell ports and Electron adapters, packaging, native addons, hidden QA, visualizations or `bun run dev:debug`.
