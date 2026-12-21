@@ -60,6 +60,9 @@ export function createExtensionMemoryProvider(options: ExtensionMemoryProviderOp
     readOnly: registered.definition.readOnly === true,
     storageKind: registered.definition.storageKind,
     scopes: registered.definition.scopes,
+    ...(registered.packageScope === 'project' && registered.projectPath !== undefined
+      ? { projectPath: registered.projectPath }
+      : {}),
     ...(registered.definition.settingsSectionId === undefined
       ? {}
       : { settingsSectionId: registered.definition.settingsSectionId }),

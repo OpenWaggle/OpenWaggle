@@ -10,6 +10,7 @@
  * keep the object (`withSecretScrubbing` does).
  */
 import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
 import type { Note, NoteScope } from '../../domain/memory/note'
 import { createLogger } from '../../logger'
 import type {
@@ -22,13 +23,15 @@ import type {
   SearchNotesRequest,
   SkippedMemoryProvider,
 } from '../../ports/memory-provider'
-import type {
-  CoordinatedMemoryProvider,
-  MemoryProviderDirectoryShape,
+import {
+  type CoordinatedMemoryProvider,
+  type MemoryProviderDirectoryShape,
+  MemorySessionProject,
 } from '../../ports/memory-providers'
 import {
   activeProviders,
   type MemoryProviderCoordinatorOptions,
+  offeredToProject,
   registeredProviders,
   saveDestination,
 } from './memory-provider-selection'
@@ -175,23 +178,37 @@ export function createMemoryProviderCoordinator(options: MemoryProviderCoordinat
     ),
     Effect.catch(() => Effect.void),
   )
+  /** A Run's Memory says which project it is; the providers of other projects are left out. */
+  const forSession = <A, E>(
+    use: (offered: MemoryProviderCoordinatorOptions) => Effect.Effect<A, E>,
+  ) =>
+    Effect.flatMap(Effect.serviceOption(MemorySessionProject), (session) =>
+      use(Option.isSome(session) ? offeredToProject(options, session.value.projectPath) : options),
+    )
   const provider: MemoryProviderShape = {
     get kind() {
       return destinationKind
     },
-    list: (request) => Effect.andThen(noteDestination, list(options, request)),
-    search: (request) => Effect.andThen(noteDestination, search(options, request)),
+    list: (request) =>
+      forSession((offered) => Effect.andThen(noteDestination, list(offered, request))),
+    search: (request) =>
+      forSession((offered) => Effect.andThen(noteDestination, search(offered, request))),
     // The save itself fails with the real reason; a destination that cannot be resolved only means
     // the kind is not noted.
-    save: (request) => Effect.andThen(noteDestination, saveRouted(options, request)),
-    delete: (request) => deleteRouted(options, request),
-    listBySourceSession: (request) => listBySourceSession(options, request),
-    setLoad: (request) => setLoadRouted(options, request),
-    checkSaveTarget: (request) => checkSaveTarget(options, request),
+    save: (request) =>
+      forSession((offered) => Effect.andThen(noteDestination, saveRouted(offered, request))),
+    delete: (request) => forSession((offered) => deleteRouted(offered, request)),
+    listBySourceSession: (request) =>
+      forSession((offered) => listBySourceSession(offered, request)),
+    setLoad: (request) => forSession((offered) => setLoadRouted(offered, request)),
+    checkSaveTarget: (request) => forSession((offered) => checkSaveTarget(offered, request)),
   }
   const directory: MemoryProviderDirectoryShape = {
     registered: () => Effect.sync(() => registeredProviders(options)),
-    enabled: () => activeProviders(options).pipe(Effect.map((active) => active.providers)),
+    enabled: () =>
+      forSession((offered) =>
+        activeProviders(offered).pipe(Effect.map((active) => active.providers)),
+      ),
   }
   return { provider, directory }
 }

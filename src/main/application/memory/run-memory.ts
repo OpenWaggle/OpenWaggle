@@ -37,6 +37,7 @@ import { createSaveNoteTool } from './save-note-tool'
 import { loadNoteToolProviders, type NoteToolProvider } from './note-tool-providers'
 import { runMemoryAccess } from './run-memory-access'
 import { createSearchNotesTool } from './search-notes-tool'
+import { inSessionProject, withSessionProject } from './with-session-project'
 
 const logger = createLogger('memory')
 
@@ -218,8 +219,13 @@ function noteTools(input: PrepareRunMemoryInput, access: MemoryRunAccess) {
 }
 
 /** The Run's Memory, or undefined when the Run gets none. Never fails. */
-export function prepareRunMemory(input: PrepareRunMemoryInput) {
+export function prepareRunMemory(given: PrepareRunMemoryInput) {
   return Effect.gen(function* () {
+    // Every operation of the Run says which project it is for (ADR 0097).
+    const input: PrepareRunMemoryInput = {
+      ...given,
+      provider: withSessionProject(given.provider, given.session.projectPath),
+    }
     const access = runMemoryAccess(input)
     if (!access) return undefined
     const loaded = yield* loadNotes(input, access.reads)
@@ -278,7 +284,7 @@ export function loadRunMemory(
     const activity = yield* Effect.serviceOption(MemoryActivityLog)
     const replacedNotes = yield* Effect.serviceOption(ReplacedNotesStore)
     if (Option.isNone(provider) || Option.isNone(environment)) return undefined
-    const providers = yield* loadNoteToolProviders()
+    const providers = yield* inSessionProject(input.session.projectPath, loadNoteToolProviders())
     return yield* prepareRunMemory({
       ...input,
       provider: provider.value,

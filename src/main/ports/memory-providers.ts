@@ -28,6 +28,11 @@ export interface CoordinatedMemoryProvider {
   readonly scopes: readonly MemoryProviderScopeKind[]
   /** The extension's Settings section that sets the provider up. */
   readonly settingsSectionId?: string
+  /**
+   * The project whose extension registered it: only Sessions of that project are offered it. Absent
+   * for Comb and for a provider a global extension registered, which every Session is offered.
+   */
+  readonly projectPath?: string
   readonly provider: MemoryProviderShape
   /** Whether it is ready; never fails. A provider that reports nothing is ready. */
   readonly status: () => Effect.Effect<MemoryProviderStatusView>
@@ -40,6 +45,17 @@ export interface MemoryProviderDirectoryShape {
   /** The providers that are on and usable now, Comb first; the note tools offer a choice of them. */
   readonly enabled: () => Effect.Effect<readonly CoordinatedMemoryProvider[], MemoryProviderError>
 }
+
+/**
+ * The Session an operation runs for (ADR 0097). A provider a project's own extension registered is
+ * offered only to Sessions of that project, so a Run's Memory is wrapped to say which project it
+ * is (`withSessionProject`); an operation with no Session, such as Settings or a copy, sees every
+ * provider. A Chat has no project.
+ */
+export class MemorySessionProject extends Context.Service<
+  MemorySessionProject,
+  { readonly projectPath: string | null }
+>()('@openwaggle/MemorySessionProject') {}
 
 /**
  * The providers behind `MemoryProvider`, for the Settings page and the note tools' `provider`

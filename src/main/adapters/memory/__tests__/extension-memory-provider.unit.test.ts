@@ -240,6 +240,24 @@ describe('an extension Memory provider as the Host runs it (ADR 0097)', () => {
     ])
   })
 
+  it('names the project of a provider a project’s extension registered', () => {
+    const definition = readOnlyDefinition([])
+    const projectScoped = createExtensionMemoryProvider({
+      registered: {
+        key: KEY,
+        extensionId: 'obsidian',
+        extensionName: 'Obsidian',
+        providerId: 'vault',
+        packageScope: 'project',
+        projectPath: '/repo',
+        definition,
+      },
+    })
+
+    expect(projectScoped.projectPath).toBe('/repo')
+    expect(adapter(definition)).not.toHaveProperty('projectPath')
+  })
+
   it('does not mark a note shortened when nothing was cut', async () => {
     const coordinated = adapter(
       readOnlyDefinition([{ id: 'Short', text: 'Travel\nplans', details: 'Fits.' }]),

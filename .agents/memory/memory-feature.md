@@ -47,6 +47,10 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
 - Notes from an extension provider are outside content (ADR 0088, ADR 0097): `prepareRunMemory`'s
   `onProviderNotesRead` (the Run's `toolRecord.providerNotesRead`) fires when the opening holds one or a
   `search_notes` result does, so the Run's saves ask (`OutsideContentKind` `memory-provider`).
+- A provider a project-scoped extension registered (`CoordinatedMemoryProvider.projectPath`) is offered
+  only to Sessions of that project: `prepareRunMemory` wraps the Run's provider in
+  `withSessionProject`, which provides `MemorySessionProject` to each call, and the coordinator
+  filters its providers by it (`offeredToProject`). A caller with no Session (Settings, copy) sees all.
 - `save_note` and `search_notes` get a `provider` enum only when more than one provider is on
   (writable ones for save); with Comb alone their schemas are unchanged. Search lines end
   `; in <name>` and quote a provider's `passage`.

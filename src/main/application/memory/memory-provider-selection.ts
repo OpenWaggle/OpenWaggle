@@ -30,6 +30,23 @@ export interface MemoryProviderCoordinatorOptions {
   readonly randomBytes?: (length: number) => Uint8Array
 }
 
+/** Whether a Session of `projectPath` is offered `provider`: a project's own provider is not shared. */
+function offeredTo(provider: CoordinatedMemoryProvider, projectPath: string | null) {
+  return provider.projectPath === undefined || provider.projectPath === projectPath
+}
+
+/** `options` for a Session of `projectPath`: the providers other projects registered are left out. */
+export function offeredToProject(
+  options: MemoryProviderCoordinatorOptions,
+  projectPath: string | null,
+) {
+  const offered: MemoryProviderCoordinatorOptions = {
+    ...options,
+    extensions: () => options.extensions().filter((provider) => offeredTo(provider, projectPath)),
+  }
+  return offered
+}
+
 /** Comb first, then the extension providers by name, so merged notes keep a stable order. */
 export function registeredProviders(options: MemoryProviderCoordinatorOptions) {
   const extensions = [...options.extensions()].sort(
