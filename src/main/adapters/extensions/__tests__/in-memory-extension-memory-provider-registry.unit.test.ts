@@ -55,8 +55,9 @@ describe('extension Memory provider registry', () => {
     expect(seen.map((event) => event.kind)).toEqual(['registered', 'registered', 'unregistered'])
   })
 
-  it('lets a reload replace a provider, and the old unsubscribe leaves the new one', () => {
+  it('lets a reload replace a provider, emitting unregistered first, and the old unsubscribe leaves the new one', () => {
     const registry = makeInMemoryExtensionMemoryProviderRegistry()
+    const seen = events(registry)
     const stopOld = registry.register(provider('obsidian', 'vault'))
     const replacement = provider('obsidian', 'vault')
     registry.register(replacement)
@@ -64,6 +65,29 @@ describe('extension Memory provider registry', () => {
     stopOld()
 
     expect(registry.get('ext:obsidian/vault')).toBe(replacement)
+    expect(seen).toEqual([
+      { kind: 'registered', key: 'ext:obsidian/vault', extensionId: 'obsidian' },
+      { kind: 'unregistered', key: 'ext:obsidian/vault', extensionId: 'obsidian' },
+      { kind: 'registered', key: 'ext:obsidian/vault', extensionId: 'obsidian' },
+    ])
+  })
+
+  // Round-2 review P3: a second registration under the same key from another package scope is refused.
+  it('refuses to overwrite a key from a different package scope', () => {
+    const registry = makeInMemoryExtensionMemoryProviderRegistry()
+    const first = provider('obsidian', 'vault', { packageScope: 'global' })
+    registry.register(first)
+    const seen = events(registry)
+
+    expect(() =>
+      registry.register(
+        provider('obsidian', 'vault', { packageScope: 'project', projectPath: '/work/a' }),
+      ),
+    ).toThrow(
+      /already registered from global scope and cannot be replaced from project "\/work\/a"/u,
+    )
+    expect(registry.get('ext:obsidian/vault')).toBe(first)
+    expect(seen).toEqual([])
   })
 
   it('unregisters one package at a time', () => {

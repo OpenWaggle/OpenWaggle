@@ -97,7 +97,7 @@ function routeDecoded<A>(
       timestamp: input.timestamp,
       value,
     })
-  }).pipe(Effect.catch((error) => failure(input, FAILURE_CODE.INVALID_PAYLOAD, error.message)))
+  }).pipe(Effect.catch((error) => failure(input, FAILURE_CODE.HOST_ERROR, error.message)))
 }
 
 function routeOpen(input: SqliteRouteInput) {

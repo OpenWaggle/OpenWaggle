@@ -110,10 +110,17 @@ describe('openwaggle.sqlite through the broker', () => {
     })
     expect(await db.get('SELECT * FROM note WHERE id = 99')).toBeUndefined()
 
+    // Runtime SQLite failures return host-error with the SQLite message, not invalid-payload.
+    await expect(db.query('SELECT * FROM missing_table')).rejects.toMatchObject({
+      name: 'ExtensionCapabilityError',
+      code: OPENWAGGLE_EXTENSION_BROKER.FAILURE_CODE.HOST_ERROR,
+      message: expect.stringMatching(/no such table: missing_table/u),
+    })
+
     await db.close()
     await expect(db.query('SELECT 1')).rejects.toMatchObject({
       name: 'ExtensionCapabilityError',
-      code: OPENWAGGLE_EXTENSION_BROKER.FAILURE_CODE.INVALID_PAYLOAD,
+      code: OPENWAGGLE_EXTENSION_BROKER.FAILURE_CODE.HOST_ERROR,
       message: expect.stringMatching(/unknown or closed/u),
     })
     await closeAll()

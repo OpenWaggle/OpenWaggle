@@ -20,6 +20,23 @@ function belongsTo(
   )
 }
 
+function samePackageScope(
+  a: RegisteredExtensionMemoryProvider,
+  b: RegisteredExtensionMemoryProvider,
+) {
+  return (
+    a.extensionId === b.extensionId &&
+    a.packageScope === b.packageScope &&
+    a.projectPath === b.projectPath
+  )
+}
+
+function scopeLabel(provider: RegisteredExtensionMemoryProvider) {
+  return provider.packageScope === 'project' && provider.projectPath !== undefined
+    ? `project "${provider.projectPath}"`
+    : 'global scope'
+}
+
 /**
  * The Memory providers of the running `trusted.main` extensions (ADR 0097), in registration order.
  * A package registers again under the same key after a reload: the new one replaces the old.
@@ -47,6 +64,16 @@ export function makeInMemoryExtensionMemoryProviderRegistry() {
 
   const registry: ExtensionMemoryProviderRegistryShape = {
     register: (provider) => {
+      const existing = providers.get(provider.key)
+      if (existing !== undefined) {
+        if (!samePackageScope(existing, provider)) {
+          throw new Error(
+            `Memory provider "${provider.key}" is already registered from ${scopeLabel(existing)} and cannot be replaced from ${scopeLabel(provider)}.`,
+          )
+        }
+        providers.delete(existing.key)
+        emit({ kind: 'unregistered', key: existing.key, extensionId: existing.extensionId })
+      }
       providers.set(provider.key, provider)
       emit({ kind: 'registered', key: provider.key, extensionId: provider.extensionId })
       return () => remove(provider)

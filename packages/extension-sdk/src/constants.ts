@@ -12,6 +12,7 @@ const EXTENSION_BROKER_FAILURE_CODE = {
   OUT_OF_SCOPE: 'out-of-scope',
   UNSUPPORTED_CAPABILITY: 'unsupported-capability',
   UNSUPPORTED_METHOD: 'unsupported-method',
+  HOST_ERROR: 'host-error',
   TRANSPORT_FAILED: 'transport-failed',
 } as const
 

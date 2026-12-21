@@ -133,7 +133,7 @@ export declare class ExtensionCapabilityError extends Error {
 
 ```ts
 /** Why a broker call failed. */
-export type ExtensionInvokeFailureCode = 'disabled-extension' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
+export type ExtensionInvokeFailureCode = 'disabled-extension' | 'host-error' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
 /** Whether the broker ran a call or refused it. */
 export type ExtensionInvokeOutcome = 'rejected' | 'succeeded';
 /** Where a broker call applies: the app, a project, a session or a branch. */
@@ -287,9 +287,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly OUT_OF_SCOPE: 'out-of-scope';
         readonly UNSUPPORTED_CAPABILITY: 'unsupported-capability';
         readonly UNSUPPORTED_METHOD: 'unsupported-method';
+        readonly HOST_ERROR: 'host-error';
         readonly TRANSPORT_FAILED: 'transport-failed';
     };
-    readonly FAILURE_CODES: readonly ("disabled-extension" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
+    readonly FAILURE_CODES: readonly ("disabled-extension" | "host-error" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
     readonly OUTCOME: {
         readonly SUCCEEDED: 'succeeded';
         readonly REJECTED: 'rejected';
@@ -2559,9 +2560,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly OUT_OF_SCOPE: 'out-of-scope';
         readonly UNSUPPORTED_CAPABILITY: 'unsupported-capability';
         readonly UNSUPPORTED_METHOD: 'unsupported-method';
+        readonly HOST_ERROR: 'host-error';
         readonly TRANSPORT_FAILED: 'transport-failed';
     };
-    readonly FAILURE_CODES: readonly ("disabled-extension" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
+    readonly FAILURE_CODES: readonly ("disabled-extension" | "host-error" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
     readonly OUTCOME: {
         readonly SUCCEEDED: 'succeeded';
         readonly REJECTED: 'rejected';
@@ -3405,9 +3407,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly OUT_OF_SCOPE: 'out-of-scope';
         readonly UNSUPPORTED_CAPABILITY: 'unsupported-capability';
         readonly UNSUPPORTED_METHOD: 'unsupported-method';
+        readonly HOST_ERROR: 'host-error';
         readonly TRANSPORT_FAILED: 'transport-failed';
     };
-    readonly FAILURE_CODES: readonly ("disabled-extension" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
+    readonly FAILURE_CODES: readonly ("disabled-extension" | "host-error" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
     readonly OUTCOME: {
         readonly SUCCEEDED: 'succeeded';
         readonly REJECTED: 'rejected';
@@ -3791,7 +3794,7 @@ export type ExtensionInvokeResult<TValue = unknown> = ExtensionInvokeSuccess<TVa
 
 ```ts
 /** Why a broker call failed. */
-export type ExtensionInvokeFailureCode = 'disabled-extension' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
+export type ExtensionInvokeFailureCode = 'disabled-extension' | 'host-error' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
 /** Whether the broker ran a call or refused it. */
 export type ExtensionInvokeOutcome = 'rejected' | 'succeeded';
 /** Where a broker call applies: the app, a project, a session or a branch. */
@@ -6093,9 +6096,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly OUT_OF_SCOPE: 'out-of-scope';
         readonly UNSUPPORTED_CAPABILITY: 'unsupported-capability';
         readonly UNSUPPORTED_METHOD: 'unsupported-method';
+        readonly HOST_ERROR: 'host-error';
         readonly TRANSPORT_FAILED: 'transport-failed';
     };
-    readonly FAILURE_CODES: readonly ("disabled-extension" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
+    readonly FAILURE_CODES: readonly ("disabled-extension" | "host-error" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
     readonly OUTCOME: {
         readonly SUCCEEDED: 'succeeded';
         readonly REJECTED: 'rejected';
@@ -6479,7 +6483,7 @@ export type ExtensionInvokeResult<TValue = unknown> = ExtensionInvokeSuccess<TVa
 
 ```ts
 /** Why a broker call failed. */
-export type ExtensionInvokeFailureCode = 'disabled-extension' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
+export type ExtensionInvokeFailureCode = 'disabled-extension' | 'host-error' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
 /** Whether the broker ran a call or refused it. */
 export type ExtensionInvokeOutcome = 'rejected' | 'succeeded';
 /** Where a broker call applies: the app, a project, a session or a branch. */
@@ -7733,9 +7737,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly OUT_OF_SCOPE: 'out-of-scope';
         readonly UNSUPPORTED_CAPABILITY: 'unsupported-capability';
         readonly UNSUPPORTED_METHOD: 'unsupported-method';
+        readonly HOST_ERROR: 'host-error';
         readonly TRANSPORT_FAILED: 'transport-failed';
     };
-    readonly FAILURE_CODES: readonly ("disabled-extension" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
+    readonly FAILURE_CODES: readonly ("disabled-extension" | "host-error" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
     readonly OUTCOME: {
         readonly SUCCEEDED: 'succeeded';
         readonly REJECTED: 'rejected';
@@ -8119,7 +8124,7 @@ export type ExtensionInvokeResult<TValue = unknown> = ExtensionInvokeSuccess<TVa
 
 ```ts
 /** Why a broker call failed. */
-export type ExtensionInvokeFailureCode = 'disabled-extension' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
+export type ExtensionInvokeFailureCode = 'disabled-extension' | 'host-error' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
 /** Whether the broker ran a call or refused it. */
 export type ExtensionInvokeOutcome = 'rejected' | 'succeeded';
 /** Where a broker call applies: the app, a project, a session or a branch. */
