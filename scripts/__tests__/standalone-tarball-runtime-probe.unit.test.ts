@@ -13,15 +13,19 @@ afterEach(async () => {
   )
 })
 
+interface FakeManifest {
+  readonly main?: string
+  readonly type?: 'module'
+  readonly exports?: { readonly import: string }
+}
+
 /** An extracted tarball root whose `app/node_modules` holds `packages`. */
-async function extractedRoot(
-  packages: Readonly<Record<string, Readonly<Record<string, unknown>>>>,
-) {
+async function extractedRoot(packages: ReadonlyMap<string, FakeManifest>) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ow-tarball-resolve-'))
   temporaryRoots.push(root)
   await fs.mkdir(path.join(root, 'app'), { recursive: true })
   await fs.writeFile(path.join(root, 'app', 'package.json'), '{"name":"openwaggle"}')
-  for (const [name, manifest] of Object.entries(packages)) {
+  for (const [name, manifest] of packages) {
     const dir = path.join(root, 'app', 'node_modules', name)
     await fs.mkdir(dir, { recursive: true })
     await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, ...manifest }))
@@ -33,10 +37,12 @@ async function extractedRoot(
 
 describe('standalone tarball required package resolution', () => {
   it('resolves CommonJS and ESM-only roots from app/ and names each one it cannot', async () => {
-    const root = await extractedRoot({
-      'cjs-root': { main: 'index.js' },
-      'esm-only': { type: 'module', exports: { import: './index.mjs' } },
-    })
+    const root = await extractedRoot(
+      new Map<string, FakeManifest>([
+        ['cjs-root', { main: 'index.js' }],
+        ['esm-only', { type: 'module', exports: { import: './index.mjs' } }],
+      ]),
+    )
     // The probe always runs on the tarball's Node; here, the Node on PATH runs it by path.
     const probe = {
       executable: nodeRuntime().execPath,
@@ -53,7 +59,7 @@ describe('standalone tarball required package resolution', () => {
   })
 
   it('refuses a standalone.json without the required package list', async () => {
-    const root = await extractedRoot({})
+    const root = await extractedRoot(new Map())
     const metadata = {
       kind: 'standalone-host',
       version: '1.0.0',
