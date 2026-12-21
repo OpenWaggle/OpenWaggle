@@ -5,8 +5,9 @@ import { changelogAnchor, parseChangelog, scopeHeadingIds } from './lib/changelo
 import { docsFrontmatterSchema, parseMarkdownFrontmatter } from './lib/docs-frontmatter'
 import {
   builtExtensionListFile,
+  type BuiltExtensionDirectoryOrigin,
   EXTENSIONS_LIST_FILE_ENV,
-  loadBuiltExtensionDirectory,
+  loadExtensionDirectoryForBuild,
 } from './lib/extensions-page'
 import type { ExtensionDirectory } from '../../src/shared/extensions-directory/contract'
 
@@ -179,33 +180,39 @@ const changelog = defineCollection({
 })
 
 /**
- * The extension list the extensions page is built from: the copy the release ships
- * (build/extensions-directory.json), or the file OPENWAGGLE_EXTENSIONS_LIST_FILE names for a local
- * preview. One entry, `directory`, holding the checked list; an invalid list fails the build.
+ * The extension list the extensions page is built from: the list published at openwaggle.ai, read
+ * with a short timeout so the built HTML lists every entry; the committed copy
+ * (build/extensions-directory.json, an empty seed) when it cannot be read; or the file
+ * OPENWAGGLE_EXTENSIONS_LIST_FILE names for a local preview. One entry, `directory`, holding the
+ * checked list and where it came from; an invalid file fails the build. The browser refreshes the
+ * list from the same origin on every visit.
  */
 function extensionListLoader() {
   return {
     name: 'openwaggle-extension-list-loader',
     load: async (context) => {
-      const { config, store, watcher } = context
+      const { config, logger, store, watcher } = context
       const fs = process.getBuiltinModule('node:fs/promises')
       const path = process.getBuiltinModule('node:path')
       const url = process.getBuiltinModule('node:url')
 
       const repositoryRoot = path.join(url.fileURLToPath(config.root), '..')
-      const filePath = builtExtensionListFile(
+      const override = process.env[EXTENSIONS_LIST_FILE_ENV]
+      const { directory, origin } = await loadExtensionDirectoryForBuild({
         repositoryRoot,
-        process.env[EXTENSIONS_LIST_FILE_ENV],
-        path,
-      )
-      const directory = await loadBuiltExtensionDirectory(filePath, fs)
-      watcher?.add(filePath)
-      const data = await context.parseData({ id: 'directory', data: { directory } })
+        override,
+        paths: path,
+        fs,
+        fetch: (input, init) => fetch(input, init),
+        log: (line) => logger.warn(line),
+      })
+      watcher?.add(builtExtensionListFile(repositoryRoot, override, path))
+      const data = await context.parseData({ id: 'directory', data: { directory, origin } })
       store.clear()
       store.set({
         id: 'directory',
         data,
-        digest: context.generateDigest(JSON.stringify(directory)),
+        digest: context.generateDigest(JSON.stringify({ directory, origin })),
       })
     },
   } satisfies Loader
@@ -213,7 +220,12 @@ function extensionListLoader() {
 
 const extensions = defineCollection({
   loader: extensionListLoader(),
-  schema: z.object({ directory: z.custom<ExtensionDirectory>() }),
+  schema: z.object({
+    directory: z.custom<ExtensionDirectory>(),
+    origin: z.custom<BuiltExtensionDirectoryOrigin>(
+      (value) => value === 'published' || value === 'file',
+    ),
+  }),
 })
 
 export const collections = { docs, changelog, extensions }

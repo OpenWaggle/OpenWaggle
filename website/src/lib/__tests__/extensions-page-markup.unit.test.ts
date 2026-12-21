@@ -23,6 +23,7 @@ describe('the extensions page markup', () => {
     'data-extensions-controls',
     'data-extensions-count',
     'data-extensions-empty',
+    'data-extensions-loading',
     'data-extensions-no-match',
     'data-extension-entry-template',
     'data-extension-filter',

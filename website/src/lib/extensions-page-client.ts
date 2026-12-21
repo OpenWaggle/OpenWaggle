@@ -1,6 +1,8 @@
 // The extensions page in the browser: category chips, the sort menu and the list/grid switch over
 // the entries the page was built with, Copy buttons on the install lines, and a refresh from the
-// same-origin list. Without JavaScript the page still lists every entry, most popular first.
+// same-origin list. The build reads the published list, so without JavaScript the page lists what
+// was published when it was built, most popular first. When the build could not read it and fell
+// back to the committed empty copy, the page says it is loading until the refresh answers.
 import {
   browseExtensionDirectory,
   type ExtensionDirectoryFilter,
@@ -10,14 +12,10 @@ import {
   isExtensionDirectoryLayout,
   isExtensionDirectorySort,
 } from '../../../src/shared/extensions-directory/browse'
-import {
-  EXTENSION_CATEGORY_LABELS,
-  type ExtensionDirectory,
-} from '../../../src/shared/extensions-directory/contract'
+import type { ExtensionDirectory } from '../../../src/shared/extensions-directory/contract'
 import {
   DEFAULT_EXTENSION_DIRECTORY_SORT,
   type ExtensionEntryView,
-  extensionCountText,
   extensionEntryView,
   fetchExtensionDirectory,
   readExtensionDirectoryDataBlock,
@@ -26,6 +24,7 @@ import {
   storeExtensionsLayout,
 } from './extensions-page'
 import { addCopyButtons } from './extensions-page-copy'
+import { type ExtensionsListStatus, showListState } from './extensions-page-list-state'
 
 export const EXTENSIONS_PAGE_DATA_ID = 'extensions-directory-data'
 
@@ -106,6 +105,7 @@ interface PageElements {
   readonly controls: HTMLElement | null
   readonly count: HTMLElement | null
   readonly empty: HTMLElement | null
+  readonly loading: HTMLElement | null
   readonly noMatch: HTMLElement | null
   readonly noMatchCategory: HTMLElement | null
   readonly sort: HTMLSelectElement | null
@@ -124,6 +124,7 @@ function pageElements(root: Document | HTMLElement) {
     controls: root.querySelector('[data-extensions-controls]'),
     count: root.querySelector('[data-extensions-count]'),
     empty: root.querySelector('[data-extensions-empty]'),
+    loading: root.querySelector('[data-extensions-loading]'),
     noMatch: root.querySelector('[data-extensions-no-match]'),
     noMatchCategory: root.querySelector('[data-extensions-no-match-category]'),
     sort: sort instanceof HTMLSelectElement ? sort : null,
@@ -131,29 +132,6 @@ function pageElements(root: Document | HTMLElement) {
     layouts: [...root.querySelectorAll<HTMLElement>('[data-extension-layout]')],
   }
   return elements
-}
-
-/** Shows the list, the empty state or the no-match line, and the count. */
-function showListState(
-  elements: PageElements,
-  state: {
-    readonly total: number
-    readonly shown: number
-    readonly filter: ExtensionDirectoryFilter
-  },
-) {
-  const empty = state.total === 0
-  elements.list.hidden = empty || state.shown === 0
-  if (elements.controls) elements.controls.hidden = empty
-  if (elements.empty) elements.empty.hidden = !empty
-  if (elements.count) {
-    elements.count.hidden = empty
-    elements.count.textContent = extensionCountText(state.total)
-  }
-  if (elements.noMatch) elements.noMatch.hidden = empty || state.shown > 0
-  if (elements.noMatchCategory && state.filter !== 'all') {
-    elements.noMatchCategory.textContent = EXTENSION_CATEGORY_LABELS[state.filter]
-  }
 }
 
 /** One install panel open at a time; Escape or a press elsewhere closes it. */
@@ -209,6 +187,7 @@ export function enhanceExtensionsPage(
   let filter: ExtensionDirectoryFilter = 'all'
   let sort: ExtensionDirectorySort = DEFAULT_EXTENSION_DIRECTORY_SORT
   let layout: ExtensionDirectoryLayout = readStoredExtensionsLayout(environment.storage)
+  let status: ExtensionsListStatus = elements.loading?.hidden === false ? 'pending' : 'ready'
   const byId = new Map<string, HTMLElement>()
   for (const element of elements.list.querySelectorAll<HTMLElement>('[data-extension-id]')) {
     byId.set(element.dataset.extensionId ?? '', element)
@@ -234,7 +213,12 @@ export function enhanceExtensionsPage(
       if (element) elements.list.append(element)
     }
     for (const [id, element] of byId) element.hidden = !shownIds.has(id)
-    showListState(elements, { total: directory.entries.length, shown: shown.length, filter })
+    showListState(elements, {
+      total: directory.entries.length,
+      shown: shown.length,
+      filter,
+      status,
+    })
   }
 
   const replaceEntries = (next: ExtensionDirectory) => {
@@ -280,13 +264,20 @@ export function enhanceExtensionsPage(
   render()
 
   const fetchList = environment.fetch
-  const refreshed = fetchList
-    ? fetchExtensionDirectory(fetchList).then((next) => {
-        if (next === null || sameExtensionDirectory(next, directory)) return
-        replaceEntries(next)
-        render()
-      })
-    : Promise.resolve()
+  const answered = fetchList ? fetchExtensionDirectory(fetchList) : Promise.resolve(null)
+  const refreshed = answered.then((next) => {
+    if (next === null) {
+      if (status !== 'pending') return
+      status = 'unavailable'
+      render()
+      return
+    }
+    const changed = !sameExtensionDirectory(next, directory)
+    if (changed) replaceEntries(next)
+    if (!changed && status === 'ready') return
+    status = 'ready'
+    render()
+  })
   const controller: ExtensionsPageController = { refreshed }
   return controller
 }

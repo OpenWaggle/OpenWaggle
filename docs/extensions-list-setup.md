@@ -2,7 +2,7 @@
 
 This runbook turns on the published extension list (issue #671, ADR 0094). A GitHub workflow, `.github/workflows/extensions-list.yml`, builds the list every three hours and stores it through `https://openwaggle.ai/api/v1/extensions`, the same Pages Functions endpoint as the usage statistics (ADR 0045, [Usage statistics setup](usage-statistics-setup.md)). The website's extensions page and the app's Browse view read it there, and each release ships a copy for offline use.
 
-The code ships with no secret and no namespace id. Until these steps are done the workflow logs a notice and does nothing, `GET /api/v1/extensions` answers 503, and releases ship the empty list committed in `build/extensions-directory.json`.
+The code ships with no secret and no namespace id. Until these steps are done the workflow logs a notice and does nothing, `GET /api/v1/extensions` answers 503, releases ship the empty list committed in `build/extensions-directory.json`, and the website builds `/extensions/` from that empty copy and says it is loading until the browser's read of the list fails.
 
 ## 1. Create the KV namespace
 
@@ -79,7 +79,7 @@ GITHUB_TOKEN=$(gh auth token) bun scripts/extensions-list.ts --dry-run
 
 ## Blocking an extension
 
-OpenWaggle reviews no extension, so the block list is the only way to take one off the list. It reaches the app on its next fetch of the list, and the website on its next build.
+OpenWaggle reviews no extension, so the block list is the only way to take one off the list. It reaches the app on its next fetch of the list, the website's extensions page as soon as a visitor's browser reads the list again, and the page's built HTML on the next website build.
 
 1. Add an entry to `.github/extensions-blocklist.json`, with the reason:
    ```json

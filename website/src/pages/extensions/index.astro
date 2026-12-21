@@ -9,8 +9,10 @@ import {
   extensionCountText,
   extensionDirectoryDataBlock,
   extensionEntryView,
+  extensionListPending,
 } from '@/lib/extensions-page';
 import { EXTENSIONS_PAGE_DATA_ID } from '@/lib/extensions-page-client';
+import { EXTENSIONS_LOADING_TEXT } from '@/lib/extensions-page-list-state';
 import { EXTENSIONS_DESCRIPTION, EXTENSIONS_TITLE, extensionsJsonLd, organizationJsonLd, websiteJsonLd } from '@/lib/seo';
 import {
   EXTENSION_DIRECTORY_SORTS,
@@ -26,7 +28,7 @@ import {
 
 const stored = await getEntry('extensions', 'directory');
 if (stored === undefined) throw new Error('The extension list was not loaded.');
-const { directory } = stored.data;
+const { directory, origin } = stored.data;
 const entries = browseExtensionDirectory(directory.entries, { filter: 'all', sort: DEFAULT_EXTENSION_DIRECTORY_SORT });
 const views = entries.map(extensionEntryView);
 const hasOther = extensionDirectoryFilters(directory.entries).includes('other');
@@ -36,6 +38,9 @@ const chips = [
   { id: 'other', label: EXTENSION_CATEGORY_LABELS.other, hidden: !hasOther },
 ];
 const empty = entries.length === 0;
+// Built from the committed empty copy, the page cannot say nothing is listed until the browser has
+// read the published list.
+const pending = extensionListPending(origin, entries.length);
 const jsonLd = [organizationJsonLd(), websiteJsonLd(), extensionsJsonLd(Astro.url.pathname, entries)];
 ---
 
@@ -88,7 +93,9 @@ const jsonLd = [organizationJsonLd(), websiteJsonLd(), extensionsJsonLd(Astro.ur
       No extension is listed in <span data-extensions-no-match-category></span> yet.
     </p>
 
-    <div class="rounded-2xl border border-border-light bg-bg-secondary p-8" data-extensions-empty hidden={!empty}>
+    <p class="rounded-2xl border border-border-light bg-bg-secondary p-6 text-text-secondary" role="status" data-extensions-loading hidden={!pending}>{EXTENSIONS_LOADING_TEXT}</p>
+
+    <div class="rounded-2xl border border-border-light bg-bg-secondary p-8" data-extensions-empty hidden={!empty || pending}>
       <h2 class="font-display text-xl font-bold tracking-tight">No extensions are listed yet</h2>
       <p class="mt-3 max-w-2xl leading-relaxed text-text-secondary">
         Wrote one? Add the npm keyword or GitHub topic <code class="font-mono text-sm text-text-primary">{EXTENSIONS_DIRECTORY_LISTING_TAG}</code>, ship a valid <code class="font-mono text-sm text-text-primary">openwaggle.extension.json</code> and link your repository. It shows up here within a few hours.

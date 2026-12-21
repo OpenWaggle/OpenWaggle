@@ -9,6 +9,7 @@ import {
   extensionDirectoryInstallSource,
   EXTENSIONS_DIRECTORY_PATH,
   EXTENSIONS_DIRECTORY_SNAPSHOT_PATH,
+  EXTENSIONS_DIRECTORY_URL,
 } from '../../../src/shared/extensions-directory/contract'
 import {
   DEFAULT_EXTENSION_DIRECTORY_SORT,
@@ -68,6 +69,62 @@ export async function loadBuiltExtensionDirectory(filePath: string, fs: ListFile
     throw new Error(`The extension list ${filePath} is not valid: ${parsed.field} ${parsed.reason}`)
   }
   return parsed.value
+}
+
+/** How long the website build waits for the published list before it uses the committed copy. */
+export const EXTENSIONS_BUILD_FETCH_TIMEOUT_MS = 5_000
+
+/**
+ * Where the built page's list came from: the published list, or a file (the committed copy, an
+ * empty seed until a release refreshes it, or a preview's file).
+ */
+export type BuiltExtensionDirectoryOrigin = 'published' | 'file'
+
+export interface BuiltExtensionDirectory {
+  readonly directory: ExtensionDirectory
+  readonly origin: BuiltExtensionDirectoryOrigin
+}
+
+/**
+ * The list the page is built from: the file {@link EXTENSIONS_LIST_FILE_ENV} names, for a
+ * preview; else the list published at openwaggle.ai, so the built HTML lists every entry; else,
+ * when it cannot be read in time, the committed copy. The browser refreshes it either way.
+ */
+export async function loadExtensionDirectoryForBuild(input: {
+  readonly repositoryRoot: string
+  readonly override: string | undefined
+  readonly paths: ListPaths
+  readonly fs: ListFileSystem
+  readonly fetch: FetchList
+  readonly log: (line: string) => void
+}) {
+  if (input.override === undefined || input.override.trim() === '') {
+    const published = await fetchExtensionDirectory(input.fetch, {
+      path: EXTENSIONS_DIRECTORY_URL,
+      timeoutMs: EXTENSIONS_BUILD_FETCH_TIMEOUT_MS,
+    })
+    if (published !== null) {
+      const built: BuiltExtensionDirectory = { directory: published, origin: 'published' }
+      return built
+    }
+    input.log(
+      `${EXTENSIONS_DIRECTORY_URL} could not be read; /extensions/ is built from ${EXTENSIONS_DIRECTORY_SNAPSHOT_PATH}.`,
+    )
+  }
+  const file = builtExtensionListFile(input.repositoryRoot, input.override, input.paths)
+  const built: BuiltExtensionDirectory = {
+    directory: await loadBuiltExtensionDirectory(file, input.fs),
+    origin: 'file',
+  }
+  return built
+}
+
+/**
+ * Whether the built page waits for the browser's refresh instead of saying nothing is listed: its
+ * list is an empty file, which says nothing about what is published.
+ */
+export function extensionListPending(origin: BuiltExtensionDirectoryOrigin, entryCount: number) {
+  return origin === 'file' && entryCount === 0
 }
 
 const GITHUB_HOST = 'github.com'

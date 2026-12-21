@@ -10,9 +10,11 @@ import {
   builtExtensionListFile,
   extensionDirectoryDataBlock,
   extensionEntryView,
+  extensionListPending,
   extensionRepositoryLabel,
   fetchExtensionDirectory,
   loadBuiltExtensionDirectory,
+  loadExtensionDirectoryForBuild,
   readExtensionDirectoryDataBlock,
   readStoredExtensionsLayout,
 } from '../extensions-page'
@@ -84,6 +86,58 @@ describe('the list the page is built from', () => {
     await expect(
       loadBuiltExtensionDirectory('/list.json', { readFile: readBroken }),
     ).rejects.toThrow('The extension list /list.json is not valid: formatVersion must be 1')
+  })
+})
+
+// Round-3 review: the Pages build read only the committed empty copy, so the built page listed
+// nothing in production.
+describe('loadExtensionDirectoryForBuild', () => {
+  const PUBLISHED = list([entry({ id: 'kanban' })])
+
+  async function load(fetchList: () => Promise<Response>, override?: string) {
+    const lines: string[] = []
+    const requests: string[] = []
+    const built = await loadExtensionDirectoryForBuild({
+      repositoryRoot: REPOSITORY_ROOT,
+      override,
+      paths: path,
+      fs: { readFile },
+      fetch: (input) => {
+        requests.push(input)
+        return fetchList()
+      },
+      log: (line) => lines.push(line),
+    })
+    return { built, lines, requests }
+  }
+
+  it('builds from the published list', async () => {
+    const { built, requests } = await load(respond(JSON.stringify(PUBLISHED)))
+    expect(built).toEqual({ directory: PUBLISHED, origin: 'published' })
+    expect(requests).toEqual(['https://openwaggle.ai/api/v1/extensions'])
+  })
+
+  it('builds from the committed copy, with a warning, when the published list cannot be read', async () => {
+    const { built, lines } = await load(respond('', 503))
+    expect(built).toEqual({ directory: expect.objectContaining({ entries: [] }), origin: 'file' })
+    expect(lines).toEqual([
+      'https://openwaggle.ai/api/v1/extensions could not be read; /extensions/ is built from build/extensions-directory.json.',
+    ])
+  })
+
+  it('builds a preview from its file without reading the published list', async () => {
+    const { built, requests } = await load(respond(JSON.stringify(PUBLISHED)), PREVIEW_FIXTURE)
+    expect(built.origin).toBe('file')
+    expect(built.directory.entries).toHaveLength(9)
+    expect(requests).toEqual([])
+  })
+
+  it.each([
+    ['file', 0, true],
+    ['file', 2, false],
+    ['published', 0, false],
+  ] as const)('waits for the browser on a %s list of %i entries: %s', (origin, count, pending) => {
+    expect(extensionListPending(origin, count)).toBe(pending)
   })
 })
 
