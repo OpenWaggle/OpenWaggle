@@ -78,7 +78,7 @@ Open the **Memory** page. Under **Personal notes**, the page groups your notes t
 
 Each note shows where it came from: a link to the chat that saved it, **From a deleted Chat**, or **Written by you** for a note no chat saved. It also shows whether the agent saved it or you edited it, and how long ago. A note you imported shows **Imported from** and the file instead.
 
-When more than one [Memory provider](#memory-providers) is on, each note names the provider that has it. Editing or deleting a note changes it there. A note can also show the folder its provider keeps it in, and **Open where it is kept** opens the provider's link to it in your browser. A read-only note shows **Read-only** and offers only **Pin: always load** or **Unpin: load on demand**, never **Edit** or **Delete**.
+When more than one [Memory provider](#memory-providers) is on, each note names the provider that has it. Editing or deleting a note changes it there. A note can also show the folder its provider keeps it in, and **Open where it is kept** opens the provider's link to it in your browser. Only `https:` links work for now: a provider that links with another kind, such as `obsidian://`, shows no button. A read-only note shows **Read-only** and offers only **Pin: always load** or **Unpin: load on demand**, never **Edit** or **Delete**.
 
 A group shows its first 200 notes. **Show 200 more** adds the next ones. If a provider that is on does not answer, the list says **Notes from** that provider **are missing** and why, and shows the notes the others gave.
 

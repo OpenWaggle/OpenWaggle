@@ -718,7 +718,10 @@ export interface MemoryProviderReadNote {
     readonly readOnly?: true;
     /** Optional provider folder or grouping label shown in the Memory page. */
     readonly folder?: string;
-    /** Optional deep link (such as `obsidian://...` or `https://...`) to open the source note. */
+    /**
+     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
+     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     */
     readonly openUrl?: string;
 }
 /** A Note passed by OpenWaggle when saving to a read-write Memory provider. */
@@ -2988,7 +2991,10 @@ export interface MemoryProviderReadNote {
     readonly readOnly?: true;
     /** Optional provider folder or grouping label shown in the Memory page. */
     readonly folder?: string;
-    /** Optional deep link (such as `obsidian://...` or `https://...`) to open the source note. */
+    /**
+     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
+     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     */
     readonly openUrl?: string;
 }
 /** A Note passed by OpenWaggle when saving to a read-write Memory provider. */
@@ -5479,7 +5485,10 @@ export interface MemoryProviderReadNote {
     readonly readOnly?: true;
     /** Optional provider folder or grouping label shown in the Memory page. */
     readonly folder?: string;
-    /** Optional deep link (such as `obsidian://...` or `https://...`) to open the source note. */
+    /**
+     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
+     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     */
     readonly openUrl?: string;
 }
 /** A Note passed by OpenWaggle when saving to a read-write Memory provider. */
@@ -8898,7 +8907,10 @@ export interface MemoryProviderReadNote {
     readonly readOnly?: true;
     /** Optional provider folder or grouping label shown in the Memory page. */
     readonly folder?: string;
-    /** Optional deep link (such as `obsidian://...` or `https://...`) to open the source note. */
+    /**
+     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
+     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     */
     readonly openUrl?: string;
 }
 /** A Note passed by OpenWaggle when saving to a read-write Memory provider. */

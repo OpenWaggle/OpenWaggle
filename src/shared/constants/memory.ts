@@ -17,6 +17,9 @@ export const NOTE_SECRET_KINDS = [
   'random-token',
 ] as const
 
+/** The longest link a note keeps to open it where its provider holds it (`openUrl`). */
+export const NOTE_OPEN_URL_MAX_LENGTH = 4096
+
 /** The name of the tool that saves a Note, the same whichever Memory provider is active. */
 export const SAVE_NOTE_TOOL_NAME = 'save_note'
 

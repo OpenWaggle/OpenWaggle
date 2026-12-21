@@ -309,6 +309,7 @@ export const activate: ExtensionMainActivate = ({ sdk }) => {
 
 - **Read-only vs read-write.** Read-only providers (`readOnly: true`) implement only `list` and `search`. Read-write providers (`readOnly?: false`) add `save` (full replace on an existing ID and removes the notes listed in `replaces` in the same write) and `delete`.
 - **Optional methods with host fallbacks.** `listBySourceSession` falls back to scanning `list`; `setLoad` on a read-only provider falls back to host-side pinning so users can pin notes without modifying external files; `getStatus` defaults to `{ state: 'ready' }` until an operation fails.
+- **Links.** A note's optional `openUrl` opens the note where you keep it. Only `https:` links work for now: OpenWaggle drops any other scheme (`obsidian://`, `file:`, `javascript:`), logs it, and shows no link on the note.
 - **Static manifest metadata (optional).** Declare `contributions.memoryProviders` in `openwaggle.extension.json` (`id`, `name`, `description?`, `storageKind`, `scopes`, `readOnly?`, `settingsSectionId?`) so Settings > Memory and Browse can display provider metadata before the extension activates.
 
 ### Notify from a frame

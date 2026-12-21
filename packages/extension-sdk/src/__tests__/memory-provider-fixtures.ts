@@ -124,7 +124,7 @@ export function createInMemoryReadOnlyProvider() {
         load: 'on-demand',
         readOnly: true,
         folder: 'Engineering',
-        openUrl: 'obsidian://open?vault=Work&file=architecture.md',
+        openUrl: 'https://vault.example/Work/architecture',
       },
     ],
   ])

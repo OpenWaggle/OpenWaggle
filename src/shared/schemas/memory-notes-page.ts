@@ -3,13 +3,12 @@
  * show, and each change the page asks for. The Host checks the note itself (its text, details and
  * `until`) with Memory's own rules; these only bound the shapes.
  */
-import { NOTE_LOAD_KINDS } from '@shared/constants/memory'
+import { NOTE_LOAD_KINDS, NOTE_OPEN_URL_MAX_LENGTH } from '@shared/constants/memory'
 import { Schema, SchemaCheck } from '@shared/schema'
 
 const MAX_PATH_LENGTH = 4096
 /** An extension provider's qualified note ID can carry a vault path (ADR 0097). */
 const MAX_ID_LENGTH = 1024
-const MAX_URL_LENGTH = 4096
 const MAX_PROVIDER_KEY_LENGTH = 256
 /** A note's text and details are bounded by Memory's own rules; these only stop a runaway value. */
 const MAX_TEXT_LENGTH = 20_000
@@ -50,7 +49,7 @@ const noteRecordSchema = Schema.Struct({
   readOnly: Schema.optionalKey(Schema.Literal(true)),
   folder: Schema.optionalKey(textSchema),
   openUrl: Schema.optionalKey(
-    Schema.String.pipe(Schema.check(SchemaCheck.maxLength(MAX_URL_LENGTH))),
+    Schema.String.pipe(Schema.check(SchemaCheck.maxLength(NOTE_OPEN_URL_MAX_LENGTH))),
   ),
 })
 

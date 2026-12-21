@@ -214,6 +214,32 @@ describe('an extension Memory provider as the Host runs it (ADR 0097)', () => {
     expect(always.notes[0]).toMatchObject({ shortened: true, load: 'always' })
   })
 
+  it('keeps an https link to the note and drops every other kind of link, naming only the provider', async () => {
+    const coordinated = adapter(
+      readOnlyDefinition([
+        { id: 'a', text: 'Web', openUrl: 'https://vault.example/a' },
+        { id: 'b', text: 'Obsidian', openUrl: 'obsidian://open?vault=Work&file=b.md' },
+        { id: 'c', text: 'Script', openUrl: 'javascript:alert(1)' },
+        { id: 'd', text: 'File', openUrl: 'file:///etc/passwd' },
+        { id: 'e', text: 'Plain http', openUrl: 'http://vault.example/e' },
+        { id: 'f', text: 'Relative', openUrl: '/notes/f' },
+        { id: 'g', text: 'Long', openUrl: `https://vault.example/${'x'.repeat(5000)}` },
+      ]),
+    )
+
+    const { notes } = await Effect.runPromise(coordinated.provider.list({ scope: PERSONAL_NOTES }))
+
+    expect(notes.map((note) => [note.text, note.openUrl])).toEqual([
+      ['Web', 'https://vault.example/a'],
+      ['Obsidian', undefined],
+      ['Script', undefined],
+      ['File', undefined],
+      ['Plain http', undefined],
+      ['Relative', undefined],
+      ['Long', undefined],
+    ])
+  })
+
   it('does not mark a note shortened when nothing was cut', async () => {
     const coordinated = adapter(
       readOnlyDefinition([{ id: 'Short', text: 'Travel\nplans', details: 'Fits.' }]),

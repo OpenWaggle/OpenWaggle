@@ -64,7 +64,7 @@ export interface Note {
   readonly readOnly?: true
   /** The provider's folder or grouping the note is in, for the notes page; absent at the top. */
   readonly folder?: string
-  /** A link that opens the note where the provider keeps it (`obsidian://…`, `https://…`). */
+  /** An `https:` link that opens the note where the provider keeps it; other schemes are dropped. */
   readonly openUrl?: string
   /**
    * OpenWaggle cut the provider's text or details to its limits when it read the note, so this

@@ -6,7 +6,7 @@
  */
 import type { MemoryProviderWriteNote } from '@openwaggle/extension-sdk'
 import { safeDecodeUnknown, Schema } from '@shared/schema'
-import { NOTE_LOAD_KINDS } from '@shared/constants/memory'
+import { NOTE_LOAD_KINDS, NOTE_OPEN_URL_MAX_LENGTH } from '@shared/constants/memory'
 import type { NoteLoadKind } from '@shared/types/memory'
 import {
   NOTE_DETAILS_MAX_LENGTH,
@@ -66,15 +66,31 @@ function wasShortened(text: string, details: string | undefined) {
   )
 }
 
+/**
+ * The note's link when it is one a person can be sent to: `https:` only, for now (ADR 0097).
+ * Another scheme (`obsidian://`, `file:`, `javascript:`) is dropped and logged by provider key, so
+ * the note's "Open where it is kept" button never leads to a refusal.
+ */
+function openableUrl(source: ExtensionNoteSource, url: string) {
+  const parsed = URL.canParse(url) ? new URL(url) : null
+  if (parsed?.protocol === 'https:' && url.length <= NOTE_OPEN_URL_MAX_LENGTH) return url
+  logger.warn('A Memory provider gave a note a link that is not an https link; it is left out', {
+    providerKey: source.key,
+    protocol: parsed?.protocol ?? 'not a URL',
+  })
+  return undefined
+}
+
 /** The optional text fields a note keeps only when the provider gave them a value. */
-function presentTexts(read: ReadNote) {
+function presentTexts(source: ExtensionNoteSource, read: ReadNote) {
   const details = read.details?.trim()
+  const openUrl = read.openUrl ? openableUrl(source, read.openUrl) : undefined
   return {
     ...(details ? { details: capped(details, NOTE_DETAILS_MAX_LENGTH) } : {}),
     ...(read.sourceSessionId ? { sourceSessionId: read.sourceSessionId } : {}),
     ...(read.importedFrom ? { importedFrom: read.importedFrom } : {}),
     ...(read.folder ? { folder: read.folder } : {}),
-    ...(read.openUrl ? { openUrl: read.openUrl } : {}),
+    ...(openUrl === undefined ? {} : { openUrl }),
   }
 }
 
@@ -110,7 +126,7 @@ export function noteOf(source: ExtensionNoteSource, raw: unknown) {
     providerKey: source.key,
     ...(source.readOnly || read.readOnly === true ? { readOnly: true } : {}),
     ...(wasShortened(text, read.details?.trim()) ? { shortened: true as const } : {}),
-    ...presentTexts(read),
+    ...presentTexts(source, read),
     ...times(read),
   }
   return note
