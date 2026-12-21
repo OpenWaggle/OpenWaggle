@@ -182,8 +182,12 @@ describe('Header', () => {
     expect(screen.getByText('Queen')).toBeInTheDocument()
     expect(screen.getByTitle('Queen Session: coordinates this Hive')).toHaveTextContent('Queen')
     expect(screen.getByText('release-lead')).toBeInTheDocument()
-    expect(screen.getByText('/ feat/actual-checkout')).toBeInTheDocument()
+    expect(screen.getByText('feat/actual-checkout')).toBeInTheDocument()
     expect(screen.getByText('openwaggle')).toBeInTheDocument()
+    expect(document.querySelector('[data-qa="header-actions"]')).toHaveAttribute(
+      'data-git-status-state',
+      'ready',
+    )
     expect(screen.getByRole('button', { name: 'Open terminal' })).toHaveAttribute(
       'title',
       'Open session terminal (Ctrl + J)',

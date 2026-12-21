@@ -47,11 +47,13 @@ describe('The header of a draft while the saved project is still the previous on
     expect(terminal).toHaveAttribute('title', 'Available after the first message')
   })
 
-  it('names a project draft New session, in the saved project', async () => {
+  it('names a project draft New session, in the saved project, with no Commit until dirty', async () => {
     await openDraft(PREVIOUS)
 
     expect(screen.getByText('New session')).toBeInTheDocument()
     expect(screen.getByText('previous')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Open commit dialog' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open commit dialog' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Changes' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open terminal' })).toBeEnabled()
   })
 })

@@ -8,7 +8,6 @@ import { useChat } from '@/features/chat/hooks'
 import { useComposerProjectPathFrom } from '@/features/chat/state'
 import { useDiffRouteNavigation } from '@/features/diff-panel/hooks'
 import { useGit } from '@/features/git/hooks'
-import { PopOutSessionButton } from '@/features/session-pop-out'
 import {
   isSessionSummaryPanelShown,
   type SessionSummaryPanelState,
@@ -25,8 +24,7 @@ import { useUIStore } from '@/shell/ui-store'
 import { activeSessionRunningWorkerCount } from './active-session-running-workers'
 import { headerSessionIdentity } from './HeaderSessionIdentity'
 import {
-  CommitButton,
-  DiffToggleButton,
+  HeaderGitCapsule,
   HeaderLeft,
   SessionSummaryButton,
   TerminalButton,
@@ -154,6 +152,16 @@ function headerWorkspace(
   }
 }
 
+function headerGitStatusState(git: {
+  readonly isLoading: boolean
+  readonly error: string | null
+  readonly status: unknown
+}) {
+  if (git.isLoading) return 'loading'
+  if (git.error) return 'error'
+  return git.status ? 'ready' : 'unavailable'
+}
+
 export function Header() {
   const { activeSession, activeSessionId } = useChat()
   const { activeSessionTree, archivedSessions, sessions } = useSessions()
@@ -197,6 +205,8 @@ export function Header() {
     }),
   )
 
+  const gitStatusState = headerGitStatusState(git)
+
   return (
     <>
       <header
@@ -206,7 +216,6 @@ export function Header() {
         )}
       >
         <HeaderLeft
-          activeBranchName={git.status?.branch ?? null}
           projectPath={projectPath}
           sidebarOpen={sidebarOpen}
           sessionId={activeSessionId}
@@ -219,25 +228,31 @@ export function Header() {
 
         <div
           data-qa="header-actions"
-          className="flex shrink-0 items-center gap-2 @max-[720px]/header:gap-1"
+          {...(workspace.chat || !projectPath ? {} : { 'data-git-status-state': gitStatusState })}
+          className="flex shrink-0 items-center gap-1"
         >
-          <PopOutSessionButton sessionId={activeSessionId} />
           {/* Keyed by Session, so a popover left open never shows another Session's files. */}
           <ChatFolderFilesButton key={String(activeSessionId)} />
+          {workspace.chat || !projectPath ? null : (
+            <HeaderGitCapsule
+              diffOpen={diffOpen}
+              isChatRoute={isChatRoute}
+              isCommitting={git.isCommitting}
+              status={git.status}
+              onToggleDiff={() => toggleRightPanelSurface('changes')}
+              onOpenCommit={() => setCommitOpen(true)}
+            />
+          )}
+          <div
+            aria-hidden="true"
+            className="mx-1 hidden h-3.5 w-px bg-border-light not-first:block"
+          />
           <TerminalButton
             open={terminalOpen}
             projectPath={workspace.terminalFolder}
             unavailableTitle={workspace.terminalUnavailable}
             onToggle={toggleTerminal}
           />
-          {workspace.chat ? null : (
-            <CommitButton
-              isCommitting={git.isCommitting}
-              projectPath={projectPath}
-              onOpen={() => setCommitOpen(true)}
-            />
-          )}
-          <FeedbackButton onOpen={openFeedbackModal} />
           {activeSessionKey && isChatRoute && sessionSummaryPanel?.available ? (
             <SessionSummaryButton
               open={isSessionSummaryPanelShown(activeSessionKey, sessionSummaryPanel)}
@@ -246,18 +261,8 @@ export function Header() {
               onToggle={() => toggleSessionSummary(activeSessionKey)}
             />
           ) : null}
-          <div className="w-px h-5 bg-border" />
-          {workspace.chat ? null : (
-            <DiffToggleButton
-              error={git.error}
-              isChatRoute={isChatRoute}
-              isLoading={git.isLoading}
-              open={diffOpen}
-              projectPath={projectPath}
-              status={git.status}
-              onToggle={() => toggleRightPanelSurface('changes')}
-            />
-          )}
+          <FeedbackButton onOpen={openFeedbackModal} />
+          <div aria-hidden="true" className="mx-1 h-3.5 w-px bg-border-light" />
           <RightPanelToggleButton open={rightPanelOpen} disabled={!isChatRoute} />
         </div>
       </header>
