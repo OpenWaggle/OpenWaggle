@@ -28,12 +28,11 @@ const DECLARED_FIELDS = [
 ] as const
 
 function declaredFieldsOf(definition: object) {
-  const declared: Record<string, unknown> = {}
-  for (const field of DECLARED_FIELDS) {
-    const value = fieldOf(definition, field)
-    if (value !== undefined) declared[field] = value
-  }
-  return declared
+  return Object.fromEntries(
+    DECLARED_FIELDS.map((field) => [field, fieldOf(definition, field)] as const).filter(
+      ([, value]) => value !== undefined,
+    ),
+  )
 }
 
 /**
