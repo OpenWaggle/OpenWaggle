@@ -86,4 +86,60 @@ describe('verifyRelease', () => {
       }),
     ).toEqual(['the release is a draft, expected published'])
   })
+
+  it('byte-verifies Host Sigstore bundles and requires a bundle for every Host tarball', async () => {
+    const hostLocal: readonly LocalReleaseAsset[] = [
+      ...local,
+      { name: 'openwaggle-host-1.0.0-linux-x64.tar.gz', size: 1000, sha256: 'host-x64' },
+      {
+        name: 'openwaggle-host-1.0.0-linux-x64.tar.gz.sigstore.json',
+        size: 50,
+        sha256: 'bundle-x64',
+      },
+    ]
+    const downloaded: string[] = []
+    const okProblems = await verifyRelease({
+      local: hostLocal,
+      release: {
+        draft: true,
+        assets: hostLocal.map((asset, index) => ({
+          id: index + 1,
+          name: asset.name,
+          size: asset.size,
+          state: 'uploaded',
+        })),
+      },
+      expectDraft: true,
+      downloadSha256: async (asset) => {
+        downloaded.push(asset.name)
+        return hostLocal.find((item) => item.name === asset.name)?.sha256 ?? ''
+      },
+    })
+    expect(okProblems).toEqual([])
+    expect(downloaded).toEqual([
+      'latest-mac.yml',
+      'SHA256SUMS.txt',
+      'openwaggle-host-1.0.0-linux-x64.tar.gz.sigstore.json',
+    ])
+
+    const withoutBundle = hostLocal.filter((asset) => !asset.name.endsWith('.sigstore.json'))
+    const missingBundleProblems = await verifyRelease({
+      local: withoutBundle,
+      release: {
+        draft: true,
+        assets: withoutBundle.map((asset, index) => ({
+          id: index + 1,
+          name: asset.name,
+          size: asset.size,
+          state: 'uploaded',
+        })),
+      },
+      expectDraft: true,
+      downloadSha256: async (asset) =>
+        withoutBundle.find((item) => item.name === asset.name)?.sha256 ?? '',
+    })
+    expect(missingBundleProblems).toEqual([
+      'openwaggle-host-1.0.0-linux-x64.tar.gz.sigstore.json is missing for standalone Host tarball openwaggle-host-1.0.0-linux-x64.tar.gz',
+    ])
+  })
 })

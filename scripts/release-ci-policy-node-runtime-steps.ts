@@ -50,6 +50,18 @@ const NODE_26_HOST_NODE_SMOKE_STEP = `      - name: Session Host's Node entry on
  */
 const NODE_26_STANDALONE_CLI_SMOKE_STEP = `      - name: Standalone openwaggle on Node.js 26
         run: bun scripts/standalone-cli-smoke.ts "$(command -v node)"`
+/*
+ * The standalone Linux x64 Host tarball (ADR 0095): built against bundled Node 26.15.0 on
+ * Ubuntu 22.04, verified against the glibc 2.35 native platform floor, and smoked in an isolated
+ * PATH with no system Node or Electron. CI builds a dev bundle (no OPENWAGGLE_RELEASE_CHANNEL), so
+ * the smoke expects the dev Build channel's state root; release.yml and nightly.yml expect theirs.
+ */
+const STANDALONE_HOST_TARBALL_BUILD_STEP = `      - name: Standalone Linux x64 Host tarball
+        run: bun run docs:generate && bun scripts/build-standalone-host.ts --arch x64 --out .tmp/standalone-host`
+const STANDALONE_HOST_TARBALL_FLOOR_STEP = `      - name: Check standalone Linux x64 Host native platform floor
+        run: bun scripts/check-native-platform-floor.ts .tmp/standalone-host/openwaggle-host-*.tar.gz`
+const STANDALONE_HOST_TARBALL_SMOKE_STEP = `      - name: Smoke standalone Linux x64 Host tarball
+        run: bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz --expect-channel dev`
 
 /** The Unit Tests steps after `bun run test:unit`. */
 export const NODE_RUNTIME_UNIT_STEPS = [
@@ -60,4 +72,7 @@ export const NODE_RUNTIME_UNIT_STEPS = [
   HOST_NODE_26_TESTS_STEP,
   NODE_26_HOST_NODE_SMOKE_STEP,
   NODE_26_STANDALONE_CLI_SMOKE_STEP,
+  STANDALONE_HOST_TARBALL_BUILD_STEP,
+  STANDALONE_HOST_TARBALL_FLOOR_STEP,
+  STANDALONE_HOST_TARBALL_SMOKE_STEP,
 ] as const

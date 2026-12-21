@@ -6,6 +6,7 @@ import * as Effect from 'effect/Effect'
 import { appLifecycle } from '../host-shell/app-lifecycle'
 import { appPaths } from '../host-shell/app-paths'
 import { DocsBundleError } from '../errors'
+import { packagedResourcesDirectory } from '../packaged-resources'
 import { DocsBundleService, type LoadedDocsBundle } from '../ports/docs-bundle-service'
 import { platformPath } from '../platform/platform-services'
 import { readFileText } from './platform-file-access'
@@ -23,8 +24,7 @@ function getBundleRootPath() {
   const path = platformPath()
   const appRoot = appPaths.appRoot()
   if (appLifecycle.isPackaged()) {
-    const resourcesPath: string | undefined = process.resourcesPath
-    return path.join(resourcesPath ?? path.dirname(appRoot), INSTALLED_DOCS_DIR)
+    return path.join(packagedResourcesDirectory(appRoot), INSTALLED_DOCS_DIR)
   }
 
   return path.join(appRoot, 'build', INSTALLED_DOCS_DIR)

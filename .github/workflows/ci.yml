@@ -160,10 +160,16 @@ jobs:
     # suite would re-validate a tree already proven on the feature PRs and on push to main.
     # The release-pr gate tier accepts this skip; every ordinary PR still runs it.
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main' && github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-latest
-    # Main's Unit Tests took 4.7 to 8 minutes over its last eight runs; the Session Host's
-    # smokes and its Node.js 26 tests add about a minute (6m41s on #640 up to its Node 26
-    # tests). Twice the slowest of those, rounded up.
+    # Ubuntu 22.04 keeps the standalone Linux x64 Host tarball's native modules on the glibc 2.35
+    # floor, matching release.yml and nightly.yml.
+    runs-on: ubuntu-22.04
+    # Measured once with the standalone Host tarball steps (#680, run 50825996864): the job reached
+    # the tarball smoke at 11m52s, of which test:unit took 4m12s, the Node.js and Node.js 26 steps
+    # 5m17s, the tarball build 1m37s and its floor check 3s. That smoke failed after 2s, so its
+    # Host lifecycle (a 12 s service hold) and native probes are not in the figure; expect about
+    # 13 minutes. Before #680 the whole job varied from 4.7 to 8 minutes over eight runs on main;
+    # the same 3.3 minute spread puts a slow run near 17 minutes, so 20 holds without doubling.
+    # Raise it if a green run passes 16 minutes.
     timeout-minutes: 20
     steps:
       - name: Verify dispatched commit identity
@@ -226,6 +232,15 @@ jobs:
 
       - name: Standalone openwaggle on Node.js 26
         run: bun scripts/standalone-cli-smoke.ts "$(command -v node)"
+
+      - name: Standalone Linux x64 Host tarball
+        run: bun run docs:generate && bun scripts/build-standalone-host.ts --arch x64 --out .tmp/standalone-host
+
+      - name: Check standalone Linux x64 Host native platform floor
+        run: bun scripts/check-native-platform-floor.ts .tmp/standalone-host/openwaggle-host-*.tar.gz
+
+      - name: Smoke standalone Linux x64 Host tarball
+        run: bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz --expect-channel dev
 
   test-integration-component:
     name: Integration & Component Tests

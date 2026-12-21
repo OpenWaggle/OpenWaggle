@@ -3,6 +3,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const WORKFLOW = fs.readFileSync(path.join(process.cwd(), '.github/workflows/release.yml'), 'utf8')
+const CI_WORKFLOW = fs.readFileSync(path.join(process.cwd(), '.github/workflows/ci.yml'), 'utf8')
 
 describe('desktop app release publication', () => {
   it('publishes update blockmaps for differential downloads and never the builder debug dump', () => {
@@ -157,6 +158,60 @@ describe('desktop app release publication', () => {
     expect(guard).toBeLessThan(build)
     expect(WORKFLOW).toMatch(
       /rc\|stable\)\n\s+if \[ "\$MACOS_SIGNING_CONFIGURED" != "true" \] \|\| \[ "\$MACOS_NOTARIZATION_CONFIGURED" != "true" \]; then/u,
+    )
+  })
+
+  it('builds, smokes, attests, and publishes standalone Linux Host tarballs and Sigstore bundles', () => {
+    const buildHost = WORKFLOW.slice(
+      WORKFLOW.indexOf('\n  build-host-linux:\n'),
+      WORKFLOW.indexOf('\n  attest-host:\n'),
+    )
+    expect(buildHost).toContain(
+      'bun scripts/build-standalone-host.ts --arch ${{ matrix.arch }} --out dist',
+    )
+    expect(buildHost).toContain('bun scripts/check-native-platform-floor.ts')
+    expect(buildHost).toContain(
+      'bun scripts/standalone-tarball-smoke.ts dist/openwaggle-host-*.tar.gz --expect-channel "$OPENWAGGLE_RELEASE_CHANNEL"',
+    )
+    expect(buildHost).toContain('name: host-linux-${{ matrix.arch }}-artifacts')
+
+    const attestHost = WORKFLOW.slice(
+      WORKFLOW.indexOf('\n  attest-host:\n'),
+      WORKFLOW.indexOf('\n  verify-installers:\n'),
+    )
+    expect(attestHost).toContain('needs: [version, build-host-linux]')
+    expect(attestHost).not.toContain('environment:')
+    expect(attestHost).toContain('id-token: write')
+    expect(attestHost).toContain('attestations: write')
+    const ciAttestAction = CI_WORKFLOW.match(
+      /actions\/attest-build-provenance@[0-9a-f]{40} # v\d+/u,
+    )?.[0]
+    expect(ciAttestAction).toBeDefined()
+    expect(attestHost).toContain(ciAttestAction ?? '')
+    expect(attestHost).toContain('name: host-attestations-artifacts')
+    expect(attestHost).toContain('linux-x64.tar.gz.sigstore.json')
+    expect(attestHost).toContain('linux-arm64.tar.gz.sigstore.json')
+
+    const verifyInstallers = WORKFLOW.slice(
+      WORKFLOW.indexOf('\n  verify-installers:\n'),
+      WORKFLOW.indexOf('\n  release:\n'),
+    )
+    expect(verifyInstallers).toContain('name: host-linux-x64-artifacts')
+    expect(verifyInstallers).toContain(
+      'scripts/standalone-tarball-smoke.ts "$HOST_TARBALL_PATH" --expect-channel "$channel"',
+    )
+    // Every smoke of the Host tarball names the channel it expects; none skips the check.
+    const smokes = WORKFLOW.match(/standalone-tarball-smoke\.ts [^\n]*/gu) ?? []
+    expect(smokes.length).toBeGreaterThan(1)
+    for (const smoke of smokes) expect(smoke).toContain('--expect-channel')
+
+    const releaseJob = WORKFLOW.slice(
+      WORKFLOW.indexOf('\n  release:\n'),
+      WORKFLOW.indexOf('\n  announce:\n'),
+    )
+    expect(releaseJob).toContain('needs: [version, verify-installers, attest-host]')
+    expect(releaseJob).toContain(
+      "-o -name 'openwaggle-host-*-linux-*.tar.gz' -o -name 'openwaggle-host-*-linux-*.tar.gz.sigstore.json'",
     )
   })
 })

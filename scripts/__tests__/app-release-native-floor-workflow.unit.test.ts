@@ -12,11 +12,13 @@ describe('desktop app release workflow native platform floor', () => {
       'bunx electron-builder --mac --arm64 --x64 --publish never',
       'bunx electron-builder --linux --publish never',
       'bunx electron-builder --win --publish never',
+      'bun scripts/build-standalone-host.ts --arch ${{ matrix.arch }} --out dist',
     ]
     const guardStepNames = [
       'Check macOS native platform floor',
       'Check Linux native platform floor',
       'Check Windows native platform floor',
+      'Check standalone Linux Host native platform floor',
     ]
 
     for (const [index, buildCommand] of buildCommands.entries()) {
@@ -26,12 +28,30 @@ describe('desktop app release workflow native platform floor', () => {
       expect(guardIndex).toBeGreaterThan(buildIndex)
       expect(nextUploadIndex).toBeGreaterThan(guardIndex)
     }
-    expect(WORKFLOW.match(/run: bun scripts\/check-native-platform-floor\.ts$/gmu)).toHaveLength(3)
+    expect(WORKFLOW.match(/run: bun scripts\/check-native-platform-floor\.ts$/gmu)).toHaveLength(4)
   })
 
-  it('builds Linux on Ubuntu 22.04 so native modules keep the glibc 2.35 floor', () => {
+  it('builds Linux desktop and standalone Host tarballs on Ubuntu 22.04 so native modules keep the glibc 2.35 floor', () => {
     const parsed: unknown = parse(WORKFLOW)
-    assertMatching({ jobs: { 'build-linux': { 'runs-on': 'ubuntu-22.04' } } }, parsed)
+    assertMatching(
+      {
+        jobs: {
+          'build-linux': { 'runs-on': 'ubuntu-22.04' },
+          'build-host-linux': {
+            'runs-on': '${{ matrix.runner }}',
+            strategy: {
+              matrix: {
+                include: [
+                  { arch: 'x64', runner: 'ubuntu-22.04' },
+                  { arch: 'arm64', runner: 'ubuntu-22.04-arm' },
+                ],
+              },
+            },
+          },
+        },
+      },
+      parsed,
+    )
   })
 
   it('builds macOS on a runner image GitHub still supports', () => {

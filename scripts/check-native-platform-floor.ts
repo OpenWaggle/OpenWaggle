@@ -18,6 +18,7 @@
  */
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { STANDALONE_BUILD_MARKER } from '../src/main/adapters/node-host/node-build-identity'
 import { readAsarArchive } from './asar-archive'
 import {
   type BinaryArchitecture,
@@ -26,8 +27,8 @@ import {
   type NativeBinary,
   readNativeBinary,
 } from './native-binary-formats'
-import { resolveFloorTargets } from './native-platform-floor-targets'
-import { missingNativeDependencies } from './packaged-native-dependencies'
+import { type FloorTargetKind, resolveFloorTargets } from './native-platform-floor-targets'
+import { directoryManifestTree, missingNativeDependencies } from './packaged-native-dependencies'
 import { SUPPORTED_PLATFORM_FLOOR } from './supported-platform-floor'
 import { isInvokedDirectly } from './support/direct-invocation'
 
@@ -53,6 +54,8 @@ const MAIN_EXECUTABLE: Readonly<Record<FloorPlatform, string>> = {
   linux: 'openwaggle',
   win32: 'OpenWaggle.exe',
 }
+const HOST_TARBALL_NODE_EXECUTABLE = 'node/bin/node'
+const HOST_TARBALL_LAUNCHER = 'bin/openwaggle'
 const APP_ASAR: Readonly<Record<FloorPlatform, string>> = {
   darwin: 'Contents/Resources/app.asar',
   linux: 'resources/app.asar',
@@ -184,11 +187,23 @@ async function listFiles(root: string) {
     .sort((left, right) => left.localeCompare(right))
 }
 
-async function mainExecutable(root: string, platform: FloorPlatform) {
-  const relative = MAIN_EXECUTABLE[platform]
+async function mainExecutable(root: string, platform: FloorPlatform, kind: FloorTargetKind) {
+  const relative =
+    kind === 'host-tarball' ? HOST_TARBALL_NODE_EXECUTABLE : MAIN_EXECUTABLE[platform]
   const binary = await readBinaryAt(path.join(root, relative)).catch(() => null)
   if (binary === null) throw new Error(`${root} has no readable main executable at ${relative}.`)
   return { relative, binary, architectures: [...new Set(binaryArchitectures(binary))] }
+}
+
+async function assertHostTarballLayout(root: string, platform: FloorPlatform) {
+  if (platform !== 'linux') {
+    throw new Error(`Standalone Host tarballs are Linux only (got ${platform}).`)
+  }
+  for (const required of [path.join('app', STANDALONE_BUILD_MARKER), HOST_TARBALL_LAUNCHER]) {
+    await fs.access(path.join(root, required)).catch(() => {
+      throw new Error(`${root} is missing required standalone Host file ${required}.`)
+    })
+  }
 }
 
 async function macosLaunchViolations(
@@ -223,8 +238,10 @@ export async function checkNativePlatformFloor(
   root: string,
   platform: FloorPlatform,
   floor: Floor = SUPPORTED_PLATFORM_FLOOR,
+  kind: FloorTargetKind = 'desktop-app',
 ) {
-  const executable = await mainExecutable(root, platform)
+  if (kind === 'host-tarball') await assertHostTarballLayout(root, platform)
+  const executable = await mainExecutable(root, platform, kind)
   const foreign: string[] = []
   const violations: string[] = []
   let checked = 0
@@ -242,9 +259,12 @@ export async function checkNativePlatformFloor(
     checked += 1
     violations.push(...evaluation.violations)
   }
-  const archive = await readAsarArchive(path.join(root, APP_ASAR[platform]))
+  const manifests =
+    kind === 'host-tarball'
+      ? await directoryManifestTree(path.join(root, 'app'))
+      : await readAsarArchive(path.join(root, APP_ASAR[platform]))
   for (const architecture of executable.architectures) {
-    violations.push(...(await missingNativeDependencies(archive, platform, architecture)))
+    violations.push(...(await missingNativeDependencies(manifests, platform, architecture)))
   }
   if (platform === 'darwin') {
     violations.push(
@@ -266,10 +286,21 @@ export function formatFloorReport(report: FloorReport) {
 async function main() {
   const targets = await resolveFloorTargets(process.argv.slice(FIRST_CLI_ARGUMENT))
   let failed = false
-  for (const target of targets) {
-    const report = await checkNativePlatformFloor(target.root, target.platform)
-    console.log(formatFloorReport(report))
-    failed ||= report.violations.length > 0 || report.checked === 0
+  try {
+    for (const target of targets) {
+      const report = await checkNativePlatformFloor(
+        target.root,
+        target.platform,
+        SUPPORTED_PLATFORM_FLOOR,
+        target.kind,
+      )
+      console.log(formatFloorReport(report))
+      failed ||= report.violations.length > 0 || report.checked === 0
+    }
+  } finally {
+    await Promise.all(
+      targets.flatMap((target) => (target.cleanup === undefined ? [] : [target.cleanup()])),
+    )
   }
   if (failed) {
     throw new Error(
