@@ -9,6 +9,7 @@ import {
   ExtensionCategoryIcon,
   ExtensionLabelTag,
   ExtensionPopularity,
+  ReportExtensionLink,
   RepositoryLink,
 } from './ExtensionBadges'
 
@@ -86,6 +87,8 @@ export function BrowseExtensionRow({
           <span>v{entry.version}</span>
           <span aria-hidden="true">·</span>
           <RepositoryLink repository={entry.repository} title={entry.name} />
+          <span aria-hidden="true">·</span>
+          <ReportExtensionLink entry={entry} />
         </div>
       </div>
       <InstallButton entry={entry} state={state} onInstall={onInstall} />
@@ -119,6 +122,7 @@ export function BrowseExtensionCard({
       <div className="flex flex-wrap items-center gap-2">
         <ExtensionLabelTag label={entry.label} />
         <RepositoryLink repository={entry.repository} title={entry.name} />
+        <ReportExtensionLink entry={entry} />
       </div>
       <div className="mt-auto flex items-center justify-between gap-2">
         <span className="text-xs text-text-tertiary">

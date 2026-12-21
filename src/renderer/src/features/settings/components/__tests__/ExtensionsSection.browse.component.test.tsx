@@ -282,6 +282,21 @@ describe('ExtensionsSection Browse', () => {
     )
   })
 
+  it.each(['list', 'grid'] as const)('reports an entry from the %s on GitHub', async (layout) => {
+    useExtensionsBrowseStore.setState({ layout })
+    await openBrowse()
+    const report = screen.getByRole('button', { name: 'Report Kanban Flow' })
+    report.focus()
+    expect(report).toHaveFocus()
+    fireEvent.click(report)
+    expect(fakeExtensionsApi.openExternal).toHaveBeenCalledWith(
+      'https://github.com/OpenWaggle/OpenWaggle/issues/new?template=extension-report.yml' +
+        '&title=%5BExtension%20report%5D%20Kanban%20Flow&extension-id=kanban' +
+        '&repository=https%3A%2F%2Fgithub.com%2Facme%2Fkanban&version=1.0.0',
+    )
+    expect(screen.getAllByRole('button', { name: /^Report / })).toHaveLength(ENTRIES.length)
+  })
+
   it('links to pi.dev/packages for Pi packages', async () => {
     await openBrowse()
     const link = screen.getByRole('button', { name: 'pi.dev/packages' })

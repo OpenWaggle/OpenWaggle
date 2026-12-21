@@ -18,6 +18,15 @@ describe('the extensions page markup', () => {
     expect(ENTRY).toMatch(/data-field="install-command" data-copy=/u)
   })
 
+  it('opens the repository and the report form in a new tab, without an opener', () => {
+    for (const field of ['repository', 'report']) {
+      const link = new RegExp(`<a\\s[^>]*data-field="${field}"[^>]*>`, 'u').exec(ENTRY)?.[0]
+      expect(link).toContain('target="_blank"')
+      expect(link).toContain('rel="noopener noreferrer"')
+    }
+    expect(ENTRY).toContain('aria-label={view?.reportLabel}')
+  })
+
   it.each([
     'data-extensions-list',
     'data-extensions-controls',

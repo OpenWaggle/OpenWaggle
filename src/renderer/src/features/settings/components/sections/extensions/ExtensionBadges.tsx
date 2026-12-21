@@ -1,4 +1,5 @@
 import { formatExtensionDirectoryCount } from '@shared/extensions-directory/browse'
+import { extensionReportUrl } from '@shared/extensions-directory/report'
 import {
   EXTENSION_DIRECTORY_LABEL_TEXT,
   type ExtensionDirectoryCategory,
@@ -11,6 +12,7 @@ import {
   Brain,
   Download,
   FileText,
+  Flag,
   Gauge,
   GitFork,
   Package,
@@ -131,6 +133,29 @@ export function RepositoryLink({
     >
       <GitFork className="size-3 shrink-0" aria-hidden="true" />
       <span className="truncate">{repositoryLabel(repository)}</span>
+    </Button>
+  )
+}
+
+/**
+ * Report: opens the GitHub issue form for reporting a listed extension in the system browser,
+ * filled in with the entry's name, id, repository and version (decision Q42).
+ */
+export function ReportExtensionLink({ entry }: { readonly entry: ExtensionDirectoryEntry }) {
+  return (
+    <Button
+      variant="unstyled"
+      className="relative z-10 inline-flex items-center gap-1 text-xs text-text-tertiary hover:text-accent"
+      aria-label={`Report ${entry.name}`}
+      title="Report this extension on GitHub"
+      onClick={() => {
+        api.openExternal(extensionReportUrl(entry)).catch((error: unknown) => {
+          logger.warn('Failed to open an extension report', { error: String(error) })
+        })
+      }}
+    >
+      <Flag className="size-3 shrink-0" aria-hidden="true" />
+      <span>Report</span>
     </Button>
   )
 }

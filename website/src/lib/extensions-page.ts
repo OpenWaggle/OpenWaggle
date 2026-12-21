@@ -19,6 +19,7 @@ import {
   formatExtensionDirectoryCount,
   isExtensionDirectoryLayout,
 } from '../../../src/shared/extensions-directory/browse'
+import { extensionReportUrl } from '../../../src/shared/extensions-directory/report'
 import { parseExtensionDirectory } from '../../../src/shared/extensions-directory/validation'
 
 /** The docs page that tells an author how to get an extension listed. */
@@ -170,6 +171,9 @@ export interface ExtensionEntryView {
   readonly labelDescription: string | null
   readonly installSource: string
   readonly installCommand: string
+  /** The GitHub issue form for reporting the entry, filled in with its facts. */
+  readonly reportUrl: string
+  readonly reportLabel: string
 }
 
 /**
@@ -211,6 +215,8 @@ export function extensionEntryView(entry: ExtensionDirectoryEntry) {
     labelDescription: label?.description ?? null,
     installSource,
     installCommand: `openwaggle extensions install ${shellQuoted(installSource)}`,
+    reportUrl: extensionReportUrl(entry),
+    reportLabel: `Report ${entry.name}`,
   }
   return view
 }

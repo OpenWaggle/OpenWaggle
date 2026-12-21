@@ -40,16 +40,29 @@ const label = view?.label ?? null;
     <span class="sr-only" data-field="popularity">{view?.popularity}</span>
     <span><span data-field="category">{view?.category}</span> · by <span data-field="author">{view?.author}</span> · <span data-field="source">{view?.source}</span> · <span data-field="version">{view?.version}</span></span>
   </p>
-  <a
-    class="extension-repository inline-flex min-w-0 items-center gap-1.5 text-xs text-text-tertiary hover:text-text-primary"
-    data-field="repository"
-    href={view?.repository ?? '#'}
-    target="_blank"
-    rel="noopener noreferrer"
-  >
-    <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2" /><circle cx="18" cy="6" r="2" /><circle cx="12" cy="18" r="2" /><path d="M6 8v1a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" /><path d="M12 11v5" /></svg>
-    <span class="truncate" data-field-value>{view?.repositoryLabel}</span>
-  </a>
+  <div class="extension-links flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+    <a
+      class="extension-repository inline-flex min-w-0 items-center gap-1.5 text-xs text-text-tertiary hover:text-text-primary"
+      data-field="repository"
+      href={view?.repository ?? '#'}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2" /><circle cx="18" cy="6" r="2" /><circle cx="12" cy="18" r="2" /><path d="M6 8v1a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" /><path d="M12 11v5" /></svg>
+      <span class="truncate" data-field-value>{view?.repositoryLabel}</span>
+    </a>
+    <a
+      class="inline-flex items-center gap-1.5 text-xs text-text-tertiary hover:text-text-primary"
+      data-field="report"
+      href={view?.reportUrl ?? '#'}
+      aria-label={view?.reportLabel}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.33 2q2 0 3.67-.8a1 1 0 0 1 1.4.92v9.8a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.53" /></svg>
+      <span>Report</span>
+    </a>
+  </div>
   <details class="extension-install">
     <summary class="extension-install-summary">Install</summary>
     <div class="extension-install-panel">
@@ -107,9 +120,12 @@ const label = view?.label ?? null;
   .extension-meta {
     grid-area: meta;
   }
-  .extension-repository {
+  .extension-links {
     grid-area: repository;
     justify-self: start;
+    max-width: 100%;
+  }
+  .extension-repository {
     max-width: 100%;
   }
   .extension-label {

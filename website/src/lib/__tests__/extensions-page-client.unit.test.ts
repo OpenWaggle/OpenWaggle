@@ -111,6 +111,11 @@ describe('enhanceExtensionsPage', () => {
     expect(board.querySelector('[data-field="repository"]')?.getAttribute('href')).toBe(
       'https://github.com/someone/board',
     )
+    const report = board.querySelector('[data-field="report"]')
+    expect(report?.getAttribute('aria-label')).toBe('Report Board')
+    expect(report?.getAttribute('href')).toMatch(
+      /^https:\/\/github\.com\/OpenWaggle\/OpenWaggle\/issues\/new\?template=extension-report\.yml&title=%5BExtension%20report%5D%20Board&extension-id=board&/u,
+    )
     expect(board.querySelector('[data-field="install-command"]')?.textContent).toBe(
       'openwaggle extensions install https://github.com/acme/board.git',
     )

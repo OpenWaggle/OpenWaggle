@@ -19,6 +19,7 @@ function fieldMarkup(field: string) {
   if (field === 'repository') {
     return '<a data-field="repository" href="#"><span data-field-value></span></a>'
   }
+  if (field === 'report') return '<a data-field="report" href="#"><span>Report</span></a>'
   if (VALUE_FIELDS.has(field)) {
     return `<span data-field="${field}"><span data-field-value></span></span>`
   }

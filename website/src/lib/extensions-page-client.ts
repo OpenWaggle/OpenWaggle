@@ -42,6 +42,7 @@ export const EXTENSION_ENTRY_FIELDS = [
   'source',
   'version',
   'repository',
+  'report',
   'install-source',
   'install-command',
 ] as const
@@ -50,7 +51,7 @@ type ExtensionEntryField = (typeof EXTENSION_ENTRY_FIELDS)[number]
 
 const TEXT_FIELDS: Readonly<
   Record<
-    Exclude<ExtensionEntryField, 'label' | 'repository'>,
+    Exclude<ExtensionEntryField, 'label' | 'repository' | 'report'>,
     (view: ExtensionEntryView) => string | null
   >
 > = {
@@ -93,6 +94,11 @@ export function fillExtensionEntry(element: HTMLElement, view: ExtensionEntryVie
     if (name === 'repository') {
       setFieldText(field, view.repositoryLabel)
       field.setAttribute('href', view.repository)
+      continue
+    }
+    if (name === 'report') {
+      field.setAttribute('href', view.reportUrl)
+      field.setAttribute('aria-label', view.reportLabel)
       continue
     }
     if (isTextField(name)) setFieldText(field, TEXT_FIELDS[name](view))

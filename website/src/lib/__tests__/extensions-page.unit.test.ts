@@ -177,6 +177,11 @@ describe('extensionEntryView', () => {
       labelDescription: 'Published by OpenWaggle from its own repository.',
       installSource: 'npm:@openwaggle/obsidian-vault',
       installCommand: 'openwaggle extensions install npm:@openwaggle/obsidian-vault',
+      reportUrl:
+        'https://github.com/OpenWaggle/OpenWaggle/issues/new?template=extension-report.yml' +
+        '&title=%5BExtension%20report%5D%20Obsidian%20vault&extension-id=obsidian-vault' +
+        '&repository=https%3A%2F%2Fgithub.com%2FOpenWaggle%2FOpenWaggle&version=1.0.0',
+      reportLabel: 'Report Obsidian vault',
     })
   })
 
