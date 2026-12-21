@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { migrationRecordPath } from '../../../mcp/migration/migration-record'
-import { withProcessFileLock } from '../../../mcp/process-file-lock'
+import { holdProcessFileLock } from '../../../../test-support/held-process-file-lock'
 
 // The shared setup gives this file a temporary HOME; the real migration runs against it here.
 vi.unmock('../openwaggle-mcp-migration')
@@ -30,16 +30,14 @@ describe('the MCP file migration across Host processes', () => {
       JSON.stringify({ mcpServers: { fs: { command: 'fs', directTools: true } } }),
     )
     const recordPath = migrationRecordPath(homedir())
-    const released = Promise.withResolvers<void>()
-    const otherHost = withProcessFileLock(recordPath, () => released.promise)
+    const otherHost = holdProcessFileLock(recordPath)
     await vi.waitFor(() => expect(existsSync(`${recordPath}.lock`)).toBe(true))
 
     const migration = migrateOpenWaggleMcpFilesOnce(null)
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(existsSync(recordPath)).toBe(false)
 
-    released.resolve()
-    await otherHost
+    await otherHost.release()
     await migration
     expect(existsSync(recordPath)).toBe(true)
   })
