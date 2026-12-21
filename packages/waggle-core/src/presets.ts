@@ -1,9 +1,13 @@
-import { WAGGLE_INHERIT_MODEL, type WagglePreset } from './config.js'
+import {
+  DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT,
+  WAGGLE_INHERIT_MODEL,
+  type WagglePreset,
+} from './config.js'
 
 const CREATED_AT_BUILT_IN = 0
 const UPDATED_AT_BUILT_IN = 0
-const DEFAULT_MAX_TURNS_SAFETY = 8
-const DEBATE_MAX_TURNS_SAFETY = 10
+const DEFAULT_MAX_TURNS = 8
+const DEBATE_MAX_TURNS = 10
 
 export const BUILT_IN_WAGGLE_PRESETS: readonly WagglePreset[] = [
   {
@@ -28,7 +32,10 @@ export const BUILT_IN_WAGGLE_PRESETS: readonly WagglePreset[] = [
           color: 'amber',
         },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: DEFAULT_MAX_TURNS_SAFETY },
+      stop: {
+        stopEarlyOnAgreement: DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT,
+        maxTurns: DEFAULT_MAX_TURNS,
+      },
     },
     isBuiltIn: true,
     createdAt: CREATED_AT_BUILT_IN,
@@ -56,7 +63,10 @@ export const BUILT_IN_WAGGLE_PRESETS: readonly WagglePreset[] = [
           color: 'violet',
         },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: DEBATE_MAX_TURNS_SAFETY },
+      stop: {
+        stopEarlyOnAgreement: DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT,
+        maxTurns: DEBATE_MAX_TURNS,
+      },
     },
     isBuiltIn: true,
     createdAt: CREATED_AT_BUILT_IN,
@@ -84,7 +94,10 @@ export const BUILT_IN_WAGGLE_PRESETS: readonly WagglePreset[] = [
           color: 'blue',
         },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: DEFAULT_MAX_TURNS_SAFETY },
+      stop: {
+        stopEarlyOnAgreement: DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT,
+        maxTurns: DEFAULT_MAX_TURNS,
+      },
     },
     isBuiltIn: true,
     createdAt: CREATED_AT_BUILT_IN,

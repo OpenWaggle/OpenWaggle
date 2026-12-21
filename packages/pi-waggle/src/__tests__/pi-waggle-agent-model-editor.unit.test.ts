@@ -35,7 +35,7 @@ function inheritedConfigJson() {
         color: 'amber',
       },
     ],
-    stop: { primary: 'consensus', maxTurnsSafety: 4 },
+    stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
   })
 }
 

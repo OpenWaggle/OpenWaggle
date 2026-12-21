@@ -55,12 +55,23 @@ const WAGGLE_OVERLAY: JsonSchemaOverlay = {
   },
   ...agentSlotOverlay(0),
   ...agentSlotOverlay(1),
-  [`${PRESET}/properties/config/properties/stop/properties/primary`]: {
+  [`${PRESET}/properties/config/properties/stop`]: {
     description:
-      'consensus: stop when the agents agree (Consensus). user-stop: run until you stop it (Manual).',
+      'When the Waggle ends. The second form, primary and maxTurnsSafety, is what older versions saved; it still loads, as stopEarlyOnAgreement and maxTurns.',
   },
-  [`${PRESET}/properties/config/properties/stop/properties/maxTurnsSafety`]: {
-    description: 'Turn limit, a safety cap in either mode. The Settings slider offers 4 to 20.',
+  [`${PRESET}/properties/config/properties/stop/anyOf/0/properties/stopEarlyOnAgreement`]: {
+    description:
+      'true: stop before the turn limit once both agents have called waggle_agree. false: run every turn.',
+  },
+  [`${PRESET}/properties/config/properties/stop/anyOf/0/properties/maxTurns`]: {
+    description: 'Turn limit, always enforced. Settings offers 2 to 20.',
+  },
+  [`${PRESET}/properties/config/properties/stop/anyOf/1/properties/primary`]: {
+    description:
+      'Legacy. consensus loads as stopEarlyOnAgreement: true, user-stop as stopEarlyOnAgreement: false.',
+  },
+  [`${PRESET}/properties/config/properties/stop/anyOf/1/properties/maxTurnsSafety`]: {
+    description: 'Legacy turn limit. It loads as maxTurns, limited to 2 to 20.',
   },
   [`${PRESET}/properties/isBuiltIn`]: {
     description: 'false for your presets. OpenWaggle saves every preset with false.',

@@ -69,7 +69,7 @@ export function customPreset(id: string, name: string) {
           color: 'amber',
         },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: MAX_TURNS_SAFETY },
+      stop: { stopEarlyOnAgreement: true, maxTurns: MAX_TURNS_SAFETY },
     },
     isBuiltIn: false,
     createdAt: CREATED_AT,
@@ -89,7 +89,7 @@ function modelFor(modelReference: string) {
   })
 }
 
-export function configEditorJson(maxTurnsSafety: number) {
+export function configEditorJson(maxTurns: number) {
   return JSON.stringify(
     {
       mode: 'sequential',
@@ -108,8 +108,8 @@ export function configEditorJson(maxTurnsSafety: number) {
         },
       ],
       stop: {
-        primary: 'consensus',
-        maxTurnsSafety,
+        stopEarlyOnAgreement: true,
+        maxTurns,
       },
     },
     null,

@@ -1,3 +1,4 @@
+export * from './agreement.js'
 export * from './config.js'
 export * from './consensus.js'
 export * from './events.js'

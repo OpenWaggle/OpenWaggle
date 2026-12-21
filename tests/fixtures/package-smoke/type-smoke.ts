@@ -63,8 +63,8 @@ const config: WaggleConfig = {
     },
   ],
   stop: {
-    primary: 'consensus',
-    maxTurnsSafety: 4,
+    stopEarlyOnAgreement: true,
+    maxTurns: 4,
   },
 }
 const buttonProps: ButtonProps = { children: 'Smoke' }

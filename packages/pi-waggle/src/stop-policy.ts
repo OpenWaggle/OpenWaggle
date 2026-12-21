@@ -1,15 +1,23 @@
 import type { AgentEndEvent } from '@earendil-works/pi-coding-agent'
 import type { WaggleConfig, WaggleConsensusCheckResult } from '@openwaggle/waggle-core'
-import { checkConsensus, decideNextWaggleTurn } from '@openwaggle/waggle-core'
+import {
+  checkConsensus,
+  createWaggleAgreementState,
+  decideNextWaggleTurn,
+  recordWaggleAgreementTurn,
+  type WaggleAgreementState,
+} from '@openwaggle/waggle-core'
+import {
+  agreementCall,
+  isAssistantMessage,
+  isToolResultMessage,
+  madeProjectChanges,
+  type PiAssistantMessage,
+  toolAgreementResult,
+} from './turn-agreement.js'
 
 const MAX_PREVIEWED_TOOL_NAMES = 3
 const MAX_RECOVERABLE_ERROR_TURNS = 2
-
-type PiAssistantMessage = Extract<AgentEndEvent['messages'][number], { readonly role: 'assistant' }>
-type PiToolResultMessage = Extract<
-  AgentEndEvent['messages'][number],
-  { readonly role: 'toolResult' }
->
 
 interface UnresolvedToolCall {
   readonly id: string
@@ -27,6 +35,12 @@ export interface PiWaggleTurnSummary {
    * every turn, such as a rejected sign-in or a missing model; absent means recoverable.
    */
   readonly terminalErrorRecoverable?: boolean
+  /** The agent called `waggle_agree` (and it succeeded) this turn. */
+  readonly calledAgree: boolean
+  /** The reason the agent gave `waggle_agree`, when it gave one. */
+  readonly agreeReason?: string
+  /** The turn called a tool that writes to the project (`edit`, `write`). */
+  readonly madeChanges: boolean
 }
 
 export interface PiWaggleTurnSummaryOptions {
@@ -41,6 +55,8 @@ export interface PiWaggleStopPolicyState {
   readonly consecutiveErrorTurns: number
   readonly successfulTurnCount: number
   readonly lastAssistantTexts: readonly [string, string]
+  /** Which agents' `waggle_agree` calls still stand (see `recordWaggleAgreementTurn`). */
+  readonly agreement: WaggleAgreementState
 }
 
 export interface PiWaggleStopPolicyDecision {
@@ -52,18 +68,6 @@ export interface PiWaggleStopPolicyDecision {
     readonly classification: 'complete' | 'stopped'
     readonly reason: string
   }
-}
-
-function isAssistantMessage(
-  message: AgentEndEvent['messages'][number],
-): message is PiAssistantMessage {
-  return message.role === 'assistant'
-}
-
-function isToolResultMessage(
-  message: AgentEndEvent['messages'][number],
-): message is PiToolResultMessage {
-  return message.role === 'toolResult'
 }
 
 function assistantText(message: PiAssistantMessage) {
@@ -124,6 +128,7 @@ export function createPiWaggleStopPolicyState() {
     consecutiveErrorTurns: 0,
     successfulTurnCount: 0,
     lastAssistantTexts: ['', ''],
+    agreement: createWaggleAgreementState(),
   }
   return state
 }
@@ -140,9 +145,13 @@ export function summarizePiWaggleTurnMessages(
 
   const unresolved = unresolvedToolCalls(messages)
   const errorMessage = terminalErrorAssistantMessage(assistantMessages)
+  const { calledAgree, agreeReason } = agreementCall(messages)
 
   const summary: PiWaggleTurnSummary = {
     responseText,
+    calledAgree,
+    ...(agreeReason === undefined ? {} : { agreeReason }),
+    madeChanges: madeProjectChanges(assistantMessages),
     hasToolCalls,
     unresolvedToolCalls: unresolved,
     aborted: assistantTurnWasAborted(assistantMessages),
@@ -238,18 +247,27 @@ export function evaluatePiWaggleStopPolicy(input: {
     return recoverableErrorDecision(input.state, 'Agent turn produced no useful output.')
   }
 
+  const agreement = recordWaggleAgreementTurn(input.state.agreement, {
+    turnNumber: input.turnNumber,
+    calledAgree: input.summary.calledAgree,
+    madeChanges: input.summary.madeChanges,
+    ...(input.summary.agreeReason === undefined ? {} : { agreeReason: input.summary.agreeReason }),
+  })
   const nextState: PiWaggleStopPolicyState = {
     consecutiveErrorTurns: 0,
     successfulTurnCount: input.state.successfulTurnCount + 1,
     lastAssistantTexts: [input.state.lastAssistantTexts[1], input.summary.responseText],
+    agreement: agreement.state,
   }
 
-  if (input.config.stop.primary === 'consensus') {
-    const consensus = checkConsensus(
-      nextState.lastAssistantTexts,
-      input.turnNumber + 1,
-      input.config.stop.maxTurnsSafety,
-    )
+  if (input.config.stop.stopEarlyOnAgreement) {
+    const consensus = agreement.reached
+      ? toolAgreementResult(agreement.state)
+      : checkConsensus(
+          nextState.lastAssistantTexts,
+          input.turnNumber + 1,
+          input.config.stop.maxTurns,
+        )
     if (consensus.reached) {
       const decision: PiWaggleStopPolicyDecision = {
         continue: false,
@@ -258,7 +276,7 @@ export function evaluatePiWaggleStopPolicy(input: {
         consensus,
         stop: {
           classification: 'complete',
-          reason: `Consensus reached: ${consensus.reason}`,
+          reason: `Agreement reached: ${consensus.reason}`,
         },
       }
       return decision
