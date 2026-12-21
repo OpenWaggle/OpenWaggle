@@ -48,18 +48,16 @@ interface ListedRepository {
 
 function knownProjectPaths(settings: Settings, managedProjects: readonly string[]) {
   const path = platformPath()
-  const paths = [
+  const raw = [
     ...(settings.projectPath ? [settings.projectPath] : []),
     ...settings.recentProjects,
     ...Object.keys(settings.projectDisplayNames),
     ...managedProjects,
   ]
-  return [...new Set(paths.map((candidate) => path.resolve(candidate)))]
+  return [...new Set(raw.map((candidate) => path.resolve(candidate)))]
 }
 
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error)
-}
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /**
  * One listing per repository keyed by canonical main checkout; retains an authorized project path
@@ -69,6 +67,7 @@ function listRepositories(
   projectPaths: readonly string[],
   openedProject: string | null,
   canonical: (candidate: string) => Promise<string>,
+  problems: string[],
 ) {
   return Effect.gen(function* () {
     const gitWorktrees = yield* GitWorktreeService
@@ -77,7 +76,10 @@ function listRepositories(
       (projectPath) =>
         gitWorktrees.list(projectPath).pipe(
           Effect.map((listed) => ({ projectPath, worktrees: listed.worktrees })),
-          Effect.catchDefect(() => Effect.succeed({ projectPath, worktrees: [] })),
+          Effect.catchDefect((defect) => {
+            problems.push(`Could not list worktrees for ${projectPath}: ${errorMessage(defect)}`)
+            return Effect.succeed({ projectPath, worktrees: [] })
+          }),
         ),
       { concurrency: PROJECT_READ_CONCURRENCY },
     )
@@ -101,10 +103,10 @@ function listRepositories(
       )
       const known = repositories.get(canonicalMain)
       if (known) {
-        const useNew = listedFromMain && !known.listedFromMain
         repositories.set(canonicalMain, {
           ...known,
-          projectPath: useNew ? listing.projectPath : known.projectPath,
+          projectPath:
+            listedFromMain && !known.listedFromMain ? listing.projectPath : known.projectPath,
           listedFromMain: known.listedFromMain || listedFromMain,
           opened: known.opened || opened,
         })
@@ -163,32 +165,24 @@ function readCleanupFailures(
       projectPaths,
       (projectPath) =>
         listRetainedPreparation(projectPath).pipe(
-          Effect.map((retained) => ({ projectPath, retained })),
-          Effect.catch((error) =>
-            Effect.sync(() => {
-              problems.push(`Could not load cleanup recovery: ${errorMessage(error)}`)
-              return { projectPath, retained: null }
-            }),
-          ),
+          Effect.map((retained) => ({ projectPath, workspaces: retained?.workspaces ?? [] })),
+          Effect.catch((error) => {
+            problems.push(`Could not load cleanup recovery: ${errorMessage(error)}`)
+            return Effect.succeed({ projectPath, workspaces: [] })
+          }),
         ),
       { concurrency: PROJECT_READ_CONCURRENCY },
     )
-    for (const { projectPath, retained } of results) {
-      for (const workspace of retained?.workspaces ?? []) {
-        const key = yield* Effect.promise(() => canonical(workspace.path))
-        const { path: _path, ...failure } = workspace
-        failures.set(key, { projectPath, ...failure })
+    for (const { projectPath, workspaces } of results) {
+      for (const { path: workspacePath, ...failure } of workspaces) {
+        failures.set(yield* Effect.promise(() => canonical(workspacePath)), {
+          projectPath,
+          ...failure,
+        })
       }
     }
     return failures
   })
-}
-
-function projectName(settings: Settings, projectPath: string) {
-  return (
-    settings.projectDisplayNames[projectPath] ??
-    (platformPath().basename(projectPath) || projectPath)
-  )
 }
 
 export interface ListWorktreeInventoryOptions {
@@ -220,6 +214,7 @@ export function listWorktreeInventory(
       knownProjectPaths(settings, resourceProjects),
       settings.projectPath,
       canonical,
+      problems,
     )
     const listed = yield* inventoryCandidates(repositories, managedPaths, canonical)
     const { onlyPath, background = false, isDraining } = options
@@ -257,21 +252,20 @@ export function listWorktreeInventory(
             ? yield* space.cached(candidate.worktree.path, Number.POSITIVE_INFINITY)
             : null
           const cleanupFailure = cleanupFailures.get(candidate.canonicalPath)
-          const worktreeFacts: WorktreeFacts = {
-            managed: candidate.managed,
-            underManagedRoot: candidate.underManagedRoot,
-            locked: candidate.worktree.locked === true,
-            sessions: usage.sessions,
-            blockers: usage.blockers,
-            ...git,
-            submoduleRefusal,
-            cleanupFailed: cleanupFailure !== undefined,
-          }
           const classified = {
             managed: candidate.managed,
             blockers: usage.blockers,
             archivedAt: worktreeArchivedAt(usage.sessions),
-            ...classifyWorktree(worktreeFacts),
+            ...classifyWorktree({
+              managed: candidate.managed,
+              underManagedRoot: candidate.underManagedRoot,
+              locked: candidate.worktree.locked === true,
+              sessions: usage.sessions,
+              blockers: usage.blockers,
+              ...git,
+              submoduleRefusal,
+              cleanupFailed: cleanupFailure !== undefined,
+            } satisfies WorktreeFacts),
           }
           return {
             path: candidate.worktree.path,
@@ -302,7 +296,9 @@ export function listWorktreeInventory(
       .filter((r) => r.opened || entries.some((e) => e.projectPath === r.projectPath))
       .map((r) => ({
         projectPath: r.projectPath,
-        name: projectName(settings, r.projectPath),
+        name:
+          settings.projectDisplayNames[r.projectPath] ??
+          (platformPath().basename(r.projectPath) || r.projectPath),
         opened: r.opened,
       }))
     return { projects, entries, problems } satisfies WorktreeInventory

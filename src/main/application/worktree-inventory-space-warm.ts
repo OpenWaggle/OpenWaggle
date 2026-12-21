@@ -1,4 +1,5 @@
 import type { WorktreeInventory, WorktreeInventoryEntry } from '@shared/types/worktree-inventory'
+import * as Cause from 'effect/Cause'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import { platformPath } from '../platform/platform-services'
@@ -19,7 +20,6 @@ export const WORKTREE_INVENTORY_FRESH_MS = 30_000
 export const WORKTREE_INVENTORY_IDLE_COOLDOWN_MS = 120_000
 export const WORKTREE_INVENTORY_UI_ACTIVE_MS = 300_000
 export const WORKTREE_INVENTORY_PERIODIC_MS = 600_000
-const EVENT_THROTTLE_MS = 1_000
 
 export interface WakeSignal {
   readonly waiters: Set<() => void>
@@ -131,14 +131,6 @@ export function initialInventoryCacheFlags() {
   } as const
 }
 
-export function emitInventoryChanged(state: InventoryCacheState, immediate = false) {
-  const timestamp = state.now()
-  if (!immediate && timestamp - state.lastPublishedAt < EVENT_THROTTLE_MS) return
-  state.lastPublishedAt = timestamp
-  state.revision += 1
-  state.publish(state.revision)
-}
-
 export const isUiRecentlyActive = (state: InventoryCacheState) =>
   state.now() - state.lastUiReadAt < WORKTREE_INVENTORY_UI_ACTIVE_MS
 
@@ -150,8 +142,7 @@ export function nextBackgroundScanWaitMs(state: InventoryCacheState) {
   const cooldownMs = isUiRecentlyActive(state)
     ? WORKTREE_INVENTORY_FRESH_MS
     : WORKTREE_INVENTORY_IDLE_COOLDOWN_MS
-  const elapsed = state.now() - state.lastBackgroundScanAt
-  return elapsed >= cooldownMs ? 0 : cooldownMs - elapsed
+  return Math.max(0, cooldownMs - (state.now() - state.lastBackgroundScanAt))
 }
 
 /** Raises a sticky wake signal and resolves any currently sleeping waiters. */
@@ -210,13 +201,12 @@ export function runForegroundScan(
     if (state.foregroundScanWaiters !== null) {
       const waiters = state.foregroundScanWaiters
       return yield* Effect.callback<WorktreeInventory, unknown>((resume) => {
-        const onOutcome = (outcome: ForegroundScanOutcome) => {
-          resume(outcome.ok ? Effect.succeed(outcome.value) : Effect.fail(outcome.error))
-        }
+        const onOutcome = (o: ForegroundScanOutcome) =>
+          resume(o.ok ? Effect.succeed(o.value) : Effect.fail(o.error))
         waiters.push(onOutcome)
         return Effect.sync(() => {
-          const index = waiters.indexOf(onOutcome)
-          if (index >= 0) waiters.splice(index, 1)
+          const i = waiters.indexOf(onOutcome)
+          if (i >= 0) waiters.splice(i, 1)
         })
       })
     }
@@ -224,21 +214,33 @@ export function runForegroundScan(
     state.foregroundScanWaiters = waiters
     const startedAt = state.now()
     const dirtySeq = state.inventoryDirtySeq
-    const outcome = yield* Effect.result(listWorktreeInventory(startedAt))
-    state.foregroundScanWaiters = null
-    if (outcome._tag === 'Failure') {
-      for (const notify of waiters) notify({ ok: false, error: outcome.failure })
-      return yield* Effect.fail(outcome.failure)
+    let notified = false
+    const notifyAll = (outcome: ForegroundScanOutcome) => {
+      if (notified) return
+      notified = true
+      if (state.foregroundScanWaiters === waiters) state.foregroundScanWaiters = null
+      for (const notify of waiters) notify(outcome)
     }
-    const fresh = outcome.success
-    const finishedAt = state.now()
-    state.snapshot = { inventory: fresh, computedAt: finishedAt }
-    state.lastBackgroundScanAt = finishedAt
-    state.uiRequestedRefresh = false
-    if (state.inventoryDirtySeq === dirtySeq) state.inventoryDirty = false
-    yield* pruneWorktreeCache(state.settleUntil, fresh, space)
-    for (const notify of waiters) notify({ ok: true, value: fresh })
-    return fresh
+    return yield* Effect.gen(function* () {
+      const fresh = yield* listWorktreeInventory(startedAt)
+      if (state.snapshot === null || startedAt >= state.snapshot.computedAt) {
+        state.snapshot = { inventory: fresh, computedAt: startedAt }
+      }
+      state.lastBackgroundScanAt = state.now()
+      state.uiRequestedRefresh = false
+      if (state.inventoryDirtySeq === dirtySeq) state.inventoryDirty = false
+      yield* pruneWorktreeCache(state.settleUntil, fresh, space)
+      notifyAll({ ok: true, value: fresh })
+      return fresh
+    }).pipe(
+      Effect.onExit((exit) =>
+        Effect.sync(() => {
+          if (exit._tag === 'Failure') {
+            notifyAll({ ok: false, error: new Error(Cause.pretty(exit.cause)) })
+          }
+        }),
+      ),
+    )
   })
 }
 
@@ -283,15 +285,18 @@ export function warmWorktreeSpaceEntries(
         if (!item) continue
         context.settleUntil.delete(platformPath().resolve(item.entry.path))
         const force = context.forceNow || (yield* space.isDirty(item.entry.path))
-        const measureEffect = space.measure(item.entry.path, {
-          priority: 'background',
-          force,
-          maxAgeMs: spaceFreshnessWindow(item.entry),
-        })
-        const drainInterrupt = waitForDrain(context.isDraining).pipe(
-          Effect.andThen(Effect.fail(new Error('Host is draining.'))),
+        const outcome = yield* Effect.result(
+          Effect.raceFirst(
+            space.measure(item.entry.path, {
+              priority: 'background',
+              force,
+              maxAgeMs: spaceFreshnessWindow(item.entry),
+            }),
+            waitForDrain(context.isDraining).pipe(
+              Effect.andThen(Effect.fail(new Error('Host is draining.'))),
+            ),
+          ),
         )
-        const outcome = yield* Effect.result(Effect.raceFirst(measureEffect, drainInterrupt))
         if (outcome._tag === 'Success') {
           measuredAny = true
           context.onProgress()

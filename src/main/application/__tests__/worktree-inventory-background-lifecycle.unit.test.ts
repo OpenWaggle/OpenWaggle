@@ -109,7 +109,7 @@ describe('Worktree inventory background warmer concurrency and lifecycle', () =>
   })
 
   it('coalesces concurrent Refresh scans, skips prune on problems, and preserves mid-scan dirtiness', async () => {
-    const now = 10_000
+    let now = 10_000
     let releaseScan!: () => void
     const scanGate = new Promise<void>((resolve) => {
       releaseScan = resolve
@@ -142,10 +142,40 @@ describe('Worktree inventory background warmer concurrency and lifecycle', () =>
       Effect.runPromise(space.cached('/wt/kept', Number.POSITIVE_INFINITY)),
     ).resolves.toMatchObject({ reclaimableBytes: 500 })
 
-    // Mid-scan dirty invalidation was preserved, so a subsequent UI read triggers revalidation.
+    // Mid-scan dirty invalidation stays within the active-UI cooldown, then triggers at 30 s.
     cache.setBackgroundRunning(true)
-    const followUp = await run(cache.readForUi(), space)
-    expect(followUp.refreshing).toBe(true)
+    const withinCooldown = await run(cache.readForUi(), space)
+    expect(withinCooldown.refreshing).toBe(false)
+    now += 30_000
+    const afterCooldown = await run(cache.readForUi(), space)
+    expect(afterCooldown.refreshing).toBe(true)
+  })
+
+  it('clears coalesced waiters and allows later Refresh calls when a foreground leader is interrupted', async () => {
+    const space = createWorktreeSpaceService({ now: () => 10_000, measure: async () => 100 })
+    const cache = createWorktreeInventoryCache({ now: () => 10_000, publish: () => undefined })
+    mocks.listWorktreeInventory
+      .mockImplementationOnce(() => Effect.never)
+      .mockImplementationOnce(() => Effect.succeed(makeInventory([makeEntry({ path: '/wt/a' })])))
+
+    const controller = new AbortController()
+    const leaderProvided = cache
+      .readForUi({ refresh: true })
+      .pipe(Effect.provide(Layer.succeed(WorktreeSpaceService, space)))
+    const leader = Effect.runPromise(
+      fromAny<Effect.Effect<WorktreeInventory, unknown>, typeof leaderProvided>(leaderProvided),
+      { signal: controller.signal },
+    )
+    const follower = run(cache.readForUi({ refresh: true }), space)
+    await Promise.resolve()
+
+    controller.abort()
+    await expect(leader).rejects.toThrow()
+    await expect(follower).rejects.toThrow()
+
+    // Subsequent Refresh must not hang on stale foregroundScanWaiters.
+    const recovered = await run(cache.readForUi({ refresh: true }), space)
+    expect(recovered.entries.map((entry) => entry.path)).toEqual(['/wt/a'])
   })
 
   it('enforces idle cooldown on background dirty scans and ignores non-worktree git invalidations', async () => {

@@ -18,7 +18,6 @@ import {
 import { awaitHostBackgroundTurn } from './host-background-turn'
 import { listWorktreeInventory } from './worktree-inventory'
 import {
-  emitInventoryChanged,
   initialInventoryCacheFlags,
   type InventoryCacheState,
   isUiRecentlyActive,
@@ -39,6 +38,15 @@ export { WORKTREE_INVENTORY_FRESH_MS, WORKTREE_INVENTORY_IDLE_COOLDOWN_MS }
 const logger = createLogger('worktree-inventory-warm')
 export const WORKTREE_INVENTORY_WARM_START_DELAY = Duration.seconds(15)
 export const WORKTREE_SPACE_SETTLE_MS = 30_000
+const EVENT_THROTTLE_MS = 1_000
+
+function emitInventoryChanged(state: InventoryCacheState, immediate = false) {
+  const timestamp = state.now()
+  if (!immediate && timestamp - state.lastPublishedAt < EVENT_THROTTLE_MS) return
+  state.lastPublishedAt = timestamp
+  state.revision += 1
+  state.publish(state.revision)
+}
 
 const isRefreshing = (state: InventoryCacheState) =>
   state.inventoryRefreshing ||
@@ -63,7 +71,9 @@ function scanAndStore(state: InventoryCacheState, background: boolean) {
         isDraining: state.isDraining,
       })
       if (background && state.isDraining()) return null
-      state.snapshot = { inventory, computedAt: startedAt }
+      if (state.snapshot === null || startedAt >= state.snapshot.computedAt) {
+        state.snapshot = { inventory, computedAt: startedAt }
+      }
       state.lastBackgroundScanAt = state.now()
       state.uiRequestedRefresh = false
       if (state.inventoryDirtySeq === dirtySeq) state.inventoryDirty = false
@@ -75,6 +85,16 @@ function scanAndStore(state: InventoryCacheState, background: boolean) {
       state.inventoryRefreshing = false
     }
   })
+}
+
+function maybeTriggerBackgroundRefresh(state: InventoryCacheState, computedAt: number) {
+  const stale = state.now() - computedAt >= WORKTREE_INVENTORY_FRESH_MS
+  const dueNow = stale || (state.inventoryDirty && nextBackgroundScanWaitMs(state) === 0)
+  if (!dueNow || state.activeScan) return
+  markDirty(state)
+  if (stale) state.uiRequestedRefresh = true
+  if (state.backgroundRunning && !state.isDraining()) state.inventoryRefreshing = true
+  raiseWake(state.wake)
 }
 
 function readForUi(state: InventoryCacheState, options: WorktreeInventoryOptions = {}) {
@@ -98,13 +118,7 @@ function readForUi(state: InventoryCacheState, options: WorktreeInventoryOptions
         refreshing: isRefreshing(state),
       }
     }
-    const ageMs = state.now() - state.snapshot.computedAt
-    if ((state.inventoryDirty || ageMs >= WORKTREE_INVENTORY_FRESH_MS) && !state.activeScan) {
-      markDirty(state)
-      state.uiRequestedRefresh = true
-      if (state.backgroundRunning && !state.isDraining()) state.inventoryRefreshing = true
-      raiseWake(state.wake)
-    }
+    maybeTriggerBackgroundRefresh(state, state.snapshot.computedAt)
     const hydrated = yield* withCachedWorktreeSpace(state.snapshot.inventory, space)
     return { ...hydrated, cachedAt: state.snapshot.computedAt, refreshing: isRefreshing(state) }
   })
@@ -177,7 +191,7 @@ export function createWorktreeInventoryCache(
     const resolved = platformPath().resolve(worktreePath)
     markDirty(state)
     state.settleUntil.set(resolved, state.now() + WORKTREE_SPACE_SETTLE_MS)
-    if (space) void Effect.runPromise(space.markDirty(resolved))
+    if (space) void Effect.runPromise(space.markDirty(resolved)).catch(() => undefined)
     raiseWake(state.wake)
   }
   return {
