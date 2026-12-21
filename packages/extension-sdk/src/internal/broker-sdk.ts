@@ -1,4 +1,5 @@
 import { OPENWAGGLE_EXTENSION_BROKER } from '../constants.js'
+import { createExtensionEmbeddingsSdk } from './embeddings-sdk.js'
 import { createOpenWaggleSdk } from './openwaggle-sdk.js'
 import { createRuntimeContributionSdk } from './runtime-sdk.js'
 import type {
@@ -9,6 +10,7 @@ import type {
   ExtensionSdkInvoke,
   ExtensionSdkInvokeRequest,
 } from '../sdk-types.js'
+import { createExtensionSqliteSdk } from './sqlite-sdk.js'
 import { createPackageStorageSdk } from './storage-sdk.js'
 import type { ExtensionInvokeInput } from '../types.js'
 
@@ -44,6 +46,9 @@ export function createExtensionBrokerSdkFromInvoke(
     storage: createPackageStorageSdk(invoke),
     openWaggle: createOpenWaggleSdk(invoke, options),
     runtime: createRuntimeContributionSdk(invoke),
+    sqlite: createExtensionSqliteSdk(invoke),
+    embeddings: createExtensionEmbeddingsSdk(invoke),
+    ...(options.memory !== undefined ? { memory: options.memory } : {}),
   }
   return sdk
 }

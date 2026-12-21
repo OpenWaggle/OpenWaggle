@@ -33,7 +33,7 @@ The package has these subpaths:
 
 | Subpath | Use it for |
 |---------|------------|
-| `@openwaggle/extension-sdk` | The main types and helpers, including `defineExtensionManifest`. |
+| `@openwaggle/extension-sdk` | The main types and helpers, including `defineExtensionManifest` and `defineMemoryProvider`. |
 | `@openwaggle/extension-sdk/context` | Mount context and shared-module helpers. |
 | `@openwaggle/extension-sdk/types` | Contribution, broker call, storage, and validation result types. The manifest and broker SDK types are on the main entry. |
 | `@openwaggle/extension-sdk/runtime` | Types for contributions you register while the extension runs. |
@@ -45,7 +45,7 @@ The package has these subpaths:
 | `@openwaggle/extension-sdk/ui` | UI class names and stylesheet helpers. |
 | `@openwaggle/extension-sdk/constants` | Manifest and broker constants. |
 | `@openwaggle/extension-sdk/validation` | Tooling. `validate*` helpers for manifests, capabilities, and themes. |
-| `@openwaggle/extension-sdk/testing` | Tooling. Broker SDK factories for tests and previews. |
+| `@openwaggle/extension-sdk/testing` | Tooling. Broker SDK factories and `runMemoryProviderContractTests` for tests and previews. |
 
 `/validation` and `/testing` bundle the SDK's validator, about 58 KB gzipped. Import them from build scripts and tests, not from code that runs inside OpenWaggle.
 
@@ -265,6 +265,115 @@ const sdk = createExtensionBrokerSdk(transport, {
 
 The transport receives each call with the identity you passed, and its result goes back to the caller. A success result needs an `audit` entry, as the broker's does. The double checks a success value the way `context.sdk` does, so a fake value of the wrong shape comes back as an `invalid-payload` failure. `createExtensionBrokerSdkFromInvoke` takes an invoke function instead of a transport, and `createNoopExtensionSurfaceSdk` from the main entry gives you a surface SDK for tests.
 
+## Memory providers
+
+A `trusted.main` extension can register one or more Memory providers at run time through `context.sdk.memory.registerProvider(...)` and notify OpenWaggle of external edits through `context.sdk.memory.notifyChanged(providerId?)`. All provider methods are plain async TypeScript functions — no Effect types appear in the public contract.
+
+Use `ExtensionMainActivate` and `defineMemoryProvider` so your extension stays end-to-end typed importing only from `@openwaggle/extension-sdk`:
+
+```ts
+import {
+  defineMemoryProvider,
+  type ExtensionMainActivate,
+} from '@openwaggle/extension-sdk'
+
+export const activate: ExtensionMainActivate = ({ sdk }) => {
+  if (!sdk.memory) return
+
+  const unregister = sdk.memory.registerProvider(
+    defineMemoryProvider({
+      id: 'obsidian.vault',
+      name: 'Obsidian Vault',
+      storageKind: 'local',
+      scopes: ['personal'],
+      readOnly: true,
+      async list({ scope, load, signal }) {
+        // Return { notes: MemoryProviderReadNote[] }
+        return { notes: [] }
+      },
+      async search({ scope, query, limit, signal }) {
+        // Return { results: [{ note, score?, passage? }] }
+        return { results: [] }
+      },
+      async getStatus() {
+        return { state: 'ready' }
+      },
+    }),
+  )
+
+  return () => {
+    unregister()
+  }
+}
+```
+
+- **Read-only vs read-write.** Read-only providers (`readOnly: true`) implement only `list` and `search`. Read-write providers (`readOnly?: false`) add `save` (full replace on an existing ID plus atomic removal of `replaces`) and `delete`.
+- **Optional methods with host fallbacks.** `listBySourceSession` falls back to scanning `list`; `setLoad` on a read-only provider falls back to host-side pinning so users can pin notes without modifying external files; `getStatus` defaults to `{ state: 'ready' }` until an operation fails.
+- **Static manifest metadata (optional).** Declare `contributions.memoryProviders` in `openwaggle.extension.json` (`id`, `name`, `description?`, `storageKind`, `scopes`, `readOnly?`, `settingsSectionId?`) so Settings > Memory and Browse can display provider metadata before the extension activates.
+
+### Test a Memory provider against the contract
+
+`@openwaggle/extension-sdk/testing` exports `runMemoryProviderContractTests`, which works with Vitest (`{ describe, it }`), `bun:test` (`{ describe, test }`), and `node:test` (`{ describe, it }`) with no test-framework coupling:
+
+```ts
+import { describe, it } from 'vitest'
+import { runMemoryProviderContractTests } from '@openwaggle/extension-sdk/testing'
+import { createMyMemoryProvider } from './provider'
+
+runMemoryProviderContractTests({
+  name: 'MyMemoryProvider',
+  runner: { describe, it },
+  createProvider: () => createMyMemoryProvider(),
+})
+```
+
+The suite checks save, list, full replace by ID, atomic `replaces`, delete removal from both `list` and `search`, `sourceSessionId` persistence and lookup, Personal/Project scope isolation, non-ASCII/multilingual round-trip and search, and read-only metadata/`list`/`search`/optional `setLoad`/`getStatus`.
+
+## Host-managed SQLite and local embeddings
+
+Extensions that need durable local indexes or semantic search can opt into Host-managed capabilities instead of shipping native SQLite addons or duplicate embedding models.
+
+### `openwaggle.sqlite`
+
+Declare `openwaggle.sqlite` with the methods you call (`open`, `query`, `get`, `run`, `transaction`, `migrate`, `close`) in `capabilities`, then open an extension-scoped database through `context.sdk.sqlite`:
+
+```ts
+interface IndexedNoteRow {
+  readonly id: string
+  readonly text: string
+}
+
+const db = await context.sdk.sqlite?.open('vault-index')
+if (db) {
+  await db.migrate([
+    { version: 1, name: 'init', sql: 'CREATE TABLE notes (id TEXT PRIMARY KEY, text TEXT NOT NULL)' },
+  ])
+  await db.run('INSERT OR REPLACE INTO notes (id, text) VALUES (?, ?)', ['n1', 'Hello'])
+  const rows = await db.query<IndexedNoteRow>('SELECT id, text FROM notes')
+  const first = await db.get<IndexedNoteRow>('SELECT id, text FROM notes WHERE id = ?', ['n1'])
+  await db.close()
+}
+```
+
+### `openwaggle.embeddings`
+
+Declare `openwaggle.embeddings` with `info` and/or `embed` in `capabilities`, then call `context.sdk.embeddings`. Both methods return a discriminated union so extensions fall back cleanly to lexical search when the local embedding model is not ready:
+
+```ts
+const info = await context.sdk.embeddings?.info()
+if (info?.available) {
+  const embedded = await context.sdk.embeddings?.embed({
+    texts: ['search query'],
+    purpose: 'query',
+  })
+  if (embedded?.available) {
+    // embedded.vectors: readonly (readonly number[])[]
+  }
+}
+```
+
+When unavailable, both calls return `{ available: false, state: 'missing' | 'downloading' | 'offline' | 'failed', message?: string }`. Broker rejections (such as an undeclared capability or invalid payload) throw `ExtensionCapabilityError`.
+
 ## Session resources
 
 Extensions can publish session Sources and Outputs through the broker SDK. The calling contribution and the package manifest must declare `openwaggle.resources`, `list-resources` or `publish-resource` or both, and `session` scope.
@@ -352,4 +461,10 @@ For the full extension package lifecycle and manifest model, see [OpenWaggle Ext
 
 ## Upgrading from 0.3
 
-Version 0.4 adds the optional `category` field to `OpenWaggleExtensionManifest`, the manifest JSON Schema and `validateExtensionManifest`. Nothing else changes, so code and manifests written for 0.3 keep working. A manifest with an empty `category`, or one longer than the `name` limit, fails validation.
+Version 0.4 adds:
+
+- The optional `category` field and `contributions.memoryProviders` entries on `OpenWaggleExtensionManifest`, the manifest JSON Schema, and `validateExtensionManifest`.
+- The Memory provider contract (`defineMemoryProvider`, `ExtensionMemorySdk`, `ExtensionMainRuntimeContext`, `ExtensionMainActivate`) and `runMemoryProviderContractTests` in `@openwaggle/extension-sdk/testing`.
+- The opt-in Host-managed `openwaggle.sqlite` (`sdk.sqlite`) and `openwaggle.embeddings` (`sdk.embeddings`) broker capabilities and `ExtensionCapabilityError`.
+
+Code and manifests written for 0.3 keep working without changes. A manifest with an empty `category`, one longer than the `name` limit, or a `memoryProviders` entry with empty or duplicate `scopes` fails validation.

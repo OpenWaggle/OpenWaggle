@@ -5,6 +5,17 @@
 import type { ExtensionHostContextResult } from './broker.js'
 import type { ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicResult } from './docs.js'
 import type {
+  ExtensionEmbeddingsEmbedBrokerResult,
+  ExtensionEmbeddingsInfoBrokerResult,
+  ExtensionSqliteCloseBrokerResult,
+  ExtensionSqliteGetBrokerResult,
+  ExtensionSqliteMigrateBrokerResult,
+  ExtensionSqliteOpenBrokerResult,
+  ExtensionSqliteQueryBrokerResult,
+  ExtensionSqliteRunBrokerResult,
+  ExtensionSqliteTransactionBrokerResult,
+} from './host-capabilities.js'
+import type {
   ExtensionActionSelectProjectResult,
   ExtensionSessionResourcePublishResult,
   ExtensionSessionResourcesListResult,
@@ -33,6 +44,8 @@ export type ExtensionInvokeSuccessValue =
   | ExtensionActionSelectProjectResult
   | ExtensionDocsDiscoverResult
   | ExtensionDocsResolveTopicResult
+  | ExtensionEmbeddingsEmbedBrokerResult
+  | ExtensionEmbeddingsInfoBrokerResult
   | ExtensionHostContextResult
   | ExtensionRuntimeRegisterContributionResult
   | ExtensionRuntimeUnregisterContributionResult
@@ -42,6 +55,13 @@ export type ExtensionInvokeSuccessValue =
   | ExtensionSettingsGetSettingResult
   | ExtensionSettingsUpdateResult
   | ExtensionSettingsUpdateSettingResult
+  | ExtensionSqliteCloseBrokerResult
+  | ExtensionSqliteGetBrokerResult
+  | ExtensionSqliteMigrateBrokerResult
+  | ExtensionSqliteOpenBrokerResult
+  | ExtensionSqliteQueryBrokerResult
+  | ExtensionSqliteRunBrokerResult
+  | ExtensionSqliteTransactionBrokerResult
   | ExtensionStateCurrentBranchReadResult
   | ExtensionStateCurrentProjectReadResult
   | ExtensionStateCurrentSessionReadResult

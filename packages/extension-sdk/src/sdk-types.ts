@@ -1,4 +1,7 @@
+import type { ExtensionEmbeddingsSdk } from './embeddings.js'
 import type { JsonValue } from './json.js'
+import type { ExtensionMemorySdk } from './memory.js'
+import type { ExtensionSqliteSdk } from './sqlite.js'
 import type {
   ExtensionActionSelectProjectResult,
   ExtensionDocsDiscoverPayload,
@@ -258,8 +261,15 @@ export interface ExtensionBrokerSdk {
   readonly storage: ExtensionPackageStorageSdk
   readonly openWaggle: ExtensionOpenWaggleSdk
   readonly runtime: ExtensionRuntimeContributionSdk
+  /** Present in `trusted.main` extensions on hosts that support extension Memory providers (ADR 0097). */
+  readonly memory?: ExtensionMemorySdk
+  /** Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). */
+  readonly sqlite?: ExtensionSqliteSdk
+  /** Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). */
+  readonly embeddings?: ExtensionEmbeddingsSdk
 }
 
 export interface CreateOpenWaggleSdkOptions {
   readonly openExternal?: (url: string) => Promise<void>
+  readonly memory?: ExtensionMemorySdk
 }
