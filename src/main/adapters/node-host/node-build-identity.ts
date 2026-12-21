@@ -7,6 +7,11 @@ import type { HostAppLifecycleShape } from '../../host-shell/app-lifecycle'
 
 /** The archive electron-builder packs the app into; Electron runs as Node from inside it too. */
 const PACKAGED_APP_ARCHIVE = 'app.asar'
+/**
+ * The marker the standalone Session Host for Linux servers ships at its install root (ADR 0095):
+ * a release build, as the app archive is, with no archive around it.
+ */
+export const STANDALONE_BUILD_MARKER = 'standalone.json'
 
 const PackageVersion = Schema.Struct({ version: Schema.String })
 const decodePackageVersion = Schema.decodeUnknownEffect(Schema.fromJsonString(PackageVersion))
@@ -46,8 +51,8 @@ export function commandLineSwitches(argv: readonly string[]) {
 
 /**
  * The Host's build identity outside Electron: the version of the `package.json` at the install
- * root, the same file `app.getVersion()` reads, and whether the install root is the packaged app
- * archive. A standalone Host build (PR 3) decides its own layout and must keep this rule true.
+ * root, the same file `app.getVersion()` reads, and whether it is a release build: the packaged
+ * app archive, or a standalone install, which marks its root with `standalone.json` (ADR 0095).
  */
 export const makeNodeBuildIdentity = (input: {
   readonly appRoot: string
@@ -61,7 +66,11 @@ export const makeNodeBuildIdentity = (input: {
       Effect.flatMap(decodePackageVersion),
       Effect.mapError((cause) => new HostBuildIdentityError({ packageJsonPath, cause })),
     )
-    const isPackaged = path.basename(input.appRoot) === PACKAGED_APP_ARCHIVE
+    const isPackaged =
+      path.basename(input.appRoot) === PACKAGED_APP_ARCHIVE ||
+      (yield* fs
+        .exists(path.join(input.appRoot, STANDALONE_BUILD_MARKER))
+        .pipe(Effect.orElseSucceed(() => false)))
     const identity: HostAppLifecycleShape = {
       version: () => version,
       isPackaged: () => isPackaged,

@@ -4,7 +4,11 @@ import { PlatformServicesLive } from '../../../platform/platform-services'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
-import { commandLineSwitches, makeNodeBuildIdentity } from '../node-build-identity'
+import {
+  commandLineSwitches,
+  makeNodeBuildIdentity,
+  STANDALONE_BUILD_MARKER,
+} from '../node-build-identity'
 
 function identity(appRoot: string, argv: readonly string[] = []) {
   return Effect.runPromise(
@@ -30,6 +34,15 @@ describe('the Host build identity outside Electron (ADR 0090)', () => {
     await writeFile(path.join(archive, 'package.json'), '{"version":"2.0.0"}')
 
     expect((await identity(archive)).isPackaged()).toBe(true)
+  })
+
+  // ADR 0095: the standalone Session Host for Linux servers has no archive around its root.
+  it('is packaged when its install root carries the standalone marker', async () => {
+    const directory = await temporaryTestDirectory('node-build-identity-')
+    await writeFile(path.join(directory, 'package.json'), '{"version":"2.0.0"}')
+    await writeFile(path.join(directory, STANDALONE_BUILD_MARKER), '{}')
+
+    expect((await identity(directory)).isPackaged()).toBe(true)
   })
 
   it('fails with the file it could not read', async () => {
