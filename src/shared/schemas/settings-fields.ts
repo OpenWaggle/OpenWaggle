@@ -83,6 +83,8 @@ export const settingsWireFields = {
   updateChannel: Schema.Literals(UPDATE_CHANNELS),
   /** Whether this install sends anonymous Usage statistics and error reports (ADR 0046). */
   usageStatisticsEnabled: Schema.Boolean,
+  /** Whether the one-time GitHub star prompt has been dismissed or completed. */
+  githubStarPromptDismissed: Schema.Boolean,
   /** Automatic worktree removal (ADR 0060): off by default, app-wide. */
   automaticWorktreeRemoval: automaticWorktreeRemovalSettingsSchema,
   /** Settings → Notifications (ADR 0062): on by default, app-wide. */

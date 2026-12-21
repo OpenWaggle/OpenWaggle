@@ -24,6 +24,10 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       current.usageStatisticsEnabled,
       partial.usageStatisticsEnabled,
     ),
+    githubStarPromptDismissed: nextSetting(
+      current.githubStarPromptDismissed,
+      partial.githubStarPromptDismissed,
+    ),
     automaticWorktreeRemoval: nextSetting(
       current.automaticWorktreeRemoval,
       partial.automaticWorktreeRemoval,

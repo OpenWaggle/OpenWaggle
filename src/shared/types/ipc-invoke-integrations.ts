@@ -235,6 +235,14 @@ export interface IpcIntegrationInvokeChannelMap
     args: [payload: FeedbackPayload]
     return: string
   }
+  'github-star:check': {
+    args: []
+    return: { readonly starred: boolean }
+  }
+  'github-star:star': {
+    args: []
+    return: { readonly starred: boolean }
+  }
   'shell:open-external': {
     args: [url: string]
     return: undefined

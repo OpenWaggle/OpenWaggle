@@ -26,6 +26,7 @@ export type RightSidebarPanel =
   | ExtensionRightSidebarPanel
 export type CommandSurface = 'commands' | 'files' | 'content' | null
 export type ChatCommand = 'clone-session' | 'fork-session'
+export type GitHubStarPromptPhase = 'hidden' | 'prompt' | 'starring' | 'thanked'
 
 export interface ChatCommandRequest {
   readonly id: number
@@ -79,6 +80,7 @@ interface UIState {
   feedbackModalOpen: boolean
   feedbackErrorContext: AgentErrorInfo | null
   feedbackCooldownActive: boolean
+  githubStarPromptPhase: GitHubStarPromptPhase
   lastRightSidebarPanel: RightSidebarPanel
   resourceViewer: {
     readonly sessionId: string
@@ -109,6 +111,7 @@ interface UIState {
   openFeedbackModal: (errorContext?: AgentErrorInfo) => void
   closeFeedbackModal: () => void
   startFeedbackCooldown: () => void
+  setGitHubStarPromptPhase: (phase: GitHubStarPromptPhase) => void
   setLastRightSidebarPanel: (panel: RightSidebarPanel) => void
   openResourceViewer: (
     sessionId: string,
@@ -147,6 +150,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   feedbackModalOpen: false,
   feedbackErrorContext: null,
   feedbackCooldownActive: false,
+  githubStarPromptPhase: 'hidden',
   lastRightSidebarPanel: 'diff',
   resourceViewer: null,
   workspaceTreeOpen: true,
@@ -235,6 +239,10 @@ export const useUIStore = create<UIState>((set, get) => ({
       feedbackCooldownTimer = null
       set({ feedbackCooldownActive: false })
     }, FEEDBACK_COOLDOWN_MS)
+  },
+
+  setGitHubStarPromptPhase(phase) {
+    set({ githubStarPromptPhase: phase })
   },
 
   setLastRightSidebarPanel(panel) {
