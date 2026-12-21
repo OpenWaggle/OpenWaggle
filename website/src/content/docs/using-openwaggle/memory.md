@@ -193,7 +193,7 @@ Each entry becomes a draft note you can untick, or change with **Edit**, before 
 
 Comb keeps notes on your computer, in a folder of Markdown files, one file per note. Personal notes are in `memory/personal/` in the [app data folder](/docs/reference/data-locations#memory-notes) unless you chose another folder. **Open folder** in Comb's row on the **Memory** page shows it. **Change folder…** picks another one, such as a folder you sync or a notes vault you already use. Changing the folder does not move your notes. The notes already saved stay in the old folder, and the agent reads the notes the new one holds.
 
-A provider an extension adds keeps notes where that extension says, on your computer or in the cloud, as its **Local** or **Cloud** badge shows. An extension's provider is badged **Extension by** and the extension's name, and the same name is in its switch's label.
+A provider an extension adds keeps notes where that extension says, on your computer or in the cloud, as its **Local** or **Cloud** badge shows. OpenWaggle does not yet ask before it sends notes or search words to a **Cloud** provider you turned on, so check where the extension sends them first. An extension's provider is badged **Extension by** and the extension's name, and the same name is in its switch's label.
 
 Notes are sent to the model you use, like the rest of the conversation. The always-loaded notes are part of the start of every session, and a search of your notes adds the notes it finds. [Security and privacy](/docs/configuration/security-privacy#memory-notes) says more. Usage statistics include a few counts about Memory, never the text of a note. [Usage statistics fields](/docs/reference/usage-statistics-fields#memory-fields) lists them.
 
