@@ -1,0 +1,126 @@
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import * as ChildProcess from 'effect/process/ChildProcess'
+import { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner'
+import * as Stream from 'effect/Stream'
+import { readLiveEnv } from '../../env'
+import { appPaths } from '../../host-shell/app-paths'
+import {
+  currentUserInfo,
+  homeDirectory,
+  osPlatform,
+  processCredentials,
+} from '../platform/platform-info'
+import type { CommandOutcome, ServerSystem } from './systemd-service'
+
+const EXEC_TIMEOUT = '15 seconds'
+const EXECUTABLE_BIT_MASK = 0o111
+const COMMAND_NOT_FOUND_EXIT_CODE = 127
+
+function toError(cause: unknown) {
+  return cause instanceof Error ? cause : new Error(String(cause))
+}
+
+function resolveUsername(liveUser: string | undefined) {
+  try {
+    const info = currentUserInfo()
+    if (info.username) return info.username
+  } catch {
+    // Fall back to environment when /etc/passwd has no entry.
+  }
+  return liveUser ?? ''
+}
+
+function resolveCurrentStandaloneLauncher(path: Path.Path) {
+  const appRoot = appPaths.appRoot()
+  if (!appRoot) return undefined
+  return path.join(path.dirname(appRoot), 'bin', 'openwaggle')
+}
+
+/** Live Effect platform-service implementation of `ServerSystem` (ADR 0089, ADR 0095). */
+export function makeServerSystem() {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const spawner = yield* ChildProcessSpawner
+    const liveEnv = readLiveEnv()
+    const homeDir = liveEnv.HOME ?? homeDirectory()
+    const xdgConfigHome = liveEnv.XDG_CONFIG_HOME ?? path.join(homeDir, '.config')
+    const xdgDataHome = liveEnv.XDG_DATA_HOME ?? path.join(homeDir, '.local', 'share')
+    const xdgCacheHome = liveEnv.XDG_CACHE_HOME ?? path.join(homeDir, '.cache')
+    const credentials = processCredentials()
+
+    const exec = (command: string, args: readonly string[]) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const handle = yield* spawner.spawn(ChildProcess.make(command, args, { stdin: 'ignore' }))
+          const [stdout, stderr, exitCode] = yield* Effect.all(
+            [
+              handle.stdout.pipe(Stream.decodeText(), Stream.mkString),
+              handle.stderr.pipe(Stream.decodeText(), Stream.mkString),
+              handle.exitCode,
+            ],
+            { concurrency: 'unbounded' },
+          )
+          return { exitCode: Number(exitCode), stdout, stderr } satisfies CommandOutcome
+        }),
+      ).pipe(
+        Effect.timeout(EXEC_TIMEOUT),
+        Effect.orElseSucceed(
+          () =>
+            ({
+              exitCode: COMMAND_NOT_FOUND_EXIT_CODE,
+              stdout: '',
+              stderr: '',
+            }) satisfies CommandOutcome,
+        ),
+      )
+
+    const system: ServerSystem = {
+      platform: osPlatform(),
+      homeDir,
+      xdgConfigHome,
+      xdgDataHome,
+      xdgCacheHome,
+      userDataDir: appPaths.userData(),
+      username: resolveUsername(liveEnv.USER),
+      uid: credentials?.uid,
+      envPath: liveEnv.PATH,
+      currentStandaloneLauncher: resolveCurrentStandaloneLauncher(path),
+      exists: (filePath) => fs.exists(filePath).pipe(Effect.orElseSucceed(() => false)),
+      isExecutable: (filePath) =>
+        fs.stat(filePath).pipe(
+          Effect.map((info) => info.type === 'File' && (info.mode & EXECUTABLE_BIT_MASK) !== 0),
+          Effect.orElseSucceed(() => false),
+        ),
+      readFile: (filePath) => fs.readFileString(filePath).pipe(Effect.orElseSucceed(() => null)),
+      writeFile: (filePath, content, mode) =>
+        Effect.gen(function* () {
+          yield* fs.makeDirectory(path.dirname(filePath), { recursive: true })
+          const tempPath = `${filePath}.tmp.${globalThis.crypto.randomUUID()}`
+          yield* fs.writeFileString(tempPath, content, { mode })
+          yield* fs.chmod(tempPath, mode)
+          yield* fs.rename(tempPath, filePath)
+        }).pipe(Effect.mapError(toError)),
+      removePath: (filePath) =>
+        fs.remove(filePath, { recursive: true, force: true }).pipe(Effect.mapError(toError)),
+      exec,
+      runInteractive: (command, args) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const handle = yield* spawner.spawn(
+              ChildProcess.make(command, args, {
+                stdin: 'inherit',
+                stdout: 'inherit',
+                stderr: 'inherit',
+              }),
+            )
+            return Number(yield* handle.exitCode)
+          }),
+        ).pipe(Effect.mapError(toError)),
+      join: (...parts) => path.join(...parts),
+    }
+    return system
+  })
+}

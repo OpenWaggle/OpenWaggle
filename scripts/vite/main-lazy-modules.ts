@@ -13,6 +13,7 @@ import { nodeBuiltinsPlugin } from './node-builtins'
 import { PI_INTERACTIVE_LAZY_MODULE } from './pi-interactive-lazy-module'
 import { PI_PROVIDER_APIS_LAZY_MODULE } from './pi-provider-apis-lazy-module'
 import { GOOGLE_GENAI_LAZY_MODULE, OPENAI_LAZY_MODULE } from './provider-sdk-lazy-modules'
+import { SERVER_CLI_LAZY_MODULE } from './server-cli-lazy-module'
 import { UNDICI_LAZY_MODULE } from './undici-lazy-module'
 import { ANTHROPIC_LAZY_MODULE, AWS_SDK_LAZY_MODULE } from './anthropic-bedrock-lazy-modules'
 import { WEB_ACCESS_LAZY_MODULE } from './web-access-lazy-module'
@@ -93,6 +94,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   PI_INTERACTIVE_LAZY_MODULE,
   WORKSPACE_HANDOFF_LAZY_MODULE,
   HOST_BROWSER_LAZY_MODULE,
+  SERVER_CLI_LAZY_MODULE,
   PI_PROVIDER_APIS_LAZY_MODULE,
   ...FILE_FORMAT_LAZY_MODULES,
   FAST_GLOB_LAZY_MODULE,
