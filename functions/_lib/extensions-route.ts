@@ -24,13 +24,17 @@ import type { RouteContext } from './route-context'
 /** KV key of the published list, in `EXTENSIONS_KV`. */
 export const EXTENSIONS_LIST_KEY = 'extensions-list:v1'
 
-/** How long browsers and the app may reuse a read: the list changes every few hours at most. */
+/**
+ * How long a browser, or a cache on the way, may reuse a read: the list changes every few hours at
+ * most. The app does not use it; it keeps the list it fetched for up to an hour, unless **Check for
+ * new extensions** asks for a new one (`extension-directory-service.ts`).
+ */
 const LIST_MAX_AGE_SECONDS = 300
 const LIST_CACHE_CONTROL = `public, max-age=${String(LIST_MAX_AGE_SECONDS)}`
 /**
- * How long each data center reuses its KV read of the list: a new
- * list reaches every reader within a minute of its publication, and most reads skip the trip to
- * KV's central store.
+ * How long each data center reuses its KV read of the list, so most reads skip the trip to KV's
+ * central store. A new list reaches this endpoint's answers up to 60 seconds after publication, a
+ * website visitor up to {@link LIST_MAX_AGE_SECONDS} later, and the app up to an hour later.
  */
 export const LIST_KV_CACHE_TTL_SECONDS = 60
 

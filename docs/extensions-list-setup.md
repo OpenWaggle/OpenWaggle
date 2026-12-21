@@ -39,7 +39,7 @@ The workflow searches GitHub and reads manifests with its own `GITHUB_TOKEN`, so
 
 The rate-limiting rule from the usage statistics setup (step 5.6 there) matches every path under `/api/v1/`, so it already covers `/api/v1/extensions`. Nothing to change.
 
-The list itself is public and cheap to serve: the endpoint sends it with `Cache-Control: public, max-age=300`, so a browser or the app reuses a read for five minutes. Cloudflare's edge cache does not keep a Function's answer, so every read that reaches openwaggle.ai is one Functions request and one KV read, which KV answers from the data center's own copy for 60 seconds after the first (`cacheTtl`). A new list therefore reaches every reader within about a minute. If reads ever approach the Free plan's 100,000 Functions requests a day, cache the answer inside the Function with the Workers Cache API.
+The list itself is public and cheap to serve: the endpoint sends it with `Cache-Control: public, max-age=300`, so a browser, or a cache between it and openwaggle.ai, may reuse a read for five minutes. Cloudflare's edge cache does not keep a Function's answer, so every read that reaches openwaggle.ai is one Functions request and one KV read, which KV answers from the data center's own copy for 60 seconds after the first (`cacheTtl`). A new list therefore reaches the website's visitors within about six minutes of its publication: up to 60 seconds for KV, then up to 300 for a browser's copy. The app keeps the list it fetched for up to an hour and fetches it again only after that, or when someone clicks **Check for new extensions** in Browse, so it can be an hour and a minute behind. If reads ever approach the Free plan's 100,000 Functions requests a day, cache the answer inside the Function with the Workers Cache API.
 
 ## 5. First run
 
@@ -79,7 +79,7 @@ GITHUB_TOKEN=$(gh auth token) bun scripts/extensions-list.ts --dry-run
 
 ## Blocking an extension
 
-OpenWaggle reviews no extension, so the block list is the only way to take one off the list. It reaches the app on its next fetch of the list, the website's extensions page as soon as a visitor's browser reads the list again, and the page's built HTML on the next website build.
+OpenWaggle reviews no extension, so the block list is the only way to take one off the list. Once a run publishes the list, the change reaches the website's extensions page within about six minutes (60 seconds of KV cache, then up to 300 of a browser's copy), the app within an hour and a minute (the app keeps its copy for up to an hour unless someone clicks **Check for new extensions**), and the page's built HTML on the next website build.
 
 1. Add an entry to `.github/extensions-blocklist.json`, with the reason:
    ```json

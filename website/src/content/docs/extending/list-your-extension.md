@@ -70,7 +70,7 @@ A git repository without the topic is not listed, but anyone can still install i
 
 ## The block list
 
-The list leaves out anything on OpenWaggle's block list. It is the one thing OpenWaggle can do about a harmful extension after it is published. The website drops a blocked entry on the job's next run, and the app's **Browse** tab drops it the next time the app reads the list.
+The list leaves out anything on OpenWaggle's block list. It is the one thing OpenWaggle can do about a harmful extension after it is published. The job runs every three hours. Once it publishes, the website drops a blocked entry within about six minutes. The app keeps the list it read for up to an hour, so its **Browse** tab drops the entry within an hour, or sooner when you click **Check for new extensions**.
 
 ## Earn Verified publisher
 
