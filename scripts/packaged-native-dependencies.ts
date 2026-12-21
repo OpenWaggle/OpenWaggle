@@ -5,11 +5,17 @@
  * host only installed the other architecture, the app packs without it and the feature breaks at
  * runtime. Every package.json in `app.asar`, the app's own included, is read.
  */
-import type { AsarArchive } from './asar-archive'
+import fs from 'node:fs/promises'
+import path from 'node:path'
 import { Schema } from '@shared/schema'
 import { objectFields, unknownField } from './support/object-fields'
 
 type PackagedPlatform = 'darwin' | 'linux' | 'win32'
+
+export interface PackagedManifestTree {
+  readonly files: ReadonlyMap<string, unknown>
+  readonly readFile: (file: string) => Promise<Buffer>
+}
 
 const PACKAGE_JSON =
   /^(?:\/node_modules\/(?:.+\/node_modules\/)?((?:@[^/]+\/)?[^/]+))?\/package\.json$/u
@@ -30,8 +36,28 @@ export function isNativePackageFor(name: string, platform: PackagedPlatform, arc
   return toolchain === undefined || COMPATIBLE_SUFFIXES.has(toolchain)
 }
 
+export async function directoryManifestTree(rootDirectory: string) {
+  const entries = await fs.readdir(rootDirectory, { recursive: true, withFileTypes: true })
+  const files = new Map<string, string>()
+  for (const entry of entries) {
+    if (!entry.isFile() || entry.name !== 'package.json') continue
+    const absolutePath = path.join(entry.parentPath, entry.name)
+    const relativePosix = `/${path.relative(rootDirectory, absolutePath).split(path.sep).join('/')}`
+    files.set(relativePosix, absolutePath)
+  }
+  const tree: PackagedManifestTree = {
+    files,
+    readFile: async (file) => {
+      const target = files.get(file)
+      if (target === undefined) throw new Error(`${file} does not exist under ${rootDirectory}.`)
+      return fs.readFile(target)
+    },
+  }
+  return tree
+}
+
 export async function missingNativeDependencies(
-  archive: AsarArchive,
+  archive: PackagedManifestTree,
   platform: PackagedPlatform,
   architecture: string,
 ) {

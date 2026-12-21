@@ -1,8 +1,16 @@
+import { execFile as execFileCallback } from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
-import { discoverPackagedApps, parseFloorArguments } from '../native-platform-floor-targets'
+import {
+  discoverPackagedApps,
+  parseFloorArguments,
+  resolveFloorTargets,
+} from '../native-platform-floor-targets'
+
+const execFile = promisify(execFileCallback)
 
 const temporaryRoots: string[] = []
 
@@ -57,10 +65,17 @@ describe('discoverPackagedApps', () => {
     ])
   })
 
-  it('inspects the shipped AppImage on Linux rather than the unpacked directory', async () => {
-    const root = await dist(['linux-unpacked/', 'openwaggle-1.0.0-x86_64.AppImage'])
+  it('inspects both AppImages and standalone Linux Host tarballs in dist', async () => {
+    const root = await dist([
+      'linux-unpacked/',
+      'openwaggle-1.0.0-x86_64.AppImage',
+      'openwaggle-host-1.0.0-linux-x64.tar.gz',
+      'openwaggle-host-1.0.0-linux-arm64.tar.gz',
+    ])
     expect(await discoverPackagedApps('linux', root)).toEqual([
       path.join(root, 'openwaggle-1.0.0-x86_64.AppImage'),
+      path.join(root, 'openwaggle-host-1.0.0-linux-arm64.tar.gz'),
+      path.join(root, 'openwaggle-host-1.0.0-linux-x64.tar.gz'),
     ])
   })
 
@@ -72,5 +87,39 @@ describe('discoverPackagedApps', () => {
   it('fails closed when nothing was packaged', async () => {
     const root = await dist([])
     await expect(discoverPackagedApps('linux', root)).rejects.toThrow(/No packaged linux app/u)
+  })
+})
+
+describe('resolveFloorTargets (standalone Host tarballs)', () => {
+  it('extracts a Host .tar.gz target and cleans up its temporary extract directory', async () => {
+    const work = await dist(['openwaggle-host-1.0.0-linux-x64/app/standalone.json'])
+    const tarballPath = path.join(work, 'openwaggle-host-1.0.0-linux-x64.tar.gz')
+    await execFile('tar', ['-czf', tarballPath, '-C', work, 'openwaggle-host-1.0.0-linux-x64'])
+
+    const targets = await resolveFloorTargets([tarballPath], 'darwin')
+    expect(targets).toHaveLength(1)
+    const [target] = targets
+    try {
+      expect(target?.kind).toBe('host-tarball')
+      expect(target?.platform).toBe('linux')
+      expect(target?.root.endsWith('/openwaggle-host-1.0.0-linux-x64')).toBe(true)
+      const markerStat = await fs.stat(path.join(target?.root ?? '', 'app', 'standalone.json'))
+      expect(markerStat.isFile()).toBe(true)
+    } finally {
+      await target?.cleanup?.()
+    }
+    await expect(fs.access(target?.root ?? '')).rejects.toThrow()
+  })
+
+  it('detects an already-extracted standalone Host directory from app/standalone.json', async () => {
+    const extracted = await dist(['app/standalone.json'])
+    const targets = await resolveFloorTargets([extracted], 'darwin')
+    expect(targets).toEqual([
+      {
+        root: path.resolve(extracted),
+        platform: 'linux',
+        kind: 'host-tarball',
+      },
+    ])
   })
 })

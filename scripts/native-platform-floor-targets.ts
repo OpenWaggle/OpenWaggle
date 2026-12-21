@@ -1,24 +1,30 @@
-/** Finds the packaged apps the native platform-floor guard inspects. */
+/** Finds the packaged apps and standalone Host tarballs the native platform-floor guard inspects. */
 import { execFile as execFileCallback } from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { STANDALONE_BUILD_MARKER } from '../src/main/adapters/node-host/node-build-identity'
 
 const execFile = promisify(execFileCallback)
 
 type FloorTargetPlatform = 'darwin' | 'linux' | 'win32'
+export type FloorTargetKind = 'desktop-app' | 'host-tarball'
 
 export interface FloorTarget {
   readonly root: string
   readonly platform: FloorTargetPlatform
+  readonly kind: FloorTargetKind
+  readonly cleanup?: () => Promise<void>
 }
 
 const PLATFORMS: readonly FloorTargetPlatform[] = ['darwin', 'linux', 'win32']
 const PLATFORM_FLAG = '--platform'
 const DIST_DIR = 'dist'
 const APPIMAGE_SUFFIX = '.AppImage'
-const APPIMAGE_EXTRACT_TIMEOUT_MS = 300_000
+const TARBALL_SUFFIX = '.tar.gz'
+const HOST_TARBALL_PATTERN = /^openwaggle-host-.+-linux-(?:x64|arm64)\.tar\.gz$/u
+const EXTRACT_TIMEOUT_MS = 300_000
 const EXECUTABLE_MODE = 0o755
 const EXEC_MAX_BUFFER_BYTES = 64 * 1024 * 1024
 
@@ -54,7 +60,21 @@ async function directoryEntries(directory: string) {
   return fs.readdir(directory, { withFileTypes: true }).catch(() => [])
 }
 
-/** The packaged outputs electron-builder leaves in `dist` for one platform. */
+async function pathExists(filePath: string) {
+  return fs.access(filePath).then(
+    () => true,
+    () => false,
+  )
+}
+
+function isLinuxPackagedArtifact(entry: { readonly isFile: () => boolean; readonly name: string }) {
+  return (
+    entry.isFile() &&
+    (entry.name.endsWith(APPIMAGE_SUFFIX) || HOST_TARBALL_PATTERN.test(entry.name))
+  )
+}
+
+/** The packaged outputs electron-builder and build-standalone-host leave in `dist` for one platform. */
 export async function discoverPackagedApps(
   platform: FloorTargetPlatform,
   distDirectory: string = DIST_DIR,
@@ -63,7 +83,7 @@ export async function discoverPackagedApps(
   const found: string[] = []
   for (const entry of entries) {
     const entryPath = path.join(distDirectory, entry.name)
-    if (platform === 'linux' && entry.isFile() && entry.name.endsWith(APPIMAGE_SUFFIX)) {
+    if (platform === 'linux' && isLinuxPackagedArtifact(entry)) {
       found.push(entryPath)
     }
     if (platform === 'win32' && entry.isDirectory() && entry.name === 'win-unpacked') {
@@ -94,24 +114,85 @@ async function extractAppImage(appImagePath: string) {
     )
   }
   const workDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-appimage-'))
-  await fs.chmod(appImagePath, EXECUTABLE_MODE)
-  await execFile(path.resolve(appImagePath), ['--appimage-extract'], {
-    cwd: workDirectory,
-    timeout: APPIMAGE_EXTRACT_TIMEOUT_MS,
-    maxBuffer: EXEC_MAX_BUFFER_BYTES,
-  })
-  return path.join(workDirectory, 'squashfs-root')
+  try {
+    await fs.chmod(appImagePath, EXECUTABLE_MODE)
+    await execFile(path.resolve(appImagePath), ['--appimage-extract'], {
+      cwd: workDirectory,
+      timeout: EXTRACT_TIMEOUT_MS,
+      maxBuffer: EXEC_MAX_BUFFER_BYTES,
+    })
+  } catch (error) {
+    await fs.rm(workDirectory, { recursive: true, force: true }).catch(() => undefined)
+    throw error
+  }
+  return {
+    root: path.join(workDirectory, 'squashfs-root'),
+    cleanup: () => fs.rm(workDirectory, { recursive: true, force: true }),
+  }
 }
 
-export async function resolveFloorTargets(args: readonly string[]) {
-  const { platform, paths } = parseFloorArguments(args)
+/** Extracts a standalone Linux Host `.tar.gz` into a temp directory and locates its single root. */
+async function extractHostTarball(tarballPath: string) {
+  const workDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-host-floor-'))
+  try {
+    await execFile('tar', ['-xzf', path.resolve(tarballPath), '-C', workDirectory], {
+      timeout: EXTRACT_TIMEOUT_MS,
+      maxBuffer: EXEC_MAX_BUFFER_BYTES,
+    })
+    const entries = (await fs.readdir(workDirectory, { withFileTypes: true })).filter((entry) =>
+      entry.isDirectory(),
+    )
+    const [singleRoot] = entries
+    if (entries.length !== 1 || singleRoot === undefined) {
+      throw new Error(
+        `Expected ${tarballPath} to contain one top-level directory; found ${String(entries.length)}.`,
+      )
+    }
+    return {
+      root: path.join(workDirectory, singleRoot.name),
+      cleanup: () => fs.rm(workDirectory, { recursive: true, force: true }),
+    }
+  } catch (error) {
+    await fs.rm(workDirectory, { recursive: true, force: true }).catch(() => undefined)
+    throw error
+  }
+}
+
+export async function resolveFloorTargets(
+  args: readonly string[],
+  hostPlatform: string = process.platform,
+) {
+  const { platform, paths } = parseFloorArguments(args, hostPlatform)
   const appPaths = paths.length > 0 ? paths : await discoverPackagedApps(platform)
   const targets: FloorTarget[] = []
   for (const appPath of appPaths) {
-    const root = appPath.endsWith(APPIMAGE_SUFFIX)
-      ? await extractAppImage(appPath)
-      : path.resolve(appPath)
-    targets.push({ root, platform })
+    if (appPath.endsWith(TARBALL_SUFFIX)) {
+      const extracted = await extractHostTarball(appPath)
+      targets.push({
+        root: extracted.root,
+        platform: 'linux',
+        kind: 'host-tarball',
+        cleanup: extracted.cleanup,
+      })
+      continue
+    }
+    if (appPath.endsWith(APPIMAGE_SUFFIX)) {
+      const extracted = await extractAppImage(appPath)
+      targets.push({
+        root: extracted.root,
+        platform,
+        kind: 'desktop-app',
+        cleanup: extracted.cleanup,
+      })
+      continue
+    }
+    const root = path.resolve(appPath)
+    const isStandaloneHost = await pathExists(path.join(root, 'app', STANDALONE_BUILD_MARKER))
+    targets.push({
+      root,
+      platform: isStandaloneHost ? 'linux' : platform,
+      kind: isStandaloneHost ? 'host-tarball' : 'desktop-app',
+    })
   }
   return targets
 }
