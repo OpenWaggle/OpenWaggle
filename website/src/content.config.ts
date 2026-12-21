@@ -3,6 +3,12 @@ import type { Loader } from 'astro/loaders'
 import { z } from 'astro/zod'
 import { changelogAnchor, parseChangelog, scopeHeadingIds } from './lib/changelog'
 import { docsFrontmatterSchema, parseMarkdownFrontmatter } from './lib/docs-frontmatter'
+import {
+  builtExtensionListFile,
+  EXTENSIONS_LIST_FILE_ENV,
+  loadBuiltExtensionDirectory,
+} from './lib/extensions-page'
+import type { ExtensionDirectory } from '../../src/shared/extensions-directory/contract'
 
 const DOCS_BASE_DIR = 'src/content/docs'
 // The repository's root changelog, which each release PR writes. The website lives one level down.
@@ -172,4 +178,42 @@ const changelog = defineCollection({
   }),
 })
 
-export const collections = { docs, changelog }
+/**
+ * The extension list the extensions page is built from: the copy the release ships
+ * (build/extensions-directory.json), or the file OPENWAGGLE_EXTENSIONS_LIST_FILE names for a local
+ * preview. One entry, `directory`, holding the checked list; an invalid list fails the build.
+ */
+function extensionListLoader() {
+  return {
+    name: 'openwaggle-extension-list-loader',
+    load: async (context) => {
+      const { config, store, watcher } = context
+      const fs = process.getBuiltinModule('node:fs/promises')
+      const path = process.getBuiltinModule('node:path')
+      const url = process.getBuiltinModule('node:url')
+
+      const repositoryRoot = path.join(url.fileURLToPath(config.root), '..')
+      const filePath = builtExtensionListFile(
+        repositoryRoot,
+        process.env[EXTENSIONS_LIST_FILE_ENV],
+        path,
+      )
+      const directory = await loadBuiltExtensionDirectory(filePath, fs)
+      watcher?.add(filePath)
+      const data = await context.parseData({ id: 'directory', data: { directory } })
+      store.clear()
+      store.set({
+        id: 'directory',
+        data,
+        digest: context.generateDigest(JSON.stringify(directory)),
+      })
+    },
+  } satisfies Loader
+}
+
+const extensions = defineCollection({
+  loader: extensionListLoader(),
+  schema: z.object({ directory: z.custom<ExtensionDirectory>() }),
+})
+
+export const collections = { docs, changelog, extensions }

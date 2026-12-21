@@ -28,4 +28,17 @@ describe('site header', () => {
       expect(link).toContain('aria-current="page"')
     }
   })
+
+  it('links the extensions page from the desktop and mobile navigation and marks it current there', async () => {
+    const container = await AstroContainer.create()
+    const html = await container.renderToString(Header, {
+      request: new Request('https://openwaggle.ai/extensions/'),
+    })
+    const links = [...html.matchAll(/<a\b[^>]*>Extensions<\/a>/g)].map(([link]) => link)
+    expect(links).toHaveLength(2)
+    for (const link of links) {
+      expect(link).toContain('href="/extensions/"')
+      expect(link).toContain('aria-current="page"')
+    }
+  })
 })

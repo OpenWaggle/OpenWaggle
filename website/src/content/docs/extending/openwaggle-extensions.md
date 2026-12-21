@@ -6,7 +6,7 @@ section: "Developer docs"
 kind: "guide"
 ---
 
-An OpenWaggle extension is a local package that adds desktop UI, commands, or agent tools to the app. Build one when you need a settings page, a side panel, a custom card for a tool's results, or a tool the agent can call. The package is a folder with a manifest and the code files the manifest lists. If you only want reusable instructions and no new code, write a [skill](/docs/extending/skills-system) instead, and if you want to use a package someone else wrote, see [Install extensions](/docs/extending/plugins).
+An OpenWaggle extension is a local package that adds desktop UI, commands, or agent tools to the app. Build one when you need a settings page, a side panel, a custom card for a tool's results, or a tool the agent can call. The package is a folder with a manifest and the code files the manifest lists. If you only want reusable instructions and no new code, write a [skill](/docs/extending/skills-system) instead, and if you want to use a package someone else wrote, see [Install extensions](/docs/extending/plugins). Once it works, [list it](/docs/extending/list-your-extension) so people find it in **Browse**.
 
 This guide walks you through a first extension and the jobs that come after it. The exact manifest fields, limits, capabilities, and SDK calls are in the [extension manifest reference](/docs/extending/extension-manifest). To add rows to the floating Session Summary, or to publish sources and outputs, see [Add to the Session Summary](/docs/extending/extension-session-summary).
 
@@ -134,8 +134,8 @@ openwaggle extensions install ./openwaggle-github-issues-overview --project
 You can also put the files straight into `.openwaggle/extensions/<extension-id>/`. Then:
 
 1. Open the **Extensions** page and click **Refresh**, so OpenWaggle finds the new package. It is on as soon as OpenWaggle finds it. If it has a local build, OpenWaggle runs it first. See [Add a build step](#add-a-build-step).
-2. Check what the package card shows: the package path, SDK range, content hash, install source, build command, what the manifest declares, runtime requirements, docs topics, Pi resource folders, and any diagnostics.
-3. Check that the card shows **Running** and that your contributions appear where they belong.
+2. On the **Installed** tab, click the package's row and check its details: the package path, SDK range, content hash, install source, build command, what the manifest declares, runtime requirements, docs topics, Pi resource folders, and any diagnostics.
+3. Check that the details show **Running** and that your contributions appear where they belong.
 
 When you change the files, click **Refresh** again. OpenWaggle builds the new files if they need it and runs them. There is nothing to approve.
 
@@ -161,7 +161,7 @@ Choose where the extension shows up by what it does, not by the framework you re
 
 OpenWaggle owns each container: where it goes, its frame, size, docking, what shows when the extension fails, and what it remembers. Your extension owns what it draws inside. Extensions add to OpenWaggle's screens. They cannot replace the main layout or the global navigation, and they cannot install themes for the whole app.
 
-The [development fixture](#test-with-the-development-fixture) uses most of these. Once OpenWaggle finds it, its **GitHub Issues Overview** side panel opens from its icon on the Panel rail, with **Extension side panel** in the header above the panel's title. The icon of its second side panel carries a dot until you open that panel or **All panels**. A **GitHub Issues Transcript Summary** card sits at the end of the transcript, and the **GitHub Issues Status** widget sits above the composer. Settings sections do not appear here. They are on the **Extensions** page, under **Extension settings** (see [Install extensions](/docs/extending/plugins#review-and-enable-a-package)).
+The [development fixture](#test-with-the-development-fixture) uses most of these. Once OpenWaggle finds it, its **GitHub Issues Overview** side panel opens from its icon on the Panel rail, with **Extension side panel** in the header above the panel's title. The icon of its second side panel carries a dot until you open that panel or **All panels**. A **GitHub Issues Transcript Summary** card sits at the end of the transcript, and the **GitHub Issues Status** widget sits above the composer. Settings sections do not appear here. They are in the extension's details on the **Extensions** page (see [Install extensions](/docs/extending/plugins#check-an-installed-extension)).
 
 ![A session with the GitHub Issues Overview extension, its side panel open on the right, a transcript summary card, and a status widget above the composer](/screenshots/extensions-surfaces.png)
 
@@ -310,7 +310,7 @@ OpenWaggle runs the build by itself, with no question:
 - The command runs in the extension's package folder, for up to 10 minutes.
 - OpenWaggle keeps the build status and the last 4,000 characters of the build log.
 - List build outputs in `builtArtifacts` too.
-- A failed build keeps the extension from running. OpenWaggle does not run a failed build again until the sources change, or until the user chooses **Disable** and **Enable**.
+- A failed build keeps the extension from running. OpenWaggle does not run a failed build again until the sources change, or until the user turns the extension off and on again.
 - An extension the user turned off is never built.
 
 The build takes as long as your build command does. Drawing the extension never runs the build again.
@@ -417,7 +417,7 @@ A side panel registered this way can use a Lucide icon, or an SVG file that a si
 
 To update an installed extension, run `openwaggle extensions update`. To update one you placed by hand, replace the package with the new version and raise its `version`. Either way the update applies with no question. OpenWaggle sees that the content hash changed, builds the new files if they need a build, and runs them. An extension the user turned off stays off.
 
-To stop an extension without deleting it, click **Disable** on the **Extensions** page. OpenWaggle removes all its contributions, closes its sandboxed frames and runtime subscriptions as their surfaces unmount, and blocks its module access. It stays off until the user clicks **Enable**, including after updates. For a global extension, use the project availability controls to turn it off in one project only.
+To stop an extension without deleting it, turn off its switch on the **Extensions** page. OpenWaggle removes all its contributions, closes its sandboxed frames and runtime subscriptions as their surfaces unmount, and blocks its module access. It stays off until the user turns it on again, including after updates. For a global extension, use **Disable for project** to turn it off in one project only.
 
 To delete an extension, click **Remove** and confirm. OpenWaggle removes its contributions, ends its runtime and module access, forgets whether it was turned off, and deletes the package folder:
 
@@ -448,7 +448,7 @@ An approved removal shuts the extension down before OpenWaggle returns the new e
 
 An extension runs code on the user's computer with their permissions, at their own risk. Installing it is trusting it, and OpenWaggle does not review it or ask the user to approve the extension. A project's extensions run when the project opens, so opening a repository runs the code in its `.openwaggle/extensions/` folder.
 
-The manifest still limits what the extension can use through OpenWaggle. It cannot call an SDK capability, method or scope, use storage, or reach a network origin its manifest does not declare. That is the contract, not a question to the user. The card on the **Extensions** page lists what the manifest declares, under **What it declares**: visual modules, code in the main process, network origins, a build script, external programs, SDK capabilities, and session resources. The extension can reach only the origins in `network.origins`, such as `https://api.github.com`. The [manifest reference](/docs/extending/extension-manifest#permissions) describes each one and how OpenWaggle enforces it.
+The manifest still limits what the extension can use through OpenWaggle. It cannot call an SDK capability, method or scope, use storage, or reach a network origin its manifest does not declare. That is the contract, not a question to the user. The extension's details on the **Extensions** page list what the manifest declares, under **What it declares**: visual modules, code in the main process, network origins, a build script, external programs, SDK capabilities, and session resources. The extension can reach only the origins in `network.origins`, such as `https://api.github.com`. The [manifest reference](/docs/extending/extension-manifest#permissions) describes each one and how OpenWaggle enforces it.
 
 An extension runs only while it is not turned off, built, its current files did not fail to load, not turned off for the project, and eligible for each surface.
 
@@ -460,7 +460,7 @@ A broken extension never stops OpenWaggle from starting.
 - When one contribution fails to register, other extensions' contributions still load.
 - When a contribution fails to mount, the failure stays in its own container where possible.
 - Standard Pi questions keep OpenWaggle's fallback UI, so a tool does not hang when a custom renderer is missing. A `custom` question with no renderer shows an unsupported-question fallback with a reject button.
-- **Disable**, **Enable**, turning the extension off for a project, and **Remove** always stay in OpenWaggle's hands, so you can always recover. **Enable** after **Disable** also runs a failed build or load again.
+- The on/off switch, **Disable for project** and **Remove** always stay in OpenWaggle's hands, so you can always recover. Turning the extension off and on again also runs a failed build or load again.
 
 ## Test with the development fixture
 
@@ -513,11 +513,11 @@ This uses the visible debug app. Agents must not run it unless the maintainer ap
    ```
 
 4. Open the **Extensions** page and click **Refresh**.
-5. Check that **GitHub Issues Overview** shows **Running**. If it shows **Disabled**, click **Enable**.
-6. Check that **GitHub Issues Settings** appears under **Extension settings**, and that the frame titled `Extension module: GitHub Issues Settings` shows the fixture's form.
+5. Check that **GitHub Issues Overview** shows **Running** in its details. If its switch is off, turn it on.
+6. Check that **GitHub Issues Settings** appears in its details, and that the frame titled `Extension module: GitHub Issues Settings` shows the fixture's form.
 7. Save the configuration from inside the frame, to prove that storage through the SDK works.
-8. Disable the extension and check that the settings contribution disappears.
-9. Remove the extension with **Remove**, and check that the package card, its registry entry, and the sandbox frame disappear. The extension's stored data stays, unless a separate data deletion option is offered.
+8. Turn the extension off and check that the settings contribution disappears.
+9. Remove the extension with **Remove**, and check that its row, its registry entry, and the sandbox frame disappear. The extension's stored data stays, unless a separate data deletion option is offered.
 10. Check the console for errors through the Electron QA DevTools path before you sign off.
 
 ## Ship docs with your extension

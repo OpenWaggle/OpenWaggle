@@ -18,6 +18,7 @@ This page lists the fields of `openwaggle.extension.json`, what OpenWaggle check
 | `name` | string | Yes | | Display name |
 | `version` | semver string | Yes | | Package version, raised with each update |
 | `description` | string | No | | Short description |
+| `category` | string | No | Other | Where [openwaggle.ai/extensions](https://openwaggle.ai/extensions/) and **Browse** list the extension: `memory`, `workflow`, `usage`, `providers`, `devops`, `preview-and-files`, `agent-setup` or `themes`. Any other value, or none, lists it as Other. See [List your extension](/docs/extending/list-your-extension#pick-a-category) |
 | `sdk.openwaggle` | semver range | Yes | | Versions of OpenWaggle's extension API the package works with, such as `">=0.1.0 <0.2.0"`. This isn't the `@openwaggle/extension-sdk` npm version |
 | `sourceFiles` | paths | Yes | | Every source file in the package |
 | `builtArtifacts` | paths | Yes | | Every built file OpenWaggle loads, local build outputs included |
