@@ -48,7 +48,7 @@ function recordOf(records: unknown, extensionId: string) {
 }
 
 const TIMEOUT_MESSAGE =
-  'Fetching npm:slow-ext took longer than 10 minutes, so OpenWaggle stopped. Nothing was installed or changed. Check your network or the source, then try again.'
+  'Fetching npm:slow-ext took longer than 10 minutes, so OpenWaggle stopped waiting. Nothing was installed or changed. The download may still finish in the background, into a folder OpenWaggle has already removed. Check your network or the source, then try again.'
 
 /**
  * Installs slow-ext, then starts `operation` with a fetch that never answers. While it waits,

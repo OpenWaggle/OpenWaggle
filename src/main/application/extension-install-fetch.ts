@@ -9,7 +9,8 @@ import { ExtensionPackageFetcher } from '../ports/extension-package-fetcher'
  * Brings an extension's npm package, git repository or zip into a staging folder for an install or
  * an update (issue #671). This step can be interrupted and gives up after
  * `INSTALL_FETCH_TIMEOUT_MS`, the same limit as a build; nothing in the extension folder has
- * changed yet when it does.
+ * changed yet when it does. Pi's installer takes no abort signal, so giving up stops waiting: an
+ * npm or git child keeps running until it ends, into a staging folder already removed.
  */
 
 const FETCH_TIMEOUT_MINUTES =
@@ -79,7 +80,7 @@ export function fetchSource(request: CopiedSourceRequest, stagingDirectory: stri
       orElse: () =>
         Effect.fail(
           new Error(
-            `Fetching ${label} took longer than ${FETCH_TIMEOUT_MINUTES} minutes, so OpenWaggle stopped. Nothing was installed or changed. Check your network or the source, then try again.`,
+            `Fetching ${label} took longer than ${FETCH_TIMEOUT_MINUTES} minutes, so OpenWaggle stopped waiting. Nothing was installed or changed. The download may still finish in the background, into a folder OpenWaggle has already removed. Check your network or the source, then try again.`,
           ),
         ),
     }),
