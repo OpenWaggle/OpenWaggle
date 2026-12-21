@@ -19,7 +19,7 @@ Agents ignored them: one Hive spawned ~25 hand-written "independent code reviewe
 
 ## This repository's Agent definition roster (December 2026)
 
-- `.agents/agents/` holds `explorer` (Haiku), `implementer` (Opus), `reviewer` (Sonnet, formerly `standards-reviewer`) and `qa` (Sonnet); `.agents/skills/hive-orchestration/SKILL.md` holds the parent's rules. A role earns a definition only when its frontmatter differs (tools, model, capabilities); a role that differs only in instructions is an `implementer` whose task names a skill.
+- `.agents/agents/` holds `explorer` (Haiku), `implementer` (Gemini 4 Neon, `google-ai-ultra/gemini-4-neon`), `reviewer` (Sonnet, formerly `standards-reviewer`) and `qa` (Sonnet); `.agents/skills/hive-orchestration/SKILL.md` holds the parent's rules. From Anthropic, only Sonnet and Haiku are used (never Opus). A role earns a definition only when its frontmatter differs (tools, model, capabilities); a role that differs only in instructions is an `implementer` whose task names a skill.
 - Names are one word because `suggestAgentDefinition` needs every word of the name in the objective's role phrase: "an independent code reviewer" names `reviewer`, never `standards-reviewer`.
 - Each description stays within 280 characters, the cut in `available_agents`, so the Queen reads all of it.
 - Only `implementer` keeps `sessions:spawn` and `delegations:review`. No field limits which roles a Session may spawn, so "do not split again" is instruction, not enforcement.

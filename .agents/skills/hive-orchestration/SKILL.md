@@ -18,7 +18,7 @@ The definitions live in `.agents/agents/`. Spawn with `agent: "<name>"`.
 | Role | Use it to | Model | Edits code | May spawn |
 |---|---|---|---|---|
 | `explorer` | Find where and how something works, with `file:line` evidence | Haiku | No | No |
-| `implementer` | Build one scoped change with its tests | Opus | Yes | Any role |
+| `implementer` | Build one scoped change with its tests | Gemini 4 Neon | Yes | Any role |
 | `reviewer` | Review a diff against `.agents/standards.md`, P0 to P3 | Sonnet | No | No |
 | `qa` | Verify a change in the real hidden Electron app, with screenshots | Sonnet | No | No |
 
@@ -26,13 +26,16 @@ There is no planner, docs writer, test writer or debugger role. Planning needs t
 the parent does it. The others are an `implementer` whose task names a skill: `write-docs`, `tdd`
 or `diagnose`.
 
-Pass `model` on a spawn only when the maintainer asks for another model, or for a short review of
-a few commits, which runs the `reviewer` on `anthropic/claude-haiku-5-5`.
+Use Gemini 4 Neon (`google-ai-ultra/gemini-4-neon`) instead of Opus for implementations and
+sessions; from Anthropic, use only Sonnet (`anthropic/claude-sonnet-5-5`) and Haiku
+(`anthropic/claude-haiku-5-5`) when needed. Pass `model` on a spawn only when the maintainer asks
+for another model, or for a short review of a few commits, which runs the `reviewer` on
+`anthropic/claude-haiku-5-5`.
 
 ## Before you spawn
 
 Do the work yourself when briefing a Worker would take longer than the work. A Worker starts with
-none of your conversation, and an implementer is an Opus Session.
+none of your conversation, and an implementer is a Gemini 4 Neon Session.
 
 The definition carries the role, so the objective holds only the task:
 
