@@ -30,6 +30,8 @@ async function buildFakeTarball(
     readonly competingHostRunExit?: number
     readonly failOnHiveList?: boolean
     readonly stopMarkerPath?: string
+    /** The state root directory the fake Host creates under XDG_CONFIG_HOME. */
+    readonly profileName?: string
   } = {},
 ) {
   const staging = await makeTempDir('ow-fake-tarball-')
@@ -67,7 +69,8 @@ async function buildFakeTarball(
 
   const fakeLauncher = `#!/bin/sh
 set -eu
-STATE_FILE="$OPENWAGGLE_USER_DATA_DIR/fake-host-running"
+PROFILE_DIR="$XDG_CONFIG_HOME/${options.profileName ?? 'openwaggle'}"
+STATE_FILE="$PROFILE_DIR/fake-host-running"
 case "$*" in
   "--version")
     printf "1.0.0-test\\n"
@@ -80,6 +83,7 @@ case "$*" in
     fi
     ;;
   "host start --json")
+    /bin/mkdir -p "$PROFILE_DIR"
     : > "$STATE_FILE"
     printf '{"result":{"started":true}}\\n'
     ;;
@@ -95,6 +99,7 @@ case "$*" in
     if [ -f "$STATE_FILE" ]; then
       exit ${String(competingExit)}
     fi
+    /bin/mkdir -p "$PROFILE_DIR"
     : > "$STATE_FILE"
     trap '/bin/rm -f "$STATE_FILE"; exit 0' TERM INT
     while [ -f "$STATE_FILE" ]; do
@@ -128,6 +133,7 @@ describe('standalone tarball smoke', () => {
   it('exercises the full CLI lifecycle and foreground SIGTERM against an extracted tarball', async () => {
     const tarballPath = await buildFakeTarball()
     const metadata = await runStandaloneTarballSmoke(tarballPath, {
+      expectedChannel: 'stable',
       serviceHoldMs: 50,
       skipRuntimeProbe: true,
     })
@@ -149,6 +155,7 @@ describe('standalone tarball smoke', () => {
 
     await expect(
       runStandaloneTarballSmoke(tarballPath, {
+        expectedChannel: 'stable',
         serviceHoldMs: 50,
         skipRuntimeProbe: true,
       }),
@@ -156,6 +163,35 @@ describe('standalone tarball smoke', () => {
 
     const marker = await fs.readFile(stopMarkerPath, 'utf8')
     expect(marker).toContain('stopped')
+  })
+
+  it('refuses a release tarball whose bundle baked the dev channel, and still stops its Host', async () => {
+    const markerDir = await makeTempDir('ow-smoke-channel-')
+    const stopMarkerPath = path.join(markerDir, 'stop.log')
+    const tarballPath = await buildFakeTarball({
+      profileName: 'OpenWaggle Dev (local)',
+      stopMarkerPath,
+    })
+
+    await expect(
+      runStandaloneTarballSmoke(tarballPath, {
+        expectedChannel: 'stable',
+        serviceHoldMs: 50,
+        skipRuntimeProbe: true,
+      }),
+    ).rejects.toThrow(
+      /Build channel is wrong: expected the stable build's "openwaggle" state root/u,
+    )
+    expect(await fs.readFile(stopMarkerPath, 'utf8')).toContain('stopped')
+
+    // The same dev bundle passes when the caller says it built a dev bundle (ci.yml).
+    await expect(
+      runStandaloneTarballSmoke(tarballPath, {
+        expectedChannel: 'dev',
+        serviceHoldMs: 50,
+        skipRuntimeProbe: true,
+      }),
+    ).resolves.toMatchObject({ version: '1.0.0-test' })
   })
 
   it('stops a started Host in finally when an intermediate command fails', async () => {
@@ -168,6 +204,7 @@ describe('standalone tarball smoke', () => {
 
     await expect(
       runStandaloneTarballSmoke(tarballPath, {
+        expectedChannel: 'stable',
         serviceHoldMs: 50,
         skipRuntimeProbe: true,
       }),

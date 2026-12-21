@@ -48,7 +48,7 @@ describe('nightly packaged canary workflow', () => {
       'bun scripts/check-native-platform-floor.ts .tmp/standalone-host/openwaggle-host-*.tar.gz',
     )
     expect(WORKFLOW).toContain(
-      'bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz',
+      'bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz --expect-channel stable',
     )
   })
 

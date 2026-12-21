@@ -61,16 +61,18 @@ export async function createIsolatedSmokePath(binDirectory: string) {
   return binDirectory
 }
 
+/**
+ * No `OPENWAGGLE_USER_DATA_DIR`: the Host resolves its default state root under the isolated
+ * `XDG_CONFIG_HOME`, which is how the smoke reads the Build channel the bundle baked.
+ */
 export async function createIsolatedSmokeEnvironment(workDirectory: string) {
   const binDirectory = path.join(workDirectory, 'isolated-bin')
   const homeDirectory = path.join(workDirectory, 'home')
   const tmpDirectory = path.join(workDirectory, 'tmp')
-  const userDataDirectory = path.join(workDirectory, 'user-data')
   const hostTmpDirectory = path.join(workDirectory, 'host-tmp')
   await Promise.all([
     fs.mkdir(homeDirectory, { recursive: true }),
     fs.mkdir(tmpDirectory, { recursive: true }),
-    fs.mkdir(userDataDirectory, { recursive: true }),
     fs.mkdir(hostTmpDirectory, { recursive: true }),
   ])
   const isolatedPath = await createIsolatedSmokePath(binDirectory)
@@ -82,7 +84,6 @@ export async function createIsolatedSmokeEnvironment(workDirectory: string) {
     XDG_DATA_HOME: path.join(homeDirectory, '.local', 'share'),
     XDG_STATE_HOME: path.join(homeDirectory, '.local', 'state'),
     XDG_CACHE_HOME: path.join(homeDirectory, '.cache'),
-    OPENWAGGLE_USER_DATA_DIR: userDataDirectory,
     OPENWAGGLE_HOST_TMPDIR: hostTmpDirectory,
   }
   return env

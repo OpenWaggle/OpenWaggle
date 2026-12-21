@@ -106,7 +106,7 @@ describe('release CI policy: the Node.js runtimes of the test jobs', () => {
   it.each([
     '      - name: Standalone Linux x64 Host tarball\n        run: bun run docs:generate && bun scripts/build-standalone-host.ts --arch x64 --out .tmp/standalone-host\n\n',
     '      - name: Check standalone Linux x64 Host native platform floor\n        run: bun scripts/check-native-platform-floor.ts .tmp/standalone-host/openwaggle-host-*.tar.gz\n\n',
-    '      - name: Smoke standalone Linux x64 Host tarball\n        run: bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz\n',
+    '      - name: Smoke standalone Linux x64 Host tarball\n        run: bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz --expect-channel dev\n',
   ])('rejects a Unit Tests job that drops standalone Linux Host tarball step: %s', (step) => {
     expect(jobBlock('test-unit').split(step)).toHaveLength(2)
     expect(validateReleaseCiPolicy(workflow.replace(step, ''))).toContain(

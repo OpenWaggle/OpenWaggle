@@ -1139,7 +1139,7 @@ jobs:
         run: bun scripts/check-native-platform-floor.ts
 
       - name: Smoke standalone Linux Host tarball
-        run: bun scripts/standalone-tarball-smoke.ts dist/openwaggle-host-*.tar.gz
+        run: bun scripts/standalone-tarball-smoke.ts dist/openwaggle-host-*.tar.gz --expect-channel "$OPENWAGGLE_RELEASE_CHANNEL"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -1295,13 +1295,21 @@ jobs:
           HOST_TARBALL_NAME="openwaggle-host-${VERSION}-linux-x64.tar.gz"
           HOST_TARBALL_PATH="$RUNNER_TEMP/release/host-linux-x64/$HOST_TARBALL_NAME"
           test -f "$HOST_TARBALL_PATH"
+          # The channel build-host-linux stamped; the smoke fails a tarball that baked another.
+          case "$VERSION" in
+            *-alpha.*) channel=alpha ;;
+            *-beta.*) channel=beta ;;
+            *-rc.*) channel=rc ;;
+            *-*) echo "Unrecognized prerelease id in $VERSION" >&2; exit 1 ;;
+            *) channel=stable ;;
+          esac
           HOST_UNPACK="$RUNNER_TEMP/host-smoke-bootstrap"
           rm -rf "$HOST_UNPACK"
           mkdir -p "$HOST_UNPACK"
           tar -xzf "$HOST_TARBALL_PATH" -C "$HOST_UNPACK"
           "$HOST_UNPACK/openwaggle-host-${VERSION}-linux-x64/node/bin/node" \
             --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
-            scripts/standalone-tarball-smoke.ts "$HOST_TARBALL_PATH"
+            scripts/standalone-tarball-smoke.ts "$HOST_TARBALL_PATH" --expect-channel "$channel"
           rm -rf "$HOST_UNPACK"
 
       - name: Verify Windows installer

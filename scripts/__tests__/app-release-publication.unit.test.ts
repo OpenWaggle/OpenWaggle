@@ -171,7 +171,7 @@ describe('desktop app release publication', () => {
     )
     expect(buildHost).toContain('bun scripts/check-native-platform-floor.ts')
     expect(buildHost).toContain(
-      'bun scripts/standalone-tarball-smoke.ts dist/openwaggle-host-*.tar.gz',
+      'bun scripts/standalone-tarball-smoke.ts dist/openwaggle-host-*.tar.gz --expect-channel "$OPENWAGGLE_RELEASE_CHANNEL"',
     )
     expect(buildHost).toContain('name: host-linux-${{ matrix.arch }}-artifacts')
 
@@ -197,7 +197,13 @@ describe('desktop app release publication', () => {
       WORKFLOW.indexOf('\n  release:\n'),
     )
     expect(verifyInstallers).toContain('name: host-linux-x64-artifacts')
-    expect(verifyInstallers).toContain('scripts/standalone-tarball-smoke.ts "$HOST_TARBALL_PATH"')
+    expect(verifyInstallers).toContain(
+      'scripts/standalone-tarball-smoke.ts "$HOST_TARBALL_PATH" --expect-channel "$channel"',
+    )
+    // Every smoke of the Host tarball names the channel it expects; none skips the check.
+    const smokes = WORKFLOW.match(/standalone-tarball-smoke\.ts [^\n]*/gu) ?? []
+    expect(smokes.length).toBeGreaterThan(1)
+    for (const smoke of smokes) expect(smoke).toContain('--expect-channel')
 
     const releaseJob = WORKFLOW.slice(
       WORKFLOW.indexOf('\n  release:\n'),

@@ -145,7 +145,7 @@ jobs:
 
       - name: Smoke standalone Linux x64 Host tarball
         if: matrix.label == 'Linux'
-        run: bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz
+        run: bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz --expect-channel stable
 
       - name: Verify Windows installer
         if: matrix.label == 'Windows'

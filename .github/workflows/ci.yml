@@ -236,7 +236,7 @@ jobs:
         run: bun scripts/check-native-platform-floor.ts .tmp/standalone-host/openwaggle-host-*.tar.gz
 
       - name: Smoke standalone Linux x64 Host tarball
-        run: bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz
+        run: bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz --expect-channel dev
 
   test-integration-component:
     name: Integration & Component Tests
