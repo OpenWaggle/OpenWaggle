@@ -101,6 +101,12 @@ Released builds check GitHub for updates a few seconds after launch and every 4 
 
 GitHub receives your IP address with these requests, and [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) applies. Update checks are not usage statistics, so the statistics switch does not stop them. Dev builds do not check for updates.
 
+## The extension list
+
+When you open **Settings > Extensions**, the app asks `openwaggle.ai` for the list of extensions that **Browse** shows, and keeps the answer for an hour. Within that hour it asks again only when you click **Check for new extensions**. The request carries no identifier and nothing about your projects or the extensions you installed. openwaggle.ai receives your IP address with it, as with any request, and sends nothing about it to PostHog.
+
+The extension list is not usage statistics, so the statistics switch does not stop it, and Dev builds fetch it too. Without a connection, Browse shows the list fetched earlier or the one that shipped with the app.
+
 ## The openwaggle.ai website
 
 The website reports to the same endpoint and PostHog project as the app. It sets no cookies, uses no local storage, and loads no third-party analytics script. For each visit it records the pages you view, the referring domain, whether you came from search, social, a referral or directly, the UTM tags in the link you followed, your country, clicks on download and release links, and copies of the install command or the Homebrew command with a **Copy** button. [Website statistics](/docs/reference/usage-statistics-fields#website-statistics) gives the exact form of each.
