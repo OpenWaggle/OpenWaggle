@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => {
   const order: string[] = []
   return {
     order,
+    switches: new Set<string>(),
     logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     acquireOwnership: vi.fn(async (_path: string) => ({ release: vi.fn(async () => undefined) })),
     exit: vi.fn((_code: number) => void order.push('exit')),
@@ -27,7 +28,11 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('electron', () => ({
   app: {
-    commandLine: { appendSwitch: vi.fn(), hasSwitch: () => false, getSwitchValue: () => '' },
+    commandLine: {
+      appendSwitch: vi.fn(),
+      hasSwitch: (name: string) => mocks.switches.has(name),
+      getSwitchValue: () => '',
+    },
     exit: mocks.exit,
     getPath: vi.fn(() => '/tmp/openwaggle-profile'),
     getVersion: vi.fn(() => '1.0.0'),
@@ -102,6 +107,10 @@ vi.mock('../runtime', () => ({
 }))
 vi.mock('../store/settings', () => ({ initializeSettingsStore: mocks.initializeSettings }))
 
+import {
+  SERVICE_HOST_PROFILE_OWNED_EXIT_CODE,
+  SESSION_HOST_SERVICE_SWITCH,
+} from '../host-main-file'
 import { startSessionHostCliIfRequested } from '../session-host-cli-entry'
 
 describe('Session Host desktop UI', () => {
@@ -170,5 +179,24 @@ describe('Session Host launched while another Host owns the profile', () => {
     expect(mocks.reportStartupFailure).not.toHaveBeenCalled()
     expect(mocks.logger.error).not.toHaveBeenCalled()
     expect(mocks.logger.info).toHaveBeenCalledWith(expect.stringContaining('Another Session Host'))
+  })
+
+  // `openwaggle host run` (ADR 0095): systemd restarts only a unit that failed, so exiting with 0
+  // after a Host a command started on demand would leave the service stopped for good.
+  it('exits with a failure for the service manager to retry when it is the service Host', async () => {
+    mocks.acquireOwnership.mockRejectedValueOnce(
+      Object.assign(new Error('Session Host ownership is already held.'), { code: 'ELOCKED' }),
+    )
+    mocks.switches.add(SESSION_HOST_SERVICE_SWITCH)
+    try {
+      expect(startSessionHostCliIfRequested(['session-host-internal'])).toBe(true)
+      await vi.waitFor(() => expect(mocks.exit).toHaveBeenCalled())
+    } finally {
+      mocks.switches.clear()
+    }
+
+    expect(mocks.exit).toHaveBeenCalledWith(SERVICE_HOST_PROFILE_OWNED_EXIT_CODE)
+    expect(SERVICE_HOST_PROFILE_OWNED_EXIT_CODE).not.toBe(0)
+    expect(mocks.startHost).not.toHaveBeenCalled()
   })
 })

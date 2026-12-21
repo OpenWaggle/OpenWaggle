@@ -36,3 +36,11 @@ export const CLI_MAIN_FILE_NAME = 'cli-main.js'
  * (`session-host-bootstrap.ts`).
  */
 export const SESSION_HOST_SERVICE_SWITCH = 'openwaggle-host-service'
+
+/**
+ * What a service Host (`openwaggle host run`) exits with when another Host owns the profile, such
+ * as one a command started on demand: sysexits' EX_TEMPFAIL, a failure, so systemd's
+ * `Restart=on-failure` tries again once that Host has exited (ADR 0095). A Host started on demand
+ * exits with 0 then, since the client that launched it uses the other one.
+ */
+export const SERVICE_HOST_PROFILE_OWNED_EXIT_CODE = 75

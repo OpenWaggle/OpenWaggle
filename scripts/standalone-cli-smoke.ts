@@ -2,8 +2,9 @@
  * Runs the standalone build's `openwaggle` (ADR 0095) on Node from the built `out/main`, as a
  * server runs it with no Electron installed: through its boot entry (`out/main/cli-boot.js`), with
  * a profile of its own. It checks that `--version` and `status --json` answer, that `host start`
- * starts a Host on the same Node, that `hive list` reaches it, that `host stop` stops it, and that
- * `host run` serves in the foreground until SIGTERM ends it with code 0.
+ * starts a Host on the same Node, that `hive list` reaches it, that `host run` beside it fails for
+ * systemd to retry, that `host stop` stops it, and that `host run` serves in the foreground until
+ * SIGTERM ends it with code 0. A check that fails stops the Host it started.
  *
  *   bun scripts/standalone-cli-smoke.ts <node executable>
  *
@@ -18,7 +19,10 @@ import * as Path from 'effect/Path'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 import { ChildProcess } from 'effect/process'
-import { CLI_BOOT_FILE_NAME } from '../src/main/host-main-file'
+import {
+  CLI_BOOT_FILE_NAME,
+  SERVICE_HOST_PROFILE_OWNED_EXIT_CODE,
+} from '../src/main/host-main-file'
 import { PlatformServicesLive } from '../src/main/platform/platform-services'
 import { runWhenInvokedDirectly } from './support/direct-invocation'
 
@@ -126,7 +130,15 @@ const awaitRunningHost = (cli: SmokeCli, isRunning: Effect.Effect<boolean, unkno
     })
   })
 
-/** `host start`, `hive list`, then `host stop --wait`: the Host a command starts on demand. */
+/** Stops a Host a command started on demand, whatever stopped the check that started it. */
+const stopOnDemandHost = (cli: SmokeCli) =>
+  runCommand(cli, ['host', 'stop', '--wait', '--json']).pipe(Effect.ignore)
+
+/**
+ * `host start`, `hive list`, then `host stop --wait`: the Host a command starts on demand. While
+ * it runs, `host run` must fail with SERVICE_HOST_PROFILE_OWNED_EXIT_CODE, so systemd's
+ * `Restart=on-failure` tries again once that Host is gone (ADR 0095).
+ */
 const checkHostOnDemand = (cli: SmokeCli) =>
   Effect.gen(function* () {
     yield* expectSuccess(cli, ['host', 'start', '--json'])
@@ -136,11 +148,17 @@ const checkHostOnDemand = (cli: SmokeCli) =>
       })
     }
     yield* expectSuccess(cli, ['hive', 'list', '--json'])
+    const service = yield* runCommand(cli, ['host', 'run'])
+    if (service.exitCode !== SERVICE_HOST_PROFILE_OWNED_EXIT_CODE) {
+      return yield* new StandaloneCliSmokeError({
+        message: `openwaggle host run beside a running Host exited with code ${service.exitCode}; expected ${SERVICE_HOST_PROFILE_OWNED_EXIT_CODE}.`,
+      })
+    }
     yield* expectSuccess(cli, ['host', 'stop', '--wait', '--json'])
     if ((yield* hostState(cli)) !== 'not-running') {
       return yield* new StandaloneCliSmokeError({ message: 'host stop left the Host running.' })
     }
-  })
+  }).pipe(Effect.onError(() => stopOnDemandHost(cli)))
 
 /** `host run` in the foreground: it serves, outlives the orphan deadline and stops on SIGTERM. */
 const checkForegroundHost = (cli: SmokeCli) =>
@@ -221,7 +239,7 @@ async function main() {
     runStandaloneCliSmoke(node).pipe(Effect.provide(PlatformServicesLive)),
   )
   console.log(
-    `openwaggle ${version} on ${node}: --version, status, host start, hive list and host stop answered, and host run served past its orphan deadline and stopped with code 0 on SIGTERM.`,
+    `openwaggle ${version} on ${node}: --version, status, host start, hive list and host stop answered, host run beside that Host failed for a retry, and host run served past its orphan deadline and stopped with code 0 on SIGTERM.`,
   )
 }
 
