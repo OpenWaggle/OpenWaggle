@@ -5,6 +5,7 @@ import {
   assertStringEqual,
   assertValidReadNote,
   assertValidStatus,
+  CONTRACT_SIGNAL,
   defaultSearchToken,
   makeContractWriteNote,
   primaryScopeFor,
@@ -83,9 +84,13 @@ async function withProvider(
 
 async function verifyMultilingual(provider: MemoryProviderDefinition, scope: MemoryProviderScope) {
   if (provider.readOnly) {
-    const listed = await provider.list({ scope })
+    const listed = await provider.list({ scope, signal: CONTRACT_SIGNAL })
     for (const note of listed.notes) assertValidReadNote(note, 'read-only multilingual list')
-    const searched = await provider.search({ scope, query: '日本語 café 🚀' })
+    const searched = await provider.search({
+      scope,
+      query: '日本語 café 🚀',
+      signal: CONTRACT_SIGNAL,
+    })
     assertArray(searched.results, 'multilingual search must return results array.')
     return
   }
@@ -111,10 +116,10 @@ async function verifyMultilingual(provider: MemoryProviderDefinition, scope: Mem
   ]
 
   for (const note of samples) {
-    await provider.save({ scope, note })
+    await provider.save({ scope, note, signal: CONTRACT_SIGNAL })
   }
 
-  const listed = await provider.list({ scope })
+  const listed = await provider.list({ scope, signal: CONTRACT_SIGNAL })
   const listedById = new Map(listed.notes.map((note) => [note.id, note]))
   for (const expected of samples) {
     const found = listedById.get(expected.id)
@@ -125,12 +130,12 @@ async function verifyMultilingual(provider: MemoryProviderDefinition, scope: Mem
     }
   }
 
-  const spanishSearch = await provider.search({ scope, query: 'café' })
+  const spanishSearch = await provider.search({ scope, query: 'café', signal: CONTRACT_SIGNAL })
   assertContract(
     spanishSearch.results.some((entry) => entry.note.id === 'ow_contract_i18n_es'),
     'search must find accented UTF-8 term "café".',
   )
-  const japaneseSearch = await provider.search({ scope, query: '日本語' })
+  const japaneseSearch = await provider.search({ scope, query: '日本語', signal: CONTRACT_SIGNAL })
   assertContract(
     japaneseSearch.results.some((entry) => entry.note.id === 'ow_contract_i18n_ja'),
     'search must find CJK term "日本語".',
@@ -157,11 +162,11 @@ async function verifyReadAndOptionalHooks(
       text: 'Seeded note for read and setLoad contract verification',
       step: STEP_ONE,
     })
-    await provider.save({ scope, note: seeded })
+    await provider.save({ scope, note: seeded, signal: CONTRACT_SIGNAL })
     targetNoteId = seeded.id
   }
 
-  const listed = await provider.list({ scope })
+  const listed = await provider.list({ scope, signal: CONTRACT_SIGNAL })
   assertArray(listed.notes, 'list() must return { notes: [...] }.')
   for (const note of listed.notes) assertValidReadNote(note, 'list()')
 
@@ -169,7 +174,7 @@ async function verifyReadAndOptionalHooks(
   targetNoteId ??= firstNote?.id
   const query =
     readOnlySearchQuery ?? (firstNote !== undefined ? defaultSearchToken(firstNote.text) : 'memory')
-  const searched = await provider.search({ scope, query })
+  const searched = await provider.search({ scope, query, signal: CONTRACT_SIGNAL })
   assertArray(searched.results, 'search() must return { results: [...] }.')
   for (const result of searched.results) {
     assertValidReadNote(result.note, 'search()')
@@ -182,14 +187,14 @@ async function verifyReadAndOptionalHooks(
   }
 
   if (provider.setLoad && targetNoteId !== undefined) {
-    await provider.setLoad({ scope, id: targetNoteId, load: 'always' })
-    const pinned = await provider.list({ scope, load: 'always' })
+    await provider.setLoad({ scope, id: targetNoteId, load: 'always', signal: CONTRACT_SIGNAL })
+    const pinned = await provider.list({ scope, load: 'always', signal: CONTRACT_SIGNAL })
     assertContract(
       pinned.notes.some((note) => note.id === targetNoteId),
       'setLoad(always) must make the note appear in list(load: always).',
     )
-    await provider.setLoad({ scope, id: targetNoteId, load: 'on-demand' })
-    const unpinned = await provider.list({ scope, load: 'always' })
+    await provider.setLoad({ scope, id: targetNoteId, load: 'on-demand', signal: CONTRACT_SIGNAL })
+    const unpinned = await provider.list({ scope, load: 'always', signal: CONTRACT_SIGNAL })
     assertContract(
       !unpinned.notes.some((note) => note.id === targetNoteId),
       'setLoad(on-demand) must remove the note from list(load: always).',

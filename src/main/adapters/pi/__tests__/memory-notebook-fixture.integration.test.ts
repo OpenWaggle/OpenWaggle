@@ -24,6 +24,8 @@ import {
 import { memoryProvidersLayer } from '../../memory/memory-providers-live'
 import { createHarness } from './memory-extension.test-support'
 
+const SIGNAL = new AbortController().signal
+
 /**
  * The Memory Notebook fixture (`fixtures/extensions/openwaggle-memory-notebook`) in a Pi Chat Run:
  * activated through the trusted main activation service, its providers registered in the Host's
@@ -87,7 +89,7 @@ describe('the Memory Notebook fixture in a Pi Chat Run', () => {
         )
         expect(combNotes).toEqual([])
         const notebook = await host.provider(NOTEBOOK_KEY)
-        const { notes } = await notebook.list({ scope: { kind: 'personal' } })
+        const { notes } = await notebook.list({ signal: SIGNAL, scope: { kind: 'personal' } })
         expect(notes).toMatchObject([
           { text: 'Prefers aisle seats on the Friday flight.', sourceSessionId: 'chat-a' },
         ])

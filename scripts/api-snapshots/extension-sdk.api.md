@@ -602,9 +602,17 @@ interface ExtensionBrokerSdkCapabilities {
     readonly storage: ExtensionPackageStorageSdk;
     readonly openWaggle: ExtensionOpenWaggleSdk;
     readonly runtime: ExtensionRuntimeContributionSdk;
-    /** Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). */
+    /**
+     * Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). Typed
+     * optional because an extension can run on a Host older than the one it was built against, and
+     * the capability is opt-in: check it before use, or declare `openwaggle.sqlite` in `capabilities`
+     * and read the `ExtensionCapabilityError` an older Host answers with.
+     */
     readonly sqlite?: ExtensionSqliteSdk;
-    /** Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). */
+    /**
+     * Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). Typed
+     * optional for the same reason as `sqlite`: an older Host does not have it.
+     */
     readonly embeddings?: ExtensionEmbeddingsSdk;
 }
 /** The broker SDK a frame (`context.sdk` in a federated module) gets. */
@@ -614,7 +622,12 @@ export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
 }
 /** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
 export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
-    /** Present on hosts that support extension Memory providers (ADR 0097). */
+    /**
+     * Present on hosts that support extension Memory providers (ADR 0097). Typed optional because an
+     * extension can run on a Host older than the one it was built against, which has no Memory
+     * providers; check it before `registerProvider`. A frame's `memory` is always there, since a
+     * frame is served by the Host it runs against.
+     */
     readonly memory?: ExtensionMemorySdk;
 }
 export interface CreateOpenWaggleSdkOptions {
@@ -755,8 +768,8 @@ export interface MemoryProviderListNotesRequest {
     readonly load?: MemoryNoteLoadKind;
     /** Filter by expiry; defaults to `'current'` (excludes expired notes). */
     readonly expiry?: MemoryNoteExpiryFilter;
-    /** Aborted when the host timeout expires or the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderListNotesResult {
     readonly notes: readonly MemoryProviderReadNote[];
@@ -767,8 +780,8 @@ export interface MemoryProviderSearchNotesRequest {
     readonly query: string;
     /** Maximum number of results to return. */
     readonly limit?: number;
-    /** Aborted when the host timeout expires or the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderSearchResult {
     readonly note: MemoryProviderReadNote;
@@ -788,8 +801,8 @@ export interface MemoryProviderSaveNoteRequest {
     readonly replaces?: readonly string[];
     /** Previous scope when moving a note between scopes (for example Project to Personal). */
     readonly movedFrom?: MemoryProviderScope;
-    /** Aborted when the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderSaveNoteResult {
     readonly note: MemoryProviderReadNote;
@@ -799,8 +812,8 @@ export interface MemoryProviderSaveNoteResult {
 export interface MemoryProviderDeleteNotesRequest {
     readonly scope: MemoryProviderScope;
     readonly ids: readonly string[];
-    /** Aborted when the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderDeleteNotesResult {
     /** The IDs from `ids` that existed in the scope and were removed. */
@@ -810,8 +823,8 @@ export interface MemoryProviderListBySourceSessionRequest {
     readonly sourceSessionId: string;
     /** Optional scope filter; omitted searches every scope the provider holds. */
     readonly scope?: MemoryProviderScope;
-    /** Aborted when the host timeout expires or the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderScopedNote {
     readonly scope: MemoryProviderScope;
@@ -824,8 +837,8 @@ export interface MemoryProviderSetLoadRequest {
     readonly scope: MemoryProviderScope;
     readonly id: string;
     readonly load: MemoryNoteLoadKind;
-    /** Aborted when the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export type MemoryProviderStatus = {
     readonly state: 'ready';
@@ -2864,9 +2877,17 @@ interface ExtensionBrokerSdkCapabilities {
     readonly storage: ExtensionPackageStorageSdk;
     readonly openWaggle: ExtensionOpenWaggleSdk;
     readonly runtime: ExtensionRuntimeContributionSdk;
-    /** Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). */
+    /**
+     * Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). Typed
+     * optional because an extension can run on a Host older than the one it was built against, and
+     * the capability is opt-in: check it before use, or declare `openwaggle.sqlite` in `capabilities`
+     * and read the `ExtensionCapabilityError` an older Host answers with.
+     */
     readonly sqlite?: ExtensionSqliteSdk;
-    /** Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). */
+    /**
+     * Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). Typed
+     * optional for the same reason as `sqlite`: an older Host does not have it.
+     */
     readonly embeddings?: ExtensionEmbeddingsSdk;
 }
 /** The broker SDK a frame (`context.sdk` in a federated module) gets. */
@@ -2876,7 +2897,12 @@ export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
 }
 /** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
 export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
-    /** Present on hosts that support extension Memory providers (ADR 0097). */
+    /**
+     * Present on hosts that support extension Memory providers (ADR 0097). Typed optional because an
+     * extension can run on a Host older than the one it was built against, which has no Memory
+     * providers; check it before `registerProvider`. A frame's `memory` is always there, since a
+     * frame is served by the Host it runs against.
+     */
     readonly memory?: ExtensionMemorySdk;
 }
 export interface CreateOpenWaggleSdkOptions {
@@ -3028,8 +3054,8 @@ export interface MemoryProviderListNotesRequest {
     readonly load?: MemoryNoteLoadKind;
     /** Filter by expiry; defaults to `'current'` (excludes expired notes). */
     readonly expiry?: MemoryNoteExpiryFilter;
-    /** Aborted when the host timeout expires or the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderListNotesResult {
     readonly notes: readonly MemoryProviderReadNote[];
@@ -3040,8 +3066,8 @@ export interface MemoryProviderSearchNotesRequest {
     readonly query: string;
     /** Maximum number of results to return. */
     readonly limit?: number;
-    /** Aborted when the host timeout expires or the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderSearchResult {
     readonly note: MemoryProviderReadNote;
@@ -3061,8 +3087,8 @@ export interface MemoryProviderSaveNoteRequest {
     readonly replaces?: readonly string[];
     /** Previous scope when moving a note between scopes (for example Project to Personal). */
     readonly movedFrom?: MemoryProviderScope;
-    /** Aborted when the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderSaveNoteResult {
     readonly note: MemoryProviderReadNote;
@@ -3072,8 +3098,8 @@ export interface MemoryProviderSaveNoteResult {
 export interface MemoryProviderDeleteNotesRequest {
     readonly scope: MemoryProviderScope;
     readonly ids: readonly string[];
-    /** Aborted when the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderDeleteNotesResult {
     /** The IDs from `ids` that existed in the scope and were removed. */
@@ -3083,8 +3109,8 @@ export interface MemoryProviderListBySourceSessionRequest {
     readonly sourceSessionId: string;
     /** Optional scope filter; omitted searches every scope the provider holds. */
     readonly scope?: MemoryProviderScope;
-    /** Aborted when the host timeout expires or the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderScopedNote {
     readonly scope: MemoryProviderScope;
@@ -3097,8 +3123,8 @@ export interface MemoryProviderSetLoadRequest {
     readonly scope: MemoryProviderScope;
     readonly id: string;
     readonly load: MemoryNoteLoadKind;
-    /** Aborted when the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export type MemoryProviderStatus = {
     readonly state: 'ready';
@@ -5522,8 +5548,8 @@ export interface MemoryProviderListNotesRequest {
     readonly load?: MemoryNoteLoadKind;
     /** Filter by expiry; defaults to `'current'` (excludes expired notes). */
     readonly expiry?: MemoryNoteExpiryFilter;
-    /** Aborted when the host timeout expires or the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderListNotesResult {
     readonly notes: readonly MemoryProviderReadNote[];
@@ -5534,8 +5560,8 @@ export interface MemoryProviderSearchNotesRequest {
     readonly query: string;
     /** Maximum number of results to return. */
     readonly limit?: number;
-    /** Aborted when the host timeout expires or the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderSearchResult {
     readonly note: MemoryProviderReadNote;
@@ -5555,8 +5581,8 @@ export interface MemoryProviderSaveNoteRequest {
     readonly replaces?: readonly string[];
     /** Previous scope when moving a note between scopes (for example Project to Personal). */
     readonly movedFrom?: MemoryProviderScope;
-    /** Aborted when the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderSaveNoteResult {
     readonly note: MemoryProviderReadNote;
@@ -5566,8 +5592,8 @@ export interface MemoryProviderSaveNoteResult {
 export interface MemoryProviderDeleteNotesRequest {
     readonly scope: MemoryProviderScope;
     readonly ids: readonly string[];
-    /** Aborted when the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderDeleteNotesResult {
     /** The IDs from `ids` that existed in the scope and were removed. */
@@ -5577,8 +5603,8 @@ export interface MemoryProviderListBySourceSessionRequest {
     readonly sourceSessionId: string;
     /** Optional scope filter; omitted searches every scope the provider holds. */
     readonly scope?: MemoryProviderScope;
-    /** Aborted when the host timeout expires or the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderScopedNote {
     readonly scope: MemoryProviderScope;
@@ -5591,8 +5617,8 @@ export interface MemoryProviderSetLoadRequest {
     readonly scope: MemoryProviderScope;
     readonly id: string;
     readonly load: MemoryNoteLoadKind;
-    /** Aborted when the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export type MemoryProviderStatus = {
     readonly state: 'ready';
@@ -5795,9 +5821,17 @@ interface ExtensionBrokerSdkCapabilities {
     readonly storage: ExtensionPackageStorageSdk;
     readonly openWaggle: ExtensionOpenWaggleSdk;
     readonly runtime: ExtensionRuntimeContributionSdk;
-    /** Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). */
+    /**
+     * Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). Typed
+     * optional because an extension can run on a Host older than the one it was built against, and
+     * the capability is opt-in: check it before use, or declare `openwaggle.sqlite` in `capabilities`
+     * and read the `ExtensionCapabilityError` an older Host answers with.
+     */
     readonly sqlite?: ExtensionSqliteSdk;
-    /** Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). */
+    /**
+     * Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). Typed
+     * optional for the same reason as `sqlite`: an older Host does not have it.
+     */
     readonly embeddings?: ExtensionEmbeddingsSdk;
 }
 /** The broker SDK a frame (`context.sdk` in a federated module) gets. */
@@ -5807,7 +5841,12 @@ export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
 }
 /** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
 export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
-    /** Present on hosts that support extension Memory providers (ADR 0097). */
+    /**
+     * Present on hosts that support extension Memory providers (ADR 0097). Typed optional because an
+     * extension can run on a Host older than the one it was built against, which has no Memory
+     * providers; check it before `registerProvider`. A frame's `memory` is always there, since a
+     * frame is served by the Host it runs against.
+     */
     readonly memory?: ExtensionMemorySdk;
 }
 export interface CreateOpenWaggleSdkOptions {
@@ -8833,9 +8872,17 @@ interface ExtensionBrokerSdkCapabilities {
     readonly storage: ExtensionPackageStorageSdk;
     readonly openWaggle: ExtensionOpenWaggleSdk;
     readonly runtime: ExtensionRuntimeContributionSdk;
-    /** Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). */
+    /**
+     * Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). Typed
+     * optional because an extension can run on a Host older than the one it was built against, and
+     * the capability is opt-in: check it before use, or declare `openwaggle.sqlite` in `capabilities`
+     * and read the `ExtensionCapabilityError` an older Host answers with.
+     */
     readonly sqlite?: ExtensionSqliteSdk;
-    /** Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). */
+    /**
+     * Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). Typed
+     * optional for the same reason as `sqlite`: an older Host does not have it.
+     */
     readonly embeddings?: ExtensionEmbeddingsSdk;
 }
 /** The broker SDK a frame (`context.sdk` in a federated module) gets. */
@@ -8845,7 +8892,12 @@ export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
 }
 /** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
 export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
-    /** Present on hosts that support extension Memory providers (ADR 0097). */
+    /**
+     * Present on hosts that support extension Memory providers (ADR 0097). Typed optional because an
+     * extension can run on a Host older than the one it was built against, which has no Memory
+     * providers; check it before `registerProvider`. A frame's `memory` is always there, since a
+     * frame is served by the Host it runs against.
+     */
     readonly memory?: ExtensionMemorySdk;
 }
 export interface CreateOpenWaggleSdkOptions {
@@ -8944,8 +8996,8 @@ export interface MemoryProviderListNotesRequest {
     readonly load?: MemoryNoteLoadKind;
     /** Filter by expiry; defaults to `'current'` (excludes expired notes). */
     readonly expiry?: MemoryNoteExpiryFilter;
-    /** Aborted when the host timeout expires or the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderListNotesResult {
     readonly notes: readonly MemoryProviderReadNote[];
@@ -8956,8 +9008,8 @@ export interface MemoryProviderSearchNotesRequest {
     readonly query: string;
     /** Maximum number of results to return. */
     readonly limit?: number;
-    /** Aborted when the host timeout expires or the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderSearchResult {
     readonly note: MemoryProviderReadNote;
@@ -8977,8 +9029,8 @@ export interface MemoryProviderSaveNoteRequest {
     readonly replaces?: readonly string[];
     /** Previous scope when moving a note between scopes (for example Project to Personal). */
     readonly movedFrom?: MemoryProviderScope;
-    /** Aborted when the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderSaveNoteResult {
     readonly note: MemoryProviderReadNote;
@@ -8988,8 +9040,8 @@ export interface MemoryProviderSaveNoteResult {
 export interface MemoryProviderDeleteNotesRequest {
     readonly scope: MemoryProviderScope;
     readonly ids: readonly string[];
-    /** Aborted when the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderDeleteNotesResult {
     /** The IDs from `ids` that existed in the scope and were removed. */
@@ -8999,8 +9051,8 @@ export interface MemoryProviderListBySourceSessionRequest {
     readonly sourceSessionId: string;
     /** Optional scope filter; omitted searches every scope the provider holds. */
     readonly scope?: MemoryProviderScope;
-    /** Aborted when the host timeout expires or the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export interface MemoryProviderScopedNote {
     readonly scope: MemoryProviderScope;
@@ -9013,8 +9065,8 @@ export interface MemoryProviderSetLoadRequest {
     readonly scope: MemoryProviderScope;
     readonly id: string;
     readonly load: MemoryNoteLoadKind;
-    /** Aborted when the operation is cancelled. */
-    readonly signal?: AbortSignal;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
 }
 export type MemoryProviderStatus = {
     readonly state: 'ready';

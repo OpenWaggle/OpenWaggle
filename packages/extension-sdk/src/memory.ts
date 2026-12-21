@@ -91,8 +91,8 @@ export interface MemoryProviderListNotesRequest {
   readonly load?: MemoryNoteLoadKind
   /** Filter by expiry; defaults to `'current'` (excludes expired notes). */
   readonly expiry?: MemoryNoteExpiryFilter
-  /** Aborted when the host timeout expires or the operation is cancelled. */
-  readonly signal?: AbortSignal
+  /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+  readonly signal: AbortSignal
 }
 
 export interface MemoryProviderListNotesResult {
@@ -105,8 +105,8 @@ export interface MemoryProviderSearchNotesRequest {
   readonly query: string
   /** Maximum number of results to return. */
   readonly limit?: number
-  /** Aborted when the host timeout expires or the operation is cancelled. */
-  readonly signal?: AbortSignal
+  /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+  readonly signal: AbortSignal
 }
 
 export interface MemoryProviderSearchResult {
@@ -129,8 +129,8 @@ export interface MemoryProviderSaveNoteRequest {
   readonly replaces?: readonly string[]
   /** Previous scope when moving a note between scopes (for example Project to Personal). */
   readonly movedFrom?: MemoryProviderScope
-  /** Aborted when the operation is cancelled. */
-  readonly signal?: AbortSignal
+  /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+  readonly signal: AbortSignal
 }
 
 export interface MemoryProviderSaveNoteResult {
@@ -142,8 +142,8 @@ export interface MemoryProviderSaveNoteResult {
 export interface MemoryProviderDeleteNotesRequest {
   readonly scope: MemoryProviderScope
   readonly ids: readonly string[]
-  /** Aborted when the operation is cancelled. */
-  readonly signal?: AbortSignal
+  /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+  readonly signal: AbortSignal
 }
 
 export interface MemoryProviderDeleteNotesResult {
@@ -155,8 +155,8 @@ export interface MemoryProviderListBySourceSessionRequest {
   readonly sourceSessionId: string
   /** Optional scope filter; omitted searches every scope the provider holds. */
   readonly scope?: MemoryProviderScope
-  /** Aborted when the host timeout expires or the operation is cancelled. */
-  readonly signal?: AbortSignal
+  /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+  readonly signal: AbortSignal
 }
 
 export interface MemoryProviderScopedNote {
@@ -172,8 +172,8 @@ export interface MemoryProviderSetLoadRequest {
   readonly scope: MemoryProviderScope
   readonly id: string
   readonly load: MemoryNoteLoadKind
-  /** Aborted when the operation is cancelled. */
-  readonly signal?: AbortSignal
+  /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+  readonly signal: AbortSignal
 }
 
 export type MemoryProviderStatus =

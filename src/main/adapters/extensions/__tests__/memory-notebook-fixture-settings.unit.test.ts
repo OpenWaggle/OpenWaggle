@@ -37,6 +37,8 @@ import { temporaryTestDirectory } from '../../../test-support/temporary-test-dir
 import { makeBetterSqliteExtensionSqliteHost } from '../better-sqlite-extension-sqlite-host'
 import { makeInMemoryExtensionMemoryProviderRegistry } from '../in-memory-extension-memory-provider-registry'
 
+const SIGNAL = new AbortController().signal
+
 const EXTENSION_ID = 'openwaggle-memory-notebook'
 const SETTINGS_SECTION_ID = 'notebook.settings'
 const PERSONAL = { kind: 'personal' } as const
@@ -171,6 +173,7 @@ describe('Memory Notebook settings section', () => {
     }
     for (const id of ['a', 'b']) {
       await notebook.save({
+        signal: SIGNAL,
         scope: PERSONAL,
         note: {
           id,
@@ -209,7 +212,7 @@ describe('Memory Notebook settings section', () => {
     expect(root.querySelector('[role="status"]')?.textContent).toBe(
       'Notebook reset. Its notes are gone from Memory.',
     )
-    expect((await notebook.list({ scope: PERSONAL })).notes).toEqual([])
+    expect((await notebook.list({ signal: SIGNAL, scope: PERSONAL })).notes).toEqual([])
     // The frame told the Host through `sdk.memory.notifyChanged`; no polling is involved.
     expect(fixture.events.filter((event) => event.kind === 'notes-changed')).toEqual([
       { kind: 'notes-changed', key: NOTEBOOK_KEY, extensionId: EXTENSION_ID },
@@ -219,6 +222,7 @@ describe('Memory Notebook settings section', () => {
     unmount?.()
     await vi.waitFor(() => expect(fixture.closedHandles).toHaveLength(1))
     await notebook.save({
+      signal: SIGNAL,
       scope: PERSONAL,
       note: {
         id: 'after-unmount',
@@ -229,9 +233,9 @@ describe('Memory Notebook settings section', () => {
         generatedBy: 'agent',
       },
     })
-    expect((await notebook.list({ scope: PERSONAL })).notes.map((note) => note.id)).toEqual([
-      'after-unmount',
-    ])
+    expect(
+      (await notebook.list({ signal: SIGNAL, scope: PERSONAL })).notes.map((note) => note.id),
+    ).toEqual(['after-unmount'])
   })
 
   it('refuses notifyChanged for an extension that declares no Memory providers', async () => {

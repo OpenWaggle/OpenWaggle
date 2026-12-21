@@ -307,6 +307,7 @@ export const activate: ExtensionMainActivate = ({ sdk }) => {
 }
 ```
 
+- **Requests carry a signal.** Every request OpenWaggle makes (`list`, `search`, `save`, `delete`, `listBySourceSession`, `setLoad`) has a required `signal: AbortSignal`. It aborts when the call times out or is cancelled, so pass it to the `fetch` or file read you start and stop work early.
 - **Read-only vs read-write.** Read-only providers (`readOnly: true`) implement only `list` and `search`. Read-write providers (`readOnly?: false`) add `save` (full replace on an existing ID and removes the notes listed in `replaces` in the same write) and `delete`.
 - **Optional methods with host fallbacks.** `listBySourceSession` falls back to scanning `list`; `setLoad` on a read-only provider falls back to host-side pinning so users can pin notes without modifying external files; `getStatus` defaults to `{ state: 'ready' }` until an operation fails.
 - **Links.** A note's optional `openUrl` opens the note where you keep it. Only `https:` links work for now: OpenWaggle drops any other scheme (`obsidian://`, `file:`, `javascript:`), logs it, and shows no link on the note.
@@ -348,6 +349,8 @@ The suite checks save, list, full replace by ID, `replaces` in the same write, d
 Extensions that need local indexes that survive a restart or semantic search can opt into Host-managed capabilities instead of shipping native SQLite addons or duplicate embedding models.
 
 ### `openwaggle.sqlite`
+
+`context.sdk.sqlite`, `context.sdk.embeddings` and, in a `trusted.main` module, `context.sdk.memory` are typed optional because your extension can run on an OpenWaggle older than the SDK you built against, which lacks them. Check for them, or declare the capability and handle the `ExtensionCapabilityError` an older Host answers with.
 
 Declare `openwaggle.sqlite` with the methods you call (`open`, `query`, `get`, `run`, `transaction`, `migrate`, `close`) in `capabilities`, then open an extension-scoped database through `context.sdk.sqlite`:
 

@@ -103,3 +103,6 @@ export function defaultSearchToken(text: string) {
     .find((part) => part.length > 0)
   return token ?? text.trim()
 }
+
+/** The signal the suite passes where the contract says OpenWaggle always gives one; never aborted. */
+export const CONTRACT_SIGNAL = new AbortController().signal

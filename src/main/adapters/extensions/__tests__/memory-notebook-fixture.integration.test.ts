@@ -14,6 +14,8 @@ import {
   NOTEBOOK_KEY,
 } from './memory-notebook-fixture.test-support'
 
+const SIGNAL = new AbortController().signal
+
 /**
  * The Memory Notebook fixture (`fixtures/extensions/openwaggle-memory-notebook`) against the public
  * Memory provider contract, activated as the app activates it: the built package discovered from a
@@ -76,7 +78,7 @@ describe('Memory Notebook fixture package', () => {
       }
       const handbook = await host.provider(HANDBOOK_KEY)
       expect(handbook.setLoad).toBeUndefined()
-      const { notes } = await handbook.list({ scope: { kind: 'personal' } })
+      const { notes } = await handbook.list({ signal: SIGNAL, scope: { kind: 'personal' } })
       expect(notes.every((note) => note.folder !== undefined && note.openUrl !== undefined)).toBe(
         true,
       )
@@ -94,19 +96,24 @@ describe('Memory Notebook fixture package', () => {
       if (notebook.readOnly === true) throw new Error('The notebook must be read-write.')
       const scope = { kind: 'personal' } as const
       const base = { load: 'on-demand', createdAt: 1, updatedAt: 1, generatedBy: 'agent' } as const
-      await notebook.save({ scope, note: { ...base, id: 'a', text: 'Lisbon flight on Friday' } })
       await notebook.save({
+        signal: SIGNAL,
+        scope,
+        note: { ...base, id: 'a', text: 'Lisbon flight on Friday' },
+      })
+      await notebook.save({
+        signal: SIGNAL,
         scope,
         note: { ...base, id: 'b', text: 'Lisbon hotel near the river' },
       })
 
-      const ranked = await notebook.search({ scope, query: 'Lisbon flight' })
+      const ranked = await notebook.search({ signal: SIGNAL, scope, query: 'Lisbon flight' })
       expect(ranked.results.map((result) => result.note.id).sort()).toEqual(['a', 'b'])
       expect(embeddings.state.embedCalls).toBeGreaterThan(0)
 
       embeddings.state.available = false
       const calls = embeddings.state.embedCalls
-      const lexical = await notebook.search({ scope, query: 'river' })
+      const lexical = await notebook.search({ signal: SIGNAL, scope, query: 'river' })
       expect(lexical.results.map((result) => result.note.id)).toEqual(['b'])
       expect(embeddings.state.embedCalls).toBe(calls)
     } finally {
@@ -121,6 +128,7 @@ describe('Memory Notebook fixture package', () => {
       if (notebook.readOnly === true) throw new Error('The notebook must be read-write.')
       const scope = { kind: 'personal' } as const
       await notebook.save({
+        signal: SIGNAL,
         scope,
         note: {
           id: 'a',
@@ -147,7 +155,7 @@ describe('Memory Notebook fixture package', () => {
       expect(host.events).toEqual([
         { kind: 'notes-changed', key: NOTEBOOK_KEY, extensionId: MEMORY_NOTEBOOK_ID },
       ])
-      expect((await notebook.list({ scope })).notes).toEqual([])
+      expect((await notebook.list({ signal: SIGNAL, scope })).notes).toEqual([])
     } finally {
       await host.deactivate()
     }
@@ -184,6 +192,7 @@ describe('Memory Notebook fixture package', () => {
 
       await expect(db.query('SELECT 1')).rejects.toThrow(/unknown or closed/u)
       await notebook.save({
+        signal: SIGNAL,
         scope,
         note: {
           id: 'after-close',
@@ -194,7 +203,9 @@ describe('Memory Notebook fixture package', () => {
           generatedBy: 'agent',
         },
       })
-      expect((await notebook.list({ scope })).notes.map((note) => note.id)).toEqual(['after-close'])
+      expect((await notebook.list({ signal: SIGNAL, scope })).notes.map((note) => note.id)).toEqual(
+        ['after-close'],
+      )
     } finally {
       await host.deactivate()
     }

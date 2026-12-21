@@ -261,9 +261,17 @@ interface ExtensionBrokerSdkCapabilities {
   readonly storage: ExtensionPackageStorageSdk
   readonly openWaggle: ExtensionOpenWaggleSdk
   readonly runtime: ExtensionRuntimeContributionSdk
-  /** Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). */
+  /**
+   * Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). Typed
+   * optional because an extension can run on a Host older than the one it was built against, and
+   * the capability is opt-in: check it before use, or declare `openwaggle.sqlite` in `capabilities`
+   * and read the `ExtensionCapabilityError` an older Host answers with.
+   */
   readonly sqlite?: ExtensionSqliteSdk
-  /** Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). */
+  /**
+   * Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). Typed
+   * optional for the same reason as `sqlite`: an older Host does not have it.
+   */
   readonly embeddings?: ExtensionEmbeddingsSdk
 }
 
@@ -275,7 +283,12 @@ export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
 
 /** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
 export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
-  /** Present on hosts that support extension Memory providers (ADR 0097). */
+  /**
+   * Present on hosts that support extension Memory providers (ADR 0097). Typed optional because an
+   * extension can run on a Host older than the one it was built against, which has no Memory
+   * providers; check it before `registerProvider`. A frame's `memory` is always there, since a
+   * frame is served by the Host it runs against.
+   */
   readonly memory?: ExtensionMemorySdk
 }
 

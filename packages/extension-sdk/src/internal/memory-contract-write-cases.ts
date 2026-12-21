@@ -3,6 +3,7 @@ import {
   assertContract,
   assertSameIdSet,
   assertStringEqual,
+  CONTRACT_SIGNAL,
   makeContractWriteNote,
   scopeMatches,
 } from './memory-contract-assertions.js'
@@ -23,17 +24,17 @@ export async function verifySaveListAndReplace(
     load: 'always',
     step: STEP_ONE,
   })
-  const firstSaved = await provider.save({ scope, note: first })
+  const firstSaved = await provider.save({ scope, note: first, signal: CONTRACT_SIGNAL })
   assertStringEqual(firstSaved.note.id, first.id, 'save receipt id')
   assertStringEqual(firstSaved.note.text, first.text, 'save receipt text')
   assertSameIdSet(firstSaved.replaced, [], 'initial save replaced')
 
-  const alwaysList = await provider.list({ scope, load: 'always' })
+  const alwaysList = await provider.list({ scope, load: 'always', signal: CONTRACT_SIGNAL })
   assertContract(
     alwaysList.notes.some((note) => note.id === first.id),
     'list(load: always) must include newly saved always-loaded note.',
   )
-  const onDemandList = await provider.list({ scope, load: 'on-demand' })
+  const onDemandList = await provider.list({ scope, load: 'on-demand', signal: CONTRACT_SIGNAL })
   assertContract(
     !onDemandList.notes.some((note) => note.id === first.id),
     'list(load: on-demand) must exclude always-loaded note.',
@@ -45,8 +46,8 @@ export async function verifySaveListAndReplace(
     load: 'on-demand',
     step: STEP_TWO,
   })
-  await provider.save({ scope, note: updated })
-  const afterReplace = await provider.list({ scope })
+  await provider.save({ scope, note: updated, signal: CONTRACT_SIGNAL })
+  const afterReplace = await provider.list({ scope, signal: CONTRACT_SIGNAL })
   const matches = afterReplace.notes.filter((note) => note.id === first.id)
   assertContract(
     matches.length === 1,
@@ -69,7 +70,7 @@ export async function verifySaveListAndReplace(
     text: 'Keep changelog entries grouped by release',
     step: STEP_THREE,
   })
-  await provider.save({ scope, note: second })
+  await provider.save({ scope, note: second, signal: CONTRACT_SIGNAL })
 
   const merged = makeContractWriteNote({
     id: 'ow_contract_3',
@@ -77,13 +78,16 @@ export async function verifySaveListAndReplace(
     step: STEP_FOUR,
   })
   const mergeReceipt = await provider.save({
+    signal: CONTRACT_SIGNAL,
     scope,
     note: merged,
     replaces: [first.id, second.id, 'ow_contract_nonexistent'],
   })
   assertSameIdSet(mergeReceipt.replaced, [first.id, second.id], 'atomic replaces receipt')
 
-  const finalIds = (await provider.list({ scope })).notes.map((note) => note.id)
+  const finalIds = (await provider.list({ scope, signal: CONTRACT_SIGNAL })).notes.map(
+    (note) => note.id,
+  )
   assertContract(finalIds.includes(merged.id), 'merged note must be listed after replaces save.')
   assertContract(
     !finalIds.includes(first.id) && !finalIds.includes(second.id),
@@ -105,19 +109,27 @@ export async function verifyDeleteRemovesFromListAndSearch(
     text: 'cobalt_contract_beta review checklist',
     step: STEP_TWO,
   })
-  await provider.save({ scope, note: first })
-  await provider.save({ scope, note: second })
+  await provider.save({ scope, note: first, signal: CONTRACT_SIGNAL })
+  await provider.save({ scope, note: second, signal: CONTRACT_SIGNAL })
 
-  const beforeSearch = await provider.search({ scope, query: 'zephyr_contract_alpha' })
+  const beforeSearch = await provider.search({
+    scope,
+    query: 'zephyr_contract_alpha',
+    signal: CONTRACT_SIGNAL,
+  })
   assertContract(
     beforeSearch.results.some((entry) => entry.note.id === first.id),
     'search must find saved note before delete.',
   )
 
-  const deleted = await provider.delete({ scope, ids: [first.id, 'ow_contract_missing_delete'] })
+  const deleted = await provider.delete({
+    scope,
+    ids: [first.id, 'ow_contract_missing_delete'],
+    signal: CONTRACT_SIGNAL,
+  })
   assertSameIdSet(deleted.deleted, [first.id], 'delete receipt omits missing IDs')
 
-  const remaining = await provider.list({ scope })
+  const remaining = await provider.list({ scope, signal: CONTRACT_SIGNAL })
   assertContract(
     !remaining.notes.some((note) => note.id === first.id),
     'deleted note still listed.',
@@ -127,12 +139,20 @@ export async function verifyDeleteRemovesFromListAndSearch(
     'other note disappeared.',
   )
 
-  const afterDeletedSearch = await provider.search({ scope, query: 'zephyr_contract_alpha' })
+  const afterDeletedSearch = await provider.search({
+    scope,
+    query: 'zephyr_contract_alpha',
+    signal: CONTRACT_SIGNAL,
+  })
   assertContract(
     !afterDeletedSearch.results.some((entry) => entry.note.id === first.id),
     'deleted note still returned by search.',
   )
-  const keptSearch = await provider.search({ scope, query: 'cobalt_contract_beta' })
+  const keptSearch = await provider.search({
+    scope,
+    query: 'cobalt_contract_beta',
+    signal: CONTRACT_SIGNAL,
+  })
   assertContract(
     keptSearch.results.some((entry) => entry.note.id === second.id),
     'non-deleted note missing from search.',
@@ -160,11 +180,11 @@ export async function verifySourceSessionQuery(
     text: 'Saved directly in Settings',
     step: STEP_THREE,
   })
-  await provider.save({ scope, note: noteA })
-  await provider.save({ scope, note: noteB })
-  await provider.save({ scope, note: noteC })
+  await provider.save({ scope, note: noteA, signal: CONTRACT_SIGNAL })
+  await provider.save({ scope, note: noteB, signal: CONTRACT_SIGNAL })
+  await provider.save({ scope, note: noteC, signal: CONTRACT_SIGNAL })
 
-  const listed = await provider.list({ scope })
+  const listed = await provider.list({ scope, signal: CONTRACT_SIGNAL })
   const listedA = listed.notes.find((note) => note.id === noteA.id)
   const listedC = listed.notes.find((note) => note.id === noteC.id)
   assertStringEqual(listedA?.sourceSessionId, 'session-contract-alpha', 'preserved sourceSessionId')
@@ -174,7 +194,10 @@ export async function verifySourceSessionQuery(
   )
 
   if (provider.listBySourceSession) {
-    const found = await provider.listBySourceSession({ sourceSessionId: 'session-contract-alpha' })
+    const found = await provider.listBySourceSession({
+      sourceSessionId: 'session-contract-alpha',
+      signal: CONTRACT_SIGNAL,
+    })
     assertSameIdSet(
       found.notes.map((entry) => entry.note.id),
       [noteA.id],
@@ -185,7 +208,10 @@ export async function verifySourceSessionQuery(
       firstEntry !== undefined && scopeMatches(firstEntry.scope, scope),
       'listBySourceSession must return the matching scope.',
     )
-    const missing = await provider.listBySourceSession({ sourceSessionId: 'session-contract-none' })
+    const missing = await provider.listBySourceSession({
+      sourceSessionId: 'session-contract-none',
+      signal: CONTRACT_SIGNAL,
+    })
     assertSameIdSet(
       missing.notes.map((entry) => entry.note.id),
       [],
@@ -228,11 +254,11 @@ export async function verifyScopeIsolation(
   }))
 
   for (const entry of savedByScope) {
-    await provider.save({ scope: entry.scope, note: entry.note })
+    await provider.save({ scope: entry.scope, note: entry.note, signal: CONTRACT_SIGNAL })
   }
 
   for (const entry of savedByScope) {
-    const listed = await provider.list({ scope: entry.scope })
+    const listed = await provider.list({ scope: entry.scope, signal: CONTRACT_SIGNAL })
     assertSameIdSet(
       listed.notes.map((note) => note.id),
       [entry.note.id],
@@ -240,7 +266,11 @@ export async function verifyScopeIsolation(
     )
     for (const other of savedByScope) {
       if (other.note.id === entry.note.id) continue
-      const leaked = await provider.search({ scope: entry.scope, query: other.token })
+      const leaked = await provider.search({
+        scope: entry.scope,
+        query: other.token,
+        signal: CONTRACT_SIGNAL,
+      })
       assertContract(
         !leaked.results.some((result) => result.note.id === other.note.id),
         `search in ${entry.scope.kind} leaked note from ${other.scope.kind}.`,
