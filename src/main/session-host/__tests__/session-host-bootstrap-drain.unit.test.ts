@@ -25,7 +25,9 @@ vi.mock('../../application/session-run-interruption', () => ({
 import type { StartLocalSessionHostInput } from '../local-session-host-runtime'
 import type { LocalSessionHostPaths } from '../local-session-paths'
 import { startAppSessionHost } from '../session-host-bootstrap'
+import { SESSION_HOST_SERVICE_SWITCH } from '../session-host-launch-command'
 import { readSessionHostUpgradeBlockers } from '../session-host-upgrade-blockers'
+import { bindHostShellIdentityForTest } from '../../test-support/host-shell-bindings'
 
 const paths: LocalSessionHostPaths = {
   stateRoot: '/tmp/openwaggle-test',
@@ -135,4 +137,29 @@ describe('Session Host bootstrap', () => {
     expect(stop).toMatchObject({ response: { blockingRuns: 2 } })
     expect(ranEffects.filter((effect) => effect === readSessionHostUpgradeBlockers)).toHaveLength(2)
   })
+
+  it.each([
+    { switches: {}, keepRunningWhileIdle: false },
+    // `openwaggle host run` (ADR 0095): a service manager restarts only a failed Host.
+    { switches: { [SESSION_HOST_SERVICE_SWITCH]: '' }, keepRunningWhileIdle: true },
+  ])(
+    'keeps the Host running while idle only with the service switch ($switches)',
+    async ({ switches, keepRunningWhileIdle }) => {
+      bindHostShellIdentityForTest({ switches })
+      mocks.startLocalSessionHost.mockClear()
+      try {
+        await startAppSessionHost({
+          paths,
+          runEffect: async <A, E, R>(_effect: Effect.Effect<A, E, R>) =>
+            fromAny<A, unknown>(DEFAULT_SETTINGS),
+          startOwnedServices: async () => undefined,
+          stopOwnedServices: async () => undefined,
+        })
+      } finally {
+        bindHostShellIdentityForTest()
+      }
+
+      expect(mocks.startLocalSessionHost.mock.calls[0]?.[0]).toMatchObject({ keepRunningWhileIdle })
+    },
+  )
 })

@@ -15,11 +15,13 @@ export const SESSION_HOST_LIVENESS_KINDS = [
   'terminal',
   // The desktop app's poll and heartbeat that keep its desktop-service lease (ADR 0079).
   'desktop-lease',
+  // A Host a service manager runs, which stays up while idle until it is stopped (ADR 0095).
+  'service',
 ] as const
 
 export type SessionHostLivenessKind = (typeof SESSION_HOST_LIVENESS_KINDS)[number]
 
-const IDLE_NEUTRAL_KINDS = ['semantic-preparation', 'scheduled-task'] as const
+const IDLE_NEUTRAL_KINDS = ['semantic-preparation', 'scheduled-task', 'service'] as const
 const DRAIN_NEUTRAL_KINDS = [
   'client',
   'subscription',
@@ -27,6 +29,7 @@ const DRAIN_NEUTRAL_KINDS = [
   'terminal',
   // The app keeps serving a Run the drain waits for, but its lease is no work of the Host's own.
   'desktop-lease',
+  'service',
 ] as const
 
 /**

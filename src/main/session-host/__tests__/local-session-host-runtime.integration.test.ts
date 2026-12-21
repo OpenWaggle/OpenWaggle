@@ -65,6 +65,25 @@ describe('Local Session Host runtime', () => {
     await expect(fs.access(endpoint)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
+  // `openwaggle host run` (ADR 0095): systemd restarts only a failed Host, so it must not idle out.
+  it('keeps a service Host running while idle, and stops it when it is asked to', async () => {
+    runtime = await startLocalSessionHost({
+      endpoint: path.join(temporaryRoot, 'service-host.sock'),
+      databasePath: path.join(temporaryRoot, 'service-session-host.sqlite'),
+      idleGracePeriodMs: 0,
+      startupGracePeriodMs: 0,
+      keepRunningWhileIdle: true,
+      authenticate: async () => ({ callerId: 'local-user' }),
+      dispatch: async () => ({ accepted: true }),
+    })
+    const stopped = runtime.waitUntilStopped().then(() => 'stopped')
+    const idle = new Promise((resolve) => setTimeout(() => resolve('running'), 250))
+
+    await expect(Promise.race([stopped, idle])).resolves.toBe('running')
+    runtime.liveness.requestDrain('stop')
+    await expect(stopped).resolves.toBe('stopped')
+  })
+
   it('applies a durable idle-grace update while the detached Host is running', async () => {
     const endpoint = path.join(temporaryRoot, 'live-settings-host.sock')
     let durableIdleGracePeriodMs = 60_000
