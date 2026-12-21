@@ -9,8 +9,8 @@ import {
   type ProjectTaskRefusal,
   type RefusedProjectTask,
 } from '@shared/types/action-definitions'
-import glob from 'fast-glob'
 import { platformPathFor, runPlatformEffect } from '../../platform/platform-services'
+import { globPaths } from '../fast-glob/fast-glob'
 import {
   isInvocableTaskName,
   limitDiscoveredTasks,
@@ -102,7 +102,7 @@ async function runnerFor(workspace: string, directory: string, declared: string 
 async function packageSources(workspace: string, manifest: PackageManifest) {
   const { patterns } = await workspaceDeclaration(workspace, manifest)
   if (patterns.length === 0) return ['package.json']
-  const matches = await glob(patterns, {
+  const matches = await globPaths(patterns, {
     cwd: workspace,
     onlyDirectories: true,
     followSymbolicLinks: false,

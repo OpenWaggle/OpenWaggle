@@ -42,6 +42,9 @@ const LATER_CHANGES: readonly { name: string; from: number; to: number }[] = [
   })),
   { name: 'main.startup.modules', from: 5_264, to: 5_200 },
   { name: 'main.lazy-modules.bytes', from: 11_010_048, to: 11_206_656 },
+  // fast-glob moves into a lazy module (scripts/vite/fast-glob-lazy-module.ts), carried by ADR
+  // 0094's extension installs: the startup and lazy modules' bytes stay in their quanta.
+  { name: 'main.startup.modules', from: 5_200, to: 5_184 },
 ]
 /**
  * ADRs that change the same budgets after those changes, in order: a budget one changes starts from

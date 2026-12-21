@@ -2266,7 +2266,7 @@ _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory 
 - A **Docs discovery capability** returns local paths, titles, anchors, keywords, aliases, and source metadata inside **Agent-facing installed documentation** for known documentation topics.
 - A **Docs discovery capability** resolves closed first-party **Docs discovery topics** instead of arbitrary strings.
 - A **Docs discovery capability** exposes discovered **Extension package documentation** through a structured extension namespace without allowing extensions to override first-party **Docs discovery topics**.
-- **Extension package documentation** is discoverable regardless of trust or enablement, with trust, lifecycle, scope, package path, and content hash reported as provenance metadata.
+- **Extension package documentation** is discoverable whether the extension is on or off, with lifecycle, scope, package path, and content hash reported as provenance metadata. There is no Trust step (ADR 0094); the SDK's `trust` field remains for compatibility and reads `trusted` whenever the lifecycle store can be read.
 - A **Docs discovery capability** is available to extension code through the **Extension SDK surface** and to OpenWaggle's **Self-modifying agent context**.
 - An **OpenWaggle state read capability** exposes selected OpenWaggle state through the **Extension SDK surface**.
 - An **OpenWaggle action capability** exposes selected OpenWaggle behavior changes through the **Extension SDK surface**.
@@ -2679,8 +2679,8 @@ _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory 
 > **Dev:** "Can an extension package ship docs?"
 > **Domain expert:** "Yes — use **Extension package documentation** in a Pi-style package-local `docs/` directory, exposed through an extension namespace with provenance metadata."
 
-> **Dev:** "Are untrusted extension docs hidden from docs discovery?"
-> **Domain expert:** "No — local docs are discoverable; trust and lifecycle are metadata, not visibility gates."
+> **Dev:** "Are the docs of a turned-off extension hidden from docs discovery?"
+> **Domain expert:** "No — local docs are discoverable; whether the extension is on is metadata, not a visibility gate."
 
 > **Dev:** "Does a **Chat** stop the agent from touching files outside its **Chat folder**?"
 > **Domain expert:** "No — a **Chat** is a Session with no project, not a sandbox. The **Chat folder** is where its files land, and the access mode applies exactly as it does in a project."
@@ -2742,7 +2742,7 @@ _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory 
 - "agent docs" can imply a second hand-maintained documentation tree. Resolved: **Agent-facing installed documentation** is generated from the user-facing docs and installed runtime docs.
 - "installed docs" can imply a copied folder with no entry point. Resolved: installed docs must include an **Installed docs index** with predictable topic routing.
 - "docs path" can imply a fixed filesystem location. Resolved: agents should use the **Docs discovery capability** instead of hardcoding packaged paths.
-- "untrusted extension docs" can imply hidden local docs. Resolved: **Extension package documentation** is discoverable with provenance metadata regardless of trust or enablement.
+- "disabled extension docs" can imply hidden local docs. Resolved: **Extension package documentation** is discoverable with provenance metadata whether the extension is on or off.
 - "branch" is ambiguous between conversation forks and git. Resolved: a **SessionBranch** is a conversation-tree fork of the Pi message tree; a **Session worktree** is a managed git checkout backing one shareable **Workspace resource**. Sessions bind to a Workspace explicitly, and the Workspace—not a session or conversation branch—owns worktree lifecycle and branch identity.
 - "turn diff" could imply either a git commit range or exclusive authorship. Resolved: a **Turn diff** is computed from persisted per-turn **Turn checkpoints** over the bound Workspace. It works for uncommitted edits, but an overlapping shared-Workspace interval is marked as observation rather than exclusive attribution.
 - "worktree sidebar" was used for the diff panel's file list, which collides with **Session worktree** (a git worktree). Resolved: that list is the **Changed-file navigator**; it is scoped to the active diff and has no relationship to git worktrees.

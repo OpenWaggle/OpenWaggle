@@ -20,18 +20,18 @@ import {
 
 /*
  * ADR 0094 removed Trust, capability grants, build approval, Reload and update approval. The
- * table keeps its columns, and rows written before it are read as they are (no migration):
+ * table keeps its columns, and rows written before it are read as they are:
  *
- * - `enabled` carries over. An extension that was on stays on; one that was off, because the
- *   person turned it off or never finished turning it on, stays off until they turn it on.
- *   A found extension with no row is on.
+ * - `enabled` is the person's choice. Migration 99 (extension-lifecycle-no-trust-migration.ts)
+ *   turned on, once, the rows a lone Trust or build approval wrote and the rows a load failure
+ *   turned off; every other row keeps its `enabled`. A found extension with no row is on.
  * - `approved_build_plan_hash` with `build_status` is the last automatic build: an approved build
  *   that succeeded counts as built, so nothing is built again after the upgrade.
  * - `reload_status = 'failed'` with `content_hash` marks files that failed to load.
  * - `trusted`, `granted_capabilities_json`, `package_version`, `last_reloaded_at`, `sdk_range` and
- *   `sdk_compatible` are no longer read. An update leaves them, and `content_hash`, as they were,
- *   so an older app opened on this database keeps its own Trust pins; a new row gets values that
- *   an older app reads as untrusted, which keeps it off there.
+ *   `sdk_compatible` are no longer read. An update leaves them, and `content_hash`, as they were.
+ *   A new row gets values an older app would read as untrusted, though an older app refuses the
+ *   database once migration 99 has run.
  * - `diagnostics_json` keeps only the build and load failures the row owns. Older rows also hold
  *   copies of package diagnostics from when they were written; discovery reports those fresh.
  */

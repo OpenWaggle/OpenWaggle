@@ -1,7 +1,7 @@
 # Extensions
 
 OpenWaggle extension packages after ADR 0094: what decides whether a found extension
-runs, the lifecycle record and how pre-0094 rows are read, automatic local builds, and
+runs, the lifecycle record, migration 99 and how pre-0094 rows are read, automatic local builds, and
 load failures. Load when touching discovery, `src/main/extensions/`, the extension
 lifecycle services or Settings > Extensions; `cli.md` covers `openwaggle extensions`.
 
@@ -15,8 +15,11 @@ lifecycle services or Settings > Extensions; `cli.md` covers `openwaggle extensi
 - Install deletes the lifecycle record so the new install is on; update keeps it so a Disable survives. Both list packages through the Host's `ExtensionManagerService`, which is the auto-building wrapper, so a local build runs during the install, and both start main-process code again (`activateTrustedMainExtensionsForActiveProjectSafely`) after placing files, which stopped it.
 - The card's repository link: discovery reads each root's `.installs.json` once and puts the record's `repository` on the found package (`DiscoveredExtensionPackage.repository`), and `packageToSummary` passes it to `ExtensionPackageSummary.repository`. A package put in by hand has none.
 
-## Stored state without a migration
+## Stored state and migration 99
 
-- `extension_lifecycle_state` keeps every column. `sqlite-extension-lifecycle-repository.ts` reads `enabled`, `approved_build_plan_hash` (as `builtInputHash`), `build_status`, `build_log`, `reload_status` + `content_hash` (`failed` means `loadFailedContentHash = content_hash`), and filters `diagnostics_json` to the build and load failures the row owns. It writes `trusted = 0` and `'[]'` grants on insert only, and keeps the old `content_hash` with `COALESCE` on update, so a pre-0094 build opened on the same database sees its own Trust pins and keeps new rows untrusted (off).
-- Old rows with `enabled = 0` stay off, including trusted-but-never-enabled ones: a row cannot tell that from an explicit Disable. An approved successful build counts as built, so nothing rebuilds after the upgrade.
-- Tests: `adapters/__tests__/sqlite-extension-lifecycle-repository.unit.test.ts` (`rows written before ADR 0094`) writes a row through the repository and rewrites the old columns with raw SQL.
+- `extension_lifecycle_state` keeps every column. `sqlite-extension-lifecycle-repository.ts` reads `enabled`, `approved_build_plan_hash` (as `builtInputHash`), `build_status`, `build_log`, `reload_status` + `content_hash` (`failed` means `loadFailedContentHash = content_hash`), and filters `diagnostics_json` to the build and load failures the row owns. It writes `trusted = 0` and `'[]'` grants on insert only, and keeps the old `content_hash` with `COALESCE` on update.
+- Migration 99 (`extension-lifecycle-no-trust`, `services/extension-lifecycle-no-trust-migration.ts`) runs once and sets `enabled = 1` where `enabled = 0` and either `installed_at = updated_at` (a row written once: a lone Trust or a lone build approval, so the person never got through Enable) or `reload_status = 'failed'` (the old app turned it off after a load failure; the failure stays recorded and retries when the files change). Every other row keeps `enabled`.
+- Why not `last_reloaded_at`: on origin/main a Disable wrote `enabled = 0`, `last_reloaded_at = NULL`, `reload_status = 'not-reloaded'` and kept `trusted`, exactly what a Trust without Enable writes; Untrust and an untrusted build approval also differ only in timestamps. Known misses, which stay off: Trust followed by a build approval, and an accepted update (both a second write without a turn-off).
+- It must be a migration, not a read rule: rows written after ADR 0094 also have `trusted = 0` and a built-input hash, and a Disable of a found extension with no row is a single write, so a read rule would turn it back on. An older app refuses the database once 99 ran, as for any new ledger identity.
+- An approved successful build counts as built, so nothing rebuilds after the upgrade.
+- Tests: `adapters/__tests__/sqlite-extension-lifecycle-repository-legacy-rows.unit.test.ts` writes a row through the repository, rewrites the old columns with raw SQL, runs migration 99 through the runner and reads each case back (including the misses and a second run).

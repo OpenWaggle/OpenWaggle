@@ -55,7 +55,7 @@ openwaggle: unknown command 'hvie'. Did you mean 'hive'?
 OpenWaggle 1.0.0
 
 Usage:
-  openwaggle                    Open the desktop app, or focus it if it is already open
+  openwaggle                    Open the desktop app, or focus it if already open
   ...
 ```
 

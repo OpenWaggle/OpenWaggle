@@ -2,6 +2,7 @@ import { CHAT_FOLDER_ATTACHMENT_MIGRATION } from './chat-folder-attachment-migra
 import { CHAT_FOLDER_DELETION_MIGRATION } from './chat-folder-deletion-migration'
 import { CHAT_FOLDER_WORKSPACE_MIGRATION } from './chat-folder-workspace-migration'
 import type { AppMigration } from './database-migrations'
+import { EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION } from './extension-lifecycle-no-trust-migration'
 import { HIVE_WAKE_CAUSE_MIGRATION } from './hive-wake-cause-migration'
 import { KEPT_WORKTREE_DELETION_MIGRATION } from './kept-worktree-deletion-migration'
 import { ORCHESTRATION_UPDATE_HISTORY_MIGRATION } from './orchestration-update-history-migration'
@@ -33,4 +34,5 @@ export const V1_RELEASE_MIGRATIONS: readonly AppMigration[] = [
   WORKSPACE_KIND_SETTING_MIGRATION,
   ORCHESTRATION_UPDATE_HISTORY_MIGRATION,
   KEPT_WORKTREE_DELETION_MIGRATION,
+  EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION,
 ]

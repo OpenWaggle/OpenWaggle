@@ -4,7 +4,7 @@ export function topLevelCliUsage(version: string) {
   return `OpenWaggle ${version}
 
 Usage:
-  openwaggle                    Open the desktop app, or focus it if it is already open
+  openwaggle                    Open the desktop app, or focus it if already open
   openwaggle <path>             Open the desktop app on a project (a file opens its folder)
   openwaggle <session-link>     Open the desktop app on a Session (openwaggle://sessions/<id>)
   openwaggle <command> [args]   Run a command without opening the desktop app
@@ -18,15 +18,15 @@ Commands:
   agents       Validate, import, explain, and edit Agent definitions
   access       Manage named access profiles for agents and scripts
   mcp          Manage MCP servers, or serve OpenWaggle over MCP
-  extensions   Install, list, update, and remove OpenWaggle extensions
-  update       Check for and install OpenWaggle updates
+  extensions   Install and manage extensions
+  update       Check for and install updates
   recovery     Inspect or restore the pre-migration database copy
   browser      Set up Linux for the headless browser
   help         Show help for a command
 
 Options:
   -h, --help         Show this help
-  -v, -V, --version  Print the OpenWaggle version
+  -v, -V, --version  Print the version
 
 Commands run in the background Session Host, which starts on demand and keeps
 running while work is active. Sessions started from the terminal appear in the
