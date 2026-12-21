@@ -200,6 +200,10 @@ describe('machine work events (revision 35)', () => {
       },
     ],
     [
+      'memory-providers-changed',
+      { kind: 'memory-providers-changed', change: 'registered', providerKey: 'ext:acme/vault' },
+    ],
+    [
       'git-operation-progress',
       {
         kind: 'git-operation-progress',
@@ -222,6 +226,10 @@ describe('machine work events (revision 35)', () => {
     [
       'a URL that is not https',
       { kind: 'client-request', request: { ...OPEN_URL_REQUEST, url: 'file:///etc/passwd' } },
+    ],
+    [
+      'a Memory change the schema does not know',
+      { kind: 'memory-providers-changed', change: 'exploded' },
     ],
     [
       'a status field the schema does not know',

@@ -30,6 +30,7 @@ import {
 } from '../../ports/memory-providers'
 import { SettingsService, type SettingsServiceShape } from '../../services/settings-service'
 import { createExtensionMemoryProvider } from './extension-memory-provider'
+import { publishMemoryProviderChanges } from './memory-provider-change-events'
 
 const COMB_NAME = 'Comb'
 const COMB_DESCRIPTION = "OpenWaggle's own notes, kept as Markdown files on this computer."
@@ -108,6 +109,8 @@ export function memoryProvidersLayer(
     Effect.gen(function* () {
       const settings = yield* SettingsService
       const registry = yield* Effect.serviceOption(ExtensionMemoryProviderRegistry)
+      // The layer lives as long as the Host, so the subscription is never dropped.
+      if (Option.isSome(registry)) publishMemoryProviderChanges(registry.value)
       const listRegistered = Option.isSome(registry)
         ? () => registry.value.listRegistered()
         : () => []

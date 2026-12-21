@@ -209,8 +209,9 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Revision 40 runs Memory providers together (ADR 0097): Comb and the extension Memory providers
  * the person turned on. Its Host UI channels (`HOST_UI_REVISION_40_REQUIRED_CHANNELS`) list the
  * providers, turn one on or off or move where new notes are saved, count and copy notes between
- * two providers, and import notes from Hermes, OpenClaw or a Markdown file. A revision-39 Host
- * does not know the channels, so the window narrows to 40: an older client is refused, and a
+ * two providers, and import notes from Hermes, OpenClaw or a Markdown file, and the desktop-only
+ * `memory-providers-changed` event tells the windows that a provider or its notes changed. A
+ * revision-39 Host does not know the channels, so the window narrows to 40: an older client is refused, and a
  * revision-40 app that finds a revision-39 Host waits for it to drain (`host_upgrade_pending`).
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const

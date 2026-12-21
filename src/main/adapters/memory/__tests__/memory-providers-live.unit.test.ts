@@ -3,7 +3,9 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { SessionHostEventPayload } from '@shared/types/session-host-event'
+import { installSessionHostEventPublisher } from '../../../session-host/session-host-events'
 import { inMemoryProvider } from '../../../application/memory/__tests__/memory-providers.test-support'
 import type { DiscoveredExtensionPackage } from '../../../extensions/types'
 import { ExtensionMemoryProviderRegistry } from '../../../ports/extension-memory-provider-registry'
@@ -58,6 +60,51 @@ describe('the Host Memory layer (ADR 0097)', () => {
     )
 
     expect(keys).toEqual(['comb', 'ext:obsidian/vault'])
+  })
+
+  it('tells the windows when an extension registers a provider or its notes change', async () => {
+    vi.useFakeTimers()
+    const published: SessionHostEventPayload[] = []
+    const release = installSessionHostEventPublisher((payload) => published.push(payload))
+    try {
+      const comb = inMemoryProvider({ key: 'comb' }).coordinated.provider
+      const layer = Layer.mergeAll(
+        memoryProvidersLayer(Effect.succeed(comb)).pipe(
+          Layer.provide(InMemoryExtensionMemoryProviderRegistryLive),
+        ),
+        InMemoryExtensionMemoryProviderRegistryLive,
+      ).pipe(
+        Layer.provide(
+          Layer.succeed(
+            SettingsService,
+            fromPartial({ get: () => Effect.succeed(DEFAULT_SETTINGS) }),
+          ),
+        ),
+      )
+
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const registry = yield* ExtensionMemoryProviderRegistry
+          registry.register({
+            key: 'ext:obsidian/vault',
+            extensionId: 'obsidian',
+            extensionName: 'Obsidian',
+            providerId: 'vault',
+            packageScope: 'global',
+            definition: vault,
+          })
+          registry.notifyChanged('obsidian', 'vault')
+        }).pipe(Effect.provide(layer)),
+      )
+      vi.advanceTimersByTime(1000)
+
+      expect(
+        published.map((event) => event.kind === 'memory-providers-changed' && event.change),
+      ).toEqual(['registered', 'notes-changed'])
+    } finally {
+      release()
+      vi.useRealTimers()
+    }
   })
 
   it('lists the providers each extension manifest declares', () => {

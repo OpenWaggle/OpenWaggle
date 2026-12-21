@@ -313,7 +313,7 @@ export const activate: ExtensionMainActivate = ({ sdk }) => {
 
 ### Notify from a frame
 
-A settings section, side panel or any other contribution that runs in the window gets `context.sdk.memory` too, with `notifyChanged` only. `registerProvider` stays in the `trusted.main` module, and the frame's type has no such method. Call it after the frame changes notes, so Settings > Memory and open sessions refresh:
+A settings section, side panel or any other contribution that runs in the window gets `context.sdk.memory` too, with `notifyChanged` only. `registerProvider` stays in the `trusted.main` module, and the frame's type has no such method. Call it after the frame changes notes, so Settings > Memory reads its providers and notes again:
 
 ```ts
 export async function mount(context: OpenWaggleExtensionMountContext) {
@@ -322,7 +322,7 @@ export async function mount(context: OpenWaggleExtensionMountContext) {
 }
 ```
 
-The call goes through OpenWaggle's broker and resolves once the Host accepts it. It needs no `capabilities` entry: an extension whose manifest declares `contributions.memoryProviders` may call it, and any other extension gets an `ExtensionCapabilityError` with the code `undeclared-capability`. It reaches only your own providers, so there is no way to name another extension's. Without `providerId` it notifies all of them, and a provider that is not running yet is skipped. In the `trusted.main` module, `notifyChanged` is the plain synchronous call it was.
+The call goes through OpenWaggle's broker and resolves once the Host accepts it. It needs no `capabilities` entry: an extension whose manifest declares `contributions.memoryProviders` may call it, and any other extension gets an `ExtensionCapabilityError` with the code `undeclared-capability`. It reaches only your own providers, so there is no way to name another extension's. Without `providerId` it notifies all of them, and a provider that is not running yet is skipped. In the `trusted.main` module, `notifyChanged` is the plain synchronous call it was. A burst of calls reaches Settings > Memory as one refresh. A session that is already open does not follow: it sees the new notes at its next run or its next `search_notes`, and the notes loaded at its start stay as they were.
 
 ### Test a Memory provider against the contract
 

@@ -5,6 +5,7 @@ import type {
 } from '@shared/types/memory-notes-page'
 import type { MemoryProvidersUpdate } from '@shared/types/memory-providers'
 import { type QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { api } from '@/shared/lib/ipc'
 
 const MEMORY_NOTES_QUERY_KEY = 'memory-notes'
@@ -149,4 +150,33 @@ export function useMemoryImportSources() {
       ...READ_ON_OPEN,
     }),
   )
+}
+
+/**
+ * Reads the providers and every set's notes again when an extension changed them (ADR 0097): it
+ * registered or removed a provider, or called `sdk.memory.notifyChanged` after its files changed.
+ * A window that missed the event, because it resynced with the Host, reads them again too. An open
+ * Session does not follow: it sees the new notes at its next Run or search.
+ */
+export function useRefreshOnMemoryProviderChanges() {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    const refresh = () => {
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: MEMORY_PROVIDERS_QUERY_KEY }),
+        invalidateEveryScope(queryClient),
+        queryClient.invalidateQueries({
+          predicate: (query) => query.queryKey[0] === MEMORY_PROVIDER_NOTES_COUNT_KEY,
+        }),
+      ])
+    }
+    const unsubscribeEvents = api.onSessionHostEvent((event) => {
+      if (event.payload.kind === 'memory-providers-changed') refresh()
+    })
+    const unsubscribeResync = api.onSessionHostResyncRequired(refresh)
+    return () => {
+      unsubscribeEvents()
+      unsubscribeResync()
+    }
+  }, [queryClient])
 }

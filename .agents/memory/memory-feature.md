@@ -55,6 +55,10 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   running), `memory:provider-notes-count`, `memory:copy-notes`, `memory:import-sources|preview|notes`;
   the window's own `memory:choose-import-file`. `memory:list-notes` carries each note's provider
   fields and `skippedProviders`.
+- `notifyChanged` and a provider registering or leaving reach the window as the desktop-only
+  sessionless Host event `memory-providers-changed` (`adapters/memory/memory-provider-change-events.ts`,
+  subscribed in `memoryProvidersLayer`, coalesced 250 ms); `useRefreshOnMemoryProviderChanges`
+  (MemorySection) invalidates the providers, notes and count queries. Open Sessions are not pushed to.
 - Renderer (`settings/components/sections/memory/`): `MemoryProvidersCard` holds a row per provider
   (switch, badges, Comb's folder or the extension's `settingsSectionId` through
   `SettingsContributionSlot`), "Save new notes to", and links that open the Extensions page through

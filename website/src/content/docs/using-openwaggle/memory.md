@@ -158,6 +158,8 @@ A Memory provider keeps your notes. **Comb**, built in, keeps them in a folder o
 
 The agent reads and searches every provider that is on. New notes go to one of them, the one **Save new notes to** names. That list holds only the providers that are on and can take new notes. The provider new notes go to reads **Saves new notes**, and its switch stays locked until you choose another one. Pinned notes from every provider share the one **Always-loaded limit**.
 
+When an extension's notes change, for example when you edit a file in your vault, the **Memory** page reads them again on its own. A session that is already open does not follow along: it finds the new notes the next time you send a message or the agent searches. The notes loaded at the start of that session stay as they were.
+
 Each row shows:
 
 - **Built in** for Comb, or **Extension**.

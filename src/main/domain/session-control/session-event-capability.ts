@@ -22,6 +22,8 @@ const EVENT_CAPABILITY = {
   'provider-sign-in-status': 'sessions:read',
   'git-operation-progress': 'sessions:discover',
   'worktree-inventory-changed': 'sessions:discover',
+  // Names a provider's key, never a note.
+  'memory-providers-changed': 'sessions:discover',
 } as const satisfies Record<SessionHostEventPayload['kind'], SessionCapability>
 
 export function requiredCapabilityForSessionEvent(payload: SessionHostEventPayload) {

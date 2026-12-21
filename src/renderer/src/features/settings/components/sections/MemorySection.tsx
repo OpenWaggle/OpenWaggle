@@ -10,7 +10,11 @@ import { MemoryProvidersCard } from './memory/MemoryProvidersCard'
 import { MemoryScopePicker } from './memory/MemoryScopePicker'
 import { PersonalMemorySettings, ProjectMemorySwitch } from './memory/MemorySettingsCards'
 import { noteProviderNames } from './memory/memory-providers-format'
-import { useMemoryNotes, useMemoryProviders } from './memory/use-memory-notes'
+import {
+  useMemoryNotes,
+  useMemoryProviders,
+  useRefreshOnMemoryProviderChanges,
+} from './memory/use-memory-notes'
 
 const PERSONAL_NOTES: MemoryNotesScope = { kind: 'personal' }
 
@@ -31,6 +35,7 @@ export function MemorySection() {
   const notes = useMemoryNotes(PERSONAL_NOTES)
   const page = notes.data
   const providers = useMemoryProviders()
+  useRefreshOnMemoryProviderChanges()
 
   return (
     <SettingsSectionContainer className="space-y-5">

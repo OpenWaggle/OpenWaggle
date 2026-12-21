@@ -887,9 +887,10 @@ export interface ExtensionMemorySdk {
      */
     readonly registerProvider: (definition: MemoryProviderDefinition) => () => void;
     /**
-     * Tell OpenWaggle that notes changed outside a tool call (for example from a file watcher),
-     * so active views and open Sessions can refresh. Omit `providerId` to notify for every provider
-     * registered by this extension.
+     * Tell OpenWaggle that notes changed outside a tool call (for example from a file watcher), so
+     * Settings > Memory reads its providers and notes again. An open Session sees the new notes at
+     * its next Run or search; the notes loaded at its start do not change. Omit `providerId` to
+     * notify for every provider registered by this extension.
      */
     readonly notifyChanged: (providerId?: string) => void;
 }
@@ -3156,9 +3157,10 @@ export interface ExtensionMemorySdk {
      */
     readonly registerProvider: (definition: MemoryProviderDefinition) => () => void;
     /**
-     * Tell OpenWaggle that notes changed outside a tool call (for example from a file watcher),
-     * so active views and open Sessions can refresh. Omit `providerId` to notify for every provider
-     * registered by this extension.
+     * Tell OpenWaggle that notes changed outside a tool call (for example from a file watcher), so
+     * Settings > Memory reads its providers and notes again. An open Session sees the new notes at
+     * its next Run or search; the notes loaded at its start do not change. Omit `providerId` to
+     * notify for every provider registered by this extension.
      */
     readonly notifyChanged: (providerId?: string) => void;
 }
@@ -5646,9 +5648,10 @@ export interface ExtensionMemorySdk {
      */
     readonly registerProvider: (definition: MemoryProviderDefinition) => () => void;
     /**
-     * Tell OpenWaggle that notes changed outside a tool call (for example from a file watcher),
-     * so active views and open Sessions can refresh. Omit `providerId` to notify for every provider
-     * registered by this extension.
+     * Tell OpenWaggle that notes changed outside a tool call (for example from a file watcher), so
+     * Settings > Memory reads its providers and notes again. An open Session sees the new notes at
+     * its next Run or search; the notes loaded at its start do not change. Omit `providerId` to
+     * notify for every provider registered by this extension.
      */
     readonly notifyChanged: (providerId?: string) => void;
 }
@@ -9064,9 +9067,10 @@ export interface ExtensionMemorySdk {
      */
     readonly registerProvider: (definition: MemoryProviderDefinition) => () => void;
     /**
-     * Tell OpenWaggle that notes changed outside a tool call (for example from a file watcher),
-     * so active views and open Sessions can refresh. Omit `providerId` to notify for every provider
-     * registered by this extension.
+     * Tell OpenWaggle that notes changed outside a tool call (for example from a file watcher), so
+     * Settings > Memory reads its providers and notes again. An open Session sees the new notes at
+     * its next Run or search; the notes loaded at its start do not change. Omit `providerId` to
+     * notify for every provider registered by this extension.
      */
     readonly notifyChanged: (providerId?: string) => void;
 }
