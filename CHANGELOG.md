@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **worktrees:** warm worktree inventory and Reclaimable space in the background ([#684](https://github.com/OpenWaggle/OpenWaggle/pull/684))
 - **header:** streamline header with Git capsule and full diff counts ([#681](https://github.com/OpenWaggle/OpenWaggle/pull/681))
 - add one-time GitHub star prompt after five prompts ([#683](https://github.com/OpenWaggle/OpenWaggle/pull/683))
 - **hive:** support opt-in wake on worker reports and Hive panel pending reports tray ([#679](https://github.com/OpenWaggle/OpenWaggle/pull/679))
