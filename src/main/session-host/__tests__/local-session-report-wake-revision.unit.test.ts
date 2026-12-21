@@ -53,10 +53,10 @@ describe('Local Session report-wake revision (39)', () => {
     vi.mocked(writeLocalSessionFrame).mockReset()
   })
 
-  it('is the only revision the Host supports, and advertises report wake from it', () => {
+  it('is supported through the current Host revision, and advertises report wake from 39', () => {
     expect(LOCAL_SESSION_REPORT_WAKE_REVISION).toBe(39)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(39)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([39])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBeGreaterThanOrEqual(39)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([LOCAL_SESSION_CURRENT_REVISION])
     expect(LOCAL_SESSION_REVISION_38_CAPABILITIES).not.toContain('sessions:report-wake-v1')
     expect(LOCAL_SESSION_REVISION_39_CAPABILITIES).toContain('sessions:report-wake-v1')
   })
@@ -69,7 +69,7 @@ describe('Local Session report-wake revision (39)', () => {
     )
     expect(isHostUiExtensionInstallChannel('sessions:wake-for-pending-reports')).toBe(false)
     const command = hostUi('sessions:wake-for-pending-reports', ['session-queen'])
-    expect(supportedRevisionsForCommand(command)).toEqual([39])
+    expect(supportedRevisionsForCommand(command)).toEqual([LOCAL_SESSION_CURRENT_REVISION])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 38)).toThrow(/revision 39/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 39)).toEqual(command)
     expect(requiredHostUiRevision({ channel: 'sessions:wake-for-pending-reports', args: [] })).toBe(
@@ -92,7 +92,7 @@ describe('Local Session report-wake revision (39)', () => {
         },
       },
     })
-    expect(supportedRevisionsForCommand(command)).toEqual([39])
+    expect(supportedRevisionsForCommand(command)).toEqual([LOCAL_SESSION_CURRENT_REVISION])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 38)).toThrow(/revision 39/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 39)).toEqual(command)
   })
@@ -145,6 +145,10 @@ describe('Local Session report-wake revision (39)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [39] })
+    ).toMatchObject({
+      accepted: false,
+      code: 'incompatible_protocol',
+      supportedRevisions: [LOCAL_SESSION_CURRENT_REVISION],
+    })
   })
 })
