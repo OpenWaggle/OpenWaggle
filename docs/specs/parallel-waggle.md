@@ -58,7 +58,7 @@ In scope:
      - "Fuse automatically" (off by default);
      - the "Fusion model" select, shown only when automatic fusion is on.
 3. **Sequential stop rule.**
-   - In `packages/waggle-core`, `stop.condition` (`consensus` | `user-stop`) becomes
+   - In `packages/waggle-core`, `stop.primary` (`consensus` | `user-stop`) becomes
      `stopEarlyOnAgreement: boolean`, defaulting to `true`, and `maxTurns` is always enforced.
      Old stored values migrate on read: `consensus` becomes `true` and `user-stop` becomes `false`.
    - `packages/pi-waggle` gains a `waggle_agree` tool. Both agents must call it for the Waggle to

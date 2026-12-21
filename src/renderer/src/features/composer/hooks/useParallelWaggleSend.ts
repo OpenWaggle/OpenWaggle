@@ -22,11 +22,13 @@ function openStartedGroup(navigate: Navigate, group: ParallelWaggleGroupSummary 
 async function runParallelWaggleSend({
   payload,
   projectPath,
+  idempotencyKey,
   navigate,
   onToast,
 }: {
   readonly payload: AgentSendPayload
   readonly projectPath: string | null
+  readonly idempotencyKey: string
   readonly navigate: Navigate
   readonly onToast: ((message: string) => void) | undefined
 }) {
@@ -50,7 +52,7 @@ async function runParallelWaggleSend({
     }
     const outcome = await api.createParallelWaggleGroup(
       createGroupCommand({
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey,
         projectPath,
         prompt: { text: payload.text, attachments: payload.attachments },
         draft,
@@ -70,8 +72,8 @@ async function runParallelWaggleSend({
 
 /**
  * Sends the composer's message to every model of its Parallel Waggle (`parallel-waggle:create-group`):
- * the Host starts one root Session per Attempt. A refusal (the Host may still answer
- * `not-implemented`) or a failed call shows as a toast and leaves the draft as it was.
+ * the Host starts one root Session per Attempt. A refusal or a failed call shows as a toast and
+ * leaves the draft as it was.
  *
  * Resolves to what opens the result once the group started, or null when it did not.
  */
@@ -84,6 +86,6 @@ export function useParallelWaggleSend({
 }) {
   const navigate = useNavigate()
 
-  return (payload: AgentSendPayload) =>
-    runParallelWaggleSend({ payload, projectPath, navigate, onToast })
+  return (payload: AgentSendPayload, idempotencyKey: string) =>
+    runParallelWaggleSend({ payload, projectPath, idempotencyKey, navigate, onToast })
 }

@@ -45,7 +45,9 @@ const WAGGLE_OVERLAY: JsonSchemaOverlay = {
       'Saved presets. A preset with the id of a built-in one, or of one in the user file, replaces it. Presets that do not match this schema are skipped.',
   },
   [`${PRESET}/properties/id`]: { description: 'Stable identifier.' },
-  [`${PRESET}/properties/name`]: { description: 'Name shown in the / menu and in Settings.' },
+  [`${PRESET}/properties/name`]: {
+    description: 'Name shown in the / menu and on the Waggle Mode page.',
+  },
   [`${PRESET}/properties/description`]: { description: 'What the preset is for.' },
   [`${PRESET}/properties/config/properties/mode`]: {
     description: 'How the agents work. Only sequential turns exist.',
@@ -64,7 +66,7 @@ const WAGGLE_OVERLAY: JsonSchemaOverlay = {
       'true: stop before the turn limit once both agents have called waggle_agree. false: run every turn.',
   },
   [`${PRESET}/properties/config/properties/stop/anyOf/0/properties/maxTurns`]: {
-    description: 'Turn limit, always enforced. Settings offers 2 to 20.',
+    description: 'Turn limit, always enforced. The Waggle Mode page offers 2 to 20.',
   },
   [`${PRESET}/properties/config/properties/stop/anyOf/1/properties/primary`]: {
     description:

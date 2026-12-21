@@ -262,5 +262,5 @@ export function ParallelWaggleOverview({
 }) {
   const { group, loaded } = useParallelWaggleGroup(groupId)
   if (group === undefined) return <GroupGone loaded={loaded} />
-  return <OverviewBody group={group} keepMemberId={keepMemberId} />
+  return <OverviewBody key={group.id} group={group} keepMemberId={keepMemberId} />
 }

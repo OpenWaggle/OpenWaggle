@@ -28,7 +28,7 @@
           "name": {
             "type": "string",
             "maxLength": 16384,
-            "description": "Name shown in the / menu and in Settings."
+            "description": "Name shown in the / menu and on the Waggle Mode page."
           },
           "description": {
             "type": "string",
@@ -152,7 +152,7 @@
                         "type": "integer",
                         "minimum": 2,
                         "maximum": 20,
-                        "description": "Turn limit, always enforced. Settings offers 2 to 20."
+                        "description": "Turn limit, always enforced. The Waggle Mode page offers 2 to 20."
                       }
                     },
                     "additionalProperties": false

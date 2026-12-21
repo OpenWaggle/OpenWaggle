@@ -114,7 +114,9 @@ export function makeParallelWaggleGroupService(ctx: ParallelWaggleContext) {
         return group?.status === 'active' ? yield* read(group) : null
       }).pipe(Effect.orDie),
     createGroup: (command) =>
-      withCreateKey(command.idempotencyKey, createGroup(ctx, command)).pipe(Effect.orDie),
+      withCreateKey(command.idempotencyKey, createGroup(ctx, command, withGroup)).pipe(
+        Effect.orDie,
+      ),
     addAttempt: (command) =>
       withGroup(groupOf(command), addAttempt(ctx, command)).pipe(Effect.orDie),
     startFusion: (command) =>

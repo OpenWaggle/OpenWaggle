@@ -65,6 +65,10 @@ export function retryAttempt(
     const outcome = yield* restartMember(ctx, group, member, facts)
     if (outcome.status === 'refused') return refusal('member-not-retryable', outcome.message)
     held.delete(member.id)
+    // A retried Attempt gives a skipped automatic Fusion another chance once it finishes.
+    if (group.autoFusionState === 'skipped') {
+      yield* ctx.repository.setAutoFusionState(group.id, 'waiting')
+    }
     let reading = yield* publishGroup(ctx, group.id)
     // Retrying one Attempt after answering Workspace setup can also unblock its sibling Attempts.
     if (reading?.kind === 'active' && reading.unstarted.length > 0) {
@@ -110,14 +114,18 @@ export function restartReleasedAttempts(
         continue
       }
       if (state === 'clear' && !held.has(record.id)) continue
-      held.delete(record.id)
       const outcome = yield* restartMember(ctx, group, record, facts).pipe(
         Effect.catch((error) =>
           Effect.succeed({ status: 'refused', message: error.message } as const),
         ),
       )
-      if (outcome.status === 'started') pending = true
-      else {
+      if (outcome.status === 'started') {
+        held.delete(record.id)
+        if (group.autoFusionState === 'skipped') {
+          yield* ctx.repository.setAutoFusionState(group.id, 'waiting')
+        }
+        pending = true
+      } else {
         logger.warn('A Parallel Waggle Attempt could not be started again', {
           memberId: record.id,
           message: outcome.message,

@@ -84,4 +84,16 @@ describe('snapshotRemovalBlocker', { timeout: TEST_TIMEOUT_MS }, () => {
     await git(scratch, ['init'])
     expect(await snapshotRemovalBlocker(worktree)).toContain('scratch')
   })
+
+  it('keeps a worktree with an untracked Git repository of its own', async () => {
+    const repository = await createRepository()
+    const worktree = await worktreeOf(repository, 'untracked-nested')
+    const cloned = path.join(worktree, 'cloned-repo')
+    await mkdir(cloned, { recursive: true })
+    await git(cloned, ['init'])
+    await writeFile(path.join(cloned, 'notes.txt'), 'local commits\n')
+    await git(cloned, ['add', 'notes.txt'])
+    await git(cloned, ['commit', '-m', 'Nested commit'])
+    expect(await snapshotRemovalBlocker(worktree)).toContain('cloned-repo')
+  })
 })

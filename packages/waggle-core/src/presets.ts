@@ -1,4 +1,5 @@
 import {
+  DEFAULT_WAGGLE_MAX_TURNS,
   DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT,
   WAGGLE_INHERIT_MODEL,
   type WagglePreset,
@@ -6,7 +7,6 @@ import {
 
 const CREATED_AT_BUILT_IN = 0
 const UPDATED_AT_BUILT_IN = 0
-const DEFAULT_MAX_TURNS = 8
 const DEBATE_MAX_TURNS = 10
 
 export const BUILT_IN_WAGGLE_PRESETS: readonly WagglePreset[] = [
@@ -34,7 +34,7 @@ export const BUILT_IN_WAGGLE_PRESETS: readonly WagglePreset[] = [
       ],
       stop: {
         stopEarlyOnAgreement: DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT,
-        maxTurns: DEFAULT_MAX_TURNS,
+        maxTurns: DEFAULT_WAGGLE_MAX_TURNS,
       },
     },
     isBuiltIn: true,
@@ -96,7 +96,7 @@ export const BUILT_IN_WAGGLE_PRESETS: readonly WagglePreset[] = [
       ],
       stop: {
         stopEarlyOnAgreement: DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT,
-        maxTurns: DEFAULT_MAX_TURNS,
+        maxTurns: DEFAULT_WAGGLE_MAX_TURNS,
       },
     },
     isBuiltIn: true,

@@ -52,7 +52,10 @@ export function maybeFuseAutomatically(
       thinkingLevel: group.fusionThinkingLevel,
       commandKey: autoFusionKey(group.id),
       automatic: true,
-    })
+    }).pipe(
+      // If beginFusion fails or dies before inserting the Fusion member, release the claim now.
+      Effect.onError(() => ctx.repository.releaseUnrecordedAutoFusionClaims().pipe(Effect.ignore)),
+    )
     if (outcome.status === 'refused') {
       logger.warn('The automatic Fusion could not start', { groupId: group.id, code: outcome.code })
       yield* ctx.repository.setAutoFusionState(group.id, 'skipped')

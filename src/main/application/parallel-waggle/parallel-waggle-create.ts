@@ -6,7 +6,6 @@ import { MIN_ATTEMPTS_PER_GROUP } from '@shared/constants/parallel-waggle'
 import type {
   AddParallelWaggleAttemptCommand,
   CreateParallelWaggleGroupCommand,
-  ParallelWaggleCreateVariant,
 } from '@shared/types/parallel-waggle'
 import type { ParallelWaggleGroupId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
@@ -14,10 +13,14 @@ import { createLogger } from '../../logger'
 import type {
   ParallelWaggleGroupRecord,
   ParallelWaggleMemberRecord,
-  ParallelWaggleStoredVariant,
 } from '../../ports/parallel-waggle-group-repository'
 import { applied, refusal, type ParallelWaggleContext } from './parallel-waggle-context'
-import { copyPromptAttachments, dropRefusedMembers, launchMembers } from './parallel-waggle-launch'
+import {
+  copyPromptAttachments,
+  dropRefusedMembers,
+  launchMembers,
+  prepareVariantMembers,
+} from './parallel-waggle-launch'
 import {
   memberWorkspace,
   planGroup,
@@ -72,6 +75,9 @@ function replayCreate(ctx: ParallelWaggleContext, groupId: ParallelWaggleGroupId
   return Effect.gen(function* () {
     const group = yield* ctx.repository.getGroup(groupId)
     if (group === null) return refusal('group-not-found', 'The group no longer exists.')
+    if (group.status !== 'active') {
+      return refusal('group-not-active', 'The group is no longer active.')
+    }
     const members = yield* ctx.repository.listMembers(groupId)
     yield* launchMembers(
       ctx,
@@ -86,68 +92,16 @@ function replayCreate(ctx: ParallelWaggleContext, groupId: ParallelWaggleGroupId
   })
 }
 
-function prepareVariantMembers(
+type GroupLock = <A>(groupId: ParallelWaggleGroupId, effect: Effect.Effect<A>) => Effect.Effect<A>
+
+export function createGroup(
   ctx: ParallelWaggleContext,
-  group: ParallelWaggleGroupRecord,
-  commandKey: string,
-  variants: readonly ParallelWaggleCreateVariant[],
+  command: CreateParallelWaggleGroupCommand,
+  withGroup: GroupLock,
 ) {
   return Effect.gen(function* () {
-    const workspace = memberWorkspace(group.projectPath, group.workspace)
-    const members: ParallelWaggleMemberRecord[] = []
-    const storedVariants: ParallelWaggleStoredVariant[] = []
-    const callerAttachmentIds: string[] = []
-    for (const variant of variants) {
-      const attachmentIds = variant.prompt.attachments.map((attachment) => attachment.id)
-      callerAttachmentIds.push(...attachmentIds)
-      const variantAttempts = variant.models.reduce((sum, entry) => sum + entry.attempts, 0)
-      const copies = yield* copyPromptAttachments(ctx, {
-        attachmentIds,
-        from: 'caller',
-        attempts: variantAttempts,
-        retainFor: 'group',
-      }).pipe(Effect.result)
-      if (copies._tag === 'Failure') {
-        return refusal(
-          'workspace-unavailable',
-          `The attachments could not be prepared: ${copies.failure.message}`,
-        )
-      }
-      members.push(
-        ...plannedAttempts({
-          ctx,
-          groupId: group.id,
-          commandKey,
-          selections: variant.models,
-          firstIndex: members.length,
-          workspace,
-          attachmentSets: copies.success.sets,
-          variantLabel: variant.label,
-          launchPrompt: variant.prompt.text,
-        }),
-      )
-      storedVariants.push({
-        label: variant.label,
-        promptText: variant.prompt.text,
-        attachmentIds: copies.success.kept,
-      })
-    }
-    return {
-      record: {
-        ...group,
-        promptAttachmentIds: storedVariants[0]?.attachmentIds ?? [],
-        variants: storedVariants,
-      },
-      members,
-      callerAttachmentIds: [...new Set(callerAttachmentIds)],
-    }
-  })
-}
-
-export function createGroup(ctx: ParallelWaggleContext, command: CreateParallelWaggleGroupCommand) {
-  return Effect.gen(function* () {
     const earlier = yield* ctx.repository.findGroupByKey(command.idempotencyKey)
-    if (earlier !== null) return yield* replayCreate(ctx, earlier.id)
+    if (earlier !== null) return yield* withGroup(earlier.id, replayCreate(ctx, earlier.id))
     const plan = yield* planGroup(ctx, command)
     if ('status' in plan) return plan
     const { group, attempts } = plan
@@ -189,15 +143,20 @@ export function createGroup(ctx: ParallelWaggleContext, command: CreateParallelW
       record = { ...group, promptAttachmentIds: copies.success.kept }
       callerAttachmentIds = attachmentIds
     }
-    yield* ctx.repository.insertGroup(record, members)
-    // The originals bind to no Session; the copies are what the Attempts and the group hold.
-    yield* ctx.sessions
-      .discardAttachments({ attachmentIds: callerAttachmentIds, owner: 'caller' })
-      .pipe(Effect.catch(() => Effect.void))
-    return yield* finishFanOut(
-      ctx,
-      record,
-      members.map((member) => member.id),
+    return yield* withGroup(
+      record.id,
+      Effect.gen(function* () {
+        yield* ctx.repository.insertGroup(record, members)
+        // The originals bind to no Session; the copies are what the Attempts and the group hold.
+        yield* ctx.sessions
+          .discardAttachments({ attachmentIds: callerAttachmentIds, owner: 'caller' })
+          .pipe(Effect.catch(() => Effect.void))
+        return yield* finishFanOut(
+          ctx,
+          record,
+          members.map((member) => member.id),
+        )
+      }),
     )
   })
 }

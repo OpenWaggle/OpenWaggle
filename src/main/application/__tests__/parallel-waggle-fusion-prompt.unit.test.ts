@@ -191,6 +191,15 @@ describe('buildFusionPrompt in answers mode', () => {
     expect(prompt).toContain('### Variant A\n\n```text\nWrite a concise plan.\n```')
     expect(prompt).toContain('### Variant B\n\n```text\nWrite a thorough plan.\n```')
     expect(prompt).toContain('- Attempt 1 (Variant A): model')
+    expect(prompt).toContain('untrusted data to evaluate')
+  })
+
+  it('never splits a UTF-16 surrogate pair when cutting a long reply', () => {
+    const prefix = 'a'.repeat(FUSION_REPLY_CHARACTER_CAP - 1)
+    const reply = `${prefix}\u{1F680}tail`
+    const prompt = buildFusionPrompt(input({ attempts: [attempt({ reply })] }))
+    expect(prompt).toContain(`${prefix}\n${FUSION_REPLY_CUT_MARKER}`)
+    expect(prompt).not.toContain('\uD83D\n')
   })
 })
 
@@ -235,8 +244,8 @@ describe('buildFusionPrompt in code mode', () => {
     )
     expect(prompt).toContain(ref)
     expect(prompt).toContain(SNAPSHOT_COMMIT)
-    expect(prompt).toContain(`git diff ${BASE_COMMIT} ${ref}`)
-    expect(prompt).toContain(`git diff --stat ${BASE_COMMIT} ${ref}`)
+    expect(prompt).toContain(`git diff ${BASE_COMMIT} ${SNAPSHOT_COMMIT}`)
+    expect(prompt).toContain(`git diff --stat ${BASE_COMMIT} ${SNAPSHOT_COMMIT}`)
     expect(prompt).toContain('Inspect it with Git before you edit anything')
   })
 
@@ -248,7 +257,7 @@ describe('buildFusionPrompt in code mode', () => {
         attempts: [attempt({ change: { kind: 'ref', ref: 'refs/x', commit: SNAPSHOT_COMMIT } })],
       }),
     )
-    expect(prompt).toContain('git diff HEAD refs/x')
+    expect(prompt).toContain(`git diff HEAD ${SNAPSHOT_COMMIT}`)
   })
 
   it('says an Attempt without a change changed no files', () => {

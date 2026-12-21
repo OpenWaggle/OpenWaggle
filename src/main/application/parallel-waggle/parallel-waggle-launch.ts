@@ -4,13 +4,16 @@
  * without a Session. A launch goes through the Session lifecycle's `launch`, keyed by the member,
  * so a Host that stops part way finishes the fan-out at its next start as a replay.
  */
+import type { ParallelWaggleCreateVariant } from '@shared/types/parallel-waggle'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
 import type {
   ParallelWaggleGroupRecord,
   ParallelWaggleMemberRecord,
+  ParallelWaggleStoredVariant,
 } from '../../ports/parallel-waggle-group-repository'
-import type { ParallelWaggleContext } from './parallel-waggle-context'
+import { refusal, type ParallelWaggleContext } from './parallel-waggle-context'
+import { memberWorkspace, plannedAttempts } from './parallel-waggle-plan'
 
 const logger = createLogger('parallel-waggle')
 const LAUNCH_CONCURRENCY = 4
@@ -158,5 +161,89 @@ export function copyPromptAttachments(
           })
         : []
     return { sets, kept }
+  })
+}
+
+/** Discards already-copied attachments when preparing a later prompt variant fails. */
+function discardAttachmentCopies(
+  ctx: ParallelWaggleContext,
+  callerIds: readonly string[],
+  retainedIds: readonly string[],
+) {
+  return Effect.gen(function* () {
+    if (callerIds.length > 0) {
+      yield* ctx.sessions
+        .discardAttachments({ attachmentIds: callerIds, owner: 'caller' })
+        .pipe(Effect.catch(() => Effect.void))
+    }
+    if (retainedIds.length > 0) {
+      yield* ctx.sessions
+        .discardAttachments({ attachmentIds: retainedIds, owner: 'retained' })
+        .pipe(Effect.catch(() => Effect.void))
+    }
+  })
+}
+
+/** Copies attachments and plans Attempt rows across all A/B prompt variants, cleaning up on failure. */
+export function prepareVariantMembers(
+  ctx: ParallelWaggleContext,
+  group: ParallelWaggleGroupRecord,
+  commandKey: string,
+  variants: readonly ParallelWaggleCreateVariant[],
+) {
+  return Effect.gen(function* () {
+    const workspace = memberWorkspace(group.projectPath, group.workspace)
+    const members: ParallelWaggleMemberRecord[] = []
+    const storedVariants: ParallelWaggleStoredVariant[] = []
+    const callerAttachmentIds: string[] = []
+    const createdCallerCopies: string[] = []
+    const createdRetainedCopies: string[] = []
+    for (const variant of variants) {
+      const attachmentIds = variant.prompt.attachments.map((attachment) => attachment.id)
+      callerAttachmentIds.push(...attachmentIds)
+      const variantAttempts = variant.models.reduce((sum, entry) => sum + entry.attempts, 0)
+      const copies = yield* copyPromptAttachments(ctx, {
+        attachmentIds,
+        from: 'caller',
+        attempts: variantAttempts,
+        retainFor: 'group',
+      }).pipe(Effect.result)
+      if (copies._tag === 'Failure') {
+        yield* discardAttachmentCopies(ctx, createdCallerCopies, createdRetainedCopies)
+        return refusal(
+          'workspace-unavailable',
+          `The attachments could not be prepared: ${copies.failure.message}`,
+        )
+      }
+      createdCallerCopies.push(...copies.success.sets.flat())
+      createdRetainedCopies.push(...copies.success.kept)
+      members.push(
+        ...plannedAttempts({
+          ctx,
+          groupId: group.id,
+          commandKey,
+          selections: variant.models,
+          firstIndex: members.length,
+          workspace,
+          attachmentSets: copies.success.sets,
+          variantLabel: variant.label,
+          launchPrompt: variant.prompt.text,
+        }),
+      )
+      storedVariants.push({
+        label: variant.label,
+        promptText: variant.prompt.text,
+        attachmentIds: copies.success.kept,
+      })
+    }
+    return {
+      record: {
+        ...group,
+        promptAttachmentIds: storedVariants[0]?.attachmentIds ?? [],
+        variants: storedVariants,
+      },
+      members,
+      callerAttachmentIds: [...new Set(callerAttachmentIds)],
+    }
   })
 }

@@ -264,7 +264,12 @@ describe('Parallel Waggle create-group and fan-out (ADR 0100)', () => {
           variantLabel: 'Z',
           selection: { model: SupportedModelId(MODEL_A), thinkingLevel: 'medium', attempts: 1 },
         })
-        return { created, addedB, missing }
+        const omitted = yield* parts.service.addAttempt({
+          idempotencyKey: 'add-variant-none',
+          groupId: created.group.id,
+          selection: { model: SupportedModelId(MODEL_A), thinkingLevel: 'medium', attempts: 1 },
+        })
+        return { created, addedB, missing, omitted }
       }),
     )
     expect(world.launches.map((launch) => launch.prompt)).toEqual([
@@ -287,5 +292,19 @@ describe('Parallel Waggle create-group and fan-out (ADR 0100)', () => {
       },
     })
     expect(outcome.missing).toMatchObject({ status: 'refused', code: 'invalid-selection' })
+    expect(outcome.omitted).toMatchObject({ status: 'refused', code: 'invalid-selection' })
+  })
+
+  it('refuses a replay of create-group once the group is archived', async () => {
+    const world = new World()
+    const replayed = await run(world, ({ parts }) =>
+      Effect.gen(function* () {
+        const created = yield* parts.service.createGroup(createCommand())
+        if (created.status !== 'applied' || created.group === null) throw new Error('no group')
+        yield* parts.service.archiveGroup({ groupId: created.group.id })
+        return yield* parts.service.createGroup(createCommand())
+      }),
+    )
+    expect(replayed).toMatchObject({ status: 'refused', code: 'group-not-active' })
   })
 })

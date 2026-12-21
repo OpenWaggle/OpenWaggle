@@ -41,13 +41,11 @@ function removeWorktree(input: {
   ).pipe(Effect.flatMap((exit) => exit))
 }
 
-/** A removal that forces Git past what it holds first checks what the snapshot did not keep. */
+/** Every Keep worktree removal checks for edits and nested repos that diff/snapshot cannot hold. */
 function guardedRemoval(input: Parameters<typeof removeWorktree>[0]) {
   return Effect.gen(function* () {
-    if (input.force) {
-      const blocker = yield* Effect.promise(() => snapshotRemovalBlocker(input.worktreePath))
-      if (blocker !== null) return { ok: false, message: blocker } as const
-    }
+    const blocker = yield* Effect.promise(() => snapshotRemovalBlocker(input.worktreePath))
+    if (blocker !== null) return { ok: false, message: blocker } as const
     return yield* removeWorktree(input)
   })
 }

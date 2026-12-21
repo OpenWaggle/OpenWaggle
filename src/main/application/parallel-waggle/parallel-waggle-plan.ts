@@ -195,9 +195,13 @@ export function refuseAddAttempt(
   existing: readonly ParallelWaggleMemberRecord[],
 ) {
   return Effect.gen(function* () {
+    const variantCount = group.variants?.length ?? 0
+    if (variantCount > 1 && command.variantLabel === undefined) {
+      return refusal('invalid-selection', 'Choose which prompt variant to add the model to.')
+    }
     if (
       command.variantLabel !== undefined &&
-      (group.variants?.length ?? 0) > 0 &&
+      variantCount > 0 &&
       !group.variants?.some((variant) => variant.label === command.variantLabel)
     ) {
       return refusal('invalid-selection', 'That prompt variant does not exist in this group.')

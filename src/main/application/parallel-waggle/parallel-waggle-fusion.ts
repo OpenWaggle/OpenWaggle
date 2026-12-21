@@ -7,6 +7,7 @@
  * the group's base commit (the lifecycle runs project Setup as for any new worktree) and puts the
  * diffs in the prompt when they fit 10% of the Fusion model's context, else names the refs.
  */
+import { MAX_MEMBERS_PER_GROUP } from '@shared/constants/parallel-waggle'
 import { ParallelWaggleMemberId } from '@shared/types/brand'
 import type {
   ParallelWaggleFusionMode,
@@ -48,8 +49,8 @@ function fusionWorkspace(group: ParallelWaggleGroupRecord, mode: ParallelWaggleF
   return group.projectPath === null ? ('chat-folder' as const) : ('shared-folder' as const)
 }
 
-function sourceLabel(record: ParallelWaggleMemberRecord, fusionNumber: number) {
-  if (record.fusion !== null) return `Fusion ${String(fusionNumber)}`
+function sourceLabel(record: ParallelWaggleMemberRecord) {
+  if (record.fusion !== null) return `Fusion ${String(record.index + 1)}`
   const base = `Attempt ${String(record.index + 1)}`
   return record.variantLabel ? `${base} (Variant ${record.variantLabel})` : base
 }
@@ -181,19 +182,18 @@ export function beginFusion(
     }
     const replies = yield* sourceReplies(ctx, sources)
     const existing = yield* ctx.repository.listMembers(group.id)
+    if (existing.length >= MAX_MEMBERS_PER_GROUP) {
+      return refusal('invalid-attempt-count', 'This group already holds as many members as it can.')
+    }
     const fusionCount = existing.filter((member) => member.role === 'fusion').length
-    let fusionNumber = 0
-    const attempts = sources.map((source, position) => {
-      if (source.record.fusion !== null) fusionNumber += 1
-      return {
-        label: sourceLabel(source.record, fusionNumber),
-        model: source.record.model,
-        thinkingLevel: source.record.thinkingLevel,
-        state: finishedState(source.facts) ?? 'done',
-        reply: replies[position] ?? null,
-        change: changes[position] ?? { kind: 'none' as const },
-      }
-    })
+    const attempts = sources.map((source, position) => ({
+      label: sourceLabel(source.record),
+      model: source.record.model,
+      thinkingLevel: source.record.thinkingLevel,
+      state: finishedState(source.facts) ?? 'done',
+      reply: replies[position] ?? null,
+      change: changes[position] ?? { kind: 'none' as const },
+    }))
     const prompt = buildFusionPrompt({
       mode,
       originalPrompt: group.promptText,

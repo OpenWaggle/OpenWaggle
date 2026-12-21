@@ -102,12 +102,18 @@ import {
 } from '@openwaggle/waggle-core'
 import type { WaggleConfig } from '@openwaggle/waggle-core'
 
-export function nextPrompt(config: WaggleConfig, userPrompt: string, turnNumber: number) {
+export function nextPrompt(
+  config: WaggleConfig,
+  userPrompt: string,
+  turnNumber: number,
+  state = createWaggleAgreementState(),
+  calledAgree = false,
+) {
   const turn = getWaggleTurn(config, turnNumber)
   const prompt = buildWaggleTurnPrompt({ config, userPrompt, turnNumber })
-  const agreement = recordWaggleAgreementTurn(createWaggleAgreementState(), {
+  const agreement = recordWaggleAgreementTurn(state, {
     turnNumber,
-    calledAgree: false,
+    calledAgree,
     madeChanges: false,
   })
   const next = decideNextWaggleTurn(config, {
@@ -118,6 +124,7 @@ export function nextPrompt(config: WaggleConfig, userPrompt: string, turnNumber:
   return {
     turn,
     prompt,
+    agreementState: agreement.state,
     nextTurn: next.continue ? next.nextTurn : undefined,
   }
 }
@@ -164,3 +171,4 @@ Version 0.3 replaces the stop condition enum with an explicit turn limit and ear
 - **Stop configuration.** `stop.primary` (`'consensus'` | `'user-stop'`) and `stop.maxTurnsSafety` (1 to 100) are replaced by `stop.stopEarlyOnAgreement` (boolean, default `true`) and `stop.maxTurns` (2 to 20, default `8`). `parseWaggleConfig` and `parseWagglePreset` still accept legacy 0.2 files by running `migrateLegacyWaggleStopConfig` on read.
 - **Turn completion.** `WaggleTurnCompletion.consensusReached` is replaced by `agreementReached`, and the stop reason `'consensus'` is now `'agreement'`.
 - **Agreement tracking.** `createWaggleAgreementState`, `recordWaggleAgreementTurn`, `WAGGLE_AGREE_TOOL_NAME`, and `WAGGLE_CHANGE_TOOL_NAMES` are new for tool-based early agreement.
+- **Upgrade together.** `@openwaggle/pi-waggle` 0.3 depends on `@openwaggle/waggle-core` 0.3. Upgrade both packages together so older 0.2 parsers do not skip presets written in the 0.3 stop format.

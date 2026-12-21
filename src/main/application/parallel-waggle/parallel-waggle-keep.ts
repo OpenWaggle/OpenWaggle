@@ -99,10 +99,10 @@ function settleWorktree(
     })
     tally.kept += 1
   }).pipe(
-    Effect.catch((error: Error) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         tally.kept += 1
-        logger.warn('Could not settle a Parallel Waggle worktree', { error: error.message })
+        logger.warn('Could not settle a Parallel Waggle worktree', { cause: String(cause) })
       }),
     ),
   )

@@ -74,20 +74,28 @@ export const runParallelWaggleBackground = Effect.gen(function* () {
   if (!eventRuntime) return
   const subscribe = () => {
     const result = eventRuntime.eventHub.subscribeAfter()
-    if (result.status !== 'ready') throw new Error('Parallel Waggle could not subscribe to events.')
-    return result.subscription
+    return result.status === 'ready' ? result.subscription : null
   }
   let subscription = subscribe()
-  yield* Effect.addFinalizer(() => Effect.sync(() => subscription.close()))
+  yield* Effect.addFinalizer(() => Effect.sync(() => subscription?.close()))
   yield* Effect.forkScoped(
     Effect.gen(function* () {
       const pending = new Set<string>()
       while (true) {
-        const delivery = yield* Effect.promise(() => subscription.next())
+        if (subscription === null) {
+          logger.warn(
+            'Parallel Waggle could not subscribe to events; retrying after sweep interval',
+          )
+          yield* Effect.sleep(SWEEP_INTERVAL)
+          subscription = subscribe()
+          continue
+        }
+        const active = subscription
+        const delivery = yield* Effect.promise(() => active.next())
         if (delivery.status === 'closed') return
         if (delivery.status === 'resync-required') {
           // A missed change shows at the next sweep.
-          subscription.close()
+          active.close()
           subscription = subscribe()
           continue
         }
@@ -109,6 +117,14 @@ export const runParallelWaggleBackground = Effect.gen(function* () {
           ),
         )
       }
-    }),
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.sync(() =>
+          logger.warn('Parallel Waggle event listener stopped unexpectedly', {
+            cause: String(cause),
+          }),
+        ),
+      ),
+    ),
   )
 })

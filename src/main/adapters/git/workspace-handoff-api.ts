@@ -17,3 +17,4 @@ export {
   keptWorkRefusal,
   submoduleRemovalRefusal,
 } from './worktree-submodules'
+export { untrackedRepository } from './worktree-untracked-repository'

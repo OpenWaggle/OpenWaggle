@@ -66,7 +66,7 @@ export const MAX_LINEUPS_PER_FILE = 200
 /**
  * Why a group command was refused. A refusal is an answer the person can act on, so it is returned
  * as an outcome with a sentence (`message`) rather than thrown; a malformed request still throws.
- * `not-implemented` is what the Host answers until its group service ships.
+ * `not-implemented` stays as a wire-compatible fallback for older or stub hosts.
  */
 export const PARALLEL_WAGGLE_REFUSAL_CODES = [
   'not-implemented',

@@ -23,15 +23,21 @@ function AddModelForm({
   const fieldId = useId()
   const [chosen, setChosen] = useState<SupportedModelId | null>(null)
   const [thinking, setThinking] = useState<ThinkingLevel | null>(null)
+  const [pending, setPending] = useState(false)
   const model = chosen ?? models[0]?.id ?? null
   const levels = model === null ? undefined : modelThinkingLevels(providerModels, model)
   const thinkingLevel = thinkingLevelFor(levels, thinking ?? undefined)
   const offered = levels && levels.length > 0 ? levels : THINKING_LEVELS
 
   async function add() {
-    if (model === null) return
-    const added = await onAdd({ model, thinkingLevel, attempts: MIN_ATTEMPTS_PER_MODEL })
-    if (added) onClose()
+    if (model === null || pending) return
+    setPending(true)
+    try {
+      const added = await onAdd({ model, thinkingLevel, attempts: MIN_ATTEMPTS_PER_MODEL })
+      if (added) onClose()
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
@@ -65,7 +71,12 @@ function AddModelForm({
           ))}
         </Select>
       </div>
-      <Button variant="primary" size="sm" disabled={model === null} onClick={() => void add()}>
+      <Button
+        variant="primary"
+        size="sm"
+        disabled={model === null || pending}
+        onClick={() => void add()}
+      >
         Add attempt
       </Button>
     </div>

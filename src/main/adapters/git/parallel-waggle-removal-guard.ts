@@ -13,10 +13,15 @@ const UNREADABLE_WORKTREE =
 /** Why a snapshotted worktree must stay on disk, or null when removing it loses nothing. */
 export async function snapshotRemovalBlocker(workingPath: string) {
   try {
-    const { editedFlaggedFilesOfIndex, submoduleRemovalRefusal } = await loadWorkspaceHandoff()
+    const { editedFlaggedFilesOfIndex, submoduleRemovalRefusal, untrackedRepository } =
+      await loadWorkspaceHandoff()
     const [hidden] = await editedFlaggedFilesOfIndex(workingPath)
     if (hidden !== undefined) {
       return `${hidden.path} is marked skip-worktree or assume-unchanged and has edits a snapshot does not hold.`
+    }
+    const untrackedRepo = await untrackedRepository(workingPath)
+    if (untrackedRepo !== null) {
+      return `Folder ${untrackedRepo} holds a Git repository of its own that a snapshot does not hold.`
     }
     return await submoduleRemovalRefusal(workingPath)
   } catch {

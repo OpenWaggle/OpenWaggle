@@ -182,4 +182,27 @@ describe('Sending a Parallel Waggle', () => {
     await waitFor(() => expect(onToast).toHaveBeenCalledWith('Host unreachable'))
     expect(useComposerStore.getState().input).toBe('Retry failed uploads with backoff')
   })
+
+  it('ignores a second Send while the first create-group request is still in flight', async () => {
+    let resolveCreate!: (value: {
+      readonly status: 'applied'
+      readonly group: ReturnType<typeof groupSummary>
+      readonly createdMemberIds: readonly []
+    }) => void
+    vi.mocked(api.createParallelWaggleGroup).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve
+        }),
+    )
+    await readyToSend()
+
+    fireEvent.click(sendButton())
+    fireEvent.click(sendButton())
+
+    await waitFor(() => expect(api.createParallelWaggleGroup).toHaveBeenCalledTimes(1))
+    resolveCreate({ status: 'applied', group: groupSummary(), createdMemberIds: [] })
+    await waitFor(() => expect(useComposerStore.getState().parallelWaggle).toBeNull())
+    expect(api.createParallelWaggleGroup).toHaveBeenCalledTimes(1)
+  })
 })

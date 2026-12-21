@@ -38,7 +38,7 @@ export function PromptCaption({
       <div className="flex min-w-0 items-start gap-2">
         {label ? (
           <span
-            aria-label={`Prompt variant ${label}`}
+            title={`Prompt variant ${label}`}
             className="mt-0.5 inline-flex h-5 min-w-5 flex-none items-center justify-center rounded border border-border bg-bg-tertiary px-1.5 text-xs font-semibold text-text-secondary"
           >
             {label}
