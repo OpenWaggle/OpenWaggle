@@ -11,6 +11,7 @@ import { appLifecycle } from './desktop-shell/app-lifecycle'
 import { appPaths } from './desktop-shell/app-paths'
 import { launchExternalApplication } from './desktop-ui'
 import { getEnvWithOverrides } from './env'
+import { packagedResourcesDirectory } from './packaged-resources'
 import { platformPath, runPlatformEffect } from './platform/platform-services'
 
 const INSTALLER_FAILURE_EXIT_CODE = 1
@@ -41,7 +42,7 @@ export async function releaseForTag(tag: string) {
 export async function runBundledInstaller(tag: string) {
   const path = platformPath()
   const installerPath = appLifecycle.isPackaged()
-    ? path.join(process.resourcesPath, 'openwaggle-install.sh')
+    ? path.join(packagedResourcesDirectory(appPaths.appRoot()), 'openwaggle-install.sh')
     : path.join(appPaths.appRoot(), 'scripts', 'install.sh')
   // Ctrl-C reaches the installer too, which cancels and restores the app; this process must not
   // quit first with status 0, so the installer's own status is the result.
