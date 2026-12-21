@@ -32,6 +32,7 @@ Usage statistics and error reports follow ADR 0046, updates with active Runs fol
 
 ## Consequences
 
+- The standalone entry gets its own size budgets: `main.cli-boot.bytes` 3,328 (quantum 256) and `main.startup.cli-node.bytes` 9,175,040 (quantum 65,536), measured on PR #676 against origin/main 5808869401.
 - Until the attestation check is turned on, a person who can change a GitHub release can change its checksums too, so the checksum protects against a damaged download and not against a changed release. The docs say so and give the manual `gh attestation verify` command.
 - The release workflow gains an attestation step for the Host tarballs. Its identity (repository, workflow path, `main`) is what a later check will pin, so moving the workflow or the branch then needs a release that teaches installed Hosts the new identity first.
 - `install.sh` gains the server form, and the platform-floor guard reads the Host tarball.
