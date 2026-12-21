@@ -73,12 +73,12 @@ function scanAndStore(state: InventoryCacheState, background: boolean) {
       if (background && state.isDraining()) return null
       if (state.snapshot === null || startedAt >= state.snapshot.computedAt) {
         state.snapshot = { inventory, computedAt: startedAt }
+        state.lastBackgroundScanAt = state.now()
+        state.uiRequestedRefresh = false
+        if (state.inventoryDirtySeq === dirtySeq) state.inventoryDirty = false
+        const space = Option.getOrNull(yield* Effect.serviceOption(WorktreeSpaceService))
+        yield* pruneWorktreeCache(state.settleUntil, inventory, space)
       }
-      state.lastBackgroundScanAt = state.now()
-      state.uiRequestedRefresh = false
-      if (state.inventoryDirtySeq === dirtySeq) state.inventoryDirty = false
-      const space = Option.getOrNull(yield* Effect.serviceOption(WorktreeSpaceService))
-      yield* pruneWorktreeCache(state.settleUntil, inventory, space)
       return inventory
     } finally {
       state.activeScan = false

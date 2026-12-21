@@ -225,18 +225,18 @@ export function runForegroundScan(
       const fresh = yield* listWorktreeInventory(startedAt)
       if (state.snapshot === null || startedAt >= state.snapshot.computedAt) {
         state.snapshot = { inventory: fresh, computedAt: startedAt }
+        state.lastBackgroundScanAt = state.now()
+        state.uiRequestedRefresh = false
+        if (state.inventoryDirtySeq === dirtySeq) state.inventoryDirty = false
+        yield* pruneWorktreeCache(state.settleUntil, fresh, space)
       }
-      state.lastBackgroundScanAt = state.now()
-      state.uiRequestedRefresh = false
-      if (state.inventoryDirtySeq === dirtySeq) state.inventoryDirty = false
-      yield* pruneWorktreeCache(state.settleUntil, fresh, space)
       notifyAll({ ok: true, value: fresh })
       return fresh
     }).pipe(
       Effect.onExit((exit) =>
         Effect.sync(() => {
           if (exit._tag === 'Failure') {
-            notifyAll({ ok: false, error: new Error(Cause.pretty(exit.cause)) })
+            notifyAll({ ok: false, error: Cause.squash(exit.cause) })
           }
         }),
       ),

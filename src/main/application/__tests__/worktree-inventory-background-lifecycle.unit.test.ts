@@ -13,7 +13,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
   listWorktreeInventory:
-    vi.fn<(now?: number, options?: unknown) => Effect.Effect<WorktreeInventory>>(),
+    vi.fn<(now?: number, options?: unknown) => Effect.Effect<WorktreeInventory, unknown>>(),
 }))
 
 vi.mock('../worktree-inventory', () => ({
@@ -176,6 +176,65 @@ describe('Worktree inventory background warmer concurrency and lifecycle', () =>
     // Subsequent Refresh must not hang on stale foregroundScanWaiters.
     const recovered = await run(cache.readForUi({ refresh: true }), space)
     expect(recovered.entries.map((entry) => entry.path)).toEqual(['/wt/a'])
+  })
+
+  it('forwards the leader error to coalesced followers and ignores an older scan finishing after a newer one', async () => {
+    let now = 10_000
+    const space = createWorktreeSpaceService({ now: () => now, measure: async () => 500 })
+    const cache = createWorktreeInventoryCache({ now: () => now, publish: () => undefined })
+
+    // Coalesced follower receives the leader's original failure error.
+    let releaseFailure!: () => void
+    const failureGate = new Promise<void>((resolve) => {
+      releaseFailure = resolve
+    })
+    const boom = new Error('scan exploded')
+    mocks.listWorktreeInventory.mockImplementationOnce(() =>
+      Effect.promise(() => failureGate).pipe(Effect.andThen(Effect.fail(boom))),
+    )
+    const leaderFail = run(cache.readForUi({ refresh: true }), space)
+    const followerFail = run(cache.readForUi({ refresh: true }), space)
+    await Promise.resolve()
+    releaseFailure()
+    await expect(leaderFail).rejects.toThrow('scan exploded')
+    await expect(followerFail).rejects.toThrow('scan exploded')
+
+    // Older background scan finishing after a newer foreground scan must not prune newer worktrees.
+    let olderScanStarted!: () => void
+    const olderStarted = new Promise<void>((resolve) => {
+      olderScanStarted = resolve
+    })
+    let releaseOlderScan!: () => void
+    const olderGate = new Promise<void>((resolve) => {
+      releaseOlderScan = resolve
+    })
+    mocks.listWorktreeInventory
+      .mockImplementationOnce(() =>
+        Effect.promise(async () => {
+          olderScanStarted()
+          await olderGate
+          return makeInventory([makeEntry({ path: '/wt/old' })])
+        }),
+      )
+      .mockImplementationOnce(() =>
+        Effect.succeed(
+          makeInventory([makeEntry({ path: '/wt/old' }), makeEntry({ path: '/wt/new' })]),
+        ),
+      )
+
+    const olderBg = run(cache.runWarmPass(), space)
+    await olderStarted
+    now += 5_000
+    await Effect.runPromise(space.measure('/wt/new'))
+    await run(cache.readForUi({ refresh: true }), space)
+    releaseOlderScan()
+    await olderBg
+
+    await expect(
+      Effect.runPromise(space.cached('/wt/new', Number.POSITIVE_INFINITY)),
+    ).resolves.toMatchObject({ reclaimableBytes: 500 })
+    const latest = await run(cache.readForUi(), space)
+    expect(latest.entries.map((entry) => entry.path)).toEqual(['/wt/old', '/wt/new'])
   })
 
   it('enforces idle cooldown on background dirty scans and ignores non-worktree git invalidations', async () => {
