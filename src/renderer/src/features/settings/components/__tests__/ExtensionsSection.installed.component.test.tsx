@@ -206,7 +206,10 @@ describe('ExtensionsSection Installed', () => {
 
   it('turns an extension off with its switch', async () => {
     renderWithQueryClient(<ExtensionsSection />)
-    fireEvent.click(await screen.findByRole('switch', { name: 'quota name on' }))
+    // QA of 5fd648188: the switch was named "quota name on" whatever its state.
+    const toggle = await screen.findByRole('switch', { name: 'quota name' })
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(toggle)
 
     await waitFor(() =>
       expect(fakeExtensionsApi.setExtensionEnabled).toHaveBeenCalledWith(
@@ -214,6 +217,10 @@ describe('ExtensionsSection Installed', () => {
       ),
     )
     await waitFor(() => expect(within(rowOf('quota name')).getByText('Off')).toBeInTheDocument())
+    expect(screen.getByRole('switch', { name: 'quota name' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
   })
 
   // QA of 5fd648188: the switch was natively disabled while saving, which dropped focus to the page.
@@ -226,7 +233,7 @@ describe('ExtensionsSection Installed', () => {
       return answer(input)
     })
     renderWithQueryClient(<ExtensionsSection />)
-    const toggle = await screen.findByRole('switch', { name: 'quota name on' })
+    const toggle = await screen.findByRole('switch', { name: 'quota name' })
     toggle.focus()
     fireEvent.click(toggle)
 
@@ -235,7 +242,7 @@ describe('ExtensionsSection Installed', () => {
     expect(toggle).toHaveFocus()
     saved.resolve()
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'))
-    expect(screen.getByRole('switch', { name: 'quota name on' })).toHaveFocus()
+    expect(screen.getByRole('switch', { name: 'quota name' })).toHaveFocus()
   })
 
   it('updates an extension to the listed version', async () => {

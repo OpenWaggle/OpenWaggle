@@ -45,7 +45,7 @@ function detailsToggle(page: Page) {
 
 /** The row's on/off switch. */
 function packageSwitch(page: Page) {
-  return page.getByRole('switch', { name: `${FIXTURE_EXTENSION_NAME} on`, exact: true })
+  return page.getByRole('switch', { name: FIXTURE_EXTENSION_NAME, exact: true })
 }
 
 function settingsContributions(page: Page) {
@@ -132,7 +132,7 @@ async function installAndDiscover(page: Page) {
 async function loadFixtureExtension(page: Page) {
   if (!(await packageSwitch(page).isChecked())) await packageSwitch(page).click()
   await page
-    .getByRole('switch', { name: `${FIXTURE_EXTENSION_NAME} on`, checked: true })
+    .getByRole('switch', { name: FIXTURE_EXTENSION_NAME, exact: true, checked: true })
     .waitFor({ timeout: UI_TIMEOUT_MS })
   if ((await detailsToggle(page).getAttribute('aria-expanded')) !== 'true') {
     await detailsToggle(page).click()
@@ -157,7 +157,7 @@ async function uninstall(page: Page) {
     }
     await packageSwitch(page).click()
     await page
-      .getByRole('switch', { name: `${FIXTURE_EXTENSION_NAME} on`, checked: false })
+      .getByRole('switch', { name: FIXTURE_EXTENSION_NAME, exact: true, checked: false })
       .waitFor({ timeout: UI_TIMEOUT_MS })
   }
   // Nothing may still load the package's files once they are gone.
