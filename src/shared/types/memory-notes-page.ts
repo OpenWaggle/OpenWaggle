@@ -131,3 +131,52 @@ export interface MemoryActivityCounts {
   /** Notes edited on the Memory page. */
   readonly edited: number
 }
+
+/**
+ * How many notes one Memory provider holds that a copy would take (#622 decision 5, ADR 0097), for
+ * "Copy your N notes into …?": its Personal notes, expired ones included, never a read-only one.
+ * `unavailable` when its Personal notes cannot be read.
+ */
+export type MemoryProviderNotesCount =
+  | { readonly kind: 'counted'; readonly notes: number }
+  | { readonly kind: 'unavailable'; readonly reason: string }
+
+/**
+ * Copy the Personal notes of one Memory provider into another, each named by its provider key:
+ * `comb` or `ext:<extensionId>/<providerId>` (ADR 0097).
+ */
+export interface MemoryNotesCopyRequest {
+  readonly from: string
+  readonly to: string
+}
+
+/** A note the copy names in its report, by its ID in the provider it was copied from. */
+export interface MemoryCopiedNote {
+  readonly noteId: string
+  readonly text: string
+}
+
+/** A note the copy could not save, and why. */
+export interface MemoryNoteCopyFailure extends MemoryCopiedNote {
+  readonly reason: string
+}
+
+/**
+ * What a copy between providers did (#622 decisions 5 and 24, ADR 0097). The originals are never
+ * changed. A note the target already holds (the same ID, or the same text and details) is skipped,
+ * so copying twice copies nothing twice. One note that fails does not stop the rest.
+ */
+export interface MemoryNotesCopyReport {
+  /** Notes saved into the target, `unpinned` included. */
+  readonly copied: number
+  /** Notes the target already held. */
+  readonly skipped: number
+  readonly failed: readonly MemoryNoteCopyFailure[]
+  /**
+   * Pinned notes copied as on demand: pinned, they would have taken the target's always-loaded
+   * notes past the limit (#622 decision 16).
+   */
+  readonly unpinned: readonly MemoryCopiedNote[]
+  /** Sets of notes the source could not read, so none of their notes were copied. */
+  readonly unread: readonly { readonly scope: MemoryNotesScope; readonly reason: string }[]
+}

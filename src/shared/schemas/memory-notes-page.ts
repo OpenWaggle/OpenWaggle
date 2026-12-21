@@ -10,6 +10,7 @@ const MAX_PATH_LENGTH = 4096
 /** An extension provider's qualified note ID can carry a vault path (ADR 0097). */
 const MAX_ID_LENGTH = 1024
 const MAX_URL_LENGTH = 4096
+const MAX_PROVIDER_KEY_LENGTH = 256
 /** A note's text and details are bounded by Memory's own rules; these only stop a runaway value. */
 const MAX_TEXT_LENGTH = 20_000
 /** More notes than one page deletes or restores at once; a longer list is refused. */
@@ -97,3 +98,15 @@ export const memoryNotesCommandSchema = Schema.Union([
     noteId: idSchema,
   }),
 ])
+
+/** A Memory provider's key: `comb` or `ext:<extensionId>/<providerId>` (ADR 0097). */
+const providerKeySchema = Schema.String.pipe(
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(MAX_PROVIDER_KEY_LENGTH)),
+)
+
+/** The copy of Personal notes from one Memory provider into another (#622 decision 5, ADR 0097). */
+export const memoryNotesCopyRequestSchema = Schema.Struct({
+  from: providerKeySchema,
+  to: providerKeySchema,
+})
