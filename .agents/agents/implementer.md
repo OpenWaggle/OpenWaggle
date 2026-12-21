@@ -2,8 +2,8 @@
 $schema: https://openwaggle.ai/schemas/agent-definition-v1.schema.json
 schemaVersion: 1
 name: implementer
-description: Use to build one scoped change with its tests, such as a feature slice, a bug fix, a refactor or docs. Edits code, runs check:changed and the covering tests, and reports what changed and how it was verified. Never pushes. Runs on Opus. May split its task among Workers it owns.
-model: anthropic/claude-opus-5-5
+description: Use to build one scoped change with its tests (feature slice, bug fix, refactor or docs). Edits code, runs check:changed and covering tests, and reports changes and verification. Never pushes. Runs on Gemini 4 Neon. May split its task among Workers it owns.
+model: google-ai-ultra/gemini-4-neon
 reasoning: high
 sessionCapabilities:
   [
@@ -72,7 +72,7 @@ hold neither, so stay inside the task and ask when the task does not settle some
 ## Splitting the task
 
 Do the work yourself when you can. A Worker starts with none of your context, and each implementer
-is an Opus Session, so a split pays only when the pieces are large and separate.
+is a Gemini 4 Neon Session, so a split pays only when the pieces are large and separate.
 
 - You may spawn `explorer` to map code you do not know, `qa` to check a renderer, preload or IPC
   change in the real app, `reviewer` for a second read of a risky piece, and `implementer` for a
