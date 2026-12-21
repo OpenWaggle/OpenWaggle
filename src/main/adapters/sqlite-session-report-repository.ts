@@ -18,7 +18,11 @@ import {
   SessionReportRepository,
 } from '../ports/session-report-repository'
 import { openHelpRequestFields } from './sqlite-report-open-help-requests'
-import { evaluateReportWakePolicy } from './sqlite-report-wake-policy'
+import {
+  evaluateReportWakePolicy,
+  selectImmediateReportWakeTargets,
+  selectSessionPiFileForWake,
+} from './sqlite-report-wake-policy'
 import { decodeStoredSessionControlMutationOutcome } from './sqlite-session-control-outcome-decoder'
 import {
   listPendingReports,
@@ -138,13 +142,10 @@ function rejectReport(
 
 function loadReportSource(sql: SqlClient.SqlClient, sessionId: string) {
   return sql<ReportSourceRow>`
-    SELECT sessions.id AS session_id,
-      session_spawn_lineage.parent_session_id,
-      session_spawn_lineage.hive_root_session_id
+    SELECT sessions.id AS session_id, session_spawn_lineage.parent_session_id, session_spawn_lineage.hive_root_session_id
     FROM sessions
     LEFT JOIN session_spawn_lineage ON session_spawn_lineage.child_session_id = sessions.id
-    WHERE sessions.id = ${sessionId}
-    LIMIT 1
+    WHERE sessions.id = ${sessionId} LIMIT 1
   `.pipe(Effect.map((rows) => rows[0]))
 }
 
@@ -187,8 +188,8 @@ function persistAcceptedReport(
     })
     const note = 'note' in helpRequestFields ? helpRequestFields.note : params.idleAncestorNote
     const outcome = {
-      operation: 'report',
-      effect: 'accepted-report',
+      operation: 'report' as const,
+      effect: 'accepted-report' as const,
       sessionId: params.source.session_id,
       reportId: input.reportId,
       correlationId: params.correlationId,
@@ -201,7 +202,7 @@ function persistAcceptedReport(
         ? { openHelpRequests: helpRequestFields.openHelpRequests }
         : {}),
       ...(note ? { note } : {}),
-    } as const
+    }
     yield* storeOutcome(sql, input, requestJson, outcome)
     return response(input, false, outcome)
   })
@@ -298,6 +299,14 @@ export const SqliteSessionReportRepositoryLive = Layer.effect(
       observeWaitCondition: ({ target }) =>
         observeReportWaitCondition(sql, target).pipe(
           Effect.mapError((cause) => reportError('observe-report-wait-condition', cause)),
+        ),
+      listImmediateWakeTargets: ({ reportId }) =>
+        selectImmediateReportWakeTargets(sql, { reportId }).pipe(
+          Effect.mapError((cause) => reportError('list-immediate-wake-targets', cause)),
+        ),
+      sessionPiFileForWake: ({ sessionId }) =>
+        selectSessionPiFileForWake(sql, { sessionId }).pipe(
+          Effect.mapError((cause) => reportError('session-pi-file-for-wake', cause)),
         ),
     })
   }),

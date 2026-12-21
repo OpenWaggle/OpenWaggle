@@ -9,7 +9,8 @@ import * as Effect from 'effect/Effect'
  * sends while the result waits for review, since only an accepted Delegation reopens. A report
  * such a Run sends up the Hive is the only word its parent gets, and it wakes an idle parent or
  * Queen (ADR 0030, amended 2026-12-04).
- * A Worker still on its task answers with its result instead, and a cancelled one is closed.
+ * A Worker still on its task answers with its result instead (unless it opts in with `wake: true`
+ * or `requestReply: true`, ADR 0030 amended 2026-12-21), and a cancelled one is closed.
  */
 export const REPORT_WAKE_DELEGATION_STATES = ['accepted', 'ready_for_review'] as const
 

@@ -148,6 +148,10 @@ export function HivePendingReportsTray({
     setWaking(true)
     try {
       const result = await api.wakeSessionForPendingReports(sessionId)
+      if (result.status === 'already-running') {
+        showToast('This Session is already running and will read pending reports on its next turn.')
+        return
+      }
       if (result.status === 'refused') {
         showToast(`Couldn't wake Session: ${result.reason}`, 'error')
       }

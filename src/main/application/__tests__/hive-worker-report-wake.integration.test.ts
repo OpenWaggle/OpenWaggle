@@ -1,5 +1,6 @@
 import path from 'node:path'
 import * as SqlClient from 'effect/sql/SqlClient'
+import { FollowUpId, ReportCorrelationId, ReportId, RunId } from '@shared/types/brand'
 import {
   SESSION_CONTROL_CONTRACT_VERSION,
   type SessionControlMutationRequest,
@@ -15,6 +16,8 @@ import {
   REPORT_WAKE_REQUIRES_ANCESTOR_MESSAGE,
 } from '../../adapters/sqlite-report-wake-policy'
 import { SqliteSessionReportRepositoryLive } from '../../adapters/sqlite-session-report-repository'
+import { PiSessionFiles, type PiSessionFilesShape } from '../../ports/pi-session-discovery'
+import { SessionControlIdentityService } from '../../ports/session-control-identity-service'
 import type {
   SessionControlRunExecutionInput,
   SessionControlRunExecutorShape,
@@ -35,9 +38,17 @@ import {
 
 function reportingHostLayer(databasePath: string, executor: SessionControlRunExecutorShape) {
   const host = commandHostLayer(databasePath, executor)
+  let nextReport = 0
   return Layer.mergeAll(
     host,
     SqliteSessionReportRepositoryLive.pipe(Layer.provide(host)),
+    Layer.succeed(SessionControlIdentityService, {
+      nextRunId: Effect.sync(() => RunId(`run-${++nextReport}`)),
+      nextFollowUpId: Effect.sync(() => FollowUpId(`follow-up-${++nextReport}`)),
+      nextReportId: Effect.sync(() => ReportId(`report-${++nextReport}`)),
+      nextReportCorrelationId: Effect.sync(() => ReportCorrelationId(`corr-${nextReport}`)),
+      now: Effect.sync(() => Date.now()),
+    }),
     Layer.succeed(SessionReportDeliveryService, {
       deliverPendingToActiveRun: () => Effect.succeed(false),
     }),
@@ -85,6 +96,23 @@ function reportToQueen(
   })
 }
 
+function submitReport(
+  id: string,
+  sessionId: string,
+  target: { readonly type: 'queen' } | { readonly type: 'session'; readonly sessionId: string },
+  input: { readonly text: string; readonly requestReply: boolean; readonly wake?: boolean },
+) {
+  return submitSessionReport({
+    callerId: 'local-user',
+    request: {
+      contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
+      requestId: id,
+      idempotencyKey: id,
+      command: { operation: 'report', sessionId, target, input },
+    },
+  })
+}
+
 describe('working Worker mid-Run report wake and manual Wake to read', () => {
   const host = useHiveHostTestContext('hive-worker-report-wake-')
   const wakeRequests: string[] = []
@@ -126,10 +154,7 @@ describe('working Worker mid-Run report wake and manual Wake to read', () => {
           yield* seedHiveWorker(sql, { state: 'working' })
           yield* seedQueenAuthority(sql, host.temporaryRoot)
           yield* sql.unsafe('ALTER TABLE sessions ADD COLUMN pi_session_file TEXT')
-          yield* sql`
-            UPDATE session_runs SET intent_json = ${JSON.stringify({ callerId: 'gui:local-user' })}
-            WHERE id = ${'run-queen'}
-          `
+          yield* sql`UPDATE session_runs SET intent_json = ${JSON.stringify({ callerId: 'gui:local-user' })} WHERE id = ${'run-queen'}`
           const context = yield* Effect.context<HostContext>()
           duringRun = (runId) =>
             Effect.gen(function* () {
@@ -179,34 +204,18 @@ describe('working Worker mid-Run report wake and manual Wake to read', () => {
         yield* sql.unsafe('ALTER TABLE sessions ADD COLUMN pi_session_file TEXT')
         // Even if the user stopped the Queen, a manual "Wake to read" click starts a wake Run.
         yield* sql`UPDATE session_runs SET status = ${'interrupted'} WHERE id = ${'run-queen'}`
-        const passiveOutcome = yield* submitSessionReport({
-          callerId: 'local-user',
-          request: {
-            contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-            requestId: 'passive-1',
-            idempotencyKey: 'passive-1',
-            command: {
-              operation: 'report',
-              sessionId: 'worker',
-              target: { type: 'queen' },
-              input: { text: 'FYI progress note', requestReply: false },
-            },
-          },
-        })
-        const downwardWake = yield* submitSessionReport({
-          callerId: 'local-user',
-          request: {
-            contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-            requestId: 'downward-wake',
-            idempotencyKey: 'downward-wake',
-            command: {
-              operation: 'report',
-              sessionId: 'queen',
-              target: { type: 'session', sessionId: 'worker' },
-              input: { text: 'Heads up', requestReply: false, wake: true },
-            },
-          },
-        })
+        const passiveOutcome = yield* submitReport(
+          'passive-1',
+          'worker',
+          { type: 'queen' },
+          { text: 'FYI progress note', requestReply: false },
+        )
+        const downwardWake = yield* submitReport(
+          'downward-wake',
+          'queen',
+          { type: 'session', sessionId: 'worker' },
+          { text: 'Heads up', requestReply: false, wake: true },
+        )
         const wakeRequestsBeforeManual = [...wakeRequests]
         const manualWake = yield* wakeSessionForPendingReports('queen')
         yield* waitFor(() => runs.some((entry) => entry.sessionId === 'queen'))
@@ -236,5 +245,71 @@ describe('working Worker mid-Run report wake and manual Wake to read', () => {
         intent: expect.objectContaining({ hiveWake: true, manualReportWake: true }),
       }),
     ])
+  })
+
+  it('refuses manual Wake to read when pi CLI wrote last, handles empty/archived/running, and skips non-ancestor requestReply wakes', async () => {
+    const executor: SessionControlRunExecutorShape = {
+      execute: () => Effect.succeed({ terminalStatus: 'completed' as const, finalResponse: 'OK' }),
+    }
+    const piFiles = Layer.succeed(
+      PiSessionFiles,
+      fromPartial<PiSessionFilesShape>({
+        lastPromptOrigin: () => Effect.succeed('outside' as const),
+      }),
+    )
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        yield* seedHiveWorker(sql, { state: 'working' })
+        yield* seedQueenAuthority(sql, host.temporaryRoot)
+        yield* sql.unsafe('ALTER TABLE sessions ADD COLUMN pi_session_file TEXT')
+        yield* sql`UPDATE sessions SET pi_session_file = ${'/tmp/queen.jsonl'} WHERE id = ${'queen'}`
+        // No pending reports yet -> no-pending-reports
+        const emptyResult = yield* wakeSessionForPendingReports('queen')
+        // Downward requestReply: true from Queen to Worker should NOT trigger a wake request
+        yield* submitReport(
+          'downward-reply',
+          'queen',
+          { type: 'session', sessionId: 'worker' },
+          { text: 'Please confirm status', requestReply: true },
+        )
+        const wakesAfterDownwardReply = [...wakeRequests]
+        // Worker sends passive report to Queen, then manual wake checks piCliWroteLast -> refused
+        yield* submitReport(
+          'passive-for-pi-cli',
+          'worker',
+          { type: 'queen' },
+          { text: 'FYI update', requestReply: false },
+        )
+        const piCliRefusal = yield* wakeSessionForPendingReports('queen')
+        // Clear pi_session_file and mark archived -> no-pending-reports (via manualReportWakeRefusal)
+        yield* sql`UPDATE sessions SET pi_session_file = NULL, archived = 1 WHERE id = ${'queen'}`
+        const archivedResult = yield* wakeSessionForPendingReports('queen')
+        // Unarchive and mark active Run -> already-running
+        yield* sql`UPDATE sessions SET archived = 0 WHERE id = ${'queen'}`
+        yield* sql`UPDATE session_runs SET status = ${'active'} WHERE id = ${'run-queen'}`
+        yield* sql`
+          UPDATE session_control_states SET active_run_id = ${'run-queen'}
+          WHERE session_id = ${'queen'}
+        `
+        const runningResult = yield* wakeSessionForPendingReports('queen')
+        return { emptyResult, wakesAfterDownwardReply, piCliRefusal, archivedResult, runningResult }
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            reportingHostLayer(path.join(host.temporaryRoot, 'guards.sqlite'), executor),
+            piFiles,
+          ),
+        ),
+      ),
+    )
+
+    expect(result).toMatchObject({
+      emptyResult: { status: 'no-pending-reports' },
+      wakesAfterDownwardReply: [],
+      piCliRefusal: { status: 'refused', code: 'pi_cli_wrote_last' },
+      archivedResult: { status: 'no-pending-reports' },
+      runningResult: { status: 'already-running' },
+    })
   })
 })

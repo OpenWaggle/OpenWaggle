@@ -171,7 +171,7 @@ describe('report wake policy (ADR 0030 amendment)', () => {
       }),
     )
 
-    expect(result.downwardReply).toEqual({ refused: false, wake: true })
+    expect(result.downwardReply).toEqual({ refused: false, wake: false })
     expect(result.upwardReply).toEqual({ refused: false, wake: true })
   })
 })

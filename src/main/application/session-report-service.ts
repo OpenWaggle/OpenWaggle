@@ -32,6 +32,13 @@ export function submitSessionReport(input: {
     if (!response.replayed && response.outcome.effect === 'accepted-report') {
       const wantsWake =
         input.request.command.input.wake === true || input.request.command.input.requestReply
+      const wakeTargets = wantsWake
+        ? new Set(
+            repository.listImmediateWakeTargets
+              ? yield* repository.listImmediateWakeTargets({ reportId: response.outcome.reportId })
+              : response.outcome.targetSessionIds,
+          )
+        : null
       yield* Effect.forEach(
         response.outcome.targetSessionIds,
         (targetSessionId) =>
@@ -39,7 +46,7 @@ export function submitSessionReport(input: {
             .deliverPendingToActiveRun({ targetSessionId })
             .pipe(
               Effect.flatMap((delivered) =>
-                !delivered && wantsWake
+                !delivered && wakeTargets?.has(targetSessionId)
                   ? requestHiveParentWake({ parentSessionId: targetSessionId })
                   : Effect.void,
               ),

@@ -73,7 +73,9 @@ export function evaluateReportWakePolicy(
       }
     }
 
-    const wake = input.explicitWake || input.requestReply
+    const addressedAncestors = input.targetSessionIds.filter((id) => ancestors.has(id))
+    const wake =
+      input.explicitWake || (input.requestReply && isActiveWorker && addressedAncestors.length > 0)
     if (wake || !isActiveWorker) {
       return { refused: false, wake } as const
     }
@@ -83,10 +85,43 @@ export function evaluateReportWakePolicy(
       return { refused: false, wake: false } as const
     }
 
-    const addressedAncestors = input.targetSessionIds.filter((id) => ancestors.has(id))
     const idle = yield* hasIdleTarget(sql, addressedAncestors)
     return idle
       ? ({ refused: false, wake: false, idleAncestorNote: IDLE_ANCESTOR_REPORT_NOTE } as const)
       : ({ refused: false, wake: false } as const)
   })
+}
+
+/** Ancestor targets of a newly accepted report that opted into immediate wake. */
+export function selectImmediateReportWakeTargets(
+  sql: SqlClient.SqlClient,
+  input: { readonly reportId: string },
+) {
+  return sql<{ readonly target_session_id: string }>`
+    SELECT deliveries.target_session_id
+    FROM cross_session_reports AS reports
+    JOIN cross_session_report_deliveries AS deliveries ON deliveries.report_id = reports.id
+    JOIN session_spawn_lineage AS lineage ON lineage.child_session_id = reports.source_session_id
+    JOIN delegation_contracts AS delegation
+      ON delegation.child_session_id = reports.source_session_id
+    WHERE reports.id = ${input.reportId}
+      AND reports.wake = 1
+      AND deliveries.status = ${'pending'}
+      AND deliveries.may_wake = 1
+      AND delegation.state != ${'cancelled'}
+      AND deliveries.target_session_id IN (lineage.parent_session_id, lineage.hive_root_session_id)
+  `.pipe(Effect.map((rows) => rows.map((row) => row.target_session_id)))
+}
+
+/** Reads `sessions.pi_session_file` for ADR 0051 pi-CLI guard before a manual wake Run. */
+export function selectSessionPiFileForWake(
+  sql: SqlClient.SqlClient,
+  input: { readonly sessionId: string },
+) {
+  return sql<{ readonly pi_session_file: string | null }>`
+    SELECT pi_session_file FROM sessions WHERE id = ${input.sessionId} LIMIT 1
+  `.pipe(
+    Effect.map((rows) => rows[0]?.pi_session_file ?? null),
+    Effect.catch(() => Effect.succeed<string | null>(null)),
+  )
 }

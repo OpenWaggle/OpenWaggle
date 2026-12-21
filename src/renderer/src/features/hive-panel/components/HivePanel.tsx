@@ -14,7 +14,11 @@ import { RIGHT_PANEL_NEEDS_A_HIVE } from '@/shared/lib/right-panel-catalog'
 import { navigateKeepingRequestedPanel } from '@/shared/lib/session-switch-panel'
 import { Button } from '@/shared/ui/Button'
 import { hiveAgentCounts } from '../lib/hive-agent-presentation'
-import { isHiveMemberRunning, selectHiveRunningWorkers } from '../lib/hive-running-filter'
+import {
+  isHiveMemberRunning,
+  isLiveSessionRunning,
+  selectHiveRunningWorkers,
+} from '../lib/hive-running-filter'
 import { buildHiveTreeModel, type HiveStatusOf } from '../lib/hive-tree-model'
 import { buildHiveTreeItems, type HiveTreeItem } from '../lib/hive-tree-structure'
 import { useHiveRunningOnlyFor, useHivePanelViewStore } from '../state/hive-panel-view-store'
@@ -143,11 +147,13 @@ function isCurrentHiveMemberRunning(
   sessionId: string,
   statusOf: HiveStatusOf,
 ) {
+  const liveStatus = statusOf(sessionId)
+  if (liveStatus !== undefined) return isLiveSessionRunning(liveStatus)
   const member =
     root !== null && String(root.id) === sessionId
       ? root
       : members.find((candidate) => String(candidate.id) === sessionId)
-  return member !== undefined && isHiveMemberRunning(member, statusOf(sessionId))
+  return member !== undefined && isHiveMemberRunning(member, undefined)
 }
 
 /** The panel before it has rows: outside a Hive it says so, else the Hive is loading. */

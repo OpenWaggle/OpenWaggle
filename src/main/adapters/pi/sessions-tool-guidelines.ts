@@ -280,9 +280,9 @@ export function sessionsToolPromptGuidelines(grant: SessionsToolActionGrant) {
 
 function collaborationEssential(permits: Permits) {
   const uses = [
-    ['report', 'report for peer context that never steers a Run (wake: true wakes an idle parent)'],
-    ['follow_up', "follow_up for work after a Session's current Run"],
-    ['steer', 'steer to append to its exact active Run'],
+    ['report', 'report for peer notes (wake wakes idle parent)'],
+    ['follow_up', 'follow_up for work after the current Run'],
+    ['steer', 'steer to append to the active Run'],
   ].flatMap(([action, use]) => (action && use && permits(action) ? [use] : []))
   return uses.length ? `Use ${both(uses)}.` : undefined
 }

@@ -38,10 +38,12 @@ function runAuthorizationOverride(value: string | null) {
  * that starts after an update ends that update's claim, so a wake whose Run fails is not retried
  * until another update arrives or someone sends the parent a message.
  *
- * A report counts like an update once the Run that sent it has ended, when it comes from a Worker
- * whose result is already in (`sqlite-hive-report-wake.ts`) and is addressed to that Worker's
- * parent or Queen. A Worker still on its task answers with its result, so its reports never wake,
- * and neither does a delivery recorded before reports could wake (`may_wake`, migration 90).
+ * A report counts like an update in two cases when addressed to the Worker's parent or Queen and
+ * recorded with `may_wake = 1` (migration 90): (1) once the sending Run has ended, from a Worker
+ * whose result is already in (`sqlite-hive-report-wake.ts`); or (2) immediately while the Run is
+ * still active, from any non-cancelled Worker that opted in (`reports.wake = 1`, migration 99,
+ * set by `wake: true` or `requestReply: true`). A passive report from a still-working Worker
+ * waits for its result or next Run.
  * An update with `may_wake` 0 never wakes either (migration 97): a Worker Run the Host lost long
  * before it started again. A parent whose own Run the Host lost is not woken at all, since its
  * latest Run is neither completed nor failed.

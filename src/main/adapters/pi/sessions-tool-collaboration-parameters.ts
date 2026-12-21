@@ -40,21 +40,9 @@ export const sessionsToolCollaborationParameters = [
         reference: Type.String({ minLength: 1, maxLength: SESSION_REPORT_REFERENCE_MAX_LENGTH }),
       }),
     ]),
-    requestReply: Type.Optional(
-      Type.Boolean({
-        description:
-          'Signal that a reply is expected; from a non-cancelled Worker to its parent or Queen, also wakes an idle target immediately.',
-      }),
-    ),
-    wake: Type.Optional(
-      Type.Boolean({
-        description:
-          'Wake an idle parent or Queen immediately while you work (non-cancelled Worker to parent/Queen only; omit for routine FYI progress).',
-      }),
-    ),
-    replyToReportId: Type.Optional(
-      Type.String({ description: 'Report ID this report replies to.' }),
-    ),
+    requestReply: Type.Optional(Type.Boolean()),
+    wake: Type.Optional(Type.Boolean()),
+    replyToReportId: Type.Optional(Type.String()),
   }),
   Type.Object({
     action: Type.Literal('delegation_submit'),

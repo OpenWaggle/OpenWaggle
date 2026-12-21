@@ -116,6 +116,17 @@ export function wakeSessionForPendingReports(sessionId: string) {
     if (Option.isSome(reports)) {
       const pending = yield* reports.value.listPending({ targetSessionId: sessionId })
       if (pending.length === 0) return { status: 'no-pending-reports' } as const
+      const piSessionFile = reports.value.sessionPiFileForWake
+        ? yield* reports.value.sessionPiFileForWake({ sessionId })
+        : null
+      if (yield* piCliWroteLast(piSessionFile)) {
+        return {
+          status: 'refused' as const,
+          code: 'pi_cli_wrote_last',
+          reason:
+            'This Session was last continued in the pi CLI; send a message from the composer to continue it here.',
+        }
+      }
     }
     const settings = yield* SettingsService
     const snapshot = yield* settings.get()
