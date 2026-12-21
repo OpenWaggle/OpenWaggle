@@ -58,6 +58,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/host-shell/__tests__/error-reporter-sdk.unit.test.ts',
   'src/main/host-shell/__tests__/host-shell-slot.unit.test.ts',
   'src/main/session-host/__tests__/desktop-relay-handler.unit.test.ts',
+  'src/main/session-host/__tests__/local-session-host-launch-node.unit.test.ts',
   'src/main/session-host/__tests__/session-host-launch-command.unit.test.ts',
   'src/main/adapters/tool-process-groups/__tests__/tool-process-group-reaper.unit.test.ts',
   'src/main/adapters/tool-process-groups/__tests__/tool-process-group-tracker.unit.test.ts',

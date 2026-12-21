@@ -2,6 +2,7 @@ import { desktopShellEnvironmentRefreshStartedAt } from '../desktop-shell-enviro
 import { launchHeadlessBackgroundProcess } from '../headless-background-process'
 import { appLifecycle } from '../host-shell/app-lifecycle'
 import { appPaths } from '../host-shell/app-paths'
+import { childScriptRuntime } from '../host-shell/child-runtime'
 import { env, getSessionHostChildEnv } from '../env'
 import { withFileSystem } from '../platform/platform-file-errors'
 import { startupTimingsRequested } from '../startup-timing'
@@ -64,8 +65,8 @@ export async function currentSessionHostLaunchCommand() {
     isPackaged: appLifecycle.isPackaged(),
     appPath: appPaths.appRoot(),
     ...(appImagePath ? { appImagePath } : {}),
-    // The standalone build's Node runs the Host itself; Electron runs it as Node.
-    ...(process.versions.electron === undefined ? { onNode: true } : {}),
+    // The standalone build's Node runs the Host itself; Electron, only as Node (ADR 0095).
+    ...(childScriptRuntime.environment({}).ELECTRON_RUN_AS_NODE ? {} : { onNode: true }),
   }
   const launcherPath = appImageSessionHostLauncherPath(target)
   const appImageLauncher =
