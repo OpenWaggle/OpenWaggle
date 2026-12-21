@@ -11,7 +11,7 @@ import {
   browserPreviewAutomationActionError,
   replaceBrowserPreviewAutomationAction,
 } from './browser-preview-automation-action-timeline'
-import { evaluateBrowserPreviewAgentExpression } from './browser-preview-agent-expression'
+import { evaluateBrowserPreviewAgentExpression } from '../../browser-preview/browser-preview-agent-expression'
 import {
   BrowserPreviewAutomationDeadline,
   type BrowserPreviewAutomationRunOptions,
@@ -20,7 +20,7 @@ import { ensureBrowserPreviewAutomationDebugger } from './browser-preview-automa
 import {
   BrowserPreviewAutomationDocumentChangedError,
   withBrowserPreviewDocumentChangeDetection,
-} from './browser-preview-automation-document-change'
+} from '../../browser-preview/browser-preview-automation-document-change'
 import { BrowserPreviewAutomationInterruptedError } from './browser-preview-automation-interruption'
 import {
   sendBrowserPreviewAutomationInputCleanup,
@@ -188,7 +188,11 @@ export class BrowserPreviewAutomationController {
           sendBrowserPreviewAutomationInputCleanup(session, method, params),
         ),
       evaluateAgentExpression: (input) =>
-        evaluateBrowserPreviewAgentExpression(send, input, deadline.remainingMs()),
+        evaluateBrowserPreviewAgentExpression(
+          (command) => send(command.method, command.params),
+          input,
+          deadline.remainingMs(),
+        ),
       callPageFunction: (pageFunction, ...args) =>
         withBrowserPreviewDocumentChangeDetection(currentGeneration, () =>
           callBrowserPreviewPageFunction(send, pageFunction, ...args),

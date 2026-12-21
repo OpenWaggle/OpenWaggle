@@ -43,6 +43,13 @@ const LATER_CHANGES: readonly { name: string; from: number; to: number }[] = [
   { name: 'main.startup.modules', from: 5_264, to: 5_200 },
   { name: 'main.lazy-modules.bytes', from: 11_010_048, to: 11_206_656 },
 ]
+/**
+ * ADRs that change the same budgets after those changes, in order: a budget one changes starts from
+ * the value the changes left it at, and the last change is the budget's value.
+ */
+const ADRS_AFTER_CHANGES = [
+  'docs/adr/0094-the-session-host-runs-a-headless-browser-it-downloads-once.md',
+].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
 function syncHookFunctions() {
@@ -70,7 +77,9 @@ function budget(metric: string) {
   if (typeof entry !== 'object' || entry === null) return null
   return { value: Reflect.get(entry, 'value'), quantum: Reflect.get(entry, 'quantum') }
 }
-const BUDGET_GROWTH = /`(main\.[\w.<>-]+)`[^`]*? from ([\d,]+) to ([\d,]+) \(\+(\d+) × ([\d,]+)\)/gu
+/** A budget change: `from … to … (+n × quantum)`, or `(−n × quantum)` for one that shrank. */
+const BUDGET_GROWTH =
+  /`(main\.[\w.<>-]+)`[^`]*? from ([\d,]+) to ([\d,]+) \(([+−])(\d+) × ([\d,]+)\)/gu
 
 function number(text: string) {
   return Number(text.replaceAll(',', ''))
@@ -85,26 +94,40 @@ function budgetGrowths(adr: string) {
   return {
     metrics: growths.map((growth) => growth[1]),
     entries,
-    growths: growths.flatMap(([, metric = '', from = '', to = '', count = '', quantum = '']) =>
-      (metric.includes('<entry>')
-        ? entries.map((entry) => metric.replace('<entry>', entry))
-        : [metric]
-      ).map((name) => ({
-        name,
-        from: number(from),
-        to: number(to),
-        count: number(count),
-        quantum: number(quantum),
-      })),
+    growths: growths.flatMap(
+      ([, metric = '', from = '', to = '', sign = '', count = '', quantum = '']) =>
+        (metric.includes('<entry>')
+          ? entries.map((entry) => metric.replace('<entry>', entry))
+          : [metric]
+        ).map((name) => ({
+          name,
+          from: number(from),
+          to: number(to),
+          count: sign === '−' ? -number(count) : number(count),
+          quantum: number(quantum),
+        })),
     ),
   }
 }
 
-/** The value a budget has after the ADRs: where a later change moves it from, else its budget now. */
+/**
+ * The value a budget has after the ADRs after the changes, from the one at `index` on: where a still
+ * later one changes it from, else its budget now.
+ */
+function valueAfterLastAdrs(name: string, index = -1) {
+  const [next] = ADRS_AFTER_CHANGES.slice(index + 1)
+    .flatMap((adr) => budgetGrowths(adr).growths)
+    .filter((growth) => growth.name === name)
+  return next === undefined ? budget(name) : { value: next.from, quantum: next.quantum }
+}
+
+/** The value a budget has after the ADRs: where a later change moves it from, else after those. */
 function valueAfterAdrs(name: string) {
   const change = LATER_CHANGES.find((candidate) => candidate.name === name)
-  const now = budget(name)
-  return change === undefined || now === null ? now : { value: change.from, quantum: now.quantum }
+  const after = valueAfterLastAdrs(name)
+  return change === undefined || after === null
+    ? after
+    : { value: change.from, quantum: after.quantum }
 }
 
 /** The value a budget has after ADR 0089: where a later ADR grows it from, else after the ADRs. */
@@ -151,15 +174,26 @@ describe('ADR 0089', () => {
     }
   })
 
-  it('leads each budget a later change moves, in whole quanta, to its value now', () => {
+  it('leads each budget a later change moves, in whole quanta, to where the next ADR starts', () => {
     for (const name of new Set(LATER_CHANGES.map((change) => change.name))) {
-      const now = budget(name)
+      const now = valueAfterLastAdrs(name)
       const changes = LATER_CHANGES.filter((change) => change.name === name)
       changes.forEach(({ from, to }, index) => {
         expect(from, name).toBe(changes[index - 1]?.to ?? from)
         expect(Math.abs(to - from) % Number(now?.quantum), name).toBe(0)
       })
       expect(now?.value, name).toBe(changes.at(-1)?.to)
+    }
+  })
+
+  it('leads each budget an ADR after the changes changes again to the next one, or to its value now', () => {
+    for (const [index, adr] of ADRS_AFTER_CHANGES.entries()) {
+      const { growths } = budgetGrowths(adr)
+      expect(growths.length).toBeGreaterThan(0)
+      for (const { name, from, to, count, quantum } of growths) {
+        expect(valueAfterLastAdrs(name, index), name).toEqual({ value: to, quantum })
+        expect(from + count * quantum, name).toBe(to)
+      }
     }
   })
 })

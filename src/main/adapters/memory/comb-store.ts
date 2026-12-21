@@ -11,7 +11,7 @@ import { createLogger } from '../../logger'
 import { platformPath } from '../../platform/platform-services'
 import { MemoryProviderError } from '../../ports/memory-provider'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
-import { withProcessFileLock } from '../mcp/process-file-lock'
+import { ProcessFileLockLostError, withProcessFileLock } from '../mcp/process-file-lock'
 import {
   type CombIndexReading,
   type CombLogChange,
@@ -155,7 +155,11 @@ async function updateBundleFiles(
   await writeStoreFile(root, LOG_FILE, withLogEntries(log, logDate(context.now), entries))
 }
 
-/** Runs a change to the store under its write lock, then brings its index and log up to date. */
+/**
+ * Runs a change to the store under its write lock, then brings its index and log up to date. A
+ * change whose lock was lost fails: made again, it would answer what the second run found (no note
+ * left to remove), not what the person's request did.
+ */
 async function changeStore<T>(
   root: string,
   context: CombStoreContext,
@@ -173,7 +177,14 @@ async function changeStore<T>(
       return result
     },
     { waitUntilAvailable: true, maxWaitMs: WRITE_LOCK_WAIT_MS },
-  )
+  ).catch((error: unknown) => {
+    if (!(error instanceof ProcessFileLockLostError)) throw error
+    throw new MemoryProviderError(
+      'unavailable',
+      'Another process changed the notes folder while this change was being saved, so it may be lost. Read the notes again, and repeat the change if it is missing.',
+      { cause: error },
+    )
+  })
 }
 
 async function writeNote(root: string, note: Note) {

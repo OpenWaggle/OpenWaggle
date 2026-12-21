@@ -1,6 +1,5 @@
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import type { UIMessage } from '@shared/types/chat-ui'
-import type { SessionInterruptedRun } from '@shared/types/session'
 import type { SessionRunStopper } from '@shared/types/session-run-activity'
 import type { AgentTransportCustomEvent } from '@shared/types/stream'
 import type { WaggleMessageMetadata } from '@shared/types/waggle'
@@ -25,7 +24,7 @@ import { runStoppedRowsByMessageIndex } from '../lib/run-stopped-row'
 import { showsOnlyHiddenSessionsToolCalls } from '../lib/sessions-tool-visibility'
 import { applyTurnFolds, type TurnFoldInput } from '../lib/turn-fold'
 import { markTurnReplies } from '../lib/turn-reply-actions'
-import type { AgentInteractionEvent, ChatRow } from '../lib/types-chat-row'
+import type { AgentInteractionEvent, ChatRow, ShownInterruptedRun } from '../lib/types-chat-row'
 import { waitsOnUsageLimitPause } from '../lib/usage-limit-pause-model'
 import { groupWaggleTurnRows, withWaggleTurnFailures } from '../lib/waggle-turn-rows'
 import { createWorktreeLaunchRows, isWorktreeCreatedEvent } from '../lib/worktree-launch-row-model'
@@ -46,7 +45,9 @@ interface BuildChatRowsParams {
   sessionId: string | null
   waggleMetadataLookup: Readonly<Record<string, WaggleMessageMetadata>>
   phase: StreamingPhaseState
-  interruptedRun?: SessionInterruptedRun
+  interruptedRun?: ShownInterruptedRun
+  /** The Session's latest Run was lost with its Host, even with its card dismissed. */
+  latestRunLostWithHost?: boolean
   worktreeLaunch?: WorktreeLaunchSnapshot | null
   /** A first send is on its way to a Session that has not started running yet. */
   firstSendPending?: boolean
@@ -88,6 +89,8 @@ function appendInterruptedRunRow(rows: ChatRow[], params: BuildChatRowsParams) {
     runMode: params.interruptedRun.runMode,
     model: params.interruptedRun.model,
     interruptedAt: params.interruptedRun.interruptedAt,
+    ...(params.interruptedRun.hostStopped ? { hostStopped: true } : {}),
+    ...(params.interruptedRun.windowRecord ? { windowRecord: true } : {}),
   })
 }
 
@@ -98,7 +101,9 @@ function toTurnFoldInput(params: BuildChatRowsParams) {
     settledRunDurationMs:
       params.isLoading || params.phase.totalElapsedMs <= 0 ? null : params.phase.totalElapsedMs,
     turnDurationsByAnchorMessageId: params.turnDurationsByAnchorMessageId ?? new Map(),
-    interrupted: !params.isLoading && params.interruptedRun !== undefined,
+    interrupted:
+      !params.isLoading &&
+      (params.interruptedRun !== undefined || params.latestRunLostWithHost === true),
     expandedTurnKeys: params.expandedTurnKeys ?? new Set(),
   }
   return input

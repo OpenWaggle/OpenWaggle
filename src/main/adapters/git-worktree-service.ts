@@ -9,8 +9,8 @@ import {
   removeGitWorktree,
   validateGitWorktreeRemoval,
 } from './git/worktree'
+import { loadWorkspaceHandoff, WORKTREE_CHECKS_UNAVAILABLE } from './git/workspace-handoff-module'
 import { inspectLinkedWorktree } from './git/worktree-membership'
-import { submoduleRemovalRefusal } from './git/worktree-submodules'
 import {
   checkoutTopLevel,
   countUncommittedChanges,
@@ -35,7 +35,13 @@ export const GitWorktreeServiceLive = Layer.succeed(
     countUncommittedChanges: (worktreePath) =>
       Effect.promise(() => countUncommittedChanges(worktreePath)),
     checkSubmoduleRemoval: (worktreePath) =>
-      Effect.promise(() => submoduleRemovalRefusal(worktreePath)),
+      Effect.promise(() =>
+        // A handoff module that cannot be loaded keeps the worktree, as unread submodules do.
+        loadWorkspaceHandoff().then(
+          (handoff) => handoff.submoduleRemovalRefusal(worktreePath),
+          () => WORKTREE_CHECKS_UNAVAILABLE,
+        ),
+      ),
     // A packaged app runs from its bundle, which is no checkout, so this is null there.
     applicationCheckout: () =>
       Effect.promise(() =>

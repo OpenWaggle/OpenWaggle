@@ -91,9 +91,17 @@ async function readTask(taskId: string) {
   return outcome
 }
 
+/**
+ * When the last firing fired. Each firing gets a later millisecond than the one before: two runs
+ * fired in the same one are listed in no set order (by their random ids), and `recordSessionRun`
+ * could give the Session Run to the earlier one.
+ */
+let lastFiredAt = 0
+
 /** Fires once and records the Session Run the firing started. */
 async function fireIntoRun(taskId: string, sessionId: string, runId: string) {
-  await fire(taskId, Date.now(), 'run-now')
+  lastFiredAt = Math.max(Date.now(), lastFiredAt + 1)
+  await fire(taskId, lastFiredAt, 'run-now')
   await recordSessionRun(taskId, sessionId, runId)
 }
 

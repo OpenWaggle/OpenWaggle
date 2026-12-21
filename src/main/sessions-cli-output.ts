@@ -7,9 +7,9 @@ import { writeCliStdout } from './cli-stdout'
 import {
   LocalSessionClientProtocolError,
   LocalSessionClientTimeoutError,
-  LocalSessionHostUnavailableError,
-  LocalSessionHostUpgradePendingError,
+  unavailableSocketCode,
 } from './session-host/local-session-client-protocol-error'
+import { SessionHostUnreachableError } from './session-host/session-host-unreachable-error'
 import { commandResponseOutcome } from './sessions-cli-response-fields'
 
 const JSON_INDENT_SPACES = 2
@@ -118,13 +118,15 @@ export function writeSessionsCliStreamRecord(record: unknown, jsonl: boolean) {
 
 export type SessionsCliErrorKind = CliErrorKind
 
-/** A socket that could not reach the Session Host endpoint: a Node error from `connect`. */
+/**
+ * A socket that could not reach the Session Host: a Node error from `connect`, or a read or write
+ * that broke because the Host closed the connection, as a Host that exits mid-command does.
+ */
 function isHostConnectionError(error: unknown) {
+  if (!(error instanceof Error) || !('syscall' in error)) return false
+  if (error.syscall === 'connect') return typeof errorCode(error) === 'string'
   return (
-    error instanceof Error &&
-    'syscall' in error &&
-    error.syscall === 'connect' &&
-    typeof errorCode(error) === 'string'
+    (error.syscall === 'read' || error.syscall === 'write') && unavailableSocketCode(error) !== null
   )
 }
 
@@ -143,11 +145,9 @@ export function classifySessionsCliError(error: unknown) {
       sessionHostErrorKindForThrownCode(error.code)) satisfies SessionsCliErrorKind
   }
   if (error instanceof LocalSessionClientTimeoutError) return 'timeout' as const
-  if (
-    error instanceof LocalSessionHostUnavailableError ||
-    error instanceof LocalSessionHostUpgradePendingError ||
-    isHostConnectionError(error)
-  ) {
+  // Any other unreachable Host (not running, handing over to an update, or gone mid-command with
+  // the connection it closed) is unavailable.
+  if (error instanceof SessionHostUnreachableError || isHostConnectionError(error)) {
     return 'host_unavailable' as const
   }
   return 'internal' as const

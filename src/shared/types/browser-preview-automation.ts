@@ -8,7 +8,10 @@ export type {
   BrowserPreviewAutomationStatus,
   BrowserPreviewAutomationTarget,
 } from './browser-preview-automation-core'
-export { BROWSER_PREVIEW_AUTOMATION_LIMITS } from './browser-preview-automation-core'
+export {
+  BROWSER_PREVIEW_ACTION_STOPPED,
+  BROWSER_PREVIEW_AUTOMATION_LIMITS,
+} from './browser-preview-automation-core'
 export type {
   BrowserPreviewAutomationClickInput,
   BrowserPreviewAutomationEvaluateInput,

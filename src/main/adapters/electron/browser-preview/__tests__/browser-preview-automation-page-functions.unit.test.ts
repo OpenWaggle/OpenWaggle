@@ -7,7 +7,7 @@ import {
   browserPreviewPageSnapshot,
   browserPreviewPageType,
   browserPreviewPageWaitMatch,
-} from '../browser-preview-automation-page-functions'
+} from '../../../browser-preview/browser-preview-automation-page-functions'
 
 /** Stands in for Playwright's InjectedScript: `css=` selectors through `querySelector`. */
 function installFakePlaywright() {

@@ -11,6 +11,7 @@ const TOP_LEVEL_CLI_GROUPS = [
   'mcp',
   'update',
   'recovery',
+  'browser',
 ] as const
 
 type TopLevelCliGroup = (typeof TOP_LEVEL_CLI_GROUPS)[number]

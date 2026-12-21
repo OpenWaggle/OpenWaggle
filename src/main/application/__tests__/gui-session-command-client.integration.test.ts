@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { SESSION_HOST_SEND_UNANSWERED_MESSAGE } from '@shared/domain/session-host-unreachable'
 import {
   LOCAL_SESSION_CURRENT_REVISION,
   type LocalSessionCommandPayload,
@@ -17,6 +18,7 @@ import {
   resolveLocalSessionHostPaths,
 } from '../../session-host/local-session-paths'
 import { ensureLocalUserCredential } from '../../session-host/local-user-credential'
+import type { GuiSessionCommandDependencies } from '../gui-session-command-router'
 import {
   configureGuiSessionCommandClient,
   dispatchConfiguredGuiSessionCommand,
@@ -250,7 +252,11 @@ describe('GUI Session Host command client', () => {
       code: 'ECONNRESET',
       syscall: 'read',
     })
-    const execute = vi.fn().mockRejectedValue(reset)
+    // The reset comes after the command went out.
+    const execute = vi.fn<GuiSessionCommandDependencies['execute']>(async (input) => {
+      input.onCommandWrite?.()
+      throw reset
+    })
     const ensure = vi.fn(async () => undefined)
     const remote = dispatchConfiguredGuiSessionCommand(
       { caller: { callerId: 'gui:local-user' }, payload },
@@ -258,14 +264,23 @@ describe('GUI Session Host command client', () => {
     )
     if (!remote) throw new Error('Expected the configured GUI Session client.')
 
-    // Unreplayed, the reset reaches the window named, saying the change may have been made.
+    // Unreplayed, the reset reaches the window named, saying the change may have been made; a
+    // Waggle send says its message may not have been sent.
     const failure = await Effect.runPromise(Effect.flip(remote))
-    expect(failure).toMatchObject({
-      name: 'LocalSessionHostSocketError',
-      message:
-        'The connection to the Session Host was lost before it answered, so a change may or may not have been made; check before you try again.',
-      cause: expect.objectContaining({ cause: reset }),
-    })
+    expect(failure).toMatchObject(
+      payload.contract === 'session-waggle-v1'
+        ? {
+            name: 'GuiSessionMessageUnansweredError',
+            message: SESSION_HOST_SEND_UNANSWERED_MESSAGE,
+            cause: expect.objectContaining({ cause: reset }),
+          }
+        : {
+            name: 'LocalSessionHostSocketError',
+            message:
+              'The connection to the Session Host was lost before it answered, so a change may or may not have been made; check before you try again.',
+            cause: expect.objectContaining({ cause: reset }),
+          },
+    )
     expect(execute).toHaveBeenCalledOnce()
     expect(ensure).not.toHaveBeenCalled()
   })

@@ -4,6 +4,7 @@ import type { SessionId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import {
   isPiSessionFileRefusal,
+  isSendUnconfirmed,
   MessageNotDelivered,
   SendFailedOutOfView,
 } from '../lib/message-delivery'
@@ -54,6 +55,20 @@ export function forgetIfFailedOutOfView(
   if (showsOwn) return undefined
   forgetSendWithoutRun(sent)
   return new SendFailedOutOfView(error)
+}
+
+/**
+ * A send whose invoke failed before any Run. One that failed out of view leaves the chain, as
+ * `forgetIfFailedOutOfView` says. One the Session Host never confirmed (none answered within its
+ * wait, or it took the message and never answered) keeps its failure on screen, but its message
+ * is back in the composer, so it leaves the transcript too: kept, its row stayed held at the top
+ * with its reply space under it, and the transcript looked empty under the failure card (QA of
+ * #663), and sending it again showed it twice. A message the Host did take shows once it answers.
+ */
+export function forgetFailedSend(sent: Parameters<typeof forgetSendWithoutRun>[0], error: Error) {
+  const outOfView = forgetIfFailedOutOfView(sent, error)
+  if (!outOfView && isSendUnconfirmed(error)) dropOptimisticSend(sent)
+  return outOfView
 }
 
 /** A send's report that started no Run. */
@@ -155,12 +170,16 @@ function dropOptimisticSend(input: {
 }
 
 /**
- * Whether a failed first send leaves nothing to recover: the Host refused it, or its call failed
- * behind a later send, before any Run, so the message goes back to the composer. A worktree launch that failed is reported refused too,
+ * Whether a failed first send leaves nothing to recover: the Host refused it, never confirmed it
+ * (`isSendUnconfirmed`: not reached, or not answered), or its call failed behind a later send,
+ * before any Run, so the message goes back to the composer. A message the Host took after all
+ * starts a Run, so its Session is not left empty for a Retry row. A worktree launch that failed is reported refused too,
  * but its row offers Retry and keeps the draft, so its recovery stays.
  */
 export function refusalLeavesNothingToRecover(sessionId: SessionId, error: unknown) {
-  const refused = error instanceof MessageNotDelivered && error.outcome === 'refused'
+  const refused =
+    (error instanceof MessageNotDelivered && error.outcome === 'refused') ||
+    (error instanceof Error && isSendUnconfirmed(error))
   if (!refused && !(error instanceof SendFailedOutOfView)) return false
   return useBackgroundRunStore.getState().getWorktreeLaunch(sessionId) === null
 }

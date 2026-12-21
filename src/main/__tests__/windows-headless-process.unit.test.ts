@@ -92,7 +92,10 @@ describe('Windows headless process launch boundary', () => {
     child.stdout('\u001b[?1h\u001b[?1lOW_HEADLESS_LAUNCHED')
     child.exit(0)
 
-    await expect(pending).resolves.toBeUndefined()
+    // The helper exits once the Host started, so the launch cannot follow the Host: its handle
+    // never ends, even though the helper process did.
+    const launched = await pending
+    expect(launched.hasEnded()).toBe(false)
     expect(child.kill).not.toHaveBeenCalled()
   })
 

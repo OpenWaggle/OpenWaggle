@@ -13,6 +13,12 @@ export interface DesktopServiceBrokerShape {
   readonly handleGuiRequest: (
     request: DesktopServiceRequest,
   ) => Effect<DesktopServiceResponse, Error>
+  /**
+   * Whether a desktop app is connected now: it holds the desktop lease, which lapses 15 s after
+   * its last poll or heartbeat. The agent's browser tools use the app's browser while it is, and
+   * the Session Host's headless browser otherwise (ADR 0094).
+   */
+  readonly desktopAttached: () => boolean
   readonly runWithMutationFence: <A, E, R>(
     scope: DesktopMutationScope,
     operation: Effect<A, E, R>,

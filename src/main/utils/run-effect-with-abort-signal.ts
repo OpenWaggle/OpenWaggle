@@ -1,4 +1,6 @@
+import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
 
 /**
  * `Effect.runPromise(effect, { signal })` that leaves nothing on the signal once it settles.
@@ -15,13 +17,23 @@ export async function runEffectWithAbortSignal<A, E>(
   effect: Effect.Effect<A, E>,
   signal?: AbortSignal,
 ) {
-  if (!signal) return Effect.runPromise(effect)
-  if (signal.aborted) return Effect.runPromise(effect, { signal })
+  const exit = await runEffectExitWithAbortSignal(effect, signal)
+  if (Exit.isSuccess(exit)) return exit.value
+  throw Cause.squash(exit.cause)
+}
+
+/** The same run, resolving with its Exit, so a caller can tell an interruption from a failure. */
+export async function runEffectExitWithAbortSignal<A, E>(
+  effect: Effect.Effect<A, E>,
+  signal?: AbortSignal,
+) {
+  if (!signal) return Effect.runPromiseExit(effect)
+  if (signal.aborted) return Effect.runPromiseExit(effect, { signal })
   const run = new AbortController()
   const forwardAbort = () => run.abort(signal.reason)
   signal.addEventListener('abort', forwardAbort, { once: true })
   try {
-    return await Effect.runPromise(effect, { signal: run.signal })
+    return await Effect.runPromiseExit(effect, { signal: run.signal })
   } finally {
     signal.removeEventListener('abort', forwardAbort)
   }

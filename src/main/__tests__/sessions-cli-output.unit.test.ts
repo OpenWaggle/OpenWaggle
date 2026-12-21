@@ -5,6 +5,7 @@ import {
   LocalSessionClientTimeoutError,
   LocalSessionHostUnavailableError,
 } from '../session-host/local-session-client-protocol-error'
+import { LocalSessionHostConnectionClosedError } from '../session-host/local-session-client-socket'
 import {
   classifySessionsCliError,
   validateSessionsCliOutputMode,
@@ -86,6 +87,14 @@ describe('Hive CLI output contract', () => {
     expect(classifySessionsCliError(new LocalSessionHostUnavailableError('gone'))).toBe(
       'host_unavailable',
     )
+    // A Host that exits mid-command closes the connection or breaks a write: it is unavailable.
+    expect(classifySessionsCliError(new LocalSessionHostConnectionClosedError())).toBe(
+      'host_unavailable',
+    )
+    const brokenWrite = Object.assign(new Error('write EPIPE'), { code: 'EPIPE', syscall: 'write' })
+    expect(classifySessionsCliError(brokenWrite)).toBe('host_unavailable')
+    const otherRead = Object.assign(new Error('read EIO'), { code: 'EIO', syscall: 'read' })
+    expect(classifySessionsCliError(otherRead)).toBe('internal')
     expect(() => validateSessionsCliOutputMode({ json: true, jsonl: false, stream: true })).toThrow(
       'Streaming commands use --jsonl',
     )

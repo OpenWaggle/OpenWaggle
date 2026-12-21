@@ -1,7 +1,8 @@
+import { parseJsonUnknown } from '@shared/schema'
 import { dirnameJoinedNames } from './main-bundle-dirname-joins'
 import { disallowedTopLevelRequires } from './main-bundle-requires'
 import type { StartupProbeResult } from './main-bundle-startup-externals'
-import { MAIN_LAZY_MODULES, packageOfModule } from './vite/main-lazy-modules'
+import { MAIN_LAZY_MODULES, type MainLazyModule, packageOfModule } from './vite/main-lazy-modules'
 
 /** The main build's output, as `check:main-bundle` reads it from `out/main`. */
 export interface MainLazyModuleBuild {
@@ -75,6 +76,46 @@ export function mainLazyModuleFailures(build: MainLazyModuleBuild) {
       )
     }
     return failures
+  })
+}
+
+/** A module path from a source map or the chunk manifest, with no `../` that leads to the checkout. */
+function checkoutModuleId(id: string) {
+  return id.replaceAll('\\', '/').replace(/^(?:\.\.\/)+/u, '')
+}
+
+function sourceMapSources(map: string) {
+  const parsed = parseJsonUnknown(map)
+  if (typeof parsed !== 'object' || parsed === null || !('sources' in parsed)) return []
+  const { sources } = parsed
+  return Array.isArray(sources)
+    ? sources.filter((source): source is string => typeof source === 'string')
+    : []
+}
+
+/**
+ * What `check:main-bundle` requires of a lazy module built from OpenWaggle's own source, one with
+ * `peers.sources` (scripts/vite/main-lazy-modules.ts): it holds no module a main chunk holds, by
+ * its source map. A module in both runs twice in a process, and a second copy of a module with
+ * state (the Git mutation lock, its bounds, a logger) is a second lock no one else takes.
+ */
+export function sharedModuleCopyFailures(
+  build: MainLazyModuleBuild,
+  modules: readonly MainLazyModule[] = MAIN_LAZY_MODULES,
+) {
+  const held = new Set(
+    build.chunks.flatMap((chunk) => chunk.modules.map((id) => checkoutModuleId(id))),
+  )
+  return modules.flatMap((module) => {
+    if (module.peers?.sources === undefined || !build.emitted.has(module.fileName)) return []
+    const copies = sourceMapSources(build.read(`${module.fileName}.map`))
+      .map((source) => checkoutModuleId(source))
+      .filter((source) => held.has(source))
+    return copies.map(
+      (source) =>
+        `out/main/${module.fileName} holds a copy of ${source}, which the main bundle holds too; ` +
+        'list it as a peer of the lazy module (its peer packages or sources), so the main bundle hands its own over.',
+    )
   })
 }
 

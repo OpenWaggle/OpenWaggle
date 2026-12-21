@@ -24,7 +24,7 @@ const {
   waitForBrowserPreviewPage,
 } = await import('../browser-preview-automation-page-actions')
 const { browserPreviewPageClickPoint, browserPreviewPageViewport, browserPreviewPageWaitMatch } =
-  await import('../browser-preview-automation-page-functions')
+  await import('../../../browser-preview/browser-preview-automation-page-functions')
 const { browserPreviewPlaywrightInstalledInPage } =
   await import('../browser-preview-playwright-page-functions')
 

@@ -121,11 +121,14 @@ function waggleTurnUnits(rows: readonly ChatRow[]) {
   return units
 }
 
+/**
+ * An interrupted turn is a Run OpenWaggle or its Session Host lost before it finished (the
+ * branch's interrupted Run, or the Session's latest Run lost with its Host once its card is
+ * dismissed), never one the person stopped: a stop settles the Run.
+ */
 function foldLabel(interrupted: boolean, durationMs: number | null) {
   if (interrupted) {
-    return durationMs !== null
-      ? `You stopped after ${formatElapsed(durationMs)}`
-      : 'You stopped this response'
+    return durationMs !== null ? `Interrupted after ${formatElapsed(durationMs)}` : 'Interrupted'
   }
   return durationMs !== null ? `Worked for ${formatElapsed(durationMs)}` : 'Worked'
 }
@@ -205,7 +208,7 @@ function buildFoldPlan(
     const durationMs =
       input.turnDurationsByAnchorMessageId.get(unit.terminalMessageId) ??
       (isLastUnit ? input.settledRunDurationMs : null)
-    // Only the just-interrupted run's turn carries the You-stopped state; older
+    // Only the just-interrupted run's turn carries the interrupted state; older
     // turns in the same branch stay "Worked for Xs".
     const interrupted = isLastUnit && input.interrupted
     const foldRow: TurnFoldChatRow = {

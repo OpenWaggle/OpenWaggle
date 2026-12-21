@@ -82,6 +82,26 @@ describe('what built modules use of a package', () => {
   ])('lists %s', (_kind, source, names, unlisted) => {
     expect(packageMembersRead([{ file: 'http.js', source }], 'undici')).toEqual({ names, unlisted })
   })
+
+  // The Workspace handoff module is handed `Schema` member by member (workspace-handoff-module.ts).
+  it.each([
+    [
+      'the members read of a namespace exported by name, and none of its uses in types',
+      'import { Schema, parse } from "@shared/schema"; type T = Schema.Top; const s: typeof Schema = x; Schema.Struct({ a: Schema.String }); parse(s)',
+      ['Schema.String', 'Schema.Struct', 'parse'],
+      [],
+    ],
+    [
+      'a namespace exported by name and passed on',
+      'import { Schema } from "@shared/schema"; use(Schema);',
+      [],
+      ['marker.ts: Schema of @shared/schema used other than by reading a member'],
+    ],
+  ])('lists %s', (_kind, source, names, unlisted) => {
+    expect(
+      packageMembersRead([{ file: 'marker.ts', source }], '@shared/schema', ['Schema']),
+    ).toEqual({ names, unlisted })
+  })
 })
 
 // A Pi upgrade that uses one more member of undici must fail here, not in a Run: the stand-in the

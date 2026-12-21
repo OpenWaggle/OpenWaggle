@@ -57,6 +57,12 @@
     // The entry the build makes pi-interactive-module.js from
     // (scripts/vite/pi-interactive-lazy-module.ts).
     "src/main/adapters/pi/interactive/pi-interactive-module-entry.ts",
+    // The entry the build makes workspace-handoff-module.js from
+    // (scripts/vite/workspace-handoff-lazy-module.ts); it imports the peers slot.
+    "src/main/adapters/git/workspace-handoff-module-entry.ts",
+    // The entry the build makes host-browser-module.js from
+    // (scripts/vite/host-browser-lazy-module.ts); it imports the peers slot.
+    "src/main/adapters/host-browser/host-browser-module-entry.ts",
     // The entry the build makes pi-provider-apis-module.js from
     // (scripts/vite/pi-provider-apis-lazy-module.ts).
     "src/main/adapters/pi/provider-apis/pi-provider-apis-module-entry.ts",
@@ -302,6 +308,13 @@
       // modules through vi.doMock (electron-shell.ts). The Electron adapters call their members
       // through those module names, which fallow cannot follow to the fakes.
       "files": ["src/main/adapters/electron/__tests__/contracts/fake-electron*.ts"],
+      "rules": { "unused-class-members": "off" }
+    },
+    {
+      // The fake Playwright browser, context and page stand in for playwright-core's through
+      // `fromAny`; the headless browser pool calls their members as a Browser's, which fallow
+      // cannot follow to the fakes.
+      "files": ["src/main/adapters/host-browser/__tests__/headless-browser-test-harness.ts"],
       "rules": { "unused-class-members": "off" }
     },
     {

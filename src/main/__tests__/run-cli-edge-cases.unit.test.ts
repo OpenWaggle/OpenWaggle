@@ -124,15 +124,25 @@ describe('openwaggle run event stream', () => {
     expect(await running).toBe(0)
   })
 
-  it('reports a lost connection and still flushes output when the stream fails', async () => {
+  it('reports a Host that is gone and still flushes output when the stream fails', async () => {
     const test = harness({ afterLaunch: [textDelta('partial')] })
-    const running = runRunCli(['task'], test.dependencies)
+    // Nothing listens for the status read either: the Host exited, so the stream is not reopened.
+    const running = runRunCli(['task'], {
+      ...test.dependencies,
+      execute: async (input) => {
+        if (input.payload.contract !== 'session-query-v2') return test.dependencies.execute(input)
+        throw Object.assign(new Error('connect ENOENT /tmp/host.sock'), {
+          code: 'ENOENT',
+          syscall: 'connect',
+        })
+      },
+    })
     await vi.waitFor(() => expect(test.stderr.join('')).toContain('started Session'))
     test.failWatch(new Error('socket reset'))
 
     expect(await running).toBe(8)
     expect(test.stdout.join('')).toBe('partial\n')
-    expect(test.stderr.join('')).toContain('lost the Session Host connection: socket reset')
+    expect(test.stderr.join('')).toContain('the Session Host exited before the Run finished.')
   })
 
   it('uses the final agent_end when a stopping Host closes before settling the Run', async () => {

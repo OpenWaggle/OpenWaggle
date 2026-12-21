@@ -38,6 +38,7 @@ A command name wins over a folder with the same name, so write `./hive` to open 
 | `mcp` | Adds, lists, and signs in to [MCP servers](/docs/configuration/mcp-reference#command-line), or serves OpenWaggle over MCP |
 | `update` | Checks for and installs updates |
 | `recovery` | Inspects or restores the copy of the database made before a migration |
+| `browser` | Sets up a Linux machine for the Session Host's headless browser. See [browser setup](#browser-setup) |
 
 None of these open a window. They talk to the Session Host, the background process that runs sessions and agent runs. The Session Host starts when a command needs it and keeps running while work is active. A session you start from the terminal shows up in the desktop app whenever you open it, with its live progress.
 
@@ -132,6 +133,10 @@ Text the agent controls, such as tool arguments and approval messages, can conta
 | Ctrl-C again | Stops waiting, while the run may still be finishing in the Session Host |
 | Reader of stdout goes away | Interrupts the run and exits, as with `openwaggle run ... \| head -1` |
 | Run replaced or deleted | Says so and exits instead of waiting |
+| Session Host drops the event stream | Follows the run again |
+| Session Host exits | Exits with status 8 |
+
+When the Session Host drops the event stream, `run` picks the run up where the stream stopped. If part of the reply was lost, `run` prints the run's final message once the run ends. A Session Host can also stop without closing the stream. A run that prints nothing then checks every 30 seconds that the Session Host still listens, and Ctrl-C exits at once when it does not.
 
 You can answer an approval in the desktop app instead, and the terminal prompt goes away. Without a terminal, the command `run` prints is `openwaggle hive request-respond`, or `openwaggle hive approval-respond` for an approval. A Memory note approval is never asked in the terminal. `run` tells you to answer it in the desktop app, the only place that can.
 
@@ -248,3 +253,31 @@ With `--if-idle`, the command never asks. It never stops a Session Host that has
 | `6` | | You cancelled, agent runs were active with `--if-idle`, the desktop app is open, or another OpenWaggle process, such as `openwaggle mcp serve`, keeps starting a new Session Host |
 | `7` | With `--wait`, its work outlasted `--timeout-ms` | The Session Host had not exited after 20 seconds |
 | `130` | | Ctrl-C while it waits |
+
+## browser setup
+
+```sh
+openwaggle browser setup
+```
+
+With no desktop app open, or for a session the app has not opened, the Session Host runs the agent's browser tools in a headless browser it downloads on first use. See [When the desktop app is not open](/docs/developer-workflow/browser-preview#when-the-desktop-app-is-not-open). On Linux, `browser setup` prepares the machine for it once:
+
+- On Ubuntu 23.10 and later, it writes and loads the AppArmor profile `/etc/apparmor.d/openwaggle-chrome-headless-shell-<uid>-<hash>`, where `<uid>` is your user ID and `<hash>` comes from your Session Host's browser folder. The profile lets Chrome's sandbox start for the browser in that folder and for no other path. Each user, and each app data folder of one user, gets its own profile, and a profile already there is loaded as it is.
+- It installs the libraries the browser loads, and `fontconfig` and `fonts-liberation` when the machine has no font, with `apt-get`. Where a library has a newer `t64` name, it installs the name your release offers.
+- Without `apt-get`, it names the libraries the downloaded browser is missing, for you to install with your package manager.
+
+AppArmor matches the profile by path, not by program. Any program you place at that path in your browser folder runs unconfined and may create user namespaces, so run `browser setup` only on a machine where you accept that. Otherwise, set `OPENWAGGLE_HOST_BROWSER_SANDBOX=0` in the Session Host's environment, which turns Chrome's sandbox off instead. See [Environment variables](/docs/reference/environment-variables#session-host-browser).
+
+Run it as the user the Session Host runs as, since the profile names that user's browser folder. Each step that needs root runs through `sudo`, which asks for your password. On macOS and Windows it has nothing to do. It reports a machine that is already set up and changes nothing.
+
+`openwaggle browser setup` runs the OpenWaggle program, which is built on Electron. On a Linux server with no display, Electron may not start, and the command then fails before it changes anything. If that happens, run it in a desktop session on that machine.
+
+| Option | What it does |
+| --- | --- |
+| `--dry-run` | Says what setup would do and changes nothing |
+
+| Status | Meaning |
+| --- | --- |
+| `0` | The machine is set up, or there was nothing to do |
+| `1` | A step failed, such as `apt-get` or `sudo` |
+| `2` | An unknown option or command |

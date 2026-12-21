@@ -34,11 +34,16 @@ import {
   missedSettlement,
   namesAnotherRun,
   noteRelayedSettlement,
+  startNeverRelayed,
+  vanishedRunSettlement,
 } from './session-host-relayed-runs'
 import {
   type RemoteSessionHostRendererBridgeDependencies,
   runRemoteSessionHostRendererPump,
 } from './session-host-renderer-recovery'
+import { reportSessionHostReachability } from './gui-session-host-reachability'
+import { localSessionHostEndpointHasNoListener } from './local-session-host-connect-probe'
+import { relaysActiveRuns, settleRunsLostWithHost } from './session-host-lost-runs'
 import { relaySessionlessMachineEvent } from './session-host-sessionless-relay'
 
 const logger = createLogger('session-host/renderer-bridge')
@@ -61,13 +66,16 @@ function announceRemoteRun(snapshot: BackgroundRunSnapshot) {
  * down: its settlement is relayed now, naming it, before the Run the Host went on to is announced
  * (`continues`: the Session is still running). A settlement already relayed is not repeated.
  */
-export function reconcileRemoteRunSnapshots(snapshots: readonly BackgroundRunSnapshot[]) {
+export function reconcileRemoteRunSnapshots(
+  snapshots: readonly BackgroundRunSnapshot[],
+  context = { hostRestarted: false },
+) {
   const previous = replaceStreamBufferSnapshots(snapshots)
   const current = new Set(snapshots.map((snapshot) => snapshot.sessionId))
   for (const [sessionId, runId] of previous) {
     if (current.has(sessionId)) continue
     clearAgentPhase(sessionId)
-    emitRunCompleted(sessionId, missedSettlement(sessionId, runId, false) ?? {})
+    emitRunCompleted(sessionId, vanishedRunSettlement(sessionId, runId, context.hostRestarted))
   }
   for (const snapshot of snapshots) {
     const { sessionId } = snapshot
@@ -81,24 +89,6 @@ export function reconcileRemoteRunSnapshots(snapshots: readonly BackgroundRunSna
     relayMissedHandOff(sessionId, anotherRun ? relayed : undefined)
     announceRemoteRun(snapshot)
   }
-}
-
-/**
- * Whether the bridge's buffer for the Session names no Run while the Host's does, and the Run is
- * past its worktree launch: the buffer came from the launch's progress, which streams before the
- * Run starts, and the Run's start was in the events the resync lost. The renderer never learned
- * the Run was active, and its chat showed nothing until the Run settled. The Host names the Run
- * from the moment it starts it, so during the launch the start is still to come, and it arrives
- * live. Between the launch's end and Pi's start it is still to come too; announced then, Pi's own
- * start follows under the same id and the renderer takes it as the same Run. An older Host's
- * snapshot names no Run either; that one was announced when the bridge first found it.
- */
-function startNeverRelayed(relayed: string | undefined, snapshot: BackgroundRunSnapshot) {
-  return (
-    relayed === undefined &&
-    snapshot.runId !== undefined &&
-    snapshot.worktreeLaunch?.status !== 'running'
-  )
 }
 
 /** The hand-off of the Run the buffer held to the next, unless relayed already. */
@@ -275,6 +265,7 @@ export function startRemoteSessionHostRendererBridge(
         signal?.addEventListener('abort', abort, { once: true })
       }),
     logger,
+    hasNoListener: localSessionHostEndpointHasNoListener,
     ...dependencyOverrides,
   }
   const abortController = new AbortController()
@@ -289,9 +280,11 @@ export function startRemoteSessionHostRendererBridge(
     dependencies,
     signal: abortController.signal,
     handlers: {
-      onSnapshot: (snapshots) => {
+      onReachability: (reachable) => reportSessionHostReachability('event-stream', reachable),
+      hostGone: { worthProbing: relaysActiveRuns, onGone: settleRunsLostWithHost },
+      onSnapshot: (snapshots, context) => {
         void reconcileDesktopNotifications()
-        return reconcileRemoteRunSnapshots(snapshots)
+        return reconcileRemoteRunSnapshots(snapshots, context)
       },
       onResyncRequired: (reason) => broadcastToWindows('session-host:resync-required', { reason }),
       onEvent: relaySessionHostEvent,

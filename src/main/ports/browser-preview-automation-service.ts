@@ -122,6 +122,16 @@ export interface BrowserPreviewAutomationServiceShape {
   ) => EffectType<BrowserPreviewAutomationRecordingArtifact, Error>
 }
 
+/**
+ * Where a browser operation tells the person what it waits for while it runs, such as the Host's
+ * first browser download (ADR 0094). The agent tools provide it for each call, so the message
+ * shows in the tool's row as it runs; an operation without it says nothing.
+ */
+export class BrowserPreviewAutomationNotices extends Context.Service<
+  BrowserPreviewAutomationNotices,
+  { readonly notify: (message: string) => void }
+>()('@openwaggle/BrowserPreviewAutomationNotices') {}
+
 export class BrowserPreviewAutomationService extends Context.Service<
   BrowserPreviewAutomationService,
   BrowserPreviewAutomationServiceShape

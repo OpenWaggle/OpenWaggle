@@ -61,6 +61,7 @@ export async function composeFirstTurnRun(input: FirstTurnRunInput) {
     sessionId,
     workingPath: input.projectPath,
     service: UNAVAILABLE_BROWSER_PREVIEW_SERVICE,
+    resolveAuthorizationMode: async () => 'ask-for-approval',
   })
   const { extensionFactories } = classicRunInlineExtensions({
     runId: input.runId,

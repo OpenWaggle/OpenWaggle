@@ -8,7 +8,10 @@ import {
   removeLocalSessionEndpoint,
   secureLocalSessionEndpoint,
 } from '../local-session-endpoint'
-import { canConnectToLocalSessionHost } from '../local-session-host-connect-probe'
+import {
+  canConnectToLocalSessionHost,
+  localSessionHostEndpointHasNoListener,
+} from '../local-session-host-connect-probe'
 
 async function listening(endpoint: string) {
   const server = net.createServer((socket) => socket.destroy())
@@ -37,6 +40,40 @@ describe('Local Session endpoint', () => {
     await listening(endpoint)
     await expect(canConnectToLocalSessionHost(endpoint)).resolves.toBe(true)
   })
+
+  it('says nothing listens only where the endpoint refuses or is gone', async () => {
+    const directory = await temporaryTestDirectory('ow-endpoint-')
+    const live = path.join(directory, 'live.sock')
+    const stale = path.join(directory, 'stale.sock')
+    await listening(live)
+    await staleSocket(stale)
+
+    await expect(localSessionHostEndpointHasNoListener(live)).resolves.toBe(false)
+    // ECONNREFUSED: a socket file nobody listens on.
+    await expect(localSessionHostEndpointHasNoListener(stale)).resolves.toBe(true)
+    // ENOENT: no socket file at all.
+    await expect(
+      localSessionHostEndpointHasNoListener(path.join(directory, 'none.sock')),
+    ).resolves.toBe(true)
+  })
+
+  // Root reads any folder, so only another user meets the permission error.
+  it.skipIf(process.getuid?.() === 0)(
+    'judges neither way an endpoint it cannot reach for another reason',
+    async () => {
+      const directory = await temporaryTestDirectory('ow-endpoint-')
+      const closed = path.join(directory, 'closed')
+      await fs.mkdir(closed)
+      const endpoint = path.join(closed, 'host.sock')
+      await listening(endpoint)
+      await fs.chmod(closed, 0o000)
+      onTestFinished(() => fs.chmod(closed, 0o700))
+
+      // EACCES: something may listen there, so it is neither listening nor known to be gone.
+      await expect(canConnectToLocalSessionHost(endpoint)).resolves.toBe(false)
+      await expect(localSessionHostEndpointHasNoListener(endpoint)).resolves.toBe(false)
+    },
+  )
 
   it('answers no for a probe its signal aborts, and refuses one already aborted', async () => {
     const directory = await temporaryTestDirectory('ow-endpoint-')

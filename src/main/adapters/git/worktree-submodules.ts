@@ -271,16 +271,17 @@ function isLocked(worktreePath: string) {
  * Git has no flag that ignores a lock but keeps changes, and it refuses every worktree with a
  * submodule checked out unless forced. So for a lock-only force, and for a worktree with a
  * submodule, the changes are checked here, under the mutation lock and just before the forced
- * remove. An explicit force gives the flag twice, which Git requires for a locked worktree, such
- * as one locked during Cleanup. A worktree with a submodule gets it once: enough for the
- * submodules, and a lock still refuses it. A lock-only force gives it twice only for a worktree
- * Git has locked: for any other it is a removal like one not forced.
+ * remove. A worktree with a submodule gets the flag once: enough for the submodules, and a lock
+ * still refuses it. A lock-only force gives it twice, which Git requires for a locked worktree,
+ * only for a worktree Git has locked: for any other it is a removal like one not forced.
+ *
+ * An explicit force (force without lockOnly) never reaches this check: `removeGitWorktree` gives
+ * it the flag twice itself, without loading this module, so it works on an install that cannot.
  */
 export async function checkWorktreeRemoval(
   worktreePath: string,
   payload: GitWorktreeRemovePayload,
 ) {
-  if (payload.force && !payload.lockOnly) return { refusal: null, force: ['--force', '--force'] }
   const walk = await checkedOutSubmodules(worktreePath)
   // Unread submodules are not vouched for: kept, with the sentence Settings and validate give.
   if (!walk.readable) {

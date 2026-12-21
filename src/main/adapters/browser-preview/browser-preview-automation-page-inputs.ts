@@ -4,7 +4,7 @@ import type {
   BrowserPreviewAutomationTypeInput,
   BrowserPreviewAutomationWaitInput,
 } from '@shared/types/browser-preview-automation'
-import type { BrowserPreviewAutomationActionContext } from './browser-preview-automation-control'
+import type { BrowserPreviewAutomationActionContext } from '../electron/browser-preview/browser-preview-automation-control'
 import type {
   BrowserPreviewScrollPageInput,
   BrowserPreviewTypePageInput,

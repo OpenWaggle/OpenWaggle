@@ -8,9 +8,9 @@ import {
   type MainLazyModule,
   mainLazyModulesPlugin,
   peerStandInId,
-  WEB_ACCESS_LAZY_MODULE,
 } from '../vite/main-lazy-modules'
 import { bundledStandInFiles, lazyModuleStandInsPlugins } from '../vite/main-lazy-module-stand-ins'
+import { WEB_ACCESS_LAZY_MODULE } from '../vite/web-access-lazy-module'
 
 const PEERS = {
   packages: ['typebox', '@earendil-works/pi-ai', '@earendil-works/pi-ai/compat'],

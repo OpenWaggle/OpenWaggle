@@ -1,7 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { useMemo } from 'react'
-import { useSessionStatusStore } from '@/features/sessions/state'
+import { useHostLostRunStore, useSessionStatusStore } from '@/features/sessions/state'
 import {
   resolveSidebarRowState,
   resolveVisibleSessionStatus,
@@ -30,6 +30,7 @@ export function useRemoteSidebarRowStates(input: {
   const statuses = useSessionStatusStore((s) => s.statuses)
   const completedAt = useSessionStatusStore((s) => s.completedAt)
   const lastVisitedAt = useSessionStatusStore((s) => s.lastVisitedAt)
+  const lostWithHost = useHostLostRunStore((s) => s.runs)
   const { stateBySessionId, loadedSessions, remoteSessions } = input
 
   const states = useMemo(() => {
@@ -49,11 +50,22 @@ export function useRemoteSidebarRowStates(input: {
       })
       states.set(
         String(session.id),
-        resolveSidebarRowState({ status, hasInterruptedRun: sessionHasInterruptedRun(session) }),
+        resolveSidebarRowState({
+          status,
+          hasInterruptedRun: sessionHasInterruptedRun(session, lostWithHost.get(id)),
+        }),
       )
     }
     return states
-  }, [stateBySessionId, loadedSessions, remoteSessions, statuses, completedAt, lastVisitedAt])
+  }, [
+    stateBySessionId,
+    loadedSessions,
+    remoteSessions,
+    statuses,
+    completedAt,
+    lastVisitedAt,
+    lostWithHost,
+  ])
 
   // Only loaded and Host-listed rows are resolved with their lineage in this render; an id a page
   // hydrated before its summary reached `remoteSessions` is left to the new-Run rule.

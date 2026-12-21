@@ -6,7 +6,7 @@ import { BrowserPreviewAutomationController } from '../browser-preview-automatio
 import { browserPreviewAutomationPage } from '../browser-preview-automation-page'
 import { BrowserPreviewControlOperations } from '../browser-preview-control-operations'
 import type { BrowserPreviewRecord } from '../browser-preview-records'
-import { browserPreviewPageViewport } from '../browser-preview-automation-page-functions'
+import { browserPreviewPageViewport } from '../../../browser-preview/browser-preview-automation-page-functions'
 import {
   createBrowserPreviewAutomationPageFixture as createPage,
   FIXTURE_PAGE_FUNCTION_RESULT,

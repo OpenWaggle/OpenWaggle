@@ -13,7 +13,7 @@ import type { BrowserPreviewAutomationServiceShape } from '../../../ports/browse
 import {
   type BrowserPreviewAutomationAccessGuard,
   browserPreviewAutomationPromiseEffect,
-} from './electron-browser-preview-automation-effects'
+} from '../../browser-preview/browser-preview-automation-effects'
 import { requireBrowserPreviewAutomationRecord } from './electron-browser-preview-automation-records'
 
 type BrowserPreviewAutomationPageOperations = Pick<

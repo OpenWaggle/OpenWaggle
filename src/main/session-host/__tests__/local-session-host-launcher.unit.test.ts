@@ -8,9 +8,11 @@ import { LocalSessionHostUpgradePendingError } from '../local-session-client-con
 import {
   ensureLocalSessionHost,
   isLocalSessionHostUnavailable,
+  LAUNCHED_HOST_PROBE_FLOOR_MS,
   type LocalSessionHostLauncherDependencies,
   sessionHostChildEnvironment,
 } from '../local-session-host-launcher'
+import { HOST_POLL_INTERVAL_MS } from '../local-session-host-polling'
 
 const paths = {
   stateRoot: '/state',
@@ -266,7 +268,8 @@ describe('Local Session Host launcher', () => {
     ).rejects.toBe(disconnect)
 
     expect(launcher.launch).toHaveBeenCalledOnce()
-    expect(probe).toHaveBeenCalledTimes(3)
+    // The launch's own probe, then the closing probe's polls over its floor.
+    expect(probe).toHaveBeenCalledTimes(1 + LAUNCHED_HOST_PROBE_FLOOR_MS / HOST_POLL_INTERVAL_MS)
   })
 
   it('waits for an incompatible Host to drain before launching its replacement', async () => {
@@ -323,5 +326,21 @@ describe('Local Session Host launcher', () => {
 
     expect(launcher.launch).not.toHaveBeenCalled()
     expect(launcher.tryAcquireOwnership).not.toHaveBeenCalled()
+  })
+
+  it('probes a Host it launched once more even when that Host answered at the deadline', async () => {
+    const takeoverTimeoutMs = 1_000
+    const launcher = dependencies()
+    // The launched Host listens only as the takeover wait runs out, which leaves the closing
+    // probe no time of its own.
+    const listensAtDeadline = {
+      ...launcher,
+      canConnect: vi.fn(async () => launcher.now() >= takeoverTimeoutMs),
+    }
+
+    await expect(
+      ensureLocalSessionHost({ ...client, takeoverTimeoutMs }, listensAtDeadline),
+    ).resolves.toEqual(accepted)
+    expect(launcher.launch).toHaveBeenCalledOnce()
   })
 })

@@ -35,6 +35,8 @@ export const AGENT_ERROR_CODES: ReadonlySet<string> = new Set([
   'pi-session-file-deleted',
   'worktree-preparation-mismatch',
   'workspace-setup-blocked',
+  'session-host-not-reached',
+  'session-host-unanswered',
   'unknown',
 ])
 

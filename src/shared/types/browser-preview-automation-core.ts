@@ -16,6 +16,9 @@ export const BROWSER_PREVIEW_AUTOMATION_LIMITS = {
   ACTION_EVENTS: 256,
 } as const
 
+/** What a browser action stopped by Stop or Ctrl-C reads as, in its tool row and its timeline. */
+export const BROWSER_PREVIEW_ACTION_STOPPED = 'Stopped before it finished.'
+
 export interface BrowserPreviewAutomationTarget {
   readonly tabId?: string
 }

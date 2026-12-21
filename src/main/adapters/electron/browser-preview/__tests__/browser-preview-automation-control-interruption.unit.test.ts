@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BrowserPreviewAutomationController } from '../browser-preview-automation-control'
-import { browserPreviewPageViewport } from '../browser-preview-automation-page-functions'
+import { browserPreviewPageViewport } from '../../../browser-preview/browser-preview-automation-page-functions'
 import { createBrowserPreviewAutomationPageFixture as createPage } from './browser-preview-automation-control-test-harness'
 
 describe('browser preview automation controller interruption', () => {

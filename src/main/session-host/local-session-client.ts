@@ -147,6 +147,11 @@ export async function executeLocalSessionCommand(input: {
   readonly profileCredential?: string
   readonly timeoutMs?: number
   readonly supportedRevisions?: readonly number[]
+  /**
+   * Called as the command starts to go out to the Host, after the connection was answered. From
+   * then on the Host may have received it; a failure before it means the Host never did.
+   */
+  readonly onCommandWrite?: () => void
 }) {
   const responseTimeoutMs = resolveLocalSessionCommandTimeoutMs(input.payload, input.timeoutMs)
   const supportedRevisions = input.supportedRevisions ?? supportedRevisionsForCommand(input.payload)
@@ -160,6 +165,7 @@ export async function executeLocalSessionCommand(input: {
       throw new LocalSessionHostUnavailableError(unsupportedRevisionMessage(input.payload))
     }
     const requestId = globalThis.crypto.randomUUID()
+    input.onCommandWrite?.()
     await writeLocalSessionFrame(socket, {
       kind: 'command',
       requestId,

@@ -13,6 +13,7 @@ import {
 } from './browser-preview-automation-schemas-interactions'
 import {
   authorizeBrowserPreviewTool,
+  type BrowserPreviewAuthorizationModeResolver,
   browserPreviewTextResult,
   deniedBrowserPreviewResult,
   runBrowserPreviewEffect,
@@ -22,9 +23,11 @@ interface RegistrationInput {
   readonly pi: Pick<ExtensionAPI, 'registerTool'>
   readonly scope: BrowserPreviewAutomationScope
   readonly service: BrowserPreviewAutomationServiceShape
+  readonly resolveAuthorizationMode: BrowserPreviewAuthorizationModeResolver
 }
 
 async function approved<T>(input: {
+  readonly resolveAuthorizationMode: BrowserPreviewAuthorizationModeResolver
   readonly operation: string
   readonly params: unknown
   readonly signal?: AbortSignal
@@ -47,6 +50,7 @@ export function registerBrowserPreviewInteractionTools(input: RegistrationInput)
     executionMode: 'sequential',
     execute: (_id, params, signal, _update, ctx) =>
       approved({
+        resolveAuthorizationMode: input.resolveAuthorizationMode,
         operation: 'click browser preview page',
         params,
         ...(signal === undefined ? {} : { signal }),
@@ -64,6 +68,7 @@ export function registerBrowserPreviewInteractionTools(input: RegistrationInput)
     executionMode: 'sequential',
     execute: (_id, params, signal, _update, ctx) =>
       approved({
+        resolveAuthorizationMode: input.resolveAuthorizationMode,
         operation: 'type into browser preview page',
         params,
         ...(signal === undefined ? {} : { signal }),
@@ -80,6 +85,7 @@ export function registerBrowserPreviewInteractionTools(input: RegistrationInput)
     executionMode: 'sequential',
     execute: (_id, params, signal, _update, ctx) =>
       approved({
+        resolveAuthorizationMode: input.resolveAuthorizationMode,
         operation: 'press key in browser preview page',
         params,
         ...(signal === undefined ? {} : { signal }),
@@ -96,6 +102,7 @@ export function registerBrowserPreviewInteractionTools(input: RegistrationInput)
     executionMode: 'sequential',
     execute: (_id, params, signal, _update, ctx) =>
       approved({
+        resolveAuthorizationMode: input.resolveAuthorizationMode,
         operation: 'scroll browser preview page',
         params,
         ...(signal === undefined ? {} : { signal }),
@@ -113,6 +120,7 @@ export function registerBrowserPreviewInteractionTools(input: RegistrationInput)
     executionMode: 'sequential',
     execute: (_id, params, signal, _update, ctx) =>
       approved({
+        resolveAuthorizationMode: input.resolveAuthorizationMode,
         operation: 'evaluate JavaScript in browser preview',
         params,
         ...(signal === undefined ? {} : { signal }),
@@ -130,6 +138,7 @@ export function registerBrowserPreviewInteractionTools(input: RegistrationInput)
     executionMode: 'sequential',
     execute: (_id, params, signal, _update, ctx) =>
       approved({
+        resolveAuthorizationMode: input.resolveAuthorizationMode,
         operation: 'wait for browser preview condition',
         params,
         ...(signal === undefined ? {} : { signal }),
