@@ -5,7 +5,7 @@
  * there would otherwise show only as a Session with no web search, no extension loaded from a
  * file, a Run on an OpenAI, Google, Anthropic or Amazon Bedrock model that fails, highlighting
  * that never learns more than 21 languages, a syntax import, Session export, Office attachment,
- * MCP bundle install or Codex import that fails, Cargo and Hatch tasks that never show, or a
+ * MCP bundle install or Codex import that fails, Cargo and Hatch tasks that never show, file mentions that find no file, or a
  * Session whose messages' images and links are never found.
  */
 import { createRequire } from 'node:module'
@@ -30,6 +30,7 @@ import { JSZIP_MODULE_FILE_NAME } from '../src/main/adapters/jszip/jszip-module-
 import { MARKDOWN_PARSER_MODULE_FILE_NAME } from '../src/main/adapters/markdown-parser/markdown-parser-module-file'
 import { YAUZL_MODULE_FILE_NAME } from '../src/main/adapters/yauzl/yauzl-module-file'
 import { TOML_MODULE_FILE_NAME } from '../src/main/adapters/toml/toml-module-file'
+import { FAST_GLOB_MODULE_FILE_NAME } from '../src/main/adapters/fast-glob/fast-glob-module-file'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
 export const LAZY_MODULES_PROBE_TIMEOUT_MS = 30_000
@@ -60,6 +61,7 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: MARKDOWN_PARSER_MODULE_FILE_NAME, exportName: 'parseMarkdown' },
   { fileName: YAUZL_MODULE_FILE_NAME, exportName: 'fromBuffer' },
   { fileName: TOML_MODULE_FILE_NAME, exportName: 'parse' },
+  { fileName: FAST_GLOB_MODULE_FILE_NAME, exportName: 'loadFastGlob' },
 ] as const
 
 const requireFile = createRequire(import.meta.url)

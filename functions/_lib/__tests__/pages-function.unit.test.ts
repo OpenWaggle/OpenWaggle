@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { EXTENSIONS_DIRECTORY_PATH } from '../../../src/shared/extensions-directory/contract'
 import {
   USAGE_STATISTICS_ERROR_TUNNEL_PATH,
   USAGE_STATISTICS_EVENTS_PATH,
@@ -17,7 +18,7 @@ afterEach(() => {
 })
 
 describe('statistics endpoint deployment', () => {
-  it("serves the paths the shared contract publishes, and the snapshot job's flush", () => {
+  it("serves the paths the shared contracts publish, and the snapshot job's flush", () => {
     expect(Object.values(STATISTICS_ROUTE_PATHS).sort()).toEqual(
       [
         USAGE_STATISTICS_EVENTS_PATH,
@@ -25,6 +26,7 @@ describe('statistics endpoint deployment', () => {
         USAGE_STATISTICS_WEB_PATH,
         USAGE_STATISTICS_SNAPSHOT_PATH,
         USAGE_STATS_FLUSH_PATH,
+        EXTENSIONS_DIRECTORY_PATH,
       ].sort(),
     )
   })

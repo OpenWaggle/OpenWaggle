@@ -69,7 +69,7 @@ describe('Local Session Memory revision (37)', () => {
     'sends %s only to a revision-37 Host',
     (channel) => {
       const command = hostUi(channel)
-      expect(supportedRevisionsForCommand(command)).toEqual([38])
+      expect(supportedRevisionsForCommand(command)).toEqual([39])
       expect(() => decodeLocalSessionCommandPayloadForRevision(command, 36)).toThrow(/revision 37/)
       expect(decodeLocalSessionCommandPayloadForRevision(command, 37)).toEqual(command)
     },
@@ -77,7 +77,7 @@ describe('Local Session Memory revision (37)', () => {
 
   it("sends sessions:delete's deleteSavedNotes only to a revision-37 Host", () => {
     const withNotes = hostUi('sessions:delete', ['session-1', { deleteSavedNotes: false }])
-    expect(supportedRevisionsForCommand(withNotes)).toEqual([38])
+    expect(supportedRevisionsForCommand(withNotes)).toEqual([39])
     expect(() => decodeLocalSessionCommandPayloadForRevision(withNotes, 36)).toThrow(/revision 37/)
     // The options argument itself is older: removing a project still needs revision 24 alone.
     const removing = hostUi('sessions:delete', ['session-1', { removingProject: true }])
@@ -100,7 +100,7 @@ describe('Local Session Memory revision (37)', () => {
   })
 
   it('sends a search for Chats alone only to a revision-37 Host', () => {
-    expect(supportedRevisionsForCommand(search(true))).toEqual([38])
+    expect(supportedRevisionsForCommand(search(true))).toEqual([39])
     expect(() => decodeLocalSessionCommandPayloadForRevision(search(true), 36)).toThrow(
       /revision 37/,
     )
@@ -202,6 +202,6 @@ describe('Local Session Memory revision (37)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [38] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [39] })
   })
 })

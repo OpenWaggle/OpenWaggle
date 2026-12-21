@@ -84,6 +84,32 @@ describe('Usage statistics reporter', () => {
     expect(file.persisted().days).toEqual({})
   })
 
+  // Decision Q46: Browse counts as a daily feature flag, recorded by the Session Host. Like every
+  // flag it goes out with install.active, so only on a day with a Run.
+  it('sends extensions_browsed with install.active on a day Browse was shown', async () => {
+    const { requests, dependencies } = harness({
+      state: hostState({
+        install: REPORTED,
+        days: {
+          '2026-10-02': day([
+            { kind: 'run-started', entryPoint: 'app' },
+            { kind: 'feature', flag: 'extensions_browsed' },
+          ]),
+        },
+      }),
+    })
+
+    await report(dependencies)
+
+    expectValidRequests(requests)
+    expect(requests[0]?.events).toContainEqual(
+      expect.objectContaining({
+        name: 'install.active',
+        properties: expect.objectContaining({ extensions_browsed: true }),
+      }),
+    )
+  })
+
   it('merges GUI observations into the same day without counting them twice', async () => {
     const { requests, dependencies } = harness({
       state: hostState({

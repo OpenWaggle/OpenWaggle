@@ -65,7 +65,7 @@ There are nine pages. These five show as rows at first:
 The other four are behind **More**:
 
 - **Agents**, the worker limits and the project's agent definitions. See [Agent definitions](/docs/extending/agent-definitions).
-- **Extensions**, your OpenWaggle and Pi extension packages. See [Extensions](/docs/extending/plugins).
+- **Extensions**, the extensions you installed and **Browse** to find more. See [Extensions](/docs/extending/plugins).
 - **MCP**, your MCP servers. See [MCP connections](/docs/configuration/mcp).
 - **Waggle Mode**, the Waggle presets. See [Waggle](/docs/using-openwaggle/waggle-mode).
 

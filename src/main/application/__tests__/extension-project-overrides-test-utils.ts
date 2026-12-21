@@ -1,7 +1,6 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { getExtensionGrantIds } from '../../extensions/runtime-eligibility'
 import type {
   DiscoveredExtensionPackage,
   ExtensionLifecycleKey,
@@ -58,17 +57,10 @@ export const lifecycleState: ExtensionLifecycleState = {
   extensionId: 'sample-extension',
   scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
   enabled: true,
-  trusted: true,
-  grantedCapabilities: ['sample.invoke'],
-  contentHash: 'abcdef',
-  packageVersion: '1.0.0',
-  approvedBuildPlanHash: null,
+  builtInputHash: null,
   buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN,
   buildLog: null,
-  reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.SUCCEEDED,
-  lastReloadedAt: 3000,
-  sdkRange: '>=0.1.0 <0.2.0',
-  sdkCompatible: true,
+  loadFailedContentHash: null,
   diagnostics: [],
   installedAt: 1000,
   updatedAt: 2000,
@@ -93,7 +85,6 @@ export const globalTrustedMainPackage: DiscoveredExtensionPackage = {
 
 export const globalTrustedMainLifecycleState: ExtensionLifecycleState = {
   ...globalLifecycleState,
-  grantedCapabilities: getExtensionGrantIds(globalTrustedMainPackage),
 }
 
 function scopeKey(scope: ExtensionPackageScope) {

@@ -3,7 +3,7 @@ import type { ExtensionDocsTopicDeclaration } from '@shared/schemas/extensions'
 import type { DocsDiscoveryDiagnostic, ExtensionDocsTopicSummary } from '@shared/types/docs'
 import type { ExtensionPackageScopeView } from '@shared/types/extensions'
 import * as Effect from 'effect/Effect'
-import { isExtensionCurrentTrustPin } from '../extensions/runtime-eligibility'
+import { isExtensionTurnedOn } from '../extensions/runtime-eligibility'
 import type {
   DiscoveredExtensionPackage,
   ExtensionLifecycleState,
@@ -21,6 +21,8 @@ const EXTENSION_DOC_TOPIC_PREFIX = 'extension:'
 export interface ExtensionPackageWithLifecycle {
   readonly extensionPackage: DiscoveredExtensionPackage
   readonly lifecycle: ExtensionLifecycleState | null
+  /** False when the lifecycle record could not be read. */
+  readonly lifecycleAvailable: boolean
   readonly diagnostics: readonly DocsDiscoveryDiagnostic[]
 }
 
@@ -57,24 +59,20 @@ function scopeToView(scope: ExtensionPackageScope) {
   } satisfies ExtensionPackageScopeView
 }
 
-function extensionTrustState(input: {
-  readonly extensionPackage: DiscoveredExtensionPackage
-  readonly lifecycle: ExtensionLifecycleState | null
-}) {
-  const { lifecycle } = input
-  if (!lifecycle) {
-    return 'unknown' as const
-  }
-  return isExtensionCurrentTrustPin({ extensionPackage: input.extensionPackage, lifecycle })
-    ? ('trusted' as const)
-    : ('untrusted' as const)
+/*
+ * The provenance keeps the SDK's `trust` field, which ADR 0096 reduced to whether the lifecycle
+ * could be read: an installed extension is trusted by installing it, and a found extension with
+ * no lifecycle record is on.
+ */
+function extensionTrustState(input: ExtensionPackageWithLifecycle) {
+  return input.lifecycleAvailable ? ('trusted' as const) : ('unknown' as const)
 }
 
-function extensionLifecycleState(lifecycle: ExtensionLifecycleState | null) {
-  if (!lifecycle) {
+function extensionLifecycleState(input: ExtensionPackageWithLifecycle) {
+  if (!input.lifecycleAvailable) {
     return 'unavailable' as const
   }
-  return lifecycle.enabled ? ('enabled' as const) : ('disabled' as const)
+  return isExtensionTurnedOn(input.lifecycle) ? ('enabled' as const) : ('disabled' as const)
 }
 
 function invalidDocPath(input: {
@@ -154,8 +152,8 @@ function extensionDocTopicId(extensionId: string, localTopic: string) {
 }
 
 function topicFromExtensionDoc(input: {
+  readonly owner: ExtensionPackageWithLifecycle
   readonly extensionPackage: DiscoveredExtensionPackage
-  readonly lifecycle: ExtensionLifecycleState | null
   readonly declaration: ExtensionDocsTopicDeclaration
   readonly file: ExtensionDocFileLookup
   readonly lifecycleDiagnostics: readonly DocsDiscoveryDiagnostic[]
@@ -181,11 +179,8 @@ function topicFromExtensionDoc(input: {
       manifestPath: input.extensionPackage.manifestPath,
       path: input.file.path,
       packageContentHash: input.extensionPackage.contentHash,
-      trust: extensionTrustState({
-        extensionPackage: input.extensionPackage,
-        lifecycle: input.lifecycle,
-      }),
-      lifecycle: extensionLifecycleState(input.lifecycle),
+      trust: extensionTrustState(input.owner),
+      lifecycle: extensionLifecycleState(input.owner),
     },
     diagnostics: [...input.lifecycleDiagnostics, ...input.file.diagnostics],
   }
@@ -203,8 +198,8 @@ export function extensionPackageDocs(input: ExtensionPackageWithLifecycle) {
     ).pipe(
       Effect.map((file) =>
         topicFromExtensionDoc({
+          owner: input,
           extensionPackage: input.extensionPackage,
-          lifecycle: input.lifecycle,
           declaration,
           file,
           lifecycleDiagnostics: input.diagnostics,

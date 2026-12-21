@@ -20,7 +20,6 @@ export const KNOWN_DUPLICATE_EXPORTED_TYPES: readonly string[] = [
   'ExtensionDiagnosticCode',
   'ExtensionDiagnosticSeverity',
   'ExtensionInstallSource',
-  'ExtensionReloadStatus',
   'ExtensionStorageKind',
   'ExtensionStorageScope',
   'SessionBranchStateRow',

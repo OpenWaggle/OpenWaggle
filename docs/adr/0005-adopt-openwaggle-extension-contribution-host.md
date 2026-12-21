@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Superseded in part by: [ADR 0096](0096-extensions-are-installed-from-npm-git-a-zip-or-a-folder-and-trusted-by-installing.md). Installing an extension is trusting it. Trust, permission grants, content-hash approval, build approval, Enable-before-use, Reload and update approval are gone: a found extension is on until the person turns it off, a local build runs by itself, and an update applies without a question. The manifest still limits the capabilities, storage and network origins an extension uses. The sentences below about approval, trust records and explicit updates describe the model before ADR 0096.
+
 OpenWaggle will support first-class OpenWaggle extension packages that can extend desktop product surfaces and optionally include Pi runtime/resources. This is a top-level OpenWaggle package model, not only a Pi extension with extra metadata, because OpenWaggle needs desktop-only contributions such as commands, settings sections, side panels, dialogs, transcript/tool renderers, status widgets, extension routes, and other OpenWaggle-owned contribution surfaces.
 
 The goal is Pi extension parity extended across OpenWaggle: extensions should preserve Pi-level runtime/resource modification power while gaining equivalent extension capability for OpenWaggle-owned desktop surfaces. Extensions are treated as trusted local software after explicit user approval; trust is tied to package identity, SDK compatibility, version, and content hash. Extension updates are always explicit user actions, and package signing is deferred until external publisher or marketplace distribution exists.

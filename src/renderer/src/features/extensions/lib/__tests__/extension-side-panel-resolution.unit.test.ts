@@ -35,9 +35,7 @@ function sidePanelEntry(overrides: Partial<ExtensionContributionRegistryEntry> =
     eligibility: {
       runtimeEnabled: true,
       enabled: true,
-      trusted: true,
       sdkCompatible: true,
-      updateAvailable: false,
       disabledProjectPaths: [],
     },
     diagnostics: [],
@@ -143,7 +141,7 @@ describe('resolveExtensionSidePanelContribution', () => {
     const blockedEntry = sidePanelEntry({
       packagePath: '/tmp/user-data/extensions/sample-extension',
       contentHash: 'global-hash',
-      eligibility: { ...sidePanelEntry().eligibility, trusted: false },
+      eligibility: { ...sidePanelEntry().eligibility, sdkCompatible: false },
     })
     const projectEntry = sidePanelEntry({ contentHash: 'project-hash' })
 
@@ -168,9 +166,7 @@ describe('resolveExtensionSidePanelContribution', () => {
           eligibility: {
             runtimeEnabled: true,
             enabled: true,
-            trusted: true,
             sdkCompatible: true,
-            updateAvailable: false,
             disabledProjectPaths: [PROJECT_PATH],
           },
         }),

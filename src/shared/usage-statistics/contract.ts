@@ -128,6 +128,8 @@ export const USAGE_STATISTICS_FEATURE_FLAGS = [
   'attachment',
   'voice',
   'fork_or_handoff',
+  /** The Browse tab of Settings > Extensions was shown (decision Q46). */
+  'extensions_browsed',
 ] as const
 
 export type UsageStatisticsFeatureFlag = (typeof USAGE_STATISTICS_FEATURE_FLAGS)[number]

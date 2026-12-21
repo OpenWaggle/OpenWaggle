@@ -33,13 +33,13 @@ export interface ExtensionSdkCompatibility {
 
 export type ExtensionInstallSource = ConstantValue<typeof OPENWAGGLE_EXTENSION.INSTALL_SOURCE>
 export type ExtensionBuildRunStatus = ConstantValue<typeof OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS>
-export type ExtensionReloadStatus = ConstantValue<typeof OPENWAGGLE_EXTENSION.RELOAD_STATUS>
 
 export interface ExtensionBuildPlan {
   readonly installSource: ExtensionInstallSource
   readonly command: string | null
   readonly outputPaths: readonly string[]
-  readonly approvalRequired: boolean
+  /** The package must be built on this computer before it can run; the build runs on its own. */
+  readonly buildRequired: boolean
   readonly inputHash: string | null
 }
 
@@ -53,6 +53,22 @@ export interface DiscoveredExtensionPackage {
   readonly contentHash: string | null
   readonly sdkCompatibility: ExtensionSdkCompatibility | null
   readonly diagnostics: readonly ExtensionDiagnostic[]
+  /**
+   * A folder install, which runs from its own folder instead of `<root>/<id>`, so its folder name
+   * may differ from its id (issue #671).
+   */
+  readonly linkedFolder?: true
+  /** The browsable repository its install record names (issue #671). */
+  readonly repository?: string
+  /** The source its install record names; none for a package placed by hand (issue #671). */
+  readonly installSource?: ExtensionInstalledFrom
+}
+
+/** Where an installed extension came from, as `update` fetches it again. */
+export interface ExtensionInstalledFrom {
+  readonly kind: 'npm' | 'git' | 'zip' | 'folder'
+  readonly source: string
+  readonly pinned: boolean
 }
 
 export interface ExtensionDiscoveryRoot {
@@ -71,19 +87,19 @@ export interface ExtensionLifecycleKey {
   readonly scope: ExtensionPackageScope
 }
 
+/**
+ * What OpenWaggle remembers about one found extension (ADR 0096). A found extension with no
+ * record is on; installing is trusting, so there is no Trust, grant or approval state.
+ */
 export interface ExtensionLifecycleState extends ExtensionLifecycleKey {
+  /** False only when the person turned the extension off. */
   readonly enabled: boolean
-  readonly trusted: boolean
-  readonly grantedCapabilities: readonly string[]
-  readonly contentHash: string | null
-  readonly packageVersion: string | null
-  readonly approvedBuildPlanHash: string | null
+  /** The build input hash of the last automatic build, successful or not. */
+  readonly builtInputHash: string | null
   readonly buildStatus: ExtensionBuildRunStatus
   readonly buildLog: string | null
-  readonly reloadStatus: ExtensionReloadStatus
-  readonly lastReloadedAt: number | null
-  readonly sdkRange: string | null
-  readonly sdkCompatible: boolean
+  /** The content hash whose runtime failed to load; it is not loaded again until its files change. */
+  readonly loadFailedContentHash: string | null
   readonly diagnostics: readonly ExtensionDiagnostic[]
   readonly installedAt: number
   readonly updatedAt: number

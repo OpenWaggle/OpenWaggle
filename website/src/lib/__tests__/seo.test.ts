@@ -5,6 +5,9 @@ import {
   DEFAULT_DESCRIPTION,
   DEFAULT_TITLE,
   docsArticleJsonLd,
+  EXTENSIONS_DESCRIPTION,
+  EXTENSIONS_TITLE,
+  extensionsJsonLd,
   jsonLdScript,
   softwareApplicationJsonLd,
 } from '../seo'
@@ -23,6 +26,11 @@ describe('seo defaults', () => {
     expect(CHANGELOG_DESCRIPTION.length).toBeLessThanOrEqual(MAX_DESCRIPTION_LENGTH)
   })
 
+  it('keeps the extensions title and description within search snippet limits', () => {
+    expect(EXTENSIONS_TITLE.length).toBeLessThanOrEqual(MAX_TITLE_LENGTH)
+    expect(EXTENSIONS_DESCRIPTION.length).toBeLessThanOrEqual(MAX_DESCRIPTION_LENGTH)
+  })
+
   // The app repository has no LICENSE file (only the npm packages are MIT), so the site must not
   // call the app open source until one is added.
   it('does not claim a licence the repository does not declare', () => {
@@ -32,6 +40,16 @@ describe('seo defaults', () => {
 })
 
 describe('json-ld', () => {
+  it('lists each extension with its repository on the extensions page', () => {
+    const page = extensionsJsonLd('/extensions/', [
+      { name: 'Vault', repository: 'https://github.com/acme/vault' },
+    ])
+    expect(page.url).toBe('https://openwaggle.ai/extensions/')
+    expect(page.mainEntity.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Vault', url: 'https://github.com/acme/vault' },
+    ])
+  })
+
   it('escapes "<" so page content cannot close the script tag', () => {
     const script = jsonLdScript([{ '@type': 'Thing', name: '</script><script>alert(1)</script>' }])
     expect(script).not.toContain('</script>')

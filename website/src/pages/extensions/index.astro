@@ -1,0 +1,144 @@
+---
+import { getEntry } from 'astro:content';
+import ExtensionEntry from '@/components/extensions/ExtensionEntry.astro';
+import Button from '@/components/ui/Button.astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import {
+  DEFAULT_EXTENSION_DIRECTORY_SORT,
+  LIST_YOUR_EXTENSION_DOCS_PATH,
+  extensionCountText,
+  extensionDirectoryDataBlock,
+  extensionEntryView,
+  extensionListPending,
+} from '@/lib/extensions-page';
+import { EXTENSIONS_PAGE_DATA_ID } from '@/lib/extensions-page-client';
+import { EXTENSIONS_LOADING_TEXT } from '@/lib/extensions-page-list-state';
+import { EXTENSIONS_DESCRIPTION, EXTENSIONS_TITLE, extensionsJsonLd, organizationJsonLd, websiteJsonLd } from '@/lib/seo';
+import {
+  EXTENSION_DIRECTORY_SORTS,
+  browseExtensionDirectory,
+  extensionDirectoryFilters,
+} from '../../../../src/shared/extensions-directory/browse';
+import {
+  EXTENSION_CATEGORIES,
+  EXTENSION_CATEGORY_LABELS,
+  EXTENSIONS_DIRECTORY_LISTING_TAG,
+  PI_PACKAGES_URL,
+} from '../../../../src/shared/extensions-directory/contract';
+
+const stored = await getEntry('extensions', 'directory');
+if (stored === undefined) throw new Error('The extension list was not loaded.');
+const { directory, origin } = stored.data;
+const entries = browseExtensionDirectory(directory.entries, { filter: 'all', sort: DEFAULT_EXTENSION_DIRECTORY_SORT });
+const views = entries.map(extensionEntryView);
+const hasOther = extensionDirectoryFilters(directory.entries).includes('other');
+const chips = [
+  { id: 'all', label: 'All', hidden: false },
+  ...EXTENSION_CATEGORIES.map((category) => ({ id: category, label: EXTENSION_CATEGORY_LABELS[category], hidden: false })),
+  { id: 'other', label: EXTENSION_CATEGORY_LABELS.other, hidden: !hasOther },
+];
+const empty = entries.length === 0;
+// Built from the committed empty copy, the page cannot say nothing is listed until the browser has
+// read the published list.
+const pending = extensionListPending(origin, entries.length);
+const jsonLd = [organizationJsonLd(), websiteJsonLd(), extensionsJsonLd(Astro.url.pathname, entries)];
+---
+
+<BaseLayout title={EXTENSIONS_TITLE} description={EXTENSIONS_DESCRIPTION} jsonLd={jsonLd}>
+  <div class="mx-auto max-w-6xl px-6 py-14 md:px-12 md:py-20" data-extensions-page>
+    <header class="mb-10 max-w-3xl">
+      <h1 class="font-display text-4xl font-bold tracking-tight md:text-5xl">Extensions</h1>
+      <p class="mt-5 text-lg leading-relaxed text-text-secondary">
+        Extensions add panels, settings, commands and agent tools to OpenWaggle. Their authors list them here. Install one from the <strong class="font-semibold text-text-primary">Extensions</strong> page in the app, or with the <code class="font-mono text-base text-text-primary">openwaggle</code> command.
+      </p>
+      <p class="mt-5 flex items-start gap-2.5 rounded-xl border border-border-light bg-bg-secondary px-4 py-3 text-sm leading-relaxed text-text-secondary" data-extensions-risk>
+        <svg class="mt-0.5 h-4 w-4 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
+        <span>An extension runs code on your computer with your permissions. Install only what you trust. OpenWaggle reviews nothing. The <strong class="font-semibold text-text-primary">By OpenWaggle</strong> and <strong class="font-semibold text-text-primary">Verified publisher</strong> labels say where an extension was published from, not that anyone read its code.</span>
+      </p>
+      <p class="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-text-tertiary">
+        <span data-extensions-count hidden={empty}>{extensionCountText(entries.length)}</span>
+        <a href={LIST_YOUR_EXTENSION_DOCS_PATH} class="text-accent hover:underline">List your extension</a>
+      </p>
+    </header>
+
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-4" data-extensions-controls hidden>
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Category">
+        {chips.map((chip) => (
+          <Button variant="chip" size="chip" data-extension-filter={chip.id} aria-pressed={chip.id === 'all' ? 'true' : 'false'} hidden={chip.hidden}>{chip.label}</Button>
+        ))}
+      </div>
+      <div class="ml-auto flex items-center gap-2">
+        <label for="extensions-sort" class="sr-only">Sort by</label>
+        <select id="extensions-sort" class="h-8 rounded-lg border border-border-light bg-bg-secondary px-2.5 text-sm text-text-secondary hover:text-text-primary" data-extension-sort>
+          {EXTENSION_DIRECTORY_SORTS.map((sort) => (
+            <option value={sort.id} selected={sort.id === DEFAULT_EXTENSION_DIRECTORY_SORT}>{sort.label}</option>
+          ))}
+        </select>
+        <div class="flex gap-1" role="group" aria-label="Layout">
+          <Button variant="ghost" size="icon" class="border border-border-light aria-pressed:border-accent/60 aria-pressed:text-accent" data-extension-layout="list" aria-pressed="true" aria-label="List">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M3 6h.01" /><path d="M3 12h.01" /><path d="M3 18h.01" /></svg>
+          </Button>
+          <Button variant="ghost" size="icon" class="border border-border-light aria-pressed:border-accent/60 aria-pressed:text-accent" data-extension-layout="grid" aria-pressed="false" aria-label="Grid">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+          </Button>
+        </div>
+      </div>
+    </div>
+
+    <ul class="extensions-list" data-extensions-list data-layout="list" aria-label="Extensions" hidden={empty}>
+      {views.map((view) => <ExtensionEntry view={view} />)}
+    </ul>
+
+    <p class="rounded-2xl border border-border-light bg-bg-secondary p-6 text-text-secondary" data-extensions-no-match hidden>
+      No extension is listed in <span data-extensions-no-match-category></span> yet.
+    </p>
+
+    <p class="rounded-2xl border border-border-light bg-bg-secondary p-6 text-text-secondary" role="status" data-extensions-loading hidden={!pending}>{EXTENSIONS_LOADING_TEXT}</p>
+
+    <div class="rounded-2xl border border-border-light bg-bg-secondary p-8" data-extensions-empty hidden={!empty || pending}>
+      <h2 class="font-display text-xl font-bold tracking-tight">No extensions are listed yet</h2>
+      <p class="mt-3 max-w-2xl leading-relaxed text-text-secondary">
+        Wrote one? Add the npm keyword or GitHub topic <code class="font-mono text-sm text-text-primary">{EXTENSIONS_DIRECTORY_LISTING_TAG}</code>, ship a valid <code class="font-mono text-sm text-text-primary">openwaggle.extension.json</code> and link your repository. It shows up here within a few hours.
+      </p>
+      <p class="mt-5">
+        <Button href={LIST_YOUR_EXTENSION_DOCS_PATH} size="small" class="px-4">List your extension</Button>
+      </p>
+    </div>
+
+    <p class="mt-10 border-t border-border-light pt-6 text-sm text-text-tertiary" data-extensions-pi-packages>
+      Looking for Pi packages? They are listed on <a href={PI_PACKAGES_URL} target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">pi.dev/packages</a>.
+    </p>
+
+    <template data-extension-entry-template><ExtensionEntry /></template>
+    <script type="application/json" id={EXTENSIONS_PAGE_DATA_ID} is:inline set:html={extensionDirectoryDataBlock(directory)} />
+  </div>
+</BaseLayout>
+
+<script>
+  import { browserExtensionsPageEnvironment, enhanceExtensionsPage } from '../../lib/extensions-page-client';
+
+  // Wires the chips, sort and layout, then refreshes the list from /api/v1/extensions; see
+  // lib/extensions-page-client.ts.
+  void enhanceExtensionsPage(document, browserExtensionsPageEnvironment())?.refreshed;
+</script>
+
+<style>
+  .extensions-list {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--color-border-light);
+    border-radius: 1rem;
+    background: var(--color-bg-secondary);
+  }
+  /* A divider above every shown entry that follows another shown one. */
+  .extensions-list[data-layout='list'] > :global(li:not([hidden]) ~ li:not([hidden])) {
+    border-top: 1px solid var(--color-border-light);
+  }
+  .extensions-list[data-layout='grid'] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 1rem;
+    border: 0;
+    background: none;
+  }
+</style>

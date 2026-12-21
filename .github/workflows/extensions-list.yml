@@ -1,0 +1,63 @@
+# The extension list (issue #671, ADR 0096), rebuilt every three hours.
+#
+# Searches npm for packages with the `openwaggle-extension` keyword and GitHub for repositories
+# with the `openwaggle-extension` topic, keeps those with a valid openwaggle.extension.json and a
+# repository, applies .github/extensions-blocklist.json, lists each manifest id once (from the
+# source the published list has for it, unless a By OpenWaggle one claims it; a new id By
+# OpenWaggle first, then npm over git, then the oldest), and publishes the list to https://openwaggle.ai/api/v1/extensions, which the website's
+# extensions page and the app's Browse view read. It reads the repository and never writes to it:
+# read-only token, no persisted git credentials, no commits.
+#
+# Repository secret:
+# - EXTENSIONS_LIST_TOKEN: the endpoint's bearer token, also set as the Pages secret. Without it
+#   the job logs a notice and succeeds without reading or sending anything.
+#
+# GitHub search and contents are read with the workflow token. An extension npm or GitHub cannot
+# serve this run keeps the entry it had in the published list; a failed search, or a published
+# list it cannot read (a 404 before the first run is fine), fails the run and publishes nothing. docs/extensions-list-setup.md covers the setup and how to block an extension.
+name: Extensions List
+
+on:
+  schedule:
+    # Every three hours at 41 minutes past (off the top of the hour; GitHub delays on-the-hour crons).
+    - cron: "41 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Each run replaces the whole list, so a slow run must not land after a newer one.
+concurrency:
+  group: extensions-list
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and publish the extension list
+    if: github.repository == 'OpenWaggle/OpenWaggle'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 24.14.0
+          package-manager-cache: false
+
+      - uses: ./.github/actions/bun-install
+        with:
+          # The job holds the list token, so it installs without a restored package cache.
+          package-cache: 'false'
+
+      - name: Build and publish the list
+        env:
+          EXTENSIONS_LIST_TOKEN: ${{ secrets.EXTENSIONS_LIST_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun scripts/extensions-list.ts

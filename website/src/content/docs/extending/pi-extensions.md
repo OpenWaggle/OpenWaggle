@@ -20,7 +20,7 @@ OpenWaggle gives Pi the project's resource folders for skills, extensions, promp
 .openwaggle > .pi > .agents
 ```
 
-An enabled OpenWaggle package can add the Pi resource folders it declares, ahead of `.pi`. OpenWaggle does not load everything in `.openwaggle/extensions` as Pi code. Only eligible packages, and the folders they declare, reach Pi. Pi then applies its own loading and conflict rules. OpenWaggle packages have their own manifest and trust steps. See [Install extensions](/docs/extending/plugins).
+An enabled OpenWaggle package can add the Pi resource folders it declares, ahead of `.pi`. OpenWaggle does not load everything in `.openwaggle/extensions` as Pi code. Only eligible packages, and the folders they declare, reach Pi. Pi then applies its own loading and conflict rules. OpenWaggle packages have their own manifest, and installing one turns it on. See [Install extensions](/docs/extending/plugins).
 
 When you type `/` in the composer, the **Pi extensions** group lists the commands a Pi extension registers, and Pi's own `/mcp`, in a session or in a new session for a project.
 

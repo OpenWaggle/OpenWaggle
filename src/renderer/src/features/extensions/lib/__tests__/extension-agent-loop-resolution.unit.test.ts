@@ -40,9 +40,7 @@ function entry(overrides: Partial<ExtensionContributionRegistryEntry> = {}) {
     eligibility: {
       runtimeEnabled: true,
       enabled: true,
-      trusted: true,
       sdkCompatible: true,
-      updateAvailable: false,
       disabledProjectPaths: [],
     },
     diagnostics: [],
@@ -205,9 +203,7 @@ describe('resolveExtensionAgentLoopContribution', () => {
           eligibility: {
             runtimeEnabled: true,
             enabled: true,
-            trusted: false,
-            sdkCompatible: true,
-            updateAvailable: false,
+            sdkCompatible: false,
             disabledProjectPaths: [],
           },
         }),
@@ -233,9 +229,7 @@ describe('resolveExtensionAgentLoopContribution', () => {
       eligibility: {
         runtimeEnabled: true,
         enabled: true,
-        trusted: false,
-        sdkCompatible: true,
-        updateAvailable: false,
+        sdkCompatible: false,
         disabledProjectPaths: [],
       },
     })

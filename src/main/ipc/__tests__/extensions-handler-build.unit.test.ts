@@ -41,7 +41,7 @@ const localBuildPackage: DiscoveredExtensionPackage = {
     installSource: OPENWAGGLE_EXTENSION.INSTALL_SOURCE.LOCAL_BUILD,
     command: 'pnpm build',
     outputPaths: ['dist/index.js'],
-    approvalRequired: true,
+    buildRequired: true,
     inputHash: 'build-plan-hash',
   },
   contentHash: 'abcdef',
@@ -53,8 +53,7 @@ const localBuildPackage: DiscoveredExtensionPackage = {
   diagnostics: [],
 }
 
-function makeTestLayer() {
-  let storedLifecycle: ExtensionLifecycleState | null = null
+function makeTestLayer(lifecycle: ExtensionLifecycleState | null) {
   return Layer.mergeAll(
     Layer.succeed(ExtensionManagerService, {
       listPackages: () => Effect.succeed([localBuildPackage]),
@@ -63,13 +62,9 @@ function makeTestLayer() {
       run: () => Effect.succeed({ exitCode: 0, stdout: 'built', stderr: '' }),
     }),
     Layer.succeed(ExtensionLifecycleRepository, {
-      get: () => Effect.sync(() => storedLifecycle),
-      list: () => Effect.sync(() => (storedLifecycle ? [storedLifecycle] : [])),
-      upsert: (state) =>
-        Effect.sync(() => {
-          storedLifecycle = state
-          upsertLifecycleMock(state)
-        }),
+      get: () => Effect.succeed(lifecycle),
+      list: () => Effect.succeed(lifecycle ? [lifecycle] : []),
+      upsert: (state) => Effect.sync(() => upsertLifecycleMock(state)),
     }),
     Layer.succeed(ExtensionProjectOverridesRepository, {
       get: () => Effect.succeed(null),
@@ -78,10 +73,10 @@ function makeTestLayer() {
   )
 }
 
-function getRegisteredHandler(layer = makeTestLayer()) {
+function getRegisteredHandler(channel: string, layer: ReturnType<typeof makeTestLayer>) {
   const call = typedHandleMock.mock.calls.find(
     (candidate: readonly unknown[]) =>
-      candidate[0] === 'extensions:approve-build' && typeof candidate[1] === 'function',
+      candidate[0] === channel && typeof candidate[1] === 'function',
   )
   const handler = call?.[1]
   if (typeof handler !== 'function') {
@@ -90,32 +85,62 @@ function getRegisteredHandler(layer = makeTestLayer()) {
   return (...args: unknown[]) => Effect.runPromise(Effect.provide(handler(...args), layer))
 }
 
-describe('registerExtensionsHandlers build approval', () => {
+const builtLifecycle: ExtensionLifecycleState = {
+  extensionId: 'sample-extension',
+  scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.GLOBAL_KIND },
+  enabled: true,
+  builtInputHash: 'build-plan-hash',
+  buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.SUCCEEDED,
+  buildLog: 'built',
+  loadFailedContentHash: null,
+  diagnostics: [],
+  installedAt: 1000,
+  updatedAt: 2000,
+}
+
+// ADR 0096: a local build runs by itself when the package is found; there is no approval channel.
+describe('registerExtensionsHandlers local builds', () => {
   beforeEach(() => {
     typedHandleMock.mockReset()
     upsertLifecycleMock.mockReset()
   })
 
-  it('persists the approved local-build plan hash', async () => {
+  it('does not register a build approval channel', () => {
     registerExtensionsHandlers()
-    const handler = getRegisteredHandler()
 
-    await handler?.(
-      {},
-      {
-        extensionId: 'sample-extension',
-        scope: { kind: 'global' },
-      },
-    )
+    expect(getRegisteredHandler('extensions:approve-build', makeTestLayer(null))).toBeUndefined()
+  })
 
-    expect(upsertLifecycleMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        extensionId: 'sample-extension',
-        trusted: false,
-        enabled: false,
-        approvedBuildPlanHash: 'build-plan-hash',
-        buildStatus: OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.SUCCEEDED,
-      }),
-    )
+  it('lists a local-build package built for its current sources as built and running', async () => {
+    registerExtensionsHandlers()
+    const handler = getRegisteredHandler('extensions:list-packages', makeTestLayer(builtLifecycle))
+
+    const view = await handler?.({}, { projectPaths: [] })
+
+    expect(view).toMatchObject({
+      packages: [
+        {
+          buildPlan: { buildRequired: true, built: true },
+          lifecycle: { enabled: true, running: true },
+        },
+      ],
+    })
+  })
+
+  it('lists a local-build package whose build has not run as on but not running', async () => {
+    registerExtensionsHandlers()
+    const handler = getRegisteredHandler('extensions:list-packages', makeTestLayer(null))
+
+    const view = await handler?.({}, { projectPaths: [] })
+
+    expect(view).toMatchObject({
+      packages: [
+        {
+          buildPlan: { buildRequired: true, built: false },
+          lifecycle: { enabled: true, running: false },
+        },
+      ],
+    })
+    expect(upsertLifecycleMock).not.toHaveBeenCalled()
   })
 })

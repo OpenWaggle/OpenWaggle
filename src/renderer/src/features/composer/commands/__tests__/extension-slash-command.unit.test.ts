@@ -36,9 +36,7 @@ function slashEntry(overrides: Partial<ExtensionContributionRegistryEntry> = {})
     eligibility: {
       runtimeEnabled: true,
       enabled: true,
-      trusted: true,
       sdkCompatible: true,
-      updateAvailable: false,
       disabledProjectPaths: [],
     },
     diagnostics: [],
@@ -62,9 +60,7 @@ describe('extension slash command parsing', () => {
       eligibility: {
         runtimeEnabled: false,
         enabled: false,
-        trusted: true,
         sdkCompatible: true,
-        updateAvailable: false,
         disabledProjectPaths: [],
       },
     })

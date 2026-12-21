@@ -13,15 +13,8 @@ const { apiMock } = vi.hoisted(() => ({
   apiMock: {
     listExtensionPackages: vi.fn(),
     listExtensionContributions: vi.fn(),
-    setExtensionTrusted: vi.fn(),
     setExtensionEnabled: vi.fn(),
     setExtensionProjectDisabled: vi.fn(),
-    acceptExtensionUpdate: vi.fn(),
-    approveExtensionBuild: vi.fn(),
-    reloadExtension: vi.fn(),
-    proposeExtensionPackageRemove: vi.fn(),
-    applyExtensionPackageRemove: vi.fn(),
-    showConfirm: vi.fn(),
     getSettings: vi.fn(),
     getProviderModels: vi.fn(),
     updateSettings: vi.fn(),
@@ -33,6 +26,7 @@ vi.mock('@/shared/lib/ipc', () => ({
 }))
 
 import { useExtensionsSectionController } from '../useExtensionsSectionController'
+import { RUNNING_LIFECYCLE } from '../../components/__tests__/extension-lifecycle-view-fixtures'
 
 const PROJECT_PATH = '/tmp/project'
 const OLD_MODEL = SupportedModelId('extension-provider/old-model')
@@ -79,11 +73,15 @@ const SAMPLE_PACKAGE: ExtensionPackageSummary = {
     projectPath: PROJECT_PATH,
   },
   packagePath: `${PROJECT_PATH}/.openwaggle/extensions/sample-extension`,
+  repository: null,
+  installSource: null,
   manifestPath: `${PROJECT_PATH}/.openwaggle/extensions/sample-extension/openwaggle.extension.json`,
   manifest: {
     id: 'sample-extension',
     name: 'Sample Extension',
     version: '1.0.0',
+    description: null,
+    category: 'other',
     sdkRange: '>=0.1.0 <0.2.0',
     sourceFileCount: 1,
     builtArtifactCount: 1,
@@ -101,24 +99,7 @@ const SAMPLE_PACKAGE: ExtensionPackageSummary = {
     requiredRange: '>=0.1.0 <0.2.0',
     compatible: true,
   },
-  lifecycle: {
-    enabled: true,
-    trusted: true,
-    updateAvailable: false,
-    grantedCapabilities: ['provider.models'],
-    contentHash: '1234567890abcdef',
-    packageVersion: '1.0.0',
-    approvedBuildPlanHash: null,
-    buildStatus: 'not-run',
-    buildLog: null,
-    reloadStatus: 'not-reloaded',
-    lastReloadedAt: null,
-    sdkRange: '>=0.1.0 <0.2.0',
-    sdkCompatible: true,
-    diagnostics: [],
-    installedAt: 1000,
-    updatedAt: 2000,
-  },
+  lifecycle: RUNNING_LIFECYCLE,
   projectOverride: {
     projectPath: PROJECT_PATH,
     disabled: false,
@@ -151,7 +132,6 @@ describe('useExtensionsSectionController', () => {
     apiMock.listExtensionPackages.mockResolvedValue(ENABLED_VIEW)
     apiMock.listExtensionContributions.mockResolvedValue(EMPTY_REGISTRY)
     apiMock.setExtensionEnabled.mockResolvedValue(ENABLED_VIEW)
-    apiMock.reloadExtension.mockResolvedValue(ENABLED_VIEW)
     apiMock.getSettings.mockResolvedValue(SETTINGS_WITH_STALE_MODEL)
     apiMock.getProviderModels.mockResolvedValue(EXTENSION_PROVIDER_MODELS)
     apiMock.updateSettings.mockResolvedValue(undefined)
@@ -190,23 +170,6 @@ describe('useExtensionsSectionController', () => {
     expect(usePreferencesStore.getState().settings.selectedModel).toBe(OLD_MODEL)
   })
 
-  it('refreshes provider models after reloading an extension', async () => {
-    const { result } = renderHookWithQueryClient(() =>
-      useExtensionsSectionController([PROJECT_PATH]),
-    )
-
-    await act(async () => {
-      await result.current.reload(SAMPLE_PACKAGE)
-    })
-
-    expect(apiMock.reloadExtension).toHaveBeenCalledWith({
-      extensionId: 'sample-extension',
-      scope: { kind: 'project', projectPath: PROJECT_PATH },
-      viewProjectPaths: [PROJECT_PATH],
-    })
-    expect(apiMock.getProviderModels).toHaveBeenCalledWith(PROJECT_PATH, 'available')
-    expect(useProviderStore.getState().providerModels).toEqual(EXTENSION_PROVIDER_MODELS)
-  })
   /*
    * QA round 4 (Settings stores that read through the Session Host): Extensions showed Electron's
    * transport text and the error's class name in front of the Host's reason.

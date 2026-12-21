@@ -9,6 +9,17 @@ export {
 
 const DEFAULT_EXTENSION_BUILD_STATUS = OPENWAGGLE_EXTENSION.BUILD_RUN_STATUS.NOT_RUN
 
+/**
+ * `extension_lifecycle_state.reload_status` values. ADR 0096 removed the Reload step; the column
+ * now only says whether the files at `content_hash` failed to load (`failed`). Rows written
+ * before it may also hold `succeeded`, which reads as no failure.
+ */
+export const EXTENSION_LIFECYCLE_RELOAD_STATUS_COLUMN = {
+  NOT_RELOADED: 'not-reloaded',
+  SUCCEEDED: 'succeeded',
+  FAILED: 'failed',
+} as const
+
 const SESSION_TABLE_STATEMENT = `
   CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
@@ -162,7 +173,7 @@ export const EXTENSION_LIFECYCLE_BUILD_RUN_MIGRATION_STATEMENTS = [
 export const EXTENSION_LIFECYCLE_RELOAD_STATE_MIGRATION_STATEMENTS = [
   `
   ALTER TABLE extension_lifecycle_state
-  ADD COLUMN reload_status TEXT NOT NULL DEFAULT '${OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED}'
+  ADD COLUMN reload_status TEXT NOT NULL DEFAULT '${EXTENSION_LIFECYCLE_RELOAD_STATUS_COLUMN.NOT_RELOADED}'
   `,
   `
   ALTER TABLE extension_lifecycle_state
@@ -230,7 +241,7 @@ export const CURRENT_EXTENSION_LIFECYCLE_SCHEMA_STATEMENTS = [
     approved_build_plan_hash TEXT,
     build_status TEXT NOT NULL DEFAULT '${DEFAULT_EXTENSION_BUILD_STATUS}',
     build_log TEXT,
-    reload_status TEXT NOT NULL DEFAULT '${OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED}',
+    reload_status TEXT NOT NULL DEFAULT '${EXTENSION_LIFECYCLE_RELOAD_STATUS_COLUMN.NOT_RELOADED}',
     last_reloaded_at INTEGER,
     sdk_range TEXT,
     sdk_compatible INTEGER NOT NULL DEFAULT 0,

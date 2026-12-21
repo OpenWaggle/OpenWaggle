@@ -10,15 +10,9 @@ import { usePreferencesStore } from '@/features/settings/state'
 import {
   extensionContributionsQueryOptions,
   extensionPackagesQueryOptions,
-  useAcceptExtensionUpdateMutation,
-  useApplyExtensionPackageRemoveMutation,
-  useApproveExtensionBuildMutation,
-  useReloadExtensionMutation,
   useSetExtensionEnabledMutation,
   useSetExtensionProjectDisabledMutation,
-  useSetExtensionTrustedMutation,
 } from '@/queries/extensions'
-import { runApprovedExtensionRemoveWorkflow } from './extension-remove-workflow'
 import {
   describeExtensionControllerError,
   type ExtensionsSectionController,
@@ -40,24 +34,14 @@ export function useExtensionsSectionController(projectPaths: readonly string[]) 
   const contributionsQuery: UseQueryResult<ExtensionContributionRegistryView> = useQuery(
     extensionContributionsQueryOptions(projectPaths),
   )
-  const trustedMutation = useSetExtensionTrustedMutation(projectPaths)
   const enabledMutation = useSetExtensionEnabledMutation(projectPaths)
   const projectDisabledMutation = useSetExtensionProjectDisabledMutation(projectPaths)
-  const acceptUpdateMutation = useAcceptExtensionUpdateMutation(projectPaths)
-  const approveBuildMutation = useApproveExtensionBuildMutation(projectPaths)
-  const reloadMutation = useReloadExtensionMutation(projectPaths)
-  const removeMutation = useApplyExtensionPackageRemoveMutation(projectPaths)
   const [actionError, setActionError] = useState<string | null>(null)
   const view: ExtensionManagerView | null = extensionsQuery.data ?? null
   const contributionRegistry = contributionsQuery.data ?? null
   const mutationState = extensionMutationState({
-    trusted: mutationSnapshot(trustedMutation),
     enabled: mutationSnapshot(enabledMutation),
     projectDisabled: mutationSnapshot(projectDisabledMutation),
-    update: mutationSnapshot(acceptUpdateMutation),
-    build: mutationSnapshot(approveBuildMutation),
-    reload: mutationSnapshot(reloadMutation),
-    remove: mutationSnapshot(removeMutation),
   })
   const error =
     extensionControllerError({
@@ -71,13 +55,8 @@ export function useExtensionsSectionController(projectPaths: readonly string[]) 
   }
 
   function resetMutations() {
-    trustedMutation.reset()
     enabledMutation.reset()
     projectDisabledMutation.reset()
-    acceptUpdateMutation.reset()
-    approveBuildMutation.reset()
-    reloadMutation.reset()
-    removeMutation.reset()
   }
 
   async function runExtensionMutation({
@@ -106,21 +85,6 @@ export function useExtensionsSectionController(projectPaths: readonly string[]) 
         error,
       })
     }
-  }
-
-  async function setTrusted(extensionPackage: ExtensionPackageSummary, trusted: boolean) {
-    await runExtensionMutation({
-      action: 'setTrusted',
-      extensionPackage,
-      projectPath: null,
-      mutate: () =>
-        trustedMutation.mutateAsync({
-          extensionId: extensionPackage.id,
-          scope: packageScopeToMutationScope(extensionPackage),
-          viewProjectPaths: projectPaths,
-          trusted,
-        }),
-    })
   }
 
   async function setEnabled(extensionPackage: ExtensionPackageSummary, enabled: boolean) {
@@ -163,59 +127,6 @@ export function useExtensionsSectionController(projectPaths: readonly string[]) 
     })
   }
 
-  async function acceptUpdate(extensionPackage: ExtensionPackageSummary) {
-    await runExtensionMutation({
-      action: 'acceptUpdate',
-      extensionPackage,
-      projectPath: null,
-      mutate: () =>
-        acceptUpdateMutation.mutateAsync({
-          extensionId: extensionPackage.id,
-          scope: packageScopeToMutationScope(extensionPackage),
-          viewProjectPaths: projectPaths,
-        }),
-    })
-  }
-
-  async function approveBuild(extensionPackage: ExtensionPackageSummary) {
-    await runExtensionMutation({
-      action: 'approveBuild',
-      extensionPackage,
-      projectPath: null,
-      mutate: () =>
-        approveBuildMutation.mutateAsync({
-          extensionId: extensionPackage.id,
-          scope: packageScopeToMutationScope(extensionPackage),
-          viewProjectPaths: projectPaths,
-        }),
-    })
-  }
-
-  async function reload(extensionPackage: ExtensionPackageSummary) {
-    await runExtensionMutation({
-      action: 'reload',
-      extensionPackage,
-      projectPath: null,
-      mutate: () =>
-        reloadMutation.mutateAsync({
-          extensionId: extensionPackage.id,
-          scope: packageScopeToMutationScope(extensionPackage),
-          viewProjectPaths: projectPaths,
-        }),
-    })
-  }
-
-  async function remove(extensionPackage: ExtensionPackageSummary) {
-    await runApprovedExtensionRemoveWorkflow({
-      extensionPackage,
-      projectPaths,
-      resetMutations,
-      applyRemove: removeMutation.mutateAsync,
-      refreshProviderModels: refreshProviderModelsAfterExtensionMutation,
-      setActionError,
-    })
-  }
-
   const controller: ExtensionsSectionController = {
     view,
     contributionRegistry,
@@ -223,13 +134,8 @@ export function useExtensionsSectionController(projectPaths: readonly string[]) 
     updatingExtensionId: mutationState.updatingId,
     error,
     refresh,
-    setTrusted,
     setEnabled,
     setProjectDisabled,
-    acceptUpdate,
-    approveBuild,
-    reload,
-    remove,
   }
   return controller
 }

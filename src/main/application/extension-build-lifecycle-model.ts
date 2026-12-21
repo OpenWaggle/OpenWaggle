@@ -67,10 +67,10 @@ export function buildArtifactsInvalidDiagnostic(extensionPackage: DiscoveredExte
 
 export function buildOutputsAreValid(
   extensionPackage: DiscoveredExtensionPackage,
-  approvedBuildPlanHash: string,
+  builtInputHash: string,
 ) {
   return (
-    extensionPackage.buildPlan?.inputHash === approvedBuildPlanHash &&
+    extensionPackage.buildPlan?.inputHash === builtInputHash &&
     extensionPackage.contentHash !== null &&
     !hasBuildBlockingDiagnostics(extensionPackage)
   )

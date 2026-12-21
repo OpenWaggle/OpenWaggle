@@ -79,11 +79,11 @@ describe('AllPanelsSurface', () => {
           group: 'Extensions',
           extension: extensionPanel('triage', {
             kind: 'needs',
-            label: 'Needs trust',
-            reason: 'Trust Linear to run this panel',
+            label: 'Needs update',
+            reason: 'Update Linear on the Extensions page to use this panel.',
           }),
-          needsLabel: 'Needs trust',
-          disabledReason: 'Trust Linear to run this panel',
+          needsLabel: 'Needs update',
+          disabledReason: 'Update Linear on the Extensions page to use this panel.',
         }),
       ],
     }
@@ -99,7 +99,7 @@ describe('AllPanelsSurface', () => {
     expect(within(screen.getByRole('button', { name: /^Issues/ })).getByText('New')).toBeVisible()
     const triage = screen.getByRole('button', { name: /^Triage/ })
     expect(triage).toHaveAttribute('aria-disabled', 'true')
-    expect(within(triage).getByText('Needs trust')).toBeVisible()
+    expect(within(triage).getByText('Needs update')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Add to rail: Triage' })).not.toBeInTheDocument()
   })
 

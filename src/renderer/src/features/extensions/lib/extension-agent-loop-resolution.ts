@@ -151,7 +151,7 @@ function blockedResolution() {
     status: 'blocked',
     title: 'Extension renderer blocked',
     message:
-      'This renderer is disabled, untrusted, SDK-incompatible, pending update approval, or outside the active project scope.',
+      'This renderer is turned off, cannot run, needs an update for this version of OpenWaggle, or is outside the active project scope.',
   } satisfies ExtensionAgentLoopResolution
 }
 

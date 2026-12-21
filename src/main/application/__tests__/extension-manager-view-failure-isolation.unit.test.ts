@@ -56,7 +56,7 @@ describe('listExtensionPackagesView failure isolation', () => {
       id: 'project-extension-discovery',
       scope: { kind: OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND, projectPath: PROJECT_PATH },
       manifest: null,
-      lifecycle: null,
+      lifecycle: { running: false },
       diagnostics: [
         expect.objectContaining({
           severity: OPENWAGGLE_EXTENSION.DIAGNOSTIC.SEVERITY.ERROR,
@@ -101,7 +101,7 @@ describe('listExtensionPackagesView failure isolation', () => {
 
     expect(view.packages[0]).toMatchObject({
       id: 'sample-extension',
-      lifecycle: null,
+      lifecycle: { running: false },
       projectOverride: {
         projectPath: PROJECT_PATH,
         disabled: true,

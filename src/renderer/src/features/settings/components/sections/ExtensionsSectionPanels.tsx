@@ -1,32 +1,87 @@
 import { RefreshCw } from 'lucide-react'
+import type { KeyboardEvent } from 'react'
+import type { ExtensionInstallNotice } from '@/features/settings/hooks/useExtensionInstallActions'
+import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 
-export function ExtensionsSectionHeading({
-  projectCount,
+type ExtensionsTab = 'installed' | 'browse'
+
+const TAB_KEYS: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End'])
+
+/**
+ * The WAI-ARIA tabs keys, as the terminal's tab strip has them: Left and Right move to the
+ * previous and next tab, wrapping, Home and End to the first and last, and each selects its tab.
+ */
+function moveBetweenTabs(event: KeyboardEvent<HTMLButtonElement>) {
+  if (!TAB_KEYS.has(event.key)) return
+  event.preventDefault()
+  const tablist = event.currentTarget.closest('[role="tablist"]')
+  const tabs = [...(tablist?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])]
+  const current = tabs.indexOf(event.currentTarget)
+  const step = event.key === 'ArrowRight' ? 1 : -1
+  const next =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? tabs.length - 1
+        : (current + step + tabs.length) % tabs.length
+  tabs[next]?.focus()
+  tabs[next]?.click()
+}
+
+/** Installed (N) and Browse, with a way to look for extensions again. */
+export function ExtensionsTabs({
+  selected,
+  installedCount,
+  onSelect,
   loading,
   onRefresh,
 }: {
-  readonly projectCount: number
+  readonly selected: ExtensionsTab
+  readonly installedCount: number
+  readonly onSelect: (tab: ExtensionsTab) => void
   readonly loading: boolean
   readonly onRefresh: () => void
 }) {
-  const scopeSummary =
-    projectCount > 0
-      ? `Showing global scope plus ${projectCount} project scope${projectCount === 1 ? '' : 's'}.`
-      : 'No projects found; showing global scope only.'
-
+  const tabs = [
+    { id: 'installed', label: `Installed (${installedCount})` },
+    { id: 'browse', label: 'Browse' },
+  ] as const
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div className="space-y-1">
-        <h2 className="text-xl font-semibold text-text-primary">Extensions</h2>
-        <p className="max-w-190 text-xs leading-5 text-text-tertiary">
-          Manage discovered OpenWaggle extension packages across global and project scopes.
-        </p>
-        <p className="text-xs text-text-muted">{scopeSummary}</p>
+    <div className="flex items-end justify-between border-b border-border">
+      <div role="tablist" aria-label="Extensions" className="flex gap-5">
+        {tabs.map((tab) => (
+          <Button
+            key={tab.id}
+            variant="unstyled"
+            role="tab"
+            aria-selected={selected === tab.id}
+            tabIndex={selected === tab.id ? 0 : -1}
+            onClick={() => onSelect(tab.id)}
+            onKeyDown={moveBetweenTabs}
+            className={cn(
+              '-mb-px border-b-2 py-2 text-sm',
+              selected === tab.id
+                ? 'border-accent text-text-primary'
+                : 'border-transparent text-text-tertiary hover:text-text-secondary',
+            )}
+          >
+            {tab.label}
+          </Button>
+        ))}
       </div>
-      <Button disabled={loading} onClick={onRefresh} leftIcon={<RefreshCw className="size-3" />}>
-        Refresh
-      </Button>
+      {selected === 'installed' ? (
+        <Button
+          size="xs"
+          variant="ghost"
+          className="mb-1"
+          disabled={loading}
+          onClick={onRefresh}
+          leftIcon={<RefreshCw className="size-3" aria-hidden="true" />}
+        >
+          Refresh
+        </Button>
+      ) : null}
     </div>
   )
 }
@@ -42,6 +97,20 @@ export function ExtensionsErrorAlert({ message }: { readonly message: string | n
       className="rounded-lg border border-error/25 bg-error/6 px-3 py-2 text-sm text-error-text"
     >
       {message}
+    </p>
+  )
+}
+
+/** What the last install, update or removal did. */
+export function ExtensionsNotice({ notice }: { readonly notice: ExtensionInstallNotice | null }) {
+  if (notice === null) return null
+  if (notice.tone === 'error') return <ExtensionsErrorAlert message={notice.text} />
+  return (
+    <p
+      role="status"
+      className="rounded-lg border border-success/25 bg-success/6 px-3 py-2 text-sm text-success"
+    >
+      {notice.text}
     </p>
   )
 }

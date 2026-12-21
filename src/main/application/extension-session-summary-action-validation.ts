@@ -38,13 +38,7 @@ function actionEntryIsAvailable(
   action: ExtensionSessionSummaryActionView,
 ) {
   const eligibility = entry.eligibility
-  if (
-    !eligibility.runtimeEnabled ||
-    !eligibility.enabled ||
-    !eligibility.trusted ||
-    eligibility.sdkCompatible === false ||
-    eligibility.updateAvailable
-  ) {
+  if (!eligibility.runtimeEnabled || !eligibility.enabled || eligibility.sdkCompatible === false) {
     return false
   }
   return (

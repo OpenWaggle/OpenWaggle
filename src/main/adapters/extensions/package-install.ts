@@ -26,6 +26,7 @@ import { platformPath, runPlatformEffect } from '../../platform/platform-service
 import { isPathInside } from '../../utils/paths'
 import { normalizeManifestRelativePath } from './content-hash-input'
 import { getProjectExtensionRoot } from './extension-paths'
+import { removeInstalledExtensionPackage } from './installed-package-removal'
 import { isPlatformFailure } from '../../platform/platform-file-errors'
 
 const EXTENSION_INSTALL_STAGING_DIR = '.openwaggle-extension-installs'
@@ -70,7 +71,7 @@ function extensionRootPath(input: FilesystemExtensionPackageRootInput) {
     : getProjectExtensionRoot(input.scope.projectPath)
 }
 
-function extensionPackagePath(input: {
+export function extensionPackagePath(input: {
   readonly extensionId: string
   readonly scope: ExtensionPackageScope
   readonly globalRootPath: string
@@ -173,8 +174,11 @@ function pathExists(filePath: string) {
   )
 }
 
+/** `replace` creates the package or replaces the one there, as an install does. */
+type PackageReplacementMode = ExtensionPackageWriteMode | 'replace'
+
 function writeModeRefusal(input: {
-  readonly mode: ExtensionPackageWriteMode
+  readonly mode: PackageReplacementMode
   readonly packagePath: string
   readonly exists: boolean
 }) {
@@ -187,12 +191,12 @@ function writeModeRefusal(input: {
   return null
 }
 
-function installStagingRoot(rootPath: string) {
+export function installStagingRoot(rootPath: string) {
   const path = platformPath()
   return path.join(path.dirname(rootPath), EXTENSION_INSTALL_STAGING_DIR)
 }
 
-function installStagingPath(input: {
+export function installStagingPath(input: {
   readonly stagingRoot: string
   readonly extensionId: string
   readonly label: string
@@ -231,12 +235,17 @@ function restoreBackup(input: { readonly packagePath: string; readonly backupPat
   })
 }
 
-function replacePackageDirectory(input: {
-  readonly mode: ExtensionPackageWriteMode
+/**
+ * Builds the package in a staging folder beside the extension root (`fill`), then moves it to
+ * `packagePath`. A package already there is moved aside first and put back if the move fails, so
+ * the folder holds the old package or the new one, never half of each.
+ */
+export function replaceExtensionPackageDirectory<E, R>(input: {
+  readonly mode: PackageReplacementMode
   readonly extensionId: string
   readonly rootPath: string
   readonly packagePath: string
-  readonly files: readonly NormalizedPackageFileWrite[]
+  readonly fill: (stagingPath: string) => Effect.Effect<void, E, R>
 }) {
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
@@ -259,8 +268,8 @@ function replacePackageDirectory(input: {
     })
 
     const replace = Effect.gen(function* () {
-      yield* writePackageFiles(stagingPath, input.files)
-      if (input.mode === 'create') {
+      yield* input.fill(stagingPath)
+      if (!exists) {
         yield* fs.rename(stagingPath, input.packagePath)
         return
       }
@@ -289,12 +298,12 @@ export async function writeFilesystemExtensionPackage(input: FilesystemWriteExte
   const files = normalizePackageFiles(input.files)
   validatePackageManifestIdentity({ extensionId: input.extensionId, files })
   await runPlatformEffect(
-    replacePackageDirectory({
+    replaceExtensionPackageDirectory({
       mode: input.mode,
       extensionId: input.extensionId,
       rootPath: paths.rootPath,
       packagePath: paths.packagePath,
-      files,
+      fill: (stagingPath) => writePackageFiles(stagingPath, files),
     }),
   )
 
@@ -309,18 +318,13 @@ export async function removeFilesystemExtensionPackage(
   input: FilesystemRemoveExtensionPackageInput,
 ) {
   const paths = extensionPackagePath(input)
-  try {
-    await runPlatformEffect(
-      FileSystem.FileSystem.use((fs) => fs.remove(paths.packagePath, { recursive: true })),
-    )
-    return { packagePath: paths.packagePath, removed: true } satisfies RemoveExtensionPackageResult
-  } catch (error) {
-    if (isPlatformFailure(error, 'NotFound')) {
-      return {
-        packagePath: paths.packagePath,
-        removed: false,
-      } satisfies RemoveExtensionPackageResult
-    }
-    throw error
-  }
+  const removed = await removeInstalledExtensionPackage({
+    rootPath: paths.rootPath,
+    packagePath: paths.packagePath,
+    extensionId: input.extensionId,
+  })
+  return {
+    packagePath: removed.packagePath,
+    removed: removed.removal !== 'missing',
+  } satisfies RemoveExtensionPackageResult
 }

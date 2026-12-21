@@ -12,6 +12,10 @@ import type { KeyValueStore } from './cloudflare'
  * - `STATS_SNAPSHOT_TOKEN` (secret): bearer token of the daily snapshot and flush.
  * - `STATS_KV`: KV namespace for buffered statistics, the daily website salt and the snapshot's
  *   last forwarded totals.
+ * - `EXTENSIONS_LIST_TOKEN` (secret): bearer token of the extensions-list workflow, which
+ *   publishes the extension list with `PUT /api/v1/extensions` (ADR 0096).
+ * - `EXTENSIONS_KV`: KV namespace holding the published extension list, apart from the
+ *   statistics so neither can fill or clear the other.
  */
 export interface StatisticsEnvironment {
   readonly POSTHOG_PROJECT_KEY?: string
@@ -19,6 +23,8 @@ export interface StatisticsEnvironment {
   readonly SENTRY_DSN?: string
   readonly STATS_SNAPSHOT_TOKEN?: string
   readonly STATS_KV?: KeyValueStore
+  readonly EXTENSIONS_LIST_TOKEN?: string
+  readonly EXTENSIONS_KV?: KeyValueStore
 }
 
 /** Returns a trimmed string setting, or `undefined` when it is missing, blank or not a string. */
@@ -38,5 +44,11 @@ function isKeyValueStore(value: unknown): value is KeyValueStore {
 /** The `STATS_KV` binding, or `undefined` when the namespace is not bound. */
 export function statisticsStore(environment: StatisticsEnvironment) {
   const store: unknown = environment.STATS_KV
+  return isKeyValueStore(store) ? store : undefined
+}
+
+/** The `EXTENSIONS_KV` binding, or `undefined` when the namespace is not bound. */
+export function extensionsStore(environment: StatisticsEnvironment) {
+  const store: unknown = environment.EXTENSIONS_KV
   return isKeyValueStore(store) ? store : undefined
 }

@@ -1,11 +1,11 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import * as Effect from 'effect/Effect'
-import type { DiscoveredExtensionPackage, ExtensionLifecycleState } from '../extensions/types'
+import type { DiscoveredExtensionPackage } from '../extensions/types'
 import { ExtensionLifecycleRepository } from '../ports/extension-lifecycle-repository'
 import { ExtensionManagerService } from '../ports/extension-manager-service'
 import { ExtensionPackageRepository } from '../ports/extension-package-repository'
 import { clearCachedPackageContributionRegistrations } from './extension-contribution-registry-cache'
-import { findPackage, makeLifecycleState } from './extension-lifecycle-model'
+import { findPackage } from './extension-lifecycle-model'
 import { listExtensionPackagesView } from './extension-manager-view-service'
 import {
   EXTENSION_PACKAGE_WORKFLOW,
@@ -21,7 +21,10 @@ import {
   getExtensionPackageWriteProposalHash,
   validateExtensionPackageWriteManifestIdentity,
 } from './extension-package-workflow-model'
-import { deactivateTrustedMainExtensionPackage } from './extension-trusted-main-activation-service'
+import {
+  activateTrustedMainExtensionsForActiveProjectSafely,
+  deactivateTrustedMainExtensionPackage,
+} from './extension-trusted-main-activation-service'
 
 interface ExtensionPackageWorkflowBaseTarget {
   readonly extensionId: ExtensionPackageWorkflowTarget['extensionId']
@@ -149,36 +152,6 @@ function unregisterPackage(extensionPackage: DiscoveredExtensionPackage) {
   })
 }
 
-function disableLifecycleRuntimeState(input: {
-  readonly extensionPackage: DiscoveredExtensionPackage
-  readonly lifecycle: ExtensionLifecycleState
-}) {
-  return Effect.gen(function* () {
-    const lifecycleRepository = yield* ExtensionLifecycleRepository
-    yield* lifecycleRepository.upsert(
-      makeLifecycleState({
-        extensionPackage: input.extensionPackage,
-        current: input.lifecycle,
-        enabled: false,
-        trusted: input.lifecycle.trusted,
-        pinCurrentPackage: false,
-        reloadStatus: OPENWAGGLE_EXTENSION.RELOAD_STATUS.NOT_RELOADED,
-        lastReloadedAt: null,
-      }),
-    )
-  })
-}
-
-function loadCurrentLifecycle(extensionPackage: DiscoveredExtensionPackage) {
-  return Effect.gen(function* () {
-    const lifecycleRepository = yield* ExtensionLifecycleRepository
-    return yield* lifecycleRepository.get({
-      extensionId: extensionPackage.id,
-      scope: extensionPackage.scope,
-    })
-  })
-}
-
 function deleteLifecycleState(input: ExtensionPackageRemoveWorkflowInput) {
   return Effect.gen(function* () {
     const lifecycleRepository = yield* ExtensionLifecycleRepository
@@ -219,15 +192,10 @@ export function createOrUpdateExtensionPackage(input: ExtensionPackageWriteWorkf
     const packageRepository = yield* ExtensionPackageRepository
     const existingPackage = yield* loadWorkflowPackage(input)
     yield* validateWriteModeAgainstPackage({ mode: input.mode, existingPackage })
-    const currentLifecycle = existingPackage ? yield* loadCurrentLifecycle(existingPackage) : null
 
+    // An approved write is an update, which applies without a further question (ADR 0096): the
+    // person's on/off choice is kept and the new files load in place of the old ones.
     if (existingPackage) {
-      if (currentLifecycle) {
-        yield* disableLifecycleRuntimeState({
-          extensionPackage: existingPackage,
-          lifecycle: currentLifecycle,
-        })
-      }
       yield* unregisterPackage(existingPackage)
       yield* deactivateTrustedMainExtensionPackage(existingPackage)
     }
@@ -240,15 +208,10 @@ export function createOrUpdateExtensionPackage(input: ExtensionPackageWriteWorkf
     })
 
     const writtenPackage = yield* loadWorkflowPackage(input)
-    if (writtenPackage && currentLifecycle) {
-      yield* disableLifecycleRuntimeState({
-        extensionPackage: writtenPackage,
-        lifecycle: currentLifecycle,
-      })
-    }
     if (writtenPackage) {
       yield* unregisterPackage(writtenPackage)
     }
+    yield* activateTrustedMainExtensionsForActiveProjectSafely()
 
     return yield* listExtensionPackagesView({ projectPaths: getWorkflowViewProjectPaths(input) })
   })

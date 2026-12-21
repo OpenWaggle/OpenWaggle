@@ -6,6 +6,7 @@ import { DISCORD_URL } from '@/lib/community';
 const currentPath = Astro.url.pathname;
 const isDocsPage = currentPath.startsWith('/docs');
 const isChangelogPage = currentPath.startsWith('/changelog');
+const isExtensionsPage = currentPath.startsWith('/extensions');
 ---
 
 <header class="sticky top-0 z-50 w-full border-b border-border bg-bg/95 backdrop-blur-sm">
@@ -21,6 +22,14 @@ const isChangelogPage = currentPath.startsWith('/changelog');
           isDocsPage ? 'text-text-primary' : 'text-text-tertiary',
         ]}
       >Docs</a>
+      <a
+        href="/extensions/"
+        class:list={[
+          'text-sm font-medium transition-colors hover:text-text-primary',
+          isExtensionsPage ? 'text-text-primary' : 'text-text-tertiary',
+        ]}
+        aria-current={isExtensionsPage ? 'page' : undefined}
+      >Extensions</a>
       <a
         href="/changelog/"
         class:list={[
@@ -51,6 +60,11 @@ const isChangelogPage = currentPath.startsWith('/changelog');
   <div id="mobile-menu" class="hidden border-t border-border bg-bg px-6 py-4 md:hidden">
     <nav class="flex flex-col gap-4">
       <a href="/docs/getting-started/first-run/" class="text-sm font-medium text-text-tertiary">Docs</a>
+      <a
+        href="/extensions/"
+        class:list={['text-sm font-medium', isExtensionsPage ? 'text-text-primary' : 'text-text-tertiary']}
+        aria-current={isExtensionsPage ? 'page' : undefined}
+      >Extensions</a>
       <a
         href="/changelog/"
         class:list={['text-sm font-medium', isChangelogPage ? 'text-text-primary' : 'text-text-tertiary']}

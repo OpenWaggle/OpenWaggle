@@ -125,7 +125,7 @@ Load `.agents/skills/release/SKILL.md` for versioning, release workflow, update-
 - **OpenWaggle extension package**: A first-class OpenWaggle package, usually under `.openwaggle/extensions/<id>/` for project-local development, that can contribute desktop UI/behavior and optionally include Pi runtime resources.
 - **Approved extension package workflow**: The OpenWaggle-owned create, update, or remove path where an agent proposes exact package changes, the user approves the proposal hash, and OpenWaggle performs filesystem and lifecycle mutations.
 - **Global extension package confirmation**: The additional confirmation required before an agent-created workflow modifies an app-data global extension package that can affect every project.
-- **Extension uninstall teardown**: Remove workflow behavior that unregisters contributions, denies sandboxed module/runtime access, deletes lifecycle trust and enablement pins, and removes the package directory.
+- **Extension uninstall teardown**: Remove workflow behavior that unregisters contributions, denies sandboxed module/runtime access, deletes the lifecycle record (a Disable and the build and load-failure state), and removes the package directory.
 - **Development extension fixture**: An extension package used only for local QA, tests, or demos and never shipped as product content.
 - **OpenWaggle desktop contribution**: A declared extension contribution to an OpenWaggle-owned product surface.
 - **Extension contribution surface**: The OpenWaggle-owned place where an extension contribution appears, such as a route, side panel, dialog, settings section, transcript card, status widget, or compact composer action.
@@ -154,7 +154,7 @@ Load `.agents/skills/release/SKILL.md` for versioning, release workflow, update-
 - **Extension package documentation**: Package-local documentation shipped by an OpenWaggle extension package in a Pi-style `docs/` directory.
 - **Self-modifying agent context**: OpenWaggle-provided context that lets an agent inspect and change OpenWaggle itself using installed product documentation and runtime contracts.
 - **Pi extension parity for OpenWaggle**: OpenWaggle extensions should preserve Pi-level runtime/resource modification power and extend equivalent contribution capability to OpenWaggle-owned desktop surfaces.
-- **Trusted local extension code**: Extension code the user explicitly approves to run locally. Trust is keyed to package identity, SDK compatibility, version, and content hash, and does not permit importing OpenWaggle internals.
+- **Trusted local extension code**: Extension code that runs locally with the user's permissions once the package is installed. Installing is trusting (ADR 0096): there is no Trust or approval step, and the code does not permit importing OpenWaggle internals.
 - **Extension safe startup**: OpenWaggle must start even when extension activation fails. Extension failures are isolated to contributions first, then to the extension, and recovery controls remain OpenWaggle-owned.
 - **Agent skills**: Reusable agent instructions under `.agents/skills/` or project-local `.openwaggle/skills/`.
 - **Syntax-rendered content**: Text with an explicit or reliably derived language grammar, including workspace documents, fenced code, diffs, project-search snippets, and known-format structured payloads. It receives syntax highlighting; arbitrary monospace text, logs, errors, and terminal output do not unless explicit language metadata is present.

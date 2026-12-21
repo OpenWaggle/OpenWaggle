@@ -11,6 +11,11 @@ interface ToggleSwitchProps {
   readonly className?: string
   readonly size?: ToggleSwitchSize
   readonly stopPropagation?: boolean
+  /**
+   * Keeps a disabled switch focusable (only `aria-disabled`), for a switch that is disabled while
+   * its own change is saved: a natively disabled button drops focus to the page.
+   */
+  readonly focusableWhenDisabled?: boolean
 }
 
 const TRACK_CLASS: Record<ToggleSwitchSize, string> = {
@@ -37,6 +42,7 @@ export function ToggleSwitch({
   className,
   size = 'default',
   stopPropagation = false,
+  focusableWhenDisabled = false,
 }: ToggleSwitchProps) {
   function toggle() {
     if (!disabled) {
@@ -58,7 +64,7 @@ export function ToggleSwitch({
       aria-checked={checked}
       aria-disabled={disabled}
       aria-label={label}
-      disabled={disabled}
+      disabled={disabled && !focusableWhenDisabled}
       onClick={toggleFromClick}
       className={cn(
         'inline-flex shrink-0 items-center rounded-full transition-colors',

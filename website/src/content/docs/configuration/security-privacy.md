@@ -59,6 +59,8 @@ Released builds send anonymous usage statistics and error reports to OpenWaggle 
 
 Released builds also ask GitHub for updates a few seconds after launch and every 4 hours, so GitHub receives your IP address. The statistics switch does not stop these checks. See [Update checks](/docs/configuration/usage-statistics#update-checks).
 
+Opening **Settings > Extensions** asks `openwaggle.ai` for the extension list, at most once an hour unless you click **Check for new extensions**, so openwaggle.ai receives your IP address. The statistics switch does not stop it either. See [The extension list](/docs/configuration/usage-statistics#the-extension-list).
+
 ## The session search model
 
 Search by meaning uses a model that runs on your computer. OpenWaggle does not ship it. The Session Host downloads it from Hugging Face (`huggingface.co`) the first time it needs the model or checks for it: when it indexes your sessions in the background, or when you run a search that can match by meaning, as the default search does. A search that only matches words does not start the download. The download is about 135 MB, from one pinned revision of `Xenova/multilingual-e5-small`. Hugging Face receives your IP address, and no session text leaves your computer.

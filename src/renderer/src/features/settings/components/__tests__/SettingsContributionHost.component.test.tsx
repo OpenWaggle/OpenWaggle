@@ -53,9 +53,7 @@ const BASE_ENTRY: ExtensionContributionRegistryEntry = {
   eligibility: {
     runtimeEnabled: true,
     enabled: true,
-    trusted: true,
     sdkCompatible: true,
-    updateAvailable: false,
     disabledProjectPaths: [],
   },
   diagnostics: [],
@@ -88,9 +86,7 @@ const BLOCKED_ENTRY: ExtensionContributionRegistryEntry = {
   eligibility: {
     runtimeEnabled: true,
     enabled: true,
-    trusted: false,
     sdkCompatible: false,
-    updateAvailable: true,
     disabledProjectPaths: ['/tmp/project'],
   },
   diagnostics: [
@@ -173,9 +169,7 @@ describe('SettingsContributionHost', () => {
     render(<SettingsContributionHost registry={registryWith([BLOCKED_ENTRY])} />)
 
     const host = screen.getByLabelText('Extension settings contributions')
-    expect(within(host).getByText('Untrusted')).toBeInTheDocument()
     expect(within(host).getByText('SDK blocked')).toBeInTheDocument()
-    expect(within(host).getByText('Update pending')).toBeInTheDocument()
     expect(within(host).getByText('1 project opt-out')).toBeInTheDocument()
     expect(within(host).getByText('runtime-load-failed')).toBeInTheDocument()
     expect(within(host).getByText(': Extension settings renderer failed.')).toBeInTheDocument()

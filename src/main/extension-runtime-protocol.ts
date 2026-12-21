@@ -7,6 +7,7 @@ import {
   getManifestContentHashInput,
   normalizeManifestRelativePath,
 } from './adapters/extensions/content-hash-input'
+import { linkedExtensionFolderId } from './adapters/extensions/install-records'
 import { loadExtensionManifest } from './adapters/extensions/manifest-loader'
 import {
   calculateContentHash,
@@ -249,7 +250,15 @@ async function resolveExtensionModuleFilePath(
   const { contentHash, packagePath, projectPaths, relativePath, sessionId } = moduleRequest
   const path = platformPath()
   const resolvedPackagePath = path.resolve(packagePath)
-  if (!isAllowedExtensionPackagePath(resolvedPackagePath)) {
+  // A folder install (issue #671) runs from outside the extension folders.
+  const expectedId = isAllowedExtensionPackagePath(resolvedPackagePath)
+    ? path.basename(resolvedPackagePath)
+    : await linkedExtensionFolderId({
+        globalRootPath: path.join(appPaths.userData(), OPENWAGGLE_EXTENSION.GLOBAL_EXTENSIONS_DIR),
+        projectPaths,
+        packagePath: resolvedPackagePath,
+      })
+  if (expectedId === null) {
     return null
   }
 
@@ -258,7 +267,7 @@ async function resolveExtensionModuleFilePath(
   if (
     !manifestResult.manifest ||
     !manifestResult.rawManifest ||
-    manifestResult.manifest.id !== path.basename(resolvedPackagePath)
+    manifestResult.manifest.id !== expectedId
   ) {
     return null
   }
