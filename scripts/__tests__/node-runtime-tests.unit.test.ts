@@ -18,13 +18,23 @@ describe('workflowNodeScripts', () => {
       '        run: bun scripts/check/run.ts',
       '        run: node -p "require(\'./package.json\').version"',
       '        run: node node_modules/vitest/vitest.mjs run',
+      '          "$HOST_UNPACK/openwaggle-host-${VERSION}-linux-x64/node/bin/node" \\',
+      '            --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \\',
+      '            scripts/standalone-tarball-smoke.ts "$HOST_TARBALL_PATH"',
+      '        run: npx node-gyp rebuild && bunx some-node scripts/not-node.ts',
     ].join('\n')
     expect(workflowNodeScripts([workflow])).toEqual([
       'app-release-notes',
       'macos-build-failure',
       'package-consumer-tools',
       'package-release-plan',
+      'standalone-tarball-smoke',
     ])
+  })
+
+  it("finds the Host tarball smoke release.yml runs on the tarball's own Node", () => {
+    const releaseWorkflow = fs.readFileSync(`${ROOT}/.github/workflows/release.yml`, 'utf8')
+    expect(workflowNodeScripts([releaseWorkflow])).toContain('standalone-tarball-smoke')
   })
 })
 

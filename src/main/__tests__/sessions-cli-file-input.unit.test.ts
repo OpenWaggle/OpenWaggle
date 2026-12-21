@@ -16,6 +16,9 @@ import {
   resolveSessionsCliMessageInput,
 } from '../sessions-cli-message-input'
 
+/** Longer than one jiffy at the lowest common kernel tick rate (100 Hz). */
+const COARSE_CHANGE_TIME_TICK_MS = 25
+
 /** The protected file reads, whose opened files read through `read` instead. */
 function withFileReads(
   read: (handle: ProtectedFileHandle, ...args: ReadArguments) => Promise<number>,
@@ -129,6 +132,10 @@ describe('Hive CLI file input', () => {
     const rewrittenFiles = withFileReads(async (handle, ...args) => {
       if (!changed) {
         changed = true
+        // Linux before multigrain timestamps (6.13) takes the change time from a clock that
+        // advances once a jiffy, up to 10 ms, so a rewrite in the same tick as the utimes above
+        // keeps the change time: Ubuntu 22.04's runner kernel did. A rewrite a tick later does not.
+        await new Promise((resolve) => setTimeout(resolve, COARSE_CHANGE_TIME_TICK_MS))
         // Same size and modification time: only the change time tells the versions apart.
         await fs.writeFile(inputPath, 'altered')
         await fs.utimes(inputPath, modifiedAt, modifiedAt)

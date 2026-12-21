@@ -27,9 +27,10 @@ const TIERS = {
 type NodeRuntimeTier = keyof typeof TIERS
 
 // `node [--flag …] [.release-tooling/]scripts/<name>.ts`; `.release-tooling` is a checkout of the
-// same scripts at the release tooling ref.
+// same scripts at the release tooling ref. `node` may also be a quoted path that ends in `/node`
+// (the Host tarball's own Node in release.yml), and the words may be split over `\` lines.
 const NODE_SCRIPT_PATTERN =
-  /(?:^|[\s"'(;&|$])node\s+(?:--\S+\s+)*(?:\.release-tooling\/)?scripts\/([\w./-]+)\.[cm]?ts\b/gmu
+  /(?:^|[\s"'(;&|$/])node["']?(?:\s|\\\n)+(?:--\S+(?:\s|\\\n)+)*(?:\.release-tooling\/)?scripts\/([\w./-]+)\.[cm]?ts\b/gmu
 
 /** The `scripts/<name>` entries the workflow and composite action files run under `node`. */
 export function workflowNodeScripts(workflows: readonly string[]) {

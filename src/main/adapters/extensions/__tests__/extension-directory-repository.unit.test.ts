@@ -6,10 +6,13 @@ import {
   EXTENSIONS_DIRECTORY_URL,
 } from '@shared/extensions-directory/contract'
 import * as Effect from 'effect/Effect'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { ExtensionDirectoryRepository } from '../../../ports/extension-directory-repository'
+import { bindHostShellIdentityForTest } from '../../../test-support/host-shell-bindings'
 import {
   automationExtensionDirectoryPath,
   type ExtensionDirectoryFetch,
+  FilesystemExtensionDirectoryRepositoryLive,
   fetchPublishedExtensionDirectory,
   makeFilesystemExtensionDirectoryRepository,
 } from '../extension-directory-repository'
@@ -128,5 +131,30 @@ describe('makeFilesystemExtensionDirectoryRepository', () => {
     )
     await fs.writeFile(overridePath, LIST)
     expect(await Effect.runPromise(repository(overridePath).readOverride())).toBe(LIST)
+  })
+})
+
+describe('FilesystemExtensionDirectoryRepositoryLive', () => {
+  it('reads the shipped copy beside the app in a packaged Host that runs as plain Node', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-extension-snapshot-'))
+    onTestFinished(() => fs.rm(root, { recursive: true, force: true }))
+    // The standalone Linux Host tarball: `standalone.json` makes it packaged, `app/` is its root.
+    bindHostShellIdentityForTest({ appRoot: path.join(root, 'app'), isPackaged: true })
+    onTestFinished(() => bindHostShellIdentityForTest())
+    const electronResources = Object.getOwnPropertyDescriptor(process, 'resourcesPath')
+    Object.defineProperty(process, 'resourcesPath', { value: undefined, configurable: true })
+    onTestFinished(() => {
+      if (electronResources) Object.defineProperty(process, 'resourcesPath', electronResources)
+      else Reflect.deleteProperty(process, 'resourcesPath')
+    })
+    await fs.writeFile(path.join(root, 'extensions-directory.json'), LIST)
+
+    const snapshot = await Effect.runPromise(
+      Effect.provide(
+        Effect.flatMap(ExtensionDirectoryRepository, (files) => files.readSnapshot()),
+        FilesystemExtensionDirectoryRepositoryLive,
+      ),
+    )
+    expect(snapshot).toBe(LIST)
   })
 })

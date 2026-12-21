@@ -103,6 +103,26 @@ describe('release CI policy: the Node.js runtimes of the test jobs', () => {
     )
   })
 
+  it.each([
+    '      - name: Standalone Linux x64 Host tarball\n        run: bun run docs:generate && bun scripts/build-standalone-host.ts --arch x64 --out .tmp/standalone-host\n\n',
+    '      - name: Check standalone Linux x64 Host native platform floor\n        run: bun scripts/check-native-platform-floor.ts .tmp/standalone-host/openwaggle-host-*.tar.gz\n\n',
+    '      - name: Smoke standalone Linux x64 Host tarball\n        run: bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz --expect-channel dev\n',
+  ])('rejects a Unit Tests job that drops standalone Linux Host tarball step: %s', (step) => {
+    expect(jobBlock('test-unit').split(step)).toHaveLength(2)
+    expect(validateReleaseCiPolicy(workflow.replace(step, ''))).toContain(
+      'CI job Unit Tests steps must match the fail-closed required sequence.',
+    )
+  })
+
+  it('runs Unit Tests on ubuntu-22.04 so its Host tarball matches the glibc 2.35 floor', () => {
+    expect(jobBlock('test-unit')).toContain('runs-on: ubuntu-22.04')
+    expect(
+      validateReleaseCiPolicy(workflow.replace('runs-on: ubuntu-22.04', 'runs-on: ubuntu-latest')),
+    ).toContain(
+      'CI job Unit Tests must keep the exact blocking job contract: name, ubuntu-22.04 runner, and steps only.',
+    )
+  })
+
   it('rejects a second Node.js setup in a job that runs on one', () => {
     const doubled = workflow.replace(
       '      - run: bun run prepare:native:node && bun run test:mcp:conformance',

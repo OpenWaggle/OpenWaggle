@@ -7,12 +7,19 @@ import { parse } from 'yaml'
 const PROJECT_ROOT = process.cwd()
 const WORKFLOW = fs.readFileSync(path.join(PROJECT_ROOT, '.github/workflows/release.yml'), 'utf8')
 describe('desktop app release workflow', () => {
-  it('grants write permissions only to orchestration and publication jobs', () => {
+  it('grants write permissions only to orchestration, attestation, and publication jobs', () => {
     const parsed: unknown = parse(WORKFLOW)
 
     assertMatching(
       {
         jobs: {
+          'attest-host': {
+            permissions: {
+              attestations: 'write',
+              contents: 'read',
+              'id-token': 'write',
+            },
+          },
           release: { permissions: { contents: 'write' } },
           version: {
             permissions: {
@@ -26,6 +33,7 @@ describe('desktop app release workflow', () => {
       },
       parsed,
     )
+    expect('environment' in parsed.jobs['attest-host']).toBe(false)
   })
 
   it('leaves the validated version PR open for a maintainer to merge', () => {

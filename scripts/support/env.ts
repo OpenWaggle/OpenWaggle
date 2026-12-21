@@ -75,6 +75,7 @@ const scriptEnvSchema = Schema.Struct({
   PI_CODING_AGENT_SESSION_DIR: optionalString,
   RECOVERY_RELEASE_SHA: optionalString,
   REQUIRE_NSIS: optionalString,
+  SOURCE_DATE_EPOCH: optionalString,
   SYNTAX_BENCHMARK_PROFILE: optionalString,
   TEMP: optionalString,
   TMP: optionalString,

@@ -32,6 +32,26 @@ describe('nightly packaged canary workflow', () => {
     expect(WORKFLOW).toContain('bun scripts/verify-windows-installer.ts "$installerPath"')
   })
 
+  it('builds, floor-checks, and smokes the standalone Linux x64 Host tarball on Ubuntu 22.04', () => {
+    const buildIdx = WORKFLOW.indexOf('- name: Build standalone Linux x64 Host tarball')
+    const floorIdx = WORKFLOW.indexOf(
+      '- name: Check standalone Linux x64 Host native platform floor',
+    )
+    const smokeIdx = WORKFLOW.indexOf('- name: Smoke standalone Linux x64 Host tarball')
+    expect(buildIdx).toBeGreaterThan(0)
+    expect(floorIdx).toBeGreaterThan(buildIdx)
+    expect(smokeIdx).toBeGreaterThan(floorIdx)
+    expect(WORKFLOW).toContain(
+      'bun scripts/build-standalone-host.ts --arch x64 --out .tmp/standalone-host',
+    )
+    expect(WORKFLOW).toContain(
+      'bun scripts/check-native-platform-floor.ts .tmp/standalone-host/openwaggle-host-*.tar.gz',
+    )
+    expect(WORKFLOW).toContain(
+      'bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz --expect-channel stable',
+    )
+  })
+
   it('checks the native platform floor after packaging, on the release build hosts', () => {
     const packaging = WORKFLOW.indexOf('- name: Package installers')
     const guard = WORKFLOW.indexOf('- name: Check native platform floor')

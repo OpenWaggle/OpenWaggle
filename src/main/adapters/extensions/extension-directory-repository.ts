@@ -8,6 +8,7 @@ import * as Effect from 'effect/Effect'
 import { env } from '../../env'
 import { appLifecycle } from '../../host-shell/app-lifecycle'
 import { appPaths } from '../../host-shell/app-paths'
+import { packagedResourcesDirectory } from '../../packaged-resources'
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import {
   type CachedExtensionDirectory,
@@ -99,7 +100,7 @@ export async function fetchPublishedExtensionDirectory(
 function snapshotPath() {
   const path = platformPath()
   return appLifecycle.isPackaged()
-    ? path.join(process.resourcesPath, SNAPSHOT_RESOURCE)
+    ? path.join(packagedResourcesDirectory(appPaths.appRoot()), SNAPSHOT_RESOURCE)
     : path.resolve(process.cwd(), ...SNAPSHOT_CHECKOUT_PATH)
 }
 
