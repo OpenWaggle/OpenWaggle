@@ -188,4 +188,46 @@ describe('remote Session Host renderer recovery', () => {
       reason: 'cursor-expired',
     })
   })
+
+  // QA round 5 of #599: nothing told the window its Host was gone while the stream recovered.
+  it('publishes the Host as unreachable when the stream fails and as connected on its next snapshot', async () => {
+    const { sessionHostConnectionState } = await import('../gui-session-host-reachability')
+    const states: unknown[] = []
+    broadcastToWindowsMock.mockImplementation((channel: string, payload: unknown) => {
+      if (channel === 'app:session-host-connection-changed') states.push(payload)
+    })
+    let reportResubscribed: (() => void) | undefined
+    const resubscribed = new Promise<void>((resolve) => {
+      reportResubscribed = resolve
+    })
+    const watch = vi.fn<(input: LocalSessionWatchInput) => Promise<LocalSessionWatchResult>>(
+      async (input) => {
+        if (watch.mock.calls.length === 1) {
+          throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
+        }
+        await input.onSnapshot?.([])
+        reportResubscribed?.()
+        return new Promise<LocalSessionWatchResult>(() => {})
+      },
+    )
+    const stop = startRemoteSessionHostRendererBridge(
+      { paths, clientVersion: 'test' },
+      {
+        watch,
+        ensure: async () => undefined,
+        wait: async () => undefined,
+        logger: recoveryLogger(),
+      },
+    )
+
+    await resubscribed
+    await stop()
+
+    expect(states).toEqual([
+      { status: 'unreachable', since: expect.any(Number) },
+      { status: 'connected' },
+    ])
+    expect(sessionHostConnectionState()).toEqual({ status: 'connected' })
+    broadcastToWindowsMock.mockReset()
+  })
 })

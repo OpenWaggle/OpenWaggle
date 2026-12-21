@@ -23,8 +23,7 @@ import {
   makeGuiDesktopServiceRequest,
   requireAcknowledged,
 } from './gui-desktop-service-request'
-import type { LocalSessionHostPaths } from './local-session-paths'
-import { refreshLocalSessionHostEndpoint } from './local-session-paths'
+import { type LocalSessionHostPaths, refreshLocalSessionHostEndpoint } from './local-session-paths'
 
 export {
   DesktopNativeQuarantinedError,
@@ -166,11 +165,12 @@ class GuiDesktopServiceBridge implements GuiDesktopServiceLifecycle {
 
   private startHeartbeat() {
     this.heartbeat = runDesktopHeartbeat(this.stopped.signal, HEARTBEAT_MS, async () => {
-      if (this.leaseId === undefined) return
+      if (this.leaseId === undefined) return false
       await this.acknowledge(
         { operation: 'heartbeat', leaseId: this.leaseId },
         'Desktop heartbeat was not acknowledged.',
       )
+      return true
     })
   }
 

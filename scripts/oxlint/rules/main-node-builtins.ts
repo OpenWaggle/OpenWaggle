@@ -21,12 +21,13 @@ interface BuiltinOwner {
 export const NODE_BUILTIN_OWNERS: readonly BuiltinOwner[] = [
   {
     owners: ['src/main/adapters/platform/'],
-    modules: ['crypto', 'os', 'module', 'async_hooks'],
+    modules: ['crypto', 'os', 'module', 'async_hooks', 'diagnostics_channel'],
     reason:
       'No Effect service covers these: synchronous digests, HMAC, timingSafeEqual and the secret ' +
       "store's ciphers (crypto); home and temporary folders, host name, CPUs and EOL (os); " +
       'resolving installed packages and native addons (module); AsyncLocalStorage for Promise ' +
-      'code an Effect context cannot follow (async_hooks).',
+      'code an Effect context cannot follow (async_hooks); the child processes a library such ' +
+      "as Pi starts, from Node's child_process channel (diagnostics_channel).",
   },
   // The entries do not start Effect (ADR 0089): each module below is allowed for its own reason.
   {

@@ -7,14 +7,11 @@ import { hasFlag } from './mcp-cli-arguments'
 import type { AppLifecycleShape } from './ports/desktop-shell/app-lifecycle'
 import type { CancellableShellEvent } from './ports/desktop-shell/shell-events'
 import { parseRunCliArguments, RUN_CLI_USAGE, type RunCliInvocation } from './run-cli-arguments'
+import { followRun, watchEnd } from './run-cli-follow'
 import { PromptInterruptedError } from './run-cli-interactions'
 import { withTimeout } from './run-cli-output'
 import { RunCliSession, type RunCliSessionDependencies } from './run-cli-session'
-import {
-  RUN_CLI_INTERRUPTED_EXIT,
-  type RunSettlement,
-  settlementForWatchEnd,
-} from './run-cli-settlement'
+import { RUN_CLI_INTERRUPTED_EXIT, type RunSettlement } from './run-cli-settlement'
 import {
   SESSION_CLI_EXIT,
   sessionCliExitCodeForError,
@@ -189,10 +186,7 @@ async function streamRun(
   })
   // Subscribe before launching so no event of the new Run can be missed.
   const watching = session.watch(() => markSubscribed())
-  const watchEnded = watching.then(
-    (result) => ({ kind: 'ended' as const, result }),
-    (error: unknown) => ({ kind: 'failed' as const, error }),
-  )
+  const watchEnded = watchEnd(watching)
   const cancelled = input.interrupted.then(() => ({ kind: 'cancelled' as const }))
   const beforeLaunch = await Promise.race([subscribed, watchEnded, cancelled])
   if (beforeLaunch?.kind === 'cancelled' || input.launch.cancelled) {
@@ -214,20 +208,7 @@ async function streamRun(
   if (!launched || errorKind) return rejectedLaunch(session, result, errorKind, input.jsonl)
   const target = { sessionId: launched.sessionId, runId: launched.runId }
   session.begin(target, { projectPath: launch.projectPath, replayed: launched.replayed })
-  const ended = watchEnded.then(async (outcome) => {
-    const fromTerminalEvent = session.settlementFromTerminalEvent()
-    if (fromTerminalEvent) return fromTerminalEvent
-    if (outcome.kind === 'failed') {
-      return {
-        exitCode: SESSION_CLI_EXIT.HOST_UNAVAILABLE,
-        message: `lost the Session Host connection: ${outcome.error instanceof Error ? outcome.error.message : String(outcome.error)}`,
-      }
-    }
-    // The stream is gone, but the Run's durable status may still say how it ended.
-    if (!session.hasSettled()) await session.reconcile()
-    return settlementForWatchEnd(outcome.result, target)
-  })
-  return Promise.race([session.settlement, ended])
+  return Promise.race([session.settlement, followRun(session, target, watchEnded)])
 }
 
 async function interruptedBeforeLaunch(jsonl: boolean, dependencies: RunCliDependencies) {
@@ -286,6 +267,7 @@ async function launchAndStream(invocation: RunInvocation, dependencies: RunCliDe
       )
       activeSession.stopWatching()
       await activeSession.interruptDelivered(RUN_CLI_INTERRUPT_DELIVERY_TIMEOUT_MS)
+      await activeSession.printMissedReply(settlement)
       activeSession.finish(settlement)
       return settlement.exitCode
     } finally {

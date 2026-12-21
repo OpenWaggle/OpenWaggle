@@ -83,6 +83,14 @@ export class DesktopServiceLeases {
     return this.lease
   }
 
+  /**
+   * Whether a desktop app holds a ready lease now, so desktop work would be admitted; the lease
+   * lapses without a poll or heartbeat.
+   */
+  hasReadyLease() {
+    return !this.closed && this.current()?.ready === true
+  }
+
   require(id?: string, ready = false) {
     const lease = this.current()
     if (!lease) throw desktopUnavailableError()

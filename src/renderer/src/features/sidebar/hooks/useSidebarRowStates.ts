@@ -1,7 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { useMemo } from 'react'
-import { useSessionStatusStore } from '@/features/sessions/state'
+import { useHostLostRunStore, useSessionStatusStore } from '@/features/sessions/state'
 import {
   buildProjectRollUp,
   buildSidebarStateCountsFromStates,
@@ -26,6 +26,7 @@ export function useSidebarRowStates(
   const statuses = useSessionStatusStore((s) => s.statuses)
   const completedAt = useSessionStatusStore((s) => s.completedAt)
   const lastVisitedAt = useSessionStatusStore((s) => s.lastVisitedAt)
+  const lostWithHost = useHostLostRunStore((s) => s.runs)
 
   return useMemo(() => {
     const byId = new Map<string, SidebarRowState>()
@@ -59,7 +60,7 @@ export function useSidebarRowStates(
         String(session.id),
         resolveSidebarRowState({
           status,
-          hasInterruptedRun: sessionHasInterruptedRun(session),
+          hasInterruptedRun: sessionHasInterruptedRun(session, lostWithHost.get(id)),
         }),
       )
     }
@@ -67,11 +68,15 @@ export function useSidebarRowStates(
     const stateOf = (session: SessionSummary) => byId.get(String(session.id)) ?? 'idle'
 
     const localChipCounts = buildSidebarStateCountsFromStates(byId.values())
+    // The Host counts every Session; only the window knows a Run it lost with the Host, until a
+    // Host starts again and records it. The loaded Sessions are among the Host's otherwise.
+    const interruptedCount = Math.max(
+      interruptedSessionCount,
+      localChipCounts.find(({ state }) => state === 'interrupted')?.count ?? 0,
+    )
     const chipCounts = [
       ...localChipCounts.filter(({ state }) => state !== 'interrupted'),
-      ...(interruptedSessionCount > 0
-        ? [{ state: 'interrupted' as const, count: interruptedSessionCount }]
-        : []),
+      ...(interruptedCount > 0 ? [{ state: 'interrupted' as const, count: interruptedCount }] : []),
     ].sort(
       (left, right) => sidebarRowStateMeta(left.state).rank - sidebarRowStateMeta(right.state).rank,
     )
@@ -83,5 +88,5 @@ export function useSidebarRowStates(
       rollUpFor: (projectSessions: readonly SessionSummary[]) =>
         buildProjectRollUp(projectSessions, stateOf),
     }
-  }, [sessions, statuses, completedAt, lastVisitedAt, interruptedSessionCount])
+  }, [sessions, statuses, completedAt, lastVisitedAt, lostWithHost, interruptedSessionCount])
 }

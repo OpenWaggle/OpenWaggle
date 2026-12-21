@@ -1,5 +1,6 @@
 import { isChatSession } from '@shared/domain/chat-session'
 import * as Effect from 'effect/Effect'
+import { resolveEffectiveAuthorizationMode } from '../../application/agent-authorization-mode'
 import { withRetainedScratchDirectory } from '../../application/session-scratch-retention'
 import type {
   AgentKernelRunInput,
@@ -16,6 +17,7 @@ import { refreshFirstRunBranch } from './agent-kernel/session-branch-freshness'
 import { runPiWaggle } from './agent-kernel/waggle-run'
 import { createAvailableAgentsPromptExtension } from './available-agents-prompt'
 import { createBrowserPreviewAutomationExtension } from './browser-preview-automation-extension'
+import type { BrowserPreviewAuthorizationModeResolver } from './browser-preview-automation-tool-support'
 import { movedChatFolderSystemPrompt } from './moved-chat-folder-prompt'
 import {
   createOpenWaggleDocsToolExtension,
@@ -41,6 +43,7 @@ export function createBrowserPreviewRuntimeResources(input: {
   readonly sessionId: AgentKernelRunInput['session']['id']
   readonly workingPath: string
   readonly service: BrowserPreviewAutomationServiceShape
+  readonly resolveAuthorizationMode: BrowserPreviewAuthorizationModeResolver
 }) {
   if (!input.enabled) {
     return { trustedExtensionFactories: [], systemPromptAppendices: [] } as const
@@ -50,6 +53,7 @@ export function createBrowserPreviewRuntimeResources(input: {
       createBrowserPreviewAutomationExtension({
         scope: { sessionId: input.sessionId, workingPath: input.workingPath },
         service: input.service,
+        resolveAuthorizationMode: input.resolveAuthorizationMode,
       }),
     ],
     // The preview tools announce themselves with a rule; no appendix on every request (C5).
@@ -233,6 +237,12 @@ function runPiAgentKernelTurn(
       sessionId: input.session.id,
       workingPath: executionPath,
       service: dependencies.browserPreviewAutomation,
+      resolveAuthorizationMode: () =>
+        resolveEffectiveAuthorizationMode(
+          input.session.id,
+          input.runAuthorizationOverride,
+          input.authorityCallerId,
+        ),
     })
     const trustedExtensionFactories = createRunTrustedExtensionFactories({
       sessionId: input.session.id,

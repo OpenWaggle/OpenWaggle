@@ -130,13 +130,13 @@ export const withTakeoverLock = <A, E, R>(
   })
 
 /**
- * Replaces the lock file at `lockPath` with one holding `text` in one step: a synced file of its
- * own renamed over it, so the name never goes missing. Only under `withTakeoverLock`, after the
- * lock was judged stale there.
+ * Writes `text` to `filePath` in one step: a synced `<file>.<uuid>.tmp` renamed over it, so a
+ * reader, or a process killed while it writes, never finds the file empty or half written. A
+ * temporary file such a kill leaves is its owner's to sweep (`sweepLeftTemporaryFiles` for a lock).
  */
-export const replaceLockFile = (fs: FileSystem.FileSystem, lockPath: string, text: string) =>
+export const writeFileInOneStep = (fs: FileSystem.FileSystem, filePath: string, text: string) =>
   Effect.suspend(() => {
-    const temporary = `${lockPath}.${globalThis.crypto.randomUUID()}.tmp`
+    const temporary = `${filePath}.${globalThis.crypto.randomUUID()}.tmp`
     return Effect.scoped(
       Effect.gen(function* () {
         const file = yield* fs.open(temporary, { flag: 'wx', mode: TAKEOVER_FILE_MODE })
@@ -144,7 +144,15 @@ export const replaceLockFile = (fs: FileSystem.FileSystem, lockPath: string, tex
         yield* file.sync
       }),
     ).pipe(
-      Effect.andThen(fs.rename(temporary, lockPath)),
+      Effect.andThen(fs.rename(temporary, filePath)),
       Effect.ensuring(fs.remove(temporary).pipe(Effect.ignore)),
     )
   })
+
+/**
+ * Replaces the lock file at `lockPath` with one holding `text` in one step
+ * (`writeFileInOneStep`), so the name never goes missing. Only under `withTakeoverLock`, after the
+ * lock was judged stale there.
+ */
+export const replaceLockFile = (fs: FileSystem.FileSystem, lockPath: string, text: string) =>
+  writeFileInOneStep(fs, lockPath, text)

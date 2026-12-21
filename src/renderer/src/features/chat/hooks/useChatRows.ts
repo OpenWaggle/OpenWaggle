@@ -2,14 +2,14 @@ import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import type { SessionId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import type { SupportedModelId } from '@shared/types/llm'
-import type { SessionInterruptedRun } from '@shared/types/session'
 import type { SessionRunStopper } from '@shared/types/session-run-activity'
 import type { WaggleMessageMetadata } from '@shared/types/waggle'
 import type { useStreamingPhase } from '@/features/chat/hooks/useStreamingPhase'
+import type { ShownInterruptedRun } from '../lib/types-chat-row'
 import type { AgentCompactionStatus } from './useAgentChat.types'
 import { buildChatRows } from './useBuildChatRows'
 
-export function useChatRows(inputs: {
+interface ChatRowsInputs {
   messages: UIMessage[]
   customMessages?: Parameters<typeof buildChatRows>[0]['customMessages']
   interactionEvents?: Parameters<typeof buildChatRows>[0]['interactionEvents']
@@ -23,7 +23,8 @@ export function useChatRows(inputs: {
   model: SupportedModelId | undefined
   waggleMetadataLookup: Readonly<Record<string, WaggleMessageMetadata>>
   phase: ReturnType<typeof useStreamingPhase>
-  interruptedRun: SessionInterruptedRun | undefined
+  interruptedRun: ShownInterruptedRun | undefined
+  latestRunLostWithHost?: boolean
   worktreeLaunch?: WorktreeLaunchSnapshot | null
   firstSendPending?: boolean
   compactionStatus?: AgentCompactionStatus | null
@@ -33,7 +34,19 @@ export function useChatRows(inputs: {
   expandedTurnKeys?: ReadonlySet<string>
   extensionStatus?: Parameters<typeof buildChatRows>[0]['extensionStatus']
   movedFromChat?: Parameters<typeof buildChatRows>[0]['movedFromChat']
-}) {
+}
+
+/** How the last turn ended (its interruption), each input only when given. */
+function turnEndInputs(inputs: ChatRowsInputs) {
+  return {
+    ...(inputs.interruptedRun === undefined ? {} : { interruptedRun: inputs.interruptedRun }),
+    ...(inputs.latestRunLostWithHost === undefined
+      ? {}
+      : { latestRunLostWithHost: inputs.latestRunLostWithHost }),
+  }
+}
+
+export function useChatRows(inputs: ChatRowsInputs) {
   return buildChatRows({
     messages: inputs.messages,
     customMessages: inputs.customMessages ?? [],
@@ -49,7 +62,7 @@ export function useChatRows(inputs: {
     sessionId: inputs.sessionId,
     waggleMetadataLookup: inputs.waggleMetadataLookup,
     phase: inputs.phase,
-    ...(inputs.interruptedRun === undefined ? {} : { interruptedRun: inputs.interruptedRun }),
+    ...turnEndInputs(inputs),
     ...(inputs.worktreeLaunch === undefined ? {} : { worktreeLaunch: inputs.worktreeLaunch }),
     ...(inputs.firstSendPending === undefined ? {} : { firstSendPending: inputs.firstSendPending }),
     ...(inputs.compactionStatus === undefined ? {} : { compactionStatus: inputs.compactionStatus }),

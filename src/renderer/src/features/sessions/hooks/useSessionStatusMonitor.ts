@@ -6,6 +6,10 @@ import { loadInBatches } from '@shared/utils/batches'
 import { useEffect } from 'react'
 import { isTerminalTransportEvent } from '@/features/chat/lib'
 import { useBackgroundRunStore, useChatStore } from '@/features/chat/state'
+import {
+  settleRunLostWithHost,
+  useHostLostRunStore,
+} from '@/features/sessions/state/host-lost-run-store'
 import { useReaderPlaceStore } from '@/features/sessions/state/reader-place-store'
 import { useSessionStatusStore } from '@/features/sessions/state/session-status-store'
 import { useSessionStore } from '@/features/sessions/state/session-store'
@@ -40,6 +44,7 @@ async function hydrateLiveSessionStatuses(input: {
 
   for (const run of runs) {
     if (input.completedDuringHydration(run.sessionId)) continue
+    useHostLostRunStore.getState().markWatched(run.sessionId)
     const waggle = run.activity === 'agent-run' && run.mode === 'waggle'
     if (waggle) input.registerWaggleRun(run.sessionId)
     input.setStatus(run.sessionId, waggle ? 'waggle-running' : 'working', run.startedAt)
@@ -192,17 +197,20 @@ export function useSessionStatusMonitor() {
       // the agent is doing rather than repeating that it is busy.
       setPhase(sessionId, phase?.label ?? null)
       if (!phase) return
+      useHostLostRunStore.getState().clear(sessionId)
+      useHostLostRunStore.getState().markWatched(sessionId)
       // Don't downgrade waggle-running to working
       if (activeWaggleSessions.has(sessionId)) return
       setTransientStatus(sessionId, 'working', phase.startedAt)
     })
 
-    const unsubCompleted = api.onRunCompleted(({ sessionId, continues }) => {
+    const unsubCompleted = api.onRunCompleted(({ sessionId, continues, hostLost, runId }) => {
       // The Session went straight on to a queued Follow-up; it is still running.
       if (continues) return
       completedDuringHydration.add(sessionId)
       activeWaggleSessions.delete(sessionId)
-      markRunCompleted(sessionId)
+      if (hostLost) settleRunLostWithHost(sessionId, runId)
+      else markRunCompleted(sessionId)
       if (isReaderViewing(sessionId)) markVisited(sessionId)
       void useBackgroundRunStore.getState().reconcileTerminalRun(sessionId)
     })

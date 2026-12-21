@@ -105,6 +105,12 @@ vi.mock('../session-host/local-session-paths', () => ({
     endpointCapabilityPath: null,
   })),
 }))
+// The real reaper reads the process table; this file checks only that it runs before the cutover.
+vi.mock('../adapters/tool-process-groups/tool-process-group-host', () => ({
+  takeOverToolProcessGroups: vi.fn(async () => {
+    mocks.order.push('reap-tool-process-groups')
+  }),
+}))
 vi.mock('../session-host/session-host-cutover', () => ({
   sessionHostTargetExists: vi.fn(async () => {
     mocks.order.push('inspect-database')
@@ -176,6 +182,7 @@ describe('detached Session Host startup', () => {
     expect(mocks.order).toEqual([
       'init-logger',
       'acquire-ownership',
+      'reap-tool-process-groups',
       'inspect-database',
       'prepare-database',
       'initialize-runtime',
@@ -212,6 +219,7 @@ describe('detached Session Host startup', () => {
     expect(mocks.order).toEqual([
       'init-logger',
       'acquire-ownership',
+      'reap-tool-process-groups',
       'inspect-database',
       'prepare-database',
       'initialize-runtime',

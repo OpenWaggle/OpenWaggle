@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { SESSION_HOST_SEND_UNANSWERED_MESSAGE } from '@shared/domain/session-host-unreachable'
 import { SessionId } from '@shared/types/brand'
 import { describe, expect, it, vi } from 'vitest'
 import { reportAutoSendQueueFailure, reportQueuedSteerFailure } from '../queue-failure-feedback'
@@ -92,6 +93,22 @@ describe('queue failure feedback', () => {
     })
     expect(showToast).toHaveBeenCalledWith(
       'Could not steer the queued message. It was returned to the queue.',
+    )
+  })
+
+  // Review of #663: a steer whose connection dropped after it went out said it was returned to
+  // the queue, though the Host may have taken it.
+  it('says a steer the Session Host never answered may have steered the run', () => {
+    const logger = { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() }
+    const showToast = vi.fn()
+    const error = new Error(
+      `Error invoking remote method 'session-control:mutate': GuiSessionMessageUnansweredError: ${SESSION_HOST_SEND_UNANSWERED_MESSAGE}`,
+    )
+
+    reportQueuedSteerFailure({ logger, showToast }, SessionId('session-1'), 'message-1', error)
+
+    expect(showToast).toHaveBeenCalledWith(
+      'The Session Host did not answer, so the queued message may not have steered the run. Once it answers again, check the conversation and the queue before you steer again.',
     )
   })
 })

@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest'
  * nothing and holds only types and exported functions, none of which uses another.
  */
 const PAGE_FUNCTION_MODULES = [
-  'browser-preview-automation-page-functions.ts',
+  // Shared with the Session Host's headless browser (ADR 0094).
+  '../../browser-preview/browser-preview-automation-page-functions.ts',
   'browser-preview-playwright-page-functions.ts',
   'browser-preview-element-picker-page-functions.ts',
 ]

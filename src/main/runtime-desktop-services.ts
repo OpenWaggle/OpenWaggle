@@ -1,17 +1,21 @@
 import type * as SqlClient from 'effect/sql/SqlClient'
 import { Effect, Layer } from 'effect'
 import { FirstRunSetupLive } from './adapters/first-run/first-run-setup-live'
+import { HostBrowserDirectoryLive } from './adapters/host-browser/host-browser-directory-live'
+import { makeHostBrowserPreviewAutomation } from './adapters/host-browser/host-browser-preview-automation-live'
 import { NodePtyTerminalServiceLive } from './adapters/node-pty-terminal-service'
 import { makeOfflineDesktopCleanupExecutor } from './adapters/offline-desktop-cleanup'
-import { RemoteBrowserPreviewAutomationServiceLive } from './adapters/remote-browser-preview-automation-service'
 import { SqliteDesktopFenceRepositoryLive } from './adapters/sqlite-desktop-fence-repository'
 import { SqliteDesktopOwnerRepositoryLive } from './adapters/sqlite-desktop-owner-repository'
 import { SqliteTerminalOwnershipJournalLive } from './adapters/sqlite-terminal-ownership-journal'
 import { makeDesktopServiceBroker } from './application/desktop-service-broker'
 import { DesktopFenceRepository } from './ports/desktop-fence-repository'
+import { BrowserPreviewAutomationService } from './ports/browser-preview-automation-service'
 import { DesktopOwnerRepository } from './ports/desktop-owner-repository'
 import { DesktopServiceBroker } from './ports/desktop-service-broker'
+import { PlatformServicesLive } from './platform/platform-services'
 import { AppDatabaseLive } from './services/database-service'
+import { SettingsService } from './services/settings-service'
 import { getSessionHostEventRuntime } from './session-host/session-host-events'
 
 const hostInstanceId = () => getSessionHostEventRuntime().eventHub.hostInstanceId
@@ -49,14 +53,30 @@ export function makeHostTerminalsLive<E, R>(database: Layer.Layer<SqlClient.SqlC
 
 const HostTerminalsLive = makeHostTerminalsLive(AppDatabaseLive)
 
+/** The agent's browser tools (ADR 0094), on the Host's own broker, settings and browser folder. */
+const HostBrowserPreviewAutomationLive = Layer.effect(
+  BrowserPreviewAutomationService,
+  Effect.map(makeHostBrowserPreviewAutomation(), BrowserPreviewAutomationService.of),
+).pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      DesktopServiceBrokerLive,
+      SettingsService.Live,
+      HostBrowserDirectoryLive.pipe(Layer.provide(PlatformServicesLive)),
+      PlatformServicesLive,
+    ),
+  ),
+)
+
 /**
  * The Session Host's desktop services. It owns terminals itself; the desktop app's browser tabs
- * stay in the window and are reached through the reverse bridge. The first-run dialog's machine
- * work (finding Ollama, writing the sample project) runs here too.
+ * stay in the window and are reached through the reverse bridge, and its own headless browser
+ * serves the agent's browser tools when no app is connected. The first-run dialog's machine work
+ * (finding Ollama, writing the sample project) runs here too.
  */
 export const DesktopServicesLive = Layer.mergeAll(
   DesktopServiceBrokerLive,
   HostTerminalsLive,
-  RemoteBrowserPreviewAutomationServiceLive.pipe(Layer.provide(DesktopServiceBrokerLive)),
+  HostBrowserPreviewAutomationLive,
   FirstRunSetupLive,
 )

@@ -1,5 +1,5 @@
 import { Schema, safeDecodeUnknown } from '@shared/schema'
-import { browserPreviewCdpEvaluationValue } from './browser-preview-automation-cdp-result'
+import { browserPreviewCdpEvaluationValue } from '../../browser-preview/browser-preview-automation-cdp-result'
 import type { CdpCommandParams } from './browser-preview-cdp-input-params'
 
 type CdpSend = (method: string, params?: CdpCommandParams) => Promise<unknown>

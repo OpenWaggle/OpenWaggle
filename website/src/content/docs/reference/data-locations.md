@@ -29,6 +29,7 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | `session-host/pre-cutover-openwaggle.sqlite` | The recovery copy kept when an upgrade migrated an older `openwaggle.db`. See [Recover an older session database](/docs/configuration/session-recovery#recover-an-older-session-database) |
 | `session-host/` | Also the Session Host's ownership files and its socket. See [The Session Host's socket](#the-session-hosts-socket) |
 | `session-host/host-launch.pid` | While OpenWaggle starts the Session Host, the ID of the process starting it, so a command started at the same time waits for that Session Host instead of starting another. OpenWaggle removes it once the Session Host answers |
+| `session-host/tool-process-groups/` | macOS and Linux. One small file for each process group the Session Host has running: the shell of a `bash` tool call, a command the Session Host runs detached for itself (such as an extension build or a browser download), or an MCP server it started. The Session Host removes the file when the group ends. If a Session Host exits first, the next one stops those processes and removes the file. See [session recovery](/docs/configuration/session-recovery) |
 | `session-host/profile-credentials/` | Access profile credentials, one `<ID>.host-credential` file each, encrypted with the key in `session-host/secrets/` |
 | `session-host/secrets/host-secret-key.bin` | The key the Session Host encrypts MCP secrets, MCP sign-ins, web search keys and access profile credentials with. The Session Host makes it on first use. Without it those files cannot be read, so back it up with them |
 | `logs/` | Log files on Windows and Linux, and on macOS when `OPENWAGGLE_USER_DATA_DIR` is set. See [Logs](#logs) |
@@ -46,6 +47,7 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | `action-logs/` | Output of project actions |
 | `preparation/` | Worktree setup and other preparation state, for each workspace |
 | `worktree-removal/` | A record of the last 20 automatic worktree removals |
+| `host-browser/` | The headless browser the Session Host downloads the first time an agent uses the browser with no desktop app open, about 100 MB. See [When the desktop app is not open](/docs/developer-workflow/browser-preview#when-the-desktop-app-is-not-open) |
 | `models/transformers/` | The speech model for voice input, about 294 MB, downloaded in the background after the app's first start |
 | `models/session-embedding/<revision>/` | The session search model, about 135 MB, downloaded on first use. Each file is checked against its pinned SHA-256 hash when it is downloaded. Each model revision has its own folder |
 | `syntax-resources/` | Syntax themes and grammars you imported in **Settings > Appearance** |

@@ -9,6 +9,7 @@ import { type AuthProvider, StdioTransport, StreamableHttpTransport } from '@ear
 import type { McpTransportKind } from '../../../domain/mcp/config/mcp-server-config'
 import { getNpmCompatiblePath } from '../../../env'
 import { createLogger } from '../../../logger'
+import { recordHostProcessGroup } from '../../tool-process-groups/tool-process-group-tracker'
 import { mcpValueEnvironment } from '../../../mcp-shell-environment'
 import {
   createMcpServerFetch,
@@ -88,42 +89,70 @@ function openStdio(configured: StdioLaunch, refreshPackage: boolean) {
     stderr: 'pipe',
   })
   // pi-mcp forgets the process once its pipes close, which can be before this connection closes;
-  // the group is stopped by the pid the server started with.
+  // the group is stopped by the pid the server started with. The Host records the group while the
+  // server lives, so a Host killed with SIGKILL leaves the next one its group to kill.
   let pid: number | undefined
+  let endRecord: (() => Promise<void>) | undefined
   const start = transport.start.bind(transport)
   transport.start = async () => {
     await start()
     pid = transport.pid
+    if (pid !== undefined && process.platform !== 'win32') endRecord = recordHostProcessGroup(pid)
   }
   return {
     transport,
     stderrTail: () => transport.stderr.trim().slice(-STDERR_TAIL_CHARS),
-    close: () => stopMcpProcessGroup(pid ?? transport.pid),
+    close: () => stopMcpProcessGroup(pid ?? transport.pid, endRecord),
   } satisfies McpUpstream
 }
 
 /** Time the rest of a process group gets after SIGTERM before SIGKILL, as in pi-mcp. */
 const GROUP_KILL_GRACE_MS = 2_000
+/** How often a group sent SIGTERM is checked for having gone. */
+const GROUP_GONE_POLL_MS = 20
 
 /**
  * pi-mcp's `close()` returns early when the process it started has already exited, so a server a
  * launcher left running in the group would survive. After the transport closes, the whole group
  * is stopped anyway. POSIX only: Windows has no process groups, and pi-mcp's `taskkill /T` covers
  * the tree while the launcher is alive.
+ *
+ * Resolves once the group is gone or has been sent SIGKILL, after `onStopped` has ended the
+ * group's record. A group still found right after SIGTERM is usually one already exiting: on Linux
+ * a member that exited stays in its group until it is reaped, and a server's children are reaped
+ * by init, not by the Host. So the group is watched until it is gone, and SIGKILL waits only for
+ * one that outlives the grace.
  */
-export async function stopMcpProcessGroup(pid: number | undefined) {
-  if (pid === undefined || process.platform === 'win32') return
-  if (!signalGroup(pid, 'SIGTERM')) return
-  pendingKills.add(pid)
-  setTimeout(() => {
-    if (pendingKills.delete(pid)) signalGroup(pid, 'SIGKILL')
-  }, GROUP_KILL_GRACE_MS).unref()
+export async function stopMcpProcessGroup(
+  pid: number | undefined,
+  onStopped: () => Promise<void> = async () => undefined,
+) {
+  if (pid === undefined || process.platform === 'win32' || !signalGroup(pid, 'SIGTERM')) {
+    await onStopped()
+    return
+  }
+  pendingKills.set(pid, onStopped)
+  const graceEnds = Date.now() + GROUP_KILL_GRACE_MS
+  while (pendingKills.get(pid) === onStopped && signalGroup(pid, 0)) {
+    if (Date.now() >= graceEnds) {
+      signalGroup(pid, 'SIGKILL')
+      break
+    }
+    await new Promise((resolve) => setTimeout(resolve, GROUP_GONE_POLL_MS).unref())
+  }
+  // Host exit may have killed the group meanwhile (`killPendingMcpProcessGroups`), and ended it.
+  if (pendingKills.get(pid) !== onStopped) return
+  pendingKills.delete(pid)
+  await onStopped()
 }
 
-/** Groups sent SIGTERM whose SIGKILL is still due; the timer is unref'd, so exit would skip it. */
-const pendingKills = new Set<number>()
+/**
+ * Groups sent SIGTERM whose SIGKILL is still due, each with what ends its record; the timer is
+ * unref'd, so exit would skip it.
+ */
+const pendingKills = new Map<number, () => Promise<void>>()
 
-function signalGroup(pid: number, signal: NodeJS.Signals) {
+function signalGroup(pid: number, signal: NodeJS.Signals | 0) {
   try {
     process.kill(-pid, signal)
     return true
@@ -137,7 +166,10 @@ function signalGroup(pid: number, signal: NodeJS.Signals) {
  * server that ignores SIGTERM does not outlive the Host.
  */
 export function killPendingMcpProcessGroups() {
-  for (const pid of pendingKills) signalGroup(pid, 'SIGKILL')
+  for (const [pid, stopped] of pendingKills) {
+    signalGroup(pid, 'SIGKILL')
+    void stopped()
+  }
   pendingKills.clear()
 }
 

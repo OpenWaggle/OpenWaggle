@@ -6,6 +6,7 @@ import {
   moveLegacySessionStoreIfNeeded,
   prepareGuiSessionHostStartup,
 } from './gui-session-host-startup'
+import { resetSessionHostReachability } from './gui-session-host-reachability'
 import { setGuiAttachedToRemoteSessionHost } from './gui-session-host-state'
 import { LocalSessionHostUpgradePendingError, probeLocalSessionHost } from './local-session-client'
 import {
@@ -223,6 +224,7 @@ export async function prepareGuiSessionHostLifecycle(input: GuiSessionHostLifecy
         configureGuiSessionCommandClient(null)
         configureGuiMachineConnection(null)
         setGuiAttachedToRemoteSessionHost(false)
+        resetSessionHostReachability()
         // Detached first, so nothing in this app can start a new Host while the old one stops.
         if (options.releaseHostForUpdate) {
           const outcome = await releaseSessionHostForUpdate({ ...remoteClient, clientKind: 'gui' })

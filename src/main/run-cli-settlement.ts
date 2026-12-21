@@ -89,6 +89,17 @@ export function classifyStateChange(payload: SessionHostEventPayload, target: Ru
     | undefined
 }
 
+/**
+ * Nothing listens at the Session Host's endpoint any more, so the Host that ran the Run is gone and
+ * the Run ended with it, even if the stream from it has not closed.
+ */
+export function settlementForHostGone() {
+  return {
+    exitCode: SESSION_CLI_EXIT.HOST_UNAVAILABLE,
+    message: 'the Session Host exited before the Run finished.',
+  } satisfies RunSettlement
+}
+
 /** How a Run ended according to its final `agent_end`, without the Host's confirmation. */
 export function settlementForTerminalEvent(
   event: Extract<AgentTransportEvent, { readonly type: 'agent_end' }>,

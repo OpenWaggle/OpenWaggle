@@ -18,6 +18,7 @@ import { usePoppedOutSessionBrowserOwner } from './usePoppedOutSessionBrowserOwn
 import { useRestoredBrowserPreviewOwners } from './useRestoredBrowserPreviewOwners'
 import { useDesktopNativeAdmissionStore } from './desktop-native-admission-store'
 import { RightSidebarClaimProvider } from './RightSidebarClaim'
+import { SessionHostUnreachableNotice } from './SessionHostUnreachableNotice'
 import { RightPanelCommandPalette } from './right-panel/RightPanelCommandPalette'
 import { RightPanelHost } from './right-panel/RightPanelHost'
 import { RightPanelMaximizePublisher } from './right-panel/RightPanelMaximizePublisher'
@@ -113,6 +114,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {!fullPageOpen && <Header />}
+          {!fullPageOpen && <SessionHostUnreachableNotice placement="top" />}
           {!fullPageOpen && <AdmissionNotice placement="top" />}
           <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
             <ActionPanelLayout>
@@ -129,6 +131,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             {chatRoute ? <RightPanelHost /> : null}
             <RightPanelMaximizePublisher />
           </div>
+          {fullPageOpen && <SessionHostUnreachableNotice placement="bottom" />}
           {fullPageOpen && <AdmissionNotice placement="bottom" />}
         </div>
 

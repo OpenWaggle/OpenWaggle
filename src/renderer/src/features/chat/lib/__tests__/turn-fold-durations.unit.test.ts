@@ -38,6 +38,6 @@ describe('applyTurnFolds duration labels', () => {
     const labels = result
       .filter((item): item is Extract<ChatRow, { type: 'turn-fold' }> => item.type === 'turn-fold')
       .map((item) => item.label)
-    expect(labels).toEqual(['Worked for 1h 2m 3s', 'You stopped after 2h 3m 4s'])
+    expect(labels).toEqual(['Worked for 1h 2m 3s', 'Interrupted after 2h 3m 4s'])
   })
 })

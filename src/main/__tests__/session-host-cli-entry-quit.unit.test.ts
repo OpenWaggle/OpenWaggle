@@ -100,6 +100,10 @@ vi.mock('../session-host/local-session-paths', () => ({
     endpointCapabilityPath: null,
   })),
 }))
+// The real reaper reads the process table, which fake timers would hold up.
+vi.mock('../adapters/tool-process-groups/tool-process-group-host', () => ({
+  takeOverToolProcessGroups: vi.fn(async () => undefined),
+}))
 vi.mock('../session-host/session-host-cutover', () => ({
   sessionHostTargetExists: vi.fn(async () => {
     mocks.order.push('inspect-database')

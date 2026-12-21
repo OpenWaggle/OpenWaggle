@@ -9,19 +9,44 @@ const logged = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(),
 const keychain = vi.hoisted(() => {
   const waiting: (() => void)[] = []
   const sessionProjects: string[] = []
+  const stalledReads: (() => void)[] = []
   const state = {
     stalled: false,
     release: () => {
       state.stalled = false
       for (const resolve of waiting.splice(0)) resolve()
     },
+    /** Resolves once a read waits on the stalled keychain. */
+    readStalled: () => new Promise<void>((resolve) => stalledReads.push(resolve)),
   }
   return {
     state,
     sessionProjects,
-    read: () =>
-      state.stalled ? new Promise<void>((resolve) => waiting.push(resolve)) : Promise.resolve(),
+    read: () => {
+      if (!state.stalled) return Promise.resolve()
+      const stalled = new Promise<void>((resolve) => waiting.push(resolve))
+      for (const resolve of stalledReads.splice(0)) resolve()
+      return stalled
+    },
   }
+})
+
+/** `lose()`, during a migration, does what another process taking the migration lock does. */
+const lockLoss = vi.hoisted(() => ({ lose: () => {} }))
+vi.mock('proper-lockfile', async (importOriginal) => {
+  const { rmSync } = await import('node:fs')
+  const actual = (await importOriginal<{ default: typeof import('proper-lockfile') }>()).default
+  const lock: typeof actual.lock = async (file, options) => {
+    const release = await actual.lock(file, options)
+    lockLoss.lose = () => {
+      // It judged the lock stale and removed it; this holder's next refresh finds it gone.
+      rmSync(`${file}.lock`, { recursive: true, force: true })
+      const lost = Object.assign(new Error('lock folder is gone'), { code: 'ECOMPROMISED' })
+      options?.onCompromised?.(lost)
+    }
+    return release
+  }
+  return { default: { ...actual, lock } }
 })
 
 // The shared setup gives this file a temporary HOME; the real entry point runs here.
@@ -144,6 +169,28 @@ describe('the MCP file migration within one Host process', () => {
     expect(migrate).toHaveBeenCalledTimes(3)
   })
 
+  it('tries again after another process took its lock while it migrated', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    migrate
+      .mockImplementationOnce(async () => {
+        lockLoss.lose()
+        return OK
+      })
+      .mockResolvedValue(OK)
+
+    await expect(migrateOpenWaggleMcpFilesOnce('/projects/lock-lost')).resolves.toBeUndefined()
+    expect(logged.error).toHaveBeenCalledWith(
+      expect.stringContaining('MCP migration failed'),
+      expect.objectContaining({ projectPath: '/projects/lock-lost' }),
+    )
+    await migrateOpenWaggleMcpFilesOnce('/projects/lock-lost')
+    expect(migrate).toHaveBeenCalledTimes(1)
+
+    vi.advanceTimersByTime(MCP_MIGRATION_RETRY_MS)
+    await expect(migrateOpenWaggleMcpFilesOnce('/projects/lock-lost')).resolves.toEqual(OK)
+    expect(migrate).toHaveBeenCalledTimes(2)
+  })
+
   it('logs a migration that throws, with its project, and tries it again later', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     migrate.mockRejectedValueOnce(new Error('disk full')).mockResolvedValue(OK)
@@ -261,34 +308,37 @@ describe('the MCP file migration within one Host process', () => {
       return OK
     })
     keychain.state.stalled = true
-
+    const readStalled = keychain.state.readStalled()
     const signIns = migrateOpenWaggleMcpSignInsOnce('/projects/stalled')
-    const files = migrateOpenWaggleMcpFilesOnce('/projects/new')
+    const signInsSettled = signIns.catch(() => undefined).then(() => true)
+    await readStalled
 
-    // Settings, the catalog and a Run's switch read wait for the files only.
-    await expect(
-      Promise.race([
-        files.then(() => 'migrated'),
-        new Promise((resolve) => setTimeout(() => resolve('waiting'), 300)),
-      ]),
-    ).resolves.toBe('migrated')
+    // Settings, the catalog and a Run's switch read wait for the files only: had they waited for
+    // the sign-ins, this would never resolve, as the keychain answers only below.
+    await migrateOpenWaggleMcpFilesOnce('/projects/new')
+
+    // Still waiting for the keychain.
+    await expect(Promise.race([signInsSettled, Promise.resolve(false)])).resolves.toBe(false)
     keychain.state.release()
     await signIns
   })
 
   // Last: a stopped Host migrates no more sign-ins in this process.
   it('stops the sign-in migration at Host stop, waiting a bounded time for it', async () => {
+    keychain.state.stalled = true
+    const readStalled = keychain.state.readStalled()
     migrate.mockImplementation(async (input) => {
       if (input.oauth) await input.oauth.readOld('oauth.signed-in')
       return OK
     })
-    keychain.state.stalled = true
     keychain.sessionProjects.push('/projects/at-stop')
     const afterStart = migrateOpenWaggleMcpSignInsAfterHostStart()
-    // The first pass starts once the project's real location is read.
-    await vi.waitFor(() => expect(migrate).toHaveBeenCalledOnce())
+    // The first pass ran once the project's real location was read; the vault read now waits.
+    await readStalled
+    expect(migrate).toHaveBeenCalledOnce()
 
-    vi.useFakeTimers()
+    // Not setInterval: faked, it stalled a later file's folder watch in this reused Bun worker.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const stopped = stopOpenWaggleMcpSignInMigration()
     await vi.advanceTimersByTimeAsync(MCP_MIGRATION_STOP_WAIT_MS)
     await expect(stopped).resolves.toBeUndefined()

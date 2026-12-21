@@ -78,20 +78,42 @@ export function spawnDetachedProcess(input: DetachedProcessLaunch) {
   }
 }
 
-/** Starts the detached process and resolves once it has started, or rejects if it could not. */
-export function launchDetachedProcess(input: DetachedProcessLaunch) {
-  return new Promise<void>((resolve, reject) => {
+/**
+ * A detached process this one started. `hasEnded` turns true once it exited; when the launch
+ * cannot follow the process it started, it stays false and the caller learns nothing from it.
+ */
+export interface DetachedProcessHandle {
+  readonly hasEnded: () => boolean
+}
+
+/**
+ * Starts the detached process and resolves once it has started, or rejects if it could not. The
+ * handle follows the process until it exits, without keeping this process alive for it.
+ */
+export function startDetachedProcess(input: DetachedProcessLaunch) {
+  return new Promise<DetachedProcessHandle>((resolve, reject) => {
     const child = spawnDetachedProcess(input)
+    let ended = false
     const handleError = (error: Error) => {
       child.removeListener('spawn', handleSpawn)
+      child.removeListener('exit', handleExit)
       reject(error)
+    }
+    const handleExit = () => {
+      ended = true
     }
     const handleSpawn = () => {
       child.removeListener('error', handleError)
       child.unref()
-      resolve()
+      resolve({ hasEnded: () => ended })
     }
     child.once('error', handleError)
     child.once('spawn', handleSpawn)
+    child.once('exit', handleExit)
   })
+}
+
+/** Starts the detached process and resolves once it has started, or rejects if it could not. */
+export async function launchDetachedProcess(input: DetachedProcessLaunch) {
+  await startDetachedProcess(input)
 }

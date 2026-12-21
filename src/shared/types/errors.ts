@@ -25,6 +25,8 @@ export type AgentErrorCode =
   | 'pi-session-file-deleted'
   | 'worktree-preparation-mismatch'
   | 'workspace-setup-blocked'
+  | 'session-host-not-reached'
+  | 'session-host-unanswered'
   | 'unknown'
 
 export interface AgentErrorInfo {

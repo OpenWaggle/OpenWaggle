@@ -192,6 +192,16 @@ jobs:
         with:
           electron-binary: 'true'
 
+      - name: Read the playwright-core version the test browser is pinned by
+        id: host-browser-test
+        run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Session Host test browser
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: node_modules/.cache/openwaggle/host-browser-test
+          key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
+
       - run: bun run test:unit
 
       - name: Unit tests of shipped Node.js code on Node.js
@@ -265,6 +275,16 @@ jobs:
           done < <(/bin/zsh -f -c 'autoload -Uz compaudit; compaudit')
           /bin/zsh -f -c 'autoload -Uz compaudit; compaudit'
 
+      - name: Read the playwright-core version the test browser is pinned by
+        id: host-browser-test
+        run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Session Host test browser
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: node_modules/.cache/openwaggle/host-browser-test
+          key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
+
       - run: bun run test:integration --shard=1/2 && bun run test:component
 
   test-integration-2:
@@ -316,6 +336,16 @@ jobs:
           done < <(/bin/zsh -f -c 'autoload -Uz compaudit; compaudit')
           /bin/zsh -f -c 'autoload -Uz compaudit; compaudit'
 
+      - name: Read the playwright-core version the test browser is pinned by
+        id: host-browser-test
+        run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Session Host test browser
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: node_modules/.cache/openwaggle/host-browser-test
+          key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
+
       - run: bun run test:integration --shard=2/2
 
   test-node-integration-1:
@@ -365,6 +395,16 @@ jobs:
           done < <(/bin/zsh -f -c 'autoload -Uz compaudit; compaudit')
           /bin/zsh -f -c 'autoload -Uz compaudit; compaudit'
 
+      - name: Read the playwright-core version the test browser is pinned by
+        id: host-browser-test
+        run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Session Host test browser
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: node_modules/.cache/openwaggle/host-browser-test
+          key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
+
       - run: bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=1/2
 
   test-node-integration-2:
@@ -413,6 +453,16 @@ jobs:
             sudo chmod go-w -- "$insecure_path"
           done < <(/bin/zsh -f -c 'autoload -Uz compaudit; compaudit')
           /bin/zsh -f -c 'autoload -Uz compaudit; compaudit'
+
+      - name: Read the playwright-core version the test browser is pinned by
+        id: host-browser-test
+        run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Session Host test browser
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: node_modules/.cache/openwaggle/host-browser-test
+          key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
 
       - run: bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=2/2
 

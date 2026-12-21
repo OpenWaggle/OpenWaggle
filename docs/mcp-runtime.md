@@ -305,8 +305,12 @@ save that fails leaves `tokens()` answering with what the store held before it.
   still moves it.
 - **Writes** take the store's cross-process lock (`withProcessFileLock`, 2 s wait), read
   the encrypted layer again, and apply only what the caller changed, so a sign-in the CLI or
-  another Host saved meanwhile is kept. The decoded layer is cached while the file's inode, size,
-  and mtime stay the same, so the token read on every MCP request does not decrypt each time.
+  another Host saved meanwhile is kept. A write whose lock was lost while it ran (another process
+  judged it stale and took it, `ProcessFileLockLostError`) is applied once more over the layer
+  read again, and fails if the lock is lost again. The secret vault's saves, removals and
+  imports are retried the same way over the vault read again; an import counts as made when
+  either run saved it. The decoded layer is cached while the file's inode, size, and mtime stay
+  the same, so the token read on every MCP request does not decrypt each time.
 - **Writes** go to the encrypted layer only. Removing a key that exists only in Pi's file writes
   a tombstone holding the hash of Pi's value; the tombstone hides that value until Pi's file
   changes it (a sign-in in the `pi` CLI), so signing out in OpenWaggle never edits Pi's file and
@@ -569,9 +573,13 @@ always launches through the runner and probes again. Forms the bypass cannot rep
 `--package`s, `-c`, git or file specs, unknown runner flags) keep the runner. pi-mcp skips all of that when the process it started has already exited,
 so after the transport closes OpenWaggle signals the whole group anyway (SIGTERM, then SIGKILL),
 and a server a launcher left behind does not survive (POSIX; Windows relies on pi-mcp's
-`taskkill /T`). Child processes get the user's environment (`{ ...process.env }`, as Pi
-does) with the packaged app's npm-compatible `PATH`, plus the entry's resolved `env` (resolved
-against the login-shell environment as above).
+`taskkill /T`). After SIGTERM the group is checked every 20 ms, and SIGKILL goes only to a group
+still there after 2 s. The upstream's `close()` resolves once the group is gone and its Host
+record has ended, so closing or replacing a stdio connection can wait up to 2 s for a group that
+ignores SIGTERM. On Linux an exited child that is not yet reaped (init reaps a server's children)
+still counts as a member of the group. Child processes get the user's environment
+(`{ ...process.env }`, as Pi does) with the packaged app's npm-compatible `PATH`, plus the
+entry's resolved `env` (resolved against the login-shell environment as above).
 
 ## Settings state without connecting
 
@@ -715,9 +723,10 @@ build left next to a project file is still read as the old content. An OpenWaggl
 not loaded for a Run or an MCP App until a later run migrates it (`migration-health.ts`): it still
 has the old format, without the `enabled` overrides that keep old-off servers off. The error is
 shown on the MCP page and in the Run's MCP notice. That includes a run that could not take the
-migration lock within its wait: the files it has not recorded as migrated are gated the same way
-(`migration-gate.ts`), except a managed worktree's, which no run migrates. At Host start, after
-one such wait the scopes left are gated at once for the usual retry, not waited for in turn.
+migration lock within its wait, or lost it while it ran: the files it has not recorded as migrated
+are gated the same way (`migration-gate.ts`), as waiting, except a managed worktree's, which no
+run migrates. At Host start, after one such wait the scopes left are gated at once for the usual
+retry, not waited for in turn.
 While old on/off state waits to be applied (OpenWaggle had an MCP setup, or that is not decided
 yet), no server of the scope connects at all, fail-closed: the overrides the migration writes
 there also keep servers of Pi's files and `.mcp.json` off. Meanwhile writes that could be undone

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -52,7 +52,7 @@ vi.mock('../../../mcp/encrypted-mcp-secret-vault-service', () => ({
 
 const { migrateOpenWaggleMcpFilesAtHostStart, migrateOpenWaggleMcpFilesOnce } =
   await import('../openwaggle-mcp-migration')
-const { withProcessFileLock } = await import('../../../mcp/process-file-lock')
+const { holdProcessFileLock } = await import('../../../../test-support/held-process-file-lock')
 
 describe('the MCP file migration when another process keeps the lock', () => {
   it('keeps the old files from loading until it could migrate them', async () => {
@@ -68,17 +68,15 @@ describe('the MCP file migration when another process keeps the lock', () => {
       )
     }
     const recordPath = migrationRecordPath(homedir())
-    const released = Promise.withResolvers<void>()
     // Another Host holds the lock longer than this one waits.
-    const otherHost = withProcessFileLock(recordPath, () => released.promise)
-    await vi.waitFor(() => expect(existsSync(`${recordPath}.lock`)).toBe(true))
+    const otherHost = holdProcessFileLock(recordPath)
+    await otherHost.held
 
     await migrateOpenWaggleMcpFilesOnce(project)
 
     expect((await mcpFileMigrationPending(globalFile))?.error).toEqual(expect.any(String))
     expect((await mcpFileMigrationPending(projectFile))?.error).toEqual(expect.any(String))
-    released.resolve()
-    await otherHost
+    await otherHost.release()
   })
 
   it('leaves a file it migrated before loadable', async () => {
@@ -95,16 +93,14 @@ describe('the MCP file migration when another process keeps the lock', () => {
     await migrateOpenWaggleMcpFilesOnce(null)
     expect((await mcpFileMigrationPending(globalFile))?.error).toBeUndefined()
     const recordPath = migrationRecordPath(homedir())
-    const released = Promise.withResolvers<void>()
-    const otherHost = withProcessFileLock(recordPath, () => released.promise)
-    await vi.waitFor(() => expect(existsSync(`${recordPath}.lock`)).toBe(true))
+    const otherHost = holdProcessFileLock(recordPath)
+    await otherHost.held
 
     await migrateOpenWaggleMcpFilesOnce(project)
 
     expect((await mcpFileMigrationPending(globalFile))?.error).toBeUndefined()
     expect((await mcpFileMigrationPending(projectFile))?.error).toEqual(expect.any(String))
-    released.resolve()
-    await otherHost
+    await otherHost.release()
   })
 
   it('does not gate a file that is not there in a project that keeps no old state', async () => {
@@ -112,33 +108,29 @@ describe('the MCP file migration when another process keeps the lock', () => {
     const added = path.join(homedir(), 'work', 'added-later')
     mkdirSync(added, { recursive: true })
     const recordPath = migrationRecordPath(homedir())
-    const released = Promise.withResolvers<void>()
-    const otherHost = withProcessFileLock(recordPath, () => released.promise)
-    await vi.waitFor(() => expect(existsSync(`${recordPath}.lock`)).toBe(true))
+    const otherHost = holdProcessFileLock(recordPath)
+    await otherHost.held
 
     await migrateOpenWaggleMcpFilesOnce(added)
 
     expect(
       (await mcpFileMigrationPending(path.join(added, '.openwaggle', 'mcp.json')))?.error,
     ).toBeUndefined()
-    released.resolve()
-    await otherHost
+    await otherHost.release()
   })
 
   it("does not gate a managed worktree's file, which no run migrates or clears", async () => {
     const worktree = path.join(homedir(), '.openwaggle', 'worktrees', 'project', 'session-1')
     const recordPath = migrationRecordPath(homedir())
-    const released = Promise.withResolvers<void>()
-    const otherHost = withProcessFileLock(recordPath, () => released.promise)
-    await vi.waitFor(() => expect(existsSync(`${recordPath}.lock`)).toBe(true))
+    const otherHost = holdProcessFileLock(recordPath)
+    await otherHost.held
 
     await migrateOpenWaggleMcpFilesOnce(worktree)
 
     expect(
       (await mcpFileMigrationPending(path.join(worktree, '.openwaggle', 'mcp.json')))?.error,
     ).toBeUndefined()
-    released.resolve()
-    await otherHost
+    await otherHost.release()
   })
 
   it('at Host start, waits for the lock once, then leaves the other scopes to the retry', async () => {
@@ -153,9 +145,8 @@ describe('the MCP file migration when another process keeps the lock', () => {
     }
     settings.recentProjects = projects
     const recordPath = migrationRecordPath(homedir())
-    const released = Promise.withResolvers<void>()
-    const otherHost = withProcessFileLock(recordPath, () => released.promise)
-    await vi.waitFor(() => expect(existsSync(`${recordPath}.lock`)).toBe(true))
+    const otherHost = holdProcessFileLock(recordPath)
+    await otherHost.held
     lockCalls.count = 0
 
     await migrateOpenWaggleMcpFilesAtHostStart()
@@ -167,8 +158,7 @@ describe('the MCP file migration when another process keeps the lock', () => {
         (await mcpFileMigrationPending(path.join(project, '.openwaggle', 'mcp.json')))?.error,
       ).toEqual(expect.any(String))
     }
-    released.resolve()
-    await otherHost
+    await otherHost.release()
     settings.recentProjects = []
   })
 })

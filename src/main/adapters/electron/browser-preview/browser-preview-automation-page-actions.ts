@@ -12,7 +12,7 @@ import type {
   BrowserPreviewAutomationController,
   BrowserPreviewAutomationPage,
 } from './browser-preview-automation-control'
-import { BrowserPreviewAutomationDocumentChangedError } from './browser-preview-automation-document-change'
+import { BrowserPreviewAutomationDocumentChangedError } from '../../browser-preview/browser-preview-automation-document-change'
 import {
   browserPreviewAutomationDelay,
   throwIfBrowserPreviewAutomationAborted,
@@ -22,12 +22,12 @@ import {
   browserPreviewScrollPageInput,
   browserPreviewWaitPageInput,
   ensureLocatorRuntime,
-} from './browser-preview-automation-page-inputs'
+} from '../../browser-preview/browser-preview-automation-page-inputs'
 import {
   browserPreviewPageScroll,
   browserPreviewPageViewport,
   browserPreviewPageWaitMatch,
-} from './browser-preview-automation-page-functions'
+} from '../../browser-preview/browser-preview-automation-page-functions'
 import {
   retryBrowserPreviewClickPoint,
   retryBrowserPreviewType,
@@ -37,14 +37,14 @@ import {
   assertBrowserPreviewActionOutcome,
   decodeBrowserPreviewViewport,
   decodeBrowserPreviewWaitMatch,
-} from './browser-preview-automation-page-results'
+} from '../../browser-preview/browser-preview-automation-page-results'
 import {
   validateBrowserPreviewAutomationClick,
   validateBrowserPreviewAutomationScroll,
   validateBrowserPreviewAutomationTimeout,
   validateBrowserPreviewAutomationType,
   validateBrowserPreviewAutomationWait,
-} from './browser-preview-automation-validation'
+} from '../../browser-preview/browser-preview-automation-validation'
 
 const WAIT_POLL_INTERVAL_MS = 100
 const MAX_KEY_LENGTH = 64
