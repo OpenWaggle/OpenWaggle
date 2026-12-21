@@ -32,7 +32,7 @@ Each line names a topic file and when to load it:
 - [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands and skills, the Follow-up queue dock, attachment intake, or voice input and its model download.
 - [`menus-and-popovers`](.agents/memory/menus-and-popovers.md): touching a menu or popover: `Popover`, `useClickOutside`, `useMenuKeyboard`, top-layer panels, or a press outside one.
 - [`workspace-files-and-syntax`](.agents/memory/workspace-files-and-syntax.md): touching the file panel, Focused file edit, Pierre diffs, Shiki/syntax workers or themes.
-- [`parallel-waggle-host`](.agents/memory/parallel-waggle-host.md): Parallel Waggle on the Host (ADR 0100): group service, Keep, snapshots, auto-Fusion, setup holds.
+- [`parallel-waggle-host`](.agents/memory/parallel-waggle-host.md): Parallel Waggle Host group service, Keep, snapshots, Fusion, setup holds (ADR 0100).
 - [`git-and-worktrees`](.agents/memory/git-and-worktrees.md): Git operations, managed worktrees, handoff, source control, change requests.
 - [`settings-worktrees`](.agents/memory/settings-worktrees.md): Settings > Worktrees inventory, space cache/warmer, Automatic removal.
 - [`changes-panel-diff`](.agents/memory/changes-panel-diff.md): touching the Changes panel's diffs, Status counts, untracked files, the clean-filter retry, or diff-panel rows, cards and notes.

@@ -65,7 +65,7 @@ a cautious fallback. No extra judge model is used.
 
 ## Bundle impact
 
-- The main bundle's budgets change against origin/main (after ADR 0096), each by whole quanta: `main.startup.<entry>.bytes` (gui, session-host, hive, run, mcp) from 9,764,864 to 9,895,936 (+2 × 65,536), `main.startup.host-node.bytes` from 9,371,648 to 9,437,184 (+1 × 65,536), `main.startup.cli-node.bytes` from 9,175,040 to 9,633,792 (+7 × 65,536), and `main.startup.modules` from 5,168 to 5,232 (+4 × 16), for the Parallel Waggle Host group service, schemas and adapters (git snapshot and removal checks stay inside the lazy `workspace-handoff-module.js`).
+- The main bundle's budgets change against origin/main (after ADR 0060's worktree inventory warmer), each by whole quanta: `main.startup.<entry>.bytes` (gui, session-host, hive, run, mcp) from 9,830,400 to 9,895,936 (+1 × 65,536), `main.startup.host-node.bytes` from 9,371,648 to 9,502,720 (+2 × 65,536), `main.startup.cli-node.bytes` from 9,175,040 to 9,633,792 (+7 × 65,536), and `main.startup.modules` from 5,184 to 5,232 (+3 × 16), for the Parallel Waggle Host group service, schemas and adapters (git snapshot and removal checks stay inside the lazy `workspace-handoff-module.js`).
 
 ## Considered Options
 
