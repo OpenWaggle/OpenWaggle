@@ -1,46 +1,56 @@
 ---
 title: "Waggle mode"
-description: "Let two agents take turns on a task in the same conversation."
+description: "Let two agents take turns in one conversation, or send one message to several models and compare."
 order: 2
 section: "Multiple agents"
 kind: "guide"
 ---
 
-Waggle mode lets two agents take turns on one task in the same conversation. One can propose a change while the other checks it, or the two can argue opposite sides of a design. Use it when a second opinion on each step is worth paying for. You choose the two agents, their models and their roles in a saved preset.
+Waggle sends one task to more than one model. It has two modes. **Sequential Waggle** has two agents take turns in one conversation, one proposing a change while the other checks it. **Parallel Waggle** sends the same message to several models at once, each in its own session, so you can compare the results, keep one, or fuse them into one.
 
-The agents work one after the other, never at the same time. They share the conversation and the working directory. Both read your [notes](/docs/using-openwaggle/memory) as the session does, and neither saves one. If you want agents to work side by side, each in its own session and optionally its own worktree, use a [Hive](/docs/using-openwaggle/hives-and-sessions) instead.
+Use Sequential Waggle when a second opinion on each step is worth paying for. Use Parallel Waggle when you want to see how different models handle the same task. Both spend your provider's allowance on every agent or model you add. If you want agents that split a task and report back, use a [Hive](/docs/using-openwaggle/hives-and-sessions) instead.
 
 ```mermaid
-%% alt: A Waggle takes turns inside one session, while a Hive runs separate sessions side by side
+%% alt: Sequential Waggle takes turns inside one session, Parallel Waggle runs separate sessions from one message and can fuse them, and a Hive has a Queen delegating to workers
 flowchart LR
-  subgraph waggle["Waggle: one session"]
+  subgraph sequential["Sequential Waggle: one session"]
     direction LR
     A1["Agent A turn"] --> B1["Agent B turn"] --> A2["Agent A turn"]
   end
-  subgraph hive["Hive: separate sessions"]
+  subgraph parallel["Parallel Waggle: one message, several sessions"]
     direction TB
-    Q["Queen session"] --> W1["Worker session<br/>own transcript; shared checkout or own worktree"]
-    Q --> W2["Worker session<br/>own transcript; shared checkout or own worktree"]
+    M["Your message"] --> T1["Attempt on model 1"]
+    M --> T2["Attempt on model 2"]
+    T1 --> F["Fusion, optional"]
+    T2 --> F
+  end
+  subgraph hive["Hive: delegated sessions"]
+    direction TB
+    Q["Queen session"] --> W1["Worker session"]
+    Q --> W2["Worker session"]
   end
 ```
 
-## Set up a preset
+## Pick a mode
 
-OpenWaggle comes with three presets, **Code Review**, **Debate** and **Red Team**. You can edit them or add your own.
+Open the model picker in the message box. **Parallel Waggle** and **Sequential Waggle** are at the top, above the models. The dock above the message box then shows the mode. Its first button, **Parallel** or **Sequential**, switches between the modes or returns to a **Standard session**. Picking a model also leaves Waggle.
 
-1. Open the [**Waggle Mode** page](/docs/using-openwaggle/sidebar#open-a-page).
-2. Pick a preset, or choose **New Custom Preset**.
-3. For **Agent A** and **Agent B**, set a **Label**, a **Model**, a **Role description** and a **Color**. Use models you have connected and turned on.
-4. Under **Collaboration**, choose **Consensus** or **Manual** for **Stop when**, and set **Max turns** between 4 and 20. The turn limit applies in both modes, so a Waggle never runs forever.
-5. Choose **Save Changes**.
+Waggle applies to the message you are writing, not to the messages after it.
 
-When you change a preset, it shows **Edited** until you save. **New Custom Preset** saves the form as a new preset instead of changing the one you started from.
+Sequential Waggle needs a project, so a [chat](/docs/using-openwaggle/chats) doesn't offer it. It runs in a new or an existing session. Parallel Waggle starts new sessions, so it is only offered in a new session, a new chat included.
 
-![The Waggle Mode page with the Code Review preset marked Edited, its two agents, and Collaboration set to stop on Consensus within 8 turns](/screenshots/waggle-mode-page.png)
+## Run a Sequential Waggle
 
-## Start a Waggle
+A pair is a saved setup of two agents: a name, a model, a color and instructions for each, plus the turn rule. OpenWaggle comes with three, **Code Review**, **Debate** and **Red Team**.
 
-In a conversation, type `/` and select your Waggle preset. It appears as a chip beside your prompt and applies to that message only. Then write the task. A task with a clear end works best:
+1. Choose **Sequential Waggle** in the model picker. You can also type `/` and select a pair, or choose **Start Waggle** in the **+** menu. The first pair loads.
+2. In the dock, pick another pair from the pair picker if you want one. The two agents show as chips, A then B.
+3. Click an agent's chip to change its name, its model or its instructions. **Session model** uses the session's model. Click the turns control at the right end to set **Max turns** and **Stop early on agreement**.
+4. Write the task and send it.
+
+Changes in the dock apply to this message only. To keep them, open the pair picker and choose **Save as pair…**. **New custom pair…** starts a pair from scratch.
+
+A task with a clear end works best:
 
 ```text
 Review the error handling in src/api/client.ts.
@@ -49,31 +59,93 @@ Agent B: check those proposals against the callers and tests.
 Do not edit files. Finish with agreed findings and any unresolved disagreements.
 ```
 
-Agent A answers first, using tools when it needs them. Agent B then reads the conversation, including Agent A's reply, and answers in turn. They keep alternating until they reach consensus, you stop them, or they hit the turn limit.
+Agent A answers first, using tools when it needs them. Agent B then reads the conversation, including Agent A's reply, and answers in turn. They keep alternating until the turn limit, until both agents agree, or until you stop them.
+
+**Max turns** is between 2 and 20 and always applies, so a Waggle never runs forever. With **Stop early on agreement** on, each agent gets a `waggle_agree` tool. An agent calls it, with a short reason if it likes, when it agrees and has nothing to add. The Waggle ends early once both agents have called it. An agent's call stops counting as soon as the other agent adds something new, such as a reply that raises a concern or a file change, so the other agent has to confirm again. With the switch off, the Waggle runs every turn.
 
 Each turn starts with its number, the agent's label and its model, in that agent's color. While the Waggle runs, a bar above the message box names both agents and shows the current turn, such as `Turn 3/8`. It disappears when the Waggle finishes, stops or fails.
 
 ![A Waggle conversation in its third turn, with Architect and Reviewer turns in their colors and the Waggle bar above the message box](/screenshots/waggle-conversation.png)
 
-Read the result yourself. Two agents agreeing does not prove a change is correct, and every turn uses your provider's allowance or billing.
+Read the result yourself. Two agents agreeing does not prove a change is correct.
 
-Waggle needs a project. A [chat](/docs/using-openwaggle/chats) doesn't offer **Start Waggle** in its **+** menu, and sending a Waggle preset there fails with a message to choose a project.
-
-## Stop a Waggle
+### Stop a Sequential Waggle
 
 Choose the **×** at the end of the Waggle bar (**Stop & dismiss Waggle**) to stop it without waiting for the turn limit. Stopping works like stopping any run.
 
 Closing the app window does not stop a Waggle by itself, because the local Session Host runs it. If the process running the turn is interrupted, read the restored conversation before you ask the agents to continue.
 
-## Check files both agents changed
+### Check files both agents changed
 
 When both agents edit the same file, the Waggle bar can show a warning that names the file and the two agents. Review those changes in the [diff panel](/docs/developer-workflow/git-integration). The edits are already on disk. The warning does not approve or undo them.
 
-## Share presets with your team
+## Run a Parallel Waggle
 
-The **Waggle Mode** page saves your presets as JSON. With a project open, they go to `.pi/waggle-presets.json` in the project, so you can commit them for your team. Without a project, they go to `~/.pi/agent/waggle-presets.json`.
+Each model you add becomes an attempt. An attempt is an ordinary session that gets your message and works on it by itself. A Parallel Waggle needs at least 2 attempts.
 
-The list on the **Waggle Mode** page and in the `/` menu combines the built-in presets, your user file and the project file. A preset with the same `id` as a built-in or user preset replaces it, and the project file wins.
+1. Choose **Parallel Waggle** in the model picker. The dock starts empty.
+2. Choose **Add model** and pick a model. A model that is already there gets one more attempt.
+3. Click a model's chip to set its thinking level, set how many attempts it runs (1 to 4), or remove it. The whole Parallel Waggle runs at most 16 attempts.
+4. Write the task and send it.
+
+**Start from lineup** fills the dock with the models of a saved lineup. Changes you make in the dock apply to this message only. The lineup menu also has **Save as lineup…**, **Update** (when you changed a lineup's models), **Clear models** and **Manage lineups…**.
+
+The button at the right end of the dock shows where attempts run and whether OpenWaggle fuses them, such as **Separate worktrees · Fuse later**. Open it to change either for this message, or choose **Add prompt variant** to compare different wordings of the prompt in the same group (tabs **A**, **B**, and so on, each with its own models). **Change defaults** opens the Waggle Mode page. The line beside **Send** says what is missing, such as **Add one more model or attempt**. The **Auto** model cannot be an attempt, and models of a provider your project [restricts](/docs/configuration/per-project-config#providers) are not offered.
+
+After you send, OpenWaggle opens the group's overview. Each attempt starts as its own session, so they run at the same time and each can start its own workers. In the sidebar, the group is one row with its title, the providers of its models and a status, **Needs you**, **Running**, **Done** or **Failed**. Click the arrow to list its sessions, the fusion first, then the attempts.
+
+Where attempts run is **Separate worktrees** or **Shared folder**. With separate worktrees, each attempt works in its own [worktree](/docs/developer-workflow/projects-and-worktrees) from the same commit, so their changes never collide. That needs a Git project. With a shared folder, every attempt edits the same files, which suits questions and reviews that change nothing. A chat has no folder to share, so its attempts are chats and the choice does not appear.
+
+### Compare the attempts
+
+The overview shows the group's title, the original prompt (with **Expand** when it wraps or has multiple lines), and one card per attempt with a short excerpt of its reply, the lines added and removed, the files it changed, the time and the cost. Click the title to rename the group. When a group compares prompt variants, the overview groups attempts under each variant's prompt caption and gives each section its own **Add model** button. A card has these actions:
+
+- **Open** shows the attempt's session, so you can read it and keep working there.
+- **Keep** keeps this attempt. See [Keep one attempt](#keep-one-attempt).
+- **Diff** opens its changes in the [diff panel](/docs/developer-workflow/git-integration).
+- The detach button turns the attempt into a standalone session and leaves the group. The archive button archives only that attempt.
+
+**Add model** at the top adds one more attempt with the group's message. **Archive** archives the whole group.
+
+Inside an attempt's session, a strip under the header switches between the overview, the fusion and each attempt. It also has **Keep this**.
+
+### Fuse the results
+
+A fusion is a session that reads the finished attempts and combines them into one result. Choose **Fuse results** at the bottom of the overview, tick the attempts to include, pick the model and thinking level under **Fuse with**, and choose **Start fusion**. You need at least 2 finished attempts. The fusion opens as a normal session as soon as it starts, and you keep working in it.
+
+A fusion of code needs separate worktrees and at least one attempt that changed files. It runs your project's setup, makes a new worktree from the commit the attempts started from, and the fusion model builds the merged change there. The attempts' diffs go into the fusion's prompt when they fit in a tenth of the fusion model's context. Otherwise the fusion model reads them with Git. Any other group gets an answers fusion, which writes one answer from the attempts' replies.
+
+Choose **Fuse again** to fuse another selection or with another model. With **Fuse automatically** on, the Session Host starts a fusion once every attempt has finished, even if you closed the window. It needs a fusion model, and **Send** waits until you choose one.
+
+### Keep one attempt
+
+Choose **Keep** on an attempt, or **Keep this** inside its session, and confirm. OpenWaggle archives every other session in the group, and the one you kept is an ordinary session again. You can keep a fusion the same way.
+
+An archived attempt's worktree with no changes is removed at once. One with changes stays on disk, and you can restore it from the archived session. Tick **Also remove other worktrees** before you confirm to remove those too. OpenWaggle first saves each one's changes under a hidden Git ref that goes away when you delete the session.
+
+## Edit pairs and lineups
+
+The **Waggle Mode** page is where you manage what the dock offers. Open it from the [sidebar](/docs/using-openwaggle/sidebar#open-a-page). Changes save as you make them, so there is no save button.
+
+**Sequential Waggle** shows your pairs as cards, with a **New pair** card. Select a card to edit it below: its name and description, both agents, and a **Turns** panel with **Max turns** and **Stop early on agreement**. Built-in pairs are read-only. Choose **Duplicate to edit** to get a copy you can change. **Delete** appears for pairs you made.
+
+![The Waggle Mode page with the Code Review pair duplicated, its two agents, and Turns set to 8 with Stop early on agreement on](/screenshots/waggle-mode-page.png)
+
+**Parallel Waggle** shows your lineups as cards, with a **New lineup** card. A lineup is a named set of models, each with a thinking level and a number of attempts. Choose **Add a model…** to add one. Below the lineups, **Running and fusing** sets the defaults for every Parallel Waggle:
+
+| Setting | Values | Default | What it does |
+| --- | --- | --- | --- |
+| **Where attempts run** | **Separate worktrees**, **Shared folder** | **Separate worktrees** | Where each attempt works. |
+| **Fuse automatically** | On, off | Off | Starts a fusion when every attempt has finished. |
+| **Fusion model** | A model you turned on | None | The model of an automatic fusion. It shows when **Fuse automatically** is on. |
+
+## Share pairs and lineups with your team
+
+The **Waggle Mode** page saves your pairs as JSON. The file calls a pair a preset. With a project open, they go to `.pi/waggle-presets.json` in the project, so you can commit them for your team. Without a project, they go to `~/.pi/agent/waggle-presets.json`.
+
+Lineups work the same way, in `.pi/parallel-waggle.json` in the project or `~/.pi/agent/parallel-waggle.json`. The **Running and fusing** defaults are always yours, in the second file.
+
+The pair cards on the **Waggle Mode** page, the pair picker and the `/` menu combine the built-in presets, your user file and the project file. A preset with the same `id` as a built-in or user preset replaces it, and the project file wins.
 
 ```json
 {
@@ -99,8 +171,8 @@ The list on the **Waggle Mode** page and in the `/` menu combines the built-in p
           }
         ],
         "stop": {
-          "primary": "consensus",
-          "maxTurnsSafety": 8
+          "stopEarlyOnAgreement": true,
+          "maxTurns": 8
         }
       },
       "isBuiltIn": false,
@@ -113,17 +185,17 @@ The list on the **Waggle Mode** page and in the `/` menu combines the built-in p
 ```
 
 - `config.agents` holds Agent A and Agent B, in turn order. `model` is `$inherit` for the session's model, or a `provider/model` id. `color` is `blue`, `amber`, `emerald` or `violet`.
-- `stop.primary` is `consensus` for **Consensus** or `user-stop` for **Manual**. `stop.maxTurnsSafety` is the turn limit, from 1 to 100 in the file.
+- `stop.stopEarlyOnAgreement` is `true` to end the Waggle once both agents agree, or `false` to run every turn. `stop.maxTurns` is the turn limit, from 2 to 20. A file saved by an older version, with `stop.primary` (`consensus` or `user-stop`) and `stop.maxTurnsSafety`, still loads as `true` or `false` and a turn limit between 2 and 20.
 - `mode` is always `sequential`.
 - `isBuiltIn`, `createdAt` and `updatedAt` are required. Use `false` for `isBuiltIn`. `createdAt` and `updatedAt` are times in milliseconds since 1970, and OpenWaggle sets `updatedAt` each time it saves the preset.
 - `hiddenBuiltInPresetIds` hides built-in presets by id: `code-review`, `debate` or `red-team`.
 
-The **Waggle Mode** page skips a preset that does not match this format, without an error. It also removes that preset from the file the next time it saves or deletes a preset in that file, because it writes back only the presets it could read. A JSON syntax error hides every preset in the file, and saving a preset to that file fails until you fix it. After you edit the file by hand, check the list on the **Waggle Mode** page.
+The **Waggle Mode** page skips a preset that does not match this format, without an error. It also removes that preset from the file the next time it saves or deletes a preset in that file, because it writes back only the presets it could read. A JSON syntax error hides every preset in the file, and saving a pair to that file fails until you fix it. After you edit the file by hand, check the pair cards on the **Waggle Mode** page.
 
 The format has a JSON Schema, [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json). The **Waggle Mode** page rewrites the file without a `"$schema"` key, so associate the schema in your editor instead, as [Per-project configuration](/docs/configuration/per-project-config#json-schemas-for-editors) shows.
 
 ## Hand a task to Waggle from an agent
 
-A normal agent can call `waggle_invoke` to hand a task to a Waggle preset. The agent's own turn finishes first. Then the Waggle continues in the same session, with the preset and a handoff prompt that holds everything the agents need. A Waggle cannot start another Waggle.
+A normal agent can call `waggle_invoke` to hand a task to a Sequential Waggle pair. The agent's own turn finishes first. Then the Waggle continues in the same session, with the preset and a handoff prompt that holds everything the agents need. A Waggle cannot start another Waggle.
 
-Waggle uses the same Pi runtime, tools, provider settings and session history as a normal session. A Pi extension takes care of the turns. OpenWaggle shows which agent wrote each reply and keeps its own coordination prompts out of the visible transcript. Branching and stopping work as in any session.
+Sequential Waggle uses the same Pi runtime, tools, provider settings and session history as a normal session. A Pi extension takes care of the turns. OpenWaggle shows which agent wrote each reply and keeps its own coordination prompts out of the visible transcript. Branching and stopping work as in any session.

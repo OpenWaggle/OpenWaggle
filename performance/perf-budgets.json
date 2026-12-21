@@ -74,11 +74,11 @@
       "quantum": 256
     },
     "renderer.initial.entry.bytes": {
-      "value": 241664,
+      "value": 234496,
       "quantum": 1024
     },
     "renderer.initial.bytes": {
-      "value": 1892352,
+      "value": 2015232,
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {
@@ -98,19 +98,19 @@
       "quantum": 1024
     },
     "renderer.assets.files": {
-      "value": 580,
+      "value": 584,
       "quantum": 4
     },
     "renderer.assets.bytes": {
-      "value": 18415616,
+      "value": 18481152,
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {
-      "value": 140,
+      "value": 145,
       "quantum": 1
     },
     "renderer.chat-ready.chunks": {
-      "value": 134,
+      "value": 139,
       "quantum": 1
     },
     "host.startup.windows-powershell.first-launch": {
