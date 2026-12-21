@@ -10,6 +10,9 @@ import { STANDALONE_HOST_NODE_VERSION, type StandaloneHostArch } from './standal
 export const STANDALONE_HOST_RESOURCES = [
   { from: 'build/openwaggle-docs', to: 'openwaggle-docs' },
   { from: 'THIRD_PARTY_NOTICES.md', to: 'THIRD_PARTY_NOTICES.md' },
+  // The extension list the Host reads offline (ADR 0096), beside `app/` like the docs, where
+  // packagedResourcesDirectory() (src/main/packaged-resources.ts) finds both.
+  { from: 'build/extensions-directory.json', to: 'extensions-directory.json' },
 ] as const
 
 export function standaloneHostRootName(version: string, arch: StandaloneHostArch) {

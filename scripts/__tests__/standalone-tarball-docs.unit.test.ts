@@ -37,6 +37,10 @@ describe('standalone tarball installed docs check', () => {
     const bundle = path.join(root, 'openwaggle-docs')
     await generateInstalledDocs({ outputRoot: bundle, generatedAt: '2026-06-05T00:00:00.000Z' })
     await fs.writeFile(path.join(root, 'THIRD_PARTY_NOTICES.md'), 'GPL-3.0\n')
+    await fs.copyFile(
+      path.resolve('build/extensions-directory.json'),
+      path.join(root, 'extensions-directory.json'),
+    )
 
     await expect(installedDocsProblems(bundle)).resolves.toEqual([])
     // The smoke's own entry point, which read a `pages` array and refused every real bundle.

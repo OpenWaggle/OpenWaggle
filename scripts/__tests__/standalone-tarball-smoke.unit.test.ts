@@ -34,6 +34,8 @@ async function buildFakeTarball(
     readonly profileName?: string
     /** Whether the fake launcher's foreground Host runs with --expose-gc (default true). */
     readonly exposeGc?: boolean
+    /** Whether the tarball ships the extension list copy (default true). */
+    readonly extensionList?: boolean
   } = {},
 ) {
   const staging = await makeTempDir('ow-fake-tarball-')
@@ -64,6 +66,12 @@ async function buildFakeTarball(
     JSON.stringify({ schemaVersion: 1, topics: [{ bundlePath: 'topics/intro.md' }] }),
   )
   await fs.writeFile(path.join(rootDir, 'THIRD_PARTY_NOTICES.md'), 'GPL-3.0\n')
+  if (options.extensionList !== false) {
+    await fs.writeFile(
+      path.join(rootDir, 'extensions-directory.json'),
+      JSON.stringify({ formatVersion: 1, generatedAt: '2026-12-21T00:00:00Z', entries: [] }),
+    )
+  }
 
   const competingExit = options.competingHostRunExit ?? 75
   const stopMarkerLine =
@@ -199,6 +207,17 @@ describe('standalone tarball smoke', () => {
         skipRuntimeProbe: true,
       }),
     ).resolves.toMatchObject({ version: '1.0.0-test' })
+  })
+
+  it('refuses a tarball without the extension list the Host reads offline', async () => {
+    const tarballPath = await buildFakeTarball({ extensionList: false })
+    await expect(
+      runStandaloneTarballSmoke(tarballPath, {
+        expectedChannel: 'stable',
+        serviceHoldMs: 50,
+        skipRuntimeProbe: true,
+      }),
+    ).rejects.toThrow(/The tarball has no extensions-directory\.json\./u)
   })
 
   it('refuses a launcher whose foreground Host runs without --expose-gc', async () => {

@@ -147,8 +147,19 @@ export async function readStandaloneMetadata(rootDirectory: string) {
   } satisfies StandaloneMetadata
 }
 
+/** The shipped extension list copy (ADR 0096): format 1 with an `entries` list, empty or not. */
+async function assertExtensionListSnapshot(filePath: string) {
+  const raw = await fs.readFile(filePath, 'utf8').catch(() => undefined)
+  if (raw === undefined) throw new Error('The tarball has no extensions-directory.json.')
+  const list: unknown = JSON.parse(raw)
+  if (member(list, 'formatVersion') !== 1 || !Array.isArray(member(list, 'entries'))) {
+    throw new Error('extensions-directory.json is not a format 1 extension list.')
+  }
+}
+
 export async function verifyTarballResources(rootDirectory: string) {
   await assertInstalledDocsBundle(path.join(rootDirectory, 'openwaggle-docs'))
+  await assertExtensionListSnapshot(path.join(rootDirectory, 'extensions-directory.json'))
   const notices = await fs.readFile(path.join(rootDirectory, 'THIRD_PARTY_NOTICES.md'), 'utf8')
   if (notices.trim().length === 0) {
     throw new Error('THIRD_PARTY_NOTICES.md is empty.')
