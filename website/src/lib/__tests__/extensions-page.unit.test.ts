@@ -176,7 +176,7 @@ describe('extensionEntryView', () => {
       labelKind: 'by-openwaggle',
       labelDescription: 'Published by OpenWaggle from its own repository.',
       installSource: 'npm:@openwaggle/obsidian-vault',
-      installCommand: "openwaggle extensions install 'npm:@openwaggle/obsidian-vault'",
+      installCommand: 'openwaggle extensions install npm:@openwaggle/obsidian-vault',
     })
   })
 
@@ -196,16 +196,22 @@ describe('extensionEntryView', () => {
       label: null,
       labelDescription: null,
       installSource: url,
-      installCommand: `openwaggle extensions install '${url}'`,
+      installCommand: `openwaggle extensions install ${url}`,
     })
   })
 })
 
-// Round-3 review: the printed install command was not quoted.
+// Round-3 review: the printed install command was not quoted. Round 4: quotes only when needed.
 describe('shellQuoted', () => {
   it.each([
-    ['npm:@scope/name', "'npm:@scope/name'"],
+    ['npm:@scope/name', 'npm:@scope/name'],
+    ['https://git.example.com:8443/a_b/c-d.git', 'https://git.example.com:8443/a_b/c-d.git'],
+    ['git:github.com/acme/a@v1,x=%20+~', 'git:github.com/acme/a@v1,x=%20+~'],
     ["https://h/a';rm -rf ~", "'https://h/a'\\'';rm -rf ~'"],
+    ['https://h/a$(id)', "'https://h/a$(id)'"],
+    ['https://h/a#ref', "'https://h/a#ref'"],
+    ['https://h/a b', "'https://h/a b'"],
+    ['', "''"],
   ])('quotes %s as %s', (value, quoted) => {
     expect(shellQuoted(value)).toBe(quoted)
   })

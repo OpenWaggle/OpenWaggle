@@ -173,11 +173,17 @@ export interface ExtensionEntryView {
 }
 
 /**
- * `value` as one single-quoted shell word, so a pasted install command runs nothing but the
- * install, whatever a source holds.
+ * Characters a shell word may hold unquoted: none splits, globs, expands or ends the command. `~`
+ * expands only at the start of a word, and an install source starts with `npm:` or a URL scheme.
+ */
+const SHELL_SAFE_WORD = /^[\w@%+=:,./~-]+$/u
+
+/**
+ * `value` as one shell word, so a pasted install command runs nothing but the install, whatever a
+ * source holds: as it is when every character is plain, else single-quoted.
  */
 export function shellQuoted(value: string) {
-  return `'${value.replaceAll("'", `'\\''`)}'`
+  return SHELL_SAFE_WORD.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`
 }
 
 export function extensionEntryView(entry: ExtensionDirectoryEntry) {

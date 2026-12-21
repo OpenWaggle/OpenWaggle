@@ -112,7 +112,7 @@ describe('enhanceExtensionsPage', () => {
       'https://github.com/someone/board',
     )
     expect(board.querySelector('[data-field="install-command"]')?.textContent).toBe(
-      "openwaggle extensions install 'https://github.com/acme/board.git'",
+      'openwaggle extensions install https://github.com/acme/board.git',
     )
   })
 
@@ -158,7 +158,7 @@ describe('enhanceExtensionsPage', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 0)
     })
-    expect(copied).toEqual(["openwaggle extensions install 'npm:vault'"])
+    expect(copied).toEqual(['openwaggle extensions install npm:vault'])
     expect(button.textContent).toBe('Copied')
   })
 
