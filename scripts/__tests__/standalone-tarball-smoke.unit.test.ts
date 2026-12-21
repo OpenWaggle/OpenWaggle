@@ -56,9 +56,12 @@ async function buildFakeTarball(
       requiredPackages: ['better-sqlite3'],
     }),
   )
+  // The shape scripts/installed-docs-generator.ts writes and the Host decodes.
+  await fs.mkdir(path.join(rootDir, 'openwaggle-docs', 'topics'), { recursive: true })
+  await fs.writeFile(path.join(rootDir, 'openwaggle-docs', 'topics', 'intro.md'), '# Intro\n')
   await fs.writeFile(
     path.join(rootDir, 'openwaggle-docs', 'index.json'),
-    JSON.stringify({ pages: [{ slug: 'intro' }] }),
+    JSON.stringify({ schemaVersion: 1, topics: [{ bundlePath: 'topics/intro.md' }] }),
   )
   await fs.writeFile(path.join(rootDir, 'THIRD_PARTY_NOTICES.md'), 'GPL-3.0\n')
 

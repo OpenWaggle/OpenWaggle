@@ -7,6 +7,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { assertInstalledDocsBundle } from './standalone-tarball-docs.ts'
 
 const execFile = promisify(execFileCallback)
 
@@ -147,20 +148,7 @@ export async function readStandaloneMetadata(rootDirectory: string) {
 }
 
 export async function verifyTarballResources(rootDirectory: string) {
-  const docsIndexRaw = await fs.readFile(
-    path.join(rootDirectory, 'openwaggle-docs', 'index.json'),
-    'utf8',
-  )
-  const docsIndex: unknown = JSON.parse(docsIndexRaw)
-  if (
-    typeof docsIndex !== 'object' ||
-    docsIndex === null ||
-    !('pages' in docsIndex) ||
-    !Array.isArray(docsIndex.pages) ||
-    docsIndex.pages.length === 0
-  ) {
-    throw new Error('openwaggle-docs/index.json is missing a non-empty pages array.')
-  }
+  await assertInstalledDocsBundle(path.join(rootDirectory, 'openwaggle-docs'))
   const notices = await fs.readFile(path.join(rootDirectory, 'THIRD_PARTY_NOTICES.md'), 'utf8')
   if (notices.trim().length === 0) {
     throw new Error('THIRD_PARTY_NOTICES.md is empty.')
