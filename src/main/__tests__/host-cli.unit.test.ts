@@ -211,6 +211,7 @@ describe('openwaggle host stop', () => {
     expect(await runHostCli([], test.value)).toBe(0)
     expect(await runHostCli(['--help'], test.value)).toBe(0)
     expect(output.join('')).toContain('openwaggle host stop [--wait')
+    expect(output.join('')).toContain('openwaggle host run ')
     const statusOutput: string[] = []
     const status = {
       ...test.value,

@@ -41,6 +41,7 @@ Usage:
   openwaggle host start [--json]   Start the Host with no window (used by Background start)
   openwaggle host stop [--wait [--timeout-ms <ms>]] [--json]
   openwaggle host stop --update [--if-idle] [--json]
+  openwaggle host run              Run the Host in the foreground (Linux server install)
 
 'host status' is the same as 'openwaggle status'.
 
@@ -58,6 +59,9 @@ installs an update.
 'host stop --update --if-idle' never asks. It never stops a Host that has active agent Runs, and
 exits with status 6 when it finds one, as a cancel does. It is for scripts and package managers
 that cannot answer.
+
+'host run' is what the Linux server install's service runs: the Host in this process, kept
+running while idle until a stop or SIGTERM ends it.
 
 Only the local user can stop the Host; access profiles cannot.
 
