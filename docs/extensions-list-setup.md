@@ -50,7 +50,7 @@ What the log lines mean:
 - `Skipped npm package <name>: <reason>.` The author has something to fix: no `openwaggle.extension.json` in the published tarball, an invalid one (the first issues are quoted), no `repository` in `package.json`, or the keyword missing from the latest version.
 - `Skipped GitHub repository <owner/name>: <reason>.` The same for a repository with the topic, whose manifest is read from its default branch.
 - `::warning::Could not read <source> (...); kept its published entry.` npm or GitHub failed for that one source this run, so it keeps the entry it had. With no earlier entry it is left out until the next run.
-- `Listed <id> once, from <source>; left out <source>.` Two sources share a manifest id. A labelled one wins (By OpenWaggle, then Verified publisher), then npm over git, then the first published.
+- `Listed <id> once, from <source>; left out <source>.` Two sources share a manifest id. The source the published list already has for that id keeps it while it is still found, whatever its label, unless a By OpenWaggle source claims the id. For an id not listed yet, a By OpenWaggle source wins, then npm over git, then the first published. Verified publisher does not count here: it shows where a package was built, not who owns the id.
 - `Blocked <id> (<source>): <reason>.` The block list removed it.
 - `::warning::The endpoint stored nothing: <reason>.` The endpoint is not configured yet (step 1 or 2). The run still succeeds.
 

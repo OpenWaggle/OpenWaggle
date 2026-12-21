@@ -1,7 +1,8 @@
 /**
  * Builds the extension list: every npm package with the keyword and every GitHub repository with
  * the topic that has a valid manifest and a repository, less the block list, one entry per
- * manifest id (a labelled candidate first, then npm over git, then the oldest).
+ * manifest id: the source the published list gave it while that is still a candidate, unless a
+ * By OpenWaggle one claims it; for a new id By OpenWaggle first, then npm over git, then the oldest.
  *
  * A candidate whose author must fix something (no manifest, an invalid one, no repository) is
  * left out with a log line. One that could not be read this run (npm or GitHub failing, an answer
@@ -14,7 +15,6 @@
 import {
   type ExtensionDirectory,
   type ExtensionDirectoryEntry,
-  type ExtensionDirectoryLabel,
   EXTENSIONS_DIRECTORY_FORMAT_VERSION,
   EXTENSIONS_DIRECTORY_LIMITS,
   EXTENSIONS_DIRECTORY_URL,
@@ -34,7 +34,7 @@ import {
   SkippedCandidate,
 } from './job'
 import { readNpmCandidate, searchNpmPackages } from './npm'
-import { repositoryAddress } from './repository'
+import { repositoryAddress, sameRepository } from './repository'
 
 /** Candidates read at once: a few, to stay well inside npm's and GitHub's rate limits. */
 const CANDIDATE_CONCURRENCY = 4
@@ -109,20 +109,15 @@ async function settle(
   }
 }
 
-/** By OpenWaggle first, then Verified publisher, then unlabelled. */
-const LABEL_RANK: Readonly<Record<ExtensionDirectoryLabel | 'none', number>> = {
-  'by-openwaggle': 0,
-  'verified-publisher': 1,
-  none: 2,
-}
-
 /**
- * Which candidate keeps an id: the one whose label proves more, so a package that claims a
- * labelled extension's id first cannot take its place; then npm over git; then the first
- * published; then the source, so a rerun picks the same one.
+ * Which candidate keeps an id no published entry holds: a By OpenWaggle one, so a package that
+ * claims OpenWaggle's id first cannot take its place; then npm over git; then the first
+ * published; then the source, so a rerun picks the same one. Verified publisher does not rank: it
+ * proves where a package was built, not that its author owns the id.
  */
 function preferred(left: ListedCandidate, right: ListedCandidate) {
-  const label = LABEL_RANK[left.entry.label ?? 'none'] - LABEL_RANK[right.entry.label ?? 'none']
+  const label =
+    Number(left.entry.label !== 'by-openwaggle') - Number(right.entry.label !== 'by-openwaggle')
   if (label !== 0) return label
   const kind = Number(left.entry.source.kind === 'git') - Number(right.entry.source.kind === 'git')
   if (kind !== 0) return kind
@@ -130,21 +125,64 @@ function preferred(left: ListedCandidate, right: ListedCandidate) {
   return age === 0 ? sourceKey(left.entry).localeCompare(sourceKey(right.entry)) : age
 }
 
-/** One candidate per manifest id; every other one is logged. */
-export function oneEntryPerId(candidates: readonly ListedCandidate[], log: (line: string) => void) {
+/** The repository root a git source clones, compared case-blind as {@link sameRepository} does. */
+function cloneRoot(entry: ExtensionDirectoryEntry) {
+  return entry.source.kind === 'git' ? repositoryAddress(entry.source.url)?.root : undefined
+}
+
+/** Whether `candidate` comes from the published entry's source: the same npm package or git repository. */
+function fromPublishedSource(candidate: ListedCandidate, published: ExtensionDirectoryEntry) {
+  const source = candidate.entry.source
+  if (source.kind === 'npm') {
+    return published.source.kind === 'npm' && published.source.packageName === source.packageName
+  }
+  const root = cloneRoot(candidate.entry)
+  const publishedRoot = cloneRoot(published)
+  return root !== undefined && publishedRoot !== undefined && sameRepository(root, publishedRoot)
+}
+
+/**
+ * The candidate that keeps one id. The source the published list gave the id keeps it while it is
+ * still a candidate, whatever its label, so nobody takes a listed id by publishing it with a label;
+ * only a By OpenWaggle candidate displaces it. Otherwise {@link preferred} decides.
+ */
+function keeper(group: readonly ListedCandidate[], published: ExtensionDirectoryEntry | undefined) {
+  const ranked = group.toSorted(preferred)
+  const best = ranked[0]
+  const incumbent =
+    published === undefined
+      ? undefined
+      : ranked.find((candidate) => fromPublishedSource(candidate, published))
+  if (incumbent === undefined) return best
+  const displaced =
+    best?.entry.label === 'by-openwaggle' && incumbent.entry.label !== 'by-openwaggle'
+  return displaced ? best : incumbent
+}
+
+/**
+ * One candidate per manifest id, the published list's source first (see {@link keeper}); every
+ * other one is logged.
+ */
+export function oneEntryPerId(
+  candidates: readonly ListedCandidate[],
+  published: ReadonlyMap<string, ExtensionDirectoryEntry>,
+  log: (line: string) => void,
+) {
+  const publishedById = new Map([...published.values()].map((entry) => [entry.id, entry]))
   const byId = new Map<string, ListedCandidate[]>()
   for (const candidate of candidates) {
     byId.set(candidate.entry.id, [...(byId.get(candidate.entry.id) ?? []), candidate])
   }
-  return [...byId.values()].flatMap((group) => {
-    const [kept, ...others] = group.toSorted(preferred)
-    for (const other of others) {
-      if (kept === undefined) break
+  return [...byId.entries()].flatMap(([id, group]) => {
+    const kept = keeper(group, publishedById.get(id))
+    if (kept === undefined) return []
+    for (const other of group) {
+      if (other === kept) continue
       log(
         `Listed ${kept.entry.id} once, from ${describeSource(kept)}; left out ${describeSource(other)}.`,
       )
     }
-    return kept === undefined ? [] : [kept]
+    return [kept]
   })
 }
 
@@ -242,9 +280,11 @@ export async function buildExtensionList(options: ListJobOptions, input: ListBui
   const candidates = settled.filter((candidate) => candidate !== undefined)
   const allowed = applyBlockList(candidates, input.blockList, options.log)
   const generatedAt = new Date(options.now()).toISOString()
-  const entries = validEntries(oneEntryPerId(allowed, options.log), options, generatedAt).toSorted(
-    (left, right) => left.id.localeCompare(right.id),
-  )
+  const entries = validEntries(
+    oneEntryPerId(allowed, previous, options.log),
+    options,
+    generatedAt,
+  ).toSorted((left, right) => left.id.localeCompare(right.id))
   const checked = validateExtensionDirectory({
     formatVersion: EXTENSIONS_DIRECTORY_FORMAT_VERSION,
     generatedAt,

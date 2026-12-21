@@ -2,8 +2,9 @@
 #
 # Searches npm for packages with the `openwaggle-extension` keyword and GitHub for repositories
 # with the `openwaggle-extension` topic, keeps those with a valid openwaggle.extension.json and a
-# repository, applies .github/extensions-blocklist.json, lists each manifest id once (npm before
-# git), and publishes the list to https://openwaggle.ai/api/v1/extensions, which the website's
+# repository, applies .github/extensions-blocklist.json, lists each manifest id once (from the
+# source the published list has for it, unless a By OpenWaggle one claims it; a new id By
+# OpenWaggle first, then npm over git, then the oldest), and publishes the list to https://openwaggle.ai/api/v1/extensions, which the website's
 # extensions page and the app's Browse view read. It reads the repository and never writes to it:
 # read-only token, no persisted git credentials, no commits.
 #

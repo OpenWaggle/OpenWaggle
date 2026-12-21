@@ -62,7 +62,9 @@ The entry links to your repository and tells people how to install it: `npm:` an
 
 ## One entry per extension
 
-The list has one entry per manifest `id`. When the same `id` is on npm and GitHub, the list shows it once and installs it from npm. Keep the `id` the same everywhere you publish.
+The list has one entry per manifest `id`. Once your extension is listed, it keeps its `id` for as long as the job finds it where it was listed from. Another package that declares the same `id` stays off the list, even with the **Verified publisher** label. Only an extension by OpenWaggle takes a listed `id`.
+
+When a new `id` is on both npm and GitHub, the list shows it once and installs it from npm. When two packages declare a new `id`, the one published first is listed. Keep the `id` the same everywhere you publish.
 
 A git repository without the topic is not listed, but anyone can still install it from its URL. See [Install extensions](/docs/extending/plugins#install-an-extension).
 
