@@ -71,7 +71,7 @@ Pi runs the tools. OpenWaggle shows the tool events Pi emits directly in the tra
 
 ## Project resources
 
-OpenWaggle passes Pi the project's resource folders for skills, extensions, prompts, and themes, in this order: `.openwaggle`, then `.pi`, then `.agents`. An eligible extension package can add the folders it declares, ahead of `.pi`. Extension code that OpenWaggle manages also needs the package to be approved first. Skill switches filter the list of loaded skills, including skills with a matching name outside the app's two catalog folders. Pi still does the loading.
+OpenWaggle passes Pi the project's resource folders for skills, extensions, prompts, and themes, in this order: `.openwaggle`, then `.pi`, then `.agents`. An eligible extension package can add the folders it declares, ahead of `.pi`. Extension code that OpenWaggle manages runs when the extension is on and its build, if it declares one, succeeded. Skill switches filter the list of loaded skills, including skills with a matching name outside the app's two catalog folders. Pi still does the loading.
 
 ## Project actions and workspace setup
 
