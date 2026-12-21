@@ -16,7 +16,7 @@ ADR 0079 gives servers a standalone Session Host that installs without a display
 - **The `openwaggle` command runs on Node.** In the standalone build it runs on the bundled Node, without Electron, so a command no longer waits for Electron to start.
 - **The service runs a Host that never idles out.** The systemd unit runs `openwaggle host run`, a foreground Host for the standalone build that holds a service liveness hold. Unlike a Host a client starts on demand (ADR 0030), it does not shut down when no client or work remains; it stops only on `openwaggle host stop`, SIGTERM, or the drain before an update. When another Host already owns the profile, `host run` exits with an error so systemd tries again instead of treating the service as done.
 
-Usage statistics and error reports follow ADR 0046, updates with active Runs follow ADR 0047, and Linux ARM64 stays a labelled preview (ADR 0079). The Node `openwaggle` command and `openwaggle host run` landed with PR #676; the tarball, the server install, `openwaggle setup` and updates have not, so this record stays `proposed` until they do.
+Usage statistics and error reports follow ADR 0046, updates with active Runs follow ADR 0047, and Linux ARM64 stays a labelled preview (ADR 0079). The Node `openwaggle` command and `openwaggle host run` landed with PR #676, and the standalone Linux Host tarball builder (`scripts/build-standalone-host.ts`), native platform-floor inspection, isolated tarball smoke, CI/nightly checks, and release attestation and publication followed; the server `install.sh` path, `openwaggle setup` and standalone Host updates have not landed yet, so this record stays `proposed` until they do.
 
 ## Considered Options
 
