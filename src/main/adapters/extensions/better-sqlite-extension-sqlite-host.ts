@@ -18,6 +18,10 @@ import {
   EXTENSION_SQLITE_DIRECTORY,
 } from './extension-sqlite-paths'
 import {
+  makeExtensionSqliteConnections,
+  type OpenExtensionDatabase,
+} from './extension-sqlite-connections'
+import {
   getRow,
   migrateDatabase,
   queryRows,
@@ -33,13 +37,6 @@ const PRIVATE_FILE_MODE = 0o600
 const PRIVATE_DIRECTORY_MODE = 0o700
 /** Open files one package may hold; a runaway loop of `open` calls would otherwise exhaust them. */
 export const MAX_OPEN_EXTENSION_DATABASES = 16
-
-interface OpenExtensionDatabase {
-  readonly ownerKey: string
-  readonly name: string
-  readonly nameKey: string
-  readonly db: BetterSqliteDatabase
-}
 
 export interface BetterSqliteExtensionSqliteHostOptions {
   /** `userData/extension-data`: every package's folder lives under it. */
@@ -122,22 +119,8 @@ export function makeBetterSqliteExtensionSqliteHost(
       connection = null
       throw error
     }))
-  const byId = new Map<string, OpenExtensionDatabase>()
-  const byName = new Map<string, string>()
-
-  const nameSlot = (ownerKey: string, nameKey: string) => `${ownerKey}\n${nameKey}`
-  const ownedBy = (owner: ExtensionSqliteOwner) => {
-    const ownerKey = extensionSqliteOwnerKey(owner)
-    return [...byId.entries()].filter(([, database]) => database.ownerKey === ownerKey)
-  }
-  const forget = (databaseId: string, database: OpenExtensionDatabase) => {
-    byId.delete(databaseId)
-    byName.delete(nameSlot(database.ownerKey, database.nameKey))
-  }
-  const find = (owner: ExtensionSqliteOwner, databaseId: string) => {
-    const database = byId.get(databaseId)
-    return database?.ownerKey === extensionSqliteOwnerKey(owner) ? database : undefined
-  }
+  const { connections, handles, nameSlot, ownedBy, forget, addHandle, find } =
+    makeExtensionSqliteConnections()
   const withDatabase = <T>(
     operation: string,
     input: { readonly owner: ExtensionSqliteOwner; readonly databaseId: string },
@@ -157,8 +140,8 @@ export function makeBetterSqliteExtensionSqliteHost(
     Effect.gen(function* () {
       const ownerKey = extensionSqliteOwnerKey(owner)
       const nameKey = name.toLowerCase()
-      const existingId = byName.get(nameSlot(ownerKey, nameKey))
-      if (existingId !== undefined) return { databaseId: existingId, name }
+      const existing = connections.get(nameSlot(ownerKey, nameKey))
+      if (existing !== undefined) return { databaseId: addHandle(existing), name }
       if (ownedBy(owner).length >= MAX_OPEN_EXTENSION_DATABASES) {
         return yield* Effect.fail(
           new ExtensionSqliteHostError({
@@ -189,22 +172,21 @@ export function makeBetterSqliteExtensionSqliteHost(
         catch: (cause) => hostError('open', cause),
       })
       // Another `open` of the name may have finished while the files were prepared.
-      const raced = byName.get(nameSlot(ownerKey, nameKey))
+      const raced = connections.get(nameSlot(ownerKey, nameKey))
       if (raced !== undefined) {
         db.close()
-        return { databaseId: raced, name }
+        return { databaseId: addHandle(raced), name }
       }
-      const databaseId = crypto.randomUUID()
-      byId.set(databaseId, { ownerKey, name, nameKey, db })
-      byName.set(nameSlot(ownerKey, nameKey), databaseId)
-      return { databaseId, name }
+      const database: OpenExtensionDatabase = { ownerKey, name, nameKey, db, handles: new Set() }
+      connections.set(nameSlot(ownerKey, nameKey), database)
+      return { databaseId: addHandle(database), name }
     })
 
   const closeAllForOwner: ExtensionSqliteHostShape['closeAllForOwner'] = (owner) =>
     Effect.suspend(() => {
       const owned = ownedBy(owner)
-      for (const [databaseId, database] of owned) forget(databaseId, database)
-      return Effect.forEach(owned, ([, database]) => closeQuietly(database), { discard: true })
+      for (const database of owned) forget(database)
+      return Effect.forEach(owned, closeQuietly, { discard: true })
     })
 
   const host = ExtensionSqliteHost.of({
@@ -220,7 +202,11 @@ export function makeBetterSqliteExtensionSqliteHost(
       Effect.suspend(() => {
         const database = find(input.owner, input.databaseId)
         if (database === undefined) return Effect.void
-        forget(input.databaseId, database)
+        // Only this handle ends. The connection stays for the others, and closes with the last.
+        database.handles.delete(input.databaseId)
+        handles.delete(input.databaseId)
+        if (database.handles.size > 0) return Effect.void
+        forget(database)
         return Effect.try({
           try: () => database.db.close(),
           catch: (cause) => hostError('close', cause),
@@ -230,9 +216,9 @@ export function makeBetterSqliteExtensionSqliteHost(
   })
 
   const closeAll = Effect.suspend(() => {
-    const open = [...byId.values()]
-    byId.clear()
-    byName.clear()
+    const open = [...connections.values()]
+    connections.clear()
+    handles.clear()
     return Effect.forEach(open, closeQuietly, { discard: true })
   })
   return { host, closeAll }

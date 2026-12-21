@@ -119,6 +119,28 @@ describe('openwaggle.sqlite through the broker', () => {
     await closeAll()
   })
 
+  it('closes only the handle that called close, whichever side opened the database', async () => {
+    const { layer, closeAll } = await sqliteLayer()
+    // One SDK per side, as the trusted main module and a settings section frame each get theirs.
+    const main = sdkOver(layer).sdk.sqlite
+    const frame = sdkOver(layer).sdk.sqlite
+    const mainDb = await main?.open('shared')
+    const frameDb = await frame?.open('shared')
+    if (mainDb === undefined || frameDb === undefined) throw new Error('sqlite namespace missing')
+    await mainDb.run('CREATE TABLE kept (x)')
+
+    await frameDb.close()
+
+    await expect(frameDb.query('SELECT * FROM kept')).rejects.toMatchObject({
+      name: 'ExtensionCapabilityError',
+      message: expect.stringMatching(/unknown or closed/u),
+    })
+    expect(await mainDb.query('SELECT * FROM kept')).toEqual([])
+    await mainDb.run('INSERT INTO kept (x) VALUES (1)')
+    expect(await mainDb.query('SELECT x FROM kept')).toEqual([{ x: 1 }])
+    await closeAll()
+  })
+
   it.each(['', '../escape', 'a/b', '.hidden', ' padded', 'x'.repeat(65), 'with space', 'c:\\temp'])(
     'rejects the database name %j and creates no file',
     async (name) => {

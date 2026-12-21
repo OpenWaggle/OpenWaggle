@@ -50,11 +50,64 @@ describe('Host-managed extension SQLite databases', () => {
     await made.closeAll()
   })
 
-  it('returns the same handle for the same name, whatever its case', async () => {
+  it('gives every open its own handle on one connection, whatever the name case', async () => {
     const made = await makeHost()
     const first = await opened(made, notes, 'Index')
     const second = await opened(made, notes, 'index')
-    expect(second.databaseId).toBe(first.databaseId)
+    expect(second.databaseId).not.toBe(first.databaseId)
+    await Effect.runPromise(made.host.run({ ...first, sql: 'CREATE TABLE shared (x)' }))
+    expect(
+      await Effect.runPromise(made.host.query({ ...second, sql: 'SELECT * FROM shared' })),
+    ).toEqual([])
+    await made.closeAll()
+  })
+
+  it('closes only the handle that was closed, and the connection with the last one', async () => {
+    const made = await makeHost()
+    const first = await opened(made, notes, 'index')
+    const second = await opened(made, notes, 'index')
+    await Effect.runPromise(made.host.run({ ...first, sql: 'CREATE TABLE kept (x)' }))
+
+    await Effect.runPromise(made.host.close(first))
+
+    const failure = await Effect.runPromise(
+      Effect.flip(made.host.query({ ...first, sql: 'SELECT 1' })),
+    )
+    expect(failure.message).toMatch(/unknown or closed/u)
+    expect(
+      await Effect.runPromise(made.host.query({ ...second, sql: 'SELECT * FROM kept' })),
+    ).toEqual([])
+    // Closing a closed handle changes nothing.
+    await Effect.runPromise(made.host.close(first))
+    expect(await Effect.runPromise(made.host.get({ ...second, sql: 'SELECT 1 AS one' }))).toEqual({
+      one: 1,
+    })
+
+    await Effect.runPromise(made.host.close(second))
+    const closed = await Effect.runPromise(
+      Effect.flip(made.host.query({ ...second, sql: 'SELECT 1' })),
+    )
+    expect(closed.message).toMatch(/unknown or closed/u)
+    // The last close released the connection: opening again starts a new one, with the data.
+    const reopened = await opened(made, notes, 'index')
+    expect(
+      await Effect.runPromise(made.host.query({ ...reopened, sql: 'SELECT * FROM kept' })),
+    ).toEqual([])
+    await made.closeAll()
+  })
+
+  it('counts connections, not handles, against the open database cap', async () => {
+    const made = await makeHost()
+    for (let index = 0; index < MAX_OPEN_EXTENSION_DATABASES; index += 1) {
+      await opened(made, notes, `db${String(index)}`)
+    }
+    // A second handle on a connection that is already open needs no new file.
+    const extra = await opened(made, notes, 'db0')
+    await Effect.runPromise(made.host.close(extra))
+    const refused = await Effect.runPromise(
+      Effect.flip(made.host.open({ owner: notes, name: 'one-too-many' })),
+    )
+    expect(refused.message).toMatch(/at most 16/u)
     await made.closeAll()
   })
 
@@ -110,11 +163,12 @@ describe('Host-managed extension SQLite databases', () => {
     const made = await makeHost()
     const first = await opened(made, notes, 'one')
     const second = await opened(made, notes, 'two')
+    const secondAgain = await opened(made, notes, 'two')
     const unrelated = await opened(made, other)
 
     await Effect.runPromise(made.host.closeAllForOwner(notes))
 
-    for (const closed of [first, second]) {
+    for (const closed of [first, second, secondAgain]) {
       const failure = await Effect.runPromise(
         Effect.flip(made.host.query({ ...closed, sql: 'SELECT 1' })),
       )
