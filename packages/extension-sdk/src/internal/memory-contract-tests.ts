@@ -115,8 +115,9 @@ async function verifyMultilingual(provider: MemoryProviderDefinition, scope: Mem
   }
 
   const listed = await provider.list({ scope })
+  const listedById = new Map(listed.notes.map((note) => [note.id, note]))
   for (const expected of samples) {
-    const found = listed.notes.find((note) => note.id === expected.id)
+    const found = listedById.get(expected.id)
     assertContract(found !== undefined, `multilingual note "${expected.id}" missing from list.`)
     assertStringEqual(found.text, expected.text, `multilingual text (${expected.id})`)
     if (expected.details !== undefined) {
