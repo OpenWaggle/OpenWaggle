@@ -41,6 +41,7 @@ export async function releaseForTag(tag: string) {
 /** Installs an exact release through the bundled shell installer without opening the app. */
 export async function runBundledInstaller(tag: string) {
   const path = platformPath()
+  // Electron-only, so resourcesPath is set; the shared helper keeps one rule for shipped files.
   const installerPath = appLifecycle.isPackaged()
     ? path.join(packagedResourcesDirectory(appPaths.appRoot()), 'openwaggle-install.sh')
     : path.join(appPaths.appRoot(), 'scripts', 'install.sh')

@@ -18,6 +18,7 @@ export const SESSION_EMBEDDING_MODEL_DOWNLOAD_DIRECTORY = ['models', 'session-em
  */
 export function configureSessionEmbeddingModel() {
   const path = platformPath()
+  // Electron-only, so resourcesPath is set; the shared helper keeps one rule for shipped files.
   const bundled = appLifecycle.isPackaged()
     ? path.join(
         packagedResourcesDirectory(appPaths.appRoot()),
