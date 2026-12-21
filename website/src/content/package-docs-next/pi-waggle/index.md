@@ -14,7 +14,7 @@ Waggle mode gives the same task to two configurable agents and lets them alterna
 
 For example, one agent can implement a change while another reviews it, an attacker can probe a design while a defender hardens it, or an advocate and critic can test competing approaches. Use Waggle mode when a task benefits from iteration and opposing viewpoints. Standard Pi mode is usually faster and cheaper for simple questions or one-step edits.
 
-The package depends on `@openwaggle/waggle-core`. It registers the `/waggle` and `/standard` commands and a `waggle_invoke` tool, renders each turn with Pi-native UI, and saves mode state as Pi custom entries.
+The package depends on `@openwaggle/waggle-core`. It registers the `/waggle` and `/standard` commands, the `waggle_invoke` tool, and the `waggle_agree` tool for early agreement, renders each turn with Pi-native UI, and saves mode state as Pi custom entries.
 
 ## Install in Pi
 
@@ -69,7 +69,7 @@ The default extension registers:
 | `/waggle new` | Creates a custom preset. |
 | `/waggle edit <preset-id>` | Edits a preset. Without an id, you pick one. |
 | `/waggle config` | Edits the active Waggle configuration. |
-| `/waggle turns <count>` | Sets the active turn safety limit. `max-turns` works too. |
+| `/waggle turns <count>` | Sets the active turn limit (2 to 20). `max-turns` works too. |
 | `/waggle off` | Disables Waggle mode for the current branch. |
 | `/standard` | Disables Waggle mode for the current branch. |
 
@@ -82,6 +82,10 @@ import { parsePiWaggleCommandArgs } from '@openwaggle/pi-waggle/commands'
 
 const intent = parsePiWaggleCommandArgs('code-review review this diff')
 ```
+
+## Early agreement with `waggle_agree`
+
+When `stop.stopEarlyOnAgreement` is on, the default extension registers the `waggle_agree` tool for the active Waggle turns. Each agent calls `waggle_agree` (with an optional short reason) when it agrees and has nothing to add. Once both agents have called it without intervening edits or substantive turns, the Waggle ends early. A conservative text-consensus check stays as a fallback when neither agent calls the tool.
 
 ## Let the agent start a Waggle
 
