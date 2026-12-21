@@ -158,6 +158,42 @@ async function extractHostTarball(tarballPath: string) {
   }
 }
 
+async function resolveFloorTarget(appPath: string, platform: FloorTargetPlatform) {
+  if (appPath.endsWith(TARBALL_SUFFIX)) {
+    const extracted = await extractHostTarball(appPath)
+    const target: FloorTarget = {
+      root: extracted.root,
+      platform: 'linux',
+      kind: 'host-tarball',
+      cleanup: extracted.cleanup,
+    }
+    return target
+  }
+  if (appPath.endsWith(APPIMAGE_SUFFIX)) {
+    const extracted = await extractAppImage(appPath)
+    const target: FloorTarget = {
+      root: extracted.root,
+      platform,
+      kind: 'desktop-app',
+      cleanup: extracted.cleanup,
+    }
+    return target
+  }
+  const root = path.resolve(appPath)
+  const isStandaloneHost = await pathExists(path.join(root, 'app', STANDALONE_BUILD_MARKER))
+  const target: FloorTarget = {
+    root,
+    platform: isStandaloneHost ? 'linux' : platform,
+    kind: isStandaloneHost ? 'host-tarball' : 'desktop-app',
+  }
+  return target
+}
+
+/**
+ * The targets the floor guard inspects, extracting each tarball or AppImage into a temp
+ * directory the caller removes with `cleanup`. When one path fails, the ones already extracted
+ * are removed before the error is thrown, since the caller never receives them.
+ */
 export async function resolveFloorTargets(
   args: readonly string[],
   hostPlatform: string = process.platform,
@@ -165,34 +201,15 @@ export async function resolveFloorTargets(
   const { platform, paths } = parseFloorArguments(args, hostPlatform)
   const appPaths = paths.length > 0 ? paths : await discoverPackagedApps(platform)
   const targets: FloorTarget[] = []
-  for (const appPath of appPaths) {
-    if (appPath.endsWith(TARBALL_SUFFIX)) {
-      const extracted = await extractHostTarball(appPath)
-      targets.push({
-        root: extracted.root,
-        platform: 'linux',
-        kind: 'host-tarball',
-        cleanup: extracted.cleanup,
-      })
-      continue
+  try {
+    for (const appPath of appPaths) {
+      targets.push(await resolveFloorTarget(appPath, platform))
     }
-    if (appPath.endsWith(APPIMAGE_SUFFIX)) {
-      const extracted = await extractAppImage(appPath)
-      targets.push({
-        root: extracted.root,
-        platform,
-        kind: 'desktop-app',
-        cleanup: extracted.cleanup,
-      })
-      continue
+  } catch (error) {
+    for (const target of targets) {
+      await target.cleanup?.().catch(() => undefined)
     }
-    const root = path.resolve(appPath)
-    const isStandaloneHost = await pathExists(path.join(root, 'app', STANDALONE_BUILD_MARKER))
-    targets.push({
-      root,
-      platform: isStandaloneHost ? 'linux' : platform,
-      kind: isStandaloneHost ? 'host-tarball' : 'desktop-app',
-    })
+    throw error
   }
   return targets
 }

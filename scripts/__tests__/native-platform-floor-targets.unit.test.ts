@@ -111,6 +111,34 @@ describe('resolveFloorTargets (standalone Host tarballs)', () => {
     await expect(fs.access(target?.root ?? '')).rejects.toThrow()
   })
 
+  it('removes the targets it already extracted when a later one fails', async () => {
+    const work = await dist([
+      'openwaggle-host-1.0.0-linux-x64/app/standalone.json',
+      'two-roots/first/app/standalone.json',
+      'two-roots/second/app/standalone.json',
+    ])
+    const goodTarball = path.join(work, 'openwaggle-host-1.0.0-linux-x64.tar.gz')
+    await execFile('tar', ['-czf', goodTarball, '-C', work, 'openwaggle-host-1.0.0-linux-x64'])
+    const badTarball = path.join(work, 'openwaggle-host-1.0.0-linux-arm64.tar.gz')
+    await execFile('tar', [
+      '-czf',
+      badTarball,
+      '-C',
+      path.join(work, 'two-roots'),
+      'first',
+      'second',
+    ])
+    const extractDirectories = async () =>
+      (await fs.readdir(os.tmpdir())).filter((name) => name.startsWith('openwaggle-host-floor-'))
+    const before = await extractDirectories()
+
+    await expect(resolveFloorTargets([goodTarball, badTarball], 'darwin')).rejects.toThrow(
+      /one top-level directory; found 2/u,
+    )
+    // The first tarball's extract went with the error: the caller never got its cleanup.
+    expect(await extractDirectories()).toEqual(before)
+  })
+
   it('detects an already-extracted standalone Host directory from app/standalone.json', async () => {
     const extracted = await dist(['app/standalone.json'])
     const targets = await resolveFloorTargets([extracted], 'darwin')
