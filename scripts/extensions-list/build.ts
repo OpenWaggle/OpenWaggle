@@ -1,7 +1,7 @@
 /**
  * Builds the extension list: every npm package with the keyword and every GitHub repository with
  * the topic that has a valid manifest and a repository, less the block list, one entry per
- * manifest id (npm preferred over git).
+ * manifest id (a labelled candidate first, then npm over git, then the oldest).
  *
  * A candidate whose author must fix something (no manifest, an invalid one, no repository) is
  * left out with a log line. One that could not be read this run (npm or GitHub failing, an answer
@@ -12,6 +12,7 @@
 import {
   type ExtensionDirectory,
   type ExtensionDirectoryEntry,
+  type ExtensionDirectoryLabel,
   EXTENSIONS_DIRECTORY_FORMAT_VERSION,
   EXTENSIONS_DIRECTORY_LIMITS,
   EXTENSIONS_DIRECTORY_URL,
@@ -102,8 +103,21 @@ async function settle(
   }
 }
 
-/** npm before git; then the first published; then the source, so a rerun picks the same one. */
+/** By OpenWaggle first, then Verified publisher, then unlabelled. */
+const LABEL_RANK: Readonly<Record<ExtensionDirectoryLabel | 'none', number>> = {
+  'by-openwaggle': 0,
+  'verified-publisher': 1,
+  none: 2,
+}
+
+/**
+ * Which candidate keeps an id: the one whose label proves more, so a package that claims a
+ * labelled extension's id first cannot take its place; then npm over git; then the first
+ * published; then the source, so a rerun picks the same one.
+ */
 function preferred(left: ListedCandidate, right: ListedCandidate) {
+  const label = LABEL_RANK[left.entry.label ?? 'none'] - LABEL_RANK[right.entry.label ?? 'none']
+  if (label !== 0) return label
   const kind = Number(left.entry.source.kind === 'git') - Number(right.entry.source.kind === 'git')
   if (kind !== 0) return kind
   const age = Date.parse(left.entry.publishedAt) - Date.parse(right.entry.publishedAt)

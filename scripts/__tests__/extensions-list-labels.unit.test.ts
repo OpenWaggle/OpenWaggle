@@ -171,4 +171,33 @@ describe('extension list labels', () => {
       { id: 'kanban', label: 'by-openwaggle' },
     ])
   })
+
+  // Round-3 review: the oldest package won an id, so anyone could publish a listed id first and
+  // keep the labelled extension out.
+  it('lists an id from the labelled package, even when an unlabelled one is older', async () => {
+    const fake = web()
+    serveNpmSearch(fake, ['obsidian-vault-squat', '@openwaggle/obsidian-vault'])
+    serveGitHubSearch(fake, [[serveRepository(fake, { owner: 'squat', name: 'obsidian-vault' })]])
+    servePackage(fake, {
+      name: 'obsidian-vault-squat',
+      manifest: manifest('obsidian-vault'),
+      created: '2026-01-01T00:00:00.000Z',
+    })
+    servePackage(fake, {
+      name: '@openwaggle/obsidian-vault',
+      manifest: manifest('obsidian-vault'),
+      repository: { type: 'git', url: `git+${OPENWAGGLE}.git` },
+      created: '2026-12-01T00:00:00.000Z',
+      trustedPublisher: true,
+      provenance: OPENWAGGLE,
+    })
+    publicRepository(fake, 'OpenWaggle', 'OpenWaggle')
+
+    const entry = await labelOf(fake, 'obsidian-vault')
+
+    expect(entry).toMatchObject({
+      label: 'by-openwaggle',
+      source: { kind: 'npm', packageName: '@openwaggle/obsidian-vault' },
+    })
+  })
 })
