@@ -74,7 +74,8 @@ export function MoveChatToProjectDialog(props: {
     try {
       await api.moveChatToProject(props.sessionId, projectPath)
       if (chatFolderPath) keepChatFileOpen(router, props.sessionId, chatFolderPath)
-      useSidebarViewStore.getState().setProjectExpanded(projectPath, true)
+      // The Chat leaves Chats: show it where it went, Projects unfolded if the person folded it.
+      useSidebarViewStore.getState().revealProject(projectPath)
       void useSessionStore.getState().loadSessions()
       props.onClose()
     } catch (cause) {

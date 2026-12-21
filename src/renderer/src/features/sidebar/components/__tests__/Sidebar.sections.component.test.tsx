@@ -112,6 +112,8 @@ function resetStores() {
     chatsHeightPx: DEFAULT_CHATS_HEIGHT_PX,
     pageOrder: SIDEBAR_PAGE_IDS,
     pagesFolded: false,
+    projectsFolded: false,
+    chatsFolded: false,
     detailedRows: DEFAULT_DETAILED_ROWS,
   })
   routerState.pathname = '/'
@@ -121,7 +123,7 @@ function resetStores() {
 const qa = (name: string) => [...document.querySelectorAll<HTMLElement>(`[data-qa="${name}"]`)]
 const pageRowLabels = () => qa('sidebar-page-row').map((row) => row.textContent)
 const sectionHeads = () =>
-  qa('sidebar-section-head').map((head) => head.firstElementChild?.textContent)
+  qa('sidebar-section-head').map((head) => head.querySelector('span')?.textContent)
 const resizeHandle = () => screen.getByRole('separator', { name: 'Resize Chats' })
 
 describe('Sidebar sections (ADR 0093)', () => {

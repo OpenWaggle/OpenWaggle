@@ -18,8 +18,8 @@ function input(overrides: Partial<SidebarSectionLayoutInput> = {}) {
     squeezedMinRows: 2,
     pages: { total: 9, shownMax: 5, rowPx: 28, folded: false },
     pinned: { count: 7, maxRows: 5, rowPx: 48 },
-    chats: { count: 8, heightPx: 250, rowPx: 50, handlePx: 6 },
-    projects: { minRows: 5, rowPx: 48 },
+    chats: { count: 8, heightPx: 250, rowPx: 50, handlePx: 6, folded: false },
+    projects: { minRows: 5, rowPx: 48, folded: false },
     ...overrides,
   } satisfies SidebarSectionLayoutInput
 }
@@ -128,13 +128,13 @@ describe('sidebarSectionLayout', () => {
   it('gives Chats only the height of its rows, and Pinned nothing with no pin', () => {
     const layout = at(FULL_PX, {
       pinned: { count: 0, maxRows: 5, rowPx: 48 },
-      chats: { count: 3, heightPx: 250, rowPx: 50, handlePx: 6 },
+      chats: { count: 3, heightPx: 250, rowPx: 50, handlePx: 6, folded: false },
     })
     expect(layout).toMatchObject({ pinnedRows: 0, chatsBodyPx: 150, pagesShown: 5 })
   })
 
   it('draws two rows of Chats when the stored height is less', () => {
-    const chats = { count: 6, heightPx: 40, rowPx: 50, handlePx: 6 }
+    const chats = { count: 6, heightPx: 40, rowPx: 50, handlePx: 6, folded: false }
     expect(at(FULL_PX, { chats }).chatsBodyPx).toBe(100)
     expect(at(FULL_PX, { chats: { ...chats, count: 1 } }).chatsBodyPx).toBe(50)
   })
@@ -142,7 +142,7 @@ describe('sidebarSectionLayout', () => {
   it('never squeezes Chats or Pinned below what they hold', () => {
     const layout = at(300, {
       pinned: { count: 1, maxRows: 5, rowPx: 48 },
-      chats: { count: 1, heightPx: 250, rowPx: 50, handlePx: 6 },
+      chats: { count: 1, heightPx: 250, rowPx: 50, handlePx: 6, folded: false },
     })
     expect(layout).toMatchObject({ pinnedRows: 1, chatsBodyPx: 50, pagesFolded: true })
   })
@@ -150,8 +150,14 @@ describe('sidebarSectionLayout', () => {
   it('works in the row heights it is given, so one-line rows fit more', () => {
     const oneLine = {
       pinned: { count: 7, maxRows: 5, rowPx: SIDEBAR_ROW_PX.sessionOneLine },
-      chats: { count: 7, heightPx: 250, rowPx: SIDEBAR_ROW_PX.chatOneLine, handlePx: 6 },
-      projects: { minRows: 5, rowPx: SIDEBAR_ROW_PX.sessionOneLine },
+      chats: {
+        count: 7,
+        heightPx: 250,
+        rowPx: SIDEBAR_ROW_PX.chatOneLine,
+        handlePx: 6,
+        folded: false,
+      },
+      projects: { minRows: 5, rowPx: SIDEBAR_ROW_PX.sessionOneLine, folded: false },
     }
     // 194 + (26 + 5 × 30) + (26 + 7 × 32 + 6) + (26 + 5 × 30) = 802: seven one-line Chats fit in
     // the 250px that holds five two-line ones.
@@ -162,8 +168,14 @@ describe('sidebarSectionLayout', () => {
   it('sizes each section by its own rows, so one section turning two-line leaves the others', () => {
     const pinnedTwoLine = {
       pinned: { count: 7, maxRows: 5, rowPx: SIDEBAR_ROW_PX.sessionTwoLine },
-      chats: { count: 2, heightPx: 250, rowPx: SIDEBAR_ROW_PX.chatOneLine, handlePx: 6 },
-      projects: { minRows: 5, rowPx: SIDEBAR_ROW_PX.sessionOneLine },
+      chats: {
+        count: 2,
+        heightPx: 250,
+        rowPx: SIDEBAR_ROW_PX.chatOneLine,
+        handlePx: 6,
+        folded: false,
+      },
+      projects: { minRows: 5, rowPx: SIDEBAR_ROW_PX.sessionOneLine, folded: false },
     }
     // Pinned is 26 + 5 × 48 = 266 and Chats 26 + 2 × 32 + 6 = 96.
     expect(at(194 + 266 + 96 + 176, pinnedTwoLine)).toMatchObject({
@@ -177,5 +189,107 @@ describe('sidebarSectionLayout', () => {
     expect(at(1100).chatsHeightLimitPx).toBe(1100 - 194 - 266 - 298)
     // Never below the two rows a short window leaves it.
     expect(at(600).chatsHeightLimitPx).toBe(100)
+  })
+})
+
+/*
+ * The person's folds of Projects and Chats (option A): a folded section is its heading alone.
+ * Pages 194 + Pinned 266 leave Chats the height less the two headings, 52px, with no handle.
+ */
+describe('sidebarSectionLayout with Projects or Chats folded', () => {
+  const chats = (count: number, heightPx = 250) => ({
+    count,
+    heightPx,
+    rowPx: 50,
+    handlePx: 6,
+    folded: false,
+  })
+  const projectsFolded = { projects: { minRows: 5, rowPx: 48, folded: true } }
+  const chatsFolded = { chats: { ...chats(8), folded: true } }
+
+  it('gives Chats the height folded Projects frees, up to its rows, whatever height was dragged', () => {
+    // Room for Chats at 1,008px: 1008 − 460 − 52 = 496px.
+    for (const heightPx of [40, 250, 900]) {
+      expect(at(FULL_PX, { ...projectsFolded, chats: chats(20, heightPx) })).toMatchObject({
+        pagesShown: 5,
+        pinnedRows: 5,
+        chatsBodyPx: 496,
+        chatsResizable: false,
+        chatsHeightLimitPx: null,
+      })
+    }
+    // Eight rows are 400px: no taller than its rows.
+    expect(at(FULL_PX, { ...projectsFolded, chats: chats(8) }).chatsBodyPx).toBe(400)
+  })
+
+  it('keeps the short-window order for what remains under folded Projects', () => {
+    // At 500px Chats is down to its two rows, and Pages gives rows into More until it fits.
+    expect(at(500, { ...projectsFolded, chats: chats(20) })).toMatchObject({
+      pagesShown: 1,
+      pinnedRows: 5,
+      chatsBodyPx: 100,
+    })
+    let previous = at(400, { ...projectsFolded, chats: chats(20) })
+    // Each regime the checks below cover is reached somewhere in the range.
+    const reached = { pinnedFull: 0, chatsFilling: 0, pagesShowing: 0 }
+    for (let height = 400; height <= 1400; height += 1) {
+      const layout = at(height, { ...projectsFolded, chats: chats(20) })
+      const pagesPx = layout.pagesFolded
+        ? 26
+        : 26 + (layout.pagesShown + (layout.pagesMore ? 1 : 0)) * 28
+      const usedPx = pagesPx + 26 + layout.pinnedRows * 48 + 52 + layout.chatsBodyPx
+      if (layout.pinnedRows > 2) {
+        reached.pinnedFull += 1
+        expect(usedPx).toBeLessThanOrEqual(height)
+      }
+      // Chats fills the room exactly once nothing else is short of its size.
+      if (layout.chatsBodyPx > 100) {
+        reached.chatsFilling += 1
+        expect(usedPx).toBe(height)
+      }
+      if (layout.pagesShown > 0) {
+        reached.pagesShowing += 1
+        expect(layout.chatsBodyPx).toBeGreaterThanOrEqual(100)
+      }
+      expect(layout.chatsBodyPx).toBeGreaterThanOrEqual(previous.chatsBodyPx)
+      expect(layout.pagesShown).toBeGreaterThanOrEqual(previous.pagesShown)
+      previous = layout
+    }
+    expect(reached.pinnedFull).toBeGreaterThan(0)
+    expect(reached.chatsFilling).toBeGreaterThan(0)
+    expect(reached.pagesShowing).toBeGreaterThan(0)
+  })
+
+  it('leaves folded Chats its heading alone, and Projects the spare height, with no handle', () => {
+    // Chats gives back its 250px list and 6px handle, so 752px holds the rest at full size.
+    expect(at(FULL_PX - 256, chatsFolded)).toMatchObject({
+      pagesShown: 5,
+      pinnedRows: 5,
+      chatsBodyPx: 0,
+      chatsResizable: false,
+      chatsHeightLimitPx: null,
+    })
+    expect(at(FULL_PX - 257, chatsFolded).pagesShown).toBe(4)
+  })
+
+  it('stacks both headings when both are folded', () => {
+    // 460 + 52 = 512px at full size; at 399px Pages is down to the More row alone (372px).
+    expect(at(512, { ...projectsFolded, ...chatsFolded })).toMatchObject({
+      pagesShown: 5,
+      chatsBodyPx: 0,
+    })
+    expect(at(399, { ...projectsFolded, ...chatsFolded })).toMatchObject({
+      pagesShown: 0,
+      pinnedRows: 5,
+      chatsBodyPx: 0,
+    })
+  })
+
+  it('offers the handle only while Chats has rows and neither section is folded', () => {
+    expect(at(FULL_PX).chatsResizable).toBe(true)
+    expect(at(FULL_PX, { chats: chats(0) })).toMatchObject({
+      chatsResizable: false,
+      chatsHeightLimitPx: null,
+    })
   })
 })

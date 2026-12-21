@@ -54,6 +54,8 @@ export function useSidebarSectionLayout(
   const { ref, height } = useObservedHeight()
   const chatsHeightPx = useSidebarViewStore((state) => state.chatsHeightPx)
   const pagesFolded = useSidebarViewStore((state) => state.pagesFolded)
+  const projectsFolded = useSidebarViewStore((state) => state.projectsFolded)
+  const chatsFolded = useSidebarViewStore((state) => state.chatsFolded)
   const layout = sidebarSectionLayout({
     availablePx: height,
     headingPx: SIDEBAR_ROW_PX.heading,
@@ -73,10 +75,14 @@ export function useSidebarSectionLayout(
       count: counts.chats,
       heightPx: chatsHeightPx,
       rowPx: rowPx.chats,
-      // No handle is drawn for a Chats that is only its heading.
-      handlePx: counts.chats === 0 ? 0 : SIDEBAR_ROW_PX.chatsResizeHandle,
+      handlePx: SIDEBAR_ROW_PX.chatsResizeHandle,
+      folded: chatsFolded,
     },
-    projects: { minRows: SIDEBAR_PROJECTS_MIN_ROWS, rowPx: rowPx.projects },
+    projects: {
+      minRows: SIDEBAR_PROJECTS_MIN_ROWS,
+      rowPx: rowPx.projects,
+      folded: projectsFolded,
+    },
   })
   return { ref, layout }
 }

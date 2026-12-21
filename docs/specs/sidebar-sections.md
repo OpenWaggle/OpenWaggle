@@ -2,7 +2,8 @@
 
 ## Status
 
-Decided with the maintainer on 2026-12-18, recorded in ADR 0093 and built. The terms are in
+Decided with the maintainer on 2026-12-18, recorded in ADR 0093 and built. Decision 24, folding
+Projects and Chats, was added on 2026-12-20. The terms are in
 `CONTEXT.md` under "Sidebar quick access". The order of Projects and Chats is also the 2026-12-18
 amendment to ADR 0076. "As built" below says where the code is and what it does beyond the
 decisions.
@@ -122,6 +123,22 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
 22. **Sorting Chats.** Chats has no sort of its own. The sort in the Projects menu orders Chats
     too, as it does today (`sidebar-project-groups.ts` sorts `chats` by the same `sortMode`).
 23. **Heading controls are always visible.** Today they appear on hover or focus.
+24. **Folding Projects and Chats** (2026-12-20, after #662). The Projects heading and the Chats
+    heading fold their section to the heading and back, as the Pages heading does, and the fold is
+    remembered. Folding Chats is how the person gives Projects more room, so Projects keeps the
+    spare height. Folding Projects gives Chats the height it frees, up to its rows (option A), and
+    both folded stack the headings with the spare space empty below. The line between the two
+    sections is drawn at rest, so the person sees they can drag it; it was drawn only on hover and
+    the maintainer did not find it. It is there only while both are open, and the height dragged
+    before a fold comes back on unfold. This holds in either order. Pinned does not fold.
+    Rejected: Chats keeping its dragged height while Projects is folded, which leaves a gap under
+    a short Chats that nothing can use. A section's own add or move action unfolds it, so its
+    result shows: "New chat" in the Chats heading unfolds Chats, and opening a project folder,
+    starting a session in a project and moving a Chat to a project unfold Projects. Opening a
+    Session from search, the palette or a Hive leaves the folds as they are, and so do the New
+    session and New chat action rows, their shortcuts and the palette's new-session commands, which
+    belong to no section. Rejected: no action
+    unfolds, which left a new draft or a moved Chat shown nowhere in the sidebar.
 
 ## As built
 
@@ -171,6 +188,22 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   macOS outside fullscreen only (`windowButtonsInset`). The chat header's Show sidebar had no
   inset before and sat under the window buttons with the sidebar hidden; it has the same inset
   now. Hide sidebar and Show sidebar hand focus to each other.
+- **Decision 24 as built.** `SidebarSectionHead` takes a `fold` (folded, toggle, the id of the
+  list), and makes the label, count and a chevron one button with `aria-expanded` and
+  `aria-controls`; the heading's controls stay buttons beside it. `projectsFolded` and
+  `chatsFolded` are Sidebar view preferences. In `sidebar-section-layout.ts` a folded Projects is
+  its heading with no minimum and Chats' list is the room left (`chatsBodyPx`, still squeezed in
+  the decision 9 order), a folded Chats is its heading, and `chatsResizable` says when the handle
+  is drawn. The add and move actions unfold through `revealProject` in the view store (project
+  drafts from the sidebar, `openwaggle <path>` and navigation requests, and Move chat to project)
+  and `setChatsFolded(false)` in the Chats heading's "New chat"; the New chat row and its shortcut
+  leave Chats folded, as the New session row, its shortcut and the palette leave Projects. Not in
+  the decision and chosen while building: opening a Session elsewhere leaves a fold alone (the
+  State chips still count its Runs); and an empty section still shows only its heading, whatever
+  its fold, except an empty Chats holding the "Load more sessions" row below. "Load more sessions" ends
+  the Projects list, so while Projects is folded and the catalog has more, Chats ends with that row
+  instead, counted as one Chat row: a Chats list that fits never scrolls, so scrolling alone could
+  not reach older Chats.
 - **Empty sections.** An empty Chats or Projects shows only its heading, so "No chats yet", "No
   projects yet" and "N chats pinned above" are gone.
 - **Not built.** In a window too short for even the squeezed sections (under about 384px for

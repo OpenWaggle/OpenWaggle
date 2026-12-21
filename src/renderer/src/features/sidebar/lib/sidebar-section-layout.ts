@@ -8,6 +8,12 @@
  * A taller window gives the rows back in the reverse order, because the result depends only on
  * the height. The person's page order and their own fold of Pages are inputs, never changed here.
  *
+ * The person can fold Projects and Chats to their headings too. A folded Projects is its heading
+ * alone and keeps no minimum; Chats then fills the height it leaves, up to its rows, in place of the
+ * height the person dragged, and has no handle. A folded Chats is its heading alone, with no
+ * handle, and Projects keeps the spare height as before. The dragged height is an input here and
+ * is never changed, so it comes back when Projects unfolds.
+ *
  * Row heights are inputs, one per section, so a section that turns its rows to one line (or back)
  * changes only its own numbers.
  */
@@ -32,10 +38,17 @@ export interface SidebarSectionLayoutInput {
     /** The height the person gave Chats. */
     readonly heightPx: number
     readonly rowPx: number
-    /** The resize handle between Chats and its neighbour. */
+    /** The resize handle between Chats and its neighbour, when it is drawn. */
     readonly handlePx: number
+    /** The person folded Chats to its heading. */
+    readonly folded: boolean
   }
-  readonly projects: { readonly minRows: number; readonly rowPx: number }
+  readonly projects: {
+    readonly minRows: number
+    readonly rowPx: number
+    /** The person folded Projects to its heading. */
+    readonly folded: boolean
+  }
 }
 
 export interface SidebarSectionLayout {
@@ -52,8 +65,14 @@ export interface SidebarSectionLayout {
   /** The most the Chats list grows to before it scrolls. */
   readonly chatsBodyPx: number
   /**
+   * Chats has a handle to drag: it has rows, and neither it nor Projects is folded. Folded Projects
+   * leaves Chats the spare height, so there is nothing to drag.
+   */
+  readonly chatsResizable: boolean
+  /**
    * The tallest Chats can be dragged to: the height that, with Pages and Pinned at their full
-   * size, still leaves Projects its minimum. `null` before the height is measured.
+   * size, still leaves Projects its minimum. `null` before the height is measured, and while Chats
+   * has no handle.
    */
   readonly chatsHeightLimitPx: number | null
 }
@@ -69,50 +88,72 @@ function pinnedHeight(input: SidebarSectionLayoutInput, rows: number) {
   return input.pinned.count === 0 ? 0 : input.headingPx + rows * input.pinned.rowPx
 }
 
-/** Everything but Pages, Pinned and the Chats list: the Chats heading and handle, and Projects. */
-function fixedHeight(input: SidebarSectionLayoutInput) {
+/**
+ * Everything but Pages, Pinned and the Chats list: the Chats heading and handle, and Projects, its
+ * heading alone when folded.
+ */
+function fixedHeight(input: SidebarSectionLayoutInput, chatsResizable: boolean) {
   const { headingPx, chats, projects } = input
-  return headingPx + chats.handlePx + headingPx + projects.minRows * projects.rowPx
+  const projectsBodyPx = projects.folded ? 0 : projects.minRows * projects.rowPx
+  return headingPx + (chatsResizable ? chats.handlePx : 0) + headingPx + projectsBodyPx
+}
+
+/**
+ * The Chats list at full size. Open, it is the dragged height, never under the squeezed minimum,
+ * which the handle never reports less than: a stored height below it (kept from when the rows
+ * were shorter) draws that minimum too. With Projects folded it is the room the other sections
+ * leave instead, down to the same minimum. Either way no taller than its rows.
+ */
+function fullChatsBodyHeight(input: SidebarSectionLayoutInput, roomPx: number | null) {
+  const { chats, projects, squeezedMinRows } = input
+  if (chats.folded) return 0
+  const rowsPx = chats.count * chats.rowPx
+  const leastPx = squeezedMinRows * chats.rowPx
+  if (!projects.folded) return Math.min(rowsPx, Math.max(chats.heightPx, leastPx))
+  return roomPx === null ? rowsPx : Math.min(rowsPx, Math.max(leastPx, roomPx))
+}
+
+/** The tallest Chats can be dragged to, never under the rows a short window leaves it. */
+function chatsHeightLimit(
+  input: SidebarSectionLayoutInput,
+  roomPx: number | null,
+  minChatsBodyPx: number,
+) {
+  if (roomPx === null) return null
+  return Math.max(minChatsBodyPx, input.squeezedMinRows * input.chats.rowPx, roomPx)
 }
 
 export function sidebarSectionLayout(input: SidebarSectionLayoutInput) {
-  const { pages, pinned, chats, squeezedMinRows } = input
+  const { pages, pinned, chats, projects, squeezedMinRows } = input
+  const chatsResizable = chats.count > 0 && !chats.folded && !projects.folded
   const fullPinnedRows = Math.min(pinned.count, pinned.maxRows)
-  // The handle never reports less than the squeezed minimum, so a stored height below it (kept
-  // from when the rows were shorter) draws that minimum too.
-  const fullChatsBodyPx = Math.min(
-    chats.count * chats.rowPx,
-    Math.max(chats.heightPx, squeezedMinRows * chats.rowPx),
-  )
-  const minChatsBodyPx = Math.min(
-    fullChatsBodyPx,
-    Math.min(chats.count, squeezedMinRows) * chats.rowPx,
-  )
   const minPinnedRows = Math.min(fullPinnedRows, squeezedMinRows)
 
   let pagesShown = Math.min(pages.total, pages.shownMax)
   let pinnedRows = fullPinnedRows
-  let chatsBodyPx = fullChatsBodyPx
   let pagesFoldedForSpace = false
 
-  const fullPagesPx = pagesHeight(input, pagesShown, pages.folded)
-  const chatsHeightLimitPx =
+  // What Chats has with Pages and Pinned at full size and Projects at its minimum.
+  const roomPx =
     input.availablePx === null
       ? null
-      : Math.max(
-          minChatsBodyPx,
-          squeezedMinRows * chats.rowPx,
-          input.availablePx -
-            fullPagesPx -
-            pinnedHeight(input, fullPinnedRows) -
-            fixedHeight(input),
-        )
+      : input.availablePx -
+        pagesHeight(input, pagesShown, pages.folded) -
+        pinnedHeight(input, fullPinnedRows) -
+        fixedHeight(input, chatsResizable)
+  const fullChatsBodyPx = fullChatsBodyHeight(input, roomPx)
+  const minChatsBodyPx = Math.min(
+    fullChatsBodyPx,
+    Math.min(chats.count, squeezedMinRows) * chats.rowPx,
+  )
+  let chatsBodyPx = fullChatsBodyPx
+  const chatsHeightLimitPx = chatsResizable ? chatsHeightLimit(input, roomPx, minChatsBodyPx) : null
 
   const total = () =>
     pagesHeight(input, pagesShown, pages.folded || pagesFoldedForSpace) +
     pinnedHeight(input, pinnedRows) +
     chatsBodyPx +
-    fixedHeight(input)
+    fixedHeight(input, chatsResizable)
   const fits = () => input.availablePx === null || total() <= input.availablePx
 
   while (!fits() && !pages.folded && pagesShown > 0) pagesShown -= 1
@@ -129,6 +170,7 @@ export function sidebarSectionLayout(input: SidebarSectionLayoutInput) {
     pagesFoldedForSpace,
     pinnedRows,
     chatsBodyPx,
+    chatsResizable,
     chatsHeightLimitPx,
   } satisfies SidebarSectionLayout
 }

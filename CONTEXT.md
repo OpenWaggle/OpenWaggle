@@ -1650,7 +1650,7 @@ A counted marker on a project heading reporting a **Session row state** inside i
 _Avoid_: badge, dot (a dot carries no count, and a count is what makes the colour legible)
 
 **Sidebar view preference**:
-Sidebar state the user authored and expects to survive a relaunch: the session sort order, which projects are collapsed, the **Section order**, the height of Chats, the order of the **Sidebar pages** and each section's **Detailed rows** choice. Distinct from **Sidebar search**, which is discarded on quit.
+Sidebar state the user authored and expects to survive a relaunch: the session sort order, which projects are collapsed, the **Section order**, the height of Chats, the order of the **Sidebar pages**, which of Pages, Projects and Chats are folded, and each section's **Detailed rows** choice. Distinct from **Sidebar search**, which is discarded on quit.
 _Avoid_: sidebar settings (it is not in Settings), layout state (window geometry is a different thing)
 
 **Sidebar filter**:
