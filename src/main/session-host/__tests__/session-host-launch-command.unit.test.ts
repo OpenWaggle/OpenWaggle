@@ -54,6 +54,26 @@ describe('Session Host launch command', () => {
     },
   )
 
+  // The standalone build's Node entry (ADR 0095): Electron's switch would mean nothing to Node,
+  // and an inherited APPIMAGE must not send its Host through an AppImage launcher.
+  it('starts the Node entry with Node itself when the launching process runs on Node', () => {
+    const appPath = '/home/someone/.local/lib/openwaggle/host/current/app'
+    expect(
+      sessionHostLaunchCommand({
+        platform: 'linux',
+        isPackaged: true,
+        executablePath: '/home/someone/.local/lib/openwaggle/host/current/node/bin/node',
+        appPath,
+        appImagePath: '/opt/OpenWaggle.AppImage',
+        onNode: true,
+      }),
+    ).toEqual({
+      command: '/home/someone/.local/lib/openwaggle/host/current/node/bin/node',
+      args: [HOST_NODE_EXPOSE_GC_OPTION, sessionHostNodeEntryPath(appPath, 'linux')],
+      environment: {},
+    })
+  })
+
   it('reads the AppImage launcher beside app.asar, and only for a packaged AppImage', () => {
     const appImage = {
       platform: 'linux' as const,

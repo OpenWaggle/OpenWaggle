@@ -64,6 +64,8 @@ export async function currentSessionHostLaunchCommand() {
     isPackaged: appLifecycle.isPackaged(),
     appPath: appPaths.appRoot(),
     ...(appImagePath ? { appImagePath } : {}),
+    // The standalone build's Node runs the Host itself; Electron runs it as Node.
+    ...(process.versions.electron === undefined ? { onNode: true } : {}),
   }
   const launcherPath = appImageSessionHostLauncherPath(target)
   const appImageLauncher =
