@@ -60,6 +60,8 @@ Type a source into the install box and click **Install**. The box takes:
 
 To install a `.zip` file, click **Zip…** and pick it. To install a folder, click **Folder…** and pick it.
 
+The install box and **Install** in **Browse** install the extension for all projects.
+
 You can also install with the `openwaggle` command. It takes the same sources:
 
 ```bash

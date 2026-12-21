@@ -26,16 +26,16 @@ function requestedProjectPaths(input: {
   readonly recentProjects: readonly string[]
   readonly sessionProjectPaths: readonly (string | null)[]
 }) {
-  const paths: string[] = []
+  const paths = new Set<string>()
   for (const candidate of [
     input.selectedProjectPath,
     ...input.recentProjects,
     ...input.sessionProjectPaths,
   ]) {
     const trimmed = candidate?.trim()
-    if (trimmed && !paths.includes(trimmed)) paths.push(trimmed)
+    if (trimmed) paths.add(trimmed)
   }
-  return paths
+  return [...paths]
 }
 
 function useExtensionDirectory() {
