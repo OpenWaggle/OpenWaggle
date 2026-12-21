@@ -50,11 +50,10 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
 describe('Local Session kept-worktrees revision (38)', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('advertises kept worktrees from revision 38, which the current revision keeps', () => {
+  it('is supported through the current Host revision, and advertises kept worktrees from 38', () => {
     expect(LOCAL_SESSION_KEPT_WORKTREES_REVISION).toBe(38)
-    // Revision 39 added extension installs on top.
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(39)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([39])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBeGreaterThanOrEqual(38)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([LOCAL_SESSION_CURRENT_REVISION])
     expect(LOCAL_SESSION_REVISION_37_CAPABILITIES).not.toContain('sessions:kept-worktrees-v1')
     expect(LOCAL_SESSION_REVISION_38_CAPABILITIES).toContain('sessions:kept-worktrees-v1')
   })

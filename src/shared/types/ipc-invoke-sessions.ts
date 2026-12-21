@@ -40,7 +40,7 @@ import type {
   SessionWorktreePlan,
 } from './session'
 import type { HiveSessionCatalogPage, HiveTreeSessionCatalogPage } from './session-hive-catalog'
-import type { SessionPendingReport } from './session-pending-report'
+import type { SessionPendingReport, WakeForPendingReportsResult } from './session-pending-report'
 import type { SessionTitleRegenerationResult } from './session-title'
 import type { SessionDetailCursor, SessionWorkspaceRequest } from './session-transcript-window'
 import type { SessionTreeSearchCursor, SessionTreeSearchPage } from './session-tree-search'
@@ -194,6 +194,11 @@ export interface IpcSessionInvokeChannelMap {
   'sessions:acknowledge-kept-worktree-notices': { args: [claimId: string]; return: boolean }
   /** Reports sent to the Session that no model request has read yet, oldest first. */
   'sessions:list-pending-reports': { args: [sessionId: SessionId]; return: SessionPendingReport[] }
+  /** Start a Host wake Run on an idle Session so it reads its pending reports (ADR 0059). */
+  'sessions:wake-for-pending-reports': {
+    args: [sessionId: SessionId]
+    return: WakeForPendingReportsResult
+  }
   /** Where a `save_note` change shown in the Session's conversation stands now (#622). */
   'sessions:note-change-state': { args: [reference: NoteChangeReference]; return: NoteChangeState }
   /** Undo or Restore of a `save_note` change from its row in the Session's conversation (#622). */

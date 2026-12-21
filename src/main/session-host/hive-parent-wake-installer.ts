@@ -5,8 +5,12 @@ import {
   type HiveParentWakeOutcome,
   type HiveWakeAuthority,
   wakeIdleParent,
+  wakeSessionForPendingReports,
 } from '../application/hive-parent-wake'
-import { installHiveParentWakeHandler } from '../application/hive-parent-wake-request'
+import {
+  installHiveParentWakeHandler,
+  installManualReportWakeHandler,
+} from '../application/hive-parent-wake-request'
 import { createLogger } from '../logger'
 import { resolveHiveWakeAuthority } from './hive-parent-wake-authority'
 import { createHiveParentWakeScheduler } from './hive-parent-wake-scheduler'
@@ -22,6 +26,7 @@ function isDraining() {
 
 type HiveParentWakeDependencies =
   | Effect.Services<ReturnType<typeof wakeIdleParent<never>>>
+  | Effect.Services<ReturnType<typeof wakeSessionForPendingReports>>
   | SqlClient.SqlClient
 
 /**
@@ -90,5 +95,19 @@ export const installHiveParentWake = Effect.gen(function* () {
       }),
   })
   const release = installHiveParentWakeHandler(scheduler.request)
-  yield* Effect.addFinalizer(() => Effect.sync(release))
+  const releaseManual = installManualReportWakeHandler((sessionId) =>
+    isDraining()
+      ? Effect.succeed({
+          status: 'refused' as const,
+          code: 'host_draining',
+          reason: HIVE_WAKE_HOST_SHUTTING_DOWN,
+        })
+      : wakeSessionForPendingReports(sessionId).pipe(Effect.provide(context)),
+  )
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      release()
+      releaseManual()
+    }),
+  )
 })

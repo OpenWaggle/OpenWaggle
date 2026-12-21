@@ -129,3 +129,7 @@ its next start. Tests: `settings-default-authorization-mode.unit.test.ts`. The l
 override for a new session (`run --yolo`, `hive launch --yolo`) is refused unless the global default
 is YOLO (`authorizeCeiling` in `local-session-command-authorization.ts`); that refusal carries a
 `detail` naming Settings > Permissions.
+
+## Child management grants stay independent of the child's Agent definition (December 2026)
+
+`deriveChildCapabilities` (`session-lifecycle-execution-profile.ts`) populates `derived_child_management_grants.capabilities_json`, which authorizes the spawning parent (and origin caller) to inspect, steer, message, and review its child. It must filter `GRANTABLE_CHILD_CAPABILITIES` only by `input.callerCapabilities`, never by the child's Agent definition `profile.sessionCapabilities`. Filtering by the child's `sessionCapabilities` wrote `[]` when a nested Worker spawned a read-only `reviewer` (`sessionCapabilities: []`), causing the parent Worker to get `capability_denied` on `status`/`read`/`steer` against its own child. The child's own runtime capabilities stay constrained because `session-run-execution-profile.ts`, `session-tool-agent-caller.ts`, and `session-follow-up-session-agent-authorization.ts` all intersect its grant with `profile.sessionCapabilities`. Applies to new spawns; pre-upgrade read-only children keep their stored grants. Tests: `session-lifecycle-preparation-service.unit.test.ts`, `session-lifecycle-child-grants.unit.test.ts`.

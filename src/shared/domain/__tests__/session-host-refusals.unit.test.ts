@@ -139,6 +139,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'queue_revision_changed',
     'record_too_large',
     'reply_target_mismatch',
+    'report_wake_requires_ancestor',
     'run_already_active',
     'run_already_in_progress',
     'run_already_stopping',

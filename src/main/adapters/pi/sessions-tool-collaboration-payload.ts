@@ -70,6 +70,7 @@ function reportPayload(
         input: {
           text: input.text,
           requestReply: input.requestReply ?? false,
+          ...(input.wake !== undefined ? { wake: input.wake } : {}),
           ...(input.replyToReportId ? { replyToReportId: input.replyToReportId } : {}),
         },
       },

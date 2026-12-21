@@ -41,6 +41,7 @@ export const sessionsToolCollaborationParameters = [
       }),
     ]),
     requestReply: Type.Optional(Type.Boolean()),
+    wake: Type.Optional(Type.Boolean()),
     replyToReportId: Type.Optional(Type.String()),
   }),
   Type.Object({

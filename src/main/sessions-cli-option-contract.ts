@@ -112,6 +112,7 @@ const DIRECT_COMMAND_OPTIONS: Readonly<Record<string, readonly string[]>> = {
     'target',
     'worker',
     'request-reply',
+    'wake',
     'reply-to',
     ...IDEMPOTENCY,
   ],
@@ -237,6 +238,7 @@ const BOOLEAN_OPTIONS = new Set([
   'start-from-origin',
   'stdin',
   'upstream',
+  'wake',
   'yolo',
 ])
 

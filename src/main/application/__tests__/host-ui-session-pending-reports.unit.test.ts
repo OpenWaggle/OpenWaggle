@@ -9,7 +9,11 @@ import {
   type SessionReportRepositoryShape,
 } from '../../ports/session-report-repository'
 import { SessionRepository, type SessionRepositoryShape } from '../../ports/session-repository'
-import { listSessionPendingReports } from '../host-ui-session-pending-reports'
+import { installManualReportWakeHandler } from '../hive-parent-wake-request'
+import {
+  listSessionPendingReports,
+  wakeSessionForPendingReportsOperation,
+} from '../host-ui-session-pending-reports'
 
 const TARGET = 'session-worker'
 
@@ -115,5 +119,22 @@ describe('reading the reports a Session has not read yet', () => {
     )
 
     await expect(Effect.runPromise(effect)).rejects.toThrow(/unavailable/)
+  })
+
+  it('delegates sessions:wake-for-pending-reports to the installed wake handler and refuses when absent', async () => {
+    await expect(
+      Effect.runPromise(wakeSessionForPendingReportsOperation([TARGET])),
+    ).resolves.toMatchObject({ status: 'refused', code: 'host_unavailable' })
+
+    const wake = vi.fn(() => Effect.succeed({ status: 'started' as const, runId: 'run-wake-1' }))
+    const release = installManualReportWakeHandler(wake)
+    try {
+      await expect(
+        Effect.runPromise(wakeSessionForPendingReportsOperation([TARGET])),
+      ).resolves.toEqual({ status: 'started', runId: 'run-wake-1' })
+      expect(wake).toHaveBeenCalledWith(TARGET)
+    } finally {
+      release()
+    }
   })
 })

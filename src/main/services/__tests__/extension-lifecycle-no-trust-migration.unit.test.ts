@@ -21,10 +21,12 @@ afterEach(async () => {
 
 // What each row becomes is in sqlite-extension-lifecycle-repository-legacy-rows.unit.test.ts.
 describe('extension lifecycle no-Trust migration (ADR 0096)', () => {
-  it('is migration 99, the newest this binary supports', () => {
+  it('is migration 99, within the range this binary supports', () => {
     expect(EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION.id).toBe(99)
-    expect(APP_MIGRATIONS.at(-1)).toBe(EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION)
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION.id)
+    expect(APP_MIGRATIONS).toContain(EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION)
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(
+      EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION.id,
+    )
   })
 
   it('records itself without failing on a database that has no extension lifecycle table', async () => {

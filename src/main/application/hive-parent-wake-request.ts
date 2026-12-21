@@ -1,3 +1,4 @@
+import type { WakeForPendingReportsResult } from '@shared/types/session-pending-report'
 import * as Effect from 'effect/Effect'
 import { SessionOrchestrationUpdateDeliveryService } from '../ports/session-orchestration-update-delivery-service'
 import type { HiveParentWakeQuery } from '../ports/session-orchestration-update-repository'
@@ -9,7 +10,37 @@ import type { HiveParentWakeQuery } from '../ports/session-orchestration-update-
 export type HiveParentWakeRequest = HiveParentWakeQuery
 
 let installedHandler: ((request: HiveParentWakeRequest) => void) | null = null
+let installedManualReportWakeHandler:
+  | ((sessionId: string) => Effect.Effect<WakeForPendingReportsResult, unknown>)
+  | null = null
 const wakesAwaitingHandler = new Set<string>()
+
+/**
+ * Installs the Session Host's handler for user-triggered wakes on idle Sessions with pending
+ * reports (`sessions:wake-for-pending-reports`). Kept here so Host UI operations avoid a circular
+ * import with `hive-parent-wake.ts`.
+ */
+export function installManualReportWakeHandler(
+  handler: (sessionId: string) => Effect.Effect<WakeForPendingReportsResult, unknown>,
+) {
+  installedManualReportWakeHandler = handler
+  return () => {
+    if (installedManualReportWakeHandler === handler) installedManualReportWakeHandler = null
+  }
+}
+
+/** Runs the installed user-triggered wake for pending reports, if the Host installed one. */
+export function runManualReportWake(sessionId: string) {
+  const handler = installedManualReportWakeHandler
+  if (!handler) {
+    return Effect.succeed<WakeForPendingReportsResult>({
+      status: 'refused',
+      code: 'host_unavailable',
+      reason: 'Session Host wake handler is not ready.',
+    })
+  }
+  return handler(sessionId)
+}
 
 /**
  * The Session Host installs the handler that runs wakes (`hive-parent-wake-installer.ts`). Wakes

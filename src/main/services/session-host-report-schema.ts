@@ -9,6 +9,7 @@ export const SESSION_REPORT_TARGET_SCHEMA_STATEMENTS = [
     authored_by TEXT NOT NULL,
     content TEXT NOT NULL,
     request_reply INTEGER NOT NULL CHECK (request_reply IN (0, 1)),
+    wake INTEGER NOT NULL DEFAULT 0 CHECK (wake IN (0, 1)),
     created_at INTEGER NOT NULL
   )
   `,

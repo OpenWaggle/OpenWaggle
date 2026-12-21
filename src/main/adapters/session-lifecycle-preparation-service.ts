@@ -223,7 +223,7 @@ function prepareLifecycleAttempt(
       const piSession = forked?.result ?? (yield* kernel.createSession({ projectPath }))
       piSessionFile = piSession.piSessionFile
       yield* recordPreparedSessionFile(sql, attemptId, piSession.piSessionFile)
-      const derivedCapabilities = deriveChildCapabilities(input, profile)
+      const derivedCapabilities = deriveChildCapabilities(input)
       const sessionCapabilities = resolveLifecycleSessionCapabilities({
         command,
         profile,

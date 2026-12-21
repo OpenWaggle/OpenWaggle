@@ -11,7 +11,6 @@ import { useFoldDoubleClickGuard } from '@/shared/hooks/useFoldDoubleClickGuard'
 import { useNoticeRoom } from '@/shared/hooks/useNoticeRoom'
 import { projectName } from '@/shared/lib/format'
 import type { ChatComposerSectionState } from '../model'
-import { useSessionPendingReports } from '../hooks/useSessionPendingReports'
 import { AgentCustomInteractionComposerFallback } from './AgentCustomInteractionComposerFallback'
 import { AgentInteractionComposerPrompt } from './AgentInteractionComposerPrompt'
 import { ChatComposerExtensionDialogs } from './ChatComposerExtensionDialogs'
@@ -64,7 +63,6 @@ export function ChatComposerDock({
   const noticeRoom = useNoticeRoom(dockRef)
   // In a short chat one of its cards is open at a time.
   const [cards] = useState(createDockedCards)
-  const pendingReports = useSessionPendingReports(section.activeSessionId)
   return (
     <DockedCardsContext value={cards}>
       {/*
@@ -123,7 +121,6 @@ export function ChatComposerDock({
             onSteer={section.onSteer}
             isStreaming={canSteer}
             onToast={section.onToast}
-            pendingReports={pendingReports}
           />
         </div>
       </div>

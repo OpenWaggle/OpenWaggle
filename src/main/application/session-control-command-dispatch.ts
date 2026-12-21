@@ -51,6 +51,8 @@ interface ExecuteCommandInput {
   readonly queueDeliveryAdmitted?: boolean
   /** A `start` the Host sends to wake an idle parent (`hive-parent-wake.ts`). */
   readonly hiveWake?: true
+  /** A `start` the desktop user triggered to read pending reports. */
+  readonly manualReportWake?: true
 }
 
 export type { SessionControlCommandDependencies }
@@ -110,6 +112,7 @@ function executeRunOrQueueCommand(
         ...(authority ? { callerAuthorizationCeiling: authority.authorizationCeiling } : {}),
         ...(hostRunCeiling ? { hostRunCeiling } : {}),
         ...(input.hiveWake ? { hiveWake: true } : {}),
+        ...(input.manualReportWake ? { manualReportWake: true } : {}),
         request: { ...request, command } satisfies SessionControlStartMutationRequest,
       }),
     )

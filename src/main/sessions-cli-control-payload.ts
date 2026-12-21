@@ -226,6 +226,7 @@ function reportCommand(sessionId: string, arguments_: ParsedArguments) {
     input: {
       text: required(option(arguments_, 'text'), 'Report input'),
       requestReply: hasFlag(arguments_, 'request-reply'),
+      ...(hasFlag(arguments_, 'wake') ? { wake: true } : {}),
       ...optionEntry(arguments_, 'reply-to', 'replyToReportId'),
     },
   } satisfies SessionControlMutationCommand
