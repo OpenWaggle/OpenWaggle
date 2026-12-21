@@ -33,6 +33,8 @@ export interface ExtensionMemoryContext {
   readonly name: string
   readonly definition: MemoryProviderDefinition
   readonly hostPins?: MemoryHostPinsShape
+  /** Consecutive clean full listings each pinned raw note ID was missing from, by provider and scope. */
+  readonly pinMisses: Map<string, Map<string, number>>
   readonly timeouts: ExtensionMemoryTimeouts
 }
 

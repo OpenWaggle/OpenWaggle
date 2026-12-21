@@ -5,6 +5,7 @@ import { NoteId, PERSONAL_NOTES } from '../../../domain/memory/note'
 import { createExtensionMemoryProvider } from '../extension-memory-provider'
 import {
   adapter,
+  API_KEY,
   KEY,
   memoryPins,
   readOnlyDefinition,
@@ -47,8 +48,9 @@ describe('an extension Memory provider’s notes, links and requests (ADR 0097)'
     expect(always.notes[0]).toMatchObject({ shortened: true, load: 'always' })
   })
 
-  it('prunes the pins of notes a full listing no longer shows, and not on a partial one', async () => {
-    let held = [
+  // Round-2 review P2: a single bad/empty/missing listing must never wipe user pins.
+  it('prunes pins only after two consecutive clean, non-empty full listings miss them', async () => {
+    let held: { readonly id: string; readonly text: string }[] = [
       { id: 'a', text: 'A' },
       { id: 'b', text: 'B' },
     ]
@@ -70,18 +72,79 @@ describe('an extension Memory provider’s notes, links and requests (ADR 0097)'
           Effect.void,
       )
     }
-    held = [{ id: 'a', text: 'A' }]
+    const pinKeys = async () => [
+      ...((await Effect.runPromise(pins.read(KEY))).get('personal')?.keys() ?? []),
+    ]
 
-    await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'current' }))
-    expect([...((await Effect.runPromise(pins.read(KEY))).get('personal')?.keys() ?? [])]).toEqual([
-      'a',
-      'b',
-    ])
-
+    // Empty full listings never prune, even repeatedly.
+    held = []
     await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'all' }))
-    expect([...((await Effect.runPromise(pins.read(KEY))).get('personal')?.keys() ?? [])]).toEqual([
-      'a',
-    ])
+    await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'all' }))
+    expect(await pinKeys()).toEqual(['a', 'b'])
+
+    // A listing with a dropped (unreadable) note never prunes.
+    held = [
+      { id: 'a', text: 'A' },
+      { id: '', text: 'Unreadable' },
+    ]
+    await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'all' }))
+    await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'all' }))
+    expect(await pinKeys()).toEqual(['a', 'b'])
+
+    // Partial (expiry: current) listing never prunes.
+    held = [{ id: 'a', text: 'A' }]
+    await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'current' }))
+    expect(await pinKeys()).toEqual(['a', 'b'])
+
+    // First clean missing full listing keeps the pin.
+    await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'all' }))
+    expect(await pinKeys()).toEqual(['a', 'b'])
+
+    // Reappearing resets the miss counter, so the next single miss still keeps it.
+    held = [
+      { id: 'a', text: 'A' },
+      { id: 'b', text: 'B' },
+    ]
+    await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'all' }))
+    held = [{ id: 'a', text: 'A' }]
+    await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'all' }))
+    expect(await pinKeys()).toEqual(['a', 'b'])
+
+    // Second consecutive clean missing full listing prunes the missing pin.
+    await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'all' }))
+    expect(await pinKeys()).toEqual(['a'])
+  })
+
+  // Round-2 review P3: scrub uncapped text, details and passages before capping so straddling secrets cannot leak.
+  it('scrubs secrets that straddle the text, details or passage cap before cutting', async () => {
+    const straddlingText = `${'a'.repeat(285)} ${API_KEY}`
+    const straddlingDetails = `${'b'.repeat(3985)} ${API_KEY}`
+    const straddlingPassage = `${'c'.repeat(3985)} ${API_KEY}`
+    const coordinated = adapter(
+      readOnlyDefinition([{ id: 'Leak.md', text: straddlingText, details: straddlingDetails }], {
+        search: () =>
+          Promise.resolve({
+            results: [
+              {
+                note: { id: 'Leak.md', text: straddlingText },
+                passage: straddlingPassage,
+              },
+            ],
+          }),
+      }),
+    )
+
+    const { notes } = await Effect.runPromise(coordinated.provider.list({ scope: PERSONAL_NOTES }))
+    const { results } = await Effect.runPromise(
+      coordinated.provider.search({ scope: PERSONAL_NOTES, query: 'leak' }),
+    )
+
+    expect(notes[0]?.text).not.toContain(API_KEY.slice(0, 12))
+    expect(notes[0]?.text).toContain('[REDACTED')
+    expect(notes[0]?.details).not.toContain(API_KEY.slice(0, 12))
+    expect(notes[0]?.details).toContain('[REDACTED')
+    expect(results[0]?.passage).not.toContain(API_KEY.slice(0, 12))
+    expect(results[0]?.passage).toContain('[REDACTED')
   })
 
   it('keeps an https link to the note and drops every other kind of link, naming only the provider', async () => {

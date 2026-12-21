@@ -15,6 +15,7 @@ import {
   noteTextAsOneLine,
 } from '../../domain/memory/note'
 import { noteProviderOf, qualifiedNoteId } from '../../domain/memory/note-provider-ids'
+import { type NoteSecretKind, scrubSecrets } from '../../domain/memory/note-secrets'
 import { createLogger } from '../../logger'
 import type { NoteSearchResult } from '../../ports/memory-provider'
 
@@ -81,12 +82,20 @@ function openableUrl(source: ExtensionNoteSource, url: string) {
   return undefined
 }
 
+function logRemovedSecrets(what: string, providerKey: string, removed: readonly NoteSecretKind[]) {
+  if (removed.length === 0) return
+  logger.info(`Secrets removed from ${what}`, { providerKey, removed })
+}
+
 /** The optional text fields a note keeps only when the provider gave them a value. */
-function presentTexts(source: ExtensionNoteSource, read: ReadNote) {
-  const details = read.details?.trim()
+function presentTexts(
+  source: ExtensionNoteSource,
+  read: ReadNote,
+  scrubbedDetails: string | undefined,
+) {
   const openUrl = read.openUrl ? openableUrl(source, read.openUrl) : undefined
   return {
-    ...(details ? { details: capped(details, NOTE_DETAILS_MAX_LENGTH) } : {}),
+    ...(scrubbedDetails ? { details: capped(scrubbedDetails, NOTE_DETAILS_MAX_LENGTH) } : {}),
     ...(read.sourceSessionId ? { sourceSessionId: read.sourceSessionId } : {}),
     ...(read.importedFrom ? { importedFrom: read.importedFrom } : {}),
     ...(read.folder ? { folder: read.folder } : {}),
@@ -107,8 +116,7 @@ function times(read: ReadNote) {
 /** A note the provider returned, in OpenWaggle's model, or null (logged) when it cannot be read. */
 export function noteOf(source: ExtensionNoteSource, raw: unknown) {
   const decoded = safeDecodeUnknown(readNoteSchema, raw)
-  const text = decoded.success ? noteTextAsOneLine(decoded.data.text) : ''
-  if (!decoded.success || decoded.data.id === '' || text === '') {
+  if (!decoded.success || decoded.data.id === '' || noteTextAsOneLine(decoded.data.text) === '') {
     logger.warn('A Memory provider returned a note OpenWaggle cannot read; it is left out', {
       providerKey: source.key,
       issues: decoded.success ? ['empty id or text'] : decoded.issues,
@@ -116,6 +124,13 @@ export function noteOf(source: ExtensionNoteSource, raw: unknown) {
     return null
   }
   const read = decoded.data
+  // Scrub uncapped text and details first, so a secret straddling the cap cannot survive the cut.
+  const scrubbedText = scrubSecrets(read.text)
+  const text = noteTextAsOneLine(scrubbedText.text)
+  const scrubbedDetails = read.details === undefined ? undefined : scrubSecrets(read.details)
+  const details = scrubbedDetails?.text.trim()
+  const removed = [...new Set([...scrubbedText.removed, ...(scrubbedDetails?.removed ?? [])])]
+  logRemovedSecrets('a note a provider returned', source.key, removed)
   const note: Note = {
     id: qualifiedNoteId(source.key, read.id),
     // The provider does not say which Session Host wrote the note; its key says where it lives.
@@ -125,8 +140,8 @@ export function noteOf(source: ExtensionNoteSource, raw: unknown) {
     generatedBy: read.generatedBy ?? 'user',
     providerKey: source.key,
     ...(source.readOnly || read.readOnly === true ? { readOnly: true } : {}),
-    ...(wasShortened(text, read.details?.trim()) ? { shortened: true as const } : {}),
-    ...presentTexts(source, read),
+    ...(wasShortened(text, details) ? { shortened: true as const } : {}),
+    ...presentTexts(source, read, details),
     ...times(read),
   }
   return note
@@ -160,7 +175,12 @@ export function searchResultOf(
   const note = decoded.success ? noteOf(source, decoded.data.note) : null
   if (!decoded.success || note === null) return []
   const [pinned = note] = withPins([note], pins)
-  const passage = decoded.data.passage?.trim()
+  const rawPassage = decoded.data.passage
+  const scrubbedPassage = rawPassage === undefined ? undefined : scrubSecrets(rawPassage)
+  if (scrubbedPassage !== undefined) {
+    logRemovedSecrets('a found passage', source.key, scrubbedPassage.removed)
+  }
+  const passage = scrubbedPassage?.text.trim()
   const result: NoteSearchResult = {
     note: pinned,
     ...(decoded.data.score === undefined ? {} : { score: decoded.data.score }),

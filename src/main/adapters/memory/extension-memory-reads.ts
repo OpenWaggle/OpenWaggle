@@ -19,6 +19,59 @@ import { noteOf, notesOf, rawIdOf, searchResultOf, withPins } from './extension-
 
 type Context = ExtensionMemoryContext
 
+/** A pinned ID must be absent from this many consecutive clean full listings before its pin is pruned. */
+const PIN_PRUNE_MIN_CONSECUTIVE_MISSES = 2
+
+function pinMissBucketKey(providerKey: string, scope: NoteScope) {
+  return `${providerKey}\0${memoryPinSetKey(scope)}`
+}
+
+/**
+ * Updates consecutive miss counts for `pins` on one clean, non-empty full listing and prunes only
+ * IDs absent for at least `PIN_PRUNE_MIN_CONSECUTIVE_MISSES` consecutive full listings.
+ */
+function pruneMissingPins(
+  context: Context,
+  scope: NoteScope,
+  pins: ReadonlyMap<string, NoteLoadKind>,
+  presentIds: ReadonlySet<string>,
+) {
+  const { hostPins } = context
+  if (hostPins === undefined) return Effect.void
+  const bucketKey = pinMissBucketKey(context.key, scope)
+  let misses = context.pinMisses.get(bucketKey)
+  if (misses === undefined) {
+    misses = new Map<string, number>()
+    context.pinMisses.set(bucketKey, misses)
+  }
+  for (const rawId of [...misses.keys()]) {
+    if (presentIds.has(rawId) || !pins.has(rawId)) misses.delete(rawId)
+  }
+  const keepIds = new Set(presentIds)
+  const toPrune: string[] = []
+  for (const rawId of pins.keys()) {
+    if (presentIds.has(rawId)) continue
+    const nextCount = (misses.get(rawId) ?? 0) + 1
+    if (nextCount >= PIN_PRUNE_MIN_CONSECUTIVE_MISSES) {
+      toPrune.push(rawId)
+    } else {
+      misses.set(rawId, nextCount)
+      keepIds.add(rawId)
+    }
+  }
+  if (misses.size === 0) context.pinMisses.delete(bucketKey)
+  if (toPrune.length === 0) return Effect.void
+  return hostPins.prune(context.key, scope, keepIds).pipe(
+    Effect.tap(() =>
+      Effect.sync(() => {
+        for (const rawId of toPrune) misses.delete(rawId)
+        if (misses.size === 0) context.pinMisses.delete(bucketKey)
+      }),
+    ),
+    Effect.catch(() => Effect.void),
+  )
+}
+
 export function sourceOf(context: Context) {
   return { key: context.key, readOnly: context.definition.readOnly === true }
 }
@@ -56,12 +109,24 @@ export function listNotes(context: Context, request: ListNotesRequest) {
       listAnswerSchema,
     )
     const read = notesOf(sourceOf(context), listed.notes)
-    // A listing of every note shows which pins are left over; a narrower one could not tell a lost
-    // note from an expired one. A failed prune loses nothing, so it never fails the listing.
-    if (pins.size > 0 && request.expiry === 'all' && context.hostPins !== undefined) {
-      yield* context.hostPins
-        .prune(context.key, request.scope, new Set(read.map((note) => rawIdOf(note.id))))
-        .pipe(Effect.catch(() => Effect.void))
+    // Prune only when every returned note decoded and the listing is non-empty, and only after an
+    // ID is missing across consecutive full listings, so one transient empty or corrupt read never
+    // wipes user pins. A failed prune loses nothing, so it never fails the listing.
+    if (pins.size === 0) {
+      context.pinMisses.delete(pinMissBucketKey(context.key, request.scope))
+    }
+    const cleanFullList =
+      pins.size > 0 &&
+      request.expiry === 'all' &&
+      read.length > 0 &&
+      read.length === listed.notes.length
+    if (cleanFullList) {
+      yield* pruneMissingPins(
+        context,
+        request.scope,
+        pins,
+        new Set(read.map((note) => rawIdOf(note.id))),
+      )
     }
     const notes = withPins(read, pins)
     return {

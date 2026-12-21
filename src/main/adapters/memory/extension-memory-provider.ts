@@ -38,6 +38,7 @@ export function createExtensionMemoryProvider(options: ExtensionMemoryProviderOp
     name: registered.definition.name,
     definition: registered.definition,
     ...(options.hostPins === undefined ? {} : { hostPins: options.hostPins }),
+    pinMisses: new Map(),
     timeouts: { ...EXTENSION_MEMORY_TIMEOUTS, ...options.timeouts },
   }
   const provider: MemoryProviderShape = {
