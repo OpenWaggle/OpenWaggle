@@ -56,6 +56,14 @@ export function copyableProviders(page: MemoryProvidersPage) {
   return writableProviders(page).filter((provider) => provider.registered)
 }
 
+/** Every provider's display name by key, for messages that point back to where a note is kept. */
+export function allProviderNames(page: MemoryProvidersPage | undefined) {
+  const names: ReadonlyMap<string, string> = new Map(
+    (page?.providers ?? []).map((provider) => [provider.key, provider.name]),
+  )
+  return names
+}
+
 /**
  * Each provider's name by key, for the note rows, only when more than one is on: with one, every
  * note comes from it and the rows need not say so.

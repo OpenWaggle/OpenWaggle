@@ -17,7 +17,6 @@ import type {
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
-import type { AlwaysLoadedSaveCheck } from '../../domain/memory/always-loaded-limit'
 import {
   type Note,
   type NoteScope,
@@ -33,23 +32,21 @@ import { MemoryProvider, type MemoryProviderShape } from '../../ports/memory-pro
 import { SettingsService } from '../../services/settings-service'
 import { forgetMemoryActivity, recordMemoryActivity } from './memory-activity'
 import { noteRecord } from './note-corrections'
+import {
+  NOTE_GONE_MESSAGE,
+  NOTE_READ_ONLY_MESSAGE,
+  NOTE_UNTIL_REFUSED_MESSAGE,
+  overLimitMessage,
+  providerNameOf,
+  refusedResult,
+  restoreFailedResult,
+  shortenedEditMessage,
+  shortenedRestoreMessage,
+} from './notes-management-messages'
 
 const logger = createLogger('memory')
 
 const DONE: MemoryNotesCommandResult = { kind: 'done' }
-const GONE =
-  'This note is no longer there: it was changed or deleted somewhere else. The list now shows the notes as they are.'
-
-const UNTIL_REFUSED = 'Choose a date that has not passed yet, such as 2026-12-31.'
-
-/** A read-only note (ADR 0097): it can be read, searched and pinned, never changed here. */
-const READ_ONLY =
-  'This note is read-only: it can be pinned or unpinned, but only where it is kept can it be changed or deleted.'
-
-function refused(message: string) {
-  const result: MemoryNotesCommandResult = { kind: 'refused', message }
-  return result
-}
 
 interface ManageContext {
   readonly provider: MemoryProviderShape
@@ -74,21 +71,13 @@ function limitTokens() {
   })
 }
 
-function overLimitMessage(check: Extract<AlwaysLoadedSaveCheck, { fits: false }>, pin: boolean) {
-  const action = pin ? 'Pinning this note' : 'This change'
-  const remedy = pin
-    ? 'Unpin or shorten another note first, or raise the limit above.'
-    : 'Shorten the note, or unpin it so the agent finds it by searching.'
-  return `${action} would take always-loaded notes to about ${String(check.neededTokens)} tokens, over the limit of ${String(check.limitTokens)}. ${remedy}`
-}
-
 function untilOf(note: Note, until: MemoryNoteUntilEdit, now: number) {
   return match(until)
     .with({ kind: 'keep' }, () => ({ ok: true, value: note.expiresAt }) as const)
     .with({ kind: 'clear' }, () => ({ ok: true, value: undefined }) as const)
     .with({ kind: 'set' }, ({ value }) => {
       const parsed = parseNoteUntil(value, now)
-      return parsed.ok ? parsed : ({ ok: false, reason: UNTIL_REFUSED } as const)
+      return parsed.ok ? parsed : ({ ok: false, reason: NOTE_UNTIL_REFUSED_MESSAGE } as const)
     })
     .exhaustive()
 }
@@ -126,10 +115,13 @@ function editNote(
 ) {
   return Effect.gen(function* () {
     const { notes, note } = yield* findNote(context, command.scope, command.noteId)
-    if (!note) return refused(GONE)
-    if (note.readOnly) return refused(READ_ONLY)
+    if (!note) return refusedResult(NOTE_GONE_MESSAGE)
+    if (note.readOnly) return refusedResult(NOTE_READ_ONLY_MESSAGE)
+    if (note.shortened) {
+      return refusedResult(shortenedEditMessage(yield* providerNameOf(note.providerKey)))
+    }
     const edited = editedNote(note, command, context.now)
-    if (!edited.ok) return refused(edited.reason)
+    if (!edited.ok) return refusedResult(edited.reason)
     if (edited.unchanged) return DONE
     // An edit that does not make the set larger passes, so a note can be shortened over the limit.
     const check = checkAlwaysLoadedChange({
@@ -139,7 +131,7 @@ function editNote(
       now: context.now,
       allowNoGrowth: true,
     })
-    if (!check.fits) return refused(overLimitMessage(check, false))
+    if (!check.fits) return refusedResult(overLimitMessage(check, false))
     yield* context.provider.save({ scope: command.scope, note: edited.note })
     yield* recordMemoryActivity('edited', [note.id], context.now)
     return DONE
@@ -152,7 +144,7 @@ function setNoteLoad(
 ) {
   return Effect.gen(function* () {
     const { notes, note } = yield* findNote(context, command.scope, command.noteId)
-    if (!note) return refused(GONE)
+    if (!note) return refusedResult(NOTE_GONE_MESSAGE)
     if (note.load === command.load) return DONE
     const next: Note = { ...note, load: command.load }
     const check = checkAlwaysLoadedChange({
@@ -162,7 +154,7 @@ function setNoteLoad(
       now: context.now,
       allowNoGrowth: false,
     })
-    if (!check.fits) return refused(overLimitMessage(check, true))
+    if (!check.fits) return refusedResult(overLimitMessage(check, true))
     const { setLoad } = context.provider
     yield* setLoad === undefined
       ? context.provider.save({ scope: command.scope, note: next })
@@ -198,7 +190,7 @@ function deleteNamedNotes(
   return Effect.gen(function* () {
     const wanted = new Set(command.noteIds)
     const named = (yield* allNotes(context, command.scope)).filter((note) => wanted.has(note.id))
-    if (named.some((note) => note.readOnly)) return refused(READ_ONLY)
+    if (named.some((note) => note.readOnly)) return refusedResult(NOTE_READ_ONLY_MESSAGE)
     return yield* deleteNotes(context, command.scope, named)
   })
 }
@@ -215,15 +207,6 @@ function deleteExpiredNotes(context: ManageContext, scope: NoteScope) {
   )
 }
 
-/** A restore that failed: nothing changed, or which notes came back before it stopped. */
-function restoreFailed(restored: readonly Note[], error: Error) {
-  if (restored.length === 0) return refused(`Nothing changed: ${error.message}`)
-  const texts = restored.map((note) => `“${note.text}”`).join(', ')
-  return refused(
-    `Only some notes came back: ${texts}. The others could not be restored: ${error.message} Undo again to restore them.`,
-  )
-}
-
 /**
  * Undo of a delete: the notes as they were, whatever the limit says now, since the person only
  * takes back their own change. The deletes of the notes it writes leave the counts. A note the scope
@@ -235,9 +218,13 @@ function restoreNotes(
   command: Extract<MemoryNotesCommand, { operation: 'restore' }>,
 ) {
   return Effect.gen(function* () {
+    const shortened = command.notes.find((note) => note.shortened === true)
+    if (shortened !== undefined) {
+      return refusedResult(shortenedRestoreMessage(yield* providerNameOf(shortened.providerKey)))
+    }
     const notes = command.notes.map(restoredNote)
     const valid = notes.filter((note): note is Note => note !== null)
-    if (valid.length !== notes.length) return refused('These notes cannot be restored.')
+    if (valid.length !== notes.length) return refusedResult('These notes cannot be restored.')
     const held = new Map((yield* allNotes(context, command.scope)).map((note) => [note.id, note]))
     const restored: Note[] = []
     let failure: Error | null = null
@@ -253,7 +240,7 @@ function restoreNotes(
       'deleted',
       restored.map((note) => note.id),
     )
-    return failure === null ? DONE : restoreFailed(restored, failure)
+    return failure === null ? DONE : restoreFailedResult(restored, failure)
   })
 }
 
@@ -269,8 +256,11 @@ function moveToPersonal(
   return Effect.gen(function* () {
     const project: NoteScope = { kind: 'project', projectPath: command.projectPath }
     const { note } = yield* findNote(context, project, command.noteId)
-    if (!note) return refused(GONE)
-    if (note.readOnly) return refused(READ_ONLY)
+    if (!note) return refusedResult(NOTE_GONE_MESSAGE)
+    if (note.readOnly) return refusedResult(NOTE_READ_ONLY_MESSAGE)
+    if (note.shortened) {
+      return refusedResult(shortenedEditMessage(yield* providerNameOf(note.providerKey)))
+    }
     yield* context.provider.save({
       scope: PERSONAL_NOTES,
       note: { ...note, load: 'on-demand' },
@@ -296,7 +286,7 @@ function run(context: ManageContext, command: MemoryNotesCommand) {
 export function manageMemoryNotes(command: MemoryNotesCommand, now: number = Date.now()) {
   return Effect.gen(function* () {
     const provider = yield* Effect.serviceOption(MemoryProvider)
-    if (Option.isNone(provider)) return refused('Memory is not available here.')
+    if (Option.isNone(provider)) return refusedResult('Memory is not available here.')
     return yield* run({ provider: provider.value, now }, command)
   }).pipe(
     Effect.catch((error) =>
@@ -305,7 +295,7 @@ export function manageMemoryNotes(command: MemoryNotesCommand, now: number = Dat
           operation: command.operation,
           error: error.message,
         })
-        return refused(`Nothing changed: ${error.message}`)
+        return refusedResult(`Nothing changed: ${error.message}`)
       }),
     ),
   )

@@ -80,6 +80,7 @@ function useNoteActions(
   scope: MemoryNotesScope,
   now: number,
   providerNames: ReadonlyMap<string, string> | null,
+  allProviderNames?: ReadonlyMap<string, string>,
 ) {
   const manage = useManageMemoryNotes()
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -109,6 +110,7 @@ function useNoteActions(
     busy,
     now,
     providerNames,
+    ...(allProviderNames === undefined ? {} : { allProviderNames }),
     onPin: (note) =>
       run({
         operation: 'set-load',
@@ -146,9 +148,15 @@ function LoadedNotes(props: {
   /** When the page was read, for "saved 2 days ago". */
   readonly readAt: number
   readonly providerNames: ReadonlyMap<string, string> | null
+  readonly allProviderNames?: ReadonlyMap<string, string>
 }) {
   const { page } = props
-  const notes = useNoteActions(props.scope, props.readAt, props.providerNames)
+  const notes = useNoteActions(
+    props.scope,
+    props.readAt,
+    props.providerNames,
+    props.allProviderNames,
+  )
   return (
     <div className="space-y-3">
       <SkippedProviders page={page} />
@@ -206,6 +214,7 @@ export function MemoryNotesList(props: {
   readonly scope: MemoryNotesScope
   readonly query: UseQueryResult<MemoryNotesPage>
   readonly providerNames: ReadonlyMap<string, string> | null
+  readonly allProviderNames?: ReadonlyMap<string, string>
 }) {
   const { query } = props
   const heading = props.scope.kind === 'personal' ? 'Personal notes' : 'Project notes'
@@ -243,6 +252,9 @@ export function MemoryNotesList(props: {
           scope={props.scope}
           readAt={query.dataUpdatedAt}
           providerNames={props.providerNames}
+          {...(props.allProviderNames === undefined
+            ? {}
+            : { allProviderNames: props.allProviderNames })}
         />
       ) : null}
     </div>

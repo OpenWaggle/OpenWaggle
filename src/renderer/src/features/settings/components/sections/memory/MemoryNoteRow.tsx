@@ -5,7 +5,7 @@ import type {
 } from '@shared/types/memory-notes-page'
 import { useNavigate } from '@tanstack/react-router'
 import { Blocks, ExternalLink, Hexagon, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useId } from 'react'
 import { formatRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { MemoryBadge } from './MemoryBadge'
@@ -21,6 +21,8 @@ export interface MemoryNoteActions {
   readonly now: number
   /** Each provider's name by key while more than one is on; null when the rows need not say. */
   readonly providerNames: ReadonlyMap<string, string> | null
+  /** Every provider's display name by key, even when only one is on. */
+  readonly allProviderNames?: ReadonlyMap<string, string>
   readonly onPin: (note: MemoryNoteView) => void
   readonly onEdit: (note: MemoryNoteView | null) => void
   readonly onSave: (note: MemoryNoteView, draft: MemoryNoteDraft) => void
@@ -95,6 +97,10 @@ function NoteAuthorship({
   )
 }
 
+function isCombNote(note: MemoryNoteView) {
+  return note.providerKey === undefined || note.providerKey === COMB_PROVIDER_KEY
+}
+
 function NoteMeta({
   note,
   actions,
@@ -114,7 +120,10 @@ function NoteMeta({
         </>
       )}
       {note.readOnly ? <MemoryBadge>Read-only</MemoryBadge> : null}
-      {note.confirmedByUserAt === undefined ? null : <MemoryBadge>Confirmed by you</MemoryBadge>}
+      {/* "Confirmed by you" means an OpenWaggle desktop approval (ADR 0088), so Comb notes only. */}
+      {isCombNote(note) && note.confirmedByUserAt !== undefined ? (
+        <MemoryBadge>Confirmed by you</MemoryBadge>
+      ) : null}
       {note.expiresAt === undefined ? null : (
         <MemoryBadge>{untilLabel(note.expiresAt)}</MemoryBadge>
       )}
@@ -145,6 +154,8 @@ function NoteProvider(props: {
 
 function IconAction(props: {
   readonly label: string
+  readonly title?: string
+  readonly describedBy?: string
   readonly icon: ReactNode
   readonly disabled: boolean
   readonly onClick: () => void
@@ -154,13 +165,21 @@ function IconAction(props: {
       variant="ghost"
       size="icon-sm"
       aria-label={props.label}
-      title={props.label}
+      aria-describedby={props.describedBy}
+      title={props.title ?? props.label}
       disabled={props.disabled}
       onClick={props.onClick}
     >
       {props.icon}
     </Button>
   )
+}
+
+function shortenedReasonFor(note: MemoryNoteView, actions: MemoryNoteActions) {
+  const key = note.providerKey ?? COMB_PROVIDER_KEY
+  const name =
+    actions.allProviderNames?.get(key) ?? actions.providerNames?.get(key) ?? 'its provider'
+  return `This note is longer than Memory shows. Edit it where it is kept, in ${name}.`
 }
 
 /** Pin, and for a note OpenWaggle may change, edit and delete; Open where its provider keeps it. */
@@ -171,6 +190,9 @@ function NoteActions(props: {
 }) {
   const { note, actions } = props
   const pinned = note.load === 'always'
+  const shortened = note.shortened === true
+  const shortenedReasonId = useId()
+  const shortenedReason = shortened ? shortenedReasonFor(note, actions) : undefined
   return (
     <div className="flex shrink-0 items-center gap-0.5">
       {note.openUrl === undefined ? null : (
@@ -192,10 +214,18 @@ function NoteActions(props: {
       {/* A read-only note belongs to its provider: only its pin is OpenWaggle's (ADR 0097). */}
       {note.readOnly ? null : (
         <>
+          {shortenedReason === undefined ? null : (
+            <span id={shortenedReasonId} className="sr-only">
+              {shortenedReason}
+            </span>
+          )}
           <IconAction
             label="Edit"
+            {...(shortenedReason === undefined
+              ? {}
+              : { title: shortenedReason, describedBy: shortenedReasonId })}
             icon={<Pencil className="size-3.5" />}
-            disabled={actions.busy}
+            disabled={actions.busy || shortened}
             onClick={() => actions.onEdit(note)}
           />
           <IconAction
@@ -220,7 +250,7 @@ export function MemoryNoteRow(props: {
   readonly actions: MemoryNoteActions
 }) {
   const { note, actions } = props
-  if (actions.editingId === note.id && note.readOnly !== true) {
+  if (actions.editingId === note.id && note.readOnly !== true && note.shortened !== true) {
     return (
       <li className="border-t border-border px-5 py-3 first:border-t-0">
         <MemoryNoteEditor

@@ -90,6 +90,7 @@ export const noteRecordSchema: Schema.Codec<NoteRecord> = Schema.Struct({
   readOnly: Schema.optionalKey(Schema.Literal(true)),
   folder: Schema.optionalKey(Schema.String),
   openUrl: Schema.optionalKey(Schema.String),
+  shortened: Schema.optionalKey(Schema.Literal(true)),
 })
 
 const savedNoteSchema = Schema.Struct({

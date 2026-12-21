@@ -9,7 +9,7 @@ import { MemoryNotesList } from './memory/MemoryNotesList'
 import { MemoryProvidersCard } from './memory/MemoryProvidersCard'
 import { MemoryScopePicker } from './memory/MemoryScopePicker'
 import { PersonalMemorySettings, ProjectMemorySwitch } from './memory/MemorySettingsCards'
-import { noteProviderNames } from './memory/memory-providers-format'
+import { allProviderNames, noteProviderNames } from './memory/memory-providers-format'
 import {
   useMemoryNotes,
   useMemoryProviders,
@@ -64,6 +64,7 @@ export function MemorySection() {
             scope={scope}
             query={notes}
             providerNames={noteProviderNames(providers.data)}
+            allProviderNames={allProviderNames(providers.data)}
           />
         </>
       ) : (

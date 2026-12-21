@@ -36,6 +36,11 @@ export interface NoteRecord {
   readonly folder?: string
   /** A link that opens the note where its provider keeps it. */
   readonly openUrl?: string
+  /**
+   * OpenWaggle cut the provider's text or details to its limits when reading the note, so this
+   * record does not hold the provider's whole note and must never be saved back over it.
+   */
+  readonly shortened?: true
 }
 
 /**

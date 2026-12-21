@@ -180,3 +180,48 @@ it('shows the first 200 notes of a group, and 200 more at each Show more', async
   expect(rows()).toHaveLength(450)
   expect(within(onDemand).queryByRole('button', { name: /^Show \d+ more$/ })).toBeNull()
 })
+
+// Round-2 review P2 & P3: shortened extension notes disable Edit with aria-describedby naming the
+// provider, and "Confirmed by you" is shown only for Comb notes.
+it('disables Edit on a shortened note with an accessible reason, and hides Confirmed by you on extension notes', async () => {
+  const NOTION_KEY = 'ext:acme.notion/notes'
+  const combConfirmed = note({
+    id: 'n_comb_confirmed',
+    text: 'Comb confirmed note',
+    providerKey: 'comb',
+    confirmedByUserAt: NOW,
+  })
+  const shortenedExtension = note({
+    id: `${NOTION_KEY}:long-1`,
+    text: `${'x'.repeat(299)}…`,
+    providerKey: NOTION_KEY,
+    shortened: true,
+    confirmedByUserAt: NOW,
+  })
+  api.listMemoryProviders.mockResolvedValue(
+    providersPage([
+      combProvider(),
+      extensionProvider({
+        key: NOTION_KEY,
+        name: 'Notion',
+        extensionId: 'acme.notion',
+        enabled: true,
+      }),
+    ]),
+  )
+  api.listMemoryNotes.mockResolvedValue(page([combConfirmed, shortenedExtension]))
+  renderWithQueryClient(<MemorySection />)
+  const onDemand = await screen.findByRole('region', { name: 'On demand' })
+  await waitFor(() => expect(noteRow(onDemand, combConfirmed.text)).toHaveTextContent('In Comb'))
+
+  const combRow = noteRow(onDemand, combConfirmed.text)
+  expect(within(combRow).getByText('Confirmed by you')).toBeInTheDocument()
+
+  const extRow = noteRow(onDemand, shortenedExtension.text)
+  expect(within(extRow).queryByText('Confirmed by you')).toBeNull()
+  const editButton = within(extRow).getByRole('button', { name: 'Edit' })
+  expect(editButton).toBeDisabled()
+  expect(editButton).toHaveAccessibleDescription(
+    'This note is longer than Memory shows. Edit it where it is kept, in Notion.',
+  )
+})

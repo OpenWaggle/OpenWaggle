@@ -51,6 +51,7 @@ const noteRecordSchema = Schema.Struct({
   openUrl: Schema.optionalKey(
     Schema.String.pipe(Schema.check(SchemaCheck.maxLength(NOTE_OPEN_URL_MAX_LENGTH))),
   ),
+  shortened: Schema.optionalKey(Schema.Literal(true)),
 })
 
 const untilEditSchema = Schema.Union([
