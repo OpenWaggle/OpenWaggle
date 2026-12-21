@@ -54,8 +54,8 @@ describe('a binary file in the changed-files card', () => {
     )
   })
 
-  // QA round 17: the card's rows and header wrote "+1 -0" where the navigator writes "+1".
-  it('leaves out a side without lines, in a row and in the header', async () => {
+  // One rule everywhere: whenever any line changed, both sides appear in rows and in the header.
+  it('shows both sides when only one side has lines, in a row and in the header', async () => {
     mockListTurnDiffFiles.mockResolvedValue({
       'turn-1': [
         { path: 'src/new.ts', additions: 9, deletions: 0 },
@@ -73,11 +73,29 @@ describe('a binary file in the changed-files card', () => {
     )
 
     expect(await screen.findByTitle('src/new.ts')).toHaveTextContent(
-      /^new\.ts9 additions, 0 deletions\+9$/,
+      /^new\.ts9 additions, 0 deletions\+9-0$/,
     )
     expect(screen.getByTitle('src/gone.ts')).toHaveTextContent(
-      /^gone\.ts0 additions, 2 deletions-2$/,
+      /^gone\.ts0 additions, 2 deletions\+0-2$/,
     )
-    expect(screen.getByRole('button', { name: /2 changed files/ })).not.toHaveTextContent('-0')
+    expect(screen.getByRole('button', { name: /2 changed files/ })).toHaveTextContent('+9-2')
+  })
+
+  it('shows +a -0 in the header when every changed file only adds lines', async () => {
+    mockListTurnDiffFiles.mockResolvedValue({
+      'turn-1': [{ path: 'src/new.ts', additions: 9, deletions: 0 }],
+    })
+    render(
+      <ChangedFilesCard
+        sessionId={SessionId('session-1')}
+        turn={{ ...TURN, insertions: 9, deletions: 0 }}
+        isLatestTurn
+        anchorMessageId="anchor-1"
+        onOpenTurnDiff={vi.fn()}
+      />,
+    )
+
+    await screen.findByTitle('src/new.ts')
+    expect(screen.getByRole('button', { name: /1 changed file/ })).toHaveTextContent('+9-0')
   })
 })

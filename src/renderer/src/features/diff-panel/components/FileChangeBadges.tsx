@@ -17,13 +17,14 @@ const STATUS_CLASS: Record<FileChangeStatus, string> = {
 }
 
 export function FileChangeBadges({ stats }: { readonly stats: FileChangeStats }) {
+  const hasLines = stats.additions > 0 || stats.deletions > 0
   return (
     <span className="ml-auto flex shrink-0 items-center gap-1 pl-1">
-      {stats.additions > 0 ? (
-        <span className="text-xs text-diff-add-mark">+{String(stats.additions)}</span>
-      ) : null}
-      {stats.deletions > 0 ? (
-        <span className="text-xs text-diff-remove-text">-{String(stats.deletions)}</span>
+      {hasLines ? (
+        <>
+          <span className="text-xs text-diff-add-mark">+{String(stats.additions)}</span>
+          <span className="text-xs text-diff-remove-text">-{String(stats.deletions)}</span>
+        </>
       ) : null}
       <span
         role="img"

@@ -45,6 +45,7 @@ export function DiffStatLabel({
   className,
   layout = 'aligned',
 }: DiffStatLabelProps) {
+  const hasLines = additions > 0 || deletions > 0
   return (
     <span
       className={cn(
@@ -55,15 +56,15 @@ export function DiffStatLabel({
       )}
     >
       <span className="sr-only">{describeDiffStat({ additions, deletions })}</span>
-      {/* A side with no lines is left out, by the rule of `shownDiffCounts`, written out here so
-          the chat surface does not share `diff-counts.ts` with the lazy diff surfaces, which gave
-          it a chunk of its own before a chat is ready. An empty cell keeps the counts of tree
-          rows in their columns. */}
+      {/* Both sides are shown whenever any line changed, by the rule of `shownDiffCounts`, written
+          out here so the chat surface does not share `diff-counts.ts` with the lazy diff surfaces,
+          which gave it a chunk of its own before a chat is ready. An empty cell keeps the counts
+          of tree rows in their columns. */}
       <span aria-hidden="true" className="font-mono text-success">
-        {additions > 0 ? `+${formatCompactDiffCount(additions)}` : null}
+        {hasLines ? `+${formatCompactDiffCount(additions)}` : null}
       </span>
       <span aria-hidden="true" className="font-mono text-error-text">
-        {deletions > 0 ? `-${formatCompactDiffCount(deletions)}` : null}
+        {hasLines ? `-${formatCompactDiffCount(deletions)}` : null}
       </span>
     </span>
   )

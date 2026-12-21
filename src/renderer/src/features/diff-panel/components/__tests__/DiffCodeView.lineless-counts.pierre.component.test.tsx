@@ -174,8 +174,8 @@ describe('the counts in a Changes card header', () => {
     expect(countsByTitle(view.container)).toEqual({
       'mode.sh': '',
       'pure new.txt': '',
-      'edited.txt': '+1',
-      'trimmed.txt': '-1',
+      'edited.txt': '+1 -0',
+      'trimmed.txt': '+0 -1',
       'bin.dat': '',
     })
     // A binary card keeps its note.
@@ -238,8 +238,8 @@ describe('the counts in a Changes card header', () => {
 
       await waitFor(() => expect(headersByTitle(view.container).size).toBe(3))
       expect(countsByTitle(view.container)).toEqual({
-        vendor: '+3',
-        plugins: '-2',
+        vendor: '+3 -0',
+        plugins: '+0 -2',
         'both.txt': '+1 -1',
       })
       // Each card still draws its "Subproject commit" line.
