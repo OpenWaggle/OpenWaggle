@@ -8,6 +8,8 @@ import {
   refuseAccessProfile,
   HOST_RUN_HELP,
   HOST_RUN_USAGE,
+  HOST_STOP_DESKTOP_HELP,
+  HOST_UPDATE_STOP_DESKTOP_HELP,
   refuseIfIdleWithoutUpdate,
   unsupportedHostCommand,
   waitTimeout,
@@ -51,14 +53,12 @@ Usage:
 
 'host stop' refuses new requests at once and lets active Runs, including the Follow-ups
 already queued behind them, finish before the Host exits.
-With --wait it returns only once the Host has exited (default timeout: 2 minutes).
-If the desktop app is open it starts a new Host when it next needs one.
+With --wait it returns only once the Host has exited (default timeout: 2 minutes).${standalone ? '' : HOST_STOP_DESKTOP_HELP}
 
 'host stop --update' is the stop that installing an update uses. If agent Runs are active it
 asks whether to wait for them, stop them now, or cancel. Then the Host gets 10 seconds to finish
 its work, interrupts any Run still active, and exits; the command returns once its process is
-gone. It does nothing while the desktop app is open, because the app stops its own Host when it
-installs an update.
+gone.${standalone ? '' : HOST_UPDATE_STOP_DESKTOP_HELP}
 
 'host stop --update --if-idle' never asks. It never stops a Host that has active agent Runs, and
 exits with status 6 when it finds one, as a cancel does. It is for scripts and package managers

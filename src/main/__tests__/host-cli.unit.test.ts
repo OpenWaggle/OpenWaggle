@@ -321,5 +321,19 @@ describe('openwaggle host help on the standalone build (ADR 0095)', () => {
     expect(await runHostCli(['--help'], test.value)).toBe(0)
     expect(output.join('')).toContain('openwaggle host run ')
     expect(output.join('')).toContain("'host run' is what the Linux server install's service runs")
+    // No desktop app runs beside it to start a new Host or stop its own for an update.
+    expect(output.join('')).not.toContain('desktop app')
+    expect(output.join('')).toContain('the command returns once its process is\ngone.\n\n')
+  })
+
+  it('keeps telling the desktop build what the open desktop app does', async () => {
+    const output: string[] = []
+    const test = dependencies({ probes: ['gone'], output })
+
+    expect(await runHostCli(['--help'], test.value)).toBe(0)
+    expect(output.join('')).toContain(
+      'If the desktop app is open it starts a new Host when it next needs one.',
+    )
+    expect(output.join('')).toContain('It does nothing while the desktop app is open')
   })
 })

@@ -55,3 +55,9 @@ export const HOST_RUN_HELP = `'host run' is what the Linux server install's serv
 running while idle until a stop or SIGTERM ends it.
 
 `
+
+/** What the desktop app does about a stopped Host; the standalone build has no desktop app. */
+export const HOST_STOP_DESKTOP_HELP = `
+If the desktop app is open it starts a new Host when it next needs one.`
+export const HOST_UPDATE_STOP_DESKTOP_HELP = ` It does nothing while the desktop app is open, because the app stops its own Host when it
+installs an update.`

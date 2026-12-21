@@ -46,4 +46,18 @@ describe('top-level CLI usage', () => {
     expect(standalone).toContain('  recovery     Inspect')
     expect(standalone).toContain('  openwaggle <command> [args]   Run a command\n')
   })
+
+  // A server has no desktop app on it: its help turns usage statistics off by the environment.
+  it('turns usage statistics off by DO_NOT_TRACK in the standalone help, not the desktop app', () => {
+    const lines = standaloneCliUsage('1.2.3').split('\n')
+    const start = lines.findIndex((line) => line.includes('anonymous usage statistics'))
+    const paragraph = lines.slice(start, lines.indexOf('', start))
+    const text = paragraph.join(' ')
+
+    expect(text).toContain(USAGE_STATISTICS_DOCS_URL)
+    expect(text).not.toContain('desktop app')
+    expect(text).toContain('DO_NOT_TRACK=1 turns them off for the processes started with it')
+    expect(text).toContain("a service Host needs DO_NOT_TRACK=1 in its service's environment")
+    for (const line of paragraph) expect(line.length).toBeLessThanOrEqual(MAX_HELP_LINE_LENGTH)
+  })
 })
