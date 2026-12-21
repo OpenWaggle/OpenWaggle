@@ -269,12 +269,11 @@ export function runSessionHost(shell: SessionHostProcessShell) {
           releaseQuitHold = holdSessionHostQuit(shell, () => host.stop())
           try {
             await host.waitUntilStopped()
-            const drainReason = host.liveness.drainReason()
-            if (
-              appLifecycle.commandLine.hasSwitch(SESSION_HOST_SERVICE_SWITCH) &&
-              (drainReason === 'recovery' || drainReason === 'upgrade')
-            ) {
-              exitCode = SERVICE_HOST_DRAIN_RESTART_EXIT_CODE
+            if (appLifecycle.commandLine.hasSwitch(SESSION_HOST_SERVICE_SWITCH)) {
+              const drainReason = host.liveness.drainReason()
+              if (drainReason === 'recovery' || drainReason === 'upgrade') {
+                exitCode = SERVICE_HOST_DRAIN_RESTART_EXIT_CODE
+              }
             }
           } finally {
             clearTimeout(orphanTimer)
