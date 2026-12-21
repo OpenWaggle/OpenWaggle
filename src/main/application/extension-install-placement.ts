@@ -13,7 +13,10 @@ import { clearCachedPackageContributionRegistrations } from './extension-contrib
 import { missingFolderHint, scopeKey } from './extension-install-model'
 import { fetchSource } from './extension-install-fetch'
 import { withScopeLock } from './extension-install-scope-lock'
-import { deactivateTrustedMainExtensionPackage } from './extension-trusted-main-activation-service'
+import {
+  activateTrustedMainExtensionsForActiveProjectSafely,
+  deactivateTrustedMainExtensionPackage,
+} from './extension-trusted-main-activation-service'
 
 /**
  * Puts an extension's files in place for an install or an update (issue #671): links a folder,
@@ -50,6 +53,22 @@ export function releasePackage(extensionPackage: DiscoveredExtensionPackage | nu
     clearCachedPackageContributionRegistrations(extensionPackage)
     yield* deactivateTrustedMainExtensionPackage(extensionPackage)
   })
+}
+
+/**
+ * Stops the package being replaced, then runs `place`. When anything fails after the old package
+ * stopped, main-process extension code starts again from the files on disk now, so a failed install
+ * or update never leaves an extension stopped. On success the caller starts it.
+ */
+function replacePackage<A, R>(
+  previousPackage: DiscoveredExtensionPackage | null,
+  place: Effect.Effect<A, Error, R>,
+) {
+  const replaced = Effect.andThen(releasePackage(previousPackage), place)
+  if (previousPackage === null) return replaced
+  return replaced.pipe(
+    Effect.onError(() => Effect.asVoid(activateTrustedMainExtensionsForActiveProjectSafely())),
+  )
 }
 
 interface StagedInstall {
@@ -165,23 +184,27 @@ function linkFolder<A, R>(
         record: previous,
       })
       const previousPackage = yield* findScopePackage(request.scope, staged.id)
-      yield* releasePackage(previousPackage)
-      if (previous !== undefined && previous.kind !== 'folder') {
-        yield* repository.removePackage({ scope: request.scope, extensionId: staged.id })
-      }
-      yield* saveRecord({
-        scope: request.scope,
-        extensionId: staged.id,
-        record: {
-          kind: 'folder',
-          source: folderPath,
-          pinned: false,
-          path: folderPath,
-          repository: staged.repository,
-        },
-        previous,
-      })
-      return yield* afterPlace({ staged, previousPackage })
+      return yield* replacePackage(
+        previousPackage,
+        Effect.gen(function* () {
+          if (previous !== undefined && previous.kind !== 'folder') {
+            yield* repository.removePackage({ scope: request.scope, extensionId: staged.id })
+          }
+          yield* saveRecord({
+            scope: request.scope,
+            extensionId: staged.id,
+            record: {
+              kind: 'folder',
+              source: folderPath,
+              pinned: false,
+              path: folderPath,
+              repository: staged.repository,
+            },
+            previous,
+          })
+          return yield* afterPlace({ staged, previousPackage })
+        }),
+      )
     }),
   )
 }
@@ -211,23 +234,27 @@ function copySource<A, R>(
               record: previous,
             })
             const previousPackage = yield* findScopePackage(request.scope, staged.id)
-            yield* releasePackage(previousPackage)
-            if (previous?.kind === 'folder') {
-              yield* repository.removePackage({ scope: request.scope, extensionId: staged.id })
-            }
-            yield* repository.placePackage({
-              scope: request.scope,
-              extensionId: staged.id,
-              packageRoot: staged.packageRoot,
-              hoistedDependenciesRoot: fetched.hoistedDependenciesRoot,
-            })
-            yield* saveRecord({
-              scope: request.scope,
-              extensionId: staged.id,
-              record: fetched.record,
-              previous,
-            })
-            return yield* afterPlace({ staged, previousPackage })
+            return yield* replacePackage(
+              previousPackage,
+              Effect.gen(function* () {
+                if (previous?.kind === 'folder') {
+                  yield* repository.removePackage({ scope: request.scope, extensionId: staged.id })
+                }
+                yield* repository.placePackage({
+                  scope: request.scope,
+                  extensionId: staged.id,
+                  packageRoot: staged.packageRoot,
+                  hoistedDependenciesRoot: fetched.hoistedDependenciesRoot,
+                })
+                yield* saveRecord({
+                  scope: request.scope,
+                  extensionId: staged.id,
+                  record: fetched.record,
+                  previous,
+                })
+                return yield* afterPlace({ staged, previousPackage })
+              }),
+            )
           }),
         )
       }),
