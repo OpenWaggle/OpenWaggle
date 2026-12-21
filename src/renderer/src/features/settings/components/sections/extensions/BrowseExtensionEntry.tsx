@@ -2,6 +2,7 @@ import {
   EXTENSION_CATEGORY_LABELS,
   type ExtensionDirectoryEntry,
 } from '@shared/extensions-directory/contract'
+import { extensionDirectorySourceLabel } from '@shared/extensions-directory/browse'
 import { Check } from 'lucide-react'
 import { Button } from '@/shared/ui/Button'
 import {
@@ -15,10 +16,6 @@ export interface BrowseEntryState {
   readonly installed: boolean
   readonly installing: boolean
   readonly disabled: boolean
-}
-
-function sourceName(entry: ExtensionDirectoryEntry) {
-  return entry.source.kind === 'npm' ? 'npm' : 'GitHub'
 }
 
 function InstallButton({
@@ -84,7 +81,7 @@ export function BrowseExtensionRow({
           <span aria-hidden="true">·</span>
           <span>by {entry.author}</span>
           <span aria-hidden="true">·</span>
-          <span>{sourceName(entry)}</span>
+          <span>{extensionDirectorySourceLabel(entry.source)}</span>
           <span aria-hidden="true">·</span>
           <span>v{entry.version}</span>
           <span aria-hidden="true">·</span>
@@ -125,7 +122,8 @@ export function BrowseExtensionCard({
       </div>
       <div className="mt-auto flex items-center justify-between gap-2">
         <span className="text-xs text-text-tertiary">
-          {EXTENSION_CATEGORY_LABELS[entry.category]} · {sourceName(entry)} · v{entry.version}
+          {EXTENSION_CATEGORY_LABELS[entry.category]} ·{' '}
+          {extensionDirectorySourceLabel(entry.source)} · v{entry.version}
         </span>
         <InstallButton entry={entry} state={state} onInstall={onInstall} />
       </div>

@@ -5,6 +5,7 @@ import {
   browseExtensionDirectory,
   extensionDirectoryFilters,
   formatExtensionDirectoryCount,
+  extensionDirectorySourceLabel,
 } from '../browse'
 import {
   type ExtensionDirectoryEntry,
@@ -178,5 +179,16 @@ describe('formatExtensionDirectoryCount', () => {
     [1_300_000, '1.3M'],
   ])('shows %d as %s', (value, expected) => {
     expect(formatExtensionDirectoryCount(value)).toBe(expected)
+  })
+})
+
+describe('extensionDirectorySourceLabel', () => {
+  it.each([
+    [{ kind: 'npm', packageName: '@acme/x' }, 'npm'],
+    [{ kind: 'git', url: 'https://github.com/acme/x' }, 'GitHub'],
+    [{ kind: 'git', url: 'https://gitlab.com/acme/x' }, 'git'],
+    [{ kind: 'git', url: 'not a url' }, 'git'],
+  ] as const)('names %j %s', (source, label) => {
+    expect(extensionDirectorySourceLabel(source)).toBe(label)
   })
 })

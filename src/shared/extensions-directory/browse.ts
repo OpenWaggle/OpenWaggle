@@ -6,6 +6,7 @@ import {
   EXTENSION_CATEGORIES,
   type ExtensionDirectoryCategory,
   type ExtensionDirectoryEntry,
+  type ExtensionDirectorySource,
 } from './contract'
 
 export const EXTENSION_DIRECTORY_SORTS = [
@@ -103,4 +104,20 @@ export function describeExtensionDirectoryPopularity(entry: ExtensionDirectoryEn
     parts.push(`${entry.monthlyDownloads} downloads in the last 30 days`)
   }
   return parts.join(', ')
+}
+
+const GITHUB_HOST = 'github.com'
+
+function hostOf(address: string) {
+  try {
+    return new URL(address).hostname.toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
+/** Where an entry installs from, in a word: `npm`, `GitHub` for a github.com clone URL, else `git`. */
+export function extensionDirectorySourceLabel(source: ExtensionDirectorySource) {
+  if (source.kind === 'npm') return 'npm'
+  return hostOf(source.url) === GITHUB_HOST ? 'GitHub' : 'git'
 }

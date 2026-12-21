@@ -6,7 +6,6 @@ import {
   EXTENSION_DIRECTORY_LABEL_TEXT,
   type ExtensionDirectory,
   type ExtensionDirectoryEntry,
-  type ExtensionDirectorySource,
   extensionDirectoryInstallSource,
   EXTENSIONS_DIRECTORY_PATH,
   EXTENSIONS_DIRECTORY_SNAPSHOT_PATH,
@@ -15,6 +14,7 @@ import {
   DEFAULT_EXTENSION_DIRECTORY_SORT,
   type ExtensionDirectoryLayout,
   describeExtensionDirectoryPopularity,
+  extensionDirectorySourceLabel,
   formatExtensionDirectoryCount,
   isExtensionDirectoryLayout,
 } from '../../../src/shared/extensions-directory/browse'
@@ -80,12 +80,6 @@ function hostOf(address: string) {
   }
 }
 
-/** `npm`, `GitHub` for a repository on github.com, else `git`. */
-export function extensionSourceLabel(source: ExtensionDirectorySource) {
-  if (source.kind === 'npm') return 'npm'
-  return hostOf(source.url) === GITHUB_HOST ? 'GitHub' : 'git'
-}
-
 /** `owner/repo` for a repository on a forge, else the host and path. */
 export function extensionRepositoryLabel(repository: string) {
   let parsed: URL
@@ -132,7 +126,7 @@ export function extensionEntryView(entry: ExtensionDirectoryEntry) {
     author: entry.author,
     category: EXTENSION_CATEGORY_LABELS[entry.category],
     version: `v${entry.version.replace(/^v/u, '')}`,
-    source: extensionSourceLabel(entry.source),
+    source: extensionDirectorySourceLabel(entry.source),
     stars: entry.stars === null ? null : formatExtensionDirectoryCount(entry.stars),
     downloads:
       entry.monthlyDownloads === null
