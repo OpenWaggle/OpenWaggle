@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
@@ -16,6 +16,13 @@ import {
   resolveHeicDecoderFiles,
   type HeicDecodeJob,
 } from '../src/main/utils/heic-decode-job'
+import {
+  WORKTREE_SPACE_CANCEL_FLAG_BYTES,
+  WORKTREE_SPACE_CLOSE_MESSAGE,
+  WORKTREE_SPACE_WORKER_FILE_NAME,
+  worktreeSpaceWorkerReply,
+  type WorktreeSpaceMeasureRequest,
+} from '../src/main/adapters/worktree-space-worker-job'
 
 /**
  * The packaged probe's checks of the WAL checkpoint and HEIC decode worker entries
@@ -28,6 +35,9 @@ import {
 export const WAL_CHECKPOINT_PROBE_TIMEOUT_MS = 15_000
 /** How long the HEIC entry gets to load libheif's wasm and decode the probe image. */
 export const HEIC_DECODE_PROBE_TIMEOUT_MS = 30_000
+/** How long the worktree space entry gets to measure one temporary probe folder. */
+export const WORKTREE_SPACE_PROBE_TIMEOUT_MS = 15_000
+const WORKTREE_SPACE_PROBE_BYTES = 16_384
 
 /** The 8x8 HEIC among the parser probe documents, the smallest file the format allows. */
 export const HEIC_PROBE_FILE = 'sample.heic'
@@ -204,4 +214,53 @@ export async function assertHeicDecodeEntryInMainDirectory(probe: WalHeicProbe, 
     },
     timeoutMs,
   )
+}
+
+/** Starts the worktree space worker entry on a temporary folder and checks its measurement. */
+export async function assertWorktreeSpaceEntryInMainDirectory(
+  probe: WalHeicProbe,
+  timeoutMs: number = WORKTREE_SPACE_PROBE_TIMEOUT_MS,
+) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'openwaggle-worktree-space-probe-'))
+  try {
+    await writeFile(path.join(directory, 'sample.bin'), Buffer.alloc(WORKTREE_SPACE_PROBE_BYTES, 1))
+    const entryPath = path.join(probe.mainDirectory, WORKTREE_SPACE_WORKER_FILE_NAME)
+    const worker = new Worker(path.resolve(entryPath))
+    const bytes = await runWorker<number>(
+      worker,
+      timeoutMs,
+      `Worktree space worker entry did not answer within ${timeoutMs} ms.`,
+      (resolve, reject) => {
+        const request: WorktreeSpaceMeasureRequest = {
+          id: 1,
+          root: directory,
+          cancelFlag: new SharedArrayBuffer(WORKTREE_SPACE_CANCEL_FLAG_BYTES),
+        }
+        worker.once('exit', (code) => {
+          reject(
+            new Error(`Worktree space worker entry exited with code ${code} before answering.`),
+          )
+        })
+        worker.on('message', (message: unknown) => {
+          const reply = worktreeSpaceWorkerReply(message)
+          if (reply?.id === request.id && reply.ok) {
+            worker.postMessage(WORKTREE_SPACE_CLOSE_MESSAGE)
+            resolve(reply.bytes)
+            return
+          }
+          reject(
+            new Error(`Worktree space worker entry: unexpected reply ${JSON.stringify(message)}.`),
+          )
+        })
+        worker.postMessage(request)
+      },
+    )
+    if (bytes < WORKTREE_SPACE_PROBE_BYTES) {
+      throw new Error(
+        `Worktree space worker entry: expected at least ${WORKTREE_SPACE_PROBE_BYTES} bytes, got ${bytes}.`,
+      )
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 }

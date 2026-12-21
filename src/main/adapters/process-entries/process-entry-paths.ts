@@ -11,6 +11,7 @@ import path from 'node:path'
 import { SESSION_EMBEDDING_FILE_NAME } from '../session-embedding-job'
 import { SESSION_EXPORT_COPY_INSTALL_FILE_NAME } from '../session-export-copy-install-job'
 import { SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME } from '../sqlite-wal-checkpoint-job'
+import { WORKTREE_SPACE_WORKER_FILE_NAME } from '../worktree-space-worker-job'
 import { AGENT_DEFINITION_CATALOG_READER_FILE_NAME } from '../../agents/agent-definition-catalog-reader-job'
 import { AGENT_DEFINITION_MUTATION_FILE_NAME } from '../../agents/agent-definition-mutation-job'
 import { CLI_SHIM_MUTATION_FILE_NAME } from '../../services/cli-shim-mutation-job'
@@ -24,6 +25,7 @@ export const processEntryPaths = {
   attachmentParserWorker: () => path.join(__dirname, ATTACHMENT_PARSER_WORKER_FILE_NAME),
   heicDecodeWorker: () => path.join(__dirname, HEIC_DECODE_WORKER_FILE_NAME),
   sqliteWalCheckpointWorker: () => path.join(__dirname, SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME),
+  worktreeSpaceWorker: () => path.join(__dirname, WORKTREE_SPACE_WORKER_FILE_NAME),
   sessionEmbedding: () => path.join(__dirname, SESSION_EMBEDDING_FILE_NAME),
   sessionExportCopyInstall: () => path.join(__dirname, SESSION_EXPORT_COPY_INSTALL_FILE_NAME),
   pinnedDirectoryCreator: () => path.join(__dirname, PINNED_DIRECTORY_CREATOR_FILE_NAME),
