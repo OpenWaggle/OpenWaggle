@@ -18,7 +18,11 @@ import {
   type ScrubbedText,
 } from '../../domain/memory/note-secrets'
 import { createLogger } from '../../logger'
-import type { MemoryProviderShape, SaveNoteRequest } from '../../ports/memory-provider'
+import type {
+  MemoryProviderShape,
+  NoteSearchResult,
+  SaveNoteRequest,
+} from '../../ports/memory-provider'
 
 const logger = createLogger('memory')
 
@@ -55,9 +59,21 @@ function scrubChanged(note: Note, stored: Note | undefined) {
   return { note: saved, removed }
 }
 
+/**
+ * `provider` behind the scrubbing. The wrapper names every member instead of spreading the
+ * provider: a spread would copy `kind` once, and the provider coordinator reports the write
+ * destination's kind through a getter (ADR 0097).
+ */
 export function withSecretScrubbing(provider: MemoryProviderShape) {
+  const { setLoad } = provider
   const scrubbing: MemoryProviderShape = {
-    ...provider,
+    get kind() {
+      return provider.kind
+    },
+    list: (request) => provider.list(request),
+    delete: (request) => provider.delete(request),
+    listBySourceSession: (request) => provider.listBySourceSession(request),
+    ...(setLoad === undefined ? {} : { setLoad: (request) => setLoad(request) }),
     save: (request) =>
       Effect.gen(function* () {
         // Nothing to remove, so nothing to compare: most saves read no stored note.
@@ -73,6 +89,62 @@ export function withSecretScrubbing(provider: MemoryProviderShape) {
         logRemoved('a note search', query.removed)
         return provider.search({ ...request, query: query.text })
       }),
+  }
+  return scrubbing
+}
+
+/** `note` with its text and details scrubbed, naming nothing that was removed. */
+function scrubbedNote(note: Note) {
+  const scrubbed = scrubNoteSecrets(note)
+  logRemoved('a note a provider returned', scrubbed.removed)
+  const kept: Note = { ...note, ...scrubbed.content }
+  return kept
+}
+
+/** A found note with its text, details and passage scrubbed. */
+function scrubbedResult(result: NoteSearchResult) {
+  const passage = result.passage === undefined ? undefined : scrubSecrets(result.passage)
+  if (passage !== undefined) logRemoved('a found passage', passage.removed)
+  const scrubbed: NoteSearchResult = {
+    ...result,
+    note: scrubbedNote(result.note),
+    ...(passage === undefined ? {} : { passage: passage.text }),
+  }
+  return scrubbed
+}
+
+/**
+ * Scrubs secrets from every note a provider returns before it reaches the agent or a window
+ * (ADR 0097, #622 decision 24). An extension provider can hold pages the user wrote, such as their
+ * Obsidian vault, with text no save ever scrubbed; Comb's notes were scrubbed on the way in, so it
+ * does not need this pass. Object-preserving, like `withSecretScrubbing`.
+ */
+export function withReturnedNoteScrubbing(provider: MemoryProviderShape) {
+  const { setLoad } = provider
+  const scrubbing: MemoryProviderShape = {
+    get kind() {
+      return provider.kind
+    },
+    save: (request) =>
+      provider
+        .save(request)
+        .pipe(Effect.map((receipt) => ({ ...receipt, note: scrubbedNote(receipt.note) }))),
+    delete: (request) => provider.delete(request),
+    ...(setLoad === undefined ? {} : { setLoad: (request) => setLoad(request) }),
+    list: (request) =>
+      provider
+        .list(request)
+        .pipe(Effect.map((listed) => ({ ...listed, notes: listed.notes.map(scrubbedNote) }))),
+    search: (request) =>
+      provider
+        .search(request)
+        .pipe(Effect.map((found) => ({ ...found, results: found.results.map(scrubbedResult) }))),
+    listBySourceSession: (request) =>
+      provider.listBySourceSession(request).pipe(
+        Effect.map(({ notes }) => ({
+          notes: notes.map(({ scope, note }) => ({ scope, note: scrubbedNote(note) })),
+        })),
+      ),
   }
   return scrubbing
 }

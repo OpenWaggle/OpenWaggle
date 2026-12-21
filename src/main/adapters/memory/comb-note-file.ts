@@ -26,6 +26,8 @@ const FRONTMATTER_FENCE = '---'
 const AGENT_ACTOR = 'openwaggle/agent'
 /** OKF §7: only a `human:` actor makes a concept human-written. */
 const USER_ACTOR = 'human:user'
+/** The other tool's file an imported note came from (#622 slice 16, decision Q22). */
+const IMPORTED_FROM = 'x-openwaggle-imported-from'
 /** OKF §5.4: any other status value is not current. */
 const CURRENT_STATUSES: ReadonlySet<unknown> = new Set(['stable', 'draft'])
 
@@ -66,6 +68,7 @@ export function serializeCombNote(note: Note) {
     ...(note.sourceSessionId === undefined
       ? {}
       : { 'x-openwaggle-source-session': note.sourceSessionId }),
+    ...(note.importedFrom === undefined ? {} : { [IMPORTED_FROM]: note.importedFrom }),
     'x-openwaggle-environment': note.environmentId,
     'x-openwaggle-created': isoTime(note.createdAt),
   }
@@ -114,6 +117,9 @@ export function rewriteCombNote(content: string, note: Note) {
     note.sourceSessionId === undefined
       ? { path: ['x-openwaggle-source-session'] }
       : { path: ['x-openwaggle-source-session'], value: note.sourceSessionId },
+    note.importedFrom === undefined
+      ? { path: [IMPORTED_FROM] }
+      : { path: [IMPORTED_FROM], value: note.importedFrom },
     { path: ['x-openwaggle-environment'], value: note.environmentId },
     optionalTimeEdit('x-openwaggle-created', note.createdAt),
   ]
@@ -142,6 +148,7 @@ const combNoteFrontmatterSchema = Schema.Struct({
   'x-openwaggle-load': Schema.Literals(NOTE_LOAD_KINDS),
   'x-openwaggle-expires': Schema.optionalKey(Schema.NullOr(Schema.String)),
   'x-openwaggle-source-session': Schema.optionalKey(Schema.NullOr(Schema.String)),
+  [IMPORTED_FROM]: Schema.optionalKey(Schema.NullOr(Schema.String)),
   'x-openwaggle-environment': Schema.String,
   'x-openwaggle-created': isoTimeSchema,
   status: Schema.optionalKey(Schema.Unknown),
@@ -243,6 +250,7 @@ export function readCombNoteFile(content: string, id: NoteId) {
     )
   }
   const sourceSessionId = present(fields['x-openwaggle-source-session'])
+  const importedFrom = present(fields[IMPORTED_FROM])
   const expires = present(fields['x-openwaggle-expires'])
   const expiresAt = expires === undefined ? undefined : Date.parse(expires)
   // An expiry it cannot read is never taken as "does not expire" (as OKF §5.5 says of stale_after).
@@ -260,6 +268,7 @@ export function readCombNoteFile(content: string, id: NoteId) {
     load: fields['x-openwaggle-load'],
     ...(expiresAt === undefined ? {} : { expiresAt }),
     ...(sourceSessionId === undefined ? {} : { sourceSessionId }),
+    ...(importedFrom === undefined ? {} : { importedFrom }),
     createdAt: Date.parse(fields['x-openwaggle-created']),
     updatedAt: Date.parse(fields.generated.at),
     generatedBy: authorOf(fields.generated.by),

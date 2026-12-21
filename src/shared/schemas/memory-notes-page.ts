@@ -7,7 +7,9 @@ import { NOTE_LOAD_KINDS } from '@shared/constants/memory'
 import { Schema, SchemaCheck } from '@shared/schema'
 
 const MAX_PATH_LENGTH = 4096
-const MAX_ID_LENGTH = 128
+/** An extension provider's qualified note ID can carry a vault path (ADR 0097). */
+const MAX_ID_LENGTH = 1024
+const MAX_URL_LENGTH = 4096
 /** A note's text and details are bounded by Memory's own rules; these only stop a runaway value. */
 const MAX_TEXT_LENGTH = 20_000
 /** More notes than one page deletes or restores at once; a longer list is refused. */
@@ -38,10 +40,17 @@ const noteRecordSchema = Schema.Struct({
   load: noteLoadSchema,
   expiresAt: Schema.optionalKey(Schema.Finite),
   sourceSessionId: Schema.optionalKey(idSchema),
+  importedFrom: Schema.optionalKey(textSchema),
   createdAt: Schema.Finite,
   updatedAt: Schema.Finite,
   generatedBy: Schema.Literals(['agent', 'user']),
   confirmedByUserAt: Schema.optionalKey(Schema.Finite),
+  providerKey: Schema.optionalKey(idSchema),
+  readOnly: Schema.optionalKey(Schema.Literal(true)),
+  folder: Schema.optionalKey(textSchema),
+  openUrl: Schema.optionalKey(
+    Schema.String.pipe(Schema.check(SchemaCheck.maxLength(MAX_URL_LENGTH))),
+  ),
 })
 
 const untilEditSchema = Schema.Union([

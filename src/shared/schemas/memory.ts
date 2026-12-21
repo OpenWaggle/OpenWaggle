@@ -81,10 +81,15 @@ export const noteRecordSchema: Schema.Codec<NoteRecord> = Schema.Struct({
   load: Schema.Literals(NOTE_LOAD_KINDS),
   expiresAt: Schema.optionalKey(Schema.Number),
   sourceSessionId: Schema.optionalKey(Schema.String),
+  importedFrom: Schema.optionalKey(Schema.String),
   createdAt: Schema.Number,
   updatedAt: Schema.Number,
   generatedBy: Schema.Literals(['agent', 'user']),
   confirmedByUserAt: Schema.optionalKey(Schema.Number),
+  providerKey: Schema.optionalKey(Schema.String),
+  readOnly: Schema.optionalKey(Schema.Literal(true)),
+  folder: Schema.optionalKey(Schema.String),
+  openUrl: Schema.optionalKey(Schema.String),
 })
 
 const savedNoteSchema = Schema.Struct({
@@ -137,6 +142,9 @@ export const searchedNotesToolDetailsSchema: Schema.Codec<SearchedNotesToolDetai
         text: Schema.String,
         load: Schema.Literals(NOTE_LOAD_KINDS),
         sourceSessionId: Schema.optionalKey(Schema.String),
+        providerKey: Schema.optionalKey(Schema.String),
+        readOnly: Schema.optionalKey(Schema.Literal(true)),
+        passage: Schema.optionalKey(Schema.String),
       }),
     ),
   },

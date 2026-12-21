@@ -37,6 +37,12 @@ export interface Note {
   readonly expiresAt?: number
   /** The Session the note was saved from; absent for a note the person wrote in Settings. */
   readonly sourceSessionId?: string
+  /**
+   * The file another tool kept the note in, for a note the person imported from it (#622 slice
+   * 16, maintainer decision Q22), such as "Hermes USER.md"; absent for every other note. The
+   * notes page shows it; the agent never sees it. Edits, pins and copies keep it.
+   */
+  readonly importedFrom?: string
   readonly createdAt: number
   readonly updatedAt: number
   readonly generatedBy: NoteAuthor
@@ -45,6 +51,21 @@ export interface Note {
    * (decision 15). OKF's `verified` field; the notes page shows it as "Confirmed by you".
    */
   readonly confirmedByUserAt?: number
+  /**
+   * The Memory provider that holds the note (ADR 0097): `comb`, or an extension provider's key
+   * (`ext:<extensionId>/<providerId>`). OpenWaggle's provider coordinator sets it on every note it
+   * returns; a provider never needs to.
+   */
+  readonly providerKey?: string
+  /**
+   * The agent can read the note but neither change nor remove it (ADR 0097), such as a page of the
+   * user's own vault, or every note of a read-only provider.
+   */
+  readonly readOnly?: true
+  /** The provider's folder or grouping the note is in, for the notes page; absent at the top. */
+  readonly folder?: string
+  /** A link that opens the note where the provider keeps it (`obsidian://…`, `https://…`). */
+  readonly openUrl?: string
 }
 
 /** A one-line note that fits an always-loaded list; longer facts belong in `details`. */

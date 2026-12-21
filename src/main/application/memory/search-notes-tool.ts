@@ -11,7 +11,7 @@ import { SEARCH_NOTES_TOOL_NAME } from '@shared/constants/memory'
 import type { FoundNote, SearchedNotesToolDetails } from '@shared/types/memory'
 import * as Effect from 'effect/Effect'
 import type { MemoryReadOnlyReason } from '../../domain/memory/memory-run-access'
-import type { Note, NoteScope } from '../../domain/memory/note'
+import type { NoteScope } from '../../domain/memory/note'
 import { describeRemovedSecrets, scrubSecrets } from '../../domain/memory/note-secrets'
 import { notesInEffect } from '../../domain/memory/notes-in-effect'
 import { createLogger } from '../../logger'
@@ -19,7 +19,7 @@ import type {
   AgentKernelMemoryTool,
   AgentKernelMemoryToolResult,
 } from '../../ports/agent-kernel-memory'
-import type { MemoryProviderShape } from '../../ports/memory-provider'
+import type { MemoryProviderShape, NoteSearchResult } from '../../ports/memory-provider'
 
 const logger = createLogger('memory')
 
@@ -80,23 +80,34 @@ export interface SearchNotesToolInput {
   readonly now?: () => number
 }
 
-function foundNote(scope: NoteScope, note: Note) {
+function foundNote(scope: NoteScope, result: NoteSearchResult) {
+  const { note, passage } = result
   const found: FoundNote = {
     scope: scope.kind,
     noteId: note.id,
     text: note.text,
     load: note.load,
     ...(note.sourceSessionId === undefined ? {} : { sourceSessionId: note.sourceSessionId }),
+    ...(note.providerKey === undefined ? {} : { providerKey: note.providerKey }),
+    ...(note.readOnly ? { readOnly: true } : {}),
+    ...(passage === undefined ? {} : { passage }),
   }
   return found
 }
 
-function foundLine(note: FoundNote) {
-  const load = note.load === 'always' ? 'always loaded' : 'on demand'
+function sourceOf(note: FoundNote) {
   const source = note.sourceSessionId
     ? `saved from Session ${note.sourceSessionId}`
     : 'written by the user'
-  return `- [${note.noteId}] ${note.text} (${load}; ${source})`
+  return note.readOnly ? `${source}; read-only` : source
+}
+
+function foundLine(note: FoundNote) {
+  const load = note.load === 'always' ? 'always loaded' : 'on demand'
+  const line = `- [${note.noteId}] ${note.text} (${load}; ${sourceOf(note)})`
+  if (note.passage === undefined) return line
+  const quoted = note.passage.split('\n').map((passageLine) => `  > ${passageLine}`)
+  return [line, ...quoted].join('\n')
 }
 
 function notSearched(reason: string) {
@@ -112,12 +123,17 @@ function searchScopes(input: SearchNotesToolInput, query: string, limit: number)
   const now = (input.now ?? Date.now)()
   return Effect.forEach(input.reads, (scope) =>
     input.provider.search({ scope, query, limit }).pipe(
-      Effect.map(({ results }) =>
-        notesInEffect(
-          results.map((result) => result.note),
-          now,
-        ).map((note) => foundNote(scope, note)),
-      ),
+      Effect.map(({ results }) => {
+        const inEffect = new Set(
+          notesInEffect(
+            results.map((result) => result.note),
+            now,
+          ),
+        )
+        return results
+          .filter((result) => inEffect.has(result.note))
+          .map((result) => foundNote(scope, result))
+      }),
     ),
   ).pipe(Effect.map((perScope) => perScope.flat().slice(0, limit)))
 }
