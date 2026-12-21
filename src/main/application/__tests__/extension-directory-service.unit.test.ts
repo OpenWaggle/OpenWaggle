@@ -98,6 +98,8 @@ describe('readExtensionDirectory', () => {
   it.each([
     ['an hour old', { text: list('kept'), fetchedAt: NOW - EXTENSION_DIRECTORY_FRESH_MS }, false],
     ['asked to refresh', { text: list('kept'), fetchedAt: NOW }, true],
+    // Round-3 review: a copy stamped in the future (a clock set back) stopped every fetch.
+    ['fetched after now', { text: list('kept'), fetchedAt: NOW + 1 }, false],
   ])('fetches again when the copy is %s', async (_name, cache, refresh) => {
     const { view, fetches } = await run({ published: list('fresh'), cache }, refresh)
     expect(ids(view)).toEqual(['fresh'])

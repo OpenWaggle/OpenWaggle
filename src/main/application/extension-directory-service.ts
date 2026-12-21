@@ -27,6 +27,15 @@ function checked(text: string, what: string) {
   return null
 }
 
+/**
+ * Whether a copy fetched at `fetchedAt` is recent enough to show without fetching. A time after
+ * now (a clock set back, or a copy written by another machine) is never fresh, or it would stop
+ * every fetch until the clock caught up.
+ */
+function isFresh(fetchedAt: number, now: number) {
+  return fetchedAt <= now && now - fetchedAt < EXTENSION_DIRECTORY_FRESH_MS
+}
+
 function failureMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error)
 }
@@ -90,7 +99,7 @@ export function readExtensionDirectory(input: { readonly refresh: boolean }) {
       !input.refresh &&
       cached !== null &&
       cachedDirectory !== null &&
-      now - cached.fetchedAt < EXTENSION_DIRECTORY_FRESH_MS
+      isFresh(cached.fetchedAt, now)
     ) {
       return view({
         directory: cachedDirectory,
