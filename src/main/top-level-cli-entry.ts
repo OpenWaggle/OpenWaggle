@@ -5,7 +5,7 @@ import { appLifecycle } from './desktop-shell/app-lifecycle'
 import { SESSION_CLI_EXIT } from './session-cli-exit-status'
 import { topLevelCliAnswer } from './top-level-cli-answer'
 import { nodeTopLevelCliEnvironment } from './boot/top-level-cli-environment'
-import { startTopLevelCommand } from './top-level-commands'
+import { startTopLevelCommand } from './command-cli-entry'
 import {
   hideCliFromDock,
   ignoreCliOutputStreamErrors,

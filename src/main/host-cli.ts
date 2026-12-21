@@ -6,9 +6,9 @@ import { env } from './env'
 import {
   refuseAccessProfile,
   refuseIfIdleWithoutUpdate,
+  unsupportedHostCommand,
   waitTimeout,
 } from './host-cli-stop-options'
-import { unsupportedHostCommand } from './host-cli-unsupported'
 import { runHostStart } from './host-start-cli'
 import {
   cancelUpdateOnInterrupt,

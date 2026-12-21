@@ -25,7 +25,7 @@ vi.mock('../../application/session-run-interruption', () => ({
 import type { StartLocalSessionHostInput } from '../local-session-host-runtime'
 import type { LocalSessionHostPaths } from '../local-session-paths'
 import { startAppSessionHost } from '../session-host-bootstrap'
-import { SESSION_HOST_SERVICE_SWITCH } from '../session-host-launch-command'
+import { SESSION_HOST_SERVICE_SWITCH } from '../../host-main-file'
 import { readSessionHostUpgradeBlockers } from '../session-host-upgrade-blockers'
 import { bindHostShellIdentityForTest } from '../../test-support/host-shell-bindings'
 

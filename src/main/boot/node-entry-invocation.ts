@@ -7,12 +7,6 @@ export type NodeEntryInvocation =
   | { readonly kind: 'host-run' }
   | { readonly kind: 'command'; readonly argv: readonly string[] }
 
-/**
- * The switch that tells the Host it runs for a service manager, which restarts only a failed
- * Host: it keeps running while idle (`session-host-bootstrap.ts`).
- */
-export const SESSION_HOST_SERVICE_SWITCH = 'openwaggle-host-service'
-
 const HOST_RUN = ['host', 'run'] as const
 
 export function nodeEntryInvocation(argv: readonly string[]) {

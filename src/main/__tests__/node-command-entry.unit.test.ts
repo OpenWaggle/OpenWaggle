@@ -12,8 +12,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../cli-output-flush', () => ({ flushCliOutput: async () => undefined }))
 vi.mock('../cli-stdout', () => ({ writeCliStdout: mocks.stdout, writeWritableChunk: mocks.stderr }))
-vi.mock('../command-cli-entry', () => ({ startCommandCliIfRequested: mocks.delegate }))
-vi.mock('../top-level-commands', () => ({ startTopLevelCommand: mocks.command }))
+vi.mock('../command-cli-entry', () => ({
+  startCommandCliIfRequested: mocks.delegate,
+  startTopLevelCommand: mocks.command,
+}))
 
 const { NO_DESKTOP_APP_MESSAGE, startNodeCommand } = await import('../node-command-entry')
 

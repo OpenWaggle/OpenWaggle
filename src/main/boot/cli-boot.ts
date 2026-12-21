@@ -8,11 +8,15 @@
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { BUILD_CHANNEL } from '@shared/build-identity-runtime'
-import { CLI_MAIN_FILE_NAME, HOST_MAIN_FILE_NAME } from '../host-main-file'
+import {
+  CLI_MAIN_FILE_NAME,
+  HOST_MAIN_FILE_NAME,
+  SESSION_HOST_SERVICE_SWITCH,
+} from '../host-main-file'
 import { recordEarlyQuitSignals } from './host-early-quit-signals'
 import { enableMainCompileCache, flushMainCompileCacheOnceStarted } from './main-compile-cache'
 import { mainCompileCacheLocation } from './main-compile-cache-location'
-import { nodeEntryInvocation, SESSION_HOST_SERVICE_SWITCH } from './node-entry-invocation'
+import { nodeEntryInvocation } from './node-entry-invocation'
 
 /** `node cli-boot.js <arguments>`: the command's own arguments follow the runtime and the script. */
 const COMMAND_ARGUMENTS_START = 2

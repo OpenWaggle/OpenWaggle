@@ -29,3 +29,10 @@ export const CLI_BOOT_FILE_NAME = 'cli-boot.js'
 
 /** The bundle of the standalone build's commands, from `src/main/cli-main.ts`. */
 export const CLI_MAIN_FILE_NAME = 'cli-main.js'
+
+/**
+ * The switch of a Host a service manager runs in the foreground (`openwaggle host run`, ADR 0095),
+ * which keeps running while idle until it is stopped: `cli-boot.js` adds it, and the Host reads it
+ * (`session-host-bootstrap.ts`).
+ */
+export const SESSION_HOST_SERVICE_SWITCH = 'openwaggle-host-service'

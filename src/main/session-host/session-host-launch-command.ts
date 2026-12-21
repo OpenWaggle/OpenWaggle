@@ -11,12 +11,6 @@ import { APPIMAGE_SESSION_HOST_LAUNCHER_NAME, HOST_BOOT_FILE_NAME } from '../hos
 export const STARTUP_TIMINGS_ENVIRONMENT_VARIABLE = 'OPENWAGGLE_STARTUP_TIMINGS'
 export const STARTUP_TIMINGS_SWITCH = 'openwaggle-startup-timings'
 
-/**
- * The switch of a Host a service manager runs in the foreground (`openwaggle host run`, ADR 0095),
- * which keeps running while idle until it is stopped. The standalone build's boot entry adds it.
- */
-export { SESSION_HOST_SERVICE_SWITCH } from '../boot/node-entry-invocation'
-
 export type SessionHostLogLevel = 'debug' | 'info' | 'warn' | 'error'
 
 /**

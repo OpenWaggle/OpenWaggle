@@ -2,13 +2,12 @@ import { matchBy } from '@diegogbrisa/ts-match'
 import { nodeTopLevelCliEnvironment } from './boot/top-level-cli-environment'
 import { writeOutputAndExit, ignoreCliOutputStreamErrors } from './cli-output-exit'
 import { writeCliStdout, writeWritableChunk } from './cli-stdout'
-import { startCommandCliIfRequested } from './command-cli-entry'
+import { startCommandCliIfRequested, startTopLevelCommand } from './command-cli-entry'
 import { appLifecycle } from './host-shell/app-lifecycle'
 import { commandProcess } from './host-shell/command-process'
 import { SESSION_CLI_EXIT } from './session-cli-exit-status'
 import { topLevelCliAnswer } from './top-level-cli-answer'
 import { routeTopLevelCli, type TopLevelCliEnvironment } from './top-level-cli-route'
-import { startTopLevelCommand } from './top-level-commands'
 
 /** What a desktop route answers on a build that has no desktop app. */
 export const NO_DESKTOP_APP_MESSAGE =
