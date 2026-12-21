@@ -72,7 +72,7 @@ describe('the MCP file migration across Host processes', () => {
       JSON.stringify({ mcpServers: { fs: { command: 'fs', directTools: true } } }),
     )
     const recordPath = migrationRecordPath(homedir())
-    const started: { migration?: Promise<void> } = {}
+    const started: { migration?: Promise<unknown> } = {}
     // Registered before the holder's release, so it runs after it (last registered, first run):
     // the migration a failed assert left gets the lock then, and its outcome is handled here.
     onTestFinished(async () => {
