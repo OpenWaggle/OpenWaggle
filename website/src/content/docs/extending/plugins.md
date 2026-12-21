@@ -37,6 +37,8 @@ The switch beside the menu shows the entries as a list or a grid. The chip you p
 
 Click **Install** to install an entry for all projects. An extension you already have shows **Installed** instead.
 
+Click **Report** on an entry to report a broken, misleading or harmful extension. It opens a GitHub issue form with the entry filled in. See [Report an extension](/docs/extending/list-your-extension#report-an-extension).
+
 Two labels mark some entries. Neither one is a review, and OpenWaggle reads no extension's code:
 
 - **By OpenWaggle** means OpenWaggle published it from its own repository.

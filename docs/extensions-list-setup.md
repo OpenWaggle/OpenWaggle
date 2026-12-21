@@ -77,6 +77,14 @@ GITHUB_TOKEN=$(gh auth token) bun scripts/extensions-list.ts --dry-run
 3. Run `npx wrangler pages deployment tail --project-name openwaggle` during a workflow run. Each request logs one line with path, outcome, status and latency; the list's requests send nothing to PostHog.
 4. Check the release copy: `bun run extensions:snapshot` writes the published list to `build/extensions-directory.json`. The release workflow runs it before each platform's `bun run build`. When openwaggle.ai cannot serve a valid list it warns and keeps the committed copy, so it never fails a release. Do not commit a refreshed copy by hand; the committed file is the empty seed.
 
+## Handling an extension report
+
+The **Report** link on each entry, in Browse and on the website, opens the **Report an extension** issue form (`.github/ISSUE_TEMPLATE/extension-report.yml`, built by `extensionReportUrl` in `src/shared/extensions-directory/report.ts`). The issue arrives labelled `needs-triage`, titled `[Extension report] <name>`, with the extension's id, repository and version filled in. Reports with details that should not be public come through private vulnerability reporting instead (**Security > Advisories**).
+
+1. Read the report and the extension's repository. Confirm the entry it names: the id and the repository in the issue are what the list showed when the reporter clicked.
+2. When the extension is harmful, impersonates another, or breaks the list's rules, block it (next section), and link the issue in the block list entry's `reason`.
+3. Answer on the issue with what you did and close it. A blocked extension leaves the website within about six minutes of the next published run and the app within an hour and a minute, as below.
+
 ## Blocking an extension
 
 OpenWaggle reviews no extension, so the block list is the only way to take one off the list. Once a run publishes the list, the change reaches the website's extensions page within about six minutes (60 seconds of KV cache, then up to 300 of a browser's copy), the app within an hour and a minute (the app keeps its copy for up to an hour unless someone clicks **Check for new extensions**), and the page's built HTML on the next website build.

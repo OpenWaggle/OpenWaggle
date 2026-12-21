@@ -72,6 +72,12 @@ A git repository without the topic is not listed, but anyone can still install i
 
 The list leaves out anything on OpenWaggle's block list. It is the one thing OpenWaggle can do about a harmful extension after it is published. The job runs every three hours. Once it publishes, the website drops a blocked entry within about six minutes. The app keeps the list it read for up to an hour, so its **Browse** tab drops the entry within an hour, or sooner when you click **Check for new extensions**.
 
+## Report an extension
+
+Every entry has a **Report** link, on the website and in **Browse**. It opens the **Report an extension** issue form on GitHub with the extension's name, `id`, repository and version filled in. Say what happened and submit it. The maintainers read each report and decide whether the extension goes on the block list.
+
+The issue is public. If the problem is a vulnerability, or malware whose details should not be public, use [GitHub private vulnerability reporting](https://github.com/OpenWaggle/OpenWaggle/security/advisories/new) instead.
+
 ## Earn Verified publisher
 
 An entry is marked **Verified publisher** when its npm package has provenance that links it to the public repository the entry lists. Provenance is npm's signed record of the source repository and the CI run that built the package, so it proves the package was built from that code. The job checks it on every run. Any author can earn it, and nobody at OpenWaggle does anything by hand.
