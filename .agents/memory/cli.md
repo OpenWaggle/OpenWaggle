@@ -92,3 +92,5 @@ A desktop app opened while its Host drains for a Run (after `host stop`, or reop
 ## The CLI on Node (PR 3a, ADR 0095)
 
 - A command reaches its process only through `host-shell/command-process.ts`. Electron binds `electronCommandProcess` (places the profile, then waits for `whenReady`); the standalone Node build binds `adapters/node-host/node-command-process.ts`. CLI entries no longer call `configureAppStoragePaths`; the Electron `ready` does. The standalone entry is `out/main/cli-boot.js` → `cli-main.js`, and window routes answer "This OpenWaggle has no desktop app" with exit 2.
+- `runsOnElectron()` (`host-shell/child-runtime.ts`, from whether the child script runtime sets `ELECTRON_RUN_AS_NODE`) tells the standalone build from the desktop binary; the launcher's `onNode` and `host --help` use it, and unit tests bind an Electron-like `testChildScriptRuntime`.
+- The standalone help is `standalone-cli-usage.ts`, which filters `topLevelCliUsage`, and `openwaggle update` there answers "not available in this build yet" (exit 2). Keep standalone-only text out of `top-level-cli-usage.ts`: the boot shim compiles it, and ADR 0094 pins `main.boot.bytes`.
