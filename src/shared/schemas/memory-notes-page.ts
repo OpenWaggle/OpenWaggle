@@ -100,13 +100,26 @@ export const memoryNotesCommandSchema = Schema.Union([
 ])
 
 /** A Memory provider's key: `comb` or `ext:<extensionId>/<providerId>` (ADR 0097). */
-const providerKeySchema = Schema.String.pipe(
+export const memoryProviderKeySchema = Schema.String.pipe(
   Schema.check(SchemaCheck.minLength(1)),
   Schema.check(SchemaCheck.maxLength(MAX_PROVIDER_KEY_LENGTH)),
 )
 
 /** The copy of Personal notes from one Memory provider into another (#622 decision 5, ADR 0097). */
 export const memoryNotesCopyRequestSchema = Schema.Struct({
-  from: providerKeySchema,
-  to: providerKeySchema,
+  from: memoryProviderKeySchema,
+  to: memoryProviderKeySchema,
 })
+
+/** A change to which Memory providers are on, or where new notes go (ADR 0097). */
+export const memoryProvidersUpdateSchema = Schema.Union([
+  Schema.Struct({
+    operation: Schema.Literal('set-enabled'),
+    providerKey: memoryProviderKeySchema,
+    enabled: Schema.Boolean,
+  }),
+  Schema.Struct({
+    operation: Schema.Literal('set-destination'),
+    providerKey: memoryProviderKeySchema,
+  }),
+])

@@ -74,6 +74,7 @@ const [
   keptWorktreesCapability,
   extensionInstallCapability,
   reportWakeCapability,
+  memoryProvidersCapability,
 ] = LOCAL_SESSION_CAPABILITIES
 
 const supportedRevisionListSchema = Schema.Array(
@@ -133,6 +134,7 @@ const currentCapabilitySchema = Schema.Tuple([
   Schema.Literal(keptWorktreesCapability),
   Schema.Literal(extensionInstallCapability),
   Schema.Literal(reportWakeCapability),
+  Schema.Literal(memoryProvidersCapability),
 ])
 
 export const localSessionNegotiationResultSchema = Schema.Union([

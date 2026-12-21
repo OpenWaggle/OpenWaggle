@@ -1,10 +1,28 @@
 import { match } from '@diegogbrisa/ts-match'
-import { memoryNotesCommandSchema, memoryNotesScopeSchema } from '@shared/schemas/memory-notes-page'
+import {
+  memoryImportPreviewRequestSchema,
+  memoryNotesImportRequestSchema,
+} from '@shared/schemas/memory-note-import'
+import {
+  memoryNotesCommandSchema,
+  memoryNotesCopyRequestSchema,
+  memoryNotesScopeSchema,
+  memoryProviderKeySchema,
+  memoryProvidersUpdateSchema,
+} from '@shared/schemas/memory-notes-page'
+import type { Schema } from '@shared/schema'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import * as Effect from 'effect/Effect'
 import { memoryActivityCounts } from './memory/memory-activity'
+import { listMemoryProviders, updateMemoryProviders } from './memory/memory-providers-page'
+import {
+  importMemoryNotes,
+  listMemoryImportSources,
+  previewMemoryImport,
+} from './memory/note-import'
 import { manageMemoryNotes } from './memory/notes-management'
 import { listMemoryNotesPage } from './memory/notes-page'
+import { copyMemoryNotes, countProviderNotes } from './memory/provider-switch-copy'
 import { requireHostUiArgCount } from './host-ui-operation-validation'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
 
@@ -14,23 +32,55 @@ export function isHostUiMemoryChannel(channel: HostBackedGuiChannel): channel is
   return channel.startsWith('memory:')
 }
 
-/** The Memory page's notes page (#622 decision 20), served where the notes live. */
+/** One argument decoded with `schema`, then `run` with it. */
+function withArgument<A, I, B, E, R>(
+  args: readonly unknown[],
+  schema: Schema.Codec<A, I>,
+  run: (value: A) => Effect.Effect<B, E, R>,
+) {
+  return requireHostUiArgCount(args, 1).pipe(
+    Effect.andThen(decodeSessionOperationArgument(schema, args[0])),
+    Effect.flatMap(run),
+  )
+}
+
+/**
+ * The Memory page (#622 decision 20, ADR 0097): the notes page, the providers that are on, copy
+ * between providers and the import from other tools, served where the notes live.
+ */
 export function dispatchHostUiMemoryOperation(channel: MemoryChannel, args: readonly unknown[]) {
   return match(channel)
     .with('memory:list-notes', () =>
-      requireHostUiArgCount(args, 1).pipe(
-        Effect.andThen(decodeSessionOperationArgument(memoryNotesScopeSchema, args[0])),
-        Effect.flatMap((scope) => listMemoryNotesPage(scope)),
-      ),
+      withArgument(args, memoryNotesScopeSchema, (scope) => listMemoryNotesPage(scope)),
     )
     .with('memory:manage-notes', () =>
-      requireHostUiArgCount(args, 1).pipe(
-        Effect.andThen(decodeSessionOperationArgument(memoryNotesCommandSchema, args[0])),
-        Effect.flatMap((command) => manageMemoryNotes(command)),
-      ),
+      withArgument(args, memoryNotesCommandSchema, (command) => manageMemoryNotes(command)),
     )
     .with('memory:activity-counts', () =>
       requireHostUiArgCount(args, 0).pipe(Effect.andThen(memoryActivityCounts())),
+    )
+    .with('memory:list-providers', () =>
+      requireHostUiArgCount(args, 0).pipe(Effect.andThen(listMemoryProviders())),
+    )
+    .with('memory:update-providers', () =>
+      withArgument(args, memoryProvidersUpdateSchema, (update) => updateMemoryProviders(update)),
+    )
+    .with('memory:provider-notes-count', () =>
+      withArgument(args, memoryProviderKeySchema, (providerKey) => countProviderNotes(providerKey)),
+    )
+    .with('memory:copy-notes', () =>
+      withArgument(args, memoryNotesCopyRequestSchema, (request) => copyMemoryNotes(request)),
+    )
+    .with('memory:import-sources', () =>
+      requireHostUiArgCount(args, 0).pipe(Effect.andThen(listMemoryImportSources())),
+    )
+    .with('memory:import-preview', () =>
+      withArgument(args, memoryImportPreviewRequestSchema, (request) =>
+        previewMemoryImport(request),
+      ),
+    )
+    .with('memory:import-notes', () =>
+      withArgument(args, memoryNotesImportRequestSchema, (request) => importMemoryNotes(request)),
     )
     .exhaustive()
 }

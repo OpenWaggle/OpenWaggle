@@ -53,6 +53,11 @@ export type MemoryNotesPage =
       readonly onDemand: readonly MemoryNoteView[]
       /** Notes whose `until` has passed: kept, never loaded or found, until deleted (decision 23). */
       readonly expired: readonly MemoryNoteView[]
+      /**
+       * Providers that are on but did not answer, so their notes are missing from the page
+       * (ADR 0097, revision 40).
+       */
+      readonly skippedProviders?: readonly MemorySkippedProvider[]
     }
   | {
       /** The store cannot be read now, such as a chosen folder on a missing drive. */
@@ -61,6 +66,13 @@ export type MemoryNotesPage =
       readonly folder: MemoryStoreFolderView | null
       readonly reason: string
     }
+
+/** A Memory provider a read went on without: it failed, was too slow, or waits for consent. */
+export interface MemorySkippedProvider {
+  readonly providerKey: string
+  readonly name: string
+  readonly reason: string
+}
 
 /** What an edit does to the note's `until`. */
 export type MemoryNoteUntilEdit =
