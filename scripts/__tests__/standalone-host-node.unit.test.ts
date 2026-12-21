@@ -259,7 +259,7 @@ describe('ensurePinnedNodeArchive download deadline', () => {
 })
 
 describe('trimBundledNodeDirectory', () => {
-  it('keeps bin/node and LICENSE while removing npm, headers, lib, and share', async () => {
+  it('keeps only bin/node and LICENSE of the files a Node Linux archive holds', async () => {
     const nodeDir = await makeTempDir('ow-node-trim-')
     for (const relative of [
       'bin/node',
@@ -269,7 +269,10 @@ describe('trimBundledNodeDirectory', () => {
       'include/node/node.h',
       'lib/node_modules/npm/index.js',
       'share/man/man1/node.1',
+      // The top level of node-v26.15.0-linux-x64.tar.xz: bin/, include/, lib/, share/ and these.
+      'CHANGELOG.md',
       'LICENSE',
+      'README.md',
     ]) {
       const target = path.join(nodeDir, relative)
       await fs.mkdir(path.dirname(target), { recursive: true })

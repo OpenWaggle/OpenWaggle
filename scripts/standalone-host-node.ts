@@ -69,6 +69,8 @@ const NODE_PRUNED_ENTRIES = [
   'include',
   'lib',
   'share',
+  'README.md',
+  'CHANGELOG.md',
 ] as const
 
 export function isStandaloneHostArch(value: string | undefined): value is StandaloneHostArch {
@@ -278,8 +280,9 @@ export async function extractPinnedNodeArchive(archivePath: string, targetDirect
 }
 
 /**
- * Removes build headers and npm/corepack tooling from the extracted Node tree after native modules
- * have been compiled against its headers, leaving `bin/node` and `LICENSE`.
+ * Removes build headers, npm/corepack tooling, man pages and Node's README and changelog from the
+ * extracted Node tree after native modules have been compiled against its headers, leaving
+ * `bin/node` and `LICENSE` (which the tarball must keep for Node's notices).
  */
 export async function trimBundledNodeDirectory(nodeDirectory: string) {
   for (const relative of NODE_PRUNED_ENTRIES) {
