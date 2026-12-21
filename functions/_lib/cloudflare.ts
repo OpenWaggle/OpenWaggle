@@ -27,16 +27,16 @@ export interface KeyValueListResult {
   readonly cursor?: string
 }
 
-/**
- * The part of a Workers KV namespace binding the endpoint calls. KV is eventually consistent:
- * a write or delete can take up to a minute to reach every location, and `list` can briefly
- * return keys that were just deleted.
- */
 /** How a read may be served: `cacheTtl` lets the data center reuse it for that many seconds. */
 export interface KeyValueGetOptions {
   readonly cacheTtl?: number
 }
 
+/**
+ * The part of a Workers KV namespace binding the endpoint calls. KV is eventually consistent:
+ * a write or delete can take up to a minute to reach every location, and `list` can briefly
+ * return keys that were just deleted.
+ */
 export interface KeyValueStore {
   get(key: string, options?: KeyValueGetOptions): Promise<string | null>
   put(key: string, value: string, options?: KeyValuePutOptions): Promise<void>
