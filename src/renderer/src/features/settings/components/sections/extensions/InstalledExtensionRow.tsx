@@ -42,7 +42,7 @@ export function InstalledExtensionRow({
   return (
     <li className="border-t border-border first:border-t-0">
       <div className="relative flex items-center gap-3 px-3 py-2.5">
-        <ExtensionCategoryIcon category={packageCategory(extensionPackage)} />
+        <ExtensionCategoryIcon category={packageCategory(extensionPackage, entry)} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Button

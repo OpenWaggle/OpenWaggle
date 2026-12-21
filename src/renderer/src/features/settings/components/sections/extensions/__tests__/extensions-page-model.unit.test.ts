@@ -6,6 +6,7 @@ import {
   compareVersions,
   directoryEntryFor,
   gitRepositoryRoot,
+  packageCategory,
   useSummary,
 } from '../extensions-page-model'
 
@@ -144,6 +145,33 @@ describe('directoryEntryFor', () => {
     ['a package placed by hand', installedPackage('a', { installSource: null }), null],
   ])('matches %s', (_name, extensionPackage, expected) => {
     expect(directoryEntryFor([npmEntry, gitEntry], extensionPackage)).toBe(expected)
+  })
+})
+
+// QA of 5fd648188: an installed extension whose manifest names no category drew the generic box
+// while Browse drew its list category.
+describe('packageCategory', () => {
+  const withCategory = (category: 'other' | 'usage') => {
+    const extensionPackage = installedPackage('a')
+    if (extensionPackage.manifest === null) throw new Error('no manifest')
+    return { ...extensionPackage, manifest: { ...extensionPackage.manifest, category } }
+  }
+  it.each([
+    [
+      'the manifest’s category',
+      withCategory('usage'),
+      listed('a', { category: 'memory' }),
+      'usage',
+    ],
+    [
+      'the list’s for a manifest with none',
+      withCategory('other'),
+      listed('a', { category: 'memory' }),
+      'memory',
+    ],
+    ['Other with neither', withCategory('other'), null, 'other'],
+  ])('shows %s', (_case, extensionPackage, entry, expected) => {
+    expect(packageCategory(extensionPackage, entry)).toBe(expected)
   })
 })
 

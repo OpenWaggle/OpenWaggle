@@ -251,7 +251,16 @@ export function registryForPackage(
   return scoped
 }
 
-export function packageCategory(extensionPackage: ExtensionPackageSummary) {
-  const category: ExtensionDirectoryCategory = extensionPackage.manifest?.category ?? 'other'
+/**
+ * The category an installed extension's tile shows: its manifest's, else, for a manifest that
+ * names none, the category its list entry shows in Browse, so both views draw the same icon.
+ */
+export function packageCategory(
+  extensionPackage: ExtensionPackageSummary,
+  entry: ExtensionDirectoryEntry | null,
+) {
+  const declared = extensionPackage.manifest?.category ?? 'other'
+  const category: ExtensionDirectoryCategory =
+    declared === 'other' ? (entry?.category ?? 'other') : declared
   return category
 }
