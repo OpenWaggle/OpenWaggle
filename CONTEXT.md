@@ -349,7 +349,7 @@ An OpenWaggle-authored model-visible report of child-session progress or complet
 _Avoid_: user message, steering message, follow-up message
 
 **Cross-session report**:
-An explicitly authored durable model-visible context item routed from one Session to authorized lineage targets without starting, steering, interrupting, or reopening a Run or changing a Delegation Contract.
+An explicitly authored durable model-visible context item routed from one Session to authorized lineage targets without steering, interrupting, or reopening a Run or changing a Delegation Contract. A passive report waits for the target's next model request or Run (except from an `accepted` or `ready_for_review` Worker to its idle parent or Queen once that Run ends); passing `wake: true` or `requestReply: true` from a non-cancelled Worker wakes its idle parent or Queen immediately.
 _Avoid_: Message submission, Orchestration update, Delegation submission, broadcast by implication
 
 **Session wait**:

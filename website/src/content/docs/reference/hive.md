@@ -55,7 +55,7 @@ A run is one turn of the agent working in a session, from your message to its fi
 | `promote` | `sessions:queue`, `sessions:steer` | Takes one queued follow-up out of the queue and delivers it as steering to the current run. |
 | `interrupt` | `sessions:interrupt` | Stops the current run without starting another. Needs the run's ID. |
 | `interrupt_descendants` | `sessions:interrupt` | Stops the runs of every worker below a session. |
-| `report` | `sessions:report` | Passes a note to the parent (`upstream`), the Queen, or named sessions. It never steers a run, and an idle target reads it at its next run. A report from a worker whose result is already in starts that run on its parent or Queen once the worker's run ends ([details](#when-a-worker-reports-to-an-idle-parent)). |
+| `report` | `sessions:report` | Passes a note to the parent (`upstream`), the Queen, or named sessions. It never steers a run. A plain report waits for the target's next run, except from an `accepted` or `ready_for_review` worker once its run ends. Pass `wake: true` (or `requestReply: true`) from a non-cancelled worker to wake its idle parent or Queen right away ([details](#when-a-worker-reports-to-an-idle-parent)). |
 
 `message` and `start` also take `model` and `thinking`, which change the session's model and thinking level for the run they start, as [Model, thinking level and access per run](#model-thinking-level-and-access-per-run) describes.
 
@@ -289,12 +289,13 @@ Every update is kept as its own entry, and the parent reads them in the order th
 
 When OpenWaggle starts after it closed or crashed during a worker's run, it marks that run as cut off and tells the parent with a `run_lost` update. The worker's run never starts again by itself. The update starts a run on an idle parent only when the worker's transcript last changed less than 2 hours before OpenWaggle started again, and only when the parent was not running itself. Otherwise the parent reads it at its next run.
 
-A `report` is not an update. A report from a worker that is still on its task never starts a run, even to its parent, so an idle parent reads it at its next run. That worker sends its answer as its result. To answer new work the parent sent after accepting a result, the worker submits or replies, as [delegation states](#delegation-states) describes.
+A `report` is not an update. A plain report from a worker that is still on its task starts no run, so an idle parent reads it at its next run. When such a plain report lands on an idle parent or Queen, the `report` result includes a `note` saying the target was not woken. To wake an idle parent or Queen right away while the worker still runs, pass `wake: true` (or `requestReply: true` when expecting a reply). Explicit `wake: true` applies only from a non-cancelled worker to its parent or Queen and fails with `report_wake_requires_ancestor` (kind `conflict`) for any other target or from a `cancelled` worker. `requestReply: true` remains valid for any authorized target and wakes eligible idle ancestors.
 
-A worker whose result is already in has no result left to send. Its delegation is `accepted`, or `ready_for_review` while the parent has not reviewed it yet. A run on that worker ends without an update when the parent's agent did not send it, such as a Heartbeat or a message from you. So a `report` that such a run sends to the worker's parent or its Queen counts like an update once the run ends:
+A worker whose result is already in has no result left to send. Its delegation is `accepted`, or `ready_for_review` while the parent has not reviewed it yet. A run on that worker ends without an update when the parent's agent did not send it, such as a Heartbeat or a message from you. So a plain `report` that such a run sends to the worker's parent or its Queen counts like an update once the run ends:
 
-- It never starts a run on the parent while the worker's run goes on.
+- A plain report starts no run on the parent while the worker's run goes on.
 - When the worker's run ends, an idle parent or Queen that has not read the report gets a new run, under the same rules as an update.
+- A report with `wake: true` or `requestReply: true` from any non-cancelled worker to its parent or Queen starts that run right away, even while the worker's run goes on.
 - A report from a `cancelled` worker, or to any other session, never starts a run.
 
 A session reads a report at a model request, as it reads an update. One that arrives while it writes its last answer waits for its next run.
@@ -455,6 +456,7 @@ If the agent runs `openwaggle hive archive` in a shell, or calls the `openwaggle
 | --- | --- |
 | `capability_denied` | The session lacks a capability the action needs. |
 | `target_scope_denied` | The session exists, but is outside the caller's reach. |
+| `report_wake_requires_ancestor` | Explicit `wake: true` on a `report` sent from a non-worker, a `cancelled` worker, or to a target other than the worker's parent or Queen. |
 | `target_not_authorized` | A `report` target outside the caller's reach. |
 | `session_not_found` | No session has that ID. |
 | `delegation_not_found` | No delegation has that ID. |
