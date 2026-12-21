@@ -172,11 +172,12 @@ export async function refreshExtensionDirectory(queryClient: QueryClient) {
 
 /**
  * Browse is showing: reads the list with `browsing`, so the Host counts the `extensions_browsed`
- * usage statistics flag for today (decision Q46), and keeps the list it answers with.
+ * usage statistics flag for today (decision Q46). The Host answers from its copy without fetching,
+ * and the answer is dropped: written to the query it could replace a newer list from **Check for
+ * new extensions** that arrived first.
  */
-export async function readExtensionDirectoryForBrowse(queryClient: QueryClient) {
-  const view = await api.getExtensionDirectory({ browsing: true })
-  queryClient.setQueryData(EXTENSION_DIRECTORY_QUERY_KEY, view)
+export async function countBrowseShown() {
+  await api.getExtensionDirectory({ browsing: true })
 }
 
 /** After an install, update or removal: every package view and contribution list is stale. */

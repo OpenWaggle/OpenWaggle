@@ -9,6 +9,7 @@ import {
 } from '../../ports/extension-directory-repository'
 import {
   EXTENSION_DIRECTORY_FRESH_MS,
+  type ExtensionDirectoryFetchMode,
   readExtensionDirectory,
 } from '../extension-directory-service'
 
@@ -46,7 +47,7 @@ interface Sources {
   override?: string | null
 }
 
-function run(sources: Sources, refresh = false) {
+function run(sources: Sources, fetch: ExtensionDirectoryFetchMode = 'when-stale') {
   const written: CachedExtensionDirectory[] = []
   let fetches = 0
   const repository = ExtensionDirectoryRepository.of({
@@ -69,7 +70,7 @@ function run(sources: Sources, refresh = false) {
   return Effect.runPromise(
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW)
-      return yield* readExtensionDirectory({ refresh })
+      return yield* readExtensionDirectory({ fetch })
     }).pipe(
       Effect.provide(Layer.succeed(ExtensionDirectoryRepository, repository)),
       Effect.provide(TestClock.layer()),
@@ -96,12 +97,16 @@ describe('readExtensionDirectory', () => {
   })
 
   it.each([
-    ['an hour old', { text: list('kept'), fetchedAt: NOW - EXTENSION_DIRECTORY_FRESH_MS }, false],
-    ['asked to refresh', { text: list('kept'), fetchedAt: NOW }, true],
+    [
+      'an hour old',
+      { text: list('kept'), fetchedAt: NOW - EXTENSION_DIRECTORY_FRESH_MS },
+      'when-stale',
+    ],
+    ['asked to refresh', { text: list('kept'), fetchedAt: NOW }, 'always'],
     // Round-3 review: a copy stamped in the future (a clock set back) stopped every fetch.
-    ['fetched after now', { text: list('kept'), fetchedAt: NOW + 1 }, false],
-  ])('fetches again when the copy is %s', async (_name, cache, refresh) => {
-    const { view, fetches } = await run({ published: list('fresh'), cache }, refresh)
+    ['fetched after now', { text: list('kept'), fetchedAt: NOW + 1 }, 'when-stale'],
+  ] as const)('fetches again when the copy is %s', async (_name, cache, fetch) => {
+    const { view, fetches } = await run({ published: list('fresh'), cache }, fetch)
     expect(ids(view)).toEqual(['fresh'])
     expect(fetches).toBe(1)
   })
@@ -118,9 +123,24 @@ describe('readExtensionDirectory', () => {
     ['the kept copy cannot be read', new Error('EACCES')],
     ['the kept copy is not a list', { text: '{"formatVersion":9}', fetchedAt: NOW }],
   ])('falls back to the shipped copy when %s', async (_name, cache) => {
-    const { view } = await run({ cache, snapshot: list('shipped') }, true)
+    const { view } = await run({ cache, snapshot: list('shipped') }, 'always')
     expect(ids(view)).toEqual(['shipped'])
     expect(view).toMatchObject({ origin: 'snapshot', fetchedAt: null, refreshError: 'offline' })
+  })
+
+  // Short review 2 of #675: the read Browse makes when shown fetched whenever the copy was stale.
+  it.each([
+    ['an hour old', { text: list('kept'), fetchedAt: NOW - EXTENSION_DIRECTORY_FRESH_MS }, 'kept'],
+    ['fetched after now', { text: list('kept'), fetchedAt: NOW + 1 }, 'kept'],
+    ['missing', null, 'shipped'],
+  ] as const)('never fetches with fetch never when the copy is %s', async (_name, cache, shown) => {
+    const { view, fetches } = await run(
+      { published: list('fresh'), cache, snapshot: list('shipped') },
+      'never',
+    )
+    expect(ids(view)).toEqual([shown])
+    expect(view.refreshError).toBeNull()
+    expect(fetches).toBe(0)
   })
 
   it('never shows a published list it cannot read', async () => {

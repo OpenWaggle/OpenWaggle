@@ -113,9 +113,13 @@ function directory(raw: unknown) {
   return Effect.gen(function* () {
     const input = yield* decode(extensionDirectoryInputSchema, raw)
     if (input.browsing === true) {
+      // Browse was shown: count it, and answer from what the Host has, never from openwaggle.ai.
       yield* recordUsageStatisticsObservation({ kind: 'feature', flag: 'extensions_browsed' })
+      return yield* readExtensionDirectory({ fetch: 'never' })
     }
-    return yield* readExtensionDirectory({ refresh: input.refresh === true })
+    return yield* readExtensionDirectory({
+      fetch: input.refresh === true ? 'always' : 'when-stale',
+    })
   })
 }
 

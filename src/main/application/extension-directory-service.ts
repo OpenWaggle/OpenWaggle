@@ -75,12 +75,59 @@ function fetchFresh(now: number) {
 }
 
 /**
- * The list Browse shows (issue #671, ADR 0094). An automation override wins. Otherwise a copy
- * fetched within the hour is shown as it is, unless `refresh` asks for a new one; a new one is
- * fetched from openwaggle.ai and kept on disk. When that fails, the kept copy is shown, else the
- * copy this release shipped, else an empty list, each with the reason the fetch failed.
+ * When the list is fetched from openwaggle.ai: `when-stale` once the kept copy is an hour old,
+ * `always` for **Check for new extensions**, `never` for the read Browse makes when it is shown,
+ * which only counts the `extensions_browsed` flag and must not reach the network.
  */
-export function readExtensionDirectory(input: { readonly refresh: boolean }) {
+export type ExtensionDirectoryFetchMode = 'when-stale' | 'always' | 'never'
+
+interface KeptCopy {
+  readonly directory: ExtensionDirectory
+  readonly fetchedAt: number
+}
+
+function readKeptCopy() {
+  return Effect.gen(function* () {
+    const repository = yield* ExtensionDirectoryRepository
+    const cached = yield* orNothing(repository.readCache(), 'cache')
+    const directory = cached === null ? null : checked(cached.text, 'cache')
+    if (cached === null || directory === null) return null
+    const kept: KeptCopy = { directory, fetchedAt: cached.fetchedAt }
+    return kept
+  })
+}
+
+/** What the Host already has: the kept copy whatever its age, else the shipped copy, else none. */
+function keptOrShipped(kept: KeptCopy | null, refreshError: string | null) {
+  return Effect.gen(function* () {
+    if (kept !== null) {
+      return view({
+        directory: kept.directory,
+        origin: 'cache',
+        fetchedAt: kept.fetchedAt,
+        refreshError,
+      })
+    }
+    const repository = yield* ExtensionDirectoryRepository
+    const snapshotText = yield* orNothing(repository.readSnapshot(), 'snapshot')
+    const snapshot = snapshotText === null ? null : checked(snapshotText, 'snapshot')
+    return view({
+      directory: snapshot ?? EMPTY_DIRECTORY,
+      origin: 'snapshot',
+      fetchedAt: null,
+      refreshError,
+    })
+  })
+}
+
+/**
+ * The list Browse shows (issue #671, ADR 0094). An automation override wins. Otherwise a copy
+ * fetched within the hour is shown as it is, unless `fetch` is `always`; a new one is fetched
+ * from openwaggle.ai and kept on disk. When that fails, the kept copy is shown, else the copy
+ * this release shipped, else an empty list, each with the reason the fetch failed. With `fetch`
+ * `never` the same fallbacks answer at once, with no fetch and no reason.
+ */
+export function readExtensionDirectory(input: { readonly fetch: ExtensionDirectoryFetchMode }) {
   return Effect.gen(function* () {
     const repository = yield* ExtensionDirectoryRepository
     const override = yield* repository.readOverride()
@@ -92,21 +139,11 @@ export function readExtensionDirectory(input: { readonly refresh: boolean }) {
       return view({ directory, origin: 'override', fetchedAt: null, refreshError: null })
     }
 
+    const kept = yield* readKeptCopy()
+    if (input.fetch === 'never') return yield* keptOrShipped(kept, null)
     const now = yield* Clock.currentTimeMillis
-    const cached = yield* orNothing(repository.readCache(), 'cache')
-    const cachedDirectory = cached === null ? null : checked(cached.text, 'cache')
-    if (
-      !input.refresh &&
-      cached !== null &&
-      cachedDirectory !== null &&
-      isFresh(cached.fetchedAt, now)
-    ) {
-      return view({
-        directory: cachedDirectory,
-        origin: 'cache',
-        fetchedAt: cached.fetchedAt,
-        refreshError: null,
-      })
+    if (input.fetch === 'when-stale' && kept !== null && isFresh(kept.fetchedAt, now)) {
+      return yield* keptOrShipped(kept, null)
     }
 
     const fresh = yield* Effect.result(fetchFresh(now))
@@ -120,21 +157,6 @@ export function readExtensionDirectory(input: { readonly refresh: boolean }) {
     }
     const refreshError = failureMessage(fresh.failure)
     logger.warn('Extension list could not be fetched', { error: refreshError })
-    if (cached !== null && cachedDirectory !== null) {
-      return view({
-        directory: cachedDirectory,
-        origin: 'cache',
-        fetchedAt: cached.fetchedAt,
-        refreshError,
-      })
-    }
-    const snapshotText = yield* orNothing(repository.readSnapshot(), 'snapshot')
-    const snapshot = snapshotText === null ? null : checked(snapshotText, 'snapshot')
-    return view({
-      directory: snapshot ?? EMPTY_DIRECTORY,
-      origin: 'snapshot',
-      fetchedAt: null,
-      refreshError,
-    })
+    return yield* keptOrShipped(kept, refreshError)
   })
 }

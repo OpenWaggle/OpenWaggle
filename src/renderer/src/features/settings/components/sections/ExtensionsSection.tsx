@@ -7,8 +7,8 @@ import { useExtensionInstallActions } from '@/features/settings/hooks/useExtensi
 import { useExtensionsSectionController } from '@/features/settings/hooks/useExtensionsSectionController'
 import { usePreferences } from '@/features/settings/hooks/useSettings'
 import {
+  countBrowseShown,
   extensionDirectoryQueryOptions,
-  readExtensionDirectoryForBrowse,
   refreshExtensionDirectory,
 } from '@/queries/extensions'
 import { projectName } from '@/shared/lib/format'
@@ -71,14 +71,13 @@ function useExtensionDirectory() {
  * usage statistics flag (decision Q46). The Host records it only while statistics are on.
  */
 function useCountBrowseShown(tab: ExtensionsTab, view: ExtensionDirectoryView | null) {
-  const queryClient = useQueryClient()
   const browseShown = tab === 'browse' && view !== null
   useEffect(() => {
     if (!browseShown) return
-    readExtensionDirectoryForBrowse(queryClient).catch((error: unknown) => {
+    countBrowseShown().catch((error: unknown) => {
       logger.warn('Extension list read for Browse failed', { error: String(error) })
     })
-  }, [browseShown, queryClient])
+  }, [browseShown])
 }
 
 /**

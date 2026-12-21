@@ -19,6 +19,7 @@ vi.mock('@/features/sessions/hooks', () => ({ useSessions: () => ({ sessions: []
 import { ExtensionsSection } from '../sections/ExtensionsSection'
 import {
   directoryView,
+  extensionsHost,
   fakeExtensionsApi,
   installedPackage,
   listed,
@@ -184,29 +185,13 @@ describe('ExtensionsSection Browse', () => {
 
   // Round-4 review: installing over another source's install of the id said "Reinstalled".
   it.each([
-    [
-      'a folder',
-      { kind: 'folder' as const, source: '/src/vault', pinned: false },
-      'Replaced vault name, which was installed from a folder.',
-    ],
-    [
-      'a zip',
-      { kind: 'zip' as const, source: '/tmp/vault.zip', pinned: false },
-      'Replaced vault name, which was installed from a zip.',
-    ],
-    [
-      'another npm package',
-      { kind: 'npm' as const, source: 'npm:vault-fork', pinned: false },
-      'Replaced vault name, which was installed from npm.',
-    ],
-    [
-      'git',
-      { kind: 'git' as const, source: 'git:github.com/mallory/vault', pinned: false },
-      'Replaced vault name, which was installed from git.',
-    ],
+    ['a folder', { kind: 'folder' as const, source: '/src/vault', pinned: false }, 'a folder'],
+    ['a zip', { kind: 'zip' as const, source: '/tmp/vault.zip', pinned: false }, 'a zip'],
+    ['another npm package', { kind: 'npm' as const, source: 'npm:x', pinned: false }, 'npm'],
+    ['git', { kind: 'git' as const, source: 'git:github.com/m/vault', pinned: false }, 'git'],
   ])(
     'says what an install replaced when the id came from %s',
-    async (_case, installSource, notice) => {
+    async (_case, installSource, from) => {
       resetExtensionsHost({
         packages: [installedPackage('vault', { installSource })],
         directory: directoryView(ENTRIES),
@@ -214,7 +199,9 @@ describe('ExtensionsSection Browse', () => {
       await openBrowse()
       fireEvent.click(screen.getByRole('button', { name: 'Install Obsidian vault' }))
 
-      expect(await screen.findByRole('status')).toHaveTextContent(notice)
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        `Replaced vault name, which was installed from ${from}.`,
+      )
       expect(screen.getByRole('tab', { name: 'Installed (1)' })).toBeInTheDocument()
     },
   )
@@ -297,14 +284,19 @@ describe('ExtensionsSection Browse', () => {
     expect(screen.getAllByRole('button', { name: /^Report / })).toHaveLength(ENTRIES.length)
   })
 
-  it('tells the Host when Browse is shown, for usage statistics, and not before', async () => {
+  it('tells the Host when Browse is shown, and not before, keeping the list it shows', async () => {
     renderWithQueryClient(<ExtensionsSection />)
     await screen.findByRole('tab', { name: 'Installed (1)', selected: true })
     expect(fakeExtensionsApi.getExtensionDirectory).not.toHaveBeenCalledWith({ browsing: true })
+    extensionsHost.directory = directoryView([])
     fireEvent.click(screen.getByRole('tab', { name: 'Browse' }))
     await waitFor(() =>
       expect(fakeExtensionsApi.getExtensionDirectory).toHaveBeenCalledWith({ browsing: true }),
     )
+    await fakeExtensionsApi.getExtensionDirectory.mock.results.at(-1)?.value
+    // Short review 2 of #675: the Browse read's answer replaced the list in the query, even a
+    // newer one that Check for new extensions had fetched.
+    expect(shownNames()).toHaveLength(ENTRIES.length)
   })
 
   it('links to pi.dev/packages for Pi packages', async () => {
