@@ -113,6 +113,8 @@ const DEFERRED_SHELL_SURFACES = [
   'features/scheduled-tasks/components/ScheduledTasksPage.tsx',
   'features/settings/components/sections/MemorySection.tsx',
   'features/settings/components/sections/ArchivedSection.tsx',
+  'features/github-star-prompt/components/GitHubStarPromptCard.tsx',
+  'features/github-star-prompt/lib/github-star-prompt-controller.ts',
 ] as const
 
 const DEFERRED_CHAT_SURFACES = [

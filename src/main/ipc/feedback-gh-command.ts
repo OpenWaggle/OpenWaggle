@@ -22,7 +22,7 @@ function commandFailure(command: string, args: readonly string[], end: BoundedCo
 export async function execFilePromise(
   command: string,
   args: readonly string[],
-  options?: { env?: NodeJS.ProcessEnv },
+  options?: { env?: NodeJS.ProcessEnv; timeoutMs?: number },
 ) {
   const result = await runPlatformEffect(
     runBoundedCommand(
@@ -32,7 +32,7 @@ export async function execFilePromise(
         detached: false,
       }),
       {
-        timeoutMs: Number.POSITIVE_INFINITY,
+        timeoutMs: options?.timeoutMs ?? Number.POSITIVE_INFINITY,
         stdout: { limit: GH_OUTPUT_LIMIT, past: 'stop' },
         stderr: { limit: GH_OUTPUT_LIMIT, past: 'stop' },
       },

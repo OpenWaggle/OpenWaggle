@@ -15,6 +15,7 @@ import {
 } from '@/features/composer/commands'
 import { discardPreparedAttachments } from '@/features/composer/state'
 import { invokeBoundExtension } from '@/features/extensions'
+import { recordPromptSent } from '@/features/github-star-prompt'
 import { api } from '@/shared/lib/ipc'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
@@ -222,6 +223,7 @@ export function useChatSendWorkflow(params: ChatSendWorkflowParams) {
       params.phase.reset()
       try {
         await sendThroughActiveMode(params, payload)
+        void recordPromptSent()
         if (params.activeSessionId) params.clearDraftBranchForSession(params.activeSessionId)
         followBranchHead()
       } catch (error) {
