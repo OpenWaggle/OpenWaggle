@@ -5,6 +5,7 @@ import { MCP_PACKAGE_RUNNER_PROBE_FILE_NAME } from '../../src/main/adapters/mcp/
 import { SESSION_EMBEDDING_FILE_NAME } from '../../src/main/adapters/session-embedding-job'
 import { SESSION_EXPORT_COPY_INSTALL_FILE_NAME } from '../../src/main/adapters/session-export-copy-install-job'
 import { SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME } from '../../src/main/adapters/sqlite-wal-checkpoint-job'
+import { WORKTREE_SPACE_WORKER_FILE_NAME } from '../../src/main/adapters/worktree-space-worker-job'
 import { AGENT_DEFINITION_CATALOG_READER_FILE_NAME } from '../../src/main/agents/agent-definition-catalog-reader-job'
 import { AGENT_DEFINITION_MUTATION_FILE_NAME } from '../../src/main/agents/agent-definition-mutation-job'
 import { CLI_SHIM_MUTATION_FILE_NAME } from '../../src/main/services/cli-shim-mutation-job'
@@ -79,6 +80,14 @@ export const HEIC_DECODE_WORKER_ENTRY: MainWorkerEntry = {
   // Listed so a static import stays a require, which check:main-bundle refuses, instead of being
   // bundled.
   external: ['heic-decode', 'libheif-js'],
+  kind: 'worker-thread',
+  startedFrom: 'main-directory',
+}
+
+export const WORKTREE_SPACE_WORKER_ENTRY: MainWorkerEntry = {
+  entry: path.resolve('src/main/adapters/process-entries/worktree-space-worker-entry.ts'),
+  fileName: WORKTREE_SPACE_WORKER_FILE_NAME,
+  external: [],
   kind: 'worker-thread',
   startedFrom: 'main-directory',
 }
@@ -167,6 +176,7 @@ export const MAIN_WORKER_ENTRIES: readonly MainWorkerEntry[] = [
   ATTACHMENT_PARSER_WORKER_ENTRY,
   SQLITE_WAL_CHECKPOINT_WORKER_ENTRY,
   HEIC_DECODE_WORKER_ENTRY,
+  WORKTREE_SPACE_WORKER_ENTRY,
   BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_ENTRY,
   SESSION_EMBEDDING_ENTRY,
   ...Object.values(BOUND_CHILD_SCRIPT_ENTRIES),

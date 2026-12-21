@@ -190,3 +190,50 @@ it('drops the row of a worktree removed before its measurement', async () => {
   )
   await waitFor(() => expect(again.queryByText('Size unknown')).not.toBeInTheDocument())
 })
+
+it('renders cached reclaimable space from inventory immediately without calling measureWorktree', async () => {
+  const bytes = 4 * 1024 * 1024
+  api.getWorktreeInventory.mockResolvedValue(
+    inventory([
+      entry({
+        path: '/wt/warm',
+        reclaimableSpace: { path: '/wt/warm', reclaimableBytes: bytes, measuredAt: 1_000 },
+      }),
+    ]),
+  )
+  renderWithQueryClient(<WorktreesSection />)
+
+  const row = await rowTitled('warm')
+  expect(row.getByText('Frees about 4.0 MB')).toBeInTheDocument()
+  expect(api.measureWorktree).not.toHaveBeenCalled()
+})
+
+it('manual Refresh passes refresh: true and keeps existing sizes visible while refreshing', async () => {
+  const bytes = 2 * 1024 * 1024
+  const warm = entry({
+    path: '/wt/warm',
+    reclaimableSpace: { path: '/wt/warm', reclaimableBytes: bytes, measuredAt: 1_000 },
+  })
+  const updated = entry({
+    path: '/wt/warm',
+    reclaimableSpace: { path: '/wt/warm', reclaimableBytes: bytes * 3, measuredAt: 2_000 },
+  })
+  api.getWorktreeInventory
+    .mockResolvedValueOnce(inventory([warm]))
+    .mockResolvedValueOnce({ ...inventory([warm]), refreshing: true })
+    .mockResolvedValueOnce({ ...inventory([updated]), refreshing: false })
+  renderWithQueryClient(<WorktreesSection />)
+
+  const row = await rowTitled('warm')
+  expect(row.getByText('Frees about 2.0 MB')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+  await waitFor(() => expect(api.getWorktreeInventory).toHaveBeenCalledWith({ refresh: true }))
+  expect(await screen.findByRole('button', { name: 'Refreshing…' })).toBeDisabled()
+  expect(row.getByText('Frees about 2.0 MB')).toBeInTheDocument()
+
+  // Live Host event streams the updated measurement in place without polling.
+  api.emitHostEvent({ kind: 'worktree-inventory-changed', revision: 2 })
+  expect(await row.findByText('Frees about 6.0 MB')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Refresh' })).toBeEnabled()
+})

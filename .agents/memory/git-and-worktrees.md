@@ -1,18 +1,11 @@
 # Git and worktrees
 
-Git in OpenWaggle: worktree birth and branch tracking, worktree removal and Settings >
-Worktrees, stashes, serialized Git mutations, WorkingPath versus RepositoryPath, source-control
-providers and change-request creation.
+Git in OpenWaggle: worktree birth and branch tracking, stashes, serialized Git mutations,
+WorkingPath versus RepositoryPath, source-control providers and change-request creation.
+Settings > Worktrees inventory, Reclaimable space warming and Automatic worktree removal live in
+`settings-worktrees.md`.
 Load when touching `src/main/adapters/git/`, `services/source-control/`, `features/git` or
 worktree lifecycle code.
-
-## Settings > Worktrees and Automatic worktree removal (ADR 0060, October 2026)
-
-- Archiving never removes a worktree (`session-worktree-prune.ts`, `reason === 'archive'`): restore stays instant and `git worktree remove` would delete ignored files (`.env`, `node_modules`). Removal is only by hand from Settings or by the opt-in rule. Removing an archived Session's worktree keeps its binding and leaves the Workspace `ready` with no folder; a restored Session then meets the composer's missing-worktree choice (Recreate from the kept branch through `host-ui-worktree-operation.ts`, or continue in the current checkout). Host-loss recovery finalizes every `releasing` managed worktree, bound or not, since only a removal sets that state. `admitManagedWorktreeRemoval({ admitArchivedBindings })` counts only bindings of Sessions that are not archived, have a Run, or are missing; finalize deletes the resource only when nothing is bound. Prune treats Git's `not-found` with the folder gone as nothing to keep, so deleting such a Session is not blocked.
-- `worktrees:inventory` lists repositories keyed by their canonical main checkout (a project opened as a subfolder or through its own worktree lists the same repository again; the first listing wins and only `opened` merges). Each entry's `projectPath` is the known project path that listed the repository, preferring one in the main checkout over one inside a linked worktree, never the bare main checkout: the removal preview goes through project authorization, which refuses a main checkout OpenWaggle does not know. Managed worktrees show for every project; hand-made ones only for the opened project. Groups: open idle Sessions make a worktree **In use** (with Archive & remove), not **Needs a decision**, or the 40 active worktrees of a normal setup flood it.
-- The rule's decision is a pure shared helper (`src/shared/utils/automatic-worktree-removal.ts`) so the Settings preview can evaluate a rule that is not saved yet. The Host pass (`automatic-worktree-removal.ts`) runs a minute after start, re-checks every 10 minutes, acts at most once a day (last run in the JSON log under `userData/worktree-removal/`), and removes through the same `removeHostUiWorktree` path Settings uses, so every blocker is checked again.
-- Reclaimable space is an `lstat` walk in the Host (one walk at a time, hard-linked files and other devices skipped, cached an hour). The renderer asks one worktree at a time (`measureInTurn`) so a page of 100 worktrees does not start 100 walks; `worktrees:measure` is refused while the Host drains.
-- Archive & remove calls `dispatchNonHostUiLocalSessionCommand` directly; going through the Host UI dispatcher from inside a Host UI operation makes the module graph circular and TypeScript loses every inferred return type (`TS7023` across the dispatchers).
 
 ## Working-tree vs repository paths are branded (WorkingPath / RepositoryPath)
 
@@ -56,10 +49,6 @@ It also bites with local changes: during the R5 review fixes (October 2026) a `g
 ## Session branches do not track their base, and the push target never fails the status (issue #353)
 
 `git worktree add -b <branch> <path> origin/main` tracks `origin/main` through `branch.autoSetupMerge`, so a managed Session branch then failed `push.default=simple` (names differ) and targeted `main` under `push.default=upstream`. `createGitWorktree` passes `--no-track`; the first push sets `<remote>/<branch>` as the upstream. Branches from older builds still track their base: `resolveTrackedPushRef` (`services/git/upstream-ref.ts`) resolves simple with a differently named upstream on the push remote to the same-named branch (Git's own "push to the branch of the same name" suggestion) with `replacesUpstream: true`, which `pushCurrentBranch` turns into `push -u` and the default-branch gate pins (`GitPinnedPushTarget.replacesUpstream`, part of the target identity). upstream/tracking with no upstream is a first push, not an error. `current` keeps the configured upstream; `upstream` with a tracked `main` keeps targeting `main`, which the gate confirms. `resolveLocalPushStatus` must never fail the Local VCS status for the push target alone (that put the Summary Git row, Commit included, behind "Retry Git status"): it reports `pushTargetRef: null, pushTargetIsDefaultRef: true`, and the main-process gate resolves the destination again before any push. Tests that depend on push config isolate the global config (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`): `managed-worktree-push.test-harness.ts`.
-
-## Settings > Worktrees removal is confirmed and gated on use (issue #353)
-
-The list can hold hundreds of worktrees, including the opened project's checkout and, in development, the one the app runs from. `application/worktree-usage.ts` derives each worktree's Sessions and removal blockers from `SessionWorkspaceResourceRepository.listWorkspaceOccupants` (every unarchived or running Session plus every managed-worktree owner, with its Workspace), `ActionRunService.list` (active runs), the terminal activity snapshot (owner keys are Session ids or `draft:<projectPath>`; a truncated or failed snapshot blocks, fail closed), the scope's project path, and `GitWorktreeService.applicationCheckout` (null when packaged). Paths compare by `realpath`. The renderer reads it through the `project-actions:manage` operations `worktree-usage` and `worktree-removal-preview` (added within Local Session revision 26, so no Host UI revision bump); the preview also counts `rev-list HEAD --not --remotes`. `removeHostUiWorktree` re-checks before admission and returns `worktree-in-use`; `force` overrides only Git's dirty and locked refusals. Every removal in the section, including cleanup recovery's Retry, Delete anyway and Force remove, goes through `WorktreeRemovalDialog`, whose confirm stays disabled until a fresh preview shows no blocker.
 
 ## Only `prepareBirth` marks a worktree birth pending (issue #353)
 

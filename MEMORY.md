@@ -2,9 +2,7 @@
 
 Durable OpenWaggle project memory. Keep this compact and technical. Do not add personal/cross-repo agent preferences here.
 
-This file is an index. Read it, then load only the topic files under `.agents/memory/` whose
-trigger matches the task. Each topic file opens with a summary of what it covers and when to
-load it. Do not load every topic.
+This file is an index. Load only the `.agents/memory/<topic>.md` files whose trigger matches the task.
 
 ## Topics
 
@@ -32,7 +30,8 @@ Each line names a topic file and when to load it:
 - [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands and skills, the Follow-up queue dock and its edits, attachment intake (progress chips, caret return), or voice input and its model download.
 - [`menus-and-popovers`](.agents/memory/menus-and-popovers.md): touching a menu or popover: `Popover`, `useClickOutside`, `useMenuKeyboard`, top-layer panels, or a press outside one.
 - [`workspace-files-and-syntax`](.agents/memory/workspace-files-and-syntax.md): touching the file panel, Focused file edit, Pierre diffs, Shiki/syntax workers or themes.
-- [`git-and-worktrees`](.agents/memory/git-and-worktrees.md): touching Git operations, managed worktrees, worktree removal, source control or change requests.
+- [`git-and-worktrees`](.agents/memory/git-and-worktrees.md): Git operations, managed worktrees, handoff, source control, change requests.
+- [`settings-worktrees`](.agents/memory/settings-worktrees.md): Settings > Worktrees inventory, space cache/warmer, Automatic removal.
 - [`changes-panel-diff`](.agents/memory/changes-panel-diff.md): touching the Changes panel's diffs, Status counts, untracked files, the clean-filter retry, or diff-panel rows, cards and notes.
 - [`project-actions`](.agents/memory/project-actions.md): touching Project Actions, Setup/cleanup preparation, action bindings or action output.
 - [`terminals-and-browser-preview`](.agents/memory/terminals-and-browser-preview.md): touching Session-bound terminals, node-pty/xterm, or the Session-owned Browser preview.

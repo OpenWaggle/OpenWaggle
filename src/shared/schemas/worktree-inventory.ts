@@ -42,6 +42,10 @@ export const worktreeArchiveAndRemovePayloadSchema = Schema.Struct({
   keepWorktree: Schema.optionalKey(Schema.Boolean),
 })
 
+export const worktreeInventoryOptionsSchema = Schema.Struct({
+  refresh: Schema.optionalKey(Schema.Boolean),
+})
+
 export const automaticWorktreeRemovalRunIdSchema = Schema.String.pipe(
   Schema.check(SchemaCheck.minLength(1)),
   Schema.check(SchemaCheck.maxLength(MAX_RUN_ID_LENGTH)),

@@ -9,6 +9,8 @@
     "src/main/adapters/process-entries/attachment-parser-worker-entry.ts",
     "src/main/adapters/process-entries/sqlite-wal-checkpoint-worker-entry.ts",
     "src/main/adapters/process-entries/heic-decode-worker-entry.ts",
+    // Worktree Reclaimable space worker entry: emitted beside main and started by path.
+    "src/main/adapters/process-entries/worktree-space-worker-entry.ts",
     // A preload entry of its own (electron.vite.config.ts): the picture-in-picture viewer window
     // loads it by path, so nothing imports it.
     "src/main/adapters/electron/browser-preview/browser-preview-picture-in-picture-preload.ts",

@@ -7,6 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
 
 /** The Host caches a measurement for an hour; asking again sooner only returns that. */
@@ -35,8 +36,9 @@ export function useAutomaticWorktreeRemovalLog() {
 }
 
 /*
- * Measuring walks a whole folder tree, so the page asks for one worktree at a time, in the order
- * it lists them, and each row fills in as its answer arrives.
+ * Measuring walks a whole folder tree, so unmeasured rows ask for one worktree at a time, in the
+ * order the page lists them, and each row fills in as its answer arrives. Entries whose cached
+ * Reclaimable space already came back with the inventory skip this queue completely.
  */
 let measurementQueue: Promise<unknown> = Promise.resolve()
 
@@ -60,10 +62,11 @@ function spaceQueryKey(entry: MeasuredWorktree) {
 }
 
 /**
- * A worktree's measurement. One Git no longer lists reads the list again, which drops its row,
- * and its answer is stale at once, so a worktree made again at that path is measured anew.
+ * A worktree's on-demand measurement when the Host's warm inventory did not carry one yet. One
+ * Git no longer lists reads the list again, which drops its row, and its answer is stale at once,
+ * so a worktree made again at that path is measured anew.
  */
-function spaceQueryOptions(entry: MeasuredWorktree, client: QueryClient) {
+function spaceQueryOptions(entry: WorktreeInventoryEntry, client: QueryClient) {
   return queryOptions({
     queryKey: spaceQueryKey(entry),
     queryFn: async () => {
@@ -73,6 +76,7 @@ function spaceQueryOptions(entry: MeasuredWorktree, client: QueryClient) {
       }
       return measurement
     },
+    enabled: entry.reclaimableSpace === undefined,
     staleTime: (query) => (noLongerRegistered(query.state.data) ? 0 : SPACE_STALE_MS),
     retry: false,
   })
@@ -84,10 +88,11 @@ function spaceQueryOptions(entry: MeasuredWorktree, client: QueryClient) {
  */
 export type WorktreeSpaceByPath = ReadonlyMap<string, number | null | undefined>
 
-function spaceOf(result: {
-  readonly isError: boolean
-  readonly data: WorktreeMeasurement | undefined
-}) {
+function spaceOf(
+  entry: WorktreeInventoryEntry | undefined,
+  result: { readonly isError: boolean; readonly data: WorktreeMeasurement | undefined },
+) {
+  if (entry?.reclaimableSpace !== undefined) return entry.reclaimableSpace.reclaimableBytes
   if (result.isError) return null
   if (result.data === undefined) return undefined
   return 'reclaimableBytes' in result.data ? result.data.reclaimableBytes : null
@@ -98,12 +103,50 @@ export function useWorktreeSpace(entries: readonly WorktreeInventoryEntry[]) {
   return useQueries({
     queries: entries.map((entry) => spaceQueryOptions(entry, client)),
     combine: (results) =>
-      new Map(results.map((result, index) => [entries[index]?.path ?? '', spaceOf(result)])),
+      new Map(
+        results.map((result, index) => {
+          const entry = entries[index]
+          return [entry?.path ?? '', spaceOf(entry, result)]
+        }),
+      ),
   })
 }
 
 export function useWorktreeInventory() {
+  const queryClient = useQueryClient()
+  useEffect(
+    () =>
+      api.onSessionHostEvent((event) => {
+        if (event.payload.kind !== 'worktree-inventory-changed') return
+        void queryClient.invalidateQueries({
+          queryKey: WORKTREE_INVENTORY_QUERY_KEY,
+          refetchType: 'active',
+        })
+      }),
+    [queryClient],
+  )
   return useQuery(worktreeInventoryQueryOptions())
+}
+
+/** Manual Refresh: forces a live inventory scan and queues fresh space re-measurements on the Host. */
+export function useManualWorktreeRefresh(
+  isFetching: boolean,
+  backgroundRefreshing: boolean,
+  onError: (error: unknown) => void,
+) {
+  const queryClient = useQueryClient()
+  const [manualRefreshing, setManualRefreshing] = useState(false)
+  const refresh = () => {
+    setManualRefreshing(true)
+    void api
+      .getWorktreeInventory({ refresh: true })
+      .then((fresh) => {
+        queryClient.setQueryData(WORKTREE_INVENTORY_QUERY_KEY, fresh)
+      })
+      .catch(onError)
+      .finally(() => setManualRefreshing(false))
+  }
+  return { refreshing: manualRefreshing || isFetching || backgroundRefreshing, refresh }
 }
 
 /** Reads the list and the removal record again after something changed them. */

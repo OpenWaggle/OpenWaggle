@@ -18,6 +18,7 @@ import { migrateLegacyThinkingLevels } from './adapters/sqlite-legacy-thinking-l
 import { clearImplicitProjectDefaultModels } from './adapters/sqlite-project-default-model-clean-slate'
 import { runWalCheckpointBackground } from './adapters/sqlite-wal-checkpoint-background'
 import { runAutomaticWorktreeRemovalBackground } from './application/automatic-worktree-removal'
+import { runWorktreeInventoryWarmBackground } from './application/worktree-inventory-background'
 import { activateTrustedMainExtensionsForActiveProjectSafely } from './application/extension-trusted-main-activation-service'
 import { runFollowUpEditHoldExpiryBackground } from './application/follow-up-edit-hold-expiry'
 import {
@@ -117,6 +118,7 @@ export function startHostServicesOnceListening<R = never>(options: HostServiceOp
     }
     yield* runUsageStatisticsReporterBackground
     yield* runAutomaticWorktreeRemovalBackground
+    yield* runWorktreeInventoryWarmBackground
     // Expired provider sign-ins, checked only while a desktop app shows them (ADR 0079).
     yield* runProviderSignInChecksBackground
     yield* afterQuietStart(runTranscriptTermRepairBackground)

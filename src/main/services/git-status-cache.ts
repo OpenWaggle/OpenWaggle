@@ -11,12 +11,12 @@ const pendingStatusReads = new Map<
   }
 >()
 const projectGenerations = new Map<string, number>()
-const invalidationListeners = new Set<() => void>()
+const invalidationListeners = new Set<(workingPath?: string) => void>()
 const MAX_PENDING_READ_AGE_MS = 30_000
 let globalGeneration = 0
 
 /** Related Git read caches can follow status invalidation without importing IPC into services. */
-export function subscribeGitStatusInvalidation(listener: () => void) {
+export function subscribeGitStatusInvalidation(listener: (workingPath?: string) => void) {
   invalidationListeners.add(listener)
   return () => invalidationListeners.delete(listener)
 }
@@ -98,7 +98,7 @@ export function setCachedGitStatus(
  * relayed (`ipc/git/working-tree-change-broadcast.ts`).
  */
 export function invalidateGitStatusCache(workingPath?: string) {
-  for (const listener of invalidationListeners) listener()
+  for (const listener of invalidationListeners) listener(workingPath)
   if (workingPath === undefined) {
     globalGeneration += 1
     projectGenerations.clear()

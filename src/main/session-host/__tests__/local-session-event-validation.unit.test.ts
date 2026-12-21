@@ -208,6 +208,7 @@ describe('machine work events (revision 35)', () => {
         progress: { phase: 'push', label: 'Pushing', index: 2, total: 3 },
       },
     ],
+    ['worktree-inventory-changed', { kind: 'worktree-inventory-changed', revision: 1 }],
   ])('relays a %s event', (_kind, payload) => {
     const envelope = sessionlessEnvelope(payload)
     expect(decideSessionHostEvent(envelope)).toEqual({
@@ -225,6 +226,10 @@ describe('machine work events (revision 35)', () => {
     [
       'a status field the schema does not know',
       { kind: 'provider-sign-in-status', status: { type: 'success', account: 'me' } },
+    ],
+    [
+      'a worktree inventory change with a non-numeric revision',
+      { kind: 'worktree-inventory-changed', revision: 'one' },
     ],
   ])('skips an event with %s', (_case, payload) => {
     expect(decideSessionHostEvent(sessionlessEnvelope(payload))).toMatchObject({ action: 'skip' })

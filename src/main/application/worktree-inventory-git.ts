@@ -14,8 +14,8 @@ import { GitWorktreeService } from '../ports/git-worktree-service'
 const SUBMODULE_CHECK_CONCURRENCY = 2
 
 /** The permits one listing shares among its submodule checks. */
-export function submoduleCheckPermits() {
-  return Semaphore.make(SUBMODULE_CHECK_CONCURRENCY)
+export function submoduleCheckPermits(concurrency = SUBMODULE_CHECK_CONCURRENCY) {
+  return Semaphore.make(concurrency)
 }
 
 /** The uncommitted changes and the commits on no remote that the list shows for a worktree. */

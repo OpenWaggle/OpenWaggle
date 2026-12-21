@@ -2,12 +2,12 @@ import { match } from '@diegogbrisa/ts-match'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import * as Effect from 'effect/Effect'
 import { requireHostUiArgCount, TWO_ARGUMENTS } from './host-ui-operation-validation'
-import { listWorktreeInventory } from './worktree-inventory'
 import {
   acknowledgeAutomaticWorktreeRemovalOperation,
   archiveAndRemoveWorktreeOperation,
   measureWorktreeOperation,
   readAutomaticWorktreeRemovalLogOperation,
+  readWorktreeInventoryOperation,
 } from './worktree-operations'
 
 type WorktreesChannel = Extract<HostBackedGuiChannel, `worktrees:${string}`>
@@ -25,7 +25,9 @@ export function dispatchHostUiWorktreesOperation(
 ) {
   return match(channel)
     .with('worktrees:inventory', () =>
-      requireHostUiArgCount(args, 0).pipe(Effect.andThen(listWorktreeInventory())),
+      (args.length <= 1 ? Effect.void : requireHostUiArgCount(args, 1)).pipe(
+        Effect.andThen(readWorktreeInventoryOperation(args[0])),
+      ),
     )
     .with('worktrees:measure', () =>
       requireHostUiArgCount(args, TWO_ARGUMENTS).pipe(

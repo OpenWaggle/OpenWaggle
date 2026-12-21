@@ -27,8 +27,10 @@ import { assertOcrWorkerEntryStarts, OCR_WORKER_START_TIMEOUT_MS } from './nativ
 import {
   assertHeicDecodeEntryInMainDirectory,
   assertWalCheckpointEntryInMainDirectory,
+  assertWorktreeSpaceEntryInMainDirectory,
   HEIC_DECODE_PROBE_TIMEOUT_MS,
   WAL_CHECKPOINT_PROBE_TIMEOUT_MS,
+  WORKTREE_SPACE_PROBE_TIMEOUT_MS,
 } from './native-wal-heic-probe'
 
 /** The checked-in documents the probe parses, one per parser package, under the project root. */
@@ -199,6 +201,11 @@ export const WORKER_ENTRY_PROBE_STAGES: readonly WorkerEntryProbeStage[] = [
     name: 'HEIC decode worker entry, an 8x8 HEIC',
     timeoutMs: HEIC_DECODE_PROBE_TIMEOUT_MS,
     run: (probe) => assertHeicDecodeEntryInMainDirectory(probe, HEIC_DECODE_PROBE_TIMEOUT_MS),
+  },
+  {
+    name: 'worktree space worker entry, measuring a temporary folder',
+    timeoutMs: WORKTREE_SPACE_PROBE_TIMEOUT_MS,
+    run: (probe) => assertWorktreeSpaceEntryInMainDirectory(probe, WORKTREE_SPACE_PROBE_TIMEOUT_MS),
   },
   {
     name: 'bound child script entries, each refusing a directory it was not bound to',

@@ -200,6 +200,11 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Revision 39 also carries report wake, added before 39 shipped: sender-declared `wake` on
  * `report` (`sessions:report-wake-v1`, ADR 0030 amendment) and `sessions:wake-for-pending-reports`
  * (`HOST_UI_REVISION_39_REPORT_WAKE_CHANNELS`, ADR 0059 amendment).
+ * Revision 39 also carries background warming for Settings > Worktrees (ADR 0060), added before 39
+ * shipped: `worktrees:inventory` accepts an optional `{ refresh?: boolean }` argument for manual
+ * Refresh, each entry may carry its cached `reclaimableSpace`, and the desktop-only sessionless
+ * `worktree-inventory-changed` event tells open Settings > Worktrees pages when a background
+ * refresh or space measurement updated the Host's warm cache.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

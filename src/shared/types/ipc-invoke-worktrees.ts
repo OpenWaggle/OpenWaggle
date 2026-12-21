@@ -4,12 +4,13 @@ import type {
   AutomaticWorktreeRemovalLog,
   WorktreeArchiveAndRemovePayload,
   WorktreeInventory,
+  WorktreeInventoryOptions,
   WorktreeMeasurement,
 } from './worktree-inventory'
 
 /** Settings > Worktrees across every project (ADR 0060), served by the Session Host. */
 export interface IpcWorktreesInvokeChannelMap {
-  'worktrees:inventory': { args: []; return: WorktreeInventory }
+  'worktrees:inventory': { args: [options?: WorktreeInventoryOptions]; return: WorktreeInventory }
   'worktrees:measure': {
     args: [repositoryPath: RepositoryPath, worktreePath: string]
     return: WorktreeMeasurement
