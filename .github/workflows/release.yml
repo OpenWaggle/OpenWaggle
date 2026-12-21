@@ -1068,9 +1068,105 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
+  build-host-linux:
+    name: Build standalone Linux Host (${{ matrix.arch }})
+    needs: version
+    if: needs.version.outputs.should_release == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            # Ubuntu 22.04 keeps native modules on glibc 2.35 (docs/release-and-versioning.md).
+            runner: ubuntu-22.04
+          - arch: arm64
+            # Preview tier on ARM64 Linux (ADR 0095); same Ubuntu 22.04 glibc 2.35 floor.
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: ${{ needs.version.outputs.new_tag }}
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Build Host bundles and documentation
+        run: bun run docs:generate && bunx electron-vite build --logLevel warn
+
+      - name: Build standalone Linux Host tarball
+        run: bun scripts/build-standalone-host.ts --arch ${{ matrix.arch }} --out dist
+
+      - name: Check standalone Linux Host native platform floor
+        run: bun scripts/check-native-platform-floor.ts
+
+      - name: Smoke standalone Linux Host tarball
+        run: bun scripts/standalone-tarball-smoke.ts dist/openwaggle-host-*.tar.gz
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: host-linux-${{ matrix.arch }}-artifacts
+          path: dist/openwaggle-host-*.tar.gz
+          if-no-files-found: error
+
+  attest-host:
+    name: Attest standalone Linux Host tarballs
+    needs: [version, build-host-linux]
+    if: needs.version.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: 'host-linux-*-artifacts'
+          path: ${{ runner.temp }}/host-tarballs
+          merge-multiple: true
+
+      - name: Attest standalone Linux x64 Host tarball
+        id: attest-x64
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: ${{ runner.temp }}/host-tarballs/openwaggle-host-${{ needs.version.outputs.new_version }}-linux-x64.tar.gz
+
+      - name: Attest standalone Linux arm64 Host tarball
+        id: attest-arm64
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: ${{ runner.temp }}/host-tarballs/openwaggle-host-${{ needs.version.outputs.new_version }}-linux-arm64.tar.gz
+
+      - name: Collect Sigstore provenance bundles
+        env:
+          VERSION: ${{ needs.version.outputs.new_version }}
+          X64_BUNDLE: ${{ steps.attest-x64.outputs.bundle-path }}
+          ARM64_BUNDLE: ${{ steps.attest-arm64.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/host-attestations"
+          test -s "$X64_BUNDLE"
+          test -s "$ARM64_BUNDLE"
+          cp "$X64_BUNDLE" "$RUNNER_TEMP/host-attestations/openwaggle-host-${VERSION}-linux-x64.tar.gz.sigstore.json"
+          cp "$ARM64_BUNDLE" "$RUNNER_TEMP/host-attestations/openwaggle-host-${VERSION}-linux-arm64.tar.gz.sigstore.json"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: host-attestations-artifacts
+          path: ${{ runner.temp }}/host-attestations/*.sigstore.json
+          if-no-files-found: error
+
   verify-installers:
     name: Verify release installers
-    needs: [version, build-macos, build-linux, build-windows]
+    needs: [version, build-macos, build-linux, build-windows, build-host-linux]
     if: needs.version.outputs.should_release == 'true'
     strategy:
       fail-fast: false
@@ -1093,6 +1189,12 @@ jobs:
         with:
           name: ${{ matrix.artifact_name }}
           path: ${{ runner.temp }}/release/${{ matrix.platform }}
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        if: matrix.platform == 'linux'
+        with:
+          name: host-linux-x64-artifacts
+          path: ${{ runner.temp }}/release/host-linux-x64
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         if: matrix.platform == 'windows'
@@ -1154,6 +1256,24 @@ jobs:
           test -x "$HOME/.local/bin/openwaggle"
           test -f "$HOME/.local/share/applications/openwaggle.desktop"
 
+      - name: Verify standalone Linux x64 Host tarball
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION='${{ needs.version.outputs.new_version }}'
+          HOST_TARBALL_NAME="openwaggle-host-${VERSION}-linux-x64.tar.gz"
+          HOST_TARBALL_PATH="$RUNNER_TEMP/release/host-linux-x64/$HOST_TARBALL_NAME"
+          test -f "$HOST_TARBALL_PATH"
+          HOST_UNPACK="$RUNNER_TEMP/host-smoke-bootstrap"
+          rm -rf "$HOST_UNPACK"
+          mkdir -p "$HOST_UNPACK"
+          tar -xzf "$HOST_TARBALL_PATH" -C "$HOST_UNPACK"
+          "$HOST_UNPACK/openwaggle-host-${VERSION}-linux-x64/node/bin/node" \
+            --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+            scripts/standalone-tarball-smoke.ts "$HOST_TARBALL_PATH"
+          rm -rf "$HOST_UNPACK"
+
       - name: Verify Windows installer
         if: matrix.platform == 'windows'
         shell: pwsh
@@ -1163,7 +1283,7 @@ jobs:
 
   release:
     name: Create GitHub Release
-    needs: [version, verify-installers]
+    needs: [version, verify-installers, attest-host]
     if: needs.version.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -1196,6 +1316,7 @@ jobs:
           # Blockmaps let electron-updater download only the changed blocks of an update (the
           # AppImage embeds its own). builder-debug.yml is a local build dump, not a release asset.
           find artifacts -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*.AppImage' -o -name '*.exe' \
+            -o -name 'openwaggle-host-*-linux-*.tar.gz' -o -name 'openwaggle-host-*-linux-*.tar.gz.sigstore.json' \
             -o -name '*.blockmap' -o \( -name '*.yml' ! -name 'builder-debug.yml' \) \) -exec cp {} release/ \;
           cd release && sha256sum * > SHA256SUMS.txt
 

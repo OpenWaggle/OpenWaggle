@@ -36,12 +36,31 @@ export interface RemoteRelease {
 const UPLOADED_STATE = 'uploaded'
 const CHECKSUMS_FILE = 'SHA256SUMS.txt'
 const UPDATE_METADATA_SUFFIX = '.yml'
+const SIGSTORE_BUNDLE_SUFFIX = '.sigstore.json'
+const HOST_TARBALL_PATTERN = /^openwaggle-host-.+-linux-(?:x64|arm64)\.tar\.gz$/u
 const GH_MAX_BUFFER_BYTES = 256 * 1024 * 1024
 const FIRST_CLI_ARGUMENT = 2
 const ARGUMENT_VALUE_OFFSET = 1
 
 function isByteVerified(name: string) {
-  return name === CHECKSUMS_FILE || name.endsWith(UPDATE_METADATA_SUFFIX)
+  return (
+    name === CHECKSUMS_FILE ||
+    name.endsWith(UPDATE_METADATA_SUFFIX) ||
+    name.endsWith(SIGSTORE_BUNDLE_SUFFIX)
+  )
+}
+
+function hostTarballBundleProblems(local: readonly LocalReleaseAsset[]) {
+  const localNames = new Set(local.map((asset) => asset.name))
+  const problems: string[] = []
+  for (const asset of local) {
+    if (!HOST_TARBALL_PATTERN.test(asset.name)) continue
+    const bundleName = `${asset.name}${SIGSTORE_BUNDLE_SUFFIX}`
+    if (!localNames.has(bundleName)) {
+      problems.push(`${bundleName} is missing for standalone Host tarball ${asset.name}`)
+    }
+  }
+  return problems
 }
 
 export function compareReleaseAssets(
@@ -83,7 +102,7 @@ export async function verifyRelease(input: {
 }) {
   const { release } = input
   if (release === null) return ['the release does not exist']
-  const problems: string[] = []
+  const problems: string[] = [...hostTarballBundleProblems(input.local)]
   if (release.draft !== input.expectDraft) {
     problems.push(
       `the release is ${release.draft ? 'a draft' : 'published'}, expected ${input.expectDraft ? 'a draft' : 'published'}`,

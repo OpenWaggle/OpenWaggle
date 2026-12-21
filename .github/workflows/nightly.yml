@@ -135,6 +135,18 @@ jobs:
         shell: bash
         run: ${{ matrix.display }} bun run qa:packaged-session-host-startup "${{ matrix.packaged_executable }}"
 
+      - name: Build standalone Linux x64 Host tarball
+        if: matrix.label == 'Linux'
+        run: bun scripts/build-standalone-host.ts --arch x64 --out .tmp/standalone-host
+
+      - name: Check standalone Linux x64 Host native platform floor
+        if: matrix.label == 'Linux'
+        run: bun scripts/check-native-platform-floor.ts .tmp/standalone-host/openwaggle-host-*.tar.gz
+
+      - name: Smoke standalone Linux x64 Host tarball
+        if: matrix.label == 'Linux'
+        run: bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz
+
       - name: Verify Windows installer
         if: matrix.label == 'Windows'
         shell: pwsh
