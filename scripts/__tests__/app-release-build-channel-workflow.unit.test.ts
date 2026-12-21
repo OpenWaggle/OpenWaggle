@@ -6,6 +6,7 @@ import { parse } from 'yaml'
 
 const WORKFLOW = fs.readFileSync(path.join(process.cwd(), '.github/workflows/release.yml'), 'utf8')
 const STAMP_STEP_NAME = 'Stamp release Build channel'
+const EXTENSION_LIST_STEP_NAME = 'Refresh the shipped extension list'
 const BUNDLE_BUILD = /\bbun run build\b|\belectron-vite build\b/u
 
 function workflowJobs() {
@@ -24,13 +25,15 @@ function stepName(step: unknown) {
   return isMatching({ name: P.string }, step) ? step.name : ''
 }
 
+function bundleBuildingJobs() {
+  return workflowJobs().filter((job) => job.steps.some((step) => BUNDLE_BUILD.test(stepRun(step))))
+}
+
 // The bundles bake the channel at build time (scripts/build-identity.ts). A job that builds them
 // without the stamp ships a dev build: a dev state root, no usage statistics, errors tagged dev.
 describe('desktop app release Build channel', () => {
   it('stamps the release channel before every step that builds the bundles', () => {
-    const building = workflowJobs().filter((job) =>
-      job.steps.some((step) => BUNDLE_BUILD.test(stepRun(step))),
-    )
+    const building = bundleBuildingJobs()
     expect(building.map((job) => job.id).sort()).toEqual([
       'build-host-linux',
       'build-linux',
@@ -52,5 +55,27 @@ describe('desktop app release Build channel', () => {
     expect([...stampRuns][0]).toContain(
       'echo "OPENWAGGLE_RELEASE_CHANNEL=$channel" >> "$GITHUB_ENV"',
     )
+  })
+})
+
+// Every release artifact ships build/extensions-directory.json for offline Browse (ADR 0096): the
+// desktop builds in their resources, the Host tarball at its root (standalone-host-layout.ts).
+describe('release extension list', () => {
+  it('refreshes the shipped extension list, with one identical step, before every bundle build', () => {
+    const building = bundleBuildingJobs()
+    expect(building.map((job) => job.id)).toContain('build-host-linux')
+    const refreshSteps = new Set<string>()
+    for (const job of building) {
+      const refresh = job.steps.findIndex((step) => stepName(step) === EXTENSION_LIST_STEP_NAME)
+      const build = job.steps.findIndex((step) => BUNDLE_BUILD.test(stepRun(step)))
+      expect({ job: job.id, refreshed: refresh >= 0 && refresh < build }).toEqual({
+        job: job.id,
+        refreshed: true,
+      })
+      refreshSteps.add(JSON.stringify(job.steps[refresh]))
+    }
+    expect([...refreshSteps]).toEqual([
+      JSON.stringify({ name: EXTENSION_LIST_STEP_NAME, run: 'bun run extensions:snapshot' }),
+    ])
   })
 })
