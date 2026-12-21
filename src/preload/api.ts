@@ -6,6 +6,7 @@ import { desktopNotificationsApi } from './desktop-notifications-api'
 import { invoke, on, send } from './electron-transport'
 import { linkedChangeRequestsApi } from './linked-change-requests-api'
 import { onboardingApi } from './onboarding-api'
+import { parallelWaggleApi } from './parallel-waggle-api'
 import { providersApi } from './providers-api'
 import { scheduledTasksApi } from './scheduled-tasks-api'
 import { sessionCreationApi } from './session-creation-api'
@@ -98,6 +99,7 @@ export const api: OpenWaggleApi = {
   getUsageCostSessions: invoke('usage-cost:get-sessions'),
 
   ...providersApi,
+  ...parallelWaggleApi,
 
   // Project
   selectProjectFolder: invoke('project:select-folder'),

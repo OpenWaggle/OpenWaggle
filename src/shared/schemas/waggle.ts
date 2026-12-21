@@ -1,13 +1,17 @@
 import {
   isProviderQualifiedWaggleModel,
   isWaggleInheritedModel,
-  MAX_WAGGLE_MAX_TURNS_SAFETY,
-  MIN_WAGGLE_MAX_TURNS_SAFETY,
+  LEGACY_WAGGLE_STOP_CONDITIONS,
+  MAX_LEGACY_WAGGLE_MAX_TURNS_SAFETY,
+  MAX_WAGGLE_MAX_TURNS,
+  MIN_LEGACY_WAGGLE_MAX_TURNS_SAFETY,
+  MIN_WAGGLE_MAX_TURNS,
   WAGGLE_AGENT_COLORS,
   WAGGLE_COLLABORATION_MODES,
   WAGGLE_INHERIT_MODEL,
-  WAGGLE_STOP_CONDITIONS,
+  waggleStopConfigFromLegacy,
 } from '@openwaggle/waggle-core'
+import { SchemaTransformation } from 'effect'
 import { Schema, type SchemaType, SchemaCheck } from '@shared/schema'
 import { SupportedModelId, supportedModelIdSchema, wagglePresetIdSchema } from '@shared/types/brand'
 import {
@@ -30,7 +34,6 @@ function validateWaggleModelBinding(value: string) {
 
 export const waggleAgentColorSchema = Schema.Literals(WAGGLE_AGENT_COLORS)
 export const waggleCollaborationModeSchema = Schema.Literals(WAGGLE_COLLABORATION_MODES)
-export const waggleStopConditionSchema = Schema.Literals(WAGGLE_STOP_CONDITIONS)
 
 /**
  * A slot's model as the wire carries it: the inherited model or a provider-qualified model id. It
@@ -60,14 +63,47 @@ export const waggleAgentSlotSchema = Schema.Struct({
   color: waggleAgentColorSchema,
 })
 
-export const waggleStopConfigSchema = Schema.Struct({
-  primary: waggleStopConditionSchema,
-  maxTurnsSafety: Schema.Number.pipe(
+/** The current stop config: the turn limit is always enforced, early agreement is a switch. */
+const currentWaggleStopConfigSchema = Schema.Struct({
+  stopEarlyOnAgreement: Schema.Boolean,
+  maxTurns: Schema.Number.pipe(
     Schema.check(SchemaCheck.int()),
-    Schema.check(SchemaCheck.greaterThanOrEqualTo(MIN_WAGGLE_MAX_TURNS_SAFETY)),
-    Schema.check(SchemaCheck.lessThanOrEqualTo(MAX_WAGGLE_MAX_TURNS_SAFETY)),
+    Schema.check(SchemaCheck.greaterThanOrEqualTo(MIN_WAGGLE_MAX_TURNS)),
+    Schema.check(SchemaCheck.lessThanOrEqualTo(MAX_WAGGLE_MAX_TURNS)),
   ),
 })
+
+/** What older versions stored: `consensus` or `user-stop`, and a 1 to 100 turn limit. */
+const legacyWaggleStopConfigSchema = Schema.Struct({
+  primary: Schema.Literals(LEGACY_WAGGLE_STOP_CONDITIONS),
+  maxTurnsSafety: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.greaterThanOrEqualTo(MIN_LEGACY_WAGGLE_MAX_TURNS_SAFETY)),
+    Schema.check(SchemaCheck.lessThanOrEqualTo(MAX_LEGACY_WAGGLE_MAX_TURNS_SAFETY)),
+  ),
+})
+
+/**
+ * Decodes the current shape and, on read, the legacy one (`consensus` becomes
+ * `stopEarlyOnAgreement: true`, `user-stop` false, the turn limit clamped to 2 to 20), so a
+ * stored preset, Session config or queued message from an older version still loads. It always
+ * encodes the current shape.
+ */
+export const waggleStopConfigSchema = Schema.Union([
+  currentWaggleStopConfigSchema,
+  legacyWaggleStopConfigSchema,
+]).pipe(
+  Schema.decodeTo(
+    Schema.toType(currentWaggleStopConfigSchema),
+    SchemaTransformation.transform({
+      decode: (value) =>
+        'primary' in value
+          ? waggleStopConfigFromLegacy(value.primary, value.maxTurnsSafety)
+          : value,
+      encode: (value) => value,
+    }),
+  ),
+)
 
 export const waggleConfigSchema = Schema.Struct({
   mode: waggleCollaborationModeSchema,

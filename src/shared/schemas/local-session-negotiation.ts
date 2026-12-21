@@ -74,6 +74,7 @@ const [
   keptWorktreesCapability,
   extensionInstallCapability,
   reportWakeCapability,
+  parallelWaggleCapability,
   memoryProvidersCapability,
 ] = LOCAL_SESSION_CAPABILITIES
 
@@ -134,6 +135,7 @@ const currentCapabilitySchema = Schema.Tuple([
   Schema.Literal(keptWorktreesCapability),
   Schema.Literal(extensionInstallCapability),
   Schema.Literal(reportWakeCapability),
+  Schema.Literal(parallelWaggleCapability),
   Schema.Literal(memoryProvidersCapability),
 ])
 
