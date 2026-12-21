@@ -110,6 +110,8 @@ export function MemoryProviderRow(props: {
           label={provider.name}
           checked={provider.enabled}
           disabled={locked || props.busy}
+          // Natively disabled, the switch would never show the lock's tooltip on hover.
+          focusableWhenDisabled={locked}
           onCheckedChange={props.onSetEnabled}
         />
       </span>

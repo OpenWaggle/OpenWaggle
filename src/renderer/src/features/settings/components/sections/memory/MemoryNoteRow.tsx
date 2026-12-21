@@ -4,7 +4,7 @@ import type {
   MemoryNoteView,
 } from '@shared/types/memory-notes-page'
 import { useNavigate } from '@tanstack/react-router'
-import { Blocks, ExternalLink, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
+import { Blocks, ExternalLink, Hexagon, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { formatRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
@@ -130,11 +130,13 @@ function NoteProvider(props: {
 }) {
   const names = props.actions.providerNames
   if (names === null) return null
-  const name = names.get(props.note.providerKey ?? COMB_PROVIDER_KEY)
+  const key = props.note.providerKey ?? COMB_PROVIDER_KEY
+  const name = names.get(key)
   if (name === undefined) return null
+  const Icon = key === COMB_PROVIDER_KEY ? Hexagon : Blocks
   return (
     <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-xs whitespace-nowrap text-text-tertiary">
-      <Blocks className="size-3" aria-hidden="true" />
+      <Icon className="size-3" aria-hidden="true" />
       <span className="sr-only">In </span>
       {name}
     </span>

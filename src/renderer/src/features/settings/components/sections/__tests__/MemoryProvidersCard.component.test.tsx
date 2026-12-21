@@ -159,11 +159,13 @@ it('turns a provider on and off, and locks the switch of the one new notes go to
   const { user, card } = await renderCard()
 
   const combSwitch = within(row(card, 'Comb')).getByRole('switch', { name: 'Comb' })
-  expect(combSwitch).toBeDisabled()
+  expect(combSwitch).toHaveAttribute('aria-disabled', 'true')
   expect(combSwitch.parentElement).toHaveAttribute(
     'title',
     'New notes are saved here. Choose another place to save before turning it off.',
   )
+  await user.click(combSwitch)
+  expect(api.updateMemoryProviders).not.toHaveBeenCalled()
 
   await user.click(
     within(row(card, 'SQLite Memory')).getByRole('switch', { name: 'SQLite Memory' }),
