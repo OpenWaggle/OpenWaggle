@@ -50,6 +50,7 @@ const LATER_CHANGES: readonly { name: string; from: number; to: number }[] = [
 const ADRS_AFTER_CHANGES = [
   'docs/adr/0094-the-session-host-runs-a-headless-browser-it-downloads-once.md',
   'docs/adr/0096-extensions-are-installed-from-npm-git-a-zip-or-a-folder-and-trusted-by-installing.md',
+  'docs/adr/0060-automatic-worktree-removal-counts-from-archive.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
