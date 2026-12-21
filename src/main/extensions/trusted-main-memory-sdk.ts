@@ -1,4 +1,6 @@
 import type { ExtensionMemorySdk, MemoryProviderDefinition } from '@openwaggle/extension-sdk'
+import { extensionMemoryProviderContributionSchema } from '@openwaggle/extension-sdk/internal/manifest-contributions'
+import { safeDecodeUnknown } from '@shared/schema'
 import {
   type ExtensionMemoryProviderRegistryShape,
   extensionMemoryProviderKey,
@@ -14,10 +16,33 @@ function fieldOf(definition: object, name: string) {
   return value
 }
 
+/** The fields of a definition that a manifest's `contributions.memoryProviders` entry also has. */
+const DECLARED_FIELDS = [
+  'id',
+  'name',
+  'description',
+  'storageKind',
+  'scopes',
+  'readOnly',
+  'settingsSectionId',
+] as const
+
+function declaredFieldsOf(definition: object) {
+  const declared: Record<string, unknown> = {}
+  for (const field of DECLARED_FIELDS) {
+    const value = fieldOf(definition, field)
+    if (value !== undefined) declared[field] = value
+  }
+  return declared
+}
+
 /**
  * The refusal of a definition an extension passed to `registerProvider`, or `null`. TypeScript
- * checked authors; this guards the ones who are not (ADR 0097): a non-empty id, `list` and
- * `search`, and `save` and `delete` unless the provider is `readOnly: true`.
+ * checked authors; this guards the ones who are not (ADR 0097): the fields a manifest entry has
+ * (an `id` of lowercase letters, digits, dots, underscores, dashes and slashes, so no `:` or
+ * whitespace, a `name`, a `storageKind`, a non-empty `scopes` list of `personal` and `project`,
+ * and a boolean `readOnly`), `list` and `search`, and `save` and `delete` unless the provider is
+ * `readOnly: true`.
  */
 export function memoryProviderDefinitionProblem(definition: unknown) {
   if (typeof definition !== 'object' || definition === null) {
@@ -30,6 +55,13 @@ export function memoryProviderDefinitionProblem(definition: unknown) {
   const name = fieldOf(definition, 'name')
   if (typeof name !== 'string' || name.trim().length === 0) {
     return `Memory provider "${id}" needs a non-empty name.`
+  }
+  const declared = safeDecodeUnknown(
+    extensionMemoryProviderContributionSchema,
+    declaredFieldsOf(definition),
+  )
+  if (!declared.success) {
+    return `Memory provider "${id}" is invalid: ${declared.issues.join('; ')}`
   }
   const missingRead = ['list', 'search'].filter(
     (method) => !isFunction(fieldOf(definition, method)),
