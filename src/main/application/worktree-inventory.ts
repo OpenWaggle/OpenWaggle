@@ -29,7 +29,9 @@ import {
 } from './worktree-usage'
 import { platformPath } from '../platform/platform-services'
 
+/** Bounded parallel `git worktree list` reads, one per known project. */
 const PROJECT_READ_CONCURRENCY = 4
+/** Bounded parallel `git status` and `rev-list` reads, two per worktree. */
 const WORKTREE_CHECK_CONCURRENCY = 6
 const BACKGROUND_WORKTREE_CHECK_CONCURRENCY = 2
 const BACKGROUND_SUBMODULE_CHECK_CONCURRENCY = 1
@@ -59,7 +61,10 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error)
 }
 
-/** One listing per repository, keyed by canonical main checkout. */
+/**
+ * One listing per repository keyed by canonical main checkout; retains an authorized project path
+ * (preferring one in the main checkout over a linked worktree) because Settings acts through it.
+ */
 function listRepositories(
   projectPaths: readonly string[],
   openedProject: string | null,
@@ -92,15 +97,14 @@ function listRepositories(
         canonicalPaths.some((worktreePath) => isWithin(openedCanonical, worktreePath))
       const listedFrom = yield* Effect.promise(() => canonical(listing.projectPath))
       const listedFromMain = !listing.worktrees.some(
-        (worktree, index) =>
-          !worktree.isMain && isWithin(listedFrom, canonicalPaths[index] ?? worktree.path),
+        (wt, i) => !wt.isMain && isWithin(listedFrom, canonicalPaths[i] ?? wt.path),
       )
       const known = repositories.get(canonicalMain)
       if (known) {
+        const useNew = listedFromMain && !known.listedFromMain
         repositories.set(canonicalMain, {
           ...known,
-          projectPath:
-            listedFromMain && !known.listedFromMain ? listing.projectPath : known.projectPath,
+          projectPath: useNew ? listing.projectPath : known.projectPath,
           listedFromMain: known.listedFromMain || listedFromMain,
           opened: known.opened || opened,
         })
@@ -118,7 +122,10 @@ function listRepositories(
   })
 }
 
-/** Every managed worktree across projects, plus every worktree of the opened project (ADR 0060). */
+/**
+ * Managed worktrees across projects (recorded by this profile, since the managed folder is shared
+ * across profiles) plus every worktree of the opened project (ADR 0060).
+ */
 function inventoryCandidates(
   repositories: readonly ListedRepository[],
   managedPaths: ReadonlySet<string>,
@@ -178,8 +185,10 @@ function readCleanupFailures(
 }
 
 function projectName(settings: Settings, projectPath: string) {
-  const path = platformPath()
-  return settings.projectDisplayNames[projectPath] ?? (path.basename(projectPath) || projectPath)
+  return (
+    settings.projectDisplayNames[projectPath] ??
+    (platformPath().basename(projectPath) || projectPath)
+  )
 }
 
 export interface ListWorktreeInventoryOptions {
@@ -188,7 +197,10 @@ export interface ListWorktreeInventoryOptions {
   readonly isDraining?: () => boolean
 }
 
-/** Settings > Worktrees: every worktree OpenWaggle manages, classified (ADR 0060). */
+/**
+ * Settings > Worktrees: every worktree OpenWaggle manages, classified (ADR 0060). `onlyPath`
+ * reads one worktree afresh, as Automatic worktree removal does just before removing it.
+ */
 export function listWorktreeInventory(
   now: number = Date.now(),
   options: ListWorktreeInventoryOptions = {},
@@ -196,35 +208,29 @@ export function listWorktreeInventory(
   return Effect.gen(function* () {
     const settings = yield* (yield* SettingsService).get()
     const workspaces = yield* SessionWorkspaceResourceRepository
-    const spaceOption = yield* Effect.serviceOption(WorktreeSpaceService)
+    const space = Option.getOrNull(yield* Effect.serviceOption(WorktreeSpaceService))
     const canonical = createCanonicalizer()
     const problems: string[] = []
     const resources = yield* workspaces.listManagedWorktreeRemovalCandidates()
     const managedPaths = new Set(
-      yield* Effect.promise(() =>
-        Promise.all(resources.map((resource) => canonical(resource.workingPath))),
-      ),
+      yield* Effect.promise(() => Promise.all(resources.map((r) => canonical(r.workingPath)))),
     )
+    const resourceProjects = resources.map((r) => r.projectPath)
     const repositories = yield* listRepositories(
-      knownProjectPaths(
-        settings,
-        resources.map((resource) => resource.projectPath),
-      ),
+      knownProjectPaths(settings, resourceProjects),
       settings.projectPath,
       canonical,
     )
     const listed = yield* inventoryCandidates(repositories, managedPaths, canonical)
     const { onlyPath, background = false, isDraining } = options
     const candidates =
-      onlyPath === undefined
-        ? listed
-        : listed.filter((candidate) => candidate.worktree.path === onlyPath)
+      onlyPath === undefined ? listed : listed.filter((c) => c.worktree.path === onlyPath)
     const { facts } = yield* gatherWorktreeUsageFacts(
       [],
-      candidates.map((candidate) => candidate.worktree.path),
+      candidates.map((c) => c.worktree.path),
     )
     const cleanupFailures = yield* readCleanupFailures(
-      [...new Set(resources.map((resource) => resource.projectPath))],
+      [...new Set(resourceProjects)],
       canonical,
       problems,
     )
@@ -247,8 +253,8 @@ export function listWorktreeInventory(
             { ...usage, ...git },
             submodulePermits,
           )
-          const cachedSpace = Option.isSome(spaceOption)
-            ? yield* spaceOption.value.cached(candidate.worktree.path, Number.POSITIVE_INFINITY)
+          const cachedSpace = space
+            ? yield* space.cached(candidate.worktree.path, Number.POSITIVE_INFINITY)
             : null
           const cleanupFailure = cleanupFailures.get(candidate.canonicalPath)
           const worktreeFacts: WorktreeFacts = {
@@ -293,15 +299,11 @@ export function listWorktreeInventory(
     )
     const entries = evaluated.filter((entry) => entry !== null)
     const projects = repositories
-      .filter(
-        (repository) =>
-          repository.opened ||
-          entries.some((entry) => entry.projectPath === repository.projectPath),
-      )
-      .map((repository) => ({
-        projectPath: repository.projectPath,
-        name: projectName(settings, repository.projectPath),
-        opened: repository.opened,
+      .filter((r) => r.opened || entries.some((e) => e.projectPath === r.projectPath))
+      .map((r) => ({
+        projectPath: r.projectPath,
+        name: projectName(settings, r.projectPath),
+        opened: r.opened,
       }))
     return { projects, entries, problems } satisfies WorktreeInventory
   })

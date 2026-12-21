@@ -48,11 +48,13 @@ function requireLinkedWorktree(projectPath: string, worktreePath: string) {
 
 /** `worktrees:inventory`: warm cached inventory (or forced live refresh) with cached space. */
 export function readWorktreeInventoryOperation(rawOptions?: unknown) {
-  const options =
-    rawOptions === undefined
-      ? undefined
-      : decodeUnknownOrThrow(worktreeInventoryOptionsSchema, rawOptions)
-  return hostWorktreeInventoryCache.readForUi(options)
+  return Effect.gen(function* () {
+    const options =
+      rawOptions === undefined
+        ? undefined
+        : decodeUnknownOrThrow(worktreeInventoryOptionsSchema, rawOptions)
+    return yield* hostWorktreeInventoryCache.readForUi(options)
+  })
 }
 
 /**

@@ -11,13 +11,18 @@ import {
   WorktreeSpaceService,
 } from '../ports/worktree-space-service'
 import {
-  createWorktreeSpaceWorkerClient,
+  attachWalkWaiter,
   measureReclaimableBytes,
+  type QueuedWalk,
   readPersistedWorktreeSpaceCache,
-  WorktreeSpaceWalkCancelledError,
+  settleWalk,
   writePersistedWorktreeSpaceCache,
-  type WorktreeSpaceWorkerFactory,
 } from './filesystem-worktree-space-cache'
+import {
+  createWorktreeSpaceWorkerClient,
+  WorktreeSpaceWalkCancelledError,
+  type WorktreeSpaceWorkerFactory,
+} from './filesystem-worktree-space-worker-client'
 
 export { measureReclaimableBytes, WORKTREE_SPACE_ARCHIVED_CACHE_MS, WORKTREE_SPACE_CACHE_MS }
 
@@ -25,15 +30,6 @@ const logger = createLogger('worktree-space')
 const CACHE_DIRECTORY = 'worktree-removal'
 const CACHE_FILE = 'space-cache.json'
 const CACHE_FLUSH_DEBOUNCE_MS = 2_000
-
-interface QueuedWalk {
-  readonly worktreePath: string
-  readonly generation: number
-  readonly priority: 'foreground' | 'background'
-  readonly promise: Promise<WorktreeSpaceMeasurement>
-  readonly resolve: (value: WorktreeSpaceMeasurement) => void
-  readonly reject: (error: unknown) => void
-}
 
 interface ActiveWalk {
   readonly item: QueuedWalk
@@ -56,11 +52,11 @@ class WorktreeSpaceStore {
   private readonly resolveCacheFile: (() => string) | undefined
   private readonly flushDebounceMs: number
   private readonly cache = new Map<string, WorktreeSpaceMeasurement>()
-  private readonly dirty = new Set<string>()
+  private readonly dirty = new Map<string, number>()
   private readonly inFlight = new Map<string, QueuedWalk>()
-  private readonly foregroundQueue: QueuedWalk[] = []
-  private readonly backgroundQueue: QueuedWalk[] = []
+  private readonly queue: QueuedWalk[] = []
   private readonly generations = new Map<string, number>()
+  private dirtySeq = 0
   private loaded: boolean
   private loadPromise: Promise<void> | null = null
   private activeWalk: ActiveWalk | null = null
@@ -73,7 +69,7 @@ class WorktreeSpaceStore {
     this.workerClient = options.measure
       ? null
       : createWorktreeSpaceWorkerClient({
-          ...(options.createWorker === undefined ? {} : { createWorker: options.createWorker }),
+          ...(options.createWorker ? { createWorker: options.createWorker } : {}),
           fallbackMeasure: measureReclaimableBytes,
         })
     this.measureFolder =
@@ -85,79 +81,104 @@ class WorktreeSpaceStore {
   }
 
   private async ensureLoaded() {
-    if (this.loaded || this.resolveCacheFile === undefined) return
+    if (this.loaded || !this.resolveCacheFile) return
     this.loadPromise ??= readPersistedWorktreeSpaceCache(this.resolveCacheFile())
       .then((stored) => {
-        for (const [worktreePath, measurement] of stored) {
-          if (!this.cache.has(worktreePath) && (this.generations.get(worktreePath) ?? 0) === 0) {
-            this.cache.set(worktreePath, measurement)
-          }
+        for (const [p, m] of stored) {
+          if (!this.cache.has(p) && (this.generations.get(p) ?? 0) === 0) this.cache.set(p, m)
         }
-        this.loaded = true
       })
-      .catch(() => {
+      .catch(() => undefined)
+      .finally(() => {
         this.loaded = true
       })
     await this.loadPromise
   }
 
   private flushPersist() {
-    if (this.persistTimer !== undefined) {
-      clearTimeout(this.persistTimer)
-      this.persistTimer = undefined
-    }
-    if (!this.persistDirty || this.resolveCacheFile === undefined) return this.persistChain
+    clearTimeout(this.persistTimer)
+    this.persistTimer = undefined
+    if (!this.persistDirty || !this.resolveCacheFile) return this.persistChain
     this.persistDirty = false
     const file = this.resolveCacheFile()
     const snapshot = new Map(this.cache)
     this.persistChain = this.persistChain
       .catch(() => undefined)
       .then(() => writePersistedWorktreeSpaceCache(file, snapshot))
-      .catch((error: unknown) => {
+      .catch((error: unknown) =>
         logger.warn('Could not persist worktree space cache', {
           error: error instanceof Error ? error.message : String(error),
-        })
-      })
+        }),
+      )
     return this.persistChain
   }
 
   private schedulePersist() {
-    if (this.resolveCacheFile === undefined) return
+    if (!this.resolveCacheFile) return
     this.persistDirty = true
     if (this.persistTimer !== undefined) return
-    this.persistTimer = setTimeout(() => {
-      this.persistTimer = undefined
-      void this.flushPersist()
-    }, this.flushDebounceMs)
+    this.persistTimer = setTimeout(() => void this.flushPersist(), this.flushDebounceMs)
     this.persistTimer.unref()
+  }
+
+  private insertBeforeBackground(item: QueuedWalk) {
+    const idx = this.queue.findIndex((queued) => queued.priority === 'background')
+    this.queue.splice(idx < 0 ? this.queue.length : idx, 0, item)
+  }
+
+  private dropQueued(item: QueuedWalk) {
+    const idx = this.queue.indexOf(item)
+    return idx >= 0 && this.queue.splice(idx, 1).length > 0
+  }
+
+  private clearInFlight(item: QueuedWalk) {
+    if (this.inFlight.get(item.worktreePath) === item) this.inFlight.delete(item.worktreePath)
+  }
+
+  private attach(item: QueuedWalk, signal?: AbortSignal) {
+    return attachWalkWaiter(
+      item,
+      () => {
+        this.clearInFlight(item)
+        this.dropQueued(item)
+        if (this.activeWalk?.item === item) this.activeWalk.abort.abort()
+      },
+      signal,
+    )
   }
 
   private pump() {
     if (this.activeWalk !== null) return
-    const item = this.foregroundQueue.shift() ?? this.backgroundQueue.shift() ?? null
+    const item = this.queue.shift() ?? null
     if (item === null) return
-    const abort = new AbortController()
-    const current: ActiveWalk = { item, abort, preempted: false }
+    const dirtyToken = this.dirty.get(item.worktreePath)
+    const current: ActiveWalk = { item, abort: new AbortController(), preempted: false }
     this.activeWalk = current
-    void this.measureFolder(item.worktreePath, abort.signal)
+    void this.measureFolder(item.worktreePath, current.abort.signal)
       .then(
         (reclaimableBytes) => {
           const measurement = { reclaimableBytes, measuredAt: this.now() }
           if ((this.generations.get(item.worktreePath) ?? 0) === item.generation) {
             this.cache.set(item.worktreePath, measurement)
-            this.dirty.delete(item.worktreePath)
+            if (dirtyToken !== undefined && this.dirty.get(item.worktreePath) === dirtyToken) {
+              this.dirty.delete(item.worktreePath)
+            }
             this.schedulePersist()
           }
-          if (this.inFlight.get(item.worktreePath) === item) this.inFlight.delete(item.worktreePath)
-          item.resolve(measurement)
+          this.clearInFlight(item)
+          settleWalk(item, measurement)
         },
         (error: unknown) => {
-          if (current.preempted && error instanceof WorktreeSpaceWalkCancelledError) {
-            this.backgroundQueue.unshift(item)
+          if (
+            current.preempted &&
+            item.waiters.size > 0 &&
+            error instanceof WorktreeSpaceWalkCancelledError
+          ) {
+            this.insertBeforeBackground(item)
             return
           }
-          if (this.inFlight.get(item.worktreePath) === item) this.inFlight.delete(item.worktreePath)
-          item.reject(error)
+          this.clearInFlight(item)
+          settleWalk(item, undefined, error)
         },
       )
       .finally(() => {
@@ -166,51 +187,40 @@ class WorktreeSpaceStore {
       })
   }
 
-  private reuseInFlight(
+  private joinOrEnqueue(
     worktreePath: string,
-    priority: 'foreground' | 'background',
-    force: boolean,
+    opts: { priority: 'foreground' | 'background'; force: boolean; generation: number },
+    signal?: AbortSignal,
   ) {
     const running = this.inFlight.get(worktreePath)
-    if (running === undefined || (force && this.activeWalk?.item === running)) return null
-    if (priority === 'foreground') {
-      const index = this.backgroundQueue.indexOf(running)
-      if (index >= 0) {
-        this.backgroundQueue.splice(index, 1)
-        this.foregroundQueue.push(running)
+    if (running !== undefined && !(opts.force && this.activeWalk?.item === running)) {
+      if (
+        opts.priority === 'foreground' &&
+        running.priority === 'background' &&
+        this.dropQueued(running)
+      ) {
+        running.priority = 'foreground'
+        this.insertBeforeBackground(running)
       }
+      return this.attach(running, signal)
     }
-    return running.promise
-  }
-
-  private enqueue(worktreePath: string, priority: 'foreground' | 'background', generation: number) {
-    let resolve: (value: WorktreeSpaceMeasurement) => void = () => undefined
-    let reject: (error: unknown) => void = () => undefined
-    const promise = new Promise<WorktreeSpaceMeasurement>((res, rej) => {
-      resolve = res
-      reject = rej
-    })
     const item: QueuedWalk = {
       worktreePath,
-      generation,
-      priority,
-      promise,
-      resolve,
-      reject,
+      generation: opts.generation,
+      priority: opts.priority,
+      waiters: new Set(),
     }
+    const promise = this.attach(item, signal)
     this.inFlight.set(worktreePath, item)
-    if (priority === 'foreground') {
-      this.foregroundQueue.push(item)
-      if (
-        this.activeWalk !== null &&
-        this.activeWalk.item.priority === 'background' &&
-        this.activeWalk.item.worktreePath !== worktreePath
-      ) {
-        this.activeWalk.preempted = true
-        this.activeWalk.abort.abort()
+    if (opts.priority === 'foreground') {
+      this.insertBeforeBackground(item)
+      const bg = this.activeWalk
+      if (bg?.item.priority === 'background' && bg.item.worktreePath !== worktreePath) {
+        bg.preempted = true
+        bg.abort.abort()
       }
     } else {
-      this.backgroundQueue.push(item)
+      this.queue.push(item)
     }
     this.pump()
     return promise
@@ -222,24 +232,26 @@ class WorktreeSpaceStore {
     return known && this.now() - known.measuredAt < maxAgeMs ? known : null
   }
 
-  async measure(worktreePath: string, measureOptions: WorktreeSpaceMeasureOptions = {}) {
+  async measure(
+    worktreePath: string,
+    opts: WorktreeSpaceMeasureOptions = {},
+    signal?: AbortSignal,
+  ) {
+    if (signal?.aborted) throw new WorktreeSpaceWalkCancelledError()
     const generation = this.generations.get(worktreePath) ?? 0
     if (!this.loaded) await this.ensureLoaded()
-    const maxAgeMs = measureOptions.maxAgeMs ?? WORKTREE_SPACE_CACHE_MS
-    const priority = measureOptions.priority ?? 'foreground'
-    const force = measureOptions.force === true
-    if (!force && !this.dirty.has(worktreePath)) {
-      const known = this.cache.get(worktreePath)
-      if (known && this.now() - known.measuredAt < maxAgeMs) return known
+    if (signal?.aborted) throw new WorktreeSpaceWalkCancelledError()
+    const force = opts.force === true
+    const known = !force && !this.dirty.has(worktreePath) ? this.cache.get(worktreePath) : null
+    if (known && this.now() - known.measuredAt < (opts.maxAgeMs ?? WORKTREE_SPACE_CACHE_MS)) {
+      return known
     }
-    return (
-      this.reuseInFlight(worktreePath, priority, force) ??
-      this.enqueue(worktreePath, priority, generation)
-    )
+    const priority = opts.priority ?? 'foreground'
+    return this.joinOrEnqueue(worktreePath, { priority, force, generation }, signal)
   }
 
   markDirty(worktreePath: string) {
-    this.dirty.add(worktreePath)
+    this.dirty.set(worktreePath, ++this.dirtySeq)
   }
 
   isDirty(worktreePath: string) {
@@ -248,15 +260,11 @@ class WorktreeSpaceStore {
 
   async prune(keepPaths: ReadonlySet<string>) {
     await this.ensureLoaded()
-    const resolvedKeep = new Set([...keepPaths].map((entry) => platformPath().resolve(entry)))
-    let changed = false
-    for (const cachedPath of [...this.cache.keys()]) {
-      if (resolvedKeep.has(cachedPath)) continue
-      this.cache.delete(cachedPath)
-      this.dirty.delete(cachedPath)
-      changed = true
-    }
-    if (changed) {
+    const keep = new Set([...keepPaths].map((entry) => platformPath().resolve(entry)))
+    for (const p of [...this.dirty.keys()]) if (!keep.has(p)) this.dirty.delete(p)
+    const stale = [...this.cache.keys()].filter((p) => !keep.has(p))
+    for (const p of stale) this.cache.delete(p)
+    if (stale.length > 0) {
       this.persistDirty = true
       await this.flushPersist()
     }
@@ -268,12 +276,8 @@ class WorktreeSpaceStore {
     const existing = this.inFlight.get(worktreePath)
     if (existing !== undefined) {
       this.inFlight.delete(worktreePath)
-      for (const queue of [this.foregroundQueue, this.backgroundQueue]) {
-        const index = queue.indexOf(existing)
-        if (index >= 0) {
-          queue.splice(index, 1)
-          existing.reject(new WorktreeSpaceWalkCancelledError())
-        }
+      if (this.dropQueued(existing)) {
+        settleWalk(existing, undefined, new WorktreeSpaceWalkCancelledError())
       }
     }
     this.generations.set(worktreePath, (this.generations.get(worktreePath) ?? 0) + 1)
@@ -289,33 +293,29 @@ class WorktreeSpaceStore {
 
 export function createWorktreeSpaceService(options: WorktreeSpaceServiceOptions = {}) {
   const store = new WorktreeSpaceStore(options)
+  const resolve = (p: string) => platformPath().resolve(p)
   return WorktreeSpaceService.of({
-    measure: (worktreePath, measureOptions) =>
+    measure: (p, opts) =>
       Effect.tryPromise({
-        try: () => store.measure(platformPath().resolve(worktreePath), measureOptions),
-        catch: (cause) => new Error(`Could not measure ${worktreePath}.`, { cause }),
+        try: (signal) => store.measure(resolve(p), opts, signal),
+        catch: (cause) => new Error(`Could not measure ${p}.`, { cause }),
       }),
-    cached: (worktreePath, maxAgeMs = WORKTREE_SPACE_CACHE_MS) =>
-      Effect.promise(() => store.cached(platformPath().resolve(worktreePath), maxAgeMs)),
-    markDirty: (worktreePath) =>
-      Effect.sync(() => store.markDirty(platformPath().resolve(worktreePath))),
-    isDirty: (worktreePath) =>
-      Effect.sync(() => store.isDirty(platformPath().resolve(worktreePath))),
+    cached: (p, maxAgeMs = WORKTREE_SPACE_CACHE_MS) =>
+      Effect.promise(() => store.cached(resolve(p), maxAgeMs)),
+    markDirty: (p) => Effect.sync(() => store.markDirty(resolve(p))),
+    isDirty: (p) => Effect.sync(() => store.isDirty(resolve(p))),
     prune: (keepPaths) => Effect.promise(() => store.prune(keepPaths)),
-    forget: (worktreePath) => Effect.sync(() => store.forget(platformPath().resolve(worktreePath))),
+    forget: (p) => Effect.sync(() => store.forget(resolve(p))),
     slim: () => Effect.promise(() => store.slim()),
   })
 }
 
 let liveSpaceService: ReturnType<typeof createWorktreeSpaceService> | null = null
-
 export function getLiveWorktreeSpaceService() {
-  liveSpaceService ??= createWorktreeSpaceService({
+  return (liveSpaceService ??= createWorktreeSpaceService({
     resolveCacheFile: () => platformPath().join(appPaths.userData(), CACHE_DIRECTORY, CACHE_FILE),
-  })
-  return liveSpaceService
+  }))
 }
-
 export const WorktreeSpaceServiceLive = Layer.sync(WorktreeSpaceService, () =>
   getLiveWorktreeSpaceService(),
 )

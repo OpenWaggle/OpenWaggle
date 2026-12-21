@@ -129,7 +129,16 @@ export function installSessionHostEventPublisher(
 
 export function publishSessionHostEvent(payload: SessionHostEventPayload) {
   publishEvent?.(payload)
-  for (const observer of hostEventObservers) observer(payload)
+  for (const observer of [...hostEventObservers]) {
+    try {
+      observer(payload)
+    } catch (error) {
+      logger.warn('A Session Host event observer failed', {
+        kind: payload.kind,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
+  }
   if (changesSemanticDiscoverySource(payload)) {
     semanticDiscoverySourceRevision += 1
     notifySemanticDiscoverySourceObservers()

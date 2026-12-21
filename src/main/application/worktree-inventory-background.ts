@@ -1,4 +1,4 @@
-import type { WorktreeInventory, WorktreeInventoryOptions } from '@shared/types/worktree-inventory'
+import type { WorktreeInventoryOptions } from '@shared/types/worktree-inventory'
 import * as Cause from 'effect/Cause'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
@@ -18,73 +18,45 @@ import {
 import { awaitHostBackgroundTurn } from './host-background-turn'
 import { listWorktreeInventory } from './worktree-inventory'
 import {
+  emitInventoryChanged,
+  initialInventoryCacheFlags,
+  type InventoryCacheState,
+  isUiRecentlyActive,
+  nextBackgroundScanWaitMs,
+  pruneWorktreeCache,
+  raiseWake,
+  runForegroundScan,
   waitForWake,
   warmWorktreeSpaceEntries,
   withCachedWorktreeSpace,
+  WORKTREE_INVENTORY_FRESH_MS,
+  WORKTREE_INVENTORY_IDLE_COOLDOWN_MS,
+  WORKTREE_INVENTORY_PERIODIC_MS,
 } from './worktree-inventory-space-warm'
+
+export { WORKTREE_INVENTORY_FRESH_MS, WORKTREE_INVENTORY_IDLE_COOLDOWN_MS }
 
 const logger = createLogger('worktree-inventory-warm')
 export const WORKTREE_INVENTORY_WARM_START_DELAY = Duration.seconds(15)
-export const WORKTREE_INVENTORY_FRESH_MS = 30_000
-export const WORKTREE_INVENTORY_PERIODIC_MS = 600_000
 export const WORKTREE_SPACE_SETTLE_MS = 30_000
-const EVENT_THROTTLE_MS = 1_000
 
-interface CacheState {
-  readonly now: () => number
-  readonly publish: (revision: number) => void
-  readonly isDraining: () => boolean
-  readonly settleUntil: Map<string, number>
-  readonly wakeWaiters: Set<() => void>
-  snapshot: { readonly inventory: WorktreeInventory; readonly computedAt: number } | null
-  inventoryDirty: boolean
-  inventoryRefreshing: boolean
-  spaceRefreshing: boolean
-  forceSpaceAll: boolean
-  backgroundRunning: boolean
-  activeScan: boolean
-  revision: number
-  lastPublishedAt: number
-}
-
-const isRefreshing = (state: CacheState) =>
+const isRefreshing = (state: InventoryCacheState) =>
   state.inventoryRefreshing ||
   state.spaceRefreshing ||
-  (state.backgroundRunning && state.forceSpaceAll)
+  (state.backgroundRunning && (state.forceSpaceAll || state.uiRequestedRefresh))
 
-function emitChanged(state: CacheState, immediate = false) {
-  const timestamp = state.now()
-  if (!immediate && timestamp - state.lastPublishedAt < EVENT_THROTTLE_MS) return
-  state.lastPublishedAt = timestamp
-  state.revision += 1
-  state.publish(state.revision)
+function markDirty(state: InventoryCacheState) {
+  state.inventoryDirtySeq += 1
+  state.inventoryDirty = true
 }
 
-function wakeState(state: CacheState) {
-  for (const resolve of [...state.wakeWaiters]) {
-    state.wakeWaiters.delete(resolve)
-    resolve()
-  }
-}
-
-function initialFlags() {
-  return {
-    snapshot: null,
-    inventoryDirty: true,
-    inventoryRefreshing: false,
-    spaceRefreshing: false,
-    forceSpaceAll: false,
-    backgroundRunning: false,
-    activeScan: false,
-  } as const
-}
-
-function scanAndStore(state: CacheState, background: boolean) {
+function scanAndStore(state: InventoryCacheState, background: boolean) {
   return Effect.gen(function* () {
     if (state.activeScan) return state.snapshot?.inventory ?? null
     state.activeScan = true
     state.inventoryRefreshing = true
     const startedAt = state.now()
+    const dirtySeq = state.inventoryDirtySeq
     try {
       const inventory = yield* listWorktreeInventory(startedAt, {
         background,
@@ -92,9 +64,11 @@ function scanAndStore(state: CacheState, background: boolean) {
       })
       if (background && state.isDraining()) return null
       state.snapshot = { inventory, computedAt: startedAt }
-      state.inventoryDirty = false
+      state.lastBackgroundScanAt = state.now()
+      state.uiRequestedRefresh = false
+      if (state.inventoryDirtySeq === dirtySeq) state.inventoryDirty = false
       const space = Option.getOrNull(yield* Effect.serviceOption(WorktreeSpaceService))
-      if (space !== null) yield* space.prune(new Set(inventory.entries.map((entry) => entry.path)))
+      yield* pruneWorktreeCache(state.settleUntil, inventory, space)
       return inventory
     } finally {
       state.activeScan = false
@@ -103,40 +77,42 @@ function scanAndStore(state: CacheState, background: boolean) {
   })
 }
 
-function readForUi(state: CacheState, options: WorktreeInventoryOptions = {}) {
+function readForUi(state: InventoryCacheState, options: WorktreeInventoryOptions = {}) {
   return Effect.gen(function* () {
+    state.lastUiReadAt = state.now()
     const space = Option.getOrNull(yield* Effect.serviceOption(WorktreeSpaceService))
     if (options.refresh === true || state.snapshot === null) {
-      const fresh = yield* listWorktreeInventory(state.now())
-      state.snapshot = { inventory: fresh, computedAt: state.now() }
-      state.inventoryDirty = false
-      if (space !== null) {
-        yield* space.prune(new Set(fresh.entries.map((entry) => entry.path)))
-        if (options.refresh === true && fresh.entries.length > 0) {
-          for (const entry of fresh.entries) {
-            yield* space.markDirty(entry.path)
-            state.settleUntil.delete(platformPath().resolve(entry.path))
-          }
-          state.forceSpaceAll = true
+      const fresh = yield* runForegroundScan(state, space)
+      if (options.refresh === true && space !== null && fresh.entries.length > 0) {
+        for (const entry of fresh.entries) {
+          yield* space.markDirty(entry.path)
+          state.settleUntil.delete(platformPath().resolve(entry.path))
         }
+        state.forceSpaceAll = true
       }
-      wakeState(state)
+      raiseWake(state.wake)
       const hydrated = yield* withCachedWorktreeSpace(fresh, space)
-      return { ...hydrated, cachedAt: state.snapshot.computedAt, refreshing: isRefreshing(state) }
+      return {
+        ...hydrated,
+        cachedAt: state.snapshot?.computedAt ?? state.now(),
+        refreshing: isRefreshing(state),
+      }
     }
     const ageMs = state.now() - state.snapshot.computedAt
     if ((state.inventoryDirty || ageMs >= WORKTREE_INVENTORY_FRESH_MS) && !state.activeScan) {
-      state.inventoryDirty = true
+      markDirty(state)
+      state.uiRequestedRefresh = true
       if (state.backgroundRunning && !state.isDraining()) state.inventoryRefreshing = true
-      wakeState(state)
+      raiseWake(state.wake)
     }
     const hydrated = yield* withCachedWorktreeSpace(state.snapshot.inventory, space)
     return { ...hydrated, cachedAt: state.snapshot.computedAt, refreshing: isRefreshing(state) }
   })
 }
 
-function runWarmPass(state: CacheState) {
+function runWarmPass(state: InventoryCacheState) {
   return Effect.gen(function* () {
+    state.wake.pending = false
     if (state.isDraining()) {
       state.inventoryRefreshing = false
       return WORKTREE_INVENTORY_PERIODIC_MS
@@ -146,38 +122,34 @@ function runWarmPass(state: CacheState) {
       state.inventoryRefreshing = false
       return WORKTREE_INVENTORY_PERIODIC_MS
     }
-    const ageMs = state.snapshot
-      ? state.now() - state.snapshot.computedAt
-      : Number.POSITIVE_INFINITY
-    if (
-      state.snapshot === null ||
-      state.inventoryDirty ||
-      ageMs >= WORKTREE_INVENTORY_PERIODIC_MS
-    ) {
+    let scanWaitMs = nextBackgroundScanWaitMs(state)
+    if (scanWaitMs === 0) {
       const refreshed = yield* scanAndStore(state, true)
-      if (refreshed !== null) emitChanged(state, true)
+      if (refreshed !== null) emitInventoryChanged(state, true)
+      scanWaitMs = nextBackgroundScanWaitMs(state)
     } else {
       state.inventoryRefreshing = false
     }
     if (state.snapshot === null || state.isDraining()) return WORKTREE_INVENTORY_PERIODIC_MS
     const space = Option.getOrNull(yield* Effect.serviceOption(WorktreeSpaceService))
-    if (space === null) return WORKTREE_INVENTORY_PERIODIC_MS
+    if (space === null) return scanWaitMs
     const forceNow = state.forceSpaceAll
     state.forceSpaceAll = false
-    return yield* warmWorktreeSpaceEntries(state.snapshot.inventory.entries, space, {
+    const spaceWaitMs = yield* warmWorktreeSpaceEntries(state.snapshot.inventory.entries, space, {
       now: state.now,
       isDraining: state.isDraining,
       periodicMs: WORKTREE_INVENTORY_PERIODIC_MS,
       settleUntil: state.settleUntil,
       forceNow,
-      onProgress: () => emitChanged(state, false),
+      onProgress: () => emitInventoryChanged(state, false),
       onFinished: (measuredAny) => {
-        if (measuredAny || forceNow) emitChanged(state, true)
+        if (measuredAny || forceNow) emitInventoryChanged(state, true)
       },
       setSpaceRefreshing: (refreshing) => {
         state.spaceRefreshing = refreshing
       },
     })
+    return state.forceSpaceAll || state.uiRequestedRefresh ? 0 : Math.min(scanWaitMs, spaceWaitMs)
   })
 }
 
@@ -188,7 +160,7 @@ export function createWorktreeInventoryCache(
     readonly isDraining?: () => boolean
   } = {},
 ) {
-  const state: CacheState = {
+  const state: InventoryCacheState = {
     now: options.now ?? Date.now,
     publish:
       options.publish ??
@@ -196,40 +168,51 @@ export function createWorktreeInventoryCache(
     isDraining:
       options.isDraining ?? (() => tryGetSessionHostEventRuntime()?.liveness.isDraining() ?? false),
     settleUntil: new Map(),
-    wakeWaiters: new Set(),
-    ...initialFlags(),
+    wake: { waiters: new Set(), pending: false },
+    ...initialInventoryCacheFlags(),
     revision: 0,
     lastPublishedAt: 0,
   }
   const markWorktreeMutated = (worktreePath: string, space?: WorktreeSpaceServiceShape) => {
     const resolved = platformPath().resolve(worktreePath)
-    state.inventoryDirty = true
+    markDirty(state)
     state.settleUntil.set(resolved, state.now() + WORKTREE_SPACE_SETTLE_MS)
     if (space) void Effect.runPromise(space.markDirty(resolved))
-    wakeState(state)
+    raiseWake(state.wake)
   }
   return {
     setBackgroundRunning: (running: boolean) => {
       state.backgroundRunning = running
     },
-    waitForWake: (timeoutMs: number) => waitForWake(state.wakeWaiters, timeoutMs),
+    isUiRecentlyActive: () => isUiRecentlyActive(state),
+    waitForWake: (timeoutMs: number) => waitForWake(state.wake, timeoutMs),
     markInventoryDirty: () => {
-      state.inventoryDirty = true
-      wakeState(state)
+      markDirty(state)
+      raiseWake(state.wake)
+    },
+    markKnownWorktreeGitDirty: (workingPath: string) => {
+      if (state.snapshot === null) return
+      const resolved = platformPath().resolve(workingPath)
+      const known = state.snapshot.inventory.entries.some(
+        (entry) => platformPath().resolve(entry.path) === resolved,
+      )
+      if (!known) return
+      markDirty(state)
+      raiseWake(state.wake)
     },
     markWorktreeMutated,
     markSessionRunSettled: (sessionId: string, space?: WorktreeSpaceServiceShape) => {
-      state.inventoryDirty = true
+      markDirty(state)
       for (const entry of state.snapshot?.inventory.entries ?? []) {
-        if (entry.sessions.some((session) => session.sessionId === sessionId)) {
+        if (entry.sessions.some((s) => s.sessionId === sessionId)) {
           markWorktreeMutated(entry.path, space)
         }
       }
-      wakeState(state)
+      raiseWake(state.wake)
     },
     noteWorktreeRemoved: (worktreePath: string) => {
       const resolved = platformPath().resolve(worktreePath)
-      state.inventoryDirty = true
+      markDirty(state)
       state.settleUntil.delete(resolved)
       if (state.snapshot !== null) {
         const entries = state.snapshot.inventory.entries.filter(
@@ -240,15 +223,16 @@ export function createWorktreeInventoryCache(
             inventory: { ...state.snapshot.inventory, entries },
             computedAt: state.snapshot.computedAt,
           }
-          emitChanged(state, true)
+          emitInventoryChanged(state, true)
         }
       }
-      wakeState(state)
+      raiseWake(state.wake)
     },
-    noteSpaceMeasured: () => emitChanged(state, false),
+    noteSpaceMeasured: () => emitInventoryChanged(state, false),
     reset: () => {
-      Object.assign(state, initialFlags())
+      Object.assign(state, initialInventoryCacheFlags())
       state.settleUntil.clear()
+      state.wake.pending = false
     },
     readForUi: (readOptions?: WorktreeInventoryOptions) => readForUi(state, readOptions),
     runWarmPass: () => runWarmPass(state),
@@ -262,7 +246,7 @@ export const runWorktreeInventoryWarmBackground = Effect.forkScoped(
     const space = Option.getOrUndefined(yield* Effect.serviceOption(WorktreeSpaceService))
     hostWorktreeInventoryCache.setBackgroundRunning(true)
     const unsubscribeGit = subscribeGitStatusInvalidation((workingPath) => {
-      if (workingPath) hostWorktreeInventoryCache.markWorktreeMutated(workingPath, space)
+      if (workingPath) hostWorktreeInventoryCache.markKnownWorktreeGitDirty(workingPath)
       else hostWorktreeInventoryCache.markInventoryDirty()
     })
     const unsubscribeEvents = subscribeSessionHostEvents((payload) => {
@@ -271,7 +255,9 @@ export const runWorktreeInventoryWarmBackground = Effect.forkScoped(
         return
       }
       if (payload.kind !== 'session-state-changed') return
-      if (payload.operation === 'run-started') hostWorktreeInventoryCache.markInventoryDirty()
+      if (payload.operation === 'run-started' && hostWorktreeInventoryCache.isUiRecentlyActive()) {
+        hostWorktreeInventoryCache.markInventoryDirty()
+      }
       if (payload.operation === 'run-settled') {
         hostWorktreeInventoryCache.markSessionRunSettled(payload.sessionId, space)
       }
@@ -281,6 +267,7 @@ export const runWorktreeInventoryWarmBackground = Effect.forkScoped(
         hostWorktreeInventoryCache.setBackgroundRunning(false)
         unsubscribeGit()
         unsubscribeEvents()
+        if (space) void Effect.runPromise(space.slim()).catch(() => undefined)
       }),
     )
     yield* Effect.sleep(WORKTREE_INVENTORY_WARM_START_DELAY)

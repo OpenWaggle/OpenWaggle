@@ -176,7 +176,8 @@ describe('Reclaimable space of a worktree', () => {
 
   it('lets a foreground measurement preempt an active background walk', async () => {
     const order: string[] = []
-    const { WorktreeSpaceWalkCancelledError } = await import('../filesystem-worktree-space-cache')
+    const { WorktreeSpaceWalkCancelledError } =
+      await import('../filesystem-worktree-space-worker-client')
     let backgroundStarted!: () => void
     const bgStarted = new Promise<void>((resolve) => {
       backgroundStarted = resolve
@@ -216,5 +217,57 @@ describe('Reclaimable space of a worktree', () => {
     await expect(fgPromise).resolves.toMatchObject({ reclaimableBytes: 20 })
     await expect(bgPromise).resolves.toMatchObject({ reclaimableBytes: 10 })
     expect(order).toEqual(['bg-start-1', 'bg-aborted', 'fg-finish', 'bg-finish-2'])
+  })
+
+  it('keeps a worktree dirty when markDirty arrives mid-walk and prunes stale dirty paths', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const service = createWorktreeSpaceService({
+      now: () => 1_000,
+      measure: async () => {
+        await gate
+        return 500
+      },
+    })
+    const walk = Effect.runPromise(service.measure(root))
+    await Promise.resolve()
+    await Effect.runPromise(service.markDirty(root))
+    release()
+    await walk
+    await expect(Effect.runPromise(service.isDirty(root))).resolves.toBe(true)
+
+    const ghost = path.join(root, 'ghost')
+    await Effect.runPromise(service.markDirty(ghost))
+    await Effect.runPromise(service.prune(new Set([root])))
+    await expect(Effect.runPromise(service.isDirty(ghost))).resolves.toBe(false)
+  })
+
+  it('aborts an active walk when its Effect fiber is interrupted', async () => {
+    const { WorktreeSpaceWalkCancelledError } =
+      await import('../filesystem-worktree-space-worker-client')
+    let aborted = false
+    let started!: () => void
+    const walkStarted = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    const service = createWorktreeSpaceService({
+      measure: async (_folder, signal) => {
+        started()
+        return await new Promise<number>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            aborted = true
+            reject(new WorktreeSpaceWalkCancelledError())
+          })
+        })
+      },
+    })
+    const controller = new AbortController()
+    const running = Effect.runPromise(service.measure(root), { signal: controller.signal })
+    await walkStarted
+    controller.abort()
+    await expect(running).rejects.toThrow()
+    expect(aborted).toBe(true)
   })
 })
