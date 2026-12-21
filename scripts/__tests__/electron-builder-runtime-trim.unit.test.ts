@@ -135,3 +135,12 @@ describe('unshipped package patterns', () => {
     )
   })
 })
+
+// ADR 0095: the standalone build's commands run on a server's Node; the app runs its own.
+describe("the desktop app's files", () => {
+  it("leave out the standalone build's command bundles", () => {
+    expect(config.files).toEqual(
+      expect.arrayContaining(['!out/main/cli-main.js', '!out/main/cli-boot.js']),
+    )
+  })
+})

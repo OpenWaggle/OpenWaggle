@@ -1,8 +1,15 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { InlineConfig, ResolvedConfig } from 'vite'
 import { describe, expect, it } from 'vitest'
-import { HOST_BOOT_FILE_NAME, HOST_MAIN_FILE_NAME } from '../../src/main/host-main-file'
 import {
+  CLI_BOOT_FILE_NAME,
+  CLI_MAIN_FILE_NAME,
+  HOST_BOOT_FILE_NAME,
+  HOST_MAIN_FILE_NAME,
+} from '../../src/main/host-main-file'
+import {
+  MAIN_CLI_BOOT_ENTRY,
+  MAIN_CLI_ENTRY,
   MAIN_HOST_BOOT_ENTRY,
   MAIN_HOST_ENTRY,
   mainHostBootBuildConfig,
@@ -35,8 +42,7 @@ async function runPlugin(writtenFiles: readonly string[]) {
 
 describe('the Session Host Node entry build', () => {
   it('builds host-main.js beside the main bundle with its define, aliases and resolution', async () => {
-    const [config, boot, ...others] = await runPlugin(['index.js', 'index.js.map'])
-    expect(others).toEqual([])
+    const [config, boot] = await runPlugin(['index.js', 'index.js.map'])
     expect(boot?.build?.ssr).toBe(MAIN_HOST_BOOT_ENTRY)
     expect(config?.define).toBe(DEFINE)
     expect(config?.resolve?.alias).toBe(ALIAS)
@@ -92,6 +98,23 @@ describe('the Session Host Node entry build', () => {
         plugin !== null && typeof plugin === 'object' && 'name' in plugin ? plugin.name : null,
       ),
     ).toEqual(['openwaggle:host-refuses-electron'])
+  })
+
+  // ADR 0095: a server runs `openwaggle` on Node, with the Host's resolution and no Electron.
+  it("builds the standalone build's commands and their boot entry as the Host's", async () => {
+    const [, , cli, cliBoot, ...others] = await runPlugin(['index.js'])
+    expect(others).toEqual([])
+
+    expect(cli?.plugins).toHaveLength(7)
+    expect(cli?.build).toMatchObject({
+      ssr: MAIN_CLI_ENTRY,
+      outDir: '/repo/out/main',
+      rolldownOptions: { external: ['electron'], output: { entryFileNames: CLI_MAIN_FILE_NAME } },
+    })
+    expect(cliBoot?.build).toMatchObject({
+      ssr: MAIN_CLI_BOOT_ENTRY,
+      rolldownOptions: { output: { entryFileNames: CLI_BOOT_FILE_NAME } },
+    })
   })
 
   it('builds nothing after a build that did not write the app bundle', async () => {

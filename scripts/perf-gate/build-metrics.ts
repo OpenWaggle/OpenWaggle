@@ -5,8 +5,10 @@
  *
  * - the boot shim, compiled from source on every launch before V8's compile cache exists
  *   (src/main/boot.ts), so whatever it imports every process pays, and the Session Host's own
- *   boot entry (src/main/boot/host-boot.ts), which every Host start compiles the same way;
- * - the main bundle bytes each kind of process loads at startup (main-bundle-graph.ts);
+ *   boot entry (src/main/boot/host-boot.ts), which every Host start compiles the same way, as
+ *   the standalone build's commands compile theirs (src/main/boot/cli-boot.ts, ADR 0095);
+ * - the main bundle bytes each kind of process loads at startup (main-bundle-graph.ts), and the
+ *   bundles a Host and a command on Node load (host-main.js, cli-main.js);
  * - the source modules the desktop app evaluates before its window shows: every module of the
  *   chunks its startup reaches (one file today, so the whole main bundle), and how many of them
  *   come from packages;
@@ -41,7 +43,12 @@ import {
   type RendererManifest,
 } from '../renderer-chunk-graph'
 import { MAIN_CHUNK_MANIFEST_PATH } from '../vite/main-chunk-manifest'
-import { HOST_BOOT_FILE_NAME, HOST_MAIN_FILE_NAME } from '../../src/main/host-main-file'
+import {
+  CLI_BOOT_FILE_NAME,
+  CLI_MAIN_FILE_NAME,
+  HOST_BOOT_FILE_NAME,
+  HOST_MAIN_FILE_NAME,
+} from '../../src/main/host-main-file'
 
 const MAIN_BOOT_FILE = 'boot.js'
 const GUI_METRIC = 'main.startup.gui.bytes'
@@ -105,6 +112,8 @@ function mainMetrics(out: string) {
       name !== MAIN_BOOT_FILE &&
       name !== HOST_MAIN_FILE_NAME &&
       name !== HOST_BOOT_FILE_NAME &&
+      name !== CLI_MAIN_FILE_NAME &&
+      name !== CLI_BOOT_FILE_NAME &&
       !chunkFiles.has(name) &&
       !lazyModules.has(name),
   )
@@ -122,6 +131,8 @@ function mainMetrics(out: string) {
     'main.host-boot.bytes': bytesOf(main, [HOST_BOOT_FILE_NAME]),
     ...startupBytes,
     'main.startup.host-node.bytes': bytesOf(main, [HOST_MAIN_FILE_NAME]),
+    'main.cli-boot.bytes': bytesOf(main, [CLI_BOOT_FILE_NAME]),
+    'main.startup.cli-node.bytes': bytesOf(main, [CLI_MAIN_FILE_NAME]),
     'main.startup.modules': modules.length,
     'main.startup.package-modules': modules.filter((module) => module.includes('node_modules/'))
       .length,

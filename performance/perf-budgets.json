@@ -21,6 +21,10 @@
       "value": 3072,
       "quantum": 256
     },
+    "main.cli-boot.bytes": {
+      "value": 3328,
+      "quantum": 256
+    },
     "main.startup.gui.bytes": {
       "value": 9764864,
       "quantum": 65536
@@ -31,6 +35,10 @@
     },
     "main.startup.host-node.bytes": {
       "value": 9371648,
+      "quantum": 65536
+    },
+    "main.startup.cli-node.bytes": {
+      "value": 9175040,
       "quantum": 65536
     },
     "main.startup.hive.bytes": {
@@ -50,7 +58,7 @@
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5184,
+      "value": 5200,
       "quantum": 16
     },
     "main.startup.package-modules": {
