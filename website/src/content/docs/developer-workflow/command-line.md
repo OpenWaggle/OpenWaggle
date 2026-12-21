@@ -31,6 +31,9 @@ A command name wins over a folder with the same name, so write `./hive` to open 
 | `run` | Runs an agent in a project and streams its reply to the terminal |
 | `status` | Shows whether the Session Host is running and which runs are active |
 | `host` | Checks on, starts, or stops the background Session Host |
+| `setup` | Sets up the Linux boot service, signs in to a provider, and checks that the Session Host answers. See [setup](#setup) |
+| `providers` | Lists, signs in to, or signs out of AI providers without a desktop window. See [providers](#providers) |
+| `uninstall` | Removes the standalone Linux Session Host (or desktop AppImage) and cleans up its service. See [uninstall](#uninstall) |
 | `hive` | Finds, starts, messages, steers, waits for, and exports sessions, and reviews worker delegations. See [Hive CLI](/docs/developer-workflow/hive-cli) |
 | `schedules` | Creates and manages [scheduled tasks](/docs/using-openwaggle/scheduled-tasks) |
 | `agents` | Validates, imports, explains, and edits [agent definitions](/docs/extending/agent-definitions) |
@@ -366,3 +369,51 @@ The record also keeps the web address of the repository the extension lives in, 
 | `5` | No extension with that ID is installed in that scope |
 | `6` | `update <id>` named an extension that was put in by hand |
 | `8` | The Session Host is unavailable |
+
+## setup
+
+`openwaggle setup` configures the Linux systemd user service (`openwaggle-host.service`), checks user lingering, checks or prompts for AI provider sign-in, and verifies that the Session Host answers. See [Install on a Linux server](/docs/getting-started/linux-server).
+
+```sh
+openwaggle setup
+```
+
+| Option | What it does |
+| --- | --- |
+| `-y`, `--yes` | Accepts defaults without interactive prompts |
+| `--no-service` | Skips installing and starting `openwaggle-host.service` |
+| `--skip-providers` | Skips the provider sign-in step |
+| `--json` | Prints the setup summary as JSON (implies `--yes`) |
+
+## providers
+
+`openwaggle providers` manages AI provider credentials in Pi's `~/.pi/agent/auth.json` without a desktop window.
+
+```sh
+openwaggle providers list
+```
+
+```sh
+openwaggle providers login
+```
+
+| Command | What it does |
+| --- | --- |
+| `list [--json]` | Lists available providers, their auth state, and supported methods |
+| `login [<provider>] [--api-key \| --api-key-stdin] [--method oauth\|api-key]` | Signs in with browser OAuth (printing the URL and code for remote use) or saves an API key |
+| `logout <provider>` | Removes stored credentials for `<provider>` |
+
+## uninstall
+
+`openwaggle uninstall` removes the standalone Linux Session Host (or the Linux desktop AppImage with `--desktop`) and cleans up `openwaggle-host.service`. It leaves systemd lingering as it was and keeps `~/.openwaggle/` and `~/.pi/`.
+
+```sh
+openwaggle uninstall
+```
+
+| Option | What it does |
+| --- | --- |
+| `-y`, `--yes` | Proceeds without interactive confirmation |
+| `--desktop` | Removes the Linux desktop AppImage and handles the boot service handoff |
+| `--purge-data` | Also removes OpenWaggle's app data and cache folders (still keeps `~/.openwaggle/` and `~/.pi/`) |
+| `--json` | Prints the uninstall summary as JSON (implies `--yes`) |

@@ -16,7 +16,7 @@ Released builds send anonymous usage statistics and error reports from the first
 |----------|---------|---------------|
 | macOS | macOS 13.4 (Ventura) | Apple silicon and Intel |
 | Windows | Windows 10 | x64 |
-| Linux | glibc 2.35, for example Ubuntu 22.04, Debian 12 or Fedora 36 | x64. The AppImage is x64 only. |
+| Linux | glibc 2.35, for example Ubuntu 22.04, Debian 12 or Fedora 36 | x64 for the desktop AppImage. The standalone server Host supports x64 and offers ARM64 as a preview. |
 
 To check your glibc version on Linux, run:
 
@@ -244,6 +244,16 @@ Until the first Stable release is out, the Stable channel has nothing to install
 The first time OpenWaggle starts without a saved channel, an Alpha or Beta build starts on its own channel and a release candidate starts on Beta. Every other build starts on Stable. Changing channel never installs an older version. **Restart to update** reads the saved channel again before it installs a release it already downloaded.
 
 Released builds check for updates a few seconds after they open and then every 4 hours. These checks contact GitHub. See [Update checks](/docs/configuration/usage-statistics#update-checks).
+
+## Install on a Linux server
+
+To install the standalone Session Host without Electron on a headless Linux machine, run:
+
+```bash
+curl -fsSL {{install-url}} | bash -s -- --server
+```
+
+The script verifies the tarball's SHA-256 checksum before extracting it, installs `openwaggle` on bundled Node.js, and runs `openwaggle setup` for systemd boot setup and headless provider sign-in. See [Install on a Linux server](/docs/getting-started/linux-server).
 
 ## Build from source
 

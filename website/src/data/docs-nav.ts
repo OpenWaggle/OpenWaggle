@@ -15,6 +15,7 @@ export const docsNav: NavSection[] = [
     items: [
       { title: 'Get started', slug: 'getting-started/first-run' },
       { title: 'Installation', slug: 'getting-started/installation' },
+      { title: 'Install on a Linux server', slug: 'getting-started/linux-server' },
       { title: 'How OpenWaggle works', slug: 'getting-started/how-openwaggle-works' },
     ],
   },

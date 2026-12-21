@@ -1,0 +1,122 @@
+---
+title: "Install on a Linux server"
+description: "Install the standalone Linux Session Host, start it at boot with systemd, and sign in to AI providers without a browser."
+order: 3
+section: "Getting started"
+kind: "guide"
+---
+
+The standalone Linux Session Host runs OpenWaggle on a server or remote Linux machine with no display and no Electron. It bundles Node.js, the Session Host, and the `openwaggle` command in one verified tarball.
+
+Linux x64 is supported on distributions with glibc 2.35 or later, such as Ubuntu 22.04, Debian 12, or Fedora 36. Linux ARM64 is available as a preview build.
+
+## Install the standalone Session Host
+
+Run the install script as the regular user account that will run OpenWaggle:
+
+```bash
+curl -fsSL {{install-url}} | bash -s -- --server
+```
+
+To read the script before you run it, open [{{install-script-raw-url}}]({{install-script-raw-url}}).
+
+If you run the script interactively as root, it offers to create a dedicated regular user account with `useradd` and re-run the installer with `sudo -u` so the Session Host and your agent shells do not run as root. Non-interactive root runs refuse unless you pass `--allow-root`.
+
+Here is what the script does:
+
+1. Downloads the Linux Host tarball (`openwaggle-host-VERSION-linux-x64.tar.gz` or `arm64`) and `SHA256SUMS.txt` over HTTPS.
+2. Verifies the tarball's SHA-256 checksum before extracting anything. If `SHA256SUMS.txt` is missing, has no entry for the tarball, or does not match, the script deletes the download and stops without installing.
+3. Extracts the release into `~/.local/lib/openwaggle/host/VERSION`, points `~/.local/lib/openwaggle/host/current` at it, and puts the `openwaggle` command in `~/.local/bin/openwaggle`.
+4. Runs `openwaggle setup` to configure the boot service, sign in to an AI provider, and check that the Session Host answers.
+
+To install without interactive prompts, pass `--yes`. Add `--no-service` to skip systemd setup, or `--skip-providers` to skip provider sign-in:
+
+```bash
+curl -fsSL {{install-url}} | bash -s -- --server --yes --no-service
+```
+
+### Verify a release attestation by hand
+
+Every release also publishes a GitHub artifact attestation for each Host tarball. The checksum protects against a damaged download, not a changed release. Until OpenWaggle checks attestations automatically, you can check a downloaded tarball yourself with GitHub CLI 2.49 or later. Replace `TARBALL_FILE` with the downloaded `.tar.gz` file:
+
+```bash
+gh attestation verify TARBALL_FILE --repo OpenWaggle/OpenWaggle
+```
+
+## Run openwaggle setup
+
+You can run setup again at any time to configure the boot service, enable lingering, sign in to another provider, or verify that the Session Host answers:
+
+```bash
+openwaggle setup
+```
+
+### Start at boot with systemd
+
+On a Linux machine with systemd, `openwaggle setup` writes `~/.config/systemd/user/openwaggle-host.service`, enables it, and starts it. The unit runs `openwaggle host run`, which keeps the Session Host running while idle until you stop it with `openwaggle host stop` or `systemctl --user stop openwaggle-host.service`.
+
+So the service starts at boot before you log in, systemd needs user lingering turned on for your account. `openwaggle setup` checks lingering, reports when it is off, and asks to run the one step that needs `sudo`. Replace `YOUR_USER` with your Linux username if you run it yourself later:
+
+```bash
+sudo loginctl enable-linger YOUR_USER
+```
+
+Starting, stopping, restarting, and updating never need root afterwards.
+
+If the machine does not run systemd, `openwaggle setup` tells you and prints the command to run the Session Host in the foreground yourself:
+
+```bash
+openwaggle host run
+```
+
+### Turn off usage statistics for the service
+
+Released builds send anonymous usage statistics and error reports. On a server with no desktop app, set `DO_NOT_TRACK=1` in the service's environment. Run this command and add `[Service]` with `Environment="DO_NOT_TRACK=1"`:
+
+```bash
+systemctl --user edit openwaggle-host.service
+```
+
+Then restart the service:
+
+```bash
+systemctl --user restart openwaggle-host.service
+```
+
+## Sign in to an AI provider without a browser
+
+OpenWaggle reads and saves provider credentials in Pi's `~/.pi/agent/auth.json`. To sign in from a terminal over SSH, run:
+
+```bash
+openwaggle providers login
+```
+
+For browser OAuth providers, OpenWaggle prints the sign-in link and any device code so you can open the link on another computer and paste the code back. To check which providers are configured, run:
+
+```bash
+openwaggle providers list
+```
+
+To save an API key from a script without a terminal, pipe the key to `--api-key-stdin`. Replace `PROVIDER` with a provider ID from `openwaggle providers list`, such as `anthropic` or `openai`:
+
+```bash
+printf '%s\n' "$API_KEY" | openwaggle providers login PROVIDER --api-key-stdin
+```
+
+## One Session Host per account
+
+The standalone Host and the Linux desktop app share one app data folder and run one Session Host per Linux account:
+
+- If the desktop app (`~/.local/lib/openwaggle/OpenWaggle.AppImage`) is already installed, `install.sh --server` installs no tarball and points `openwaggle-host.service` at the desktop app's Session Host.
+- If you install the Linux desktop app later on a machine that already has the standalone Host, the desktop installer points `openwaggle-host.service` at the desktop app's Session Host and leaves the standalone tarball unused.
+- If you remove the desktop app with `openwaggle uninstall --desktop` while `openwaggle-host.service` is installed, OpenWaggle switches the service back to an existing standalone tarball, offers to install the standalone tarball, or turns the service off and tells you.
+
+## Uninstall
+
+To stop the Session Host, disable and remove `openwaggle-host.service`, and delete `~/.local/lib/openwaggle/host`, run:
+
+```bash
+openwaggle uninstall
+```
+
+Uninstalling keeps your sessions, settings, `~/.openwaggle/`, and `~/.pi/`. It also leaves systemd lingering as it was. Pass `--purge-data` to remove OpenWaggle's app data and cache folders while still keeping `~/.openwaggle/` and `~/.pi/`. See [Command line](/docs/developer-workflow/command-line) for all options and [Data and file locations](/docs/reference/data-locations) for every path.

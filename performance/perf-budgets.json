@@ -14,7 +14,7 @@
       "quantum": 262144
     },
     "main.boot.bytes": {
-      "value": 26368,
+      "value": 26624,
       "quantum": 256
     },
     "main.host-boot.bytes": {
@@ -54,7 +54,7 @@
       "quantum": 65536
     },
     "main.lazy-modules.bytes": {
-      "value": 11403264,
+      "value": 11468800,
       "quantum": 65536
     },
     "main.startup.modules": {

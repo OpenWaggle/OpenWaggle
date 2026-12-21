@@ -115,6 +115,18 @@ Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by t
 | `chats/` | One folder for each chat. See [Chat folders](#chat-folders) |
 | `cache/tesseract/` | The text-recognition cache for image attachments |
 
+## Standalone Linux Session Host
+
+| Path | Contents |
+| --- | --- |
+| `~/.local/lib/openwaggle/host/<version>/` | Extracted standalone Linux Session Host tarball (`bin/openwaggle`, `node/`, `app/`, `openwaggle-docs/`, `extensions-directory.json`, `THIRD_PARTY_NOTICES.md`) |
+| `~/.local/lib/openwaggle/host/current` | Symlink to the active version folder |
+| `~/.local/lib/openwaggle/desktop-host-service.sh` | Runner script created when `openwaggle-host.service` runs the desktop AppImage's Session Host |
+| `~/.local/bin/openwaggle` | Managed command shim pointing at the active install |
+| `$XDG_CONFIG_HOME/systemd/user/openwaggle-host.service` | Systemd user unit (`~/.config/systemd/user/openwaggle-host.service` by default) |
+
+The standalone Session Host uses the same Linux app data folder (`~/.config/openwaggle/` by default) as the desktop app.
+
 ## Managed worktrees
 
 OpenWaggle creates each managed worktree outside your project, at `~/.openwaggle/worktrees/<project folder name>/<workspace ID>`. A new worktree's branch is `ow/session-<workspace ID>`, the same ID as its folder. It can differ from the session ID. Sessions that share a workspace use the same checkout. Worktrees made by older versions keep the names they were created with, so check **Session Summary > Workspace** for a session's real path and branch. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees).
