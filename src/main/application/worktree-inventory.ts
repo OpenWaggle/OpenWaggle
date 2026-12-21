@@ -7,6 +7,7 @@ import type {
 } from '@shared/types/worktree-inventory'
 import { decideAutomaticWorktreeRemoval } from '@shared/utils/automatic-worktree-removal'
 import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
 import {
   classifyWorktree,
   type WorktreeFacts,
@@ -14,8 +15,10 @@ import {
 } from '../domain/worktree-inventory/worktree-classification'
 import { GitWorktreeService } from '../ports/git-worktree-service'
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
+import { WorktreeSpaceService } from '../ports/worktree-space-service'
 import { managedWorktreeRoot } from '../services/git/session-worktree-path'
 import { SettingsService } from '../services/settings-service'
+import { yieldToHostForeground } from './host-background-turn'
 import { listRetainedPreparation } from './retained-workspace-preparation'
 import { readGitState, readSubmoduleRefusal, submoduleCheckPermits } from './worktree-inventory-git'
 import {
@@ -26,10 +29,10 @@ import {
 } from './worktree-usage'
 import { platformPath } from '../platform/platform-services'
 
-/** Bounded parallel `git worktree list` reads, one per known project. */
 const PROJECT_READ_CONCURRENCY = 4
-/** Bounded parallel `git status` and `rev-list` reads, two per worktree. */
 const WORKTREE_CHECK_CONCURRENCY = 6
+const BACKGROUND_WORKTREE_CHECK_CONCURRENCY = 2
+const BACKGROUND_SUBMODULE_CHECK_CONCURRENCY = 1
 
 interface ListedRepository {
   /** The known, authorized project path that listed it; Settings acts through it. */
@@ -56,14 +59,7 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error)
 }
 
-/**
- * One listing per repository: a project opened as a subfolder, or through one of its own
- * worktrees, lists the same worktrees again, so repositories are keyed by their main checkout.
- * A repository keeps the known project path that listed it, not its main checkout, which may
- * be no project OpenWaggle knows: Settings acts through that path, so it must be authorized.
- * A path inside the main checkout is preferred over one inside a linked worktree, which a
- * removal of that worktree could not run from.
- */
+/** One listing per repository, keyed by canonical main checkout. */
 function listRepositories(
   projectPaths: readonly string[],
   openedProject: string | null,
@@ -101,11 +97,10 @@ function listRepositories(
       )
       const known = repositories.get(canonicalMain)
       if (known) {
-        const projectPath =
-          listedFromMain && !known.listedFromMain ? listing.projectPath : known.projectPath
         repositories.set(canonicalMain, {
           ...known,
-          projectPath,
+          projectPath:
+            listedFromMain && !known.listedFromMain ? listing.projectPath : known.projectPath,
           listedFromMain: known.listedFromMain || listedFromMain,
           opened: known.opened || opened,
         })
@@ -123,12 +118,7 @@ function listRepositories(
   })
 }
 
-/**
- * Every managed worktree across projects, and every worktree of the opened project. A worktree
- * someone made outside OpenWaggle in another project is not OpenWaggle's to show (ADR 0060).
- * Managed means this profile records it: the managed folder is shared with other profiles (a
- * development build, `OPENWAGGLE_USER_DATA_DIR`), whose Sessions this Host cannot see.
- */
+/** Every managed worktree across projects, plus every worktree of the opened project (ADR 0060). */
 function inventoryCandidates(
   repositories: readonly ListedRepository[],
   managedPaths: ReadonlySet<string>,
@@ -162,15 +152,21 @@ function readCleanupFailures(
 ) {
   return Effect.gen(function* () {
     const failures = new Map<string, WorktreeCleanupFailure>()
-    for (const projectPath of projectPaths) {
-      const retained = yield* listRetainedPreparation(projectPath).pipe(
-        Effect.catch((error) =>
-          Effect.sync(() => {
-            problems.push(`Could not load cleanup recovery: ${errorMessage(error)}`)
-            return null
-          }),
+    const results = yield* Effect.forEach(
+      projectPaths,
+      (projectPath) =>
+        listRetainedPreparation(projectPath).pipe(
+          Effect.map((retained) => ({ projectPath, retained })),
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              problems.push(`Could not load cleanup recovery: ${errorMessage(error)}`)
+              return { projectPath, retained: null }
+            }),
+          ),
         ),
-      )
+      { concurrency: PROJECT_READ_CONCURRENCY },
+    )
+    for (const { projectPath, retained } of results) {
       for (const workspace of retained?.workspaces ?? []) {
         const key = yield* Effect.promise(() => canonical(workspace.path))
         const { path: _path, ...failure } = workspace
@@ -186,17 +182,21 @@ function projectName(settings: Settings, projectPath: string) {
   return settings.projectDisplayNames[projectPath] ?? (path.basename(projectPath) || projectPath)
 }
 
-/**
- * Settings > Worktrees: every worktree OpenWaggle manages, classified (ADR 0060). `onlyPath`
- * reads one worktree afresh, as Automatic worktree removal does just before removing it.
- */
+export interface ListWorktreeInventoryOptions {
+  readonly onlyPath?: string
+  readonly background?: boolean
+  readonly isDraining?: () => boolean
+}
+
+/** Settings > Worktrees: every worktree OpenWaggle manages, classified (ADR 0060). */
 export function listWorktreeInventory(
   now: number = Date.now(),
-  options: { readonly onlyPath?: string } = {},
+  options: ListWorktreeInventoryOptions = {},
 ) {
   return Effect.gen(function* () {
     const settings = yield* (yield* SettingsService).get()
     const workspaces = yield* SessionWorkspaceResourceRepository
+    const spaceOption = yield* Effect.serviceOption(WorktreeSpaceService)
     const canonical = createCanonicalizer()
     const problems: string[] = []
     const resources = yield* workspaces.listManagedWorktreeRemovalCandidates()
@@ -214,7 +214,7 @@ export function listWorktreeInventory(
       canonical,
     )
     const listed = yield* inventoryCandidates(repositories, managedPaths, canonical)
-    const { onlyPath } = options
+    const { onlyPath, background = false, isDraining } = options
     const candidates =
       onlyPath === undefined
         ? listed
@@ -228,11 +228,18 @@ export function listWorktreeInventory(
       canonical,
       problems,
     )
-    const submodulePermits = yield* submoduleCheckPermits()
-    const entries = yield* Effect.forEach(
+    const submodulePermits = yield* submoduleCheckPermits(
+      background ? BACKGROUND_SUBMODULE_CHECK_CONCURRENCY : undefined,
+    )
+    const evaluated = yield* Effect.forEach(
       candidates,
       (candidate) =>
         Effect.gen(function* () {
+          if (background) {
+            if (isDraining?.()) return null
+            yield* yieldToHostForeground
+            if (isDraining?.()) return null
+          }
           const usage = usageOfWorktree(candidate.canonicalPath, facts)
           const git = yield* readGitState(candidate.worktree.path)
           const submoduleRefusal = yield* readSubmoduleRefusal(
@@ -240,6 +247,9 @@ export function listWorktreeInventory(
             { ...usage, ...git },
             submodulePermits,
           )
+          const cachedSpace = Option.isSome(spaceOption)
+            ? yield* spaceOption.value.cached(candidate.worktree.path, Number.POSITIVE_INFINITY)
+            : null
           const cleanupFailure = cleanupFailures.get(candidate.canonicalPath)
           const worktreeFacts: WorktreeFacts = {
             managed: candidate.managed,
@@ -257,7 +267,7 @@ export function listWorktreeInventory(
             archivedAt: worktreeArchivedAt(usage.sessions),
             ...classifyWorktree(worktreeFacts),
           }
-          const entry: WorktreeInventoryEntry = {
+          return {
             path: candidate.worktree.path,
             projectPath: candidate.repository.projectPath,
             branch: candidate.worktree.branch,
@@ -270,11 +280,18 @@ export function listWorktreeInventory(
               settings.automaticWorktreeRemoval,
               now,
             ),
-          }
-          return entry
+            ...(cachedSpace === null
+              ? {}
+              : { reclaimableSpace: { path: candidate.worktree.path, ...cachedSpace } }),
+          } satisfies WorktreeInventoryEntry
         }),
-      { concurrency: WORKTREE_CHECK_CONCURRENCY },
+      {
+        concurrency: background
+          ? BACKGROUND_WORKTREE_CHECK_CONCURRENCY
+          : WORKTREE_CHECK_CONCURRENCY,
+      },
     )
+    const entries = evaluated.filter((entry) => entry !== null)
     const projects = repositories
       .filter(
         (repository) =>

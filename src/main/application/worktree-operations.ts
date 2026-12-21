@@ -2,6 +2,7 @@ import { decodeUnknownOrThrow } from '@shared/schema'
 import {
   automaticWorktreeRemovalRunIdSchema,
   worktreeArchiveAndRemovePayloadSchema,
+  worktreeInventoryOptionsSchema,
   worktreePathSchema,
 } from '@shared/schemas/worktree-inventory'
 import type { GitWorktreeMutationResult } from '@shared/types/git'
@@ -16,6 +17,7 @@ import { AutomaticWorktreeRemovalLogStore } from '../ports/automatic-worktree-re
 import { GitWorktreeService } from '../ports/git-worktree-service'
 import { WorktreeSpaceService } from '../ports/worktree-space-service'
 import { removeHostUiWorktree } from './host-ui-worktree-operation'
+import { hostWorktreeInventoryCache } from './worktree-inventory-background'
 import { createCanonicalizer, gatherWorktreeUsageFacts, usageOfWorktree } from './worktree-usage'
 
 /** The registered linked worktree at `worktreePath`, or null; a main checkout is none. */
@@ -44,6 +46,15 @@ function requireLinkedWorktree(projectPath: string, worktreePath: string) {
   })
 }
 
+/** `worktrees:inventory`: warm cached inventory (or forced live refresh) with cached space. */
+export function readWorktreeInventoryOperation(rawOptions?: unknown) {
+  const options =
+    rawOptions === undefined
+      ? undefined
+      : decodeUnknownOrThrow(worktreeInventoryOptionsSchema, rawOptions)
+  return hostWorktreeInventoryCache.readForUi(options)
+}
+
 /**
  * `worktrees:measure`: Reclaimable space of one registered linked worktree. One Git no longer
  * lists, removed before its measurement or while it waited, is an answer and not a failure.
@@ -56,8 +67,11 @@ export function measureWorktreeOperation(rawProjectPath: unknown, rawWorktreePat
     const found = yield* findLinkedWorktree(projectPath, worktreePath)
     if (found === null) return gone
     const space = yield* WorktreeSpaceService
-    const measured = yield* Effect.result(space.measure(found.worktree.path))
+    const measured = yield* Effect.result(
+      space.measure(found.worktree.path, { priority: 'foreground' }),
+    )
     if (Result.isSuccess(measured)) {
+      hostWorktreeInventoryCache.noteSpaceMeasured()
       return { path: worktreePath, ...measured.success } satisfies WorktreeReclaimableSpace
     }
     if ((yield* findLinkedWorktree(projectPath, worktreePath)) === null) return gone

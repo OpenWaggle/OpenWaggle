@@ -113,6 +113,11 @@ export interface WorktreeInventoryEntry {
   /** What a removal would end or lose; empty for a worktree that is safe to remove. */
   readonly attention: readonly WorktreeAttention[]
   readonly automaticRemoval: AutomaticWorktreeRemovalDecision
+  /**
+   * Reclaimable space already cached in the Session Host, when known. Settings > Worktrees uses
+   * this immediately instead of firing a `worktrees:measure` call for every row.
+   */
+  readonly reclaimableSpace?: WorktreeReclaimableSpace
 }
 
 export interface WorktreeInventoryProject {
@@ -123,11 +128,20 @@ export interface WorktreeInventoryProject {
   readonly opened: boolean
 }
 
+export interface WorktreeInventoryOptions {
+  /** Force a fresh live inventory scan and re-measure Reclaimable space in the background. */
+  readonly refresh?: boolean
+}
+
 export interface WorktreeInventory {
   readonly projects: readonly WorktreeInventoryProject[]
   readonly entries: readonly WorktreeInventoryEntry[]
   /** Projects or checks that could not be read; the rest of the list is still accurate. */
   readonly problems: readonly string[]
+  /** When the Host computed this snapshot, when served from the background warm cache. */
+  readonly cachedAt?: number
+  /** True while the Host is refreshing the inventory or re-measuring space in the background. */
+  readonly refreshing?: boolean
 }
 
 /** Reclaimable space (CONTEXT.md) of one worktree. */

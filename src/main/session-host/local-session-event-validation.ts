@@ -122,6 +122,10 @@ const eventPayloadSchema = Schema.Union([
     workingPath: Schema.String,
     progress: gitActionProgressExactSchema,
   }),
+  Schema.Struct({
+    kind: Schema.Literal('worktree-inventory-changed'),
+    revision: Schema.Number,
+  }),
   sessionEvent('session-transport', { event: transportEventSchema }),
   sessionEvent('session-worktree-launch', {
     model: Schema.String,

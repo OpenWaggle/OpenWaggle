@@ -32,6 +32,7 @@ const semanticDiscoverySourceObservers = new Set<{
   readonly afterRevision: number
   readonly wake: () => void
 }>()
+const hostEventObservers = new Set<(payload: SessionHostEventPayload) => void>()
 
 function changesSemanticDiscoverySource(payload: SessionHostEventPayload) {
   // A pin or read receipt (opening a Session writes one) changes nothing discovery indexes.
@@ -108,6 +109,14 @@ export function subscribeSemanticDiscoverySourceChangesAfter(
   return () => semanticDiscoverySourceObservers.delete(observer)
 }
 
+/** Observe Session Host events in-process without adding a subscription cursor. */
+export function subscribeSessionHostEvents(listener: (payload: SessionHostEventPayload) => void) {
+  hostEventObservers.add(listener)
+  return () => {
+    hostEventObservers.delete(listener)
+  }
+}
+
 export function installSessionHostEventPublisher(
   publisher: (payload: SessionHostEventPayload) => void,
 ) {
@@ -120,6 +129,7 @@ export function installSessionHostEventPublisher(
 
 export function publishSessionHostEvent(payload: SessionHostEventPayload) {
   publishEvent?.(payload)
+  for (const observer of hostEventObservers) observer(payload)
   if (changesSemanticDiscoverySource(payload)) {
     semanticDiscoverySourceRevision += 1
     notifySemanticDiscoverySourceObservers()

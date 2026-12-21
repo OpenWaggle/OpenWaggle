@@ -30,6 +30,10 @@ const DESKTOP_ONLY_EVENTS = [
     deletedSessionId: 'session-1',
     worktreePath: '/Users/me/.openwaggle/worktrees/project/workspace-1',
   },
+  {
+    kind: 'worktree-inventory-changed',
+    revision: 1,
+  },
 ] satisfies readonly SessionHostEventEnvelope['payload'][]
 
 function envelope(payload: SessionHostEventEnvelope['payload']) {

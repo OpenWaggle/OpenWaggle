@@ -2,6 +2,7 @@ import {
   forgetPreparedWorktree,
   removePreparedWorktree,
 } from '../application/prepared-worktree-removal'
+import { hostWorktreeInventoryCache } from '../application/worktree-inventory-background'
 import { osShell } from '../host-shell/os-shell'
 import type { ActionRunServiceShape } from '../ports/action-run-service'
 import { ActionRunService } from '../ports/action-run-service'
@@ -19,6 +20,7 @@ import {
 } from '../services/git/git-mutation-bounds'
 import type { UnusedHandoffSeed } from '../store/session-details/session-row-deletion'
 import { holdKeptWorktreeNotice } from '../session-host/kept-worktree-notices'
+import { getLiveWorktreeSpaceService } from './filesystem-worktree-space-service'
 import { loadWorkspaceHandoff } from './git/workspace-handoff-module'
 import { removeGitWorktree, validateGitWorktreeRemoval } from './git/worktree'
 /**
@@ -105,6 +107,17 @@ function createPreparedWorktreeRemover({
           validateRemoval: Effect.promise(() => validateGitWorktreeRemoval(projectPath, payload)),
         },
       ).pipe(
+        Effect.tap((result) =>
+          result.ok
+            ? getLiveWorktreeSpaceService()
+                .forget(payload.path)
+                .pipe(
+                  Effect.tap(() =>
+                    Effect.sync(() => hostWorktreeInventoryCache.noteWorktreeRemoved(payload.path)),
+                  ),
+                )
+            : Effect.void,
+        ),
         Effect.provideService(ActionRunService, actions),
         Effect.provideService(WorkspacePreparationService, preparation),
         Effect.provideService(SessionWorkspaceResourceRepository, workspaces),
