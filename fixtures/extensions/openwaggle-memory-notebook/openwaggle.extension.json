@@ -1,0 +1,72 @@
+{
+  "$schema": "https://openwaggle.ai/schemas/openwaggle-extension-manifest-v1.schema.json",
+  "manifestVersion": 1,
+  "id": "openwaggle-memory-notebook",
+  "name": "Memory Notebook",
+  "version": "0.1.0",
+  "description": "Development-only fixture that proves the Memory provider contract: a read-write SQLite notebook and a read-only handbook.",
+  "category": "memory",
+  "sdk": {
+    "openwaggle": ">=0.1.0 <0.2.0"
+  },
+  "sourceFiles": [
+    "package.json",
+    "main/activate.ts",
+    "main/handbook-provider.ts",
+    "main/notebook-notes.ts",
+    "main/notebook-provider.ts",
+    "main/notebook-search.ts",
+    "settings/notebook-settings.ts",
+    "shared/notebook-database.ts"
+  ],
+  "builtArtifacts": ["package.json", "dist/main.mjs", "dist/settings.js"],
+  "install": {
+    "source": "prebuilt"
+  },
+  "trusted": {
+    "main": "dist/main.mjs"
+  },
+  "capabilities": [
+    {
+      "id": "openwaggle.sqlite",
+      "methods": ["open", "query", "get", "run", "transaction", "migrate", "close"],
+      "scopes": ["app"]
+    },
+    {
+      "id": "openwaggle.embeddings",
+      "methods": ["info", "embed"],
+      "scopes": ["app"]
+    }
+  ],
+  "contributions": {
+    "memoryProviders": [
+      {
+        "id": "notebook",
+        "name": "Notebook",
+        "description": "Notes kept in a SQLite database OpenWaggle manages for this extension.",
+        "storageKind": "local",
+        "scopes": ["personal", "project"],
+        "settingsSectionId": "notebook.settings"
+      },
+      {
+        "id": "handbook",
+        "name": "Handbook",
+        "description": "A read-only team handbook the extension ships with.",
+        "storageKind": "local",
+        "scopes": ["personal"],
+        "readOnly": true
+      }
+    ],
+    "settingsSections": [
+      {
+        "id": "notebook.settings",
+        "title": "Notebook",
+        "runtime": "federated-module",
+        "execution": "host-renderer",
+        "entry": "dist/settings.js",
+        "capability": "openwaggle.sqlite",
+        "methods": ["open", "query", "get", "run", "transaction", "migrate"]
+      }
+    ]
+  }
+}
