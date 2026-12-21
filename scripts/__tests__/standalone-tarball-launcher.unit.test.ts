@@ -1,7 +1,17 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { describe, expect, it } from 'vitest'
-import { describeExit, hasExited, waitForExit } from '../standalone-tarball-launcher'
+import { HOST_NODE_EXPOSE_GC_OPTION } from '../../src/main/application-cli-arguments'
+import { CLI_BOOT_FILE_NAME } from '../../src/main/host-main-file'
+import {
+  describeExit,
+  exposeGcProblem,
+  hasExited,
+  SMOKE_CLI_BOOT_PATH_SUFFIX,
+  SMOKE_EXPOSE_GC_OPTION,
+  waitForExit,
+} from '../standalone-tarball-launcher'
+import { standaloneHostLauncherScript } from '../standalone-host-layout'
 
 describe('standalone tarball smoke child exits', () => {
   it('sees a child that a signal already ended instead of waiting out its deadline', async () => {
@@ -34,5 +44,33 @@ describe('standalone tarball smoke child exits', () => {
       child.kill('SIGKILL')
       await once(child, 'exit')
     }
+  })
+})
+
+describe('standalone tarball smoke --expose-gc proof', () => {
+  const boot = '/opt/openwaggle-host-1.0.0-linux-x64/app/out/main/cli-boot.js'
+  const node = '/opt/openwaggle-host-1.0.0-linux-x64/node/bin/node'
+
+  it('accepts the Host only when Node got --expose-gc before its boot script', () => {
+    expect(exposeGcProblem([node, '--expose-gc', boot, 'host', 'run'])).toBeUndefined()
+    expect(exposeGcProblem([node, boot, 'host', 'run'])).toMatch(/without --expose-gc/u)
+    // After the script it is the CLI's argument, not Node's flag.
+    expect(exposeGcProblem([node, boot, '--expose-gc', 'host', 'run'])).toMatch(
+      /without --expose-gc/u,
+    )
+    expect(exposeGcProblem([node, '--expose-gc', '/elsewhere/main.js'])).toMatch(
+      /does not run \/app\/out\/main\/cli-boot\.js/u,
+    )
+  })
+
+  it("names the launcher's own flag and boot script, and the launcher passes both", () => {
+    expect(SMOKE_EXPOSE_GC_OPTION).toBe(HOST_NODE_EXPOSE_GC_OPTION)
+    expect(SMOKE_CLI_BOOT_PATH_SUFFIX).toBe(`/app/out/main/${CLI_BOOT_FILE_NAME}`)
+    const execLine = standaloneHostLauncherScript()
+      .split('\n')
+      .find((line) => line.startsWith('exec '))
+    expect(execLine).toContain(
+      `${HOST_NODE_EXPOSE_GC_OPTION} "$ROOT_DIR${SMOKE_CLI_BOOT_PATH_SUFFIX}"`,
+    )
   })
 })

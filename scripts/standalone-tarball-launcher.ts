@@ -3,11 +3,19 @@
  * one command to its end, the Host state `status --json` reports, and a foreground `host run`
  * that must serve and stop with code 0 on SIGTERM. Dependency-free, like the smoke.
  */
-import { type ChildProcess, spawn } from 'node:child_process'
+import { type ChildProcess, execFile as execFileCallback, spawn } from 'node:child_process'
+import fs from 'node:fs/promises'
+import { promisify } from 'node:util'
+
+const execFile = promisify(execFileCallback)
 
 const COMMAND_TIMEOUT_MS = 60_000
 const STATUS_POLL_INTERVAL_MS = 250
 const STOP_TIMEOUT_MS = 30_000
+/** HOST_NODE_EXPOSE_GC_OPTION (src/main/application-cli-arguments.ts); a unit test pins the two. */
+export const SMOKE_EXPOSE_GC_OPTION = '--expose-gc'
+/** Where the launcher's boot script sits: `app/out/main/` + CLI_BOOT_FILE_NAME (host-main-file.ts). */
+export const SMOKE_CLI_BOOT_PATH_SUFFIX = '/app/out/main/cli-boot.js'
 
 interface CommandResult {
   readonly exitCode: number
@@ -118,6 +126,38 @@ export async function waitForExit(child: ChildProcess, timeoutMs: number) {
   })
 }
 
+/** The argument vector `pid` runs with: /proc on Linux, where the smoke runs, else `ps`. */
+async function processArguments(pid: number) {
+  const cmdline = await fs.readFile(`/proc/${String(pid)}/cmdline`, 'utf8').catch(() => undefined)
+  if (cmdline !== undefined) return cmdline.split('\0').filter((argument) => argument !== '')
+  const { stdout } = await execFile('/bin/ps', ['-o', 'args=', '-p', String(pid)])
+  return stdout.trim().split(/\s+/u)
+}
+
+/**
+ * Why the process `bin/openwaggle host run` became does not run its boot script with Node's
+ * `--expose-gc`, or undefined when it does. Without the flag the Host cannot collect before it
+ * slims when idle (src/main/host-idle-slim.ts), and nothing else would fail.
+ */
+export function exposeGcProblem(processArgs: readonly string[]) {
+  const bootIndex = processArgs.findIndex((argument) =>
+    argument.endsWith(SMOKE_CLI_BOOT_PATH_SUFFIX),
+  )
+  if (bootIndex === -1) {
+    return `the foreground Host does not run ${SMOKE_CLI_BOOT_PATH_SUFFIX}: ${processArgs.join(' ')}`
+  }
+  if (!processArgs.slice(0, bootIndex).includes(SMOKE_EXPOSE_GC_OPTION)) {
+    return `bin/openwaggle started Node without ${SMOKE_EXPOSE_GC_OPTION} before its boot script: ${processArgs.join(' ')}`
+  }
+  return undefined
+}
+
+async function assertForegroundExposesGc(child: ChildProcess) {
+  if (child.pid === undefined) throw new Error('Foreground openwaggle host run has no process id.')
+  const problem = exposeGcProblem(await processArguments(child.pid))
+  if (problem !== undefined) throw new Error(`Standalone Host launcher: ${problem}.`)
+}
+
 async function awaitForegroundRunning(
   launcherPath: string,
   env: NodeJS.ProcessEnv,
@@ -153,6 +193,8 @@ export async function verifyForegroundHostRun(input: {
   })
   try {
     await awaitForegroundRunning(input.launcherPath, input.env, child)
+    // The launcher execs Node, so the process it started is the Host: its own argv shows the flag.
+    await assertForegroundExposesGc(child)
     if (input.serviceHoldMs > 0) await sleep(input.serviceHoldMs)
     if (hasExited(child) || (await readHostState(input.launcherPath, input.env)) !== 'running') {
       throw new Error(

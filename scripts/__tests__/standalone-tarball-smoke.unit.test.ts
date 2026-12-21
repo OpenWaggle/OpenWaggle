@@ -32,6 +32,8 @@ async function buildFakeTarball(
     readonly stopMarkerPath?: string
     /** The state root directory the fake Host creates under XDG_CONFIG_HOME. */
     readonly profileName?: string
+    /** Whether the fake launcher's foreground Host runs with --expose-gc (default true). */
+    readonly exposeGc?: boolean
   } = {},
 ) {
   const staging = await makeTempDir('ow-fake-tarball-')
@@ -102,10 +104,11 @@ case "$*" in
     fi
     /bin/mkdir -p "$PROFILE_DIR"
     : > "$STATE_FILE"
-    trap '/bin/rm -f "$STATE_FILE"; exit 0' TERM INT
-    while [ -f "$STATE_FILE" ]; do
-      /bin/sleep 0.05
-    done
+    export STATE_FILE
+    # Like the real launcher, exec a process whose arguments carry the flag and the boot script.
+    exec /bin/sh -c 'trap '\\''/bin/rm -f "$STATE_FILE"; exit 0'\\'' TERM INT
+      while [ -f "$STATE_FILE" ]; do /bin/sleep 0.05; done' \
+      ${options.exposeGc === false ? '' : '--expose-gc'} "\${0%/bin/openwaggle}/app/out/main/cli-boot.js" host run
     ;;
   *)
     printf "unexpected args: %s\\n" "$*" >&2
@@ -193,6 +196,17 @@ describe('standalone tarball smoke', () => {
         skipRuntimeProbe: true,
       }),
     ).resolves.toMatchObject({ version: '1.0.0-test' })
+  })
+
+  it('refuses a launcher whose foreground Host runs without --expose-gc', async () => {
+    const tarballPath = await buildFakeTarball({ exposeGc: false })
+    await expect(
+      runStandaloneTarballSmoke(tarballPath, {
+        expectedChannel: 'stable',
+        serviceHoldMs: 50,
+        skipRuntimeProbe: true,
+      }),
+    ).rejects.toThrow(/started Node without --expose-gc before its boot script/u)
   })
 
   it('stops a started Host in finally when an intermediate command fails', async () => {
