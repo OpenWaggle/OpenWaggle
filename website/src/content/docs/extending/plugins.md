@@ -68,7 +68,9 @@ If an agent helps you create, update, or remove a package, review the change it 
 
 ## Extensions from earlier versions
 
-Extensions you trusted and enabled before this version keep running, with no question. An extension that was off stays off until you choose **Enable**. That includes one you had trusted but not yet enabled.
+Extensions you trusted and enabled before this version keep running, with no question. An extension you had trusted, or approved a build for, but never enabled turns on with the upgrade. So does one the earlier version turned off after it failed to load. It runs again once its files change. An extension you turned off with **Disable** stays off until you choose **Enable**.
+
+Two rare cases stay off after the upgrade: an extension you trusted and then approved a build for, and one whose update you accepted, both without enabling it. Choose **Enable** on its card to turn it on.
 
 ## Build your own extension
 
