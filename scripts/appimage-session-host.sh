@@ -18,9 +18,20 @@
 #   keyed by path, and the mount moves on every start.
 # - A launcher that was killed leaves its folder, its mounter and the mount: the next launch
 #   unmounts and stops them, and removes the folder, once that launcher's Host has exited too.
+# - The folders live in a place only this account can write: the Host's user data, which the app
+#   always passes, else XDG_RUNTIME_DIR, else a fresh mktemp -d folder removed on exit, never a
+#   fixed name in the shared TMPDIR that another account could create first.
 app=$1 exe=$2 entry=$3 gc=$4
 unset APPIMAGE_EXTRACT_AND_RUN
-parent="${OPENWAGGLE_USER_DATA_DIR:-${TMPDIR:-/tmp}}/session-host-appimage"
+own_parent=
+if [ -n "${OPENWAGGLE_USER_DATA_DIR:-}" ]; then
+  parent="$OPENWAGGLE_USER_DATA_DIR/session-host-appimage"
+elif [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ]; then
+  parent="$XDG_RUNTIME_DIR/openwaggle-appimage"
+else
+  parent=$(mktemp -d "${TMPDIR:-/tmp}/openwaggle-appimage.XXXXXX") || exit 1
+  own_parent=1
+fi
 mkdir -p "$parent" && chmod 700 "$parent" || exit 1
 # Unmounts the image at $2 lazily and stops the mounter's group $1.
 stop_mounter() {
@@ -72,6 +83,7 @@ cleanup() {
   trap '' INT TERM HUP
   [ -z "$mounter" ] || stop_mounter "$mounter" "$mount"
   rm -rf "$work"
+  [ -z "$own_parent" ] || rmdir "$parent" 2>/dev/null
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
