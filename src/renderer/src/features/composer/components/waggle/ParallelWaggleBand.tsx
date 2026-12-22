@@ -8,6 +8,7 @@ import { ParallelFusePopover } from './ParallelFusePopover'
 import { ParallelLineupMenu } from './ParallelLineupMenu'
 import { ParallelModelChip } from './ParallelModelChip'
 import { ParallelOverflowChip } from './ParallelOverflowChip'
+import { ShrinkableSlot } from './ShrinkableSlot'
 import { WaggleModeButton } from './WaggleModeButton'
 
 /**
@@ -30,17 +31,20 @@ export function ParallelWaggleBand({
       <WaggleModeButton mode="parallel" />
       <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-border-light" />
       {draft.models.slice(0, shown).map((entry, index) => (
-        <ParallelModelChip
-          key={entry.model}
-          draft={draft}
-          index={index}
-          entry={entry}
-          providerModels={providerModels}
-        />
+        <ShrinkableSlot key={entry.model}>
+          <ParallelModelChip
+            draft={draft}
+            index={index}
+            entry={entry}
+            providerModels={providerModels}
+          />
+        </ShrinkableSlot>
       ))}
       <ParallelOverflowChip draft={draft} from={shown} providerModels={providerModels} />
       <ParallelAddModel draft={draft} />
-      <ParallelLineupMenu draft={draft} />
+      <ShrinkableSlot>
+        <ParallelLineupMenu draft={draft} />
+      </ShrinkableSlot>
       {draftVariants(draft) ? null : <ParallelAddVariant draft={draft} />}
       <span aria-hidden="true" className="min-w-0 flex-1" />
       <ParallelFusePopover draft={draft} />

@@ -1,5 +1,6 @@
 import type { WagglePreset } from '@shared/types/waggle'
 import { ArrowRight } from 'lucide-react'
+import { ShrinkableSlot } from './ShrinkableSlot'
 import { SequentialAgentChip } from './SequentialAgentChip'
 import { SequentialPairPicker } from './SequentialPairPicker'
 import { SequentialTurnsPopover } from './SequentialTurnsPopover'
@@ -15,10 +16,16 @@ export function SequentialWaggleBand({ pair }: { readonly pair: WagglePreset }) 
     <>
       <WaggleModeButton mode="sequential" />
       <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-border-light" />
-      <SequentialPairPicker pair={pair} />
-      <SequentialAgentChip index={0} agent={first} />
+      <ShrinkableSlot>
+        <SequentialPairPicker pair={pair} />
+      </ShrinkableSlot>
+      <ShrinkableSlot>
+        <SequentialAgentChip index={0} agent={first} />
+      </ShrinkableSlot>
       <ArrowRight aria-hidden="true" className="size-3 shrink-0 text-text-tertiary" />
-      <SequentialAgentChip index={1} agent={second} />
+      <ShrinkableSlot>
+        <SequentialAgentChip index={1} agent={second} />
+      </ShrinkableSlot>
       <span aria-hidden="true" className="min-w-0 flex-1" />
       <SequentialTurnsPopover pair={pair} />
     </>

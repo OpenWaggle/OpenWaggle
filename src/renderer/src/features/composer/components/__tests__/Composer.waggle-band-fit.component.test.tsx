@@ -238,6 +238,20 @@ describe('The Sequential band is one line', () => {
     expect(turns).toHaveTextContent('≤ 8 turns')
   })
 
+  it('lets the pair and the agents shrink, so a narrow card truncates them instead of overflowing', async () => {
+    await renderComposer()
+    act(() => useComposerStore.getState().setSelectedWagglePreset(pair()))
+
+    const row = await screen.findByTestId('composer-waggle-band-row')
+    for (const name of [/^Pair: /, /^Agent A: /, /^Agent B: /]) {
+      const slot = within(row).getByRole('button', { name }).parentElement?.parentElement
+      expect(slot).toHaveClass('min-w-0')
+      expect(slot?.parentElement).toBe(row)
+    }
+    // The mode and the turn rule keep their size: they are short.
+    expect(within(row).getByRole('button', { name: /^Turns: / })).toHaveClass('shrink-0')
+  })
+
   it('leaves out the model of an agent that inherits the Session model', async () => {
     await renderComposer()
     const inherited = pair({
