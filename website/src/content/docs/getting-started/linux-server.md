@@ -113,7 +113,7 @@ printf '%s\n' "$API_KEY" | openwaggle providers login PROVIDER --api-key-stdin
 
 The standalone Host and the Linux desktop app share one app data folder and run one Session Host per Linux account:
 
-- If the desktop app (`~/.local/lib/openwaggle/OpenWaggle.AppImage`) is already installed, `install.sh --server` installs no tarball and points `openwaggle-host.service` at the desktop app's Session Host.
+- If the desktop app (`~/.local/lib/openwaggle/OpenWaggle.AppImage`) is already installed, `install.sh --server` installs no tarball and points `openwaggle-host.service` at the desktop app's Session Host. A desktop app too old to have `openwaggle setup` stops the script, which asks you to update the desktop app with `curl -fsSL {{install-url}} | bash` first.
 - If you install the Linux desktop app later on a machine that already has the standalone Host, the desktop installer points `openwaggle-host.service` at the desktop app's Session Host and leaves the standalone tarball unused.
 - If you remove the desktop app with `openwaggle uninstall --desktop` while `openwaggle-host.service` is installed, OpenWaggle switches the service back to an existing standalone tarball, offers to install the standalone tarball, or turns the service off and tells you.
 

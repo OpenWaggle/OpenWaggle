@@ -237,6 +237,7 @@ exec "${realCurl}" "$@"
       `#!/bin/sh\nprintf 'appimage %s\\n' "$*" >> "${logFile}"\nexit "\${FAKE_SETUP_STATUS:-0}"\n`,
       { mode: 0o755 },
     )
+    await fs.writeFile(path.join(appDir, 'version'), '1.0.0-beta.58\n')
 
     const env = {
       ...scriptEnv(),
@@ -268,5 +269,20 @@ exec "${realCurl}" "$@"
       { env: { ...env, FAKE_SETUP_STATUS: '8' } },
     ).catch(execFailure)
     expect('code' in unavailable ? unavailable.code : 0).toBe(8)
+
+    // A desktop app too old for setup is never asked to run it, and the error says to update it
+    await fs.writeFile(path.join(appDir, 'version'), '1.0.0-beta.57\n')
+    await fs.writeFile(logFile, '')
+    const tooOld = await execFileAsync(
+      'bash',
+      ['scripts/install.sh', '--server', '--yes', '--no-service'],
+      { env },
+    ).catch(execFailure)
+    expect('code' in tooOld ? tooOld.code : 0).toBe(1)
+    expect(tooOld.stderr).toContain('(version 1.0.0-beta.57) is too old')
+    expect(tooOld.stderr).toContain(
+      'curl -fsSL https://openwaggle.ai/install | bash` (without --server)',
+    )
+    expect(await fs.readFile(logFile, 'utf8')).not.toContain('setup')
   })
 })

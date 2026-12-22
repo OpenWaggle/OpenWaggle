@@ -34,4 +34,20 @@ describe('quick installer --server guards (ADR 0095)', () => {
     )
     expect(desktop.stdout).not.toContain('--proto')
   })
+
+  it('runs setup only in a desktop app whose version has it', async () => {
+    const result = await runInstallerBlock(
+      ['RELEASE RESOLUTION', 'SERVER INSTALL'],
+      'for version in "$@"; do if installed_cli_has_setup "$version"; then echo "yes $version"; else echo "no $version"; fi; done',
+      ['1.0.0-beta.58', '1.0.0', '1.0.0-beta.57', '0.9.0', 'unknown', ''],
+    )
+    expect(result.stdout.trim().split('\n')).toEqual([
+      'yes 1.0.0-beta.58',
+      'yes 1.0.0',
+      'no 1.0.0-beta.57',
+      'no 0.9.0',
+      'no unknown',
+      'no',
+    ])
+  })
 })

@@ -348,6 +348,17 @@ verify_release_artifact() {
 # END TESTABLE RELEASE VERIFICATION
 
 # BEGIN TESTABLE SERVER INSTALL
+# The newest release whose CLI has no `openwaggle setup`.
+LAST_VERSION_WITHOUT_SETUP="1.0.0-beta.57"
+
+# Whether an installed desktop app's CLI has `openwaggle setup`, from its version. An older or
+# unknown version is never asked: one before 1.0.0-beta.1 opens its window for a command it does
+# not know, and a later one only fails.
+installed_cli_has_setup() {
+  local version="$1"
+  release_tag_is_supported "${version}" && release_is_newer "${version}" "${LAST_VERSION_WITHOUT_SETUP}"
+}
+
 is_valid_linux_username() {
   local username="$1"
   [ "${username}" != "root" ] || return 1
@@ -1151,6 +1162,11 @@ if [ "${SERVER_INSTALL}" = "1" ]; then
   # point the boot service at the desktop app's Host via `openwaggle setup`.
   if [ -x "${APPIMAGE_PATH}" ]; then
     info "OpenWaggle desktop app is already installed at ${APPIMAGE_PATH}; installing no tarball so this account runs one Session Host."
+    RECORDED_APPIMAGE_VERSION="$(cat "${APP_DIR}/version" 2>/dev/null || true)"
+    APPIMAGE_CLI_VERSION="$(appimage_version "${APPIMAGE_PATH}")"
+    APPIMAGE_CLI_VERSION="${APPIMAGE_CLI_VERSION:-${RECORDED_APPIMAGE_VERSION}}"
+    installed_cli_has_setup "${APPIMAGE_CLI_VERSION}" || \
+      error "The OpenWaggle desktop app at ${APPIMAGE_PATH} (version ${APPIMAGE_CLI_VERSION:-unknown}) is too old to set up the Session Host service. Update the desktop app with \`curl -fsSL https://openwaggle.ai/install | bash\` (without --server), then run \`openwaggle setup\`."
     SETUP_STATUS=0
     run_installed_cli "linux" "${APPIMAGE_PATH}" setup ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"} || SETUP_STATUS=$?
     exit_with_setup_status "${SETUP_STATUS}"
