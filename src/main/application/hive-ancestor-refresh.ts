@@ -1,4 +1,5 @@
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
+import type { AgentTransportEvent } from '@shared/types/stream'
 import * as Effect from 'effect/Effect'
 import { HiveAncestry } from '../ports/hive-ancestry'
 
@@ -9,6 +10,14 @@ const ANCESTOR_TRANSPORT_EVENTS: ReadonlySet<string> = new Set([
   'agent_interaction_request',
   'agent_interaction_resolved',
 ])
+
+/** A `notify` interaction parks nothing, so it changes no one's next actor. */
+function changesAncestors(event: AgentTransportEvent) {
+  if (!ANCESTOR_TRANSPORT_EVENTS.has(event.type)) return false
+  if (event.type === 'agent_interaction_request') return event.interaction.kind !== 'notify'
+  if (event.type === 'agent_interaction_resolved') return event.kind !== 'notify'
+  return true
+}
 
 /**
  * Whether a Host event may have changed what a Session's ancestors report about it. A Run that
@@ -25,7 +34,7 @@ const ANCESTOR_TRANSPORT_EVENTS: ReadonlySet<string> = new Set([
 export function mayChangeHiveAncestors(payload: SessionHostEventPayload) {
   if (payload.kind === 'session-state-changed') return true
   if (payload.kind === 'session-list-changed') return payload.catalogOnly !== true
-  return payload.kind === 'session-transport' && ANCESTOR_TRANSPORT_EVENTS.has(payload.event.type)
+  return payload.kind === 'session-transport' && changesAncestors(payload.event)
 }
 
 /**

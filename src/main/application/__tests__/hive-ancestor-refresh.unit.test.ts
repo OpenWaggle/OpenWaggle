@@ -1,3 +1,4 @@
+import { SessionId } from '@shared/types/brand'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import * as Effect from 'effect/Effect'
@@ -90,6 +91,23 @@ describe('Hive ancestor refresh (ADR 0065)', () => {
     expect(transport({ type: 'agent_settled', runId: 'r', aborted: false, timestamp: 3 })).toBe(
       false,
     )
+    // A notification parks nothing.
+    expect(
+      transport({
+        type: 'agent_interaction_request',
+        timestamp: 4,
+        interaction: {
+          interactionId: 'notice-1',
+          sessionId: SessionId('s'),
+          runId: 'r',
+          kind: 'notify',
+          source: 'pi-ui',
+          createdAt: 4,
+          message: 'Notice',
+          level: 'info',
+        },
+      }),
+    ).toBe(false)
     // A Delegation change or an archive publishes a list change for the Worker.
     expect(
       mayChangeHiveAncestors({ kind: 'session-list-changed', sessionId: 's', change: 'archived' }),
