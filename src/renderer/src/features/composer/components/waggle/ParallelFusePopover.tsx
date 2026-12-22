@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import { ChevronDown, Merge } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
@@ -30,8 +30,12 @@ export function ParallelFusePopover({ draft }: { readonly draft: ParallelWaggleD
       className={DOCK_WIDE_POPOVER_CLASS}
       placement="top-end"
       trigger={({ toggle }) => (
-        <Button variant="unstyled" className={DOCK_QUIET_BUTTON_CLASS} onClick={toggle}>
-          <Merge aria-hidden="true" className="size-3.5 shrink-0" />
+        <Button
+          variant="unstyled"
+          className={`${DOCK_QUIET_BUTTON_CLASS} shrink-0`}
+          title="Fuse the finished attempts: later, or automatically"
+          onClick={toggle}
+        >
           <span className="min-w-0 truncate">{parallelFuseLabel(settings)}</span>
           <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
         </Button>

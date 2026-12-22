@@ -28,7 +28,7 @@ export function WaggleModeButton({ mode }: { readonly mode: 'parallel' | 'sequen
           onClick={toggle}
         >
           <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-          <span>{MODE_NAME[mode]}</span>
+          <span className="@max-md/waggle-band:sr-only">{MODE_NAME[mode]}</span>
           <ChevronDown aria-hidden="true" className="size-3 shrink-0 text-text-tertiary" />
         </Button>
       )}

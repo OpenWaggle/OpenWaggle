@@ -13,11 +13,11 @@ import {
 } from '../../lib/parallel-waggle-draft'
 import { hasRoomInDraft } from '../../lib/parallel-waggle-variants'
 import { DockPopover } from './DockPopover'
-import { DOCK_ADD_CHIP_CLASS, DOCK_POPOVER_LABEL_CLASS } from './dock-styles'
+import { DOCK_ADD_CHIP_CLASS, DOCK_ADD_ICON_CLASS, DOCK_POPOVER_LABEL_CLASS } from './dock-styles'
 
 const LIST_MAX_HEIGHT_CLASS = 'max-h-72 overflow-y-auto'
 
-/** "Add model", or "Add" once there is a chip: a model already there gets one more Attempt. */
+/** "Add model", or just its icon once there is a chip: a model already there gets one more Attempt. */
 export function ParallelAddModel({ draft }: { readonly draft: ParallelWaggleDraft }) {
   const edit = useParallelWaggleEdits()
   const { providerModels, models } = useDockModels()
@@ -31,16 +31,17 @@ export function ParallelAddModel({ draft }: { readonly draft: ParallelWaggleDraf
         <Button
           variant="unstyled"
           disabled={full}
+          aria-label="Add model"
           title={
             full
               ? `A Parallel Waggle runs at most ${String(MAX_ATTEMPTS_PER_GROUP)} attempts.`
-              : undefined
+              : 'Add model'
           }
-          className={DOCK_ADD_CHIP_CLASS}
+          className={draft.models.length > 0 ? DOCK_ADD_ICON_CLASS : DOCK_ADD_CHIP_CLASS}
           onClick={toggle}
         >
           <Plus aria-hidden="true" className="size-3.5 shrink-0" />
-          <span>{draft.models.length > 0 ? 'Add' : 'Add model'}</span>
+          {draft.models.length > 0 ? null : <span>Add model</span>}
         </Button>
       )}
     >

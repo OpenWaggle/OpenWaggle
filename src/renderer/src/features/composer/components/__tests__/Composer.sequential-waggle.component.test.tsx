@@ -48,8 +48,8 @@ afterAll(() => {
   }
 })
 
-/** The band's turn rule button, named by its words: "Up to 8 turns · Auto-stop" or "7 turns". */
-const TURNS_BUTTON = /^(Up to )?\d+ turns/
+/** The band's turn rule button, named by its words: "≤ 8 turns" or "7 turns". */
+const TURNS_BUTTON = /^Turns: (up to )?\d+ turns/
 
 const DEBATE = pair({
   id: WagglePresetId('debate'),
@@ -76,9 +76,7 @@ describe('Sequential Waggle band', () => {
     expect(band.getByRole('button', { name: 'Pair: Code Review' })).toBeVisible()
     expect(band.getByRole('button', { name: /^Agent A: Architect, Opus 5\.5/ })).toBeVisible()
     expect(band.getByRole('button', { name: /^Agent B: Reviewer, GPT-6\.1 Sol/ })).toBeVisible()
-    expect(band.getByRole('button', { name: TURNS_BUTTON })).toHaveTextContent(
-      'Up to 8 turns · Auto-stop',
-    )
+    expect(band.getByRole('button', { name: TURNS_BUTTON })).toHaveTextContent('≤ 8 turns')
   })
 
   it('is the first row of the composer card, with no dock of its own above it', async () => {

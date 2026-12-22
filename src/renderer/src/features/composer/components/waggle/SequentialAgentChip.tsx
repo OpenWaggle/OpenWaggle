@@ -40,6 +40,7 @@ export function SequentialAgentChip({ index, agent }: SequentialAgentChipProps) 
         <Button
           variant="unstyled"
           aria-label={`Agent ${slot}: ${agent.label}, ${modelName}`}
+          title={`${agent.label}, ${modelName}`}
           className={DOCK_CHIP_CLASS}
           onClick={toggle}
         >
@@ -47,8 +48,12 @@ export function SequentialAgentChip({ index, agent }: SequentialAgentChipProps) 
             aria-hidden="true"
             className={cn('size-2 shrink-0 rounded-full', AGENT_BG[agent.color])}
           />
-          <span className="min-w-0 truncate">{agent.label}</span>
-          <span className="min-w-0 truncate text-text-tertiary">{modelName}</span>
+          <span className="max-w-28 min-w-0 truncate">{agent.label}</span>
+          {inherits ? null : (
+            <span className="min-w-0 truncate text-text-tertiary @max-xl/waggle-band:hidden">
+              {modelName}
+            </span>
+          )}
         </Button>
       )}
     >

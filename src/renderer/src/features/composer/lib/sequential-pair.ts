@@ -93,10 +93,16 @@ export function pairToSave(pair: WagglePreset, name: string) {
   return saved
 }
 
-/** The turns button's words: "Up to 8 turns · Auto-stop", or "8 turns". */
+/** The turns button's words: "≤ 8 turns" when it may stop early, or "8 turns". */
 export function turnsSummary(config: WaggleConfig) {
   const { maxTurns, stopEarlyOnAgreement } = config.stop
+  return stopEarlyOnAgreement ? `≤ ${String(maxTurns)} turns` : `${String(maxTurns)} turns`
+}
+
+/** The same rule in full, for the button's name and tooltip. */
+export function turnsDescription(config: WaggleConfig) {
+  const { maxTurns, stopEarlyOnAgreement } = config.stop
   return stopEarlyOnAgreement
-    ? `Up to ${String(maxTurns)} turns · Auto-stop`
+    ? `up to ${String(maxTurns)} turns, stops early on agreement`
     : `${String(maxTurns)} turns`
 }

@@ -4,7 +4,7 @@ import { Button } from '@/shared/ui/Button'
 import { NumberStepper } from '@/shared/ui/NumberStepper'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
 import { useSequentialEdits } from '../../hooks/useSequentialEdits'
-import { turnsSummary, withStop } from '../../lib/sequential-pair'
+import { turnsDescription, turnsSummary, withStop } from '../../lib/sequential-pair'
 import { DockPopover } from './DockPopover'
 import {
   DOCK_FIELD_CLASS,
@@ -26,7 +26,13 @@ export function SequentialTurnsPopover({ pair }: { readonly pair: WagglePreset }
       className={DOCK_WIDE_POPOVER_CLASS}
       placement="top-end"
       trigger={({ toggle }) => (
-        <Button variant="unstyled" className={DOCK_QUIET_BUTTON_CLASS} onClick={toggle}>
+        <Button
+          variant="unstyled"
+          aria-label={`Turns: ${turnsDescription(pair.config)}`}
+          title={turnsDescription(pair.config)}
+          className={`${DOCK_QUIET_BUTTON_CLASS} shrink-0`}
+          onClick={toggle}
+        >
           <span className="min-w-0 truncate">{turnsSummary(pair.config)}</span>
           <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
         </Button>

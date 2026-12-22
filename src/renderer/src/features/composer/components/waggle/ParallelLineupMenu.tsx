@@ -37,8 +37,9 @@ const ITEM_CLASS = cn(DENSE_MENU_ITEM_CLASS, 'min-h-8 py-1 text-xs')
 const ICON_CLASS = 'size-3.5 shrink-0 text-text-tertiary'
 const EMPTY_LINEUPS: readonly Lineup[] = []
 
+/** The lineup the chips came from, or null: with none and models already there it is an icon. */
 function triggerText(draft: ParallelWaggleDraft) {
-  if (!draft.lineup) return 'Start from lineup'
+  if (!draft.lineup) return draft.models.length === 0 ? 'Start from lineup' : null
   return lineupWasEdited(draft) ? `${draft.lineup.name} (edited)` : draft.lineup.name
 }
 
@@ -50,6 +51,7 @@ function triggerText(draft: ParallelWaggleDraft) {
 export function ParallelLineupMenu({ draft }: { readonly draft: ParallelWaggleDraft }) {
   const [view, setView] = useState<MenuView>('closed')
   const open = view !== 'closed'
+  const label = triggerText(draft)
   return (
     <Popover
       open={open}
@@ -62,12 +64,13 @@ export function ParallelLineupMenu({ draft }: { readonly draft: ParallelWaggleDr
         <Button
           variant="unstyled"
           aria-label="Lineups"
-          className={DOCK_QUIET_BUTTON_CLASS}
+          title={triggerText(draft) ?? 'Start from lineup'}
+          className={cn(DOCK_QUIET_BUTTON_CLASS, 'shrink-0')}
           onClick={() => setView(open ? 'closed' : 'menu')}
         >
           <List aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="min-w-0 truncate">{triggerText(draft)}</span>
-          <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
+          {label === null ? null : <span className="max-w-20 min-w-0 truncate">{label}</span>}
+          {label === null ? null : <ChevronDown aria-hidden="true" className="size-3 shrink-0" />}
         </Button>
       }
     >
