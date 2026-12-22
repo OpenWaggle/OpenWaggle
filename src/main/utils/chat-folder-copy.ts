@@ -1,8 +1,11 @@
+import { BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
-import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { sha256Hasher } from '../adapters/platform/hashing'
 import { isAlreadyExists } from '../platform/platform-file-errors'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 
 /** How many names a copy tries, its own and then numbered ones, before it gives up. */
 const MAX_COPY_NAME_ATTEMPTS = 1000
@@ -11,6 +14,8 @@ const UNNAMED_COPY = 'attachment'
 const PRIVATE_COPY_MODE = 0o600
 /** What Windows refuses in a file name, and control characters everywhere. */
 const NON_PORTABLE_NAME_CHARACTERS = /[<>:"/\\|?*\p{Cc}]/gu
+/** Chunk size for streaming large copy-only files without buffering them in memory. */
+const STREAM_COPY_CHUNK_BYTES = BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE
 
 function copyName(name: string) {
   const portable = platformPath()
@@ -45,10 +50,40 @@ function createWith(filePath: string, bytes: Uint8Array) {
   })
 }
 
+/** Streams `sourceFilePath` into a new exclusive `filePath`, or returns false if it exists. */
+function createByStreamingFrom(filePath: string, sourceFilePath: string) {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const target = yield* fs.open(filePath, { flag: 'wx', mode: PRIVATE_COPY_MODE }).pipe(
+        Effect.map(Option.some),
+        Effect.catch((error) =>
+          isAlreadyExists(error)
+            ? Effect.succeed(Option.none<FileSystem.File>())
+            : Effect.fail(error),
+        ),
+      )
+      if (Option.isNone(target)) return false
+      const copied = Effect.gen(function* () {
+        const source = yield* fs.open(sourceFilePath, { flag: 'r' })
+        while (true) {
+          const read = yield* source.readAlloc(STREAM_COPY_CHUNK_BYTES)
+          if (Option.isNone(read)) break
+          yield* target.value.writeAll(read.value)
+        }
+        return true
+      })
+      return yield* copied.pipe(
+        Effect.tapError(() => fs.remove(filePath, { force: true }).pipe(Effect.ignore)),
+      )
+    }),
+  )
+}
+
 /**
- * Writes an attachment's copy into a Chat folder (ADR 0076) under its own name, or the first free
- * numbered one, `name (2).ext` and on, and returns the name it got. It never replaces a file that
- * is there: the file is created exclusively, so a file that appears meanwhile is kept too.
+ * Writes an attachment's copy into a folder under its own name, or the first free numbered one,
+ * `name (2).ext` and on, and returns the name it got. It never replaces a file that is there:
+ * the file is created exclusively, so a file that appears meanwhile is kept too.
  */
 export function writeChatFolderCopy(folderPath: string, name: string, bytes: Uint8Array) {
   const ownName = copyName(name)
@@ -59,8 +94,47 @@ export function writeChatFolderCopy(folderPath: string, name: string, bytes: Uin
         const candidate = attempt === 1 ? ownName : numberedName(ownName, attempt)
         if (yield* createWith(path.join(folderPath, candidate), bytes)) return candidate
       }
-      return yield* Effect.fail(new Error(`The Chat folder has no free name for ${ownName}.`))
+      return yield* Effect.fail(new Error(`No free file name available for ${ownName}.`))
     }),
+  )
+}
+
+/**
+ * Streams a staged file into `folderPath` with exclusive creation (`wx`, mode 0600) and
+ * auto-numbering, without loading the whole file into memory.
+ */
+export function copyFileIntoFolder(folderPath: string, name: string, sourceFilePath: string) {
+  const ownName = copyName(name)
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const path = yield* Path.Path
+      for (let attempt = 1; attempt <= MAX_COPY_NAME_ATTEMPTS; attempt += 1) {
+        const candidate = attempt === 1 ? ownName : numberedName(ownName, attempt)
+        if (yield* createByStreamingFrom(path.join(folderPath, candidate), sourceFilePath)) {
+          return candidate
+        }
+      }
+      return yield* Effect.fail(new Error(`No free file name available for ${ownName}.`))
+    }),
+  )
+}
+
+/** Computes the lowercase hex SHA-256 of `filePath` by streaming in chunks. */
+export function streamFileSha256(filePath: string) {
+  return runPlatformEffect(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const file = yield* fs.open(filePath, { flag: 'r' })
+        const hash = sha256Hasher()
+        while (true) {
+          const read = yield* file.readAlloc(STREAM_COPY_CHUNK_BYTES)
+          if (Option.isNone(read)) break
+          hash.update(read.value)
+        }
+        return hash.digest('hex')
+      }),
+    ),
   )
 }
 
@@ -72,6 +146,25 @@ export function fileHolds(filePath: string, bytes: Uint8Array) {
       const stats = yield* fs.lstat(filePath)
       if (stats.type !== 'File' || Number(stats.size) !== bytes.byteLength) return false
       return Buffer.from(bytes).equals(yield* fs.readFile(filePath))
+    }).pipe(Effect.orElseSucceed(() => false)),
+  )
+}
+
+/** Whether `candidatePath` is a regular file with the exact same size and SHA-256 as `sourcePath`. */
+export function fileMatchesFile(candidatePath: string, sourcePath: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const [candidateStats, sourceStats] = yield* Effect.all([
+        fs.lstat(candidatePath),
+        fs.stat(sourcePath),
+      ])
+      if (candidateStats.type !== 'File' || sourceStats.type !== 'File') return false
+      if (Number(candidateStats.size) !== Number(sourceStats.size)) return false
+      const [candidateHash, sourceHash] = yield* Effect.promise(() =>
+        Promise.all([streamFileSha256(candidatePath), streamFileSha256(sourcePath)]),
+      )
+      return candidateHash === sourceHash
     }).pipe(Effect.orElseSucceed(() => false)),
   )
 }

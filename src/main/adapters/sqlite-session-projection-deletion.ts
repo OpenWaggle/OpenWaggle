@@ -10,6 +10,8 @@ import {
 } from '../ports/session-projection-repository'
 import { completeJournaledSessionFileDeletion } from '../store/session-details/file-deletion'
 import type { SessionDeletionRecord } from '../store/session-details/session-deletion-journal'
+import { removeSessionAttachmentsDirectory } from '../utils/attachment-temp-directory'
+import { forgetDeliveredProjectAttachmentCopies } from './session-control-chat-attachment-copies'
 import { disposeDeletedSessionChatFolder } from './sqlite-session-chat-folder-disposal'
 import {
   type DeletionDependencies,
@@ -136,6 +138,8 @@ async function deleteSessionDurably(
   if (deletion.phase === 'checkpoint-ref-cleanup-pending') {
     await cleanUpRefsAndWorktree(input, deletion, id, recovering)
     keptChatFolderPath = await disposeDeletedSessionChatFolder(input, deletion, id)
+    forgetDeliveredProjectAttachmentCopies(String(id))
+    await removeSessionAttachmentsDirectory(String(id))
     await input.store.markSessionDeletionExternalCleanupComplete(id)
   }
   const cleanup =

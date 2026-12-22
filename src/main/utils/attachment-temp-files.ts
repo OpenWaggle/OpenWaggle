@@ -10,8 +10,10 @@ import { configurePreparedAttachmentRegistry } from './attachment-registry'
 import {
   ensureTempAttachmentsDirectory,
   isNamedTempAttachmentDirectory,
+  sessionAttachmentsRoot,
+  stagedAttachmentsRoot,
 } from './attachment-temp-directory'
-import { fileModifiedMs } from '../platform/platform-file-errors'
+import { fileModifiedMs, isNotFound } from '../platform/platform-file-errors'
 
 const logger = createLogger('attachments/temp-files')
 const MILLISECONDS_PER_HOUR =
@@ -128,4 +130,100 @@ export async function cleanupTempAttachments() {
       }
     }),
   )
+}
+
+const STAGED_TEMP_FILE_PATTERN =
+  /^tmp-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.bin$/u
+const STAGED_COMMITTED_FILE_PATTERN = /^(attachment-[0-9a-f]{64})\.bin$/u
+const STAGED_TEMP_RETENTION_MS = MILLISECONDS_PER_HOUR
+
+/**
+ * Removes stale or unreferenced disk-backed staged copy-only files from `<userData>/staged-attachments`:
+ * - Interrupted `tmp-<uuid>.bin` files older than one hour.
+ * - Committed `attachment-<hash>.bin` files whose ID is no longer in `activeAttachmentIds`, or
+ *   older than 24 hours when called without an active-ID set.
+ */
+export async function cleanupStagedAttachments(
+  options: {
+    readonly activeAttachmentIds?: ReadonlySet<string>
+    readonly root?: string
+    readonly now?: number
+  } = {},
+) {
+  const root = options.root ?? stagedAttachmentsRoot()
+  const now = options.now ?? Date.now()
+  let removed = 0
+  await runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const entries = yield* fs
+        .readDirectory(root)
+        .pipe(
+          Effect.catch((error) =>
+            isNotFound(error) ? Effect.succeed<readonly string[]>([]) : Effect.fail(error),
+          ),
+        )
+      for (const entry of entries) {
+        const entryPath = path.join(root, entry)
+        if (STAGED_TEMP_FILE_PATTERN.test(entry)) {
+          const stats = yield* fs.stat(entryPath).pipe(Effect.orElseSucceed(() => null))
+          if (stats?.type === 'File' && fileModifiedMs(stats) < now - STAGED_TEMP_RETENTION_MS) {
+            yield* fs.remove(entryPath, { force: true }).pipe(Effect.ignore)
+            removed += 1
+          }
+          continue
+        }
+        const committedMatch = STAGED_COMMITTED_FILE_PATTERN.exec(entry)
+        if (!committedMatch) continue
+        const attachmentId = committedMatch[1]
+        if (options.activeAttachmentIds !== undefined) {
+          if (attachmentId && !options.activeAttachmentIds.has(attachmentId)) {
+            yield* fs.remove(entryPath, { force: true }).pipe(Effect.ignore)
+            removed += 1
+          }
+          continue
+        }
+        const stats = yield* fs.stat(entryPath).pipe(Effect.orElseSucceed(() => null))
+        if (stats?.type === 'File' && fileModifiedMs(stats) < now - TEMP_ATTACHMENT_RETENTION_MS) {
+          yield* fs.remove(entryPath, { force: true }).pipe(Effect.ignore)
+          removed += 1
+        }
+      }
+    }),
+  )
+  return removed
+}
+
+/**
+ * Removes `<userData>/session-attachments/<sessionId>` folders belonging to deleted Sessions
+ * (keeping both active and archived Sessions).
+ */
+export async function cleanupOrphanedSessionAttachments(
+  liveSessionIds: ReadonlySet<string>,
+  root = sessionAttachmentsRoot(),
+) {
+  let removed = 0
+  await runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const entries = yield* fs
+        .readDirectory(root)
+        .pipe(
+          Effect.catch((error) =>
+            isNotFound(error) ? Effect.succeed<readonly string[]>([]) : Effect.fail(error),
+          ),
+        )
+      for (const entry of entries) {
+        if (liveSessionIds.has(entry)) continue
+        const entryPath = path.join(root, entry)
+        const stats = yield* fs.lstat(entryPath).pipe(Effect.orElseSucceed(() => null))
+        if (stats?.type !== 'Directory') continue
+        yield* fs.remove(entryPath, { recursive: true, force: true }).pipe(Effect.ignore)
+        removed += 1
+      }
+    }),
+  )
+  return removed
 }

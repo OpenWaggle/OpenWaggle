@@ -26,7 +26,9 @@ export interface SessionControlAttachmentServiceShape {
   }) => Effect.Effect<void, Error>
   /**
    * The bound attachments a Run delivers to `sessionId`, with their bytes. In a Chat each one is
-   * also copied into the Chat folder, and `chatFolderCopyPath` says where (ADR 0076).
+   * copied into the Chat folder; in a project Session copy-only `file` attachments are copied into
+   * the Session's attachment folder under `userData`, and `copiedPath` says where (ADR 0076
+   * amendment).
    */
   readonly resolve: (input: {
     readonly attachmentIds: readonly string[]
