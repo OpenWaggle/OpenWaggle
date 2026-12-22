@@ -101,7 +101,7 @@ function resetStores() {
   })
   useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
   usePinnedSessionsStore.setState({ pins: [], sortMode: 'manual' })
-  useSidebarFilterStore.setState({ activeState: null })
+  useSidebarFilterStore.setState({ query: '' })
   useSidebarViewStore.setState({ sessionSortMode: 'recent', projectExpandedByPath: {} })
 }
 

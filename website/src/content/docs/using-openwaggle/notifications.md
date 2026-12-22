@@ -23,7 +23,7 @@ For a session with [workers](/docs/using-openwaggle/hives-and-sessions), **Ready
 Some things never notify:
 
 - A run you stopped yourself.
-- A worker's finished or failed run. Its parent session hears about it instead.
+- A worker's finished or failed run, or an error in it. Its parent session hears about it instead, so the badge never waits on a worker you would have to find. A worker notifies you only through **Needs you**.
 - A run that another agent started, for example through the `hive` tool, the CLI with an agent's access profile, or MCP. Only its **Needs you** notifies.
 - A scheduled task set to notify on failures only, when its run finishes. Its failures still notify.
 

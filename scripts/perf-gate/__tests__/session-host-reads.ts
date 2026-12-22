@@ -9,12 +9,10 @@
 import { toHostUiJsonValue } from '@shared/host-ui-json'
 import { parseJsonUnknown } from '@shared/schema'
 import { decodeLocalSessionCommandPayloadForRevision } from '@shared/schemas/local-session-protocol'
-import { decodeSessionQueryRequest } from '@shared/schemas/session-query'
 import { HOST_UI_CONTRACT_VERSION, type HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import type { IpcInvokeArgs, IpcInvokeReturn } from '@shared/types/ipc'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { LOCAL_SESSION_CURRENT_REVISION } from '@shared/types/local-session-protocol-revisions'
-import type { SessionQueryRequest } from '@shared/types/session-query'
 import { dispatchLocalSessionCommand } from '../../../src/main/application/local-session-command-dispatcher'
 import type { runAppEffect } from '../../../src/main/runtime'
 import type { SqliteWork, SqliteWorkMeter } from './sqlite-work-meter'
@@ -93,18 +91,6 @@ export function sessionHostReads(runEffect: RunAppEffect, meter: SqliteWorkMeter
     return overTheWire(reply)
   }
 
-  async function querySessionControl(request: SessionQueryRequest) {
-    const result = await command({
-      contract: 'session-query-v2',
-      request: decodeSessionQueryRequest(request),
-    })
-    if (result.contract !== 'session-query-v2') {
-      throw new Error('The Session Host answered a Session query with another contract.')
-    }
-    record('session-control:query', result.response)
-    return result.response
-  }
-
   /** Runs `reads` and returns their result, what they moved and what SQLite did for them. */
   async function measure<T>(reads: () => Promise<T>) {
     meter.take()
@@ -120,7 +106,7 @@ export function sessionHostReads(runEffect: RunAppEffect, meter: SqliteWorkMeter
     return measured
   }
 
-  return { hostUi, querySessionControl, measure }
+  return { hostUi, measure }
 }
 
 export type SessionHostReads = ReturnType<typeof sessionHostReads>

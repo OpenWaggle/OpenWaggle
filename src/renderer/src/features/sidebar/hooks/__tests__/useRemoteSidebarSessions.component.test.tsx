@@ -159,65 +159,6 @@ describe('remote sidebar Session filtering', () => {
     expect(searchCalls[1]?.[0].query.cursor).toBe('search-page-2')
   })
 
-  it('keeps all-active hydration for a live status outside catalog pages', async () => {
-    const remote = summary('session-working-101', 'Remote worker')
-    apiMocks.listSessionsByIds.mockResolvedValue([remote])
-
-    const { result } = renderHook(() =>
-      useRemoteSidebarSessions(
-        hookInput({
-          filterState: 'working',
-          stateBySessionId: new Map([[String(remote.id), 'working']]),
-        }),
-      ),
-    )
-
-    await waitFor(() => expect(result.current.sessions).toEqual([remote]))
-    expect(
-      apiMocks.querySessionControl.mock.calls.some(
-        ([request]) => request.query.unreadTerminalStatus === undefined,
-      ),
-    ).toBe(false)
-  })
-
-  it('loads interrupted Sessions beyond one hydration batch', async () => {
-    const remote = Array.from({ length: 129 }, (_, index) =>
-      summary(`interrupted-${String(index)}`, `Interrupted ${String(index)}`),
-    )
-    apiMocks.querySessionControl.mockImplementation(async (request) =>
-      request.query.interrupted === true
-        ? listResponse(remote, { totalCount: remote.length })
-        : listResponse([], { totalCount: 0 }),
-    )
-    apiMocks.listSessionsByIds.mockImplementation(async (ids: readonly SessionId[]) =>
-      remote.filter((session) => ids.includes(session.id)),
-    )
-
-    const { result } = renderHook(() =>
-      useRemoteSidebarSessions(hookInput({ filterState: 'interrupted' })),
-    )
-
-    await waitFor(() => expect(result.current.sessions).toHaveLength(129))
-    expect(apiMocks.listSessionsByIds).toHaveBeenCalledTimes(2)
-  })
-
-  it('does not reintroduce an archived terminal Session', async () => {
-    const archived = { ...summary('archived-error', 'Archived failure'), archived: true }
-    apiMocks.querySessionControl.mockImplementation(async (request) =>
-      request.query.unreadTerminalStatus === 'failed' && request.query.limit !== 1
-        ? listResponse([archived], { totalCount: 1 })
-        : listResponse([], { totalCount: 0 }),
-    )
-    apiMocks.listSessionsByIds.mockResolvedValue([archived])
-
-    const { result } = renderHook(() =>
-      useRemoteSidebarSessions(hookInput({ filterState: 'error' })),
-    )
-
-    await waitFor(() => expect(apiMocks.listSessionsByIds).toHaveBeenCalledOnce())
-    expect(result.current.sessions).toEqual([])
-  })
-
   it('keeps loaded text matches visible while Host discovery hydrates', () => {
     apiMocks.querySessionControl.mockReturnValue(new Promise(() => undefined))
     const local = summary('loaded-match', 'Plain Session')

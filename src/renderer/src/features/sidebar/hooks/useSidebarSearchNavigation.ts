@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { SidebarSearchKey } from '../model'
 
 interface SidebarSearchHighlight {
-  /** The search the highlight was made in, so a new query or chip starts without one. */
+  /** The search the highlight was made in, so a new query starts without one. */
   readonly searchKey: string
   readonly id: string
   /** Where the row was in the list, which is where the highlight stays if the row leaves. */
@@ -15,8 +15,8 @@ interface SidebarSearchHighlight {
  * The keyboard highlight of the search list, which the field moves while it keeps focus.
  *
  * The highlight follows a Session, not a position: rows never move under it (a late Host page is
- * added after the shown rows). When the highlighted Session leaves the list (it finished while a
- * State chip's list was open, or was archived), the row that took its place is highlighted, or the
+ * added after the shown rows). When the highlighted Session leaves the list (it was archived or
+ * deleted), the row that took its place is highlighted, or the
  * last row when it was the last, so Enter never opens the best match in place of the row the
  * person had chosen. ArrowDown stops at the last row rather than wrapping, because the end of a
  * paged list is not its last row; ArrowUp stops at the first, and with no highlight yet it goes to

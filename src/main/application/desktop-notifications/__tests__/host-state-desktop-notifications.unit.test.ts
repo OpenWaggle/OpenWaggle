@@ -61,4 +61,30 @@ describe('HostStateDesktopNotifications', () => {
       }),
     ])
   })
+
+  it('announces a Scheduled task that runs in a Worker as the Task, not the Worker', async () => {
+    const { hostState, ledger } = setup({
+      sessions: { worker: session('worker', { parentSessionId: 'queen', parentTitle: 'Queen' }) },
+    })
+    await Effect.runPromise(
+      hostState.notifyScheduledTaskAttention({
+        taskId: 'task-3',
+        taskName: 'Weekly triage',
+        kind: 'heartbeat',
+        projectPath: '/work/openwaggle',
+        targetSessionId: 'worker',
+        attention: fromPartial({
+          since: 10,
+          message: 'The creator lost access.',
+          reason: 'creator-authority-revoked',
+        }),
+      }),
+    )
+    expect(ledger.list()).toEqual([
+      expect.objectContaining({
+        target: { kind: 'scheduled-task', taskId: 'task-3' },
+        title: 'Weekly triage · openwaggle',
+      }),
+    ])
+  })
 })

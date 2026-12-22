@@ -22,8 +22,8 @@ export function normalizeSidebarSearchQuery(query: string) {
  * The tier of one title for a query already normalized by `normalizeSidebarSearchQuery`.
  *
  * Every candidate the list ranks already matched by its title or its project's name, so a title
- * without the query means the project matched. An empty query, a chip with nothing typed, puts
- * every Session in the first tier, which leaves the order to recency.
+ * without the query means the project matched. An empty query puts every Session in the first
+ * tier, which leaves the order to recency.
  */
 export function sidebarSearchMatchTier(title: string, query: string) {
   if (query === '') return TITLE_STARTS

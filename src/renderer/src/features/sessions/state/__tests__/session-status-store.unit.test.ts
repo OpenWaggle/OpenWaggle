@@ -20,8 +20,6 @@ describe('session-status-store', () => {
       completedAt: new Map(),
       statusUpdatedAt: new Map(),
       lastVisitedAt: new Map(),
-      terminalReceiptRevision: 0,
-      hostTerminalCountRevision: 0,
       phases: new Map(),
     })
   })
@@ -82,20 +80,6 @@ describe('session-status-store', () => {
       expect(apiMocks.updateSessionTreeUiState).toHaveBeenCalledWith(ID_A, {
         lastVisitedAt: now,
       })
-    })
-
-    it('refreshes terminal counts if the status turns terminal before receipt persistence', async () => {
-      const persisted = Promise.withResolvers<void>()
-      apiMocks.updateSessionTreeUiState.mockReturnValueOnce(persisted.promise)
-
-      useSessionStatusStore.getState().markVisited(ID_A)
-      useSessionStatusStore.getState().setStatus(ID_A, 'completed', 1)
-      expect(useSessionStatusStore.getState().terminalReceiptRevision).toBe(0)
-
-      persisted.resolve()
-      await vi.waitFor(() =>
-        expect(useSessionStatusStore.getState().terminalReceiptRevision).toBe(1),
-      )
     })
   })
 

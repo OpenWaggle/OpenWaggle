@@ -10,11 +10,10 @@ function shortcutHint(label: string) {
   return action.querySelector('[data-qa="sidebar-kb"]')?.textContent
 }
 
-/** The actions with the search store's query and chip, as the sidebar wires them. */
+/** The actions with the search store's query, as the sidebar wires them. */
 function ConnectedActions() {
   const query = useSidebarFilterStore((state) => state.query)
   const setQuery = useSidebarFilterStore((state) => state.setQuery)
-  const activeState = useSidebarFilterStore((state) => state.activeState)
   return (
     <SidebarPrimaryActions
       onNewSession={vi.fn()}
@@ -22,11 +21,10 @@ function ConnectedActions() {
       search={{
         value: query,
         onChange: setQuery,
-        stateActive: activeState !== null,
         combobox: {
           listboxId: 'results',
           activeOptionId: null,
-          expanded: query.trim() !== '' || activeState !== null,
+          expanded: query.trim() !== '',
           onListKey: vi.fn(),
         },
       }}
@@ -144,10 +142,9 @@ describe('the Search row', () => {
     expect(searchField()).toHaveFocus()
   })
 
-  it('Escape clears the query and the chip, and puts the row back with focus on it', () => {
+  it('Escape clears the query and puts the row back with focus on it', () => {
     renderActions()
-    // The chip opens the field, as pressing one in the State strip does.
-    act(() => useSidebarFilterStore.getState().toggleState('error'))
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
     fireEvent.change(searchField() ?? document.body, { target: { value: 'alpha' } })
 
     fireEvent.keyDown(searchField() ?? document.body, { key: 'Escape' })
@@ -156,7 +153,6 @@ describe('the Search row', () => {
     expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus()
     expect(useSidebarFilterStore.getState()).toMatchObject({
       query: '',
-      activeState: null,
       searchOpen: false,
     })
   })
@@ -172,15 +168,5 @@ describe('the Search row', () => {
     fireEvent.change(searchField() ?? document.body, { target: { value: '' } })
     fireEvent.blur(searchField() ?? document.body)
     expect(searchField()).toBeNull()
-  })
-
-  it('stays open with nothing typed while a State chip is active', () => {
-    renderActions()
-    act(() => useSidebarFilterStore.getState().toggleState('error'))
-
-    expect(searchField()).toHaveFocus()
-    fireEvent.blur(searchField() ?? document.body)
-    expect(searchField()).toBeInTheDocument()
-    expect(searchField()).toHaveAttribute('placeholder', 'Search sessions…')
   })
 })

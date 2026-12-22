@@ -28,7 +28,7 @@ interface SidebarRowStateMeta {
   readonly tier: SidebarRowTier
   /** One word for the row's second line, so state is never colour alone. Empty for idle. */
   readonly shortLabel: string
-  /** Full wording for chips and accessible names. */
+  /** Full wording for roll-up pips and accessible names. */
   readonly label: string
   readonly colorVar: string
   readonly labelColorVar: string
@@ -170,61 +170,29 @@ export interface SidebarStateCount {
   readonly count: number
 }
 
-export function mergeExactTerminalCounts(
-  counts: readonly SidebarStateCount[],
-  exact: { readonly completed?: number; readonly error?: number },
-) {
-  const byState = new Map(counts.map((count) => [count.state, count.count]))
-  if (exact.completed !== undefined) byState.set('completed', exact.completed)
-  if (exact.error !== undefined) byState.set('error', exact.error)
-  return [...byState.entries()]
-    .filter(([, count]) => count > 0)
-    .map(([state, count]) => ({ state, count }))
-    .sort((left, right) => ROW_STATE_META[left.state].rank - ROW_STATE_META[right.state].rank)
-}
-
 /**
- * Count sessions by the state they report, ranked, dropping states that say nothing.
+ * A project's roll-up: one counted pip per state its listed sessions report, ranked.
  *
- * `idle` is excluded on purpose: a chip for "nothing is happening" would be the largest
- * number in the sidebar and the least useful, and it cannot be acted on.
- */
-export function buildSidebarStateCounts(
-  sessions: readonly SessionSummary[],
-  stateOf: (session: SessionSummary) => SidebarRowState,
-) {
-  const count: readonly SidebarStateCount[] = buildSidebarStateCountsFromStates(
-    sessions.flatMap((session) => (session.archived === true ? [] : [stateOf(session)])),
-  )
-  return count
-}
-
-export function buildSidebarStateCountsFromStates(states: Iterable<SidebarRowState>) {
-  const counts = new Map<SidebarRowState, number>()
-  for (const state of states) {
-    if (ROW_STATE_META[state].shortLabel === '') continue
-    counts.set(state, (counts.get(state) ?? 0) + 1)
-  }
-
-  return [...counts.entries()]
-    .map(([state, count]) => ({ state, count }))
-    .sort((a, b) => ROW_STATE_META[a.state].rank - ROW_STATE_META[b.state].rank)
-}
-
-/**
- * A project's roll-up: only states worth surfacing on a collapsed heading.
- *
- * Restricted to the loud and in-flight tiers. A heading exists to answer "is there anything
- * in here for me", and a count of finished or idle sessions does not answer it.
+ * A heading exists to answer "is there anything in here for me" while the project is collapsed.
+ * Idle says nothing and gets no pip. Done counts: with no State chips (ADR 0093, amended
+ * 2026-12-22), the pip is how a finished session in a collapsed project is found. Callers pass only the rows the sidebar lists, so a
+ * Worker left to the Hive panel never counts here.
  */
 export function buildProjectRollUp(
   sessions: readonly SessionSummary[],
   stateOf: (session: SessionSummary) => SidebarRowState,
 ) {
-  const count: readonly SidebarStateCount[] = buildSidebarStateCounts(sessions, stateOf).filter(
-    ({ state }) => ROW_STATE_META[state].tier !== 'quiet',
-  )
-  return count
+  const counts = new Map<SidebarRowState, number>()
+  for (const session of sessions) {
+    if (session.archived === true) continue
+    const state = stateOf(session)
+    if (state === 'idle') continue
+    counts.set(state, (counts.get(state) ?? 0) + 1)
+  }
+  const rollUp: readonly SidebarStateCount[] = [...counts.entries()]
+    .map(([state, count]) => ({ state, count }))
+    .sort((a, b) => ROW_STATE_META[a.state].rank - ROW_STATE_META[b.state].rank)
+  return rollUp
 }
 
 /**
@@ -234,7 +202,7 @@ export function buildProjectRollUp(
  * its tick forever and the tick stops meaning "this finished while you were away".
  *
  * One function because the rule was written twice, once in the hook a row uses and once in the hook
- * the chips and roll-ups use. They agreed only because two copies happened to match, so a row and
+ * the roll-ups use. They agreed only because two copies happened to match, so a row and
  * its own project heading were one edit away from describing the same session differently.
  */
 export function resolveVisibleSessionStatus(input: {
