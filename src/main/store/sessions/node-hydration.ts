@@ -12,10 +12,11 @@ import { makeAttributedEventLoopSlicer } from '../../utils/event-loop-slice'
 import {
   hydrateSessionMessage,
   hydrateStructuralSessionMessage,
+  isMessageNodeRow,
 } from '../session-details/message-hydration'
 import { isSilentMemoryOpeningNode } from '../session-details/memory-marker-hydration'
 import type { SessionNodeRow } from '../session-details/types'
-import { CUSTOM_MESSAGE_ENTRY_TYPE, MESSAGE_ENTRY_TYPE } from './constants'
+import { CUSTOM_MESSAGE_ENTRY_TYPE } from './constants'
 import { parseJson } from './json'
 
 const HYDRATION_SLICE_CHECK_INTERVAL = 32
@@ -201,14 +202,7 @@ function hydrateSessionNode(
 }
 
 function hydrateNodeMessage(row: SessionNodeRow) {
-  if (row.kind === 'tool_result') return hydrateSessionMessage(row)
-  if (
-    row.role !== null &&
-    (row.pi_entry_type === MESSAGE_ENTRY_TYPE ||
-      row.kind === 'user_message' ||
-      row.kind === 'assistant_message')
-  ) {
-    return hydrateSessionMessage(row)
-  }
-  return hydrateStructuralSessionMessage(row) ?? undefined
+  return isMessageNodeRow(row)
+    ? hydrateSessionMessage(row)
+    : (hydrateStructuralSessionMessage(row) ?? undefined)
 }

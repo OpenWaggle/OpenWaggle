@@ -205,36 +205,31 @@ export function hydrateStructuralSessionMessage(row: SessionNodeRow) {
   return null
 }
 
+export function isStructuralNodeKind(kind: SessionNodeRow['kind']) {
+  return kind === 'branch_summary' || kind === 'compaction_summary' || kind === 'custom'
+}
+
+export function isMessageNodeRow(row: Pick<SessionNodeRow, 'kind' | 'pi_entry_type' | 'role'>) {
+  return (
+    row.kind === TOOL_RESULT_KIND ||
+    (row.role !== null &&
+      (row.pi_entry_type === MESSAGE_ENTRY_TYPE ||
+        row.kind === 'user_message' ||
+        row.kind === 'assistant_message'))
+  )
+}
+
+export function hydrateNodeRowMessage(row: SessionNodeRow) {
+  if (isStructuralNodeKind(row.kind)) return hydrateStructuralSessionMessage(row)
+  return isMessageNodeRow(row) ? hydrateSessionMessage(row) : null
+}
+
 export function hydrateSessionMessages(nodeRows: readonly SessionNodeRow[]) {
   const messages: Message[] = []
-
   for (const row of nodeRows) {
-    if (
-      row.kind === 'branch_summary' ||
-      row.kind === 'compaction_summary' ||
-      row.kind === 'custom'
-    ) {
-      const structuralMessage = hydrateStructuralSessionMessage(row)
-      if (structuralMessage) messages.push(structuralMessage)
-      continue
-    }
-
-    if (row.kind === TOOL_RESULT_KIND) {
-      messages.push(hydrateSessionMessage(row))
-      continue
-    }
-
-    if (
-      row.pi_entry_type !== MESSAGE_ENTRY_TYPE &&
-      row.kind !== 'user_message' &&
-      row.kind !== 'assistant_message'
-    ) {
-      continue
-    }
-
-    if (row.role !== null) messages.push(hydrateSessionMessage(row))
+    const message = hydrateNodeRowMessage(row)
+    if (message) messages.push(message)
   }
-
   return unavailableWarningsAfterTheirPrompt(messages)
 }
 

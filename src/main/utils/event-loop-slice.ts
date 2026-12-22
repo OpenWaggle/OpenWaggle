@@ -1,6 +1,6 @@
 import * as Effect from 'effect/Effect'
 import { nextMacrotask } from '../adapters/platform/event-loop'
-import { startSyncSpan } from './sync-stall-attribution'
+import { hostSyncStallTracker, startSyncSpan } from './sync-stall-attribution'
 
 /**
  * The longest synchronous stretch a bulk Host write runs before it lets the event loop run.
@@ -39,34 +39,54 @@ export function makeEventLoopSlicer(
 /**
  * An event-loop slicer paired with synchronous stall attribution: each uninterrupted slice between
  * yields is timed under `phase`, recording spans >= 50 ms without splitting active stretches.
+ *
+ * `yieldIfDue` ends the span before yielding and restarts it after resuming, so loops that only
+ * suspend at `yieldIfDue` never leave `phase` on `activePhases`. Pass `{ trackActive: false }`
+ * when the loop also suspends on other `yield*`s (such as SQL effects) so slow slices are still
+ * recorded without keeping a suspended fiber's phase on `activePhases`.
  */
 export function makeAttributedEventLoopSlicer(
   phase: string,
-  budgetMs = EVENT_LOOP_SLICE_BUDGET_MS,
-  now: () => number = () => performance.now(),
+  options: {
+    readonly budgetMs?: number
+    readonly now?: () => number
+    readonly trackActive?: boolean
+  } = {},
 ) {
+  const budgetMs = options.budgetMs ?? EVENT_LOOP_SLICE_BUDGET_MS
+  const now = options.now ?? (() => performance.now())
+  const trackActive = options.trackActive ?? true
   let sliceStartedAt = now()
-  let endSpan = startSyncSpan(phase)
+  let sliceActive = true
+  let endSpan = trackActive ? startSyncSpan(phase) : undefined
   let count = 0
+  const finishSlice = () => {
+    if (!sliceActive) return
+    sliceActive = false
+    if (endSpan) {
+      endSpan({ count })
+      endSpan = undefined
+    } else {
+      hostSyncStallTracker.record(phase, now() - sliceStartedAt, { count })
+    }
+    count = 0
+  }
   return {
     tick(items = 1) {
       count += items
     },
     yieldIfDue: Effect.suspend(() => {
       if (now() - sliceStartedAt < budgetMs) return Effect.void
-      endSpan({ count })
-      count = 0
+      finishSlice()
       return Effect.tap(yieldToEventLoop, () =>
         Effect.sync(() => {
           sliceStartedAt = now()
-          endSpan = startSyncSpan(phase)
+          sliceActive = true
+          if (trackActive) endSpan = startSyncSpan(phase)
         }),
       )
     }),
-    finish() {
-      endSpan({ count })
-      count = 0
-    },
+    finish: finishSlice,
   }
 }
 

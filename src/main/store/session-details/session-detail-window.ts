@@ -9,11 +9,10 @@ import * as Effect from 'effect/Effect'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionContentRead, SessionDetailRead } from '../../ports/session-repository'
 import { makeAttributedEventLoopSlicer } from '../../utils/event-loop-slice'
-import { MESSAGE_ENTRY_TYPE, TOOL_RESULT_KIND } from './constants'
 import {
   getActivePathRows,
+  hydrateNodeRowMessage,
   hydrateSessionMessage,
-  hydrateStructuralSessionMessage,
   logSessionHydrationFailure,
 } from './message-hydration'
 import { unavailableWarningsAfterTheirPrompt } from './memory-marker-hydration'
@@ -79,16 +78,26 @@ function hydrateItemsSliced<T>(items: readonly T[], hydrate: (item: T) => Messag
   })
 }
 
-function hydrateRowMessage(row: SessionNodeRow) {
-  if (row.kind === 'branch_summary' || row.kind === 'compaction_summary' || row.kind === 'custom') {
-    return hydrateStructuralSessionMessage(row)
+function resumePositionFor(
+  sessionRow: SessionRow,
+  rows: readonly { readonly kind: SessionNodeRow['kind']; readonly content_json: string | null }[],
+) {
+  if (!sessionRow.last_active_node_id) return null
+  return {
+    nodeId: SessionNodeId(sessionRow.last_active_node_id),
+    piEntryCount: rows.filter(
+      (row) => !isAgentLoopAuditNode({ kind: row.kind, contentJson: row.content_json ?? '' }),
+    ).length,
   }
-  if (row.kind === TOOL_RESULT_KIND) return hydrateSessionMessage(row)
-  const isMessage =
-    row.pi_entry_type === MESSAGE_ENTRY_TYPE ||
-    row.kind === 'user_message' ||
-    row.kind === 'assistant_message'
-  return isMessage && row.role !== null ? hydrateSessionMessage(row) : null
+}
+
+function runSafely<T>(sessionRow: SessionRow, run: () => T) {
+  try {
+    return { ok: true as const, value: run() }
+  } catch (error) {
+    logSessionHydrationFailure(sessionRow, error)
+    return { ok: false as const }
+  }
 }
 
 /**
@@ -105,30 +114,17 @@ export function hydrateSessionDetailSliced(
   ) => SessionDetail,
 ) {
   return Effect.gen(function* () {
-    const position = sessionRow.last_active_node_id
-      ? {
-          nodeId: SessionNodeId(sessionRow.last_active_node_id),
-          piEntryCount: nodeRows.filter(
-            (row) => !isAgentLoopAuditNode({ kind: row.kind, contentJson: row.content_json }),
-          ).length,
-        }
-      : null
+    const position = resumePositionFor(sessionRow, nodeRows)
     const activeRows = getActivePathRows(sessionRow.last_active_node_id, nodeRows)
-    const hydrated = yield* Effect.result(hydrateItemsSliced(activeRows, hydrateRowMessage))
+    const hydrated = yield* Effect.result(hydrateItemsSliced(activeRows, hydrateNodeRowMessage))
     if (hydrated._tag === 'Failure') {
       logSessionHydrationFailure(sessionRow, hydrated.failure)
       return null
     }
-    try {
-      return buildDetail(
-        sessionRow,
-        unavailableWarningsAfterTheirPrompt(hydrated.success),
-        position,
-      )
-    } catch (error) {
-      logSessionHydrationFailure(sessionRow, error)
-      return null
-    }
+    const built = runSafely(sessionRow, () =>
+      buildDetail(sessionRow, unavailableWarningsAfterTheirPrompt(hydrated.success), position),
+    )
+    return built.ok ? built.value : null
   })
 }
 
@@ -146,31 +142,15 @@ function attemptWindowedSessionDetail(input: {
   return Effect.gen(function* () {
     const candidateRows = yield* selectWindowCandidateRows(input.sql, input.sessionRow.id)
     const phase1Revision = candidateRows[0]?.node_mutation_revision ?? null
-    const position = input.sessionRow.last_active_node_id
-      ? {
-          nodeId: SessionNodeId(input.sessionRow.last_active_node_id),
-          piEntryCount: candidateRows.filter(
-            (row) =>
-              !(
-                row.kind === 'custom' &&
-                isAgentLoopAuditNode({ kind: row.kind, contentJson: row.content_json ?? '' })
-              ),
-          ).length,
-        }
-      : null
+    const position = resumePositionFor(input.sessionRow, candidateRows)
     const activePathRows = buildPiTranscriptPath(
       input.sessionRow.last_active_node_id,
       candidateRows,
       { getId: (row) => row.id, getParentId: (row) => row.parent_id },
     )
-    let slots: DetailMessageSlot[]
-    try {
-      slots = collectActiveMessageSlots(activePathRows)
-    } catch (error) {
-      logSessionHydrationFailure(input.sessionRow, error)
-      return { status: 'done' as const, detail: null }
-    }
-    const sliced = sliceSlotsForCursor(slots, input.read.cursor, input.revision)
+    const collected = runSafely(input.sessionRow, () => collectActiveMessageSlots(activePathRows))
+    if (!collected.ok) return { status: 'done' as const, detail: null }
+    const sliced = sliceSlotsForCursor(collected.value, input.read.cursor, input.revision)
     const missingIds = sliced.selected
       .filter(
         (slot): slot is Extract<DetailMessageSlot, { readonly kind: 'node' }> =>
@@ -202,15 +182,12 @@ function attemptWindowedSessionDetail(input: {
       logSessionHydrationFailure(input.sessionRow, hydrated.failure)
       return { status: 'done' as const, detail: null }
     }
-    let base: SessionDetail
-    try {
-      base = input.buildDetail(input.sessionRow, hydrated.success, position)
-    } catch (error) {
-      logSessionHydrationFailure(input.sessionRow, error)
-      return { status: 'done' as const, detail: null }
-    }
+    const built = runSafely(input.sessionRow, () =>
+      input.buildDetail(input.sessionRow, hydrated.success, position),
+    )
+    if (!built.ok) return { status: 'done' as const, detail: null }
     const detail: SessionDetail = {
-      ...base,
+      ...built.value,
       ...(input.revision === null ? {} : { nodeMutationRevision: input.revision }),
       ...(sliced.messagesDelta === undefined ? {} : { messagesDelta: sliced.messagesDelta }),
       ...(sliced.messagesWindow === undefined ? {} : { messagesWindow: sliced.messagesWindow }),

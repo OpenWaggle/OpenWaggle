@@ -148,9 +148,10 @@ export class LocalSessionOutboundByteBudget {
   }
 
   /**
-   * The lease of a frame that fits its bound now. Returns undefined when the bound itself does not
-   * fit now or when the encoded payload exceeds the bound, discarding the unreserved buffer so it
-   * never sits outside the global outbound budget across `encoderTurn` or `waitForRoom`.
+   * The lease of a frame that fits its bound now, or of an oversized frame when the encoder turn
+   * is idle and full outbound room is immediately available (avoiding double-encoding on the
+   * uncongested path). Returns undefined when congested or a turn is queued, discarding any
+   * unreserved buffer so it never sits outside the global outbound budget across `waitForRoom`.
    */
   private encodeBounded(
     value: unknown,
@@ -170,7 +171,15 @@ export class LocalSessionOutboundByteBudget {
     }
     const encodeMs = Math.max(0, this.wallNow() - encodeStartedAt)
     if (payload.byteLength > maxBytes) {
-      // Larger than its bound: discard the unreserved buffer and wait for room under encoderTurn.
+      const retainedWithoutBound = this.retainedBytes - maxBytes
+      const requiredBytes = Math.max(
+        this.leaseBytesFor(payload),
+        MAX_OUTBOUND_ENCODING_RESERVATION_BYTES,
+      )
+      if (this.encoderTurn.isIdle && retainedWithoutBound + requiredBytes <= this.capacity) {
+        return this.leaseFor(payload, owner, maxBytes, 0, encodeMs)
+      }
+      // Congested or a turn is queued: discard the unreserved buffer and wait under encoderTurn.
       this.releaseBytes(maxBytes)
       return undefined
     }
@@ -269,6 +278,13 @@ export class LocalSessionOutboundByteBudget {
     )
   }
 
+  private leaseBytesFor(payload: Buffer) {
+    return (
+      payload.byteLength +
+      (payload.byteLength > MAX_LOCAL_SESSION_FRAME_BYTES ? MAX_LOCAL_SESSION_FRAME_BYTES : 0)
+    )
+  }
+
   /** Turns the reservation an encoded payload was made under into its lease's retained bytes. */
   private leaseFor(
     payload: Buffer,
@@ -277,11 +293,10 @@ export class LocalSessionOutboundByteBudget {
     capacityWaitMs: number,
     encodeMs: number,
   ) {
-    const bytes =
-      payload.byteLength +
-      (payload.byteLength > MAX_LOCAL_SESSION_FRAME_BYTES ? MAX_LOCAL_SESSION_FRAME_BYTES : 0)
+    const bytes = this.leaseBytesFor(payload)
     const lease = this.leases.add(bytes, owner)
-    this.releaseBytes(reservationBytes - bytes)
+    if (bytes > reservationBytes) this.retainBytes(bytes - reservationBytes)
+    else this.releaseBytes(reservationBytes - bytes)
     return {
       payload,
       capacityWaitMs,

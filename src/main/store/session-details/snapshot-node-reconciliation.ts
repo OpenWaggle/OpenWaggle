@@ -236,7 +236,9 @@ export function reconcileSnapshotNodes(input: NodeReconciliationInput) {
     }
 
     // A Run's snapshot can write hundreds of nodes, each through the search triggers.
-    const slicer = makeAttributedEventLoopSlicer('snapshot:reconcile')
+    // Do not push onto `activeStack` across suspending SQL `yield*`s; sqlite-client already
+    // tracks active SQL statements synchronously while this records slow reconcile stretches.
+    const slicer = makeAttributedEventLoopSlicer('snapshot:reconcile', { trackActive: false })
     try {
       const parkedIds = nodesToPark(input)
       const parked = new Set(parkedIds)

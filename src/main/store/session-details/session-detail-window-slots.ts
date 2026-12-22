@@ -1,17 +1,23 @@
 import { Schema } from '@shared/schema'
 import type { Message } from '@shared/types/agent'
 import type { SessionDetail } from '@shared/types/session'
-import { SESSION_NODE_KINDS } from '@shared/types/session-node'
 import type { SessionDetailCursor } from '@shared/types/session-transcript-window'
 import * as Effect from 'effect/Effect'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import { decodeSqlRows, sqliteIntegerSchema } from '../../adapters/sqlite-row-schema'
 import type { SessionDetailRead } from '../../ports/session-repository'
 import { yieldToEventLoop } from '../../utils/event-loop-slice'
-import { MESSAGE_ENTRY_TYPE, TOOL_RESULT_KIND } from './constants'
-import { hydrateStructuralSessionMessage } from './message-hydration'
+import {
+  hydrateStructuralSessionMessage,
+  isMessageNodeRow,
+  isStructuralNodeKind,
+} from './message-hydration'
 import { nodeContentJsonColumn } from './node-content-column'
-import { sessionNodeRevisionedContentRowSchema, type SessionNodeRow } from './types'
+import {
+  sessionNodeRevisionedContentRowSchema,
+  sessionNodeShapeFields,
+  type SessionNodeRow,
+} from './types'
 
 /**
  * Maximum `content_json` byte size read inline during Phase 1 of a cursor/windowed detail read.
@@ -25,44 +31,19 @@ const DETAIL_CONTENT_BATCH_SIZE = 32
 const nullableStringSchema = Schema.NullOr(Schema.String)
 
 const sessionNodeWindowCandidateRowSchema = Schema.Struct({
-  id: Schema.String,
-  session_id: Schema.String,
-  parent_id: nullableStringSchema,
-  pi_entry_type: Schema.String,
-  kind: Schema.Literals(SESSION_NODE_KINDS),
-  role: Schema.NullOr(Schema.Literals(['user', 'assistant', 'system'])),
-  timestamp_ms: Schema.Number,
+  ...sessionNodeShapeFields,
   content_json: nullableStringSchema,
   metadata_json: nullableStringSchema,
-  branch_hint_id: nullableStringSchema,
-  path_depth: sqliteIntegerSchema,
-  created_order: sqliteIntegerSchema,
   node_mutation_revision: Schema.NullOr(sqliteIntegerSchema),
 })
 
+const INLINE_CANDIDATE_CONDITION = `kind IN ('branch_summary', 'compaction_summary', 'custom') OR length(CAST(content_json AS BLOB)) <= ${String(BOUNDED_DETAIL_INLINE_CONTENT_BYTES)}`
+
 export function selectWindowCandidateRows(sql: SqlClient.SqlClient, sessionId: string) {
-  return sql`
-    SELECT
-      id, session_id, parent_id, pi_entry_type, kind, role, timestamp_ms,
-      CASE
-        WHEN kind IN ('branch_summary', 'compaction_summary', 'custom')
-          OR length(CAST(content_json AS BLOB)) <= ${BOUNDED_DETAIL_INLINE_CONTENT_BYTES}
-        THEN content_json
-        ELSE NULL
-      END AS content_json,
-      CASE
-        WHEN kind IN ('branch_summary', 'compaction_summary', 'custom')
-          OR length(CAST(content_json AS BLOB)) <= ${BOUNDED_DETAIL_INLINE_CONTENT_BYTES}
-        THEN metadata_json
-        ELSE NULL
-      END AS metadata_json,
-      branch_hint_id, path_depth, created_order,
-      (SELECT node_mutation_revision FROM session_control_states WHERE session_id = ${sessionId})
-        AS node_mutation_revision
-    FROM session_nodes
-    WHERE session_id = ${sessionId}
-    ORDER BY created_order ASC
-  `.pipe(Effect.flatMap(decodeSqlRows(sessionNodeWindowCandidateRowSchema, 'session_nodes')))
+  const inline = sql.literal(INLINE_CANDIDATE_CONDITION)
+  return sql`SELECT id, session_id, parent_id, pi_entry_type, kind, role, timestamp_ms, CASE WHEN ${inline} THEN content_json ELSE NULL END AS content_json, CASE WHEN ${inline} THEN metadata_json ELSE NULL END AS metadata_json, branch_hint_id, path_depth, created_order, (SELECT node_mutation_revision FROM session_control_states WHERE session_id = ${sessionId}) AS node_mutation_revision FROM session_nodes WHERE session_id = ${sessionId} ORDER BY created_order ASC`.pipe(
+    Effect.flatMap(decodeSqlRows(sessionNodeWindowCandidateRowSchema, 'session_nodes')),
+  )
 }
 
 export function selectNodeContentBatched(
@@ -83,17 +64,10 @@ export function selectNodeContentBatched(
     for (let start = 0; start < nodeIds.length; start += DETAIL_CONTENT_BATCH_SIZE) {
       if (start > 0) yield* yieldToEventLoop
       const batch = nodeIds.slice(start, start + DETAIL_CONTENT_BATCH_SIZE)
-      const rows = yield* sql`
-        SELECT
-          id,
-          ${nodeContentJsonColumn(sql, contentRead)},
-          metadata_json,
-          (SELECT node_mutation_revision FROM session_control_states WHERE session_id = ${sessionId})
-            AS node_mutation_revision
-        FROM session_nodes
-        WHERE session_id = ${sessionId}
-          AND id IN (SELECT CAST(value AS TEXT) FROM json_each(${JSON.stringify(batch)}))
-      `.pipe(Effect.flatMap(decodeSqlRows(sessionNodeRevisionedContentRowSchema, 'session_nodes')))
+      const rows =
+        yield* sql`SELECT id, ${nodeContentJsonColumn(sql, contentRead)}, metadata_json, (SELECT node_mutation_revision FROM session_control_states WHERE session_id = ${sessionId}) AS node_mutation_revision FROM session_nodes WHERE session_id = ${sessionId} AND id IN (SELECT CAST(value AS TEXT) FROM json_each(${JSON.stringify(batch)}))`.pipe(
+          Effect.flatMap(decodeSqlRows(sessionNodeRevisionedContentRowSchema, 'session_nodes')),
+        )
       for (const row of rows) {
         if (row.node_mutation_revision !== expectedRevision) {
           drifted = true
@@ -132,41 +106,29 @@ export interface DetailSlotSlice {
   readonly messagesWindow?: SessionDetail['messagesWindow']
 }
 
-function isStructuralKind(kind: WindowCandidateRow['kind']) {
-  return kind === 'branch_summary' || kind === 'compaction_summary' || kind === 'custom'
-}
-
-function isMessageRow(row: WindowCandidateRow) {
-  return (
-    row.pi_entry_type === MESSAGE_ENTRY_TYPE ||
-    row.kind === 'user_message' ||
-    row.kind === 'assistant_message'
-  )
-}
-
 function slotForActivePathRow(row: WindowCandidateRow) {
-  if (isStructuralKind(row.kind)) {
+  if (isStructuralNodeKind(row.kind)) {
     const structural = hydrateStructuralSessionMessage({
       ...row,
       content_json: row.content_json ?? '',
       metadata_json: row.metadata_json ?? '',
     })
-    if (!structural) return null
-    const slot: DetailMessageSlot = {
-      kind: 'structural',
-      id: String(structural.id),
-      role: structural.role,
-      message: structural,
-    }
-    return slot
+    return structural
+      ? ({
+          kind: 'structural',
+          id: String(structural.id),
+          role: structural.role,
+          message: structural,
+        } satisfies DetailMessageSlot)
+      : null
   }
-  if (row.kind === TOOL_RESULT_KIND) {
-    const slot: DetailMessageSlot = { kind: 'node', id: row.id, role: row.role ?? 'assistant', row }
-    return slot
-  }
-  if (!isMessageRow(row) || row.role === null) return null
-  const slot: DetailMessageSlot = { kind: 'node', id: row.id, role: row.role, row }
-  return slot
+  if (!isMessageNodeRow(row)) return null
+  return {
+    kind: 'node',
+    id: row.id,
+    role: row.role ?? 'assistant',
+    row,
+  } satisfies DetailMessageSlot
 }
 
 function isUnavailableMemorySlot(slot: DetailMessageSlot | undefined) {
@@ -206,6 +168,16 @@ function cursorContinuesSlots(
   return slots[cursor.messageCount - 1]?.id === cursor.lastMessageId
 }
 
+function windowedSlotSlice(slots: readonly DetailMessageSlot[], maxMessages: number) {
+  const pathLength = slots.length
+  const startIndex = Math.max(0, pathLength - maxMessages)
+  const slice: DetailSlotSlice = {
+    selected: slots.slice(startIndex),
+    messagesWindow: { startIndex, pathLength },
+  }
+  return slice
+}
+
 /** Slices active-path message slots to match `sessionDetailView` for a cursor/window request. */
 export function sliceSlotsForCursor(
   slots: readonly DetailMessageSlot[],
@@ -214,14 +186,8 @@ export function sliceSlotsForCursor(
 ) {
   const pathLength = slots.length
   if (cursorContinuesSlots(slots, cursor, revision)) {
-    const appendedCount = pathLength - cursor.messageCount
-    if (cursor.maxMessages !== undefined && appendedCount > cursor.maxMessages) {
-      const startIndex = Math.max(0, pathLength - cursor.maxMessages)
-      const slice: DetailSlotSlice = {
-        selected: slots.slice(startIndex),
-        messagesWindow: { startIndex, pathLength },
-      }
-      return slice
+    if (cursor.maxMessages !== undefined && pathLength - cursor.messageCount > cursor.maxMessages) {
+      return windowedSlotSlice(slots, cursor.maxMessages)
     }
     const slice: DetailSlotSlice = {
       selected: slots.slice(cursor.messageCount),
@@ -232,14 +198,7 @@ export function sliceSlotsForCursor(
     }
     return slice
   }
-  if (cursor.maxMessages !== undefined) {
-    const startIndex = Math.max(0, pathLength - cursor.maxMessages)
-    const slice: DetailSlotSlice = {
-      selected: slots.slice(startIndex),
-      messagesWindow: { startIndex, pathLength },
-    }
-    return slice
-  }
+  if (cursor.maxMessages !== undefined) return windowedSlotSlice(slots, cursor.maxMessages)
   const slice: DetailSlotSlice = { selected: slots }
   return slice
 }

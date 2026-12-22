@@ -66,7 +66,7 @@ export const sessionBranchStateDetailRowSchema = Schema.Struct({
 })
 export type SessionBranchStateRow = SchemaType<typeof sessionBranchStateDetailRowSchema>
 
-const sessionNodeShapeFields = {
+export const sessionNodeShapeFields = {
   id: Schema.String,
   session_id: Schema.String,
   parent_id: nullableStringSchema,

@@ -121,47 +121,11 @@ function loadSessionRows(sql: SqlClient.SqlClient, sessionId: SessionId) {
 }
 
 function loadNodeRows(sql: SqlClient.SqlClient, sessionId: SessionId, read?: SessionContentRead) {
-  if (read?.toolOutput === 'bounded') {
-    return sql<SessionTreeNodeRow>`
-      SELECT
-        id,
-        session_id,
-        parent_id,
-        pi_entry_type,
-        kind,
-        role,
-        timestamp_ms,
-        ${nodeContentJsonColumn(sql, read)},
-        ${nodeContentTruncatedColumn(sql)},
-        (SELECT node_mutation_revision FROM session_control_states WHERE session_id = ${sessionId})
-          AS node_mutation_revision,
-        metadata_json,
-        branch_hint_id,
-        path_depth,
-        created_order
-      FROM session_nodes
-      WHERE session_id = ${sessionId}
-      ORDER BY created_order ASC
-    `
-  }
-  return sql<SessionTreeNodeRow>`
-    SELECT
-      id,
-      session_id,
-      parent_id,
-      pi_entry_type,
-      kind,
-      role,
-      timestamp_ms,
-      content_json,
-      metadata_json,
-      branch_hint_id,
-      path_depth,
-      created_order
-    FROM session_nodes
-    WHERE session_id = ${sessionId}
-    ORDER BY created_order ASC
-  `
+  const boundedColumns =
+    read?.toolOutput === 'bounded'
+      ? sql`, ${nodeContentTruncatedColumn(sql)}, (SELECT node_mutation_revision FROM session_control_states WHERE session_id = ${sessionId}) AS node_mutation_revision`
+      : sql.literal('')
+  return sql<SessionTreeNodeRow>`SELECT id, session_id, parent_id, pi_entry_type, kind, role, timestamp_ms, ${nodeContentJsonColumn(sql, read)}, metadata_json, branch_hint_id, path_depth, created_order${boundedColumns} FROM session_nodes WHERE session_id = ${sessionId} ORDER BY created_order ASC`
 }
 
 function loadBranchRows(sql: SqlClient.SqlClient, sessionId: SessionId) {
