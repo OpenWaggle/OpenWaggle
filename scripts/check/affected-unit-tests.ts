@@ -34,8 +34,9 @@
  * 3,250 unit test files, it selected 1.47 test files per changed file, every `package.json` 91
  * and every `README.md` 39, nearly all of them tests that never read it. A one-segment directory
  * (`'scripts'`, `'docs'`) does not count either, for the same reason. Measured again over the
- * 1,651 tracked files at 48a7e6927 that are not TypeScript under `src/` or `packages/`, not tests,
- * and not `bun.lock`, `bunfig.toml` or `patches/` (which run the whole tier), the full path alone
+ * 1,651 tracked files at 48a7e6927 left after removing TypeScript under `src/` and `packages/`,
+ * files whose name marks a test (`*.test.ts`, `*.test.tsx`, `*.spec.*`), and `bun.lock`,
+ * `bunfig.toml` and `patches/` (which run the whole tier), the full path alone
  * selects 0.31 test files per changed file, and 1.24 with the directory literals. The push of
  * `scripts/install.sh`, `scripts/__tests__/quick-installer-download-retry.unit.test.ts` and
  * `.agents/memory/release-and-ci.md` selects 13. The test sources are read once per run, after

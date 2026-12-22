@@ -329,12 +329,14 @@ maintainer's decisions (question 55, answer A, in the grilling for issue #622):
   <file>...` prints them).
 - The basename does not count: over 2,122 files outside the graph and 3,250 unit test files it
   averaged 1.47 selected tests per file, with 91 for every `package.json` and 39 for every
-  `README.md`. Measured again over the 1,651 tracked files at `48a7e6927` that are not
-  TypeScript under `src/` or `packages/`, not tests, and not `bun.lock`, `bunfig.toml` or
-  `patches/` (which run the whole tier), the full path alone selects 0.31 per changed file and the
-  directory literals bring it to 1.24. Root `README.md` now selects 37 files, down from 39.
+  `README.md`. Measured again over the 1,651 tracked files at `48a7e6927` left after removing
+  TypeScript under `src/` and `packages/`, files whose name marks a test (`*.test.ts`,
+  `*.test.tsx`, `*.spec.*`), and `bun.lock`, `bunfig.toml` and `patches/` (which run the whole
+  tier), the full path alone selects 0.31 per changed file and the directory literals bring it to
+  1.24. Root `README.md` now selects 37 files, down from 39.
 - A test that finds its files by a glob, by a one-segment directory (`'scripts'`) or by a path
-  built from pieces is missed locally and caught in CI. Tests name what they read by full path
+  built from pieces is missed locally and caught in CI, and so is a root file named inside a URL
+  (`.../blob/main/README.md`) or after a directory and `../` (`scripts/../README.md`). Tests name what they read by full path
   (`.agents/standards.md`, Testing).
 - Agents run `check:changed` and `typecheck` only, and no tier or `verify` on top of the hook.
   Agents may run alone, with `--maxWorkers=1`, the one test file they are writing, or the one a

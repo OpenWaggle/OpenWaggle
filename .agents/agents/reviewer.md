@@ -34,7 +34,7 @@ read-only checks are fine.
 2. Run the mechanical checks once, read-only: `bun scripts/check-no-cheating.ts --base <merge
    base>` and `bun run check:changed` print the findings for the changed files, each naming its
    lint rule or `no-cheating/<kind>`. Report what they find; do not repeat their work by hand.
-   Beyond these static checks, run only the one test file a hook or CI reported failing, alone
+   Beyond these static checks, you may run the one test file a hook or CI reported failing, alone
    with `--maxWorkers=1`. Do not run other test files, test tiers or `verify`: the pre-push hook runs
    the unit tests the change affects and CI runs every tier on the pushed head (ADR 0098). Read the
    tests instead, and judge whether they cover the behaviour the diff changes.

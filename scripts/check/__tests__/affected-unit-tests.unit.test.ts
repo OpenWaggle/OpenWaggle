@@ -169,6 +169,7 @@ describe('a test that names a changed file by its full path', () => {
     ['README.md', 'const README = `README.md`'],
     ['scripts/install.sh', '// reads scripts/install.sh\nconst x = 1'],
     ['scripts/install.sh', '// reads scripts/install.sh'],
+    ['scripts/install.sh', 'reads scripts/install.sh.'],
   ])('selects %s named as %s', async (file, source) => {
     expect(await names(file, source)).toBe(true)
   })
