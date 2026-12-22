@@ -4,20 +4,17 @@ import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { formatPercent } from '../lib/usage-cost-format'
 
-/**
- * The chart's layer colours, one per project up to the series limit. They borrow the theme's role
- * colours because the theme has no categorical palette; none of them means a state here.
- */
+/** The chart's layer colours, one per project up to the series limit (the theme's series palette). */
 const SERIES_COLOR_CLASSES = [
-  'bg-accent',
-  'bg-info-text',
-  'bg-review',
-  'bg-success',
-  'bg-plan',
-  'bg-progress',
+  'bg-series-1',
+  'bg-series-2',
+  'bg-series-3',
+  'bg-series-4',
+  'bg-series-5',
+  'bg-series-6',
 ] as const
 /** "Other projects", and any project that is not its own layer. */
-const OTHER_SERIES_COLOR_CLASS = 'bg-neutral'
+const OTHER_SERIES_COLOR_CLASS = 'bg-series-other'
 
 export function seriesColorClass(colorIndex: number | undefined) {
   if (colorIndex === undefined) return OTHER_SERIES_COLOR_CLASS
