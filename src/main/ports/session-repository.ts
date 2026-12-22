@@ -117,10 +117,15 @@ export interface SessionRepositoryShape {
   readonly list: (
     limit?: number,
   ) => Effect.Effect<readonly SessionSummary[], SessionProjectionRepositoryError>
+  /**
+   * The sidebar's Queens and independent Sessions, never a Worker (ADR 0051, amended
+   * 2026-12-22); `pendingRequests` decide the Workers a Hive root's line reports (ADR 0059).
+   */
   readonly listCatalogPage: (
     archived: boolean,
     limit: number,
     cursor?: string,
+    pendingRequests?: ReadonlyMap<string, HivePendingRequest>,
   ) => Effect.Effect<SessionCatalogPage, SessionProjectionRepositoryError>
   readonly listProjectPage: (
     limit: number,
@@ -131,8 +136,10 @@ export interface SessionRepositoryShape {
   readonly hasActiveProjectPath: (
     paths: readonly string[],
   ) => Effect.Effect<boolean, SessionProjectionRepositoryError>
+  /** With `pendingRequests`, a Hive root also carries the Workers its sidebar line reports. */
   readonly listByIds: (
     sessionIds: readonly SessionId[],
+    pendingRequests?: ReadonlyMap<string, HivePendingRequest>,
   ) => Effect.Effect<readonly SessionSummary[], SessionProjectionRepositoryError>
   readonly listHiveCatalogPage: (
     sessionId: SessionId,

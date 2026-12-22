@@ -248,12 +248,17 @@ describe('Moving a Chat to a project from the sidebar', () => {
 
 describe('A Chat moved to a project, in the sidebar', () => {
   it('leaves Chats for its project, and keeps its earlier Workers with it', async () => {
-    const moved = { ...CHAT, projectPath: GOSAFE, chatFolderPath: undefined }
-    const waiting = {
-      ...CHAT_WORKER,
-      lineage: { ...CHAT_WORKER.lineage, delegationState: 'ready_for_review' },
-    } satisfies SessionSummary
-    resetStores([PROJECT_SESSION, moved, waiting])
+    // The Host names the Workers the Queen's line reports (ADR 0051, amended 2026-12-22).
+    const moved = {
+      ...CHAT,
+      projectPath: GOSAFE,
+      chatFolderPath: undefined,
+      lineage: {
+        ...CHAT.lineage,
+        workerAttention: { needYouSessionIds: [], waitingSessionIds: [CHAT_WORKER.id] },
+      },
+    }
+    resetStores([PROJECT_SESSION, moved, CHAT_WORKER])
     // The Queen's waiting Workers are named on the second line.
     useSidebarViewStore.getState().toggleDetailedRows('projects')
     await renderSidebar()

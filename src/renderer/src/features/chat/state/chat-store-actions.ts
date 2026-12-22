@@ -186,7 +186,9 @@ async function refreshSession(
       return
     }
     get().upsertSession(session)
-    if (options.opening) void useSessionStore.getState().loadSessions()
+    // Opening reads the opened Session's catalog entry alone: the catalog page lists no Worker
+    // (ADR 0051, amended 2026-12-22), and reading every page again on each open is waste.
+    if (options.opening) void useSessionStore.getState().refreshCatalogSessions([id])
     else refreshSessionStoreForSession(id, get().activeSessionId)
   } catch (err) {
     if (!read.isLatest()) return

@@ -9,6 +9,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { makeFilesystemInlineVisualizationService } from '../../adapters/filesystem-inline-visualization-service'
 import { createFileSeenNotesStore } from '../../adapters/memory/file-seen-notes-store'
 import { SessionProjectionRepositoryError } from '../../errors'
+import { HiveAncestry } from '../../ports/hive-ancestry'
 import { InlineVisualizationService } from '../../ports/inline-visualization-service'
 import {
   NOTHING_KEPT,
@@ -43,6 +44,7 @@ async function prepareDeletion(
   deleteProjection: ReturnType<SessionProjectionRepositoryShape['delete']> = Effect.succeed(
     NOTHING_KEPT,
   ),
+  ancestors: readonly string[] | Error = [],
 ) {
   temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ow-host-viz-delete-'))
   const sessionId = SessionId('host-deleted-session')
@@ -63,6 +65,13 @@ async function prepareDeletion(
     Layer.succeed(ThinkingLevelDefaultService, fromPartial<ThinkingLevelDefaultServiceShape>({})),
     Layer.succeed(InlineVisualizationService, visualizations),
     Layer.succeed(SeenNotesStore, seenNotes),
+    // The lineage row goes with the Session, so a later read would find no ancestor.
+    Layer.succeed(HiveAncestry, {
+      ancestorsOf: () =>
+        ancestors instanceof Error
+          ? Effect.fail(ancestors)
+          : Effect.succeed(ownerExists ? ancestors : []),
+    }),
     Layer.succeed(
       SessionRepository,
       fromPartial<SessionRepositoryShape>({
@@ -240,6 +249,7 @@ it('keeps files deleted and invalidates other clients when cleanup fails after t
       committed.resolve()
       await failCleanup.promise
     }).pipe(Effect.andThen(Effect.fail(failure))),
+    ['queen'],
   )
   const publish = vi.fn()
   const releasePublisher = installSessionHostEventPublisher(publish)
@@ -251,12 +261,38 @@ it('keeps files deleted and invalidates other clients when cleanup fails after t
     expect(await deleting).toBe(failure)
     await expect(fs.stat(fixture.directory)).rejects.toMatchObject({ code: 'ENOENT' })
     expect(await fs.readdir(path.dirname(fixture.directory))).toEqual([])
-    expect(publish).toHaveBeenCalledExactlyOnceWith({
-      kind: 'session-list-changed',
-      sessionId: fixture.sessionId,
-      change: 'deleted',
-    })
+    // Its ancestors, read before the delete, are refreshed on this path too.
+    expect(publish.mock.calls.map(([payload]) => payload)).toEqual([
+      { kind: 'session-list-changed', sessionId: fixture.sessionId, change: 'deleted' },
+      { kind: 'session-list-changed', sessionId: 'queen', change: 'updated', catalogOnly: true },
+    ])
   } finally {
     releasePublisher()
   }
+})
+
+// A Queen's line names the Workers it reports (ADR 0051, amended 2026-12-22).
+it.each([
+  { ancestors: ['planner', 'queen'], refreshed: ['planner', 'queen'] },
+  // An unreadable ancestry costs the refresh, never the deletion.
+  { ancestors: new Error('lineage unreadable'), refreshed: [] },
+])("refreshes a deleted Worker's ancestors, read before its lineage went", async (input) => {
+  const fixture = await prepareDeletion(undefined, input.ancestors)
+  const publish = vi.fn()
+  const releasePublisher = installSessionHostEventPublisher(publish)
+  try {
+    await Effect.runPromise(fixture.deleteFromHost)
+  } finally {
+    releasePublisher()
+  }
+
+  expect(publish.mock.calls.map(([payload]) => payload)).toEqual([
+    { kind: 'session-list-changed', sessionId: fixture.sessionId, change: 'deleted' },
+    ...input.refreshed.map((sessionId) => ({
+      kind: 'session-list-changed',
+      sessionId,
+      change: 'updated',
+      catalogOnly: true,
+    })),
+  ])
 })

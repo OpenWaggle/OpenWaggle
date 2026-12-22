@@ -124,12 +124,8 @@ export function useSidebarState() {
   // A Queen's second line reports hidden Workers that need the user (ADR 0051).
   const workerAttention = useMemo(
     () =>
-      workerAttentionByQueen(
-        sessions.sessions,
-        rowStates.stateOf,
-        new Set(pins.map((pin) => String(pin.sessionId))),
-      ),
-    [sessions.sessions, rowStates, pins],
+      workerAttentionByQueen(sessions.sessions, new Set(pins.map((pin) => String(pin.sessionId)))),
+    [sessions.sessions, pins],
   )
 
   /*
@@ -140,8 +136,12 @@ export function useSidebarState() {
   const activeHiveRootId = useMemo(() => {
     const id = activeSession.activeSessionId
     if (id === null) return null
-    return hiveHomeQueenId(sessions.sessions.find((session) => String(session.id) === String(id)))
-  }, [activeSession.activeSessionId, sessions.sessions])
+    // The catalog lists no Worker (ADR 0051, amended 2026-12-22): the open one's tree names it.
+    return hiveHomeQueenId(
+      sessions.sessions.find((session) => String(session.id) === String(id)) ??
+        activeSession.matchingActiveSessionTree?.session,
+    )
+  }, [activeSession.activeSessionId, activeSession.matchingActiveSessionTree, sessions.sessions])
 
   return {
     activeBranchId: activeSession.activeBranchId,

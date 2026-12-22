@@ -60,7 +60,12 @@ const CHAT = {
 /** A Chat with a Worker that shares its Chat folder and waits for the Chat to review it. */
 const QUEEN_CHAT = {
   ...CHAT,
-  lineage: { role: 'queen', directWorkerCount: 1, activeDirectWorkerCount: 0 },
+  lineage: {
+    role: 'queen',
+    directWorkerCount: 1,
+    activeDirectWorkerCount: 0,
+    workerAttention: { needYouSessionIds: [], waitingSessionIds: [SessionId('chat-worker')] },
+  },
 } satisfies SessionSummary
 const CHAT_WORKER = {
   id: SessionId('chat-worker'),
