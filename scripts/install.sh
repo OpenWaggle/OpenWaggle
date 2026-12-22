@@ -37,13 +37,71 @@ error() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 # BEGIN TESTABLE RELEASE RESOLUTION
 # GitHub's API and release-asset storage occasionally answer with a transient
-# 5xx. curl's --retry covers timeouts and HTTP 408/429/5xx with exponential
-# backoff (1s, 2s, 4s, 8s, 16s), so one bad response no longer aborts the
-# install. Permanent errors such as 404 still fail on the first response.
+# 5xx or network error. Retry transient curl exit codes and HTTP 408/429/5xx
+# with exponential backoff (1s, 2s, 4s, 8s, 16s) in shell rather than curl's
+# --retry: curl 8.14.1 (shipped as /usr/bin/curl on macOS) exits 0 on permanent
+# 4xx errors such as 404 when --retry is enabled.
 CURL_RETRY_ATTEMPTS=5
+CURL_RETRY_DELAY_SECONDS=1
+
+curl_last_http_status() {
+  local headers_file="$1"
+  [ -r "${headers_file}" ] || return 0
+  awk '
+    { sub(/\r$/, "") }
+    /^HTTP\/[0-9.]+[ \t]+[0-9][0-9][0-9]([ \t]|$)/ { code = $2 }
+    END { print code }
+  ' "${headers_file}"
+}
+
+curl_error_is_transient() {
+  local exit_code="$1"
+  local headers_file="$2"
+  local status
+  case "${exit_code}" in
+    6|7|18|28|35|52|55|56) return 0 ;;
+    22)
+      status="$(curl_last_http_status "${headers_file}")"
+      case "${status}" in
+        408|429|5[0-9][0-9]) return 0 ;;
+      esac
+      ;;
+  esac
+  return 1
+}
 
 curl_with_retry() {
-  curl --retry "${CURL_RETRY_ATTEMPTS}" "$@"
+  local attempt=0
+  local delay="${CURL_RETRY_DELAY_SECONDS}"
+  local exit_code=0
+  local tmp_dir="${TMPDIR:-/tmp}"
+  local headers_file
+  headers_file="$(mktemp "${tmp_dir%/}/openwaggle-curl-headers.XXXXXX")" || return 1
+
+  trap 'rm -f "${headers_file}"; exit 130' INT
+  trap 'rm -f "${headers_file}"; exit 143' TERM
+
+  while true; do
+    : > "${headers_file}"
+    exit_code=0
+    curl -D "${headers_file}" "$@" || exit_code=$?
+    if [ "${exit_code}" -eq 0 ]; then
+      trap - INT TERM
+      rm -f "${headers_file}"
+      return 0
+    fi
+    if [ "${attempt}" -ge "${CURL_RETRY_ATTEMPTS}" ] || \
+      ! curl_error_is_transient "${exit_code}" "${headers_file}"; then
+      trap - INT TERM
+      rm -f "${headers_file}"
+      return "${exit_code}"
+    fi
+    attempt=$((attempt + 1))
+    if [ "${delay}" -gt 0 ]; then
+      sleep "${delay}"
+    fi
+    delay=$((delay * 2))
+  done
 }
 
 extract_release_tags() {
