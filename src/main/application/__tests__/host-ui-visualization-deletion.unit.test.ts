@@ -71,6 +71,7 @@ async function prepareDeletion(
         ancestors instanceof Error
           ? Effect.fail(ancestors)
           : Effect.succeed(ownerExists ? ancestors : []),
+      ancestorsWithWorkerActivitySince: () => Effect.succeed([]),
     }),
     Layer.succeed(
       SessionRepository,

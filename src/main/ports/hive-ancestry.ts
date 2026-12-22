@@ -7,6 +7,13 @@ export interface HiveAncestryShape {
    * root or for retired task-runner lineage, which is no Hive.
    */
   readonly ancestorsOf: (sessionId: string) => Effect.Effect<readonly string[], Error>
+  /**
+   * Deduplicated Spawn-lineage ancestors of any Worker that currently has a live Run or had a Run
+   * updated at or after `since`. Used to resynchronize parents after missed Host events.
+   */
+  readonly ancestorsWithWorkerActivitySince: (
+    since: number,
+  ) => Effect.Effect<readonly string[], Error>
 }
 
 export class HiveAncestry extends Context.Service<HiveAncestry, HiveAncestryShape>()(

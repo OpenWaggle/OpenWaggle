@@ -151,6 +151,11 @@ export class SessionHostEventSubscription {
     this.pendingBytes = 0
   }
 
+  /** Non-destructive view of a terminal state (`closed` or `resync-required`), if reached. */
+  terminalState() {
+    return this.terminal
+  }
+
   close() {
     if (this.terminal) return
     this.releaseAggregateBytes(this.pendingBytes)

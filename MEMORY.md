@@ -16,7 +16,8 @@ Each line names a topic file and when to load it:
 - [`mcp`](.agents/memory/mcp.md): touching `src/main/adapters/mcp/`, MCP config, OAuth, approval or the MCP pool.
 - [`remote-access`](.agents/memory/remote-access.md): the standalone Session Host, Environments, pairing, Routes, Network Sessions, browser client, Portal.
 - [`standalone-host-tarball`](.agents/memory/standalone-host-tarball.md): the Linux Host tarball build and smoke.
-- [`session-host`](.agents/memory/session-host.md): touching `src/main/session-host/`, the Local Session protocol, Host database, connections or Host performance.
+- [`session-host`](.agents/memory/session-host.md): `src/main/session-host/`, Local Session protocol, Host database, connections, performance.
+- [`host-event-subscribers`](.agents/memory/host-event-subscribers.md): Host background event subscribers, filtering, cursor replay and canonical resync.
 - [`sessions`](.agents/memory/sessions.md): touching Session Control, Follow-ups, steering, Run lifecycle, fork/clone, titles, notifications, archiving/deleting a Session with its Hive, or Chats and their Workers (ADR 0076).
 - [`session-search-and-discovery`](.agents/memory/session-search-and-discovery.md): touching Session search, FTS/semantic discovery, archived-items search or Pi session discovery.
 - [`hive`](.agents/memory/hive.md): touching the `hive` tool, Workers, Delegations, Agent definitions or the Hive panel.
@@ -57,11 +58,7 @@ Each line names a topic file and when to load it:
 
 ## Adding memory
 
-- Add a finding to the topic file it belongs to, under a heading that names it. Do not add
-  findings to this index.
-- Add a topic only when no existing one fits: create `.agents/memory/<topic>.md` with a
-  title and a 3-6 line summary (what it covers, when to load it), and add one line here.
-- When an entry describes code that has been removed, move it to `archive.md` instead of
-  deleting it.
-- `bun run check:repository-standards` caps this index at 2,000 o200k tokens and each topic file
-  at 12,000. Split a topic that reaches its cap instead of trimming facts.
+- Add findings to the matching topic under a heading, never to this index.
+- Add a topic only when none fits: create `.agents/memory/<topic>.md` with a title and 3-6 line summary, and add one line here.
+- Move entries for removed code to `archive.md` instead of deleting them.
+- `bun run check:repository-standards` caps this index at 2,000 o200k tokens and each topic at 12,000; split instead of trimming facts.
