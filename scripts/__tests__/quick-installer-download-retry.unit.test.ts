@@ -49,8 +49,8 @@ async function startServer(failures: number, failureStatus: number) {
     }
     if (url === DROP_PATH) {
       response.writeHead(200, { 'content-length': String(ASSET_BODY.length * 10) })
-      response.write(ASSET_BODY.slice(0, 3))
-      response.socket?.destroy()
+      // Drop only once the start of the body is on the wire, so curl sees a cut transfer (18).
+      response.write(ASSET_BODY.slice(0, 3), () => response.socket?.destroy())
       return
     }
     if (url === ASSET_PATH && count <= failures) {
@@ -84,6 +84,8 @@ async function startTunnelProxy(answer: string) {
   proxy.on('connect', (_request, socket) => {
     connects += 1
     socket.end(`${answer}\r\n\r\n`)
+    // Read to the end, so the half-closed socket closes and the proxy can shut down.
+    socket.resume()
   })
   await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve))
   const address: AddressInfo | string | null = proxy.address()
@@ -240,7 +242,8 @@ describe('quick installer download retry', () => {
     })
   })
 
-  // An https download through a proxy starts with CONNECT, whose 200 is not the asset's answer.
+  // An https download through a proxy starts with CONNECT, whose 200 is not the asset's answer;
+  // --proxytunnel makes curl tunnel this http one the same way.
   it('retries a proxy tunnel that drops after the proxy accepted it', async () => {
     server = await startServer(0, 500)
     proxy = await startTunnelProxy('HTTP/1.1 200 Connection established')
@@ -254,7 +257,7 @@ describe('quick installer download retry', () => {
     expect(proxy.connectCount()).toBe(2)
   })
 
-  // curl exits 22 or 56 for the refusal, depending on its version.
+  // curl 8.14 exits 22 for the refusal under --fail; the test pins that it is not retried.
   it('does not retry a proxy that refuses the tunnel', async () => {
     server = await startServer(0, 500)
     proxy = await startTunnelProxy('HTTP/1.1 407 Proxy Authentication Required')
