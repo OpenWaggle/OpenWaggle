@@ -91,7 +91,7 @@ export function listSessionFileStates(sessionsRoot: string) {
  * (docs/specs/usage-cost-layouts.md). A summary holds token counts, costs, models, days, the title
  * and the folder a session ran in, and no file contents; an unnamed session's title is the start of
  * its first prompt, as Pi titles it. The whole file is dropped when its format, OpenWaggle's parser
- * or the time zone (days are local) changed, and one entry when a price its estimates used changed;
+ * or the time zone (days are local) changed, and one entry when Pi's price of a model it used changed;
  * deleting it only costs one full read of the session files.
  */
 
@@ -108,8 +108,8 @@ export interface UsageCostSummaryEntry {
   readonly mtimeMs: number
   readonly summary: UsageCostSessionSummary
   /**
-   * The Pi price each `provider/model` it estimated or left unpriced had when it was read: the
-   * summary is read again only when one of them changes, not on every Pi update.
+   * The Pi price each `provider/model` it used had when it was read (empty for none): the summary
+   * is read again only when one of them changes, not on every Pi update.
    */
   readonly pricing: Readonly<Record<string, string>>
 }

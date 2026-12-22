@@ -261,11 +261,12 @@ function modelKey(provider: string, modelId: string) {
 /** No catalog entry: what an unpriced model's summary is reused under until Pi learns its price. */
 const NO_PRICE = ''
 
-/** The price of every model whose cost the summary took from the catalog, or could not. */
+/** Pi's price of every model the summary used, or `NO_PRICE` for one Pi does not price. */
 function pricingOf(summary: UsageCostSessionSummary, catalog: UsageCostCatalog) {
   const pricing: Record<string, string> = {}
+  // Every model, not only the estimated ones: a bucket does not say which of its records went
+  // through the estimator, and one estimated at a price of 0 must be read again when it changes.
   for (const bucket of summary.buckets) {
-    if (bucket.estimatedCostUsd === 0 && bucket.unpricedTokens === 0) continue
     pricing[modelKey(bucket.provider, bucket.modelId)] =
       catalog.model(bucket.provider, bucket.modelId)?.price ?? NO_PRICE
   }
@@ -281,7 +282,7 @@ function isReusable(
   return entry.size === state.size && entry.mtimeMs === state.mtimeMs && pricesHold(entry, catalog)
 }
 
-/** Whether every price a kept summary's estimates used is still Pi's price. */
+/** Whether Pi's price of every model a kept summary used is still the one it was read with. */
 function pricesHold(entry: UsageCostSummaryEntry, catalog: UsageCostCatalog) {
   for (const [key, price] of Object.entries(entry.pricing)) {
     const slash = key.indexOf('/')

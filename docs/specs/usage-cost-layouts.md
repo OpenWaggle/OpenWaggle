@@ -49,8 +49,8 @@ Host (Session Host owns the scan, ADR 0079):
   the Cost tier sums, plus the header facts (id, title, cwd, origin, first and last activity). No
   per-record list and no file-count cap.
 - Summaries persist in `userData/usage-cost/session-summaries.json`. An entry is reused while its
-  file's size and modification time match and every price its estimates used (or found missing) is
-  still the one in Pi's catalog: a Pi update re-reads only the sessions of models whose price
+  file's size and modification time match and Pi's price of every model it used (or its lack of one)
+  is still the one in Pi's catalog: a Pi update re-reads only the sessions of models whose price
   changed. The whole file is dropped when its format version, OpenWaggle's parser version or the
   Host's time zone (days are local) differ. It holds token counts, costs, model, day, title and the session's
   folder, and no file contents. An unnamed session's title is the start of its first prompt (up to

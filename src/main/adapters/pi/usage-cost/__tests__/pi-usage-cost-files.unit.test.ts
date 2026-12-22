@@ -101,42 +101,46 @@ describe('Usage & Cost summaries kept between Host runs', () => {
     }
   })
 
-  it('after a Pi update, reads again only the sessions whose model changed price', async () => {
-    const { sessionsRoot, folder, storeFile } = await setUp()
-    // a.jsonl uses claude-test; b.jsonl uses another model whose price stays.
-    await writeFile(
-      path.join(folder, 'b.jsonl'),
-      sessionText(5).replaceAll('claude-test', 'claude-other'),
-      'utf8',
-    )
-    const catalogWith = (testPrice: string) => {
-      const catalog: UsageCostCatalog = {
-        model: (_provider, modelId) => ({
-          price: modelId === 'claude-test' ? testPrice : 'steady',
-          name: modelId,
-        }),
+  // An estimate of 0 (a model Pi prices at 0) must still be read again once the price changes.
+  it.each([0.01, 0])(
+    'after a Pi update, reads again only the sessions whose model changed price (estimate %s)',
+    async (estimate) => {
+      const { sessionsRoot, folder, storeFile } = await setUp()
+      // a.jsonl uses claude-test; b.jsonl uses another model whose price stays.
+      await writeFile(
+        path.join(folder, 'b.jsonl'),
+        sessionText(5).replaceAll('claude-test', 'claude-other'),
+        'utf8',
+      )
+      const catalogWith = (testPrice: string) => {
+        const catalog: UsageCostCatalog = {
+          model: (_provider, modelId) => ({
+            price: modelId === 'claude-test' ? testPrice : 'steady',
+            name: modelId,
+          }),
+        }
+        return catalog
       }
-      return catalog
-    }
-    const reading = (testPrice: string, store: UsageCostSummaryStore) =>
-      createPiUsageCostScanner({
-        sessionsRoot,
-        costEstimator: () => 0.01,
-        catalog: catalogWith(testPrice),
-        summaryStore: store,
-      })
-    const first = observed(createFileUsageCostSummaryStore(storeFile, FINGERPRINT))
-    await scan(reading('1', first.store))
-    await first.settled(1)
+      const reading = (testPrice: string, store: UsageCostSummaryStore) =>
+        createPiUsageCostScanner({
+          sessionsRoot,
+          costEstimator: () => estimate,
+          catalog: catalogWith(testPrice),
+          summaryStore: store,
+        })
+      const first = observed(createFileUsageCostSummaryStore(storeFile, FINGERPRINT))
+      await scan(reading('1', first.store))
+      await first.settled(1)
 
-    const same = createFileUsageCostSummaryStore(storeFile, FINGERPRINT)
-    const unchanged = reading('1', { load: same.load, save: async () => {} })
-    expect((await scan(unchanged)).stats.scannedFilesCached).toBe(2)
+      const same = createFileUsageCostSummaryStore(storeFile, FINGERPRINT)
+      const unchanged = reading('1', { load: same.load, save: async () => {} })
+      expect((await scan(unchanged)).stats.scannedFilesCached).toBe(2)
 
-    const repriced = createFileUsageCostSummaryStore(storeFile, FINGERPRINT)
-    const updated = reading('2', { load: repriced.load, save: async () => {} })
-    expect((await scan(updated)).stats.scannedFilesCached).toBe(1)
-  })
+      const repriced = createFileUsageCostSummaryStore(storeFile, FINGERPRINT)
+      const updated = reading('2', { load: repriced.load, save: async () => {} })
+      expect((await scan(updated)).stats.scannedFilesCached).toBe(1)
+    },
+  )
 
   it('starts from nothing when the stored file is not valid', async () => {
     const { sessionsRoot, storeFile } = await setUp()
