@@ -60,10 +60,7 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 
 ## Waiting for the monthly batch
 
-- `@astrojs/markdown-remark@7.3.10`. Held: `7.4.0` came out on 2026-12-10, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-17. Unblocked by: that date.
-- `@astrojs/mdx@8.1.6`. Held: `8.2.0` came out on 2026-12-10, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-17. Unblocked by: that date.
-- `@astrojs/sitemap@3.7.7`. Held: `3.7.8` came out on 2026-12-11, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-18. Unblocked by: that date.
-- `@fontsource/inter@5.3.1`. Held: `5.3.2` came out on 2026-12-12, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-19. Unblocked by: that date.
+- `@astrojs/mdx@8.2.0`. Held: `8.2.1` came out on 2026-12-21, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-28. Unblocked by: that date.
 - `@babel/core@8.1.7`. Held: `8.1.8` came out on 2026-12-15, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-22. Unblocked by: that date.
 - `@modelcontextprotocol/client@2.5.0`. Held: `2.6.0` came out on 2026-12-17, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-24. The MCP SDKs move together. Unblocked by: that date.
 - `@modelcontextprotocol/server@2.5.0`. Held: `2.6.0` came out on 2026-12-17, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-24. The MCP SDKs move together. Unblocked by: that date.
@@ -71,7 +68,7 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 - `@oxlint/plugins@1.98.0`. Held: `1.99.0` came out on 2026-12-21, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-28. Unblocked by: that date.
 - `@playwright/test@1.66.0`. Held: `1.66.1` came out on 2026-12-17, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-24. Unblocked by: that date, moving `playwright-core` with it.
 - `@tanstack/eslint-plugin-query@5.108.7`. Held: `5.108.8` came out on 2026-12-17, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-24. Unblocked by: that date.
-- `astro@7.4.14`. Held: `7.5.0` came out on 2026-12-10, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-17. Unblocked by: that date.
+- `astro@7.5.1`. Held: `7.5.2` came out on 2026-12-15, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-22. Unblocked by: that date.
 - `fallow@3.58.0`. Held: `3.59.0` came out on 2026-12-17, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-24. Unblocked by: that date.
 - `lucide@1.92.0`. Held: `1.93.0` came out on 2026-12-16, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-23. Unblocked by: that date.
 - `lucide-react@1.92.0`. Held: `1.93.0` came out on 2026-12-16, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-23. Unblocked by: that date.
