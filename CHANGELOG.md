@@ -230,6 +230,10 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - **host:** run a headless browser on the Session Host ([#663](https://github.com/OpenWaggle/OpenWaggle/pull/663))
 - **sidebar:** fold Projects and Chats from their headings ([#672](https://github.com/OpenWaggle/OpenWaggle/pull/672))
 
+### Fixes
+
+- **session-host:** filter and resynchronize background Host event subscribers ([#703](https://github.com/OpenWaggle/OpenWaggle/pull/703))
+
 ## [1.0.0-beta.57] - 2026-12-20
 
 ### Features
