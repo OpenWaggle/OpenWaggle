@@ -175,6 +175,15 @@ export type SessionHostEventPayload =
       readonly providerKey?: string
     }
   | {
+      /**
+       * A Session's linked change requests changed: one was linked or unlinked, or the Host read a
+       * new snapshot of one. Windows read the Session's links again (glossary: Linked change
+       * request). It names no request, so a caller that may discover the Session may see it.
+       */
+      readonly kind: 'session-change-requests-changed'
+      readonly sessionId: string
+    }
+  | {
       readonly kind: 'session-export-changed'
       readonly sessionId: string
       readonly exportOperationId: string
