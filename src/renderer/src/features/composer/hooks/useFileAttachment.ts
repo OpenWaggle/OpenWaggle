@@ -10,19 +10,18 @@ import { useComposerInputGuard } from './useComposerInputGuard'
 const MAX_ATTACHMENTS = 5
 const ATTACHMENT_FAILED_MESSAGE = 'Failed to prepare attachments.'
 
-const loadFileAttachmentIntake = () => import('../lib/file-attachment-intake')
-
 function reportIntakeLoadError(
   err: unknown,
   setAttachmentError: (error: string | null) => void,
   onToast: ((message: string) => void) | undefined,
-  isCurrentDraft: () => boolean = () => true,
+  isCurrentDraft: () => boolean,
 ) {
   const message = FILE_ATTACHMENT_INTAKE_HOST.ipcFailureMessage(err, ATTACHMENT_FAILED_MESSAGE)
   FILE_ATTACHMENT_INTAKE_HOST.logger.warn('Failed to prepare selected file attachments', {
     error: message,
   })
-  if (isCurrentDraft()) setAttachmentError(message)
+  if (!isCurrentDraft()) return
+  setAttachmentError(message)
   onToast?.(message)
 }
 
@@ -114,31 +113,35 @@ export function useFileAttachment({
     }
   }
 
-  async function validateAndAttach(files: readonly File[]) {
-    if (disabled || files.length === 0) return
-    const isCurrentDraft = captureInputGuard()
-    const returnFocus = captureComposerFocusReturn()
-    const intake = await loadFileAttachmentIntake()
-    if (!isCurrentDraft()) return
-    await intake.validateAndAttachFiles(FILE_ATTACHMENT_INTAKE_HOST, {
-      projectPath,
-      files,
-      remainingSlots,
+  function captureIntakeBase() {
+    return {
       existingAttachments: attachments,
-      usedSlotsBeforeBatch: usedSlots,
+      preparingPendingCount,
+      initialStoreAttachments: FILE_ATTACHMENT_INTAKE_HOST.getLiveAttachments().length,
+      initialStorePreparing: FILE_ATTACHMENT_INTAKE_HOST.getLivePreparingCount(),
       selectedModelCapabilities,
       addAttachments,
       setAttachmentError,
       onToast,
-      isCurrentDraft,
-      returnFocus,
-    })
+      isCurrentDraft: captureInputGuard(),
+      returnFocus: captureComposerFocusReturn(),
+    }
   }
 
-  async function handleDropFiles(files: readonly File[]) {
-    await validateAndAttach(files).catch((err: unknown) => {
-      reportIntakeLoadError(err, setAttachmentError, onToast)
-    })
+  async function validateAndAttach(files: readonly File[]) {
+    if (disabled || files.length === 0) return
+    const base = captureIntakeBase()
+    try {
+      const intake = await FILE_ATTACHMENT_INTAKE_HOST.loadIntake()
+      if (!base.isCurrentDraft()) return
+      await intake.validateAndAttachFiles(FILE_ATTACHMENT_INTAKE_HOST, {
+        ...base,
+        projectPath,
+        files,
+      })
+    } catch (err) {
+      reportIntakeLoadError(err, setAttachmentError, onToast, base.isCurrentDraft)
+    }
   }
 
   async function handleDrop(event: React.DragEvent) {
@@ -146,29 +149,19 @@ export function useFileAttachment({
     event.preventDefault()
     dragCounterRef.current = 0
     setIsDragOver(false)
-    await handleDropFiles(Array.from(event.dataTransfer.files))
+    await validateAndAttach(Array.from(event.dataTransfer.files))
   }
 
   function attachClipboardImage() {
     if (disabled) return
-    const isCurrentDraft = captureInputGuard()
-    const returnFocus = captureComposerFocusReturn()
-    void loadFileAttachmentIntake()
+    const base = captureIntakeBase()
+    void FILE_ATTACHMENT_INTAKE_HOST.loadIntake()
       .then((intake) => {
-        if (!isCurrentDraft()) return
-        return intake.attachClipboardImageFromShell(FILE_ATTACHMENT_INTAKE_HOST, {
-          isAtCapacity,
-          existingAttachments: attachments,
-          selectedModelCapabilities,
-          addAttachments,
-          isCurrentDraft,
-          returnFocus,
-          onToast,
-          setAttachmentError,
-        })
+        if (!base.isCurrentDraft()) return
+        return intake.attachClipboardImageFromShell(FILE_ATTACHMENT_INTAKE_HOST, base)
       })
       .catch((err: unknown) => {
-        reportIntakeLoadError(err, setAttachmentError, onToast, isCurrentDraft)
+        reportIntakeLoadError(err, setAttachmentError, onToast, base.isCurrentDraft)
       })
   }
 
@@ -176,7 +169,7 @@ export function useFileAttachment({
     if (disabled) return false
     const files = pastedFiles(event)
     if (files.length > 0) {
-      void handleDropFiles(files)
+      void validateAndAttach(files)
       return true
     }
     const carriesText = PASTE_TEXT_TYPES.some(
@@ -190,10 +183,7 @@ export function useFileAttachment({
   async function handleAttachFiles(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
     await withFinally(
-      () =>
-        validateAndAttach(files).catch((err: unknown) => {
-          reportIntakeLoadError(err, setAttachmentError, onToast)
-        }),
+      () => validateAndAttach(files),
       () => {
         event.target.value = ''
       },
@@ -207,7 +197,7 @@ export function useFileAttachment({
     handleDragLeave,
     handleDragOver,
     handleDrop,
-    handleDropFiles,
+    handleDropFiles: validateAndAttach,
     handlePaste,
     handleAttachFiles,
   }
