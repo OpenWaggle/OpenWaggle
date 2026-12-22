@@ -2,7 +2,10 @@ import { Schema } from '@shared/schema'
 import { AGENT_AUTHORIZATION_DECISION_SCOPES } from '@shared/types/agent-authorization-grants'
 import type { AgentLoopInteractionResponseInput } from '@shared/types/agent-loop-interaction'
 import { SessionId } from '@shared/types/brand'
-import { agentLoopInteractionKindSchema } from './agent-loop-interaction-request'
+import {
+  agentLoopInteractionKindSchema,
+  thinkingLevelSchema,
+} from './agent-loop-interaction-request'
 import {
   sessionInputIdSchema,
   sessionInputItemTextSchema,
@@ -29,12 +32,17 @@ export const confirmResponseSchema = Schema.Struct({
   /** A note approval's text as the user edited it before saving; absent when they did not. */
   noteText: Schema.optionalKey(sessionInputTextSchema),
   /**
-   * A usage-limit pause's answer with `accepted: true` (ADR 0092): continue on the model the person
-   * picked, or wait for the limit to reset. `accepted: false` is Stop.
+   * A usage-limit pause's answer with `accepted: true` (ADR 0092): continue on the model (and
+   * optional thinking level, #689) the person picked, or wait for the limit to reset.
+   * `accepted: false` is Stop.
    */
   usageLimit: Schema.optionalKey(
     Schema.Union([
-      Schema.Struct({ choice: Schema.Literal('continue'), model: sessionInputItemTextSchema }),
+      Schema.Struct({
+        choice: Schema.Literal('continue'),
+        model: sessionInputItemTextSchema,
+        thinkingLevel: Schema.optionalKey(thinkingLevelSchema),
+      }),
       Schema.Struct({ choice: Schema.Literal('wait-for-reset') }),
     ]),
   ),

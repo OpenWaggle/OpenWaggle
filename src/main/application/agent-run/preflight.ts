@@ -1,5 +1,5 @@
 import type { SessionDetail } from '@shared/types/session'
-import type { Settings } from '@shared/types/settings'
+import { DEFAULT_THINKING_LEVEL, type Settings } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import { makeErrorInfo } from '../../agent/error-classifier'
@@ -168,6 +168,8 @@ function usageLimitPauseOption(
       runId: input.runId,
       projectPath: session.projectPath,
       runModel: input.model,
+      thinkingLevel:
+        input.thinkingLevel ?? session.executionThinkingLevel ?? DEFAULT_THINKING_LEVEL,
       onEvent: context.onEvent,
       signal: input.signal,
       sessionSettings: sessionSettings.value,

@@ -3,15 +3,21 @@
  * failed response pauses the Run, the person's decision, and the end of a Run they stopped.
  */
 import type { SupportedModelId } from '@shared/types/llm'
+import type { ThinkingLevel } from '@shared/types/settings'
 
 /**
- * `continue`: retry the failed step on the model the person picked, which is already the
- * Session's model. `retry`: the limit's reset time came; retry the step on the Run's own model.
- * `stop`: the person stopped the Run, which ends on the limit's error. `cancelled`: the Run was
- * stopped or its deadline passed while it waited; it ends as stopped Runs do.
+ * `continue`: retry the failed step on the model (and optional thinking level) the person picked,
+ * which are already persisted on the Session. `retry`: the limit's reset time came; retry the step
+ * on the Run's own model. `stop`: the person stopped the Run, which ends on the limit's error.
+ * `cancelled`: the Run was stopped or its deadline passed while it waited; it ends as stopped Runs
+ * do.
  */
 export type UsageLimitPauseDecision =
-  | { readonly kind: 'continue'; readonly model: SupportedModelId }
+  | {
+      readonly kind: 'continue'
+      readonly model: SupportedModelId
+      readonly thinkingLevel?: ThinkingLevel
+    }
   | { readonly kind: 'retry' }
   | { readonly kind: 'stop' }
   | { readonly kind: 'cancelled' }
