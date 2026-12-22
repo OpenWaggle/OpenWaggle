@@ -35,13 +35,21 @@ export interface GithubChangeRequestsOptions {
   readonly accounts?: GithubAccountReadOptions
 }
 
-/** How many requests of one head branch are read to find the open one or the latest. */
+/** How many requests of one head branch a page holds. */
 const BRANCH_CANDIDATES = 20
+/**
+ * How many pages are read for the repository's own request. GitHub filters by branch name only,
+ * so forks with a branch of the same name (`patch-1`) fill pages before it.
+ */
+const MAX_BRANCH_PAGES = 5
 
 const BranchReply = Schema.Struct({
   repository: Schema.NullOr(
     Schema.Struct({
       pullRequests: Schema.Struct({
+        pageInfo: Schema.optionalKey(
+          Schema.Struct({ hasNextPage: Schema.Boolean, endCursor: Schema.NullOr(Schema.String) }),
+        ),
         nodes: Schema.Array(
           Schema.NullOr(
             Schema.Struct({
@@ -63,6 +71,33 @@ function failure(code: ChangeRequestFailure['code'], message: string) {
   return value
 }
 
+function readBranchPage(
+  client: GithubApiClient,
+  token: string,
+  target: ChangeRequestRepositoryTarget,
+  ref: string,
+  after: string | null,
+) {
+  const { repository } = target
+  return client.graphql(
+    { host: repository.host, token },
+    {
+      operationName: 'BranchPullRequests',
+      query: `query BranchPullRequests($owner: String!, $name: String!, $ref: String!, $after: String) {
+        repository(owner: $owner, name: $name) {
+          pullRequests(headRefName: $ref, states: [OPEN, CLOSED, MERGED], first: ${BRANCH_CANDIDATES}, after: $after, orderBy: { field: CREATED_AT, direction: DESC }) {
+            pageInfo { hasNextPage endCursor }
+            nodes { number state headRepositoryOwner { login } }
+          }
+        }
+      }`,
+      variables: { owner: repository.owner, name: repository.repository, ref, after },
+      schema: BranchReply,
+      repeatable: true,
+    },
+  )
+}
+
 /**
  * The number of the request whose head is `ref` in the repository itself (not a fork with a
  * branch of the same name): the open one, otherwise the most recently created of any state, as
@@ -82,41 +117,33 @@ async function branchRequestNumber(
     operation: target.preparesWrite === true ? 'write' : 'read',
   })
   if (!credential.ok) return credential
-  const reply = await client.graphql(
-    { host: repository.host, token: credential.token },
-    {
-      operationName: 'BranchPullRequests',
-      query: `query BranchPullRequests($owner: String!, $name: String!, $ref: String!) {
-        repository(owner: $owner, name: $name) {
-          pullRequests(headRefName: $ref, states: [OPEN, CLOSED, MERGED], first: ${BRANCH_CANDIDATES}, orderBy: { field: CREATED_AT, direction: DESC }) {
-            nodes { number state headRepositoryOwner { login } }
-          }
-        }
-      }`,
-      variables: { owner: repository.owner, name: repository.repository, ref },
-      schema: BranchReply,
-      repeatable: true,
-    },
-  )
   const use = githubCredentialUse(repository.host, credential)
-  if (!reply.ok) return githubChangeRequestFailure(reply.failure, use, false)
-  // A repository withheld for SAML or a missing permission is not "no pull request".
-  if (reply.value.forbidden !== null) {
-    return githubChangeRequestFailure(reply.value.forbidden, use, false)
-  }
-  // GitHub answers a repository the account cannot see as null: not "no pull request" either, and
-  // the answer that lets a gh sign-in try its other accounts (ADR 0048).
-  if (reply.value.data.repository === null) return repositoryNotVisible(use, repository)
   const owner = repository.owner.toLowerCase()
-  const own = reply.value.data.repository.pullRequests.nodes.flatMap((node) =>
-    node !== null && node.headRepositoryOwner?.login.toLowerCase() === owner ? [node] : [],
-  )
-  const chosen = own.find((node) => node.state === 'OPEN') ?? own[0]
-  if (chosen === undefined) {
-    return failure('no-change-request', `No pull request comes from the branch ${ref}.`)
+  let after: string | null = null
+  for (let page = 0; page < MAX_BRANCH_PAGES; page++) {
+    const reply = await readBranchPage(client, credential.token, target, ref, after)
+    if (!reply.ok) return githubChangeRequestFailure(reply.failure, use, false)
+    // A repository withheld for SAML or a missing permission is not "no pull request".
+    if (reply.value.forbidden !== null) {
+      return githubChangeRequestFailure(reply.value.forbidden, use, false)
+    }
+    // GitHub answers a repository the account cannot see as null: not "no pull request" either,
+    // and the answer that lets a gh sign-in try its other accounts (ADR 0048).
+    if (reply.value.data.repository === null) return repositoryNotVisible(use, repository)
+    const { nodes, pageInfo } = reply.value.data.repository.pullRequests
+    const own = nodes.flatMap((node) =>
+      node !== null && node.headRepositoryOwner?.login.toLowerCase() === owner ? [node] : [],
+    )
+    const chosen = own.find((node) => node.state === 'OPEN') ?? own[0]
+    if (chosen !== undefined) {
+      const found: ChangeRequestOutcome<number> = { ok: true, value: chosen.number }
+      return found
+    }
+    if (pageInfo?.hasNextPage !== true) break
+    after = pageInfo.endCursor
   }
-  const found: ChangeRequestOutcome<number> = { ok: true, value: chosen.number }
-  return found
+  // Past the last page read, the answer is "none", as `gh pr view` gives after its only page.
+  return failure('no-change-request', `No pull request comes from the branch ${ref}.`)
 }
 
 /** The account a token signs in as on `host`, or GitHub's reason for refusing it (never the token). */

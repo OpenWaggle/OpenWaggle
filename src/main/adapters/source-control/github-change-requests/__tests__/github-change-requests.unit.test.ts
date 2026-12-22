@@ -69,6 +69,31 @@ describe('the GitHub change-request module', () => {
     expect(asked[0]).toEqual({ host: 'github.com', repository: REPOSITORY, operation: 'read' })
   })
 
+  it("reads past a page of forks' requests of the same branch name to the repository's own", async () => {
+    const forks = Array.from({ length: 20 }, (_, index) => ({
+      number: 100 - index,
+      state: 'OPEN',
+      headRepositoryOwner: { login: `fork-${index}` },
+    }))
+    const { fetch, bodies } = replying(
+      json({
+        data: {
+          repository: {
+            pullRequests: { pageInfo: { hasNextPage: true, endCursor: 'c1' }, nodes: forks },
+          },
+        },
+      }),
+      branchReply([{ number: 4, state: 'OPEN', headRepositoryOwner: { login: 'acme' } }]),
+      json({ data: { repository: { pullRequest: null } } }),
+    )
+    const { github } = githubWith(fetch)
+
+    await github.driver.findForBranch?.(TARGET, 'patch-1')
+
+    expect(JSON.parse(bodies[1] ?? '{}')).toMatchObject({ variables: { after: 'c1' } })
+    expect(JSON.parse(bodies[2] ?? '{}')).toMatchObject({ variables: { number: 4 } })
+  })
+
   it('says no request comes from a branch only when GitHub listed none of its own', async () => {
     const { github } = githubWith(replying(branchReply([])).fetch)
 

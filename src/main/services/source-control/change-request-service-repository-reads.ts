@@ -128,8 +128,9 @@ function hostList(core: ChangeRequestServiceCore) {
 
 /**
  * The request of one of the repository's branches. Kept with the repository's lists, so creating
- * or changing any of its requests drops it, and a status read every turn asks the host at most
- * once per TTL.
+ * or changing any of its requests drops it. Only a request that exists is kept: a branch with no
+ * request answers a failure, which is never cached, so each status read of it asks the host once,
+ * as `gh pr view` did.
  */
 function branchLookup(core: ChangeRequestServiceCore) {
   const cache = core.sectionCache<ChangeRequestSummary>(changeRequestVersion)
