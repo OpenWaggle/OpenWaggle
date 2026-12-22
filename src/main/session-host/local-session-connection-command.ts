@@ -14,10 +14,21 @@ import type {
 } from './local-session-server'
 
 /**
- * Command replies are written bounded by this so normal replies skip the 72 MiB reservation and
- * global encoder turn; larger replies fall back to waiting for room without double-encoding.
+ * Ordinary command replies are written bounded by this so normal replies skip the 72 MiB
+ * reservation and global encoder turn; larger replies discard their unreserved buffer and wait
+ * for room under `encoderTurn`.
  */
 const COMMAND_RESPONSE_MAX_BYTES = 1024 * 1024
+
+/**
+ * Known large Session UI reads skip `maxBytes` and go straight to `encoderTurn` so they never
+ * speculatively encode outside the reserved turn.
+ */
+const UNBOUNDED_COMMAND_RESPONSE_LABELS = new Set([
+  'host-ui-v1:sessions:get-detail',
+  'host-ui-v1:sessions:get-workspace',
+  'host-ui-v1:sessions:get-tree',
+])
 
 /**
  * Runs one `command` frame of a connection once its admission gate lets readers in, tracking it
@@ -75,7 +86,9 @@ export async function runLocalSessionConnectionCommand(input: {
           signal: controller.signal,
           send: (response) =>
             input.outbound.send(response, {
-              maxBytes: COMMAND_RESPONSE_MAX_BYTES,
+              ...(UNBOUNDED_COMMAND_RESPONSE_LABELS.has(commandLabel)
+                ? {}
+                : { maxBytes: COMMAND_RESPONSE_MAX_BYTES }),
               label: commandLabel,
             }),
           ...(!selfCredentialMutation ? { releaseAdmissionReader } : {}),

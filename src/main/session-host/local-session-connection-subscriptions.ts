@@ -20,7 +20,8 @@ import {
 
 /**
  * Subscription frames are written bounded by this so normal events and control frames bypass the
- * 72 MiB reservation and global encoder turn; larger frames fall back to waiting once encoded.
+ * 72 MiB reservation and global encoder turn; larger frames discard their unreserved buffer and
+ * fall back to waiting for room under `encoderTurn`.
  */
 const SUBSCRIPTION_FRAME_MAX_BYTES = 1024 * 1024
 

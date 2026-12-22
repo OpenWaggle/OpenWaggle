@@ -161,4 +161,88 @@ describe('Local Session bounded command and subscription sends (#691)', () => {
       requestId: 'large-wait',
     })
   })
+
+  it('routes large sessions:get-detail replies straight to encoderTurn so pendingBytes covers held payloads with no double encode', async () => {
+    const endpoint = path.join(temporaryRoot, 'unbounded-large-read.sock')
+    let detailEncodes = 0
+    handle = await listenLocalSessionServer(endpoint, {
+      hostInstanceId: 'host-current',
+      eventHub: new SessionHostEventHub({ hostInstanceId: 'host-current' }),
+      liveness: new SessionHostLiveness({
+        idleGracePeriodMs: 60_000,
+        requestShutdown: vi.fn(),
+      }),
+      maxPendingOutboundBytesGlobal: OUTBOUND_BUDGET_BYTES,
+      outboundCapacityWaitMs: 30_000,
+      authenticate: async () => ({ callerId: 'local-user' }),
+      dispatch: async ({ payload }) => ({
+        toJSON: () => {
+          detailEncodes += 1
+          return { text: 'x'.repeat(requestedResponseBytes(payload)) }
+        },
+      }),
+    })
+
+    const stalledA = await connect(endpoint, 'detail-a')
+    const stalledB = await connect(endpoint, 'detail-b')
+    const waiter = await connect(endpoint, 'detail-waiter')
+    stalledA.socket.pause()
+    stalledB.socket.pause()
+
+    const sendDetailRead = (socket: Socket, requestId: string) => {
+      socket.write(
+        encodeLocalSessionFrame({
+          kind: 'command',
+          requestId,
+          payload: {
+            contract: 'host-ui-v1',
+            request: { channel: 'sessions:get-detail' },
+            responseBytes: LARGE_RESPONSE_BYTES,
+          },
+        }),
+      )
+    }
+
+    sendDetailRead(stalledA.socket, 'detail-1')
+    await vi.waitFor(() => {
+      expect(handle?.outboundByteUsage().pendingBytes).toBeGreaterThan(
+        RETAINED_LARGE_RESPONSE_BYTES,
+      )
+    })
+    sendDetailRead(stalledB.socket, 'detail-2')
+    await vi.waitFor(() => {
+      expect(handle?.outboundByteUsage().pendingBytes).toBeGreaterThan(
+        RETAINED_LARGE_RESPONSE_BYTES * 2,
+      )
+    })
+    expect(detailEncodes).toBe(2)
+
+    // With the budget full, a third sessions:get-detail reply waits BEFORE encoding at all.
+    sendDetailRead(waiter.socket, 'detail-3')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(detailEncodes).toBe(2)
+    expect(handle?.outboundByteUsage().pendingBytes).toBeGreaterThan(
+      RETAINED_LARGE_RESPONSE_BYTES * 2,
+    )
+    expect(handle?.outboundByteUsage().pendingBytes).toBeLessThan(
+      RETAINED_LARGE_RESPONSE_BYTES * 2 + 2048,
+    )
+
+    // Once room opens, the stalled detail encodes once and its held payload is accounted for.
+    waiter.socket.pause()
+    stalledA.socket.destroy()
+    stalledB.socket.destroy()
+    await vi.waitFor(() => {
+      expect(detailEncodes).toBe(3)
+      expect(handle?.outboundByteUsage().pendingBytes).toBeGreaterThan(
+        RETAINED_LARGE_RESPONSE_BYTES,
+      )
+    })
+    waiter.socket.resume()
+    await expect(waiter.reader.next()).resolves.toMatchObject({
+      kind: 'response',
+      requestId: 'detail-3',
+    })
+    await vi.waitFor(() => expect(handle?.outboundByteUsage().pendingBytes).toBe(0))
+  })
 })

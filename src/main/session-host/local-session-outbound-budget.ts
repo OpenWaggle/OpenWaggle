@@ -134,30 +134,23 @@ export class LocalSessionOutboundByteBudget {
       options.maxBytes === undefined
         ? undefined
         : this.encodeBounded(value, owner, options.maxBytes)
-    if (bounded?.lease) return bounded.lease
+    if (bounded) return bounded
     const waitStartedAt = this.wallNow()
     const waitStartedLiveAt = this.clock.now()
     await this.encoderTurn.acquire(signal)
     try {
       await this.waitForRoom(signal, waitStartedAt, waitStartedLiveAt)
       const capacityWaitMs = Math.max(0, this.wallNow() - waitStartedAt)
-      // A frame larger than its bound keeps the payload it was encoded to, so it is not encoded twice.
-      return this.encodeReserved(
-        value,
-        signal,
-        owner,
-        capacityWaitMs,
-        bounded?.payload,
-        bounded?.encodeMs,
-      )
+      return this.encodeReserved(value, signal, owner, capacityWaitMs)
     } finally {
       this.encoderTurn.release()
     }
   }
 
   /**
-   * The lease of a frame that fits its bound now. A frame that encodes to more than its bound
-   * returns its payload instead; nothing returns when the bound itself does not fit now.
+   * The lease of a frame that fits its bound now. Returns undefined when the bound itself does not
+   * fit now or when the encoded payload exceeds the bound, discarding the unreserved buffer so it
+   * never sits outside the global outbound budget across `encoderTurn` or `waitForRoom`.
    */
   private encodeBounded(
     value: unknown,
@@ -177,11 +170,11 @@ export class LocalSessionOutboundByteBudget {
     }
     const encodeMs = Math.max(0, this.wallNow() - encodeStartedAt)
     if (payload.byteLength > maxBytes) {
-      // Larger than its bound: it waits for room like any frame.
+      // Larger than its bound: discard the unreserved buffer and wait for room under encoderTurn.
       this.releaseBytes(maxBytes)
-      return { payload, encodeMs }
+      return undefined
     }
-    return { lease: this.leaseFor(payload, owner, maxBytes, 0, encodeMs) }
+    return this.leaseFor(payload, owner, maxBytes, 0, encodeMs)
   }
 
   private hasRoom() {
@@ -254,21 +247,14 @@ export class LocalSessionOutboundByteBudget {
     signal: AbortSignal,
     owner: LocalSessionOutboundOwner | undefined,
     capacityWaitMs: number,
-    encoded?: Buffer,
-    preEncodedMs?: number,
   ) {
     this.retainBytes(MAX_OUTBOUND_ENCODING_RESERVATION_BYTES)
     let payload: Buffer
     let encodeMs: number
     try {
-      if (encoded) {
-        payload = encoded
-        encodeMs = preEncodedMs ?? 0
-      } else {
-        const encodeStartedAt = this.wallNow()
-        payload = encodeLocalSessionPayload(value)
-        encodeMs = Math.max(0, this.wallNow() - encodeStartedAt)
-      }
+      const encodeStartedAt = this.wallNow()
+      payload = encodeLocalSessionPayload(value)
+      encodeMs = Math.max(0, this.wallNow() - encodeStartedAt)
       if (signal.aborted) throw encodingAborted()
     } catch (error) {
       this.releaseBytes(MAX_OUTBOUND_ENCODING_RESERVATION_BYTES)

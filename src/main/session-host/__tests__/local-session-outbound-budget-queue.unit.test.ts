@@ -99,7 +99,7 @@ describe('LocalSessionOutboundByteBudget queues and bounded frames', () => {
     lease.release()
   })
 
-  it('does not double-stringify when a bounded frame exceeds maxBytes and falls back to waiting', async () => {
+  it('discards an oversized bounded buffer across waitForRoom and accounts for the held payload in pendingBytes', async () => {
     useFakeClock()
     let nowMs = 0
     const budget = new LocalSessionOutboundByteBudget(CAPACITY, {
@@ -109,6 +109,7 @@ describe('LocalSessionOutboundByteBudget queues and bounded frames', () => {
     })
     const held = await budget.encode(UNREAD_FRAME, connection())
     const second = await budget.encode(UNREAD_FRAME, connection())
+    const heldPendingBytes = budget.pendingBytes
 
     let stringified = 0
     const oversized = budget.encode(
@@ -126,16 +127,24 @@ describe('LocalSessionOutboundByteBudget queues and bounded frames', () => {
     const state = settledState(oversized)
     await advance(10)
     expect(state.settled).toBe(false)
+    // The bounded attempt saw the payload exceeded maxBytes and released its reservation; no
+    // unreserved buffer is held across waitForRoom().
     expect(stringified).toBe(1)
+    expect(budget.pendingBytes).toBe(heldPendingBytes)
+    expect(budget.peakBytes).toBeLessThanOrEqual(budget.maxBytes)
 
     nowMs += 400
     held.release()
     second.release()
     const lease = await oversized
-    expect(stringified).toBe(1)
+    // Re-encoded under encoderTurn once room opened, proving the pre-encoded buffer was discarded.
+    expect(stringified).toBe(2)
+    expect(budget.pendingBytes).toBe(lease.payload.byteLength)
+    expect(budget.peakBytes).toBeLessThanOrEqual(budget.maxBytes)
     expect(lease.encodeMs).toBe(120)
     expect(lease.capacityWaitMs).toBe(400)
     lease.release()
+    expect(budget.pendingBytes).toBe(0)
   })
 
   it('lets bounded 1 MiB replies bypass the 72 MiB reservation while 193 MiB is pending', async () => {
