@@ -165,6 +165,9 @@ export function SourceControlHostRow({ entry }: { readonly entry: SourceControlH
     provider !== null && (entry.credential ?? null) !== null ? { host: entry.host, provider } : null
   const change = useHostTokenChange(tokenTarget)
   const tokenPanelOpen = panel === 'token' || panel === 'remove'
+  // A token panel left open when the host stops taking a token (its provider changed) is not
+  // drawn: its Save would have nothing to save to.
+  const shownPanel = tokenPanelOpen && tokenTarget === null ? null : panel
   return (
     <li aria-label={entry.host} className="border-b border-border px-5 py-3 last:border-b-0">
       {/* Narrow lists stack every row the same way; wider ones put the controls beside the name. */}
@@ -204,7 +207,7 @@ export function SourceControlHostRow({ entry }: { readonly entry: SourceControlH
       </div>
       <SourceControlHostPanel
         entry={entry}
-        panel={panel}
+        panel={shownPanel}
         change={change}
         onClose={(next) => {
           setPanel(null)

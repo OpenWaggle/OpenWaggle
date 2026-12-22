@@ -43,9 +43,18 @@ export async function configureSourceControl(
   return result
 }
 
-/** A saved token changes which credential a host uses, so the hosts list is read again. */
+/**
+ * A saved token changes which credential a host uses, so the hosts list is read again, and so is
+ * every open change-request panel: one that showed the old credential's refusal reads with the
+ * new one.
+ */
 async function afterTokenChange(queryClient: QueryClient, result: SourceControlConfigureResult) {
-  if (result.ok) await queryClient.invalidateQueries({ queryKey: queryKeys.sourceControlHosts })
+  if (result.ok) {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.sourceControlHosts }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.changeRequestPanels }),
+    ])
+  }
   return result
 }
 
