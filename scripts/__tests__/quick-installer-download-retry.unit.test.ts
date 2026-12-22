@@ -83,7 +83,7 @@ async function downloadWithInstallerRetry(url: string, tmpdir: string, run: Inst
   const source = await fs.readFile('scripts/install.sh', 'utf8')
   const script = `set -euo pipefail
 ${releaseResolution(source)}
-${run.retries === undefined ? '' : `CURL_RETRY_ATTEMPTS=${String(run.retries)}`}
+${run.retries === undefined ? '' : `CURL_RETRY_LIMIT=${String(run.retries)}`}
 curl_with_retry -fsSL "$@"`
   return execFileAsync(
     'bash',
@@ -100,7 +100,7 @@ curl_with_retry -fsSL "$@"`
 }
 
 /**
- * A curl that behaves like macOS 27.3's: once `--retry` is among its arguments, an HTTP error
+ * A curl that behaves like macOS 27.3's: once `--retry` is among its arguments, any failure (a superset of the real bug, which hides the failures it does not retry, such as a 404)
  * exits 0 even with `--fail`.
  */
 async function writeCurlHidingErrorsUnderRetry(folder: string) {
@@ -222,7 +222,8 @@ describe('quick installer download retry', () => {
     expect(await leftoverFiles()).toEqual([])
   })
 
-  // macOS 27.3's curl exits 0 for an HTTP error once --retry is set, even with --fail, so a 404
+  // Once --retry is set, macOS 27.3's curl exits 0 for a failure it does not retry, such as a 404
+  // under --fail, so a 404
   // passed as an empty download until the installer retried in its own loop.
   it('fails on a 404 with a curl that hides HTTP errors under --retry', async () => {
     server = await startServer(Number.POSITIVE_INFINITY, 404)

@@ -39,15 +39,15 @@ error() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 # GitHub's API and release-asset storage occasionally answer with a transient
 # 5xx, and a connection can time out or drop. curl_with_retry tries a request
 # again after HTTP 408/429/5xx, or after a timeout, a DNS or connection failure
-# or a dropped connection before any response, with backoff (1s, 2s, 4s, 8s,
-# 16s), up to 5 retries. Any other HTTP error, such as 404, any other curl
-# failure (a bad URL, a certificate error) and a connection that drops once a
-# 2xx body started (the caller already holds part of it) fail at once with
-# curl's exit code. The retries are this loop rather than curl's --retry: the
-# curl of macOS 27.3 exits 0 for an HTTP error once --retry is set, even with
-# --fail, which would let a 404 pass as a download. A 429's Retry-After header
-# is not read.
-CURL_RETRY_ATTEMPTS=5
+# or a dropped connection before a 2xx answer began (a redirect may come
+# first), with backoff (1s, 2s, 4s, 8s, 16s), up to 5 retries. Any other HTTP
+# error, such as 404, any other curl failure (a bad URL, a certificate error)
+# and a connection that drops once a 2xx body started (the caller already holds
+# part of it) fail at once with curl's exit code. The retries are this loop
+# rather than curl's --retry: once --retry is set, the curl of macOS 27.3 exits
+# 0 for a failure it does not retry, such as HTTP 404 under --fail, which would
+# let a 404 pass as a download. A 429's Retry-After header is not read.
+CURL_RETRY_LIMIT=5
 
 curl_retryable_status() {
   case "$1" in
@@ -57,8 +57,8 @@ curl_retryable_status() {
 }
 
 # Whether a curl failure is worth another attempt. The last status line in the
-# dumped headers names the response after any redirects; none means no
-# response came. 22 is an HTTP error under --fail. The others are DNS (6),
+# dumped headers names the response after any redirects (a proxy's CONNECT
+# answer is left out); none means no response came. 22 is an HTTP error under --fail. The others are DNS (6),
 # connection (7), timeout (28), TLS connect (35), empty reply (52), send or
 # receive failure (55, 56) and an HTTP/2 stream error (92), retried unless a
 # 2xx answer had begun.
@@ -87,12 +87,12 @@ curl_with_retry() {
   headers="$(mktemp "${TMPDIR:-/tmp}/openwaggle-curl-headers.XXXXXX")" || return 1
   while true; do
     exit_code=0
-    curl --dump-header "${headers}" "$@" || exit_code=$?
+    curl --suppress-connect-headers --dump-header "${headers}" "$@" || exit_code=$?
     if [ "${exit_code}" -eq 0 ]; then
       rm -f "${headers}"
       return 0
     fi
-    if [ "${retries}" -ge "${CURL_RETRY_ATTEMPTS}" ] || ! curl_retryable_failure "${exit_code}" "${headers}"; then
+    if [ "${retries}" -ge "${CURL_RETRY_LIMIT}" ] || ! curl_retryable_failure "${exit_code}" "${headers}"; then
       rm -f "${headers}"
       return "${exit_code}"
     fi
