@@ -37,6 +37,34 @@ export interface UninstallReport {
     | 'none'
   readonly lingerLeftUnchanged: boolean
   readonly dataPurged: boolean
+  /** With `--purge-data`, the install that still uses the app data, so it was kept. */
+  readonly dataKeptFor?: 'desktop-app' | 'standalone'
+}
+
+const DATA_KEPT_MESSAGES = {
+  'desktop-app':
+    'Kept OpenWaggle app data (--purge-data) because the desktop app, still installed, uses it too. To delete it, run: openwaggle uninstall --desktop --purge-data',
+  standalone:
+    'Kept OpenWaggle app data (--purge-data) because the standalone Session Host, still installed, uses it too. To delete it, run: openwaggle uninstall --purge-data',
+} as const
+
+/** Purges the app data, or says which remaining install keeps it. */
+async function purgeOrKeepData(input: {
+  readonly system: ServerSystem
+  readonly purgeData: boolean
+  readonly keptFor: 'desktop-app' | 'standalone' | null
+  readonly removedPaths: string[]
+  readonly log: (line: string) => void
+}) {
+  const { system, purgeData, keptFor, removedPaths, log } = input
+  if (!purgeData) return { dataPurged: false }
+  if (keptFor !== null) {
+    log(DATA_KEPT_MESSAGES[keptFor])
+    return { dataPurged: false, dataKeptFor: keptFor }
+  }
+  await purgeAppDataDirectories(system, removedPaths)
+  log('Removed OpenWaggle app data and cache directories (kept ~/.openwaggle and ~/.pi).')
+  return { dataPurged: true }
 }
 
 export interface UninstallCliDependencies {
@@ -117,12 +145,13 @@ export async function uninstallStandaloneHost(input: {
     log(`Removed ${paths.hostRoot}.`)
   }
   if (!hasDesktopApp) await removeManagedCliShimIfOwned(system, removedPaths)
-  let dataPurged = false
-  if (purgeData && !hasDesktopApp) {
-    await purgeAppDataDirectories(system, removedPaths)
-    dataPurged = true
-    log('Removed OpenWaggle app data and cache directories (kept ~/.openwaggle and ~/.pi).')
-  }
+  const data = await purgeOrKeepData({
+    system,
+    purgeData,
+    keptFor: hasDesktopApp ? 'desktop-app' : null,
+    removedPaths,
+    log,
+  })
   log('Systemd lingering was left as it was.')
   return {
     exitCode: CLI_EXIT.SUCCESS,
@@ -131,7 +160,7 @@ export async function uninstallStandaloneHost(input: {
       removedPaths,
       serviceAction,
       lingerLeftUnchanged: true,
-      dataPurged,
+      ...data,
     } satisfies UninstallReport,
   }
 }
@@ -241,12 +270,13 @@ export async function uninstallDesktopApp(input: {
     removedPaths,
     log,
   })
-  let dataPurged = false
-  if (purgeData && !hasStandalone && serviceAction !== 'installed-standalone') {
-    await purgeAppDataDirectories(system, removedPaths)
-    dataPurged = true
-    log('Removed OpenWaggle app data and cache directories (kept ~/.openwaggle and ~/.pi).')
-  }
+  const data = await purgeOrKeepData({
+    system,
+    purgeData,
+    keptFor: hasStandalone || serviceAction === 'installed-standalone' ? 'standalone' : null,
+    removedPaths,
+    log,
+  })
   log('Systemd lingering was left as it was.')
   return {
     exitCode: CLI_EXIT.SUCCESS,
@@ -255,7 +285,7 @@ export async function uninstallDesktopApp(input: {
       removedPaths,
       serviceAction,
       lingerLeftUnchanged: true,
-      dataPurged,
+      ...data,
     } satisfies UninstallReport,
   }
 }

@@ -46,6 +46,45 @@ describe('openwaggle uninstall --purge-data (ADR 0095)', () => {
     expect(stdout()).toContain('Removed OpenWaggle app data and cache directories')
   })
 
+  it('keeps the data the other install still uses, and says so in text and in --json', async () => {
+    const appImage = '/home/ada/.local/lib/openwaggle/OpenWaggle.AppImage'
+    const bothInstalled = () =>
+      createFakeServerSystem({
+        files: {
+          [STANDALONE_LAUNCHER]: { content: '#!/bin/sh\n', executable: true },
+          [appImage]: { content: 'appimage', executable: true },
+          '/home/ada/.config/openwaggle/settings.json': { content: '{}' },
+        },
+      })
+
+    const standalone = bothInstalled()
+    const text = makeDeps(standalone.system)
+    expect(await runUninstallCli(['--yes', '--purge-data'], text.deps)).toBe(0)
+    expect(text.stdout()).toContain(
+      'Kept OpenWaggle app data (--purge-data) because the desktop app',
+    )
+    expect(standalone.files.has('/home/ada/.config/openwaggle/settings.json')).toBe(true)
+
+    const standaloneJson = makeDeps(bothInstalled().system)
+    expect(await runUninstallCli(['--purge-data', '--json'], standaloneJson.deps)).toBe(0)
+    expect(JSON.parse(standaloneJson.stdout())).toMatchObject({
+      result: { target: 'standalone', dataPurged: false, dataKeptFor: 'desktop-app' },
+    })
+
+    const desktop = bothInstalled()
+    const desktopJson = makeDeps(desktop.system)
+    expect(await runUninstallCli(['--desktop', '--purge-data', '--json'], desktopJson.deps)).toBe(0)
+    expect(JSON.parse(desktopJson.stdout())).toMatchObject({
+      result: { target: 'desktop-app', dataPurged: false, dataKeptFor: 'standalone' },
+    })
+    expect(desktop.files.has('/home/ada/.config/openwaggle/settings.json')).toBe(true)
+
+    // A purge with nothing left installed reports no kept data
+    const alone = makeDeps(standaloneInstall().system)
+    expect(await runUninstallCli(['--purge-data', '--json'], alone.deps)).toBe(0)
+    expect(JSON.parse(alone.stdout()).result).not.toHaveProperty('dataKeptFor')
+  })
+
   it('refuses an app data folder that holds more than OpenWaggle data, before anything is removed', async () => {
     for (const userDataDir of [
       '/',
