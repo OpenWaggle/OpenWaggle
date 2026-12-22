@@ -194,6 +194,70 @@ describe('the usage-limit pause rules (ADR 0092)', () => {
     ).toBeUndefined()
   })
 
+  it('refuses a Continue thinking level when choiceThinkingLevels is absent or omits the model, while allowing omitted thinkingLevel (#689)', () => {
+    const withoutMap: AgentLoopConfirmInteraction = {
+      interactionId: 'pause-legacy',
+      sessionId: SessionId('session-1'),
+      runId: 'run-1',
+      kind: 'confirm',
+      source: 'pi-ui',
+      createdAt: AT,
+      title: 'OpenAI limit reached',
+      message: 'Pick a model',
+      purpose: 'user-input',
+      respondents: 'person',
+      usageLimit: {
+        limit: 'usage-limit-reached',
+        provider: 'openai-codex',
+        providerName: 'OpenAI',
+        model: 'openai-codex/gpt-6',
+        choices: ['anthropic/opus'],
+      },
+    }
+    const omittingModel: AgentLoopConfirmInteraction = {
+      ...withoutMap,
+      usageLimit: {
+        limit: 'usage-limit-reached',
+        provider: 'openai-codex',
+        providerName: 'OpenAI',
+        model: 'openai-codex/gpt-6',
+        choices: ['anthropic/opus', 'google/flash'],
+        choiceThinkingLevels: { 'google/flash': ['off'] },
+      },
+    }
+
+    expect(
+      usageLimitAnswerRefusal({
+        interaction: withoutMap,
+        response: {
+          kind: 'confirm',
+          accepted: true,
+          usageLimit: { choice: 'continue', model: 'anthropic/opus', thinkingLevel: 'high' },
+        },
+      }),
+    ).toBe('The picked thinking level is not supported by the chosen model.')
+    expect(
+      usageLimitAnswerRefusal({
+        interaction: omittingModel,
+        response: {
+          kind: 'confirm',
+          accepted: true,
+          usageLimit: { choice: 'continue', model: 'anthropic/opus', thinkingLevel: 'medium' },
+        },
+      }),
+    ).toBe('The picked thinking level is not supported by the chosen model.')
+    expect(
+      usageLimitAnswerRefusal({
+        interaction: withoutMap,
+        response: {
+          kind: 'confirm',
+          accepted: true,
+          usageLimit: { choice: 'continue', model: 'anthropic/opus' },
+        },
+      }),
+    ).toBeUndefined()
+  })
+
   it('refuses a usage-limit choice sent to a request that is not a usage-limit pause', () => {
     const approval: AgentLoopConfirmInteraction = {
       interactionId: 'approval-1',

@@ -309,7 +309,7 @@ export function usageLimitAnswerRefusal(input: {
   }
   if (choice.thinkingLevel !== undefined) {
     const supportedLevels = pause.choiceThinkingLevels?.[choice.model]
-    if (supportedLevels !== undefined && !supportedLevels.includes(choice.thinkingLevel)) {
+    if (!supportedLevels?.includes(choice.thinkingLevel)) {
       return 'The picked thinking level is not supported by the chosen model.'
     }
   }
