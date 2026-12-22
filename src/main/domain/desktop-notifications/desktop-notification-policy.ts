@@ -122,6 +122,15 @@ export function desktopNotificationReadByVisit(category: DesktopNotificationCate
   return category !== 'needs-you'
 }
 
+/**
+ * Whether a notification of `category` may belong to a Worker Session. Only Needs you may: a
+ * Worker's other outcomes reach its parent agent, and a notification read by a visit would leave
+ * the person opening hidden Workers to clear the badge (ADR 0062, amended 2026-12-22).
+ */
+export function desktopNotificationMayTargetWorker(category: DesktopNotificationCategory) {
+  return !desktopNotificationReadByVisit(category)
+}
+
 /** What still runs in a root Session's Hive, as Ready to read needs it (ADR 0065). */
 export interface ReadyToReadHiveWork {
   readonly rootRunning: boolean

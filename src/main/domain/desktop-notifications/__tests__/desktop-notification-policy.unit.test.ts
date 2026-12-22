@@ -1,6 +1,7 @@
 import { DEFAULT_DESKTOP_NOTIFICATION_SETTINGS } from '@shared/types/desktop-notification'
 import { describe, expect, it } from 'vitest'
 import {
+  desktopNotificationMayTargetWorker,
   desktopNotificationOriginOfCaller,
   desktopNotificationOriginPermits,
   desktopNotificationPermitted,
@@ -14,6 +15,13 @@ const READY = { category: 'ready-to-read', reason: 'completed' } as const
 const NEEDS_YOU = { category: 'needs-you', reason: 'awaiting-answer' } as const
 
 describe('Desktop notification policy', () => {
+  it('lets only Needs you belong to a Worker', () => {
+    expect(desktopNotificationMayTargetWorker('needs-you')).toBe(true)
+    expect(desktopNotificationMayTargetWorker('ready-to-read')).toBe(false)
+    expect(desktopNotificationMayTargetWorker('failed-or-interrupted')).toBe(false)
+    expect(desktopNotificationMayTargetWorker('agent-errors')).toBe(false)
+  })
+
   it('maps settled Runs to their category, and a Run the person interrupted to none', () => {
     expect(runSettlementCandidate('completed')).toEqual(READY)
     expect(runSettlementCandidate('interrupted-by-interaction-timeout')).toEqual({

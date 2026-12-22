@@ -1,7 +1,9 @@
 import { DEFAULT_DESKTOP_NOTIFICATION_SETTINGS } from '@shared/types/desktop-notification'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import { fromPartial } from '@total-typescript/shoehorn'
+import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
+import { sessionNotificationTarget } from '../desktop-notification-ledger'
 import {
   AGENT,
   approvalRequest,
@@ -76,6 +78,42 @@ describe('DesktopNotificationObserver', () => {
       'shown:completed',
       'desktop-notification-withdrawn',
     ])
+  })
+
+  it('never lets a notification read by a visit belong to a Worker, whoever decides it', async () => {
+    const { ledger, published } = setup({
+      sessions: { worker: session('worker', { parentSessionId: 'queen', parentTitle: 'Queen' }) },
+    })
+    const show = (
+      candidate:
+        | { readonly category: 'ready-to-read'; readonly reason: 'completed' }
+        | { readonly category: 'failed-or-interrupted'; readonly reason: 'failed' }
+        | { readonly category: 'agent-errors'; readonly reason: 'agent-error' },
+    ) =>
+      Effect.runPromise(
+        ledger.show({
+          target: sessionNotificationTarget('worker'),
+          candidate,
+          subject: { sessionId: 'worker', projectPath: '/work/openwaggle' },
+          title: { title: 'Title worker', parentTitle: 'Queen' },
+          occurredAt: 100,
+        }),
+      )
+    await show({ category: 'ready-to-read', reason: 'completed' })
+    await show({ category: 'failed-or-interrupted', reason: 'failed' })
+    await show({ category: 'agent-errors', reason: 'agent-error' })
+    expect(published).toEqual([])
+
+    await Effect.runPromise(
+      ledger.show({
+        target: sessionNotificationTarget('worker'),
+        candidate: { category: 'needs-you', reason: 'awaiting-approval' },
+        subject: { sessionId: 'worker', projectPath: '/work/openwaggle' },
+        title: { title: 'Title worker', parentTitle: 'Queen' },
+        occurredAt: 100,
+      }),
+    )
+    expect(shownKinds(published)).toEqual(['shown:awaiting-approval'])
   })
 
   it('announces Needs you for a Worker even when muted, and withdraws it once answered', async () => {
