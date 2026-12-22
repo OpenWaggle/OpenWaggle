@@ -6,7 +6,7 @@ Husky is configured with a `pre-push` hook. Pushes to `main` run the heavyweight
 
 - `bun run prepush:main` (`bun run check`, `bun run format`, and `bun run test:all`, which runs the unit, integration, component, and MCP conformance tests; there is no E2E suite)
 
-Feature-branch pushes run `bun run verify`: conventional-commit policy against the `origin/main` merge base, typecheck, lint, and the unit tests that depend on files changed since that merge base (`.agents/verification.md`, "Pre-Push Baseline", says how they are chosen and what a push can miss). CI runs every tier on the pushed commit. `--no-verify` remains available to humans for exceptional cases.
+Feature-branch pushes run `bun run verify`: conventional-commit policy against the `origin/main` merge base, typecheck, lint, and the unit tests the files changed since that merge base need: those that import a changed TypeScript file, and those that name any other changed file by its repository path (ADR 0098; `.agents/verification.md`, "Pre-Push Baseline", says how they are chosen and what a push can miss). CI runs every tier on the pushed commit, and agents run no test tier or `verify` on top of the hook. `--no-verify` remains available to humans for exceptional cases.
 
 ## CI/CD
 

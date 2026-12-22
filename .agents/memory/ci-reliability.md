@@ -306,3 +306,21 @@ The maintainer's decisions:
 - No machine-wide queue for test runs: the maintainer does not want pushes waiting in line.
 
 Check `uptime` before reading a pre-push timeout as a regression.
+
+## Only the tests a change names (December 2026, ADR 0098)
+
+The every-`scripts/`-test rule above made a push of 3 files (`scripts/install.sh`, its test and
+a memory topic) run 338 test files and 3,701 tests in 12 minutes, and agents ran tests again on
+top of the hook. The maintainer's decisions (Q55 = A):
+
+- For a changed file the module graph cannot follow (anything not TypeScript under `src/` or
+  `packages/`, deletions included), the hook adds only the unit test files whose source text holds
+  its full repository path. The same push now selects 13 files
+  (`affected-unit-tests.ts --list <file>...` prints them). The basename does not count: over the
+  2,122 such files and 3,250 unit test files it averaged 1.47 selected tests per file against
+  0.24, with 91 for every `package.json` and 39 for every `README.md`.
+- A test that finds files by a glob or a directory (every `SKILL.md`, every ADR) or builds the
+  path from parts is now missed locally and caught in CI.
+- Agents run `check:changed` and `typecheck` only. No test file, tier or `verify` on top of the
+  hook, except an optional `tdd` red/green run of the single file being written, with
+  `--maxWorkers=1`. Unpushed work reports "tests run on push and in CI".
