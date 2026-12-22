@@ -13,7 +13,19 @@ import {
   LocalSessionOutboundTurn,
 } from './local-session-outbound-turn'
 
+import {
+  LocalSessionOutboundCapacityError,
+  type LocalSessionOutboundByteBudgetOptions,
+  type LocalSessionOutboundEncodeOptions,
+} from './local-session-outbound-types'
+
 export type { LocalSessionOutboundOwner } from './local-session-outbound-leases'
+export {
+  LocalSessionOutboundCapacityError,
+  type LocalSessionOutboundByteBudgetOptions,
+  type LocalSessionOutboundEncodeOptions,
+  type LocalSessionOutboundLease,
+} from './local-session-outbound-types'
 
 export const DEFAULT_MAX_PENDING_OUTBOUND_BYTES_GLOBAL = 256 * 1024 * 1024
 /**
@@ -34,38 +46,6 @@ export const DEFAULT_OUTBOUND_EVICTION_RELEASE_WAIT_MS = 500
 export const MAX_OUTBOUND_CAPACITY_WAIT_MS = 8_000
 const MAX_OUTBOUND_ENCODING_RESERVATION_BYTES =
   MAX_LOCAL_SESSION_LOGICAL_MESSAGE_BYTES + MAX_LOCAL_SESSION_FRAME_BYTES
-
-export class LocalSessionOutboundCapacityError extends Error {
-  constructor() {
-    super('The Local Session Host outbound byte budget was reached.')
-  }
-}
-
-export interface LocalSessionOutboundLease {
-  readonly payload: Buffer
-  /** Records that the client read part of the frame, so it does not count as stopped. */
-  readonly touch: () => void
-  readonly release: () => void
-  /** How long the frame waited for room before it was encoded. */
-  readonly waitedMs: number
-}
-
-export interface LocalSessionOutboundByteBudgetOptions {
-  readonly capacityWaitMs?: number
-  readonly evictionReleaseWaitMs?: number
-  /** The wall-clock limit on one wait; `MAX_OUTBOUND_CAPACITY_WAIT_MS` unless a test sets it. */
-  readonly maxWaitMs?: number
-  /** A monotonic wall clock in milliseconds; stalls are measured against it. */
-  readonly now?: () => number
-}
-
-export interface LocalSessionOutboundEncodeOptions {
-  /**
-   * The most bytes the frame may encode to, such as a handshake frame's. A bounded frame that
-   * fits is encoded at once, ahead of frames waiting for room, since it reserves only that much.
-   */
-  readonly maxBytes?: number
-}
 
 function encodingAborted() {
   return new Error('Local Session outbound encoding was aborted.')
@@ -149,27 +129,29 @@ export class LocalSessionOutboundByteBudget {
     owner?: LocalSessionOutboundOwner,
     options: LocalSessionOutboundEncodeOptions = {},
   ) {
-    const arrivedAt = this.wallNow()
-    const arrivedLiveAt = this.clock.now()
     if (signal.aborted) throw encodingAborted()
     const bounded =
       options.maxBytes === undefined
         ? undefined
         : this.encodeBounded(value, owner, options.maxBytes)
-    if (bounded?.lease) return bounded.lease
+    if (bounded) return bounded
+    const waitStartedAt = this.wallNow()
+    const waitStartedLiveAt = this.clock.now()
     await this.encoderTurn.acquire(signal)
     try {
-      await this.waitForRoom(signal, arrivedAt, arrivedLiveAt)
-      // A frame larger than its bound keeps the payload it was encoded to, so it is not encoded twice.
-      return this.encodeReserved(value, signal, owner, arrivedAt, bounded?.payload)
+      await this.waitForRoom(signal, waitStartedAt, waitStartedLiveAt)
+      const capacityWaitMs = Math.max(0, this.wallNow() - waitStartedAt)
+      return this.encodeReserved(value, signal, owner, capacityWaitMs)
     } finally {
       this.encoderTurn.release()
     }
   }
 
   /**
-   * The lease of a frame that fits its bound now. A frame that encodes to more than its bound
-   * returns its payload instead; nothing returns when the bound itself does not fit now.
+   * The lease of a frame that fits its bound now, or of an oversized frame when the encoder turn
+   * is idle and full outbound room is immediately available (avoiding double-encoding on the
+   * uncongested path). Returns undefined when congested or a turn is queued, discarding any
+   * unreserved buffer so it never sits outside the global outbound budget across `waitForRoom`.
    */
   private encodeBounded(
     value: unknown,
@@ -179,6 +161,7 @@ export class LocalSessionOutboundByteBudget {
     if (maxBytes > MAX_LOCAL_SESSION_FRAME_BYTES) return undefined
     if (this.retainedBytes + maxBytes > this.capacity) return undefined
     this.retainBytes(maxBytes)
+    const encodeStartedAt = this.wallNow()
     let payload: Buffer
     try {
       payload = encodeLocalSessionPayload(value)
@@ -186,12 +169,21 @@ export class LocalSessionOutboundByteBudget {
       this.releaseBytes(maxBytes)
       throw error
     }
+    const encodeMs = Math.max(0, this.wallNow() - encodeStartedAt)
     if (payload.byteLength > maxBytes) {
-      // Larger than its bound: it waits for room like any frame.
+      const retainedWithoutBound = this.retainedBytes - maxBytes
+      const requiredBytes = Math.max(
+        this.leaseBytesFor(payload),
+        MAX_OUTBOUND_ENCODING_RESERVATION_BYTES,
+      )
+      if (this.encoderTurn.isIdle && retainedWithoutBound + requiredBytes <= this.capacity) {
+        return this.leaseFor(payload, owner, maxBytes, 0, encodeMs)
+      }
+      // Congested or a turn is queued: discard the unreserved buffer and wait under encoderTurn.
       this.releaseBytes(maxBytes)
-      return { payload }
+      return undefined
     }
-    return { lease: this.leaseFor(payload, owner, maxBytes, this.wallNow()) }
+    return this.leaseFor(payload, owner, maxBytes, 0, encodeMs)
   }
 
   private hasRoom() {
@@ -263,19 +255,34 @@ export class LocalSessionOutboundByteBudget {
     value: unknown,
     signal: AbortSignal,
     owner: LocalSessionOutboundOwner | undefined,
-    arrivedAt: number,
-    encoded?: Buffer,
+    capacityWaitMs: number,
   ) {
     this.retainBytes(MAX_OUTBOUND_ENCODING_RESERVATION_BYTES)
     let payload: Buffer
+    let encodeMs: number
     try {
-      payload = encoded ?? encodeLocalSessionPayload(value)
+      const encodeStartedAt = this.wallNow()
+      payload = encodeLocalSessionPayload(value)
+      encodeMs = Math.max(0, this.wallNow() - encodeStartedAt)
       if (signal.aborted) throw encodingAborted()
     } catch (error) {
       this.releaseBytes(MAX_OUTBOUND_ENCODING_RESERVATION_BYTES)
       throw error
     }
-    return this.leaseFor(payload, owner, MAX_OUTBOUND_ENCODING_RESERVATION_BYTES, arrivedAt)
+    return this.leaseFor(
+      payload,
+      owner,
+      MAX_OUTBOUND_ENCODING_RESERVATION_BYTES,
+      capacityWaitMs,
+      encodeMs,
+    )
+  }
+
+  private leaseBytesFor(payload: Buffer) {
+    return (
+      payload.byteLength +
+      (payload.byteLength > MAX_LOCAL_SESSION_FRAME_BYTES ? MAX_LOCAL_SESSION_FRAME_BYTES : 0)
+    )
   }
 
   /** Turns the reservation an encoded payload was made under into its lease's retained bytes. */
@@ -283,16 +290,17 @@ export class LocalSessionOutboundByteBudget {
     payload: Buffer,
     owner: LocalSessionOutboundOwner | undefined,
     reservationBytes: number,
-    arrivedAt: number,
+    capacityWaitMs: number,
+    encodeMs: number,
   ) {
-    const bytes =
-      payload.byteLength +
-      (payload.byteLength > MAX_LOCAL_SESSION_FRAME_BYTES ? MAX_LOCAL_SESSION_FRAME_BYTES : 0)
+    const bytes = this.leaseBytesFor(payload)
     const lease = this.leases.add(bytes, owner)
-    this.releaseBytes(reservationBytes - bytes)
+    if (bytes > reservationBytes) this.retainBytes(bytes - reservationBytes)
+    else this.releaseBytes(reservationBytes - bytes)
     return {
       payload,
-      waitedMs: this.wallNow() - arrivedAt,
+      capacityWaitMs,
+      encodeMs,
       touch: () => this.leases.touch(lease),
       release: () => {
         if (this.leases.remove(lease)) this.releaseBytes(lease.bytes)

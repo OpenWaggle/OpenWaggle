@@ -9,6 +9,7 @@ import {
 import type { SessionDetail } from '@shared/types/session'
 import { Effect, FileSystem, Layer, Path } from 'effect'
 import { runPlatformEffect } from '../../platform/platform-services'
+import { measureSyncSpan } from '../../utils/sync-stall-attribution'
 import {
   type PiSessionContinuation,
   type PiSessionFileRead,
@@ -225,7 +226,11 @@ async function readSnapshot(input: ReadSnapshotInput) {
     return read
   }
   const content = await readSessionFileBytes(file)
-  const fileEntries = parseSessionEntries(new TextDecoder().decode(content))
+  const fileEntries = measureSyncSpan(
+    'pi:parse-file',
+    () => parseSessionEntries(new TextDecoder().decode(content)),
+    { bytes: content.byteLength },
+  )
   if (!fileEntries.some((entry) => entry.type === 'session')) {
     throw new Error(`Pi session file has no session header: ${file}`)
   }

@@ -5,6 +5,7 @@ import type {
   PersistSessionSnapshotInput,
   ProjectedSessionNodeInput,
 } from '../../ports/session-repository'
+import { makeAttributedEventLoopSlicer } from '../../utils/event-loop-slice'
 import {
   type PiSessionFileState,
   readPiProjectionFreshnessWithSql,
@@ -26,6 +27,34 @@ import {
   inlineVisualizationNodeIds,
   preserveVisualizationOwnership,
 } from './visualization-ownership-projection'
+
+/**
+ * Computes SHA-256 content hashes for non-retained snapshot nodes while yielding between slices so
+ * large snapshots never block the event loop in one synchronous pass.
+ */
+function hashSnapshotNodes(
+  nodes: readonly ProjectedSessionNodeInput[],
+  retainedIds: ReadonlySet<string>,
+) {
+  return Effect.gen(function* () {
+    const contentHashByNodeId = new Map<string, string>()
+    const slicer = makeAttributedEventLoopSlicer('snapshot:hash-nodes')
+    try {
+      for (const node of nodes) {
+        if (retainedIds.has(node.id)) continue
+        contentHashByNodeId.set(
+          node.id,
+          sessionNodeContentHash(node.contentJson, node.metadataJson),
+        )
+        slicer.tick()
+        yield* slicer.yieldIfDue
+      }
+    } finally {
+      slicer.finish()
+    }
+    return contentHashByNodeId
+  })
+}
 
 /**
  * `retainedIds` are snapshot nodes kept from the Session's current Pi projection, which a caller
@@ -63,11 +92,7 @@ export function persistSessionSnapshotWithSql(
       new Map(existingVisualizationMetadata.map((row) => [row.id, row.metadata_json])),
       visualizationNodeIds,
     )
-    const contentHashByNodeId = new Map(
-      nodes
-        .filter((node) => !retainedIds.has(node.id))
-        .map((node) => [node.id, sessionNodeContentHash(node.contentJson, node.metadataJson)]),
-    )
+    const contentHashByNodeId = yield* hashSnapshotNodes(nodes, retainedIds)
     const existingNodes = yield* compareWithStoredNodes({
       sql,
       sessionId: input.sessionId,

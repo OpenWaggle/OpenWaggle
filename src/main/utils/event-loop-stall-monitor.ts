@@ -20,6 +20,8 @@ export interface EventLoopStallMonitorInput {
   readonly message: string
   /** Bounded, already-redacted context about what the process was doing. */
   readonly describe?: () => object
+  /** Called on each non-stalled tick so window-scoped diagnostics can reset. */
+  readonly onHealthyTick?: () => void
   readonly sampleIntervalMs?: number
   readonly stallThresholdMs?: number
   readonly minReportIntervalMs?: number
@@ -83,6 +85,7 @@ export function startEventLoopStallMonitor(input: EventLoopStallMonitorInput) {
       report(stalledMs, current)
       return
     }
+    input.onHealthyTick?.()
     if (suppressedStalls > 0 && current - lastReportAt >= minReportIntervalMs) {
       // Without this, stalls after the last report stayed unlogged until another stall came.
       // The context now describes the present, not the stalls, so it is left out.

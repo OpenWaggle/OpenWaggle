@@ -66,6 +66,8 @@ const CHANGES_AFTER_ADRS: readonly { name: string; from: number; to: number }[] 
     to: 9_961_472,
   })),
   { name: 'main.startup.modules', from: 5_232, to: 5_248 },
+  // Host stall attribution, bounded outbound sends, and two-phase Session reads (#691).
+  { name: 'main.startup.host-node.bytes', from: 9_502_720, to: 9_568_256 },
 ]
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 

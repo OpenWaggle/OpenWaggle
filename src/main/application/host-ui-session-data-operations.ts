@@ -12,7 +12,7 @@ import {
 } from '@shared/utils/session-data-view'
 import * as Effect from 'effect/Effect'
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
-import { SessionRepository } from '../ports/session-repository'
+import { BOUNDED_TOOL_OUTPUT, SessionRepository } from '../ports/session-repository'
 import {
   invalid,
   requireArgCount,
@@ -61,18 +61,27 @@ export function getSessionDetail(args: readonly unknown[]) {
       cursor === undefined
         ? null
         : yield* (yield* SessionRepository).getNodeMutationRevision(sessionId)
-    const detail = (yield* SessionProjectionRepository).getOptional(sessionId)
-    const shown = yield* withPiSessionPromptOrigin(
-      yield* withDeletedPiSessionFileNotice(yield* detail),
+    const detail = yield* (yield* SessionProjectionRepository).getOptional(
+      sessionId,
+      cursor === undefined ? undefined : { cursor, nodeMutationRevision: revision },
     )
-    return cursor === undefined ? shown : sessionDetailView(shown, cursor, revision)
+    const shown = yield* withPiSessionPromptOrigin(yield* withDeletedPiSessionFileNotice(detail))
+    if (cursor === undefined || !shown) return shown
+    const alreadyShaped =
+      shown.messagesDelta !== undefined ||
+      shown.messagesWindow !== undefined ||
+      (revision !== null && shown.nodeMutationRevision === revision)
+    return alreadyShaped ? shown : sessionDetailView(shown, cursor, revision)
   })
 }
 
 export function getSessionTree(args: readonly unknown[]) {
   return Effect.gen(function* () {
     yield* requireArgCount(args, 1)
-    const tree = yield* (yield* SessionRepository).getTree(yield* openedSessionId(args[0]))
+    const tree = yield* (yield* SessionRepository).getTree(
+      yield* openedSessionId(args[0]),
+      BOUNDED_TOOL_OUTPUT,
+    )
     return tree ? sessionTreeView(tree) : null
   })
 }
@@ -91,7 +100,10 @@ export function getSessionWorkspace(args: readonly unknown[]) {
     // Read before the nodes, so reused content is never newer than the revision it carries.
     const revision =
       request === undefined ? null : yield* repository.getNodeMutationRevision(sessionId)
-    const workspace = yield* repository.getWorkspace(sessionId, selection)
+    const workspace = yield* repository.getWorkspace(sessionId, selection, {
+      viewOnly: true,
+      ...(request === undefined ? {} : { request, nodeMutationRevision: revision }),
+    })
     return workspace ? sessionWorkspaceView(workspace, request, revision) : null
   })
 }

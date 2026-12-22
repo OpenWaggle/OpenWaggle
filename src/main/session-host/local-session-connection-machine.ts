@@ -170,7 +170,10 @@ export class LocalSessionConnectionMachine {
     const { code, errorKind, message, retryable } = failure
     const json = JSON.stringify({ kind: 'error', requestId, code, errorKind, message, retryable })
     return this.outbox
-      .write(new SerializedLocalSessionFrame('error', json), { maxBytes: ERROR_FRAME_MAX_BYTES })
+      .write(new SerializedLocalSessionFrame('error', json), {
+        maxBytes: ERROR_FRAME_MAX_BYTES,
+        label: 'machine:error',
+      })
       .catch((error: unknown) => {
         // An overflow closes the connection, which is the answer then.
         if (!(error instanceof LocalSessionMachineOutboxOverflowError)) throw error
@@ -225,6 +228,7 @@ export class LocalSessionConnectionMachine {
       const json = JSON.stringify({ kind: 'response', requestId: frame.requestId, payload })
       await this.outbox.write(new SerializedLocalSessionFrame('response', json), {
         maxBytes: MACHINE_ANSWER_MAX_BYTES,
+        label: `machine:${frame.channel}`,
       })
     } catch (error) {
       if (this.aborted.signal.aborted || error instanceof LocalSessionMachineOutboxOverflowError) {
