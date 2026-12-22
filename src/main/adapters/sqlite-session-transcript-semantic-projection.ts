@@ -168,12 +168,14 @@ export class SqliteSessionTranscriptSemanticProjection {
   readonly #preparationOperationId = globalThis.crypto.randomUUID()
   #lastMaintenanceAt = 0
 
+  readonly modelMetadata: SessionEmbeddingModel['metadata']
   private readonly sql: SqlClient.SqlClient
   private readonly model: SessionEmbeddingModel
 
   constructor(sql: SqlClient.SqlClient, model: SessionEmbeddingModel) {
     this.sql = sql
     this.model = model
+    this.modelMetadata = model.metadata
   }
 
   ensureSessions(sessionIds: readonly string[], operationId?: string) {

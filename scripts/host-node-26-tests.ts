@@ -15,6 +15,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/__tests__/node-command-entry.unit.test.ts',
   'src/main/__tests__/host-process-failure-policy.unit.test.ts',
   'src/main/__tests__/session-host-quit-signals.unit.test.ts',
+  'src/main/__tests__/session-host-run-embedding-model.unit.test.ts',
   'src/main/adapters/__tests__/routed-browser-preview-automation-service.unit.test.ts',
   'src/main/adapters/__tests__/stale-lock-takeover.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/headless-browser-action-deadline.unit.test.ts',

@@ -232,6 +232,11 @@ export function runSessionHost(shell: SessionHostProcessShell) {
             userDataDirectory: appPaths.userData(),
             appVersion: appLifecycle.version(),
           })
+          // Loaded here so the desktop window's static startup graph never pulls it in, and run
+          // before Host services start so the default model resolves userData and never lets
+          // transformers.js write inside app.asar (#690).
+          const { configureSessionEmbeddingModel } = await import('./session-embedding-model-setup')
+          configureSessionEmbeddingModel()
           // Not awaited: the Host listens first, and what needs the user's tools waits on its own.
           void shellEnvironment.then(() => startupMark('host-shell-environment-installed'))
           const host = await startAppSessionHost({

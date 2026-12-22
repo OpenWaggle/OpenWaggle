@@ -52,7 +52,6 @@ import {
 import { beginAppCliShimSetupWhen } from './services/cli-shim-startup'
 import { setAppDatabaseAccessMode } from './services/database-access-mode'
 import { configureAppStoragePaths } from './session-data'
-import { configureSessionEmbeddingModel } from './session-embedding-model-setup'
 import { hasSessionHostPrelaunch } from './session-host/session-host-prelaunch-handoff'
 import { forwardSessionLinksFromBackgroundProcess } from './session-link-forwarding'
 import { sessionLinkHost } from './session-link-host'
@@ -75,8 +74,6 @@ type RuntimeModule = Awaited<ReturnType<typeof importRuntimeModule>>
 
 configureInlineVisualizationProcessIsolation()
 registerRendererScheme()
-
-configureSessionEmbeddingModel()
 
 const path = platformPath()
 const appIconPath = !appLifecycle.isPackaged()
