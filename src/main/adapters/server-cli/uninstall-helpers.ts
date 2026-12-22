@@ -83,19 +83,32 @@ export async function purgeAppDataDirectories(system: ServerSystem, removedPaths
   await removeExistingPaths(system, [system.userDataDir, cacheDir], removedPaths)
 }
 
+const STOP_REFUSAL_MESSAGES: Readonly<Record<string, string>> = {
+  cancelled: 'Uninstall cancelled because active agent runs are still working.',
+  'desktop-open': 'OpenWaggle desktop app is currently open. Quit it, then run uninstall again.',
+  'timed-out':
+    'The Session Host did not stop in time. Wait for its work to finish, then run uninstall again.',
+  replaced:
+    'Another OpenWaggle process restarted the Session Host. Close it, then run uninstall again.',
+}
+
 export async function stopHostSafely(
   stopHost: (options: { readonly ifIdle: boolean }) => Promise<string>,
   ifIdle: boolean,
   log: (line: string) => void,
 ) {
-  const state = await stopHost({ ifIdle }).catch(() => 'not-running')
-  if (state === 'cancelled') {
-    log('Uninstall cancelled because active agent runs are still working.')
+  let state: string
+  try {
+    state = await stopHost({ ifIdle })
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    log(`Could not stop the Session Host (${detail}). Stop it first, then run uninstall again.`)
     return false
   }
-  if (state === 'desktop-open') {
-    log('OpenWaggle desktop app is currently open. Quit it, then run uninstall again.')
-    return false
-  }
-  return true
+  if (state === 'stopped' || state === 'not-running' || state === 'not-installed') return true
+  log(
+    STOP_REFUSAL_MESSAGES[state] ??
+      `Could not stop the Session Host (state: ${state || 'unknown'}). Stop it first, then run uninstall again.`,
+  )
+  return false
 }

@@ -185,21 +185,28 @@ describe('openwaggle uninstall CLI (ADR 0095)', () => {
     expect(stdout()).toContain('Turned off openwaggle-host.service')
   })
 
-  it('cancels cleanly when active agent runs refuse the Host stop', async () => {
-    const fake = createFakeServerSystem({
-      files: {
-        '/home/ada/.local/lib/openwaggle/host/1.0.0/bin/openwaggle': {
-          content: '#!/bin/sh\n',
-          executable: true,
-        },
+  it('cancels cleanly when the Host does not confirm a stop', async () => {
+    for (const stopHost of [
+      async () => 'cancelled',
+      async () => 'timed-out',
+      async () => 'replaced',
+      async () => {
+        throw new Error('socket unreachable')
       },
-    })
-    const { deps } = makeDeps(fake.system, {
-      stopHost: async () => 'cancelled',
-    })
+    ]) {
+      const fake = createFakeServerSystem({
+        files: {
+          '/home/ada/.local/lib/openwaggle/host/1.0.0/bin/openwaggle': {
+            content: '#!/bin/sh\n',
+            executable: true,
+          },
+        },
+      })
+      const { deps } = makeDeps(fake.system, { stopHost })
 
-    expect(await runUninstallCli(['--yes'], deps)).toBe(6)
-    expect(fake.files.has('/home/ada/.local/lib/openwaggle/host/1.0.0/bin/openwaggle')).toBe(true)
+      expect(await runUninstallCli(['--yes'], deps)).toBe(6)
+      expect(fake.files.has('/home/ada/.local/lib/openwaggle/host/1.0.0/bin/openwaggle')).toBe(true)
+    }
   })
 
   it('asks a separate confirmation naming userDataDir for --purge-data and cancels when declined', async () => {

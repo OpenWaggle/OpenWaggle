@@ -1287,10 +1287,29 @@ if [ "${SERVER_INSTALL}" = "1" ]; then
     info "Stopping the OpenWaggle Session Host…"
     STOP_OUTPUT="$("${CURRENT_LAUNCHER}" host stop --update --json </dev/null 2>/dev/null || true)"
     STOP_STATE="$(printf '%s\n' "${STOP_OUTPUT}" | sed -n 's/.*"state": *"\([a-z-]*\)".*/\1/p' | head -1)"
-    if [ "${STOP_STATE}" = "cancelled" ]; then
-      rm -f "${DOWNLOAD_PATH}"
-      error "Update cancelled. OpenWaggle was not updated."
-    fi
+    case "${STOP_STATE}" in
+      stopped|not-running|not-installed) ;;
+      cancelled)
+        rm -rf "${DOWNLOAD_DIR:-}"
+        error "Update cancelled. OpenWaggle was not updated."
+        ;;
+      desktop-open)
+        rm -rf "${DOWNLOAD_DIR:-}"
+        error "OpenWaggle desktop app is open. Quit it, then run the installer again."
+        ;;
+      timed-out)
+        rm -rf "${DOWNLOAD_DIR:-}"
+        error "The Session Host did not stop in time. Wait for active runs to finish, then run the installer again."
+        ;;
+      replaced)
+        rm -rf "${DOWNLOAD_DIR:-}"
+        error "Another OpenWaggle process restarted the Session Host. Close it, then run the installer again."
+        ;;
+      *)
+        rm -rf "${DOWNLOAD_DIR:-}"
+        error "Could not confirm that the running Session Host stopped (state: ${STOP_STATE:-unknown}). Stop it first with \`openwaggle host stop --wait\`, then run the installer again."
+        ;;
+    esac
   fi
   VERSION_NO_V="${VERSION#v}"
   info "Extracting ${FILENAME} into ${HOST_DIR}/${VERSION_NO_V}…"

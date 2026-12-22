@@ -164,6 +164,48 @@ exec "${realCurl}" "$@"
     expect(downloadDirMode).toBe('drwx------')
     expect(path.dirname(downloadPath)).not.toBe(dir)
     await expect(fs.access(path.dirname(downloadPath))).rejects.toThrow()
+
+    // An update refuses to replace a Host that did not confirm it stopped
+    const launcher = path.join(
+      home,
+      '.local',
+      'lib',
+      'openwaggle',
+      'host',
+      'current',
+      'bin',
+      'openwaggle',
+    )
+    const timedOutLauncher = '#!/bin/sh\necho \'{"state": "timed-out"}\'\n'
+    await fs.writeFile(launcher, timedOutLauncher, { mode: 0o755 })
+    const timedOut = await execFileAsync(
+      'bash',
+      ['scripts/install.sh', '--server', '--yes', '--no-service'],
+      { env },
+    ).catch(execFailure)
+    expect('code' in timedOut ? timedOut.code : 0).toBe(1)
+    expect(timedOut.stderr).toContain('did not stop in time')
+    expect(await fs.readFile(launcher, 'utf8')).toBe(timedOutLauncher)
+
+    const silentLauncher = '#!/bin/sh\nexit 0\n'
+    await fs.writeFile(launcher, silentLauncher, { mode: 0o755 })
+    const unconfirmed = await execFileAsync(
+      'bash',
+      ['scripts/install.sh', '--server', '--yes', '--no-service'],
+      { env },
+    ).catch(execFailure)
+    expect('code' in unconfirmed ? unconfirmed.code : 0).toBe(1)
+    expect(unconfirmed.stderr).toContain('Could not confirm that the running Session Host stopped')
+    expect(await fs.readFile(launcher, 'utf8')).toBe(silentLauncher)
+
+    await fs.writeFile(launcher, '#!/bin/sh\necho \'{"state": "stopped"}\'\n', { mode: 0o755 })
+    const stopped = await execFileAsync(
+      'bash',
+      ['scripts/install.sh', '--server', '--yes', '--no-service'],
+      { env },
+    )
+    expect(stopped.stdout).toContain('Checksum verified')
+    expect(await fs.readFile(launcher, 'utf8')).toContain('standalone %s')
   })
 
   it('installs no tarball and configures the desktop app when OpenWaggle.AppImage is already installed', async () => {
