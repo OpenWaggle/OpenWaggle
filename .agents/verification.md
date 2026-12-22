@@ -1,6 +1,17 @@
 # OpenWaggle Verification Matrix
 
-Run the narrowest meaningful checks first, then broaden before handoff.
+Run the narrowest meaningful static checks while you work. Tests are not on that list: the pre-push hook runs the unit tests a change needs and CI runs every tier (ADR 0098).
+
+## Who runs which tests
+
+| Who | What runs | When |
+| --- | --- | --- |
+| An agent | `bun run check:changed` after each round of edits, `bun run typecheck` before handing off | while it works |
+| An agent, optionally | one `tdd` red/green run of the single test file it is writing: `bun --bun vitest run -c vitest.unit.config.ts <file> --maxWorkers=1` | while it writes that test |
+| The pre-push hook | `bun run verify`: the static checks and the unit tests the changed files need | on every push of a feature branch |
+| CI | every tier on the pushed commit | on every pull request and push to `main` |
+
+An agent does not run test files, test tiers (`test:unit`, `test:integration`, `test:component`, `test:node-runtime`, `test`) or `verify` on top of the hook, before a handoff or before a push. A change committed but not pushed reports "tests run on push and in CI". The commands in this file that run tests say what each tier covers and how to reproduce a CI failure by hand; they are not steps for an agent to add.
 
 ## The check runner
 
@@ -12,7 +23,7 @@ bun scripts/check/run.ts --only lint,typecheck   # chosen steps and their depend
 bun scripts/check/run.ts --list              # the check gate's steps (verify --list for verify)
 ```
 
-Run `bun run check:changed` after each edit (a few seconds), then `bun run verify` before pushing. Package builds are cached in `.tmp/check/cache.json` by their inputs; `--no-cache` rebuilds them. `CHECK_CONCURRENCY` or `--concurrency n` caps parallel steps (default: half the cores); cap it when the machine is busy.
+Run `bun run check:changed` after each edit (a few seconds). The pre-push hook runs `bun run verify`; do not run it by hand. Package builds are cached in `.tmp/check/cache.json` by their inputs; `--no-cache` rebuilds them. `CHECK_CONCURRENCY` or `--concurrency n` caps parallel steps (default: half the cores); cap it when the machine is busy.
 
 ## Pre-Push Baseline
 
@@ -20,11 +31,11 @@ Run `bun run check:changed` after each edit (a few seconds), then `bun run verif
 bun run verify
 ```
 
-`bun run verify` is the pre-push contract: conventional-commit policy against the `origin/main` merge base, typecheck, format, lint, repository standards, no-cheating, and the unit tests affected by the files changed since that merge base, committed or not (`scripts/check/affected-unit-tests.ts`). The husky pre-push hook runs it for every feature-branch push. Run it before pushing rather than discovering these failures from a red CI run.
+`bun run verify` is the pre-push contract: conventional-commit policy against the `origin/main` merge base, typecheck, format, lint, repository standards, no-cheating, and the unit tests affected by the files changed since that merge base, committed or not (`scripts/check/affected-unit-tests.ts`). The husky pre-push hook runs it for every feature-branch push, so an agent never runs it by hand.
 
-Vitest finds the affected tests through its module graph, as `vitest related` does, literal dynamic imports such as `import('./x')` included, and runs the whole tier itself when a `package.json`, the tier config, a file the config imports or a setup file changed. The step also runs the whole tier when there is no merge base (no `origin/main`) or `bun.lock`, `bunfig.toml` or `patches/` changed, and runs nothing, a pass, when no file changed. A change to any file that is not TypeScript under `src/` or `packages/` adds every unit test under `scripts/` (3,176 tests, about 13 s), because those tests read workflows, actions, docs and configs from disk and the module graph does not see such a read.
+For changed TypeScript under `src/` or `packages/`, Vitest finds the affected tests through its module graph, as `vitest related` does, literal dynamic imports such as `import('./x')` included, and runs the whole tier itself when a `package.json`, the tier config, a file the config imports or a setup file changed. For any other changed file, deletions included (a script, a workflow, a doc, a shell installer), the step adds the unit test files whose source text holds that file's full repository path, such as `scripts/install.sh`: a test that reads a file from disk names it, and the module graph does not see the read. The basename alone does not count, since every `package.json` would select 91 test files and every `README.md` 39. The step runs the whole tier when there is no merge base (no `origin/main`) or `bun.lock`, `bunfig.toml` or `patches/` changed, and runs nothing, a pass, when no file changed. `bun --bun scripts/check/affected-unit-tests.ts --list [<file>...]` prints the files a change would run without running them: for `scripts/install.sh`, its test and a memory topic it is 13 files, where the old rule, every unit test under `scripts/`, ran 338.
 
-A push can still miss a test outside `scripts/` that reads a file from disk instead of importing it (a fixture, a module's source text, a script it spawns by path), a `scripts/` test that reads TypeScript under `src/` or `packages/` as text, a module loaded through a computed import specifier (`import(variable)`, `vi.importActual(variable)`), which the module graph does not follow, and a failure that shows only next to files the run left out. CI runs every tier on the pushed commit and catches them. `bun run test:unit` is still the whole tier, and a push to `main` still runs every tier (`prepush:main`).
+A push misses a test that finds the files it reads by a glob or a directory (every `SKILL.md`, every ADR, every workflow) or builds the path from parts (`path.join('scripts', 'install.sh')`), a test that reads TypeScript under `src/` or `packages/` as text, a module loaded through a computed import specifier (`import(variable)`, `vi.importActual(variable)`), which the module graph does not follow, and a failure that shows only next to files the run left out. CI runs every tier on the pushed commit and catches them. `bun run test:unit` is still the whole tier, and a push to `main` still runs every tier (`prepush:main`).
 
 ## Git Hooks And Agent Guardrails
 
@@ -124,7 +135,7 @@ bun run check
 
 `bun run check:provenance` reads npm registry metadata for every package in `bun.lock`. Its answers are cached under `node_modules/.cache/openwaggle`, so only the first run, or a run after a lockfile change, needs the network.
 
-## Targeted Tests
+## Test Tiers
 
 ```bash
 bun run test:unit
@@ -134,17 +145,17 @@ bun run test
 bun run test:coverage
 ```
 
-Use targeted Vitest file runs while iterating, then run the relevant script before handoff.
+CI runs these. An agent does not, except for the optional `tdd` red/green run of the single test file it is writing ("Who runs which tests" above).
 
-The test scripts run Vitest on the Bun runtime (`bun --bun vitest`, ADR 0064), so a targeted run is `bun --bun vitest run -c vitest.unit.config.ts <file>`. A plain `vitest` runs the same tests on Node, which is not what the tiers run. `.agents/memory/testing.md` lists the Bun differences the tier configs absorb.
+The test scripts run Vitest on the Bun runtime (`bun --bun vitest`, ADR 0064), so a single-file run is `bun --bun vitest run -c vitest.unit.config.ts <file> --maxWorkers=1`. A plain `vitest` runs the same tests on Node, which is not what the tiers run. `.agents/memory/testing.md` lists the Bun differences the tier configs absorb.
 
-The main process, preload, `src/shared` and the packages ship on Electron's Node.js, and the trusted main network guard and the `fs` and `child_process` paths behave differently there than on Bun. `bun run test:node-runtime` runs their unit tests (`src/main`, `src/preload`, `src/shared`, `packages`) on Node.js 24 through `node node_modules/vitest/vitest.mjs`, with the same unit config, plus the `scripts/__tests__` tests of every script a workflow runs under plain `node` (`scripts/node-runtime-tests.ts` reads them from the workflows). The Unit Tests CI job runs it after `bun run test:unit` as `bun run test:node-runtime:raw`, since `test:unit` already built the native modules for Node. `bun run test:node-runtime:integration:raw` does the same for the `src/main` integration tests and those scripts' integration tests (child processes, SQLite, node-pty, worker threads, files); the Node Integration Tests job runs it after `bun run prepare:native:node`, beside the Integration & Component Tests job. Both run on Node.js 24.23.0 only. Until the desktop app moves to Electron 46, whose Node is 26, only the Session Host's own tests run on Node.js 26.15.0 too (ADR 0090): Unit Tests builds the app once and runs `bun scripts/host-node-smoke.ts "$(command -v node)"` (`out/main/host-boot.js` starts `host-main.js` with the compile cache, answers its probe, exits 0 on SIGTERM and leaves a cache) and `bun scripts/host-node-smoke.ts --electron-as-node` (the same entry on the installed Electron run as Node), then sets up Node.js 26.15.0, builds the natives for its ABI with `bun run prepare:native:node`, and runs `bun scripts/host-node-26-tests.ts`, the Host test files that script lists, the smoke again, and `bun scripts/standalone-cli-smoke.ts "$(command -v node)"`: the standalone build's `openwaggle` (`out/main/cli-boot.js`, ADR 0095) answers `--version` and `status`, starts a Host with `host start`, lists Sessions, stops it, and runs `host run` past the orphan deadline until SIGTERM ends it with 0. A change to the CI workflow's steps also changes `CI_WORKFLOW_AST_CONTRACT` in `scripts/package-release-validator-workflow-structure.ts`. `host-node-26-tests.unit.test.ts` fails when a test of `adapters/node-host`, `adapters/secrets`, `host-shell` or of a Host file the script names is not listed. Run `bun scripts/host-node-26-tests.ts` with Node.js 26 on `PATH` after changing the Host's entry, the standalone build's commands (`cli-main.ts`, `node-command-entry.ts`), its adapters, its secrets, the desktop relay or the AppImage launcher. Run the first after changing `src/main/extensions/` or the egress guard in `src/main/adapters/extension-egress/`, process spawning or file handling, and the second after changing the main process's use of child processes, SQLite, node-pty or worker threads. Locally the Node integration set (1,227 tests in 309 files) took 9.5 minutes with `--maxWorkers=4`, and 19.6 minutes at a load average over 10; on the 4-vCPU CI runner it takes 8 to 13 minutes, depending on the runner's CPU. In one job after the Bun integration and component tiers, the three took 16 to 26 minutes and passed the job's 25-minute timeout on the slowest CPUs, so they run in two jobs.
+The main process, preload, `src/shared` and the packages ship on Electron's Node.js, and the trusted main network guard and the `fs` and `child_process` paths behave differently there than on Bun. `bun run test:node-runtime` runs their unit tests (`src/main`, `src/preload`, `src/shared`, `packages`) on Node.js 24 through `node node_modules/vitest/vitest.mjs`, with the same unit config, plus the `scripts/__tests__` tests of every script a workflow runs under plain `node` (`scripts/node-runtime-tests.ts` reads them from the workflows). The Unit Tests CI job runs it after `bun run test:unit` as `bun run test:node-runtime:raw`, since `test:unit` already built the native modules for Node. `bun run test:node-runtime:integration:raw` does the same for the `src/main` integration tests and those scripts' integration tests (child processes, SQLite, node-pty, worker threads, files); the Node Integration Tests job runs it after `bun run prepare:native:node`, beside the Integration & Component Tests job. Both run on Node.js 24.23.0 only. Until the desktop app moves to Electron 46, whose Node is 26, only the Session Host's own tests run on Node.js 26.15.0 too (ADR 0090): Unit Tests builds the app once and runs `bun scripts/host-node-smoke.ts "$(command -v node)"` (`out/main/host-boot.js` starts `host-main.js` with the compile cache, answers its probe, exits 0 on SIGTERM and leaves a cache) and `bun scripts/host-node-smoke.ts --electron-as-node` (the same entry on the installed Electron run as Node), then sets up Node.js 26.15.0, builds the natives for its ABI with `bun run prepare:native:node`, and runs `bun scripts/host-node-26-tests.ts`, the Host test files that script lists, the smoke again, and `bun scripts/standalone-cli-smoke.ts "$(command -v node)"`: the standalone build's `openwaggle` (`out/main/cli-boot.js`, ADR 0095) answers `--version` and `status`, starts a Host with `host start`, lists Sessions, stops it, and runs `host run` past the orphan deadline until SIGTERM ends it with 0. A change to the CI workflow's steps also changes `CI_WORKFLOW_AST_CONTRACT` in `scripts/package-release-validator-workflow-structure.ts`. `host-node-26-tests.unit.test.ts` fails when a test of `adapters/node-host`, `adapters/secrets`, `host-shell` or of a Host file the script names is not listed. CI runs `bun scripts/host-node-26-tests.ts` (Host entry, standalone build commands, adapters, secrets, desktop relay, AppImage launcher), `test:node-runtime` (`src/main/extensions/`, the egress guard, process spawning, file handling) and the Node integration set (child processes, SQLite, node-pty, worker threads) on every pull request; run one by hand only to reproduce a failure CI reported. Locally the Node integration set (1,227 tests in 309 files) took 9.5 minutes with `--maxWorkers=4`, and 19.6 minutes at a load average over 10; on the 4-vCPU CI runner it takes 8 to 13 minutes, depending on the runner's CPU. In one job after the Bun integration and component tiers, the three took 16 to 26 minutes and passed the job's 25-minute timeout on the slowest CPUs, so they run in two jobs.
 
 Every Vitest config runs its tests in `Pacific/Kiritimati` (UTC+14), whatever the machine's zone, so a test that confuses local and UTC days fails everywhere, not only far from UTC. The nightly workflow runs the unit tier again in `America/Adak`; reproduce it with `OPENWAGGLE_TEST_TIME_ZONE=America/Adak bun run test:unit` (a plain `TZ=...` no longer reaches the tests). Build test dates from local parts (`new Date(2026, 9, 14, 0, 30)`) when a test means a local time, and stub `TZ` in the test when it needs one zone.
 
 Component hooks keep Vitest's 10 s deadline. Import a large module graph once in a `beforeAll` with `COLD_IMPORT_TIMEOUT_MS` (`src/renderer/src/test-utils/cold-import.ts`), never in a `beforeEach`; `scripts/test-support/cold-import-hooks.ts` fails the unit tier otherwise.
 
-The pre-push hook runs the unit tests a branch affects, often hundreds of files, on a machine other agents load too, so keep the unit tier in-process and cheap. A test that spawns many real child processes, or needs seconds of CPU (hundreds of thousands of SQLite rows, hundreds of image encodes), belongs in `*.integration.test.ts`. Examples are real `git` repositories and the profile-credential owned-file helper. Process start-up under parallel load makes such tests time out in `bun run verify` even though they pass alone.
+The pre-push hook runs the unit tests a branch affects, hundreds of files when a widely imported module changes, on a machine other agents load too, so keep the unit tier in-process and cheap. A test that spawns many real child processes, or needs seconds of CPU (hundreds of thousands of SQLite rows, hundreds of image encodes), belongs in `*.integration.test.ts`. Examples are real `git` repositories and the profile-credential owned-file helper. Process start-up under parallel load makes such tests time out in `bun run verify` even though they pass alone.
 
 ## Renderer Work
 
@@ -152,11 +163,10 @@ For any `src/renderer/` change:
 
 ```bash
 bun run lint
-bun run test:component
 bun run check:react-doctor
 ```
 
-React Doctor fails on warnings as well as errors; see Fallow And React Doctor above.
+React Doctor fails on warnings as well as errors; see Fallow And React Doctor above. CI runs the component tier.
 
 ## Electron / IPC / Preload Work
 
@@ -179,12 +189,10 @@ Then load `.agents/skills/electron-qa/SKILL.md` and verify through the real Elec
 For Pi adapter, provider/auth/model, MCP, resource loading, session projection, compaction, active-run, or tool-event changes:
 
 ```bash
-bun run test:unit
-bun run test:integration
 bun run check
 ```
 
-Also load `.agents/skills/pi-integration/SKILL.md` and run targeted tests around the touched adapter/projection/service.
+Also load `.agents/skills/pi-integration/SKILL.md`, and write or update the tests around the touched adapter, projection or service. The pre-push hook runs the unit tests they affect and CI runs the unit and integration tiers.
 
 ## Native / Packaged Electron Work
 

@@ -104,6 +104,8 @@ If a correct seam exists:
 4. Watch it pass.
 5. Re-run the Phase 1 feedback loop against the original (un-minimised) scenario.
 
+In OpenWaggle, watching the test fail and pass means running that one file alone with `--maxWorkers=1` (`bun --bun vitest run -c vitest.unit.config.ts <file> --maxWorkers=1`). Do not run a tier or `bun run verify` afterwards: the pre-push hook runs the unit tests the change affects and CI runs every tier (ADR 0098).
+
 ## Phase 6 — Cleanup + post-mortem
 
 Required before declaring done:

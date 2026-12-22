@@ -61,12 +61,14 @@ Keep OpenWaggle a product/UI layer over Pi. Pi semantics are the runtime source 
 
 ## Verification
 
-Run targeted unit/integration tests for the touched adapter/service plus:
+Write or update the unit and integration tests for the touched adapter or service, then run:
 
 ```bash
 bun run check
 bun run typecheck
 bun run lint
 ```
+
+Do not run the tests or a tier yourself: the pre-push hook runs the unit tests the change affects and CI runs every tier (ADR 0098). An optional `tdd` red/green run of the single test file you are writing, with `--maxWorkers=1`, is the one exception.
 
 Use Electron QA for renderer/preload/IPC-visible behavior.

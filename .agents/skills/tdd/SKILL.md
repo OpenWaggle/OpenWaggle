@@ -79,6 +79,8 @@ RED:   Write next test → fails
 GREEN: Minimal code to pass → passes
 ```
 
+In OpenWaggle a red or green check runs only the test file you are writing, alone and with one worker: `bun --bun vitest run -c vitest.unit.config.ts <file> --maxWorkers=1` (the integration or component config for those tiers). The run is optional. It is the one test run an agent makes itself: never a tier or `bun run verify` on top of it, since the pre-push hook runs the unit tests the change affects and CI runs every tier (ADR 0098).
+
 Rules:
 
 - One test at a time
@@ -94,7 +96,7 @@ After all tests pass, look for [refactor candidates](refactoring.md):
 - [ ] Deepen modules (move complexity behind simple interfaces)
 - [ ] Apply SOLID principles where natural
 - [ ] Consider what new code reveals about existing code
-- [ ] Run tests after each refactor step
+- [ ] Run the test file you are writing after each refactor step (one file, `--maxWorkers=1`)
 
 **Never refactor while RED.** Get to GREEN first.
 

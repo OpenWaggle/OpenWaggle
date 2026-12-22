@@ -35,8 +35,8 @@
           "hash": "sha256-c3f9b767a0877b4bf35b85156041f2498f7a602fcffee41dbcd90f0179e170f4"
         }
       ],
-      "hash": "sha256-3beb7930f40007edfd6f393461ae165ca12abf15a21efd80bd1a7e87a5e5a122",
-      "localEdits": "The HITL loop template opens the app or preview URL the bug needs instead of a fixed localhost:3000 address."
+      "hash": "sha256-65165cb4f3288aa94cb40a5de4978887c4e9e7cbd58a5475e72fdb029b03babe",
+      "localEdits": "ADR 0098: a red/green check runs the one test file with --maxWorkers=1, never a tier or verify"
     },
     "fallow": {
       "upstream": [
@@ -175,7 +175,8 @@
           "hash": "sha256-c19d9a9dd3a23b41b323df2aef01e7b4345ebe11c8a0231bb7d94bafa2cdd105"
         }
       ],
-      "hash": "sha256-c19d9a9dd3a23b41b323df2aef01e7b4345ebe11c8a0231bb7d94bafa2cdd105"
+      "hash": "sha256-b6c7038690f4ff8bf0a95ec794d5cf7acd654d4c3effa094835ccba73b38f1b5",
+      "localEdits": "ADR 0098: the optional red/green run is one file with --maxWorkers=1, the only test run an agent makes"
     },
     "to-issues": {
       "upstream": [

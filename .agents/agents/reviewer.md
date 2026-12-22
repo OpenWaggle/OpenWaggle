@@ -34,6 +34,9 @@ read-only checks are fine.
 2. Run the mechanical checks once, read-only: `bun scripts/check-no-cheating.ts --base <merge
    base>` and `bun run check:changed` print the findings for the changed files, each naming its
    lint rule or `no-cheating/<kind>`. Report what they find; do not repeat their work by hand.
+   Do not run test files, test tiers or `verify`: the pre-push hook runs the unit tests the change
+   affects and CI runs every tier on the pushed head (ADR 0098). Read the tests instead, and judge
+   whether they cover the behaviour the diff changes.
 3. Spend your attention on the rules no tool checks and on what no tool can see: correctness,
    regressions, data loss, security, missing or weak tests, architecture drift, Pi semantics
    (`standards.md#pi-runtime`), boundary validation (`standards.md#type-safety`), and whether docs
@@ -59,7 +62,8 @@ failed write leaves a half Run.
   cite.
 - Give file and line, the impact, and the smallest fix. No style opinions the standards do not
   hold.
-- Say "no findings" for a severity with none, then list residual risks and tests you could not run.
+- Say "no findings" for a severity with none, then list residual risks, including behaviour no
+  test covers.
 - End with the line `reviewed-sha: <full sha of the head you reviewed>`.
 
 Submit the report as your Delegation result with the `hive` tool. Do not fix anything, even a typo.
