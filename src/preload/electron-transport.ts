@@ -30,6 +30,26 @@ export function invoke<C extends IpcInvokeChannel>(channel: C) {
   return result
 }
 
+type InvokeSuffix<P extends string> = IpcInvokeChannel extends infer C
+  ? C extends `${P}${infer S}`
+    ? S
+    : never
+  : never
+
+type InvokeChannelFor<P extends string, S extends string> = Extract<IpcInvokeChannel, `${P}${S}`>
+
+export function scopedInvoke<P extends string>(prefix: P) {
+  return <S extends InvokeSuffix<P>, C extends IpcInvokeChannel = InvokeChannelFor<P, S>>(
+    suffix: S,
+  ) => {
+    const channel = `${prefix}${suffix}`
+    const result: (...args: IpcInvokeArgs<C>) => Promise<IpcInvokeReturn<C>> = (
+      ...args: IpcInvokeArgs<C>
+    ) => ipcRenderer.invoke(channel, ...args)
+    return result
+  }
+}
+
 export function send<C extends IpcSendChannel>(channel: C) {
   const result: (...args: IpcSendArgs<C>) => void = (...args: IpcSendArgs<C>) => {
     ipcRenderer.send(channel, ...args)
