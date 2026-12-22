@@ -45,7 +45,7 @@ A pair is a saved setup of two agents: a name, a model, a color and instructions
 
 1. Choose **Sequential Waggle** in the model picker. You can also type `/` and select a pair, or choose **Start Waggle** in the **+** menu. The first pair loads.
 2. In that row, pick another pair from the pair picker if you want one. The two agents show as chips, A then B.
-3. Click an agent's chip to change its name, its model or its instructions. **Session model** uses the session's model. Click the turns control at the right end to set **Max turns** and **Stop early on agreement**.
+3. Click an agent's chip to change its name, its model or its instructions. **Session model** uses the session's model, and a chip leaves it out of its label. Click the turns control at the right end, such as **≤ 8 turns**, to set **Max turns** and **Stop early on agreement**.
 4. Write the task and send it.
 
 Changes in that row apply to this message only. To keep them, open the pair picker and choose **Save as pair…**. **New custom pair…** starts a pair from scratch.
@@ -85,12 +85,12 @@ Each model you add becomes an attempt. An attempt is an ordinary session that ge
 
 1. Choose **Parallel Waggle** in the model picker. The row at the top of the message box starts empty.
 2. Choose **Add model** and pick a model. A model that is already there gets one more attempt.
-3. Click a model's chip to set its thinking level, set how many attempts it runs (1 to 4), or remove it. The whole Parallel Waggle runs at most 16 attempts.
+3. Click a model's chip to set its thinking level, set how many attempts it runs (1 to 4), or remove it. A chip shows its thinking level only when it is not the default or off. When more models are added than fit in the row, the rest fold into a **+2** chip that lists them with the same settings. The whole Parallel Waggle runs at most 16 attempts.
 4. Write the task and send it.
 
-**Start from lineup** fills the row with the models of a saved lineup. Changes you make there apply to this message only. The lineup menu also has **Save as lineup…**, **Update** (when you changed a lineup's models), **Clear models** and **Manage lineups…**.
+**Start from lineup** fills the row with the models of a saved lineup. Changes you make there apply to this message only. The lineup button is a list icon once the row has models, and the **+** next to the chips is **Add model**. The lineup menu also has **Save as lineup…**, **Update** (when you changed a lineup's models), **Clear models** and **Manage lineups…**.
 
-The control at the right end of the row shows whether OpenWaggle fuses the attempts, **Fuse later** or **Auto-fuse**. Open it to turn **Fuse automatically** on or off for this message and to pick the fusion model. **Change defaults** opens the Waggle Mode page. The **+** button in the row, **Add prompt variant**, compares different wordings of the prompt in the same group. Tabs **A**, **B** and so on then appear above the message, each with its own models. The line beside **Send** says what is missing, such as **Add one more model or attempt**. The **Auto** model cannot be an attempt, and models of a provider your project [restricts](/docs/configuration/per-project-config#providers) are not offered.
+The control at the right end of the row shows whether OpenWaggle fuses the attempts, **Fuse later** or **Auto-fuse**. Open it to turn **Fuse automatically** on or off for this message and to pick the fusion model. **Change defaults** opens the Waggle Mode page. The **+** button at the end of the row, **Add prompt variant**, compares different wordings of the prompt in the same group. Tabs **A**, **B** and so on then appear above the message, each with its own models. The line beside **Send** says what is missing, such as **Add one more model or attempt**. The **Auto** model cannot be an attempt, and models of a provider your project [restricts](/docs/configuration/per-project-config#providers) are not offered.
 
 After you send, OpenWaggle opens the group's overview. Each attempt starts as its own session, so they run at the same time and each can start its own workers. In the sidebar, the group is one row with its title, the providers of its models and a status, **Needs you**, **Running**, **Done** or **Failed**. Click the arrow to list its sessions, the fusion first, then the attempts.
 

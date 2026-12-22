@@ -33,8 +33,10 @@ In scope:
    - Parallel: the band starts empty, with **Add model** and **Start from lineup**. Each model
      chip's popover sets the thinking level and the number of Attempts (1 to 4), and removes the
      model. The lineup menu holds **Save as lineup…**, **Update "<name>"** (only when the chips came
-     from a lineup and were edited), **Clear models** and **Manage lineups…**. A small button adds
-     a prompt variant. Once variants exist, their A/B tabs sit inside the card right above the
+     from a lineup and were edited), **Clear models** and **Manage lineups…**. The band is one line at the composer's usual width with up to three models: Add, Lineups and a
+     small prompt-variant button are icons once models exist, a chip names its thinking level only
+     when it is not the default or off, and models beyond what fits fold into a **+N** chip whose
+     popover lists them with their settings. A small button adds a prompt variant. Once variants exist, their A/B tabs sit inside the card right above the
      editor, below the band, and carry the "+" and the remove buttons. At the right end of the band
      a compact **Fuse later / Auto-fuse** control opens a popover with **Fuse automatically** and
      the **Fusion model**, which override the page defaults for this message. In the session setup
@@ -43,7 +45,7 @@ In scope:
      no folder to share or branch (ADR 0076). Send needs at least 2 Attempts in total. The virtual
      `Auto` model cannot be an Attempt. Respect the provider restrictions in ADR 0071.
    - Sequential: a pair picker, then the two agent chips (A → B), each with a popover for model,
-     name and instructions, then a turns popover with the Max turns stepper and the Stop early on
+     name and instructions, then a turns popover ("≤ 8 turns", on one line with the rest) with the Max turns stepper and the Stop early on
      agreement toggle. Changes made here apply to this message only. The pair picker also offers
      **New custom pair…** and **Save as pair…**.
 2. **Waggle Mode page** (a sidebar page per ADR 0093), laid out as prototype A on one scrolling page:
