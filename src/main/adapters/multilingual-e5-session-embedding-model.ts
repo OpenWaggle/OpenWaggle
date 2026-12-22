@@ -82,10 +82,6 @@ function vectorsFromTensor(output: EmbeddingTensor, expectedCount: number) {
   return vectors
 }
 
-/**
- * multilingual-e5 for Session discovery. Inference runs in a child process that exits after a
- * minute without work and on `dispose()` (idle-slim Host), so the Host never holds the model (D3).
- */
 /** A process that never configured the model files, nor a local model path (#690). */
 const UNCONFIGURED: SessionEmbeddingModelAvailability = {
   state: 'failed',
@@ -93,6 +89,10 @@ const UNCONFIGURED: SessionEmbeddingModelAvailability = {
   retryAt: Number.MAX_SAFE_INTEGER,
 }
 
+/**
+ * multilingual-e5 for Session discovery. Inference runs in a child process that exits after a
+ * minute without work and on `dispose()` (idle-slim Host), so the Host never holds the model (D3).
+ */
 export class MultilingualE5SessionEmbeddingModel implements SessionEmbeddingModel {
   readonly metadata = SESSION_EMBEDDING_MODEL
   #runtimeOptions: SessionEmbeddingRuntimeOptions = {}
