@@ -201,4 +201,94 @@ describe('SqliteDesktopNotificationFactsLive', () => {
       none: null,
     })
   })
+
+  it('lists settled Runs since a cutoff in settlement order, excluding live, host-loss, and older Runs (#692)', async () => {
+    const settled = await withFacts(
+      (sql) =>
+        Effect.gen(function* () {
+          yield* insertSession(sql, 'root')
+          yield* insertRun(sql, {
+            id: 'run-old',
+            sessionId: 'root',
+            status: 'completed',
+            intent: { callerId: 'gui:local-user' },
+            updatedAt: 99,
+          })
+          yield* insertRun(sql, {
+            id: 'run-active',
+            sessionId: 'root',
+            status: 'active',
+            intent: { callerId: 'gui:local-user' },
+            updatedAt: 150,
+          })
+          yield* insertRun(sql, {
+            id: 'run-host-loss',
+            sessionId: 'root',
+            status: 'interrupted-by-host-loss',
+            intent: { callerId: 'gui:local-user' },
+            updatedAt: 150,
+          })
+          yield* insertRun(sql, {
+            id: 'run-timeout',
+            sessionId: 'root',
+            status: 'interrupted-by-interaction-timeout',
+            intent: { callerId: 'gui:local-user' },
+            updatedAt: 140,
+          })
+          yield* insertRun(sql, {
+            id: 'run-completed',
+            sessionId: 'root',
+            status: 'completed',
+            intent: { callerId: 'gui:local-user' },
+            updatedAt: 100,
+          })
+          yield* insertRun(sql, {
+            id: 'run-failed',
+            sessionId: 'root',
+            status: 'failed',
+            intent: { callerId: 'gui:local-user' },
+            updatedAt: 120,
+          })
+          yield* insertRun(sql, {
+            id: 'run-interrupted',
+            sessionId: 'root',
+            status: 'interrupted',
+            intent: { callerId: 'gui:local-user', hiveWake: true },
+            updatedAt: 130,
+          })
+        }),
+      (facts) => facts.settledRunsSince(100),
+    )
+
+    expect(settled).toEqual([
+      {
+        sessionId: 'root',
+        runId: 'run-completed',
+        terminalStatus: 'completed',
+        hiveWake: false,
+        updatedAt: 100,
+      },
+      {
+        sessionId: 'root',
+        runId: 'run-failed',
+        terminalStatus: 'failed',
+        hiveWake: false,
+        updatedAt: 120,
+      },
+      {
+        sessionId: 'root',
+        runId: 'run-interrupted',
+        terminalStatus: 'interrupted',
+        hiveWake: true,
+        updatedAt: 130,
+      },
+      {
+        sessionId: 'root',
+        runId: 'run-timeout',
+        terminalStatus: 'interrupted-by-interaction-timeout',
+        hiveWake: false,
+        updatedAt: 140,
+      },
+    ])
+  })
 })

@@ -1,4 +1,5 @@
 import type { ScheduledTaskNotificationPolicy } from '@shared/types/scheduled-task'
+import type { SessionRunTerminalStatus } from '@shared/types/session-host-event'
 import { Context, type Effect } from 'effect'
 
 /** What a Desktop notification needs to know about a Session (ADR 0062). */
@@ -64,6 +65,15 @@ export interface DesktopNotificationInterruptedRun {
   readonly runId: string
 }
 
+/** A Run that reached a terminal status, for resyncing after missed Host events. */
+export interface DesktopNotificationSettledRun {
+  readonly sessionId: string
+  readonly runId: string
+  readonly terminalStatus: SessionRunTerminalStatus
+  readonly hiveWake: boolean
+  readonly updatedAt: number
+}
+
 /** Read-only Host facts the Desktop notification observer decides from. */
 export interface DesktopNotificationFactsShape {
   readonly session: (
@@ -94,6 +104,10 @@ export interface DesktopNotificationFactsShape {
   readonly runsInterruptedByHostLossSince: (
     since: number,
   ) => Effect.Effect<readonly DesktopNotificationInterruptedRun[], Error>
+  /** Runs that reached a terminal status at or after `since`, oldest settlement first. */
+  readonly settledRunsSince: (
+    since: number,
+  ) => Effect.Effect<readonly DesktopNotificationSettledRun[], Error>
 }
 
 export class DesktopNotificationFacts extends Context.Service<
