@@ -1,6 +1,9 @@
 import { SessionId } from '@shared/types/brand'
 import { LINKED_CHANGE_REQUEST_SUMMARY_MAX_SESSIONS } from '@shared/schemas/linked-change-request'
-import { MAX_SESSION_CHANGE_REQUEST_LINKS } from '@shared/types/linked-change-request'
+import {
+  type LinkedChangeRequestSnapshot,
+  MAX_SESSION_CHANGE_REQUEST_LINKS,
+} from '@shared/types/linked-change-request'
 import { linkedChangeRequestKey } from '@shared/utils/change-request-url'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -23,6 +26,22 @@ import {
   TABLE,
 } from './sqlite-linked-change-request-rows'
 import { decodeSqlRows } from './sqlite-row-schema'
+
+/** How old a link's `readAt` gets before an unchanged read writes it again. */
+const READ_AT_REWRITE_MS = 5 * 60_000
+
+/**
+ * Whether a read's snapshot is written over the stored one. A branch lookup reads on every status
+ * poll, so an unchanged read rewrites only a `readAt` that has grown old.
+ */
+function snapshotNeedsWrite(
+  current: LinkedChangeRequestSnapshot | null,
+  snapshot: LinkedChangeRequestSnapshot | null,
+) {
+  if (snapshotContent(snapshot) !== snapshotContent(current)) return true
+  if (snapshot === null || current === null) return false
+  return snapshot.readAt - current.readAt >= READ_AT_REWRITE_MS
+}
 
 function repositoryError(operation: string) {
   return (cause: unknown) => new SessionControlRepositoryError({ operation, cause })
@@ -132,7 +151,7 @@ function upsertLink(
         WHERE session_id = ${input.sessionId} AND request_key = ${key}
       `
     }
-    if (!restoring && snapshotJson(snapshot) !== snapshotJson(current)) {
+    if (!restoring && snapshotNeedsWrite(current, snapshot)) {
       yield* sql`
         UPDATE session_change_request_links SET snapshot_json = ${snapshotJson(snapshot)}
         WHERE session_id = ${input.sessionId} AND request_key = ${key}

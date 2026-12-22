@@ -231,9 +231,15 @@ describe('Linked change requests', () => {
     try {
       await branch(1000)
       forgetChangedSessions()
-      const again = await branch(2000)
+      // Status polls read every few seconds: an unchanged read soon after writes nothing.
+      const soon = await branch(2000)
+      const later = await branch(1000 + 5 * 60_000)
 
-      expect(again).toMatchObject({ status: 'unchanged', link: { snapshot: { readAt: 2000 } } })
+      expect(soon).toMatchObject({ status: 'unchanged', link: { snapshot: { readAt: 1000 } } })
+      expect(later).toMatchObject({
+        status: 'unchanged',
+        link: { snapshot: { readAt: 1000 + 5 * 60_000 } },
+      })
       expect(changedSessions()).toEqual([])
     } finally {
       now.mockRestore()
