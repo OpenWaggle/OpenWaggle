@@ -113,8 +113,10 @@ describe('useChatStore unit', () => {
       useChatStore.getState().setActiveSessionId(id)
 
       await vi.waitFor(() => expect(useChatStore.getState().activeSession?.id).toBe(id))
-      await vi.waitFor(() => expect(mockApi.listSessionCatalogPage).toHaveBeenCalled())
+      // Its catalog entry alone is read: the page lists no Worker, so it may not hold it.
+      await vi.waitFor(() => expect(mockApi.listSessionsByIds).toHaveBeenCalledWith([id]))
       await new Promise((resolve) => setTimeout(resolve, 250))
+      expect(mockApi.listSessionCatalogPage).not.toHaveBeenCalled()
       expect(mockApi.getSessionDetail).toHaveBeenCalledOnce()
       expect(mockApi.getSessionTree).not.toHaveBeenCalled()
     })

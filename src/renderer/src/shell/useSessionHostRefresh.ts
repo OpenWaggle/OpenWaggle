@@ -12,11 +12,11 @@ import {
   type useChat,
 } from '@/features/chat/hooks'
 import { useBackgroundRunStore } from '@/features/chat/state'
-import { isProjectActionQueryAffected } from '@/features/project-actions'
 import type { useSessions } from '@/features/sessions/hooks'
 import { useSessionStatusStore, useSessionStore } from '@/features/sessions/state'
 import { queryKeys } from '@/queries/query-keys'
 import { api } from '@/shared/lib/ipc'
+import { invalidateChangedProjectActions } from './session-host-project-actions'
 import { invalidateSessionHostResyncQueries } from './session-host-resync-queries'
 
 type ChatLifecycle = Pick<
@@ -57,7 +57,9 @@ function acceptsHostEvent(cursor: HostCursor, previous: HostCursor | null) {
 /**
  * Whether a Worker in `needs_attention` is stuck depends on its parent's Run and queue, read when
  * the Worker's summary is (ADR 0059). So when a parent's state changes, its loaded Workers in that
- * state are read again too, and the Queen's sidebar line follows the parent live.
+ * state are read again too. Those are only Workers the window read by id, pinned or opened: the
+ * catalog page lists none, and the Host names the Workers a Queen's line reports (ADR 0051,
+ * amended 2026-12-22).
  */
 export function withStuckCandidateWorkers(
   sessionIds: ReadonlySet<string>,
@@ -111,46 +113,23 @@ function takePendingSessionHostRefresh(
   return refresh
 }
 
-/**
- * Project Actions are no longer polled (B7/D9): a Session's Run starting or settling is when its
- * agent may have started an action, changed the catalog, or birthed a worktree. Only the changed
- * Sessions' queries and their projects' are read again, never discovery: invalidating every
- * project's queries on each Worker's state change read more than the polls it replaced. A changed
- * Session the window has not loaded falls back to every project for that batch. A deleted
- * Session's own queries are not read again: the view is about to leave it.
- */
-function invalidateChangedProjectActions(
-  queryClient: QueryClient,
-  sessionIds: readonly string[],
-  deletedSessionIds: ReadonlySet<string>,
-) {
-  const changed = new Set(sessionIds)
-  const projectPaths = new Set<string>()
-  const known = new Set<string>()
-  const { sessions, archivedSessions, hiveSessions } = useSessionStore.getState()
-  for (const session of [...sessions, ...archivedSessions, ...hiveSessions]) {
-    const sessionId = String(session.id)
-    if (!changed.has(sessionId)) continue
-    known.add(sessionId)
-    if (session.projectPath) projectPaths.add(session.projectPath)
-  }
-  // The catalog reloads after this, so a Session this batch created is not loaded yet; neither is
-  // a Worker beyond the loaded page. Their project is unknown: read every project's queries.
-  const unknownProject = [...changed].some((sessionId) => !known.has(sessionId))
-  const change = { sessionIds: changed, projectPaths, unknownProject, deletedSessionIds }
-  void queryClient.invalidateQueries({
-    predicate: (query) => isProjectActionQueryAffected(query.queryKey, change),
-  })
-}
-
 type SessionHostRefresh = ReturnType<typeof takePendingSessionHostRefresh>
 
-function invalidateSessionHostQueries(queryClient: QueryClient, refresh: SessionHostRefresh) {
+function invalidateSessionHostQueries(
+  queryClient: QueryClient,
+  refresh: SessionHostRefresh,
+  catalogRead: Promise<unknown> | undefined,
+) {
   for (const sessionId of refresh.queueSessionIds) {
     void queryClient.invalidateQueries(sessionFollowUpQueueOptions(SessionId(sessionId)))
   }
   if (refresh.catalog) {
-    invalidateChangedProjectActions(queryClient, refresh.queueSessionIds, refresh.deletedSessionIds)
+    invalidateChangedProjectActions(
+      queryClient,
+      refresh.queueSessionIds,
+      refresh.deletedSessionIds,
+      catalogRead,
+    )
   }
   if (refresh.archivedBranches) {
     // Archiving, restoring, and deleting anywhere (another window, the CLI, Hive cleanup)
@@ -185,13 +164,16 @@ function applySessionHostRefresh(
   },
 ) {
   const catalogSessionIds = catalogRefreshSessionIds(refresh)
-  if (refresh.catalog || catalogSessionIds.length > 0) {
-    void input.refreshCatalogSessions(catalogSessionIds)
-  }
+  const catalogRead =
+    refresh.catalog || catalogSessionIds.length > 0
+      ? input.refreshCatalogSessions(catalogSessionIds)
+      : undefined
   const { activeSessionId } = input
-  if (!activeSessionId) return
-  if (refresh.refreshActiveSession) void input.refreshSession(activeSessionId)
-  if (refresh.refreshActiveTree) void input.refreshSessionTree(SessionId(String(activeSessionId)))
+  if (activeSessionId) {
+    if (refresh.refreshActiveSession) void input.refreshSession(activeSessionId)
+    if (refresh.refreshActiveTree) void input.refreshSessionTree(SessionId(String(activeSessionId)))
+  }
+  return catalogRead
 }
 
 export function useSessionHostRefresh(input: {
@@ -230,13 +212,13 @@ export function useSessionHostRefresh(input: {
     const flush = () => {
       if (!active) return
       const refresh = takePendingSessionHostRefresh(pendingRefresh.current, activeSessionId)
-      invalidateSessionHostQueries(queryClient, refresh)
-      applySessionHostRefresh(refresh, {
+      const catalogRead = applySessionHostRefresh(refresh, {
         activeSessionId,
         refreshCatalogSessions,
         refreshSession,
         refreshSessionTree,
       })
+      invalidateSessionHostQueries(queryClient, refresh, catalogRead)
     }
     const schedule = () => {
       if (pendingRefresh.current.scheduled) return
