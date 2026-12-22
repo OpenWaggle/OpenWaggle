@@ -2991,7 +2991,7 @@ _Avoid_: cost source, price state, fallback cost
 - Every token amount has exactly one **Cost tier**. **Estimated** numbers are labelled as estimates and never presented as **Recorded**.
 - Every path in the view is a **Display path** (`~/…` or a leaf name). Sessions are grouped by **Owning project**, so a project's worktrees and subdirectories roll up into one row instead of appearing as opaque-ID folders.
 - Every **Usage layout** shows the same range, **Session origin** and ticked projects; a layout never shows numbers the others would not add up to.
-- A **Hive** in the Hives & sessions layout counts its Queen and every Worker together; only Hives with at least one Worker are listed.
+- A **Hive** in the Hives & sessions layout counts its Queen and every Worker together and belongs to its Queen's **Owning project**, which decides whether ticking projects shows it; only Hives with at least one Worker are listed.
 
 ### Scheduled tasks
 
