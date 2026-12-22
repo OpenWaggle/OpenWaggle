@@ -8,7 +8,7 @@ Date: 2026-12-22
 
 Since December 2026 the pre-push hook's `bun run verify` has run only the unit tests affected by the files changed since the merge base with `origin/main` (`scripts/check/affected-unit-tests.ts`). TypeScript under `src/` and `packages/` reaches its tests through Vitest's module graph. Every other file did not, so a change to any of them added every unit test under `scripts/`, on the grounds that those tests read workflows, docs and scripts from disk.
 
-That rule fired on almost every push. A push of three files (`scripts/install.sh`, its test and one memory topic) ran 338 test files and 3,701 tests in 12 minutes, at a load average of about 250 while other worktrees were busy, as reported in the PR #708 review. On an idle machine the rule's own measurement put those `scripts/` tests at about 13 s. Agents also ran test files, tiers and `verify` themselves before handing off or pushing, so the same tests ran two or three times on a machine several Sessions share, and CI ran them all again on the pushed commit.
+That rule fired on almost every push. A push of three files (`scripts/install.sh`, its test and one memory topic) ran 338 test files and 3,701 tests in 12 minutes, at a load average that reached 365 while other worktrees ran their own tests (22 December 2026). On an idle machine the rule's own measurement put those `scripts/` tests at about 13 s. Agents also ran test files, tiers and `verify` themselves before handing off or pushing, so the same tests ran two or three times on a machine several Sessions share, and CI ran them all again on the pushed commit.
 
 The maintainer chose this in the grilling that planned issue #622 (question 55, answer A, in the Queen Session `499dd478`).
 
