@@ -108,6 +108,17 @@ describe('Hive ancestor refresh (ADR 0065)', () => {
         },
       }),
     ).toBe(false)
+    expect(
+      transport({
+        type: 'agent_interaction_resolved',
+        timestamp: 5,
+        runId: 'r',
+        interactionId: 'notice-1',
+        kind: 'notify',
+        status: 'resolved',
+        response: { kind: 'notify', acknowledged: true },
+      }),
+    ).toBe(false)
     // A Delegation change or an archive publishes a list change for the Worker.
     expect(
       mayChangeHiveAncestors({ kind: 'session-list-changed', sessionId: 's', change: 'archived' }),
