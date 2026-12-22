@@ -55,3 +55,11 @@ Built with ADR 0093, which records the rest of the sidebar's sections.
 - A section with nothing to list shows its heading alone and gives its space to the others. A new install with no project therefore still opens on its Chats, which is what the original order was for. The fold follows the content and is not saved, so the first project gets its space without the person undoing anything.
 - Rejected: keeping Chats first as a bounded section. It needs no amendment, but Projects would start about 185px lower in every window.
 - Everything else in this ADR stands: a Chat is a Session with no project, and the empty app opens on a new Chat.
+
+## Amendment (2026-12-22): Project Sessions accept copy-only files in a Session-owned folder
+
+Reported on issue `#688`: attaching a screen recording (`.mp4`, `.mov`, `.webm`) or any other binary file failed in a project Session while succeeding in a Chat.
+
+- **Copy-only attachments work in every Session.** Both project Sessions and Chats accept any file type. Recognized video extensions (`.mp4`, `.m4v`, `.webm`, `.mov`, `.mkv`, `.avi`, `.ogv`) get their `video/*` MIME type and keep `kind: 'file'`; unrecognized types stay `application/octet-stream` with `kind: 'file'`.
+- **Copy-only files stay on disk, never in SQLite base64.** Preparing a copy-only `file` streams it into `<userData>/staged-attachments/` up to a 256 MiB crash-guard cap (excluded from the 20 MiB text/PDF document total) with empty `source_base64` in `session_prepared_attachments`. Unbound staged files are removed on discard, expiry, and startup sweep.
+- **Project Sessions keep copies outside the repository.** On delivery in a project Session, the Host stream-copies copy-only `file` attachments into `<userData>/session-attachments/<sessionId>/` with exclusive creation (`0600`) and auto-numbering, leaves the original untouched, and tells the agent `Copied to: <path>`. Deleting the Session removes its `<userData>/session-attachments/<sessionId>/` directory. Chats keep copying every attachment into `~/.openwaggle/chats/<folder>/`, streaming from staged disk files for `kind: 'file'`.

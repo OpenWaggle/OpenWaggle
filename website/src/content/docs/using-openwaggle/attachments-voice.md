@@ -14,7 +14,7 @@ Click **+** beside the message box to open its menu:
 
 ![The composer's + menu open, with Attach files, Reference project file, Use a skill and Start Waggle](/screenshots/composer-plus-menu.png)
 
-1. Choose **Attach files** and pick the files, or drag files onto the message box.
+1. Choose **Attach files** and pick the files, or drag files anywhere onto the chat area.
 2. Check the file chips above your draft. Click a chip's X to remove a file.
 3. Say what the agent should do with the files, then send the message.
 
@@ -27,7 +27,7 @@ List the differences before making any changes.
 
 Once a file is attached, the cursor goes back to the message box, so you can keep typing. An image can take several seconds, because OpenWaggle reads the text in it first. Until a file is ready, its chip says **Attaching**, with a moving bar and the seconds so far. Quotes and terminal selections you add to the chat work the same way.
 
-You can attach up to 5 files to a message. A document can be up to 8 MiB, and the documents in one message up to 20 MiB in total. An image can be up to 100 MiB, because the agent reduces it to the size the model accepts before the request is sent. Nothing is sent until you send the message. With a hosted model, the attachment content in the request goes to that provider.
+You can attach up to 5 files to a message. A text or PDF document can be up to 8 MiB, and those documents in one message up to 20 MiB in total. An image can be up to 100 MiB, because the agent reduces it to the size the model accepts before the request is sent. Any other file, such as a screen recording, spreadsheet or archive, can be up to 256 MiB and does not count toward the 20 MiB document total. Nothing is sent until you send the message. With a hosted model, the attachment content in the request goes to that provider.
 
 You can also paste instead of picking a file. Press Ctrl+V, or Cmd+V on macOS, while an image is on the clipboard and OpenWaggle attaches it. Text on the clipboard is pasted as text. Screenshots work this way: press Win+Shift+S on Windows or Cmd+Shift+4 on macOS, then paste.
 
@@ -38,9 +38,15 @@ The rest of the **+** menu:
 - **Start Waggle** picks a saved Waggle preset, so two agents work on the message in turns. See [Waggle mode](/docs/using-openwaggle/waggle-mode).
 - **Use MCP servers**, under **This Session**, appears once the session has started. Clear it to stop this session's MCP servers. See [MCP](/docs/configuration/mcp).
 
-### Attach files in a chat
+### Attach videos and other files
 
-A [chat](/docs/using-openwaggle/chats) has no project, so its **+** menu has no **Reference project file** or **Start Waggle**. Attaching works the same way, and OpenWaggle also copies each file into the chat's folder and tells the agent where the copy is, so the agent can open it with a program. That works for any type of file. A file OpenWaggle cannot read, such as an `.xlsx` spreadsheet, reaches the agent only as that copy and counts as a document toward the limits above. Your original file is never changed.
+You can attach any file type in both project sessions and [chats](/docs/using-openwaggle/chats).
+
+- **In a project session**, OpenWaggle copies videos and other non-text files into a session-owned folder under the [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder) (`session-attachments/`), outside your git working tree, and tells the agent where the copy is (`Copied to: <path>`). Deleting the session removes that folder.
+- **In a chat**, OpenWaggle copies every attached file into the chat's folder and tells the agent where the copy is. Its **+** menu has no **Reference project file** or **Start Waggle**.
+- **Screen recordings and playable videos** (`.mp4`, `.m4v`, `.webm` and `.mov`) also extract up to 4 evenly spaced JPEG preview frames when the selected model accepts images and slots remain. If the codec cannot decode in the app (such as `.mkv`) or the model accepts text only, OpenWaggle still attaches the copied video file on its own.
+
+Your original file is never changed.
 
 ## What the agent receives
 
@@ -48,14 +54,15 @@ A [chat](/docs/using-openwaggle/chats) has no project, so its **+** menu has no 
 |-----------|---------------------|
 | Text and documents | The extracted text, for files such as `.txt`, `.csv`, `.json`, `.xml`, `.html`, `.docx`, `.rtf` and `.odt`. |
 | PDF | The extracted text with its page structure, not the PDF itself. |
-| Image | The image, if the model accepts images, plus any text read from it by optical character recognition. |
-| Any other file, in a chat | The path of its copy in the chat's folder, and nothing else. |
+| Image | The image plus any text read from it by optical character recognition. |
+| Playable video (`.mp4`, `.webm`, `.mov`) | The copied file path (`Copied to: <path>`), plus up to 4 extracted JPEG frames when the model accepts images. |
+| Any other file | The copied file path (`Copied to: <path>`), in the session's attachment folder or the chat's folder. |
 
 Images can be PNG, JPEG, WebP or GIF. A HEIC or HEIF photo from an iPhone is converted to JPEG first, so it reaches the model like any other image.
 
 OpenWaggle saves attachments with the session, as their details and extracted text. It loads image and PDF data again when a request needs it.
 
-Not every model can look at images. OpenWaggle goes by what the selected model says it supports. A model without image input gets only the extracted text, which says nothing useful about layout, colors or diagrams. For those tasks, choose a model that accepts images.
+Not every model can look at images. OpenWaggle checks the selected model's declared capabilities and limits from Pi. If the model does not accept images, or if the message exceeds the model's image count or request size limit, OpenWaggle refuses the image attachment and names the model and limit. Copy-only files (including videos) work on any model because they pass as a file path.
 
 ## View images in the conversation
 
