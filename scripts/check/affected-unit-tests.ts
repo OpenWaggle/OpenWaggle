@@ -19,17 +19,19 @@
  *   - the tests that import it, found through Vitest's module graph as `vitest related` finds
  *     them, which matters for TypeScript under `src/` and `packages/`. The graph follows a literal
  *     dynamic import such as `import('./x')`, not a computed one.
- *   - the unit test files that name it: their source text holds its full repository path
- *     (`scripts/install.sh`, `.github/workflows/ci.yml`), or holds one of its ancestor directories
+ *   - the unit test files that name it: their source text holds its full repository path where a
+ *     path starts (`scripts/install.sh`, `.github/workflows/ci.yml`; `README.md` inside
+ *     `fixtures/x/README.md` does not count), or holds one of its ancestor directories
  *     of two segments or more as a whole quoted string literal (`'.github/workflows'`,
  *     `"website/public/screenshots/"`). A test that reads a file or a directory from disk names it
  *     that way (.agents/standards.md, Testing), and the module graph does not see the read.
  *
- * The basename alone does not count: measured over the repository's 2,122 files outside the graph
- * and 3,250 unit test files, it selected 1.47 test files per changed file against 0.24 for the
- * full path, every `package.json` 91 and every `README.md` 39, nearly all of them tests that never
- * read it. A one-segment directory (`'scripts'`, `'docs'`) does not count either, for the same
- * reason. The test sources are read once per run, after the whole-tier checks.
+ * The basename alone does not count: over the repository's 2,122 files outside the graph and
+ * 3,250 unit test files, it selected 1.47 test files per changed file, every `package.json` 91
+ * and every `README.md` 39, nearly all of them tests that never read it. A one-segment directory
+ * (`'scripts'`, `'docs'`) does not count either, for the same reason. Measured again over 2,115
+ * such files, the full path alone selects 0.23 test files per changed file, and 1.00 with the
+ * directory literals. The test sources are read once per run, after the whole-tier checks.
  *
  * What this misses, and CI catches: a test that finds the files it reads by a glob, by a
  * one-segment directory, or by a path built from parts (`path.join('scripts', 'install.sh')`,
@@ -84,16 +86,32 @@ function directoryLiterals(file: string) {
   )
 }
 
-/** The literals that name `file` in a test's source: its full path, or an ancestor directory. */
-function namesOf(file: string) {
-  return [file, ...directoryLiterals(file)]
+/** A character that can sit inside a repository path, so a match after one is part of a longer path. */
+const PATH_CHARACTER = /[\w./-]/u
+
+/**
+ * Whether `source` holds `file`'s full path starting at a path boundary: `README.md` does not name
+ * `fixtures/x/README.md`, and `scripts/install.sh` is not named by `x/scripts/install.sh`.
+ */
+function namesPath(source: string, file: string) {
+  for (let index = source.indexOf(file); index !== -1; index = source.indexOf(file, index + 1)) {
+    const before = source[index - 1]
+    if (before === undefined || !PATH_CHARACTER.test(before)) return true
+  }
+  return false
+}
+
+/** Whether `source` names `file`: its full path, or an ancestor directory as a quoted literal. */
+function namesFile(source: string, file: string) {
+  return (
+    namesPath(source, file) || directoryLiterals(file).some((literal) => source.includes(literal))
+  )
 }
 
 /** The unit test files whose source text names one of `files`. */
 function testsNaming(files: readonly string[], unitTests: ReadonlyMap<string, string>) {
-  const names = [...new Set(files.flatMap(namesOf))]
   return [...unitTests]
-    .filter(([, source]) => names.some((name) => source.includes(name)))
+    .filter(([, source]) => files.some((file) => namesFile(source, file)))
     .map(([test]) => test)
 }
 

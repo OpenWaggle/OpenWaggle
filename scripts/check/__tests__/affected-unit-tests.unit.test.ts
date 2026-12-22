@@ -19,6 +19,10 @@ const UNIT_TESTS = new Map([
   // Holds `website/public` only inside a longer path, and `scripts` only as one segment.
   ['scripts/__tests__/other.unit.test.ts', "join('website/public/robots.txt', 'scripts')"],
   ['src/main/__tests__/a.unit.test.ts', "import { a } from '../a'"],
+  // Hold `README.md` and `scripts/release.sh` only as the end of a longer path.
+  ['scripts/__tests__/fixture-readme.unit.test.ts', "readFile('fixtures/x/README.md')"],
+  ['scripts/__tests__/nested.unit.test.ts', 'const SCRIPT = "tools/scripts/release.sh"'],
+  ['scripts/__tests__/readme.unit.test.ts', 'expect(read(`README.md`)).toContain(url)'],
 ])
 
 function readUnitTests() {
@@ -82,6 +86,11 @@ describe('the unit tests a push runs', () => {
     ['a screenshot', 'website/public/screenshots/agents-page.png', SCREENSHOTS_TEST],
   ])('adds the test that names the directory of %s as a literal', async (_name, file, test) => {
     expect(await namedBy([file])).toEqual([test])
+  })
+
+  it('matches a full path only where a path starts, not inside a longer one', async () => {
+    expect(await namedBy(['README.md'])).toEqual(['scripts/__tests__/readme.unit.test.ts'])
+    expect(await namedBy(['scripts/release.sh'])).toEqual([])
   })
 
   it.each([
