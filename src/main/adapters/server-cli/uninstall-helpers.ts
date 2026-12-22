@@ -3,9 +3,12 @@ import { type OpenedTerminal, openLinePrompt } from '../terminal-io/terminal-io'
 import {
   isManagedCliShim,
   linuxInstallPaths,
+  renderStandaloneCliShim,
   type ServerSystem,
   SYSTEMD_SERVICE_NAME,
 } from './systemd-service'
+
+const SHIM_FILE_MODE = 0o755
 
 export async function askPromptLine(terminal: OpenedTerminal | null, question: string) {
   if (!terminal) return null
@@ -60,6 +63,15 @@ export async function removeManagedCliShimIfOwned(system: ServerSystem, removedP
     await Effect.runPromise(system.removePath(paths.cliShimPath))
     removedPaths.push(paths.cliShimPath)
   }
+}
+
+export async function writeManagedStandaloneShimIfSafe(system: ServerSystem, launcherPath: string) {
+  const paths = linuxInstallPaths(system)
+  const existing = await Effect.runPromise(system.readFile(paths.cliShimPath))
+  if (existing !== null && !isManagedCliShim(existing)) return
+  await Effect.runPromise(
+    system.writeFile(paths.cliShimPath, renderStandaloneCliShim(launcherPath), SHIM_FILE_MODE),
+  )
 }
 
 export async function removeExistingPaths(

@@ -6,10 +6,10 @@ import {
   disableAndRemoveSystemdService,
   installAndStartSystemdService,
   linuxInstallPaths,
-  renderStandaloneCliShim,
   type ServerSystem,
   servicePointsToDesktopApp,
   SYSTEMD_SERVICE_NAME,
+  writeSystemdServiceFiles,
 } from './systemd-service'
 import {
   askConfirm,
@@ -19,9 +19,9 @@ import {
   removeExistingPaths,
   removeManagedCliShimIfOwned,
   stopHostSafely,
+  writeManagedStandaloneShimIfSafe,
 } from './uninstall-helpers'
 
-const SHIM_FILE_MODE = 0o755
 export const INSTALL_SERVER_COMMAND =
   'curl -fsSL https://openwaggle.ai/install | bash -s -- --server'
 
@@ -150,25 +150,27 @@ async function handleDesktopServiceHandoff(input: {
     input
   const paths = linuxInstallPaths(system)
   if (hasStandalone) {
-    await Effect.runPromise(
-      system.writeFile(
-        paths.cliShimPath,
-        renderStandaloneCliShim(paths.standaloneCurrentLauncher),
-        SHIM_FILE_MODE,
-      ),
-    )
-    if (unitExists && (await Effect.runPromise(detectSystemdUserManager(system)))) {
-      await Effect.runPromise(
-        installAndStartSystemdService(system, {
-          kind: 'standalone',
-          launcherPath: paths.standaloneCurrentLauncher,
-          hostRoot: paths.hostRoot,
-        }),
-      )
-      log(`Pointed ${SYSTEMD_SERVICE_NAME} back to the standalone Session Host.`)
-      return 'switched-to-standalone' as const
+    await writeManagedStandaloneShimIfSafe(system, paths.standaloneCurrentLauncher)
+    if (!unitExists) return 'none' as const
+    const standaloneTarget = {
+      kind: 'standalone' as const,
+      launcherPath: paths.standaloneCurrentLauncher,
+      hostRoot: paths.hostRoot,
     }
-    return 'none' as const
+    if (await Effect.runPromise(detectSystemdUserManager(system))) {
+      try {
+        await Effect.runPromise(installAndStartSystemdService(system, standaloneTarget))
+        log(`Pointed ${SYSTEMD_SERVICE_NAME} back to the standalone Session Host.`)
+        return 'switched-to-standalone' as const
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        log(`Could not restart ${SYSTEMD_SERVICE_NAME} for the standalone Host (${detail}).`)
+        return 'none' as const
+      }
+    }
+    await Effect.runPromise(writeSystemdServiceFiles(system, standaloneTarget))
+    log(`Updated ${SYSTEMD_SERVICE_NAME} to point back to the standalone Session Host.`)
+    return 'switched-to-standalone' as const
   }
   if (!unitExists) {
     await removeManagedCliShimIfOwned(system, removedPaths)

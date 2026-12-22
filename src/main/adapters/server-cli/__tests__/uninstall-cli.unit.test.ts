@@ -228,4 +228,63 @@ describe('openwaggle uninstall CLI (ADR 0095)', () => {
     expect(fake.files.has('/home/ada/.config/openwaggle/settings.json')).toBe(true)
     expect(fake.files.has('/home/ada/.local/lib/openwaggle/host/1.0.0/bin/openwaggle')).toBe(true)
   })
+
+  it('preserves an unmanaged CLI shim and still rewrites the systemd unit when systemctl is unavailable', async () => {
+    const fake = createFakeServerSystem({
+      files: {
+        '/home/ada/.local/lib/openwaggle/OpenWaggle.AppImage': {
+          content: 'appimage',
+          executable: true,
+        },
+        '/home/ada/.local/lib/openwaggle/host/current/bin/openwaggle': {
+          content: '#!/bin/sh\n',
+          executable: true,
+        },
+        '/home/ada/.local/bin/openwaggle': {
+          content: '#!/bin/sh\necho custom-binary\n',
+          executable: true,
+        },
+        '/home/ada/.config/systemd/user/openwaggle-host.service': {
+          content: '# Managed by OpenWaggle.\n# Host source: desktop-app\n',
+        },
+      },
+    })
+    const { deps } = makeDeps(fake.system)
+
+    expect(await runUninstallCli(['--desktop', '--yes'], deps)).toBe(0)
+    expect(fake.files.get('/home/ada/.local/bin/openwaggle')?.content).toContain('custom-binary')
+    expect(
+      fake.files.get('/home/ada/.config/systemd/user/openwaggle-host.service')?.content,
+    ).toContain('# Host source: standalone')
+  })
+
+  it('logs a failed standalone service restart and still finishes removing the desktop app', async () => {
+    const fake = createFakeServerSystem({
+      files: {
+        '/run/systemd/system': { content: '' },
+        '/home/ada/.local/lib/openwaggle/OpenWaggle.AppImage': {
+          content: 'appimage',
+          executable: true,
+        },
+        '/home/ada/.local/lib/openwaggle/host/current/bin/openwaggle': {
+          content: '#!/bin/sh\n',
+          executable: true,
+        },
+        '/home/ada/.config/systemd/user/openwaggle-host.service': {
+          content: '# Managed by OpenWaggle.\n# Host source: desktop-app\n',
+        },
+      },
+      onExec: (command, args) =>
+        command === 'systemctl' && (args[1] === 'start' || args[1] === 'is-active')
+          ? { exitCode: 3, stdout: '', stderr: 'unit failed to start' }
+          : { exitCode: 0, stdout: '', stderr: '' },
+    })
+    const { deps, stdout } = makeDeps(fake.system)
+
+    expect(await runUninstallCli(['--desktop', '--yes'], deps)).toBe(0)
+    expect(fake.files.has('/home/ada/.local/lib/openwaggle/OpenWaggle.AppImage')).toBe(false)
+    expect(stdout()).toContain(
+      'Could not restart openwaggle-host.service for the standalone Host (systemctl --user start failed: unit failed to start)',
+    )
+  })
 })
