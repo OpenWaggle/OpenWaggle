@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **chat:** let people pick a thinking level when continuing from a usage-limit pause ([#698](https://github.com/OpenWaggle/OpenWaggle/pull/698))
 - **sidebar:** replace the State strip with Done pips and stop Worker read notifications ([#696](https://github.com/OpenWaggle/OpenWaggle/pull/696))
 - **extension-sdk:** let extensions add Memory providers that run alongside Comb ([#682](https://github.com/OpenWaggle/OpenWaggle/pull/682))
 - **host:** build and attest the standalone Linux Session Host tarball ([#680](https://github.com/OpenWaggle/OpenWaggle/pull/680))
