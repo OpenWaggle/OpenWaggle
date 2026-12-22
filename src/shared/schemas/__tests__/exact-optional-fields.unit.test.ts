@@ -1,6 +1,7 @@
 import { type Schema, safeDecodeUnknown } from '@shared/schema'
 import { describe, expect, it } from 'vitest'
 import { confirmResponseSchema } from '../agent-loop-interaction'
+import { agentLoopUsageLimitPauseSchema } from '../agent-loop-interaction-request'
 import { worktreeLaunchProgressSchema } from '../background-run'
 import { browserPreviewShortcutBindingsSchema } from '../browser-preview'
 import { extensionFrameRegisterInputSchema } from '../extension-frame'
@@ -79,6 +80,44 @@ const cases: readonly ExactFieldCase[] = [
     confirmResponseSchema,
     { kind: 'confirm', accepted: true },
     'scope',
+  ),
+  {
+    name: 'confirmResponse.usageLimit.thinkingLevel',
+    decodes: decodes(confirmResponseSchema),
+    valid: {
+      kind: 'confirm',
+      accepted: true,
+      usageLimit: { choice: 'continue', model: 'anthropic/opus' },
+    },
+    withUndefined: {
+      kind: 'confirm',
+      accepted: true,
+      usageLimit: { choice: 'continue', model: 'anthropic/opus', thinkingLevel: undefined },
+    },
+  },
+  exactField(
+    'agentLoopUsageLimitPause',
+    agentLoopUsageLimitPauseSchema,
+    {
+      limit: 'usage-limit-reached',
+      provider: 'openai-codex',
+      providerName: 'OpenAI',
+      model: 'openai-codex/gpt-6',
+      choices: ['anthropic/opus'],
+    },
+    'thinkingLevel',
+  ),
+  exactField(
+    'agentLoopUsageLimitPause',
+    agentLoopUsageLimitPauseSchema,
+    {
+      limit: 'usage-limit-reached',
+      provider: 'openai-codex',
+      providerName: 'OpenAI',
+      model: 'openai-codex/gpt-6',
+      choices: ['anthropic/opus'],
+    },
+    'choiceThinkingLevels',
   ),
   exactField(
     'nestedToolCalls',

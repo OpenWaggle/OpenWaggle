@@ -44,3 +44,11 @@ Part C of issue #511. Part A (PR #642) taught OpenWaggle to tell a **Provider us
 - A provider that names its reset in words OpenWaggle does not parse ("resets on Monday") offers no Wait for reset. The person can still Continue on another model or Stop.
 - A Worker in a Hive with no person around waits until someone answers or its deadline passes. This is intended: spending another provider's money is the person's call.
 - Pi's `agent_before_settle` contract (Pi 1.10) is now load-bearing for the pause. A Pi upgrade that changes it must keep the extension's test green (`usage-limit-pause-extension.integration.test.ts`).
+
+## Amendment: Thinking level choice on Continue (2026-12-22, issue #689)
+
+- Each paused Session row now shows a thinking-level picker beside its model picker. Before a model is picked, the thinking-level picker is disabled. Once the person picks a model, the picker offers only that model's supported levels from the Host's catalog and preselects the Session's current thinking level clamped to those levels. For a non-reasoning model (`['off']`), the picker stays disabled showing `Off`. Switching the picked model re-clamps from the Session's current thinking level.
+- On Continue, the Host validates `thinkingLevel` synchronously against the pause's `choiceThinkingLevels[model]` (refusing unsupported levels with `invalid-response-payload`), persists it on the Session via `setThinkingLevel(..., { forRun })` alongside `setModel` without changing Pi's global `defaultThinkingLevel`, and remembers it for the rest of the Run so a second usage-limit pause in the same Run preselects the new level.
+- In the Pi adapter, the extension calls `pi.setThinkingLevel(decision.thinkingLevel)` after `pi.setModel(model)` succeeds, because `pi.setModel` resets the thinking level internally via `_getThinkingLevelForModelSwitch`.
+- Settled Continue rows read `Continued on <model> · <level>` when a thinking level was recorded, and keep `Continued on <model>` for older beta.57 audit nodes without one.
+- The optional request fields (`thinkingLevel`, `choiceThinkingLevels`) and Continue response field (`thinkingLevel`) joined Local Session revision 40 before 40 shipped (beta.57 shipped revision 38). All three fields are optional so stored beta.57 SQLite audit nodes keep decoding cleanly.

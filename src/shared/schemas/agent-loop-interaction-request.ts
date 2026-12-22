@@ -1,6 +1,9 @@
 import { Schema } from '@shared/schema'
 import { sessionIdSchema } from '@shared/types/brand'
+import { THINKING_LEVELS } from '@shared/types/settings'
 import { authorizationScopeKeySchema, jsonValueSchema } from './validation'
+
+export const thinkingLevelSchema = Schema.Literals(THINKING_LEVELS)
 
 /** The single source of the Agent loop interaction types in `@shared/types/agent-loop-interaction`. */
 export const agentLoopInteractionKindSchema = Schema.Literals([
@@ -88,9 +91,11 @@ export const agentLoopNoteApprovalSchema = Schema.Struct({
 /**
  * A Run a provider's usage limit or exhausted credits stopped, waiting for the person (ADR 0092).
  * `provider` and `model` name the limited provider and the model that hit it; `choices` are the
- * models the person may continue on (`usageLimitModelChoices`), none preselected; `resetsAt` is
- * when the provider said the limit resets, absent when it did not say, which hides Wait for
- * reset; `providerMessage` is the provider's own text.
+ * models the person may continue on (`usageLimitModelChoices`), none preselected; `thinkingLevel`
+ * is the Run's current thinking level when paused and `choiceThinkingLevels` lists the levels each
+ * offered model supports (revision 40, #689); `resetsAt` is when the provider said the limit
+ * resets, absent when it did not say, which hides Wait for reset; `providerMessage` is the
+ * provider's own text.
  */
 export const agentLoopUsageLimitPauseSchema = Schema.Struct({
   limit: Schema.Literals(['usage-limit-reached', 'insufficient-credits']),
@@ -98,6 +103,10 @@ export const agentLoopUsageLimitPauseSchema = Schema.Struct({
   providerName: Schema.String,
   model: Schema.String,
   choices: Schema.Array(Schema.String),
+  thinkingLevel: Schema.optionalKey(thinkingLevelSchema),
+  choiceThinkingLevels: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Array(thinkingLevelSchema)),
+  ),
   resetsAt: Schema.optionalKey(Schema.Number),
   providerMessage: Schema.optionalKey(Schema.String),
 })

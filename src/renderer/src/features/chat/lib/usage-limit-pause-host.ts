@@ -1,3 +1,5 @@
+import { THINKING_LEVEL_LABELS } from '@shared/constants/thinking-level-labels'
+import { clampThinkingLevel } from '@shared/utils/thinking-levels'
 import { useNavigate } from '@tanstack/react-router'
 import { useProviderStore } from '@/features/providers/state'
 import { useSessionStore } from '@/features/sessions/state'
@@ -27,6 +29,7 @@ import { restoreFocusBeforeRequest } from './pending-request-focus'
  */
 export const USAGE_LIMIT_PAUSE_HOST = {
   Button,
+  clampThinkingLevel,
   cn,
   DockedCardActions,
   DockedCardHeader,
@@ -34,6 +37,7 @@ export const USAGE_LIMIT_PAUSE_HOST = {
   FoldedRequestLine,
   questionFoldLabel: REQUEST_FOLD_LABELS.question,
   restoreFocusBeforeRequest,
+  THINKING_LEVEL_LABELS,
   useAgentLoopEventStore,
   useChatDisplayText,
   useDockedCardFold,

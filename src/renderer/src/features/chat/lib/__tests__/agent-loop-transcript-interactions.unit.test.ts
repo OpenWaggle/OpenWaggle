@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isAuthorizationRequest } from '../agent-authorization-ribbon-model'
+import { parseAgentLoopEvent } from '../agent-loop-transcript-event-parser'
 import { parseInteraction } from '../agent-loop-transcript-interactions'
 
 /**
@@ -125,5 +126,73 @@ describe('rehydrating with the tolerant fields', () => {
 
   it('rejects an interaction without its identity', () => {
     expect(parseInteraction({ ...persisted, sessionId: 7 })).toBeNull()
+  })
+})
+
+describe('rehydrating usage-limit pause audit nodes (issue 689)', () => {
+  const beta57Pause = {
+    createdAt: 1,
+    interactionId: 'pause-1',
+    kind: 'confirm',
+    message: 'Pick another model to continue on, wait for the reset, or stop the Run.',
+    purpose: 'user-input',
+    respondents: 'person',
+    runId: 'run-1',
+    sessionId: 'session-1',
+    source: 'pi-ui',
+    title: 'OpenAI limit reached',
+    usageLimit: {
+      limit: 'usage-limit-reached',
+      provider: 'openai-codex',
+      providerName: 'OpenAI',
+      model: 'openai-codex/gpt-6',
+      choices: ['anthropic/opus'],
+    },
+  }
+
+  it('decodes stored beta.57 request and resolved nodes without thinkingLevel fields', () => {
+    expect(parseInteraction(beta57Pause)).toEqual(beta57Pause)
+
+    const resolved = {
+      type: 'agent_interaction_resolved',
+      runId: 'run-1',
+      interactionId: 'pause-1',
+      kind: 'confirm',
+      status: 'resolved',
+      timestamp: 2,
+      response: {
+        kind: 'confirm',
+        accepted: true,
+        usageLimit: { choice: 'continue', model: 'anthropic/opus' },
+      },
+    }
+    expect(parseAgentLoopEvent(resolved)).toEqual(resolved)
+  })
+
+  it('decodes request and resolved nodes carrying thinkingLevel and choiceThinkingLevels', () => {
+    const withThinking = {
+      ...beta57Pause,
+      usageLimit: {
+        ...beta57Pause.usageLimit,
+        thinkingLevel: 'high',
+        choiceThinkingLevels: { 'anthropic/opus': ['off', 'medium', 'high'] },
+      },
+    }
+    expect(parseInteraction(withThinking)).toEqual(withThinking)
+
+    const resolved = {
+      type: 'agent_interaction_resolved',
+      runId: 'run-1',
+      interactionId: 'pause-1',
+      kind: 'confirm',
+      status: 'resolved',
+      timestamp: 2,
+      response: {
+        kind: 'confirm',
+        accepted: true,
+        usageLimit: { choice: 'continue', model: 'anthropic/opus', thinkingLevel: 'high' },
+      },
+    }
+    expect(parseAgentLoopEvent(resolved)).toEqual(resolved)
   })
 })

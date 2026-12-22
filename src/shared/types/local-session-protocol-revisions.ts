@@ -213,6 +213,10 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * `memory-providers-changed` event tells the windows that a provider or its notes changed. A
  * revision-39 Host does not know the channels, so the window narrows to 40: an older client is refused, and a
  * revision-40 app that finds a revision-39 Host waits for it to drain (`host_upgrade_pending`).
+ * Revision 40 also carries thinking-level choice for the usage-limit pause (issue #689, ADR 0092
+ * amendment), added before 40 shipped (beta.57 shipped revision 38): the confirm interaction's
+ * `usageLimit` adds optional `thinkingLevel` and `choiceThinkingLevels`, and the Continue answer
+ * adds optional `thinkingLevel`, which `session-control-v2` `request-respond` exact-decodes.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 
