@@ -36,6 +36,18 @@ Heights matter more than they look. The prototype sidebar needs about 1,020px to
 
 The Projects and Chats headings fold their section to the heading and back, as the Pages heading does, and the sidebar remembers each fold (spec decision 24). A folded Chats leaves Projects the spare height. A folded Projects gives Chats the height it frees, up to its rows. The edge between them is drawn at rest so the person can find it, and it is offered only while both are open. The height dragged before a fold comes back on unfold. A section's own add or move action unfolds it so the result shows; opening a Session from elsewhere does not. Pinned does not fold.
 
+## Amendment of 2026-12-22: the State strip is removed
+
+The State strip and its chips are gone, with the search list a chip opened. The decision above that "the State chips move, and open the search list" no longer holds, and Sidebar search is only the text typed in its field.
+
+The chips counted every Session, Workers included (ADR 0051), so a busy Hive filled them with Workers the person never opened: `Done 17` after one Hive's review rounds. The only way to clear the Dock badge was to open that chip's list and visit Workers one by one, while the Session the badge stood for sat unread in a collapsed project. Everything else a chip said is shown elsewhere. A Queen's Desktop notification and her sidebar line say when a Worker needs the person, each listed row shows its own state, and a collapsed project's heading carries Roll-up pips.
+
+The Roll-up pips now count Done as well, as a muted pip with the state's icon on a neutral ground. Before, they kept only the attention and in-flight states, so a finished Session in a collapsed project had no sign outside the chip. They count only the rows the sidebar lists, so a Worker left to the Hive panel never counts. A finished Session the Notification badge counts now shows on its project's heading even while the project is collapsed.
+
+Rejected: keeping the chips and counting only listed rows. It stops the Worker counts, but the strip still repeats what the rows and pips say, and it still takes height from Projects and Chats when it appears. Opening a project by itself when it holds a Session with a notification was also rejected, because it overrides the person's choice to collapse it.
+
+The cost is that "every interrupted Session, wherever it is" is no longer one click. The Host's `interrupted` and `unreadTerminalStatus` list filters stay in the Session query contract, which any client may call. The app no longer calls them.
+
 ## Considered options
 
 - **Keep one scroll area and put Projects first.** The smallest change. Rejected, because the section that comes second is then below the fold instead, and a long project list hides every Chat.
@@ -43,7 +55,7 @@ The Projects and Chats headings fold their section to the heading and back, as t
 - **Rows that deep-link into Settings.** Far cheaper than moving nine places out of Settings. Rejected, because every click would hide the sidebar the row lives in.
 - **Icons in the header for New session, New chat and Search.** Rejected. An icon says nothing until it is hovered.
 - **Search that narrows the sections in place**, as the filter did. Rejected. The matches split across three lists that each scroll, and Pages stays in the way.
-- **Three counts in a strip that never changes height**, needs you, working and finished. The prototype drew this and the maintainer chose the strip from it, then asked for the chips to stay as built. The cost of that choice is that the chip row can wrap, and that Projects or Chats gives up its height when the row appears.
+- **Three counts in a strip that never changes height**, needs you, working and finished. The prototype drew this and the maintainer chose the strip from it, then asked for the chips to stay as built. The cost of that choice is that the chip row can wrap, and that Projects or Chats gives up its height when the row appears. The amendment of 2026-12-22 removed the chips.
 - **One "Detailed rows" switch on the Projects heading** that also changed Pinned. Rejected, because a control on one heading would act on another section.
 - **Dragging a heading to change the order.** Rejected. The Chats heading sits a few pixels from the edge that sets its height, so two different drags would start in nearly the same place.
 
@@ -53,6 +65,6 @@ The Projects and Chats headings fold their section to the heading and back, as t
 - Settings has ten tabs, not eighteen. A route to a tab that became a page redirects to the page, so a saved link still lands.
 - A page's route keeps the sidebar. `activeViewFromPathname` no longer treats `/skills`, `/agents` or `/usage` as views that hide it.
 - **Sidebar filter** has no user. Nothing in the sidebar narrows in place, and the term stays in the glossary only to say what **Sidebar search** is not.
-- The sidebar remembers more: the section order, the height of Chats, the order of the pages and three "Detailed rows" choices, kept with the sort and the collapsed projects as **Sidebar view preferences**. The search and the open chip are still never saved.
+- The sidebar remembers more: the section order, the height of Chats, the order of the pages and three "Detailed rows" choices, kept with the sort and the collapsed projects as **Sidebar view preferences**. The search is still never saved.
 - Hide sidebar is at the far end of the strip and Show sidebar is in the header, so the two buttons are apart. The maintainer chose that over moving the lockup away from the window buttons.
 - The strip's height against the window buttons was measured on macOS only. On Windows and Linux the window buttons are not on the left, and the strip there was not checked.

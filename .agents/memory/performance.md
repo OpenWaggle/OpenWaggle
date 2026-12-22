@@ -124,4 +124,3 @@ Tried and not kept: one `entriesAware` group over every `$initial` module (initi
 
 - To check for test or build tools in the main bundle, grep `out/main/.vite/main-chunks.json` for vitest/vite/rolldown. In PR #617 none was there: a +16 `main.startup.modules` recorded in the vitest commit was growth from the earlier Effect 4.2.1 upgrade, which had not rerun the budget step.
 - `renderer.initial.bytes` is two quanta over main (measured 1,812,769; budget 1,818,624 against 1,802,240): lexical 0.54 (+9.6 KB, one ESM module the composer store, mention nodes and command palette import at first load) and @tanstack/hotkeys 0.34 (+5.7 KB). The maintainer accepted it in PR #617: moving lexical out of the first load would delay the composer.
-

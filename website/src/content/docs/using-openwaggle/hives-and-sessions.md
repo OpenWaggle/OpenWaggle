@@ -59,7 +59,7 @@ The panel is a table with three columns. **Session** is the title, **Workspace**
 
 A Queen or a worker can pop out into its own small window from the **...** menu of its row in the panel. The row's **State** column then reads **Popped out**. Cleanup does not archive a worker while you watch it in the pop-out. Clicking the running workers in a popped-out Queen's header returns the Queen to the main window with this panel open on her running workers. Clicking a worker's row there opens the worker in the main window and leaves the Queen popped out. See the [session pop-out guide](/docs/using-openwaggle/session-pop-out).
 
-The sidebar lists only top-level sessions, not workers. To keep a worker there, choose **Pin session** from its row's ⋯ menu or right-click menu, which are the same menus as in the sidebar. With **Detailed rows** on, a pinned worker shows its project and **Spawned by** its parent. **Unpin session** sends it back to the panel. Sidebar search and the state chips still find workers, and name the session that started each one. See [Find a session](/docs/using-openwaggle/sidebar#find-a-session).
+The sidebar lists only top-level sessions, not workers. To keep a worker there, choose **Pin session** from its row's ⋯ menu or right-click menu, which are the same menus as in the sidebar. With **Detailed rows** on, a pinned worker shows its project and **Spawned by** its parent. **Unpin session** sends it back to the panel. Sidebar search still finds workers, and names the session that started each one. The sidebar never counts a worker it doesn't list. See [Find a session](/docs/using-openwaggle/sidebar#find-a-session).
 
 ### Show only running workers
 
