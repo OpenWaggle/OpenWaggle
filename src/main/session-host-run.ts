@@ -5,11 +5,7 @@ import type { StartedDesktopShellEnvironment } from './desktop-shell-environment
 import { takeShellEnvironmentRefreshedSince } from './env'
 import { appLifecycle } from './host-shell/app-lifecycle'
 import { appPaths } from './host-shell/app-paths'
-import {
-  SERVICE_HOST_DRAIN_RESTART_EXIT_CODE,
-  SERVICE_HOST_PROFILE_OWNED_EXIT_CODE,
-  SESSION_HOST_SERVICE_SWITCH,
-} from './host-main-file'
+import { SERVICE_HOST_PROFILE_OWNED_EXIT_CODE, SESSION_HOST_SERVICE_SWITCH } from './host-main-file'
 import { applyInstallerUpdateChannelIntent } from './installer-update-channel-intent'
 import { createLogger, drainFileLogger, initFileLogger, SESSION_HOST_LOG_FILE_STEM } from './logger'
 import { withLegacySessionWriterFence } from './session-host/legacy-session-writer-fence'
@@ -19,7 +15,8 @@ import {
   resolveLocalSessionHostPaths,
   rotateLocalSessionHostEndpoint,
 } from './session-host/local-session-paths'
-import { stopUnawaited, watchUnadoptableSessionHostEndpoint } from './session-host-endpoint-watch'
+import { stopUnawaited } from './session-host-endpoint-watch'
+import { serveSessionHostUntilStopped } from './session-host-serve'
 import { createStartupMark } from './startup-timing'
 import {
   configureUsageStatisticsHostRecorder,
@@ -48,7 +45,6 @@ export interface SessionHostProcessShell {
 const FAILURE_EXIT_CODE = 1
 const logger = createLogger('session-host-cli')
 const startupMark = createStartupMark('session-host/startup')
-const ORPHAN_HOST_GRACE_MS = 10_000
 /** How long a quit signal waits for the Host to stop and be disposed before it exits anyway. */
 export const SESSION_HOST_QUIT_HOLD_MS = 30_000
 /** How long that exit waits for the log file to be written, so its reason is not lost. */
@@ -259,31 +255,9 @@ export function runSessionHost(shell: SessionHostProcessShell) {
             startServicesAfterListening: runtime.startSessionHostServicesAfterListening,
             stopOwnedServices: runtime.stopSessionHostOwnedServices,
           })
-          const orphanTimer = setTimeout(() => {
-            // Once an authenticated client adopts this Host, normal idle grace owns its lifetime.
-            if (!host.liveness.hasAcceptedClient() && host.liveness.ownerCount() === 0) {
-              stopUnawaited(() => host.stop())
-            }
-          }, ORPHAN_HOST_GRACE_MS)
-          const stopWatchingEndpoint = watchUnadoptableSessionHostEndpoint({
-            endpoint: paths.endpoint,
-            endpointDirectory: paths.endpointDirectory,
-            stop: () => host.stop(),
-          })
           // Held until the runtime is disposed, so a second signal cannot cut that short.
           releaseQuitHold = holdSessionHostQuit(shell, () => host.stop())
-          try {
-            await host.waitUntilStopped()
-            if (appLifecycle.commandLine.hasSwitch(SESSION_HOST_SERVICE_SWITCH)) {
-              const drainReason = host.liveness.drainReason()
-              if (drainReason === 'recovery' || drainReason === 'upgrade') {
-                exitCode = SERVICE_HOST_DRAIN_RESTART_EXIT_CODE
-              }
-            }
-          } finally {
-            clearTimeout(orphanTimer)
-            stopWatchingEndpoint()
-          }
+          exitCode = await serveSessionHostUntilStopped(host, paths)
         } finally {
           await flushUsageStatistics()
           await runtime.disposeAppRuntime()
