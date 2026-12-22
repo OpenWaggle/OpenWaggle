@@ -20,22 +20,26 @@ export function SourceControlSection() {
   const entries = hosts.data?.hosts ?? []
   return (
     <div className="space-y-3">
-      <div className="flex items-start justify-between gap-4 p-1">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <GitBranch className="mt-0.5 size-4 shrink-0 text-text-tertiary" aria-hidden="true" />
-          <div className="min-w-0 space-y-1">
+      <div className="space-y-1 p-1">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <GitBranch className="size-4 shrink-0 text-text-tertiary" aria-hidden="true" />
             <h3 className="text-base font-semibold text-text-primary">Source control</h3>
-            <p className="max-w-180 text-xs leading-5 text-text-tertiary">
-              GitHub pull requests use a token saved here, then a token variable such as GH_TOKEN,
-              then the gh sign-in. Checking one out always uses gh. GitLab merge requests use glab.
-            </p>
           </div>
+          {adding ? null : (
+            <Button variant="secondary" size="xs" onClick={() => setAdding(true)}>
+              Add host…
+            </Button>
+          )}
         </div>
-        {adding ? null : (
-          <Button variant="secondary" size="xs" onClick={() => setAdding(true)}>
-            Add host…
-          </Button>
-        )}
+        {/* Under the title, beside the icon, so a narrow window gives the sentence the full width. */}
+        <p className="max-w-180 pl-6.5 text-xs leading-5 text-text-tertiary">
+          GitHub requests try a token saved here, then a token variable such as{' '}
+          <code className="text-text-secondary">GH_TOKEN</code>, then your{' '}
+          <code className="text-text-secondary">gh</code> sign-in. Checking out a pull request
+          always uses <code className="text-text-secondary">gh</code>. GitLab uses{' '}
+          <code className="text-text-secondary">glab</code>.
+        </p>
       </div>
       <div className="overflow-hidden rounded-lg border border-border bg-bg">
         {hosts.isError ? (
@@ -50,7 +54,7 @@ export function SourceControlSection() {
           <p className="px-5 py-3 text-xs text-text-muted">No hosts yet.</p>
         ) : null}
         {entries.length > 0 ? (
-          <ul aria-label="Source control hosts">
+          <ul aria-label="Source control hosts" className="@container/hosts">
             {entries.map((entry) => (
               <SourceControlHostRow key={entry.host} entry={entry} />
             ))}

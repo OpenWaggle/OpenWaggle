@@ -167,13 +167,16 @@ describe('the Source control hosts list', () => {
     const tokenLogin = vi.fn<ProviderTokenLogin>(async (_host, token) =>
       token === 'ghp_good'
         ? { ok: true, login: 'acme-bot' }
-        : { ok: false, message: 'GitHub rejected the token (401 Bad credentials).' },
+        : {
+            ok: false,
+            message: 'GitHub did not accept this token. It may be incomplete, expired or revoked.',
+          },
     )
     const check = checkedTokenRefusal(tokenLogin, async () => true)
 
     const refused = await check('github', 'code.acme.io', 'ghp_bad')
     expect(refused).toBe(
-      'The token was not saved: GitHub rejected the token (401 Bad credentials).',
+      'Not saved: GitHub did not accept this token. It may be incomplete, expired or revoked.',
     )
     expect(refused).not.toContain('ghp_bad')
     await expect(check('github', 'code.acme.io', 'ghp_good')).resolves.toBeNull()
@@ -187,7 +190,7 @@ describe('the Source control hosts list', () => {
         },
         async () => true,
       )('github', 'code.acme.io', 'ghp_good'),
-    ).resolves.toBe('OpenWaggle could not check the token with code.acme.io, so it was not saved.')
+    ).resolves.toBe('Not saved: OpenWaggle could not check the token with code.acme.io.')
   })
 
   it('sends a token only to a host decided as GitHub', async () => {
@@ -196,7 +199,7 @@ describe('the Source control hosts list', () => {
     const check = checkedTokenRefusal(tokenLogin, (host) => isDecidedGithubHost(access, host))
 
     await expect(check('github', 'evil.example.com', 'ghp_good')).resolves.toBe(
-      'OpenWaggle does not know evil.example.com as a GitHub host, so it did not send the token there. Add evil.example.com as a GitHub host first, then save the token.',
+      'Not saved: OpenWaggle sends a token only to a host you confirmed as GitHub. Add evil.example.com as a GitHub host first.',
     )
     expect(tokenLogin).not.toHaveBeenCalled()
     await expect(check('github', 'code.acme.io', 'ghp_good')).resolves.toBeNull()

@@ -105,7 +105,7 @@ describe('saving a source-control token from Settings', () => {
     const checkToken = vi.fn(async (_provider: string, _host: string, token: string) =>
       token === 'ghp_good'
         ? null
-        : 'The token was not saved: GitHub rejected it (Bad credentials).',
+        : 'Not saved: GitHub did not accept this token. It may be incomplete, expired or revoked.',
     )
     const checked = { ...deps, checkToken }
 
@@ -124,7 +124,8 @@ describe('saving a source-control token from Settings', () => {
 
     expect(refused).toEqual({
       ok: false,
-      message: 'The token was not saved: GitHub rejected it (Bad credentials).',
+      message:
+        'Not saved: GitHub did not accept this token. It may be incomplete, expired or revoked.',
     })
     expect(saved).toEqual({ ok: true })
     expect(checkToken.mock.calls).toEqual([

@@ -1,239 +1,201 @@
-import { match } from '@diegogbrisa/ts-match'
-import type {
-  ProviderCredentialInUse,
-  SourceControlConfigureResult,
-  SourceControlHostCredentialState,
-  SourceControlProviderId,
-} from '@shared/types/git'
+import type { SourceControlConfigureResult, SourceControlProviderId } from '@shared/types/git'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Loader2 } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { removeSourceControlHostToken, saveSourceControlHostToken } from '@/queries/source-control'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
-import { TextInput } from '@/shared/ui/TextInput'
 
-/** The credential a host uses now, in the person's words; never the token. */
-function credentialInUseLabel(inUse: ProviderCredentialInUse | null) {
-  if (inUse === null) return 'No credential yet'
-  return match(inUse)
-    .with({ source: 'settings' }, ({ account }) =>
-      account === null ? 'Using a saved token' : `Using a saved token for @${account}`,
-    )
-    .with({ source: 'environment' }, ({ variable, account }) =>
-      account === null
-        ? `Using ${variable} from the environment`
-        : `Using ${variable} from the environment for @${account}`,
-    )
-    .with({ source: 'cli' }, ({ cli, account }) =>
-      account === null ? `Using the active ${cli} account` : `Using ${cli} account ${account}`,
-    )
-    .exhaustive()
-}
-
-function savedAtTitle(savedAt: number) {
-  return `Saved ${new Date(savedAt).toLocaleString()}`
-}
-
-interface TokenTarget {
+export interface TokenTarget {
   readonly host: string
   readonly provider: SourceControlProviderId
 }
 
-/** Runs one token change in the Host, keeping its refusal for the row to show. */
-function useTokenChange() {
-  const queryClient = useQueryClient()
-  const [pending, setPending] = useState(false)
-  const [failure, setFailure] = useState<string | null>(null)
+type TokenAction = 'save' | 'remove'
 
-  const run = async (change: () => Promise<SourceControlConfigureResult>, fallback: string) => {
-    setPending(true)
+/**
+ * Runs one token change in the Host: what is running, the Host's refusal for the panel that asked,
+ * and a result sentence for the row's always-mounted status region.
+ */
+export function useHostTokenChange(target: TokenTarget | null) {
+  const queryClient = useQueryClient()
+  const [pending, setPending] = useState<TokenAction | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
+  const [announcement, setAnnouncement] = useState('')
+
+  const run = async (
+    action: TokenAction,
+    change: (to: TokenTarget) => Promise<SourceControlConfigureResult>,
+    fallback: string,
+  ) => {
+    if (pending !== null || target === null) return false
+    setPending(action)
     setFailure(null)
+    setAnnouncement('')
     try {
-      const result = await change()
-      if (!result.ok) setFailure(result.message)
+      const result = await change(target)
+      if (result.ok) setAnnouncement(action === 'save' ? 'Token saved.' : 'Token removed.')
+      else setFailure(result.message)
       return result.ok
     } catch (cause) {
       setFailure(ipcFailureMessage(cause, fallback))
       return false
     } finally {
-      setPending(false)
+      setPending(null)
     }
   }
 
   return {
     pending,
     failure,
+    announcement,
     clearFailure: () => setFailure(null),
-    save: (target: TokenTarget, token: string) =>
+    save: (token: string) =>
       run(
-        () => saveSourceControlHostToken(queryClient, { ...target, token }),
+        'save',
+        (to) => saveSourceControlHostToken(queryClient, { ...to, token }),
         'Could not save the token.',
       ),
-    remove: (target: TokenTarget) =>
-      run(() => removeSourceControlHostToken(queryClient, target), 'Could not remove the token.'),
+    remove: () =>
+      run(
+        'remove',
+        (to) => removeSourceControlHostToken(queryClient, to),
+        'Could not remove the token.',
+      ),
   }
 }
 
-type TokenChange = ReturnType<typeof useTokenChange>
+export type HostTokenChange = ReturnType<typeof useHostTokenChange>
 
-function TokenForm({
-  target,
-  replacing,
-  change,
-  onDone,
+/** Which token button takes focus when it comes back, after its panel closes. */
+export type TokenFocusReturn = 'edit' | 'remove' | null
+
+/**
+ * A button label that keeps its width while busy: the words stay in place, hidden, under a
+ * spinner, so the row does not move when the Host answers.
+ */
+export function BusyLabel({
+  busy,
+  children,
 }: {
-  readonly target: TokenTarget
-  readonly replacing: boolean
-  readonly change: TokenChange
-  readonly onDone: () => void
+  readonly busy: boolean
+  readonly children: ReactNode
 }) {
-  // Holds only what the person types: a saved token is never sent back to the window.
-  const [value, setValue] = useState('')
-  const token = value.trim()
-  const submit = async () => {
-    if (token.length === 0 || change.pending) return
-    if (await change.save(target, token)) {
-      setValue('')
-      onDone()
-    }
-  }
   return (
-    <form
-      className="flex items-center gap-2"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void submit()
-      }}
-    >
-      <TextInput
-        type="password"
-        inputSize="sm"
-        monospace
-        autoFocus
-        autoComplete="off"
-        spellCheck={false}
-        aria-label={`Token for ${target.host}`}
-        placeholder={replacing ? 'Paste a new token to replace the saved one' : 'Paste a token'}
-        value={value}
-        onChange={(event) => {
-          setValue(event.target.value)
-          // A refusal is about the token it refused, not the one being typed now.
-          change.clearFailure()
-        }}
-      />
-      <Button type="submit" variant="secondary" disabled={change.pending || token.length === 0}>
-        Save
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={() => {
-          change.clearFailure()
-          onDone()
-        }}
-      >
-        Cancel
-      </Button>
-    </form>
+    <span className="relative inline-flex items-center justify-center">
+      <span className={busy ? 'invisible' : undefined}>{children}</span>
+      {busy ? <Loader2 aria-hidden="true" className="absolute size-3.5 animate-spin" /> : null}
+    </span>
   )
 }
 
-function TokenButtons({
-  target,
+/**
+ * Add token, or Replace token and Remove token, in the row's controls. The panel each opens
+ * takes their place, and the one that opened it takes focus again when the panel closes.
+ */
+export function HostTokenButtons({
+  host,
   saved,
-  change,
-  onEdit,
+  focusReturn,
+  onFocused,
+  onOpen,
 }: {
-  readonly target: TokenTarget
+  readonly host: string
   readonly saved: boolean
-  readonly change: TokenChange
-  readonly onEdit: () => void
+  readonly focusReturn: TokenFocusReturn
+  readonly onFocused: () => void
+  readonly onOpen: (panel: 'token' | 'remove') => void
 }) {
-  if (!saved) {
-    return (
-      <Button
-        variant="ghost"
-        size="xs"
-        aria-label={`Add a token for ${target.host}`}
-        onClick={onEdit}
-      >
-        Add token
-      </Button>
-    )
-  }
   return (
     <>
       <Button
         variant="ghost"
         size="xs"
-        aria-label={`Replace the token for ${target.host}`}
-        onClick={onEdit}
+        aria-label={saved ? `Replace token for ${host}` : `Add token for ${host}`}
+        autoFocus={focusReturn === 'edit'}
+        onBlur={onFocused}
+        onClick={() => onOpen('token')}
       >
-        Replace
+        {saved ? 'Replace token' : 'Add token'}
       </Button>
-      <Button
-        variant="ghost"
-        size="xs"
-        aria-label={`Remove the token for ${target.host}`}
-        aria-disabled={change.pending ? true : undefined}
-        onClick={() => {
-          if (!change.pending) void change.remove(target)
-        }}
-      >
-        Remove
-      </Button>
+      {saved ? (
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-label={`Remove token for ${host}`}
+          autoFocus={focusReturn === 'remove'}
+          onBlur={onFocused}
+          onClick={() => onOpen('remove')}
+        >
+          Remove token
+        </Button>
+      ) : null}
     </>
   )
 }
 
-/**
- * A GitHub host's Provider credential (ADR 0098): the source in use now, and a token to paste,
- * replace or remove. The Session Host stores the token; this row only learns that one is saved.
- */
-export function SourceControlHostToken({
+/** Asks before removing the saved token, which cannot be shown again. */
+export function HostTokenRemoval({
   host,
-  provider,
-  credential,
+  change,
+  onClose,
 }: {
   readonly host: string
-  readonly provider: SourceControlProviderId
-  readonly credential: SourceControlHostCredentialState
+  readonly change: HostTokenChange
+  readonly onClose: (removed: boolean) => void
 }) {
-  const change = useTokenChange()
-  const [editing, setEditing] = useState(false)
-  const target = { host, provider }
-  const saved = credential.savedTokenAt !== null
+  const removing = change.pending === 'remove'
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-3 text-xs">
-        <span className="min-w-0 flex-1 truncate text-text-tertiary">
-          {credentialInUseLabel(credential.inUse)}
-        </span>
-        {credential.savedTokenAt === null ? null : (
-          <span className="text-text-secondary" title={savedAtTitle(credential.savedTokenAt)}>
-            Token saved
-          </span>
-        )}
-        <TokenButtons
-          target={target}
-          saved={saved}
-          change={change}
-          onEdit={() => setEditing((open) => !open)}
-        />
+    <div
+      role="group"
+      aria-label={`Remove the token for ${host}`}
+      aria-busy={removing}
+      className="mt-3 space-y-2"
+    >
+      <p className="text-xs leading-5 text-text-secondary">
+        Remove the saved token? It cannot be shown again. Requests then use a token variable or your{' '}
+        <code className="text-text-primary">gh</code> sign-in.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="danger"
+          className="h-8 aria-disabled:cursor-progress"
+          aria-disabled={removing ? true : undefined}
+          onClick={() => {
+            if (removing) return
+            void change.remove().then((removed) => {
+              if (removed) onClose(true)
+            })
+          }}
+        >
+          <BusyLabel busy={removing}>Remove token</BusyLabel>
+        </Button>
+        <Button
+          variant="secondary"
+          className="h-8 aria-disabled:cursor-progress aria-disabled:opacity-50"
+          // The safe answer has focus, so a second Enter does not remove the token.
+          autoFocus
+          // A removal already sent cannot be called back.
+          aria-disabled={removing ? true : undefined}
+          onClick={() => {
+            if (removing) return
+            change.clearFailure()
+            onClose(false)
+          }}
+        >
+          Cancel
+        </Button>
       </div>
-      {editing ? (
-        <TokenForm
-          target={target}
-          replacing={saved}
-          change={change}
-          onDone={() => setEditing(false)}
-        />
-      ) : null}
-      {change.failure ? (
-        <p role="alert" className="text-xs text-error-text">
-          {change.failure}
-        </p>
-      ) : null}
+      {change.failure ? <TokenFailure message={change.failure} /> : null}
     </div>
+  )
+}
+
+/** The Host's refusal, announced, in the error role's text colour. */
+export function TokenFailure({ id, message }: { readonly id?: string; readonly message: string }) {
+  return (
+    <p id={id} role="alert" className="basis-full text-xs leading-5 text-error-text">
+      {message}
+    </p>
   )
 }

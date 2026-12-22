@@ -130,9 +130,13 @@ async function tokenLogin(client: GithubApiClient, host: string, token: string) 
       repeatable: true,
     },
   )
-  return reply.ok
-    ? { ok: true as const, login: reply.value.data.viewer.login }
-    : { ok: false as const, message: reply.failure.message }
+  if (reply.ok) return { ok: true as const, login: reply.value.data.viewer.login }
+  // Settings shows this under the field the token was pasted into, so it speaks of that token.
+  const message =
+    reply.failure.kind === 'unauthenticated'
+      ? 'GitHub did not accept this token. It may be incomplete, expired or revoked.'
+      : reply.failure.message
+  return { ok: false as const, message }
 }
 
 /** The GitHub driver of the change-request contract, and a token check for Settings. */

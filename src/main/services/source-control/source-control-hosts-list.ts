@@ -45,13 +45,13 @@ export function checkedTokenRefusal(
   return async (provider: SourceControlProviderId, host: string, token: string) => {
     if (provider !== 'github') return null
     if (!(await isGithubHost(host).catch(() => false))) {
-      return `OpenWaggle does not know ${host} as a GitHub host, so it did not send the token there. Add ${host} as a GitHub host first, then save the token.`
+      return `Not saved: OpenWaggle sends a token only to a host you confirmed as GitHub. Add ${host} as a GitHub host first.`
     }
     const answer = await tokenLogin(host, token).catch(() => null)
     if (answer === null) {
-      return `OpenWaggle could not check the token with ${host}, so it was not saved.`
+      return `Not saved: OpenWaggle could not check the token with ${host}.`
     }
-    if (!answer.ok) return `The token was not saved: ${answer.message}`
+    if (!answer.ok) return `Not saved: ${answer.message}`
     rememberTokenLogin(host, token, answer.login)
     return null
   }

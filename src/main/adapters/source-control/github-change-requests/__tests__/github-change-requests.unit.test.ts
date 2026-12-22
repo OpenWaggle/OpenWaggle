@@ -114,7 +114,10 @@ describe('the GitHub change-request module', () => {
     })
     const refused = await github.tokenLogin('github.com', TOKEN)
 
-    expect(refused).toMatchObject({ ok: false })
+    expect(refused).toEqual({
+      ok: false,
+      message: 'GitHub did not accept this token. It may be incomplete, expired or revoked.',
+    })
     expect(JSON.stringify(refused)).not.toContain(TOKEN)
     expect(onUnauthorized).toHaveBeenCalledWith('github.com', TOKEN)
   })
