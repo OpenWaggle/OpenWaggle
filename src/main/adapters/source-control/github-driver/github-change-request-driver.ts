@@ -24,6 +24,7 @@ import {
   updateComment,
   updatePullRequest,
 } from './github-driver-conversation'
+import { createPullRequest } from './github-driver-create'
 import { readDiffFiles, readFileContents, readFilePatch } from './github-driver-files'
 import {
   readLabelCandidates,
@@ -33,12 +34,7 @@ import {
 } from './github-driver-people'
 import { readPermissions } from './github-driver-permissions'
 import { readDetail, readRepositoryList, readSummary, readViewer } from './github-driver-reads'
-import {
-  createPullRequest,
-  findForForkHead,
-  readDefaultBranch,
-  readForkParent,
-} from './github-driver-repository'
+import { findForForkHead, readDefaultBranch, readForkParent } from './github-driver-repository'
 import { rerunChecks } from './github-driver-rerun'
 import { readInvolvingViewer } from './github-driver-search'
 import { readViewedFiles, writeViewedFiles } from './github-driver-viewed'

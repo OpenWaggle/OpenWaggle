@@ -78,7 +78,8 @@ async function branchRequestNumber(
   const credential = await credentialFor({
     host: repository.host,
     repository,
-    operation: 'read',
+    // The same account as the summary read that follows it.
+    operation: target.preparesWrite === true ? 'write' : 'read',
   })
   if (!credential.ok) return credential
   const reply = await client.graphql(

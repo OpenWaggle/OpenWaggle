@@ -1,33 +1,17 @@
 import { Schema } from '@shared/schema'
 import type {
-  OpenChangeRequestPayload,
-  SourceControlRepositoryIdentity,
-} from '@shared/types/change-request'
-import type {
   ChangeRequestOutcome,
   ChangeRequestRepositoryTarget,
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import type { ChangeRequestForkParent } from '../../../ports/change-request-driver'
 import type { ForkChangeRequestHead } from '../../../ports/source-control-provider'
-import {
-  type GithubSession,
-  invalidRepositoryName,
-  invalidSegmentName,
-  ok,
-  repoPath,
-  repoVariables,
-} from './github-driver-context'
+import { type GithubSession, ok, repoVariables } from './github-driver-context'
 import { driverFailure, repositoryNotVisible } from './github-driver-failure'
-import {
-  SummaryRowSchema,
-  summarySelection,
-  toRequestState,
-  toSummary,
-} from './github-driver-pull-request'
+import { SummaryRowSchema, summarySelection, toSummary } from './github-driver-pull-request'
 import { nodesOf, PAGE_INFO, PageInfoSchema } from './github-driver-schemas'
 
-/* Reads and writes of a repository rather than one request: create, default branch, forks. */
+/* Reads of a repository rather than one request: default branch, fork parent, a fork's request. */
 
 /** Open requests with the branch's name read per page; GitHub cannot filter them by head owner. */
 const FORK_HEAD_PAGE = 100
@@ -59,92 +43,6 @@ export async function readDefaultBranch(
     return driverFailure('not-found', 'The repository has no default branch yet: it is empty.')
   }
   return ok(repository.defaultBranchRef.name)
-}
-
-const CreatedSchema = Schema.Struct({
-  number: Schema.Number,
-  title: Schema.String,
-  html_url: Schema.String,
-  state: Schema.String,
-  draft: Schema.optionalKey(Schema.Boolean),
-  updated_at: Schema.NullOr(Schema.String),
-  user: Schema.NullOr(Schema.Struct({ login: Schema.String })),
-  base: Schema.Struct({ ref: Schema.String }),
-  head: Schema.Struct({ ref: Schema.String, sha: Schema.String }),
-})
-
-function headSpec(repository: SourceControlRepositoryIdentity, payload: OpenChangeRequestPayload) {
-  const owner = payload.headOwner
-  if (owner === undefined || owner.toLowerCase() === repository.owner.toLowerCase()) {
-    return payload.headRef
-  }
-  // A fork's branch, named as GitHub's `head` parameter wants it.
-  return `${owner}:${payload.headRef}`
-}
-
-/** The failure for a repository, owner or branch name no request may carry, or null. */
-function invalidCreateNames(
-  repository: SourceControlRepositoryIdentity,
-  payload: OpenChangeRequestPayload,
-) {
-  const optional = (what: string, value: string | undefined) =>
-    value === undefined ? null : invalidSegmentName(what, value)
-  return (
-    invalidRepositoryName(repository) ??
-    invalidSegmentName('branch', payload.headRef) ??
-    optional('branch', payload.baseRef) ??
-    optional('repository owner', payload.headOwner)
-  )
-}
-
-/** Opens a pull request; `payload.draft` opens it as a draft. */
-export async function createPullRequest(
-  session: GithubSession,
-  target: ChangeRequestRepositoryTarget,
-  payload: OpenChangeRequestPayload,
-) {
-  const repository = payload.targetRepository ?? target.repository
-  if (repository.host !== target.repository.host) {
-    return driverFailure('invalid-target', 'The approved base repository is on another host.')
-  }
-  const invalid = invalidCreateNames(repository, payload)
-  if (invalid !== null) return invalid
-  let base = payload.baseRef
-  if (base === undefined) {
-    const branch = await readDefaultBranch(session, { repository })
-    if (!branch.ok) return branch
-    base = branch.value
-  }
-  const reply = await session.rest({
-    method: 'POST',
-    path: `${repoPath(repository)}/pulls`,
-    body: {
-      title: payload.title,
-      head: headSpec(repository, payload),
-      base,
-      ...(payload.body === undefined ? {} : { body: payload.body }),
-      ...(payload.draft === undefined ? {} : { draft: payload.draft }),
-    },
-    schema: CreatedSchema,
-  })
-  if (!reply.ok) return reply
-  const created = reply.value.data
-  const summary: ChangeRequestSummary = {
-    repository,
-    number: created.number,
-    title: created.title,
-    url: created.html_url,
-    baseRef: created.base.ref,
-    headRef: created.head.ref,
-    state: toRequestState(created.state.toUpperCase(), created.draft ?? false),
-    headCommit: created.head.sha,
-    author: created.user?.login ?? null,
-    reviewDecision: 'unknown',
-    mergeability: 'unknown',
-    checksState: 'unknown',
-    updatedAt: created.updated_at,
-  }
-  return ok(summary)
 }
 
 const ForkParentReply = Schema.Struct({
