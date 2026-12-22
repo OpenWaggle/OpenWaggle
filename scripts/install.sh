@@ -348,6 +348,20 @@ verify_release_artifact() {
 # END TESTABLE RELEASE VERIFICATION
 
 # BEGIN TESTABLE SERVER INSTALL
+# Warns about each option that only a --server install reads, when it is passed without --server.
+warn_server_only_options() {
+  local server="$1" option
+  shift
+  [ "${server}" = "1" ] && return 0
+  for option in "$@"; do
+    case "${option}" in
+      --yes|-y|--no-service|--skip-providers|--allow-root)
+        printf '\033[1;33mwarning:\033[0m %s only applies with --server, so this desktop app install ignores it.\n' "${option}" >&2
+        ;;
+    esac
+  done
+}
+
 # The newest release whose CLI has no `openwaggle setup`.
 LAST_VERSION_WITHOUT_SETUP="1.0.0-beta.57"
 
@@ -1135,6 +1149,7 @@ esac
 # --- Find the installed app ---
 # INSTALLED_VERSION is what the downgrade guard compares with. INSTALLED_CLI_VERSION is the version
 # of the executable itself, which decides whether it may be run.
+warn_server_only_options "${SERVER_INSTALL}" ${ORIGINAL_ARGS[@]+"${ORIGINAL_ARGS[@]}"}
 SETUP_ARGS=()
 [ "${SETUP_YES_ARGUMENT}" = "1" ] && SETUP_ARGS+=("--yes")
 [ "${SETUP_NO_SERVICE_ARGUMENT}" = "1" ] && SETUP_ARGS+=("--no-service")

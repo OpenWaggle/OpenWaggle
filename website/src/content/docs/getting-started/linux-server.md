@@ -35,6 +35,8 @@ To install without interactive prompts, pass `--yes`. Add `--no-service` to skip
 curl -fsSL {{install-url}} | bash -s -- --server --yes --no-service
 ```
 
+These options, and `--allow-root`, apply only with `--server`. Without it the script installs the desktop app, ignores them and prints a warning for each.
+
 ### Verify a release attestation by hand
 
 Every release also publishes a GitHub artifact attestation for each Host tarball. The checksum protects against a damaged download, not a changed release. Until OpenWaggle checks attestations automatically, you can check a downloaded tarball yourself with GitHub CLI 2.49 or later. Replace `TARBALL_FILE` with the downloaded `.tar.gz` file:

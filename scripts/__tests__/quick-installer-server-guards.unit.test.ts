@@ -1,10 +1,25 @@
-import { describe, expect, it } from 'vitest'
+import { execFile } from 'node:child_process'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { afterEach, describe, expect, it } from 'vitest'
+import { scriptEnv } from '../support/env'
+import { execFailure } from '../test-support/exec-failure'
 import { runInstallerBlock } from '../test-support/installer-blocks'
+
+const execFileAsync = promisify(execFile)
 
 /** Replaces curl so a block prints the arguments of each request instead of sending it. */
 const PRINT_CURL = 'curl() { printf "curl %s\\n" "$*"; }'
 
 describe('quick installer --server guards (ADR 0095)', () => {
+  const cleanups: (() => Promise<void>)[] = []
+
+  afterEach(async () => {
+    while (cleanups.length > 0) await cleanups.pop()?.()
+  })
+
   it('pins release metadata requests to HTTPS in a --server install', async () => {
     const server = await runInstallerBlock(
       ['RELEASE RESOLUTION'],
@@ -49,5 +64,42 @@ describe('quick installer --server guards (ADR 0095)', () => {
       'no unknown',
       'no',
     ])
+  })
+
+  it('warns about --server options passed without --server instead of ignoring them silently', async () => {
+    const dir = await fs.realpath(
+      await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-server-only-')),
+    )
+    cleanups.push(() => fs.rm(dir, { recursive: true, force: true }))
+    await fs.writeFile(
+      path.join(dir, 'uname'),
+      '#!/bin/sh\n[ "$1" = "-s" ] && echo Linux || echo x86_64\n',
+      { mode: 0o755 },
+    )
+    // The desktop install stops at its first request, to a closed loopback port
+    const desktop = await execFileAsync(
+      'bash',
+      ['scripts/install.sh', '--yes', '--no-launch', '--skip-providers', '--allow-root'],
+      {
+        env: {
+          ...scriptEnv(),
+          PATH: `${dir}:${scriptEnv().PATH ?? ''}`,
+          HOME: dir,
+          TMPDIR: dir,
+          OPENWAGGLE_RELEASE_API_URL: 'http://127.0.0.1:1/release',
+        },
+      },
+    ).catch(execFailure)
+    expect('code' in desktop ? desktop.code : 0).toBe(1)
+    for (const option of ['--yes', '--skip-providers', '--allow-root']) {
+      expect(desktop.stderr).toContain(`${option} only applies with --server`)
+    }
+    expect(desktop.stderr).not.toContain('--no-launch only applies')
+
+    const server = await runInstallerBlock(
+      ['SERVER INSTALL'],
+      'warn_server_only_options 1 --yes --no-service',
+    )
+    expect(server.stderr).toBe('')
   })
 })
