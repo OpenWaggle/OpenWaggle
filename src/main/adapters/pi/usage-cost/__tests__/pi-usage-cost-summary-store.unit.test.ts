@@ -116,15 +116,28 @@ describe('Usage & Cost summaries kept between Host runs', () => {
     expect(result.sessions).toHaveLength(1)
   })
 
-  it('writes again after a failed save, even when no file changed', async () => {
-    const { sessionsRoot } = await setUp()
-    const failing = observed({ load: async () => new Map(), save: async () => {} })
+  it('writes again after a failed save, and not again once a save succeeded', async () => {
+    const { sessionsRoot, folder } = await setUp()
+    const sizes: number[] = []
+    const failing = observed({
+      load: async () => new Map(),
+      save: async (entries) => {
+        sizes.push(entries.size)
+      },
+    })
     failing.save.mockRejectedValueOnce(new Error('disk full'))
     const target = scanner(sessionsRoot, failing.store)
     await scan(target)
     await vi.waitFor(() => expect(failing.save).toHaveBeenCalledTimes(1))
     await scan(target)
     await failing.settled(2)
+
+    // Nothing changed, so this scan saves nothing; the new file's save then follows the retry's.
+    await scan(target)
+    await writeFile(path.join(folder, 'b.jsonl'), sessionText(2), 'utf8')
+    await scan(target)
+    await failing.settled(3)
+    expect(sizes).toEqual([1, 2])
   })
 
   const canMakeUnreadable = process.platform !== 'win32' && process.getuid?.() !== 0

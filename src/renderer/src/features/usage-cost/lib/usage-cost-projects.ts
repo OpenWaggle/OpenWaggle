@@ -90,7 +90,6 @@ export function projectBucket(project: UsageCostLayoutProject, days: readonly st
   return sumBuckets(project.days.filter((day) => inDays.has(day.day)))
 }
 
-/** The ticked projects, or every project when none is ticked. */
 /** The ticked keys whose project is in `projects`. */
 export function presentTicks(
   ticked: readonly string[],
@@ -100,6 +99,7 @@ export function presentTicks(
   return ticked.filter((key) => present.has(key))
 }
 
+/** The ticked projects, or every project when none is ticked. */
 export function chosenProjects(
   projects: readonly UsageCostLayoutProject[],
   ticked: readonly string[],
