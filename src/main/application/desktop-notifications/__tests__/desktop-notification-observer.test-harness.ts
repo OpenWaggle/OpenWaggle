@@ -47,6 +47,8 @@ export interface Fixture {
   latestRuns: Record<string, DesktopNotificationLatestRun>
   /** Runs that settled, returned by `settledRunsSince(since)`. */
   settledRuns: DesktopNotificationSettledRun[]
+  /** Optional error returned by `facts.session(sessionId)` to simulate transient SQLite failure. */
+  failSession?: (sessionId: string) => Error | null
 }
 
 export function session(
@@ -92,7 +94,10 @@ export function setup(overrides: Partial<Fixture> = {}) {
   const subtree = (root: string) =>
     Object.keys({ ...fixture.sessions, ...fixture.parents }).filter((id) => rootOf(id) === root)
   const facts: DesktopNotificationFactsShape = {
-    session: (id) => Effect.succeed(fixture.sessions[id] ?? null),
+    session: (id) => {
+      const error = fixture.failSession?.(id) ?? null
+      return error ? Effect.fail(error) : Effect.succeed(fixture.sessions[id] ?? null)
+    },
     run: (_sessionId, runId) => Effect.succeed(fixture.runs[durableSessionRunId(runId)] ?? null),
     hiveRootSessionId: (id) => Effect.succeed(rootOf(id)),
     hiveActivity: (root, runId) =>

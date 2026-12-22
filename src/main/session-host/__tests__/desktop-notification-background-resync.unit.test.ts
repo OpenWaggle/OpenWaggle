@@ -11,27 +11,26 @@ import {
   durableSessionRunId,
   requestedWaggleRunId,
 } from '../../domain/session-control/root-session-project-reach'
-import {
-  DesktopNotificationFacts,
-  type DesktopNotificationLatestRun,
-  type DesktopNotificationRunFacts,
-  type DesktopNotificationSessionFacts,
-  type DesktopNotificationSettledRun,
+import type {
+  DesktopNotificationLatestRun,
+  DesktopNotificationRunFacts,
+  DesktopNotificationSessionFacts,
+  DesktopNotificationSettledRun,
 } from '../../ports/desktop-notification-facts'
-import { DesktopNotificationHostPresenter } from '../../ports/desktop-notification-host-presenter'
-import { SettingsService } from '../../services/settings-service'
-import { runDesktopNotificationsBackground } from '../desktop-notification-background'
 import { publishSessionHostEvent } from '../session-host-events'
 import {
   approvalInteraction,
   createResyncTestContext,
   type Deferred,
   deferred,
+  desktopNotificationsLayer,
   makeNotificationFacts,
   makeSession,
-  makeSettingsService,
   parkInteraction,
+  publishCatalogBurst,
   publishRunSettled,
+  settledRun,
+  usageLimitInteraction,
 } from './host-event-subscriber-resync.test-support'
 
 const ctx = createResyncTestContext()
@@ -64,16 +63,7 @@ describe('desktop-notification-background resynchronization (#692)', () => {
         }),
     })
 
-    await ctx.startScoped(
-      runDesktopNotificationsBackground.pipe(
-        Effect.provideService(DesktopNotificationFacts, facts),
-        Effect.provideService(DesktopNotificationHostPresenter, {
-          show: () => {},
-          withdraw: () => {},
-        }),
-        Effect.provideService(SettingsService, makeSettingsService()),
-      ),
-    )
+    await ctx.startScoped(desktopNotificationsLayer(facts))
 
     const peer = eventHub.subscribeAfter(eventHub.cursor(), () => true)
     expect(peer.status).toBe('ready')
@@ -166,16 +156,7 @@ describe('desktop-notification-background resynchronization (#692)', () => {
         Effect.sync(() => settledRuns.filter((run) => run.updatedAt >= since)),
     })
 
-    await ctx.startScoped(
-      runDesktopNotificationsBackground.pipe(
-        Effect.provideService(DesktopNotificationFacts, facts),
-        Effect.provideService(DesktopNotificationHostPresenter, {
-          show: () => {},
-          withdraw: () => {},
-        }),
-        Effect.provideService(SettingsService, makeSettingsService()),
-      ),
-    )
+    await ctx.startScoped(desktopNotificationsLayer(facts))
 
     await vi.waitFor(() => expect(initialStuckScanned).toBe(true))
 
@@ -203,25 +184,7 @@ describe('desktop-notification-background resynchronization (#692)', () => {
       },
     }).catch(() => {})
     await waitForNotice('session:resolved')
-    parkInteraction(
-      fromPartial<AgentLoopInteraction>({
-        kind: 'confirm',
-        interactionId: 'int-ul-stay',
-        sessionId: SessionId('ulStay'),
-        runId: 'run-ul-stay',
-        createdAt: 12,
-        title: 'ChatGPT limit reached',
-        message: 'Wait',
-        purpose: 'user-input',
-        usageLimit: {
-          limit: 'usage-limit-reached',
-          provider: 'openai-codex',
-          providerName: 'ChatGPT',
-          model: 'openai-codex/model',
-          choices: [],
-        },
-      }),
-    )
+    parkInteraction(usageLimitInteraction('ulStay', 'int-ul-stay', 12))
     await waitForNotice('usage-limit:openai-codex')
 
     for (const [sessionId, runId] of [
@@ -246,14 +209,7 @@ describe('desktop-notification-background resynchronization (#692)', () => {
     blockBlocker = deferred()
     publishRunSettled('blocker', 'run-blocker')
     await new Promise((resolve) => setTimeout(resolve, 10))
-    for (let i = 0; i < 6; i += 1) {
-      publishSessionHostEvent({
-        kind: 'session-list-changed',
-        sessionId: `burst-${i}`,
-        change: 'updated',
-        catalogOnly: true,
-      })
-    }
+    publishCatalogBurst(6)
 
     resolvedController.abort()
     requestAgentLoopInteraction({
@@ -267,27 +223,9 @@ describe('desktop-notification-background resynchronization (#692)', () => {
     latestRuns.rootSuperseded = { runId: 'run-newer', status: 'active', hiveWake: false }
     const now = Date.now()
     settledRuns.push(
-      {
-        sessionId: 'rootWaggle',
-        runId: 'run-waggle',
-        terminalStatus: 'completed',
-        hiveWake: false,
-        updatedAt: now,
-      },
-      {
-        sessionId: 'rootSettled',
-        runId: 'run-missed',
-        terminalStatus: 'completed',
-        hiveWake: false,
-        updatedAt: now,
-      },
-      {
-        sessionId: 'rootSuperseded',
-        runId: 'run-superseded',
-        terminalStatus: 'completed',
-        hiveWake: false,
-        updatedAt: now,
-      },
+      settledRun('rootWaggle', 'run-waggle', now),
+      settledRun('rootSettled', 'run-missed', now),
+      settledRun('rootSuperseded', 'run-superseded', now),
     )
 
     blockBlocker.resolve()
@@ -309,5 +247,67 @@ describe('desktop-notification-background resynchronization (#692)', () => {
     expect(finalMap.get('session:rootWaggle')?.revision).toBe(waggleRevBefore)
     expect(finalMap.has('session:rootSuperseded')).toBe(false)
     expect(eventHub.subscriberCount()).toBe(1)
+  })
+
+  it('retries canonical resync after transient failure and deduplicates requests arriving during scan', async () => {
+    const { published } = ctx.setupEventRuntime({ subscriberCapacity: 2, replayCapacity: 2 })
+    let blockBlocker: Deferred | null = null
+    let scanGate: Deferred | null = null
+    let initialScanned = false
+    let scanCount = 0
+    let settledAttempts = 0
+    const missedRuns: DesktopNotificationSettledRun[] = []
+
+    const facts = makeNotificationFacts({
+      session: (id) =>
+        Effect.promise(async () => {
+          if (id === 'blocker' && blockBlocker) await blockBlocker.promise
+          return makeSession(id)
+        }),
+      stuckWorkerIds: () =>
+        Effect.promise(async () => {
+          scanCount += 1
+          if (scanCount === 1) {
+            initialScanned = true
+            return []
+          }
+          if (scanCount === 2 && scanGate) await scanGate.promise
+          return []
+        }),
+      settledRunsSince: (since) => {
+        settledAttempts += 1
+        if (settledAttempts === 1) return Effect.fail(new Error('SQLITE_BUSY'))
+        return Effect.succeed(missedRuns.filter((run) => run.updatedAt >= since))
+      },
+    })
+
+    await ctx.startScoped(desktopNotificationsLayer(facts))
+    await vi.waitFor(() => expect(initialScanned).toBe(true))
+
+    blockBlocker = deferred()
+    scanGate = deferred()
+    publishRunSettled('blocker', 'run-blocker')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    publishCatalogBurst(6, 'b')
+    missedRuns.push(settledRun('missed-retry', 'run-missed-retry', Date.now()))
+    blockBlocker.resolve()
+
+    await vi.waitFor(() => expect(scanCount).toBe(2))
+    parkInteraction(approvalInteraction('during-scan', 'int-during-scan', 30, 'git status'))
+    scanGate.resolve()
+
+    await vi.waitFor(() => {
+      const ids = listOutstandingDesktopNotifications().map((n) => n.id)
+      expect(ids).toContain('session:missed-retry')
+      expect(ids).toContain('session:during-scan')
+    })
+    expect(settledAttempts).toBe(2)
+    expect(
+      published.filter(
+        (event) =>
+          event.kind === 'desktop-notification-shown' &&
+          event.notification.id === 'session:during-scan',
+      ),
+    ).toHaveLength(1)
   })
 })

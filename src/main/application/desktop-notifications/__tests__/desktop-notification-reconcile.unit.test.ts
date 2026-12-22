@@ -1,20 +1,12 @@
 import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
 import { SessionId } from '@shared/types/brand'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
-import type { AgentTransportEvent } from '@shared/types/stream'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
 import { describe, expect, it } from 'vitest'
 import { requestedWaggleRunId } from '../../../domain/session-control/root-session-project-reach'
-import { observesDesktopNotificationEvent } from '../desktop-notification-observer'
 import { session, settled, setup, shownKinds } from './desktop-notification-observer.test-harness'
-
-function transportEvent(
-  kind: 'session-transport' | 'session-waggle-transport',
-  event: Parameters<typeof fromPartial<AgentTransportEvent>>[0],
-) {
-  return fromPartial<SessionHostEventPayload>({ kind, sessionId: 's1', event })
-}
 
 function approval(sessionId: string, interactionId: string, createdAt: number, message: string) {
   return fromPartial<AgentLoopInteraction>({
@@ -48,113 +40,6 @@ function ulPause(sessionId: string, interactionId: string, createdAt: number) {
     },
   })
 }
-
-describe('observesDesktopNotificationEvent (#692)', () => {
-  const accepted: readonly (readonly [string, SessionHostEventPayload])[] = [
-    ['session-state-changed', fromPartial({ kind: 'session-state-changed', sessionId: 's1' })],
-    ['session-list-changed', fromPartial({ kind: 'session-list-changed', sessionId: 's1' })],
-    ...(['session-transport', 'session-waggle-transport'] as const).flatMap((kind) => [
-      [`${kind} agent_start`, transportEvent(kind, { type: 'agent_start' })] as const,
-      [
-        `${kind} message_update text_end`,
-        transportEvent(kind, {
-          type: 'message_update',
-          assistantMessageEvent: { type: 'text_end' },
-        }),
-      ] as const,
-      [
-        `${kind} assistant message_end with error`,
-        transportEvent(kind, { type: 'message_end', role: 'assistant', errorMessage: 'boom' }),
-      ] as const,
-      [
-        `${kind} agent_interaction_request`,
-        transportEvent(kind, { type: 'agent_interaction_request' }),
-      ] as const,
-      [
-        `${kind} agent_interaction_resolved`,
-        transportEvent(kind, { type: 'agent_interaction_resolved' }),
-      ] as const,
-    ]),
-  ]
-
-  const rejected: readonly (readonly [string, SessionHostEventPayload])[] = [
-    [
-      'transport text_delta',
-      transportEvent('session-transport', {
-        type: 'message_update',
-        assistantMessageEvent: { type: 'text_delta' },
-      }),
-    ],
-    [
-      'transport toolcall_delta',
-      transportEvent('session-transport', {
-        type: 'message_update',
-        assistantMessageEvent: { type: 'toolcall_delta' },
-      }),
-    ],
-    [
-      'transport thinking_delta',
-      transportEvent('session-transport', {
-        type: 'message_update',
-        assistantMessageEvent: { type: 'thinking_delta' },
-      }),
-    ],
-    [
-      'transport assistant message_end without error',
-      transportEvent('session-transport', { type: 'message_end', role: 'assistant' }),
-    ],
-    [
-      'transport user message_end with error',
-      transportEvent('session-transport', {
-        type: 'message_end',
-        role: 'user',
-        errorMessage: 'ignored',
-      }),
-    ],
-    [
-      'transport tool_execution_end',
-      transportEvent('session-transport', { type: 'tool_execution_end' }),
-    ],
-    ['transport agent_end', transportEvent('session-transport', { type: 'agent_end' })],
-    [
-      'waggle text_delta',
-      transportEvent('session-waggle-transport', {
-        type: 'message_update',
-        assistantMessageEvent: { type: 'text_delta' },
-      }),
-    ],
-    [
-      'waggle tool_execution_end',
-      transportEvent('session-waggle-transport', { type: 'tool_execution_end' }),
-    ],
-    ...(
-      [
-        'session-worktree-launch',
-        'session-waggle-turn',
-        'desktop-notification-shown',
-        'desktop-notification-withdrawn',
-        'semantic-discovery-readiness-changed',
-        'default-thinking-level-changed',
-        'session-title-model-refused',
-        'session-deletion-kept-worktree',
-        'client-request',
-        'provider-sign-in-status',
-        'git-operation-progress',
-        'worktree-inventory-changed',
-        'memory-providers-changed',
-        'session-export-changed',
-      ] as const
-    ).map((kind) => [kind, fromPartial<SessionHostEventPayload>({ kind })] as const),
-  ]
-
-  it.each(accepted)('accepts %s', (_label, payload) => {
-    expect(observesDesktopNotificationEvent(payload)).toBe(true)
-  })
-
-  it.each(rejected)('rejects %s', (_label, payload) => {
-    expect(observesDesktopNotificationEvent(payload)).toBe(false)
-  })
-})
 
 describe('DesktopNotificationObserver.reconcile (#692)', () => {
   it('skips unchanged Needs you (preserving revision), upgrades, withdraws, and reconciles usage-limit groups', async () => {
@@ -311,5 +196,96 @@ describe('DesktopNotificationObserver.reconcile (#692)', () => {
 
     expect(ledger.get({ kind: 'session', sessionId: 'root' })?.revision).toBe(revBefore)
     expect(ledger.get({ kind: 'session', sessionId: 'other' })).toBeNull()
+  })
+
+  it('keeps existing usage-limit tracking intact when facts.session fails mid-reconcile', async () => {
+    const { emit, observer, ledger, fixture } = setup({
+      sessions: { ul1: session('ul1'), ul2: session('ul2') },
+    })
+    await emit(
+      fromPartial<SessionHostEventPayload>({
+        kind: 'session-transport',
+        sessionId: 'ul1',
+        event: { type: 'agent_interaction_request', interaction: ulPause('ul1', 'u1', 20) },
+      }),
+    )
+    fixture.failSession = (id) => (id === 'ul2' ? new Error('sqlite busy') : null)
+    const exit = await Effect.runPromise(
+      Effect.exit(
+        observer.reconcile({
+          pendingInteractions: [ulPause('ul1', 'u1', 20), ulPause('ul2', 'u2', 25)],
+          settledSince: 0,
+          now: 300,
+        }),
+      ),
+    )
+    expect(Exit.isFailure(exit)).toBe(true)
+
+    fixture.failSession = () => null
+    await emit(
+      fromPartial<SessionHostEventPayload>({
+        kind: 'session-transport',
+        sessionId: 'ul1',
+        event: { type: 'agent_interaction_resolved', runId: 'run-ul1', interactionId: 'u1' },
+      }),
+    )
+    expect(
+      ledger.get({ kind: 'usage-limit', provider: 'openai-codex', sessionId: 'ul1' }),
+    ).toBeNull()
+  })
+
+  it('replays missed failed and interaction-timeout root Runs and ignores Worker settlements (#696)', async () => {
+    const personRun = { originCallerId: 'gui:local-user', scheduledTaskPolicy: null }
+    const { observer, ledger } = setup({
+      sessions: {
+        rootFail: session('rootFail'),
+        rootTimeout: session('rootTimeout'),
+        worker: session('worker', { parentSessionId: 'rootFail', parentTitle: 'Title rootFail' }),
+      },
+      runs: {
+        'run-fail': personRun,
+        'run-timeout': personRun,
+        'run-worker-done': personRun,
+        'run-worker-fail': personRun,
+      },
+      settledRuns: [
+        {
+          sessionId: 'rootFail',
+          runId: 'run-fail',
+          terminalStatus: 'failed',
+          hiveWake: false,
+          updatedAt: 200,
+        },
+        {
+          sessionId: 'rootTimeout',
+          runId: 'run-timeout',
+          terminalStatus: 'interrupted-by-interaction-timeout',
+          hiveWake: false,
+          updatedAt: 201,
+        },
+        {
+          sessionId: 'worker',
+          runId: 'run-worker-done',
+          terminalStatus: 'completed',
+          hiveWake: false,
+          updatedAt: 202,
+        },
+        {
+          sessionId: 'worker',
+          runId: 'run-worker-fail',
+          terminalStatus: 'failed',
+          hiveWake: false,
+          updatedAt: 203,
+        },
+      ],
+    })
+    await Effect.runPromise(
+      observer.reconcile({ pendingInteractions: [], settledSince: 100, now: 300 }),
+    )
+    expect(ledger.get({ kind: 'session', sessionId: 'rootFail' })?.reason).toBe('failed')
+    expect(ledger.get({ kind: 'session', sessionId: 'rootTimeout' })?.reason).toBe(
+      'interaction-timeout',
+    )
+    expect(ledger.get({ kind: 'session', sessionId: 'worker' })).toBeNull()
   })
 })

@@ -144,20 +144,29 @@ function reconcileUsageLimitGroups(
   occurredAt: number,
 ) {
   return Effect.gen(function* () {
+    const nextWaiting = new Map<string, Map<string, WaitingUsageLimitSession>>()
+    const nextProviderOf = new Map<string, string>()
+    for (const entry of usageLimitEntries) {
+      const session = yield* readSession(entry.sessionId)
+      if (!session || session.archived) continue
+      const group =
+        nextWaiting.get(entry.pause.provider) ?? new Map<string, WaitingUsageLimitSession>()
+      group.set(entry.interactionId, entry)
+      nextWaiting.set(entry.pause.provider, group)
+      nextProviderOf.set(entry.interactionId, entry.pause.provider)
+    }
+
     const previousWaiting = new Map<string, Map<string, WaitingUsageLimitSession>>()
     for (const [provider, group] of context.waiting) {
       previousWaiting.set(provider, new Map(group))
     }
     context.waiting.clear()
+    for (const [provider, group] of nextWaiting) {
+      context.waiting.set(provider, group)
+    }
     context.providerOf.clear()
-    for (const entry of usageLimitEntries) {
-      const session = yield* readSession(entry.sessionId)
-      if (!session || session.archived) continue
-      const group =
-        context.waiting.get(entry.pause.provider) ?? new Map<string, WaitingUsageLimitSession>()
-      group.set(entry.interactionId, entry)
-      context.waiting.set(entry.pause.provider, group)
-      context.providerOf.set(entry.interactionId, entry.pause.provider)
+    for (const [interactionId, provider] of nextProviderOf) {
+      context.providerOf.set(interactionId, provider)
     }
 
     const providers = new Set<string>([...previousWaiting.keys(), ...context.waiting.keys()])

@@ -134,16 +134,5 @@ export function reconcileDesktopNotifications(
       settledRunsReplayed,
       standingWithdrawn,
     } satisfies DesktopNotificationReconcileCounts
-  }).pipe(
-    Effect.catchCause((cause) =>
-      Effect.logWarning('Desktop notifications could not reconcile Host state', cause).pipe(
-        Effect.as({
-          pendingInteractions: input.pendingInteractions.length,
-          settledRuns: 0,
-          settledRunsReplayed: 0,
-          standingWithdrawn: 0,
-        } satisfies DesktopNotificationReconcileCounts),
-      ),
-    ),
-  )
+  }).pipe(Effect.mapError((error) => (error instanceof Error ? error : new Error(String(error)))))
 }

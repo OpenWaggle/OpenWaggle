@@ -35,14 +35,6 @@ export const runHiveAncestorRefreshBackground = Effect.gen(function* () {
     onCanonicalResync: ({ since }) =>
       refreshHiveAncestorsSince(since, publishSessionHostEvent).pipe(
         Effect.map((refreshedAncestors) => ({ refreshedAncestors })),
-        Effect.catchCause((cause) =>
-          Effect.sync(() => {
-            logger.warn('Could not resynchronize Hive ancestors after missed Host events', {
-              cause: String(cause),
-            })
-            return { refreshedAncestors: 0 }
-          }),
-        ),
       ),
     onRecovered: (recovery) => {
       if (recovery.recoveredVia === 'cursor-replay') {

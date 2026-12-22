@@ -1,4 +1,5 @@
 import type { SessionHostEventEnvelope } from '@shared/types/session-host-event'
+import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import { listPendingAgentLoopInteractions } from '../application/agent-loop-interaction-broker'
 import { isDesktopAppConnected } from '../application/desktop-notifications/desktop-app-presence'
@@ -83,7 +84,16 @@ export const runDesktopNotificationsBackground = Effect.gen(function* () {
       while (true) {
         if (stuckScanDue) {
           stuckScanDue = false
-          yield* hostState.scanStuckWorkers()
+          yield* hostState.scanStuckWorkers().pipe(
+            Effect.catchCause((cause) => {
+              if (Cause.hasInterruptsOnly(cause)) return Effect.failCause(cause)
+              stuckScanDue = true
+              return Effect.logWarning(
+                'Stuck Workers could not be checked for Desktop notifications',
+                cause,
+              )
+            }),
+          )
         }
         // A held Ready to read whose expected Hive wake never started (ADR 0065).
         yield* Effect.gen(function* () {
@@ -117,10 +127,17 @@ export const runDesktopNotificationsBackground = Effect.gen(function* () {
     },
     onCanonicalResync: ({ since }) =>
       Effect.gen(function* () {
+        const pendingInteractions = listPendingAgentLoopInteractions()
         stuckScanDue = false
-        yield* hostState.scanStuckWorkers()
+        yield* hostState.scanStuckWorkers().pipe(
+          Effect.onError(() =>
+            Effect.sync(() => {
+              stuckScanDue = true
+            }),
+          ),
+        )
         return yield* observer.reconcile({
-          pendingInteractions: listPendingAgentLoopInteractions(),
+          pendingInteractions,
           settledSince: since,
           now: Date.now(),
         })

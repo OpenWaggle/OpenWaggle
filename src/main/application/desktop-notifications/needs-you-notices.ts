@@ -77,9 +77,13 @@ export class NeedsYouNotices {
       Effect.flatMap((session) => {
         if (!session || session.archived) return Effect.void
         if (pause !== null) return this.paused(sessionId, interaction, pause, occurredAt)
+        const target = sessionNotificationTarget(sessionId)
+        const reason = needsYouReason(request)
+        const standing = this.dependencies.ledger.get(target)
+        if (standing?.category === 'needs-you' && standing.reason === reason) return Effect.void
         return this.dependencies.ledger.show({
-          target: sessionNotificationTarget(sessionId),
-          candidate: { category: 'needs-you', reason: needsYouReason(request) },
+          target,
+          candidate: { category: 'needs-you', reason },
           subject: { sessionId, projectPath: session.projectPath },
           title: session,
           preview: interactionPreview(interaction),
@@ -106,7 +110,14 @@ export class NeedsYouNotices {
     pause: AgentLoopUsageLimitPause,
     occurredAt: number,
   ) {
-    const group = this.waiting.get(pause.provider) ?? new Map<string, WaitingUsageLimitSession>()
+    const existingGroup = this.waiting.get(pause.provider)
+    if (
+      existingGroup?.has(interaction.interactionId) &&
+      this.dependencies.ledger.get(this.target(pause.provider, null)) !== null
+    ) {
+      return Effect.void
+    }
+    const group = existingGroup ?? new Map<string, WaitingUsageLimitSession>()
     group.set(interaction.interactionId, {
       sessionId,
       interactionId: interaction.interactionId,

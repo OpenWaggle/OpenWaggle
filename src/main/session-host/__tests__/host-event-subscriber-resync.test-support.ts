@@ -20,7 +20,10 @@ import type {
   DesktopNotificationFactsShape,
   DesktopNotificationSessionFacts,
 } from '../../ports/desktop-notification-facts'
-import type { SettingsServiceShape } from '../../services/settings-service'
+import { DesktopNotificationFacts } from '../../ports/desktop-notification-facts'
+import { DesktopNotificationHostPresenter } from '../../ports/desktop-notification-host-presenter'
+import { SettingsService, type SettingsServiceShape } from '../../services/settings-service'
+import { runDesktopNotificationsBackground } from '../desktop-notification-background'
 import {
   installSessionHostEventRuntime,
   publishSessionHostEvent,
@@ -110,6 +113,16 @@ export function makeNotificationFacts(overrides: Partial<DesktopNotificationFact
   } satisfies DesktopNotificationFactsShape
 }
 
+export function settledRun(sessionId: string, runId: string, updatedAt: number) {
+  return {
+    sessionId,
+    runId,
+    terminalStatus: 'completed' as const,
+    hiveWake: false,
+    updatedAt,
+  }
+}
+
 export function publishRunSettled(sessionId: string, runId: string, stateRevision = 1) {
   publishSessionHostEvent({
     kind: 'session-state-changed',
@@ -119,6 +132,48 @@ export function publishRunSettled(sessionId: string, runId: string, stateRevisio
     runId,
     terminalStatus: 'completed',
   })
+}
+
+export function usageLimitInteraction(sessionId: string, interactionId: string, createdAt: number) {
+  return fromPartial<AgentLoopInteraction>({
+    kind: 'confirm',
+    interactionId,
+    sessionId: SessionId(sessionId),
+    runId: `run-${sessionId}`,
+    createdAt,
+    title: 'ChatGPT limit reached',
+    message: 'Wait',
+    purpose: 'user-input',
+    usageLimit: {
+      limit: 'usage-limit-reached',
+      provider: 'openai-codex',
+      providerName: 'ChatGPT',
+      model: 'openai-codex/model',
+      choices: [],
+    },
+  })
+}
+
+export function desktopNotificationsLayer(facts: DesktopNotificationFactsShape) {
+  return runDesktopNotificationsBackground.pipe(
+    Effect.provideService(DesktopNotificationFacts, facts),
+    Effect.provideService(DesktopNotificationHostPresenter, {
+      show: () => {},
+      withdraw: () => {},
+    }),
+    Effect.provideService(SettingsService, makeSettingsService()),
+  )
+}
+
+export function publishCatalogBurst(count: number, prefix = 'burst') {
+  for (let i = 0; i < count; i += 1) {
+    publishSessionHostEvent({
+      kind: 'session-list-changed',
+      sessionId: `${prefix}-${i}`,
+      change: 'updated',
+      catalogOnly: true,
+    })
+  }
 }
 
 export function makeSettingsService() {
