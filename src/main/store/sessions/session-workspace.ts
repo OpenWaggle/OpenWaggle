@@ -7,20 +7,19 @@ import type {
 } from '@shared/types/session'
 import { transcriptWindowStart } from '@shared/utils/session-data-view'
 import * as Effect from 'effect/Effect'
-import { decodeSqlRows } from '../../adapters/sqlite-row-schema'
 import {
   BOUNDED_TOOL_OUTPUT,
   type SessionWorkspaceReadOptions,
 } from '../../ports/session-repository'
-import { makeAttributedEventLoopSlicer, yieldToEventLoop } from '../../utils/event-loop-slice'
-import { sessionNodeContentRowSchema } from '../session-details/types'
+import { makeAttributedEventLoopSlicer } from '../../utils/event-loop-slice'
+import { selectNodeContentBatched } from '../session-details/session-detail-window-slots'
 import { runStoreEffect } from '../store-runtime'
 import { withFullSessionNodeContent } from './hydration'
 import { getSessionTree, loadSessionTreeWithSql } from './session-tree'
 import { buildSessionWorkspace } from './workspace'
 
-/** Node ids per Phase 2 content read, keeping each synchronous `.all()` bounded. */
-const WORKSPACE_CONTENT_BATCH_SIZE = 32
+/** Initial two-phase read plus one retry when Phase 2 detects a concurrent mutation. */
+const WORKSPACE_TWO_PHASE_MAX_ATTEMPTS = 2
 
 function reusableWorkspaceNodeIds(options: SessionWorkspaceReadOptions) {
   const cached = options.request?.cached
@@ -51,33 +50,6 @@ function uncachedTruncatedWindowIds(
     needed.push(id)
   }
   return needed
-}
-
-function selectFullNodeContentBatched(
-  sql: SqlClient.SqlClient,
-  sessionId: SessionId,
-  nodeIds: readonly string[],
-) {
-  return Effect.gen(function* () {
-    const byId = new Map<
-      string,
-      { readonly content_json: string; readonly metadata_json: string }
-    >()
-    for (let start = 0; start < nodeIds.length; start += WORKSPACE_CONTENT_BATCH_SIZE) {
-      if (start > 0) yield* yieldToEventLoop
-      const batch = nodeIds.slice(start, start + WORKSPACE_CONTENT_BATCH_SIZE)
-      const rows = yield* sql`
-        SELECT id, content_json, metadata_json
-        FROM session_nodes
-        WHERE session_id = ${sessionId}
-          AND id IN (SELECT CAST(value AS TEXT) FROM json_each(${JSON.stringify(batch)}))
-      `.pipe(Effect.flatMap(decodeSqlRows(sessionNodeContentRowSchema, 'session_nodes')))
-      for (const row of rows) {
-        byId.set(row.id, { content_json: row.content_json, metadata_json: row.metadata_json })
-      }
-    }
-    return byId
-  })
 }
 
 function hydrateFullWindowNodes(
@@ -116,11 +88,43 @@ function hydrateFullWindowNodes(
   })
 }
 
+function attemptBoundedWorkspace(
+  sql: SqlClient.SqlClient,
+  sessionId: SessionId,
+  selection: SessionWorkspaceSelection | undefined,
+  options: SessionWorkspaceReadOptions,
+) {
+  return Effect.gen(function* () {
+    const loaded = yield* loadSessionTreeWithSql(sql, sessionId, BOUNDED_TOOL_OUTPUT)
+    if (!loaded) return { status: 'done' as const, workspace: null }
+    const workspace = buildSessionWorkspace(loaded.tree, selection)
+    const neededIds = uncachedTruncatedWindowIds(workspace, loaded.truncatedNodeIds, options)
+    if (neededIds.length === 0) return { status: 'done' as const, workspace }
+    const fetched = yield* selectNodeContentBatched(
+      sql,
+      String(sessionId),
+      neededIds,
+      undefined,
+      loaded.nodeMutationRevision,
+    )
+    if (fetched.drifted || neededIds.some((id) => !fetched.byId.has(id))) {
+      return { status: 'inconsistent' as const }
+    }
+    return {
+      status: 'done' as const,
+      workspace: yield* hydrateFullWindowNodes(workspace, fetched.byId),
+    }
+  })
+}
+
 /**
  * Loads a Session's workspace. One-off callers without `options` receive the full tree as before.
  * Host UI callers (`viewOnly` or a window `request`) run a two-phase SQLite read: Phase 1 loads
  * the tree with `BOUNDED_TOOL_OUTPUT`, resolves the active transcript window, and subtracts cached
  * node ids; Phase 2 fetches full `content_json` only for uncached truncated nodes in that window.
+ * If a concurrent mutation removes a Phase 2 row or bumps `node_mutation_revision` between Phase 1
+ * and Phase 2, retries once without stale cached ids and then falls back to an atomic full read so
+ * a bounded placeholder is never surfaced as real content.
  */
 export async function getSessionWorkspace(
   sessionId: SessionId,
@@ -134,13 +138,13 @@ export async function getSessionWorkspace(
   return runStoreEffect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
-      const loaded = yield* loadSessionTreeWithSql(sql, sessionId, BOUNDED_TOOL_OUTPUT)
-      if (!loaded) return null
-      const workspace = buildSessionWorkspace(loaded.tree, selection)
-      const neededIds = uncachedTruncatedWindowIds(workspace, loaded.truncatedNodeIds, options)
-      if (neededIds.length === 0) return workspace
-      const contentById = yield* selectFullNodeContentBatched(sql, sessionId, neededIds)
-      return yield* hydrateFullWindowNodes(workspace, contentById)
+      for (let attempt = 0; attempt < WORKSPACE_TWO_PHASE_MAX_ATTEMPTS; attempt += 1) {
+        const attemptOptions = attempt === 0 ? options : { ...options, nodeMutationRevision: null }
+        const result = yield* attemptBoundedWorkspace(sql, sessionId, selection, attemptOptions)
+        if (result.status === 'done') return result.workspace
+      }
+      const fullLoaded = yield* sql.withTransaction(loadSessionTreeWithSql(sql, sessionId))
+      return fullLoaded ? buildSessionWorkspace(fullLoaded.tree, selection) : null
     }),
   )
 }

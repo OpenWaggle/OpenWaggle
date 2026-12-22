@@ -33,7 +33,10 @@ import {
 import { attachSessionLineage, loadSessionLineageRows } from './session-list'
 import type { SessionBranchRow, SessionBranchStateRow } from './types'
 
-type SessionTreeNodeRow = SessionNodeRow & { readonly content_truncated?: number }
+type SessionTreeNodeRow = SessionNodeRow & {
+  readonly content_truncated?: number
+  readonly node_mutation_revision?: number | null
+}
 
 export async function getSessionTree(sessionId: SessionId, read?: SessionContentRead) {
   return runStoreEffect(
@@ -64,7 +67,9 @@ export function loadSessionTreeWithSql(
     if (!session) return null
 
     const truncatedNodeIds = new Set<string>()
+    let nodeMutationRevision: number | null = null
     if (read?.toolOutput === 'bounded') {
+      nodeMutationRevision = data.nodeRows[EMPTY_INDEX]?.node_mutation_revision ?? null
       for (const row of data.nodeRows) {
         if (row.content_truncated === 1) truncatedNodeIds.add(row.id)
       }
@@ -85,7 +90,7 @@ export function loadSessionTreeWithSql(
       branchStates: buildTreeBranchStates(session, data.branchStateRows),
       uiState: data.uiStateRows[EMPTY_INDEX] ? hydrateUiState(data.uiStateRows[EMPTY_INDEX]) : null,
     }
-    return { tree, truncatedNodeIds }
+    return { tree, truncatedNodeIds, nodeMutationRevision }
   })
 }
 
@@ -128,6 +133,8 @@ function loadNodeRows(sql: SqlClient.SqlClient, sessionId: SessionId, read?: Ses
         timestamp_ms,
         ${nodeContentJsonColumn(sql, read)},
         ${nodeContentTruncatedColumn(sql)},
+        (SELECT node_mutation_revision FROM session_control_states WHERE session_id = ${sessionId})
+          AS node_mutation_revision,
         metadata_json,
         branch_hint_id,
         path_depth,

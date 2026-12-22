@@ -101,6 +101,12 @@ export const sessionNodeContentRowSchema = Schema.Struct({
   metadata_json: Schema.String,
 })
 
+/** A Phase 2 node content row paired with the session's current `node_mutation_revision`. */
+export const sessionNodeRevisionedContentRowSchema = Schema.Struct({
+  ...sessionNodeContentRowSchema.fields,
+  node_mutation_revision: Schema.NullOr(sqliteIntegerSchema),
+})
+
 /**
  * A node row as snapshot persistence compares it with the snapshot. `content` is the stored
  * content and metadata when they may differ from the snapshot node's; null when the stored digest

@@ -238,6 +238,9 @@ export async function getSessionDetail(id: SessionId, read?: SessionDetailRead) 
           sessionRow,
           read: { ...read, cursor: read.cursor },
           buildDetail: assembleSessionDetail,
+          reloadSessionRow: () =>
+            Effect.map(selectSessionRow(sql, id), (rows) => rows[EMPTY_INDEX] ?? null),
+          selectFullNodeRows: (contentRead) => selectSessionNodeRows(sql, id, contentRead),
         })
       }
       const contentRead: SessionContentRead | undefined =

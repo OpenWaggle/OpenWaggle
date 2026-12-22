@@ -1,16 +1,14 @@
-import { Schema } from '@shared/schema'
 import type { Message } from '@shared/types/agent'
 import { SessionNodeId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
-import { SESSION_NODE_KINDS } from '@shared/types/session-node'
 import type { SessionDetailCursor } from '@shared/types/session-transcript-window'
 import { isAgentLoopAuditNode } from '@shared/utils/agent-loop-audit-node'
+import { sessionDetailView } from '@shared/utils/session-data-view'
 import { buildPiTranscriptPath } from '@shared/utils/session-entry-paths'
 import * as Effect from 'effect/Effect'
 import type * as SqlClient from 'effect/sql/SqlClient'
-import { decodeSqlRows, sqliteIntegerSchema } from '../../adapters/sqlite-row-schema'
-import type { SessionDetailRead } from '../../ports/session-repository'
-import { makeAttributedEventLoopSlicer, yieldToEventLoop } from '../../utils/event-loop-slice'
+import type { SessionContentRead, SessionDetailRead } from '../../ports/session-repository'
+import { makeAttributedEventLoopSlicer } from '../../utils/event-loop-slice'
 import { MESSAGE_ENTRY_TYPE, TOOL_RESULT_KIND } from './constants'
 import {
   getActivePathRows,
@@ -19,93 +17,21 @@ import {
   logSessionHydrationFailure,
 } from './message-hydration'
 import { unavailableWarningsAfterTheirPrompt } from './memory-marker-hydration'
-import { nodeContentJsonColumn } from './node-content-column'
 import {
+  BOUNDED_DETAIL_INLINE_CONTENT_BYTES,
   collectActiveMessageSlots,
   type DetailMessageSlot,
+  selectNodeContentBatched,
+  selectWindowCandidateRows,
   sliceSlotsForCursor,
 } from './session-detail-window-slots'
-import { sessionNodeContentRowSchema, type SessionNodeRow, type SessionRow } from './types'
+import type { SessionNodeRow, SessionRow } from './types'
 
-/**
- * Maximum `content_json` byte size read inline during Phase 1 of a cursor/windowed detail read.
- * Rows above this (large tool outputs, images, pasted attachments, long responses) return NULL in
- * Phase 1 and are fetched in Phase 2 only when they fall inside the uncached returned window.
- */
-export const BOUNDED_DETAIL_INLINE_CONTENT_BYTES = 4 * 1024
-/** Node ids per Phase 2 content query, keeping each synchronous `.all()` bounded. */
-const DETAIL_CONTENT_BATCH_SIZE = 32
+export { BOUNDED_DETAIL_INLINE_CONTENT_BYTES }
+
 const HYDRATION_SLICE_CHECK_INTERVAL = 32
-
-const nullableStringSchema = Schema.NullOr(Schema.String)
-
-const sessionNodeWindowCandidateRowSchema = Schema.Struct({
-  id: Schema.String,
-  session_id: Schema.String,
-  parent_id: nullableStringSchema,
-  pi_entry_type: Schema.String,
-  kind: Schema.Literals(SESSION_NODE_KINDS),
-  role: Schema.NullOr(Schema.Literals(['user', 'assistant', 'system'])),
-  timestamp_ms: Schema.Number,
-  content_json: nullableStringSchema,
-  metadata_json: nullableStringSchema,
-  branch_hint_id: nullableStringSchema,
-  path_depth: sqliteIntegerSchema,
-  created_order: sqliteIntegerSchema,
-})
-
-function selectWindowCandidateRows(sql: SqlClient.SqlClient, sessionId: string) {
-  return sql`
-    SELECT
-      id, session_id, parent_id, pi_entry_type, kind, role, timestamp_ms,
-      CASE
-        WHEN kind IN ('branch_summary', 'compaction_summary', 'custom')
-          OR length(CAST(content_json AS BLOB)) <= ${BOUNDED_DETAIL_INLINE_CONTENT_BYTES}
-        THEN content_json
-        ELSE NULL
-      END AS content_json,
-      CASE
-        WHEN kind IN ('branch_summary', 'compaction_summary', 'custom')
-          OR length(CAST(content_json AS BLOB)) <= ${BOUNDED_DETAIL_INLINE_CONTENT_BYTES}
-        THEN metadata_json
-        ELSE NULL
-      END AS metadata_json,
-      branch_hint_id, path_depth, created_order
-    FROM session_nodes
-    WHERE session_id = ${sessionId}
-    ORDER BY created_order ASC
-  `.pipe(Effect.flatMap(decodeSqlRows(sessionNodeWindowCandidateRowSchema, 'session_nodes')))
-}
-
-function selectNodeContentBatched(
-  sql: SqlClient.SqlClient,
-  sessionId: string,
-  nodeIds: readonly string[],
-  read: SessionDetailRead,
-) {
-  return Effect.gen(function* () {
-    const byId = new Map<
-      string,
-      { readonly content_json: string; readonly metadata_json: string }
-    >()
-    const contentRead =
-      read.toolOutput === 'bounded' ? { toolOutput: 'bounded' as const } : undefined
-    for (let start = 0; start < nodeIds.length; start += DETAIL_CONTENT_BATCH_SIZE) {
-      if (start > 0) yield* yieldToEventLoop
-      const batch = nodeIds.slice(start, start + DETAIL_CONTENT_BATCH_SIZE)
-      const rows = yield* sql`
-        SELECT id, ${nodeContentJsonColumn(sql, contentRead)}, metadata_json
-        FROM session_nodes
-        WHERE session_id = ${sessionId}
-          AND id IN (SELECT CAST(value AS TEXT) FROM json_each(${JSON.stringify(batch)}))
-      `.pipe(Effect.flatMap(decodeSqlRows(sessionNodeContentRowSchema, 'session_nodes')))
-      for (const row of rows) {
-        byId.set(row.id, { content_json: row.content_json, metadata_json: row.metadata_json })
-      }
-    }
-    return byId
-  })
-}
+/** Initial two-phase read plus one retry when Phase 2 detects a concurrent mutation. */
+const WINDOWED_DETAIL_MAX_ATTEMPTS = 2
 
 function hydrateSlotMessage(
   slot: DetailMessageSlot,
@@ -128,20 +54,20 @@ function hydrateSlotMessage(
   })
 }
 
-function hydrateSelectedSlots(
-  selected: readonly DetailMessageSlot[],
-  fetchedById: ReadonlyMap<
-    string,
-    { readonly content_json: string; readonly metadata_json: string }
-  >,
-) {
+function hydrateItemsSliced<T>(items: readonly T[], hydrate: (item: T) => Message | null) {
   return Effect.gen(function* () {
     const messages: Message[] = []
     const slicer = makeAttributedEventLoopSlicer('session:hydrate-detail')
     let processed = 0
     try {
-      for (const slot of selected) {
-        messages.push(hydrateSlotMessage(slot, fetchedById))
+      for (const item of items) {
+        let message: Message | null
+        try {
+          message = hydrate(item)
+        } catch (error) {
+          return yield* Effect.fail(error)
+        }
+        if (message) messages.push(message)
         slicer.tick()
         processed += 1
         if (processed % HYDRATION_SLICE_CHECK_INTERVAL === 0) yield* slicer.yieldIfDue
@@ -188,42 +114,29 @@ export function hydrateSessionDetailSliced(
         }
       : null
     const activeRows = getActivePathRows(sessionRow.last_active_node_id, nodeRows)
-    const hydrated = yield* Effect.result(
-      Effect.gen(function* () {
-        const messages: Message[] = []
-        const slicer = makeAttributedEventLoopSlicer('session:hydrate-detail')
-        let processed = 0
-        try {
-          for (const row of activeRows) {
-            const message = hydrateRowMessage(row)
-            if (message) messages.push(message)
-            slicer.tick()
-            processed += 1
-            if (processed % HYDRATION_SLICE_CHECK_INTERVAL === 0) yield* slicer.yieldIfDue
-          }
-        } finally {
-          slicer.finish()
-        }
-        return unavailableWarningsAfterTheirPrompt(messages)
-      }),
-    )
+    const hydrated = yield* Effect.result(hydrateItemsSliced(activeRows, hydrateRowMessage))
     if (hydrated._tag === 'Failure') {
       logSessionHydrationFailure(sessionRow, hydrated.failure)
       return null
     }
-    return buildDetail(sessionRow, hydrated.success, position)
+    try {
+      return buildDetail(
+        sessionRow,
+        unavailableWarningsAfterTheirPrompt(hydrated.success),
+        position,
+      )
+    } catch (error) {
+      logSessionHydrationFailure(sessionRow, error)
+      return null
+    }
   })
 }
 
-/**
- * Two-phase SQLite read for `sessions:get-detail` with a cursor: Phase 1 omits large message
- * payloads, resolves the active path and cursor/window slice, and Phase 2 fetches full content
- * only for the uncached messages actually returned.
- */
-export function loadWindowedSessionDetail(input: {
+function attemptWindowedSessionDetail(input: {
   readonly sql: SqlClient.SqlClient
   readonly sessionRow: SessionRow
   readonly read: SessionDetailRead & { readonly cursor: SessionDetailCursor }
+  readonly revision: number | null
   readonly buildDetail: (
     sessionRow: SessionRow,
     messages: Message[],
@@ -232,6 +145,7 @@ export function loadWindowedSessionDetail(input: {
 }) {
   return Effect.gen(function* () {
     const candidateRows = yield* selectWindowCandidateRows(input.sql, input.sessionRow.id)
+    const phase1Revision = candidateRows[0]?.node_mutation_revision ?? null
     const position = input.sessionRow.last_active_node_id
       ? {
           nodeId: SessionNodeId(input.sessionRow.last_active_node_id),
@@ -249,9 +163,14 @@ export function loadWindowedSessionDetail(input: {
       candidateRows,
       { getId: (row) => row.id, getParentId: (row) => row.parent_id },
     )
-    const slots = collectActiveMessageSlots(activePathRows)
-    const revision = input.read.nodeMutationRevision ?? null
-    const sliced = sliceSlotsForCursor(slots, input.read.cursor, revision)
+    let slots: DetailMessageSlot[]
+    try {
+      slots = collectActiveMessageSlots(activePathRows)
+    } catch (error) {
+      logSessionHydrationFailure(input.sessionRow, error)
+      return { status: 'done' as const, detail: null }
+    }
+    const sliced = sliceSlotsForCursor(slots, input.read.cursor, input.revision)
     const missingIds = sliced.selected
       .filter(
         (slot): slot is Extract<DetailMessageSlot, { readonly kind: 'node' }> =>
@@ -259,22 +178,97 @@ export function loadWindowedSessionDetail(input: {
           (slot.row.content_json === null || slot.row.metadata_json === null),
       )
       .map((slot) => slot.id)
-    const fetchedById =
-      missingIds.length > 0
-        ? yield* selectNodeContentBatched(input.sql, input.sessionRow.id, missingIds, input.read)
-        : new Map<string, { readonly content_json: string; readonly metadata_json: string }>()
-    const hydrated = yield* Effect.result(hydrateSelectedSlots(sliced.selected, fetchedById))
+    let fetchedById: ReadonlyMap<
+      string,
+      { readonly content_json: string; readonly metadata_json: string }
+    > = new Map()
+    if (missingIds.length > 0) {
+      const fetched = yield* selectNodeContentBatched(
+        input.sql,
+        input.sessionRow.id,
+        missingIds,
+        input.read,
+        phase1Revision,
+      )
+      if (fetched.drifted || missingIds.some((id) => !fetched.byId.has(id))) {
+        return { status: 'inconsistent' as const }
+      }
+      fetchedById = fetched.byId
+    }
+    const hydrated = yield* Effect.result(
+      hydrateItemsSliced(sliced.selected, (slot) => hydrateSlotMessage(slot, fetchedById)),
+    )
     if (hydrated._tag === 'Failure') {
       logSessionHydrationFailure(input.sessionRow, hydrated.failure)
-      return null
+      return { status: 'done' as const, detail: null }
     }
-    const base = input.buildDetail(input.sessionRow, hydrated.success, position)
+    let base: SessionDetail
+    try {
+      base = input.buildDetail(input.sessionRow, hydrated.success, position)
+    } catch (error) {
+      logSessionHydrationFailure(input.sessionRow, error)
+      return { status: 'done' as const, detail: null }
+    }
     const detail: SessionDetail = {
       ...base,
-      ...(revision === null ? {} : { nodeMutationRevision: revision }),
+      ...(input.revision === null ? {} : { nodeMutationRevision: input.revision }),
       ...(sliced.messagesDelta === undefined ? {} : { messagesDelta: sliced.messagesDelta }),
       ...(sliced.messagesWindow === undefined ? {} : { messagesWindow: sliced.messagesWindow }),
     }
-    return detail
+    return { status: 'done' as const, detail }
+  })
+}
+
+/**
+ * Two-phase SQLite read for `sessions:get-detail` with a cursor: Phase 1 omits large message
+ * payloads, resolves the active path and cursor/window slice, and Phase 2 fetches full content
+ * only for the uncached messages actually returned. If a concurrent mutation removes a Phase 2
+ * row or bumps `node_mutation_revision` between Phase 1 and Phase 2, retries once and then falls
+ * back to an atomic full read.
+ */
+export function loadWindowedSessionDetail<E, R>(input: {
+  readonly sql: SqlClient.SqlClient
+  readonly sessionRow: SessionRow
+  readonly read: SessionDetailRead & { readonly cursor: SessionDetailCursor }
+  readonly buildDetail: (
+    sessionRow: SessionRow,
+    messages: Message[],
+    position: SessionDetail['resumePosition'] | null,
+  ) => SessionDetail
+  readonly reloadSessionRow: () => Effect.Effect<SessionRow | null, E, R>
+  readonly selectFullNodeRows: (
+    read?: SessionContentRead,
+  ) => Effect.Effect<readonly SessionNodeRow[], E, R>
+}) {
+  return Effect.gen(function* () {
+    for (let attempt = 0; attempt < WINDOWED_DETAIL_MAX_ATTEMPTS; attempt += 1) {
+      const currentSessionRow = attempt === 0 ? input.sessionRow : yield* input.reloadSessionRow()
+      if (!currentSessionRow) return null
+      const result = yield* attemptWindowedSessionDetail({
+        sql: input.sql,
+        sessionRow: currentSessionRow,
+        read: input.read,
+        revision: attempt === 0 ? (input.read.nodeMutationRevision ?? null) : null,
+        buildDetail: input.buildDetail,
+      })
+      if (result.status === 'done') return result.detail
+    }
+    const contentRead: SessionContentRead | undefined =
+      input.read.toolOutput === 'bounded' ? { toolOutput: 'bounded' } : undefined
+    const snapshot = yield* input.sql.withTransaction(
+      Effect.gen(function* () {
+        const fullSessionRow = yield* input.reloadSessionRow()
+        if (!fullSessionRow) return null
+        const fullNodeRows = yield* input.selectFullNodeRows(contentRead)
+        return { fullSessionRow, fullNodeRows }
+      }),
+    )
+    if (!snapshot) return null
+    const fullDetail = yield* hydrateSessionDetailSliced(
+      snapshot.fullSessionRow,
+      snapshot.fullNodeRows,
+      input.buildDetail,
+    )
+    return fullDetail ? sessionDetailView(fullDetail, input.read.cursor, null) : null
   })
 }
