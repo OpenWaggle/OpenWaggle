@@ -227,7 +227,7 @@ function sessionAttachmentModelRefusal(input: AgentRunInput, session: SessionDet
     return modelAttachmentLimitError({
       model: {
         name: resolved.name ?? resolved.modelId,
-        input: resolved.input,
+        ...(resolved.input === undefined ? {} : { input: resolved.input }),
         ...(resolved.inputLimits === undefined ? {} : { inputLimits: resolved.inputLimits }),
       },
       attachments: input.payload.attachments,

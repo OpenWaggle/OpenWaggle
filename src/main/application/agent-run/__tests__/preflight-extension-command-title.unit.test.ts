@@ -42,7 +42,13 @@ function preflightTitle(
   state.messages = messages
   const assignProvisionalTitle = vi.fn(() => Effect.succeed(true))
   const layer = Layer.mergeAll(
-    Layer.succeed(ProviderService, fromPartial({ isKnownModel: () => Effect.succeed(true) })),
+    Layer.succeed(
+      ProviderService,
+      fromPartial({
+        isKnownModel: () => Effect.succeed(true),
+        getProviderForModel: () => Effect.succeed(fromPartial({ models: [] })),
+      }),
+    ),
     Layer.succeed(SettingsService, fromPartial({ get: () => Effect.succeed(DEFAULT_SETTINGS) })),
     Layer.succeed(SessionProjectionRepository, fromPartial({ assignProvisionalTitle })),
     Layer.succeed(

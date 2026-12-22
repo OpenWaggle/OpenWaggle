@@ -14,7 +14,7 @@ export interface ProviderModelCapabilities {
   readonly available: boolean
   readonly reasoning: boolean
   readonly availableThinkingLevels: readonly ThinkingLevel[]
-  readonly input: readonly ('text' | 'image')[]
+  readonly input?: readonly ('text' | 'image')[]
   /** Provider input limits declared by Pi for this model (ADR 0068 amendment). */
   readonly inputLimits?: ModelInputLimits
   readonly contextWindow: number
