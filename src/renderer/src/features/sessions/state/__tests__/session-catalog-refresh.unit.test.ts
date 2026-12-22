@@ -112,8 +112,11 @@ describe('Session catalog targeted refresh', () => {
     apiMocks.listSessionCatalogPage.mockImplementation(async (archived: boolean) =>
       archived ? { sessions: [] } : { sessions: [summary('queen')] },
     )
-    apiMocks.listSessionsByIds.mockResolvedValue([openWorker])
-    await useSessionStore.getState().refreshCatalogSessions([SessionId('open-worker')])
+    const archivedWorker = { ...openWorker, id: SessionId('archived-worker'), archived: true }
+    apiMocks.listSessionsByIds.mockResolvedValue([openWorker, archivedWorker])
+    await useSessionStore
+      .getState()
+      .refreshCatalogSessions([SessionId('open-worker'), SessionId('archived-worker')])
 
     await useSessionStore.getState().loadSessions()
 
@@ -121,6 +124,7 @@ describe('Session catalog targeted refresh', () => {
       'queen',
       'open-worker',
     ])
+    expect(useSessionStore.getState().archivedSessions).toEqual([archivedWorker])
   })
 
   it('reads an open Worker again when its tree refreshes, since the page never does', async () => {

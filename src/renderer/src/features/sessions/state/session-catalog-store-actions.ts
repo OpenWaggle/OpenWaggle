@@ -123,22 +123,17 @@ async function loadCatalog(set: CatalogSet, get: CatalogGet) {
         archived.sessions,
         pinned.filter((session) => session.archived === true),
       ).filter((session) => !protectedIds.has(String(session.id)))
-      const freshIds = new Set(freshActive.map((session) => String(session.id)))
+      const freshIds = new Set(
+        [...freshActive, ...freshArchived].map((session) => String(session.id)),
+      )
+      // The page lists no Worker (ADR 0051, amended 2026-12-22): one read by id, as the open one,
+      // stays, active or archived, until a read of its own drops it.
+      const keep = (session: SessionSummary) =>
+        protectedIds.has(String(session.id)) ||
+        (session.lineage?.role === 'worker' && !freshIds.has(String(session.id)))
       return {
-        sessions: appendUnique(
-          freshActive,
-          state.sessions.filter(
-            (session) =>
-              protectedIds.has(String(session.id)) ||
-              // The page lists no Worker (ADR 0051, amended 2026-12-22): one read by id, as the
-              // open one, stays until a read of its own drops it.
-              (session.lineage?.role === 'worker' && !freshIds.has(String(session.id))),
-          ),
-        ),
-        archivedSessions: appendUnique(
-          freshArchived,
-          state.archivedSessions.filter((session) => protectedIds.has(String(session.id))),
-        ),
+        sessions: appendUnique(freshActive, state.sessions.filter(keep)),
+        archivedSessions: appendUnique(freshArchived, state.archivedSessions.filter(keep)),
         sessionsNextCursor: active.nextCursor ?? null,
         sessionsLoadedPages: active.pagesRead,
         sessionsLoadingMore: false,
