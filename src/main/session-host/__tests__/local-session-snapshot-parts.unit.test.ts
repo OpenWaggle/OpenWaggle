@@ -81,7 +81,7 @@ describe('snapshot attachment parts', () => {
 
   it('drops an attachment over the size bound, naming the field', () => {
     logged.error.mockClear()
-    const oversized = { ...attachment, sizeBytes: ATTACHMENT.MAX_IMAGE_SIZE_BYTES + 1 }
+    const oversized = { ...attachment, sizeBytes: ATTACHMENT.MAX_FILE_SIZE_BYTES + 1 }
     const decoded = decodeStreamingParts(
       { parts: [{ type: 'attachment', attachment: oversized }] },
       context,

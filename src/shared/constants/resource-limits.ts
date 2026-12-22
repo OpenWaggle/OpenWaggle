@@ -17,7 +17,13 @@ export const ATTACHMENT = {
    * on what the model may receive.
    */
   MAX_IMAGE_SIZE_BYTES: 100 * BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE,
-  /** Max total size of the non-image attachments in one message (20 MB) */
+  /**
+   * Max size per copy-only file attachment (256 MB). Copy-only files (videos, archives, binary
+   * data) are streamed to disk and passed to the agent by path rather than read into memory or
+   * inline model input (ADR 0076 amendment). This cap is a local disk crash guard.
+   */
+  MAX_FILE_SIZE_BYTES: 256 * BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE,
+  /** Max total size of the text and PDF document attachments in one message (20 MB) */
   MAX_TOTAL_SIZE_BYTES: 20 * BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE,
   /** Max attachments in preview list */
   MAX_LIST_PREVIEW: 5,
