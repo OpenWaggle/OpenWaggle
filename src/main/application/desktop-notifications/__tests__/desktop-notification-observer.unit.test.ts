@@ -116,6 +116,29 @@ describe('DesktopNotificationObserver', () => {
     expect(shownKinds(published)).toEqual(['shown:awaiting-approval'])
   })
 
+  it('still shows every notification read by a visit for a root Session', async () => {
+    const { ledger, published } = setup({
+      sessions: { a: session('a'), b: session('b'), c: session('c') },
+    })
+    const candidates = {
+      a: { category: 'ready-to-read', reason: 'completed' },
+      b: { category: 'failed-or-interrupted', reason: 'failed' },
+      c: { category: 'agent-errors', reason: 'agent-error' },
+    } as const
+    for (const [sessionId, candidate] of Object.entries(candidates)) {
+      await Effect.runPromise(
+        ledger.show({
+          target: sessionNotificationTarget(sessionId),
+          candidate,
+          subject: { sessionId, projectPath: '/work/openwaggle' },
+          title: { title: `Title ${sessionId}` },
+          occurredAt: 100,
+        }),
+      )
+    }
+    expect(shownKinds(published)).toEqual(['shown:completed', 'shown:failed', 'shown:agent-error'])
+  })
+
   it('announces Needs you for a Worker even when muted, and withdraws it once answered', async () => {
     const { emit, published, ledger, fixture } = setup({
       sessions: { worker: session('worker', { parentSessionId: 'queen', parentTitle: 'Queen' }) },
