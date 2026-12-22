@@ -1,6 +1,8 @@
 import type { SchemaType } from '@shared/schema'
 import type {
   modelDisplayInfoSchema,
+  modelInputLimitsSchema,
+  modelInputModalitySchema,
   providerApiKeyAuthSourceSchema,
   providerAuthInfoSchema,
   providerInfoSchema,
@@ -15,6 +17,8 @@ export type ProviderAuthSource = SchemaType<typeof providerAuthSourceSchema>
 
 export type ProviderApiKeyAuthSource = SchemaType<typeof providerApiKeyAuthSourceSchema>
 export type ProviderAuthInfo = SchemaType<typeof providerAuthInfoSchema>
+export type ModelInputModality = SchemaType<typeof modelInputModalitySchema>
+export type ModelInputLimits = SchemaType<typeof modelInputLimitsSchema>
 /**
  * How a provider signs in once its credential changed: what saving or clearing an API key answers,
  * so the window shows it without reading the whole catalog again.

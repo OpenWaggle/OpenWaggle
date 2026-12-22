@@ -1,38 +1,38 @@
 import { ATTACHMENT, BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import type { AttachmentOrigin, PreparedAttachment } from '@shared/types/agent'
-import * as Effect from 'effect/Effect'
-import * as FileSystem from 'effect/FileSystem'
-import * as Option from 'effect/Option'
-import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
-import { osPlatform } from '../adapters/platform/platform-info'
+import { countsTowardsDocumentTotal } from '@shared/utils/attachment-limits'
+import { sha256 } from '../adapters/platform/hashing'
 import {
   openGuardedFile,
   type ProtectedFileHandle,
-  type ProtectedFileStatus,
 } from '../adapters/protected-files/protected-files'
-import { sha256 } from '../adapters/platform/hashing'
-import { platformPath, runPlatformEffect } from '../platform/platform-services'
-import { attachmentReadPlan, attachmentSizeLimitError } from './attachment-read-plan'
-import { extractAttachmentText } from './attachment-text-extraction'
+import { platformPath } from '../platform/platform-services'
 import {
-  browserAttachmentMetadataJson,
-  parseBrowserAttachmentMetadata,
-} from './browser-attachment-metadata'
+  type AttachmentPreparationEntry,
+  attachmentReadPlan,
+  attachmentSizeLimitError,
+  canonicalFileOf,
+  type CanonicalFolders,
+  normalizePreparationEntries,
+  readBoundedAttachment,
+} from './attachment-read-plan'
+import {
+  removeStagedTempFile,
+  streamStageAttachmentFromHandle,
+  writeTempAttachment,
+} from './attachment-temp-directory'
+import { extractAttachmentText } from './attachment-text-extraction'
 import { assertCanonicalDirectoryRoots } from './canonical-directory-roots'
 import { convertHeicToAttachmentImage, isHeicImageMimeType } from './heic-image-conversion'
 import { isPathInsideDirectory } from './project-path-validation'
-import { writeTempAttachment } from './attachment-temp-directory'
 
-export interface AttachmentPreparationEntry {
-  readonly path: string
-  readonly origin?: AttachmentOrigin
-  readonly browserPreview?: PreparedAttachment['browserPreview']
-  readonly browserAnnotationText?: string
-}
+export type { AttachmentPreparationEntry }
 
 /** Internal snapshot persisted by the Session Host; never exposed to renderer clients. */
 export interface PreparedAttachmentSnapshot extends PreparedAttachment {
   readonly immutableSourceBase64: string
+  /** Temporary disk path holding streamed copy-only `file` bytes before commit into staged storage. */
+  readonly stagedFilePath?: string
 }
 
 /** Remove Host-only snapshot bytes before a prepared attachment crosses a process boundary. */
@@ -51,98 +51,32 @@ export function toPublicPreparedAttachment(attachment: PreparedAttachment) {
   }
 }
 
-const ATTACHMENT_READ_CHUNK_BYTES = 64 * BYTES_PER_KIBIBYTE
-
-/** A folder's canonical path, and on macOS the names it stores, to spell a file in it as stored. */
-interface CanonicalFolder {
-  readonly path: string
-  readonly names: readonly string[] | null
-}
-
-/** Canonical folders of one batch by folder, so attachments from one folder resolve it once. */
-type CanonicalFolders = Map<string, Promise<CanonicalFolder>>
-
-function canonicalFolderOf(folder: string) {
-  return runPlatformEffect(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* realPathAsStored(folder)
-      // A case-insensitive volume (macOS by default) finds a name in any case; list the stored one.
-      const names =
-        osPlatform() === 'darwin'
-          ? yield* fs.readDirectory(path).pipe(Effect.orElseSucceed(() => null))
-          : null
-      const canonical: CanonicalFolder = { path, names }
-      return canonical
-    }),
-  )
-}
-
-/** `name` as its folder stores it: itself, else the one entry that differs only in letter case. */
-function storedName(names: readonly string[] | null, name: string) {
-  if (names === null || names.includes(name)) return name
-  const matches = names.filter((entry) => entry.toLowerCase() === name.toLowerCase())
-  return matches.length === 1 ? (matches[0] ?? name) : name
-}
-
-/**
- * The canonical path of the attachment, spelled as the file system stores it, and whether the
- * file there is the one `opened` describes: the same device and inode. Its last name is not a
- * link (the guarded open refuses one), so it is its folder's canonical path and its stored name.
- */
-async function canonicalFileOf(
-  filePath: string,
-  opened: ProtectedFileStatus,
-  folders: CanonicalFolders,
-) {
-  const path = platformPath()
-  const folder = path.dirname(filePath)
-  const known = folders.get(folder) ?? canonicalFolderOf(folder)
-  folders.set(folder, known)
-  const canonicalFolder = await known
-  const canonicalPath = path.join(
-    canonicalFolder.path,
-    storedName(canonicalFolder.names, path.basename(filePath)),
-  )
-  const linked = await runPlatformEffect(FileSystem.FileSystem.use((fs) => fs.stat(canonicalPath)))
-  const sameFile =
-    Number(linked.dev) === opened.device &&
-    Option.match(linked.ino, {
-      onNone: () => false,
-      onSome: (inode) => Number(inode) === opened.inode,
-    })
-  return { canonicalPath, sameFile }
-}
-
-/** Chunked, so the memory held is the file read, not `maxBytes` per attachment (ADR 0068). */
-async function readBoundedAttachment(
-  handle: ProtectedFileHandle,
-  filePath: string,
-  maxBytes: number,
-) {
-  const chunks: Buffer[] = []
-  const chunk = Buffer.allocUnsafe(ATTACHMENT_READ_CHUNK_BYTES)
-  let offset = 0
-  let readBytes = 1
-  while (readBytes > 0) {
-    readBytes = await handle.read(chunk, 0, chunk.byteLength, offset)
-    offset += readBytes
-    if (offset > maxBytes) throw attachmentSizeLimitError(filePath, maxBytes)
-    chunks.push(Buffer.from(chunk.subarray(0, readBytes)))
-  }
-  return Buffer.concat(chunks, offset)
-}
-
-interface AttachmentSnapshot {
-  readonly buffer: Buffer
-  readonly kind: PreparedAttachment['kind']
-  readonly mimeType: string
-  readonly name: string
-  readonly origin: AttachmentOrigin
-  readonly path: string
-  readonly browserPreview?: PreparedAttachment['browserPreview']
-  readonly browserAnnotationText?: string
-}
+type AttachmentSnapshot =
+  | {
+      readonly storage: 'memory'
+      readonly buffer: Buffer
+      readonly kind: Exclude<PreparedAttachment['kind'], 'file'>
+      readonly mimeType: string
+      readonly name: string
+      readonly origin: AttachmentOrigin
+      readonly path: string
+      readonly sizeBytes: number
+      readonly browserPreview?: PreparedAttachment['browserPreview']
+      readonly browserAnnotationText?: string
+    }
+  | {
+      readonly storage: 'staged-disk'
+      readonly stagedFilePath: string
+      readonly contentSha256: string
+      readonly kind: 'file'
+      readonly mimeType: string
+      readonly name: string
+      readonly origin: AttachmentOrigin
+      readonly path: string
+      readonly sizeBytes: number
+      readonly browserPreview?: PreparedAttachment['browserPreview']
+      readonly browserAnnotationText?: string
+    }
 
 /** The attachment a HEIC file becomes, on the path the app wrote its own copy to. */
 async function convertedHeicSnapshot(input: {
@@ -155,12 +89,81 @@ async function convertedHeicSnapshot(input: {
     fileName: input.name,
   })
   return {
+    storage: 'memory' as const,
     buffer: converted.bytes,
     kind: 'image' as const,
     mimeType: converted.mimeType,
     name: converted.fileName,
     origin: input.origin,
     path: await writeTempAttachment(converted.bytes, '.jpg', 'attachment'),
+    sizeBytes: converted.bytes.byteLength,
+  }
+}
+
+async function openVerifiedAttachmentHandle(
+  filePath: string,
+  allowedRoots: readonly string[] | undefined,
+) {
+  if (allowedRoots && !allowedRoots.some((root) => isPathInsideDirectory(root, filePath))) {
+    throw new Error('Attachment path is outside the caller-authorized workspace.')
+  }
+  try {
+    return await openGuardedFile(filePath)
+  } catch (error) {
+    if (allowedRoots && error instanceof Error && 'code' in error && error.code === 'ELOOP') {
+      throw new Error('Attachment symbolic links are not accepted for scoped callers.', {
+        cause: error,
+      })
+    }
+    throw error
+  }
+}
+
+async function readVerifiedSnapshot(input: {
+  readonly handle: ProtectedFileHandle
+  readonly canonicalPath: string
+  readonly filePath: string
+  readonly statsSize: number
+  readonly origin: AttachmentOrigin
+  readonly options: AttachmentReadOptions
+}) {
+  const { kind, maxBytes, mimeType } = attachmentReadPlan(input.canonicalPath)
+  if (input.statsSize > maxBytes) throw attachmentSizeLimitError(input.filePath, maxBytes)
+  await input.options.beforeRead?.(input.canonicalPath)
+  const name = platformPath().basename(input.canonicalPath)
+
+  if (kind === 'file') {
+    const staged = await streamStageAttachmentFromHandle(
+      input.handle,
+      input.canonicalPath,
+      maxBytes,
+    )
+    return {
+      storage: 'staged-disk' as const,
+      stagedFilePath: staged.stagedPath,
+      contentSha256: staged.contentSha256,
+      kind,
+      mimeType,
+      name,
+      origin: input.origin,
+      path: input.canonicalPath,
+      sizeBytes: staged.sizeBytes,
+    }
+  }
+
+  const buffer = await readBoundedAttachment(input.handle, input.canonicalPath, maxBytes)
+  if (isHeicImageMimeType(mimeType)) {
+    return await convertedHeicSnapshot({ buffer, origin: input.origin, name })
+  }
+  return {
+    storage: 'memory' as const,
+    buffer,
+    kind,
+    mimeType,
+    name,
+    origin: input.origin,
+    path: input.canonicalPath,
+    sizeBytes: buffer.byteLength,
   }
 }
 
@@ -171,20 +174,7 @@ async function readAttachmentSnapshot(
   options: AttachmentReadOptions,
   canonicalFolders: CanonicalFolders,
 ) {
-  if (allowedRoots && !allowedRoots.some((root) => isPathInsideDirectory(root, filePath))) {
-    throw new Error('Attachment path is outside the caller-authorized workspace.')
-  }
-  let handle: ProtectedFileHandle
-  try {
-    handle = await openGuardedFile(filePath)
-  } catch (error) {
-    if (allowedRoots && error instanceof Error && 'code' in error && error.code === 'ELOOP') {
-      throw new Error('Attachment symbolic links are not accepted for scoped callers.', {
-        cause: error,
-      })
-    }
-    throw error
-  }
+  const handle = await openVerifiedAttachmentHandle(filePath, allowedRoots)
   try {
     const stats = await handle.status()
     if (stats.kind !== 'file') throw new Error(`Not a file: ${filePath}`)
@@ -192,39 +182,39 @@ async function readAttachmentSnapshot(
     if (allowedRoots && !allowedRoots.some((root) => isPathInsideDirectory(root, canonicalPath))) {
       throw new Error('Attachment path is outside the caller-authorized workspace.')
     }
-    if (!sameFile) {
-      throw new Error('Attachment source changed while it was being authorized.')
-    }
-    const { kind, maxBytes, mimeType } = attachmentReadPlan(
+    if (!sameFile) throw new Error('Attachment source changed while it was being authorized.')
+    return await readVerifiedSnapshot({
+      handle,
       canonicalPath,
       filePath,
-      options.forChat === true,
-    )
-    if (stats.size > maxBytes) throw attachmentSizeLimitError(filePath, maxBytes)
-    await options.beforeRead?.(canonicalPath)
-    const buffer = await readBoundedAttachment(handle, canonicalPath, maxBytes)
-    const name = platformPath().basename(canonicalPath)
-
-    // Nothing downstream has to know HEIC existed: Pi's decoder cannot read it (ADR 0068).
-    if (isHeicImageMimeType(mimeType)) {
-      return await convertedHeicSnapshot({ buffer, origin, name })
-    }
-
-    return {
-      buffer,
-      kind,
-      mimeType,
-      name,
+      statsSize: stats.size,
       origin,
-      path: canonicalPath,
-    }
+      options,
+    })
   } finally {
     await handle.close()
   }
 }
 
 async function extractAttachmentSnapshot(snapshot: AttachmentSnapshot) {
-  return {
+  if (snapshot.storage === 'staged-disk') {
+    const result: PreparedAttachmentSnapshot = {
+      id: globalThis.crypto.randomUUID(),
+      kind: snapshot.kind,
+      origin: snapshot.origin,
+      ...(snapshot.browserPreview ? { browserPreview: snapshot.browserPreview } : {}),
+      name: snapshot.name,
+      path: snapshot.path,
+      mimeType: snapshot.mimeType,
+      sizeBytes: snapshot.sizeBytes,
+      contentSha256: snapshot.contentSha256,
+      immutableSourceBase64: '',
+      stagedFilePath: snapshot.stagedFilePath,
+      extractedText: snapshot.browserAnnotationText ?? '',
+    }
+    return result
+  }
+  const result: PreparedAttachmentSnapshot = {
     id: globalThis.crypto.randomUUID(),
     kind: snapshot.kind,
     origin: snapshot.origin,
@@ -244,11 +234,12 @@ async function extractAttachmentSnapshot(snapshot: AttachmentSnapshot) {
         attachmentName: snapshot.name,
       })),
   }
+  return result
 }
 
 interface AttachmentReadOptions {
   readonly beforeRead?: (filePath: string) => Promise<void>
-  /** For a Chat: a type the reader refuses becomes a copy-only `file` (ADR 0076). */
+  /** Kept for backward compatibility with local-attachments-v1 callers; copy-only files now work everywhere. */
   readonly forChat?: boolean
 }
 
@@ -262,53 +253,46 @@ export async function prepareAttachmentFiles(
   if (input.entries.length > ATTACHMENT.MAX_COUNT) {
     throw new Error(`A maximum of ${String(ATTACHMENT.MAX_COUNT)} attachments is supported.`)
   }
-  const path = platformPath()
-  const normalized = input.entries.map((entry) => {
-    const metadata = browserAttachmentMetadataJson(entry.browserPreview)
-    if (
-      (metadata !== null || entry.browserAnnotationText !== undefined) &&
-      entry.origin !== 'browser-preview'
-    ) {
-      throw new Error('Browser annotation context requires a browser-preview attachment.')
-    }
-    if (
-      entry.browserAnnotationText !== undefined &&
-      entry.browserAnnotationText.length > ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS
-    ) {
-      throw new Error('Browser annotation context exceeds the attachment text limit.')
-    }
-    return {
-      path: path.normalize(
-        path.isAbsolute(entry.path) ? entry.path : path.resolve(input.baseDirectory, entry.path),
-      ),
-      origin: entry.origin ?? 'user-file',
-      ...(metadata === null ? {} : { browserPreview: parseBrowserAttachmentMetadata(metadata) }),
-      ...(entry.browserAnnotationText === undefined
-        ? {}
-        : { browserAnnotationText: entry.browserAnnotationText }),
-    }
-  })
-  const unique = [...new Map(normalized.map((entry) => [JSON.stringify(entry), entry])).values()]
+  const unique = normalizePreparationEntries(input.baseDirectory, input.entries)
   const roots = input.allowedRoots
     ? await assertCanonicalDirectoryRoots(input.allowedRoots, 'Profile attachment root')
     : undefined
   const canonicalFolders: CanonicalFolders = new Map()
-  const snapshots = await Promise.all(
-    unique.map(async ({ path: entryPath, origin, ...browserContext }) => ({
-      ...(await readAttachmentSnapshot(entryPath, origin, roots, input, canonicalFolders)),
-      ...browserContext,
-    })),
-  )
-  // Images are bounded one by one instead: Pi reduces each one for the model, so their sizes do
-  // not add up to anything the app has to refuse (ADR 0068).
-  const totalSize = snapshots.reduce(
-    (sum, snapshot) => (snapshot.kind === 'image' ? sum : sum + snapshot.buffer.byteLength),
-    0,
-  )
-  if (totalSize > ATTACHMENT.MAX_TOTAL_SIZE_BYTES) {
-    throw new Error(
-      `Total document size exceeds ${String(ATTACHMENT.MAX_TOTAL_SIZE_BYTES / (BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE))} MB.`,
+  const stagedTempPaths: string[] = []
+  try {
+    const settled = await Promise.allSettled(
+      unique.map(async ({ path: entryPath, origin, ...browserContext }) => {
+        const snapshot = await readAttachmentSnapshot(
+          entryPath,
+          origin,
+          roots,
+          input,
+          canonicalFolders,
+        )
+        if (snapshot.storage === 'staged-disk') stagedTempPaths.push(snapshot.stagedFilePath)
+        return { ...snapshot, ...browserContext }
+      }),
     )
+    const snapshots = []
+    for (const result of settled) {
+      if (result.status === 'rejected') {
+        throw result.reason instanceof Error ? result.reason : new Error(String(result.reason))
+      }
+      snapshots.push(result.value)
+    }
+    const totalSize = snapshots.reduce(
+      (sum, snapshot) =>
+        countsTowardsDocumentTotal(snapshot.kind) ? sum + snapshot.sizeBytes : sum,
+      0,
+    )
+    if (totalSize > ATTACHMENT.MAX_TOTAL_SIZE_BYTES) {
+      throw new Error(
+        `Total document size exceeds ${String(ATTACHMENT.MAX_TOTAL_SIZE_BYTES / (BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE))} MB.`,
+      )
+    }
+    return await Promise.all(snapshots.map(extractAttachmentSnapshot))
+  } catch (error) {
+    await Promise.all(stagedTempPaths.map(removeStagedTempFile))
+    throw error
   }
-  return await Promise.all(snapshots.map(extractAttachmentSnapshot))
 }

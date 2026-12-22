@@ -1,6 +1,5 @@
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import * as SqlClient from 'effect/sql/SqlClient'
-import { SESSION_NOT_ARCHIVED_MESSAGE } from '@shared/types/archived-items'
 import { SessionId } from '@shared/types/brand'
 import type { SessionDeleteOptions } from '@shared/types/session'
 import * as Effect from 'effect/Effect'
@@ -8,12 +7,17 @@ import { runStoreEffect } from '../store-runtime'
 import { EMPTY_INDEX } from './constants'
 import * as PiSessionDismissals from './pi-session-dismissals'
 import {
+  assertSessionArchived,
   assertSessionDeletable,
   assertSessionHasNoForks,
   assertSessionHasNoWorkers,
   assertSessionWorktreeNotChanging,
 } from './session-deletion-preflight'
-import { deleteSessionRow, deleteWorkspaceOfDeletedSession } from './session-row-deletion'
+import {
+  deleteSessionRow,
+  deleteWorkspaceOfDeletedSession,
+  listSessionStagedAttachmentIds,
+} from './session-row-deletion'
 
 export type SessionDeletionPhase =
   | 'prepared'
@@ -96,28 +100,23 @@ function readDeletion(sql: SqlClient.SqlClient, id: SessionId) {
   `
 }
 
-export async function getSessionDeletion(id: SessionId) {
-  return runStoreEffect(
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient
-      const rows = yield* readDeletion(sql, id)
-      return rows[EMPTY_INDEX] ? deletionRecord(rows[EMPTY_INDEX], true) : null
-    }),
-  )
+function readDeletionOrThrow(sql: SqlClient.SqlClient, id: SessionId) {
+  return Effect.flatMap(readDeletion(sql, id), (rows) => {
+    const row = rows[EMPTY_INDEX]
+    return row
+      ? Effect.succeed(deletionRecord(row, true))
+      : Effect.fail(new Error(`Session deletion journal disappeared for ${id}.`))
+  })
 }
 
-/**
- * The delete from the Archived items page keeps a session restored since it was selected. This
- * check runs in the transaction that journals the deletion, so a restore either commits before it
- * (the session is kept) or is refused by the removal fence while the delete proceeds.
- */
-function assertSessionArchived(sql: SqlClient.SqlClient, id: SessionId) {
-  return Effect.gen(function* () {
-    const rows = yield* sql<{ readonly archived: number }>`
-      SELECT archived FROM sessions WHERE id = ${id} LIMIT 1
-    `
-    if (rows[EMPTY_INDEX]?.archived !== 1) throw new Error(SESSION_NOT_ARCHIVED_MESSAGE)
-  })
+export async function getSessionDeletion(id: SessionId) {
+  return runStoreEffect(
+    SqlClient.SqlClient.use((sql) =>
+      Effect.map(readDeletion(sql, id), (rows) =>
+        rows[EMPTY_INDEX] ? deletionRecord(rows[EMPTY_INDEX], true) : null,
+      ),
+    ),
+  )
 }
 
 /**
@@ -211,6 +210,7 @@ export async function commitSessionDeletion(id: SessionId) {
           const bindings = yield* sql<{ readonly workspace_id: string }>`
             SELECT workspace_id FROM session_workspace_bindings WHERE session_id = ${id} LIMIT 1
           `
+          const stagedAttachmentIds = yield* listSessionStagedAttachmentIds(sql, id)
           yield* deleteSessionRow(sql, id)
           const workspaceId = bindings[EMPTY_INDEX]?.workspace_id
           // Other managed Workspaces remain discoverable until filesystem cleanup succeeds.
@@ -222,10 +222,8 @@ export async function commitSessionDeletion(id: SessionId) {
             SET phase = ${'durable-delete-complete'}, updated_at = ${Date.now()}
             WHERE session_id = ${id} AND phase = ${'prepared'}
           `
-          const rows = yield* readDeletion(sql, id)
-          const row = rows[EMPTY_INDEX]
-          if (!row) throw new Error(`Session deletion journal disappeared for ${id}.`)
-          return { ...deletionRecord(row, true), unusedHandoffSeeds }
+          const record = yield* readDeletionOrThrow(sql, id)
+          return { ...record, unusedHandoffSeeds, stagedAttachmentIds }
         }),
       )
     }),
@@ -237,15 +235,14 @@ export async function prepareSessionCheckpointRefCleanup(
   refs: readonly SessionDeletionCheckpointRef[],
 ) {
   await runStoreEffect(
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient
-      yield* sql`
+    SqlClient.SqlClient.use(
+      (sql) => sql`
         UPDATE session_deletion_operations
         SET phase = ${'checkpoint-ref-cleanup-pending'},
             checkpoint_refs_json = ${JSON.stringify(refs)}, updated_at = ${Date.now()}
         WHERE session_id = ${id} AND phase = ${'durable-delete-complete'}
-      `
-    }),
+      `,
+    ),
   )
 }
 
@@ -260,57 +257,50 @@ export async function prepareSessionPiFileCleanup(id: SessionId, piSessionFile: 
             staged_pi_session_file = ${stagedPiSessionFile}, updated_at = ${Date.now()}
         WHERE session_id = ${id} AND phase = ${'external-cleanup-complete'}
       `
-      const rows = yield* readDeletion(sql, id)
-      const row = rows[EMPTY_INDEX]
-      if (!row) throw new Error(`Session deletion journal disappeared for ${id}.`)
-      return deletionRecord(row, true)
+      return yield* readDeletionOrThrow(sql, id)
     }),
   )
 }
 
 export async function markSessionPiFileCleanupComplete(id: SessionId) {
   await runStoreEffect(
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient
-      yield* sql`
+    SqlClient.SqlClient.use(
+      (sql) => sql`
         UPDATE session_deletion_operations
         SET phase = ${'pi-file-cleanup-complete'}, updated_at = ${Date.now()}
         WHERE session_id = ${id} AND phase = ${'pi-file-cleanup-pending'}
-      `
-    }),
+      `,
+    ),
   )
 }
 
 export async function markSessionDeletionExternalCleanupComplete(id: SessionId) {
   await runStoreEffect(
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient
-      yield* sql`
+    SqlClient.SqlClient.use(
+      (sql) => sql`
         UPDATE session_deletion_operations
         SET phase = ${'external-cleanup-complete'}, updated_at = ${Date.now()}
         WHERE session_id = ${id}
-      `
-    }),
+      `,
+    ),
   )
 }
 
 export async function abandonSessionDeletion(id: SessionId) {
   await runStoreEffect(
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient
-      yield* PiSessionDismissals.abandonSessionDeletionWithSql(sql, id)
-    }),
+    SqlClient.SqlClient.use((sql) => PiSessionDismissals.abandonSessionDeletionWithSql(sql, id)),
   )
 }
 
 export async function listPendingSessionDeletions() {
   return runStoreEffect(
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient
-      const rows = yield* sql<{ readonly session_id: string }>`
-        SELECT session_id FROM session_deletion_operations ORDER BY created_at, session_id
-      `
-      return rows.map((row) => SessionId(row.session_id))
-    }),
+    SqlClient.SqlClient.use((sql) =>
+      Effect.map(
+        sql<{ readonly session_id: string }>`
+          SELECT session_id FROM session_deletion_operations ORDER BY created_at, session_id
+        `,
+        (rows) => rows.map((row) => SessionId(row.session_id)),
+      ),
+    ),
   )
 }

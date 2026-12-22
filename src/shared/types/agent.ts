@@ -49,8 +49,12 @@ export type PreparedAttachment = AttachmentRecord
 
 /** Main-process runtime attachment shape with hydrated binary source. */
 export interface HydratedAttachment extends AttachmentRecord, AttachmentSource {
-  /** Where the Host copied this attachment in the Chat folder; only in a Chat (ADR 0076). */
-  readonly chatFolderCopyPath?: string
+  /**
+   * Where the Host copied this attachment on disk: in the Chat folder for a Chat, or in the
+   * Session's attachment folder under `userData` for a copy-only file in a project Session
+   * (ADR 0076 amendment).
+   */
+  readonly copiedPath?: string
 }
 
 export interface HydratedAgentSendPayload extends Omit<AgentSendPayload, 'attachments'> {

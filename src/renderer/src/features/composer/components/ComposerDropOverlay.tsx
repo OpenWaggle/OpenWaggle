@@ -3,14 +3,28 @@ import { cn } from '@/shared/lib/cn'
 
 interface ComposerDropOverlayProps {
   readonly isAtCapacity: boolean
+  readonly variant?: 'composer' | 'chat'
 }
 
-export function ComposerDropOverlay({ isAtCapacity }: ComposerDropOverlayProps) {
+export function ComposerDropOverlay({
+  isAtCapacity,
+  variant = 'composer',
+}: ComposerDropOverlayProps) {
   return (
     <div
+      data-qa={variant === 'chat' ? 'chat-file-drop-overlay' : 'composer-file-drop-overlay'}
       className={cn(
-        'pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl backdrop-blur-[1px]',
-        isAtCapacity ? 'bg-error/5' : 'bg-accent/8',
+        'pointer-events-none absolute flex items-center justify-center backdrop-blur-[1px]',
+        variant === 'chat'
+          ? 'inset-3 z-30 rounded-xl border-2 border-dashed'
+          : 'inset-0 z-10 rounded-xl',
+        isAtCapacity
+          ? variant === 'chat'
+            ? 'border-error/50 bg-error/5'
+            : 'bg-error/5'
+          : variant === 'chat'
+            ? 'border-accent/50 bg-accent/8'
+            : 'bg-accent/8',
       )}
     >
       <div

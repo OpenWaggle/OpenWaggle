@@ -1,17 +1,19 @@
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
-import { ATTACHMENT, BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
+import { BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import type { HydratedAttachment, PreparedAttachment } from '@shared/types/agent'
+import { attachmentMaxSizeBytes } from '@shared/utils/attachment-limits'
 import { sha256 } from '../adapters/platform/hashing'
 import { runPlatformEffect } from '../platform/platform-services'
 import { resolvePreparedAttachmentCapability } from './attachment-registry'
 import { extractAttachmentText } from './attachment-text-extraction'
+import { streamFileSha256 } from './chat-folder-copy'
 
 /**
- * The attachment file's bytes, after checking it is still the file that was prepared: a file, under
- * its kind's limit, of the prepared size.
+ * Verifies the prepared file is still a regular file of the prepared size and under its kind's
+ * limit.
  */
-function readPreparedFile(preparedAttachment: PreparedAttachment) {
+function verifyPreparedFileStats(preparedAttachment: PreparedAttachment) {
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const stats = yield* fs.stat(preparedAttachment.path)
@@ -20,10 +22,7 @@ function readPreparedFile(preparedAttachment: PreparedAttachment) {
         new Error(`Attachment is no longer a file: ${preparedAttachment.name}`),
       )
     }
-    const maxSizeBytes =
-      preparedAttachment.kind === 'image'
-        ? ATTACHMENT.MAX_IMAGE_SIZE_BYTES
-        : ATTACHMENT.MAX_SIZE_BYTES
+    const maxSizeBytes = attachmentMaxSizeBytes(preparedAttachment.kind)
     const size = Number(stats.size)
     if (size > maxSizeBytes) {
       return yield* Effect.fail(
@@ -37,6 +36,17 @@ function readPreparedFile(preparedAttachment: PreparedAttachment) {
         new Error(`Attachment changed after it was prepared: ${preparedAttachment.name}`),
       )
     }
+  })
+}
+
+/**
+ * The attachment file's bytes, after checking it is still the file that was prepared: a file, under
+ * its kind's limit, of the prepared size.
+ */
+function readPreparedFile(preparedAttachment: PreparedAttachment) {
+  return Effect.gen(function* () {
+    yield* verifyPreparedFileStats(preparedAttachment)
+    const fs = yield* FileSystem.FileSystem
     const bytes = yield* fs.readFile(preparedAttachment.path)
     return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   })
@@ -52,6 +62,21 @@ async function hydrateAttachmentSource(
   const needsBinarySource = preparedAttachment.kind === 'image' || preparedAttachment.kind === 'pdf'
   if (!needsBinarySource && preparedAttachment.extractedText) {
     const result: HydratedAttachment = { ...preparedAttachment, source: null }
+    return result
+  }
+
+  if (preparedAttachment.kind === 'file') {
+    await runPlatformEffect(verifyPreparedFileStats(preparedAttachment))
+    const hydratedSha256 = await streamFileSha256(preparedAttachment.path)
+    if (preparedAttachment.contentSha256 && hydratedSha256 !== preparedAttachment.contentSha256) {
+      throw new Error(`Attachment changed after it was prepared: ${preparedAttachment.name}`)
+    }
+    const result: HydratedAttachment = {
+      ...preparedAttachment,
+      contentSha256: hydratedSha256,
+      extractedText: '',
+      source: null,
+    }
     return result
   }
 

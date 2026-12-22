@@ -20,6 +20,8 @@ import {
   occurrence,
   occurrenceId,
   removeReplacedCopy,
+  reuseExistingAttachmentResource,
+  upsertCopyOnlyFileAttachmentResource,
 } from './session-resource-capture-shared'
 
 export interface CaptureAttachmentInput {
@@ -125,16 +127,18 @@ function restoreUnavailableAttachment(
     })
     const existingCopy = yield* inspectManagedCopy(repository, store, input.sessionId, rekeyed.id)
     if (rekeyed.id !== unavailableResource.id && existingCopy?.readable) {
-      yield* reuseExistingAttachment(
-        input,
-        id,
+      yield* reuseExistingAttachmentResource({
+        sessionId: input.sessionId,
+        mimeType: input.attachment.mimeType,
+        createdAt: input.createdAt,
         canonicalKey,
-        rekeyed,
-        stored.path,
+        existing: rekeyed,
+        storedPath: stored.path,
         kind,
+        occurrence: attachmentOccurrence(input, id),
         repository,
         store,
-      )
+      })
       return
     }
 
@@ -158,34 +162,6 @@ function restoreUnavailableAttachment(
   }).pipe(Effect.tapError(() => store.remove(stored.path).pipe(Effect.catch(() => Effect.void))))
 }
 
-function reuseExistingAttachment(
-  input: CaptureAttachmentInput,
-  id: string,
-  canonicalKey: string,
-  existing: SessionResource,
-  storedPath: string,
-  kind: SessionResourceKind,
-  repository: SessionResourceRepositoryShape,
-  store: SessionResourceStoreShape,
-) {
-  return repository
-    .upsert({
-      id: existing.id,
-      sessionId: input.sessionId,
-      canonicalKey,
-      kind,
-      title: existing.title,
-      mimeType: existing.mimeType ?? input.attachment.mimeType,
-      locator: existing.locator,
-      managedPath: null,
-      available: existing.available,
-      occurrence: attachmentOccurrence(input, id),
-      createdAt: existing.createdAt,
-      updatedAt: input.createdAt,
-    })
-    .pipe(Effect.flatMap(() => store.remove(storedPath)))
-}
-
 function captureStoredAttachment(
   input: CaptureAttachmentInput,
   id: string,
@@ -202,16 +178,18 @@ function captureStoredAttachment(
       ? yield* inspectManagedCopy(repository, store, input.sessionId, existing.id)
       : null
     if (existing && existingCopy?.readable) {
-      yield* reuseExistingAttachment(
-        input,
-        id,
+      yield* reuseExistingAttachmentResource({
+        sessionId: input.sessionId,
+        mimeType: input.attachment.mimeType,
+        createdAt: input.createdAt,
         canonicalKey,
         existing,
-        stored.path,
+        storedPath: stored.path,
         kind,
+        occurrence: attachmentOccurrence(input, id),
         repository,
         store,
-      )
+      })
       return
     }
     yield* repository
@@ -236,6 +214,46 @@ function captureStoredAttachment(
   })
 }
 
+function captureManagedAttachment(
+  input: CaptureAttachmentInput,
+  id: string,
+  fallbackCanonicalKey: string,
+  unavailableResource: SessionResource | null,
+  repository: SessionResourceRepositoryShape,
+) {
+  return Effect.gen(function* () {
+    const store = yield* SessionResourceStore
+    const isUnavailable = unavailableResource?.available === false
+    const resourceId = isUnavailable ? unavailableResource.id : globalThis.crypto.randomUUID()
+    const key = isUnavailable ? unavailableResource.canonicalKey : fallbackCanonicalKey
+    const storedResult = yield* storeAttachment(input, id, resourceId, key, repository, store)
+    if (storedResult._tag === 'Unavailable') return false
+    const kind = yield* classifyStoredAttachment(input.attachment, storedResult.stored, store)
+    if (isUnavailable) {
+      yield* restoreUnavailableAttachment(
+        input,
+        id,
+        unavailableResource,
+        storedResult.stored,
+        kind,
+        repository,
+        store,
+      )
+      return true
+    }
+    yield* captureStoredAttachment(
+      input,
+      id,
+      resourceId,
+      storedResult.stored,
+      kind,
+      repository,
+      store,
+    )
+    return true
+  })
+}
+
 export function captureAttachment(input: CaptureAttachmentInput) {
   return Effect.gen(function* () {
     const repository = yield* SessionResourceRepository
@@ -252,42 +270,35 @@ export function captureAttachment(input: CaptureAttachmentInput) {
       fallbackCanonicalKey,
     )
     if (input.repairResource?.available) {
-      const store = yield* SessionResourceStore
-      return yield* repairManagedAttachment(input, id, input.repairResource, repository, store)
+      return yield* repairManagedAttachment(
+        input,
+        id,
+        input.repairResource,
+        repository,
+        yield* SessionResourceStore,
+      )
     }
     const occurrenceExists = yield* repository.hasOccurrence(input.sessionId, id)
     if (occurrenceExists && unavailableResource?.available !== false) return false
-    const store = yield* SessionResourceStore
-    const resourceId =
-      unavailableResource?.available === false
-        ? unavailableResource.id
-        : globalThis.crypto.randomUUID()
-    const storedResult = yield* storeAttachment(
+    if (input.attachment.kind === 'file') {
+      return yield* upsertCopyOnlyFileAttachmentResource({
+        ...input.attachment,
+        sessionId: input.sessionId,
+        attachmentId: input.attachment.id,
+        index: input.index,
+        nodeId: input.nodeId,
+        ...(input.branchId === undefined ? {} : { branchId: input.branchId }),
+        occurrenceId: id,
+        createdAt: input.createdAt,
+        repository,
+      })
+    }
+    return yield* captureManagedAttachment(
       input,
       id,
-      resourceId,
-      unavailableResource?.available === false
-        ? unavailableResource.canonicalKey
-        : fallbackCanonicalKey,
+      fallbackCanonicalKey,
+      unavailableResource,
       repository,
-      store,
     )
-    if (storedResult._tag === 'Unavailable') return false
-    const { stored } = storedResult
-    const kind = yield* classifyStoredAttachment(input.attachment, stored, store)
-    if (unavailableResource?.available === false) {
-      yield* restoreUnavailableAttachment(
-        input,
-        id,
-        unavailableResource,
-        stored,
-        kind,
-        repository,
-        store,
-      )
-      return true
-    }
-    yield* captureStoredAttachment(input, id, resourceId, stored, kind, repository, store)
-    return true
   })
 }

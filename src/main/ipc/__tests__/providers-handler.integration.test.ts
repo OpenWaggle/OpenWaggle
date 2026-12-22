@@ -21,7 +21,7 @@ vi.mock('../typed-ipc', async () => {
   }
 })
 
-function makeModel(id: string) {
+function makeModel(id: string, overrides?: Partial<ProviderModelCapabilities>) {
   return {
     id: `openai/${id}`,
     modelId: id,
@@ -31,6 +31,7 @@ function makeModel(id: string) {
     input: ['text'],
     contextWindow: 1_000_000,
     maxTokens: 32_768,
+    ...overrides,
   } satisfies ProviderModelCapabilities
 }
 
@@ -95,7 +96,15 @@ describe('registerProvidersHandlers', () => {
           supportsApiKey: true,
           supportsOAuth: true,
         },
-        models: [makeModel('gpt-4.1-mini')],
+        models: [
+          makeModel('gpt-4.1-mini', {
+            input: ['text', 'image'],
+            inputLimits: {
+              maxRequestBytes: 20_971_520,
+              images: { maxPerMessage: 20 },
+            },
+          }),
+        ],
       },
     ])
 
@@ -127,6 +136,11 @@ describe('registerProvidersHandlers', () => {
             provider: 'openai',
             available: true,
             availableThinkingLevels: ['off'],
+            input: ['text', 'image'],
+            inputLimits: {
+              maxRequestBytes: 20_971_520,
+              images: { maxPerMessage: 20 },
+            },
             contextWindow: 1_000_000,
           },
         ],

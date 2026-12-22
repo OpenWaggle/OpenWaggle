@@ -1,14 +1,14 @@
 import type { AgentSendPayload, AttachmentRecord, HydratedAttachment } from '../types/agent'
 
 type PromptAttachment = Pick<AttachmentRecord, 'name' | 'extractedText'> &
-  Pick<HydratedAttachment, 'chatFolderCopyPath'>
+  Pick<HydratedAttachment, 'copiedPath'>
 
 function buildAttachmentPromptText(attachment: PromptAttachment) {
   const extracted = attachment.extractedText.trim()
   return [
     `[Attachment: ${attachment.name}]`,
-    // In a Chat the agent works on the copy, never the original (ADR 0076).
-    ...(attachment.chatFolderCopyPath ? [`Copied to: ${attachment.chatFolderCopyPath}`] : []),
+    // The agent works on the Session/Chat copy, never the original (ADR 0076 amendment).
+    ...(attachment.copiedPath ? [`Copied to: ${attachment.copiedPath}`] : []),
     ...(extracted ? [extracted] : []),
   ].join('\n')
 }

@@ -40,30 +40,8 @@ const {
   listPendingSessionDeletionsMock: vi.fn<() => Promise<SessionId[]>>(async () => []),
   markSessionDeletionExternalCleanupCompleteMock: vi.fn(async () => undefined),
   markSessionPiFileCleanupCompleteMock: vi.fn(async () => undefined),
-  prepareSessionPiFileCleanupMock: vi.fn<() => Promise<SessionDeletionRecord>>(async () => ({
-    phase: 'pi-file-cleanup-pending' as const,
-    resumed: true,
-    piSessionFile: null,
-    stagedPiSessionFile: null,
-    projectPath: '/project',
-    worktreeProjectPath: '/project',
-    worktreePath: '/project/.worktrees/session-managed',
-    checkpointRefs: [],
-    chatFolderWorkspaceId: null,
-    keptWorktreePath: null,
-  })),
-  prepareSessionDeletionMock: vi.fn<() => Promise<SessionDeletionRecord>>(async () => ({
-    phase: 'prepared' as const,
-    resumed: false,
-    piSessionFile: null,
-    stagedPiSessionFile: null,
-    projectPath: '/project',
-    worktreeProjectPath: '/project',
-    worktreePath: '/project/.worktrees/session-managed',
-    checkpointRefs: [],
-    chatFolderWorkspaceId: null,
-    keptWorktreePath: null,
-  })),
+  prepareSessionPiFileCleanupMock: vi.fn<() => Promise<SessionDeletionRecord>>(),
+  prepareSessionDeletionMock: vi.fn<() => Promise<SessionDeletionRecord>>(),
   prepareSessionCheckpointRefCleanupMock: vi.fn(async () => undefined),
   pruneSessionWorktreeMock: vi.fn(),
   restoreTurnCheckpointRefsMock: vi.fn(async () => undefined),
@@ -179,6 +157,7 @@ describe('SQLite Session projection deletion', () => {
     commitSessionDeletionMock.mockResolvedValue({
       ...deletionRecord('durable-delete-complete', { resumed: true }),
       unusedHandoffSeeds: [],
+      stagedAttachmentIds: [],
     })
     deleteTurnCheckpointRefsMock.mockReset()
     deleteTurnCheckpointRefsMock.mockImplementation(

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prepareAttachmentFiles } from '../attachment-preparation'
+import { stagedAttachmentsRoot } from '../attachment-temp-directory'
 import { temporaryVolumeIgnoresCase } from './case-insensitive-volume-test-support'
 
 const mocks = vi.hoisted(() => ({
@@ -219,4 +220,34 @@ describe('attachment preparation', () => {
       ])
     },
   )
+
+  // Review finding: a rejecting sibling snapshot must wait for in-flight staged streams and clean
+  // up their tmp-*.bin files instead of leaking them on disk.
+  it('cleans up sibling staged tmp-*.bin files when another entry in the batch fails', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'openwaggle-attachment-sibling-fail-'))
+    temporaryDirectories.push(directory)
+    const video = path.join(directory, 'clip.mp4')
+    const missing = path.join(directory, 'missing.txt')
+    await writeFile(video, Buffer.from('mp4-video-bytes'))
+
+    const stagedRoot = stagedAttachmentsRoot()
+    await fs.mkdir(stagedRoot, { recursive: true })
+    const beforeFiles = new Set(await fs.readdir(stagedRoot))
+
+    await expect(
+      prepareAttachmentFiles({
+        baseDirectory: directory,
+        entries: [{ path: video }, { path: missing }],
+        beforeRead: async (filePath) => {
+          if (filePath.endsWith('clip.mp4')) {
+            await new Promise((resolve) => setTimeout(resolve, 25))
+          }
+        },
+      }),
+    ).rejects.toThrow()
+
+    const afterFiles = await fs.readdir(stagedRoot)
+    const leaked = afterFiles.filter((name) => name.startsWith('tmp-') && !beforeFiles.has(name))
+    expect(leaked).toEqual([])
+  })
 })
