@@ -32,7 +32,7 @@ export const SESSION_STATUS_ICON: Record<string, React.ComponentType<{ className
   WaggleBee: WaggleBeeIcon,
 }
 
-/** The status this row should show, resolved by the one rule the chips and roll-ups also use. */
+/** The status this row should show, resolved by the one rule the project roll-ups also use. */
 function useVisibleStatus(sessionId: SessionId, session: SessionSummary) {
   const status = useSessionStatusStore((s) => s.statuses.get(sessionId) ?? 'idle')
   const completedAt = useSessionStatusStore((s) => s.completedAt.get(sessionId))
@@ -49,8 +49,8 @@ function useVisibleStatus(sessionId: SessionId, session: SessionSummary) {
 /**
  * Everything a session row needs in order to draw itself.
  *
- * Tier and appearance both come from `sidebar-row-state`, which is also what the chips and the
- * project roll-ups read, so a row and its project heading cannot describe one session differently.
+ * Tier and appearance both come from `sidebar-row-state`, which is also what the project
+ * roll-ups read, so a row and its project heading cannot describe one session differently.
  */
 export function useSessionRowStatus(sessionId: SessionId, session: SessionSummary) {
   const visibleStatus = useVisibleStatus(sessionId, session)

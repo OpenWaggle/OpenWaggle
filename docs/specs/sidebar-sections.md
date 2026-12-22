@@ -166,7 +166,7 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   tasks row its dot from `useScheduledTasksNeedAttention`, once each for the Pages section. Both
   show in the More menu, and the More row carries the dot while Scheduled tasks is behind it.
 - **Search.** `sidebar-filter-store.ts` keeps its file name and holds the search (`query`,
-  `activeState`, `searchOpen`); nothing narrows in place. Ranking is
+  `searchOpen`); nothing narrows in place. Ranking is
   `lib/sidebar-search-ranking.ts`. Sessions that are not loaded still come from the Host in pages
   (`useRemoteSidebarSessions`: three characters, 150ms). A page that lands after rows are on
   screen is ranked among itself and added after them, so nothing moves under the highlight.

@@ -9,8 +9,8 @@ import {
 /**
  * One rule for "has the user already seen this finish".
  *
- * It used to be written twice, once in the hook a row uses and once in the hook the chips and
- * project roll-ups use, with the comparison and the terminal-status set duplicated. They agreed
+ * It used to be written twice, once in the hook a row uses and once in the hook the project
+ * roll-ups use, with the comparison and the terminal-status set duplicated. They agreed
  * only because the two copies happened to match, so a row and its own project heading were one
  * edit away from describing the same session differently. These tests cover the rule itself, which
  * is now the only copy.
