@@ -1,6 +1,13 @@
 import type { UsageCostLayoutProject } from '@shared/types/usage-cost'
 import { describe, expect, it } from 'vitest'
-import { chartBars, chartSeries, EMPTY_BUCKET, OTHER_SERIES_KEY } from '../usage-cost-projects'
+import {
+  chartBars,
+  chartSeries,
+  EMPTY_BUCKET,
+  OTHER_SERIES_KEY,
+  presentTicks,
+  projectKey,
+} from '../usage-cost-projects'
 
 const DAY_MS = 86_400_000
 
@@ -54,5 +61,14 @@ describe('chartSeries', () => {
       '2 other projects',
     ])
     expect(series.at(-1)).toMatchObject({ key: OTHER_SERIES_KEY, values: [3] })
+  })
+})
+
+describe('presentTicks', () => {
+  it('drops ticks whose project left the range, so the page shows every project instead of zeros', () => {
+    const shown = [project('alpha', 1, '2026-01-01'), project('beta', 2, '2026-01-01')]
+    const alpha = projectKey('/p/alpha')
+    expect(presentTicks([alpha, projectKey('/p/gone')], shown)).toEqual([alpha])
+    expect(presentTicks([projectKey('/p/gone')], shown)).toEqual([])
   })
 })

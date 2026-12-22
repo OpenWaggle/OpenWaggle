@@ -1,4 +1,4 @@
-import { chartBars, chosenProjects } from '../lib/usage-cost-projects'
+import { chartBars, chosenProjects, presentTicks } from '../lib/usage-cost-projects'
 import { useUsageCostPageStore } from '../state/usage-cost-page-store'
 import { useUsageCostPreferencesStore } from '../state/usage-cost-preferences-store'
 import { useProjectsLayout } from './use-usage-cost-layout'
@@ -10,7 +10,7 @@ import { useProjectsLayout } from './use-usage-cost-layout'
 export function useUsageCostProjects() {
   const layout = useProjectsLayout()
   const metric = useUsageCostPreferencesStore((state) => state.metric)
-  const ticked = useUsageCostPageStore((state) => state.ticked)
+  const ticked = useShownTicks()
   const pinnedKey = useUsageCostPageStore((state) => state.pinned)
   const projects = layout.data?.projects ?? []
   const bars = chartBars(layout.data?.days ?? [])
@@ -24,4 +24,14 @@ export function useUsageCostProjects() {
     bars,
     pinned,
   }
+}
+
+/**
+ * The ticked projects still in the Projects layout. A tick whose project left the range or origin
+ * no longer narrows anything, so the page shows every project instead of zeros.
+ */
+export function useShownTicks() {
+  const ticked = useUsageCostPageStore((state) => state.ticked)
+  const projects = useProjectsLayout().data?.projects
+  return projects === undefined ? ticked : presentTicks(ticked, projects)
 }

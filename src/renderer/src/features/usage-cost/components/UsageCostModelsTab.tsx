@@ -1,5 +1,6 @@
 import { cn } from '@/shared/lib/cn'
 import { useModelsLayout } from '../hooks/use-usage-cost-layout'
+import { useShownTicks } from '../hooks/use-usage-cost-projects'
 import { formatPercent, formatTokenCount, formatUsd, totalCostUsd } from '../lib/usage-cost-format'
 import {
   cacheHitRate,
@@ -8,7 +9,6 @@ import {
   projectModelGrid,
 } from '../lib/usage-cost-models'
 import { formatMetric } from '../lib/usage-cost-projects'
-import { useUsageCostPageStore } from '../state/usage-cost-page-store'
 import {
   type UsageCostMetric,
   useUsageCostPreferencesStore,
@@ -38,7 +38,7 @@ function heatClass(value: number, max: number) {
 /** The Models layout: every model of the ticked projects, and a project × model grid. */
 export function UsageCostModelsTab() {
   const layout = useModelsLayout()
-  const ticked = useUsageCostPageStore((state) => state.ticked)
+  const ticked = useShownTicks()
   const metric = useUsageCostPreferencesStore((state) => state.metric)
   if (layout.data === null) {
     return <LayoutPlaceholder errorMessage={layout.errorMessage} onRetry={layout.retry} />

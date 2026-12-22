@@ -2,8 +2,8 @@ import type { UsageCostBucket } from '@shared/types/usage-cost'
 import { GitBranch } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useHivesLayout } from '../hooks/use-usage-cost-layout'
+import { useShownTicks } from '../hooks/use-usage-cost-projects'
 import { formatMetric, isProjectShown, metricValue } from '../lib/usage-cost-projects'
-import { useUsageCostPageStore } from '../state/usage-cost-page-store'
 import {
   type UsageCostMetric,
   useUsageCostPreferencesStore,
@@ -22,7 +22,7 @@ function byMetric<Row extends UsageCostBucket>(rows: readonly Row[], metric: Usa
 /** The Hives & sessions layout: each Hive with its Workers counted in, and the costliest sessions. */
 export function UsageCostHivesTab() {
   const layout = useHivesLayout()
-  const ticked = useUsageCostPageStore((state) => state.ticked)
+  const ticked = useShownTicks()
   const metric = useUsageCostPreferencesStore((state) => state.metric)
   if (layout.data === null) {
     return <LayoutPlaceholder errorMessage={layout.errorMessage} onRetry={layout.retry} />

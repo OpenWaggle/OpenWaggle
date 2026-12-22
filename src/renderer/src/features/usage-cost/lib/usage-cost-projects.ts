@@ -91,6 +91,15 @@ export function projectBucket(project: UsageCostLayoutProject, days: readonly st
 }
 
 /** The ticked projects, or every project when none is ticked. */
+/** The ticked keys whose project is in `projects`. */
+export function presentTicks(
+  ticked: readonly string[],
+  projects: readonly UsageCostLayoutProject[],
+) {
+  const present = new Set(projects.map((project) => projectKey(project.projectPath)))
+  return ticked.filter((key) => present.has(key))
+}
+
 export function chosenProjects(
   projects: readonly UsageCostLayoutProject[],
   ticked: readonly string[],
