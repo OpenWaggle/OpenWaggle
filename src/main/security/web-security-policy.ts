@@ -34,6 +34,7 @@ const WASM_UNSAFE_EVAL = "'wasm-unsafe-eval'" as const
 const STYLE_SRC_VALUES = ["'self'", "'unsafe-inline'"] as const
 const SESSION_RESOURCE_IMAGE_SOURCE = `${SESSION_RESOURCE_PROTOCOL.SCHEME}:` as const
 const IMG_SRC_VALUES = ["'self'", 'data:', 'blob:', SESSION_RESOURCE_IMAGE_SOURCE] as const
+const MEDIA_SRC_VALUES = ["'self'", 'blob:'] as const
 const EXTENSION_FRAME_SOURCE = `${OPENWAGGLE_EXTENSION_FRAME_PROTOCOL.SCHEME}:` as const
 const INLINE_VISUALIZATION_FRAME_SOURCE = `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}:` as const
 const MCP_APP_FRAME_SOURCE = `${MCP_APP_FRAME_PROTOCOL.SCHEME}:` as const
@@ -59,6 +60,7 @@ const CSP_DIRECTIVES = [
   ['script-src-elem', SCRIPT_SRC_VALUES],
   ['style-src', STYLE_SRC_VALUES],
   ['img-src', IMG_SRC_VALUES],
+  ['media-src', MEDIA_SRC_VALUES],
   ['frame-src', FRAME_SRC_VALUES],
   ['connect-src', CONNECT_SRC_VALUES],
 ] as const
