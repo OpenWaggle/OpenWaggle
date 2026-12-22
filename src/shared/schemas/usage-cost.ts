@@ -1,5 +1,6 @@
 import { Schema } from '@shared/schema'
 import {
+  USAGE_COST_LAYOUTS,
   USAGE_COST_ORIGIN_FILTERS,
   USAGE_COST_RANGE_PRESETS,
   USAGE_COST_SESSION_ORIGINS,
@@ -109,3 +110,103 @@ export const usageCostSessionsResultSchema = Schema.Struct({
   sessions: Schema.Array(usageCostSessionRowSchema),
   generatedAtMs: Schema.Number,
 })
+
+export const usageCostLayoutSchema = Schema.Literals(USAGE_COST_LAYOUTS)
+
+export const usageCostLayoutQuerySchema = Schema.Struct({
+  ...usageCostQuerySchema.fields,
+  layout: usageCostLayoutSchema,
+})
+
+/** A project's identity in a layout: the drill-down key and how the page names it. */
+const usageCostProjectIdentityFields = {
+  /** Owning project key (the project path, else the raw cwd), or `null` for no working directory. */
+  projectPath: Schema.NullOr(Schema.String),
+  /** Display label, as `usageCostProjectRowSchema.label`. */
+  projectLabel: Schema.String,
+}
+
+/** One project's spend on one local day; days without usage are left out. */
+export const usageCostLayoutProjectDaySchema = usageCostDaySchema
+
+export const usageCostLayoutProjectSchema = Schema.Struct({
+  ...usageCostBucketFields,
+  ...usageCostProjectIdentityFields,
+  /** Home-abbreviated display path (`~/…`), or `null`. Never a raw absolute path. */
+  detail: Schema.NullOr(Schema.String),
+  /** Sessions with usage in the range. */
+  sessionCount: Schema.Number,
+  /** Distinct worktree folders (outside the project folder) whose sessions count toward it. */
+  worktreeCount: Schema.Number,
+  days: Schema.Array(usageCostLayoutProjectDaySchema),
+})
+
+export const usageCostLayoutModelSchema = Schema.Struct({
+  ...usageCostBucketFields,
+  provider: Schema.String,
+  modelId: Schema.String,
+  /** The model's spend split by owning project, for the project filter and the grid. */
+  projects: Schema.Array(
+    Schema.Struct({ ...usageCostBucketFields, ...usageCostProjectIdentityFields }),
+  ),
+})
+
+/** A Queen and its Workers, counted together. Only Hives with at least one Worker. */
+export const usageCostLayoutHiveSchema = Schema.Struct({
+  ...usageCostBucketFields,
+  ...usageCostProjectIdentityFields,
+  /** The Queen's OpenWaggle Session id. */
+  rootSessionId: Schema.String,
+  /** The Queen's OpenWaggle title, else its Pi title, or `null`. */
+  title: Schema.NullOr(Schema.String),
+  /** Workers with usage in the range. */
+  workerCount: Schema.Number,
+})
+
+export const usageCostLayoutSessionSchema = Schema.Struct({
+  ...usageCostBucketFields,
+  ...usageCostProjectIdentityFields,
+  /** OpenWaggle Session id when OpenWaggle knows the file, else the Pi session id, or `null`. */
+  sessionId: Schema.NullOr(Schema.String),
+  /** OpenWaggle title when known, else the Pi title, or `null`. */
+  title: Schema.NullOr(Schema.String),
+  /** Absolute session file path; a stable row key, never displayed. */
+  file: Schema.String,
+  /** The managed worktree's branch, or `null` when the session ran in a checkout. */
+  worktreeBranch: Schema.NullOr(Schema.String),
+  origin: usageCostSessionOriginSchema,
+  lastActivityMs: Schema.NullOr(Schema.Number),
+})
+
+const usageCostLayoutCommonFields = {
+  query: usageCostLayoutQuerySchema,
+  generatedAtMs: Schema.Number,
+  /** Start of the range's first local day, or `null` for All time. */
+  rangeStartMs: Schema.NullOr(Schema.Number),
+  rangeEndMs: Schema.Number,
+  scannedFiles: Schema.Number,
+  scannedFilesCached: Schema.Number,
+  scanDurationMs: Schema.Number,
+}
+
+export const usageCostLayoutResultSchema = Schema.Union([
+  Schema.Struct({
+    ...usageCostLayoutCommonFields,
+    layout: Schema.Literal('projects'),
+    /** Every local day of the range, ascending; All time starts on the first day with usage. */
+    days: Schema.Array(Schema.String),
+    projects: Schema.Array(usageCostLayoutProjectSchema),
+  }),
+  Schema.Struct({
+    ...usageCostLayoutCommonFields,
+    layout: Schema.Literal('models'),
+    models: Schema.Array(usageCostLayoutModelSchema),
+  }),
+  Schema.Struct({
+    ...usageCostLayoutCommonFields,
+    layout: Schema.Literal('hives'),
+    hives: Schema.Array(usageCostLayoutHiveSchema),
+    /** The most expensive sessions: the top ones overall and the top ones of every project. */
+    sessions: Schema.Array(usageCostLayoutSessionSchema),
+  }),
+])

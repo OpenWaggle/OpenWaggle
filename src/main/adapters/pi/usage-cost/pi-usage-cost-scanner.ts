@@ -1,10 +1,8 @@
 import { calculateCost, type Usage as PiUsage } from '@earendil-works/pi-ai'
 import { builtinModels } from '@earendil-works/pi-ai/providers/all'
-import { getAgentDir } from '@earendil-works/pi-coding-agent'
-import * as Effect from 'effect/Effect'
-import * as FileSystem from 'effect/FileSystem'
-import * as Path from 'effect/Path'
+import { getAgentDir, VERSION as PI_VERSION } from '@earendil-works/pi-coding-agent'
 import type {
+  UsageCostManagedWorktree,
   UsageCostRecordTokens,
   UsageCostScanSession,
 } from '../../../domain/usage-cost/usage-cost-aggregate'
@@ -14,28 +12,26 @@ import {
   type ProjectLocation,
   projectLocations,
 } from '../pi-session-project-paths'
-import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
+import { appPaths } from '../../../host-shell/app-paths'
+import { createLogger } from '../../../logger'
+import { platformPath } from '../../../platform/platform-services'
 import { makeAsyncEventLoopSlicer } from '../../../utils/event-loop-slice'
 import { temporaryDirectory } from '../../platform/platform-info'
+import { listSessionFileStates, readGitPointer } from './pi-usage-cost-files'
 import { parseSessionFile } from './pi-usage-cost-parse'
-import { fileModifiedMs, fileSizeBytes } from '../../../platform/platform-file-errors'
+import {
+  createFileUsageCostSummaryStore,
+  type UsageCostSessionSummary,
+  type UsageCostSummaryEntry,
+  type UsageCostSummaryStore,
+} from './pi-usage-cost-summary-store'
 
 /**
- * Pi session scanner for the Usage & Cost view. Parses Pi's own session
- * records — the same records `pi` writes — and caches parsed files by
- * `(size, mtime)` because transcripts are append-only: an unchanged file can
- * never yield different usage.
+ * Pi session scanner for the Usage & Cost view. Parses Pi's own session records — the same
+ * records `pi` writes — into one summary per file, and reuses a summary while its file's
+ * `(size, mtime)` hold, because transcripts are append-only: an unchanged file can never yield
+ * different usage. Summaries outlive the Host run through the summary store.
  */
-
-const PI_SESSION_FILE_SUFFIX = '.jsonl'
-/** A directory that cannot be listed lists nothing. */
-const NO_ENTRIES: readonly string[] = []
-
-/**
- * Parsed-session cache bound. Histories beyond this many most-recently-modified
- * files are re-parsed on the next scan instead of being held in memory.
- */
-const MAX_CACHED_SESSION_FILES = 1500
 
 export type UsageCostEstimator = (
   provider: string,
@@ -49,6 +45,8 @@ export interface PiUsageCostScanner {
     readonly rangeStartMs: number | null
     /** OpenWaggle's known project paths, for attributing sessions to the project a cwd sits inside. */
     readonly knownProjects?: readonly string[]
+    /** OpenWaggle's managed worktrees, for sessions whose worktree folder has been removed. */
+    readonly managedWorktrees?: readonly UsageCostManagedWorktree[]
   }) => Promise<{
     readonly sessions: readonly UsageCostScanSession[]
     readonly stats: {
@@ -67,12 +65,8 @@ export interface CreatePiUsageCostScannerOptions {
   readonly temporaryRoots?: readonly string[]
   /** The longest a scan runs before it lets other work run; `EVENT_LOOP_SLICE_BUDGET_MS`. */
   readonly eventLoopSliceMs?: number
-}
-
-interface SessionCacheEntry {
-  readonly size: number
-  readonly mtimeMs: number
-  readonly session: UsageCostScanSession
+  /** Where parsed summaries outlive the Host run; without one they stay in memory. */
+  readonly summaryStore?: UsageCostSummaryStore
 }
 
 /**
@@ -95,21 +89,20 @@ export function resolvePrimaryRepositoryFromGitDir(gitDir: string) {
 }
 
 export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOptions = {}) {
-  const cache = new Map<string, SessionCacheEntry>()
   const estimateCost = options.costEstimator ?? createPiCatalogCostEstimator()
-  const projectIdentityByCwd = new Map<string, string | null>()
-  const temporaryRoots = (
-    options.temporaryRoots ?? ['/private/tmp', '/tmp', temporaryDirectory()]
-  ).toSorted((a, b) => b.length - a.length)
-  let knownProjectLocations: readonly ProjectLocation[] = []
-  let knownProjectsSource = ''
+  const projects = createProjectResolver(
+    (options.temporaryRoots ?? ['/private/tmp', '/tmp', temporaryDirectory()]).toSorted(
+      (a, b) => b.length - a.length,
+    ),
+  )
+  const summaries = createSummaryCache(options.summaryStore)
 
   /** The scan in progress; another waits for it, then finds the files it parsed cached. */
   let scanning: Promise<unknown> = Promise.resolve()
 
   /**
-   * One scan at a time: the view asks for its totals and its session list together, and two
-   * scans side by side would each parse every file the cache does not hold.
+   * One scan at a time: the page asks for several layouts together, and two scans side by side
+   * would each parse every file the cache does not hold.
    */
   const collectSessions: PiUsageCostScanner['collectSessions'] = (input) => {
     const scan = scanning.then(() => scanSessions(input))
@@ -123,38 +116,49 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
     // run at least every slice, between files and between the lines of a large one.
     const pause = makeAsyncEventLoopSlicer(options.eventLoopSliceMs)
     const sessionsRoot = options.sessionsRoot ?? platformPath().join(getAgentDir(), 'sessions')
-    const files = await listSessionFiles(sessionsRoot)
-    knownProjectLocations = await syncKnownProjectLocations(input.knownProjects)
+    const [files, cache, knownProjectLocations] = await Promise.all([
+      listSessionFileStates(sessionsRoot),
+      summaries.entries(),
+      projects.syncKnownProjects(input.knownProjects),
+    ])
 
     let scannedFilesCached = 0
-    const sessions: UsageCostScanSession[] = []
-    for (const file of files) {
-      const paused = pause()
-      if (paused) await paused
-      const fileStat = await fileState(file)
+    const found: UsageCostSessionSummary[] = []
+    for (const state of files) {
       // Records are written before the last file write, so a file modified
       // before the window starts cannot contain in-window records.
-      if (input.rangeStartMs !== null && fileStat.mtimeMs < input.rangeStartMs) continue
-
-      const cached = cache.get(file)
-      if (cached && cached.size === fileStat.size && cached.mtimeMs === fileStat.mtimeMs) {
+      if (input.rangeStartMs !== null && state.mtimeMs < input.rangeStartMs) continue
+      const cached = cache.get(state.file)
+      if (cached && cached.size === state.size && cached.mtimeMs === state.mtimeMs) {
         scannedFilesCached += 1
-        sessions.push(cached.session)
+        found.push(cached.summary)
         continue
       }
-
-      const parsed = await parseSessionFile(file, estimateCost, pause)
-      const session = {
-        ...parsed,
-        resolvedProjectPath: await resolveProjectIdentity(parsed.cwd),
-      }
-      cache.set(file, { size: fileStat.size, mtimeMs: fileStat.mtimeMs, session })
-      sessions.push(session)
+      const paused = pause()
+      if (paused) await paused
+      const summary = await parseSessionFile(state.file, estimateCost, pause)
+      cache.set(state.file, { size: state.size, mtimeMs: state.mtimeMs, summary })
+      summaries.markDirty()
+      found.push(summary)
     }
-    evictOldestCacheEntries()
+    const listed = new Set(files.map((state) => state.file))
+    for (const file of cache.keys()) {
+      if (listed.has(file)) continue
+      cache.delete(file)
+      summaries.markDirty()
+    }
+    summaries.persist()
 
+    const identities = await projects.resolveAll(found.map((summary) => summary.cwd))
+    const managedWorktrees = input.managedWorktrees ?? []
     return {
-      sessions: sessions.map(attributeToKnownProject),
+      sessions: found.map((summary) =>
+        attributeOwningProject(
+          { ...summary, resolvedProjectPath: identities.get(summary.cwd ?? '') ?? null },
+          managedWorktrees,
+          knownProjectLocations,
+        ),
+      ),
       stats: {
         scannedFiles: files.length,
         scannedFilesCached,
@@ -163,32 +167,52 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
     }
   }
 
-  /** Longest temporary root wins, so a scratch dir inside `/tmp` still resolves to its exact root. */
-  async function resolveProjectIdentity(cwd: string | null) {
-    if (cwd === null) return null
-    const cachedIdentity = projectIdentityByCwd.get(cwd)
-    if (cachedIdentity !== undefined) return cachedIdentity
+  return { collectSessions }
+}
+
+/** The Session Host's scanner: summaries kept in `userData/usage-cost/` between Host runs. */
+export function createHostPiUsageCostScanner() {
+  // Resolved when the store is first read: the Host binds its paths before it serves a request.
+  const file = () =>
+    platformPath().join(appPaths.userData(), 'usage-cost', 'session-summaries.json')
+  return createPiUsageCostScanner({
+    summaryStore: createFileUsageCostSummaryStore(file, {
+      piVersion: PI_VERSION,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }),
+  })
+}
+
+/** Distinct cwds read side by side when resolving their projects. */
+const PROJECT_RESOLUTION_CONCURRENCY = 16
+
+/**
+ * Resolves each cwd to its project once per Host run: a temporary root (longest wins, so a scratch
+ * folder inside `/tmp` still resolves to its exact root) or a worktree's primary repository.
+ */
+function createProjectResolver(temporaryRoots: readonly string[]) {
+  const identityByCwd = new Map<string, string | null>()
+  let knownProjectLocations: readonly ProjectLocation[] = []
+  let knownProjectsSource = ''
+
+  async function resolve(cwd: string) {
     const identity =
       temporaryRoots.find((root) => isPathInsideProject(cwd, root)) ??
       (await resolveWorktreePrimaryRepository(cwd))
-    projectIdentityByCwd.set(cwd, identity)
-    return identity
+    identityByCwd.set(cwd, identity)
   }
 
-  async function resolveWorktreePrimaryRepository(cwd: string) {
-    const pointer = await runPlatformEffect(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem
-        const path = yield* Path.Path
-        return yield* fs.readFileString(path.join(cwd, '.git'), 'utf8')
-      }).pipe(Effect.orElseSucceed(() => null)),
-    )
-    if (pointer === null) return null
-    if (!pointer.startsWith('gitdir:')) return null
-    return resolvePrimaryRepositoryFromGitDir(pointer.slice('gitdir:'.length).trim())
+  async function resolveAll(cwds: readonly (string | null)[]) {
+    const pending = [
+      ...new Set(cwds.filter((cwd): cwd is string => cwd !== null && !identityByCwd.has(cwd))),
+    ]
+    for (let start = 0; start < pending.length; start += PROJECT_RESOLUTION_CONCURRENCY) {
+      await Promise.all(pending.slice(start, start + PROJECT_RESOLUTION_CONCURRENCY).map(resolve))
+    }
+    return identityByCwd
   }
 
-  async function syncKnownProjectLocations(knownProjects: readonly string[] | undefined) {
+  async function syncKnownProjects(knownProjects: readonly string[] | undefined) {
     const source = (knownProjects ?? []).join('\u0000')
     if (source === knownProjectsSource) return knownProjectLocations
     knownProjectsSource = source
@@ -196,68 +220,85 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
     return knownProjectLocations
   }
 
-  function attributeToKnownProject(session: UsageCostScanSession) {
-    if (session.resolvedProjectPath !== null || session.cwd === null) return session
-    const owner = owningProject(session.cwd, knownProjectLocations)
-    if (owner === null) return session
-    return { ...session, resolvedProjectPath: owner }
-  }
-
-  function evictOldestCacheEntries() {
-    while (cache.size > MAX_CACHED_SESSION_FILES) {
-      let oldestKey: string | null = null
-      let oldestMtime = Number.POSITIVE_INFINITY
-      for (const [key, entry] of cache) {
-        if (entry.mtimeMs < oldestMtime) {
-          oldestMtime = entry.mtimeMs
-          oldestKey = key
-        }
-      }
-      if (oldestKey === null) break
-      cache.delete(oldestKey)
-    }
-  }
-
-  return { collectSessions }
+  return { resolveAll, syncKnownProjects }
 }
 
-function fileState(file: string) {
-  return runPlatformEffect(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const info = yield* fs.stat(file)
-      return { size: fileSizeBytes(info), mtimeMs: fileModifiedMs(info) }
-    }),
-  )
+async function resolveWorktreePrimaryRepository(cwd: string) {
+  const pointer = await readGitPointer(cwd)
+  if (pointer === null || !pointer.startsWith('gitdir:')) return null
+  return resolvePrimaryRepositoryFromGitDir(pointer.slice('gitdir:'.length).trim())
 }
 
-function listSessionFiles(sessionsRoot: string) {
-  return runPlatformEffect(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const directoryNames = yield* fs
-        .readDirectory(sessionsRoot)
-        .pipe(Effect.orElseSucceed(() => NO_ENTRIES))
-      // A directory that cannot be listed adds nothing; the others keep their order.
-      const listed = yield* Effect.forEach(
-        directoryNames,
-        (directoryName) => {
-          const directory = path.join(sessionsRoot, directoryName)
-          return fs.readDirectory(directory).pipe(
-            Effect.orElseSucceed(() => NO_ENTRIES),
-            Effect.map((entries) =>
-              entries
-                .filter((entry) => entry.endsWith(PI_SESSION_FILE_SUFFIX))
-                .map((entry) => path.join(directory, entry)),
-            ),
-          )
-        },
-        { concurrency: 'unbounded' },
-      )
-      return listed.flat()
-    }),
-  )
+const logger = createLogger('usage-cost-scanner')
+
+/**
+ * Parsed summaries by file, loaded once from the store and written back after a scan that changed
+ * them. Writing never holds up an answer, and one write runs at a time.
+ */
+function createSummaryCache(store: UsageCostSummaryStore | undefined) {
+  let loaded: Promise<Map<string, UsageCostSummaryEntry>> | null = null
+  let dirty = false
+  let writing: Promise<void> = Promise.resolve()
+
+  function entries() {
+    loaded ??= (store?.load() ?? Promise.resolve(new Map())).then(
+      (stored) => new Map(stored),
+      (error: unknown) => {
+        logger.warn('Reading Usage & Cost summaries failed', { error: String(error) })
+        return new Map()
+      },
+    )
+    return loaded
+  }
+
+  function markDirty() {
+    dirty = true
+  }
+
+  function persist() {
+    if (store === undefined) return
+    writing = writing
+      .then(async () => {
+        if (!dirty) return
+        dirty = false
+        await store.save(await entries())
+      })
+      .catch((error: unknown) => {
+        logger.warn('Saving Usage & Cost summaries failed', { error: String(error) })
+      })
+  }
+
+  return { entries, markDirty, persist }
+}
+
+/**
+ * A cwd git could not resolve belongs to the managed worktree it sits in, whose folder may be gone,
+ * and otherwise to the known project that contains it.
+ */
+function attributeOwningProject(
+  session: UsageCostScanSession,
+  managedWorktrees: readonly UsageCostManagedWorktree[],
+  knownProjectLocations: readonly ProjectLocation[],
+) {
+  if (session.resolvedProjectPath !== null || session.cwd === null) return session
+  const owner =
+    managedWorktreeProject(session.cwd, managedWorktrees) ??
+    owningProject(session.cwd, knownProjectLocations)
+  if (owner === null) return session
+  return { ...session, resolvedProjectPath: owner }
+}
+
+/** The project of the most specific managed worktree `cwd` is in. */
+function managedWorktreeProject(
+  cwd: string,
+  managedWorktrees: readonly UsageCostManagedWorktree[],
+) {
+  let owner: UsageCostManagedWorktree | null = null
+  for (const worktree of managedWorktrees) {
+    if (!isPathInsideProject(cwd, worktree.workingPath)) continue
+    if (owner === null || worktree.workingPath.length > owner.workingPath.length) owner = worktree
+  }
+  return owner?.projectPath ?? null
 }
 
 /**

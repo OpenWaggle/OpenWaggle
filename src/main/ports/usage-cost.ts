@@ -1,6 +1,9 @@
 import { Context } from 'effect'
+import type { Effect } from 'effect/Effect'
+import type { UsageCostKnownSession } from '../domain/usage-cost/usage-cost-layout'
 import type {
   AggregateUsageCostViewInput,
+  UsageCostManagedWorktree,
   UsageCostScanStats,
 } from '../domain/usage-cost/usage-cost-aggregate'
 
@@ -14,6 +17,8 @@ export interface UsageCostScanner {
     readonly rangeStartMs: number | null
     /** OpenWaggle's known project paths, for attributing sessions to the project a cwd sits inside. */
     readonly knownProjects?: readonly string[]
+    /** OpenWaggle's managed worktrees, for sessions whose worktree folder has been removed. */
+    readonly managedWorktrees?: readonly UsageCostManagedWorktree[]
   }) => Promise<{
     readonly sessions: AggregateUsageCostViewInput['sessions']
     readonly stats: UsageCostScanStats
@@ -25,3 +30,29 @@ export class UsageCostScannerService extends Context.Service<
   UsageCostScannerService,
   UsageCostScanner
 >()('@openwaggle/UsageCostScanner') {}
+
+/**
+ * The managed worktrees OpenWaggle has a Workspace record for, removed folders included, so the
+ * Usage & Cost view attributes their sessions to the project (CONTEXT.md: Owning project).
+ */
+export interface UsageCostManagedWorktrees {
+  readonly list: () => Effect<readonly UsageCostManagedWorktree[], Error>
+}
+
+export class UsageCostManagedWorktreesService extends Context.Service<
+  UsageCostManagedWorktreesService,
+  UsageCostManagedWorktrees
+>()('@openwaggle/UsageCostManagedWorktrees') {}
+
+/**
+ * OpenWaggle's Sessions by their Pi session file, with their titles, Hives and worktree branches,
+ * for the Usage & Cost page's Hives & sessions layout.
+ */
+export interface UsageCostKnownSessions {
+  readonly list: () => Effect<readonly UsageCostKnownSession[], Error>
+}
+
+export class UsageCostKnownSessionsService extends Context.Service<
+  UsageCostKnownSessionsService,
+  UsageCostKnownSessions
+>()('@openwaggle/UsageCostKnownSessions') {}

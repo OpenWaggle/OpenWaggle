@@ -56,7 +56,7 @@ describe('a Usage & Cost scan in the Session Host', () => {
     const { sessions } = await scanner.collectSessions({ rangeStartMs: null })
 
     expect(sessions).toHaveLength(1)
-    expect(sessions[0]?.records).toHaveLength(RECORD_COUNT)
+    expect(sessions[0]?.buckets.map((bucket) => bucket.tokens.total)).toEqual([2 * RECORD_COUNT])
   })
 
   it('lets other work run between the lines of a large file', async () => {

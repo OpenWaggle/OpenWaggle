@@ -1,4 +1,6 @@
 import type {
+  UsageCostLayoutQuery,
+  UsageCostLayoutResult,
   UsageCostQuery,
   UsageCostSessionQuery,
   UsageCostView,
@@ -9,7 +11,12 @@ import {
   rangeStartForPreset,
   selectUsageCostSessions,
   type UsageCostDisplayContext,
+  type UsageCostManagedWorktree,
 } from '../domain/usage-cost/usage-cost-aggregate'
+import {
+  aggregateUsageCostLayout,
+  type UsageCostKnownSession,
+} from '../domain/usage-cost/usage-cost-layout'
 import type { UsageCostScanner } from '../ports/usage-cost'
 
 /**
@@ -21,15 +28,20 @@ import type { UsageCostScanner } from '../ports/usage-cost'
 export interface UsageCostService {
   readonly getView: (query: UsageCostQuery) => Promise<UsageCostView>
   readonly getSessions: (query: UsageCostSessionQuery) => Promise<UsageCostSessionsResult>
+  readonly getLayout: (
+    query: UsageCostLayoutQuery,
+    knownSessions?: readonly UsageCostKnownSession[],
+  ) => Promise<UsageCostLayoutResult>
 }
 
 /**
- * Display and project-resolution context composed from settings in the IPC
- * handler. `knownProjects` attributes sessions to the project their cwd sits
- * inside when the cwd is not itself a worktree with a git pointer.
+ * Display and project-resolution context composed from settings and Workspace records in the
+ * operation. When a cwd is not a worktree with a git pointer, `managedWorktrees` attributes it to
+ * the project of the managed worktree it was, and `knownProjects` to the project it sits inside.
  */
 export interface UsageCostServiceContext extends UsageCostDisplayContext {
   readonly knownProjects: readonly string[]
+  readonly managedWorktrees: readonly UsageCostManagedWorktree[]
 }
 
 export function createUsageCostService(
@@ -41,6 +53,7 @@ export function createUsageCostService(
     const collected = await scanner.collectSessions({
       rangeStartMs: rangeStartForPreset(query.preset, now),
       knownProjects: context.knownProjects,
+      managedWorktrees: context.managedWorktrees,
     })
     return aggregateUsageCostView({ ...collected, display: context }, query, now)
   }
@@ -50,11 +63,26 @@ export function createUsageCostService(
     const collected = await scanner.collectSessions({
       rangeStartMs: rangeStartForPreset(query.preset, now),
       knownProjects: context.knownProjects,
+      managedWorktrees: context.managedWorktrees,
     })
     const sessions = selectUsageCostSessions({ ...collected, display: context }, query, now)
     return { query, sessions, generatedAtMs: now.getTime() }
   }
 
-  const service: UsageCostService = { getView, getSessions }
+  const getLayout: UsageCostService['getLayout'] = async (query, knownSessions) => {
+    const now = new Date()
+    const collected = await scanner.collectSessions({
+      rangeStartMs: rangeStartForPreset(query.preset, now),
+      knownProjects: context.knownProjects,
+      managedWorktrees: context.managedWorktrees,
+    })
+    return aggregateUsageCostLayout(
+      { ...collected, display: context, ...(knownSessions === undefined ? {} : { knownSessions }) },
+      query,
+      now,
+    )
+  }
+
+  const service: UsageCostService = { getView, getSessions, getLayout }
   return service
 }

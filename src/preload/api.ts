@@ -92,6 +92,7 @@ export const api: OpenWaggleApi = {
   discoverDocs: invoke('docs:discover'),
   resolveDocsTopic: invoke('docs:resolve-topic'),
   getUsageCostView: invoke('usage-cost:get-view'),
+  getUsageCostLayout: invoke('usage-cost:get-layout'),
   getUsageCostSessions: invoke('usage-cost:get-sessions'),
 
   ...providersApi,

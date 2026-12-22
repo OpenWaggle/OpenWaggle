@@ -217,6 +217,8 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * amendment), added before 40 shipped (beta.57 shipped revision 38): the confirm interaction's
  * `usageLimit` adds optional `thinkingLevel` and `choiceThinkingLevels`, and the Continue answer
  * adds optional `thinkingLevel`, which `session-control-v2` `request-respond` exact-decodes.
+ * Revision 40 also carries the Usage & Cost page's Usage layouts, added before 40 shipped:
+ * `usage-cost:get-layout` answers one layout (Projects, Models, or Hives & sessions) for a range.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

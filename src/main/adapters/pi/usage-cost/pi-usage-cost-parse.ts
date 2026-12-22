@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Stream from 'effect/Stream'
 import {
+  summarizeUsageRecords,
   USAGE_COST_TOOLS_MODEL_ID,
   USAGE_COST_TOOLS_MODEL_PROVIDER,
   type UsageCostRecord,
@@ -81,7 +82,7 @@ export async function parseSessionFile(
     origin: state.origin,
     startedAtMs: state.startedAtMs,
     lastActivityMs: state.lastActivityMs,
-    records: records.map((record) => applyEstimate(record, estimateCost)),
+    buckets: summarizeUsageRecords(records.map((record) => applyEstimate(record, estimateCost))),
   }
   return session
 }

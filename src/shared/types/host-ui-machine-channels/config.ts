@@ -17,6 +17,8 @@ export const HOST_UI_REVISION_35_CONFIG_CHANNELS = [
   'authorization-grants:list',
   'usage-cost:get-view',
   'usage-cost:get-sessions',
+  // Revision 40 (`HOST_UI_REVISION_40_REQUIRED_CHANNELS`): one Usage layout of the page.
+  'usage-cost:get-layout',
   'access-profiles:manage',
   // The Host halves of channels whose dialog or client facts stay in the window.
   'feedback:get-host-diagnostics',
@@ -34,6 +36,7 @@ export const HOST_UI_REVISION_35_CONFIG_READ_ONLY_CHANNELS = [
   'authorization-grants:list',
   'usage-cost:get-view',
   'usage-cost:get-sessions',
+  'usage-cost:get-layout',
   'feedback:get-host-diagnostics',
   'syntax-themes:list-project',
   'project:canonicalize-path',
