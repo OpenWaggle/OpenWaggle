@@ -316,15 +316,18 @@ a memory topic) run 338 test files and 3,701 tests in 12 minutes, at a load aver
 maintainer's decisions (question 55, answer A, in the grilling for issue #622):
 
 - Every changed file goes to Vitest's module graph, and the hook also adds the unit test files
-  that name a changed file: their source holds its full repository path where a path starts, or
-  one of its ancestor directories of two segments or more as a whole quoted literal
+  that name a changed file: their source holds its full repository path not followed by more of
+  a path (`README.mdx` and `install.sh.bak` do not count), or one of its ancestor directories of two segments or more as a whole quoted literal
   (`'.github/workflows'`, `'website/public/screenshots'`). This applies to TypeScript under `src/`
-  and `packages/` too. The same push now selects 12 files
+  and `packages/` too. A path of two segments or more counts wherever it appears (`./x`,
+  `${ROOT}/x`, a URL), so `tools/scripts/release.sh` also names `scripts/release.sh`. A root file
+  such as `README.md` must also start a path (`../../README.md`, `${root}/README.md`, not
+  `fixtures/x/README.md`). The same push now selects 13 files
   (`affected-unit-tests.ts --list <file>...` prints them).
 - The basename does not count: over 2,122 files outside the graph and 3,250 unit test files it
   averaged 1.47 selected tests per file, with 91 for every `package.json` and 39 for every
-  `README.md`. Measured again over 2,115 such files, the full path alone selects 0.23 and the
-  directory literals bring it to 1.00. Root `README.md` now selects 37 files, down from 39.
+  `README.md`. Measured again over 2,115 such files, the full path alone selects 0.24 and the
+  directory literals bring it to 1.02. Root `README.md` now selects 37 files, down from 39.
 - A test that finds its files by a glob, by a one-segment directory (`'scripts'`) or by a path
   built from pieces is missed locally and caught in CI. Tests name what they read by full path
   (`.agents/standards.md`, Testing).
