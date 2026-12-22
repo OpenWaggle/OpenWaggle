@@ -86,30 +86,19 @@ export function listSessionFileStates(sessionsRoot: string) {
   )
 }
 
-/** The `.git` file of a folder, or `null` when it has none or it cannot be read. */
-export function readGitPointer(directory: string) {
-  return runPlatformEffect(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      return yield* fs.readFileString(path.join(directory, '.git'), 'utf8')
-    }).pipe(Effect.orElseSucceed(() => null)),
-  )
-}
-
 /**
  * The scanner's per-file session summaries, kept on disk between Session Host runs
  * (docs/specs/usage-cost-layouts.md). A summary holds token counts, costs, models, days, the title
  * and the folder a session ran in, and no file contents; an unnamed session's title is the start of
- * its first prompt, as Pi titles it. The whole file is dropped when its format, OpenWaggle's parser,
- * Pi's version (estimates come from Pi's catalog) or the time zone (days are local)
- * changed; deleting it only costs one full read of the session files.
+ * its first prompt, as Pi titles it. The whole file is dropped when its format, OpenWaggle's parser
+ * or the time zone (days are local) changed, and one entry when a price its estimates used changed;
+ * deleting it only costs one full read of the session files.
  */
 
 const logger = createLogger('usage-cost-summaries')
 const FILE_MODE = 0o600
 const DIRECTORY_MODE = 0o700
-const SUMMARY_FORMAT_VERSION = 1
+const SUMMARY_FORMAT_VERSION = 2
 
 /** A session file's summary: everything the scan keeps except the project it resolves to. */
 export type UsageCostSessionSummary = Omit<UsageCostScanSession, 'resolvedProjectPath'>
@@ -118,13 +107,17 @@ export interface UsageCostSummaryEntry {
   readonly size: number
   readonly mtimeMs: number
   readonly summary: UsageCostSessionSummary
+  /**
+   * The Pi price each `provider/model` it estimated or left unpriced had when it was read: the
+   * summary is read again only when one of them changes, not on every Pi update.
+   */
+  readonly pricing: Readonly<Record<string, string>>
 }
 
 /** What a stored file is valid for. */
 export interface UsageCostSummaryFingerprint {
   /** `USAGE_COST_PARSER_VERSION`: OpenWaggle's own parsing, which a release can change. */
   readonly parserVersion: number
-  readonly piVersion: string
   readonly timeZone: string
 }
 
@@ -142,6 +135,7 @@ const storedBucketSchema = Schema.Struct({
 const storedEntrySchema = Schema.Struct({
   size: Schema.Number,
   mtimeMs: Schema.Number,
+  pricing: Schema.Record(Schema.String, Schema.String),
   summary: Schema.Struct({
     file: Schema.String,
     sessionId: Schema.NullOr(Schema.String),
@@ -157,7 +151,6 @@ const storedEntrySchema = Schema.Struct({
 const storedFileSchema = Schema.Struct({
   version: Schema.Literal(SUMMARY_FORMAT_VERSION),
   parserVersion: Schema.Number,
-  piVersion: Schema.String,
   timeZone: Schema.String,
   entries: Schema.Array(storedEntrySchema),
 })
@@ -212,7 +205,6 @@ export function createFileUsageCostSummaryStore(
     const stored = decoded.data
     if (
       stored.parserVersion !== fingerprint.parserVersion ||
-      stored.piVersion !== fingerprint.piVersion ||
       stored.timeZone !== fingerprint.timeZone
     ) {
       return entries

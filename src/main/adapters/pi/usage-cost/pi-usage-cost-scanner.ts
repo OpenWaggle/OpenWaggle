@@ -1,17 +1,11 @@
 import { calculateCost, type Usage as PiUsage } from '@earendil-works/pi-ai'
 import { builtinModels } from '@earendil-works/pi-ai/providers/all'
-import { getAgentDir, VERSION as PI_VERSION } from '@earendil-works/pi-coding-agent'
+import { getAgentDir } from '@earendil-works/pi-coding-agent'
 import type {
   UsageCostManagedWorktree,
   UsageCostRecordTokens,
   UsageCostScanSession,
 } from '../../../domain/usage-cost/usage-cost-aggregate'
-import {
-  isPathInsideProject,
-  owningProject,
-  type ProjectLocation,
-  projectLocations,
-} from '../pi-session-project-paths'
 import { appPaths } from '../../../host-shell/app-paths'
 import { isMissingPath } from '../../../platform/platform-file-errors'
 import { platformPath } from '../../../platform/platform-services'
@@ -22,10 +16,17 @@ import {
   createFileUsageCostSummaryStore,
   createSummaryCache,
   listSessionFileStates,
-  readGitPointer,
   type UsageCostSessionSummary,
+  type UsageCostSummaryEntry,
   type UsageCostSummaryStore,
 } from './pi-usage-cost-files'
+import {
+  attributeOwningProject,
+  createProjectResolver,
+  knownWorktreeLayouts,
+  projectsByFolderName,
+  type WorktreeLayout,
+} from '../pi-session-project-paths'
 
 /**
  * Pi session scanner for the Usage & Cost view. Parses Pi's own session records — the same
@@ -50,6 +51,8 @@ export interface PiUsageCostScanner {
     readonly managedWorktrees?: readonly UsageCostManagedWorktree[]
   }) => Promise<{
     readonly sessions: readonly UsageCostScanSession[]
+    /** Pi's name of each `provider/model` the sessions used, where Pi knows the model. */
+    readonly modelNames: Readonly<Record<string, string>>
     readonly stats: {
       readonly scannedFiles: number
       readonly scannedFilesCached: number
@@ -62,6 +65,13 @@ export interface CreatePiUsageCostScannerOptions {
   readonly sessionsRoot?: string
   /** Defaults to Pi's own model catalog via `calculateCost`. */
   readonly costEstimator?: UsageCostEstimator
+  /**
+   * Pi's catalog entry of a model: its price, compared to reuse a summary whose estimates used it,
+   * and its name. Defaults to Pi's catalog; without an estimator of its own a test prices nothing.
+   */
+  readonly catalog?: UsageCostCatalog
+  /** Folders whose layout names the repository of a removed worktree; `knownWorktreeLayouts`. */
+  readonly worktreeLayouts?: readonly WorktreeLayout[]
   /** Roots under which a session counts as temporary rather than project-bound. */
   readonly temporaryRoots?: readonly string[]
   /** The longest a scan runs before it lets other work run; `EVENT_LOOP_SLICE_BUDGET_MS`. */
@@ -70,27 +80,12 @@ export interface CreatePiUsageCostScannerOptions {
   readonly summaryStore?: UsageCostSummaryStore
 }
 
-/**
- * Structural project resolution. A managed worktree is a real git worktree, so
- * its `.git` pointer names the primary repository — the project identity is
- * resolved from git itself, never from the UUID worktree folder name.
- */
-export function resolvePrimaryRepositoryFromGitDir(gitDir: string) {
-  const normalized = gitDir.replace(/\\/g, '/')
-  const hadWorktreeSuffix = /\/worktrees\/[^/]+$/.test(normalized)
-  const withoutWorktree = normalized.replace(/\/worktrees\/[^/]+$/, '')
-  if (!hadWorktreeSuffix) {
-    if (!withoutWorktree.endsWith('/.git')) return null
-    return withoutWorktree.slice(0, -'/.git'.length)
-  }
-  const primary = withoutWorktree.endsWith('/.git')
-    ? withoutWorktree.slice(0, -'/.git'.length)
-    : withoutWorktree
-  return primary === '' ? null : primary
-}
-
 export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOptions = {}) {
   const estimateCost = options.costEstimator ?? createPiCatalogCostEstimator()
+  const catalog =
+    options.catalog ??
+    (options.costEstimator === undefined ? createPiCatalog() : UNKNOWN_MODEL_CATALOG)
+  const layouts = options.worktreeLayouts ?? knownWorktreeLayouts()
   const projects = createProjectResolver(
     (options.temporaryRoots ?? ['/private/tmp', '/tmp', temporaryDirectory()]).toSorted(
       (a, b) => b.length - a.length,
@@ -131,7 +126,7 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
       // before the window starts cannot contain in-window records.
       if (input.rangeStartMs !== null && state.mtimeMs < input.rangeStartMs) continue
       const cached = cache.get(state.file)
-      if (cached && cached.size === state.size && cached.mtimeMs === state.mtimeMs) {
+      if (cached && isReusable(cached, state, catalog)) {
         scannedFilesCached += 1
         found.push(cached.summary)
         continue
@@ -146,7 +141,12 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
         },
       )
       if (summary === null) continue
-      cache.set(state.file, { size: state.size, mtimeMs: state.mtimeMs, summary })
+      cache.set(state.file, {
+        size: state.size,
+        mtimeMs: state.mtimeMs,
+        summary,
+        pricing: pricingOf(summary, catalog),
+      })
       summaries.markDirty()
       found.push(summary)
     }
@@ -164,14 +164,24 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
 
     const identities = await projects.resolveAll(found.map((summary) => summary.cwd))
     const managedWorktrees = input.managedWorktrees ?? []
+    const context = {
+      managedWorktrees,
+      knownProjectLocations,
+      layouts,
+      projectsByName: projectsByFolderName([
+        ...(input.knownProjects ?? []),
+        ...managedWorktrees.map((worktree) => worktree.projectPath),
+        ...new Set(identities.values()),
+      ]),
+    }
     return {
       sessions: found.map((summary) =>
         attributeOwningProject(
           { ...summary, resolvedProjectPath: identities.get(summary.cwd ?? '') ?? null },
-          managedWorktrees,
-          knownProjectLocations,
+          context,
         ),
       ),
+      modelNames: modelNamesOf(found, catalog),
       stats: {
         scannedFiles: files.length,
         scannedFilesCached,
@@ -191,86 +201,9 @@ export function createHostPiUsageCostScanner() {
   return createPiUsageCostScanner({
     summaryStore: createFileUsageCostSummaryStore(file, {
       parserVersion: USAGE_COST_PARSER_VERSION,
-      piVersion: PI_VERSION,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }),
   })
-}
-
-/** Distinct cwds read side by side when resolving their projects. */
-const PROJECT_RESOLUTION_CONCURRENCY = 16
-
-/**
- * Resolves each cwd to its project once per Host run: a temporary root (longest wins, so a scratch
- * folder inside `/tmp` still resolves to its exact root) or a worktree's primary repository.
- */
-function createProjectResolver(temporaryRoots: readonly string[]) {
-  const identityByCwd = new Map<string, string | null>()
-  let knownProjectLocations: readonly ProjectLocation[] = []
-  let knownProjectsSource = ''
-
-  async function resolve(cwd: string) {
-    const identity =
-      temporaryRoots.find((root) => isPathInsideProject(cwd, root)) ??
-      (await resolveWorktreePrimaryRepository(cwd))
-    identityByCwd.set(cwd, identity)
-  }
-
-  async function resolveAll(cwds: readonly (string | null)[]) {
-    const pending = [
-      ...new Set(cwds.filter((cwd): cwd is string => cwd !== null && !identityByCwd.has(cwd))),
-    ]
-    for (let start = 0; start < pending.length; start += PROJECT_RESOLUTION_CONCURRENCY) {
-      await Promise.all(pending.slice(start, start + PROJECT_RESOLUTION_CONCURRENCY).map(resolve))
-    }
-    return identityByCwd
-  }
-
-  async function syncKnownProjects(knownProjects: readonly string[] | undefined) {
-    const source = (knownProjects ?? []).join('\u0000')
-    if (source === knownProjectsSource) return knownProjectLocations
-    knownProjectsSource = source
-    knownProjectLocations = await projectLocations(knownProjects ?? [])
-    return knownProjectLocations
-  }
-
-  return { resolveAll, syncKnownProjects }
-}
-
-async function resolveWorktreePrimaryRepository(cwd: string) {
-  const pointer = await readGitPointer(cwd)
-  if (pointer === null || !pointer.startsWith('gitdir:')) return null
-  return resolvePrimaryRepositoryFromGitDir(pointer.slice('gitdir:'.length).trim())
-}
-
-/**
- * A cwd git could not resolve belongs to the managed worktree it sits in, whose folder may be gone,
- * and otherwise to the known project that contains it.
- */
-function attributeOwningProject(
-  session: UsageCostScanSession,
-  managedWorktrees: readonly UsageCostManagedWorktree[],
-  knownProjectLocations: readonly ProjectLocation[],
-) {
-  if (session.resolvedProjectPath !== null || session.cwd === null) return session
-  const owner =
-    managedWorktreeProject(session.cwd, managedWorktrees) ??
-    owningProject(session.cwd, knownProjectLocations)
-  if (owner === null) return session
-  return { ...session, resolvedProjectPath: owner }
-}
-
-/** The project of the most specific managed worktree `cwd` is in. */
-function managedWorktreeProject(
-  cwd: string,
-  managedWorktrees: readonly UsageCostManagedWorktree[],
-) {
-  let owner: UsageCostManagedWorktree | null = null
-  for (const worktree of managedWorktrees) {
-    if (!isPathInsideProject(cwd, worktree.workingPath)) continue
-    if (owner === null || worktree.workingPath.length > owner.workingPath.length) owner = worktree
-  }
-  return owner?.projectPath ?? null
 }
 
 /**
@@ -293,4 +226,87 @@ export function createPiCatalogCostEstimator() {
     }
     return calculateCost(model, usage).total
   }) satisfies UsageCostEstimator
+}
+
+/** A model's price and name in Pi's catalog, or `null` for a model it does not know. */
+export interface UsageCostCatalog {
+  readonly model: (provider: string, modelId: string) => { price: string; name: string } | null
+}
+
+const UNKNOWN_MODEL_CATALOG: UsageCostCatalog = { model: () => null }
+
+/** Pi's built-in catalog, each model looked up once per Host run. */
+export function createPiCatalog() {
+  let models: ReturnType<typeof builtinModels> | null = null
+  const known = new Map<string, { price: string; name: string } | null>()
+  const catalog: UsageCostCatalog = {
+    model: (provider, modelId) => {
+      const key = modelKey(provider, modelId)
+      const cached = known.get(key)
+      if (cached !== undefined) return cached
+      models ??= builtinModels()
+      const model = models.getModel(provider, modelId)
+      const entry = model ? { price: JSON.stringify(model.cost), name: model.name } : null
+      known.set(key, entry)
+      return entry
+    },
+  }
+  return catalog
+}
+
+function modelKey(provider: string, modelId: string) {
+  return `${provider}/${modelId}`
+}
+
+/** No catalog entry: what an unpriced model's summary is reused under until Pi learns its price. */
+const NO_PRICE = ''
+
+/** The price of every model whose cost the summary took from the catalog, or could not. */
+function pricingOf(summary: UsageCostSessionSummary, catalog: UsageCostCatalog) {
+  const pricing: Record<string, string> = {}
+  for (const bucket of summary.buckets) {
+    if (bucket.estimatedCostUsd === 0 && bucket.unpricedTokens === 0) continue
+    pricing[modelKey(bucket.provider, bucket.modelId)] =
+      catalog.model(bucket.provider, bucket.modelId)?.price ?? NO_PRICE
+  }
+  return pricing
+}
+
+/** A kept summary is the file's while its size and mtime hold and Pi's prices it used are unchanged. */
+function isReusable(
+  entry: UsageCostSummaryEntry,
+  state: { readonly size: number; readonly mtimeMs: number },
+  catalog: UsageCostCatalog,
+) {
+  return entry.size === state.size && entry.mtimeMs === state.mtimeMs && pricesHold(entry, catalog)
+}
+
+/** Whether every price a kept summary's estimates used is still Pi's price. */
+function pricesHold(entry: UsageCostSummaryEntry, catalog: UsageCostCatalog) {
+  for (const [key, price] of Object.entries(entry.pricing)) {
+    const slash = key.indexOf('/')
+    const current = catalog.model(key.slice(0, slash), key.slice(slash + 1))?.price ?? NO_PRICE
+    if (current !== price) return false
+  }
+  return true
+}
+
+/**
+ * Regions Pi appends to a model's name for a regional deployment, as in "Claude Opus 5.5 (EU)":
+ * the same model, so the Models layout lists it once. Other suffixes (Batch, Fast, a date) name
+ * a different offering and stay.
+ */
+const REGION_SUFFIX = /\s*\((?:US|EU|Global|APAC|AU|JP|India|Canada|CA|GovCloud)\)\s*$/u
+
+function modelNamesOf(summaries: readonly UsageCostSessionSummary[], catalog: UsageCostCatalog) {
+  const names: Record<string, string> = {}
+  for (const summary of summaries) {
+    for (const bucket of summary.buckets) {
+      const key = modelKey(bucket.provider, bucket.modelId)
+      if (key in names) continue
+      const name = catalog.model(bucket.provider, bucket.modelId)?.name
+      if (name !== undefined) names[key] = name.replace(REGION_SUFFIX, '')
+    }
+  }
+  return names
 }

@@ -36,13 +36,13 @@ describe('Usage layouts', () => {
     expect(layoutsAsked()).toEqual(['projects'])
 
     fireEvent.click(screen.getByRole('tab', { name: 'Models' }))
-    expect(await screen.findByRole('rowheader', { name: /claude-opus-5-5/ })).toBeInTheDocument()
+    expect(await screen.findByRole('rowheader', { name: /Claude Opus 5\.5/ })).toBeInTheDocument()
     expect(layoutsAsked()).toEqual(['projects', 'models'])
 
     fireEvent.click(screen.getByRole('tab', { name: 'Hives & sessions' }))
     expect(await screen.findByText('Ship the layouts')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: 'Models' }))
-    expect(screen.getByRole('rowheader', { name: /claude-opus-5-5/ })).toBeInTheDocument()
+    expect(screen.getByRole('rowheader', { name: /Claude Opus 5\.5/ })).toBeInTheDocument()
     expect(layoutsAsked()).toEqual(['projects', 'models', 'hives'])
   })
 
@@ -74,8 +74,8 @@ describe('Usage layouts', () => {
       within(models)
         .getAllByRole('rowheader')
         .map((cell) => cell.textContent),
-    ).toEqual(['claude-opus-5-5anthropic'])
-    expect(within(models).getByRole('row', { name: /claude-opus-5-5/ })).toHaveTextContent('$2.00')
+    ).toEqual(['Claude Opus 5.5anthropic · amazon-bedrock'])
+    expect(within(models).getByRole('row', { name: /Claude Opus 5\.5/ })).toHaveTextContent('$2.00')
 
     fireEvent.click(screen.getByRole('tab', { name: 'Hives & sessions' }))
     expect(await screen.findByText('Beta migration')).toBeInTheDocument()
@@ -138,7 +138,7 @@ describe('Usage layouts', () => {
     await openPage()
     fireEvent.click(screen.getByRole('tab', { name: 'Models' }))
     const models = await screen.findByRole('region', { name: 'Models' })
-    const opus = within(models).getByRole('row', { name: /claude-opus-5-5/ })
+    const opus = within(models).getByRole('row', { name: /Claude Opus 5\.5/ })
     // 600 cache reads of 1,300 input-side tokens; $5.00 over 1,300 tokens.
     expect(
       within(opus)

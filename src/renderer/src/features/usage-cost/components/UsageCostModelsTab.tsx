@@ -5,7 +5,9 @@ import { formatPercent, formatTokenCount, formatUsd, totalCostUsd } from '../lib
 import {
   cacheHitRate,
   costPerMillionTokens,
+  modelProviders,
   modelRows,
+  modelVariantsLabel,
   projectModelGrid,
 } from '../lib/usage-cost-models'
 import { formatMetric } from '../lib/usage-cost-projects'
@@ -89,11 +91,14 @@ export function UsageCostModelsTab() {
                 return (
                   <tr key={key}>
                     <th scope="row" className="max-w-0 px-3 py-2 text-left font-normal">
-                      <span className="block truncate text-text-primary" title={model.modelId}>
-                        {model.modelId}
+                      <span
+                        className="block truncate text-text-primary"
+                        title={modelVariantsLabel(model)}
+                      >
+                        {model.name}
                       </span>
                       <span className="block truncate text-xs text-text-tertiary">
-                        {model.provider}
+                        {modelProviders(model)}
                       </span>
                     </th>
                     <td className="px-3 py-2 text-right text-text-tertiary tabular-nums">
@@ -144,10 +149,10 @@ function ProjectModelGrid({
                 <th
                   key={column.key}
                   scope="col"
-                  title={`${column.model.provider}/${column.model.modelId}`}
+                  title={modelVariantsLabel(column.model)}
                   className="max-w-28 truncate px-2 text-right font-normal text-text-tertiary"
                 >
-                  {column.model.modelId}
+                  {column.model.name}
                 </th>
               ))}
             </tr>

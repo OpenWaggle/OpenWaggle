@@ -44,6 +44,12 @@ export function newUsageCostBucket() {
   } satisfies MutableUsageCostBucket
 }
 
+/** Most spend first, then most tokens: unpriced usage still ranks. */
+export function byUsageCostSpend(a: UsageCostBucket, b: UsageCostBucket) {
+  const spend = (bucket: UsageCostBucket) => bucket.recordedCostUsd + bucket.estimatedCostUsd
+  return spend(b) - spend(a) || b.tokens.total - a.tokens.total
+}
+
 /** Adds a bucket's sums, Cost tier by Cost tier, into `target`. */
 export function addUsageCostBucket(target: MutableUsageCostBucket, bucket: UsageCostBucket) {
   target.tokens.input += bucket.tokens.input
@@ -196,6 +202,11 @@ export interface UsageCostDisplayContext {
 export interface AggregateUsageCostViewInput {
   readonly sessions: readonly UsageCostScanSession[]
   readonly stats: UsageCostScanStats
+  /**
+   * Pi's name of each `provider/model`, without a region suffix: the Models layout lists the
+   * models one name shares as one row. A model Pi does not know keeps its id.
+   */
+  readonly modelNames?: Readonly<Record<string, string>>
   /** Display context the pure layer needs to render labels without exposing absolute paths. */
   readonly display: UsageCostDisplayContext
 }

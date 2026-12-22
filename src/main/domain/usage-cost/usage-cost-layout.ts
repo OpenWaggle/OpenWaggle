@@ -17,9 +17,8 @@ import {
   rangeStartForPreset,
   type UsageCostDayBucket,
   usageCostDayWindow,
-} from './usage-cost-session'
-import {
   type AggregateUsageCostViewInput,
+  byUsageCostSpend,
   projectIdentityFor,
   projectPathOfKey,
   ranInWorktree,
@@ -77,15 +76,6 @@ function sessionsInRange(
   return result
 }
 
-function costOf(bucket: MutableUsageCostBucket) {
-  return bucket.recordedCostUsd + bucket.estimatedCostUsd
-}
-
-/** Most spend first, then most tokens: unpriced usage still ranks. */
-function bySpend(a: MutableUsageCostBucket, b: MutableUsageCostBucket) {
-  return costOf(b) - costOf(a) || b.tokens.total - a.tokens.total
-}
-
 type ModelProjectBucket = MutableUsageCostBucket & {
   projectPath: string | null
   projectLabel: string
@@ -141,31 +131,52 @@ function projectsLayout(usages: readonly SessionUsage[], query: UsageCostLayoutQ
             .sort((a, b) => a.day.localeCompare(b.day)),
         }) satisfies UsageCostLayoutProject,
     )
-    .sort(bySpend)
+    .sort(byUsageCostSpend)
   return { days: localDaysBetween(startDay, today), projects }
 }
 
-function modelsLayout(usages: readonly SessionUsage[]) {
-  const models = new Map<
-    string,
-    {
-      row: UsageCostLayoutModel & MutableUsageCostBucket
-      projects: Map<string, ModelProjectBucket>
-    }
-  >()
+type ModelVariantBucket = MutableUsageCostBucket & { provider: string; modelId: string }
+
+interface ModelRowBuilder {
+  row: Omit<UsageCostLayoutModel, 'projects' | 'variants'> & MutableUsageCostBucket
+  variants: Map<string, ModelVariantBucket>
+  projects: Map<string, ModelProjectBucket>
+}
+
+/** One row per model name Pi gives (regional deployments together), else per provider and id. */
+function modelRowIdentity(
+  provider: string,
+  modelId: string,
+  modelNames: Readonly<Record<string, string>>,
+) {
+  const name = modelNames[`${provider}/${modelId}`]
+  return name === undefined
+    ? { key: `${provider}/${modelId}`, name: modelId }
+    : { key: `name:${name}`, name }
+}
+
+function modelsLayout(
+  usages: readonly SessionUsage[],
+  modelNames: Readonly<Record<string, string>>,
+) {
+  const models = new Map<string, ModelRowBuilder>()
   for (const usage of usages) {
     for (const bucket of usage.buckets) {
-      const key = `${bucket.provider}/${bucket.modelId}`
-      const model = models.get(key) ?? {
-        row: {
-          provider: bucket.provider,
-          modelId: bucket.modelId,
-          projects: [],
-          ...newUsageCostBucket(),
-        },
+      const identity = modelRowIdentity(bucket.provider, bucket.modelId, modelNames)
+      const model = models.get(identity.key) ?? {
+        row: { ...identity, ...newUsageCostBucket() },
+        variants: new Map<string, ModelVariantBucket>(),
         projects: new Map<string, ModelProjectBucket>(),
       }
       addUsageCostBucket(model.row, bucket)
+      const variantKey = `${bucket.provider}/${bucket.modelId}`
+      const variant = model.variants.get(variantKey) ?? {
+        provider: bucket.provider,
+        modelId: bucket.modelId,
+        ...newUsageCostBucket(),
+      }
+      addUsageCostBucket(variant, bucket)
+      model.variants.set(variantKey, variant)
       const project = model.projects.get(usage.project.key) ?? {
         projectPath: projectPathOfKey(usage.project.key),
         projectLabel: usage.project.label,
@@ -173,7 +184,7 @@ function modelsLayout(usages: readonly SessionUsage[]) {
       }
       addUsageCostBucket(project, bucket)
       model.projects.set(usage.project.key, project)
-      models.set(key, model)
+      models.set(identity.key, model)
     }
   }
   return [...models.values()]
@@ -181,10 +192,13 @@ function modelsLayout(usages: readonly SessionUsage[]) {
       (model) =>
         ({
           ...model.row,
-          projects: [...model.projects.values()].sort(bySpend),
+          variants: [...model.variants.values()]
+            .sort(byUsageCostSpend)
+            .map(({ provider, modelId }) => ({ provider, modelId })),
+          projects: [...model.projects.values()].sort(byUsageCostSpend),
         }) satisfies UsageCostLayoutModel,
     )
-    .sort(bySpend)
+    .sort(byUsageCostSpend)
 }
 
 function sessionRow(usage: SessionUsage, known: UsageCostKnownSession | undefined) {
@@ -203,7 +217,7 @@ function sessionRow(usage: SessionUsage, known: UsageCostKnownSession | undefine
 
 /** The top sessions overall, plus the top ones of every project so a project filter keeps rows. */
 function topSessions(rows: readonly UsageCostLayoutSession[]) {
-  const ranked = [...rows].sort(bySpend)
+  const ranked = [...rows].sort(byUsageCostSpend)
   const kept = new Set(ranked.slice(0, TOP_SESSIONS_OVERALL))
   const perProject = new Map<string | null, number>()
   for (const row of ranked) {
@@ -257,7 +271,7 @@ function hivesLayout(
         workerCount: hive.workers.size,
       } satisfies UsageCostLayoutHive
     })
-    .sort(bySpend)
+    .sort(byUsageCostSpend)
   return {
     hives: hiveRows,
     sessions: topSessions(rows.map(({ usage, known }) => sessionRow(usage, known))),
@@ -286,7 +300,11 @@ export function aggregateUsageCostLayout(
       layout: 'projects' as const,
       ...projectsLayout(usages, query, now),
     }))
-    .with('models', () => ({ ...common, layout: 'models' as const, models: modelsLayout(usages) }))
+    .with('models', () => ({
+      ...common,
+      layout: 'models' as const,
+      models: modelsLayout(usages, input.modelNames ?? {}),
+    }))
     .with('hives', () => ({
       ...common,
       layout: 'hives' as const,

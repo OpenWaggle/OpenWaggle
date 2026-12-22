@@ -2,10 +2,10 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createPiUsageCostScanner } from '../pi-usage-cost-scanner'
+import { createPiUsageCostScanner, type UsageCostCatalog } from '../pi-usage-cost-scanner'
 import { createFileUsageCostSummaryStore, type UsageCostSummaryStore } from '../pi-usage-cost-files'
 
-const FINGERPRINT = { parserVersion: 1, piVersion: '1.2.3', timeZone: 'Europe/Madrid' }
+const FINGERPRINT = { parserVersion: 1, timeZone: 'Europe/Madrid' }
 
 function sessionText(totalTokens: number) {
   return [
@@ -84,7 +84,7 @@ describe('Usage & Cost summaries kept between Host runs', () => {
     expect(again.sessions[0]?.buckets[0]?.tokens.total).toBe(7)
   })
 
-  it('reads every file again after the parser, Pi or the time zone changed', async () => {
+  it('reads every file again after the parser or the time zone changed', async () => {
     const { sessionsRoot, storeFile } = await setUp()
     const first = observed(createFileUsageCostSummaryStore(storeFile, FINGERPRINT))
     await scan(scanner(sessionsRoot, first.store))
@@ -92,7 +92,6 @@ describe('Usage & Cost summaries kept between Host runs', () => {
 
     for (const fingerprint of [
       { ...FINGERPRINT, parserVersion: FINGERPRINT.parserVersion + 1 },
-      { ...FINGERPRINT, piVersion: '1.2.4' },
       { ...FINGERPRINT, timeZone: 'America/New_York' },
     ]) {
       // Each run leaves the stored file as it was: its own save is not awaited here.
@@ -100,6 +99,43 @@ describe('Usage & Cost summaries kept between Host runs', () => {
       const changed = scanner(sessionsRoot, { load: store.load, save: async () => {} })
       expect((await scan(changed)).stats.scannedFilesCached).toBe(0)
     }
+  })
+
+  it('after a Pi update, reads again only the sessions whose model changed price', async () => {
+    const { sessionsRoot, folder, storeFile } = await setUp()
+    // a.jsonl uses claude-test; b.jsonl uses another model whose price stays.
+    await writeFile(
+      path.join(folder, 'b.jsonl'),
+      sessionText(5).replaceAll('claude-test', 'claude-other'),
+      'utf8',
+    )
+    const catalogWith = (testPrice: string) => {
+      const catalog: UsageCostCatalog = {
+        model: (_provider, modelId) => ({
+          price: modelId === 'claude-test' ? testPrice : 'steady',
+          name: modelId,
+        }),
+      }
+      return catalog
+    }
+    const reading = (testPrice: string, store: UsageCostSummaryStore) =>
+      createPiUsageCostScanner({
+        sessionsRoot,
+        costEstimator: () => 0.01,
+        catalog: catalogWith(testPrice),
+        summaryStore: store,
+      })
+    const first = observed(createFileUsageCostSummaryStore(storeFile, FINGERPRINT))
+    await scan(reading('1', first.store))
+    await first.settled(1)
+
+    const same = createFileUsageCostSummaryStore(storeFile, FINGERPRINT)
+    const unchanged = reading('1', { load: same.load, save: async () => {} })
+    expect((await scan(unchanged)).stats.scannedFilesCached).toBe(2)
+
+    const repriced = createFileUsageCostSummaryStore(storeFile, FINGERPRINT)
+    const updated = reading('2', { load: repriced.load, save: async () => {} })
+    expect((await scan(updated)).stats.scannedFilesCached).toBe(1)
   })
 
   it('starts from nothing when the stored file is not valid', async () => {

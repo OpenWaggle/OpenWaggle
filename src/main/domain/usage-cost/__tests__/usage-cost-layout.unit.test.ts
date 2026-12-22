@@ -154,14 +154,46 @@ describe('the Projects layout', () => {
 describe('the Models layout', () => {
   it('splits each model by project, most spend first', () => {
     const [opus, sonnet] = models().models
-    expect(opus).toMatchObject({ modelId: 'claude-opus-5-5', recordedCostUsd: 13 })
+    expect(opus).toMatchObject({
+      key: 'anthropic/claude-opus-5-5',
+      name: 'claude-opus-5-5',
+      variants: [{ provider: 'anthropic', modelId: 'claude-opus-5-5' }],
+      recordedCostUsd: 13,
+    })
     expect(
       opus?.projects.map((project) => [project.projectLabel, project.recordedCostUsd]),
     ).toEqual([
       ['Alpha', 9],
       ['beta', 4],
     ])
-    expect(sonnet).toMatchObject({ modelId: 'claude-sonnet-5', recordedCostUsd: 2 })
+    expect(sonnet).toMatchObject({ name: 'claude-sonnet-5', recordedCostUsd: 2 })
+  })
+
+  it('lists the models Pi gives one name as one row, with every provider and id it adds up', () => {
+    const bedrock = { ...record(14, 7), provider: 'amazon-bedrock', modelId: 'eu.claude-opus-5-5' }
+    const result = aggregateUsageCostLayout(
+      {
+        sessions: [...SESSIONS, session('/eu.jsonl', ALPHA, ALPHA, [bedrock])],
+        stats: { scannedFiles: 5, scannedFilesCached: 0, scanDurationMs: 1 },
+        display: { homePath: '/Users/dev', temporaryRoots: [], displayNames: {} },
+        modelNames: {
+          'anthropic/claude-opus-5-5': 'Claude Opus 5.5',
+          'amazon-bedrock/eu.claude-opus-5-5': 'Claude Opus 5.5',
+        },
+      },
+      { preset: '7d', origin: 'all', layout: 'models' },
+      NOW,
+    )
+    if (result.layout !== 'models') throw new Error('Expected the Models layout')
+    expect(result.models.map((model) => model.name)).toEqual(['Claude Opus 5.5', 'claude-sonnet-5'])
+    expect(result.models[0]).toMatchObject({
+      key: 'name:Claude Opus 5.5',
+      recordedCostUsd: 20,
+      variants: [
+        { provider: 'anthropic', modelId: 'claude-opus-5-5' },
+        { provider: 'amazon-bedrock', modelId: 'eu.claude-opus-5-5' },
+      ],
+    })
   })
 })
 

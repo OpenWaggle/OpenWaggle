@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolvePrimaryRepositoryFromGitDir } from '../pi-usage-cost-scanner'
+import { resolvePrimaryRepositoryFromGitDir } from '../../pi-session-project-paths'
 
 describe('resolvePrimaryRepositoryFromGitDir', () => {
   it('strips the worktree gitdir and the .git suffix', () => {

@@ -21,6 +21,8 @@ export interface UsageCostScanner {
     readonly managedWorktrees?: readonly UsageCostManagedWorktree[]
   }) => Promise<{
     readonly sessions: AggregateUsageCostViewInput['sessions']
+    /** Pi's name of each `provider/model` the sessions used, where Pi knows the model. */
+    readonly modelNames: Readonly<Record<string, string>>
     readonly stats: UsageCostScanStats
   }>
 }

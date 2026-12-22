@@ -2971,7 +2971,7 @@ The Pi client a session was started from: **OpenWaggle** or **Other Pi clients**
 _Avoid_: source, launcher, provider (providers are models, not clients), app attribution
 
 **Owning project** (Usage & Cost view):
-The project a session is attributed to. A session's working directory is resolved through its git worktree pointer to the primary repository — never from a worktree or workspace folder name, which is an opaque ID. A managed worktree whose folder, and with it the pointer, has been removed is resolved through its Workspace record, which names the project it was made for. When the directory is neither, it is attributed to a known OpenWaggle project that contains it; otherwise the directory stands alone.
+The project a session is attributed to. A session's working directory is resolved through its git worktree pointer to the primary repository — never from a worktree or workspace folder name, which is an opaque ID. A managed worktree whose folder, and with it the pointer, has been removed is resolved through its Workspace record, which names the project it was made for. When the directory is neither, it is attributed to a known OpenWaggle project that contains it. Failing that, a removed worktree under a known worktree root whose layout names the repository folder (OpenWaggle, herdr, Codex) joins the only known project with that folder name; otherwise the directory stands alone.
 _Avoid_: project inference from names, workspace name, cwd label
 
 **Usage layout**:

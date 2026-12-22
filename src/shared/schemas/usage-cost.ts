@@ -143,8 +143,12 @@ export const usageCostLayoutProjectSchema = Schema.Struct({
 
 export const usageCostLayoutModelSchema = Schema.Struct({
   ...usageCostBucketFields,
-  provider: Schema.String,
-  modelId: Schema.String,
+  /** Stable row identity: Pi's model name, or `provider/modelId` for a model Pi does not know. */
+  key: Schema.String,
+  /** Pi's model name without a region suffix ("Claude Opus 5.5"), else the model id. */
+  name: Schema.String,
+  /** Every provider and model id the row adds up, most spend first. */
+  variants: Schema.Array(Schema.Struct({ provider: Schema.String, modelId: Schema.String })),
   /** The model's spend split by owning project, for the project filter and the grid. */
   projects: Schema.Array(
     Schema.Struct({ ...usageCostBucketFields, ...usageCostProjectIdentityFields }),

@@ -80,8 +80,12 @@ export function modelsLayout(query: UsageCostLayoutQuery) {
     models: [
       {
         ...bucket(5, 1300, { input: 600, cacheRead: 600, cacheWrite: 100 }),
-        provider: 'anthropic',
-        modelId: 'claude-opus-5-5',
+        key: 'name:Claude Opus 5.5',
+        name: 'Claude Opus 5.5',
+        variants: [
+          { provider: 'anthropic', modelId: 'claude-opus-5-5' },
+          { provider: 'amazon-bedrock', modelId: 'eu.anthropic.claude-opus-5-5' },
+        ],
         projects: [
           { ...opusAlpha, projectPath: ALPHA, projectLabel: 'Alpha' },
           { ...bucket(2, 500), projectPath: BETA, projectLabel: 'Beta' },
@@ -89,8 +93,9 @@ export function modelsLayout(query: UsageCostLayoutQuery) {
       },
       {
         ...bucket(1, 200),
-        provider: 'openai',
-        modelId: 'gpt-5',
+        key: 'openai/gpt-5',
+        name: 'gpt-5',
+        variants: [{ provider: 'openai', modelId: 'gpt-5' }],
         projects: [{ ...bucket(1, 200), projectPath: ALPHA, projectLabel: 'Alpha' }],
       },
     ],

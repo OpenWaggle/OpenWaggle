@@ -46,13 +46,13 @@ A session counts when it used any tokens, even if it has no cost, for example wi
 
 The **Projects** tab has one bar per day, split by project. With a range longer than 120 days it shows one bar per week. Point at a bar to see each project's share of it. Click a bar to pin that day: the totals and the project list then show only that day. Click the bar again, or the **×** on the day's label, to unpin it. **Bigger chart** makes the chart taller.
 
-The list under the chart shows each project with its sessions and worktrees. A session in a worktree counts toward the project the worktree belongs to, even after the worktree is removed. Sessions from a temporary folder are grouped as **Temporary directory**, and sessions without a folder as **Unknown location**. The list shows 20 projects. Choose **Show more** to see the rest.
+The list under the chart shows each project with its sessions and worktrees. A session in a worktree counts toward the project the worktree belongs to, even after the worktree is removed. That includes worktrees made by herdr and Codex, as long as only one of your projects has the repository's folder name. Sessions from a temporary folder are grouped as **Temporary directory**, and sessions without a folder as **Unknown location**. The list shows 20 projects. Choose **Show more** to see the rest.
 
 Tick projects to look at only those. With no project ticked you see them all. The chart, the totals and the other two tabs follow your ticks. **Show all projects** clears them.
 
 ## See spending by model
 
-The **Models** tab lists each model with its tokens, its **Cache hit** (the share of input tokens read from the provider's prompt cache), its **$ / M tokens** (cost per million priced tokens), and its spend. The grid under it shows which projects used which models. The **tools/summaries** row, listed under **pi**, holds usage that belongs to no single model, such as model calls from scripts and summaries.
+The **Models** tab lists each model once, even when you used it through more than one provider or region, such as Claude Opus 5.5 from Anthropic and from Amazon Bedrock in the EU. Point at a model's name to see every provider and model ID it adds up. It shows each model's tokens, its **Cache hit** (the share of input tokens read from the provider's prompt cache), its **$ / M tokens** (cost per million priced tokens), and its spend. The grid under it shows which projects used which models. The **tools/summaries** row, listed under **pi**, holds usage that belongs to no single model, such as model calls from scripts and summaries.
 
 ## See spending by Hive and session
 
@@ -73,7 +73,7 @@ All of these are estimates from model prices, not your bill. Your provider's bil
 
 The page scans your session files when it opens, and again every minute while it is visible. Click the refresh button at the top right to scan now. The footer says when the numbers were last updated, how many files the scan read, how many it took from its summaries because they had not changed, and how long it took.
 
-OpenWaggle keeps a short summary of each session file, its tokens and cost per day and model, so it reads a file again only when the file changed. The first scan reads every file, which can take several seconds on a long history, and so does the first one after an update that changes Pi or how OpenWaggle reads the files. After that the page opens in a fraction of a second. Pointing at the **Usage & Cost** row in the sidebar starts the scan before you click.
+OpenWaggle keeps a short summary of each session file, its tokens and cost per day and model, so it reads a file again only when the file changed. The first scan reads every file, which can take several seconds on a long history, and so does the first one after an update that changes how OpenWaggle reads the files. When an update only changes model prices, OpenWaggle reads again just the sessions that used those models. After that the page opens in a fraction of a second. Pointing at the **Usage & Cost** row in the sidebar starts the scan before you click.
 
 If the scan fails, the page says **Usage & Cost is unavailable**. Choose **Try again** to scan again.
 

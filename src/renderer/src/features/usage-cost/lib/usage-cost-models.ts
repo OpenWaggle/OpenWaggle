@@ -16,7 +16,17 @@ interface UsageCostModelUsage {
 }
 
 function modelKey(model: UsageCostLayoutModel) {
-  return `${model.provider}/${model.modelId}`
+  return model.key
+}
+
+/** The providers a model row adds up, in the Host's order (most spend first), each once. */
+export function modelProviders(model: UsageCostLayoutModel) {
+  return [...new Set(model.variants.map((variant) => variant.provider))].join(' · ')
+}
+
+/** Every provider and model id of a row, for its tooltip. */
+export function modelVariantsLabel(model: UsageCostLayoutModel) {
+  return model.variants.map((variant) => `${variant.provider}/${variant.modelId}`).join('\n')
 }
 
 /** The models used in the ticked projects, largest first. */
