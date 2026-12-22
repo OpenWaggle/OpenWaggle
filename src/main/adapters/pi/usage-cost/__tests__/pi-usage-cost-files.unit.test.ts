@@ -3,10 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPiUsageCostScanner } from '../pi-usage-cost-scanner'
-import {
-  createFileUsageCostSummaryStore,
-  type UsageCostSummaryStore,
-} from '../pi-usage-cost-summary-store'
+import { createFileUsageCostSummaryStore, type UsageCostSummaryStore } from '../pi-usage-cost-files'
 
 const FINGERPRINT = { parserVersion: 1, piVersion: '1.2.3', timeZone: 'Europe/Madrid' }
 

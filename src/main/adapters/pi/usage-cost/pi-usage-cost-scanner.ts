@@ -17,14 +17,15 @@ import { isMissingPath } from '../../../platform/platform-file-errors'
 import { platformPath } from '../../../platform/platform-services'
 import { makeAsyncEventLoopSlicer } from '../../../utils/event-loop-slice'
 import { temporaryDirectory } from '../../platform/platform-info'
-import { listSessionFileStates, readGitPointer } from './pi-usage-cost-files'
 import { parseSessionFile, USAGE_COST_PARSER_VERSION } from './pi-usage-cost-parse'
 import {
   createFileUsageCostSummaryStore,
   createSummaryCache,
+  listSessionFileStates,
+  readGitPointer,
   type UsageCostSessionSummary,
   type UsageCostSummaryStore,
-} from './pi-usage-cost-summary-store'
+} from './pi-usage-cost-files'
 
 /**
  * Pi session scanner for the Usage & Cost view. Parses Pi's own session records — the same

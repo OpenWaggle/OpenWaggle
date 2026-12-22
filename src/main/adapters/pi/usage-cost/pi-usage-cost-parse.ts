@@ -33,7 +33,7 @@ const WHITESPACE_RUN = /\s+/gu
 
 /**
  * Bump whenever parsing changes what a session summary holds (records read, titles, origin, Cost
- * tiers): kept summaries from another parser version are read again (pi-usage-cost-summary-store).
+ * tiers): kept summaries from another parser version are read again (pi-usage-cost-files).
  */
 export const USAGE_COST_PARSER_VERSION = 1
 
