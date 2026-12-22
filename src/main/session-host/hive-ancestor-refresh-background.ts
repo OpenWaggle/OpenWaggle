@@ -1,6 +1,6 @@
 import * as Effect from 'effect/Effect'
 import {
-  mayChangeWorkerRuns,
+  mayChangeHiveAncestors,
   refreshHiveAncestors,
   refreshHiveAncestorsSince,
 } from '../application/hive-ancestor-refresh'
@@ -20,7 +20,7 @@ export const runHiveAncestorRefreshBackground = Effect.gen(function* () {
   const hostStartedAt = Math.floor(performance.timeOrigin)
   yield* forkHostEventSubscriber({
     eventHub: eventRuntime.eventHub,
-    accepts: (event) => mayChangeWorkerRuns(event.payload),
+    accepts: (event) => mayChangeHiveAncestors(event.payload),
     hostStartedAt,
     onEvent: (event) =>
       refreshHiveAncestors(event.payload, publishSessionHostEvent).pipe(
