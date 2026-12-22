@@ -227,6 +227,16 @@ release_url_is_allowed() {
   return 1
 }
 
+# Refuses plain HTTP redirects on HTTPS URLs while keeping loopback test URLs working.
+curl_release_download() {
+  local url="$1"
+  shift
+  case "${url}" in
+    https://*) curl_with_retry --proto '=https' --proto-redir '=https' "$@" "${url}" ;;
+    *) curl_with_retry "$@" "${url}" ;;
+  esac
+}
+
 compute_sha256() {
   local file_path="$1"
   if command -v sha256sum >/dev/null 2>&1; then
@@ -257,7 +267,7 @@ verify_release_checksum() {
     return 1
   fi
   sha_file="$(mktemp "${TMPDIR:-/tmp}/openwaggle-sha256sums.XXXXXX")" || return 1
-  if ! curl_with_retry -fsSL -o "${sha_file}" "${sha_url}"; then
+  if ! curl_release_download "${sha_url}" -fsSL -o "${sha_file}"; then
     rm -f "${sha_file}"
     printf 'Failed to download SHA256SUMS.txt; refusing to install an unverified release.\n' >&2
     return 1
@@ -421,7 +431,7 @@ handle_root_server_install() {
       return 1
     fi
     temp_reexec="$(mktemp "${reexec_tmp}/openwaggle-install.XXXXXX")" || return 1
-    if ! curl_with_retry -fsSL -o "${temp_reexec}" "${install_url}"; then
+    if ! curl_release_download "${install_url}" -fsSL -o "${temp_reexec}"; then
       rm -f "${temp_reexec}"
       printf 'Failed to download %s to re-run as %s.\n' "${install_url}" "${target_user}" >&2
       return 1
@@ -1241,11 +1251,13 @@ if [ "${SERVER_INSTALL}" = "1" ]; then
   chmod 700 "${DOWNLOAD_DIR}"
   trap 'rm -rf "${DOWNLOAD_DIR:-}"' EXIT
   DOWNLOAD_PATH="${DOWNLOAD_DIR}/${FILENAME}"
+  info "Downloading ${FILENAME}…"
+  curl_release_download "${ASSET_URL}" -fSL --progress-bar -o "${DOWNLOAD_PATH}"
 else
   DOWNLOAD_PATH="${TMPDIR}/${FILENAME}"
+  info "Downloading ${FILENAME}…"
+  curl_with_retry -fSL --progress-bar -o "${DOWNLOAD_PATH}" "${ASSET_URL}"
 fi
-info "Downloading ${FILENAME}…"
-curl_with_retry -fSL --progress-bar -o "${DOWNLOAD_PATH}" "${ASSET_URL}"
 
 # --- Verify release ---
 if [ "${SERVER_INSTALL}" = "1" ]; then

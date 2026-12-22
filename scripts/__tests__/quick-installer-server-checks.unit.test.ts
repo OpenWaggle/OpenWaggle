@@ -130,6 +130,13 @@ echo 0
     expect(calls).toContain('DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1001/bus')
     expect(calls).toContain('OPENWAGGLE_CHANNEL=beta')
     expect(calls).toContain('--server --no-service')
+
+    // HTTPS download helper forces HTTPS-only protocols and redirects
+    const curlCapture = await runInstallerBlock(
+      ['RELEASE RESOLUTION', 'RELEASE VERIFICATION'],
+      'curl_with_retry() { printf "%s\\n" "$*"; }\ncurl_release_download "https://example.com/a.tar.gz" -fsSL -o /tmp/a',
+    )
+    expect(curlCapture.stdout).toContain('--proto =https --proto-redir =https')
   })
 
   it('tracks the version each release check arrived in and gates future checks by release version', async () => {
