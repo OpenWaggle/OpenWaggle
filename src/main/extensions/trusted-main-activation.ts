@@ -8,7 +8,8 @@ import {
   createTrustedMainNetworkPolicy,
   runWithTrustedMainNetworkPolicy,
 } from '../adapters/extension-egress/trusted-main-network-egress'
-import { env } from '../env'
+import { env, readEnvironmentVariables } from '../env'
+import { appLifecycle } from '../host-shell/app-lifecycle'
 import type { ExtensionMemoryProviderRegistryShape } from '../ports/extension-memory-provider-registry'
 import {
   importTrustedMainExtensionModule,
@@ -17,6 +18,7 @@ import {
   type TrustedMainExtensionContext,
   type TrustedMainExtensionModuleLoader,
 } from './trusted-main-runtime'
+import { trustedMainAutomationFolder } from './trusted-main-automation-folders'
 import { createTrustedMainMemorySdk } from './trusted-main-memory-sdk'
 import type { DiscoveredExtensionPackage } from './types'
 
@@ -64,7 +66,17 @@ export async function activateTrustedMainExtension(input: {
   /** Where the extension's Memory providers register; without it `context.sdk.memory` is absent. */
   readonly memoryRegistry?: ExtensionMemoryProviderRegistryShape
 }) {
-  if (env.OPENWAGGLE_AUTOMATION === '1') {
+  // Automation runs no main-process extension code, except a folder install from a folder hidden
+  // QA names in a development build (ADR 0100).
+  if (
+    env.OPENWAGGLE_AUTOMATION === '1' &&
+    (await trustedMainAutomationFolder({
+      extensionPackage: input.extensionPackage,
+      listedFolders: readEnvironmentVariables(['OPENWAGGLE_AUTOMATION_TRUSTED_MAIN'])
+        .OPENWAGGLE_AUTOMATION_TRUSTED_MAIN,
+      isPackaged: () => appLifecycle.isPackaged(),
+    })) === null
+  ) {
     throw new TrustedMainAutomationDisabledError(input.extensionPackage.id)
   }
   const loader = input.loadModule ?? importTrustedMainExtensionModule

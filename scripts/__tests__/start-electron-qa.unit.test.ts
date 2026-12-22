@@ -55,6 +55,11 @@ describe('managed Electron QA launcher', () => {
     expect(
       electronEnvironment(lease, { OPENWAGGLE_AUTOMATION_PI_EXTENSIONS: '/tmp/qa/router.js' }),
     ).toMatchObject({ OPENWAGGLE_AUTOMATION_PI_EXTENSIONS: '/tmp/qa/router.js' })
+    // ADR 0100: the app and the Session Host it starts get the caller's trusted.main folders.
+    expect(electronEnvironment(lease, {})).not.toHaveProperty('OPENWAGGLE_AUTOMATION_TRUSTED_MAIN')
+    expect(
+      electronEnvironment(lease, { OPENWAGGLE_AUTOMATION_TRUSTED_MAIN: '/tmp/qa/a,/tmp/qa/b' }),
+    ).toMatchObject({ OPENWAGGLE_AUTOMATION_TRUSTED_MAIN: '/tmp/qa/a,/tmp/qa/b' })
   })
 
   it('gives the app a home, Pi agent directory, and user data inside the QA profile', () => {
