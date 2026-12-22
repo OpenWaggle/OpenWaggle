@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { docsFrontmatterSchema, parseMarkdownFrontmatter } from '../docs-frontmatter'
 import { docsPageFiles } from './docs-page-files'
 
+const DOCS_PAGES = {
+  published: 'website/src/content/docs',
+  pending: 'website/src/content/package-docs-next',
+}
+
 // The website build parses every page in src/content/docs with this schema. Pending package pages are
 // checked here too: Release Please promotes them into the docs on its release branch after merge,
 // where a missing `kind` fails the build and the package release with it.
@@ -25,7 +30,7 @@ describe('docs frontmatter', () => {
   })
 
   it('matches the docs collection schema on every published and pending page', () => {
-    const offenders = docsPageFiles().flatMap((page) =>
+    const offenders = docsPageFiles(DOCS_PAGES).flatMap((page) =>
       schemaIssues(page.text).map(
         (issue) => `${page.slug}${page.pending ? ' (pending)' : ''}: ${issue}`,
       ),

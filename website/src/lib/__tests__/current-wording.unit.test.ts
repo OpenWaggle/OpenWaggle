@@ -3,10 +3,12 @@ import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url)
+
 // All of website/src and website/public except the bundled docs (website/src/content/docs), which
 // ship inside the app and change only with their own review. astro.config.ts is left out: its
 // redirect comment names the retired Sessions CLI on purpose.
-const WEBSITE_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
+const WEBSITE_ROOT = fileURLToPath(new URL('website/', REPOSITORY_ROOT))
 const SCANNED_DIRECTORIES = ['src', 'public']
 const BUNDLED_DOCS = join('src', 'content', 'docs')
 const TEXT_FILE = /\.(?:astro|ts|mdx?|css|txt|json|webmanifest|svg|html)$/u

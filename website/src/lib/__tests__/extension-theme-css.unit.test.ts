@@ -4,10 +4,13 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { extensionThemeCssVariableDeclarations } from '../../../../packages/extension-sdk/src/ui-stylesheet'
 
-const stylesDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../styles')
-const themeCss = readFileSync(path.join(stylesDirectory, 'extension-theme.css'), 'utf8')
+const REPOSITORY_ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
+const themeCss = readFileSync(
+  path.join(REPOSITORY_ROOT, 'website/src/styles/extension-theme.css'),
+  'utf8',
+)
 const extensionReactCss = readFileSync(
-  path.resolve(stylesDirectory, '../../../packages/extension-react/styles.css'),
+  path.join(REPOSITORY_ROOT, 'packages/extension-react/styles.css'),
   'utf8',
 )
 

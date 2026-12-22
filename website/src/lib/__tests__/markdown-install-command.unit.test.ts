@@ -8,6 +8,8 @@ import {
 } from '../install-command'
 import { remarkInstallCommand } from '../markdown-install-command'
 
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url)
+
 async function render(markdown: string) {
   // Shiki is Astro's default highlighter; the placeholders must be filled in before it runs.
   const processor = await unified({ remarkPlugins: [remarkInstallCommand] }).createRenderer({
@@ -59,7 +61,7 @@ describe('install command placeholders', () => {
   })
 
   it('runs for every docs page the site builds', () => {
-    const config = readFileSync(new URL('../../../astro.config.ts', import.meta.url), 'utf8')
+    const config = readFileSync(new URL('website/astro.config.ts', REPOSITORY_ROOT), 'utf8')
     expect(config).toMatch(/remarkPlugins: \[[^\]]*\bremarkInstallCommand\b[^\]]*\]/u)
   })
 })

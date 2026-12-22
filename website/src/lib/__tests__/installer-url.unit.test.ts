@@ -9,6 +9,13 @@ import {
 } from '../install-command'
 import { docsPageFiles } from './docs-page-files'
 
+const DOCS_PAGES = {
+  published: 'website/src/content/docs',
+  pending: 'website/src/content/package-docs-next',
+}
+
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url)
+
 const SHORTCUT_PATH = new URL(INSTALL_SCRIPT_URL).pathname
 /**
  * The Pages Functions that serve the shortcut. Pages routes `functions/install.ts` at `/install`
@@ -17,15 +24,15 @@ const SHORTCUT_PATH = new URL(INSTALL_SCRIPT_URL).pathname
 const SHORTCUT_FUNCTIONS = ['install.sh.ts', 'install.ts']
 
 function redirectRules() {
-  return readFileSync(new URL('../../../public/_redirects', import.meta.url), 'utf8')
+  return readFileSync(new URL('website/public/_redirects', REPOSITORY_ROOT), 'utf8')
     .split(/\r?\n/u)
     .map((line) => line.trim())
     .filter((line) => line !== '' && !line.startsWith('#'))
     .map((line) => line.split(/\s+/u))
 }
 
-function read(relative: string) {
-  return readFileSync(new URL(relative, import.meta.url), 'utf8')
+function read(file: string) {
+  return readFileSync(new URL(file, REPOSITORY_ROOT), 'utf8')
 }
 
 describe('the openwaggle.ai/install shortcut', () => {
@@ -34,7 +41,7 @@ describe('the openwaggle.ai/install shortcut', () => {
   it('is served by the install Functions, under the path their log line names', () => {
     expect(INSTALL_SCRIPT_PATH).toBe(SHORTCUT_PATH)
     for (const file of SHORTCUT_FUNCTIONS) {
-      expect(existsSync(new URL(`../../../../functions/${file}`, import.meta.url)), file).toBe(true)
+      expect(existsSync(new URL(`functions/${file}`, REPOSITORY_ROOT)), file).toBe(true)
     }
     // Pages ignores a _redirects rule for a path a Function serves; these answer only when
     // Functions fail open, and must then send the same redirect.
@@ -51,16 +58,14 @@ describe('the openwaggle.ai/install shortcut', () => {
   it('is the command README.md and scripts/install.sh document', () => {
     // README.md tags its command with the campaign GitHub visitors come from; zsh needs the
     // quotes around a URL with `?`.
-    expect(read('../../../../README.md')).toContain(
-      `\ncurl -fsSL "${INSTALL_SCRIPT_URL}?ref=github" | bash\n`,
-    )
-    const script = read('../../../../scripts/install.sh')
+    expect(read('README.md')).toContain(`\ncurl -fsSL "${INSTALL_SCRIPT_URL}?ref=github" | bash\n`)
+    const script = read('scripts/install.sh')
     expect(script).toContain(`\n# Usage: ${INSTALL_COMMAND}\n`)
     expect(script).toContain(`\n# ${RAW_INSTALL_SCRIPT_URL}\n`)
   })
 
   it('is written only through the placeholders on docs pages', () => {
-    for (const page of docsPageFiles()) {
+    for (const page of docsPageFiles(DOCS_PAGES)) {
       expect(page.text, page.path).not.toContain(INSTALL_SCRIPT_URL)
       expect(page.text, page.path).not.toContain(RAW_INSTALL_SCRIPT_URL)
     }
@@ -68,7 +73,7 @@ describe('the openwaggle.ai/install shortcut', () => {
 
   it('starts every install command in the installation guide', () => {
     const guide = substituteInstallPlaceholders(
-      read('../../content/docs/getting-started/installation.md'),
+      read('website/src/content/docs/getting-started/installation.md'),
     )
     const commands = guide.match(/^curl .*$/gmu) ?? []
     expect(commands[0]).toBe(INSTALL_COMMAND)
@@ -82,21 +87,21 @@ describe('the openwaggle.ai/install shortcut', () => {
 
   it('has no page, asset, function or Astro redirect that would answer with HTML first', () => {
     for (const asset of ['install', 'install.sh', 'install.html']) {
-      expect(existsSync(new URL(`../../../public/${asset}`, import.meta.url))).toBe(false)
+      expect(existsSync(new URL(`website/public/${asset}`, REPOSITORY_ROOT))).toBe(false)
     }
-    const pages = readdirSync(new URL('../../pages/', import.meta.url), {
+    const pages = readdirSync(new URL('website/src/pages/', REPOSITORY_ROOT), {
       recursive: true,
       encoding: 'utf8',
     })
     expect(pages.filter((page) => page.startsWith('install'))).toEqual([])
     // Only the API, the Download buttons' redirect and the shortcut's own Functions; a root
     // `_middleware` would run first.
-    const functions = readdirSync(new URL('../../../../functions/', import.meta.url), {
+    const functions = readdirSync(new URL('functions/', REPOSITORY_ROOT), {
       encoding: 'utf8',
     })
     expect(functions.filter((entry) => entry !== '_lib').sort()).toEqual(
       ['api', 'download.ts', ...SHORTCUT_FUNCTIONS].sort(),
     )
-    expect(read('../../../astro.config.ts')).not.toMatch(/['"]\/install(?:\.sh)?\/?['"]/u)
+    expect(read('website/astro.config.ts')).not.toMatch(/['"]\/install(?:\.sh)?\/?['"]/u)
   })
 })

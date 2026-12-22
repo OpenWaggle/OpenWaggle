@@ -4,11 +4,16 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { EXTENSION_ENTRY_FIELDS, EXTENSIONS_PAGE_DATA_ID } from '../extensions-page-client'
 
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url)
+
 const ENTRY = readFileSync(
-  new URL('../../components/extensions/ExtensionEntry.astro', import.meta.url),
+  new URL('website/src/components/extensions/ExtensionEntry.astro', REPOSITORY_ROOT),
   'utf8',
 )
-const PAGE = readFileSync(new URL('../../pages/extensions/index.astro', import.meta.url), 'utf8')
+const PAGE = readFileSync(
+  new URL('website/src/pages/extensions/index.astro', REPOSITORY_ROOT),
+  'utf8',
+)
 
 describe('the extensions page markup', () => {
   it('renders every entry field the browser fills, and no other', () => {

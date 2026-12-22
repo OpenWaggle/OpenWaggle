@@ -3,7 +3,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-const WEBSITE_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url)
+
+const WEBSITE_ROOT = fileURLToPath(new URL('website/', REPOSITORY_ROOT))
 const SCREENSHOT_DIRECTORY = join(WEBSITE_ROOT, 'public', 'screenshots')
 const SOURCE_FILE = /\.(?:astro|ts|mdx?)$/u
 const SCREENSHOT_REFERENCE = /\/screenshots\/([\w.-]+\.png)/gu

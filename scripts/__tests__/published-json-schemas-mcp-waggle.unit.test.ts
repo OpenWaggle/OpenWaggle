@@ -18,8 +18,8 @@ import {
   scratchDirectory,
 } from './published-json-schemas.test-harness'
 
-const MCP = 'mcp.schema.json'
-const WAGGLE = 'waggle-presets.schema.json'
+const MCP = 'website/public/schemas/mcp.schema.json'
+const WAGGLE = 'website/public/schemas/waggle-presets.schema.json'
 const JSON_INDENT_SPACES = 2
 
 afterEach(removeScratchDirectories)
