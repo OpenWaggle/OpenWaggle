@@ -22,13 +22,32 @@ describe('Session Host attachment limits and hydration', () => {
     await expect(handler(projectPath, paths)).rejects.toThrow(message)
   })
 
-  it('rejects unsupported attachment types', async () => {
+  it('prepares other file types as copy-only file attachments in project Sessions', async () => {
     registerFile('/tmp/repo/archive.zip', Buffer.from('zip-data'))
 
     const handler = await hostOperation('attachments:prepare')
 
-    await expect(handler('/tmp/repo', ['/tmp/repo/archive.zip'])).rejects.toThrow(
-      'Unsupported attachment type',
+    const result = await handler('/tmp/repo', ['/tmp/repo/archive.zip'])
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        kind: 'file',
+        origin: 'user-file',
+        name: 'archive.zip',
+        path: '/tmp/repo/archive.zip',
+        mimeType: 'application/octet-stream',
+        sizeBytes: 8,
+      }),
+    ])
+  })
+
+  it('rejects copy-only file attachments larger than 256 MB', async () => {
+    registerFile('/tmp/repo/huge-recording.mp4', Buffer.from('mp4'), 257 * 1024 * 1024)
+
+    const handler = await hostOperation('attachments:prepare')
+
+    await expect(handler('/tmp/repo', ['/tmp/repo/huge-recording.mp4'])).rejects.toThrow(
+      'Attachment exceeds 256 MB',
     )
   })
 
