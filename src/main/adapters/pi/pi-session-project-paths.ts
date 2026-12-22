@@ -6,6 +6,7 @@ import type {
   UsageCostScanSession,
 } from '../../domain/usage-cost/usage-cost-aggregate'
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
+import { managedWorktreeRoot } from '../../services/git/session-worktree-path'
 import { realPathAsStored } from '../filesystem/real-path-as-stored'
 import { homeDirectory } from '../platform/platform-info'
 
@@ -193,7 +194,8 @@ const WORKTREE_DEPTH = 2
 export function knownWorktreeLayouts(home = homeDirectory()) {
   const join = platformPath().join
   const layouts: readonly WorktreeLayout[] = [
-    { root: join(home, '.openwaggle', 'worktrees'), repositorySegment: 0 },
+    // `<repo>/<workspace id>`, as resolveWorkspaceWorktreePath lays it out.
+    { root: managedWorktreeRoot(home), repositorySegment: 0 },
     { root: join(home, '.herdr', 'worktrees'), repositorySegment: 0 },
     { root: join(home, '.codex', 'worktrees'), repositorySegment: 1 },
   ]
@@ -204,8 +206,8 @@ export function knownWorktreeLayouts(home = homeDirectory()) {
 function layoutRepositoryName(cwd: string, layouts: readonly WorktreeLayout[]) {
   for (const layout of layouts) {
     if (!isPathInsideProject(cwd, layout.root)) continue
-    const below = cwd
-      .slice(layout.root.length)
+    const below = platformPath()
+      .relative(layout.root, cwd)
       .split(/[\\/]+/u)
       .filter(Boolean)
     // Every layout puts a worktree two folders below its root; the root's own folders are not one.
