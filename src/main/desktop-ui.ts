@@ -162,7 +162,10 @@ export function setWindowOverlayIcon(
  * A bundled Notification sound, which the window synthesizes itself. The native notification
  * guard never sees it, so a hidden automation window would otherwise play it out loud.
  */
-export function playNotificationSound(window: DesktopWindow, sound: BundledNotificationSoundId) {
+export function sendNotificationSoundToWindow(
+  window: DesktopWindow,
+  sound: BundledNotificationSoundId,
+) {
   if (isAutomationMode()) return
   window.webContents.send('desktop-notifications:play-sound', { sound })
 }
