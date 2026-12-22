@@ -81,7 +81,7 @@ Committing here never opens a pull request. That is a separate action, described
 
 When the session's remote is on GitHub or GitLab, **Workspace** has a **Create PR** or **Create MR** row. Choose it, check the branches, title and description, then choose **Create PR** or **Create draft PR** (**MR** on GitLab). Once the request exists, the row reads **View PR** or **View MR** and opens the request inspector, where you can see checks and reviews and merge.
 
-OpenWaggle creates requests through the `gh` or `glab` command-line tool, signed in to the remote's host. If the row says something is missing, such as the CLI or a sign-in, it offers the fix. [Pull and merge requests](/docs/developer-workflow/pull-requests) covers creating, inspecting and merging requests, where they open, and how OpenWaggle recognizes GitHub and GitLab hosts and accounts.
+OpenWaggle creates GitHub requests through GitHub's API, with a saved token, a token variable or your `gh` sign-in, and GitLab requests through the `glab` command-line tool. If the row says something is missing, such as a credential or a sign-in, it offers the fix. [Pull and merge requests](/docs/developer-workflow/pull-requests) covers creating, inspecting and merging requests, where they open, and how OpenWaggle recognizes GitHub and GitLab hosts and accounts.
 
 ## Follow project actions and setup
 
@@ -210,7 +210,7 @@ Older sessions fill in their lists in batches in the background. You can use the
 ## If something is missing
 
 - If there is no Summary at all, send the session's first message, or close the right sidebar and click **Open Session Summary**. Running a project action also needs a session that already exists.
-- If there is no pull request row, or a disabled one, the remote must be on GitHub or GitLab, with `gh` or `glab` signed in to that host. **Settings > Connections > Source control** shows which provider OpenWaggle chose for the host and why. On a detached `HEAD`, create or check out a branch first. A new branch needs at least one commit, or local changes selected under **Commit and push local changes**, before you can open a request.
+- If there is no pull request row, or a disabled one, the remote must be on GitHub or GitLab, with a credential for that host: a saved token, a token variable or a `gh` sign-in for GitHub, and a `glab` sign-in for GitLab. **Settings > Connections > Source control** shows which provider OpenWaggle chose for the host and why. On a detached `HEAD`, create or check out a branch first. A new branch needs at least one commit, or local changes selected under **Commit and push local changes**, before you can open a request.
 - If a pull request exists but is missing from **Outputs**, use **Retry adding PR to Outputs** (**MR** on GitLab) in the creation panel when it offers it.
 - If a changed file is missing from **Outputs**, check **Workspace > Changes**. Only files the session recorded appear as outputs.
 - If a link is missing from **Sources**, it may have been a URL in ordinary text, which the session does not record.
