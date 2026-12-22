@@ -123,7 +123,7 @@ When OpenWaggle runs `gh` or `glab`, it removes these so the command uses the ac
 
 `GH_CONFIG_DIR`, `GLAB_CONFIG_DIR`, `XDG_CONFIG_HOME` and, on Windows, `APPDATA` tell OpenWaggle where those CLIs keep their host lists.
 
-GitHub pull requests do not go through `gh`, so OpenWaggle reads these from the environment it started with, after a token saved in Settings and before the `gh` sign-in:
+Reading, creating and merging GitHub pull requests does not go through `gh`, so OpenWaggle reads these from the environment it started with, after a token saved in Settings and before the `gh` sign-in:
 
 | Variable | Applies to |
 | --- | --- |

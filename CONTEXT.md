@@ -1325,7 +1325,7 @@ The compact Workspace-section popover that prepares a GitHub pull request or Git
 _Avoid_: full review dialog, immediate unreviewable change-request creation
 
 **Change request inspector**:
-The Session-bound right-sidebar view for an existing GitHub pull request or GitLab merge request. It shows the request's lifecycle detail, conversation, checks and actions, and only the current-branch request or additional requests recorded as Outputs by that Session. It shares its detail view with the **Change requests page**, drawn narrow, and sends code reading to the Changes panel. Browser opening remains explicit. A merge is confirmed and then revalidated against the Session working path, repository/request identity, provider availability, merge state, and exact head commit before the provider CLI runs.
+The Session-bound right-sidebar view for an existing GitHub pull request or GitLab merge request. It shows the request's lifecycle detail, conversation, checks and actions, and only the current-branch request or additional requests recorded as Outputs by that Session. It shares its detail view with the **Change requests page**, drawn narrow, and sends code reading to the Changes panel. Browser opening remains explicit. A merge is confirmed and then revalidated against the Session working path, repository/request identity, provider availability, merge state, and exact head commit before the merge is sent to the provider.
 _Avoid_: browser-only request row, repository-wide request feed
 
 **Change requests page**:
