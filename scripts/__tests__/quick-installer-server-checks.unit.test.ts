@@ -81,20 +81,34 @@ describe('quick installer --server release checks and root handoff (ADR 0095)', 
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-root-handoff-'))
     cleanups.push(() => fs.rm(dir, { recursive: true, force: true }))
     const stubs = path.join(dir, 'stubs')
+    const systemdDir = path.join(dir, 'systemd')
     const logFile = path.join(dir, 'root.log')
     const promptFile = path.join(dir, 'prompt.txt')
     const fakeScript = path.join(dir, 'install.sh')
+    const idMarker = path.join(dir, 'user-created')
     await fs.mkdir(stubs, { recursive: true })
+    await fs.mkdir(systemdDir, { recursive: true })
     await fs.writeFile(promptFile, 'y\nwaggle-svc\n')
     await fs.writeFile(fakeScript, '#!/usr/bin/env bash\nexit 0\n', { mode: 0o755 })
     await fs.writeFile(
       path.join(stubs, 'id'),
-      '#!/bin/sh\n[ "$1" = "-u" ] && [ "$2" = "waggle-svc" ] && exit 1\nexit 0\n',
+      `#!/bin/sh
+if [ "$1" = "-u" ] && [ "$2" = "waggle-svc" ]; then
+  if [ -f "${idMarker}" ]; then echo 1001; exit 0; fi
+  exit 1
+fi
+echo 0
+`,
       { mode: 0o755 },
     )
     await fs.writeFile(
       path.join(stubs, 'useradd'),
-      `#!/bin/sh\nprintf 'useradd %s\\n' "$*" >> "${logFile}"\nexit 0\n`,
+      `#!/bin/sh\ntouch "${idMarker}"\nprintf 'useradd %s\\n' "$*" >> "${logFile}"\nexit 0\n`,
+      { mode: 0o755 },
+    )
+    await fs.writeFile(
+      path.join(stubs, 'loginctl'),
+      `#!/bin/sh\nprintf 'loginctl %s\\n' "$*" >> "${logFile}"\nexit 0\n`,
       { mode: 0o755 },
     )
     await fs.writeFile(
@@ -105,13 +119,16 @@ describe('quick installer --server release checks and root handoff (ADR 0095)', 
 
     const handoff = await runInstallerBlock(
       ['RELEASE RESOLUTION', 'RELEASE VERIFICATION', 'SERVER INSTALL'],
-      `PATH="${stubs}:$PATH" OPENWAGGLE_INSTALL_PROMPT_INPUT="${promptFile}" OPENWAGGLE_REEXEC_TMPDIR="${dir}" OPENWAGGLE_CHANNEL="beta" handle_root_server_install 0 "" "" "${fakeScript}" --server --no-service`,
+      `PATH="${stubs}:$PATH" OPENWAGGLE_SYSTEMD_DIR="${systemdDir}" OPENWAGGLE_INSTALL_PROMPT_INPUT="${promptFile}" OPENWAGGLE_REEXEC_TMPDIR="${dir}" OPENWAGGLE_CHANNEL="beta" handle_root_server_install 0 "" "" "${fakeScript}" --server --no-service`,
     )
     expect('code' in handoff ? handoff.code : 0).toBe(20)
     const calls = await fs.readFile(logFile, 'utf8')
     expect(calls).toContain('useradd -m -s')
     expect(calls).toContain('waggle-svc')
-    expect(calls).toContain('sudo -u waggle-svc -H env OPENWAGGLE_CHANNEL=beta bash')
+    expect(calls).toContain('loginctl enable-linger waggle-svc')
+    expect(calls).toContain('XDG_RUNTIME_DIR=/run/user/1001')
+    expect(calls).toContain('DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1001/bus')
+    expect(calls).toContain('OPENWAGGLE_CHANNEL=beta')
     expect(calls).toContain('--server --no-service')
   })
 

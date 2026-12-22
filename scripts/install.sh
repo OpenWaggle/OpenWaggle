@@ -404,6 +404,11 @@ handle_root_server_install() {
     printf 'Using existing user account "%s"…\n' "${target_user}" >&2
   fi
 
+  if [ -d "${OPENWAGGLE_SYSTEMD_DIR:-/run/systemd/system}" ] && command -v loginctl >/dev/null 2>&1; then
+    printf 'Enabling systemd lingering for "%s"…\n' "${target_user}" >&2
+    loginctl enable-linger "${target_user}" >/dev/null 2>&1 || true
+  fi
+
   local reexec_tmp="${OPENWAGGLE_REEXEC_TMPDIR:-/tmp}"
   local temp_reexec=""
   if [ -n "${script_source}" ] && [ -f "${script_source}" ]; then
@@ -425,6 +430,12 @@ handle_root_server_install() {
   chmod 644 "${temp_reexec}" || { rm -f "${temp_reexec}"; return 1; }
 
   local sudo_env=()
+  local target_uid=""
+  target_uid="$(id -u "${target_user}" 2>/dev/null || true)"
+  if [ -n "${target_uid}" ] && [ -d "${OPENWAGGLE_SYSTEMD_DIR:-/run/systemd/system}" ]; then
+    sudo_env+=("XDG_RUNTIME_DIR=/run/user/${target_uid}")
+    sudo_env+=("DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${target_uid}/bus")
+  fi
   local env_name
   for env_name in \
     OPENWAGGLE_INSTALL_REPO \

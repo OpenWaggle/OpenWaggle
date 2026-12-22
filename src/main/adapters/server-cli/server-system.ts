@@ -38,6 +38,36 @@ function resolveCurrentStandaloneLauncher(path: Path.Path) {
   return path.join(path.dirname(appRoot), 'bin', 'openwaggle')
 }
 
+/**
+ * The user bus environment `systemctl --user` needs when the CLI runs without a login session
+ * (after `sudo -u`, or over a bare SSH command): `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS`
+ * fall back to `/run/user/<uid>` and its `bus` socket when they exist. Returns only the missing
+ * variables, or `undefined` when nothing needs adding.
+ */
+export function resolveLinuxUserBusEnv(input: {
+  readonly platform: NodeJS.Platform
+  readonly uid: number | undefined
+  readonly env: Readonly<Record<string, string | undefined>>
+  readonly exists: (filePath: string) => Effect.Effect<boolean>
+}) {
+  return Effect.gen(function* () {
+    const { platform, uid, env, exists } = input
+    if (platform !== 'linux' || uid === undefined) return undefined
+    const existingRuntimeDir = env.XDG_RUNTIME_DIR
+    const existingBus = env.DBUS_SESSION_BUS_ADDRESS
+    if (existingRuntimeDir && existingBus) return undefined
+    const runtimeDir = existingRuntimeDir || `/run/user/${String(uid)}`
+    if (!(yield* exists(runtimeDir))) return undefined
+    const extra: Record<string, string> = {}
+    if (!existingRuntimeDir) extra.XDG_RUNTIME_DIR = runtimeDir
+    if (!existingBus) {
+      const busPath = `${runtimeDir}/bus`
+      if (yield* exists(busPath)) extra.DBUS_SESSION_BUS_ADDRESS = `unix:path=${busPath}`
+    }
+    return Object.keys(extra).length > 0 ? extra : undefined
+  })
+}
+
 /** Live Effect platform-service implementation of `ServerSystem` (ADR 0089, ADR 0095). */
 export function makeServerSystem() {
   return Effect.gen(function* () {
@@ -45,6 +75,7 @@ export function makeServerSystem() {
     const path = yield* Path.Path
     const spawner = yield* ChildProcessSpawner
     const liveEnv = readLiveEnv()
+    const platform = osPlatform()
     const homeDir = liveEnv.HOME ?? homeDirectory()
     const xdgConfigHome = liveEnv.XDG_CONFIG_HOME ?? path.join(homeDir, '.config')
     const xdgDataHome = liveEnv.XDG_DATA_HOME ?? path.join(homeDir, '.local', 'share')
@@ -52,20 +83,36 @@ export function makeServerSystem() {
     const credentials = processCredentials()
 
     const exec = (command: string, args: readonly string[]) =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const handle = yield* spawner.spawn(ChildProcess.make(command, args, { stdin: 'ignore' }))
-          const [stdout, stderr, exitCode] = yield* Effect.all(
-            [
-              handle.stdout.pipe(Stream.decodeText(), Stream.mkString),
-              handle.stderr.pipe(Stream.decodeText(), Stream.mkString),
-              handle.exitCode,
-            ],
-            { concurrency: 'unbounded' },
-          )
-          return { exitCode: Number(exitCode), stdout, stderr } satisfies CommandOutcome
-        }),
-      ).pipe(
+      Effect.gen(function* () {
+        const busEnv =
+          command === 'systemctl'
+            ? yield* resolveLinuxUserBusEnv({
+                platform,
+                uid: credentials?.uid,
+                env: readLiveEnv(),
+                exists: (filePath) => fs.exists(filePath).pipe(Effect.orElseSucceed(() => false)),
+              })
+            : undefined
+        return yield* Effect.scoped(
+          Effect.gen(function* () {
+            const handle = yield* spawner.spawn(
+              ChildProcess.make(command, args, {
+                stdin: 'ignore',
+                ...(busEnv ? { env: busEnv, extendEnv: true } : {}),
+              }),
+            )
+            const [stdout, stderr, exitCode] = yield* Effect.all(
+              [
+                handle.stdout.pipe(Stream.decodeText(), Stream.mkString),
+                handle.stderr.pipe(Stream.decodeText(), Stream.mkString),
+                handle.exitCode,
+              ],
+              { concurrency: 'unbounded' },
+            )
+            return { exitCode: Number(exitCode), stdout, stderr } satisfies CommandOutcome
+          }),
+        )
+      }).pipe(
         Effect.timeout(EXEC_TIMEOUT),
         Effect.orElseSucceed(
           () =>
@@ -78,7 +125,7 @@ export function makeServerSystem() {
       )
 
     const system: ServerSystem = {
-      platform: osPlatform(),
+      platform,
       homeDir,
       xdgConfigHome,
       xdgDataHome,
