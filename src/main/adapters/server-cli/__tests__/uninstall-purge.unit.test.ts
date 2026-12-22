@@ -1,5 +1,13 @@
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
+import { bindHostAppPaths } from '../../../host-shell/app-paths'
+import { PlatformServicesLive } from '../../../platform/platform-services'
+import { makeServerSystem } from '../server-system'
 import { runUninstallCli } from '../uninstall-cli'
+import { assertSafePurgeTargets } from '../uninstall-helpers'
 import { createFakeServerSystem } from './server-cli.test-support'
 import { makeDeps, makeTerminal } from './uninstall-cli.test-support'
 
@@ -9,9 +17,10 @@ const KEPT_FILES = {
   '/home/ada/.pi/agent/auth.json': { content: '{}' },
 }
 
-function standaloneInstall(userDataDir?: string) {
+function standaloneInstall(userDataDir?: string, links?: Readonly<Record<string, string>>) {
   return createFakeServerSystem({
     ...(userDataDir === undefined ? {} : { userDataDir }),
+    ...(links === undefined ? {} : { links }),
     files: {
       [STANDALONE_LAUNCHER]: { content: '#!/bin/sh\n', executable: true },
       '/home/ada/.config/openwaggle/settings.json': { content: '{}' },
@@ -104,6 +113,65 @@ describe('openwaggle uninstall --purge-data (ADR 0095)', () => {
       expect(stopHost).not.toHaveBeenCalled()
       expect(fake.removed).toEqual([])
       expect(fake.files.has(STANDALONE_LAUNCHER)).toBe(true)
+    }
+  })
+
+  it('refuses a data or cache folder that links to the home folder, ~/.pi or ~/.openwaggle', async () => {
+    const cases: readonly [string | undefined, Readonly<Record<string, string>>][] = [
+      [undefined, { '/home/ada/.config/openwaggle': '/home/ada' }],
+      [undefined, { '/home/ada/.config/openwaggle': '/home/ada/.pi' }],
+      [undefined, { '/home/ada/.cache/openwaggle': '/home/ada/.openwaggle' }],
+      // The home folder is itself a link, and the data folder names its real path
+      ['/data/ada', { '/home/ada': '/data/ada' }],
+    ]
+    for (const [userDataDir, links] of cases) {
+      const fake = standaloneInstall(userDataDir, links)
+      const { deps, stopHost, stderr } = makeDeps(fake.system)
+
+      expect(await runUninstallCli(['--yes', '--purge-data'], deps), JSON.stringify(links)).toBe(1)
+
+      expect(stderr()).toContain('Refusing to delete')
+      expect(stopHost).not.toHaveBeenCalled()
+      expect(fake.removed).toEqual([])
+    }
+  })
+
+  it('follows real symbolic links on disk', async () => {
+    const root = await fs.realpath(
+      await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-purge-links-')),
+    )
+    try {
+      const home = path.join(root, 'home')
+      await fs.mkdir(path.join(home, '.pi'), { recursive: true })
+      await fs.mkdir(path.join(home, '.config', 'openwaggle'), { recursive: true })
+      await fs.symlink(home, path.join(root, 'to-home'))
+      await fs.symlink(path.join(home, '.pi'), path.join(root, 'to-pi'))
+      bindHostAppPaths({
+        userData: () => path.join(root, 'user-data'),
+        logs: () => path.join(root, 'logs'),
+        appRoot: () => path.join(root, 'app'),
+      })
+      const live = await Effect.runPromise(
+        makeServerSystem().pipe(Effect.provide(PlatformServicesLive)),
+      )
+      const withData = (userDataDir: string) => ({
+        ...live,
+        homeDir: home,
+        xdgCacheHome: path.join(home, '.cache'),
+        userDataDir,
+      })
+
+      await expect(assertSafePurgeTargets(withData(path.join(root, 'to-home')))).rejects.toThrow(
+        /Refusing to delete/u,
+      )
+      await expect(assertSafePurgeTargets(withData(path.join(root, 'to-pi')))).rejects.toThrow(
+        /Refusing to delete/u,
+      )
+      await expect(
+        assertSafePurgeTargets(withData(path.join(home, '.config', 'openwaggle'))),
+      ).resolves.toBeUndefined()
+    } finally {
+      await fs.rm(root, { recursive: true, force: true })
     }
   })
 

@@ -154,6 +154,11 @@ export function makeServerSystem() {
           Effect.orElseSucceed(() => false),
         ),
       readFile: (filePath) => fs.readFileString(filePath).pipe(Effect.orElseSucceed(() => null)),
+      realPath: (filePath) =>
+        fs.realPath(filePath).pipe(
+          Effect.map((real) => real),
+          Effect.orElseSucceed(() => null),
+        ),
       writeFile: (filePath, content, mode) =>
         Effect.gen(function* () {
           yield* fs.makeDirectory(path.dirname(filePath), { recursive: true })

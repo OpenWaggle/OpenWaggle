@@ -58,24 +58,39 @@ function purgeTargets(system: ServerSystem) {
   return [system.userDataDir, system.join(system.xdgCacheHome, 'openwaggle')]
 }
 
+/** The lexical form of an absolute path and, when it exists, its real path with links followed. */
+async function pathForms(system: ServerSystem, absolute: string) {
+  const real = await Effect.runPromise(system.realPath(absolute))
+  const forms = [resolvePosixPath(absolute)]
+  if (real?.startsWith('/')) forms.push(resolvePosixPath(real))
+  return forms
+}
+
 /**
  * Refuses to purge a folder that holds more than OpenWaggle's app data: an empty or relative
  * path, the root folder, the home folder or a folder above it, or a folder that is or holds
- * `~/.openwaggle` or `~/.pi`, which a purge keeps. `OPENWAGGLE_USER_DATA_DIR` can name any of them.
+ * `~/.openwaggle` or `~/.pi`, which a purge keeps. `OPENWAGGLE_USER_DATA_DIR` can name any of them,
+ * directly or through a symbolic link, so both the path as written and its real path count.
  */
-export function assertSafePurgeTargets(system: ServerSystem) {
+export async function assertSafePurgeTargets(system: ServerSystem) {
   const home = system.homeDir.startsWith('/') ? resolvePosixPath(system.homeDir) : null
   const kept =
     home === null
       ? []
-      : [home, resolvePosixPath(`${home}/.openwaggle`), resolvePosixPath(`${home}/.pi`)]
+      : (
+          await Promise.all(
+            [home, `${home}/.openwaggle`, `${home}/.pi`].map((folder) => pathForms(system, folder)),
+          )
+        ).flat()
   for (const target of purgeTargets(system)) {
-    const resolved = target.startsWith('/') ? resolvePosixPath(target) : null
+    const forms = target.startsWith('/') ? await pathForms(system, target) : null
     const unsafe =
       home === null ||
-      resolved === null ||
-      resolved === '/' ||
-      kept.some((folder) => folder === resolved || folder.startsWith(`${resolved}/`))
+      forms === null ||
+      forms.some(
+        (form) =>
+          form === '/' || kept.some((folder) => folder === form || folder.startsWith(`${form}/`)),
+      )
     if (unsafe) {
       throw new Error(
         `Refusing to delete ${target || '(an empty path)'} with --purge-data: it is not a folder of OpenWaggle's own data. Check OPENWAGGLE_USER_DATA_DIR and XDG_CACHE_HOME. Nothing was removed.`,
@@ -92,7 +107,7 @@ export async function confirmPurgeDataIfNeeded(
   log: (line: string) => void,
 ) {
   if (!willPurge) return true
-  assertSafePurgeTargets(system)
+  await assertSafePurgeTargets(system)
   if (yes) return true
   const confirmed = await askConfirm(
     terminal,
@@ -138,7 +153,7 @@ export async function removeExistingPaths(
 }
 
 export async function purgeAppDataDirectories(system: ServerSystem, removedPaths: string[]) {
-  assertSafePurgeTargets(system)
+  await assertSafePurgeTargets(system)
   await removeExistingPaths(system, purgeTargets(system), removedPaths)
 }
 

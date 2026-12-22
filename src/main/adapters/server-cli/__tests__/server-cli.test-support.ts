@@ -9,6 +9,8 @@ export interface FakeServerOptions {
   >
   readonly uid?: number
   readonly userDataDir?: string
+  /** Symbolic links: each path and the real path it resolves to. */
+  readonly links?: Readonly<Record<string, string>>
   readonly envPath?: string
   readonly currentStandaloneLauncher?: string
   readonly onExec?: (command: string, args: readonly string[]) => CommandOutcome
@@ -46,6 +48,7 @@ export function createFakeServerSystem(options: FakeServerOptions = {}) {
       ),
     isExecutable: (filePath) => Effect.sync(() => files.get(filePath)?.executable === true),
     readFile: (filePath) => Effect.sync(() => files.get(filePath)?.content ?? null),
+    realPath: (filePath) => Effect.sync(() => options.links?.[filePath] ?? filePath),
     writeFile: (filePath, content, mode) =>
       Effect.sync(() => {
         files.set(filePath, { content, executable: (mode & 0o111) !== 0 })

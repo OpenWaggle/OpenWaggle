@@ -63,6 +63,8 @@ export interface ServerSystem {
   readonly exists: (filePath: string) => Effect.Effect<boolean>
   readonly isExecutable: (filePath: string) => Effect.Effect<boolean>
   readonly readFile: (filePath: string) => Effect.Effect<string | null>
+  /** The path with every symbolic link followed, or null when it does not exist. */
+  readonly realPath: (filePath: string) => Effect.Effect<string | null>
   readonly writeFile: (
     filePath: string,
     content: string,
