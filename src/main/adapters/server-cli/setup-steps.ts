@@ -165,6 +165,19 @@ async function listConfiguredProviderIds(dependencies: SetupCliDependencies) {
   return list.filter((entry) => entry.configured).map((entry) => entry.id)
 }
 
+async function runSafeProviderLogin(
+  dependencies: SetupCliDependencies,
+  log: (line: string) => void,
+) {
+  try {
+    return await loginProviderFlow(parseMcpCliArguments([]), dependencies.providers)
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    log(`Provider sign-in failed (${detail}). Run 'openwaggle providers login' to try again.`)
+    return null
+  }
+}
+
 export async function runProvidersStep(input: {
   readonly interactive: boolean
   readonly skipProviders: boolean
@@ -180,7 +193,7 @@ export async function runProvidersStep(input: {
     if (!interactive || !terminal) return configured
     const addMore = await askYesNo(terminal, 'Sign in to another provider now? [y/N] ', false)
     if (!addMore) return configured
-    const result = await loginProviderFlow(parseMcpCliArguments([]), dependencies.providers)
+    const result = await runSafeProviderLogin(dependencies, log)
     return result ? listConfiguredProviderIds(dependencies) : configured
   }
   if (!interactive || !terminal) {
@@ -196,7 +209,7 @@ export async function runProvidersStep(input: {
     log("Skipped provider sign-in. Run 'openwaggle providers login' when you are ready.")
     return configured
   }
-  const result = await loginProviderFlow(parseMcpCliArguments([]), dependencies.providers)
+  const result = await runSafeProviderLogin(dependencies, log)
   if (!result) return configured
   log(
     result.method === 'api-key'

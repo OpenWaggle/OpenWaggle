@@ -1,5 +1,7 @@
+import { PassThrough } from 'node:stream'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
+import type { OpenedTerminal } from '../../terminal-io/terminal-io'
 import type { ProviderCliInfo } from '../../pi/pi-provider-cli'
 import { runSetupCli, type SetupCliDependencies } from '../setup-cli'
 import { createFakeServerSystem } from './server-cli.test-support'
@@ -149,5 +151,66 @@ describe('openwaggle setup CLI (ADR 0095)', () => {
     const macRun = makeSetupDeps({ system: macFake.system })
     expect(await runSetupCli(['--yes'], macRun.deps)).toBe(0)
     expect(macRun.stdout()).toContain('Background start in Settings')
+  })
+
+  it('catches provider sign-in errors and still runs the Host health check', async () => {
+    const fake = createFakeServerSystem({
+      files: {
+        '/home/ada/.local/lib/openwaggle/host/current/bin/openwaggle': {
+          content: '#!/bin/sh\n',
+          executable: true,
+        },
+      },
+    })
+    const input = new PassThrough()
+    const output = new PassThrough()
+    const answers = ['y', '1']
+    output.on('data', (chunk: Buffer) => {
+      const text = chunk.toString('utf8')
+      if ((text.endsWith('? ') || text.endsWith('] ') || text.endsWith(': ')) && answers.length) {
+        const next = answers.shift()
+        if (next !== undefined) setImmediate(() => input.write(`${next}\n`))
+      }
+    })
+    const terminal: OpenedTerminal = {
+      input,
+      output,
+      close: () => {
+        input.destroy()
+        output.destroy()
+      },
+    }
+    const { deps: baseDeps, stdout } = makeSetupDeps({
+      system: fake.system,
+      providers: [
+        {
+          id: 'openai-codex',
+          name: 'OpenAI Codex',
+          configured: false,
+          source: 'none',
+          supportsOAuth: true,
+          supportsApiKey: false,
+        },
+      ],
+    })
+    const deps: SetupCliDependencies = {
+      ...baseDeps,
+      openTerminal: () => terminal,
+      providers: {
+        ...baseDeps.providers,
+        openTerminal: () => terminal,
+        runtime: {
+          ...baseDeps.providers.runtime,
+          loginOAuth: async () => {
+            throw new Error('network unreachable')
+          },
+        },
+      },
+    }
+
+    const code = await runSetupCli(['--no-service'], deps)
+    expect(code).toBe(0)
+    expect(stdout()).toContain('Provider sign-in failed (network unreachable)')
+    expect(stdout()).toContain('Session Host is running')
   })
 })
