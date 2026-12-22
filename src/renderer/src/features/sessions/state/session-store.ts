@@ -104,14 +104,16 @@ export interface SessionState extends SessionCatalogState {
 }
 
 /**
- * Reloads the catalog, then reads `sessionId`'s entry when the page does not hold it: the page
- * lists no Worker (ADR 0051, amended 2026-12-22), and the open Session's entry names its Hive.
+ * Reloads the catalog, then reads `sessionId`'s entry when the page did not: the page lists no
+ * Worker (ADR 0051, amended 2026-12-22), so a Worker's held entry is read again rather than kept
+ * as old as its last read, and the open Session's entry names its Hive.
  */
 async function loadCatalogWith(get: () => SessionState, sessionId: SessionId) {
   await get().loadSessions()
   const { sessions, archivedSessions } = get()
-  const held = (session: SessionSummary) => String(session.id) === String(sessionId)
-  if (!sessions.some(held) && !archivedSessions.some(held)) {
+  const isTarget = (session: SessionSummary) => String(session.id) === String(sessionId)
+  const held = sessions.find(isTarget) ?? archivedSessions.find(isTarget)
+  if (held === undefined || held.lineage?.role === 'worker') {
     await get().refreshCatalogSessions([sessionId])
   }
 }

@@ -123,6 +123,34 @@ describe('Session catalog targeted refresh', () => {
     ])
   })
 
+  it('reads an open Worker again when its tree refreshes, since the page never does', async () => {
+    const openWorker = {
+      ...summary('open-worker', 'Old title'),
+      lineage: {
+        role: 'worker' as const,
+        parentSessionId: SessionId('queen'),
+        directWorkerCount: 0,
+        activeDirectWorkerCount: 0,
+      },
+    }
+    apiMocks.listSessionCatalogPage.mockImplementation(async (archived: boolean) =>
+      archived ? { sessions: [] } : { sessions: [summary('queen')] },
+    )
+    apiMocks.listSessionsByIds.mockResolvedValue([openWorker])
+    await useSessionStore.getState().refreshCatalogSessions([SessionId('open-worker')])
+    apiMocks.listSessionsByIds.mockResolvedValue([{ ...openWorker, title: 'New title' }])
+    const refreshSessionTree = useSessionStore.getState().refreshSessionTree
+    useSessionStore.setState({ refreshSessionTree: async () => undefined })
+
+    try {
+      await useSessionStore.getState().refreshSessionsAndTree(SessionId('open-worker'))
+    } finally {
+      useSessionStore.setState({ refreshSessionTree })
+    }
+
+    expect(useSessionStore.getState().sessions.at(-1)?.title).toBe('New title')
+  })
+
   it('releases load-more state when a refresh replaces its cursor', async () => {
     let resolveStalePage: (value: { sessions: readonly SessionSummary[] }) => void = () => undefined
     const stalePage = new Promise<{ sessions: readonly SessionSummary[] }>((resolve) => {
