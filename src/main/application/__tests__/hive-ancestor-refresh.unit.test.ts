@@ -1,8 +1,9 @@
+import type { AgentTransportEvent } from '@shared/types/stream'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { HiveAncestry } from '../../ports/hive-ancestry'
-import { mayChangeWorkerRuns, refreshHiveAncestors } from '../hive-ancestor-refresh'
+import { mayChangeHiveAncestors, refreshHiveAncestors } from '../hive-ancestor-refresh'
 
 const ANCESTORS: Readonly<Record<string, readonly string[]>> = {
   implementer: ['planner', 'queen'],
@@ -62,27 +63,43 @@ describe('Hive ancestor refresh (ADR 0065)', () => {
     expect(ownEcho.published).toEqual([])
   })
 
-  it('treats a mutation, a settlement and agent_start as Run changes, and nothing else', () => {
+  it('reacts to Run changes, parked requests and list changes, never to its own echo', () => {
+    const transport = (event: AgentTransportEvent) =>
+      mayChangeHiveAncestors({ kind: 'session-transport', sessionId: 's', event })
     expect(
-      mayChangeWorkerRuns({
+      mayChangeHiveAncestors({
         kind: 'session-state-changed',
         sessionId: 's',
         stateRevision: 1,
         operation: 'start',
       }),
     ).toBe(true)
+    expect(transport({ type: 'agent_start', runId: 'r', timestamp: 1 })).toBe(true)
+    // A request parked or answered changes who acts next on the Worker (ADR 0059).
     expect(
-      mayChangeWorkerRuns({
-        kind: 'session-transport',
-        sessionId: 's',
-        event: { type: 'agent_start', timestamp: 1, runId: 'r' },
+      transport({
+        type: 'agent_interaction_resolved',
+        timestamp: 2,
+        runId: 'r',
+        interactionId: 'confirm-1',
+        kind: 'confirm',
+        status: 'resolved',
+        response: { kind: 'confirm', accepted: true },
       }),
     ).toBe(true)
+    expect(transport({ type: 'agent_settled', runId: 'r', aborted: false, timestamp: 3 })).toBe(
+      false,
+    )
+    // A Delegation change or an archive publishes a list change for the Worker.
     expect(
-      mayChangeWorkerRuns({
+      mayChangeHiveAncestors({ kind: 'session-list-changed', sessionId: 's', change: 'archived' }),
+    ).toBe(true)
+    expect(
+      mayChangeHiveAncestors({
         kind: 'session-list-changed',
         sessionId: 's',
         change: 'updated',
+        catalogOnly: true,
       }),
     ).toBe(false)
   })

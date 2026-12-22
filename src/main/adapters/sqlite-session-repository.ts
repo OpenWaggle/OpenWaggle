@@ -39,9 +39,9 @@ function repositoryOperation<T>(operation: string, task: () => Promise<T>) {
 function createSessionReadMethods(deps: SessionRepositoryStores) {
   return {
     list: (limit) => repositoryOperation('listSessions', () => deps.store.listSessions(limit)),
-    listCatalogPage: (archived, limit, cursor) =>
+    listCatalogPage: (archived, limit, cursor, pendingRequests) =>
       repositoryOperation('listSessionCatalogPage', () =>
-        deps.store.listSessionCatalogPage(archived, limit, cursor),
+        deps.store.listSessionCatalogPage(archived, limit, cursor, pendingRequests),
       ),
     listProjectPage: (limit, cursor, search, matchingDisplayNamePaths) =>
       repositoryOperation('listSessionProjectPage', () =>
@@ -51,8 +51,10 @@ function createSessionReadMethods(deps: SessionRepositoryStores) {
       repositoryOperation('hasActiveSessionProjectPath', () =>
         deps.store.hasActiveSessionProjectPath(paths),
       ),
-    listByIds: (sessionIds) =>
-      repositoryOperation('listSessionsByIds', () => deps.store.listSessionsByIds(sessionIds)),
+    listByIds: (sessionIds, pendingRequests) =>
+      repositoryOperation('listSessionsByIds', () =>
+        deps.store.listSessionsByIds(sessionIds, pendingRequests),
+      ),
     listHiveCatalogPage: (sessionId, limit, cursor) =>
       repositoryOperation('listHiveSessionCatalogPage', () =>
         deps.store.listHiveSessionCatalogPage(sessionId, limit, cursor),

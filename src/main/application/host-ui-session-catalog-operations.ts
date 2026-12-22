@@ -116,7 +116,7 @@ export function listSessionsByIds(args: readonly unknown[]) {
     }
     const ids = yield* Effect.forEach(args[0], validateSessionId)
     const repository = yield* SessionRepository
-    const sessions = yield* repository.listByIds(ids)
+    const sessions = yield* repository.listByIds(ids, hivePendingRequestsBySession())
     return attachPendingInteractions(sessions, yield* followUpEditHeldSessions)
   })
 }
@@ -130,7 +130,12 @@ export function listSessionCatalogPage(args: readonly unknown[]) {
     const limit = yield* validateLimit(args[1])
     const cursor = yield* validateCursor(args[TWO_ARGUMENTS])
     const repository = yield* SessionRepository
-    const page = yield* repository.listCatalogPage(args[0], limit, cursor)
+    const page = yield* repository.listCatalogPage(
+      args[0],
+      limit,
+      cursor,
+      hivePendingRequestsBySession(),
+    )
     return attachCatalogPendingInteractions(page, yield* followUpEditHeldSessions)
   })
 }
