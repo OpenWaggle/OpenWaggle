@@ -23,7 +23,8 @@ import {
 export type { SetupCliDependencies } from './setup-steps'
 
 const ZERO_POSITIONALS = 0
-const HOST_PROBE_ATTEMPTS = 30
+/** A boot service Host may migrate its database or wait out a stopping Host: up to 60 s. */
+const HOST_PROBE_ATTEMPTS = 120
 const HOST_PROBE_INTERVAL_MS = 500
 const SETUP_OPTIONS = ['yes', 'y', 'no-service', 'skip-providers', 'json', 'help', 'h'] as const
 const SETUP_BOOLEAN_OPTIONS = new Set([
