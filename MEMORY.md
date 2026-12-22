@@ -32,10 +32,11 @@ Each line names a topic file and when to load it:
 - [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands and skills, the Follow-up queue dock, attachment intake, or voice input and its model download.
 - [`menus-and-popovers`](.agents/memory/menus-and-popovers.md): touching a menu or popover: `Popover`, `useClickOutside`, `useMenuKeyboard`, top-layer panels, or a press outside one.
 - [`workspace-files-and-syntax`](.agents/memory/workspace-files-and-syntax.md): touching the file panel, Focused file edit, Pierre diffs, Shiki/syntax workers or themes.
-- [`parallel-waggle-host`](.agents/memory/parallel-waggle-host.md): Parallel Waggle Host group service, Keep, snapshots, Fusion, setup holds (ADR 0100).
+- [`parallel-waggle-host`](.agents/memory/parallel-waggle-host.md): Parallel Waggle Host.
+- [`parallel-waggle-renderer`](.agents/memory/parallel-waggle-renderer.md): Parallel Waggle Overview.
 - [`git-and-worktrees`](.agents/memory/git-and-worktrees.md): Git operations, managed worktrees, handoff, source control, change requests.
 - [`settings-worktrees`](.agents/memory/settings-worktrees.md): Settings > Worktrees inventory, space cache/warmer, Automatic removal.
-- [`changes-panel-diff`](.agents/memory/changes-panel-diff.md): touching the Changes panel's diffs, Status counts, untracked files, the clean-filter retry, or diff-panel rows, cards and notes.
+- [`changes-panel-diff`](.agents/memory/changes-panel-diff.md): touching the Changes panel's diffs, Status counts, untracked files, the clean-filter retry, or diff rows and notes.
 - [`project-actions`](.agents/memory/project-actions.md): touching Project Actions, Setup/cleanup preparation, action bindings or action output.
 - [`terminals-and-browser-preview`](.agents/memory/terminals-and-browser-preview.md): touching Session-bound terminals, node-pty/xterm, or the Session-owned Browser preview.
 - [`extensions`](.agents/memory/extensions.md): touching extension discovery or lifecycle.
@@ -51,9 +52,9 @@ Each line names a topic file and when to load it:
 - [`host-memory`](.agents/memory/host-memory.md): reading a Session's nodes, messages or Pi entries in the Host, touching the Pi session-file patch, or diagnosing Host memory.
 - [`performance`](.agents/memory/performance.md): measuring or budgeting performance: first-turn prefix, startup, benchmarks, probes.
 - [`website-and-docs`](.agents/memory/website-and-docs.md): touching `website/`, docs routing, screenshots, diagrams, schemas or SEO.
-- [`telemetry`](.agents/memory/telemetry.md): touching usage statistics, Sentry error reports, provider attribution or Usage & Cost.
+- [`telemetry`](.agents/memory/telemetry.md): touching usage statistics, Sentry reports, provider attribution or Usage & Cost.
 - [`product-and-ux`](.agents/memory/product-and-ux.md): making product or UX decisions: Summary default, sidebar sections and pages (ADR 0093), naming Pi, Waggle scope.
-- [`windows`](.agents/memory/windows.md): touching how a process starts on Windows (agent bash through Git Bash, `cmd.exe` lines, package runners) or Windows startup paths.
+- [`windows`](.agents/memory/windows.md): touching Windows process startup (agent bash through Git Bash, `cmd.exe` lines, package runners) or startup paths.
 - [`memory-feature`](.agents/memory/memory-feature.md): touching Memory (#622): Notes, the provider port, Comb, `save_note`, or a Run's opening notes.
 - [`archive`](.agents/memory/archive.md): never by default; only for history of removed code paths.
 
