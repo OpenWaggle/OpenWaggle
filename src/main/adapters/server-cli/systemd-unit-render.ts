@@ -116,6 +116,12 @@ function shellSingleQuote(value: string) {
  * boot service (ADR 0095). Mounts or extracts the AppImage and runs its bundled Electron binary
  * as Node (`ELECTRON_RUN_AS_NODE=1`) with `--openwaggle-host-service`, so no X11/Wayland display
  * is needed at boot and in-place AppImage updates take effect on the next service restart.
+ *
+ * A FUSE mount needs only a small folder, which lives in XDG_RUNTIME_DIR. An extraction unpacks
+ * the whole image, too big for that tmpfs, so it goes to a private folder on disk, as the app's
+ * launcher (`scripts/appimage-session-host.sh`) does: the user data folder, else
+ * XDG_STATE_HOME/openwaggle. Both clear the `run.<pid>` and `service.<pid>` folders a killed
+ * launcher or service left.
  */
 export function renderDesktopHostServiceScript(appImagePath: string) {
   const quotedApp = shellSingleQuote(appImagePath)
@@ -125,36 +131,69 @@ set -eu
 app=${quotedApp}
 [ -x "$app" ] || { echo "OpenWaggle desktop app not found at $app." >&2; exit 1; }
 unset APPIMAGE_EXTRACT_AND_RUN
-parent=
-if [ -n "\${XDG_RUNTIME_DIR:-}" ] && [ -d "\${XDG_RUNTIME_DIR}" ]; then
-  parent="\${XDG_RUNTIME_DIR}/openwaggle-appimage"
-elif [ -n "\${OPENWAGGLE_USER_DATA_DIR:-}" ]; then
-  parent="\${OPENWAGGLE_USER_DATA_DIR}/session-host-appimage"
-fi
-if [ -n "$parent" ]; then
-  mkdir -p "$parent" && chmod 700 "$parent"
-  work="$parent/service.$$"
-  rm -rf "$work"
-  mkdir -m 700 "$work"
+own_disk=
+if [ -n "\${OPENWAGGLE_USER_DATA_DIR:-}" ]; then
+  disk="\${OPENWAGGLE_USER_DATA_DIR}/session-host-appimage"
+elif [ -n "\${XDG_STATE_HOME:-}" ] || [ -n "\${HOME:-}" ]; then
+  disk="\${XDG_STATE_HOME:-\${HOME:-}/.local/state}/openwaggle/session-host-appimage"
 else
-  work="$(mktemp -d "\${TMPDIR:-/tmp}/openwaggle-appimage.XXXXXX")"
+  disk="$(mktemp -d "\${TMPDIR:-/tmp}/openwaggle-appimage.XXXXXX")"
+  own_disk=1
 fi
+if [ -n "\${XDG_RUNTIME_DIR:-}" ] && [ -d "\${XDG_RUNTIME_DIR}" ]; then
+  runtime="\${XDG_RUNTIME_DIR}/openwaggle-appimage"
+else
+  runtime="$disk"
+fi
+mkdir -p "$disk" "$runtime"
+chmod 700 "$disk" "$runtime"
 mounter=
 mount=
+extract=
 stop_mounter() {
   [ -z "$2" ] || fusermount3 -uz "$2" 2>/dev/null || fusermount -uz "$2" 2>/dev/null || true
   kill -HUP -"$1" 2>/dev/null || true
   [ -z "$2" ] || rmdir "$2" 2>/dev/null || true
 }
+is_mounted() {
+  if command -v mountpoint >/dev/null 2>&1; then
+    mountpoint -q "$1"
+    return
+  fi
+  [ -r /proc/self/mountinfo ] || return 1
+  OPENWAGGLE_MOUNT="$1" awk '$5 == ENVIRON["OPENWAGGLE_MOUNT"] { found = 1 } END { exit !found }' /proc/self/mountinfo
+}
+sweep() {
+  for old in "$1"/run.* "$1"/service.*; do
+    [ -d "$old" ] || continue
+    if kill -0 "\${old##*.}" 2>/dev/null; then continue; fi
+    old_host=$(cat "$old/host" 2>/dev/null || true)
+    if [ -n "$old_host" ] && kill -0 "$old_host" 2>/dev/null; then continue; fi
+    old_mounter=$(cat "$old/mounter" 2>/dev/null || true)
+    old_mount=$(head -n 1 "$old/mount" 2>/dev/null || true)
+    if [ -n "$old_mounter" ] && [ -n "$old_mount" ] && is_mounted "$old_mount"; then
+      stop_mounter "$old_mounter" "$old_mount"
+    fi
+    rm -rf "$old"
+  done
+}
+sweep "$runtime"
+[ "$disk" = "$runtime" ] || sweep "$disk"
+work="$runtime/service.$$"
+rm -rf "$work"
+mkdir -m 700 "$work"
 cleanup() {
   trap '' INT TERM HUP
   [ -z "$mounter" ] || stop_mounter "$mounter" "$mount"
   rm -rf "$work"
+  [ -z "$extract" ] || rm -rf "$extract"
+  [ -z "$own_disk" ] || rmdir "$disk" 2>/dev/null || true
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 setsid "$app" --appimage-mount >"$work/mount" 2>/dev/null </dev/null &
 mounter=$!
+echo "$mounter" >"$work/mounter"
 i=0
 while [ "$i" -lt 600 ] && kill -0 "$mounter" 2>/dev/null; do
   mount=$(head -n 1 "$work/mount" 2>/dev/null || true)
@@ -167,8 +206,16 @@ if [ -z "$mount" ]; then
   kill -KILL -"$mounter" 2>/dev/null || true
   wait "$mounter" 2>/dev/null || true
   mounter=
-  (cd "$work" && "$app" --appimage-extract >/dev/null 2>&1) || { echo "Could not open $app." >&2; exit 1; }
-  mount="$work/squashfs-root"
+  rm -f "$work/mounter"
+  folder="$work"
+  if [ "$disk" != "$runtime" ]; then
+    extract="$disk/service.$$"
+    rm -rf "$extract"
+    mkdir -m 700 "$extract"
+    folder="$extract"
+  fi
+  (cd "$folder" && "$app" --appimage-extract >/dev/null 2>&1) || { echo "Could not open $app." >&2; exit 1; }
+  mount="$folder/squashfs-root"
 fi
 if [ -x "$mount/OpenWaggle" ]; then
   exe="$mount/OpenWaggle"
@@ -183,6 +230,7 @@ trap '' INT
 APPIMAGE="$app" APPDIR="$mount" ELECTRON_RUN_AS_NODE=1 NODE_DISABLE_COMPILE_CACHE=1 \\
   "$exe" ${HOST_NODE_EXPOSE_GC_OPTION} "$mount/resources/app.asar/out/main/${HOST_BOOT_FILE_NAME}" --${SESSION_HOST_SERVICE_SWITCH} </dev/null &
 host=$!
+echo "$host" >"$work/host"
 [ -z "$pending" ] || kill -"$pending" "$host" 2>/dev/null || true
 status=0
 wait "$host" || status=$?

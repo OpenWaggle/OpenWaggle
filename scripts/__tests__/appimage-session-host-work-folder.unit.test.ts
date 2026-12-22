@@ -67,18 +67,30 @@ describe('the AppImage Host launcher work folder (ADR 0090)', () => {
     expect(await fs.readdir(shared)).toEqual([])
   })
 
-  it('falls back to XDG_RUNTIME_DIR, then a private mktemp folder, never a shared fixed name', async () => {
+  it('falls back to XDG_STATE_HOME, then ~/.local/state, then a private mktemp folder, never XDG_RUNTIME_DIR', async () => {
     const { root, shared } = await tempRoot()
     const runtime = path.join(root, 'runtime')
+    const home = path.join(root, 'home')
+    const state = path.join(root, 'state')
     await fs.mkdir(runtime)
+    const runIn = async (environment: Readonly<Record<string, string>>) => {
+      await fs.rm(path.join(root, 'extract.log'), { force: true })
+      return launcherRunFolder(root, { XDG_RUNTIME_DIR: runtime, TMPDIR: shared, ...environment })
+    }
 
-    const inRuntime = await launcherRunFolder(root, { XDG_RUNTIME_DIR: runtime, TMPDIR: shared })
-    expect(path.dirname(inRuntime)).toBe(path.join(runtime, 'openwaggle-appimage'))
-    expect((await fs.stat(path.dirname(inRuntime))).mode & 0o777).toBe(PRIVATE_MODE)
+    const inState = await runIn({ XDG_STATE_HOME: state, HOME: home })
+    expect(path.dirname(inState)).toBe(path.join(state, 'openwaggle', 'session-host-appimage'))
+    expect((await fs.stat(path.dirname(inState))).mode & 0o777).toBe(PRIVATE_MODE)
+
+    const inHome = await runIn({ HOME: home })
+    expect(path.dirname(inHome)).toBe(
+      path.join(home, '.local', 'state', 'openwaggle', 'session-host-appimage'),
+    )
+    // An extraction holds the whole image, too big for the XDG_RUNTIME_DIR tmpfs
+    expect(await fs.readdir(runtime)).toEqual([])
     expect(await fs.readdir(shared)).toEqual([])
 
-    await fs.rm(path.join(root, 'extract.log'))
-    const inTemp = await launcherRunFolder(root, { TMPDIR: shared })
+    const inTemp = await runIn({})
     expect(path.basename(path.dirname(inTemp))).toMatch(/^openwaggle-appimage\.[^/]+$/u)
     expect(path.dirname(path.dirname(inTemp))).toBe(shared)
     // The launcher removes the folder it made for itself when it exits
