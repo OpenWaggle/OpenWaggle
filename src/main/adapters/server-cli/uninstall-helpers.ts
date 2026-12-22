@@ -1,5 +1,6 @@
 import * as Effect from 'effect/Effect'
 import { type OpenedTerminal, openLinePrompt } from '../terminal-io/terminal-io'
+import { hostStopped } from './host-stop'
 import {
   isManagedCliShim,
   linuxInstallPaths,
@@ -117,7 +118,7 @@ export async function stopHostSafely(
     log(`Could not stop the Session Host (${detail}). Stop it first, then run uninstall again.`)
     return false
   }
-  if (state === 'stopped' || state === 'not-running' || state === 'not-installed') return true
+  if (hostStopped(state)) return true
   log(
     STOP_REFUSAL_MESSAGES[state] ??
       `Could not stop the Session Host (state: ${state || 'unknown'}). Stop it first, then run uninstall again.`,

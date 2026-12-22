@@ -2,11 +2,11 @@ import * as Effect from 'effect/Effect'
 import { CLI_EXIT, cliExitCodeForKind } from '../../cli-error'
 import { validateCommandCliOptions } from '../../command-cli-option-contract'
 import { writeCliStdout } from '../../cli-stdout'
-import { stopHostForUpdate } from '../../host-cli'
 import { openPromptTerminal } from '../../host-update-prompt'
 import { hasFlag, parseMcpCliArguments } from '../../mcp-cli-arguments'
 import { PlatformServicesLive } from '../../platform/platform-services'
 import { sessionsCliResponseText, writeSessionsCliError } from '../../sessions-cli-output'
+import { stopHostForUpdateState } from './host-stop'
 import { makeServerSystem } from './server-system'
 import { linuxInstallPaths } from './systemd-service'
 import {
@@ -31,16 +31,10 @@ const UNINSTALL_BOOLEAN_OPTIONS = new Set([
   'h',
 ])
 
-async function defaultStopHost(options: { readonly ifIdle: boolean }) {
-  const args = options.ifIdle ? ['--update', '--if-idle'] : ['--update']
-  const report = await stopHostForUpdate(parseMcpCliArguments(args))
-  return report.state
-}
-
 export function defaultUninstallCliDependencies() {
   const dependencies: UninstallCliDependencies = {
     system: makeServerSystem().pipe(Effect.provide(PlatformServicesLive)),
-    stopHost: defaultStopHost,
+    stopHost: stopHostForUpdateState,
     installStandaloneTarball: async () => {
       const system = await Effect.runPromise(
         makeServerSystem().pipe(Effect.provide(PlatformServicesLive)),

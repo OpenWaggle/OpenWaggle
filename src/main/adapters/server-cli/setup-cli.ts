@@ -8,6 +8,7 @@ import { hasFlag, parseMcpCliArguments } from '../../mcp-cli-arguments'
 import { PlatformServicesLive } from '../../platform/platform-services'
 import { sessionsCliResponseText, writeSessionsCliError } from '../../sessions-cli-output'
 import { defaultStatusCliDependencies, probeRunningHost } from '../../status-cli'
+import { stopHostForUpdateState } from './host-stop'
 import { defaultProvidersCliDependencies } from './providers-cli'
 import { makeServerSystem } from './server-system'
 import {
@@ -15,6 +16,7 @@ import {
   runServiceStep,
   type SetupCliDependencies,
   type SetupHostCheck,
+  type ServiceStepResult,
   type SetupReport,
 } from './setup-steps'
 
@@ -66,6 +68,7 @@ export function defaultSetupCliDependencies() {
   const dependencies: SetupCliDependencies = {
     system: makeServerSystem().pipe(Effect.provide(PlatformServicesLive)),
     providers: defaultProvidersCliDependencies(),
+    stopHost: stopHostForUpdateState,
     probeHost: probeHostOnce,
     startAndProbeHost: startHostAndProbe,
     wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -126,11 +129,12 @@ async function executeSetup(input: {
   }
   try {
     const system = await Effect.runPromise(dependencies.system)
-    const serviceOutcome = await runServiceStep({
+    const serviceOutcome: ServiceStepResult = await runServiceStep({
       system,
       interactive,
       noService,
       terminal,
+      stopHost: dependencies.stopHost,
       log,
     })
     const configuredProviders = await runProvidersStep({
@@ -153,6 +157,7 @@ async function executeSetup(input: {
       hostTarget: serviceOutcome.hostTarget,
       service: serviceOutcome.service,
       ...(serviceOutcome.unitPath ? { unitPath: serviceOutcome.unitPath } : {}),
+      ...(serviceOutcome.serviceRestart ? { serviceRestart: serviceOutcome.serviceRestart } : {}),
       linger: serviceOutcome.linger,
       configuredProviders,
       host,

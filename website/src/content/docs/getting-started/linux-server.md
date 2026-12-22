@@ -55,6 +55,12 @@ openwaggle setup
 
 On a Linux machine with systemd, `openwaggle setup` writes `~/.config/systemd/user/openwaggle-host.service`, enables it, and starts it. The unit runs `openwaggle host run`, which keeps the Session Host running while idle until you stop it with `openwaggle host stop` or `systemctl --user stop openwaggle-host.service`.
 
+If you run setup again and the service's settings change, for example because your `PATH` changed, setup stops the running Session Host the way an update does before it restarts the service. When agent runs are still working, it asks whether to wait for them, stop them, or cancel. With `--yes` it stops the Session Host only when no agent runs are active. A Session Host that did not stop keeps running with its old settings, and setup prints the command to restart it later:
+
+```bash
+systemctl --user restart openwaggle-host.service
+```
+
 So the service starts at boot before you log in, systemd needs user lingering turned on for your account. `openwaggle setup` checks lingering, reports when it is off, and asks to run the one step that needs `sudo`. Replace `YOUR_USER` with your Linux username if you run it yourself later:
 
 ```bash

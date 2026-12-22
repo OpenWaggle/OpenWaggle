@@ -149,8 +149,11 @@ describe('systemd user service and one-Host-per-account resolution (ADR 0095)', 
     }
 
     expect(await Effect.runPromise(detectSystemdUserManager(fake.system))).toBe(true)
-    const unitPath = await Effect.runPromise(installAndStartSystemdService(fake.system, target))
+    const { unitPath, outcome } = await Effect.runPromise(
+      installAndStartSystemdService(fake.system, target),
+    )
 
+    expect(outcome).toBe('started')
     expect(unitPath).toBe(linuxInstallPaths(fake.system).systemdUnitPath)
     expect(fake.files.get(unitPath)?.content).toContain(
       'ExecStart=/home/ada/.local/lib/openwaggle/host/current/bin/openwaggle host run',
@@ -172,14 +175,33 @@ describe('systemd user service and one-Host-per-account resolution (ADR 0095)', 
       ['systemctl', '--user', 'is-active', '--quiet', SYSTEMD_SERVICE_NAME],
     ])
 
-    // Changed unit while active reloads and restarts
+    // A changed unit while active asks the running Host to stop first: a refusal keeps it
+    // running with the reloaded unit for its next start, a stop restarts it
     fake.execCalls.length = 0
-    await Effect.runPromise(
-      installAndStartSystemdService(fake.system, {
-        ...target,
-        launcherPath: '/home/ada/.local/lib/openwaggle/host/2.0.0/bin/openwaggle',
-      }),
+    const refused = await Effect.runPromise(
+      installAndStartSystemdService(
+        fake.system,
+        { ...target, launcherPath: '/home/ada/.local/lib/openwaggle/host/2.0.0/bin/openwaggle' },
+        { stopRunningHost: async () => false },
+      ),
     )
+    expect(refused.outcome).toBe('restart-deferred')
+    expect(fake.files.get(unitPath)?.content).toContain('host/2.0.0/bin/openwaggle host run')
+    expect(fake.execCalls.map((call) => [call.command, ...call.args])).toEqual([
+      ['systemctl', '--user', 'daemon-reload'],
+      ['systemctl', '--user', 'enable', SYSTEMD_SERVICE_NAME],
+      ['systemctl', '--user', 'is-active', '--quiet', SYSTEMD_SERVICE_NAME],
+    ])
+
+    fake.execCalls.length = 0
+    const restarted = await Effect.runPromise(
+      installAndStartSystemdService(
+        fake.system,
+        { ...target, launcherPath: '/home/ada/.local/lib/openwaggle/host/3.0.0/bin/openwaggle' },
+        { stopRunningHost: async () => true },
+      ),
+    )
+    expect(restarted.outcome).toBe('restarted')
     expect(fake.execCalls.map((call) => [call.command, ...call.args])).toEqual([
       ['systemctl', '--user', 'daemon-reload'],
       ['systemctl', '--user', 'enable', SYSTEMD_SERVICE_NAME],

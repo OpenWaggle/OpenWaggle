@@ -10,6 +10,7 @@ function makeSetupDeps(input: {
   readonly system: ReturnType<typeof createFakeServerSystem>['system']
   readonly providers?: readonly ProviderCliInfo[]
   readonly hostRunning?: boolean
+  readonly stopState?: string
 }) {
   let stdout = ''
   let stderr = ''
@@ -31,6 +32,7 @@ function makeSetupDeps(input: {
       openTerminal: () => null,
       readStdin: async () => '',
     },
+    stopHost: vi.fn(async () => input.stopState ?? 'stopped'),
     probeHost: vi.fn(async () =>
       input.hostRunning === false
         ? { state: 'not-running' as const }
@@ -112,6 +114,51 @@ describe('openwaggle setup CLI (ADR 0095)', () => {
       },
     })
     expect(fake.files.has('/home/ada/.local/lib/openwaggle/desktop-host-service.sh')).toBe(true)
+  })
+
+  it('stops a running Host as an update does before restarting a changed unit, and keeps a busy one running', async () => {
+    const unitPath = '/home/ada/.config/systemd/user/openwaggle-host.service'
+    const fake = createFakeServerSystem({
+      files: {
+        '/run/systemd/system': { content: '' },
+        '/home/ada/.local/lib/openwaggle/host/current/bin/openwaggle': {
+          content: '#!/bin/sh\n',
+          executable: true,
+        },
+        [unitPath]: { content: 'unit written with another PATH' },
+      },
+      onExec: (command) => {
+        if (command === 'loginctl') return { exitCode: 0, stdout: 'yes\n', stderr: '' }
+        return { exitCode: 0, stdout: '', stderr: '' }
+      },
+    })
+    const restarts = () =>
+      fake.execCalls.filter((call) => call.command === 'systemctl' && call.args[1] === 'restart')
+
+    const busy = makeSetupDeps({ system: fake.system, stopState: 'cancelled' })
+    expect(await runSetupCli(['--yes'], busy.deps)).toBe(0)
+    expect(busy.deps.stopHost).toHaveBeenCalledWith({ ifIdle: true })
+    expect(restarts()).toEqual([])
+    expect(fake.files.get(unitPath)?.content).toContain('ExecStart=')
+    expect(busy.stdout()).toContain(
+      'Did not restart the Session Host because agent runs are still working',
+    )
+    expect(busy.stdout()).toContain('systemctl --user restart openwaggle-host.service')
+
+    fake.files.set(unitPath, { content: 'unit written with another PATH', executable: false })
+    const busyJson = makeSetupDeps({ system: fake.system, stopState: 'cancelled' })
+    expect(await runSetupCli(['--json'], busyJson.deps)).toBe(0)
+    expect(JSON.parse(busyJson.stdout())).toMatchObject({
+      result: { service: 'installed', serviceRestart: 'deferred' },
+    })
+    expect(restarts()).toEqual([])
+
+    fake.files.set(unitPath, { content: 'unit written with another PATH', executable: false })
+    const idle = makeSetupDeps({ system: fake.system, stopState: 'stopped' })
+    expect(await runSetupCli(['--json'], idle.deps)).toBe(0)
+    expect(idle.deps.stopHost).toHaveBeenCalledWith({ ifIdle: true })
+    expect(restarts()).toHaveLength(1)
+    expect(JSON.parse(idle.stdout()).result).not.toHaveProperty('serviceRestart')
   })
 
   it('prints a clear manual-run command when systemd is unavailable', async () => {

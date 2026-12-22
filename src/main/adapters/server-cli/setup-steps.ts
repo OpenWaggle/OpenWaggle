@@ -1,6 +1,7 @@
 import * as Effect from 'effect/Effect'
 import { parseMcpCliArguments } from '../../mcp-cli-arguments'
 import { type OpenedTerminal, openLinePrompt } from '../terminal-io/terminal-io'
+import { hostStopped } from './host-stop'
 import { loginProviderFlow, type ProvidersCliDependencies } from './providers-cli'
 import {
   detectSystemdUserManager,
@@ -10,6 +11,7 @@ import {
   readLingerState,
   resolvePreferredHostTarget,
   type ServerSystem,
+  type ServiceStartOutcome,
   SYSTEMD_SERVICE_NAME,
 } from './systemd-service'
 
@@ -23,6 +25,8 @@ export interface SetupReport {
   readonly hostTarget: 'desktop-app' | 'standalone' | 'none'
   readonly service: 'installed' | 'skipped' | 'unavailable' | 'unsupported-platform' | 'failed'
   readonly unitPath?: string
+  /** Set when the unit changed but the running Host refused to stop, so it was not restarted. */
+  readonly serviceRestart?: 'deferred'
   readonly linger: LingerState | 'skipped'
   readonly configuredProviders: readonly string[]
   readonly host: SetupHostCheck
@@ -31,6 +35,8 @@ export interface SetupReport {
 export interface SetupCliDependencies {
   readonly system: Effect.Effect<ServerSystem>
   readonly providers: ProvidersCliDependencies
+  /** Stops the Session Host as an update does and returns its state (`host stop --update`). */
+  readonly stopHost: (options: { readonly ifIdle: boolean }) => Promise<string>
   readonly probeHost: () => Promise<SetupHostCheck>
   readonly startAndProbeHost: () => Promise<SetupHostCheck>
   readonly wait: (ms: number) => Promise<void>
@@ -43,7 +49,36 @@ export interface ServiceStepResult {
   readonly hostTarget: SetupReport['hostTarget']
   readonly service: SetupReport['service']
   readonly unitPath?: string
+  readonly serviceRestart?: 'deferred'
   readonly linger: SetupReport['linger']
+}
+
+const RESTART_REFUSALS: Readonly<Record<string, string>> = {
+  cancelled: 'agent runs are still working',
+  'desktop-open': 'the OpenWaggle desktop app is open',
+  'timed-out': 'it did not stop in time',
+  replaced: 'another OpenWaggle process restarted it',
+}
+
+/**
+ * Stops the running Host before a changed unit restarts it, as an update does: asking about
+ * active agent runs when someone can answer, else only when it is idle (`--if-idle`).
+ */
+async function stopHostForServiceRestart(input: {
+  readonly stopHost: SetupCliDependencies['stopHost']
+  readonly interactive: boolean
+  readonly log: (line: string) => void
+}) {
+  input.log(`${SYSTEMD_SERVICE_NAME} changed; stopping the Session Host to restart it…`)
+  const state = await input
+    .stopHost({ ifIdle: !input.interactive })
+    .catch((error: unknown) => `error: ${error instanceof Error ? error.message : String(error)}`)
+  if (hostStopped(state)) return true
+  const reason = RESTART_REFUSALS[state] ?? `it could not be stopped (${state || 'unknown'})`
+  input.log(
+    `Did not restart the Session Host because ${reason}; it keeps running with its old service settings. Once no agent runs are active, run: systemctl --user restart ${SYSTEMD_SERVICE_NAME}`,
+  )
+  return false
 }
 
 async function askYesNo(terminal: OpenedTerminal | null, question: string, defaultYes: boolean) {
@@ -101,9 +136,10 @@ export async function runServiceStep(input: {
   readonly interactive: boolean
   readonly noService: boolean
   readonly terminal: OpenedTerminal | null
+  readonly stopHost: SetupCliDependencies['stopHost']
   readonly log: (line: string) => void
 }) {
-  const { system, interactive, noService, terminal, log } = input
+  const { system, interactive, noService, terminal, stopHost, log } = input
   if (system.platform !== 'linux') {
     log(
       'Start-at-boot service setup is for Linux servers. On macOS and Windows, use Background start in Settings.',
@@ -146,10 +182,18 @@ export async function runServiceStep(input: {
     log('Skipped systemd user service setup.')
     return { hostTarget, service: 'skipped', linger: 'skipped' } satisfies ServiceStepResult
   }
-  let unitPath: string
+  let started: { readonly unitPath: string; readonly outcome: ServiceStartOutcome }
   try {
-    unitPath = await Effect.runPromise(installAndStartSystemdService(system, target))
-    log(`Installed and started ${SYSTEMD_SERVICE_NAME} (${unitPath}).`)
+    started = await Effect.runPromise(
+      installAndStartSystemdService(system, target, {
+        stopRunningHost: () => stopHostForServiceRestart({ stopHost, interactive, log }),
+      }),
+    )
+    log(
+      started.outcome === 'restart-deferred'
+        ? `Updated ${SYSTEMD_SERVICE_NAME} (${started.unitPath}).`
+        : `Installed and started ${SYSTEMD_SERVICE_NAME} (${started.unitPath}).`,
+    )
   } catch (error) {
     log(
       `Could not start ${SYSTEMD_SERVICE_NAME}: ${error instanceof Error ? error.message : String(error)}`,
@@ -157,7 +201,13 @@ export async function runServiceStep(input: {
     return { hostTarget, service: 'failed', linger: 'skipped' } satisfies ServiceStepResult
   }
   const linger = await configureLingerStep({ system, interactive, terminal, log })
-  return { hostTarget, service: 'installed', unitPath, linger } satisfies ServiceStepResult
+  return {
+    hostTarget,
+    service: 'installed',
+    unitPath: started.unitPath,
+    ...(started.outcome === 'restart-deferred' ? { serviceRestart: 'deferred' as const } : {}),
+    linger,
+  } satisfies ServiceStepResult
 }
 
 async function listConfiguredProviderIds(dependencies: SetupCliDependencies) {

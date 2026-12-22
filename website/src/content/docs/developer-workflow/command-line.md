@@ -374,6 +374,8 @@ The record also keeps the web address of the repository the extension lives in, 
 
 `openwaggle setup` configures the Linux systemd user service (`openwaggle-host.service`), checks user lingering, checks or prompts for AI provider sign-in, and verifies that the Session Host answers. See [Install on a Linux server](/docs/getting-started/linux-server).
 
+When the service is running and setup changes its unit, setup stops the Session Host the way `openwaggle host stop --update` does before it restarts the service, with `--if-idle` when you pass `--yes` or `--json`. A Session Host that does not stop keeps running, and setup prints the `systemctl --user restart openwaggle-host.service` command to run later.
+
 ```sh
 openwaggle setup
 ```

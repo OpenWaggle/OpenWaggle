@@ -234,7 +234,25 @@ export function writeSystemdServiceFiles(system: ServerSystem, target: Preferred
   })
 }
 
-export function installAndStartSystemdService(system: ServerSystem, target: PreferredHostTarget) {
+/**
+ * What starting the service did: `started` an inactive unit, `running` left an active and
+ * unchanged one alone, `restarted` a changed one, or `restart-deferred` kept the running Host,
+ * because it refused to stop, and leaves the changed unit for its next start.
+ */
+export type ServiceStartOutcome = 'started' | 'running' | 'restarted' | 'restart-deferred'
+
+export function installAndStartSystemdService(
+  system: ServerSystem,
+  target: PreferredHostTarget,
+  options: {
+    /**
+     * Stops the running Host the way an update does before a changed unit restarts it, so its
+     * agent runs are never killed: `false` keeps it running. Without it the restart goes ahead,
+     * for a caller that has already stopped the Host.
+     */
+    readonly stopRunningHost?: () => Promise<boolean>
+  } = {},
+) {
   return Effect.gen(function* () {
     const { unitPath, changed } = yield* writeSystemdServiceFiles(system, target)
     if (changed) {
@@ -257,7 +275,11 @@ export function installAndStartSystemdService(system: ServerSystem, target: Pref
       '--quiet',
       SYSTEMD_SERVICE_NAME,
     ])
-    if (active.exitCode === 0 && !changed) return unitPath
+    if (active.exitCode === 0 && !changed) return { unitPath, outcome: 'running' as const }
+    const stopRunningHost = options.stopRunningHost
+    if (active.exitCode === 0 && stopRunningHost && !(yield* Effect.promise(stopRunningHost))) {
+      return { unitPath, outcome: 'restart-deferred' as const }
+    }
     const action = active.exitCode === 0 ? 'restart' : 'start'
     const outcome = yield* system.exec('systemctl', ['--user', action, SYSTEMD_SERVICE_NAME], {
       timeoutMs: SYSTEMCTL_LIFECYCLE_TIMEOUT_MS,
@@ -266,7 +288,10 @@ export function installAndStartSystemdService(system: ServerSystem, target: Pref
       const detail = outcome.stderr.trim() || `exit code ${String(outcome.exitCode)}`
       return yield* Effect.fail(new Error(`systemctl --user ${action} failed: ${detail}`))
     }
-    return unitPath
+    return {
+      unitPath,
+      outcome: action === 'restart' ? ('restarted' as const) : ('started' as const),
+    }
   })
 }
 
