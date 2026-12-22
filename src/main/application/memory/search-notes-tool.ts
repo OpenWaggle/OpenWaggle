@@ -18,7 +18,7 @@ import {
   scrubSecrets,
 } from '../../domain/memory/note-secrets'
 import { isExtensionProviderNote } from '../../domain/memory/note-provider-ids'
-import { notesInEffect } from '../../domain/memory/notes-in-effect'
+import { notesInEffect } from '../../domain/memory/always-loaded-limit'
 import { createLogger } from '../../logger'
 import type {
   AgentKernelMemoryTool,

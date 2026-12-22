@@ -1,16 +1,22 @@
+import type { MemoryProviderDefinition } from '@openwaggle/extension-sdk'
+import { extensionMemoryProviderContributionSchema } from '@openwaggle/extension-sdk/internal/manifest-contributions'
 import {
   createExtensionMainBrokerSdkFromInvoke,
   type ExtensionMemorySdk,
   type ExtensionSdkInvoke,
 } from '@shared/extension-sdk'
 import type { ExtensionBrokerTransport } from '@shared/extension-sdk-core'
+import { safeDecodeUnknown } from '@shared/schema'
 import {
   createTrustedMainNetworkPolicy,
   runWithTrustedMainNetworkPolicy,
 } from '../adapters/extension-egress/trusted-main-network-egress'
 import { env, readEnvironmentVariables } from '../env'
 import { appLifecycle } from '../host-shell/app-lifecycle'
-import type { ExtensionMemoryProviderRegistryShape } from '../ports/extension-memory-provider-registry'
+import {
+  type ExtensionMemoryProviderRegistryShape,
+  extensionMemoryProviderKey,
+} from '../ports/extension-host-capabilities'
 import {
   importTrustedMainExtensionModule,
   TRUSTED_MAIN_CONTRIBUTION_ID,
@@ -19,14 +25,116 @@ import {
   type TrustedMainExtensionModuleLoader,
 } from './trusted-main-runtime'
 import { trustedMainAutomationFolder } from './trusted-main-automation-folders'
-import { createTrustedMainMemorySdk } from './trusted-main-memory-sdk'
 import type { DiscoveredExtensionPackage } from './types'
+
+function isFunction(value: unknown) {
+  return typeof value === 'function'
+}
+
+function fieldOf(definition: object, name: string) {
+  const value: unknown = Reflect.get(definition, name)
+  return value
+}
+
+const DECLARED_FIELDS = [
+  'id',
+  'name',
+  'description',
+  'storageKind',
+  'scopes',
+  'readOnly',
+  'settingsSectionId',
+] as const
+
+function declaredFieldsOf(definition: object) {
+  return Object.fromEntries(
+    DECLARED_FIELDS.map((field) => [field, fieldOf(definition, field)] as const).filter(
+      ([, value]) => value !== undefined,
+    ),
+  )
+}
+
+export function memoryProviderDefinitionProblem(definition: unknown) {
+  if (typeof definition !== 'object' || definition === null) {
+    return 'A Memory provider definition must be an object.'
+  }
+  const id = fieldOf(definition, 'id')
+  if (typeof id !== 'string' || id.trim().length === 0) {
+    return 'A Memory provider needs a non-empty string id.'
+  }
+  const name = fieldOf(definition, 'name')
+  if (typeof name !== 'string' || name.trim().length === 0) {
+    return `Memory provider "${id}" needs a non-empty name.`
+  }
+  const declared = safeDecodeUnknown(
+    extensionMemoryProviderContributionSchema,
+    declaredFieldsOf(definition),
+  )
+  if (!declared.success) {
+    return `Memory provider "${id}" is invalid: ${declared.issues.join('; ')}`
+  }
+  const missingRead = ['list', 'search'].filter(
+    (method) => !isFunction(fieldOf(definition, method)),
+  )
+  if (missingRead.length > 0) {
+    return `Memory provider "${id}" must implement ${missingRead.join(' and ')}.`
+  }
+  if (fieldOf(definition, 'readOnly') === true) return null
+  const missingWrite = ['save', 'delete'].filter(
+    (method) => !isFunction(fieldOf(definition, method)),
+  )
+  return missingWrite.length === 0
+    ? null
+    : `Memory provider "${id}" is read-write, so it must implement ${missingWrite.join(' and ')} (or set readOnly: true).`
+}
+
+export function createTrustedMainMemorySdk(input: {
+  readonly extensionPackage: DiscoveredExtensionPackage
+  readonly registry: ExtensionMemoryProviderRegistryShape
+}) {
+  const { extensionPackage, registry } = input
+  const unsubscribes = new Set<() => void>()
+  let disposed = false
+
+  const sdk: ExtensionMemorySdk = {
+    registerProvider: (definition: MemoryProviderDefinition) => {
+      const problem = memoryProviderDefinitionProblem(definition)
+      if (problem !== null) throw new Error(problem)
+      if (disposed) return () => undefined
+      const unregister = registry.register({
+        key: extensionMemoryProviderKey(extensionPackage.id, definition.id),
+        extensionId: extensionPackage.id,
+        extensionName: extensionPackage.manifest?.name ?? extensionPackage.id,
+        providerId: definition.id,
+        packageScope: extensionPackage.scope.kind,
+        ...(extensionPackage.scope.kind === 'project'
+          ? { projectPath: extensionPackage.scope.projectPath }
+          : {}),
+        definition,
+      })
+      const unsubscribe = () => {
+        unsubscribes.delete(unsubscribe)
+        unregister()
+      }
+      unsubscribes.add(unsubscribe)
+      return unsubscribe
+    },
+    notifyChanged: (providerId) => {
+      if (!disposed) registry.notifyChanged(extensionPackage.id, providerId)
+    },
+  }
+
+  const dispose = () => {
+    disposed = true
+    for (const unsubscribe of [...unsubscribes]) unsubscribe()
+  }
+  return { sdk, dispose }
+}
 
 export function createTrustedMainExtensionContext(input: {
   readonly extensionPackage: DiscoveredExtensionPackage
   readonly contentHash: string
   readonly transport: ExtensionBrokerTransport
-  /** `context.sdk.memory`: absent where the runtime has no Memory provider registry. */
   readonly memory?: ExtensionMemorySdk
 }) {
   const manifest = input.extensionPackage.manifest
@@ -49,8 +157,6 @@ export function createTrustedMainExtensionContext(input: {
       scope: input.extensionPackage.scope,
       contentHash: input.contentHash,
     },
-    // `sqlite` and `embeddings` are always there: the broker answers a call whose capability
-    // the manifest does not declare with `undeclared-capability`.
     sdk: createExtensionMainBrokerSdkFromInvoke(
       invoke,
       input.memory !== undefined ? { memory: input.memory } : {},
@@ -63,7 +169,6 @@ export async function activateTrustedMainExtension(input: {
   readonly contentHash: string
   readonly transport: ExtensionBrokerTransport
   readonly loadModule?: TrustedMainExtensionModuleLoader
-  /** Where the extension's Memory providers register; without it `context.sdk.memory` is absent. */
   readonly memoryRegistry?: ExtensionMemoryProviderRegistryShape
 }) {
   // Automation runs no main-process extension code, except a folder install from a folder hidden
@@ -118,13 +223,11 @@ export async function activateTrustedMainExtension(input: {
                   await runWithTrustedMainNetworkPolicy(networkPolicy, () => cleanup())
                 }
               } finally {
-                // The providers go even when the extension's own cleanup throws.
                 memory?.dispose()
               }
             },
     }
   } catch (error) {
-    // An activation that failed leaves no provider behind.
     memory?.dispose()
     throw error
   }

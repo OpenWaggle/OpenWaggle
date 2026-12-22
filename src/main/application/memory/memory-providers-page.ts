@@ -4,7 +4,7 @@
  * changes the page makes. The write destination must be a provider that is on and can be written
  * to: the Settings store refuses turning it off, and this refuses a read-only or unknown one.
  */
-import { isMemoryProviderEnabled } from '@shared/domain/memory-providers'
+import { isMemoryProviderEnabled } from '@shared/domain/project-memory-settings'
 import type {
   MemoryProvidersPage,
   MemoryProvidersUpdate,
@@ -16,7 +16,7 @@ import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import { COMB_PROVIDER_KEY } from '../../domain/memory/note-provider-ids'
 import { createLogger } from '../../logger'
-import type { DeclaredExtensionMemoryProvider } from '../../ports/extension-memory-provider-registry'
+import type { DeclaredExtensionMemoryProvider } from '../../ports/extension-host-capabilities'
 import {
   type CoordinatedMemoryProvider,
   DeclaredMemoryProviderCatalog,

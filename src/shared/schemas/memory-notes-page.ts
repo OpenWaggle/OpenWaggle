@@ -123,3 +123,33 @@ export const memoryProvidersUpdateSchema = Schema.Union([
     providerKey: memoryProviderKeySchema,
   }),
 ])
+
+const MAX_IMPORT_NAME_LENGTH = 255
+const MAX_IMPORT_ORIGIN_LENGTH = 512
+const MAX_IMPORT_FILE_TEXT_LENGTH = 1024 * 1024
+const MAX_NOTES_PER_IMPORT = 2000
+
+const nonEmptyImportText = (max: number) =>
+  Schema.String.pipe(
+    Schema.check(SchemaCheck.minLength(1)),
+    Schema.check(SchemaCheck.maxLength(max)),
+  )
+
+export const memoryImportPreviewRequestSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('found'), path: pathSchema }),
+  Schema.Struct({
+    kind: Schema.Literal('chosen'),
+    name: nonEmptyImportText(MAX_IMPORT_NAME_LENGTH),
+    text: Schema.String.pipe(Schema.check(SchemaCheck.maxLength(MAX_IMPORT_FILE_TEXT_LENGTH))),
+  }),
+])
+
+export const memoryNotesImportRequestSchema = Schema.Struct({
+  origin: nonEmptyImportText(MAX_IMPORT_ORIGIN_LENGTH),
+  notes: Schema.Array(
+    Schema.Struct({ text: textSchema, details: Schema.optionalKey(textSchema) }),
+  ).pipe(
+    Schema.check(SchemaCheck.minItems(1)),
+    Schema.check(SchemaCheck.maxItems(MAX_NOTES_PER_IMPORT)),
+  ),
+})

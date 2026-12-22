@@ -8,7 +8,7 @@ import {
   extensionSqliteQueryPayloadSchema,
   extensionSqliteRunPayloadSchema,
   extensionSqliteTransactionPayloadSchema,
-} from '@shared/schemas/extension-broker-host-capabilities'
+} from '@shared/schemas/extension-broker'
 import type {
   ExtensionInvokeInput,
   ExtensionInvokeSuccessValue,
@@ -22,7 +22,7 @@ import {
   ExtensionSqliteHost,
   type ExtensionSqliteHostShape,
   type ExtensionSqliteOwner,
-} from '../ports/extension-sqlite-host'
+} from '../ports/extension-host-capabilities'
 import { auditedFailure, auditedSuccess } from './extension-capability-broker-audit'
 import { unsupportedMethod } from './extension-capability-broker-openwaggle-common'
 

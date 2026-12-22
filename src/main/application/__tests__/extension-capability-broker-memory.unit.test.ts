@@ -6,12 +6,12 @@ import type {
 } from '@shared/types/extension-broker'
 import * as Layer from 'effect/Layer'
 import { describe, expect, it } from 'vitest'
-import { makeInMemoryExtensionMemoryProviderRegistry } from '../../adapters/extensions/in-memory-extension-memory-provider-registry'
+import { makeInMemoryExtensionMemoryProviderRegistry } from '../../adapters/extensions/extension-host-capability-adapters'
 import {
   type ExtensionMemoryProviderChangeEvent,
   ExtensionMemoryProviderRegistry,
   extensionMemoryProviderKey,
-} from '../../ports/extension-memory-provider-registry'
+} from '../../ports/extension-host-capabilities'
 import { makeExpectBrokerFailure } from './extension-capability-broker-assertions'
 import {
   BROKER_CONTRIBUTION_ID,

@@ -2,7 +2,7 @@ import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import { runPlatformEffect } from '../../../platform/platform-services'
-import type { ExtensionSqliteOwner } from '../../../ports/extension-sqlite-host'
+import type { ExtensionSqliteOwner } from '../../../ports/extension-host-capabilities'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import {
   type BetterSqliteExtensionSqliteHostOptions,

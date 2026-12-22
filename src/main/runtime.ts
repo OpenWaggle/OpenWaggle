@@ -60,7 +60,7 @@ import {
 } from './runtime-action-services'
 import { DesktopServicesLive } from './runtime-desktop-services'
 import { ExtensionRuntimeSelectionLive } from './runtime-extension-selection'
-import { ExtensionHostServicesLive } from './runtime-extension-host-services'
+import { ExtensionHostServicesLive } from './runtime-memory-services'
 import { MemoryWithExtensionProvidersLive } from './runtime-memory-services'
 import { HiveWorkerCleanupServicesLive } from './runtime-hive-cleanup-services'
 import {

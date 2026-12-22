@@ -19,13 +19,13 @@ import {
 } from '../../../application/__tests__/extension-trusted-main-activation-test-utils'
 import type { DiscoveredExtensionPackage } from '../../../extensions/types'
 import { appPaths } from '../../../host-shell/app-paths'
-import { ExtensionEmbeddingsHost } from '../../../ports/extension-embeddings-host'
+import { ExtensionEmbeddingsHost } from '../../../ports/extension-host-capabilities'
 import {
   type ExtensionMemoryProviderChangeEvent,
   ExtensionMemoryProviderRegistry,
   extensionMemoryProviderKey,
-} from '../../../ports/extension-memory-provider-registry'
-import { ExtensionHostServicesLive } from '../../../runtime-extension-host-services'
+} from '../../../ports/extension-host-capabilities'
+import { ExtensionHostServicesLive } from '../../../runtime-memory-services'
 import { removeTemporaryEntries } from '../../../test-support/temporary-test-directory'
 import { discoverExtensionPackages } from '../discovery'
 
