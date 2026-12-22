@@ -63,6 +63,16 @@ describe('buildSidebarProjectGroups Worker exclusion (ADR 0051)', () => {
     expect(group?.allSessions.map((session) => String(session.id))).toContain('hidden')
   })
 
+  // The window holds a hidden Worker only when it was read by id (ADR 0051, amended 2026-12-22).
+  it('dates the project by what it lists, not by a hidden Worker the window happens to hold', () => {
+    const [group] = buildSidebarProjectGroups({
+      ...input,
+      sessions: [...sessions, makeWorker('busy', UPDATED_AT_NEW + 1)],
+      excludeUnpinnedWorkers: true,
+    }).projects
+    expect(group?.latestUpdatedAt).toBe(UPDATED_AT_NEW)
+  })
+
   it('lists unpinned Workers with the rest when asked to keep them', () => {
     const [group] = buildSidebarProjectGroups({ ...input, excludeUnpinnedWorkers: false }).projects
     expect(group?.sessions.map((session) => String(session.id))).toEqual(['queen', 'hidden'])
