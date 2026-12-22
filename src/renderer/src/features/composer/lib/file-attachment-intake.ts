@@ -79,13 +79,12 @@ function attachedMessage(attached: number, skipped: number, overCapacity: number
   return parts.join(' ')
 }
 
-export interface ValidateAndAttachInput {
+export interface ValidateAndAttachTrackedInput {
   readonly projectPath: string | null
   readonly files: readonly File[]
+  readonly overCapacity: number
   readonly existingAttachments: readonly PreparedAttachment[]
-  readonly preparingPendingCount: number
-  readonly initialStoreAttachments: number
-  readonly initialStorePreparing: number
+  readonly usedSlotsBeforeBatch: number
   readonly selectedModelCapabilities: ModelAttachmentCapabilities | undefined
   readonly addAttachments: (attachments: PreparedAttachment[]) => void
   readonly setAttachmentError: (error: string | null) => void
@@ -94,39 +93,9 @@ export interface ValidateAndAttachInput {
   readonly returnFocus: () => void
 }
 
-function resolveLiveCapacity(
-  host: FileAttachmentIntakeHost,
-  input: {
-    readonly existingAttachments: readonly PreparedAttachment[]
-    readonly preparingPendingCount: number
-    readonly initialStoreAttachments: number
-    readonly initialStorePreparing: number
-  },
-) {
-  const liveStoreAttachments = host.getLiveAttachments()
-  const existingAttachments =
-    input.initialStoreAttachments === input.existingAttachments.length ||
-    liveStoreAttachments.length !== input.initialStoreAttachments
-      ? liveStoreAttachments
-      : input.existingAttachments
-  const preparingCount = Math.max(
-    0,
-    input.preparingPendingCount + (host.getLivePreparingCount() - input.initialStorePreparing),
-  )
-  const usedSlots = existingAttachments.length + preparingCount
-  return {
-    existingAttachments,
-    usedSlots,
-    remainingSlots: Math.max(0, MAX_ATTACHMENTS - usedSlots),
-  }
-}
-
 async function prepareFilesAndKeyframes(
   host: FileAttachmentIntakeHost,
-  input: Omit<
-    ValidateAndAttachInput,
-    'preparingPendingCount' | 'initialStoreAttachments' | 'initialStorePreparing'
-  > & { readonly usedSlotsBeforeBatch: number; readonly overCapacity: number },
+  input: ValidateAndAttachTrackedInput,
 ) {
   const { files, isCurrentDraft, selectedModelCapabilities } = input
   const prepared = await prepareSelectedFiles(host, input.projectPath, files)
@@ -180,40 +149,24 @@ async function prepareFilesAndKeyframes(
   }
 }
 
-export async function validateAndAttachFiles(
+export async function validateAndAttachTrackedFiles(
   host: FileAttachmentIntakeHost,
-  input: ValidateAndAttachInput,
+  input: ValidateAndAttachTrackedInput,
 ) {
   const { files, setAttachmentError, onToast, isCurrentDraft } = input
-  const { existingAttachments, usedSlots, remainingSlots } = resolveLiveCapacity(host, input)
-  if (remainingSlots <= 0) {
-    reportRefusal(CAPACITY_MESSAGE, setAttachmentError, onToast)
-    return
-  }
-  const candidateFiles = files.slice(0, remainingSlots)
   const imageRefusal = imageLimitRefusal(
     host,
     input.selectedModelCapabilities,
-    existingAttachments,
-    candidateFiles.filter(isStandaloneImageFile).length,
+    input.existingAttachments,
+    files.filter(isStandaloneImageFile).length,
   )
   if (imageRefusal !== null) {
     reportRefusal(imageRefusal, setAttachmentError, onToast)
     return
   }
-  const overCapacity = Math.max(0, files.length - remainingSlots)
   try {
     setAttachmentError(null)
-    const outcome = await host.trackAttachmentPreparation(
-      prepareFilesAndKeyframes(host, {
-        ...input,
-        existingAttachments,
-        usedSlotsBeforeBatch: usedSlots,
-        files: candidateFiles,
-        overCapacity,
-      }),
-      candidateFiles.map((file) => file.name),
-    )
+    const outcome = await prepareFilesAndKeyframes(host, input)
     if (outcome.status === 'draft-changed') {
       if (outcome.hadPrepared) onToast?.(host.draftChangedMessage)
       return
@@ -226,14 +179,14 @@ export async function validateAndAttachFiles(
       reportRefusal(outcome.message, setAttachmentError, onToast)
       return
     }
-    host.registerAttachmentPreviewUrls(outcome.prepared, candidateFiles)
+    host.registerAttachmentPreviewUrls(outcome.prepared, files)
     input.addAttachments(outcome.attachments)
     input.returnFocus()
     onToast?.(
       attachedMessage(
         outcome.prepared.length,
-        candidateFiles.length - outcome.prepared.length,
-        overCapacity,
+        files.length - outcome.prepared.length,
+        input.overCapacity,
       ),
     )
   } catch (err) {
@@ -241,13 +194,10 @@ export async function validateAndAttachFiles(
   }
 }
 
-export async function attachClipboardImageFromShell(
+export async function attachClipboardImageTracked(
   host: FileAttachmentIntakeHost,
   input: {
     readonly existingAttachments: readonly PreparedAttachment[]
-    readonly preparingPendingCount: number
-    readonly initialStoreAttachments: number
-    readonly initialStorePreparing: number
     readonly selectedModelCapabilities: ModelAttachmentCapabilities | undefined
     readonly addAttachments: (attachments: PreparedAttachment[]) => void
     readonly isCurrentDraft: () => boolean
@@ -256,15 +206,10 @@ export async function attachClipboardImageFromShell(
     readonly setAttachmentError: (error: string | null) => void
   },
 ) {
-  const { existingAttachments, remainingSlots } = resolveLiveCapacity(host, input)
-  if (remainingSlots <= 0) {
-    reportRefusal(CAPACITY_MESSAGE, input.setAttachmentError, input.onToast)
-    return
-  }
   const imageRefusal = imageLimitRefusal(
     host,
     input.selectedModelCapabilities,
-    existingAttachments,
+    input.existingAttachments,
     1,
   )
   if (imageRefusal !== null) {
@@ -273,16 +218,10 @@ export async function attachClipboardImageFromShell(
   }
   try {
     input.setAttachmentError(null)
-    const attachment = await host.trackAttachmentPreparation(
-      host.api
-        .readClipboardImage()
-        .then((image) =>
-          image
-            ? host.api.prepareImageAttachment(image.bytes, PASTED_IMAGE_NAME, image.mimeType)
-            : null,
-        ),
-      [PASTED_IMAGE_NAME],
-    )
+    const image = await host.api.readClipboardImage()
+    const attachment = image
+      ? await host.api.prepareImageAttachment(image.bytes, PASTED_IMAGE_NAME, image.mimeType)
+      : null
     if (!attachment) return
     if (!input.isCurrentDraft()) {
       host.discardPreparedAttachments([attachment])
@@ -292,7 +231,7 @@ export async function attachClipboardImageFromShell(
     if (input.selectedModelCapabilities) {
       const modelRefusal = host.modelAttachmentLimitError({
         model: input.selectedModelCapabilities,
-        attachments: [...existingAttachments, attachment],
+        attachments: [...input.existingAttachments, attachment],
       })
       if (modelRefusal !== null) {
         host.discardPreparedAttachments([attachment])

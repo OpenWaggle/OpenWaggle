@@ -5,25 +5,18 @@ import { withFinally } from '@/shared/lib/async-outcome'
 import { captureComposerFocusReturn } from '../lib/composer-focus-return'
 import { FILE_ATTACHMENT_INTAKE_HOST } from '../lib/file-attachment-intake-host'
 import { isExternalFileDrag } from '../lib/queued-message-drag'
+import {
+  preparingAttachmentsIn,
+  trackAttachmentPreparation,
+  useComposerActivityStore,
+} from '../state/composer-activity-store'
+import { useComposerStore } from '../state/composer-store'
 import { useComposerInputGuard } from './useComposerInputGuard'
 
 const MAX_ATTACHMENTS = 5
+const PASTED_IMAGE_NAME = 'pasted-image.png'
+const CAPACITY_MESSAGE = `A message can include up to ${String(MAX_ATTACHMENTS)} attachments.`
 const ATTACHMENT_FAILED_MESSAGE = 'Failed to prepare attachments.'
-
-function reportIntakeLoadError(
-  err: unknown,
-  setAttachmentError: (error: string | null) => void,
-  onToast: ((message: string) => void) | undefined,
-  isCurrentDraft: () => boolean,
-) {
-  const message = FILE_ATTACHMENT_INTAKE_HOST.ipcFailureMessage(err, ATTACHMENT_FAILED_MESSAGE)
-  FILE_ATTACHMENT_INTAKE_HOST.logger.warn('Failed to prepare selected file attachments', {
-    error: message,
-  })
-  if (!isCurrentDraft()) return
-  setAttachmentError(message)
-  onToast?.(message)
-}
 
 interface UseFileAttachmentParams {
   readonly disabled?: boolean
@@ -70,23 +63,87 @@ function pastedFiles(event: ClipboardEvent) {
     .filter((file): file is File => file !== null)
 }
 
-export function useFileAttachment({
-  disabled = false,
-  projectPath,
-  attachments,
-  preparingPendingCount,
-  selectedModelCapabilities,
-  addAttachments,
-  setAttachmentError,
-  onToast,
-}: UseFileAttachmentParams) {
+function reportIntakeLoadError(
+  err: unknown,
+  params: UseFileAttachmentParams,
+  isCurrentDraft: () => boolean,
+) {
+  const message = FILE_ATTACHMENT_INTAKE_HOST.ipcFailureMessage(err, ATTACHMENT_FAILED_MESSAGE)
+  FILE_ATTACHMENT_INTAKE_HOST.logger.warn('Failed to prepare selected file attachments', {
+    error: message,
+  })
+  if (!isCurrentDraft()) return
+  params.setAttachmentError(message)
+  params.onToast?.(message)
+}
+
+function resolveLiveCapacity(params: UseFileAttachmentParams) {
+  const store = useComposerStore.getState()
+  const existingAttachments = store.attachments.length > 0 ? store.attachments : params.attachments
+  const preparingCount = Math.max(
+    params.preparingPendingCount,
+    preparingAttachmentsIn(
+      useComposerActivityStore.getState().preparing,
+      store.activeDraftContextKey,
+    ).length,
+  )
+  const usedSlots = existingAttachments.length + preparingCount
+  return {
+    existingAttachments,
+    usedSlots,
+    remainingSlots: Math.max(0, MAX_ATTACHMENTS - usedSlots),
+  }
+}
+
+async function startTrackedIntake(
+  params: UseFileAttachmentParams,
+  captureInputGuard: () => () => boolean,
+  files: readonly File[] | null,
+) {
+  if (params.disabled || (files !== null && files.length === 0)) return
+  const isCurrentDraft = captureInputGuard()
+  const returnFocus = captureComposerFocusReturn()
+  const live = resolveLiveCapacity(params)
+  if (live.remainingSlots === 0) {
+    params.setAttachmentError(CAPACITY_MESSAGE)
+    params.onToast?.(CAPACITY_MESSAGE)
+    returnFocus()
+    return
+  }
+  const eligibleFiles = files ? files.slice(0, live.remainingSlots) : null
+  const names = eligibleFiles ? eligibleFiles.map((file) => file.name) : [PASTED_IMAGE_NAME]
+  const work = FILE_ATTACHMENT_INTAKE_HOST.loadIntake()
+    .then((intake) => {
+      if (!isCurrentDraft()) return
+      const shared = {
+        ...params,
+        existingAttachments: live.existingAttachments,
+        selectedModelCapabilities: params.selectedModelCapabilities,
+        onToast: params.onToast,
+        isCurrentDraft,
+        returnFocus,
+      }
+      return eligibleFiles && files
+        ? intake.validateAndAttachTrackedFiles(FILE_ATTACHMENT_INTAKE_HOST, {
+            ...shared,
+            files: eligibleFiles,
+            overCapacity: files.length - eligibleFiles.length,
+            usedSlotsBeforeBatch: live.usedSlots,
+          })
+        : intake.attachClipboardImageTracked(FILE_ATTACHMENT_INTAKE_HOST, shared)
+    })
+    .catch((err: unknown) => {
+      reportIntakeLoadError(err, params, isCurrentDraft)
+    })
+  await trackAttachmentPreparation(work, names)
+}
+
+export function useFileAttachment(params: UseFileAttachmentParams) {
+  const { disabled = false, attachments, preparingPendingCount } = params
   const [isDragOver, setIsDragOver] = useState(false)
   const dragCounterRef = useRef(0)
   const captureInputGuard = useComposerInputGuard(disabled)
-
-  const usedSlots = attachments.length + preparingPendingCount
-  const remainingSlots = Math.max(0, MAX_ATTACHMENTS - usedSlots)
-  const isAtCapacity = remainingSlots === 0
+  const isAtCapacity = attachments.length + preparingPendingCount >= MAX_ATTACHMENTS
 
   function handleDragEnter(event: React.DragEvent) {
     if (!isExternalFileDrag(event.dataTransfer)) return
@@ -100,48 +157,17 @@ export function useFileAttachment({
     if (dragCounterRef.current === 0 && !isExternalFileDrag(event.dataTransfer)) return
     event.preventDefault()
     dragCounterRef.current = Math.max(0, dragCounterRef.current - 1)
-    if (dragCounterRef.current === 0) {
-      setIsDragOver(false)
-    }
+    if (dragCounterRef.current === 0) setIsDragOver(false)
   }
 
   function handleDragOver(event: React.DragEvent) {
     if (!isExternalFileDrag(event.dataTransfer)) return
     event.preventDefault()
-    if (disabled || isAtCapacity) {
-      event.dataTransfer.dropEffect = 'none'
-    }
+    if (disabled || isAtCapacity) event.dataTransfer.dropEffect = 'none'
   }
 
-  function captureIntakeBase() {
-    return {
-      existingAttachments: attachments,
-      preparingPendingCount,
-      initialStoreAttachments: FILE_ATTACHMENT_INTAKE_HOST.getLiveAttachments().length,
-      initialStorePreparing: FILE_ATTACHMENT_INTAKE_HOST.getLivePreparingCount(),
-      selectedModelCapabilities,
-      addAttachments,
-      setAttachmentError,
-      onToast,
-      isCurrentDraft: captureInputGuard(),
-      returnFocus: captureComposerFocusReturn(),
-    }
-  }
-
-  async function validateAndAttach(files: readonly File[]) {
-    if (disabled || files.length === 0) return
-    const base = captureIntakeBase()
-    try {
-      const intake = await FILE_ATTACHMENT_INTAKE_HOST.loadIntake()
-      if (!base.isCurrentDraft()) return
-      await intake.validateAndAttachFiles(FILE_ATTACHMENT_INTAKE_HOST, {
-        ...base,
-        projectPath,
-        files,
-      })
-    } catch (err) {
-      reportIntakeLoadError(err, setAttachmentError, onToast, base.isCurrentDraft)
-    }
+  async function handleDropFiles(files: readonly File[]) {
+    await startTrackedIntake(params, captureInputGuard, files)
   }
 
   async function handleDrop(event: React.DragEvent) {
@@ -149,41 +175,28 @@ export function useFileAttachment({
     event.preventDefault()
     dragCounterRef.current = 0
     setIsDragOver(false)
-    await validateAndAttach(Array.from(event.dataTransfer.files))
-  }
-
-  function attachClipboardImage() {
-    if (disabled) return
-    const base = captureIntakeBase()
-    void FILE_ATTACHMENT_INTAKE_HOST.loadIntake()
-      .then((intake) => {
-        if (!base.isCurrentDraft()) return
-        return intake.attachClipboardImageFromShell(FILE_ATTACHMENT_INTAKE_HOST, base)
-      })
-      .catch((err: unknown) => {
-        reportIntakeLoadError(err, setAttachmentError, onToast, base.isCurrentDraft)
-      })
+    await startTrackedIntake(params, captureInputGuard, Array.from(event.dataTransfer.files))
   }
 
   function handlePaste(event: ClipboardEvent) {
     if (disabled) return false
     const files = pastedFiles(event)
     if (files.length > 0) {
-      void validateAndAttach(files)
+      void startTrackedIntake(params, captureInputGuard, files)
       return true
     }
     const carriesText = PASTE_TEXT_TYPES.some(
       (type) => (event.clipboardData?.getData(type) ?? '').trim().length > 0,
     )
     if (carriesText) return false
-    attachClipboardImage()
+    void startTrackedIntake(params, captureInputGuard, null)
     return true
   }
 
   async function handleAttachFiles(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
     await withFinally(
-      () => validateAndAttach(files),
+      () => startTrackedIntake(params, captureInputGuard, files),
       () => {
         event.target.value = ''
       },
@@ -197,7 +210,7 @@ export function useFileAttachment({
     handleDragLeave,
     handleDragOver,
     handleDrop,
-    handleDropFiles: validateAndAttach,
+    handleDropFiles,
     handlePaste,
     handleAttachFiles,
   }
