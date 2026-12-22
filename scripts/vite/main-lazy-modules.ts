@@ -17,6 +17,7 @@ import { UNDICI_LAZY_MODULE } from './undici-lazy-module'
 import { ANTHROPIC_LAZY_MODULE, AWS_SDK_LAZY_MODULE } from './anthropic-bedrock-lazy-modules'
 import { WEB_ACCESS_LAZY_MODULE } from './web-access-lazy-module'
 import { WORKSPACE_HANDOFF_LAZY_MODULE } from './workspace-handoff-lazy-module'
+import { WS_LAZY_MODULE } from './ws-lazy-module'
 
 /**
  * A part of the main process's code the main build keeps out of the main bundle, in a CommonJS file
@@ -96,6 +97,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   PI_PROVIDER_APIS_LAZY_MODULE,
   ...FILE_FORMAT_LAZY_MODULES,
   FAST_GLOB_LAZY_MODULE,
+  WS_LAZY_MODULE,
 ]
 
 const PEER_MODULE_PREFIX = '\0openwaggle-lazy-module-peer:'

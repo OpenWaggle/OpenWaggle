@@ -31,6 +31,7 @@ import { MARKDOWN_PARSER_MODULE_FILE_NAME } from '../src/main/adapters/markdown-
 import { YAUZL_MODULE_FILE_NAME } from '../src/main/adapters/yauzl/yauzl-module-file'
 import { TOML_MODULE_FILE_NAME } from '../src/main/adapters/toml/toml-module-file'
 import { FAST_GLOB_MODULE_FILE_NAME } from '../src/main/adapters/fast-glob/fast-glob-module-file'
+import { WS_MODULE_FILE_NAME } from '../src/main/adapters/ws/ws-module-file'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
 export const LAZY_MODULES_PROBE_TIMEOUT_MS = 30_000
@@ -62,6 +63,7 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: YAUZL_MODULE_FILE_NAME, exportName: 'fromBuffer' },
   { fileName: TOML_MODULE_FILE_NAME, exportName: 'parse' },
   { fileName: FAST_GLOB_MODULE_FILE_NAME, exportName: 'loadFastGlob' },
+  { fileName: WS_MODULE_FILE_NAME, exportName: 'WebSocket' },
 ] as const
 
 const requireFile = createRequire(import.meta.url)

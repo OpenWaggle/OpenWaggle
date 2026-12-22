@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -65,13 +66,15 @@ describe('the file format lazy modules', () => {
     expect(MAIN_LAZY_MODULES).toEqual(expect.arrayContaining([...FILE_FORMAT_LAZY_MODULES]))
   })
 
-  it('parses a TextMate plist through the plist file', () => {
+  it('parses a TextMate plist through the plist file without bundling xmlbuilder', () => {
     const { parse } = loadPlistModule(path.join(outDir, PLIST_MODULE_FILE_NAME), NODE)
 
     expect(parse(TEXTMATE_PLIST)).toEqual({
       scopeName: 'source.example',
       patterns: [{ match: '\\bexample\\b' }],
     })
+    const mapText = readFileSync(path.join(outDir, `${PLIST_MODULE_FILE_NAME}.map`), 'utf8')
+    expect(mapText).not.toContain('node_modules/xmlbuilder/')
   })
 
   it('writes a deflated archive and reads it back through the JSZip file', async () => {
