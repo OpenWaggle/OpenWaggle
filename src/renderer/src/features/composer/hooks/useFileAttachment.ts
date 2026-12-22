@@ -1,23 +1,30 @@
 import type { PreparedAttachment } from '@shared/types/agent'
-import {
-  type ModelAttachmentCapabilities,
-  modelMaxImagesPerMessage,
-  modelSupportsImageInput,
-} from '@shared/utils/attachment-limits'
+import type { ModelAttachmentCapabilities } from '@shared/utils/attachment-limits'
 import { useRef, useState } from 'react'
 import { withFinally } from '@/shared/lib/async-outcome'
 import { captureComposerFocusReturn } from '../lib/composer-focus-return'
-import {
-  attachClipboardImageFromShell,
-  CAPACITY_MESSAGE,
-  MAX_ATTACHMENTS,
-  preflightImageFileRefusal,
-  prepareAndAttach,
-  reportAttachmentError,
-  reportRefusal,
-} from '../lib/file-attachment-intake'
+import { FILE_ATTACHMENT_INTAKE_HOST } from '../lib/file-attachment-intake-host'
 import { isExternalFileDrag } from '../lib/queued-message-drag'
 import { useComposerInputGuard } from './useComposerInputGuard'
+
+const MAX_ATTACHMENTS = 5
+const ATTACHMENT_FAILED_MESSAGE = 'Failed to prepare attachments.'
+
+const loadFileAttachmentIntake = () => import('../lib/file-attachment-intake')
+
+function reportIntakeLoadError(
+  err: unknown,
+  setAttachmentError: (error: string | null) => void,
+  onToast: ((message: string) => void) | undefined,
+  isCurrentDraft: () => boolean = () => true,
+) {
+  const message = FILE_ATTACHMENT_INTAKE_HOST.ipcFailureMessage(err, ATTACHMENT_FAILED_MESSAGE)
+  FILE_ATTACHMENT_INTAKE_HOST.logger.warn('Failed to prepare selected file attachments', {
+    error: message,
+  })
+  if (isCurrentDraft()) setAttachmentError(message)
+  onToast?.(message)
+}
 
 interface UseFileAttachmentParams {
   readonly disabled?: boolean
@@ -108,40 +115,29 @@ export function useFileAttachment({
   }
 
   async function validateAndAttach(files: readonly File[]) {
-    if (disabled) return
-    if (files.length === 0) return
-    if (isAtCapacity) {
-      reportRefusal(CAPACITY_MESSAGE, setAttachmentError, onToast)
-      return
-    }
-    const candidateFiles = files.slice(0, remainingSlots)
-    const imageRefusal = preflightImageFileRefusal(
-      selectedModelCapabilities,
-      attachments,
-      candidateFiles,
-    )
-    if (imageRefusal !== null) {
-      reportRefusal(imageRefusal, setAttachmentError, onToast)
-      return
-    }
-    await prepareAndAttach({
+    if (disabled || files.length === 0) return
+    const isCurrentDraft = captureInputGuard()
+    const returnFocus = captureComposerFocusReturn()
+    const intake = await loadFileAttachmentIntake()
+    if (!isCurrentDraft()) return
+    await intake.validateAndAttachFiles(FILE_ATTACHMENT_INTAKE_HOST, {
       projectPath,
-      files: candidateFiles,
-      overCapacity: Math.max(0, files.length - remainingSlots),
+      files,
+      remainingSlots,
       existingAttachments: attachments,
       usedSlotsBeforeBatch: usedSlots,
       selectedModelCapabilities,
       addAttachments,
       setAttachmentError,
       onToast,
-      isCurrentDraft: captureInputGuard(),
-      returnFocus: captureComposerFocusReturn(),
+      isCurrentDraft,
+      returnFocus,
     })
   }
 
   async function handleDropFiles(files: readonly File[]) {
     await validateAndAttach(files).catch((err: unknown) => {
-      reportAttachmentError(err, setAttachmentError, onToast)
+      reportIntakeLoadError(err, setAttachmentError, onToast)
     })
   }
 
@@ -155,44 +151,32 @@ export function useFileAttachment({
 
   function attachClipboardImage() {
     if (disabled) return
-    if (isAtCapacity) {
-      reportRefusal(CAPACITY_MESSAGE, setAttachmentError, onToast)
-      return
-    }
-    if (selectedModelCapabilities && !modelSupportsImageInput(selectedModelCapabilities)) {
-      reportRefusal(
-        `${selectedModelCapabilities.name} does not support image attachments.`,
-        setAttachmentError,
-        onToast,
-      )
-      return
-    }
-    const maxImages = modelMaxImagesPerMessage(selectedModelCapabilities)
-    const existingImages = attachments.filter((item) => item.kind === 'image').length
-    if (selectedModelCapabilities && maxImages !== undefined && existingImages + 1 > maxImages) {
-      reportRefusal(
-        `${selectedModelCapabilities.name} accepts at most ${String(maxImages)} image${maxImages === 1 ? '' : 's'} per message.`,
-        setAttachmentError,
-        onToast,
-      )
-      return
-    }
-    void attachClipboardImageFromShell({
-      existingAttachments: attachments,
-      selectedModelCapabilities,
-      addAttachments,
-      isCurrentDraft: captureInputGuard(),
-      returnFocus: captureComposerFocusReturn(),
-      onToast,
-      setAttachmentError,
-    })
+    const isCurrentDraft = captureInputGuard()
+    const returnFocus = captureComposerFocusReturn()
+    void loadFileAttachmentIntake()
+      .then((intake) => {
+        if (!isCurrentDraft()) return
+        return intake.attachClipboardImageFromShell(FILE_ATTACHMENT_INTAKE_HOST, {
+          isAtCapacity,
+          existingAttachments: attachments,
+          selectedModelCapabilities,
+          addAttachments,
+          isCurrentDraft,
+          returnFocus,
+          onToast,
+          setAttachmentError,
+        })
+      })
+      .catch((err: unknown) => {
+        reportIntakeLoadError(err, setAttachmentError, onToast, isCurrentDraft)
+      })
   }
 
   function handlePaste(event: ClipboardEvent) {
     if (disabled) return false
     const files = pastedFiles(event)
     if (files.length > 0) {
-      void validateAndAttach(files)
+      void handleDropFiles(files)
       return true
     }
     const carriesText = PASTE_TEXT_TYPES.some(
@@ -208,7 +192,7 @@ export function useFileAttachment({
     await withFinally(
       () =>
         validateAndAttach(files).catch((err: unknown) => {
-          reportAttachmentError(err, setAttachmentError, onToast)
+          reportIntakeLoadError(err, setAttachmentError, onToast)
         }),
       () => {
         event.target.value = ''
