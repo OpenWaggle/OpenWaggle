@@ -1,5 +1,6 @@
 import type { UIMessage } from '@shared/types/chat-ui'
-import { FileDown, FileText, Image } from 'lucide-react'
+import { isVideoFileName } from '@shared/utils/attachment-limits'
+import { FileDown, FileText, Image, Video } from 'lucide-react'
 import { ATTACHMENT_TEXT_PREFIX } from '@/features/chat/lib/useAgentChat.utils'
 import { cn } from '@/shared/lib/cn'
 
@@ -35,6 +36,9 @@ function getAttachmentIcon(name: string) {
   if (lower.endsWith('.pdf')) {
     return FileDown
   }
+  if (isVideoFileName(name)) {
+    return Video
+  }
   return FileText
 }
 
@@ -45,6 +49,9 @@ function AttachmentIcon({ name }: { readonly name: string }) {
   }
   if (icon === FileDown) {
     return <FileDown className="size-3.5 shrink-0 text-text-tertiary" />
+  }
+  if (icon === Video) {
+    return <Video className="size-3.5 shrink-0 text-text-tertiary" />
   }
   return <FileText className="size-3.5 shrink-0 text-text-tertiary" />
 }

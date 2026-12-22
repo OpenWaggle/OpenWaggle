@@ -65,8 +65,9 @@ describe('attachment total limit', () => {
     return fromPartial<PreparedAttachment>({ kind, sizeBytes })
   }
 
-  it('keeps an image past the 20 MB total sendable', () => {
+  it('keeps an image or copy-only file past the 20 MB total sendable', () => {
     expect(attachmentLimitReason([sized('image', ATTACHMENT.MAX_TOTAL_SIZE_BYTES + 1)])).toBeNull()
+    expect(attachmentLimitReason([sized('file', ATTACHMENT.MAX_TOTAL_SIZE_BYTES + 1)])).toBeNull()
   })
 
   it('still blocks a message whose documents pass the total', () => {

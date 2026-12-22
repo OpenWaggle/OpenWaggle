@@ -1,6 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { lazy, Suspense, useCallback } from 'react'
+import { ChatFileDropArea } from '@/features/composer/components'
 import {
   SessionMessageResourcesProvider,
   type SessionResourceBrowserTarget,
@@ -238,20 +239,22 @@ export function ChatPanelContent({
               </Suspense>
             </PanelErrorBoundary>
 
-            <ChatTranscriptArea sections={sections} />
+            <ChatFileDropArea>
+              <ChatTranscriptArea sections={sections} />
 
-            <ArchivedSessionNotice />
-            <DeletedPiSessionFileNotice />
-            <PanelErrorBoundary name="Composer">
-              <ChatComposerStack
-                agentInteractions={sections.agentInteractions}
-                extensionProjectPaths={sections.extensionProjectPaths}
-                extensionRegistry={sections.extensionRegistry}
-                onRespondAgentInteraction={sections.onRespondAgentInteraction}
-                section={sections.composer}
-                {...sessionTree}
-              />
-            </PanelErrorBoundary>
+              <ArchivedSessionNotice />
+              <DeletedPiSessionFileNotice />
+              <PanelErrorBoundary name="Composer">
+                <ChatComposerStack
+                  agentInteractions={sections.agentInteractions}
+                  extensionProjectPaths={sections.extensionProjectPaths}
+                  extensionRegistry={sections.extensionRegistry}
+                  onRespondAgentInteraction={sections.onRespondAgentInteraction}
+                  section={sections.composer}
+                  {...sessionTree}
+                />
+              </PanelErrorBoundary>
+            </ChatFileDropArea>
           </ChatDisplayPathProvider>
         </div>
       </div>

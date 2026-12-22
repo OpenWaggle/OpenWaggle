@@ -62,4 +62,30 @@ describe('AutoTextAttachmentChips remove buttons', () => {
     fireEvent.click(remove)
     expect(onRemovePendingAttachment).toHaveBeenCalledWith('paste-1', 'attachment-paste')
   })
+
+  it('renders a video icon for video attachments stored as kind file', () => {
+    const { container } = render(
+      <AutoTextAttachmentChips
+        pendingTextAttachmentChips={[]}
+        attachments={[
+          {
+            id: 'attachment-video',
+            kind: 'file',
+            origin: 'user-file',
+            name: 'recording.mp4',
+            path: '/project/recording.mp4',
+            mimeType: 'video/mp4',
+            sizeBytes: 2 * 1024 * 1024,
+            extractedText: '',
+          },
+        ]}
+        onRemoveAttachment={vi.fn()}
+        onRemovePendingAttachment={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('recording.mp4')).toBeInTheDocument()
+    expect(screen.getByText('MP4 · 2.0 MB')).toBeInTheDocument()
+    expect(container.querySelector('.lucide-video')).toBeInTheDocument()
+  })
 })

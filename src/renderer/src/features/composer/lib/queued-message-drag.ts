@@ -6,7 +6,24 @@
  */
 
 export const QUEUED_MESSAGE_ROW_SELECTOR = '[data-qa="queued-message-row"]'
+export const INTERNAL_QUEUED_MESSAGE_DRAG_MIME = 'application/x-openwaggle-queued-message'
+const INTERNAL_OPENWAGGLE_DRAG_PREFIX = 'application/x-openwaggle-'
 const QUEUED_MESSAGE_TEXT_SELECTOR = '[data-qa="queued-message-text"]'
+
+let internalDragActive = false
+
+/** Marks an internal OpenWaggle drag (e.g. queued-message reordering) so file drop zones ignore it. */
+export function setInternalDragActive(active: boolean) {
+  internalDragActive = active
+}
+
+/** Whether a drag event carries external files rather than an internal OpenWaggle drag. */
+export function isExternalFileDrag(dataTransfer: DataTransfer | null | undefined) {
+  if (internalDragActive || !dataTransfer) return false
+  const types = Array.from(dataTransfer.types)
+  if (types.some((type) => type.startsWith(INTERNAL_OPENWAGGLE_DRAG_PREFIX))) return false
+  return types.includes('Files')
+}
 const DROP_TARGET_ATTRIBUTE = 'data-drop-target'
 const DRAG_SOURCE_ATTRIBUTE = 'data-drag-source'
 
