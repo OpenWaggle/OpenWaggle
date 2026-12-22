@@ -18,8 +18,8 @@ Every scripted Electron launch is non-disruptive by default. Automated Electron 
 - activate OpenWaggle or expose its Dock or application-menu UI on macOS;
 - open a native dialog;
 - launch an external application or path;
-- show a system notification or make a sound, including the Notification sounds the main process
-  asks the window to play (Settings' sound preview plays only when a script clicks it);
+- show a system notification or make a sound, including the Notification sounds the window
+  synthesizes itself, Settings' sound preview and a Browser preview page's audio;
 - attach to an unknown process that already owns the expected CDP port;
 - read or write the normal development profile.
 
@@ -70,6 +70,9 @@ The main process owns the non-disruption policy:
 - system notifications, the system alert sound and the window's synthesized Notification sounds
   are skipped (`electron-system-notifications.ts`, `playSystemAlertSound` and `sendNotificationSoundToWindow`
   in `desktop-ui.ts`);
+- every web contents is muted when it is created and cannot be unmuted
+  (`installAutomationDesktopUiBlockers`), so a sound the renderer plays itself, such as Settings'
+  sound preview or a Browser preview page, stays silent too;
 - trusted-main and Pi runtime extensions do not load during automation because their unrestricted
   Electron access sits outside the repository's static window-construction boundary;
 - visible window actions stay behind the centralized policy;
