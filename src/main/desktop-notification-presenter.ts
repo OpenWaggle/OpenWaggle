@@ -18,6 +18,7 @@ import {
 import { BADGE_OVERLAY_SIZE, badgeOverlayPixels } from './desktop-notification-badge-overlay'
 import {
   nativeNotificationsSupported,
+  playNotificationSound,
   playSystemAlertSound,
   removeDeliveredNativeNotification,
   setApplicationBadgeCount,
@@ -165,9 +166,7 @@ function present(notification: DesktopNotification, quietUpdate: boolean) {
     settings(),
     desktopNotificationAudience(),
   )
-  if (presentation.appSound && window) {
-    window.webContents.send('desktop-notifications:play-sound', { sound: presentation.appSound })
-  }
+  if (presentation.appSound && window) playNotificationSound(window, presentation.appSound)
   if (presentation.show) {
     showNotification(notification, !presentation.systemSound)
     return
@@ -295,9 +294,7 @@ export function sendTestDesktopNotification() {
     presentedBy: 'desktop',
   }
   const sound = preferences.sounds['needs-you']
-  if (window && sound !== 'system' && sound !== 'none') {
-    window.webContents.send('desktop-notifications:play-sound', { sound })
-  }
+  if (window && sound !== 'system' && sound !== 'none') playNotificationSound(window, sound)
   closeShown(sample.id)
   const native = showNativeNotification(
     {

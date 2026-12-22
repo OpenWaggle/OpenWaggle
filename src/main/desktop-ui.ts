@@ -1,3 +1,4 @@
+import type { BundledNotificationSoundId } from '@shared/types/desktop-notification'
 import type {
   MessageBoxRequest,
   OpenDialogRequest,
@@ -155,6 +156,15 @@ export function setWindowOverlayIcon(
 ) {
   if (isAutomationMode()) return
   desktopWindows.setOverlayIcon(window, bitmap, description)
+}
+
+/**
+ * A bundled Notification sound, which the window synthesizes itself. The native notification
+ * guard never sees it, so a hidden automation window would otherwise play it out loud.
+ */
+export function playNotificationSound(window: DesktopWindow, sound: BundledNotificationSoundId) {
+  if (isAutomationMode()) return
+  window.webContents.send('desktop-notifications:play-sound', { sound })
 }
 
 /** The system alert sound, for a System default Notification sound with nothing shown. */

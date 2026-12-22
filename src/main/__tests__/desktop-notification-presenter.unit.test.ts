@@ -13,7 +13,11 @@ const shell = vi.hoisted(() => {
   })
 })
 vi.mock('electron', () => ({}))
-vi.mock('../env', () => ({ env: {}, getSafeChildEnv: () => ({}) }))
+const environment = vi.hoisted(() => {
+  const values: { OPENWAGGLE_AUTOMATION?: string } = {}
+  return values
+})
+vi.mock('../env', () => ({ env: environment, getSafeChildEnv: () => ({}) }))
 vi.mock('../desktop-shell/desktop-windows', () => ({
   desktopWindows: { focused: () => shell.focused, setOverlayIcon: shell.setOverlayIcon },
 }))
@@ -64,6 +68,7 @@ describe('Desktop notifications and the main window', () => {
     shell.setOverlayIcon.mockReset()
     shell.showNotification.mockReset().mockReturnValue(null)
     shell.beep.mockReset()
+    delete environment.OPENWAGGLE_AUTOMATION
     appWindows = await loadAppWindows()
     presenter = await loadPresenter()
   })
@@ -81,6 +86,21 @@ describe('Desktop notifications and the main window', () => {
     expect(main.sent).toEqual([[PLAY_SOUND, { sound: 'pop' }]])
     expect(pictureInPicture.sent).toEqual([])
     expect(shell.showNotification).not.toHaveBeenCalled()
+  })
+
+  it('plays no Notification sound in a hidden automation app', () => {
+    environment.OPENWAGGLE_AUTOMATION = '1'
+    const { main } = openWindows()
+
+    presenter.presentDesktopNotificationEvent({
+      kind: 'desktop-notification-shown',
+      notification: READY_TO_READ,
+    })
+    presenter.sendTestDesktopNotification()
+
+    // The native notification itself is refused by the Electron adapter, below this mock.
+    expect(main.sent).toEqual([])
+    expect(shell.beep).not.toHaveBeenCalled()
   })
 
   it.each([
