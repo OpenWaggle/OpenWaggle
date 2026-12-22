@@ -1,37 +1,11 @@
-import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
-import { execFailure } from '../test-support/exec-failure'
-
-const execFileAsync = promisify(execFile)
-
-function extractBlock(source: string, name: string) {
-  const startMarker = `# BEGIN TESTABLE ${name}`
-  const endMarker = `# END TESTABLE ${name}`
-  const start = source.indexOf(startMarker)
-  const end = source.indexOf(endMarker)
-  if (start < 0 || end <= start) throw new Error(`Missing installer block: ${name}`)
-  return source.slice(start + startMarker.length, end)
-}
-
-async function runInstallerBlock(
-  blocks: readonly string[],
-  command: string,
-  args: readonly string[] = [],
-) {
-  const source = await fs.readFile('scripts/install.sh', 'utf8')
-  const preamble = blocks.map((block) => extractBlock(source, block)).join('\n')
-  const script = `set -euo pipefail\n${preamble}\n${command}`
-  return execFileAsync('bash', ['-c', script, 'installer-server-check-test', ...args]).catch(
-    execFailure,
-  )
-}
+import { runInstallerBlock } from '../test-support/installer-blocks'
 
 function tcpPortOf(server: http.Server) {
   const address: AddressInfo | string | null = server.address()
@@ -212,6 +186,30 @@ echo 0
       'release_url_is_allowed "http://127.0.0.1:9999/a.tar.gz" "http://127.0.0.1:9999/rel"',
     )
     expect('code' in loopbackAllowed ? loopbackAllowed.code : 0).toBe(0)
+
+    // Only a loopback host followed by a port, a path or the end counts as loopback
+    const loopback = await runInstallerBlock(
+      ['RELEASE VERIFICATION'],
+      'for url in "$@"; do if is_loopback_http_url "$url"; then echo "yes $url"; else echo "no $url"; fi; done',
+      [
+        'http://127.0.0.1:9999/rel',
+        'http://localhost',
+        'http://[::1]:8080/',
+        'http://127.0.0.1:80@evil.example/',
+        'http://localhost:80@evil.example/a.tar.gz',
+        'http://localhost.evil.example/',
+        'http://127.0.0.1#@evil.example/',
+      ],
+    )
+    expect(loopback.stdout.trim().split('\n')).toEqual([
+      'yes http://127.0.0.1:9999/rel',
+      'yes http://localhost',
+      'yes http://[::1]:8080/',
+      'no http://127.0.0.1:80@evil.example/',
+      'no http://localhost:80@evil.example/a.tar.gz',
+      'no http://localhost.evil.example/',
+      'no http://127.0.0.1#@evil.example/',
+    ])
   })
 
   it('fails closed on missing SHA256SUMS.txt, missing entry, or checksum mismatch and deletes the download', async () => {

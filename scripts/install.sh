@@ -214,13 +214,11 @@ release_version_meets_minimum() {
   release_is_newer "${target_version}" "${min_version}"
 }
 
+# A plain HTTP URL whose host is loopback: the host, an optional numeric port, then the path or the
+# end, so neither http://127.0.0.1:80@evil.example/ nor http://localhost.evil.example/ matches.
 is_loopback_http_url() {
-  case "$1" in
-    http://127.0.0.1:*|http://127.0.0.1/*|http://localhost:*|http://localhost/*|http://\[::1\]:*|http://\[::1\]/*)
-      return 0
-      ;;
-  esac
-  return 1
+  local pattern='^http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?(/.*)?$'
+  [[ "$1" =~ ${pattern} ]]
 }
 
 release_url_is_allowed() {
