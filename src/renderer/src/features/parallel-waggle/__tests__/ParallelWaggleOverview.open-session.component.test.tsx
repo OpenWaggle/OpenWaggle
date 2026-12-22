@@ -31,6 +31,18 @@ describe('the header of the Overview', () => {
     expect(heading.nextElementSibling).toHaveTextContent('3 attemptsSeparate worktrees3 finished')
   })
 
+  it('shows the prompt under the title only when it says more than the title', async () => {
+    const { unmount } = await renderOverview(createGroup())
+    expect(screen.getByText('Retry failed uploads with backoff.')).toBeInTheDocument()
+    unmount()
+
+    // A short prompt is the group's title, so a caption would repeat it.
+    await renderOverview(
+      createGroup({ title: 'Retry failed uploads', promptExcerpt: 'Retry  failed uploads ' }),
+    )
+    expect(screen.getAllByText(/Retry\s+failed uploads/)).toHaveLength(1)
+  })
+
   it('words one Attempt as "1 attempt"', async () => {
     await renderOverview(createGroup({ members: [attempt('a1', OPUS, 0)] }))
 

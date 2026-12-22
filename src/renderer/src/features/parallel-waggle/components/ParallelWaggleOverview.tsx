@@ -183,7 +183,9 @@ function OverviewBody({
               onRename={(title) => void actions.renameGroup(title)}
               onArchive={() => void actions.archiveGroup()}
             />
-            {variants ? null : <PromptCaption prompt={group.promptText ?? group.promptExcerpt} />}
+            {variants || promptRepeatsTitle(group) ? null : (
+              <PromptCaption prompt={group.promptText ?? group.promptExcerpt} />
+            )}
           </div>
           {actions.error === null ? null : (
             <p
@@ -253,6 +255,12 @@ function OverviewBody({
  * Attempts side by side, with a floating bar to fuse them or keep one. It shows what the Host
  * publishes and sends commands to it; `keepMemberId` is the member whose Keep confirmation is open.
  */
+/** A short prompt becomes the group's title, so its caption would say the same thing twice. */
+function promptRepeatsTitle(group: ParallelWaggleGroupSummary) {
+  const words = (text: string) => text.trim().replace(/\s+/g, ' ')
+  return words(group.promptText ?? group.promptExcerpt) === words(group.title)
+}
+
 export function ParallelWaggleOverview({
   groupId,
   keepMemberId,
