@@ -1,4 +1,4 @@
-import type { DragEvent, ReactNode } from 'react'
+import type { DragEvent, HTMLAttributes, ReactNode, Ref } from 'react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { isExternalFileDrag } from '../lib/queued-message-drag'
 import { ComposerDropOverlay } from './ComposerDropOverlay'
@@ -19,15 +19,24 @@ export function useChatFileDropTarget() {
   return useContext(ChatFileDropContext)
 }
 
-interface ChatFileDropAreaProps {
+interface ChatFileDropAreaProps extends Omit<
+  HTMLAttributes<HTMLDivElement>,
+  'children' | 'onDragEnter' | 'onDragLeave' | 'onDragOver' | 'onDrop'
+> {
   readonly children: ReactNode
+  readonly ref?: Ref<HTMLDivElement>
 }
 
 /**
  * Whole-chat file drop target covering both transcript and composer. Only external file drags
  * show the overlay; internal drags (such as queued-message reordering) are ignored.
  */
-export function ChatFileDropArea({ children }: ChatFileDropAreaProps) {
+export function ChatFileDropArea({
+  children,
+  className = 'relative flex min-h-0 flex-1 flex-col overflow-hidden',
+  ref,
+  ...rest
+}: ChatFileDropAreaProps) {
   const handlerRef = useRef<ChatFileDropHandler | null>(null)
   const dragCounterRef = useRef(0)
   const [dragState, setDragState] = useState<{
@@ -101,7 +110,9 @@ export function ChatFileDropArea({ children }: ChatFileDropAreaProps) {
     <ChatFileDropContext value={contextValue}>
       <div
         aria-label="Chat file drop zone"
-        className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+        {...rest}
+        ref={ref}
+        className={className}
         onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
         onDragOver={handleDragOver}

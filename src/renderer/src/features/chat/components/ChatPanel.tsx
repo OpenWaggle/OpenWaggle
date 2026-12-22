@@ -193,7 +193,7 @@ export function ChatPanelContent({
   return (
     <ChatSurfaceSizeContext value={surfaceSize}>
       <div className="flex size-full overflow-hidden">
-        <div
+        <ChatFileDropArea
           ref={panelRef}
           className={`relative flex min-w-0 flex-1 flex-col overflow-hidden bg-bg ${SESSION_SUMMARY_DOCKED_CHAT_CLASS}`}
           data-chat-panel-main="true"
@@ -239,24 +239,22 @@ export function ChatPanelContent({
               </Suspense>
             </PanelErrorBoundary>
 
-            <ChatFileDropArea>
-              <ChatTranscriptArea sections={sections} />
+            <ChatTranscriptArea sections={sections} />
 
-              <ArchivedSessionNotice />
-              <DeletedPiSessionFileNotice />
-              <PanelErrorBoundary name="Composer">
-                <ChatComposerStack
-                  agentInteractions={sections.agentInteractions}
-                  extensionProjectPaths={sections.extensionProjectPaths}
-                  extensionRegistry={sections.extensionRegistry}
-                  onRespondAgentInteraction={sections.onRespondAgentInteraction}
-                  section={sections.composer}
-                  {...sessionTree}
-                />
-              </PanelErrorBoundary>
-            </ChatFileDropArea>
+            <ArchivedSessionNotice />
+            <DeletedPiSessionFileNotice />
+            <PanelErrorBoundary name="Composer">
+              <ChatComposerStack
+                agentInteractions={sections.agentInteractions}
+                extensionProjectPaths={sections.extensionProjectPaths}
+                extensionRegistry={sections.extensionRegistry}
+                onRespondAgentInteraction={sections.onRespondAgentInteraction}
+                section={sections.composer}
+                {...sessionTree}
+              />
+            </PanelErrorBoundary>
           </ChatDisplayPathProvider>
-        </div>
+        </ChatFileDropArea>
       </div>
     </ChatSurfaceSizeContext>
   )
