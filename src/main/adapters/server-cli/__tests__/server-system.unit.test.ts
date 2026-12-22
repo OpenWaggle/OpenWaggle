@@ -2,7 +2,7 @@ import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { bindHostAppPaths } from '../../../host-shell/app-paths'
 import { PlatformServicesLive } from '../../../platform/platform-services'
-import { makeServerSystem, resolveLinuxUserBusEnv } from '../server-system'
+import { makeServerSystem, resolveLinuxUserBusEnv, resolveXdgFolders } from '../server-system'
 
 function existsIn(paths: readonly string[]) {
   return (filePath: string) => Effect.succeed(paths.includes(filePath))
@@ -60,6 +60,31 @@ describe('live ServerSystem (ADR 0095)', () => {
       }),
     )
     expect(mac).toBeUndefined()
+  })
+
+  it('treats an empty or relative XDG folder variable as unset', () => {
+    const join = (...parts: string[]) => parts.join('/')
+    const defaults = {
+      xdgConfigHome: '/home/ada/.config',
+      xdgDataHome: '/home/ada/.local/share',
+      xdgCacheHome: '/home/ada/.cache',
+      xdgStateHome: '/home/ada/.local/state',
+    }
+    expect(resolveXdgFolders({}, '/home/ada', join)).toEqual(defaults)
+    expect(
+      resolveXdgFolders(
+        { XDG_CONFIG_HOME: '', XDG_DATA_HOME: 'data', XDG_CACHE_HOME: '', XDG_STATE_HOME: 'state' },
+        '/home/ada',
+        join,
+      ),
+    ).toEqual(defaults)
+    expect(
+      resolveXdgFolders(
+        { XDG_CACHE_HOME: '/var/cache/ada', XDG_STATE_HOME: '/var/state/ada' },
+        '/home/ada',
+        join,
+      ),
+    ).toMatchObject({ xdgCacheHome: '/var/cache/ada', xdgStateHome: '/var/state/ada' })
   })
 
   it('ends a command that outlives its timeout with exit 124 and a timeout message', async () => {

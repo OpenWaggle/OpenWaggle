@@ -70,6 +70,26 @@ export function resolveLinuxUserBusEnv(input: {
   })
 }
 
+/**
+ * The XDG base folders the server CLI uses. A variable that is empty or not an absolute path
+ * counts as unset, as the XDG Base Directory spec says and as the shell scripts' `${VAR:-default}`
+ * treat an empty one, so the CLI finds what desktop-host-service.sh wrote.
+ */
+export function resolveXdgFolders(
+  env: Readonly<Record<string, string | undefined>>,
+  homeDir: string,
+  join: (...parts: string[]) => string,
+) {
+  const folder = (value: string | undefined, ...fallback: string[]) =>
+    value?.startsWith('/') ? value : join(homeDir, ...fallback)
+  return {
+    xdgConfigHome: folder(env.XDG_CONFIG_HOME, '.config'),
+    xdgDataHome: folder(env.XDG_DATA_HOME, '.local', 'share'),
+    xdgCacheHome: folder(env.XDG_CACHE_HOME, '.cache'),
+    xdgStateHome: folder(env.XDG_STATE_HOME, '.local', 'state'),
+  }
+}
+
 /** Live Effect platform-service implementation of `ServerSystem` (ADR 0089, ADR 0095). */
 export function makeServerSystem() {
   return Effect.gen(function* () {
@@ -79,10 +99,11 @@ export function makeServerSystem() {
     const liveEnv = readLiveEnv()
     const platform = osPlatform()
     const homeDir = liveEnv.HOME ?? homeDirectory()
-    const xdgConfigHome = liveEnv.XDG_CONFIG_HOME ?? path.join(homeDir, '.config')
-    const xdgDataHome = liveEnv.XDG_DATA_HOME ?? path.join(homeDir, '.local', 'share')
-    const xdgCacheHome = liveEnv.XDG_CACHE_HOME ?? path.join(homeDir, '.cache')
-    const xdgStateHome = liveEnv.XDG_STATE_HOME ?? path.join(homeDir, '.local', 'state')
+    const { xdgConfigHome, xdgDataHome, xdgCacheHome, xdgStateHome } = resolveXdgFolders(
+      liveEnv,
+      homeDir,
+      path.join,
+    )
     const credentials = processCredentials()
 
     const exec: ServerSystem['exec'] = (command, args, options) => {
