@@ -1,148 +1,22 @@
-import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
-import http from 'node:http'
-import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-
-const execFileAsync = promisify(execFile)
-const RESOLUTION_START = '# BEGIN TESTABLE RELEASE RESOLUTION'
-const RESOLUTION_END = '# END TESTABLE RELEASE RESOLUTION'
-const ASSET_BODY = 'openwaggle-dmg-bytes'
-const ASSET_PATH = '/openwaggle-arm64.dmg'
-const REDIRECT_PATH = '/download'
-const DROP_PATH = '/drops'
-const HTTP_ERROR_EXIT = 22
-const CONNECTION_REFUSED_EXIT = 7
-const PARTIAL_TRANSFER_EXIT = 18
-
-function releaseResolution(source: string) {
-  const start = source.indexOf(RESOLUTION_START)
-  const end = source.indexOf(RESOLUTION_END)
-  if (start < 0 || end <= start) throw new Error('Installer release resolution was not found.')
-  return source.slice(start + RESOLUTION_START.length, end)
-}
-
-interface FlakyServer {
-  readonly origin: string
-  readonly requestCount: (path: string) => number
-  readonly close: () => Promise<void>
-}
-
-/**
- * Answers `ASSET_PATH` with `failureStatus` for its first `failures` requests, then the asset.
- * `REDIRECT_PATH` redirects there, as github.com redirects a release asset to its storage, and
- * `DROP_PATH` promises a body and drops the connection after a few bytes of it.
- */
-async function startServer(failures: number, failureStatus: number) {
-  const requests = new Map<string, number>()
-  const server = http.createServer((request, response) => {
-    const url = request.url ?? ''
-    const count = (requests.get(url) ?? 0) + 1
-    requests.set(url, count)
-    if (url === REDIRECT_PATH) {
-      response.writeHead(302, { location: ASSET_PATH })
-      response.end()
-      return
-    }
-    if (url === DROP_PATH) {
-      response.writeHead(200, { 'content-length': String(ASSET_BODY.length * 10) })
-      // Drop only once the start of the body is on the wire, so curl sees a cut transfer (18).
-      response.write(ASSET_BODY.slice(0, 3), () => response.socket?.destroy())
-      return
-    }
-    if (url === ASSET_PATH && count <= failures) {
-      response.writeHead(failureStatus, { 'content-type': 'text/plain' })
-      response.end('upstream error')
-      return
-    }
-    response.writeHead(200, { 'content-type': 'application/octet-stream' })
-    response.end(ASSET_BODY)
-  })
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const address: AddressInfo | string | null = server.address()
-  if (address === null || typeof address === 'string') throw new Error('Server has no TCP address.')
-  return {
-    origin: `http://127.0.0.1:${address.port}`,
-    requestCount: (requestPath: string) => requests.get(requestPath) ?? 0,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
-  }
-}
-
-interface TunnelProxy {
-  readonly url: string
-  readonly connectCount: () => number
-  readonly close: () => Promise<void>
-}
-
-/** A proxy that answers each CONNECT with `answer` and then drops the tunnel. */
-async function startTunnelProxy(answer: string) {
-  let connects = 0
-  const proxy = http.createServer()
-  proxy.on('connect', (_request, socket) => {
-    connects += 1
-    socket.end(`${answer}\r\n\r\n`)
-    // Read to the end, so the half-closed socket closes and the proxy can shut down.
-    socket.resume()
-  })
-  await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve))
-  const address: AddressInfo | string | null = proxy.address()
-  if (address === null || typeof address === 'string') throw new Error('Proxy has no TCP address.')
-  return {
-    url: `http://127.0.0.1:${address.port}`,
-    connectCount: () => connects,
-    close: () => new Promise<void>((resolve) => proxy.close(() => resolve())),
-  }
-}
-
-interface InstallerRun {
-  readonly retries?: number
-  /** Arguments for curl_with_retry after the URL's own flags. */
-  readonly curlArgs?: readonly string[]
-  /** A folder put first on PATH, to stand in for the system curl. */
-  readonly pathPrefix?: string
-}
-
-async function downloadWithInstallerRetry(url: string, tmpdir: string, run: InstallerRun = {}) {
-  const source = await fs.readFile('scripts/install.sh', 'utf8')
-  const script = `set -euo pipefail
-${releaseResolution(source)}
-${run.retries === undefined ? '' : `CURL_RETRY_LIMIT=${String(run.retries)}`}
-curl_with_retry -fsSL "$@"`
-  return execFileAsync(
-    'bash',
-    ['-c', script, 'installer-download-retry-test', ...(run.curlArgs ?? []), url],
-    {
-      env: {
-        ...process.env,
-        TMPDIR: tmpdir,
-        PATH:
-          run.pathPrefix === undefined ? process.env.PATH : `${run.pathPrefix}:${process.env.PATH}`,
-      },
-    },
-  )
-}
-
-/**
- * A curl that behaves like macOS 27.3's, and more: once `--retry` is among its arguments, every
- * failure exits 0 even with `--fail`. The real one hides only the failures it does not retry,
- * such as a 404, which is the case this pins.
- */
-async function writeCurlHidingErrorsUnderRetry(folder: string) {
-  const shim = path.join(folder, 'curl')
-  await fs.writeFile(
-    shim,
-    `#!/bin/bash
-case " $* " in
-  *" --retry "*) /usr/bin/env -i PATH=/usr/bin:/bin curl "$@" || true ;;
-  *) exec /usr/bin/env -i PATH=/usr/bin:/bin curl "$@" ;;
-esac
-`,
-    { mode: 0o755 },
-  )
-}
+import type { FlakyServer, TunnelProxy } from './installer-download-retry-support'
+import {
+  ASSET_BODY,
+  ASSET_PATH,
+  REDIRECT_PATH,
+  MISSING_REDIRECT_PATH,
+  DROP_PATH,
+  HTTP_ERROR_EXIT,
+  CONNECTION_REFUSED_EXIT,
+  PARTIAL_TRANSFER_EXIT,
+  startServer,
+  startTunnelProxy,
+  downloadWithInstallerRetry,
+  writeCurlHidingErrorsUnderRetry,
+} from './installer-download-retry-support'
 
 describe('quick installer download retry', () => {
   let server: FlakyServer | undefined
@@ -268,6 +142,51 @@ describe('quick installer download retry', () => {
       }),
     ).rejects.toMatchObject({ code: expect.any(Number) })
     expect(proxy.connectCount()).toBe(1)
+  })
+
+  it('does not retry a redirect that ends in a permanent 404', async () => {
+    server = await startServer(0, 500)
+
+    await expect(
+      downloadWithInstallerRetry(`${server.origin}${MISSING_REDIRECT_PATH}`, tmpdir),
+    ).rejects.toMatchObject({ code: HTTP_ERROR_EXIT })
+    expect(server.requestCount(MISSING_REDIRECT_PATH)).toBe(1)
+  })
+
+  it('doubles the wait between retries', async () => {
+    server = await startServer(Number.POSITIVE_INFINITY, 500)
+    const sleeps = path.join(tmpdir, 'sleeps')
+
+    await expect(
+      downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir, {
+        retries: 3,
+        before: `sleep() { printf '%s\\n' "$1" >> '${sleeps}'; }`,
+      }),
+    ).rejects.toMatchObject({ code: HTTP_ERROR_EXIT })
+    expect(server.requestCount(ASSET_PATH)).toBe(4)
+    expect(await fs.readFile(sleeps, 'utf8')).toBe('1\n2\n4\n')
+  })
+
+  it('removes its header file and exits 143 when terminated during a retry', async () => {
+    server = await startServer(Number.POSITIVE_INFINITY, 500)
+
+    await expect(
+      downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir, {
+        before: 'sleep() { kill -TERM $$; }',
+      }),
+    ).rejects.toMatchObject({ code: 143 })
+    expect(await leftoverFiles()).toEqual([])
+  })
+
+  it("gives the caller's interrupt trap back once it returns", async () => {
+    server = await startServer(0, 500)
+
+    const result = await downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir, {
+      before: "trap 'echo caller' INT",
+      after: 'trap -p INT >&2; trap -p TERM >&2',
+    })
+
+    expect(result.stderr).toBe("trap -- 'echo caller' SIGINT\n")
   })
 
   it('does not retry a permanent 404', async () => {

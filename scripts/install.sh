@@ -46,7 +46,10 @@ error() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 # part of it) fail at once with curl's exit code. The retries are this loop
 # rather than curl's --retry: once --retry is set, the curl of macOS 27.3 exits
 # 0 for a failure it does not retry, such as HTTP 404 under --fail, which would
-# let a 404 pass as a download. A 429's Retry-After header is not read.
+# let a 404 pass as a download. A 429's Retry-After header is not read. An
+# interrupt or termination during the loop removes the header file, then exits
+# 130 or 143 as the installer's other traps do; the caller's traps come back
+# when the loop ends.
 CURL_RETRY_LIMIT=5
 
 curl_retryable_status() {
@@ -87,16 +90,23 @@ curl_with_retry() {
   local delay=1
   local headers
   local exit_code
-  headers="$(mktemp "${TMPDIR:-/tmp}/openwaggle-curl-headers.XXXXXX")" || return 1
+  local previous_int_trap
+  local previous_term_trap
+  local temporary_root="${TMPDIR:-/tmp}"
+  headers="$(mktemp "${temporary_root%/}/openwaggle-curl-headers.XXXXXX")" || return 1
+  previous_int_trap="$(trap -p INT)"
+  previous_term_trap="$(trap -p TERM)"
+  trap 'rm -f "${headers}"; exit 130' INT
+  trap 'rm -f "${headers}"; exit 143' TERM
   while true; do
     exit_code=0
     curl --dump-header "${headers}" "$@" || exit_code=$?
-    if [ "${exit_code}" -eq 0 ]; then
+    if [ "${exit_code}" -eq 0 ] || [ "${retries}" -ge "${CURL_RETRY_LIMIT}" ] ||
+      ! curl_retryable_failure "${exit_code}" "${headers}"; then
       rm -f "${headers}"
-      return 0
-    fi
-    if [ "${retries}" -ge "${CURL_RETRY_LIMIT}" ] || ! curl_retryable_failure "${exit_code}" "${headers}"; then
-      rm -f "${headers}"
+      trap - INT TERM
+      eval "${previous_int_trap}"
+      eval "${previous_term_trap}"
       return "${exit_code}"
     fi
     printf '\033[1;33mwarning:\033[0m download failed (curl exit %s); retrying in %ss\n' "${exit_code}" "${delay}" >&2
