@@ -122,7 +122,7 @@
       "quantum": 1
     },
     "sessions.sidebar.bytes": {
-      "value": 169984,
+      "value": 168960,
       "quantum": 1024
     },
     "sessions.sidebar.rows": {
@@ -130,7 +130,7 @@
       "quantum": 1
     },
     "sessions.sidebar.queries": {
-      "value": 37,
+      "value": 34,
       "quantum": 1
     },
     "sessions.sidebar.by-ids-batches": {
