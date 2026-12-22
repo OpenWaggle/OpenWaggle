@@ -75,15 +75,15 @@ function envelope(payload: object) {
 /*
  * Revision 38 shipped in beta.57 without Parallel Waggle (ADR 0100). A revision-38 Host does not
  * know its channels, and a revision-38 desktop app skips the group event as one it cannot decode,
- * so they take revision 39 and the window narrows to it.
+ * so they take revision 39 (Memory providers took 40 after it), and the window narrows to the current one.
  */
 describe('Local Session Parallel Waggle revision (39)', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('is the only revision the Host supports, and advertises Parallel Waggle from it', () => {
+  it('is supported through the current Host revision, and advertises Parallel Waggle from 39', () => {
     expect(LOCAL_SESSION_PARALLEL_WAGGLE_REVISION).toBe(39)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(39)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([39])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBeGreaterThanOrEqual(39)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([LOCAL_SESSION_CURRENT_REVISION])
     expect(LOCAL_SESSION_REVISION_38_CAPABILITIES).not.toContain('host-ui:parallel-waggle-v1')
     expect(LOCAL_SESSION_REVISION_39_CAPABILITIES).toContain('host-ui:parallel-waggle-v1')
   })
@@ -100,7 +100,7 @@ describe('Local Session Parallel Waggle revision (39)', () => {
     'sends %s only to a revision-39 Host',
     (channel) => {
       const command = hostUi(channel)
-      expect(supportedRevisionsForCommand(command)).toEqual([39])
+      expect(supportedRevisionsForCommand(command)).toEqual([LOCAL_SESSION_CURRENT_REVISION])
       expect(() => decodeLocalSessionCommandPayloadForRevision(command, 38)).toThrow(/revision 39/)
       expect(decodeLocalSessionCommandPayloadForRevision(command, 39)).toEqual(command)
     },
@@ -151,7 +151,11 @@ describe('Local Session Parallel Waggle revision (39)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [39] })
+    ).toMatchObject({
+      accepted: false,
+      code: 'incompatible_protocol',
+      supportedRevisions: [LOCAL_SESSION_CURRENT_REVISION],
+    })
   })
 
   describe('while the Host drains', () => {
