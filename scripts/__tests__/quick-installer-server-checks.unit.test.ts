@@ -137,6 +137,22 @@ echo 0
       'curl_with_retry() { printf "%s\\n" "$*"; }\ncurl_release_download "https://example.com/a.tar.gz" -fsSL -o /tmp/a',
     )
     expect(curlCapture.stdout).toContain('--proto =https --proto-redir =https')
+
+    // A piped installer ($0 = "bash") never copies a same-named file from the working folder:
+    // only a script path with a "/" is copied, anything else downloads the installer
+    const curlLog = path.join(dir, 'curl.log')
+    await fs.writeFile(
+      path.join(stubs, 'curl'),
+      `#!/bin/sh\nprintf 'curl %s\\n' "$*" >> "${curlLog}"\nexit 0\n`,
+      { mode: 0o755 },
+    )
+    await fs.writeFile(path.join(dir, 'bash'), '#!/bin/sh\necho not-the-installer\n')
+    const piped = await runInstallerBlock(
+      ['RELEASE RESOLUTION', 'RELEASE VERIFICATION', 'SERVER INSTALL'],
+      `cd "${dir}"; PATH="${stubs}:$PATH" OPENWAGGLE_SYSTEMD_DIR="${systemdDir}" OPENWAGGLE_INSTALL_PROMPT_INPUT="${promptFile}" OPENWAGGLE_REEXEC_TMPDIR="${dir}" OPENWAGGLE_INSTALL_SCRIPT_URL="https://openwaggle.example/install" handle_root_server_install 0 "" "" "bash" --server --no-service`,
+    )
+    expect('code' in piped ? piped.code : 0).toBe(20)
+    expect(await fs.readFile(curlLog, 'utf8')).toContain('https://openwaggle.example/install')
   })
 
   it('tracks the version each release check arrived in and gates future checks by release version', async () => {

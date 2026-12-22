@@ -421,7 +421,7 @@ handle_root_server_install() {
 
   local reexec_tmp="${OPENWAGGLE_REEXEC_TMPDIR:-/tmp}"
   local temp_reexec=""
-  if [ -n "${script_source}" ] && [ -f "${script_source}" ]; then
+  if [[ "${script_source}" == */* ]] && [ -f "${script_source}" ]; then
     temp_reexec="$(mktemp "${reexec_tmp}/openwaggle-install.XXXXXX")" || return 1
     cp "${script_source}" "${temp_reexec}" || { rm -f "${temp_reexec}"; return 1; }
   else
@@ -1115,7 +1115,7 @@ SETUP_ARGS=()
 if [ "${SERVER_INSTALL}" = "1" ]; then
   [ "${PLATFORM}" = "linux" ] || error "The standalone Session Host (--server) is only supported on Linux."
   ROOT_INSTALL_STATUS=0
-  handle_root_server_install "$(id -u)" "${ALLOW_ROOT_ARGUMENT}" "${SETUP_YES_ARGUMENT}" "$0" \
+  handle_root_server_install "$(id -u)" "${ALLOW_ROOT_ARGUMENT}" "${SETUP_YES_ARGUMENT}" "${BASH_SOURCE[0]:-}" \
     ${ORIGINAL_ARGS[@]+"${ORIGINAL_ARGS[@]}"} || ROOT_INSTALL_STATUS=$?
   if [ "${ROOT_INSTALL_STATUS}" -eq 20 ]; then
     exit 0
