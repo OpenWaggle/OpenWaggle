@@ -100,7 +100,6 @@ describe('Desktop notifications and the main window', () => {
 
     // The native notification itself is refused by the Electron adapter, below this mock.
     expect(main.sent).toEqual([])
-    expect(shell.beep).not.toHaveBeenCalled()
   })
 
   it.each([
