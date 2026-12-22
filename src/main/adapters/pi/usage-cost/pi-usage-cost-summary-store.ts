@@ -8,7 +8,8 @@ import { platformPath } from '../../../platform/platform-services'
 /**
  * The scanner's per-file session summaries, kept on disk between Session Host runs
  * (docs/specs/usage-cost-layouts.md). A summary holds token counts, costs, models, days, the title
- * and the folder a session ran in, never prompts or file contents. The whole file is dropped when
+ * and the folder a session ran in, and no file contents; an unnamed session's title is the start of
+ * its first prompt, as Pi titles it. The whole file is dropped when
  * its format, Pi's version (estimates come from Pi's catalog) or the time zone (days are local)
  * changed; deleting it only costs one full read of the session files.
  */
@@ -132,4 +133,50 @@ export function createFileUsageCostSummaryStore(
 
   const store: UsageCostSummaryStore = { load, save }
   return store
+}
+
+/**
+ * Parsed summaries by file, loaded once from the store and written back after a scan that changed
+ * them. Writing never holds up an answer, and one write runs at a time.
+ */
+export function createSummaryCache(store: UsageCostSummaryStore | undefined) {
+  let loaded: Promise<Map<string, UsageCostSummaryEntry>> | null = null
+  let dirty = false
+  let writing: Promise<void> = Promise.resolve()
+
+  function entries() {
+    loaded ??= (store?.load() ?? Promise.resolve(new Map())).then(
+      (stored) => new Map(stored),
+      (error: unknown) => {
+        logger.warn('Reading Usage & Cost summaries failed', { error: String(error) })
+        return new Map()
+      },
+    )
+    return loaded
+  }
+
+  function markDirty() {
+    dirty = true
+  }
+
+  function persist() {
+    if (store === undefined) return
+    writing = writing
+      .then(async () => {
+        if (!dirty) return
+        dirty = false
+        try {
+          await store.save(await entries())
+        } catch (error) {
+          // Try again after the next scan, even when no file changed by then.
+          dirty = true
+          throw error
+        }
+      })
+      .catch((error: unknown) => {
+        logger.warn('Saving Usage & Cost summaries failed', { error: String(error) })
+      })
+  }
+
+  return { entries, markDirty, persist }
 }
