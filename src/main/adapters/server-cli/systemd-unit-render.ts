@@ -23,10 +23,18 @@ const STANDARD_LINUX_PATH_ENTRIES = [
 const DEFAULT_SYSTEMD_SERVICE_PATH = `%h/.local/bin:${STANDARD_LINUX_PATH_ENTRIES.join(':')}`
 const UNSAFE_PATH_CHARS = /[\r\n\0]/u
 
-/** Quotes an argument for systemd `ExecStart=` (escaping backslashes, quotes, and `%`). */
+/** Quotes an argument for systemd `ExecStart=` (escaping backslashes, quotes, `%`, and `$`). */
 export function systemdExecQuote(value: string) {
-  const escaped = value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%')
-  return /\s|['"\\]/u.test(value) ? `"${escaped}"` : escaped
+  if (UNSAFE_PATH_CHARS.test(value)) {
+    throw new Error('systemd ExecStart arguments cannot contain newline or NUL characters.')
+  }
+  const escaped = value
+    .replaceAll('\\', '\\\\')
+    .replaceAll('"', '\\"')
+    .replaceAll('%', '%%')
+    // A replacer function, since `$$` in a replacement string means one literal `$`
+    .replaceAll('$', () => '$$')
+  return /\s|['"\\$]/u.test(value) ? `"${escaped}"` : escaped
 }
 
 function systemdEnvironmentEscape(value: string) {
@@ -84,8 +92,6 @@ export function renderSystemdUnit(
 ${sourceLabel}
 [Unit]
 Description=OpenWaggle Session Host
-After=network-online.target
-Wants=network-online.target
 
 [Service]
 Type=simple
@@ -119,11 +125,20 @@ set -eu
 app=${quotedApp}
 [ -x "$app" ] || { echo "OpenWaggle desktop app not found at $app." >&2; exit 1; }
 unset APPIMAGE_EXTRACT_AND_RUN
-parent="\${OPENWAGGLE_USER_DATA_DIR:-\${TMPDIR:-/tmp}}/session-host-appimage"
-mkdir -p "$parent" && chmod 700 "$parent"
-work="$parent/service.$$"
-rm -rf "$work"
-mkdir -m 700 "$work"
+parent=
+if [ -n "\${XDG_RUNTIME_DIR:-}" ] && [ -d "\${XDG_RUNTIME_DIR}" ]; then
+  parent="\${XDG_RUNTIME_DIR}/openwaggle-appimage"
+elif [ -n "\${OPENWAGGLE_USER_DATA_DIR:-}" ]; then
+  parent="\${OPENWAGGLE_USER_DATA_DIR}/session-host-appimage"
+fi
+if [ -n "$parent" ]; then
+  mkdir -p "$parent" && chmod 700 "$parent"
+  work="$parent/service.$$"
+  rm -rf "$work"
+  mkdir -m 700 "$work"
+else
+  work="$(mktemp -d "\${TMPDIR:-/tmp}/openwaggle-appimage.XXXXXX")"
+fi
 mounter=
 mount=
 stop_mounter() {

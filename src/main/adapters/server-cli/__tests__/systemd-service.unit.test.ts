@@ -106,11 +106,13 @@ describe('systemd user service and one-Host-per-account resolution (ADR 0095)', 
     expect(desktopUnit).toContain(
       'ExecStart=/home/ada/.local/lib/openwaggle/desktop-host-service.sh',
     )
+    expect(desktopUnit).not.toContain('network-online.target')
     expect(servicePointsToDesktopApp(desktopUnit)).toBe(true)
-    expect(systemdExecQuote('/tmp/100% safe')).toBe('"/tmp/100%% safe"')
+    expect(systemdExecQuote('/tmp/100% $safe')).toBe('"/tmp/100%% $$safe"')
+    expect(() => systemdExecQuote('/tmp/bad\nExecStart=evil')).toThrow(/newline/u)
   })
 
-  it('renders the desktop Host service script with ELECTRON_RUN_AS_NODE and service switch', () => {
+  it('renders the desktop Host service script with ELECTRON_RUN_AS_NODE, service switch, and safe workdir', () => {
     const script = renderDesktopHostServiceScript(
       '/home/ada/.local/lib/openwaggle/OpenWaggle.AppImage',
     )
@@ -118,6 +120,9 @@ describe('systemd user service and one-Host-per-account resolution (ADR 0095)', 
     expect(script).toContain('--expose-gc')
     expect(script).toContain('host-boot.js')
     expect(script).toContain('--openwaggle-host-service')
+    expect(script).toContain('XDG_RUNTIME_DIR')
+    expect(script).toContain('mktemp -d')
+    expect(script).not.toContain('TMPDIR:-/tmp}/session-host-appimage')
   })
 
   it('starts an inactive unit, skips restart when active and unchanged, and restarts when changed', async () => {
