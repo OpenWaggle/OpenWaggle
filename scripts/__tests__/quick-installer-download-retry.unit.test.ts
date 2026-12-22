@@ -45,10 +45,11 @@ async function startServer(failures: number, failureStatus: number) {
   }
 }
 
-async function downloadWithInstallerRetry(url: string) {
+async function downloadWithInstallerRetry(url: string, attempts?: number) {
   const source = await fs.readFile('scripts/install.sh', 'utf8')
   const script = `set -euo pipefail
 ${releaseResolution(source)}
+${attempts === undefined ? '' : `CURL_RETRY_ATTEMPTS=${String(attempts)}`}
 curl_with_retry -fsSL "$1"`
   return execFileAsync('bash', ['-c', script, 'installer-download-retry-test', url])
 }
@@ -70,6 +71,25 @@ describe('quick installer download retry', () => {
     expect(server.requestCount()).toBe(2)
   })
 
+  it('retries a rate limit too', async () => {
+    server = await startServer(1, 429)
+
+    const result = await downloadWithInstallerRetry(server.url)
+
+    expect(result.stdout).toBe(ASSET_BODY)
+    expect(server.requestCount()).toBe(2)
+  })
+
+  it('fails once every attempt answered a transient error', async () => {
+    const attempts = 2
+    server = await startServer(Number.POSITIVE_INFINITY, 503)
+
+    await expect(downloadWithInstallerRetry(server.url, attempts)).rejects.toThrow()
+    expect(server.requestCount()).toBe(attempts)
+  })
+
+  // macOS 27.3's curl exits 0 for an HTTP error once --retry is set, even with --fail, so a 404
+  // passed as an empty download until the installer retried in its own loop.
   it('does not retry a permanent 404', async () => {
     server = await startServer(Number.POSITIVE_INFINITY, 404)
 

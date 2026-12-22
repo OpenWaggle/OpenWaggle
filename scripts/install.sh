@@ -37,13 +37,46 @@ error() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 # BEGIN TESTABLE RELEASE RESOLUTION
 # GitHub's API and release-asset storage occasionally answer with a transient
-# 5xx. curl's --retry covers timeouts and HTTP 408/429/5xx with exponential
-# backoff (1s, 2s, 4s, 8s, 16s), so one bad response no longer aborts the
-# install. Permanent errors such as 404 still fail on the first response.
+# 5xx. curl_with_retry retries timeouts, connection failures and HTTP
+# 408/429/5xx with backoff (1s, 2s, 4s, 8s), five attempts in all, so one bad
+# response no longer aborts the install. Permanent errors such as 404 fail on
+# the first response. The retries are this loop rather than curl's --retry:
+# the curl of macOS 27.3 exits 0 for an HTTP error once --retry is set, even
+# with --fail, which would let a 404 pass as a download.
 CURL_RETRY_ATTEMPTS=5
 
+curl_retryable_status() {
+  case "$1" in
+    408 | 429 | 5[0-9][0-9]) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 curl_with_retry() {
-  curl --retry "${CURL_RETRY_ATTEMPTS}" "$@"
+  local attempt=1
+  local delay=1
+  local headers
+  local status
+  local exit_code
+  headers="$(mktemp)"
+  while true; do
+    exit_code=0
+    curl --dump-header "${headers}" "$@" || exit_code=$?
+    if [ "${exit_code}" -eq 0 ]; then
+      rm -f "${headers}"
+      return 0
+    fi
+    # The last status line names the response after any redirects; none means
+    # curl got no response (a timeout or a dropped connection).
+    status="$(sed -n 's/^HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p' "${headers}" | tail -n 1)"
+    if [ "${attempt}" -ge "${CURL_RETRY_ATTEMPTS}" ] || { [ -n "${status}" ] && ! curl_retryable_status "${status}"; }; then
+      rm -f "${headers}"
+      return "${exit_code}"
+    fi
+    sleep "${delay}"
+    attempt=$((attempt + 1))
+    delay=$((delay * 2))
+  done
 }
 
 extract_release_tags() {
