@@ -71,6 +71,8 @@ To save a token, choose **Add token** on the host's row, paste it and choose **S
 
 With a saved token or a token variable, you do not need `gh` to create, read or merge pull requests. Checking out a request's branch still runs `gh`.
 
+OpenWaggle's GitHub requests do not go through `HTTPS_PROXY`. On a network where GitHub answers only through a proxy, pull requests do not load, although `git` and `gh` in the terminal still work.
+
 ## How OpenWaggle recognizes a host
 
 OpenWaggle works with github.com, gitlab.com, GitHub Enterprise Server and self-hosted GitLab. In most cases it works out which provider a remote belongs to without any setup. It checks, in this order:

@@ -188,7 +188,11 @@ export function isSourceControlHostName(host: string) {
   return SOURCE_CONTROL_HOST_PATTERN.test(host)
 }
 
-/** Token variables each CLI prefers over its stored sign-in; OpenWaggle never uses them. */
+/**
+ * Token variables each CLI prefers over its stored sign-in. OpenWaggle removes them from the CLI
+ * commands it runs, and its GitHub credential resolver reads the GitHub ones that apply to the
+ * host (ADR 0098).
+ */
 export const SOURCE_CONTROL_TOKEN_VARIABLES = {
   github: ['GITHUB_TOKEN', 'GH_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'GH_ENTERPRISE_TOKEN'],
   gitlab: ['GITLAB_TOKEN', 'GITLAB_ACCESS_TOKEN', 'GITLAB_PRIVATE_TOKEN'],
