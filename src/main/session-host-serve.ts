@@ -1,10 +1,17 @@
 import { appLifecycle } from './host-shell/app-lifecycle'
 import { SERVICE_HOST_DRAIN_RESTART_EXIT_CODE, SESSION_HOST_SERVICE_SWITCH } from './host-main-file'
-import type { startAppSessionHost } from './session-host/session-host-bootstrap'
+import type { SessionHostLiveness } from './application/session-host-liveness'
 import type { LocalSessionHostPaths } from './session-host/local-session-paths'
 import { stopUnawaited, watchUnadoptableSessionHostEndpoint } from './session-host-endpoint-watch'
 
 const ORPHAN_HOST_GRACE_MS = 10_000
+
+/** What serving reads of a started Host (`startAppSessionHost`). */
+interface ServedSessionHost {
+  readonly liveness: Pick<SessionHostLiveness, 'hasAcceptedClient' | 'ownerCount' | 'drainReason'>
+  readonly stop: () => Promise<void>
+  readonly waitUntilStopped: () => Promise<void>
+}
 
 /**
  * Serves a started Session Host until it stops: an orphan timer stops a Host no client adopts,
@@ -13,7 +20,7 @@ const ORPHAN_HOST_GRACE_MS = 10_000
  * `SERVICE_HOST_DRAIN_RESTART_EXIT_CODE`, so its service manager starts it again (ADR 0095).
  */
 export async function serveSessionHostUntilStopped(
-  host: Awaited<ReturnType<typeof startAppSessionHost>>,
+  host: ServedSessionHost,
   paths: Pick<LocalSessionHostPaths, 'endpoint' | 'endpointDirectory'>,
 ) {
   const orphanTimer = setTimeout(() => {
