@@ -98,7 +98,8 @@ export class HostStateDesktopNotifications {
 
   /**
    * A Scheduled task the Host stopped for attention always notifies as Failed or interrupted,
-   * whatever its policy; one stopped because the person archived its Session does not.
+   * whatever its policy; one stopped because the person archived its Session does not. A Task
+   * that runs in a Worker notifies as the Task: only Needs you may name a Worker.
    */
   notifyScheduledTaskAttention(signal: ScheduledTaskAttentionSignal) {
     if (signal.attention.reason === 'target-session-archived') return Effect.void
@@ -110,7 +111,7 @@ export class HostStateDesktopNotifications {
       const found = signal.targetSessionId
         ? yield* this.dependencies.facts.session(signal.targetSessionId)
         : null
-      const session = found && !found.archived ? found : null
+      const session = found && !found.archived && found.parentSessionId === null ? found : null
       const target: DesktopNotificationTarget = session
         ? sessionNotificationTarget(session.sessionId)
         : { kind: 'scheduled-task', taskId: signal.taskId }

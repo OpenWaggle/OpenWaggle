@@ -45,8 +45,6 @@ type HookInput = Parameters<typeof useRemoteSidebarSessions>[0]
 export function hookInput(overrides: Partial<HookInput>) {
   const input: HookInput = {
     query: overrides.query ?? '',
-    filterState: overrides.filterState ?? null,
-    stateBySessionId: overrides.stateBySessionId ?? new Map(),
     loadedSessions: overrides.loadedSessions ?? [],
     projectPaths: overrides.projectPaths ?? [],
     projectDisplayNames: overrides.projectDisplayNames ?? {},

@@ -82,7 +82,7 @@ Development builds keep their own sessions, so they never answer links opened ou
 
 ## Find your sessions again
 
-The sidebar lists your sessions, grouped by project, with your chats under **Chats** and the sessions you pinned under **Pinned**. Each row shows the session's state and when it was last active, and **Search** finds a session by its title or its project's name. [The sidebar](/docs/using-openwaggle/sidebar) explains the rows, the state chips and search, and how to arrange the sections.
+The sidebar lists your sessions, grouped by project, with your chats under **Chats** and the sessions you pinned under **Pinned**. Each row shows the session's state and when it was last active, and **Search** finds a session by its title or its project's name. [The sidebar](/docs/using-openwaggle/sidebar) explains the rows, the project counts and search, and how to arrange the sections.
 
 ## Follow the agent's work
 
