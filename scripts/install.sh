@@ -67,6 +67,27 @@ curl_with_retry() {
   curl --retry "${CURL_RETRY_ATTEMPTS}" "$@"
 }
 
+# Refuses plain HTTP redirects on HTTPS URLs while keeping loopback test URLs working.
+curl_release_download() {
+  local url="$1"
+  shift
+  case "${url}" in
+    https://*) curl_with_retry --proto '=https' --proto-redir '=https' "$@" "${url}" ;;
+    *) curl_with_retry "$@" "${url}" ;;
+  esac
+}
+
+# Fetches release metadata. A --server install pins an HTTPS URL to HTTPS, redirects included, as
+# it does its downloads, so a redirect cannot hand it metadata over plain HTTP.
+curl_release_metadata() {
+  local url="$1"
+  if [ "${SERVER_INSTALL:-}" = "1" ]; then
+    curl_release_download "${url}" -fsSL
+  else
+    curl_with_retry -fsSL "${url}"
+  fi
+}
+
 extract_release_tags() {
   { printf '%s' "$1" | grep -o '"tag_name"[[:space:]]*:[[:space:]]*"[^"]*"' || true; } | \
     sed 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/'
@@ -87,7 +108,7 @@ fetch_release_pages() {
   local page_json
   local tag_count
   while true; do
-    page_json="$(curl_with_retry -fsSL "$(release_page_url "${base_url}" "${page}")")" || return 1
+    page_json="$(curl_release_metadata "$(release_page_url "${base_url}" "${page}")")" || return 1
     printf '%s\n' "${page_json}"
     tag_count="$(extract_release_tags "${page_json}" | wc -l | tr -d '[:space:]')"
     [ "${tag_count}" -lt 100 ] && return 0
@@ -231,16 +252,6 @@ release_url_is_allowed() {
     return 0
   fi
   return 1
-}
-
-# Refuses plain HTTP redirects on HTTPS URLs while keeping loopback test URLs working.
-curl_release_download() {
-  local url="$1"
-  shift
-  case "${url}" in
-    https://*) curl_with_retry --proto '=https' --proto-redir '=https' "$@" "${url}" ;;
-    *) curl_with_retry "$@" "${url}" ;;
-  esac
 }
 
 compute_sha256() {
@@ -1167,7 +1178,7 @@ DOWNGRADE_HINT=""
 # --- Resolve and fetch release info ---
 if [ -n "${RELEASE_API_URL}" ]; then
   info "Fetching release metadata…"
-  RELEASE_JSON="$(curl_with_retry -fsSL "${RELEASE_API_URL}")" || error "Failed to fetch release info. Is the repo public?"
+  RELEASE_JSON="$(curl_release_metadata "${RELEASE_API_URL}")" || error "Failed to fetch release info. Is the repo public?"
 elif [ -n "${RELEASE_TAG}" ]; then
   case "${RELEASE_TAG}" in
     v*) ;;
@@ -1175,7 +1186,7 @@ elif [ -n "${RELEASE_TAG}" ]; then
   esac
   release_tag_is_supported "${RELEASE_TAG}" || error "Invalid release version: ${RELEASE_TAG}"
   info "Fetching release metadata…"
-  RELEASE_JSON="$(curl_with_retry -fsSL "https://api.github.com/repos/${REPO}/releases/tags/${RELEASE_TAG}")" || \
+  RELEASE_JSON="$(curl_release_metadata "https://api.github.com/repos/${REPO}/releases/tags/${RELEASE_TAG}")" || \
     error "Failed to fetch release ${RELEASE_TAG}."
 else
   case "${REQUESTED_CHANNEL}" in
@@ -1221,7 +1232,7 @@ else
     info "Update channel: ${CHANNEL}"
   fi
   DOWNGRADE_HINT="It is ahead of the ${CHANNEL} channel; set OPENWAGGLE_CHANNEL or OPENWAGGLE_RELEASE_TAG to install another release."
-  RELEASE_JSON="$(curl_with_retry -fsSL "https://api.github.com/repos/${REPO}/releases/tags/${RELEASE_TAG}")" || \
+  RELEASE_JSON="$(curl_release_metadata "https://api.github.com/repos/${REPO}/releases/tags/${RELEASE_TAG}")" || \
     error "Failed to fetch release ${RELEASE_TAG}."
 fi
 VERSION="$(printf '%s' "${RELEASE_JSON}" | grep '"tag_name"' | head -1 | sed 's/.*"tag_name": *"\([^"]*\)".*/\1/')"
