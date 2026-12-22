@@ -70,6 +70,25 @@ describe('quick installer --server end-to-end install (ADR 0095)', () => {
       'x64',
       `#!/bin/sh\nprintf 'standalone %s\\n' "$*" >> "${logFile}"\nexit 0\n`,
     )
+    // Wraps curl to record the mode of the folder each download lands in
+    const curlLog = path.join(dir, 'curl.log')
+    const realCurl = (await execFileAsync('sh', ['-c', 'command -v curl'])).stdout.trim()
+    await fs.writeFile(
+      path.join(stubs, 'curl'),
+      `#!/bin/sh
+out=""
+prev=""
+for arg in "$@"; do
+  [ "$prev" = "-o" ] && out="$arg"
+  prev="$arg"
+done
+if [ -n "$out" ]; then
+  printf '%s %s\\n' "$(ls -ld "$(dirname "$out")" | cut -c1-10)" "$out" >> "${curlLog}"
+fi
+exec "${realCurl}" "$@"
+`,
+      { mode: 0o755 },
+    )
     let servedSha = sha256
     const server = http.createServer((req, res) => {
       const base = `http://127.0.0.1:${tcpPortOf(server)}`
@@ -135,6 +154,16 @@ describe('quick installer --server end-to-end install (ADR 0095)', () => {
     const shim = await fs.readFile(path.join(home, '.local', 'bin', 'openwaggle'), 'utf8')
     expect(shim).toContain('# Managed by OpenWaggle. Bundled CLI command.')
     expect(shim).toContain('host/current/bin/openwaggle')
+
+    // The tarball downloads into a private 0700 folder that is removed on exit
+    const tarballDownload = (await fs.readFile(curlLog, 'utf8'))
+      .split('\n')
+      .find((line) => line.endsWith(`/${tarballName}`))
+    expect(tarballDownload).toBeDefined()
+    const [downloadDirMode = '', downloadPath = ''] = tarballDownload?.split(' ') ?? []
+    expect(downloadDirMode).toBe('drwx------')
+    expect(path.dirname(downloadPath)).not.toBe(dir)
+    await expect(fs.access(path.dirname(downloadPath))).rejects.toThrow()
   })
 
   it('installs no tarball and configures the desktop app when OpenWaggle.AppImage is already installed', async () => {

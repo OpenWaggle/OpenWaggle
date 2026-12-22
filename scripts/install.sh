@@ -1220,11 +1220,18 @@ FILENAME="$(basename "${ASSET_URL}")"
 
 # --- Download ---
 TMPDIR="${TMPDIR:-/tmp}"
-DOWNLOAD_PATH="${TMPDIR}/${FILENAME}"
+DOWNLOAD_DIR=""
 API_SOURCE_URL="${RELEASE_API_URL:-${RELEASES_API_URL}}"
 if [ "${SERVER_INSTALL}" = "1" ]; then
   release_url_is_allowed "${ASSET_URL}" "${API_SOURCE_URL}" || \
     error "Refusing to download release asset over an insecure URL: ${ASSET_URL}"
+  DOWNLOAD_DIR="$(mktemp -d "${TMPDIR}/openwaggle-install.XXXXXX")" || \
+    error "Could not create a private temporary directory for the download."
+  chmod 700 "${DOWNLOAD_DIR}"
+  trap 'rm -rf "${DOWNLOAD_DIR:-}"' EXIT
+  DOWNLOAD_PATH="${DOWNLOAD_DIR}/${FILENAME}"
+else
+  DOWNLOAD_PATH="${TMPDIR}/${FILENAME}"
 fi
 info "Downloading ${FILENAME}…"
 curl_with_retry -fSL --progress-bar -o "${DOWNLOAD_PATH}" "${ASSET_URL}"
