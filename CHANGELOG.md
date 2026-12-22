@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **attachments:** allow copy-only files in project Sessions, enforce model limits, extract video keyframes, and add whole-chat drop zone ([#706](https://github.com/OpenWaggle/OpenWaggle/pull/706))
 - **chat:** let people pick a thinking level when continuing from a usage-limit pause ([#698](https://github.com/OpenWaggle/OpenWaggle/pull/698))
 - **sidebar:** replace the State strip with Done pips and stop Worker read notifications ([#696](https://github.com/OpenWaggle/OpenWaggle/pull/696))
 - **extension-sdk:** let extensions add Memory providers that run alongside Comb ([#682](https://github.com/OpenWaggle/OpenWaggle/pull/682))
