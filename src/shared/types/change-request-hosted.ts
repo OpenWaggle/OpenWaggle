@@ -1,0 +1,222 @@
+import type {
+  ChangeRequestCheckStatus,
+  ChangeRequestMergeability,
+  ChangeRequestMergeMethod,
+  ChangeRequestReviewDecision,
+  SourceControlRepositoryIdentity,
+  VcsChangeRequest,
+  VcsChangeRequestDetails,
+} from './change-request'
+
+/*
+ * What a driver reads about change requests, in the shape the window and the agent consume.
+ * An optional field the driver did not read is absent; it never means "none".
+ */
+
+/** A person, team or bot on a Source control host. */
+export interface ChangeRequestActor {
+  readonly login: string
+  readonly name?: string
+  readonly avatarUrl?: string
+  readonly isBot?: boolean
+}
+
+export interface ChangeRequestLabel {
+  readonly name: string
+  /** Hex colour without `#`, as the host gives it. */
+  readonly color?: string
+  readonly description?: string
+}
+
+/** The account a driver reads and writes as for one repository or host. */
+export interface ChangeRequestViewer {
+  readonly login: string
+  readonly name?: string
+}
+
+export const CHANGE_REQUEST_ACTIONS = [
+  'merge',
+  'ready',
+  'draft',
+  'close',
+  'reopen',
+  'delete-branch',
+  'update-branch',
+  'enable-auto-merge',
+  'disable-auto-merge',
+] as const
+export type ChangeRequestAction = (typeof CHANGE_REQUEST_ACTIONS)[number]
+
+export const CHANGE_REQUEST_UPDATE_METHODS = ['merge', 'rebase'] as const
+export type ChangeRequestUpdateMethod = (typeof CHANGE_REQUEST_UPDATE_METHODS)[number]
+
+export const CHANGE_REQUEST_REVIEW_VERDICTS = ['comment', 'approve', 'request-changes'] as const
+export type ChangeRequestReviewVerdict = (typeof CHANGE_REQUEST_REVIEW_VERDICTS)[number]
+
+export const CHANGE_REQUEST_LIST_STATES = ['open', 'closed', 'merged', 'all'] as const
+export type ChangeRequestListState = (typeof CHANGE_REQUEST_LIST_STATES)[number]
+
+/** Which requests a host-wide list returns, relative to the viewer. */
+export const CHANGE_REQUEST_INVOLVEMENTS = [
+  'involved',
+  'authored',
+  'review-requested',
+  'assigned',
+] as const
+export type ChangeRequestInvolvement = (typeof CHANGE_REQUEST_INVOLVEMENTS)[number]
+
+export type ChangeRequestChecksState = 'passing' | 'failing' | 'pending' | 'none' | 'unknown'
+
+/** One change request as a list row or a header shows it. */
+export interface ChangeRequestSummary extends VcsChangeRequest {
+  readonly repository: SourceControlRepositoryIdentity
+  /** GitHub pull request number or GitLab merge request IID. */
+  readonly number: number
+  readonly headCommit: string | null
+  /** Login of the author. */
+  readonly author: string | null
+  readonly reviewDecision: ChangeRequestReviewDecision
+  readonly mergeability: ChangeRequestMergeability
+  readonly checksState: ChangeRequestChecksState
+  /** ISO time of the last change on the host. */
+  readonly updatedAt: string | null
+  readonly labels?: readonly ChangeRequestLabel[]
+}
+
+export interface ChangeRequestAutoMerge {
+  readonly enabled: boolean
+  readonly method: ChangeRequestMergeMethod | null
+}
+
+/** Everything the inspector and the page's header show about one request. */
+export interface ChangeRequestDetail extends VcsChangeRequestDetails, ChangeRequestSummary {
+  readonly body: string | null
+  readonly requestedReviewers?: readonly ChangeRequestActor[]
+  readonly autoMerge?: ChangeRequestAutoMerge
+  /** The base branch has commits the head lacks. */
+  readonly behindBase?: boolean
+}
+
+export interface ChangeRequestPage {
+  readonly items: readonly ChangeRequestSummary[]
+  /** Opaque position to pass back for the next page; null on the last page. */
+  readonly nextCursor: string | null
+}
+
+export interface ChangeRequestCheck {
+  /** The host's id for this check (a check run, job or status context), stable for one head. */
+  readonly id: string
+  readonly name: string
+  readonly status: ChangeRequestCheckStatus
+  readonly url: string | null
+  readonly required?: boolean
+  readonly description?: string
+  readonly startedAt?: string
+  readonly completedAt?: string
+}
+
+export interface ChangeRequestChecks {
+  /** The head commit the checks ran on. */
+  readonly headCommit: string | null
+  readonly state: ChangeRequestChecksState
+  readonly checks: readonly ChangeRequestCheck[]
+  /** The host holds more checks than `checks` lists; one not listed is unknown, not absent. */
+  readonly truncated?: boolean
+}
+
+export interface ChangeRequestCheckLog {
+  readonly checkId: string
+  readonly name: string
+  readonly url: string | null
+  /** The last lines of the log; null when the host keeps none for this check. */
+  readonly log: string | null
+  readonly truncated: boolean
+  /** Why there is no log, when there is none. */
+  readonly detail: string | null
+}
+
+export interface ChangeRequestCheckRerun {
+  readonly checkId: string
+  readonly rerun: boolean
+  /** Why the check was not re-run, when it was not. */
+  readonly detail: string | null
+}
+
+export type ChangeRequestFileChange = 'added' | 'modified' | 'deleted' | 'renamed' | 'copied'
+
+export interface ChangeRequestDiffFile {
+  readonly path: string
+  /** The path before a rename or copy. */
+  readonly previousPath: string | null
+  readonly change: ChangeRequestFileChange
+  readonly additions: number
+  readonly deletions: number
+}
+
+export interface ChangeRequestDiffFiles {
+  readonly files: readonly ChangeRequestDiffFile[]
+  readonly nextCursor: string | null
+}
+
+export interface ChangeRequestFilePatch {
+  readonly path: string
+  readonly patch: string
+  /** The host withheld part or all of the patch, for example for size. */
+  readonly truncated: boolean
+}
+
+export interface ChangeRequestFileContents {
+  readonly path: string
+  readonly previousPath: string | null
+  /** Null where the file does not exist on that side. */
+  readonly oldContents: string | null
+  readonly newContents: string | null
+}
+
+export interface ChangeRequestViewedFile {
+  readonly path: string
+  readonly viewed: boolean
+}
+
+export interface ChangeRequestViewedFiles {
+  readonly files: readonly ChangeRequestViewedFile[]
+  /** More files exist; a file not listed is unknown, not unviewed. */
+  readonly truncated: boolean
+}
+
+/** What the viewer may do to one request, read fresh before a write. */
+export interface ChangeRequestViewerPermissions {
+  readonly actions: readonly ChangeRequestAction[]
+  readonly mergeMethods: readonly ChangeRequestMergeMethod[]
+  readonly edit: boolean
+  readonly comment: boolean
+  readonly resolveThreads: boolean
+  readonly reviewVerdicts: readonly ChangeRequestReviewVerdict[]
+  readonly requestReviewers: boolean
+  readonly labels: boolean
+}
+
+/** The overall state of a set of checks, as a list row shows it. */
+export function changeRequestChecksState(
+  checks: readonly { readonly status: ChangeRequestCheckStatus }[],
+) {
+  let state: ChangeRequestChecksState = checks.length === 0 ? 'none' : 'passing'
+  if (checks.length > 0 && checks.every((check) => check.status === 'unknown')) state = 'unknown'
+  if (checks.some((check) => check.status === 'pending')) state = 'pending'
+  if (checks.some((check) => check.status === 'failed' || check.status === 'cancelled')) {
+    state = 'failing'
+  }
+  return state
+}
+
+/** The CLI-era fields of a request, for results that cross IPC in their old shape. */
+export function vcsChangeRequestOf(summary: VcsChangeRequest) {
+  const request: VcsChangeRequest = {
+    title: summary.title,
+    url: summary.url,
+    baseRef: summary.baseRef,
+    headRef: summary.headRef,
+    state: summary.state,
+  }
+  return request
+}
