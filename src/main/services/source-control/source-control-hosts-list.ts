@@ -24,7 +24,6 @@ import {
   knownTokenLogin,
   type ProviderTokenLogin,
   rememberTokenLogin,
-  tokenLoginFor,
 } from './provider-token-login'
 import { providerChoices } from './source-control-remote-resolution'
 import type {
@@ -83,17 +82,6 @@ export async function isDecidedGithubHost(
   return cliHosts.github.some((entry) => entry.host === key)
 }
 
-/**
- * The account of a token for Settings, when known. An unknown token is asked about in the
- * background, so the hosts list never waits on it: the row names the account on a later read.
- */
-function tokenAccount(host: string, token: string, tokenLogin: ProviderTokenLogin) {
-  const known = knownTokenLogin(host, token)
-  if (known !== undefined) return known
-  void tokenLoginFor(host, token, tokenLogin)
-  return null
-}
-
 /** The token a host's saved or environment credential holds, for naming its account. */
 async function tokenInUse(
   provider: SourceControlProviderId,
@@ -113,14 +101,12 @@ async function tokenInUse(
 }
 
 /**
- * The credential state with the account a saved or environment token signs in as, when known: one
- * request per token the Host has not heard named yet, so opening Settings again asks nothing new.
+ * The credential state with the account a saved or environment token signs in as, when the Host
+ * has heard it named: by the check on Save, or by a pull request read made with the token.
+ * Opening Settings asks the host nothing (docs/agents/design.md), so a token nothing used since
+ * the Host started is listed without its account.
  */
-async function withTokenAccount(
-  entry: SourceControlHostEntry,
-  deps: HostCredentialOverviewDeps,
-  tokenLogin: ProviderTokenLogin,
-) {
+async function withTokenAccount(entry: SourceControlHostEntry, deps: HostCredentialOverviewDeps) {
   const state = entry.credential
   const inUse = state?.inUse ?? null
   // Only GitHub tokens are asked about: no GitLab driver calls its API yet.
@@ -129,7 +115,7 @@ async function withTokenAccount(
   }
   const token = await tokenInUse(entry.provider, entry.host, inUse, deps)
   if (token === null) return entry
-  const account = tokenAccount(entry.host, token, tokenLogin)
+  const account = knownTokenLogin(entry.host, token) ?? null
   const credential: SourceControlHostCredentialState = { ...state, inUse: { ...inUse, account } }
   const named: SourceControlHostEntry = { ...entry, credential }
   return named
@@ -148,14 +134,14 @@ function approvedDeclarationHosts(
 
 /**
  * Every host OpenWaggle knows: CLI configs, the user's choices, providers it detected, and hosts
- * with a saved token, each with the Provider credential it would use now. With a `tokenLogin`, a
- * saved or environment token is named by the account the host answers for it (Settings only).
+ * with a saved token, each with the Provider credential it would use now. With
+ * `namesTokenAccounts`, a saved or environment token carries its account when known (Settings only).
  */
 export async function listSourceControlHosts(
   access: SourceControlSettingsAccess,
   deps: Partial<SourceControlConfigurationDeps> = {},
   credentialDeps: HostCredentialOverviewDeps = LIVE_HOST_CREDENTIAL_OVERVIEW_DEPS,
-  tokenLogin: ProviderTokenLogin | null = null,
+  namesTokenAccounts = false,
 ) {
   const resolvedDeps = { ...LIVE_SOURCE_CONTROL_CONFIGURATION_DEPS, ...deps }
   const [settings, cliHosts, gh, glab, savedTokens] = await Promise.all([
@@ -226,12 +212,9 @@ export async function listSourceControlHosts(
     }
     return result
   })
-  const hostsWithAccounts =
-    tokenLogin === null
-      ? entries
-      : await Promise.all(
-          entries.map((entry) => withTokenAccount(entry, credentialDeps, tokenLogin)),
-        )
+  const hostsWithAccounts = namesTokenAccounts
+    ? await Promise.all(entries.map((entry) => withTokenAccount(entry, credentialDeps)))
+    : entries
   const overview: SourceControlHostsOverview = { hosts: hostsWithAccounts, cliInstalled }
   return overview
 }

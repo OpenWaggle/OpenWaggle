@@ -43,14 +43,17 @@ function settingsCredentialDeps() {
   return deps
 }
 
-/** Settings' host list, with the account each saved or environment GitHub token signs in as. */
+/**
+ * Settings' host list, with the account each saved or environment GitHub token signs in as when
+ * the Host already knows it. It sends nothing to a host.
+ */
 export function readSourceControlHosts() {
   return Effect.promise(() =>
     listSourceControlHosts(
       sourceControlSettingsAccess(),
       {},
       LIVE_HOST_CREDENTIAL_OVERVIEW_DEPS,
-      githubTokenLogin,
+      true,
     ),
   )
 }
