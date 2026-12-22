@@ -40,6 +40,50 @@ export async function askDesktopServiceHandoff(terminal: OpenedTerminal | null) 
   return trimmed === 'i' || trimmed === 'install' ? ('install' as const) : ('off' as const)
 }
 
+/** An absolute POSIX path with its `.` and `..` parts resolved. */
+function resolvePosixPath(absolute: string) {
+  const parts: string[] = []
+  for (const part of absolute.split('/')) {
+    if (part === '..') {
+      parts.pop()
+      continue
+    }
+    if (part !== '' && part !== '.') parts.push(part)
+  }
+  return `/${parts.join('/')}`
+}
+
+/** The folders `--purge-data` deletes: the app data folder and OpenWaggle's cache folder. */
+function purgeTargets(system: ServerSystem) {
+  return [system.userDataDir, system.join(system.xdgCacheHome, 'openwaggle')]
+}
+
+/**
+ * Refuses to purge a folder that holds more than OpenWaggle's app data: an empty or relative
+ * path, the root folder, the home folder or a folder above it, or a folder that is or holds
+ * `~/.openwaggle` or `~/.pi`, which a purge keeps. `OPENWAGGLE_USER_DATA_DIR` can name any of them.
+ */
+export function assertSafePurgeTargets(system: ServerSystem) {
+  const home = system.homeDir.startsWith('/') ? resolvePosixPath(system.homeDir) : null
+  const kept =
+    home === null
+      ? []
+      : [home, resolvePosixPath(`${home}/.openwaggle`), resolvePosixPath(`${home}/.pi`)]
+  for (const target of purgeTargets(system)) {
+    const resolved = target.startsWith('/') ? resolvePosixPath(target) : null
+    const unsafe =
+      home === null ||
+      resolved === null ||
+      resolved === '/' ||
+      kept.some((folder) => folder === resolved || folder.startsWith(`${resolved}/`))
+    if (unsafe) {
+      throw new Error(
+        `Refusing to delete ${target || '(an empty path)'} with --purge-data: it is not a folder of OpenWaggle's own data. Check OPENWAGGLE_USER_DATA_DIR and XDG_CACHE_HOME. Nothing was removed.`,
+      )
+    }
+  }
+}
+
 export async function confirmPurgeDataIfNeeded(
   system: ServerSystem,
   willPurge: boolean,
@@ -47,7 +91,9 @@ export async function confirmPurgeDataIfNeeded(
   terminal: OpenedTerminal | null,
   log: (line: string) => void,
 ) {
-  if (!willPurge || yes) return true
+  if (!willPurge) return true
+  assertSafePurgeTargets(system)
+  if (yes) return true
   const confirmed = await askConfirm(
     terminal,
     `Permanently delete all Sessions, settings, and app data in ${system.userDataDir}? [y/N] `,
@@ -92,8 +138,8 @@ export async function removeExistingPaths(
 }
 
 export async function purgeAppDataDirectories(system: ServerSystem, removedPaths: string[]) {
-  const cacheDir = system.join(system.xdgCacheHome, 'openwaggle')
-  await removeExistingPaths(system, [system.userDataDir, cacheDir], removedPaths)
+  assertSafePurgeTargets(system)
+  await removeExistingPaths(system, purgeTargets(system), removedPaths)
 }
 
 const STOP_REFUSAL_MESSAGES: Readonly<Record<string, string>> = {

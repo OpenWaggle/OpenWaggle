@@ -428,3 +428,5 @@ openwaggle uninstall
 | `--desktop` | Removes the Linux desktop AppImage and handles the boot service handoff |
 | `--purge-data` | Also permanently deletes your sessions, settings, and the rest of OpenWaggle's app data and cache folders, after a separate confirmation unless `--yes` is passed (still keeps `~/.openwaggle/` and `~/.pi/`) |
 | `--json` | Prints the uninstall summary as JSON (implies `--yes`) |
+
+`--purge-data` refuses to delete an app data or cache folder that holds more than OpenWaggle's data, such as your home folder, a folder above it, `~/.openwaggle/` or `~/.pi/`, which `OPENWAGGLE_USER_DATA_DIR` or `XDG_CACHE_HOME` could name. It then exits `1` before it removes anything.

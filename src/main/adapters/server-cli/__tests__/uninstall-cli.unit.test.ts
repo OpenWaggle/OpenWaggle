@@ -1,56 +1,8 @@
-import { PassThrough } from 'node:stream'
-import * as Effect from 'effect/Effect'
-import { describe, expect, it, vi } from 'vitest'
-import type { OpenedTerminal } from '../../terminal-io/terminal-io'
+import { describe, expect, it } from 'vitest'
 import { renderStandaloneCliShim } from '../systemd-service'
-import { runUninstallCli, type UninstallCliDependencies } from '../uninstall-cli'
+import { runUninstallCli } from '../uninstall-cli'
 import { createFakeServerSystem } from './server-cli.test-support'
-
-function makeTerminal(lines: readonly string[]) {
-  const input = new PassThrough()
-  const output = new PassThrough()
-  const queue = [...lines]
-  output.on('data', (chunk: Buffer) => {
-    const text = chunk.toString('utf8')
-    if ((text.endsWith('? ') || text.endsWith('] ')) && queue.length > 0) {
-      const next = queue.shift()
-      if (next !== undefined) setImmediate(() => input.write(`${next}\n`))
-    }
-  })
-  const terminal: OpenedTerminal = {
-    input,
-    output,
-    close: () => {
-      input.destroy()
-      output.destroy()
-    },
-  }
-  return terminal
-}
-
-function makeDeps(
-  system: ReturnType<typeof createFakeServerSystem>['system'],
-  overrides: Partial<UninstallCliDependencies> = {},
-) {
-  let stdout = ''
-  let stderr = ''
-  const stopHost = vi.fn(async () => 'stopped')
-  const installStandaloneTarball = vi.fn(async () => true)
-  const deps: UninstallCliDependencies = {
-    system: Effect.succeed(system),
-    stopHost,
-    installStandaloneTarball,
-    openTerminal: () => null,
-    writeStdout: async (text) => {
-      stdout += text
-    },
-    writeStderr: (text) => {
-      stderr += text
-    },
-    ...overrides,
-  }
-  return { deps, stopHost, installStandaloneTarball, stdout: () => stdout, stderr: () => stderr }
-}
+import { makeDeps, makeTerminal } from './uninstall-cli.test-support'
 
 describe('openwaggle uninstall CLI (ADR 0095)', () => {
   it('removes the standalone Host, its systemd service, and managed shim while keeping data and lingering', async () => {

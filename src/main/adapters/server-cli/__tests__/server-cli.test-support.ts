@@ -8,6 +8,7 @@ export interface FakeServerOptions {
     Record<string, { readonly content: string; readonly executable?: boolean }>
   >
   readonly uid?: number
+  readonly userDataDir?: string
   readonly envPath?: string
   readonly currentStandaloneLauncher?: string
   readonly onExec?: (command: string, args: readonly string[]) => CommandOutcome
@@ -33,7 +34,7 @@ export function createFakeServerSystem(options: FakeServerOptions = {}) {
     xdgConfigHome: '/home/ada/.config',
     xdgDataHome: '/home/ada/.local/share',
     xdgCacheHome: '/home/ada/.cache',
-    userDataDir: '/home/ada/.config/openwaggle',
+    userDataDir: options.userDataDir ?? '/home/ada/.config/openwaggle',
     username: 'ada',
     uid: options.uid ?? 1000,
     envPath: options.envPath,
