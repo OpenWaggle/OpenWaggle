@@ -185,7 +185,7 @@ In a session, the menu also lists the commands its Pi extensions add, such as Pi
 
 When a built-in command such as `/compact` is the whole message, `Enter` runs it. `Tab` or a click always completes the command so you can type after it, such as instructions for compaction. `Enter` completes it too when the message has other text.
 
-Choosing a skill or pair replaces only the slash word and keeps the rest of your draft. A skill shows as a chip until you send. A pair shows in the Waggle dock above the message box, where you can change it. Pi loads a skill only when it starts the message, so a skill you add after your own text stays a reference the agent can follow without loading the skill. A Waggle pair applies to that one message, not to every message after it.
+Choosing a skill or pair replaces only the slash word and keeps the rest of your draft. A skill shows as a chip until you send. A pair shows at the top of the message box, where you can change it. Pi loads a skill only when it starts the message, so a skill you add after your own text stays a reference the agent can follow without loading the skill. A Waggle pair applies to that one message, not to every message after it.
 
 `/compact`, `/fork` and `/clone` need the session to be idle. If the agent is working, wait for it to finish and send the command again. OpenWaggle keeps your draft and attachments when it refuses one of these commands. Ordinary messages, skills and Pi extension commands can still wait in the queue as follow-ups.
 

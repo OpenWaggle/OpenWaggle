@@ -56,6 +56,16 @@ in the composer always starts empty. Picking a Lineup only fills in the models, 
 in the composer apply to that one message. Where Attempts run and whether a Fusion starts
 automatically are page-wide defaults on the Waggle Mode page, not part of a Lineup.
 
+## In the composer
+
+The Waggle controls are a band inside the composer card, not a dock above it. The session setup
+dock (project, checkout, branch) and the queue stay fused to the card as they are for a plain
+Session, and the A/B prompt tabs sit in the card above the editor. For a Parallel Waggle, the
+setup dock's "Current checkout" is replaced by where Attempts run (**Separate worktrees** or
+**Shared folder**), because a group has no single checkout. The choice overrides the page default
+for that one message. **Fuse later** or **Auto-fuse** is a compact control at the end of the band.
+A Sequential Waggle and a plain Session keep "Current checkout".
+
 ## Sequential stop rule
 
 The radio choice between "Consensus" and "Manual" is replaced. A pair now has a **Max turns**

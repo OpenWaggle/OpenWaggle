@@ -2,7 +2,7 @@
 
 > Historical design exploration. These wireframes are not the current composer contract. Current composer behavior is governed by the implemented React components and the active user guide.
 
-_Status: superseded by [`parallel-waggle.md`](parallel-waggle.md)_. The Waggle dock above the composer replaced the inline chip and the branch-scoped config control drawn here, for Sequential Waggle and Parallel Waggle alike (ADR 0100). Read this file only as history.
+_Status: superseded by [`parallel-waggle.md`](parallel-waggle.md)_. The Waggle band inside the composer card replaced the inline chip and the branch-scoped config control drawn here, for Sequential Waggle and Parallel Waggle alike (ADR 0100). Read this file only as history.
 _Date: 2026-04-22_
 _Purpose: low-fidelity visual exploration for branch-scoped Waggle mode in the Pi-native session/tree model._
 

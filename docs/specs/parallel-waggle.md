@@ -15,7 +15,7 @@ The approved interactive prototypes are in
 | `parallel-lineups-prototype.html` | Lineups in the composer (start empty, Start from lineup, Save as lineup, Update) and on the page |
 
 The prototypes are a visual and behavioural reference. Build with the real components
-(`ComposerDock`, `ModelSelector`, `Button`, `NumberStepper`, `SegmentedRadioGroup`, `Textarea`,
+(`ComposerDock` for the docks above the card, `ModelSelector`, `Button`, `NumberStepper`, `SegmentedRadioGroup`, `Textarea`,
 `TextInput`, Lucide icons, provider icons) and the tokens in `src/renderer/src/styles/globals.css`.
 Do not copy the prototypes' HTML. Use no emoji or Unicode glyphs as icons, keep pills to a
 minimum, and never use a slider for a number.
@@ -25,15 +25,23 @@ minimum, and never use a slider for a number.
 In scope:
 
 1. **Composer and Model Picker for both modes.** The top of the Model Picker offers Parallel Waggle
-   and Sequential Waggle. The dock is one calm row, with small popovers anchored to the chip that
-   was clicked.
-   - Parallel: the dock starts empty, with **Add model** and **Start from lineup**. Each model
+   and Sequential Waggle. The Waggle controls are a band at the top of the composer card, one line
+   set off by a rule like the queued-message edit bar, with small popovers anchored to the chip
+   that was clicked. The band is part of the card, not a dock above it, so the session setup dock
+   (project, checkout, branch) and the queue stay fused to the card, in a plain Session as in a
+   Waggle.
+   - Parallel: the band starts empty, with **Add model** and **Start from lineup**. Each model
      chip's popover sets the thinking level and the number of Attempts (1 to 4), and removes the
      model. The lineup menu holds **Save as lineup…**, **Update "<name>"** (only when the chips came
-     from a lineup and were edited), **Clear models** and **Manage lineups…**. A trailing options
-     button shows "Separate worktrees / Shared folder · Auto-fuse / Fuse later" and opens a popover
-     that overrides those defaults for this message. Send needs at least 2 Attempts in total. The
-     virtual `Auto` model cannot be an Attempt. Respect the provider restrictions in ADR 0071.
+     from a lineup and were edited), **Clear models** and **Manage lineups…**. A small button adds
+     a prompt variant. Once variants exist, their A/B tabs sit inside the card right above the
+     editor, below the band, and carry the "+" and the remove buttons. At the right end of the band
+     a compact **Fuse later / Auto-fuse** control opens a popover with **Fuse automatically** and
+     the **Fusion model**, which override the page defaults for this message. In the session setup
+     dock, **Separate worktrees / Shared folder** takes the place of "Current checkout", with the
+     same override of the page default for this message; a Chat has no such control, since it has
+     no folder to share or branch (ADR 0076). Send needs at least 2 Attempts in total. The virtual
+     `Auto` model cannot be an Attempt. Respect the provider restrictions in ADR 0071.
    - Sequential: a pair picker, then the two agent chips (A → B), each with a popover for model,
      name and instructions, then a turns popover with the Max turns stepper and the Stop early on
      agreement toggle. Changes made here apply to this message only. The pair picker also offers

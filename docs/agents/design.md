@@ -22,7 +22,7 @@ Important surfaces:
 - Session Tree, branch lifecycle, branch summaries, and navigation.
 - Settings for providers, models, auth, MCP, app preferences, and data.
 - Diff, git status, commit flow, and built-in terminal.
-- The Waggle dock in the composer, the Waggle Mode page (pairs, lineups, running and fusing defaults) and the Parallel Waggle Overview.
+- The Waggle band inside the composer card, the Waggle Mode page (pairs, lineups, running and fusing defaults) and the Parallel Waggle Overview.
 
 ## Design Rules For Agents
 

@@ -35,7 +35,7 @@ The rest of the **+** menu:
 
 - **Reference project file** picks a file from your project. Typing `@` in the message box does the same.
 - **Use a skill** picks a skill, a set of instructions for one kind of task. Typing `/` opens the same list, together with commands and Waggle pairs.
-- **Start Waggle** starts a Sequential Waggle, so two agents work on the message in turns. The Waggle dock above the message box shows the pair, and you can change it there. See [Waggle mode](/docs/using-openwaggle/waggle-mode).
+- **Start Waggle** starts a Sequential Waggle, so two agents work on the message in turns. The top of the message box shows the pair, and you can change it there. See [Waggle mode](/docs/using-openwaggle/waggle-mode).
 - **Use MCP servers**, under **This Session**, appears once the session has started. Clear it to stop this session's MCP servers. See [MCP](/docs/configuration/mcp).
 
 ### Attach videos and other files

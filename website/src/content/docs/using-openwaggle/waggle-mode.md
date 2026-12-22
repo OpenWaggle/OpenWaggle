@@ -33,7 +33,7 @@ flowchart LR
 
 ## Pick a mode
 
-Open the model picker in the message box. **Parallel Waggle** and **Sequential Waggle** are at the top, above the models. The dock above the message box then shows the mode. Its first button, **Parallel** or **Sequential**, switches between the modes or returns to a **Standard session**. Picking a model also leaves Waggle.
+Open the model picker in the message box. **Parallel Waggle** and **Sequential Waggle** are at the top, above the models. A row at the top of the message box then shows the mode. Its first button, **Parallel** or **Sequential**, switches between the modes or returns to a **Standard session**. Picking a model also leaves Waggle.
 
 Waggle applies to the message you are writing, not to the messages after it.
 
@@ -44,11 +44,11 @@ Sequential Waggle needs a project, so a [chat](/docs/using-openwaggle/chats) doe
 A pair is a saved setup of two agents: a name, a model, a color and instructions for each, plus the turn rule. OpenWaggle comes with three, **Code Review**, **Debate** and **Red Team**.
 
 1. Choose **Sequential Waggle** in the model picker. You can also type `/` and select a pair, or choose **Start Waggle** in the **+** menu. The first pair loads.
-2. In the dock, pick another pair from the pair picker if you want one. The two agents show as chips, A then B.
+2. In that row, pick another pair from the pair picker if you want one. The two agents show as chips, A then B.
 3. Click an agent's chip to change its name, its model or its instructions. **Session model** uses the session's model. Click the turns control at the right end to set **Max turns** and **Stop early on agreement**.
 4. Write the task and send it.
 
-Changes in the dock apply to this message only. To keep them, open the pair picker and choose **Save as pair…**. **New custom pair…** starts a pair from scratch.
+Changes in that row apply to this message only. To keep them, open the pair picker and choose **Save as pair…**. **New custom pair…** starts a pair from scratch.
 
 A task with a clear end works best:
 
@@ -83,18 +83,18 @@ When both agents edit the same file, the Waggle bar can show a warning that name
 
 Each model you add becomes an attempt. An attempt is an ordinary session that gets your message and works on it by itself. A Parallel Waggle needs at least 2 attempts.
 
-1. Choose **Parallel Waggle** in the model picker. The dock starts empty.
+1. Choose **Parallel Waggle** in the model picker. The row at the top of the message box starts empty.
 2. Choose **Add model** and pick a model. A model that is already there gets one more attempt.
 3. Click a model's chip to set its thinking level, set how many attempts it runs (1 to 4), or remove it. The whole Parallel Waggle runs at most 16 attempts.
 4. Write the task and send it.
 
-**Start from lineup** fills the dock with the models of a saved lineup. Changes you make in the dock apply to this message only. The lineup menu also has **Save as lineup…**, **Update** (when you changed a lineup's models), **Clear models** and **Manage lineups…**.
+**Start from lineup** fills the row with the models of a saved lineup. Changes you make there apply to this message only. The lineup menu also has **Save as lineup…**, **Update** (when you changed a lineup's models), **Clear models** and **Manage lineups…**.
 
-The button at the right end of the dock shows where attempts run and whether OpenWaggle fuses them, such as **Separate worktrees · Fuse later**. Open it to change either for this message, or choose **Add prompt variant** to compare different wordings of the prompt in the same group (tabs **A**, **B**, and so on, each with its own models). **Change defaults** opens the Waggle Mode page. The line beside **Send** says what is missing, such as **Add one more model or attempt**. The **Auto** model cannot be an attempt, and models of a provider your project [restricts](/docs/configuration/per-project-config#providers) are not offered.
+The control at the right end of the row shows whether OpenWaggle fuses the attempts, **Fuse later** or **Auto-fuse**. Open it to turn **Fuse automatically** on or off for this message and to pick the fusion model. **Change defaults** opens the Waggle Mode page. The **+** button in the row, **Add prompt variant**, compares different wordings of the prompt in the same group. Tabs **A**, **B** and so on then appear above the message, each with its own models. The line beside **Send** says what is missing, such as **Add one more model or attempt**. The **Auto** model cannot be an attempt, and models of a provider your project [restricts](/docs/configuration/per-project-config#providers) are not offered.
 
 After you send, OpenWaggle opens the group's overview. Each attempt starts as its own session, so they run at the same time and each can start its own workers. In the sidebar, the group is one row with its title, the providers of its models and a status, **Needs you**, **Running**, **Done** or **Failed**. Click the arrow to list its sessions, the fusion first, then the attempts.
 
-Where attempts run is **Separate worktrees** or **Shared folder**. With separate worktrees, each attempt works in its own [worktree](/docs/developer-workflow/projects-and-worktrees) from the same commit, so their changes never collide. That needs a Git project. With a shared folder, every attempt edits the same files, which suits questions and reviews that change nothing. A chat has no folder to share, so its attempts are chats and the choice does not appear.
+Where attempts run is **Separate worktrees** or **Shared folder**. The control above the message box, which shows **Current checkout** in a normal session, shows this choice in a Parallel Waggle. Open it to change it for this message. With separate worktrees, each attempt works in its own [worktree](/docs/developer-workflow/projects-and-worktrees) from the same commit, so their changes never collide. That needs a Git project. With a shared folder, every attempt edits the same files, which suits questions and reviews that change nothing. A chat has no folder to share, so its attempts are chats and the choice does not appear.
 
 ### Compare the attempts
 
@@ -125,7 +125,7 @@ An archived attempt's worktree with no changes is removed at once. One with chan
 
 ## Edit pairs and lineups
 
-The **Waggle Mode** page is where you manage what the dock offers. Open it from the [sidebar](/docs/using-openwaggle/sidebar#open-a-page). Changes save as you make them, so there is no save button.
+The **Waggle Mode** page is where you manage what the message box offers. Open it from the [sidebar](/docs/using-openwaggle/sidebar#open-a-page). Changes save as you make them, so there is no save button.
 
 **Sequential Waggle** shows your pairs as cards, with a **New pair** card. Select a card to edit it below: its name and description, both agents, and a **Turns** panel with **Max turns** and **Stop early on agreement**. Built-in pairs are read-only. Choose **Duplicate to edit** to get a copy you can change. **Delete** appears for pairs you made.
 
