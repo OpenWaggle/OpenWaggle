@@ -82,6 +82,7 @@ export function makeServerSystem() {
     const xdgConfigHome = liveEnv.XDG_CONFIG_HOME ?? path.join(homeDir, '.config')
     const xdgDataHome = liveEnv.XDG_DATA_HOME ?? path.join(homeDir, '.local', 'share')
     const xdgCacheHome = liveEnv.XDG_CACHE_HOME ?? path.join(homeDir, '.cache')
+    const xdgStateHome = liveEnv.XDG_STATE_HOME ?? path.join(homeDir, '.local', 'state')
     const credentials = processCredentials()
 
     const exec: ServerSystem['exec'] = (command, args, options) => {
@@ -142,6 +143,7 @@ export function makeServerSystem() {
       xdgConfigHome,
       xdgDataHome,
       xdgCacheHome,
+      xdgStateHome,
       userDataDir: appPaths.userData(),
       username: resolveUsername(liveEnv.USER),
       uid: credentials?.uid,

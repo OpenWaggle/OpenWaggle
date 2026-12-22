@@ -117,6 +117,37 @@ describe('openwaggle uninstall CLI (ADR 0095)', () => {
     expect(stdout()).toContain('Installed the standalone Session Host')
   })
 
+  it('removes the extraction a killed AppImage Host left, after the Host stops', async () => {
+    const leftovers = [
+      '/home/ada/.local/state/openwaggle/session-host-appimage/service.4242/squashfs-root/OpenWaggle',
+      '/home/ada/.config/openwaggle/session-host-appimage/run.4343/squashfs-root/OpenWaggle',
+    ]
+    const fake = createFakeServerSystem({
+      files: {
+        '/home/ada/.local/lib/openwaggle/OpenWaggle.AppImage': {
+          content: 'appimage',
+          executable: true,
+        },
+        '/home/ada/.config/openwaggle/settings.json': { content: '{}' },
+        ...Object.fromEntries(leftovers.map((file) => [file, { content: 'elf' }])),
+      },
+    })
+    let removedWhenStopped: readonly string[] = []
+    const { deps } = makeDeps(fake.system, {
+      stopHost: async () => {
+        removedWhenStopped = [...fake.removed]
+        return 'stopped'
+      },
+    })
+
+    expect(await runUninstallCli(['--desktop', '--yes'], deps)).toBe(0)
+
+    expect(removedWhenStopped).toEqual([])
+    for (const file of leftovers) expect(fake.files.has(file)).toBe(false)
+    expect(fake.removed).toContain('/home/ada/.local/state/openwaggle/session-host-appimage')
+    expect(fake.files.has('/home/ada/.config/openwaggle/settings.json')).toBe(true)
+  })
+
   it('turns off the boot service and says so when removing the desktop app non-interactively', async () => {
     const fake = createFakeServerSystem({
       files: {

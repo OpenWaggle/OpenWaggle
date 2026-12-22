@@ -36,6 +36,7 @@ export function createFakeServerSystem(options: FakeServerOptions = {}) {
     xdgConfigHome: '/home/ada/.config',
     xdgDataHome: '/home/ada/.local/share',
     xdgCacheHome: '/home/ada/.cache',
+    xdgStateHome: '/home/ada/.local/state',
     userDataDir: options.userDataDir ?? '/home/ada/.config/openwaggle',
     username: 'ada',
     uid: options.uid ?? 1000,

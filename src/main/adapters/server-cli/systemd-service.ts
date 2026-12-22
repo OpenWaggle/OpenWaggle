@@ -53,6 +53,7 @@ export interface ServerSystem {
   readonly xdgConfigHome: string
   readonly xdgDataHome: string
   readonly xdgCacheHome: string
+  readonly xdgStateHome: string
   readonly userDataDir: string
   readonly username: string
   readonly uid: number | undefined
@@ -237,9 +238,8 @@ export function writeSystemdServiceFiles(system: ServerSystem, target: Preferred
 }
 
 /**
- * What starting the service did: `started` an inactive unit, `running` left an active and
- * unchanged one alone, `restarted` a changed one, or `restart-deferred` kept the running Host,
- * because it refused to stop, and leaves the changed unit for its next start.
+ * What starting the service did: `started` an inactive unit, `running` left an active, unchanged
+ * one alone, `restarted` a changed one, `restart-deferred` kept a Host that refused to stop.
  */
 export type ServiceStartOutcome = 'started' | 'running' | 'restarted' | 'restart-deferred'
 

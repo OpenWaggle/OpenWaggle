@@ -22,6 +22,8 @@ import {
   writeManagedStandaloneShimIfSafe,
 } from './uninstall-helpers'
 
+const APPIMAGE_WORK_FOLDER = 'session-host-appimage'
+
 export const INSTALL_SERVER_COMMAND =
   'curl -fsSL https://openwaggle.ai/install | bash -s -- --server'
 
@@ -255,6 +257,10 @@ export async function uninstallDesktopApp(input: {
       paths.appImageVersionPath,
       paths.desktopEntryPath,
       paths.desktopHostServiceScript,
+      // The AppImage Host's work folders, with what a killed launcher or service left in them,
+      // such as a whole extracted image (scripts/appimage-session-host.sh, desktop-host-service.sh)
+      system.join(system.userDataDir, APPIMAGE_WORK_FOLDER),
+      system.join(system.xdgStateHome, 'openwaggle', APPIMAGE_WORK_FOLDER),
     ],
     removedPaths,
   )
