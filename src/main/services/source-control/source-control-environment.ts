@@ -12,7 +12,10 @@ const CLI_CONFIG_VARIABLES = [
   'APPDATA',
 ] as const
 
-/** Provider token variables that are set, which OpenWaggle strips and never uses (ADR 0048). */
+/**
+ * Provider token variables that are set. OpenWaggle strips them from every gh and glab command
+ * (ADR 0048); for GitHub's API it reads the ones that apply to the host (ADR 0098).
+ */
 export function ignoredSourceControlTokenVariables(provider: SourceControlProviderId) {
   const values = readEnvironmentVariables(SOURCE_CONTROL_TOKEN_VARIABLES[provider])
   return SOURCE_CONTROL_TOKEN_VARIABLES[provider].filter((name) => Boolean(values[name]))

@@ -28,7 +28,7 @@ GitLab stays on its CLI because `glab` already handles self-hosted instances, cu
 
 **One change-request service in the Host**, with a read cache, serves the interface and the agent's tools alike, so a person and an agent see the same state.
 
-**The agent acts as the same account.** The credential chosen for a repository is passed to a Run's shell as the provider's token variable, unless the person set that variable themselves.
+**The agent acts as the same account.** The credential chosen for a repository is passed to a Run's shell as the provider's token variable, unless the person set that variable themselves. The resolver ships first (`providerCredentialShellEnvironment` builds the variable); the Run's shell gets it with the agent tools, in the second pull request of #702. Until then `gh` in a Run's shell uses its own sign-in.
 
 **Kept from ADR 0048:** OpenWaggle never runs `gh auth switch`; a write is never retried as another account; signing in to a CLI stays the person's step in the terminal; provider detection never contacts a server the person has not confirmed. Git clone, fetch and push keep using Git's own credentials.
 

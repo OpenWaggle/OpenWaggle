@@ -80,7 +80,7 @@ export type SourceControlAttention =
       readonly provider: SourceControlProviderId
       readonly host: string
       readonly cli: SourceControlCli
-      /** A provider token variable exists in the environment, which OpenWaggle never uses. */
+      /** A provider token variable is set in the environment and does not apply to this host. */
       readonly environmentTokenIgnored: boolean
       /** The names of those variables, for example `GITHUB_TOKEN`. */
       readonly ignoredTokenVariables: readonly string[]

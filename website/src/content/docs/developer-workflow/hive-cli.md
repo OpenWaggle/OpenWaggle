@@ -530,7 +530,7 @@ The current local session protocol revision is 40, and the Session Host accepts 
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
 
-Revision 40 added several Memory providers at once (ADR 0097). The Session Host lists Comb and the Memory providers your extensions add, turns one on or off, and changes where new notes go. It also counts and copies your Personal notes from one provider to another, and imports notes from Hermes, OpenClaw or a Markdown file you choose. The notes list names the provider of each note. A revision 39 Session Host does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 39 client when it connects.
+Revision 40 added several Memory providers at once (ADR 0097). The Session Host lists Comb and the Memory providers your extensions add, turns one on or off, and changes where new notes go. It also counts and copies your Personal notes from one provider to another, and imports notes from Hermes, OpenClaw or a Markdown file you choose. The notes list names the provider of each note. Revision 40 also added saving and removing a source control token, and the pull and merge requests linked to a session. A revision 39 Session Host does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 39 client when it connects.
 
 Revision 40 also added a thinking-level choice to a usage-limit pause's Continue answer, so you can pick the thinking level alongside the replacement model without changing the global default.
 
