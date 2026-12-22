@@ -6,11 +6,29 @@ import {
 } from './local-session-command-admission'
 import { executeLocalSessionCommandFrame } from './local-session-command-frame'
 import type { LocalSessionEventCursorProjection } from './local-session-event-cursor-projection'
+import { describeLocalSessionCommand } from './local-session-inflight-commands'
 import type { LocalSessionOutboundWriter } from './local-session-outbound-writer'
 import type {
   AuthenticatedLocalSessionCaller,
   LocalSessionServerDependencies,
 } from './local-session-server'
+
+/**
+ * Ordinary command replies are written bounded by this so normal replies skip the 72 MiB
+ * reservation and global encoder turn; larger replies discard their unreserved buffer and wait
+ * for room under `encoderTurn`.
+ */
+const COMMAND_RESPONSE_MAX_BYTES = 1024 * 1024
+
+/**
+ * Known large Session UI reads skip `maxBytes` and go straight to `encoderTurn` so they never
+ * speculatively encode outside the reserved turn.
+ */
+const UNBOUNDED_COMMAND_RESPONSE_LABELS = new Set([
+  'host-ui-v1:sessions:get-detail',
+  'host-ui-v1:sessions:get-workspace',
+  'host-ui-v1:sessions:get-tree',
+])
 
 /**
  * Runs one `command` frame of a connection once its admission gate lets readers in, tracking it
@@ -32,6 +50,7 @@ export async function runLocalSessionConnectionCommand(input: {
   const controller = new AbortController()
   const activeCommand = { controller, abortOnProfileFence: false }
   input.commandControllers.set(frame.requestId, activeCommand)
+  const commandLabel = describeLocalSessionCommand(frame.payload)
   const untrack = dependencies.inflightCommands?.track(frame.payload)
   try {
     while (!input.closed()) {
@@ -65,7 +84,13 @@ export async function runLocalSessionConnectionCommand(input: {
           resolveEventCursor: (cursor) => cursorProjection.resolve(caller, cursor),
           exposeEventCursor: (cursor) => cursorProjection.expose(caller, cursor),
           signal: controller.signal,
-          send: (response) => input.outbound.send(response),
+          send: (response) =>
+            input.outbound.send(response, {
+              ...(UNBOUNDED_COMMAND_RESPONSE_LABELS.has(commandLabel)
+                ? {}
+                : { maxBytes: COMMAND_RESPONSE_MAX_BYTES }),
+              label: commandLabel,
+            }),
           ...(!selfCredentialMutation ? { releaseAdmissionReader } : {}),
         })
       } finally {

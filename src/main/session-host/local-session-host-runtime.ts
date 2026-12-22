@@ -235,8 +235,11 @@ export async function startLocalSessionHost(input: StartLocalSessionHostInput) {
   })
   let releaseEventPublisher: () => void = () => undefined
   const inflightCommands = new LocalSessionInflightCommands()
+  let server: LocalSessionServerHandle | null = null
   // Started before recovery and owned services, whose startup work can block the loop too.
-  const releaseStallMonitor = monitorSessionHostEventLoop(liveness, inflightCommands)
+  const releaseStallMonitor = monitorSessionHostEventLoop(liveness, inflightCommands, {
+    outboundByteUsage: () => server?.outboundByteUsage(),
+  })
   let releaseBackgroundObservers: () => void = releaseStallMonitor
   let ownedServicesStartAttempted = false
 
@@ -258,7 +261,7 @@ export async function startLocalSessionHost(input: StartLocalSessionHostInput) {
         releaseIdleGraceObserver()
       }
     }
-    const server = await listenLocalSessionServer(
+    server = await listenLocalSessionServer(
       input.endpoint,
       createServerDependencies({ host: input, eventHub, liveness, inflightCommands }),
     )

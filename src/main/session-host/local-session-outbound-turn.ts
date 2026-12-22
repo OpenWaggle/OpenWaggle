@@ -15,6 +15,10 @@ export class LocalSessionOutboundTurn {
     this.aborted = aborted
   }
 
+  get isIdle() {
+    return !this.held && this.waiters.length === 0
+  }
+
   acquire(signal: AbortSignal) {
     if (signal.aborted) return Promise.reject(this.aborted()) satisfies Promise<void>
     if (!this.held) {

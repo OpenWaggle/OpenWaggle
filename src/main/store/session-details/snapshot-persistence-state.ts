@@ -111,8 +111,8 @@ function selectExistingNodes(
   `.pipe(Effect.flatMap(decodeSqlRows(sessionNodeShapeRowSchema, 'session_nodes')))
 }
 
-/** Node ids per content read, so one read never holds a large Session's content at once. */
-const CONTENT_READ_BATCH_SIZE = 500
+/** Node ids per content read, so one `.all()` never holds hundreds of large screenshot rows at once. */
+const CONTENT_READ_BATCH_SIZE = 32
 
 function selectNodeContent(
   sql: SqlClient.SqlClient,

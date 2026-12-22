@@ -22,11 +22,13 @@ const CONTENT_BYTES = 'length(CAST(content_json AS BLOB))'
  * table cannot hold today: the `session_node_search_insert` trigger reads every inserted row's
  * content with `json_each`.
  */
-const BOUNDED_CONTENT_JSON = `CASE
-  WHEN kind = 'tool_result'
+const BOUNDED_TOOL_RESULT_CONDITION = `kind = 'tool_result'
     AND ${CONTENT_BYTES} > ${String(BOUNDED_TOOL_RESULT_CONTENT_BYTES)}
     AND json_valid(content_json)
-    AND json_type(content_json, '$.parts[0].toolResult.result') IS NOT NULL
+    AND json_type(content_json, '$.parts[0].toolResult.result') IS NOT NULL`
+
+const BOUNDED_CONTENT_JSON = `CASE
+  WHEN ${BOUNDED_TOOL_RESULT_CONDITION}
   THEN json_remove(
     json_set(
       content_json,
@@ -45,4 +47,11 @@ END AS content_json`
 /** The `content_json` column of a `session_nodes` read, as `read` takes it. */
 export function nodeContentJsonColumn(sql: SqlClient.SqlClient, read?: SessionContentRead) {
   return sql.literal(read?.toolOutput === 'bounded' ? BOUNDED_CONTENT_JSON : 'content_json')
+}
+
+/** 1 when a bounded read replaced this row's tool output, 0 when the row already carries full content. */
+export function nodeContentTruncatedColumn(sql: SqlClient.SqlClient) {
+  return sql.literal(
+    `CASE WHEN ${BOUNDED_TOOL_RESULT_CONDITION} THEN 1 ELSE 0 END AS content_truncated`,
+  )
 }

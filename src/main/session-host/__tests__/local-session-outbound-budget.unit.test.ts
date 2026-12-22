@@ -60,7 +60,7 @@ describe('LocalSessionOutboundByteBudget', () => {
     held.release()
     const lease = await waiting
     expect(JSON.parse(lease.payload.toString('utf8'))).toEqual({ ok: true })
-    expect(lease.waitedMs).toBeGreaterThanOrEqual(CAPACITY_WAIT_MS / 2)
+    expect(lease.capacityWaitMs).toBeGreaterThanOrEqual(CAPACITY_WAIT_MS / 2)
     lease.release()
     second.release()
     expect(budget.pendingBytes).toBe(0)

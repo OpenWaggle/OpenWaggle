@@ -99,9 +99,9 @@ function createSessionReadMethods(deps: SessionRepositoryStores) {
       repositoryOperation('getSessionResourceProjectionNodes', () =>
         deps.store.getSessionResourceProjectionNodes(sessionId, nodeIds),
       ),
-    getWorkspace: (sessionId, selection) =>
+    getWorkspace: (sessionId, selection, options) =>
       repositoryOperation('getSessionWorkspace', () =>
-        deps.store.getSessionWorkspace(sessionId, selection),
+        deps.store.getSessionWorkspace(sessionId, selection, options),
       ),
     listActiveRunsForRecovery: () =>
       repositoryOperation('listSessionActiveRunsForRecovery', () =>

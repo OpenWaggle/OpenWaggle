@@ -66,7 +66,7 @@ export const sessionBranchStateDetailRowSchema = Schema.Struct({
 })
 export type SessionBranchStateRow = SchemaType<typeof sessionBranchStateDetailRowSchema>
 
-const sessionNodeShapeFields = {
+export const sessionNodeShapeFields = {
   id: Schema.String,
   session_id: Schema.String,
   parent_id: nullableStringSchema,
@@ -99,6 +99,12 @@ export const sessionNodeContentRowSchema = Schema.Struct({
   id: Schema.String,
   content_json: Schema.String,
   metadata_json: Schema.String,
+})
+
+/** A Phase 2 node content row paired with the session's current `node_mutation_revision`. */
+export const sessionNodeRevisionedContentRowSchema = Schema.Struct({
+  ...sessionNodeContentRowSchema.fields,
+  node_mutation_revision: Schema.NullOr(sqliteIntegerSchema),
 })
 
 /**

@@ -11,6 +11,8 @@ export type LocalSessionSocketFrameWriter = typeof writeLocalSessionSocketFrame
 export interface LocalSessionOutboundSendOptions {
   /** Bounds a small frame so it need not wait for room. */
   readonly maxBytes?: number
+  /** Redacted static label (command name or event kind) for outbound diagnostics. */
+  readonly label?: string
 }
 
 export class LocalSessionOutboundWriter {
@@ -50,7 +52,7 @@ export class LocalSessionOutboundWriter {
    * wait for room, so a full budget never stalls a handshake toward its deadline.
    */
   sendHandshakeFrame(value: unknown) {
-    return this.send(value, { maxBytes: MAX_PREAUTH_LOCAL_SESSION_FRAME_BYTES })
+    return this.send(value, { maxBytes: MAX_PREAUTH_LOCAL_SESSION_FRAME_BYTES, label: 'handshake' })
   }
 
   send(value: unknown, options: LocalSessionOutboundSendOptions = {}) {

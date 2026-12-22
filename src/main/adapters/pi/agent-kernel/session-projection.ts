@@ -7,6 +7,7 @@ import { Option } from 'effect'
 import type { ProjectedSessionNodeInput } from '../../../ports/session-repository'
 import type { PiProjectionBase } from '../../../store/session-details/pi-projection-base'
 import { markRetainedSnapshotNode } from '../../../store/session-details/retained-snapshot-nodes'
+import { measureSyncSpan } from '../../../utils/sync-stall-attribution'
 import { OPENWAGGLE_RUN_BOUNDARY_CUSTOM_TYPE } from '../run-attribution-extension'
 import { contextOmittedEntryIds } from './context-edit-omissions'
 import { createEntryModelSelection } from './entry-model-selection'
@@ -271,43 +272,51 @@ export function projectPiSessionSnapshot(
   nodeIds: PiEntryNodeIds = piEntryNodeIdsWithPrefix(undefined),
   projectionBase: PiProjectionBase | null = null,
 ) {
-  const base =
-    projectionBase?.tail.projectionVersion === PI_ENTRY_PROJECTION_VERSION ? projectionBase : null
   const entries = session.sessionManager.getEntries()
-  const entryById = new Map(entries.map((entry) => [entry.id, entry]))
-  const depthById = new Map<string, number>()
-  const runIdByEntryId = new Map<string, string | null>()
-  const leafId = session.sessionManager.getLeafId()
-  const selectedModelOf = createEntryModelSelection(entryById)
-  const omittedEntryIds = contextOmittedEntryIds(entries, entryById, leafId)
-  const waggleTurnOf = createWaggleTurnMetadataResolver(entries, entryById)
-  const keptCount = base ? retainedEntryCount(entries, base, nodeIds) : 0
-  const previouslyOmitted =
-    base && keptCount > 0 ? previouslyOmittedEntryIds(entries, keptCount, base, nodeIds) : null
+  return measureSyncSpan(
+    'pi:project-snapshot',
+    () => {
+      const base =
+        projectionBase?.tail.projectionVersion === PI_ENTRY_PROJECTION_VERSION
+          ? projectionBase
+          : null
+      const entryById = new Map(entries.map((entry) => [entry.id, entry]))
+      const depthById = new Map<string, number>()
+      const runIdByEntryId = new Map<string, string | null>()
+      const leafId = session.sessionManager.getLeafId()
+      const selectedModelOf = createEntryModelSelection(entryById)
+      const omittedEntryIds = contextOmittedEntryIds(entries, entryById, leafId)
+      const waggleTurnOf = createWaggleTurnMetadataResolver(entries, entryById)
+      const keptCount = base ? retainedEntryCount(entries, base, nodeIds) : 0
+      const previouslyOmitted =
+        base && keptCount > 0 ? previouslyOmittedEntryIds(entries, keptCount, base, nodeIds) : null
 
-  return {
-    activeNodeId: leafId === null ? null : nodeIds.toNodeId(leafId),
-    piProjection: { version: PI_ENTRY_PROJECTION_VERSION },
-    nodes: entries.map((entry, index) => {
-      const input: PiEntryProjectionInput = {
-        entry,
-        entryById,
-        createdOrder: index,
-        pathDepth: getPiEntryDepth({ entryId: entry.id, entryById, depthById }),
-        runId: runIdForEntry({ entryId: entry.id, entryById, runIdByEntryId }),
-        nodeIds,
-        selectedModel: selectedModelOf(entry.parentId),
-        omittedFromContext: omittedEntryIds.has(entry.id),
-        waggleTurnOf,
+      return {
+        activeNodeId: leafId === null ? null : nodeIds.toNodeId(leafId),
+        piProjection: { version: PI_ENTRY_PROJECTION_VERSION },
+        nodes: entries.map((entry, index) => {
+          const input: PiEntryProjectionInput = {
+            entry,
+            entryById,
+            createdOrder: index,
+            pathDepth: getPiEntryDepth({ entryId: entry.id, entryById, depthById }),
+            runId: runIdForEntry({ entryId: entry.id, entryById, runIdByEntryId }),
+            nodeIds,
+            selectedModel: selectedModelOf(entry.parentId),
+            omittedFromContext: omittedEntryIds.has(entry.id),
+            waggleTurnOf,
+          }
+          const stored =
+            base && previouslyOmitted && index < keptCount
+              ? base.storedShapeByNodeId.get(nodeIds.toNodeId(entry.id))
+              : undefined
+          if (!base || !stored || previouslyOmitted?.has(entry.id) !== input.omittedFromContext) {
+            return projectPiEntry(input)
+          }
+          return retainedPiEntryNode(input, stored, base.revision)
+        }),
       }
-      const stored =
-        base && previouslyOmitted && index < keptCount
-          ? base.storedShapeByNodeId.get(nodeIds.toNodeId(entry.id))
-          : undefined
-      if (!base || !stored || previouslyOmitted?.has(entry.id) !== input.omittedFromContext) {
-        return projectPiEntry(input)
-      }
-      return retainedPiEntryNode(input, stored, base.revision)
-    }),
-  }
+    },
+    { count: entries.length },
+  )
 }

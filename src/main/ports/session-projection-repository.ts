@@ -19,7 +19,7 @@ import type {
 import type { TurnCheckpointSummary, TurnDiff, TurnDiffFileSummary } from '@shared/types/turn-diff'
 import { Context, type Effect } from 'effect'
 import type { SessionProjectionRepositoryError } from '../errors'
-import type { SessionContentRead } from './session-repository'
+import type { SessionContentRead, SessionDetailRead } from './session-repository'
 
 /**
  * `removingProject` keeps a discovered Pi session's file without dismissing it, so it is listed
@@ -54,7 +54,7 @@ export interface SessionProjectionRepositoryShape {
   ) => Effect.Effect<SessionDetail, SessionProjectionRepositoryError>
   readonly getOptional: (
     id: SessionId,
-    read?: SessionContentRead,
+    read?: SessionDetailRead,
   ) => Effect.Effect<SessionDetail | null, SessionProjectionRepositoryError>
   readonly list: (
     limit?: number,
