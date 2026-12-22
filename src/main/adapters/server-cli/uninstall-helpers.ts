@@ -82,8 +82,13 @@ export async function assertSafePurgeTargets(system: ServerSystem) {
             [home, `${home}/.openwaggle`, `${home}/.pi`].map((folder) => pathForms(system, folder)),
           )
         ).flat()
-  for (const target of purgeTargets(system)) {
-    const forms = target.startsWith('/') ? await pathForms(system, target) : null
+  const targets = await Promise.all(
+    purgeTargets(system).map(async (target) => ({
+      target,
+      forms: target.startsWith('/') ? await pathForms(system, target) : null,
+    })),
+  )
+  for (const { target, forms } of targets) {
     const unsafe =
       home === null ||
       forms === null ||
