@@ -1,8 +1,8 @@
 diff --git a/dist/api/anthropic-messages.js b/dist/api/anthropic-messages.js
-index d17cd6fa26e15081af504c0d5670439609ff6578..1a10b1f1d074202a83c91c20f0b89a74aa439060 100644
+index 0f5d98748707a9fe51ea8639402fadef431c376b..5283e2a4d97b0e9656665b60bc648250918e2c7a 100644
 --- a/dist/api/anthropic-messages.js
 +++ b/dist/api/anthropic-messages.js
-@@ -482,6 +482,18 @@ export const stream = (model, context, options) => {
+@@ -487,6 +487,18 @@ export const stream = (model, context, options) => {
              stopReason: "pending",
              timestamp: Date.now(),
          };
@@ -21,7 +21,7 @@ index d17cd6fa26e15081af504c0d5670439609ff6578..1a10b1f1d074202a83c91c20f0b89a74
          try {
              let client;
              let isOAuth;
-@@ -578,8 +590,6 @@ export const stream = (model, context, options) => {
+@@ -587,8 +599,6 @@ export const stream = (model, context, options) => {
              }
              await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
              stream.push({ type: "start", partial: output });
@@ -30,7 +30,7 @@ index d17cd6fa26e15081af504c0d5670439609ff6578..1a10b1f1d074202a83c91c20f0b89a74
              const openBlock = (anthropicIndex) => {
                  const open = openBlocks.get(anthropicIndex);
                  return open === undefined ? undefined : { ...open, block: output.content[open.contentIndex] };
-@@ -805,10 +815,13 @@ export const stream = (model, context, options) => {
+@@ -824,10 +834,13 @@ export const stream = (model, context, options) => {
                      },
                  });
              }
@@ -62,7 +62,7 @@ index 5d44bf071e84329250385366c0e6f623c7d910dd..29f9d3c47e3dea5f126af1686440187a
  //# sourceMappingURL=bedrock-converse-stream.d.ts.map
 \ No newline at end of file
 diff --git a/dist/api/bedrock-converse-stream.js b/dist/api/bedrock-converse-stream.js
-index 9834c6797d1362f0d1fb36bfd1f7c78cc446f757..330b22fb22dbb43b59e2925d0074b31fb603f044 100644
+index cf761e1d190a7d3c9cd34f2e359a90c1b9132752..2dfce19ea1cc3ec4a206575667fd486a21edd643 100644
 --- a/dist/api/bedrock-converse-stream.js
 +++ b/dist/api/bedrock-converse-stream.js
 @@ -1,6 +1,7 @@
@@ -175,7 +175,7 @@ index 9834c6797d1362f0d1fb36bfd1f7c78cc446f757..330b22fb22dbb43b59e2925d0074b31f
              const initialSystemMessage = getInitialSystemMessage(normalizedContext.messages);
 -            const initialSystemPrompt = initialSystemMessage ? getSystemMessageText(initialSystemMessage) : undefined;
 +            const promptCaching = cacheRetention !== "none" && supportsPromptCaching(model, options.env);
-             let disablePreferredStrictTools = hasExceededStrictToolLimits(options.sessionId);
+             let disablePreferredStrictTools = haveStrictToolsBeenRejected(options.sessionId);
              let response;
              for (;;) {
 -                const tools = convertToolConfig(getCurrentTools(normalizedContext.messages), options.toolChoice, supportsStrictMode, disablePreferredStrictTools);
@@ -210,7 +210,7 @@ index 9834c6797d1362f0d1fb36bfd1f7c78cc446f757..330b22fb22dbb43b59e2925d0074b31f
                      break;
                  }
                  catch (error) {
-@@ -278,9 +305,153 @@ export const stream = (model, context, options = {}) => {
+@@ -280,9 +307,153 @@ export const stream = (model, context, options = {}) => {
              stream.push({ type: "error", reason: output.stopReason, error: output });
              stream.end();
          }
@@ -364,7 +364,7 @@ index 9834c6797d1362f0d1fb36bfd1f7c78cc446f757..330b22fb22dbb43b59e2925d0074b31f
  /**
   * Human-readable prefixes for Bedrock SDK exception names.
   * The downstream retry logic in agent-session matches patterns like
-@@ -392,7 +563,7 @@ function bedrockUserAgent(identity) {
+@@ -394,7 +565,7 @@ function bedrockUserAgent(identity) {
   * SigV4 / auth headers (`x-amz-*`, `authorization`, `host`) are silently skipped;
   * all other caller headers override any existing same-named header on the request.
   */
@@ -373,7 +373,7 @@ index 9834c6797d1362f0d1fb36bfd1f7c78cc446f757..330b22fb22dbb43b59e2925d0074b31f
      const middleware = (next) => async (args) => {
          const request = args.request;
          if (request && typeof request === "object" && "headers" in request) {
-@@ -405,7 +576,7 @@ function addCustomHeadersMiddleware(client, headers) {
+@@ -407,7 +578,7 @@ function addCustomHeadersMiddleware(client, headers) {
          }
          return next(args);
      };
@@ -382,7 +382,7 @@ index 9834c6797d1362f0d1fb36bfd1f7c78cc446f757..330b22fb22dbb43b59e2925d0074b31f
  }
  function isSmithyHttpResponse(response) {
      if (!response || typeof response !== "object")
-@@ -424,7 +595,7 @@ function toProviderResponse(response) {
+@@ -426,7 +597,7 @@ function toProviderResponse(response) {
   * `onResponse`. Capture the raw Smithy HTTP response at the deserialize step,
   * after the SDK receives the response but before the event stream is consumed.
   */
@@ -391,7 +391,7 @@ index 9834c6797d1362f0d1fb36bfd1f7c78cc446f757..330b22fb22dbb43b59e2925d0074b31f
      const middleware = (next) => async (args) => {
          const result = await next(args);
          const providerResponse = toProviderResponse(result.response);
-@@ -434,7 +605,7 @@ function addResponseHeadersMiddleware(client, onResponse, model, onObserved) {
+@@ -436,7 +607,7 @@ function addResponseHeadersMiddleware(client, onResponse, model, onObserved) {
          }
          return result;
      };
@@ -400,7 +400,7 @@ index 9834c6797d1362f0d1fb36bfd1f7c78cc446f757..330b22fb22dbb43b59e2925d0074b31f
  }
  export const streamSimple = (model, context, options) => {
      const base = {
-@@ -573,8 +744,14 @@ function flushRedactedContent(open, output) {
+@@ -575,8 +746,14 @@ function flushRedactedContent(open, output) {
  }
  /** Ends the stream state of blocks a stream settled without stopping. */
  function flushOpenBlocks(openBlocks, output) {
@@ -416,7 +416,7 @@ index 9834c6797d1362f0d1fb36bfd1f7c78cc446f757..330b22fb22dbb43b59e2925d0074b31f
      openBlocks.clear();
  }
  function handleMetadata(event, model, output) {
-@@ -623,15 +800,7 @@ function getModelMatchCandidates(modelId, modelName) {
+@@ -625,15 +802,7 @@ function getModelMatchCandidates(modelId, modelName) {
      });
  }
  function supportsAdaptiveThinking(modelId, modelName) {
@@ -433,7 +433,7 @@ index 9834c6797d1362f0d1fb36bfd1f7c78cc446f757..330b22fb22dbb43b59e2925d0074b31f
  }
  function supportsNativeXhighEffort(model) {
      const candidates = getModelMatchCandidates(model.id, model.name);
-@@ -747,17 +916,50 @@ function supportsPromptCaching(model, env) {
+@@ -749,17 +918,50 @@ function supportsPromptCaching(model, env) {
  function supportsThinkingSignature(model) {
      return isAnthropicClaudeModel(model);
  }
@@ -492,7 +492,7 @@ index 9834c6797d1362f0d1fb36bfd1f7c78cc446f757..330b22fb22dbb43b59e2925d0074b31f
  }
  function normalizeToolCallId(id) {
      const sanitized = id.replace(/[^a-zA-Z0-9_-]/g, "_");
-@@ -958,7 +1160,7 @@ function convertMessages(context, model, cacheRetention, env) {
+@@ -960,7 +1162,7 @@ function convertMessages(context, model, cacheRetention, env) {
      }
      return result;
  }
@@ -501,7 +501,7 @@ index 9834c6797d1362f0d1fb36bfd1f7c78cc446f757..330b22fb22dbb43b59e2925d0074b31f
      if (!tools?.length || toolChoice === "none")
          return { toolConfig: undefined, hasPreferredStrictTools: false };
      let hasPreferredStrictTools = false;
-@@ -978,6 +1180,9 @@ function convertToolConfig(tools, toolChoice, supportsStrictMode, disablePreferr
+@@ -980,6 +1182,9 @@ function convertToolConfig(tools, toolChoice, supportsStrictMode, disablePreferr
              },
          };
      });
@@ -912,10 +912,10 @@ index e05d25a8d3862d5aea5a1805a039d35620a9689e..ef31fc9d4b63b9e0b36f4f519fa70eb4
  //# sourceMappingURL=amazon-bedrock.models.js.map
 \ No newline at end of file
 diff --git a/dist/providers/compat-schema.d.ts b/dist/providers/compat-schema.d.ts
-index f02f19adfeabb3da3362031164849a1d4e1e80c1..343f4dd95856cb4d987df99eab4454fa600ab5f8 100644
+index 87128ea63e2fd023caca20285caa5133e61f3c04..1130e49fd606f69544fd8324bf7b91d5b07c3564 100644
 --- a/dist/providers/compat-schema.d.ts
 +++ b/dist/providers/compat-schema.d.ts
-@@ -499,6 +499,10 @@ export interface OpenAICompletionsCompat extends Static<typeof OpenAICompletions
+@@ -507,6 +507,10 @@ export interface OpenAICompletionsCompat extends Static<typeof OpenAICompletions
  }
  /** Compatibility settings for OpenAI Responses APIs. */
  export interface OpenAIResponsesCompat extends Static<typeof OpenAIResponsesCompatSchema> {
@@ -1171,7 +1171,7 @@ index f59c2eca472e81072afe7eddf87c5823cffe50eb..35d05a8678dfffc4a2c0b8df366070cd
  //# sourceMappingURL=retry.d.ts.map
 \ No newline at end of file
 diff --git a/dist/utils/retry.js b/dist/utils/retry.js
-index ddbcc38781fd1d2e07734c67256827ad306cf323..72409199e87f6fd5c519e171c820d9c1fb7845e2 100644
+index a13de0654d99dc1abda9591513853fab05f8ba1d..f6fb935e44373c47898058c9c993ac5d45d21a9d 100644
 --- a/dist/utils/retry.js
 +++ b/dist/utils/retry.js
 @@ -99,6 +99,11 @@ const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
@@ -1186,7 +1186,7 @@ index ddbcc38781fd1d2e07734c67256827ad306cf323..72409199e87f6fd5c519e171c820d9c1
      "ENOTFOUND",
      "EAI_AGAIN",
      "upstream.?connect",
-@@ -267,8 +272,13 @@ export async function retryAssistantCall(produce, policy, signal, callbacks) {
+@@ -270,8 +275,13 @@ export async function retryAssistantCall(produce, policy, signal, callbacks) {
  export function isRetryableAssistantError(message) {
      if (message.stopReason !== "error" || !message.errorMessage)
          return false;
