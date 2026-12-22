@@ -73,7 +73,7 @@ const MOUNTED_KEYS = [
   ['native-actions', '/another-project', null, 'catalog'],
 ] as const
 
-function renderRefresh() {
+function renderRefresh(refreshCatalogSessions: () => Promise<void> = async () => {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = ({ children }: { readonly children: ReactNode }) =>
     createElement(QueryClientProvider, { client: queryClient }, children)
@@ -89,7 +89,7 @@ function renderRefresh() {
         loadChatSessions: async () => {},
         loadSessionTrees: async () => {},
         updateSessionTitle: () => {},
-        refreshCatalogSessions: async () => {},
+        refreshCatalogSessions,
         refreshSession: async () => {},
         refreshSessionTree: async () => {},
       })
@@ -172,6 +172,27 @@ describe('useSessionHostRefresh: Project Actions reads on Session changes', () =
       '/active-project:runs',
       '/active-project:shortcut-presentation',
       '/another-project:catalog',
+    ])
+  })
+
+  // The catalog page lists no Worker (ADR 0051, amended 2026-12-22): the batch's own read finds it.
+  it("reads only a Worker's project once the batch's catalog read has brought it in", async () => {
+    const unloaded = SessionId('worker-not-held')
+    const receive = renderRefresh(async () => {
+      const { sessions } = useSessionStore.getState()
+      useSessionStore.setState({ sessions: [...sessions, summary(unloaded, '/active-project')] })
+    })
+    await act(async () => {})
+    manageProjectActions.mockClear()
+
+    await act(async () => {
+      receive(stateChanged(unloaded))
+    })
+
+    expect(readKinds().sort()).toEqual([
+      '/active-project:catalog',
+      '/active-project:runs',
+      '/active-project:shortcut-presentation',
     ])
   })
 
