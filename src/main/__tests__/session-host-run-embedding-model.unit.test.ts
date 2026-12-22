@@ -175,7 +175,18 @@ describe('runSessionHost embedding model configuration (regression #690)', () =>
       ReturnType<typeof defaultSessionEmbeddingModel.availability>
     > | null = null
     mocks.beforeStartHost.mockImplementationOnce(async () => {
-      observedAvailability = await defaultSessionEmbeddingModel.availability()
+      // Wait for the background download that availability() triggers to be refused by the test
+      // hold before afterEach releases the hold and removes the temporary directory.
+      const refused = Promise.withResolvers<void>()
+      const stopListening = defaultSessionEmbeddingModel.onAvailabilityChange((availability) => {
+        if (availability.state === 'failed') refused.resolve()
+      })
+      try {
+        observedAvailability = await defaultSessionEmbeddingModel.availability()
+        await refused.promise
+      } finally {
+        stopListening()
+      }
     })
 
     const exit = vi.fn()
