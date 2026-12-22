@@ -24,11 +24,15 @@ export function usageLimitPauseOutcome(
 ) {
   if (!interaction.usageLimit) return null
   if (!response.accepted) return { accepted: false, label: 'Stopped' }
-  const label =
-    response.usageLimit?.choice === 'continue'
-      ? `Continued on ${response.usageLimit.model}`
-      : 'Waited for the reset'
-  return { accepted: true, label }
+  if (response.usageLimit?.choice === 'continue') {
+    const { model, thinkingLevel } = response.usageLimit
+    const label =
+      thinkingLevel === undefined
+        ? `Continued on ${model}`
+        : `Continued on ${model} · ${thinkingLevel}`
+    return { accepted: true, label }
+  }
+  return { accepted: true, label: 'Waited for the reset' }
 }
 
 /**

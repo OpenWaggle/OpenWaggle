@@ -2,6 +2,7 @@
  * The rows of the usage-limit pause card (ADR 0092), in its lazy chunk: one per waiting Session,
  * and the actions for all of them. Like the card, they import no code the chat surface loads.
  */
+import type { ThinkingLevel } from '@shared/types/settings'
 import { useId, useState } from 'react'
 import type { SubmitInteractionResponse } from '../hooks/useResponseSubmission'
 import { continueOnModel, STOP_PAUSED_RUN, WAIT_FOR_RESET } from '../lib/usage-limit-pause-answers'
@@ -13,7 +14,10 @@ import type { UsageLimitPauseRequest } from '../lib/usage-limit-pause-model'
  * module (`cn`) to this chunk.
  */
 const PICKER_CLASS =
-  'h-6 min-w-36 max-w-80 flex-1 basis-48 rounded-md border border-border bg-bg-secondary px-1.5 text-xs text-text-secondary outline-none transition-[border-color]'
+  'h-6 rounded-md border border-border bg-bg-secondary px-1.5 text-xs text-text-secondary outline-none transition-[border-color]'
+
+const MODEL_PICKER_CLASS = `${PICKER_CLASS} min-w-36 max-w-80 flex-1 basis-48`
+const THINKING_PICKER_CLASS = `${PICKER_CLASS} min-w-24 shrink-0`
 
 /** The picker's empty first entry: nothing is preselected (ADR 0092). */
 const NO_PICK = ''
@@ -64,10 +68,63 @@ function OtherSessionLabel({ sessionId }: { readonly sessionId: string }) {
   )
 }
 
+function ThinkingLevelSelect({
+  id,
+  disabled,
+  supportedLevels,
+  value,
+  onChange,
+}: {
+  readonly id: string
+  readonly disabled: boolean
+  readonly supportedLevels: readonly ThinkingLevel[] | undefined
+  readonly value: ThinkingLevel | undefined
+  readonly onChange: (level: ThinkingLevel) => void
+}) {
+  const hasLevels = supportedLevels !== undefined && supportedLevels.length > 0
+  return (
+    <>
+      <label className="sr-only" htmlFor={id}>
+        Thinking level
+      </label>
+      <select
+        className={THINKING_PICKER_CLASS}
+        disabled={disabled || !hasLevels || supportedLevels.length <= 1}
+        id={id}
+        onChange={(event) => {
+          const matched = supportedLevels?.find((level) => level === event.currentTarget.value)
+          if (matched !== undefined) onChange(matched)
+        }}
+        value={value ?? NO_PICK}
+      >
+        {hasLevels ? (
+          supportedLevels.map((level) => (
+            <option key={level} value={level}>
+              {host.THINKING_LEVEL_LABELS[level]}
+            </option>
+          ))
+        ) : (
+          <option value={NO_PICK}>Thinking…</option>
+        )}
+      </select>
+    </>
+  )
+}
+
+function resolvedThinkingLevel(
+  supportedLevels: readonly ThinkingLevel[] | undefined,
+  picked: ThinkingLevel | undefined,
+  sessionLevel: ThinkingLevel,
+) {
+  if (!supportedLevels || supportedLevels.length === 0) return undefined
+  if (picked !== undefined && supportedLevels.includes(picked)) return picked
+  return host.clampThinkingLevel(sessionLevel, supportedLevels)
+}
+
 /**
- * One waiting Session: its own empty picker and Continue, which stays disabled until a pick, and
- * its own Wait for reset (only when the provider named a reset time) and Stop. The picker takes the
- * room left; the buttons stay together and wrap below it as one in a narrow transcript.
+ * One waiting Session: its own empty model picker, a thinking-level picker limited to the chosen
+ * model's supported levels, Continue (disabled until a model pick), Wait for reset (only when the
+ * provider named a reset time) and Stop.
  */
 export function UsageLimitPauseRow({
   interaction,
@@ -85,11 +142,25 @@ export function UsageLimitPauseRow({
   const { error, submit } = submission
   const busy = submission.busy || answeringAll
   const [pick, setPick] = useState(NO_PICK)
+  const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel | undefined>(undefined)
   const modelName = useModelName()
   const pickerId = useId()
+  const thinkingPickerId = useId()
   const displayError = host.useChatDisplayText(error ?? '')
-  const { choices } = interaction.usageLimit
+  const { choices, choiceThinkingLevels } = interaction.usageLimit
+  const sessionThinkingLevel: ThinkingLevel = interaction.usageLimit.thinkingLevel ?? 'medium'
+  const supportedLevels = pick === NO_PICK ? undefined : choiceThinkingLevels?.[pick]
+  const selectedThinkingLevel = resolvedThinkingLevel(
+    supportedLevels,
+    thinkingLevel,
+    sessionThinkingLevel,
+  )
   const { Button } = host
+  function handlePickChange(nextModel: string) {
+    setPick(nextModel)
+    const nextLevels = nextModel === NO_PICK ? undefined : choiceThinkingLevels?.[nextModel]
+    setThinkingLevel(resolvedThinkingLevel(nextLevels, undefined, sessionThinkingLevel))
+  }
   return (
     <li
       className="grid gap-1 border-t border-border/40 py-1.5 first:border-t-0"
@@ -105,10 +176,10 @@ export function UsageLimitPauseRow({
           Model to continue on
         </label>
         <select
-          className={PICKER_CLASS}
+          className={MODEL_PICKER_CLASS}
           disabled={busy || choices.length === 0}
           id={pickerId}
-          onChange={(event) => setPick(event.currentTarget.value)}
+          onChange={(event) => handlePickChange(event.currentTarget.value)}
           value={pick}
         >
           <option value={NO_PICK}>
@@ -120,10 +191,17 @@ export function UsageLimitPauseRow({
             </option>
           ))}
         </select>
+        <ThinkingLevelSelect
+          disabled={busy}
+          id={thinkingPickerId}
+          onChange={setThinkingLevel}
+          supportedLevels={supportedLevels}
+          value={selectedThinkingLevel}
+        />
         <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
           <Button
             disabled={busy || pick === NO_PICK}
-            onClick={() => submit(continueOnModel(pick))}
+            onClick={() => submit(continueOnModel(pick, selectedThinkingLevel))}
             size="xs"
             variant="primary"
           >
