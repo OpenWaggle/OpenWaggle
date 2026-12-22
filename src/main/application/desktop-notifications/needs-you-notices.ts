@@ -13,15 +13,13 @@ import {
   type DesktopNotificationLedger,
   sessionNotificationTarget,
 } from './desktop-notification-ledger'
+import {
+  reconcileNeedsYouNotices,
+  sortedWaitingGroup,
+  type WaitingUsageLimitSession,
+} from './needs-you-reconcile'
 
 const NEEDS_YOU_USAGE_LIMIT = { category: 'needs-you', reason: 'usage-limit' } as const
-
-interface WaitingSession {
-  readonly sessionId: string
-  readonly interactionId: string
-  readonly createdAt: number
-  readonly pause: AgentLoopUsageLimitPause
-}
 
 /** The preview line of a Needs you notification: what the parked request asks. */
 function interactionPreview(interaction: AgentLoopInteraction) {
@@ -60,7 +58,7 @@ export interface NeedsYouNoticesDependencies {
  */
 export class NeedsYouNotices {
   /** Waiting Sessions by provider, oldest first, keyed by interaction id. */
-  private readonly waiting = new Map<string, Map<string, WaitingSession>>()
+  private readonly waiting = new Map<string, Map<string, WaitingUsageLimitSession>>()
   private readonly providerOf = new Map<string, string>()
 
   private readonly dependencies: NeedsYouNoticesDependencies
@@ -108,7 +106,7 @@ export class NeedsYouNotices {
     pause: AgentLoopUsageLimitPause,
     occurredAt: number,
   ) {
-    const group = this.waiting.get(pause.provider) ?? new Map<string, WaitingSession>()
+    const group = this.waiting.get(pause.provider) ?? new Map<string, WaitingUsageLimitSession>()
     group.set(interaction.interactionId, {
       sessionId,
       interactionId: interaction.interactionId,
@@ -145,6 +143,25 @@ export class NeedsYouNotices {
     ).pipe(Effect.asVoid)
   }
 
+  /** Reconciles standing Needs you notices against canonical pending interactions. */
+  reconcile(interactions: readonly AgentLoopInteraction[], occurredAt: number) {
+    return reconcileNeedsYouNotices(
+      {
+        facts: this.dependencies.facts,
+        ledger: this.dependencies.ledger,
+        waiting: this.waiting,
+        providerOf: this.providerOf,
+        interactionPreview,
+        needsYouReason,
+        usageLimitPauseOf,
+        usageLimitTarget: (provider, sessionId) => this.target(provider, sessionId),
+        showUsageLimit: (provider, at) => this.show(provider, at),
+      },
+      interactions,
+      occurredAt,
+    )
+  }
+
   private target(provider: string, sessionId: string | null) {
     return {
       kind: 'usage-limit',
@@ -154,9 +171,8 @@ export class NeedsYouNotices {
   }
 
   private show(provider: string, occurredAt: number) {
-    const group = [...(this.waiting.get(provider)?.values() ?? [])].sort(
-      (left, right) => left.createdAt - right.createdAt,
-    )
+    const rawGroup = this.waiting.get(provider)
+    const group = rawGroup ? sortedWaitingGroup(rawGroup) : []
     const first = group[0]
     if (!first) return Effect.void
     const notice = usageLimitNotice({

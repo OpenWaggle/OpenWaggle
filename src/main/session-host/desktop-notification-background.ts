@@ -1,8 +1,12 @@
 import type { SessionHostEventEnvelope } from '@shared/types/session-host-event'
 import * as Effect from 'effect/Effect'
+import { listPendingAgentLoopInteractions } from '../application/agent-loop-interaction-broker'
 import { isDesktopAppConnected } from '../application/desktop-notifications/desktop-app-presence'
 import { DesktopNotificationLedger } from '../application/desktop-notifications/desktop-notification-ledger'
-import { DesktopNotificationObserver } from '../application/desktop-notifications/desktop-notification-observer'
+import {
+  DesktopNotificationObserver,
+  observesDesktopNotificationEvent,
+} from '../application/desktop-notifications/desktop-notification-observer'
 import { installDesktopNotificationList } from '../application/desktop-notifications/desktop-notification-registry'
 import { installScheduledTaskAttentionListener } from '../application/desktop-notifications/desktop-notification-signals'
 import { HostStateDesktopNotifications } from '../application/desktop-notifications/host-state-desktop-notifications'
@@ -11,6 +15,7 @@ import { createLogger } from '../logger'
 import { DesktopNotificationFacts } from '../ports/desktop-notification-facts'
 import { DesktopNotificationHostPresenter } from '../ports/desktop-notification-host-presenter'
 import { SettingsService } from '../services/settings-service'
+import { forkHostEventSubscriber } from './host-event-subscriber-loop'
 import { publishSessionHostEvent, tryGetSessionHostEventRuntime } from './session-host-events'
 
 const logger = createLogger('desktop-notifications')
@@ -102,29 +107,39 @@ export const runDesktopNotificationsBackground = Effect.gen(function* () {
     ),
   )
 
-  const subscribe = () => {
-    const result = eventRuntime.eventHub.subscribeAfter()
-    if (result.status !== 'ready') throw new Error('Desktop notifications could not subscribe.')
-    return result.subscription
-  }
-  let subscription = subscribe()
-  yield* Effect.addFinalizer(() => Effect.sync(() => subscription.close()))
-  yield* Effect.forkScoped(
-    Effect.gen(function* () {
-      while (true) {
-        const delivery = yield* Effect.promise(() => subscription.next())
-        if (delivery.status === 'closed') return
-        if (delivery.status === 'resync-required') {
-          logger.warn('Desktop notifications missed Host events', { reason: delivery.reason })
-          subscription.close()
-          subscription = subscribe()
-          stuckScanDue = true
-          continue
-        }
-        if (delivery.status !== 'event') continue
-        if (changesStuckWorkers(delivery.event)) stuckScanDue = true
-        yield* observer.handle(delivery.event)
+  yield* forkHostEventSubscriber({
+    eventHub: eventRuntime.eventHub,
+    accepts: (event) => observesDesktopNotificationEvent(event.payload),
+    hostStartedAt,
+    onEvent: (event) => {
+      if (changesStuckWorkers(event)) stuckScanDue = true
+      return observer.handle(event)
+    },
+    onCanonicalResync: ({ since }) =>
+      Effect.gen(function* () {
+        stuckScanDue = false
+        yield* hostState.scanStuckWorkers()
+        return yield* observer.reconcile({
+          pendingInteractions: listPendingAgentLoopInteractions(),
+          settledSince: since,
+          now: Date.now(),
+        })
+      }),
+    onRecovered: (recovery) => {
+      if (recovery.recoveredVia === 'cursor-replay') {
+        logger.warn('Desktop notifications missed Host events', {
+          reason: recovery.reason,
+          consecutiveResyncs: recovery.consecutiveResyncs,
+          recoveredVia: recovery.recoveredVia,
+        })
+        return
       }
-    }),
-  )
+      logger.warn('Desktop notifications missed Host events', {
+        reason: recovery.reason,
+        consecutiveResyncs: recovery.consecutiveResyncs,
+        recoveredVia: recovery.recoveredVia,
+        ...recovery.counts,
+      })
+    },
+  })
 })

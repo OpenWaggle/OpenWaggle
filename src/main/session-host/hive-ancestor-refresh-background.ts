@@ -1,6 +1,11 @@
 import * as Effect from 'effect/Effect'
-import { refreshHiveAncestors } from '../application/hive-ancestor-refresh'
+import {
+  mayChangeWorkerRuns,
+  refreshHiveAncestors,
+  refreshHiveAncestorsSince,
+} from '../application/hive-ancestor-refresh'
 import { createLogger } from '../logger'
+import { forkHostEventSubscriber } from './host-event-subscriber-loop'
 import { publishSessionHostEvent, tryGetSessionHostEventRuntime } from './session-host-events'
 
 const logger = createLogger('hive-ancestor-refresh')
@@ -12,36 +17,48 @@ const logger = createLogger('hive-ancestor-refresh')
 export const runHiveAncestorRefreshBackground = Effect.gen(function* () {
   const eventRuntime = tryGetSessionHostEventRuntime()
   if (!eventRuntime) return
-  const subscribe = () => {
-    const result = eventRuntime.eventHub.subscribeAfter()
-    if (result.status !== 'ready') throw new Error('The Hive ancestor refresh could not subscribe.')
-    return result.subscription
-  }
-  let subscription = subscribe()
-  yield* Effect.addFinalizer(() => Effect.sync(() => subscription.close()))
-  yield* Effect.forkScoped(
-    Effect.gen(function* () {
-      while (true) {
-        const delivery = yield* Effect.promise(() => subscription.next())
-        if (delivery.status === 'closed') return
-        if (delivery.status === 'resync-required') {
-          // A parent missed here stays stale until its next Worker Run starts or settles.
-          logger.warn('The Hive ancestor refresh missed Host events', { reason: delivery.reason })
-          subscription.close()
-          subscription = subscribe()
-          continue
-        }
-        if (delivery.status !== 'event') continue
-        yield* refreshHiveAncestors(delivery.event.payload, publishSessionHostEvent).pipe(
-          Effect.catchCause((cause) =>
-            Effect.sync(() =>
-              logger.warn('Could not refresh the Hive ancestors of a Session', {
-                cause: String(cause),
-              }),
-            ),
+  const hostStartedAt = Math.floor(performance.timeOrigin)
+  yield* forkHostEventSubscriber({
+    eventHub: eventRuntime.eventHub,
+    accepts: (event) => mayChangeWorkerRuns(event.payload),
+    hostStartedAt,
+    onEvent: (event) =>
+      refreshHiveAncestors(event.payload, publishSessionHostEvent).pipe(
+        Effect.catchCause((cause) =>
+          Effect.sync(() =>
+            logger.warn('Could not refresh the Hive ancestors of a Session', {
+              cause: String(cause),
+            }),
           ),
-        )
+        ),
+      ),
+    onCanonicalResync: ({ since }) =>
+      refreshHiveAncestorsSince(since, publishSessionHostEvent).pipe(
+        Effect.map((refreshedAncestors) => ({ refreshedAncestors })),
+        Effect.catchCause((cause) =>
+          Effect.sync(() => {
+            logger.warn('Could not resynchronize Hive ancestors after missed Host events', {
+              cause: String(cause),
+            })
+            return { refreshedAncestors: 0 }
+          }),
+        ),
+      ),
+    onRecovered: (recovery) => {
+      if (recovery.recoveredVia === 'cursor-replay') {
+        logger.warn('The Hive ancestor refresh missed Host events', {
+          reason: recovery.reason,
+          consecutiveResyncs: recovery.consecutiveResyncs,
+          recoveredVia: recovery.recoveredVia,
+        })
+        return
       }
-    }),
-  )
+      logger.warn('The Hive ancestor refresh missed Host events', {
+        reason: recovery.reason,
+        consecutiveResyncs: recovery.consecutiveResyncs,
+        recoveredVia: recovery.recoveredVia,
+        ...recovery.counts,
+      })
+    },
+  })
 })

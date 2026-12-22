@@ -11,11 +11,13 @@ import type {
 import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
+import { durableSessionRunId } from '../../../domain/session-control/root-session-project-reach'
 import type {
   DesktopNotificationFactsShape,
   DesktopNotificationLatestRun,
   DesktopNotificationRunFacts,
   DesktopNotificationSessionFacts,
+  DesktopNotificationSettledRun,
 } from '../../../ports/desktop-notification-facts'
 import { DesktopNotificationLedger } from '../desktop-notification-ledger'
 import { DesktopNotificationObserver } from '../desktop-notification-observer'
@@ -43,6 +45,8 @@ export interface Fixture {
   midWorkRuns: Set<string>
   /** Each Session's latest Run as stored, when a test needs one. */
   latestRuns: Record<string, DesktopNotificationLatestRun>
+  /** Runs that settled, returned by `settledRunsSince(since)`. */
+  settledRuns: DesktopNotificationSettledRun[]
 }
 
 export function session(
@@ -75,6 +79,7 @@ export function setup(overrides: Partial<Fixture> = {}) {
     agentMade: new Set(),
     midWorkRuns: new Set(),
     latestRuns: {},
+    settledRuns: [],
     ...overrides,
   }
   const published: SessionHostEventPayload[] = []
@@ -88,7 +93,7 @@ export function setup(overrides: Partial<Fixture> = {}) {
     Object.keys({ ...fixture.sessions, ...fixture.parents }).filter((id) => rootOf(id) === root)
   const facts: DesktopNotificationFactsShape = {
     session: (id) => Effect.succeed(fixture.sessions[id] ?? null),
-    run: (_sessionId, runId) => Effect.succeed(fixture.runs[runId] ?? null),
+    run: (_sessionId, runId) => Effect.succeed(fixture.runs[durableSessionRunId(runId)] ?? null),
     hiveRootSessionId: (id) => Effect.succeed(rootOf(id)),
     hiveActivity: (root, runId) =>
       Effect.sync(() => {
@@ -109,6 +114,12 @@ export function setup(overrides: Partial<Fixture> = {}) {
     lastVisitedAt: (id) => Effect.succeed(fixture.visits[id] ?? null),
     stuckWorkerIds: () => Effect.succeed([...fixture.stuck]),
     runsInterruptedByHostLossSince: () => Effect.succeed([{ sessionId: 'root', runId: 'run-1' }]),
+    settledRunsSince: (since) =>
+      Effect.sync(() =>
+        fixture.settledRuns
+          .filter((run) => run.updatedAt >= since)
+          .sort((left, right) => left.updatedAt - right.updatedAt),
+      ),
   }
   const settings: Settings = { ...DEFAULT_SETTINGS }
   const ledger = new DesktopNotificationLedger({
