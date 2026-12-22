@@ -3,17 +3,29 @@ import type {
   AgentLoopInteractionResponse,
 } from '@shared/types/agent-loop-interaction'
 import type { ExtensionContributionRegistryView } from '@shared/types/extensions'
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { BranchSummaryPrompt, QueuedMessages } from '@/features/composer/components'
 import { ExtensionAgentLoopStatusWidgets } from '@/features/extensions'
 import { createDockedCards, DockedCardsContext } from '@/shared/hooks/docked-cards'
 import { useFoldDoubleClickGuard } from '@/shared/hooks/useFoldDoubleClickGuard'
 import { useNoticeRoom } from '@/shared/hooks/useNoticeRoom'
 import { projectName } from '@/shared/lib/format'
+import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
+import { CHAT_COMPOSER_EXTENSION_DIALOGS_HOST } from '../lib/chat-composer-extension-dialogs-host'
 import type { ChatComposerSectionState } from '../model'
 import { AgentCustomInteractionComposerFallback } from './AgentCustomInteractionComposerFallback'
 import { AgentInteractionComposerPrompt } from './AgentInteractionComposerPrompt'
-import { ChatComposerExtensionDialogs } from './ChatComposerExtensionDialogs'
+
+// Extension dialog and side-panel launchers apply only when an interaction is active alongside an
+// extension registry, so their chunk stays off the chat surface's first load.
+function createLazyChatComposerExtensionDialogs() {
+  return lazy(() =>
+    import('./ChatComposerExtensionDialogs').then((module) => {
+      module.installChatComposerExtensionDialogsHost(CHAT_COMPOSER_EXTENSION_DIALOGS_HOST)
+      return { default: module.ChatComposerExtensionDialogs }
+    }),
+  )
+}
 
 function runStatusTone(status: ChatComposerSectionState['status']) {
   if (status === 'streaming' || status === 'submitted') return 'running' as const
@@ -63,6 +75,7 @@ export function ChatComposerDock({
   const noticeRoom = useNoticeRoom(dockRef)
   // In a short chat one of its cards is open at a time.
   const [cards] = useState(createDockedCards)
+  const [ExtensionDialogs, setExtensionDialogs] = useState(createLazyChatComposerExtensionDialogs)
   return (
     <DockedCardsContext value={cards}>
       {/*
@@ -97,12 +110,21 @@ export function ChatComposerDock({
             interactions={agentInteractions}
             onRespond={onRespondAgentInteraction}
           />
-          <ChatComposerExtensionDialogs
-            agentInteractions={agentInteractions}
-            extensionProjectPaths={extensionProjectPaths}
-            extensionRegistry={extensionRegistry}
-            onRespond={onRespondAgentInteraction}
-          />
+          {agentInteractions.length > 0 && extensionRegistry !== null ? (
+            <PanelErrorBoundary
+              name="Extension dialogs"
+              onError={() => setExtensionDialogs(createLazyChatComposerExtensionDialogs())}
+            >
+              <Suspense fallback={null}>
+                <ExtensionDialogs
+                  agentInteractions={agentInteractions}
+                  extensionProjectPaths={extensionProjectPaths}
+                  extensionRegistry={extensionRegistry}
+                  onRespond={onRespondAgentInteraction}
+                />
+              </Suspense>
+            </PanelErrorBoundary>
+          ) : null}
           <div className="contents" data-extension-run-status-host="true">
             <ExtensionAgentLoopStatusWidgets
               input={{

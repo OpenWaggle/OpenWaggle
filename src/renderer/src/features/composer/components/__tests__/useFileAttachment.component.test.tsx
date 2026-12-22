@@ -103,6 +103,9 @@ describe('useFileAttachment', () => {
       act(() => {
         pending = hook.result.current.handleDrop(createDragEvent([createFile('draft.txt')]))
       })
+      await vi.waitFor(() => {
+        expect(prepareAttachmentsMock).toHaveBeenCalledOnce()
+      })
       if (change === 'disabled') hook.rerender({ ...params, disabled: true })
       else {
         act(() => {

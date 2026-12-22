@@ -1,5 +1,3 @@
-import { isPlayableVideoAttachment } from '@shared/utils/attachment-limits'
-
 export const MAX_VIDEO_KEYFRAMES = 4
 const VIDEO_KEYFRAME_MAX_DIMENSION = 1280
 const VIDEO_KEYFRAME_JPEG_QUALITY = 0.85
@@ -7,6 +5,15 @@ const VIDEO_METADATA_TIMEOUT_MS = 5_000
 const VIDEO_SEEK_TIMEOUT_MS = 3_000
 const VIDEO_FRAME_TIMING_OFFSET = 0.5
 const VIDEO_HAVE_CURRENT_DATA = 2
+const PLAYABLE_VIDEO_EXTENSION_PATTERN = /\.(?:mp4|m4v|webm|mov)$/iu
+const PLAYABLE_VIDEO_MIME_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime'])
+
+function isPlayableVideoFile(fileName: string, mimeType: string) {
+  return (
+    PLAYABLE_VIDEO_MIME_TYPES.has(mimeType.toLowerCase()) ||
+    PLAYABLE_VIDEO_EXTENSION_PATTERN.test(fileName)
+  )
+}
 
 export interface ExtractedVideoKeyframe {
   readonly name: string
@@ -208,7 +215,7 @@ export async function extractVideoKeyframes(
 ) {
   const empty: readonly ExtractedVideoKeyframe[] = []
   const targetCount = Math.min(maxFrames, MAX_VIDEO_KEYFRAMES)
-  if (targetCount <= 0 || !isPlayableVideoAttachment(file.name, file.type)) return empty
+  if (targetCount <= 0 || !isPlayableVideoFile(file.name, file.type)) return empty
   if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') return empty
 
   const metadataTimeoutMs = options.metadataTimeoutMs ?? VIDEO_METADATA_TIMEOUT_MS

@@ -17,7 +17,7 @@
  */
 export const HTTP_SERVER_MODULE_FILE_NAME = 'http-server-module.js'
 
-/** Packages the main bundle hands the file instead of bundling them twice. */
+/** Packages loaded lazily and handed to the file instead of bundling them twice. */
 export const HTTP_SERVER_PEER_PACKAGES = ['ws'] as const
 
 export type HttpServerPeerPackage = (typeof HTTP_SERVER_PEER_PACKAGES)[number]
