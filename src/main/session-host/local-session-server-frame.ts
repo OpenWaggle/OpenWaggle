@@ -9,6 +9,7 @@ import {
   LocalSessionOutboundCapacityError,
   type LocalSessionOutboundOwner,
 } from './local-session-outbound-budget'
+import { SerializedLocalSessionFrame } from './local-session-serialized-frame'
 
 const logger = createLogger('session-host/outbound')
 
@@ -135,8 +136,23 @@ function writeSocketSegment(socket: LocalSessionSocket, segment: Buffer) {
  * large frame slowly shows its progress to the outbound budget long before its stop time.
  */
 const WRITE_SLICE_BYTES = 1024 * 1024
-/** A capacity wait longer than this is logged, so slow readers show up before any eviction. */
+/** A capacity wait or encode longer than this is logged with split timing and payload size. */
 const LOGGED_CAPACITY_WAIT_MS = 1_000
+const MAX_FRAME_LABEL_LENGTH = 96
+const SAFE_FRAME_LABEL_PATTERN = /^[A-Za-z0-9._:-]+$/u
+
+function safeFrameLabel(label: string | undefined) {
+  if (!label || label.length > MAX_FRAME_LABEL_LENGTH) return undefined
+  return SAFE_FRAME_LABEL_PATTERN.test(label) ? label : undefined
+}
+
+function describeOutboundFrameLabel(value: unknown) {
+  if (value instanceof SerializedLocalSessionFrame) return safeFrameLabel(value.kind) ?? 'frame'
+  if (typeof value === 'object' && value !== null) {
+    return safeFrameLabel(stringField(value, 'kind')) ?? 'frame'
+  }
+  return 'frame'
+}
 
 function budgetUsage(budget: LocalSessionOutboundByteBudget) {
   return {
@@ -176,6 +192,34 @@ interface FrameWriteInput {
   readonly peer?: () => string | undefined
   /** The most bytes the frame encodes to, for small frames such as the handshake's. */
   readonly maxBytes?: number
+  /** Redacted static label (command name or event kind) for outbound wait diagnostics. */
+  readonly label?: string
+}
+
+function logSlowOutboundFrame(
+  input: FrameWriteInput,
+  lease: {
+    readonly payload: Buffer
+    readonly capacityWaitMs: number
+    readonly encodeMs: number
+  },
+) {
+  const label = safeFrameLabel(input.label) ?? describeOutboundFrameLabel(input.value)
+  const fields = {
+    peer: input.peer?.(),
+    label,
+    capacityWaitMs: Math.round(lease.capacityWaitMs),
+    encodeMs: Math.round(lease.encodeMs),
+    payloadBytes: lease.payload.byteLength,
+    ...budgetUsage(input.budget),
+  }
+  if (lease.capacityWaitMs > LOGGED_CAPACITY_WAIT_MS) {
+    logger.warn('A Local Session frame waited for outbound capacity.', fields)
+    return
+  }
+  if (lease.encodeMs > LOGGED_CAPACITY_WAIT_MS) {
+    logger.warn('A Local Session frame took long to encode.', fields)
+  }
 }
 
 export async function writeLocalSessionSocketFrame(input: FrameWriteInput) {
@@ -197,13 +241,7 @@ export async function writeLocalSessionSocketFrame(input: FrameWriteInput) {
       }
       throw error
     })
-  if (lease.waitedMs > LOGGED_CAPACITY_WAIT_MS) {
-    logger.info('A Local Session frame waited for outbound capacity.', {
-      peer: input.peer?.(),
-      waitedMs: Math.round(lease.waitedMs),
-      ...budgetUsage(input.budget),
-    })
-  }
+  logSlowOutboundFrame(input, lease)
   const release = lease.release
   input.socket.once('close', release)
   try {

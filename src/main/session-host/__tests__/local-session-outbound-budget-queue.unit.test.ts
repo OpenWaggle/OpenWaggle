@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  DEFAULT_MAX_PENDING_OUTBOUND_BYTES_GLOBAL,
+  LocalSessionOutboundByteBudget,
+} from '../local-session-outbound-budget'
+import {
   advance,
   budgetWith,
+  CAPACITY,
   CAPACITY_WAIT_MS,
   connection,
+  EVICTION_RELEASE_WAIT_MS,
   evictableOwner,
   RESERVATION,
   settledState,
@@ -72,5 +78,91 @@ describe('LocalSessionOutboundByteBudget queues and bounded frames', () => {
     second.release()
     await advance(10)
     expect(oversized.settled).toBe(true)
+  })
+
+  it('separates capacityWaitMs from encodeMs when encoding is slow without backpressure', async () => {
+    let nowMs = 1_000
+    const budget = new LocalSessionOutboundByteBudget(DEFAULT_MAX_PENDING_OUTBOUND_BYTES_GLOBAL, {
+      now: () => nowMs,
+    })
+    const lease = await budget.encode(
+      {
+        toJSON: () => {
+          nowMs += 1_250
+          return { ok: true }
+        },
+      },
+      connection(),
+    )
+    expect(lease.capacityWaitMs).toBe(0)
+    expect(lease.encodeMs).toBe(1_250)
+    lease.release()
+  })
+
+  it('does not double-stringify when a bounded frame exceeds maxBytes and falls back to waiting', async () => {
+    useFakeClock()
+    let nowMs = 0
+    const budget = new LocalSessionOutboundByteBudget(CAPACITY, {
+      capacityWaitMs: CAPACITY_WAIT_MS,
+      evictionReleaseWaitMs: EVICTION_RELEASE_WAIT_MS,
+      now: () => nowMs,
+    })
+    const held = await budget.encode(UNREAD_FRAME, connection())
+    const second = await budget.encode(UNREAD_FRAME, connection())
+
+    let stringified = 0
+    const oversized = budget.encode(
+      {
+        toJSON: () => {
+          stringified += 1
+          nowMs += 120
+          return UNREAD_FRAME
+        },
+      },
+      connection(),
+      undefined,
+      { maxBytes: 1024 },
+    )
+    const state = settledState(oversized)
+    await advance(10)
+    expect(state.settled).toBe(false)
+    expect(stringified).toBe(1)
+
+    nowMs += 400
+    held.release()
+    second.release()
+    const lease = await oversized
+    expect(stringified).toBe(1)
+    expect(lease.encodeMs).toBe(120)
+    expect(lease.capacityWaitMs).toBe(400)
+    lease.release()
+  })
+
+  it('lets bounded 1 MiB replies bypass the 72 MiB reservation while 193 MiB is pending', async () => {
+    useFakeClock()
+    const budget = new LocalSessionOutboundByteBudget(DEFAULT_MAX_PENDING_OUTBOUND_BYTES_GLOBAL)
+    const chunk = { data: 'x'.repeat(25 * 1024 * 1024) }
+    // Each 25 MiB logical message retains 25 MiB + 8 MiB chunk allowance = 33 MiB; 6 hold ~198 MiB,
+    // leaving ~58 MiB free (under the 72 MiB reservation, well over a 1 MiB bounded reply).
+    const held = []
+    for (let index = 0; index < 6; index += 1) {
+      held.push(await budget.encode(chunk, connection()))
+    }
+    expect(budget.pendingBytes).toBeGreaterThan(193 * 1024 * 1024)
+
+    const reservedWaiting = settledState(budget.encode({ ok: 'reserved' }, connection()))
+    await advance(10)
+    expect(reservedWaiting.settled).toBe(false)
+
+    const boundedReply = await budget.encode({ ok: 'small-reply' }, connection(), undefined, {
+      maxBytes: 1024 * 1024,
+    })
+    expect(boundedReply.capacityWaitMs).toBe(0)
+    expect(reservedWaiting.settled).toBe(false)
+
+    boundedReply.release()
+    for (const lease of held) lease.release()
+    await advance(10)
+    expect(reservedWaiting.settled).toBe(true)
   })
 })

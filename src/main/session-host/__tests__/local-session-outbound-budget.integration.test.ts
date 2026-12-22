@@ -15,15 +15,12 @@ const RETAINED_LARGE_RESPONSE_BYTES = LARGE_RESPONSE_BYTES + MAX_LOCAL_SESSION_F
 const OUTBOUND_BUDGET_BYTES = 96 * 1024 * 1024
 
 function requestedResponseBytes(value: unknown) {
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    !('responseBytes' in value) ||
-    typeof value.responseBytes !== 'number'
-  ) {
-    return 0
-  }
-  return value.responseBytes
+  return typeof value === 'object' &&
+    value !== null &&
+    'responseBytes' in value &&
+    typeof value.responseBytes === 'number'
+    ? value.responseBytes
+    : 0
 }
 
 function responseTextLength(value: unknown) {
@@ -176,7 +173,8 @@ describe('Local Session outbound byte budget', () => {
 
     requestLargeResponse(waiting.socket, 'waiting')
     await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(encodedLargeResponses).toBe(2)
+    expect(encodedLargeResponses).toBe(3)
+    expect(handle?.outboundByteUsage().pendingBytes).toBeLessThan(RETAINED_LARGE_RESPONSE_BYTES * 3)
     expect(waitingClosed).toBe(false)
 
     // The slow reader catches up; the room its answer held lets the waiting answer through.
@@ -187,6 +185,7 @@ describe('Local Session outbound byte budget', () => {
     await expect(waiting.reader.next()).resolves.toSatisfy(
       (value: unknown) => responseTextLength(value) === LARGE_RESPONSE_BYTES,
     )
+    expect(encodedLargeResponses).toBe(3)
     expect(waitingClosed).toBe(false)
     const usage = handle?.outboundByteUsage()
     expect(usage?.peakBytes).toBeLessThanOrEqual(usage?.maxBytes ?? 0)
