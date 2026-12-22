@@ -24,7 +24,12 @@ import type {
 import { SESSION_SUMMARY_COLUMN_NAMES } from './types'
 
 export { hydrateRecoverableActiveRun, interruptedRunsByBranchId } from './active-run-hydration'
-export { buildSessionNodes, visibleNodeIdForHead } from './node-hydration'
+export {
+  buildSessionNodes,
+  buildSessionNodesSliced,
+  visibleNodeIdForHead,
+  withFullSessionNodeContent,
+} from './node-hydration'
 
 export function mainBranchId(sessionId: SessionId) {
   return SessionBranchId(`${sessionId}:${MAIN_BRANCH_NAME}`)

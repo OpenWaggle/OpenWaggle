@@ -3,13 +3,13 @@ import { sessionNodeRowSchema, sessionRowSchema, sessionSummaryRowSchema } from 
 import * as SqlClient from 'effect/sql/SqlClient'
 import { SESSION_TITLE_SOURCES } from '@shared/session-title-source'
 import { isAgentAuthorizationMode } from '@shared/types/agent-authorization'
-import { SessionId, SessionNodeId, SupportedModelId } from '@shared/types/brand'
+import type { Message } from '@shared/types/agent'
+import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { WorkspaceKind } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import { THINKING_LEVELS } from '@shared/types/settings'
-import { isAgentLoopAuditNode } from '@shared/utils/agent-loop-audit-node'
 import * as Effect from 'effect/Effect'
-import type { SessionContentRead } from '../../ports/session-repository'
+import type { SessionContentRead, SessionDetailRead } from '../../ports/session-repository'
 import { sessionAgentCallerBoundary } from '../../session-host/session-agent-run-ceiling'
 import { sessionIdsForQuery } from '../sessions/hydration'
 import { attachSessionLineage, loadSessionLineageRows } from '../sessions/session-list'
@@ -20,12 +20,8 @@ import { chatFolderPathColumn } from '../sessions/chat-folder-path-column'
 import { hydrateWaggleConfig, parseJsonValue } from './json'
 import { nodeContentJsonColumn } from './node-content-column'
 import { movedFromChat, movedFromChatColumns, movedFromChatJoin } from './session-moved-from-chat'
-import {
-  getActivePathRows,
-  hydrateSessionMessages,
-  logSessionHydrationFailure,
-} from './message-hydration'
-import type { SessionNodeRow, SessionRow, SessionSummaryRow } from './types'
+import { hydrateSessionDetailSliced, loadWindowedSessionDetail } from './session-detail-window'
+import type { SessionRow, SessionSummaryRow } from './types'
 
 /**
  * The detail-side summary shape, which carries `messageCount` and deliberately omits the
@@ -48,14 +44,6 @@ function hydrateSessionDetailSummary(row: SessionSummaryRow) {
   }
 }
 
-function resumePosition(sessionRow: SessionRow, nodeRows: readonly SessionNodeRow[]) {
-  if (!sessionRow.last_active_node_id) return null
-  const piEntryCount = nodeRows.filter(
-    (row) => !isAgentLoopAuditNode({ kind: row.kind, contentJson: row.content_json }),
-  ).length
-  return { nodeId: SessionNodeId(sessionRow.last_active_node_id), piEntryCount }
-}
-
 function sessionTitleSource(raw: string | null | undefined) {
   const titleSource = SESSION_TITLE_SOURCES.find((source) => source === raw)
   return titleSource ? { titleSource } : {}
@@ -76,45 +64,43 @@ function optionalSessionRowFields(sessionRow: SessionRow) {
   }
 }
 
-function hydrateSessionDetail(sessionRow: SessionRow, nodeRows: readonly SessionNodeRow[]) {
-  try {
-    const workspaceKind: WorkspaceKind =
-      sessionRow.environment_mode === 'worktree' ? 'worktree' : 'local'
-    const position = resumePosition(sessionRow, nodeRows)
-    const detail: SessionDetail = {
-      id: SessionId(sessionRow.id),
-      title: sessionRow.title,
-      ...sessionTitleSource(sessionRow.title_source),
-      projectPath: sessionRow.project_path,
-      piSessionId: sessionRow.pi_session_id,
-      messages: hydrateSessionMessages(getActivePathRows(sessionRow.last_active_node_id, nodeRows)),
-      ...optionalSessionRowFields(sessionRow),
-      createdAt: sessionRow.created_at,
-      updatedAt: sessionRow.updated_at,
-      workspaceKind,
-      worktreePath: sessionRow.worktree_path,
-      worktreeBaseRef: sessionRow.worktree_base_ref,
-      worktreeStartFromOrigin: sessionRow.worktree_start_from_origin === 1,
-      ...(isAgentAuthorizationMode(sessionRow.authorization_mode_override)
-        ? { authorizationMode: sessionRow.authorization_mode_override }
-        : {}),
-      ...(sessionRow.execution_model_id
-        ? { executionModel: SupportedModelId(sessionRow.execution_model_id) }
-        : {}),
-      ...sessionThinkingLevel(sessionRow.execution_thinking_level),
-      ...(position ? { resumePosition: position } : {}),
-      ...(sessionRow.pi_adopted === 1
-        ? { piEntryNodeIdPrefix: discoveredPiEntryNodeIdPrefix(sessionRow.id) }
-        : {}),
-      ...(sessionRow.pi_cwd ? { piSessionCwd: sessionRow.pi_cwd } : {}),
-      ...(sessionRow.chat_folder_path ? { chatFolderPath: sessionRow.chat_folder_path } : {}),
-      ...movedFromChat(sessionRow),
-    }
-    return detail
-  } catch (error) {
-    logSessionHydrationFailure(sessionRow, error)
-    return null
+function assembleSessionDetail(
+  sessionRow: SessionRow,
+  messages: Message[],
+  position: SessionDetail['resumePosition'] | null,
+) {
+  const workspaceKind: WorkspaceKind =
+    sessionRow.environment_mode === 'worktree' ? 'worktree' : 'local'
+  const detail: SessionDetail = {
+    id: SessionId(sessionRow.id),
+    title: sessionRow.title,
+    ...sessionTitleSource(sessionRow.title_source),
+    projectPath: sessionRow.project_path,
+    piSessionId: sessionRow.pi_session_id,
+    messages,
+    ...optionalSessionRowFields(sessionRow),
+    createdAt: sessionRow.created_at,
+    updatedAt: sessionRow.updated_at,
+    workspaceKind,
+    worktreePath: sessionRow.worktree_path,
+    worktreeBaseRef: sessionRow.worktree_base_ref,
+    worktreeStartFromOrigin: sessionRow.worktree_start_from_origin === 1,
+    ...(isAgentAuthorizationMode(sessionRow.authorization_mode_override)
+      ? { authorizationMode: sessionRow.authorization_mode_override }
+      : {}),
+    ...(sessionRow.execution_model_id
+      ? { executionModel: SupportedModelId(sessionRow.execution_model_id) }
+      : {}),
+    ...sessionThinkingLevel(sessionRow.execution_thinking_level),
+    ...(position ? { resumePosition: position } : {}),
+    ...(sessionRow.pi_adopted === 1
+      ? { piEntryNodeIdPrefix: discoveredPiEntryNodeIdPrefix(sessionRow.id) }
+      : {}),
+    ...(sessionRow.pi_cwd ? { piSessionCwd: sessionRow.pi_cwd } : {}),
+    ...(sessionRow.chat_folder_path ? { chatFolderPath: sessionRow.chat_folder_path } : {}),
+    ...movedFromChat(sessionRow),
   }
+  return detail
 }
 
 function isSessionDetail(session: SessionDetail | null) {
@@ -237,7 +223,7 @@ export async function listSessionDetails(limit?: number, offset = 0) {
   return sessions.filter(isSessionDetail)
 }
 
-export async function getSessionDetail(id: SessionId, read?: SessionContentRead) {
+export async function getSessionDetail(id: SessionId, read?: SessionDetailRead) {
   return runStoreEffect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
@@ -246,9 +232,18 @@ export async function getSessionDetail(id: SessionId, read?: SessionContentRead)
       if (!sessionRow) {
         return null
       }
-
-      const nodeRows = yield* selectSessionNodeRows(sql, id, read)
-      return hydrateSessionDetail(sessionRow, nodeRows)
+      if (read?.cursor !== undefined) {
+        return yield* loadWindowedSessionDetail({
+          sql,
+          sessionRow,
+          read: { ...read, cursor: read.cursor },
+          buildDetail: assembleSessionDetail,
+        })
+      }
+      const contentRead: SessionContentRead | undefined =
+        read?.toolOutput === 'bounded' ? { toolOutput: 'bounded' } : undefined
+      const nodeRows = yield* selectSessionNodeRows(sql, id, contentRead)
+      return yield* hydrateSessionDetailSliced(sessionRow, nodeRows, assembleSessionDetail)
     }),
   )
 }

@@ -5,7 +5,10 @@ import {
 } from '@openwaggle/pi-waggle/protocol'
 import { OPENWAGGLE_RUN_IDENTITY_CUSTOM_TYPE } from '@shared/constants/run-identity'
 import { SessionBranchId, SessionId, SessionNodeId } from '@shared/types/brand'
+import type { SessionNode } from '@shared/types/session'
 import { isRecord } from '@shared/utils/validation'
+import * as Effect from 'effect/Effect'
+import { makeAttributedEventLoopSlicer } from '../../utils/event-loop-slice'
 import {
   hydrateSessionMessage,
   hydrateStructuralSessionMessage,
@@ -14,6 +17,8 @@ import { isSilentMemoryOpeningNode } from '../session-details/memory-marker-hydr
 import type { SessionNodeRow } from '../session-details/types'
 import { CUSTOM_MESSAGE_ENTRY_TYPE, MESSAGE_ENTRY_TYPE } from './constants'
 import { parseJson } from './json'
+
+const HYDRATION_SLICE_CHECK_INTERVAL = 32
 
 export function buildSessionNodes(nodeRows: readonly SessionNodeRow[]) {
   const visibleParentById = buildVisibleParentByRowId(nodeRows)
@@ -24,6 +29,61 @@ export function buildSessionNodes(nodeRows: readonly SessionNodeRow[]) {
       ? []
       : [hydrateSessionNode(row, visibleParentById, visibleDepthById)],
   )
+}
+
+/**
+ * Hydrates tree nodes while yielding back to the event loop when a synchronous stretch reaches
+ * `EVENT_LOOP_SLICE_BUDGET_MS`, attributing any slow stretch to `session:hydrate-tree`.
+ */
+export function buildSessionNodesSliced(nodeRows: readonly SessionNodeRow[]) {
+  return Effect.gen(function* () {
+    const slicer = makeAttributedEventLoopSlicer('session:hydrate-tree')
+    const nodes: SessionNode[] = []
+    let processed = 0
+    try {
+      const visibleParentById = buildVisibleParentByRowId(nodeRows)
+      const visibleDepthById = new Map<string, number>()
+      for (const row of nodeRows) {
+        if (!isHiddenProjectionRow(row)) {
+          nodes.push(hydrateSessionNode(row, visibleParentById, visibleDepthById))
+        }
+        slicer.tick()
+        processed += 1
+        if (processed % HYDRATION_SLICE_CHECK_INTERVAL === 0) yield* slicer.yieldIfDue
+      }
+    } finally {
+      slicer.finish()
+    }
+    return nodes
+  })
+}
+
+/** Replaces a bounded node's message and raw content with full stored content from a Phase 2 read. */
+export function withFullSessionNodeContent(
+  node: SessionNode,
+  content: Pick<SessionNodeRow, 'content_json' | 'metadata_json'>,
+) {
+  const row: SessionNodeRow = {
+    id: String(node.id),
+    session_id: String(node.sessionId),
+    parent_id: node.parentId ? String(node.parentId) : null,
+    pi_entry_type: node.piEntryType,
+    kind: node.kind,
+    role: node.role ?? null,
+    timestamp_ms: node.timestampMs,
+    content_json: content.content_json,
+    metadata_json: content.metadata_json,
+    branch_hint_id: node.branchId ? String(node.branchId) : null,
+    path_depth: node.pathDepth,
+    created_order: node.createdOrder,
+  }
+  const message = hydrateNodeMessage(row)
+  return {
+    ...node,
+    ...(message === undefined ? {} : { message }),
+    contentJson: content.content_json,
+    metadataJson: content.metadata_json,
+  } satisfies SessionNode
 }
 
 export function visibleNodeIdForHead(
