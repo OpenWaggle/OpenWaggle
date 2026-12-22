@@ -68,6 +68,16 @@ const CHANGES_AFTER_ADRS: readonly { name: string; from: number; to: number }[] 
   { name: 'main.startup.modules', from: 5_232, to: 5_248 },
   // Host stall attribution, bounded outbound sends, and two-phase Session reads (#691).
   { name: 'main.startup.host-node.bytes', from: 9_502_720, to: 9_568_256 },
+  // Move `ws` into its own lazy module and drop unused `xmlbuilder` from `plist-module.js`.
+  ...STARTUP_ENTRIES.map((entry) => ({
+    name: `main.startup.${entry}.bytes`,
+    from: 9_961_472,
+    to: 9_895_936,
+  })),
+  { name: 'main.startup.modules', from: 5_248, to: 5_232 },
+  { name: 'main.startup.package-modules', from: 1_936, to: 1_920 },
+  { name: 'main.startup.host-node.bytes', from: 9_568_256, to: 9_502_720 },
+  { name: 'main.startup.cli-node.bytes', from: 9_306_112, to: 9_240_576 },
 ]
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
