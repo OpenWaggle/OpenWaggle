@@ -74,6 +74,55 @@ describe('Session catalog targeted refresh', () => {
     expect(useSessionStore.getState().sessions.at(-1)?.title).toBe('Updated title')
   })
 
+  it('keeps every loaded page and the exhausted cursor across a full catalog reload', async () => {
+    // A reload used to read the first page alone: it dropped the older pages and brought the
+    // first page's cursor back, so "Load more sessions" reappeared after the catalog was exhausted.
+    apiMocks.listSessionCatalogPage.mockImplementation(
+      async (archived: boolean, _limit: number, cursor?: string) => {
+        if (archived) return { sessions: [] }
+        return cursor
+          ? { sessions: [summary('older')] }
+          : { sessions: [summary('newest')], nextCursor: 'next' }
+      },
+    )
+    await useSessionStore.getState().loadSessions()
+    await useSessionStore.getState().loadMoreSessions()
+    expect(useSessionStore.getState().sessionsNextCursor).toBeNull()
+
+    await useSessionStore.getState().loadSessions()
+
+    expect(useSessionStore.getState().sessionsNextCursor).toBeNull()
+    expect(useSessionStore.getState().sessions.map((session) => session.id)).toEqual([
+      'newest',
+      'older',
+    ])
+  })
+
+  it('keeps a Worker read by id across a full reload, since the page lists none', async () => {
+    const openWorker = {
+      ...summary('open-worker'),
+      lineage: {
+        role: 'worker' as const,
+        parentSessionId: SessionId('queen'),
+        hiveRootSessionId: SessionId('queen'),
+        directWorkerCount: 0,
+        activeDirectWorkerCount: 0,
+      },
+    }
+    apiMocks.listSessionCatalogPage.mockImplementation(async (archived: boolean) =>
+      archived ? { sessions: [] } : { sessions: [summary('queen')] },
+    )
+    apiMocks.listSessionsByIds.mockResolvedValue([openWorker])
+    await useSessionStore.getState().refreshCatalogSessions([SessionId('open-worker')])
+
+    await useSessionStore.getState().loadSessions()
+
+    expect(useSessionStore.getState().sessions.map((session) => session.id)).toEqual([
+      'queen',
+      'open-worker',
+    ])
+  })
+
   it('releases load-more state when a refresh replaces its cursor', async () => {
     let resolveStalePage: (value: { sessions: readonly SessionSummary[] }) => void = () => undefined
     const stalePage = new Promise<{ sessions: readonly SessionSummary[] }>((resolve) => {
