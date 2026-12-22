@@ -35,7 +35,7 @@
           "hash": "sha256-c3f9b767a0877b4bf35b85156041f2498f7a602fcffee41dbcd90f0179e170f4"
         }
       ],
-      "hash": "sha256-b4e73ef6d8031c4dc2175050e24ea61df9d79e78f7a688bc07f9957b5019217c",
+      "hash": "sha256-298256623683f767cf51a8f510324cc86deb1dc7e29d3e503d49f71885eb7d52",
       "localEdits": "The HITL loop template opens the app or preview URL the bug needs instead of a fixed localhost:3000 address. ADR 0098: watching the regression test fail and pass runs that one file alone with --maxWorkers=1, never a tier or verify."
     },
     "fallow": {

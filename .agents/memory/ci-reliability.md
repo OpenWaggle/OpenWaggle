@@ -311,17 +311,23 @@ Check `uptime` before reading a pre-push timeout as a regression.
 ## Only the tests a change names (December 2026, ADR 0098)
 
 The every-`scripts/`-test rule above made a push of 3 files (`scripts/install.sh`, its test and
-a memory topic) run 338 test files and 3,701 tests in 12 minutes, and agents ran tests again on
-top of the hook. The maintainer's decisions (Q55 = A):
+a memory topic) run 338 test files and 3,701 tests in 12 minutes, at a load average that reached
+365 while other worktrees ran their own tests, and agents ran tests again on top of the hook. The
+maintainer's decisions (question 55, answer A, in the grilling for issue #622):
 
-- For a changed file the module graph cannot follow (anything not TypeScript under `src/` or
-  `packages/`, deletions included), the hook adds only the unit test files whose source text holds
-  its full repository path. The same push now selects 13 files
-  (`affected-unit-tests.ts --list <file>...` prints them). The basename does not count: over the
-  2,122 such files and 3,250 unit test files it averaged 1.47 selected tests per file against
-  0.24, with 91 for every `package.json` and 39 for every `README.md`.
-- A test that finds files by a glob or a directory (every `SKILL.md`, every ADR) or builds the
-  path from parts is now missed locally and caught in CI.
+- Every changed file goes to Vitest's module graph, and the hook also adds the unit test files
+  that name a changed file: their source holds its full repository path where a path starts, or
+  one of its ancestor directories of two segments or more as a whole quoted literal
+  (`'.github/workflows'`, `'website/public/screenshots'`). This applies to TypeScript under `src/`
+  and `packages/` too. The same push now selects 12 files
+  (`affected-unit-tests.ts --list <file>...` prints them).
+- The basename does not count: over 2,122 files outside the graph and 3,250 unit test files it
+  averaged 1.47 selected tests per file, with 91 for every `package.json` and 39 for every
+  `README.md`. Measured again over 2,115 such files, the full path alone selects 0.23 and the
+  directory literals bring it to 1.00. Root `README.md` now selects 37 files, down from 39.
+- A test that finds its files by a glob, by a one-segment directory (`'scripts'`) or by a path
+  built from pieces is missed locally and caught in CI. Tests name what they read by full path
+  (`.agents/standards.md`, Testing).
 - Agents run `check:changed` and `typecheck` only, and no tier or `verify` on top of the hook.
   Agents may run alone, with `--maxWorkers=1`, the one test file they are writing, or the one a
   hook or CI reported failing. Unpushed work reports "tests run on push and in CI".

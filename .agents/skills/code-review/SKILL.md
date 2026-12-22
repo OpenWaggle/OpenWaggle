@@ -19,7 +19,7 @@ python3 .agents/skills/code-review/scripts/code_quality_checker.py --base origin
 ```
 
 4. Apply the repository standards before generic style preferences.
-5. Run or recommend the static checks only (`check:changed`, `typecheck`). Do not run test files, test tiers or `verify`: the pre-push hook runs the unit tests the change affects and CI runs every tier (ADR 0098).
+5. Run or recommend the static checks only (`check:changed`, `typecheck`). Do not run test tiers or `verify`: the pre-push hook runs the unit tests the change affects and CI runs every tier (ADR 0098). Agents may run alone, with `--maxWorkers=1`, the one test file they are writing, or the one a hook or CI reported failing.
 6. Report findings first, ordered by severity.
 
 ## Review Priorities

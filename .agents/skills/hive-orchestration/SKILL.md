@@ -97,8 +97,10 @@ the maintainer's approval.
 
 1. Read the result, then the diff. The summary is the Worker's account of the diff.
 2. Run `bun run check:changed` and `bun run typecheck` on the combined tree yourself. Pieces built
-   apart have only been checked apart. Do not run test files, tiers or `verify`: the pre-push hook
-   runs the unit tests the combined change affects and CI runs every tier (ADR 0098).
+   apart have only been checked apart. Do not run test tiers or `verify`: the pre-push hook runs
+   the unit tests the combined change affects and CI runs every tier (ADR 0098). Agents may run
+   alone, with `--maxWorkers=1`, the one test file they are writing, or the one a hook or CI
+   reported failing.
 3. Spawn `qa` when the change touches the renderer, the preload, IPC or interactive main-process
    behaviour. Its result must end with `app: stopped`.
 4. Leave full review rounds to the `ready` skill, which reviews the PR's exact head. Spawn a
