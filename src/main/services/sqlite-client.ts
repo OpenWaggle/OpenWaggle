@@ -31,6 +31,11 @@ import type { Connection } from 'effect/sql/SqlConnection'
 import { classifySqliteError, SqlError } from 'effect/sql/SqlError'
 import * as Statement from 'effect/sql/Statement'
 import * as Stream from 'effect/Stream'
+import {
+  classifySqliteStatement,
+  DEFAULT_SYNC_STALL_THRESHOLD_MS,
+  hostSyncStallTracker,
+} from '../utils/sync-stall-attribution'
 
 const ATTR_DB_SYSTEM_NAME = 'db.system.name'
 /** A prepared statement: its rows are objects, or arrays once switched to raw mode. */
@@ -84,7 +89,24 @@ const openConnection = (options: SqliteClientConfig) =>
     const attempt = <A>(statement: Statement, run: () => A) =>
       Effect.flatMap(safeIntegers(statement), () =>
         Effect.try({
-          try: run,
+          try: () => {
+            const startedAt = performance.now()
+            let rowCount: number | undefined
+            try {
+              const result = run()
+              if (Array.isArray(result)) rowCount = result.length
+              return result
+            } finally {
+              const durationMs = performance.now() - startedAt
+              if (durationMs >= DEFAULT_SYNC_STALL_THRESHOLD_MS) {
+                hostSyncStallTracker.record(
+                  classifySqliteStatement(statement.source),
+                  durationMs,
+                  rowCount === undefined ? undefined : { count: rowCount },
+                )
+              }
+            }
+          },
           catch: (cause) => sqlError(cause, 'Failed to execute statement', 'execute'),
         }),
       )

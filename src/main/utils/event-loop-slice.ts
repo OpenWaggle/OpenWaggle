@@ -1,5 +1,6 @@
 import * as Effect from 'effect/Effect'
 import { nextMacrotask } from '../adapters/platform/event-loop'
+import { startSyncSpan } from './sync-stall-attribution'
 
 /**
  * The longest synchronous stretch a bulk Host write runs before it lets the event loop run.
@@ -33,6 +34,40 @@ export function makeEventLoopSlicer(
       }),
     )
   })
+}
+
+/**
+ * An event-loop slicer paired with synchronous stall attribution: each uninterrupted slice between
+ * yields is timed under `phase`, recording spans >= 50 ms without splitting active stretches.
+ */
+export function makeAttributedEventLoopSlicer(
+  phase: string,
+  budgetMs = EVENT_LOOP_SLICE_BUDGET_MS,
+  now: () => number = () => performance.now(),
+) {
+  let sliceStartedAt = now()
+  let endSpan = startSyncSpan(phase)
+  let count = 0
+  return {
+    tick(items = 1) {
+      count += items
+    },
+    yieldIfDue: Effect.suspend(() => {
+      if (now() - sliceStartedAt < budgetMs) return Effect.void
+      endSpan({ count })
+      count = 0
+      return Effect.tap(yieldToEventLoop, () =>
+        Effect.sync(() => {
+          sliceStartedAt = now()
+          endSpan = startSyncSpan(phase)
+        }),
+      )
+    }),
+    finish() {
+      endSpan({ count })
+      count = 0
+    },
+  }
 }
 
 /**

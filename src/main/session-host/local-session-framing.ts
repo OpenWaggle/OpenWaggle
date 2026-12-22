@@ -1,4 +1,5 @@
 import { Schema } from '@shared/schema'
+import { measureSyncSpan } from '../utils/sync-stall-attribution'
 import { SerializedLocalSessionFrame } from './local-session-serialized-frame'
 
 const FRAME_HEADER_BYTES = 4
@@ -56,14 +57,20 @@ function chunkEnvelope(input: {
 }
 
 export function encodeLocalSessionPayload(value: unknown) {
-  const json = value instanceof SerializedLocalSessionFrame ? value.json : JSON.stringify(value)
-  const payload = Buffer.from(json, 'utf8')
-  if (payload.byteLength > MAX_LOCAL_SESSION_LOGICAL_MESSAGE_BYTES) {
-    throw new Error(
-      `Local Session logical message exceeds ${MAX_LOCAL_SESSION_LOGICAL_MESSAGE_BYTES} bytes.`,
-    )
-  }
-  return payload
+  return measureSyncSpan(
+    'outbound:encode-json',
+    () => {
+      const json = value instanceof SerializedLocalSessionFrame ? value.json : JSON.stringify(value)
+      const payload = Buffer.from(json, 'utf8')
+      if (payload.byteLength > MAX_LOCAL_SESSION_LOGICAL_MESSAGE_BYTES) {
+        throw new Error(
+          `Local Session logical message exceeds ${MAX_LOCAL_SESSION_LOGICAL_MESSAGE_BYTES} bytes.`,
+        )
+      }
+      return payload
+    },
+    (payload) => ({ bytes: payload.byteLength }),
+  )
 }
 
 export function* encodeLocalSessionFrameSegments(payload: Buffer) {
@@ -81,12 +88,17 @@ export function* encodeLocalSessionFrameSegments(payload: Buffer) {
   const total = Math.ceil(payload.byteLength / LOGICAL_CHUNK_PAYLOAD_BYTES)
   for (let index = 0; index < total; index += 1) {
     const offset = index * LOGICAL_CHUNK_PAYLOAD_BYTES
-    const envelope = chunkEnvelope({
-      id,
-      index,
-      total,
-      payload: payload.subarray(offset, offset + LOGICAL_CHUNK_PAYLOAD_BYTES),
-    })
+    const envelope = measureSyncSpan(
+      'outbound:encode-chunks',
+      () =>
+        chunkEnvelope({
+          id,
+          index,
+          total,
+          payload: payload.subarray(offset, offset + LOGICAL_CHUNK_PAYLOAD_BYTES),
+        }),
+      (encoded) => ({ bytes: encoded.byteLength }),
+    )
     yield frameHeader(envelope.byteLength)
     yield envelope
   }
