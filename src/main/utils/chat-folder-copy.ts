@@ -31,6 +31,34 @@ function numberedName(name: string, number: number) {
   return `${name.slice(0, name.length - extension.length)} (${String(number)})${extension}`
 }
 
+/**
+ * Existing directory entries in `entries` that could have been written for `name` (its sanitized
+ * name first, then numbered copies `name (2).ext`, `name (3).ext`, ... in numeric order).
+ */
+export function matchingCopyCandidates(name: string, entries: readonly string[]) {
+  const ownName = copyName(name)
+  const extension = platformPath().extname(ownName)
+  const stem = ownName.slice(0, ownName.length - extension.length)
+  const prefix = `${stem} (`
+  const suffix = `)${extension}`
+  const numbered: { readonly entry: string; readonly number: number }[] = []
+  let hasOwn = false
+  for (const entry of entries) {
+    if (entry === ownName) {
+      hasOwn = true
+      continue
+    }
+    if (!entry.startsWith(prefix) || !entry.endsWith(suffix)) continue
+    const rawNumber = entry.slice(prefix.length, entry.length - suffix.length)
+    if (!/^[1-9]\d*$/u.test(rawNumber)) continue
+    numbered.push({ entry, number: Number(rawNumber) })
+  }
+  numbered.sort((left, right) => left.number - right.number)
+  return hasOwn
+    ? [ownName, ...numbered.map((item) => item.entry)]
+    : numbered.map((item) => item.entry)
+}
+
 /** Creates `filePath` with `bytes`, or answers false when something is already there. */
 function createWith(filePath: string, bytes: Uint8Array) {
   return Effect.gen(function* () {

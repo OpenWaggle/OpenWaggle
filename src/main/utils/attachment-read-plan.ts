@@ -7,7 +7,10 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
 import { osPlatform } from '../adapters/platform/platform-info'
-import type { ProtectedFileStatus } from '../adapters/protected-files/protected-files'
+import type {
+  ProtectedFileHandle,
+  ProtectedFileStatus,
+} from '../adapters/protected-files/protected-files'
 import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { DOCX_MIME_TYPE, ODT_MIME_TYPE, RTF_MIME_TYPE } from './attachment-text-extraction'
 import {
@@ -111,6 +114,27 @@ export async function canonicalFileOf(
       onSome: (inode) => Number(inode) === opened.inode,
     })
   return { canonicalPath, sameFile }
+}
+
+const ATTACHMENT_READ_CHUNK_BYTES = 64 * BYTES_PER_KIBIBYTE
+
+/** Chunked, so the memory held is the file read, not `maxBytes` per attachment (ADR 0068). */
+export async function readBoundedAttachment(
+  handle: ProtectedFileHandle,
+  filePath: string,
+  maxBytes: number,
+) {
+  const chunks: Buffer[] = []
+  const chunk = Buffer.allocUnsafe(ATTACHMENT_READ_CHUNK_BYTES)
+  let offset = 0
+  let readBytes = 1
+  while (readBytes > 0) {
+    readBytes = await handle.read(chunk, 0, chunk.byteLength, offset)
+    offset += readBytes
+    if (offset > maxBytes) throw attachmentSizeLimitError(filePath, maxBytes)
+    chunks.push(Buffer.from(chunk.subarray(0, readBytes)))
+  }
+  return Buffer.concat(chunks, offset)
 }
 
 export function attachmentSizeLimitError(filePath: string, maxBytes: number) {

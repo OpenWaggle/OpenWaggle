@@ -273,6 +273,7 @@ describe('attachments delivered to Chats and project Sessions', () => {
     const orphanFolder = sessionAttachmentsDirectoryFor('session-deleted')
     await fs.mkdir(orphanFolder, { recursive: true })
     await fs.writeFile(path.join(orphanFolder, 'orphan.mp4'), 'orphan')
+    const twoHoursFutureMs = Date.now() + 2 * 60 * 60 * 1000
 
     const preparedId = await inChat(
       input,
@@ -291,7 +292,7 @@ describe('attachments delivered to Chats and project Sessions', () => {
           attachmentIds: [prepared.id],
           ownerCallerId: OWNER,
         })
-        yield* sweepStagedAndSessionAttachmentsOnce()
+        yield* sweepStagedAndSessionAttachmentsOnce({ now: twoHoursFutureMs })
         return prepared.id
       }),
     )

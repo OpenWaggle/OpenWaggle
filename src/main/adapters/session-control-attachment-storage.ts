@@ -2,6 +2,7 @@ import type * as SqlClient from 'effect/sql/SqlClient'
 import type { AttachmentKind, AttachmentOrigin } from '@shared/types/agent'
 import * as Effect from 'effect/Effect'
 import type { SessionControlAttachmentServiceShape } from '../ports/session-control-attachment-service'
+import { failureCode, isNotFound } from '../platform/platform-file-errors'
 import {
   type PreparedAttachmentSnapshot,
   prepareAttachmentFiles,
@@ -17,6 +18,7 @@ import {
 } from '../utils/browser-attachment-metadata'
 import { streamFileSha256 } from '../utils/chat-folder-copy'
 import { sha256, sha256Hasher } from './platform/hashing'
+import { assertStorageQuota } from './session-control-attachment-quota'
 import {
   cleanupExpiredAttachments,
   cleanupUnreferencedSessionAttachments,
@@ -39,37 +41,6 @@ interface PreparedAttachmentRow {
   readonly browser_preview_json: string | null
 }
 
-interface StoredBytesRow {
-  readonly bytes: number
-}
-
-const CALLER_QUOTA_REACHED =
-  'Unsent attachments have used up their space. Remove or send some to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.'
-const GLOBAL_QUOTA_REACHED =
-  'OpenWaggle is holding as many attachments as it can. Remove some unsent ones to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.'
-
-function assertStorageQuota(
-  sql: SqlClient.SqlClient,
-  ownerCallerId: string,
-  policy: AttachmentStoragePolicy,
-  additionalBytes = 0,
-) {
-  return Effect.gen(function* () {
-    const global =
-      yield* sql<StoredBytesRow>`SELECT COALESCE(SUM(LENGTH(source_base64) + COALESCE(LENGTH(CAST(browser_preview_json AS BLOB)), 0) + CASE WHEN origin = 'browser-preview' THEN LENGTH(CAST(extracted_text AS BLOB)) ELSE 0 END), 0) AS bytes FROM session_prepared_attachments`
-    if ((global[0]?.bytes ?? 0) + additionalBytes > policy.maxStoredBytesGlobal) {
-      return yield* Effect.fail(new Error(GLOBAL_QUOTA_REACHED))
-    }
-    const owner = yield* sql<StoredBytesRow>`
-      SELECT COALESCE(SUM(LENGTH(source_base64) + COALESCE(LENGTH(CAST(browser_preview_json AS BLOB)), 0) + CASE WHEN origin = 'browser-preview' THEN LENGTH(CAST(extracted_text AS BLOB)) ELSE 0 END), 0) AS bytes FROM session_prepared_attachments
-      WHERE owner_caller_id = ${ownerCallerId} AND session_id IS NULL
-    `
-    if ((owner[0]?.bytes ?? 0) + additionalBytes > policy.maxUnboundBytesPerOwner) {
-      return yield* Effect.fail(new Error(CALLER_QUOTA_REACHED))
-    }
-  })
-}
-
 function assertCapacity(
   sql: SqlClient.SqlClient,
   policy: AttachmentStoragePolicy,
@@ -77,7 +48,13 @@ function assertCapacity(
 ) {
   return Effect.gen(function* () {
     yield* cleanupExpiredAttachments(sql, Date.now())
-    yield* assertStorageQuota(sql, input.ownerCallerId, policy, input.additionalBytes)
+    yield* assertStorageQuota(
+      sql,
+      input.ownerCallerId,
+      policy,
+      input.additionalBytes,
+      input.additionalStagedBytes ?? 0,
+    )
   })
 }
 
@@ -247,9 +224,16 @@ function resolveAttachments(
           row.kind === 'file' && row.source_base64 === ''
             ? yield* Effect.tryPromise({
                 try: () => streamFileSha256(stagedAttachmentPathForId(row.id)),
-                catch: (cause) =>
-                  new Error(`Attachment staged file is missing: ${row.name}`, { cause }),
-              })
+                catch: (cause) => cause,
+              }).pipe(
+                Effect.catch((cause) =>
+                  row.size_bytes === 0 && (isNotFound(cause) || failureCode(cause) === 'ENOENT')
+                    ? Effect.succeed(sha256(Buffer.alloc(0), 'hex'))
+                    : Effect.fail(
+                        new Error(`Attachment staged file is missing: ${row.name}`, { cause }),
+                      ),
+                ),
+              )
             : sha256(Buffer.from(row.source_base64, 'base64'), 'hex')
         const attachment = attachmentFromRow(row, contentSha256)
         if (attachment.kind !== 'image' && attachment.kind !== 'pdf') {

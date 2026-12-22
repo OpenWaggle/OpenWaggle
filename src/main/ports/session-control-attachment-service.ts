@@ -43,6 +43,7 @@ export interface SessionControlAttachmentServiceShape {
   readonly assertCapacity: (input: {
     readonly ownerCallerId: string
     readonly additionalBytes: number
+    readonly additionalStagedBytes?: number
   }) => Effect.Effect<void, Error>
   /**
    * Deletes the caller's attachments no Session holds yet: a chip the person removed stops

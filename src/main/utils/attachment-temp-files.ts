@@ -137,11 +137,27 @@ const STAGED_TEMP_FILE_PATTERN =
 const STAGED_COMMITTED_FILE_PATTERN = /^(attachment-[0-9a-f]{64})\.bin$/u
 const STAGED_TEMP_RETENTION_MS = MILLISECONDS_PER_HOUR
 
+function stagedEntryStaleCutoffMs(
+  entry: string,
+  now: number,
+  activeAttachmentIds: ReadonlySet<string> | undefined,
+) {
+  if (STAGED_TEMP_FILE_PATTERN.test(entry)) {
+    return now - STAGED_TEMP_RETENTION_MS
+  }
+  const committedMatch = STAGED_COMMITTED_FILE_PATTERN.exec(entry)
+  const attachmentId = committedMatch?.[1]
+  if (!attachmentId) return null
+  if (activeAttachmentIds === undefined) return now - TEMP_ATTACHMENT_RETENTION_MS
+  return activeAttachmentIds.has(attachmentId) ? null : now - STAGED_TEMP_RETENTION_MS
+}
+
 /**
  * Removes stale or unreferenced disk-backed staged copy-only files from `<userData>/staged-attachments`:
- * - Interrupted `tmp-<uuid>.bin` files older than one hour.
- * - Committed `attachment-<hash>.bin` files whose ID is no longer in `activeAttachmentIds`, or
- *   older than 24 hours when called without an active-ID set.
+ * - Interrupted `tmp-<uuid>.bin` files older than `STAGED_TEMP_RETENTION_MS`.
+ * - Committed `attachment-<hash>.bin` files whose ID is no longer in `activeAttachmentIds` (and
+ *   older than `STAGED_TEMP_RETENTION_MS`, so a concurrent `prepareAttachments` commit cannot be
+ *   raced), or older than 24 hours when called without an active-ID set.
  */
 export async function cleanupStagedAttachments(
   options: {
@@ -165,30 +181,13 @@ export async function cleanupStagedAttachments(
           ),
         )
       for (const entry of entries) {
+        const staleBefore = stagedEntryStaleCutoffMs(entry, now, options.activeAttachmentIds)
+        if (staleBefore === null) continue
         const entryPath = path.join(root, entry)
-        if (STAGED_TEMP_FILE_PATTERN.test(entry)) {
-          const stats = yield* fs.stat(entryPath).pipe(Effect.orElseSucceed(() => null))
-          if (stats?.type === 'File' && fileModifiedMs(stats) < now - STAGED_TEMP_RETENTION_MS) {
-            yield* fs.remove(entryPath, { force: true }).pipe(Effect.ignore)
-            removed += 1
-          }
-          continue
-        }
-        const committedMatch = STAGED_COMMITTED_FILE_PATTERN.exec(entry)
-        if (!committedMatch) continue
-        const attachmentId = committedMatch[1]
-        if (options.activeAttachmentIds !== undefined) {
-          if (attachmentId && !options.activeAttachmentIds.has(attachmentId)) {
-            yield* fs.remove(entryPath, { force: true }).pipe(Effect.ignore)
-            removed += 1
-          }
-          continue
-        }
         const stats = yield* fs.stat(entryPath).pipe(Effect.orElseSucceed(() => null))
-        if (stats?.type === 'File' && fileModifiedMs(stats) < now - TEMP_ATTACHMENT_RETENTION_MS) {
-          yield* fs.remove(entryPath, { force: true }).pipe(Effect.ignore)
-          removed += 1
-        }
+        if (stats?.type !== 'File' || fileModifiedMs(stats) >= staleBefore) continue
+        yield* fs.remove(entryPath, { force: true }).pipe(Effect.ignore)
+        removed += 1
       }
     }),
   )
@@ -197,11 +196,13 @@ export async function cleanupStagedAttachments(
 
 /**
  * Removes `<userData>/session-attachments/<sessionId>` folders belonging to deleted Sessions
- * (keeping both active and archived Sessions).
+ * (keeping both active and archived Sessions, and skipping folders younger than
+ * `STAGED_TEMP_RETENTION_MS` so concurrent Session creation is never raced).
  */
 export async function cleanupOrphanedSessionAttachments(
   liveSessionIds: ReadonlySet<string>,
   root = sessionAttachmentsRoot(),
+  now = Date.now(),
 ) {
   let removed = 0
   await runPlatformEffect(
@@ -220,6 +221,7 @@ export async function cleanupOrphanedSessionAttachments(
         const entryPath = path.join(root, entry)
         const stats = yield* fs.lstat(entryPath).pipe(Effect.orElseSucceed(() => null))
         if (stats?.type !== 'Directory') continue
+        if (fileModifiedMs(stats) >= now - STAGED_TEMP_RETENTION_MS) continue
         yield* fs.remove(entryPath, { recursive: true, force: true }).pipe(Effect.ignore)
         removed += 1
       }

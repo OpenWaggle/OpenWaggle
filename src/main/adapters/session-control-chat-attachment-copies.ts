@@ -1,7 +1,8 @@
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { AttachmentKind } from '@shared/types/agent'
 import * as Effect from 'effect/Effect'
-import { platformPath } from '../platform/platform-services'
+import * as FileSystem from 'effect/FileSystem'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import {
   ensureSessionAttachmentsDirectory,
   stagedAttachmentPathForId,
@@ -10,6 +11,7 @@ import {
   copyFileIntoFolder,
   fileHolds,
   fileMatchesFile,
+  matchingCopyCandidates,
   writeChatFolderCopy,
 } from '../utils/chat-folder-copy'
 
@@ -34,6 +36,7 @@ interface StoredAttachment {
   readonly id: string
   readonly kind: AttachmentKind
   readonly name: string
+  readonly size_bytes: number
   readonly source_base64: string
 }
 
@@ -53,7 +56,7 @@ export function forgetDeliveredProjectAttachmentCopies(sessionId: string) {
 }
 
 function copySourceForRow(row: StoredAttachment) {
-  if (row.kind === 'file' && row.source_base64 === '') {
+  if (row.kind === 'file' && row.source_base64 === '' && row.size_bytes > 0) {
     const staged: CopySource = { type: 'staged-file', filePath: stagedAttachmentPathForId(row.id) }
     return staged
   }
@@ -117,6 +120,24 @@ function copyAttachmentToChatFolder(
   })
 }
 
+async function findExistingMatchingCopy(folderPath: string, name: string, source: CopySource) {
+  const path = platformPath()
+  const entries = await runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.readDirectory(folderPath)).pipe(
+      Effect.orElseSucceed(() => {
+        const empty: readonly string[] = []
+        return empty
+      }),
+    ),
+  )
+  for (const candidate of matchingCopyCandidates(name, entries)) {
+    if (await copyMatchesSource(path.join(folderPath, candidate), source)) {
+      return candidate
+    }
+  }
+  return null
+}
+
 function copyAttachmentToSessionFolder(
   sessionId: string,
   folderPath: string,
@@ -131,6 +152,13 @@ function copyAttachmentToSessionFolder(
       if (yield* Effect.promise(() => copyMatchesSource(rememberedPath, attachment.source))) {
         return [attachment.id, rememberedPath] as const
       }
+    }
+    const existingName = yield* Effect.promise(() =>
+      findExistingMatchingCopy(folderPath, attachment.name, attachment.source),
+    )
+    if (existingName !== null) {
+      deliveredProjectCopies.set(key, existingName)
+      return [attachment.id, path.join(folderPath, existingName)] as const
     }
     const fileName = yield* Effect.tryPromise({
       try: () => writeSourceIntoFolder(folderPath, attachment.name, attachment.source),

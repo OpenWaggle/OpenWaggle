@@ -14,6 +14,7 @@ import {
   canonicalFileOf,
   type CanonicalFolders,
   normalizePreparationEntries,
+  readBoundedAttachment,
 } from './attachment-read-plan'
 import {
   removeStagedTempFile,
@@ -48,27 +49,6 @@ export function toPublicPreparedAttachment(attachment: PreparedAttachment) {
     extractedText: attachment.extractedText,
     ...(attachment.browserPreview ? { browserPreview: { ...attachment.browserPreview } } : {}),
   }
-}
-
-const ATTACHMENT_READ_CHUNK_BYTES = 64 * BYTES_PER_KIBIBYTE
-
-/** Chunked, so the memory held is the file read, not `maxBytes` per attachment (ADR 0068). */
-async function readBoundedAttachment(
-  handle: ProtectedFileHandle,
-  filePath: string,
-  maxBytes: number,
-) {
-  const chunks: Buffer[] = []
-  const chunk = Buffer.allocUnsafe(ATTACHMENT_READ_CHUNK_BYTES)
-  let offset = 0
-  let readBytes = 1
-  while (readBytes > 0) {
-    readBytes = await handle.read(chunk, 0, chunk.byteLength, offset)
-    offset += readBytes
-    if (offset > maxBytes) throw attachmentSizeLimitError(filePath, maxBytes)
-    chunks.push(Buffer.from(chunk.subarray(0, readBytes)))
-  }
-  return Buffer.concat(chunks, offset)
 }
 
 type AttachmentSnapshot =
@@ -280,7 +260,7 @@ export async function prepareAttachmentFiles(
   const canonicalFolders: CanonicalFolders = new Map()
   const stagedTempPaths: string[] = []
   try {
-    const snapshots = await Promise.all(
+    const settled = await Promise.allSettled(
       unique.map(async ({ path: entryPath, origin, ...browserContext }) => {
         const snapshot = await readAttachmentSnapshot(
           entryPath,
@@ -293,6 +273,13 @@ export async function prepareAttachmentFiles(
         return { ...snapshot, ...browserContext }
       }),
     )
+    const snapshots = []
+    for (const result of settled) {
+      if (result.status === 'rejected') {
+        throw result.reason instanceof Error ? result.reason : new Error(String(result.reason))
+      }
+      snapshots.push(result.value)
+    }
     const totalSize = snapshots.reduce(
       (sum, snapshot) =>
         countsTowardsDocumentTotal(snapshot.kind) ? sum + snapshot.sizeBytes : sum,

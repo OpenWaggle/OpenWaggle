@@ -66,7 +66,7 @@ export function sweepStagedAndSessionAttachmentsOnce(
       }),
     )
     const removedSessionDirs = yield* Effect.tryPromise(() =>
-      cleanupOrphanedSessionAttachments(liveSessionIds, options.sessionAttachmentsRoot),
+      cleanupOrphanedSessionAttachments(liveSessionIds, options.sessionAttachmentsRoot, now),
     )
     if (removedStaged > 0 || removedSessionDirs > 0) {
       logger.info('Removed stale staged or deleted Session attachments', {
