@@ -9,6 +9,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { makeFilesystemInlineVisualizationService } from '../../adapters/filesystem-inline-visualization-service'
 import { createFileSeenNotesStore } from '../../adapters/memory/file-seen-notes-store'
 import { SessionProjectionRepositoryError } from '../../errors'
+import { HiveAncestry } from '../../ports/hive-ancestry'
 import { InlineVisualizationService } from '../../ports/inline-visualization-service'
 import {
   NOTHING_KEPT,
@@ -43,6 +44,7 @@ async function prepareDeletion(
   deleteProjection: ReturnType<SessionProjectionRepositoryShape['delete']> = Effect.succeed(
     NOTHING_KEPT,
   ),
+  ancestors: readonly string[] = [],
 ) {
   temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ow-host-viz-delete-'))
   const sessionId = SessionId('host-deleted-session')
@@ -63,6 +65,10 @@ async function prepareDeletion(
     Layer.succeed(ThinkingLevelDefaultService, fromPartial<ThinkingLevelDefaultServiceShape>({})),
     Layer.succeed(InlineVisualizationService, visualizations),
     Layer.succeed(SeenNotesStore, seenNotes),
+    // The lineage row goes with the Session, so a later read would find no ancestor.
+    Layer.succeed(HiveAncestry, {
+      ancestorsOf: () => Effect.succeed(ownerExists ? ancestors : []),
+    }),
     Layer.succeed(
       SessionRepository,
       fromPartial<SessionRepositoryShape>({
@@ -259,4 +265,22 @@ it('keeps files deleted and invalidates other clients when cleanup fails after t
   } finally {
     releasePublisher()
   }
+})
+
+// A Queen's line names the Workers it reports (ADR 0051, amended 2026-12-22).
+it("refreshes a deleted Worker's ancestors, read before its lineage went", async () => {
+  const fixture = await prepareDeletion(undefined, ['planner', 'queen'])
+  const publish = vi.fn()
+  const releasePublisher = installSessionHostEventPublisher(publish)
+  try {
+    await Effect.runPromise(fixture.deleteFromHost)
+  } finally {
+    releasePublisher()
+  }
+
+  expect(publish.mock.calls.map(([payload]) => payload)).toEqual([
+    { kind: 'session-list-changed', sessionId: fixture.sessionId, change: 'deleted' },
+    { kind: 'session-list-changed', sessionId: 'planner', change: 'updated', catalogOnly: true },
+    { kind: 'session-list-changed', sessionId: 'queen', change: 'updated', catalogOnly: true },
+  ])
 })
