@@ -175,8 +175,7 @@ export interface SidebarStateCount {
  *
  * A heading exists to answer "is there anything in here for me" while the project is collapsed.
  * Idle says nothing and gets no pip. Done counts: with no State chips (ADR 0093, amended
- * 2026-12-22), the pip is how a finished session in a collapsed project is found, so every count
- * on the Notification badge leads to a heading. Callers pass only the rows the sidebar lists, so a
+ * 2026-12-22), the pip is how a finished session in a collapsed project is found. Callers pass only the rows the sidebar lists, so a
  * Worker left to the Hive panel never counts here.
  */
 export function buildProjectRollUp(
