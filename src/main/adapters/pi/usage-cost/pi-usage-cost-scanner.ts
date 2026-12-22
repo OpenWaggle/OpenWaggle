@@ -13,7 +13,6 @@ import {
   projectLocations,
 } from '../pi-session-project-paths'
 import { appPaths } from '../../../host-shell/app-paths'
-import { createLogger } from '../../../logger'
 import { platformPath } from '../../../platform/platform-services'
 import { makeAsyncEventLoopSlicer } from '../../../utils/event-loop-slice'
 import { temporaryDirectory } from '../../platform/platform-info'
@@ -21,8 +20,8 @@ import { listSessionFileStates, readGitPointer } from './pi-usage-cost-files'
 import { parseSessionFile } from './pi-usage-cost-parse'
 import {
   createFileUsageCostSummaryStore,
+  createSummaryCache,
   type UsageCostSessionSummary,
-  type UsageCostSummaryEntry,
   type UsageCostSummaryStore,
 } from './pi-usage-cost-summary-store'
 
@@ -116,11 +115,12 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
     // run at least every slice, between files and between the lines of a large one.
     const pause = makeAsyncEventLoopSlicer(options.eventLoopSliceMs)
     const sessionsRoot = options.sessionsRoot ?? platformPath().join(getAgentDir(), 'sessions')
-    const [files, cache, knownProjectLocations] = await Promise.all([
+    const [listing, cache, knownProjectLocations] = await Promise.all([
       listSessionFileStates(sessionsRoot),
       summaries.entries(),
       projects.syncKnownProjects(input.knownProjects),
     ])
+    const files = listing.states
 
     let scannedFilesCached = 0
     const found: UsageCostSessionSummary[] = []
@@ -141,11 +141,15 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
       summaries.markDirty()
       found.push(summary)
     }
-    const listed = new Set(files.map((state) => state.file))
-    for (const file of cache.keys()) {
-      if (listed.has(file)) continue
-      cache.delete(file)
-      summaries.markDirty()
+    // Forget summaries only of files known to be gone: a folder that failed to read this time
+    // would otherwise cost a full re-read of its sessions on the next scan.
+    if (listing.complete) {
+      const listed = new Set(files.map((state) => state.file))
+      for (const file of cache.keys()) {
+        if (listed.has(file)) continue
+        cache.delete(file)
+        summaries.markDirty()
+      }
     }
     summaries.persist()
 
@@ -227,48 +231,6 @@ async function resolveWorktreePrimaryRepository(cwd: string) {
   const pointer = await readGitPointer(cwd)
   if (pointer === null || !pointer.startsWith('gitdir:')) return null
   return resolvePrimaryRepositoryFromGitDir(pointer.slice('gitdir:'.length).trim())
-}
-
-const logger = createLogger('usage-cost-scanner')
-
-/**
- * Parsed summaries by file, loaded once from the store and written back after a scan that changed
- * them. Writing never holds up an answer, and one write runs at a time.
- */
-function createSummaryCache(store: UsageCostSummaryStore | undefined) {
-  let loaded: Promise<Map<string, UsageCostSummaryEntry>> | null = null
-  let dirty = false
-  let writing: Promise<void> = Promise.resolve()
-
-  function entries() {
-    loaded ??= (store?.load() ?? Promise.resolve(new Map())).then(
-      (stored) => new Map(stored),
-      (error: unknown) => {
-        logger.warn('Reading Usage & Cost summaries failed', { error: String(error) })
-        return new Map()
-      },
-    )
-    return loaded
-  }
-
-  function markDirty() {
-    dirty = true
-  }
-
-  function persist() {
-    if (store === undefined) return
-    writing = writing
-      .then(async () => {
-        if (!dirty) return
-        dirty = false
-        await store.save(await entries())
-      })
-      .catch((error: unknown) => {
-        logger.warn('Saving Usage & Cost summaries failed', { error: String(error) })
-      })
-  }
-
-  return { entries, markDirty, persist }
 }
 
 /**

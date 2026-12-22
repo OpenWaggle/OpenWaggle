@@ -1,7 +1,11 @@
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
-import { fileModifiedMs, fileSizeBytes } from '../../../platform/platform-file-errors'
+import {
+  fileModifiedMs,
+  fileSizeBytes,
+  isMissingPath,
+} from '../../../platform/platform-file-errors'
 import { runPlatformEffect } from '../../../platform/platform-services'
 
 /** Pi's session files and their size and modification time, read side by side. */
@@ -18,21 +22,30 @@ export interface PiUsageCostFileState {
   readonly mtimeMs: number
 }
 
-/** Every `.jsonl` file one level under the sessions root, with its stat; unreadable ones are left out. */
+/**
+ * Every `.jsonl` file one level under the sessions root, with its stat; unreadable ones are left
+ * out. `complete` is false when a folder or file could not be read for any reason but being gone
+ * (or a stray file where a folder would be),
+ * so a caller can tell a removed session from one it only failed to see this time.
+ */
 export function listSessionFileStates(sessionsRoot: string) {
   return runPlatformEffect(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const directoryNames = yield* fs
-        .readDirectory(sessionsRoot)
-        .pipe(Effect.orElseSucceed(() => NO_ENTRIES))
+      let complete = true
+      const unreadable = <A>(fallback: A) =>
+        Effect.catch((error: unknown) => {
+          if (!isMissingPath(error)) complete = false
+          return Effect.succeed(fallback)
+        })
+      const directoryNames = yield* fs.readDirectory(sessionsRoot).pipe(unreadable(NO_ENTRIES))
       const listed = yield* Effect.forEach(
         directoryNames,
         (directoryName) => {
           const directory = path.join(sessionsRoot, directoryName)
           return fs.readDirectory(directory).pipe(
-            Effect.orElseSucceed(() => NO_ENTRIES),
+            unreadable(NO_ENTRIES),
             Effect.map((entries) =>
               entries
                 .filter((entry) => entry.endsWith(PI_SESSION_FILE_SUFFIX))
@@ -52,11 +65,14 @@ export function listSessionFileStates(sessionsRoot: string) {
               mtimeMs: fileModifiedMs(info),
             })),
             // A file removed between the listing and its stat is no longer a session.
-            Effect.orElseSucceed(() => null),
+            unreadable(null),
           ),
         { concurrency: STAT_CONCURRENCY },
       )
-      return states.filter((state): state is PiUsageCostFileState => state !== null)
+      return {
+        states: states.filter((state): state is PiUsageCostFileState => state !== null),
+        complete,
+      }
     }),
   )
 }
