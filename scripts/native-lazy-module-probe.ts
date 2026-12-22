@@ -50,7 +50,7 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: JITI_MODULE_FILE_NAME, exportName: 'createJiti' },
   { fileName: OPENAI_MODULE_FILE_NAME, exportName: 'default' },
   { fileName: GOOGLE_GENAI_MODULE_FILE_NAME, exportName: 'GoogleGenAI' },
-  { fileName: HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME, exportName: 'registerHighlightLanguages' },
+  { fileName: HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME, exportName: 'highlight' },
   { fileName: UNDICI_MODULE_FILE_NAME, exportName: 'Agent' },
   { fileName: MCP_SERVER_SDK_MODULE_FILE_NAME, exportName: 'McpServer' },
   { fileName: MCP_CLIENT_SDK_MODULE_FILE_NAME, exportName: 'parseJSONRPCMessage' },

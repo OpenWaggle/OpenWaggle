@@ -48,10 +48,12 @@
     "src/main/adapters/pi/openai/openai-sdk.ts",
     // The stand-in for the Google GenAI SDK: the main build resolves Pi's `@google/genai` to it.
     "src/main/adapters/pi/google-genai/google-genai-sdk.ts",
-    // The highlight.js languages module's loader, which the main build resolves Pi's import of
-    // `highlight.js/lib/index.js` to (`replaces`, scripts/vite/highlight-languages-lazy-module.ts):
-    // no source imports it.
+    // The highlight.js languages module's loaders and placeholders, which the main build resolves
+    // Pi's imports of `highlight.js/lib/{index,core,languages/*}.js` to (`replaces`,
+    // scripts/vite/highlight-languages-lazy-module.ts): no source imports them directly.
     "src/main/adapters/pi/highlight/highlight-all-languages.ts",
+    "src/main/adapters/pi/highlight/highlight-core-facade.ts",
+    "src/main/adapters/pi/highlight/highlight-eager-language.ts",
     // The stand-in for Pi's undici import, which the main build resolves `undici` to
     // (`replaces`, scripts/vite/undici-lazy-module.ts): no source imports it.
     "src/main/adapters/pi/undici/pi-undici.ts",
@@ -248,10 +250,6 @@
     // The lazy external fixture imports this fake package by name; the test installs it into the
     // scratch project it bundles (lazy-external-requires.unit.test.ts).
     "openwaggle-fake-external",
-    // Pi's dependency, not the app's: the highlight.js languages module's loader imports its core,
-    // which the main build resolves to the file Pi's own import of it resolves to (`standIns`,
-    // scripts/vite/highlight-languages-lazy-module.ts).
-    "highlight.js",
     // Pi's dependencies as the AWS SDK module's entry names them, which the main build's aliases
     // resolve to the packages Pi's own imports resolve to (PI_AI_DEPENDENCY_ALIAS,
     // scripts/vite/anthropic-bedrock-lazy-modules.ts); no package has this name.

@@ -1,11 +1,10 @@
 /**
- * highlight.js's full language set in a built app. Pi registers 21 languages on highlight.js's
- * core when its syntax highlighting module loads, and the rest only when
- * `loadAllHighlightLanguages()` imports `highlight.js/lib/index.js` (874 KiB), which only Pi's
- * interactive terminal mode calls. The main build keeps those languages out of the main bundle,
- * which the desktop app, the Session Host and every CLI command read and compile at startup, and
- * emits them to this file beside it (scripts/vite/main-lazy-modules.ts). Pi's import of
- * `highlight.js/lib/index.js` resolves to highlight-all-languages.ts, which requires it.
+ * highlight.js's core and full language set in a built app. Pi imports highlight.js's core and 21
+ * eager languages when its syntax highlighting module loads, and the full 191-language set when
+ * `loadAllHighlightLanguages()` imports `highlight.js/lib/index.js`. The main build keeps all of
+ * highlight.js out of the main startup bundles and emits `lib/index.js` into this file beside them
+ * (scripts/vite/highlight-languages-lazy-module.ts), loaded on demand through
+ * `highlight-core-facade.ts` and `highlight-all-languages.ts`.
  *
  * The build scripts import this module, so it imports nothing.
  */

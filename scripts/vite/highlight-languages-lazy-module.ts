@@ -26,8 +26,8 @@ const HIGHLIGHT_CORE = 'lib/core.js'
 /**
  * The highlight.js files a built module imports when it loads, as paths inside the package. It
  * reads imports written as Pi's build writes them, and fails on one written another way or on a
- * module with no import of the core: a short list would make `check:main-bundle` blame the main
- * bundle for a file Pi imports at startup.
+ * module with no import of the core: a short list would leave an unreplaced import that puts
+ * highlight.js back into the main bundle, failing `check:main-bundle`.
  */
 export function highlightFilesImportedBy(source: string) {
   const files = [...source.matchAll(PI_HIGHLIGHT_IMPORT)].flatMap((match) =>
@@ -45,38 +45,42 @@ export function highlightFilesImportedBy(source: string) {
 }
 
 /**
- * The highlight.js files Pi's syntax highlighting imports when it loads: the core and the
- * languages it registers on it at once. Read from its static imports, so a Pi release that
- * registers other languages at startup changes them with it.
+ * The highlight.js files Pi's syntax highlighting imports when it loads: the core and the eager
+ * languages it registers on it. Read from its static imports, so a Pi release that registers other
+ * languages at startup keeps them replaced with the lazy facade and no-op placeholder.
  */
 function piStartupHighlightFiles() {
   return highlightFilesImportedBy(readFileSync(piSyntaxHighlightFile(), 'utf8'))
 }
 
+const PI_EAGER_LANGUAGE_SPECIFIERS = piStartupHighlightFiles()
+  .filter((file) => file !== HIGHLIGHT_CORE)
+  .map((file) => `highlight.js/${file}`)
+
 /**
- * highlight.js's full language set
- * (src/main/adapters/pi/highlight/highlight-languages-module-file.ts), built from the package's own
- * `lib/index.js`. Its core stays in the main bundle, where Pi registered its eager languages on it
- * and highlights with it: in the module's build `lib/index.js` requires a stand-in instead, which
- * records each language, and the module registers them all on the core the main bundle's loader
- * hands it.
+ * highlight.js's core and full language set
+ * (src/main/adapters/pi/highlight/highlight-languages-module-file.ts), built directly from the
+ * package's own `lib/index.js`. Neither the core nor Pi's 21 eager languages stay in the main
+ * bundle: Pi's imports of `lib/core.js` and its eager languages resolve to a small lazy facade and
+ * placeholder, and its `lib/index.js` import loads this file on demand.
  */
 export const HIGHLIGHT_LANGUAGES_LAZY_MODULE: MainLazyModule = {
   entry: highlightJsFile(path.join('lib', 'index.js')),
   fileName: HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME,
   external: [],
   owns: ['highlight.js'],
-  shares: piStartupHighlightFiles(),
-  standIns: [
+  replaces: [
     {
-      specifier: 'highlight.js/lib/core.js',
-      file: highlightJsFile(path.join('lib', 'core.js')),
-      module: path.resolve('src/main/adapters/pi/highlight/highlight-language-list.ts'),
+      specifiers: ['highlight.js/lib/index.js'],
+      loader: path.resolve('src/main/adapters/pi/highlight/highlight-all-languages.ts'),
+    },
+    {
+      specifiers: [`highlight.js/${HIGHLIGHT_CORE}`],
+      loader: path.resolve('src/main/adapters/pi/highlight/highlight-core-facade.ts'),
+    },
+    {
+      specifiers: PI_EAGER_LANGUAGE_SPECIFIERS,
+      loader: path.resolve('src/main/adapters/pi/highlight/highlight-eager-language.ts'),
     },
   ],
-  replaces: {
-    // Only `loadAllHighlightLanguages()` imports it; Pi's own imports of the core stay as they are.
-    specifiers: ['highlight.js/lib/index.js'],
-    loader: path.resolve('src/main/adapters/pi/highlight/highlight-all-languages.ts'),
-  },
 }

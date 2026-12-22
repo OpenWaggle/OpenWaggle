@@ -18,8 +18,13 @@ export interface MainLazyModuleStandIn {
 
 /** What the main build reads of a lazy module to resolve its loader's imports. */
 interface LoaderStandIns {
-  readonly replaces?: { readonly loader: string }
+  readonly replaces?: { readonly loader: string } | readonly { readonly loader: string }[]
   readonly standIns?: readonly MainLazyModuleStandIn[]
+}
+
+function replacementLoadersOf(replaces: LoaderStandIns['replaces']) {
+  if (replaces === undefined) return []
+  return 'loader' in replaces ? [replaces.loader] : replaces.map((entry) => entry.loader)
 }
 
 /**
@@ -55,8 +60,8 @@ export function loaderStandInFileOf(
   modules: readonly LoaderStandIns[],
 ) {
   if (importer === undefined) return null
-  const module = modules.find(
-    (candidate) => candidate.replaces !== undefined && isFile(importer, candidate.replaces.loader),
+  const module = modules.find((candidate) =>
+    replacementLoadersOf(candidate.replaces).some((loader) => isFile(importer, loader)),
   )
   return module?.standIns?.find((standIn) => standIn.specifier === source)?.file ?? null
 }
