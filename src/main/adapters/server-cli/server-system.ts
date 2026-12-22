@@ -12,6 +12,7 @@ import {
   osPlatform,
   processCredentials,
 } from '../platform/platform-info'
+import { xdgBaseFolder } from '../platform/xdg-base-folder'
 import type { CommandOutcome, ServerSystem } from './systemd-service'
 
 const DEFAULT_EXEC_TIMEOUT_MS = 15_000
@@ -72,8 +73,8 @@ export function resolveLinuxUserBusEnv(input: {
 
 /**
  * The XDG base folders the server CLI uses. A variable that is empty or not an absolute path
- * counts as unset, as the XDG Base Directory spec says and as the shell scripts' `${VAR:-default}`
- * treat an empty one, so the CLI finds what desktop-host-service.sh wrote.
+ * counts as unset (`xdgBaseFolder`), as in the Host shell and the Host service scripts, so the CLI
+ * finds what desktop-host-service.sh wrote.
  */
 export function resolveXdgFolders(
   env: Readonly<Record<string, string | undefined>>,
@@ -81,7 +82,7 @@ export function resolveXdgFolders(
   join: (...parts: string[]) => string,
 ) {
   const folder = (value: string | undefined, ...fallback: string[]) =>
-    value?.startsWith('/') ? value : join(homeDir, ...fallback)
+    xdgBaseFolder(value) ?? join(homeDir, ...fallback)
   return {
     xdgConfigHome: folder(env.XDG_CONFIG_HOME, '.config'),
     xdgDataHome: folder(env.XDG_DATA_HOME, '.local', 'share'),

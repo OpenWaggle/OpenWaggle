@@ -27,7 +27,7 @@ async function launcherRunFolder(root: string, environment: Readonly<Record<stri
   const result = await execFileAsync(
     '/bin/sh',
     ['-c', script, 'openwaggle-appimage-session-host', app, 'openwaggle', 'host.js', '--gc'],
-    { env: { PATH: scriptEnv().PATH ?? '/usr/bin:/bin', ...environment } },
+    { cwd: root, env: { PATH: scriptEnv().PATH ?? '/usr/bin:/bin', ...environment } },
   ).catch(execFailure)
   expect('code' in result ? result.code : 0).toBe(1)
   return (await fs.readFile(log, 'utf8')).trim()
@@ -86,6 +86,11 @@ describe('the AppImage Host launcher work folder (ADR 0090)', () => {
     expect(path.dirname(inHome)).toBe(
       path.join(home, '.local', 'state', 'openwaggle', 'session-host-appimage'),
     )
+    // An empty or relative XDG_STATE_HOME counts as unset, as the XDG spec says
+    for (const relative of ['', 'state', './state']) {
+      const ignored = await runIn({ XDG_STATE_HOME: relative, HOME: home })
+      expect(path.dirname(ignored), relative).toBe(path.dirname(inHome))
+    }
     // An extraction holds the whole image, too big for the XDG_RUNTIME_DIR tmpfs
     expect(await fs.readdir(runtime)).toEqual([])
     expect(await fs.readdir(shared)).toEqual([])

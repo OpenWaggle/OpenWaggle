@@ -122,7 +122,7 @@ Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by t
 | `~/.local/lib/openwaggle/host/<version>/` | Extracted standalone Linux Session Host tarball (`bin/openwaggle`, `node/`, `app/`, `openwaggle-docs/`, `extensions-directory.json`, `THIRD_PARTY_NOTICES.md`) |
 | `~/.local/lib/openwaggle/host/current` | Symlink to the active version folder |
 | `~/.local/lib/openwaggle/desktop-host-service.sh` | Runner script created when `openwaggle-host.service` runs the desktop AppImage's Session Host |
-| `~/.local/state/openwaggle/session-host-appimage/` | Without FUSE, the unpacked copy of the desktop AppImage that `openwaggle-host.service` runs, under `$XDG_STATE_HOME` when it is set. OpenWaggle removes the copy when the service stops. A service that was killed leaves its copy, which the next start of the service clears, and `openwaggle uninstall --desktop` removes the folder |
+| `~/.local/state/openwaggle/session-host-appimage/` | Without FUSE, the unpacked copy of the desktop AppImage that `openwaggle-host.service` runs, under `$XDG_STATE_HOME` when it is set to an absolute path. OpenWaggle removes the copy when the service stops. A service that was killed leaves its copy, which the next start of the service clears, and `openwaggle uninstall --desktop` removes the folder |
 | `~/.local/bin/openwaggle` | Managed command shim pointing at the active install |
 | `$XDG_CONFIG_HOME/systemd/user/openwaggle-host.service` | Systemd user unit (`~/.config/systemd/user/openwaggle-host.service` by default) |
 

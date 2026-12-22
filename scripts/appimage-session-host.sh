@@ -18,7 +18,8 @@
 #   keyed by path, and the mount moves on every start.
 # - The folders live on disk, since an extraction unpacks the whole image, in a place only this
 #   account can write: the Host's user data, which the app always passes, else
-#   XDG_STATE_HOME/openwaggle (~/.local/state/openwaggle), as the desktop Host service script
+#   XDG_STATE_HOME/openwaggle (~/.local/state/openwaggle, also when XDG_STATE_HOME is relative,
+#   which the XDG Base Directory spec says to ignore), as the desktop Host service script
 #   does. Without either, and without HOME, it is a fresh mktemp -d folder, never a fixed name in
 #   the shared TMPDIR that another account could create first.
 # - A launcher that was killed leaves its folder, its mounter and the mount: the next launch
@@ -28,10 +29,12 @@
 app=$1 exe=$2 entry=$3 gc=$4
 unset APPIMAGE_EXTRACT_AND_RUN
 own_parent=
+state_home=${XDG_STATE_HOME:-}
+case "$state_home" in /*) ;; *) state_home= ;; esac
 if [ -n "${OPENWAGGLE_USER_DATA_DIR:-}" ]; then
   parent="$OPENWAGGLE_USER_DATA_DIR/session-host-appimage"
-elif [ -n "${XDG_STATE_HOME:-}" ] || [ -n "${HOME:-}" ]; then
-  parent="${XDG_STATE_HOME:-$HOME/.local/state}/openwaggle/session-host-appimage"
+elif [ -n "$state_home" ] || [ -n "${HOME:-}" ]; then
+  parent="${state_home:-$HOME/.local/state}/openwaggle/session-host-appimage"
 else
   parent=$(mktemp -d "${TMPDIR:-/tmp}/openwaggle-appimage.XXXXXX") || exit 1
   own_parent=1

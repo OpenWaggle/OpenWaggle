@@ -120,7 +120,8 @@ function shellSingleQuote(value: string) {
  * A FUSE mount needs only a small folder, which lives in XDG_RUNTIME_DIR. An extraction unpacks
  * the whole image, too big for that tmpfs, so it goes to a private folder on disk, as the app's
  * launcher (`scripts/appimage-session-host.sh`) does: the user data folder, else
- * XDG_STATE_HOME/openwaggle. Both clear the `run.<pid>` and `service.<pid>` folders a killed
+ * XDG_STATE_HOME/openwaggle, where an empty or relative XDG_STATE_HOME counts as unset as in
+ * `xdgBaseFolder`. Both clear the `run.<pid>` and `service.<pid>` folders a killed
  * launcher or service left.
  */
 export function renderDesktopHostServiceScript(appImagePath: string) {
@@ -132,10 +133,12 @@ app=${quotedApp}
 [ -x "$app" ] || { echo "OpenWaggle desktop app not found at $app." >&2; exit 1; }
 unset APPIMAGE_EXTRACT_AND_RUN
 own_disk=
+state_home="\${XDG_STATE_HOME:-}"
+case "$state_home" in /*) ;; *) state_home= ;; esac
 if [ -n "\${OPENWAGGLE_USER_DATA_DIR:-}" ]; then
   disk="\${OPENWAGGLE_USER_DATA_DIR}/session-host-appimage"
-elif [ -n "\${XDG_STATE_HOME:-}" ] || [ -n "\${HOME:-}" ]; then
-  disk="\${XDG_STATE_HOME:-\${HOME:-}/.local/state}/openwaggle/session-host-appimage"
+elif [ -n "$state_home" ] || [ -n "\${HOME:-}" ]; then
+  disk="\${state_home:-\${HOME:-}/.local/state}/openwaggle/session-host-appimage"
 else
   disk="$(mktemp -d "\${TMPDIR:-/tmp}/openwaggle-appimage.XXXXXX")"
   own_disk=1

@@ -84,6 +84,7 @@ describe('the desktop Host service script (ADR 0095)', () => {
     const log = path.join(root, 'host.log')
     const run = (environment: Readonly<Record<string, string>> = {}) =>
       execFileAsync('/bin/sh', [script], {
+        cwd: root,
         env: {
           PATH: `${stubs}:${SYSTEM_PATH}`,
           HOME: home,
@@ -122,7 +123,7 @@ describe('the desktop Host service script (ADR 0095)', () => {
   })
 
   it('prefers the user data folder, then XDG_STATE_HOME, for the extraction', async () => {
-    const { root, log, run } = await bench()
+    const { root, disk, log, run } = await bench()
     const userData = path.join(root, 'user-data')
     await run({ OPENWAGGLE_USER_DATA_DIR: userData })
     expect(path.dirname(path.dirname((await logFields(log)).appdir))).toBe(
@@ -134,6 +135,11 @@ describe('the desktop Host service script (ADR 0095)', () => {
     expect(path.dirname(path.dirname((await logFields(log)).appdir))).toBe(
       path.join(state, 'openwaggle', 'session-host-appimage'),
     )
+
+    // A relative XDG_STATE_HOME counts as unset, as the XDG spec says
+    await run({ XDG_STATE_HOME: 'relative-state' })
+    expect(path.dirname(path.dirname((await logFields(log)).appdir))).toBe(disk)
+    await expect(fs.access(path.join(root, 'relative-state'))).rejects.toThrow()
   })
 
   it('keeps a FUSE mount in XDG_RUNTIME_DIR and writes nothing to disk', async () => {
