@@ -1,4 +1,5 @@
 import { SessionId } from '@shared/types/brand'
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { describe, expect, it } from 'vitest'
 import { finishedShellCommand } from '../linked-change-request-shell-events'
 import {
@@ -8,8 +9,11 @@ import {
   listSessionLinkedChangeRequests,
   unlinkChangeRequest,
 } from '../linked-change-requests'
+import { configureSourceControlSettingsAccess } from '../../services/source-control/source-control-runtime'
 import {
   CHECKOUT,
+  changedSessions,
+  forgetChangedSessions,
   linkedUrls,
   REQUEST_URL,
   runLinks,
@@ -105,6 +109,49 @@ describe('Linked change request sources', () => {
 
     expect(await runLinks(listSessionLinkedChangeRequests(SessionId('other')))).toMatchObject([
       { source: 'shell-command', identity: { url: REQUEST_URL } },
+    ])
+  })
+
+  it('keeps a printed URL on a host Settings do not map to GitHub as a plain link, until a driver names it', async () => {
+    const url = 'https://code.acme.io/o/r/pull/4'
+    const printed = () =>
+      runLinks(linkShellCreatedChangeRequests(SessionId('other'), 'gh pr create --fill', url))
+    const links = () => runLinks(listSessionLinkedChangeRequests(SessionId('other')))
+
+    await printed()
+    expect(await links()).toMatchObject([
+      { source: 'shell-command', identity: { provider: null, host: 'code.acme.io', number: 4 } },
+    ])
+
+    forgetChangedSessions()
+    const named = await runLinks(linkChangeRequest(SessionId('other'), { url }, 'composer'))
+    expect(named).toMatchObject({ status: 'linked', link: { identity: { provider: 'github' } } })
+    expect(changedSessions()).toEqual(['other'])
+    expect(await links()).toHaveLength(1)
+  })
+
+  it('links a printed URL as a GitHub request on a host Settings map to GitHub', async () => {
+    configureSourceControlSettingsAccess({
+      read: async () => ({
+        ...DEFAULT_SETTINGS,
+        sourceControlHostProviders: { 'code.acme.io': 'github' },
+      }),
+      patch: async () => undefined,
+    })
+    try {
+      await runLinks(
+        linkShellCreatedChangeRequests(
+          SessionId('other'),
+          'gh pr create --fill',
+          'https://code.acme.io/o/r/pull/4',
+        ),
+      )
+    } finally {
+      configureSourceControlSettingsAccess(null)
+    }
+
+    expect(await runLinks(listSessionLinkedChangeRequests(SessionId('other')))).toMatchObject([
+      { identity: { provider: 'github', host: 'code.acme.io' } },
     ])
   })
 })

@@ -271,7 +271,12 @@ export function linkShellCreatedChangeRequests(
   output: string,
 ) {
   return Effect.gen(function* () {
-    for (const identity of changeRequestsCreatedByCommand(command, output)) {
+    const isGitHubHost = yield* settingsGitHubHosts()
+    for (const created of changeRequestsCreatedByCommand(command, output)) {
+      // Output is text any command can print. Off the hosts Settings map to GitHub, the request
+      // is kept as a plain link; a later lookup by a driver names its provider.
+      const identity = linkedChangeRequestIdentityOf(created, isGitHubHost)
+      if (!identity) continue
       const result = yield* linkIdentity(sessionId, identity, 'shell-command')
       if (result.status === 'refused') {
         logger.info('Did not link a change request a shell command created', {

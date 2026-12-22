@@ -114,8 +114,16 @@ function upsertLink(
     if (restoring && full) {
       return { status: 'limit-reached' } satisfies LinkedChangeRequestUpsertOutcome
     }
+    // A link made before its host was known as a provider's learns the provider from a later one.
+    const named = existing.provider === null && input.identity.provider !== null
+    if (named) {
+      yield* sql`
+        UPDATE session_change_request_links SET provider = ${input.identity.provider}
+        WHERE session_id = ${input.sessionId} AND request_key = ${key}
+      `
+    }
     // A read that found nothing new still records when it read; only new content tells windows.
-    const changed = restoring || snapshotContent(snapshot) !== snapshotContent(current)
+    const changed = restoring || named || snapshotContent(snapshot) !== snapshotContent(current)
     if (restoring) {
       yield* sql`
         UPDATE session_change_request_links
