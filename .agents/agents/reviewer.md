@@ -34,10 +34,10 @@ read-only checks are fine.
 2. Run the mechanical checks once, read-only: `bun scripts/check-no-cheating.ts --base <merge
    base>` and `bun run check:changed` print the findings for the changed files, each naming its
    lint rule or `no-cheating/<kind>`. Report what they find; do not repeat their work by hand.
-   Do not run test tiers or `verify`: the pre-push hook runs the unit tests the change affects and
-   CI runs every tier on the pushed head (ADR 0098). You may run alone, with `--maxWorkers=1`, the
-   one test file a hook or CI reported failing. Otherwise read the tests, and judge whether they
-   cover the behaviour the diff changes.
+   Beyond these static checks, run only the one test file a hook or CI reported failing, alone
+   with `--maxWorkers=1`. Do not run other test files, test tiers or `verify`: the pre-push hook runs
+   the unit tests the change affects and CI runs every tier on the pushed head (ADR 0098). Read the
+   tests instead, and judge whether they cover the behaviour the diff changes.
 3. Spend your attention on the rules no tool checks and on what no tool can see: correctness,
    regressions, data loss, security, missing or weak tests, architecture drift, Pi semantics
    (`standards.md#pi-runtime`), boundary validation (`standards.md#type-safety`), and whether docs

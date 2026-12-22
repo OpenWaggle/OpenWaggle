@@ -158,6 +158,17 @@ describe('a test that names a changed file by its full path', () => {
     ['README.md', 'readFile(`${root}/README.md`)'],
     ['README.md', "readFile(ROOT + '/README.md')"],
     ['README.md', "readFile(join(__dirname, '../../README.md'))"],
+    ['scripts/install.sh', "fetch('/scripts/install.sh?ref=main')"],
+    ['README.md', "link('/README.md#install')"],
+    ['README.md', 'read(join(ROOT, `README.md`))'],
+    ['scripts/install.sh', "const PATHS = { install: 'scripts/install.sh:12' }"],
+    ['scripts/install.sh', "['scripts/install.sh', 'scripts/uninstall.sh']"],
+    ['scripts/install.sh', '// Reads scripts/install.sh, the installer.'],
+    ['scripts/install.sh', '// Reads scripts/install.sh. Then it checks the URL.'],
+    ['README.md', "readFile('README.md')"],
+    ['README.md', 'const README = `README.md`'],
+    ['scripts/install.sh', '// reads scripts/install.sh\nconst x = 1'],
+    ['scripts/install.sh', '// reads scripts/install.sh'],
   ])('selects %s named as %s', async (file, source) => {
     expect(await names(file, source)).toBe(true)
   })

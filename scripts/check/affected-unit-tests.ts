@@ -2,7 +2,8 @@
  * The unit tests `bun run verify`, and so the pre-push hook, runs before a push: only those the
  * files changed since the merge base with origin/main need (committed, staged, unstaged or
  * untracked). CI runs every tier on the pushed commit, and `bun run test:unit` still runs the
- * whole tier, so the hook trades the tests no change names for a push that takes seconds (ADR 0098).
+ * whole tier, so the hook trades the tests no change names for a push that takes seconds
+ * (ADR 0098).
  *
  *   bun --bun scripts/check/affected-unit-tests.ts [--base <ref>] [--list] [<file>...]
  *
@@ -25,21 +26,29 @@
  *     (`./x`, `${ROOT}/x`, a URL ending in it); a root file such as `README.md` must also start a
  *     path (`../../README.md`, `${root}/README.md`, not `fixtures/x/README.md`). Or it holds
  *     one of its ancestor directories of two segments or more as a whole quoted string literal
- *     (`'.github/workflows'`, `"website/public/screenshots/"`). A test that reads a file or a directory from disk names it
- *     that way (.agents/standards.md, Testing), and the module graph does not see the read.
+ *     (`'.github/workflows'`, `"website/public/screenshots/"`). A test that reads a file or a
+ *     directory from disk names it that way (.agents/standards.md, Testing), and the module graph
+ *     does not see the read.
  *
  * The basename alone does not count: over the repository's 2,122 files outside the graph and
  * 3,250 unit test files, it selected 1.47 test files per changed file, every `package.json` 91
  * and every `README.md` 39, nearly all of them tests that never read it. A one-segment directory
- * (`'scripts'`, `'docs'`) does not count either, for the same reason. Measured again over 2,115
- * such files, the full path alone selects 0.24 test files per changed file, and 1.02 with the
- * directory literals. The test sources are read once per run, after the whole-tier checks.
+ * (`'scripts'`, `'docs'`) does not count either, for the same reason. Measured again over the
+ * 1,651 tracked files at 48a7e6927 that are not TypeScript under `src/` or `packages/`, not tests,
+ * and not `bun.lock`, `bunfig.toml` or `patches/` (which run the whole tier), the full path alone
+ * selects 0.31 test files per changed file, and 1.24 with the directory literals. The push of
+ * `scripts/install.sh`, `scripts/__tests__/quick-installer-download-retry.unit.test.ts` and
+ * `.agents/memory/release-and-ci.md` selects 13. The test sources are read once per run, after
+ * the whole-tier checks.
  *
  * What this misses, and CI catches: a test that finds the files it reads by a glob, by a
  * one-segment directory, or by a path built from parts (`path.join('scripts', 'install.sh')`,
  * `new URL('../install.sh', import.meta.url)`), a module loaded through a computed import
- * specifier (`import(variable)`, `vi.importActual(variable)`), and a test that fails only next to
- * files this run leaves out.
+ * specifier (`import(variable)`, `vi.importActual(variable)`), a root file named inside a URL
+ * (`.../blob/main/README.md`) or after a directory and `../` (`scripts/../README.md`), and a test
+ * that fails only next to files this run leaves out. A path of two segments or more may also
+ * select a test that holds it only inside a longer path (`tools/scripts/release.sh` names
+ * `scripts/release.sh`); that runs a test too many, never too few.
  */
 import path from 'node:path'
 import micromatch from 'micromatch'
