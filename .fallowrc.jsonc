@@ -50,7 +50,9 @@
     "src/main/adapters/pi/google-genai/google-genai-sdk.ts",
     // The highlight.js languages module's loaders and placeholders, which the main build resolves
     // Pi's imports of `highlight.js/lib/{index,core,languages/*}.js` to (`replaces`,
-    // scripts/vite/highlight-languages-lazy-module.ts): no source imports them directly.
+    // scripts/vite/highlight-languages-lazy-module.ts): no source imports them directly. Beside
+    // them, the entry the build makes highlight-languages-module.js from.
+    "src/main/adapters/pi/highlight/highlight-languages-module-entry.ts",
     "src/main/adapters/pi/highlight/highlight-all-languages.ts",
     "src/main/adapters/pi/highlight/highlight-core-facade.ts",
     "src/main/adapters/pi/highlight/highlight-eager-language.ts",
@@ -254,6 +256,10 @@
     // resolve to the packages Pi's own imports resolve to (PI_AI_DEPENDENCY_ALIAS,
     // scripts/vite/anthropic-bedrock-lazy-modules.ts); no package has this name.
     "pi-ai-dependency:*",
+    // highlight.js's core and language definitions as the highlight.js languages module's entry
+    // names them, which that module's build resolves to Pi's copy of highlight.js
+    // (scripts/vite/highlight-languages-lazy-module.ts); no package has this name.
+    "pi-highlight-js:*",
     // What the Pi interactive module's entry imports, a module its build writes
     // (pi-interactive-roots.d.ts, scripts/vite/pi-interactive-lazy-module.ts); no package has
     // this name.
