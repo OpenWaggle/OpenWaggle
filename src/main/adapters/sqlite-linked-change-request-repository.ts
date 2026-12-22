@@ -189,7 +189,7 @@ function makeRepository(sql: SqlClient.SqlClient) {
     updateSnapshot: (input) =>
       sql<{ readonly session_id: string }>`
         UPDATE session_change_request_links SET snapshot_json = ${JSON.stringify(input.snapshot)}
-        WHERE request_key = ${input.key}
+        WHERE request_key = ${input.key} AND dismissed_at IS NULL
           AND (snapshot_json IS NULL OR snapshot_json <> ${JSON.stringify(input.snapshot)})
         RETURNING session_id
       `.pipe(

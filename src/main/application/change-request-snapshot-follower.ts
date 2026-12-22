@@ -4,7 +4,10 @@ import type {
   LinkedChangeRequestIdentity,
   LinkedChangeRequestSnapshot,
 } from '@shared/types/linked-change-request'
-import { linkedChangeRequestIdentityFromUrl } from '@shared/utils/change-request-url'
+import {
+  linkedChangeRequestIdentityFromUrl,
+  linkedChangeRequestKey,
+} from '@shared/utils/change-request-url'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../logger'
 import type { LinkedChangeRequestRepository } from '../ports/linked-change-request-repository'
@@ -13,14 +16,14 @@ import {
   type ChangeRequestNotice,
   installChangeRequestNoticeListener,
 } from '../services/source-control/found-change-request-listener'
-import { updateLinkedChangeRequestSnapshot } from './linked-change-requests'
+import { onChangeRequestLinked, updateLinkedChangeRequestSnapshot } from './linked-change-requests'
 
 /*
  * The Session Host's follower of Linked change requests (#702): what the change-request service
  * reads of a request (a summary, a detail, a branch lookup, a creation, an action's answer) is
  * written to the snapshot of every link of that request, and a change the service reports is
- * read again for a request known to be linked. It never polls: between reads, freshness is the
- * watch's job. For a request no Session links it costs at most one indexed UPDATE that matches no
+ * read again for a request known to be linked. A link made after a request was read gets what
+ * that read said at once. It never polls: between reads, freshness is the watch's job. For a request no Session links it costs at most one indexed UPDATE that matches no
  * row, and that once per request in `RECHECK_MS` while what it reads stays the same.
  */
 
@@ -40,6 +43,8 @@ interface Remembered {
   readonly snapshot: LinkedChangeRequestSnapshot
   /** Whether the last write reached a link. */
   readonly linked: boolean
+  /** The request's link key, by which a new link finds what was last read of it. */
+  readonly linkKey: string
 }
 
 function detailChecks(detail: ChangeRequestDetail) {
@@ -130,19 +135,29 @@ export interface ChangeRequestSnapshotFollowerDeps<E, R> {
   readonly now: () => number
 }
 
-/** The follower's decisions, over an injected write; `follow` never fails. */
+function warnOfFailure(cause: unknown) {
+  return Effect.sync(() =>
+    logger.warn('Could not update a linked change request snapshot', { cause: String(cause) }),
+  )
+}
+
+/** The follower's decisions, over an injected write; `follow` and `followLink` never fail. */
 export function createChangeRequestSnapshotFollower<E, R>(
   deps: ChangeRequestSnapshotFollowerDeps<E, R>,
 ) {
   const remembered = new Map<string, Remembered>()
+  /** Link key to the request id it is remembered under. */
+  const byLinkKey = new Map<string, string>()
 
   function remember(key: string, entry: Remembered) {
     remembered.delete(key)
     remembered.set(key, entry)
+    byLinkKey.set(entry.linkKey, key)
     while (remembered.size > REMEMBERED_REQUESTS) {
-      const oldest = remembered.keys().next()
+      const oldest = remembered.entries().next()
       if (oldest.done) break
-      remembered.delete(oldest.value)
+      remembered.delete(oldest.value[0])
+      byLinkKey.delete(oldest.value[1].linkKey)
     }
   }
 
@@ -161,8 +176,28 @@ export function createChangeRequestSnapshotFollower<E, R>(
         return
       }
       const changed = yield* deps.write(identity, snapshot)
-      remember(key, { content, writtenAt: now, snapshot, linked: changed.length > 0 })
+      remember(key, {
+        content,
+        writtenAt: now,
+        snapshot,
+        linked: changed.length > 0,
+        linkKey: linkedChangeRequestKey(identity),
+      })
     })
+  }
+
+  /**
+   * A Session linked a request: the link gets what was last read of it, which no later read would
+   * write while it says the same (a request is created and read before its composer link exists).
+   */
+  function followLink(identity: LinkedChangeRequestIdentity) {
+    return Effect.gen(function* () {
+      const key = byLinkKey.get(linkedChangeRequestKey(identity))
+      const last = key === undefined ? undefined : remembered.get(key)
+      if (key === undefined || last === undefined) return
+      yield* deps.write(identity, last.snapshot)
+      remember(key, { ...last, linked: true })
+    }).pipe(Effect.catchCause(warnOfFailure))
   }
 
   /** A change the service reported: read the request again when a Session links it. */
@@ -179,18 +214,10 @@ export function createChangeRequestSnapshotFollower<E, R>(
 
   function follow(notice: ChangeRequestNotice) {
     const effect = notice.kind === 'read' ? followRead(notice.read) : followChange(notice)
-    return effect.pipe(
-      Effect.catchCause((cause) =>
-        Effect.sync(() =>
-          logger.warn('Could not update a linked change request snapshot', {
-            cause: String(cause),
-          }),
-        ),
-      ),
-    )
+    return effect.pipe(Effect.catchCause(warnOfFailure))
   }
 
-  return { follow }
+  return { follow, followLink }
 }
 
 /** Installs the follower before the Host serves clients; it stops with the Host's scope. */
@@ -204,5 +231,13 @@ export const installChangeRequestSnapshotFollower = Effect.gen(function* () {
   const release = installChangeRequestNoticeListener((notice) => {
     setImmediate(() => runFork(follower.follow(notice)))
   })
-  yield* Effect.addFinalizer(() => Effect.sync(release))
+  const releaseLinked = onChangeRequestLinked((identity) => {
+    setImmediate(() => runFork(follower.followLink(identity)))
+  })
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      release()
+      releaseLinked()
+    }),
+  )
 })

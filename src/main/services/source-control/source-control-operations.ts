@@ -57,7 +57,8 @@ export function readSourceControlHosts() {
 
 /**
  * Cached viewers, permissions and host-wide lists are keyed without the account, so a change of
- * a host's credential drops everything the change-request service holds.
+ * a host's credential drops everything the change-request service holds, and the cached status
+ * that may still say "not signed in".
  */
 function forgettingChangeRequests<A extends { readonly ok: boolean }, E, R>(
   operation: Effect.Effect<A, E, R>,
@@ -65,7 +66,9 @@ function forgettingChangeRequests<A extends { readonly ok: boolean }, E, R>(
   return operation.pipe(
     Effect.tap((result) =>
       Effect.sync(() => {
-        if (result.ok) changeRequestService().invalidateAll()
+        if (!result.ok) return
+        changeRequestService().invalidateAll()
+        invalidateVcsStatus()
       }),
     ),
   )

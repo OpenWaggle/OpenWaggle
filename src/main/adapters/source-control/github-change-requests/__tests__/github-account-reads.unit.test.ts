@@ -100,6 +100,45 @@ describe('reading GitHub as the gh account that can see the repository', () => {
     expect(rememberAccount).toHaveBeenCalledWith(REPOSITORY, 'me-work')
   })
 
+  it('finds a branch request with the next account when the active one cannot see the repository', async () => {
+    const hidden = () =>
+      json({
+        data: { repository: null },
+        errors: [{ type: 'NOT_FOUND', path: ['repository'], message: 'Could not resolve.' }],
+      })
+    const branch = () =>
+      json({
+        data: {
+          repository: {
+            pullRequests: {
+              nodes: [{ number: 7, state: 'OPEN', headRepositoryOwner: { login: 'acme' } }],
+            },
+            pullRequest: null,
+          },
+        },
+      })
+    const { driver, server } = github({
+      replies: { [TOKENS['me-personal'] ?? '']: hidden, [TOKENS['me-work'] ?? '']: branch },
+    })
+
+    await driver.findForBranch?.(TARGET, 'feature')
+
+    // The work account found the branch's request, so it went on to read that request.
+    expect(server.sentWith).toEqual([TOKENS['me-personal'], TOKENS['me-work'], TOKENS['me-work']])
+  })
+
+  it('does not ask another account for something the repository lacks', async () => {
+    const empty = () => json({ data: { repository: { defaultBranchRef: null } } })
+    const { driver, server } = github({
+      replies: { [TOKENS['me-personal'] ?? '']: empty, [TOKENS['me-work'] ?? '']: defaultBranch },
+    })
+
+    const outcome = await driver.defaultBranch?.(TARGET)
+
+    expect(outcome).toMatchObject({ ok: false })
+    expect(server.sentWith).toEqual([TOKENS['me-personal']])
+  })
+
   it('remembers the active account that read the repository, so a later write is pinned to it', async () => {
     const { driver, rememberAccount } = github({
       replies: { [TOKENS['me-personal'] ?? '']: defaultBranch },

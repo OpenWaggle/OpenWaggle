@@ -135,6 +135,31 @@ describe('Linked change requests', () => {
     ])
   })
 
+  it('leaves an unlinked request’s snapshot alone and tells no window of it', async () => {
+    await runLinks(linkChangeRequest(SessionId('worker'), { url: REQUEST_URL }, 'person'))
+    await runLinks(unlinkChangeRequest(SessionId('worker'), { url: REQUEST_URL }))
+    forgetChangedSessions()
+    const identity = parseChangeRequestUrl(REQUEST_URL)
+    if (!identity) throw new Error('The request URL did not parse.')
+
+    const told = await runLinks(
+      updateLinkedChangeRequestSnapshot(identity, {
+        title: 'Add links',
+        state: 'merged',
+        headRef: 'feature',
+        baseRef: 'main',
+        checks: null,
+        reviewDecision: null,
+        unresolvedCommentCount: null,
+        updatedAt: 5,
+        readAt: 6,
+      }),
+    )
+
+    expect(told).toEqual([])
+    expect(changedSessions()).toEqual([])
+  })
+
   it('copies the source Session’s links to a fork or clone, dismissed ones included', async () => {
     await runLinks(linkChangeRequest(SessionId('worker'), { url: REQUEST_URL }, 'person'))
     await runLinks(

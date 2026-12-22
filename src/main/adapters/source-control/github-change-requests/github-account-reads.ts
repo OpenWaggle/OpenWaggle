@@ -57,6 +57,8 @@ interface Attempt<T> {
   readonly used: GithubCredential | null
   /** GitHub refused for a reason another account does not change (SAML SSO, token lifetime). */
   readonly policyRefusal: boolean
+  /** GitHub itself answered not found or forbidden, as it does for what an account cannot see. */
+  readonly hostRefusal: boolean
 }
 
 /** A client that tells `onFailure` of each failure it answers, for one attempt. */
@@ -91,7 +93,10 @@ function observedClient(client: GithubApiClient, onFailure: (failure: GithubApiF
 function cannotSee<T>(attempt: Attempt<T>) {
   const { outcome } = attempt
   if (outcome.ok || attempt.policyRefusal) return false
-  return outcome.code === 'not-found' || outcome.code === 'forbidden'
+  if (outcome.code !== 'not-found' && outcome.code !== 'forbidden') return false
+  // The driver also answers not found for a file outside the diff or an unknown check, which no
+  // other account finds either: only GitHub's own refusal, or a repository it hid, moves on.
+  return attempt.hostRefusal || outcome.attention?.kind === 'no-account-access'
 }
 
 /** The last failure, naming every account tried when it offers to sign in with another. */
@@ -126,9 +131,10 @@ export function createAccountRetryingDriver(input: {
     account: string | undefined,
     call: (driver: ChangeRequestDriver) => Promise<ChangeRequestOutcome<T>> | undefined,
   ) {
-    const seen: { used: GithubCredential | null; policyRefusal: boolean } = {
+    const seen: { used: GithubCredential | null; policyRefusal: boolean; hostRefusal: boolean } = {
       used: null,
       policyRefusal: false,
+      hostRefusal: false,
     }
     const pinned: GithubCredentialFor = async (request) => {
       const answer = await credentialFor(account === undefined ? request : { ...request, account })
@@ -139,9 +145,10 @@ export function createAccountRetryingDriver(input: {
       if (failure.kind === 'forbidden' && failure.reason !== 'permission') {
         seen.policyRefusal = true
       }
+      if (failure.kind === 'forbidden' || failure.kind === 'not-found') seen.hostRefusal = true
     })
     const outcome = (await call(driverFor(pinned, watched))) ?? missing()
-    const result: Attempt<T> = { outcome, used: seen.used, policyRefusal: seen.policyRefusal }
+    const result: Attempt<T> = { outcome, ...seen }
     return result
   }
 

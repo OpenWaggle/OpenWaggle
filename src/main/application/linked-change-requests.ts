@@ -38,6 +38,17 @@ function publishLinksChanged(sessionId: SessionId) {
   publishSessionHostEvent({ kind: 'session-change-requests-changed', sessionId })
 }
 
+type LinkedListener = (identity: LinkedChangeRequestIdentity) => void
+const linkedListeners = new Set<LinkedListener>()
+
+/** Hears of each link a Session gains or gets back; the snapshot follower fills it in. */
+export function onChangeRequestLinked(listener: LinkedListener) {
+  linkedListeners.add(listener)
+  return () => {
+    linkedListeners.delete(listener)
+  }
+}
+
 function refused(reason: Extract<LinkChangeRequestResult, { status: 'refused' }>['reason']) {
   const messages = {
     'invalid-url': 'Paste the web address of a pull request or merge request.',
@@ -64,7 +75,10 @@ function linkIdentity(
       ...(snapshot === undefined ? {} : { snapshot }),
     })
     if (outcome.status === 'linked') {
-      if (outcome.changed) publishLinksChanged(sessionId)
+      if (outcome.changed) {
+        publishLinksChanged(sessionId)
+        for (const listener of linkedListeners) listener(identity)
+      }
       const result: LinkChangeRequestResult = {
         status: outcome.changed ? 'linked' : 'unchanged',
         link: outcome.link,

@@ -35,7 +35,9 @@ function followerLinking(linked: readonly string[]) {
   })
   const follow = (notice: Parameters<typeof follower.follow>[0]) =>
     Effect.runPromise(follower.follow(notice))
-  return { follow, writes, clock }
+  const followLink = (identity: LinkedChangeRequestIdentity) =>
+    Effect.runPromise(follower.followLink(identity))
+  return { follow, followLink, writes, clock }
 }
 
 describe('the linked change request snapshot follower', () => {
@@ -119,6 +121,37 @@ describe('the linked change request snapshot follower', () => {
 
     expect(writes).toHaveLength(1)
     expect(readSummary).not.toHaveBeenCalled()
+  })
+
+  it('gives a link made after the request was read what that read said, at once', async () => {
+    const { follow, followLink, writes } = followerLinking([])
+    await follow({
+      kind: 'read',
+      read: { kind: 'summary', value: detail({ url: URL, state: 'draft' }) },
+    })
+    const [read] = writes
+    if (!read) throw new Error('The read was not written.')
+
+    // The composer links the request it just created; no later read would write an unchanged one.
+    await followLink(read.identity)
+
+    expect(writes).toHaveLength(2)
+    expect(writes[1]?.snapshot).toEqual(read.snapshot)
+  })
+
+  it('writes nothing for a link to a request it never read', async () => {
+    const { followLink, writes } = followerLinking([])
+
+    await followLink({
+      provider: 'github',
+      host: 'github.com',
+      owner: 'acme',
+      repository: 'app',
+      number: 99,
+      url: 'https://github.com/acme/app/pull/99',
+    })
+
+    expect(writes).toHaveLength(0)
   })
 
   it('never fails when the write fails', async () => {

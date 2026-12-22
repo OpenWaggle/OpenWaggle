@@ -19,6 +19,7 @@ import type { GithubCredentialFor } from '../github-driver/github-driver-context
 import {
   githubChangeRequestFailure,
   githubCredentialUse,
+  repositoryNotVisible,
 } from '../github-driver/github-driver-failure'
 import { createAccountRetryingDriver, type GithubAccountReadOptions } from './github-account-reads'
 
@@ -102,8 +103,11 @@ async function branchRequestNumber(
   if (reply.value.forbidden !== null) {
     return githubChangeRequestFailure(reply.value.forbidden, use, false)
   }
+  // GitHub answers a repository the account cannot see as null: not "no pull request" either, and
+  // the answer that lets a gh sign-in try its other accounts (ADR 0048).
+  if (reply.value.data.repository === null) return repositoryNotVisible(use, repository)
   const owner = repository.owner.toLowerCase()
-  const own = (reply.value.data.repository?.pullRequests.nodes ?? []).flatMap((node) =>
+  const own = reply.value.data.repository.pullRequests.nodes.flatMap((node) =>
     node !== null && node.headRepositoryOwner?.login.toLowerCase() === owner ? [node] : [],
   )
   const chosen = own.find((node) => node.state === 'OPEN') ?? own[0]
