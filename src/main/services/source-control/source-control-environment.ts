@@ -19,7 +19,7 @@ export function ignoredSourceControlTokenVariables(provider: SourceControlProvid
 }
 
 /** gh reads `GH_TOKEN` for github.com and GitHub Enterprise Cloud (`*.ghe.com`) hosts. */
-function usesGithubDotComToken(host: string) {
+export function usesGithubDotComToken(host: string) {
   const key = host.toLowerCase()
   return key === 'github.com' || key.endsWith('.ghe.com')
 }

@@ -29,6 +29,7 @@ const OVERVIEW: SourceControlHostsOverview = {
         { login: 'me', active: true },
         { login: 'me-enterprise', active: false },
       ],
+      credential: null,
     },
     {
       host: 'git.corp.example',
@@ -38,6 +39,7 @@ const OVERVIEW: SourceControlHostsOverview = {
       unsupported: false,
       cliInstalled: false,
       accounts: [],
+      credential: null,
     },
     {
       host: 'ghe.corp.example',
@@ -47,6 +49,7 @@ const OVERVIEW: SourceControlHostsOverview = {
       unsupported: false,
       cliInstalled: true,
       accounts: [{ login: 'dev', active: true }],
+      credential: null,
     },
     {
       host: 'code.corp.example',
@@ -56,6 +59,7 @@ const OVERVIEW: SourceControlHostsOverview = {
       unsupported: false,
       cliInstalled: true,
       accounts: [],
+      credential: null,
     },
     {
       host: 'svn.corp.example',
@@ -65,6 +69,7 @@ const OVERVIEW: SourceControlHostsOverview = {
       cli: null,
       cliInstalled: false,
       accounts: [],
+      credential: null,
     },
   ],
 }

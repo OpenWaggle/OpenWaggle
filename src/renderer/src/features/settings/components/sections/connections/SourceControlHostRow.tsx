@@ -9,6 +9,7 @@ import { sessionTerminalShell } from '@/shared/lib/terminal-shell'
 import { Button } from '@/shared/ui/Button'
 import { CopyableCommand } from '@/shared/ui/CopyableCommand'
 import { Select } from '@/shared/ui/Select'
+import { SourceControlHostToken } from './SourceControlHostToken'
 import { SOURCE_CONTROL_HOST_CHOICES } from './source-control-providers'
 import { useSourceControlConfigure } from './use-source-control-configure'
 
@@ -165,6 +166,13 @@ export function SourceControlHostRow({ entry }: { readonly entry: SourceControlH
           <SourceControlForgetButton host={entry.host} configure={configure} />
         ) : null}
       </div>
+      {provider !== null && entry.credential ? (
+        <SourceControlHostToken
+          host={entry.host}
+          provider={provider}
+          credential={entry.credential}
+        />
+      ) : null}
       {showSignIn && provider !== null ? (
         <div className="space-y-1">
           <p className="text-xs text-text-tertiary">Run this in a terminal, then come back.</p>

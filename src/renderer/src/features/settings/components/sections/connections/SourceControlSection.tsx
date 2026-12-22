@@ -26,7 +26,8 @@ export function SourceControlSection() {
           <div className="min-w-0 space-y-1">
             <h3 className="text-base font-semibold text-text-primary">Source control</h3>
             <p className="max-w-180 text-xs leading-5 text-text-tertiary">
-              Pull and merge requests use the gh and glab CLIs and the accounts they hold.
+              GitHub pull requests use a token saved here, then a token variable such as GH_TOKEN,
+              then the gh sign-in. Checking one out always uses gh. GitLab merge requests use glab.
             </p>
           </div>
         </div>

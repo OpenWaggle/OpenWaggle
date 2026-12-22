@@ -38,6 +38,8 @@ import type {
   ChangeRequestOpenDestinationResolution,
   SourceControlConfigureRequest,
   SourceControlConfigureResult,
+  SourceControlHostTokenRemoval,
+  SourceControlHostTokenSave,
   SourceControlHostsOverview,
   SourceControlSettingsPatch,
 } from './source-control'
@@ -221,6 +223,15 @@ export interface IpcGitInvokeChannelMap {
   }
   'source-control:configure': {
     args: [request: SourceControlConfigureRequest]
+    return: SourceControlConfigureResult
+  }
+  /** Save or replace the token saved in Settings for a host (ADR 0098); it never comes back. */
+  'source-control:save-host-token': {
+    args: [request: SourceControlHostTokenSave]
+    return: SourceControlConfigureResult
+  }
+  'source-control:remove-host-token': {
+    args: [request: SourceControlHostTokenRemoval]
     return: SourceControlConfigureResult
   }
 }
