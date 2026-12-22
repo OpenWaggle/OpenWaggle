@@ -30,6 +30,7 @@ function toModelCapabilities(model: {
   readonly reasoning: boolean
   readonly availableThinkingLevels: ProviderModelCapabilities['availableThinkingLevels']
   readonly input: readonly ('text' | 'image')[]
+  readonly inputLimits?: ProviderModelCapabilities['inputLimits']
   readonly contextWindow: number
   readonly maxTokens: number
   readonly virtual?: boolean
@@ -42,6 +43,7 @@ function toModelCapabilities(model: {
     reasoning: model.reasoning,
     availableThinkingLevels: model.availableThinkingLevels,
     input: [...model.input],
+    ...(model.inputLimits === undefined ? {} : { inputLimits: model.inputLimits }),
     contextWindow: model.contextWindow,
     maxTokens: model.maxTokens,
     ...(model.virtual ? { virtual: true } : {}),

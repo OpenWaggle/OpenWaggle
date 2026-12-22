@@ -2,7 +2,7 @@
  * ProviderService port — domain-owned interface for provider resolution.
  */
 
-import type { ProviderAuthInfo } from '@shared/types/llm'
+import type { ModelInputLimits, ProviderAuthInfo } from '@shared/types/llm'
 import type { Provider, ThinkingLevel } from '@shared/types/settings'
 import { Context, type Effect } from 'effect'
 import type { ProviderLookupError } from '../errors'
@@ -15,6 +15,8 @@ export interface ProviderModelCapabilities {
   readonly reasoning: boolean
   readonly availableThinkingLevels: readonly ThinkingLevel[]
   readonly input: readonly ('text' | 'image')[]
+  /** Provider input limits declared by Pi for this model (ADR 0068 amendment). */
+  readonly inputLimits?: ModelInputLimits
   readonly contextWindow: number
   readonly maxTokens: number
   /** A virtual model picks a physical model for each request. */

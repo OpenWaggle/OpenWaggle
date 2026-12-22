@@ -1,5 +1,10 @@
 import type { HydratedAgentSendPayload } from '@shared/types/agent'
+import type { ModelInputLimits } from '@shared/types/llm'
 import { buildAgentPromptText } from '@shared/utils/agent-prompt-text'
+import {
+  modelAttachmentLimitError,
+  normalizeModelInputLimits,
+} from '@shared/utils/attachment-limits'
 import type { PiModel } from './pi-provider-catalog'
 
 export interface PiImageContent {
@@ -72,19 +77,32 @@ function buildImageContent(attachment: HydratedAgentSendPayload['attachments'][n
 }
 
 interface PiInputCapabilities {
+  readonly name?: string
+  readonly id?: string
   readonly input: readonly PiModel['input'][number][]
-}
-
-function modelSupportsImage(model: PiInputCapabilities) {
-  return model.input.includes('image')
+  readonly inputLimits?: PiModel['inputLimits'] | ModelInputLimits
 }
 
 export function buildPiPromptInput(model: PiInputCapabilities, payload: HydratedAgentSendPayload) {
+  const inputLimits = normalizeModelInputLimits(model.inputLimits)
+  const refusal = modelAttachmentLimitError({
+    model: {
+      name: model.name ?? model.id ?? 'The selected model',
+      input: model.input,
+      ...(inputLimits === undefined ? {} : { inputLimits }),
+    },
+    attachments: payload.attachments,
+    promptText: payload.text,
+  })
+  if (refusal !== null) {
+    throw new Error(refusal)
+  }
+
   const images: PiImageContent[] = []
 
   for (const attachment of payload.attachments) {
     const image = buildImageContent(attachment)
-    if (image && modelSupportsImage(model)) {
+    if (image) {
       images.push(image)
     }
   }

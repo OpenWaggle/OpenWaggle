@@ -1,11 +1,14 @@
 import type { SessionDetail } from '@shared/types/session'
 import { DEFAULT_THINKING_LEVEL, type Settings } from '@shared/types/settings'
+import { modelAttachmentLimitError } from '@shared/utils/attachment-limits'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import { makeErrorInfo } from '../../agent/error-classifier'
 import { agentDefinitionTogglesForProject } from '../../agents/agent-definition-toggle-settings'
+import { lastAnsweringModelReference } from '../../domain/session-model-fallback'
 import type { AgentKernelRunMemory } from '../../ports/agent-kernel-memory'
 import type { AgentKernelUsageLimitPause } from '../../ports/agent-kernel-usage-limit-pause'
+import { ProviderService } from '../../ports/provider-service'
 import { SessionSettingsRepository } from '../../ports/session-settings-repository'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import { SettingsService } from '../../services/settings-service'
@@ -63,6 +66,8 @@ export function loadAgentRunPreflight(input: AgentRunInput, memoryContext: Agent
       settings,
     }).pipe(Effect.catch((error) => Effect.succeed(error.message)))
     if (providerRefusal !== null) return refusedModel(providerRefusal)
+    const attachmentRefusal = yield* sessionAttachmentModelRefusal(input, session)
+    if (attachmentRefusal !== null) return refusedAttachmentModel(attachmentRefusal)
     // An extension command is not the user's request: the title waits for the first real prompt.
     // Neither is a Hive wake, whose prompt the Host wrote.
     const invokesCommand =
@@ -79,18 +84,7 @@ export function loadAgentRunPreflight(input: AgentRunInput, memoryContext: Agent
     if (assignedTitle) {
       yield* Effect.sync(() => input.onTitleAssigned?.(assignedTitle))
     }
-    const enabledOpenWaggleExtensionPackagePaths = session.projectPath
-      ? yield* listRuntimeEnabledOpenWaggleExtensionPackagePaths(session.projectPath)
-      : undefined
-    const agentProjectPath = session.projectPath
-    const agentDefinitionToggles = agentProjectPath
-      ? yield* Effect.promise(() =>
-          agentDefinitionTogglesForProject(
-            settings.agentDefinitionTogglesByProject,
-            agentProjectPath,
-          ),
-        )
-      : undefined
+    const projectOptions = yield* loadProjectRunOptions(session, settings)
     const memory = yield* runMemoryOption({
       input,
       session,
@@ -109,12 +103,28 @@ export function loadAgentRunPreflight(input: AgentRunInput, memoryContext: Agent
       ...memory,
       ...usageLimitPause,
       ...(assignedTitle ? { assignedTitle } : {}),
-      ...(enabledOpenWaggleExtensionPackagePaths ? { enabledOpenWaggleExtensionPackagePaths } : {}),
-      ...(session.projectPath && settings.skillTogglesByProject[session.projectPath]
-        ? { skillToggles: settings.skillTogglesByProject[session.projectPath] }
-        : {}),
-      ...(agentDefinitionToggles ? { agentDefinitionToggles } : {}),
+      ...projectOptions,
     } satisfies AgentRunPreflightSuccess
+  })
+}
+
+function loadProjectRunOptions(session: SessionDetail, settings: Settings) {
+  return Effect.gen(function* () {
+    if (!session.projectPath) return {}
+    const enabledOpenWaggleExtensionPackagePaths =
+      yield* listRuntimeEnabledOpenWaggleExtensionPackagePaths(session.projectPath)
+    const agentDefinitionToggles = yield* Effect.promise(() =>
+      agentDefinitionTogglesForProject(
+        settings.agentDefinitionTogglesByProject,
+        session.projectPath ?? '',
+      ),
+    )
+    const skillToggles = settings.skillTogglesByProject[session.projectPath]
+    return {
+      enabledOpenWaggleExtensionPackagePaths,
+      agentDefinitionToggles,
+      ...(skillToggles ? { skillToggles } : {}),
+    }
   })
 }
 
@@ -197,6 +207,39 @@ function refusedModel(message: string) {
   const failure: AgentRunPreflightFailure = {
     ok: false,
     result: { outcome: 'invalid-model', message, code: 'provider-restricted' },
+  }
+  return failure
+}
+
+function sessionAttachmentModelRefusal(input: AgentRunInput, session: SessionDetail) {
+  if (input.payload.attachments.length === 0) return Effect.succeed(null)
+  return Effect.gen(function* () {
+    const providerService = yield* ProviderService
+    const lookupModel = (modelId: string) =>
+      providerService.getProviderForModel(modelId, session.projectPath).pipe(
+        Effect.map((provider) => provider.models.find((candidate) => candidate.id === modelId)),
+        Effect.catch(() => Effect.succeed(undefined)),
+      )
+    const primary = yield* lookupModel(input.model)
+    const fallbackId = primary ? undefined : lastAnsweringModelReference(session)
+    const resolved = primary ?? (fallbackId ? yield* lookupModel(fallbackId) : undefined)
+    if (!resolved) return null
+    return modelAttachmentLimitError({
+      model: {
+        name: resolved.name ?? resolved.modelId,
+        input: resolved.input,
+        ...(resolved.inputLimits === undefined ? {} : { inputLimits: resolved.inputLimits }),
+      },
+      attachments: input.payload.attachments,
+      promptText: input.payload.text,
+    })
+  })
+}
+
+function refusedAttachmentModel(message: string) {
+  const failure: AgentRunPreflightFailure = {
+    ok: false,
+    result: { outcome: 'invalid-model', message, code: 'invalid-model' },
   }
   return failure
 }
