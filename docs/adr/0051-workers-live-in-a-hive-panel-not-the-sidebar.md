@@ -65,3 +65,12 @@ The rc.1 QA found that `via ⟨parent⟩` did not show a Hive's shape: a Worker'
 ## Amendment: the Hub's Hive row is one control (#382, 1.0.0-rc.1)
 
 The **Open in Hive panel** text button at the end of the Session Hub's Hive row was the row's only clickable part, and it wrapped badly in a narrow Summary. The whole row is now one button that opens the Hive panel, with a trailing panel icon (tooltip "Open Hive panel") in place of the text, and an accessible name that repeats the row's counts. The row still only summarizes, and a historical Hive's row, which the panel can't list, stays non-interactive.
+
+## Amendment of 2026-12-22: the sidebar loads no Worker
+
+The sidebar hid unpinned Workers but still loaded them: its catalog pages listed every Session, so Workers took most of each page. With 18 Queens and independent Sessions and 97 Workers, the sidebar fetched a second page to show nothing new, and "Load more sessions" kept appearing for Sessions it would never list. The Queen's line was the reason they were loaded: the window counted her Workers that need the person from the Workers it held.
+
+- **The sidebar's catalog pages list Queens and independent Sessions only.** The Host leaves out every Worker, Spawn lineage and retired task-runner lineage alike, active and archived. The Hive panel keeps paging Workers through its own query, search still asks the Host, and a pinned Worker is still read by id.
+- **The Host names the Workers a Queen's line reports.** A Queen's summary in a catalog page, or read by id for the window, carries `lineage.workerAttention`: the ids of her live Spawn-lineage Workers whose next actor is the person, and of her direct Workers whose next actor is her. The Host decides them with the one rule (`hiveNextActor`) and its parked requests, as it does for the Hive's Needs you count. They are ids rather than counts so the window can leave out a pinned Worker, whose own row shows it.
+- **The ancestor refresh of ADR 0065 also follows who acts next.** Besides a Run starting or settling, a request parked or answered and a Worker's own list change (a Delegation change, an archive) republish its ancestors' catalog entries, so the Queen's line follows her Workers.
+- **A Worker the window reads by id stays in its catalog.** Opening a Session reads its catalog entry instead of every page, and a full reload keeps the Workers read that way, so an open Worker's summary (its Hive home highlight, its interrupted Run) does not go when the catalog reloads.

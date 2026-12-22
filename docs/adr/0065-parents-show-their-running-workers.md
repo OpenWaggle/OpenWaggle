@@ -10,6 +10,8 @@ Supersedes in part: [ADR 0059](0059-the-hive-groups-workers-by-who-acts-next.md)
 
 Superseded in part by: [ADR 0093](0093-the-sidebar-is-sections-that-each-scroll-and-pages-leave-settings.md), amended 2026-12-22. The filter chips and their status filter are removed, so "Counts follow the rows" below now covers only the project pips, which count the rows the sidebar lists.
 
+Amended by: [ADR 0051](0051-workers-live-in-a-hive-panel-not-the-sidebar.md), its amendment of 2026-12-22. The ancestor list change below also follows a request parked or answered and a Worker's own list change, since a Queen's summary now names the Workers her line reports.
+
 A Queen that delegates and ends her turn looks idle everywhere: her sidebar row has no glyph, her header says only `Queen`, and the rail dot lights only for Needs you. The person could not tell whether the Hive was still running or had finished without opening the Hive panel. Ready to read fired when her own Run ended, so the person was told to read a Session that was only waiting for its Workers, and again after each Worker result the Host woke her for. The decision, made with the maintainer, is to let every parent Session show whether anything below it is still running, as plainly as a Session shows its own Run.
 
 ## Decision
