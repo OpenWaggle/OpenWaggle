@@ -15,23 +15,27 @@
  * - A change to `bun.lock`, `bunfig.toml` or `patches/`: the whole tier, since the module graph
  *   stops at node_modules. Vitest itself runs the whole tier for a change to a `package.json`,
  *   the tier config or a file it imports, or a setup file.
- * - TypeScript under `src/` or `packages/`: the tests that import it, found through Vitest's module
- *   graph as `vitest related` finds them. The graph follows a literal dynamic import such as
- *   `import('./x')`, not a computed one.
- * - Any other file, deletions included (a script, a workflow, a doc, a shell installer): the unit
- *   test files whose source text holds its full repository path, such as `scripts/install.sh` or
- *   `.github/workflows/ci.yml`, besides the graph's own answer for it. A test that reads a file
- *   from disk names it that way, and the module graph does not see the read. The basename alone
- *   is not enough to count: measured over the repository's 2,122 such files and 3,250 unit test
- *   files, it selected 1.47 test files per changed file against 0.24 for the full path, every
- *   `package.json` 91 and every `README.md` 39, nearly all of them tests that never read it.
+ * - Every other changed file, deletions included, selects the union of two sets:
+ *   - the tests that import it, found through Vitest's module graph as `vitest related` finds
+ *     them, which matters for TypeScript under `src/` and `packages/`. The graph follows a literal
+ *     dynamic import such as `import('./x')`, not a computed one.
+ *   - the unit test files that name it: their source text holds its full repository path
+ *     (`scripts/install.sh`, `.github/workflows/ci.yml`), or holds one of its ancestor directories
+ *     of two segments or more as a whole quoted string literal (`'.github/workflows'`,
+ *     `"website/public/screenshots/"`). A test that reads a file or a directory from disk names it
+ *     that way (.agents/standards.md, Testing), and the module graph does not see the read.
  *
- * What this misses, and CI catches: a test that finds the files it reads by a glob or a directory
- * (every `SKILL.md`, every ADR, every workflow) or builds the path from parts
- * (`path.join('scripts', 'install.sh')`, `new URL('../install.sh', import.meta.url)`), a test that
- * reads TypeScript under `src/` or `packages/` as text without importing it, a module loaded
- * through a computed import specifier (`import(variable)`, `vi.importActual(variable)`), and a
- * test that fails only next to files this run leaves out.
+ * The basename alone does not count: measured over the repository's 2,122 files outside the graph
+ * and 3,250 unit test files, it selected 1.47 test files per changed file against 0.24 for the
+ * full path, every `package.json` 91 and every `README.md` 39, nearly all of them tests that never
+ * read it. A one-segment directory (`'scripts'`, `'docs'`) does not count either, for the same
+ * reason. The test sources are read once per run, after the whole-tier checks.
+ *
+ * What this misses, and CI catches: a test that finds the files it reads by a glob, by a
+ * one-segment directory, or by a path built from parts (`path.join('scripts', 'install.sh')`,
+ * `new URL('../install.sh', import.meta.url)`), a module loaded through a computed import
+ * specifier (`import(variable)`, `vi.importActual(variable)`), and a test that fails only next to
+ * files this run leaves out.
  */
 import path from 'node:path'
 import micromatch from 'micromatch'
@@ -44,14 +48,15 @@ const UNIT_CONFIG = 'vitest.unit.config.ts'
 /** Changes the module graph cannot follow into a test, so they run the whole tier. */
 const WHOLE_TIER_FILES = ['bun.lock', 'bunfig.toml', 'patches/**']
 
-/** Files whose dependents the module graph finds: TypeScript the tests import. */
-const IMPORTED_SOURCE_FILES = ['{src,packages}/**/*.{ts,tsx,mts,cts}']
-
 /**
  * Every unit test file. The tier config's `include` decides which of them Vitest runs, so a file
  * this matches outside it is read and then ignored.
  */
 const UNIT_TEST_FILES = ['**/*.unit.test.ts']
+
+/** The fewest segments a directory literal needs to select a test. */
+const MINIMUM_DIRECTORY_SEGMENTS = 2
+const QUOTES = ["'", '"', '`']
 
 const SCRIPT_ARGUMENTS_START = 2
 
@@ -68,17 +73,34 @@ function matches(file: string, globs: readonly string[]) {
   return micromatch.isMatch(file, [...globs], { dot: true })
 }
 
-/** The unit test files whose source text names one of `files` by its repository path. */
+/** `file`'s ancestor directories of two segments or more, as quoted literals with and without `/`. */
+function directoryLiterals(file: string) {
+  const segments = file.split('/').slice(0, -1)
+  const directories = segments
+    .map((_segment, index) => segments.slice(0, index + 1).join('/'))
+    .filter((directory) => directory.split('/').length >= MINIMUM_DIRECTORY_SEGMENTS)
+  return directories.flatMap((directory) =>
+    QUOTES.flatMap((quote) => [`${quote}${directory}${quote}`, `${quote}${directory}/${quote}`]),
+  )
+}
+
+/** The literals that name `file` in a test's source: its full path, or an ancestor directory. */
+function namesOf(file: string) {
+  return [file, ...directoryLiterals(file)]
+}
+
+/** The unit test files whose source text names one of `files`. */
 function testsNaming(files: readonly string[], unitTests: ReadonlyMap<string, string>) {
+  const names = [...new Set(files.flatMap(namesOf))]
   return [...unitTests]
-    .filter(([, source]) => files.some((file) => source.includes(file)))
+    .filter(([, source]) => names.some((name) => source.includes(name)))
     .map(([test]) => test)
 }
 
 /**
  * Which unit tests to run for the changed files (repository paths, deletions included), or
- * `undefined` when the merge base could not be found. `readUnitTests` is called only when a
- * changed file is one the module graph cannot follow.
+ * `undefined` when the merge base could not be found. `readUnitTests` is called at most once,
+ * and only when the selection depends on the tests' source text.
  */
 export async function selectUnitTests(
   changedFiles: readonly string[] | undefined,
@@ -95,17 +117,17 @@ export async function selectUnitTests(
   if (wholeTier !== undefined) {
     return { kind: 'whole-tier', reason: `${wholeTier} changed` } satisfies UnitTestSelection
   }
-  const readFromDisk = changedFiles.filter((file) => !matches(file, IMPORTED_SOURCE_FILES))
-  const naming = readFromDisk.length > 0 ? testsNaming(readFromDisk, await readUnitTests()) : []
+  const naming = testsNaming(changedFiles, await readUnitTests())
   return {
     kind: 'related',
     files: [...new Set([...changedFiles, ...naming])],
   } satisfies UnitTestSelection
 }
 
-/** Reads every unit test file in the working tree. */
-async function readRepositoryUnitTests() {
-  return readFiles((await listRepositoryFiles()).filter((file) => matches(file, UNIT_TEST_FILES)))
+/** Reads every unit test file in the working tree at `cwd`, by repository path. */
+export async function readRepositoryUnitTests(cwd = process.cwd()) {
+  const tests = (await listRepositoryFiles(cwd)).filter((file) => matches(file, UNIT_TEST_FILES))
+  return readFiles(tests, cwd)
 }
 
 /** One line for the step's log: what runs and why. */
@@ -122,7 +144,13 @@ export interface AffectedUnitTestsOptions {
   readonly files: readonly string[]
 }
 
-export function parseArguments(argv: readonly string[]) {
+/** `file`, typed relative to `cwd` or absolute, as a repository path with `/` separators. */
+function repositoryPath(file: string, cwd: string) {
+  return path.relative(cwd, path.resolve(cwd, file)).split(path.sep).join('/')
+}
+
+/** The command line; `cwd` is the repository root the positional files are relative to. */
+export function parseArguments(argv: readonly string[], cwd = process.cwd()) {
   let base = DEFAULT_BASE
   let list = false
   const files: string[] = []
@@ -130,7 +158,9 @@ export function parseArguments(argv: readonly string[]) {
     const argument = argv[index]
     if (argument === undefined) continue
     if (argument === '--base') {
-      base = argv[index + 1] ?? DEFAULT_BASE
+      const value = argv[index + 1]
+      if (value === undefined || value.startsWith('--')) throw new Error('--base needs a ref')
+      base = value
       index += 1
       continue
     }
@@ -138,7 +168,8 @@ export function parseArguments(argv: readonly string[]) {
       list = true
       continue
     }
-    files.push(argument)
+    if (argument.startsWith('--')) throw new Error(`unknown option ${argument}`)
+    files.push(repositoryPath(argument, cwd))
   }
   return { base, list, files } satisfies AffectedUnitTestsOptions
 }
@@ -185,7 +216,7 @@ async function listTests(selection: UnitTestSelection) {
 async function main(argv: readonly string[]) {
   const options = parseArguments(argv)
   const changed = options.files.length > 0 ? options.files : await changedSince(options.base)
-  const selection = await selectUnitTests(changed, readRepositoryUnitTests)
+  const selection = await selectUnitTests(changed, () => readRepositoryUnitTests())
   console.log(describeSelection(selection, changed?.length ?? 0))
   if (options.list) {
     await listTests(selection)
