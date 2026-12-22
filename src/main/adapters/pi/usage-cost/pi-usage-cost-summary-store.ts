@@ -9,8 +9,8 @@ import { platformPath } from '../../../platform/platform-services'
  * The scanner's per-file session summaries, kept on disk between Session Host runs
  * (docs/specs/usage-cost-layouts.md). A summary holds token counts, costs, models, days, the title
  * and the folder a session ran in, and no file contents; an unnamed session's title is the start of
- * its first prompt, as Pi titles it. The whole file is dropped when
- * its format, Pi's version (estimates come from Pi's catalog) or the time zone (days are local)
+ * its first prompt, as Pi titles it. The whole file is dropped when its format, OpenWaggle's parser,
+ * Pi's version (estimates come from Pi's catalog) or the time zone (days are local)
  * changed; deleting it only costs one full read of the session files.
  */
 
@@ -30,6 +30,8 @@ export interface UsageCostSummaryEntry {
 
 /** What a stored file is valid for. */
 export interface UsageCostSummaryFingerprint {
+  /** `USAGE_COST_PARSER_VERSION`: OpenWaggle's own parsing, which a release can change. */
+  readonly parserVersion: number
   readonly piVersion: string
   readonly timeZone: string
 }
@@ -62,6 +64,7 @@ const storedEntrySchema = Schema.Struct({
 
 const storedFileSchema = Schema.Struct({
   version: Schema.Literal(SUMMARY_FORMAT_VERSION),
+  parserVersion: Schema.Number,
   piVersion: Schema.String,
   timeZone: Schema.String,
   entries: Schema.Array(storedEntrySchema),
@@ -115,7 +118,11 @@ export function createFileUsageCostSummaryStore(
       return entries
     }
     const stored = decoded.data
-    if (stored.piVersion !== fingerprint.piVersion || stored.timeZone !== fingerprint.timeZone) {
+    if (
+      stored.parserVersion !== fingerprint.parserVersion ||
+      stored.piVersion !== fingerprint.piVersion ||
+      stored.timeZone !== fingerprint.timeZone
+    ) {
       return entries
     }
     for (const entry of stored.entries) entries.set(entry.summary.file, entry)

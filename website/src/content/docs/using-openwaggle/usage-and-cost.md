@@ -73,7 +73,7 @@ All of these are estimates from model prices, not your bill. Your provider's bil
 
 The page scans your session files when it opens, and again every minute while it is visible. Click the refresh button at the top right to scan now. The footer says when the numbers were last updated, how many files the scan read, how many it took from its summaries because they had not changed, and how long it took.
 
-OpenWaggle keeps a short summary of each session file, its tokens and cost per day and model, so it reads a file again only when the file changed. The first scan after you install or update OpenWaggle reads every file, which can take several seconds on a long history. After that the page opens in a fraction of a second. Pointing at the **Usage & Cost** row in the sidebar starts the scan before you click.
+OpenWaggle keeps a short summary of each session file, its tokens and cost per day and model, so it reads a file again only when the file changed. The first scan reads every file, which can take several seconds on a long history, and so does the first one after an update that changes Pi or how OpenWaggle reads the files. After that the page opens in a fraction of a second. Pointing at the **Usage & Cost** row in the sidebar starts the scan before you click.
 
 If the scan fails, the page says **Usage & Cost is unavailable**. Choose **Try again** to scan again.
 

@@ -42,11 +42,12 @@ Host (Session Host owns the scan, ADR 0079):
   the Cost tier sums, plus the header facts (id, title, cwd, origin, first and last activity). No
   per-record list and no file-count cap.
 - Summaries persist in `userData/usage-cost/session-summaries.json`. An entry is reused while its
-  file's size and modification time match; the whole file is dropped when its format version, Pi's
-  version (estimates come from Pi's catalog) or the Host's time zone (days are local) differ. It
-  holds token counts, costs, model, day, title and the session's folder, and no file contents.
-  An unnamed session's title is the start of its first prompt (up to 120 characters), as Pi's own
-  session list shows it; the file is readable only by the user (0600). Deleting it only costs one full read.
+  file's size and modification time match; the whole file is dropped when its format version,
+  OpenWaggle's parser version, Pi's version (estimates come from Pi's catalog) or the Host's time
+  zone (days are local) differ. It holds token counts, costs, model, day, title and the session's
+  folder, and no file contents. An unnamed session's title is the start of its first prompt (up to
+  120 characters), as Pi's own session list shows it; the file is readable only by the user (0600).
+  Deleting it only costs one full read.
 - File stats run in parallel; parsing still yields to the event loop.
 - `usage-cost:get-layout` (Local Session revision 40) answers one layout for a range and origin.
   `usage-cost:get-view` and `usage-cost:get-sessions` stay for the sidebar's today's spend and for

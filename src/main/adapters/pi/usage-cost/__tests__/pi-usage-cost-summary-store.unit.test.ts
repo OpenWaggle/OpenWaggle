@@ -8,7 +8,7 @@ import {
   type UsageCostSummaryStore,
 } from '../pi-usage-cost-summary-store'
 
-const FINGERPRINT = { piVersion: '1.2.3', timeZone: 'Europe/Madrid' }
+const FINGERPRINT = { parserVersion: 1, piVersion: '1.2.3', timeZone: 'Europe/Madrid' }
 
 function sessionText(totalTokens: number) {
   return [
@@ -47,61 +47,61 @@ describe('Usage & Cost summaries kept between Host runs', () => {
   async function setUp() {
     tempDir = await mkdtemp(path.join(tmpdir(), 'usage-cost-summaries-'))
     const sessionsRoot = path.join(tempDir, 'sessions')
-    await mkdir(path.join(sessionsRoot, '--tmp-project--'), { recursive: true })
-    await writeFile(path.join(sessionsRoot, '--tmp-project--', 'a.jsonl'), sessionText(7), 'utf8')
-    return { sessionsRoot, storeFile: path.join(tempDir, 'usage-cost', 'session-summaries.json') }
+    const folder = path.join(sessionsRoot, '--tmp-project--')
+    await mkdir(folder, { recursive: true })
+    await writeFile(path.join(folder, 'a.jsonl'), sessionText(7), 'utf8')
+    return {
+      sessionsRoot,
+      folder,
+      storeFile: path.join(tempDir, 'usage-cost', 'session-summaries.json'),
+    }
   }
 
-  /** The store writes after the answer; the next scan waits for the scan before it, not the write. */
-  async function scanAndSettle(scanner: ReturnType<typeof createPiUsageCostScanner>) {
-    const result = await scanner.collectSessions({ rangeStartMs: null })
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    return result
+  /** A store whose saves the test can count and wait for: the scan writes after it answers. */
+  function observed(store: UsageCostSummaryStore) {
+    const save = vi.fn(store.save)
+    const settled = async (count: number) => {
+      await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(count))
+      await save.mock.results[count - 1]?.value
+    }
+    return { store: { load: store.load, save }, save, settled }
   }
+
+  function scanner(sessionsRoot: string, summaryStore: UsageCostSummaryStore) {
+    return createPiUsageCostScanner({ sessionsRoot, costEstimator: () => null, summaryStore })
+  }
+
+  const scan = (target: ReturnType<typeof scanner>) =>
+    target.collectSessions({ rangeStartMs: null })
 
   it('lets a later Host run reuse every unchanged file without reading it', async () => {
     const { sessionsRoot, storeFile } = await setUp()
-    const store = () => createFileUsageCostSummaryStore(storeFile, FINGERPRINT)
+    const first = observed(createFileUsageCostSummaryStore(storeFile, FINGERPRINT))
+    expect((await scan(scanner(sessionsRoot, first.store))).stats.scannedFilesCached).toBe(0)
+    await first.settled(1)
+    expect(await readFile(storeFile, 'utf8')).not.toContain('a prompt that must never be stored')
 
-    const first = createPiUsageCostScanner({
-      sessionsRoot,
-      costEstimator: () => null,
-      summaryStore: store(),
-    })
-    expect((await scanAndSettle(first)).stats.scannedFilesCached).toBe(0)
-
-    const stored = await readFile(storeFile, 'utf8')
-    expect(stored).not.toContain('a prompt that must never be stored')
-
-    const restarted = createPiUsageCostScanner({
-      sessionsRoot,
-      costEstimator: () => null,
-      summaryStore: store(),
-    })
-    const again = await scanAndSettle(restarted)
+    const restarted = scanner(sessionsRoot, createFileUsageCostSummaryStore(storeFile, FINGERPRINT))
+    const again = await scan(restarted)
     expect(again.stats.scannedFilesCached).toBe(1)
     expect(again.sessions[0]?.buckets[0]?.tokens.total).toBe(7)
   })
 
-  it('reads every file again after Pi or the time zone changed', async () => {
+  it('reads every file again after the parser, Pi or the time zone changed', async () => {
     const { sessionsRoot, storeFile } = await setUp()
-    const first = createPiUsageCostScanner({
-      sessionsRoot,
-      costEstimator: () => null,
-      summaryStore: createFileUsageCostSummaryStore(storeFile, FINGERPRINT),
-    })
-    await scanAndSettle(first)
+    const first = observed(createFileUsageCostSummaryStore(storeFile, FINGERPRINT))
+    await scan(scanner(sessionsRoot, first.store))
+    await first.settled(1)
 
     for (const fingerprint of [
+      { ...FINGERPRINT, parserVersion: FINGERPRINT.parserVersion + 1 },
       { ...FINGERPRINT, piVersion: '1.2.4' },
       { ...FINGERPRINT, timeZone: 'America/New_York' },
     ]) {
-      const scanner = createPiUsageCostScanner({
-        sessionsRoot,
-        costEstimator: () => null,
-        summaryStore: createFileUsageCostSummaryStore(storeFile, fingerprint),
-      })
-      expect((await scanAndSettle(scanner)).stats.scannedFilesCached).toBe(0)
+      // Each run leaves the stored file as it was: its own save is not awaited here.
+      const store = createFileUsageCostSummaryStore(storeFile, fingerprint)
+      const changed = scanner(sessionsRoot, { load: store.load, save: async () => {} })
+      expect((await scan(changed)).stats.scannedFilesCached).toBe(0)
     }
   })
 
@@ -109,32 +109,22 @@ describe('Usage & Cost summaries kept between Host runs', () => {
     const { sessionsRoot, storeFile } = await setUp()
     await mkdir(path.dirname(storeFile), { recursive: true })
     await writeFile(storeFile, '{"version":1,"entries":"nope"}', 'utf8')
-    const scanner = createPiUsageCostScanner({
-      sessionsRoot,
-      costEstimator: () => null,
-      summaryStore: createFileUsageCostSummaryStore(storeFile, FINGERPRINT),
-    })
-    const result = await scanAndSettle(scanner)
+    const replaced = observed(createFileUsageCostSummaryStore(storeFile, FINGERPRINT))
+    const result = await scan(scanner(sessionsRoot, replaced.store))
+    await replaced.settled(1)
     expect(result.stats.scannedFilesCached).toBe(0)
     expect(result.sessions).toHaveLength(1)
   })
 
   it('writes again after a failed save, even when no file changed', async () => {
     const { sessionsRoot } = await setUp()
-    const save = vi
-      .fn<UsageCostSummaryStore['save']>()
-      .mockRejectedValueOnce(new Error('disk full'))
-      .mockResolvedValue(undefined)
-    const scanner = createPiUsageCostScanner({
-      sessionsRoot,
-      costEstimator: () => null,
-      summaryStore: { load: async () => new Map(), save },
-    })
-    await scanAndSettle(scanner)
-    await scanAndSettle(scanner)
-    expect(save).toHaveBeenCalledTimes(2)
-    await scanAndSettle(scanner)
-    expect(save).toHaveBeenCalledTimes(2)
+    const failing = observed({ load: async () => new Map(), save: async () => {} })
+    failing.save.mockRejectedValueOnce(new Error('disk full'))
+    const target = scanner(sessionsRoot, failing.store)
+    await scan(target)
+    await vi.waitFor(() => expect(failing.save).toHaveBeenCalledTimes(1))
+    await scan(target)
+    await failing.settled(2)
   })
 
   const canMakeUnreadable = process.platform !== 'win32' && process.getuid?.() !== 0
@@ -142,24 +132,29 @@ describe('Usage & Cost summaries kept between Host runs', () => {
   // Runs on macOS and Linux as a normal user: root reads every folder, and Windows has no mode
   // bits to take away.
   it.runIf(canMakeUnreadable)('keeps the summaries of a folder it failed to read', async () => {
-    const { sessionsRoot } = await setUp()
-    const folder = path.join(sessionsRoot, '--tmp-project--')
-    const save = vi.fn<UsageCostSummaryStore['save']>().mockResolvedValue(undefined)
-    const scanner = createPiUsageCostScanner({
-      sessionsRoot,
-      costEstimator: () => null,
-      summaryStore: { load: async () => new Map(), save },
+    const { sessionsRoot, folder } = await setUp()
+    const sizes: number[] = []
+    const watched = observed({
+      load: async () => new Map(),
+      save: async (entries) => {
+        sizes.push(entries.size)
+      },
     })
-    await scanAndSettle(scanner)
+    const target = scanner(sessionsRoot, watched.store)
+    await scan(target)
+    await watched.settled(1)
 
     await chmod(folder, 0o000)
     try {
-      expect((await scanAndSettle(scanner)).sessions).toHaveLength(0)
+      expect((await scan(target)).sessions).toHaveLength(0)
     } finally {
       await chmod(folder, 0o755)
     }
-    // The failed read neither dropped the summary nor saved a shrunken store.
-    expect(save).toHaveBeenCalledTimes(1)
-    expect((await scanAndSettle(scanner)).stats.scannedFilesCached).toBe(1)
+    // A new file makes the next scan save; a save of the failed read would come before it.
+    await writeFile(path.join(folder, 'c.jsonl'), sessionText(2), 'utf8')
+    const after = await scan(target)
+    expect(after.stats.scannedFilesCached).toBe(1)
+    await watched.settled(2)
+    expect(sizes).toEqual([1, 2])
   })
 })

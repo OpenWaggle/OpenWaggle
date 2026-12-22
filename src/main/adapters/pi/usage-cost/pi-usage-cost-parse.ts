@@ -32,6 +32,12 @@ const MAX_TITLE_LENGTH = 120
 const WHITESPACE_RUN = /\s+/gu
 
 /** Returns a promise when the caller should let the event loop run before going on. */
+/**
+ * Bump whenever parsing changes what a session summary holds (records read, titles, origin, Cost
+ * tiers): kept summaries from another parser version are read again (pi-usage-cost-summary-store).
+ */
+export const USAGE_COST_PARSER_VERSION = 1
+
 export type UsageCostScanPause = () => Promise<void> | undefined
 
 /** Large enough that a big file takes few reads, small enough that one chunk decodes quickly. */

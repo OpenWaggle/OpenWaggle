@@ -13,11 +13,12 @@ import {
   projectLocations,
 } from '../pi-session-project-paths'
 import { appPaths } from '../../../host-shell/app-paths'
+import { isMissingPath } from '../../../platform/platform-file-errors'
 import { platformPath } from '../../../platform/platform-services'
 import { makeAsyncEventLoopSlicer } from '../../../utils/event-loop-slice'
 import { temporaryDirectory } from '../../platform/platform-info'
 import { listSessionFileStates, readGitPointer } from './pi-usage-cost-files'
-import { parseSessionFile } from './pi-usage-cost-parse'
+import { parseSessionFile, USAGE_COST_PARSER_VERSION } from './pi-usage-cost-parse'
 import {
   createFileUsageCostSummaryStore,
   createSummaryCache,
@@ -136,7 +137,14 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
       }
       const paused = pause()
       if (paused) await paused
-      const summary = await parseSessionFile(state.file, estimateCost, pause)
+      const summary = await parseSessionFile(state.file, estimateCost, pause).catch(
+        (error: unknown) => {
+          // Deleted since the listing: no longer a session, and not a reason to fail the scan.
+          if (isMissingPath(error)) return null
+          throw error
+        },
+      )
+      if (summary === null) continue
       cache.set(state.file, { size: state.size, mtimeMs: state.mtimeMs, summary })
       summaries.markDirty()
       found.push(summary)
@@ -181,6 +189,7 @@ export function createHostPiUsageCostScanner() {
     platformPath().join(appPaths.userData(), 'usage-cost', 'session-summaries.json')
   return createPiUsageCostScanner({
     summaryStore: createFileUsageCostSummaryStore(file, {
+      parserVersion: USAGE_COST_PARSER_VERSION,
       piVersion: PI_VERSION,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }),
