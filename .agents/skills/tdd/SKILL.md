@@ -79,7 +79,7 @@ RED:   Write next test → fails
 GREEN: Minimal code to pass → passes
 ```
 
-In OpenWaggle a red or green check runs only the test file you are writing, alone and with one worker: `bun --bun vitest run -c vitest.unit.config.ts <file> --maxWorkers=1` (the integration or component config for those tiers). The run is optional. It is the one test run an agent makes itself: never a tier or `bun run verify` on top of it, since the pre-push hook runs the unit tests the change affects and CI runs every tier (ADR 0098).
+In OpenWaggle a red or green check runs only the test file you are writing. Agents may run alone, with `--maxWorkers=1`, the one test file they are writing, or the one a hook or CI reported failing. The command is `bun --bun vitest run -c vitest.unit.config.ts <file> --maxWorkers=1` (the integration or component config for those tiers). Never run a tier or `bun run verify` on top of it, since the pre-push hook runs the unit tests the change affects and CI runs every tier (ADR 0098).
 
 Rules:
 

@@ -271,8 +271,8 @@ def recommend_checks(
         for path in files
     )
 
-    if code_change_exists and 'test' in scripts:
-        checks.append(run_script_command(package_manager, 'test'))
+    if code_change_exists and 'check:changed' in scripts:
+        checks.append(run_script_command(package_manager, 'check:changed'))
 
     if code_change_exists and 'typecheck' in scripts:
         checks.append(run_script_command(package_manager, 'typecheck'))
@@ -285,15 +285,16 @@ def recommend_checks(
         notes.append('Config/build files changed. Validate affected flows manually.')
 
     if (classes['touches_frontend'] or classes['touches_e2e']) and risk in {'medium', 'high'}:
-        if 'test:e2e' in scripts:
-            checks.append(f"{run_script_command(package_manager, 'test:e2e')} (targeted affected flow)")
-        elif 'e2e' in scripts:
-            checks.append(f"{run_script_command(package_manager, 'e2e')} (targeted affected flow)")
-        else:
-            notes.append('No explicit E2E script detected. Run the project UI-flow verification command if available.')
+        notes.append('UI flow changed: verify it in the real app (OpenWaggle: the electron-qa skill).')
 
     if 'codex:preflight' in scripts:
         checks.append(run_script_command(package_manager, 'codex:preflight'))
+
+    if code_change_exists:
+        notes.append(
+            'Tests run in the pre-push hook and in CI; do not run a test tier or verify by hand '
+            '(OpenWaggle ADR 0098).'
+        )
 
     if code_change_exists and not classes['touches_tests']:
         notes.append('Behavioral code changed without test file changes; confirm coverage is sufficient.')
@@ -302,7 +303,7 @@ def recommend_checks(
         notes.append('CI workflow files changed; verify checks still run as expected.')
 
     if not checks:
-        checks.append('Run the project test/typecheck/lint commands for the touched areas.')
+        checks.append('Run the project typecheck and lint commands for the touched areas.')
 
     deduped: list[str] = []
     for check in checks:

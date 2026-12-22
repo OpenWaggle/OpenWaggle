@@ -113,6 +113,7 @@ Load `.agents/skills/electron-runtime/SKILL.md` for child-process env, native AB
 - A test that spawns many real child processes is an integration test, and a large module graph loads once in `beforeAll` with its own timeout (memory: testing).
 - A new test file should cover a statement or branch arm no other test covers. Zero unique coverage is a candidate for review, not a verdict: contract and refusal tests legitimately show none (check `coverage-uniqueness`, advisory).
 - Never skip, focus or delete a test to get a change through (`no-cheating/test`).
+- A test that reads a repository file or directory names it by its full repository path as a literal, such as `const WORKFLOW = '.github/workflows/release.yml'` then `path.join(root, WORKFLOW)`, or `'website/public/screenshots'` for a directory of two segments or more. Never build the path from pieces (`'..', '.github', 'workflows'`) or from a path relative to the test. The pre-push hook selects tests by those literals, so a test that hides its subject runs only in CI (ADR 0098, `scripts/check/affected-unit-tests.ts`).
 
 ## Tooling and style
 

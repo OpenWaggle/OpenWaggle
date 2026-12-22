@@ -297,7 +297,8 @@ The maintainer's decisions:
   changed files as `related` instead of using `--changed`, so it can add every `scripts/` unit test
   when a file the graph cannot see changes (a workflow, a doc). For #631 that is 597 files: 312
   from the graph plus the 285 under `scripts/`. Finding them took Vitest 2 to 18 s in the runs
-  measured, and the whole `verify` took 49 s at load 9 to 14.
+  measured, and the whole `verify` took 49 s at load 9 to 14. Superseded by ADR 0098: the hook now
+  adds only the unit tests that name a changed file (below, "Only the tests a change names").
 - The SQLite and backfill tests above moved to the integration tier, which runs them on Bun and,
   under `src/main`, on Node in CI (testing.md has the rule: seconds of CPU means integration).
 - `bun run pr:ready` runs `check` and `build` and no longer the tests (`scripts/pr/gate.ts`), with
@@ -321,6 +322,6 @@ top of the hook. The maintainer's decisions (Q55 = A):
   0.24, with 91 for every `package.json` and 39 for every `README.md`.
 - A test that finds files by a glob or a directory (every `SKILL.md`, every ADR) or builds the
   path from parts is now missed locally and caught in CI.
-- Agents run `check:changed` and `typecheck` only. No test file, tier or `verify` on top of the
-  hook, except an optional `tdd` red/green run of the single file being written, with
-  `--maxWorkers=1`. Unpushed work reports "tests run on push and in CI".
+- Agents run `check:changed` and `typecheck` only, and no tier or `verify` on top of the hook.
+  Agents may run alone, with `--maxWorkers=1`, the one test file they are writing, or the one a
+  hook or CI reported failing. Unpushed work reports "tests run on push and in CI".

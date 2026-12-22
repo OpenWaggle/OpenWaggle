@@ -7,11 +7,11 @@ Run the narrowest meaningful static checks while you work. Tests are not on that
 | Who | What runs | When |
 | --- | --- | --- |
 | An agent | `bun run check:changed` after each round of edits, `bun run typecheck` before handing off | while it works |
-| An agent, optionally | one `tdd` red/green run of the single test file it is writing: `bun --bun vitest run -c vitest.unit.config.ts <file> --maxWorkers=1` | while it writes that test |
+| An agent, optionally | the one test file it is writing, or the one a hook or CI reported failing, alone: `bun --bun vitest run -c vitest.unit.config.ts <file> --maxWorkers=1` | while it writes or fixes that test |
 | The pre-push hook | `bun run verify`: the static checks and the unit tests the changed files need | on every push of a feature branch |
 | CI | every tier on the pushed commit | on every pull request and push to `main` |
 
-An agent does not run test files, test tiers (`test:unit`, `test:integration`, `test:component`, `test:node-runtime`, `test`) or `verify` on top of the hook, before a handoff or before a push. A change committed but not pushed reports "tests run on push and in CI". The commands in this file that run tests say what each tier covers and how to reproduce a CI failure by hand; they are not steps for an agent to add.
+An agent does not run test tiers (`test:unit`, `test:integration`, `test:component`, `test:node-runtime`, `test`) or `verify` on top of the hook, before a handoff or before a push. Agents may run alone, with `--maxWorkers=1`, the one test file they are writing, or the one a hook or CI reported failing. A change committed but not pushed reports "tests run on push and in CI". The commands in this file that run tests say what each tier covers and how to reproduce a CI failure by hand; they are not steps for an agent to add.
 
 ## The check runner
 
@@ -33,9 +33,11 @@ bun run verify
 
 `bun run verify` is the pre-push contract: conventional-commit policy against the `origin/main` merge base, typecheck, format, lint, repository standards, no-cheating, and the unit tests affected by the files changed since that merge base, committed or not (`scripts/check/affected-unit-tests.ts`). The husky pre-push hook runs it for every feature-branch push, so an agent never runs it by hand.
 
-For changed TypeScript under `src/` or `packages/`, Vitest finds the affected tests through its module graph, as `vitest related` does, literal dynamic imports such as `import('./x')` included, and runs the whole tier itself when a `package.json`, the tier config, a file the config imports or a setup file changed. For any other changed file, deletions included (a script, a workflow, a doc, a shell installer), the step adds the unit test files whose source text holds that file's full repository path, such as `scripts/install.sh`: a test that reads a file from disk names it, and the module graph does not see the read. The basename alone does not count, since every `package.json` would select 91 test files and every `README.md` 39. The step runs the whole tier when there is no merge base (no `origin/main`) or `bun.lock`, `bunfig.toml` or `patches/` changed, and runs nothing, a pass, when no file changed. `bun --bun scripts/check/affected-unit-tests.ts --list [<file>...]` prints the files a change would run without running them: for `scripts/install.sh`, its test and a memory topic it is 13 files, where the old rule, every unit test under `scripts/`, ran 338.
+Every changed file, deletions included, goes to Vitest's module graph, as `vitest related` does, literal dynamic imports such as `import('./x')` included; Vitest runs the whole tier itself when a `package.json`, the tier config, a file the config imports or a setup file changed. The step also adds the unit test files that name a changed file: their source text holds its full repository path (`scripts/install.sh`, `src/renderer/index.html`), or holds one of its ancestor directories of two segments or more as a whole quoted literal (`'.github/workflows'`, `'website/public/screenshots'`). A test that reads a file from disk names it that way (`.agents/standards.md`, Testing), and the module graph does not see the read. The basename and one-segment directories do not count, since every `package.json` would select 91 test files and every `README.md` 39. The step runs the whole tier when there is no merge base (no `origin/main`) or `bun.lock`, `bunfig.toml` or `patches/` changed, and runs nothing, a pass, when no file changed. `bun --bun scripts/check/affected-unit-tests.ts --list [<file>...]` prints the files a change would run without running them: for `scripts/install.sh`, its test and a memory topic it is 13 files, where the old rule, every unit test under `scripts/`, ran 338.
 
-A push misses a test that finds the files it reads by a glob or a directory (every `SKILL.md`, every ADR, every workflow) or builds the path from parts (`path.join('scripts', 'install.sh')`), a test that reads TypeScript under `src/` or `packages/` as text, a module loaded through a computed import specifier (`import(variable)`, `vi.importActual(variable)`), which the module graph does not follow, and a failure that shows only next to files the run left out. CI runs every tier on the pushed commit and catches them. `bun run test:unit` is still the whole tier, and a push to `main` still runs every tier (`prepush:main`).
+A push misses a test that finds the files it reads by a glob, by a one-segment directory or by a path built from parts (`path.join('scripts', 'install.sh')`), a module loaded through a computed import specifier (`import(variable)`, `vi.importActual(variable)`), which the module graph does not follow, and a failure that shows only next to files the run left out. CI runs every tier on the pushed commit and catches them. `bun run test:unit` is still the whole tier, and a push to `main` still runs every tier (`prepush:main`).
+
+When the hook's tests fail, the push stops. Fix the code, or the test when the test is wrong, and push again; the hook runs them again. Agents may run alone, with `--maxWorkers=1`, the one test file they are writing, or the one a hook or CI reported failing, so re-running the failing file while you fix it is optional. Do not run the tier or `verify` to check the fix.
 
 ## Git Hooks And Agent Guardrails
 
@@ -145,7 +147,7 @@ bun run test
 bun run test:coverage
 ```
 
-CI runs these. An agent does not, except for the optional `tdd` red/green run of the single test file it is writing ("Who runs which tests" above).
+CI runs these. An agent does not. Agents may run alone, with `--maxWorkers=1`, the one test file they are writing, or the one a hook or CI reported failing. ("Who runs which tests" above).
 
 The test scripts run Vitest on the Bun runtime (`bun --bun vitest`, ADR 0064), so a single-file run is `bun --bun vitest run -c vitest.unit.config.ts <file> --maxWorkers=1`. A plain `vitest` runs the same tests on Node, which is not what the tiers run. `.agents/memory/testing.md` lists the Bun differences the tier configs absorb.
 

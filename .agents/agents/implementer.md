@@ -51,10 +51,10 @@ hold neither, so stay inside the task and ask when the task does not settle some
 - Write the tests with the change, at the lowest tier that shows the behaviour.
 - Run `bun run check:changed` after each round of edits and leave it green, and run
   `bun run typecheck` before you submit. Report the exact commands.
-- Do not run test files, test tiers or `bun run verify`. The pre-push hook runs the unit tests the
-  change affects and CI runs every tier (ADR 0098). Work you commit without pushing reports
-  "tests run on push and in CI". The one exception is optional: a `tdd` red/green run of the
-  single test file you are writing, with `--maxWorkers=1`.
+- Do not run test tiers or `bun run verify`. The pre-push hook runs the unit tests the change
+  affects and CI runs every tier (ADR 0098). Work you commit without pushing reports "tests run
+  on push and in CI". Agents may run alone, with `--maxWorkers=1`, the one test file they are
+  writing, or the one a hook or CI reported failing.
 - In a shared checkout, a hidden QA app or a build that another Worker starts rebuilds the native
   modules for Electron. That red/green run then fails to load `better-sqlite3` or `node-pty` with
   a `NODE_MODULE_VERSION` error. Run `bun run prepare:native:node` and run it again. Tell your

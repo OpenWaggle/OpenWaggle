@@ -64,7 +64,7 @@ Every code block gets a **Copy** button, so a reader pastes the whole block. Wri
 
 ## Before you finish
 
-1. CI's Website & Docs Rehearsal runs `bun run website:test`, including `docs-style.unit.test.ts`; you do not run it yourself (ADR 0098). The pre-push hook does not run it either, since it finds the pages by directory, so read a failure it reports on the PR and fix the page.
+1. `docs-style.unit.test.ts` passes. The pre-push hook runs it when a page under `website/src/content/docs` changes, and CI's Website & Docs Rehearsal runs all of `bun run website:test` (ADR 0098). Agents may run alone, with `--maxWorkers=1`, the one test file they are writing, or the one a hook or CI reported failing.
 2. `bun run --filter @openwaggle/website build` passes and `bun run docs:generate` runs.
 3. Every fact the page had before is still in the docs: in the guide, or in the reference page it links to. Check numbers, defaults, limits, exit codes and error behavior against the code, not memory.
 4. Read the page out loud in your head. Anything that sounds like a specification or a chatbot gets rewritten.

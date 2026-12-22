@@ -120,9 +120,9 @@ Wait with `hive` `wait` (`timeoutMs` up to 270000, repeated). Do not poll transc
   `No hidden Electron QA port is free`.
 - Apps started from one checkout start one after another. The launcher waits for the other to
   become ready.
-- In one checkout, `bun run test:*` builds the native modules for Node, and `bun run dev:debug`
-  and `bun run build` build them for Electron. A test run and a hidden app that start together
-  rebuild them under each other. Run `qa` after the implementers in that checkout have finished.
+- In one checkout, the pre-push hook (`verify`'s `native-node` step) builds the native modules for
+  Node, and `bun run dev:debug` and `bun run build` build them for Electron. A push and a hidden
+  app that start together rebuild them under each other. Run `qa` after the implementers in that checkout have finished.
 - A second app that starts in a checkout rebuilds `out/` for a few seconds. An app already running
   there can fail to load a lazy module in that window. Treat one odd failure right then as a retry.
 - A `qa` Worker stops its own app. After one was interrupted or failed, stop its app with

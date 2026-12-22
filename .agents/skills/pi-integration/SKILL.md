@@ -69,6 +69,6 @@ bun run typecheck
 bun run lint
 ```
 
-Do not run the tests or a tier yourself: the pre-push hook runs the unit tests the change affects and CI runs every tier (ADR 0098). An optional `tdd` red/green run of the single test file you are writing, with `--maxWorkers=1`, is the one exception.
+Do not run the tests or a tier yourself: the pre-push hook runs the unit tests the change affects and CI runs every tier (ADR 0098). Agents may run alone, with `--maxWorkers=1`, the one test file they are writing, or the one a hook or CI reported failing.
 
 Use Electron QA for renderer/preload/IPC-visible behavior.

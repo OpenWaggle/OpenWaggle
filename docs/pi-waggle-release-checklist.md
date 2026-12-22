@@ -4,6 +4,9 @@ Run this before a release of `@openwaggle/pi-waggle` or `@openwaggle/waggle-core
 upgrade. The automated part runs in CI on every pull request. The manual part loads the packed
 package in the real Pi TUI, which no automated check does.
 
+This checklist is for the person releasing. An agent does not run the test commands below: CI runs
+them, and the pre-push hook runs the unit tests a change affects (ADR 0098).
+
 ## Automated (CI)
 
 | Check | Command | What it proves |
