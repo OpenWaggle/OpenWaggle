@@ -15,7 +15,7 @@ import {
 
 /**
  * The turn rule of this message: Max turns (always enforced) and Stop early on agreement. It
- * stays at the dock's right edge, a quiet summary until opened.
+ * stays at the band's right edge, a quiet summary until opened.
  */
 export function SequentialTurnsPopover({ pair }: { readonly pair: WagglePreset }) {
   const edit = useSequentialEdits()

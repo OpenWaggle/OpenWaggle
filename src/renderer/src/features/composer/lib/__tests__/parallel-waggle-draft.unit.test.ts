@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import {
   createGroupCommand,
   EMPTY_PARALLEL_WAGGLE_DRAFT,
+  effectiveSettings,
   lineupWasEdited,
+  parallelFuseLabel,
   parallelSendBlock,
   withModelAdded,
   withModelPatched,
@@ -71,6 +73,14 @@ describe('the composer Parallel Waggle draft', () => {
     const draft = { ...draftOf([OPUS, 2]), overrides: { autoFuse: true } }
     expect(parallelSendBlock(draft, DEFAULTS)).toBe('fusion-model')
     expect(parallelSendBlock(draft, { ...DEFAULTS, fusionModel: SOL })).toBeNull()
+  })
+
+  it('words the fuse control from the page default and this message override', () => {
+    expect(parallelFuseLabel(effectiveSettings(DEFAULTS, {}))).toBe('Fuse later')
+    expect(parallelFuseLabel(effectiveSettings(DEFAULTS, { autoFuse: true }))).toBe('Auto-fuse')
+    expect(parallelFuseLabel(effectiveSettings({ ...DEFAULTS, autoFuse: true }, {}))).toBe(
+      'Auto-fuse',
+    )
   })
 
   it('knows a lineup was edited only when its chips differ from what it saved', () => {

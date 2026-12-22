@@ -178,9 +178,9 @@ async function startWaggleRun(page: Page) {
   const input = page.getByRole('textbox', { name: 'Message input' })
   await input.click()
   await page.keyboard.type('/')
-  // The slash menu sets the pair in the composer's Waggle dock; there is no chip in the text.
+  // The slash menu sets the pair in the composer's Waggle band; there is no chip in the text.
   await page.getByRole('menuitem', { name: new RegExp(`^${WAGGLE_PAIR_NAME}`) }).click()
-  await page.getByTestId('composer-waggle-dock').waitFor({ timeout: UI_TIMEOUT_MS })
+  await page.getByTestId('composer-waggle-band').waitFor({ timeout: UI_TIMEOUT_MS })
   await input.click()
   await page.keyboard.type(WAGGLE_PROMPT)
   await page.keyboard.press('Enter')

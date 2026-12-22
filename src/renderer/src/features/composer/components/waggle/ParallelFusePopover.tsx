@@ -1,78 +1,44 @@
-import { PARALLEL_WAGGLE_WORKSPACE_MODES } from '@shared/constants/parallel-waggle'
-import type { ParallelWaggleWorkspaceMode } from '@shared/types/parallel-waggle'
 import { useNavigate } from '@tanstack/react-router'
-import { ChevronDown, Plus } from 'lucide-react'
+import { ChevronDown, Merge } from 'lucide-react'
 import { Button } from '@/shared/ui/Button'
-import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
 import { Select } from '@/shared/ui/Select'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
-import { useComposerProjectPath } from '../../hooks/useComposerProjectPath'
 import { useDockModels } from '../../hooks/useDockModels'
 import { useParallelWaggleEdits } from '../../hooks/useParallelWaggleEdits'
 import { useParallelWaggleSettings } from '../../hooks/useParallelWaggleSettings'
-import { parallelOptionsLabel, type ParallelWaggleDraft } from '../../lib/parallel-waggle-draft'
-import { canAddPromptVariant, withVariantAdded } from '../../lib/parallel-waggle-variants'
+import { parallelFuseLabel, type ParallelWaggleDraft } from '../../lib/parallel-waggle-draft'
 import { DockPopover } from './DockPopover'
-import { applyVariantTransition } from './ParallelVariantTabs'
 import {
   DOCK_FIELD_CLASS,
   DOCK_QUIET_BUTTON_CLASS,
   DOCK_SEPARATOR_CLASS,
-  DOCK_STACKED_FIELD_CLASS,
   DOCK_WIDE_POPOVER_CLASS,
 } from './dock-styles'
 
-const WORKSPACE_LABEL = {
-  'separate-worktrees': 'Separate worktrees',
-  'shared-folder': 'Shared folder',
-} as const satisfies Record<ParallelWaggleWorkspaceMode, string>
-
-const WORKSPACE_OPTIONS = PARALLEL_WAGGLE_WORKSPACE_MODES.map((value) => ({
-  value,
-  label: WORKSPACE_LABEL[value],
-}))
-
 /**
- * The trailing button of the Parallel dock, "Separate worktrees · Fuse later". Its popover
- * overrides the Waggle Mode page's defaults for this message only; the saved defaults stay.
+ * The control at the end of the Parallel band, "Fuse later" or "Auto-fuse". Its popover overrides
+ * the Waggle Mode page's fuse defaults for this message only; the saved defaults stay.
  */
-export function ParallelOptionsPopover({ draft }: { readonly draft: ParallelWaggleDraft }) {
-  const chat = useComposerProjectPath() === null
+export function ParallelFusePopover({ draft }: { readonly draft: ParallelWaggleDraft }) {
   const { settings } = useParallelWaggleSettings(draft)
   const edit = useParallelWaggleEdits()
   const navigate = useNavigate()
   const { models } = useDockModels()
   return (
     <DockPopover
-      ariaLabel="Options for this message"
+      ariaLabel="Fuse options for this message"
       className={DOCK_WIDE_POPOVER_CLASS}
       placement="top-end"
       trigger={({ toggle }) => (
         <Button variant="unstyled" className={DOCK_QUIET_BUTTON_CLASS} onClick={toggle}>
-          <span className="min-w-0 truncate">{parallelOptionsLabel(settings, chat)}</span>
+          <Merge aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="min-w-0 truncate">{parallelFuseLabel(settings)}</span>
           <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
         </Button>
       )}
     >
       {(close) => (
         <>
-          {chat ? null : (
-            <div className={DOCK_STACKED_FIELD_CLASS}>
-              <span className="text-text-secondary">Where attempts run</span>
-              <SegmentedRadioGroup
-                fullWidth
-                label="Where attempts run"
-                options={WORKSPACE_OPTIONS}
-                value={settings.workspace}
-                onSelect={(workspace) =>
-                  edit((current) => ({
-                    ...current,
-                    overrides: { ...current.overrides, workspace },
-                  }))
-                }
-              />
-            </div>
-          )}
           <div className={DOCK_FIELD_CLASS}>
             <span className="text-text-secondary">Fuse automatically</span>
             <ToggleSwitch
@@ -116,22 +82,6 @@ export function ParallelOptionsPopover({ draft }: { readonly draft: ParallelWagg
               </Select>
             </div>
           ) : null}
-          <div className={DOCK_SEPARATOR_CLASS} />
-          <div className={DOCK_FIELD_CLASS}>
-            <span className="text-text-secondary">Prompt variants</span>
-            <Button
-              variant="secondary"
-              size="xs"
-              disabled={!canAddPromptVariant(draft)}
-              onClick={() => {
-                applyVariantTransition((current, text) => withVariantAdded(current, text))
-                close()
-              }}
-            >
-              <Plus aria-hidden="true" className="size-3" />
-              Add prompt variant
-            </Button>
-          </div>
           <div className={DOCK_SEPARATOR_CLASS} />
           <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-text-tertiary">
             <span>For this message only.</span>

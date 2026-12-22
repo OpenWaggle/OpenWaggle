@@ -155,13 +155,13 @@ export async function pickFromModelPicker(row: string) {
   fireEvent.click(await screen.findByRole('option', { name: row }))
 }
 
-export function waggleDock() {
-  return screen.getByTestId('composer-waggle-dock')
+export function waggleBand() {
+  return screen.getByTestId('composer-waggle-band')
 }
 
-/** Presses a button of the dock, opening its popover. */
-export function pressDockButton(name: string | RegExp) {
-  fireEvent.click(within(waggleDock()).getByRole('button', { name }))
+/** Presses a button of the Waggle band, opening its popover. */
+export function pressBandButton(name: string | RegExp) {
+  fireEvent.click(within(waggleBand()).getByRole('button', { name }))
 }
 
 export function typeIntoComposer(text: string) {
@@ -222,11 +222,11 @@ export function sendButton() {
 export async function startParallel() {
   const view = await renderComposer()
   await pickFromModelPicker('Parallel Waggle')
-  await screen.findByTestId('composer-waggle-dock')
+  await screen.findByTestId('composer-waggle-band')
   return view
 }
 
 export async function addModel(name: string) {
-  pressDockButton(/^Add/)
+  pressBandButton(/^Add( model)?$/)
   fireEvent.click(await screen.findByRole('menuitem', { name: new RegExp(name) }))
 }

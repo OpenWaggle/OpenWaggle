@@ -43,8 +43,8 @@ function triggerText(draft: ParallelWaggleDraft) {
 }
 
 /**
- * Start from lineup: fills the dock with a saved Lineup's models. Save as lineup… and Update
- * "<name>" (only when the chips came from a Lineup and were edited) store the dock's models;
+ * Start from lineup: fills the band with a saved Lineup's models. Save as lineup… and Update
+ * "<name>" (only when the chips came from a Lineup and were edited) store the band's models;
  * Clear models empties it; Manage lineups… opens the Waggle Mode page.
  */
 export function ParallelLineupMenu({ draft }: { readonly draft: ParallelWaggleDraft }) {

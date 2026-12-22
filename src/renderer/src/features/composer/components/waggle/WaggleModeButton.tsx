@@ -11,7 +11,7 @@ const MODE_NAME = { parallel: 'Parallel', sequential: 'Sequential' } as const
 
 const MENU_ITEM_CLASS = cn(DENSE_MENU_ITEM_CLASS, 'min-h-8 justify-between py-1 text-xs')
 
-/** The dock's first control: which Waggle mode this message is in, and the way back to a plain Session. */
+/** The band's first control: which Waggle mode this message is in, and the way back to a plain Session. */
 export function WaggleModeButton({ mode }: { readonly mode: 'parallel' | 'sequential' }) {
   const { modes, leaveWaggle } = useWaggleModeChoices()
   const Icon = MODE_ICON[mode]

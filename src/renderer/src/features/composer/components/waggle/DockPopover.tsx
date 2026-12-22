@@ -12,7 +12,7 @@ interface DockPopoverProps {
   readonly placement?: 'top-start' | 'top-end'
 }
 
-/** A popover of the Waggle dock, anchored above the chip that opened it. */
+/** A popover of the Waggle band, anchored above the chip that opened it. */
 export function DockPopover({
   trigger,
   children,

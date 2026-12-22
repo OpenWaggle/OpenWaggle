@@ -30,8 +30,8 @@ export function applyVariantTransition(
 }
 
 /**
- * The A/B prompt variant tab strip above the model chips when a Parallel Waggle compares more
- * than one prompt (matching OpenChamber's ParallelComposerStrip).
+ * The A/B prompt variant tab strip, inside the composer card right above the editor, when a
+ * Parallel Waggle compares more than one prompt.
  */
 export function ParallelVariantTabs({ draft }: { readonly draft: ParallelWaggleDraft }) {
   const variants = draftVariants(draft)
@@ -43,7 +43,7 @@ export function ParallelVariantTabs({ draft }: { readonly draft: ParallelWaggleD
       role="tablist"
       aria-label="Prompt variants"
       data-testid="parallel-variant-tabs"
-      className="flex flex-wrap items-center gap-1 border-b border-border-light px-2.5 py-1"
+      className="flex flex-wrap items-center gap-1 px-3 pt-1.5"
     >
       <span className="mr-1 text-xs font-medium text-text-tertiary">Prompts</span>
       {variants.map((variant, index) => {

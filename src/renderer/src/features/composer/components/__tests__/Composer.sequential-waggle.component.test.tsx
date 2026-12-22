@@ -7,12 +7,12 @@ import { useComposerStore } from '../../state/composer-store'
 import {
   OPUS,
   pair,
-  pressDockButton,
+  pressBandButton,
   renderComposer,
   resetComposerWaggleStores,
   SOL,
   typeIntoComposer,
-  waggleDock,
+  waggleBand,
 } from './composer-waggle.test-support'
 
 vi.mock('@/shared/lib/ipc', async () => ({
@@ -48,7 +48,7 @@ afterAll(() => {
   }
 })
 
-/** The dock's turn rule button, named by its words: "Up to 8 turns · Auto-stop" or "7 turns". */
+/** The band's turn rule button, named by its words: "Up to 8 turns · Auto-stop" or "7 turns". */
 const TURNS_BUTTON = /^(Up to )?\d+ turns/
 
 const DEBATE = pair({
@@ -68,35 +68,44 @@ function sendButton() {
   return screen.getByRole('button', { name: 'Send message' })
 }
 
-describe('Sequential Waggle dock', () => {
+describe('Sequential Waggle band', () => {
   it('shows the Pair, its two agents as A → B, and the turn rule', async () => {
     await renderComposer()
 
-    const dock = within(waggleDock())
-    expect(dock.getByRole('button', { name: 'Pair: Code Review' })).toBeVisible()
-    expect(dock.getByRole('button', { name: /^Agent A: Architect, Opus 5\.5/ })).toBeVisible()
-    expect(dock.getByRole('button', { name: /^Agent B: Reviewer, GPT-6\.1 Sol/ })).toBeVisible()
-    expect(dock.getByRole('button', { name: TURNS_BUTTON })).toHaveTextContent(
+    const band = within(waggleBand())
+    expect(band.getByRole('button', { name: 'Pair: Code Review' })).toBeVisible()
+    expect(band.getByRole('button', { name: /^Agent A: Architect, Opus 5\.5/ })).toBeVisible()
+    expect(band.getByRole('button', { name: /^Agent B: Reviewer, GPT-6\.1 Sol/ })).toBeVisible()
+    expect(band.getByRole('button', { name: TURNS_BUTTON })).toHaveTextContent(
       'Up to 8 turns · Auto-stop',
     )
+  })
+
+  it('is the first row of the composer card, with no dock of its own above it', async () => {
+    await renderComposer()
+
+    const card = screen.getByRole('region', { name: 'Composer file drop zone' })
+    expect(card.firstElementChild).toBe(waggleBand())
+    expect(document.querySelectorAll('.rounded-t-xl')).toHaveLength(0)
+    expect(screen.queryByTestId('parallel-variant-tabs')).toBeNull()
   })
 
   it('applies a change to this message only: the saved Pair is never written', async () => {
     const { onSend } = await renderComposer()
     typeIntoComposer('Review the retry queue')
 
-    pressDockButton(TURNS_BUTTON)
+    pressBandButton(TURNS_BUTTON)
     fireEvent.click(await screen.findByRole('button', { name: 'Decrease Max turns' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Stop early on agreement' }))
-    expect(within(waggleDock()).getByRole('button', { name: TURNS_BUTTON })).toHaveTextContent(
+    expect(within(waggleBand()).getByRole('button', { name: TURNS_BUTTON })).toHaveTextContent(
       /^7 turns$/,
     )
 
-    pressDockButton(/^Agent A/)
+    pressBandButton(/^Agent A/)
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Lead' } })
-    expect(within(waggleDock()).getByRole('button', { name: /^Agent A: Lead/ })).toBeVisible()
+    expect(within(waggleBand()).getByRole('button', { name: /^Agent A: Lead/ })).toBeVisible()
     expect(
-      within(waggleDock()).getByRole('button', { name: /Pair: Code Review \(edited\)/ }),
+      within(waggleBand()).getByRole('button', { name: /Pair: Code Review \(edited\)/ }),
     ).toBeVisible()
 
     fireEvent.click(sendButton())
@@ -115,14 +124,14 @@ describe('Sequential Waggle dock', () => {
 
   it("switches to another Pair, dropping this message's changes", async () => {
     await renderComposer()
-    pressDockButton(TURNS_BUTTON)
+    pressBandButton(TURNS_BUTTON)
     fireEvent.click(await screen.findByRole('button', { name: 'Increase Max turns' }))
 
-    pressDockButton(/^Pair: /)
+    pressBandButton(/^Pair: /)
     fireEvent.click(await screen.findByRole('menuitemradio', { name: /Debate/ }))
 
     expect(useComposerStore.getState().selectedWagglePreset?.id).toBe('debate')
-    expect(within(waggleDock()).getByRole('button', { name: TURNS_BUTTON })).toHaveTextContent(
+    expect(within(waggleBand()).getByRole('button', { name: TURNS_BUTTON })).toHaveTextContent(
       '8 turns',
     )
   })
@@ -130,7 +139,7 @@ describe('Sequential Waggle dock', () => {
   it('starts a custom pair on the Session model, not yet saved', async () => {
     await renderComposer()
 
-    pressDockButton(/^Pair: /)
+    pressBandButton(/^Pair: /)
     fireEvent.click(await screen.findByRole('menuitem', { name: 'New custom pair…' }))
 
     const current = useComposerStore.getState().selectedWagglePreset
@@ -140,7 +149,7 @@ describe('Sequential Waggle dock', () => {
       WAGGLE_INHERIT_MODEL,
     ])
     expect(
-      within(waggleDock()).getByRole('button', { name: /^Agent A: Agent A, Session model/ }),
+      within(waggleBand()).getByRole('button', { name: /^Agent A: Agent A, Session model/ }),
     ).toBeVisible()
     expect(api.saveWagglePreset).not.toHaveBeenCalled()
   })
@@ -150,10 +159,10 @@ describe('Sequential Waggle dock', () => {
       Promise.resolve({ ...preset, id: WagglePresetId('mine'), createdAt: 2, updatedAt: 2 }),
     )
     await renderComposer()
-    pressDockButton(TURNS_BUTTON)
+    pressBandButton(TURNS_BUTTON)
     fireEvent.click(await screen.findByRole('button', { name: 'Increase Max turns' }))
 
-    pressDockButton(/^Pair: /)
+    pressBandButton(/^Pair: /)
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Save as pair…' }))
     fireEvent.change(await screen.findByLabelText('Pair name'), { target: { value: 'My review' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -165,14 +174,14 @@ describe('Sequential Waggle dock', () => {
     expect(saved?.config.agents.map((agent) => agent.model)).toEqual([OPUS, SOL])
     expect(projectPath).toBe('/repo')
     await waitFor(() => expect(useComposerStore.getState().selectedWagglePreset?.id).toBe('mine'))
-    expect(within(waggleDock()).getByRole('button', { name: 'Pair: My review' })).toBeVisible()
+    expect(within(waggleBand()).getByRole('button', { name: 'Pair: My review' })).toBeVisible()
   })
 
   it('shows a failed save as an error in the form and keeps the message as it is', async () => {
     vi.mocked(api.saveWagglePreset).mockRejectedValue(new Error('Disk full'))
     await renderComposer()
 
-    pressDockButton(/^Pair: /)
+    pressBandButton(/^Pair: /)
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Save as pair…' }))
     fireEvent.change(await screen.findByLabelText('Pair name'), { target: { value: 'My review' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))

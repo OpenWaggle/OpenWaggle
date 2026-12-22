@@ -4,7 +4,7 @@ import { usePreferencesStore } from '@/features/settings/state'
 import { useComposerProjectPath } from './useComposerProjectPath'
 
 /**
- * The models the Waggle dock offers: what the Model Picker offers the composer's project (a Chat
+ * The models the Waggle band offers: what the Model Picker offers the composer's project (a Chat
  * lists every provider, a project its restriction's), without the virtual Auto model, which picks
  * a physical model per request and so cannot be an Attempt (ADR 0071).
  */

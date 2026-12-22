@@ -10,13 +10,13 @@ import {
   pair,
   patchJsdomForComposer,
   PARALLEL_DEFAULTS,
-  pressDockButton,
+  pressBandButton,
   resetComposerWaggleStores,
   sendButton,
   SOL,
   startParallel,
   typeIntoComposer,
-  waggleDock,
+  waggleBand,
 } from './composer-waggle.test-support'
 
 vi.mock('@/shared/lib/ipc', async () => ({
@@ -95,7 +95,7 @@ describe('Sending a Parallel Waggle', () => {
     expect(useComposerStore.getState().input).toBe('')
   })
 
-  it('overrides where Attempts run and the auto-fuse default for this message only', async () => {
+  it('overrides the auto-fuse default for this message only', async () => {
     vi.mocked(api.getParallelWaggleDefaults).mockResolvedValue({
       ...PARALLEL_DEFAULTS,
       fusionModel: SOL,
@@ -106,48 +106,42 @@ describe('Sending a Parallel Waggle', () => {
       createdMemberIds: [],
     })
     await readyToSend()
-    expect(
-      within(waggleDock()).getByRole('button', { name: /Separate worktrees · Fuse later/ }),
-    ).toBeVisible()
+    expect(within(waggleBand()).getByRole('button', { name: 'Fuse later' })).toBeVisible()
 
-    pressDockButton(/Separate worktrees · Fuse later/)
-    fireEvent.click(await screen.findByRole('radio', { name: 'Shared folder' }))
-    fireEvent.click(screen.getByRole('switch', { name: 'Fuse automatically' }))
-    expect(
-      within(waggleDock()).getByRole('button', { name: /Shared folder · Auto-fuse/ }),
-    ).toBeVisible()
+    pressBandButton('Fuse later')
+    fireEvent.click(await screen.findByRole('switch', { name: 'Fuse automatically' }))
+    expect(within(waggleBand()).getByRole('button', { name: 'Auto-fuse' })).toBeVisible()
 
     fireEvent.click(sendButton())
 
     await waitFor(() => expect(api.createParallelWaggleGroup).toHaveBeenCalledTimes(1))
-    expect(api.createParallelWaggleGroup).toHaveBeenCalledWith(
+    const command = vi.mocked(api.createParallelWaggleGroup).mock.calls[0]?.[0]
+    expect(command).toEqual(
       expect.objectContaining({
-        workspace: 'shared-folder',
         fusion: { autoFuse: true, fusionModel: SOL, fusionThinkingLevel: 'medium' },
       }),
     )
+    // Where Attempts run was not overridden here: the Host applies the page's default.
+    expect(command).not.toHaveProperty('workspace')
     // The saved defaults on the Waggle Mode page are never written from here.
     expect(api.getParallelWaggleDefaults).toHaveBeenCalled()
   })
 
-  it('stacks the workspace choice under its label so both segments fit the popover', async () => {
+  it('offers only the fuse settings in its popover: where Attempts run is the upper dock', async () => {
     await readyToSend()
 
-    pressDockButton(/Separate worktrees · Fuse later/)
+    pressBandButton('Fuse later')
 
-    const choice = await screen.findByRole('radiogroup', { name: 'Where attempts run' })
-    expect(choice).toHaveClass('w-full')
-    expect(
-      within(choice)
-        .getAllByRole('radio')
-        .map((radio) => radio.textContent),
-    ).toEqual(['Separate worktrees', 'Shared folder'])
+    const popover = await screen.findByRole('dialog', { name: 'Fuse options for this message' })
+    expect(within(popover).getByRole('switch', { name: 'Fuse automatically' })).toBeVisible()
+    expect(within(popover).queryByRole('radiogroup', { name: 'Where attempts run' })).toBeNull()
+    expect(within(popover).queryByRole('button', { name: 'Add prompt variant' })).toBeNull()
   })
 
   it('needs a Fusion model when this message turns auto-fuse on with none set', async () => {
     await readyToSend()
 
-    pressDockButton(/Separate worktrees · Fuse later/)
+    pressBandButton('Fuse later')
     fireEvent.click(await screen.findByRole('switch', { name: 'Fuse automatically' }))
 
     expect(screen.getByTestId('parallel-send-hint')).toHaveTextContent('Choose a Fusion model')

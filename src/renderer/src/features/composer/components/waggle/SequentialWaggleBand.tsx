@@ -6,10 +6,10 @@ import { SequentialTurnsPopover } from './SequentialTurnsPopover'
 import { WaggleModeButton } from './WaggleModeButton'
 
 /**
- * The Sequential Waggle row: the Pair picker, the two agents (A → B) with a popover each, and the
+ * The Sequential Waggle band: the Pair picker, the two agents (A → B) with a popover each, and the
  * turn rule at the right. Everything here applies to this message only.
  */
-export function SequentialWaggleDock({ pair }: { readonly pair: WagglePreset }) {
+export function SequentialWaggleBand({ pair }: { readonly pair: WagglePreset }) {
   const [first, second] = pair.config.agents
   return (
     <>

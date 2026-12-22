@@ -9,11 +9,11 @@ import {
   pair,
   patchJsdomForComposer,
   PARALLEL_DEFAULTS,
-  pressDockButton,
+  pressBandButton,
   resetComposerWaggleStores,
   SOL,
   startParallel,
-  waggleDock,
+  waggleBand,
 } from './composer-waggle.test-support'
 
 vi.mock('@/shared/lib/ipc', async () => ({
@@ -58,24 +58,24 @@ describe('Lineups', () => {
     )
     await startParallel()
 
-    pressDockButton('Lineups')
+    pressBandButton('Lineups')
     expect(screen.queryByRole('menuitem', { name: /^Update/ })).toBeNull()
     fireEvent.click(await screen.findByRole('menuitem', { name: /Fast three/ }))
 
     expect(useComposerStore.getState().parallelWaggle?.models).toHaveLength(2)
-    expect(within(waggleDock()).getByRole('button', { name: 'Lineups' })).toHaveTextContent(
+    expect(within(waggleBand()).getByRole('button', { name: 'Lineups' })).toHaveTextContent(
       'Fast three',
     )
 
-    pressDockButton(/^Opus 5\.5/)
+    pressBandButton(/^Opus 5\.5/)
     fireEvent.click(await screen.findByRole('button', { name: 'Increase Attempts for Opus 5.5' }))
-    expect(within(waggleDock()).getByRole('button', { name: 'Lineups' })).toHaveTextContent(
+    expect(within(waggleBand()).getByRole('button', { name: 'Lineups' })).toHaveTextContent(
       'Fast three (edited)',
     )
     // The saved lineup is untouched by the edit.
     expect(api.saveLineup).not.toHaveBeenCalled()
 
-    pressDockButton('Lineups')
+    pressBandButton('Lineups')
     fireEvent.click(await screen.findByRole('menuitem', { name: /Update/ }))
     await waitFor(() => expect(api.saveLineup).toHaveBeenCalledTimes(1))
     expect(api.saveLineup).toHaveBeenCalledWith(
@@ -90,20 +90,20 @@ describe('Lineups', () => {
       '/repo',
     )
     await waitFor(() =>
-      expect(within(waggleDock()).getByRole('button', { name: 'Lineups' })).toHaveTextContent(
+      expect(within(waggleBand()).getByRole('button', { name: 'Lineups' })).toHaveTextContent(
         /^Fast three$/,
       ),
     )
   })
 
-  it('saves the chips as a new lineup, named in the dock', async () => {
+  it('saves the chips as a new lineup, named in the band', async () => {
     vi.mocked(api.saveLineup).mockImplementation((input) =>
       Promise.resolve({ ...lineup(), ...input, id: lineup().id, createdAt: 1, updatedAt: 1 }),
     )
     await startParallel()
     await addModel('Opus 5\\.5')
 
-    pressDockButton('Lineups')
+    pressBandButton('Lineups')
     fireEvent.click(await screen.findByRole('menuitem', { name: /Save as lineup/ }))
     fireEvent.change(await screen.findByLabelText('Lineup name'), {
       target: { value: 'Solo opus' },
@@ -117,7 +117,7 @@ describe('Lineups', () => {
       ),
     )
     await waitFor(() =>
-      expect(within(waggleDock()).getByRole('button', { name: 'Lineups' })).toHaveTextContent(
+      expect(within(waggleBand()).getByRole('button', { name: 'Lineups' })).toHaveTextContent(
         'Solo opus',
       ),
     )
@@ -127,11 +127,11 @@ describe('Lineups', () => {
     const { router } = await startParallel()
     await addModel('Opus 5\\.5')
 
-    pressDockButton('Lineups')
+    pressBandButton('Lineups')
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Clear models' }))
     expect(useComposerStore.getState().parallelWaggle?.models).toEqual([])
 
-    pressDockButton('Lineups')
+    pressBandButton('Lineups')
     fireEvent.click(await screen.findByRole('menuitem', { name: /Manage lineups/ }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/pages/waggle'))
   })

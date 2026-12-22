@@ -1,17 +1,19 @@
 import type { ParallelWaggleDraft } from '../../lib/parallel-waggle-draft'
+import { draftVariants } from '../../lib/parallel-waggle-variants'
 import { useDockModels } from '../../hooks/useDockModels'
 import { ParallelAddModel } from './ParallelAddModel'
+import { ParallelAddVariant } from './ParallelAddVariant'
+import { ParallelFusePopover } from './ParallelFusePopover'
 import { ParallelLineupMenu } from './ParallelLineupMenu'
 import { ParallelModelChip } from './ParallelModelChip'
-import { ParallelOptionsPopover } from './ParallelOptionsPopover'
 import { WaggleModeButton } from './WaggleModeButton'
 
 /**
- * The Parallel Waggle row: it starts empty. Add model puts a chip in it, Start from lineup fills
- * several, and the trailing button overrides where Attempts run and whether to fuse, for this
- * message only.
+ * The Parallel Waggle band: it starts empty. Add model puts a chip in it, Start from lineup fills
+ * several, and the control at its end overrides whether to fuse, for this message only. Where
+ * Attempts run is in the upper dock, in the place of the checkout.
  */
-export function ParallelWaggleDock({ draft }: { readonly draft: ParallelWaggleDraft }) {
+export function ParallelWaggleBand({ draft }: { readonly draft: ParallelWaggleDraft }) {
   const { providerModels } = useDockModels()
   return (
     <>
@@ -28,8 +30,9 @@ export function ParallelWaggleDock({ draft }: { readonly draft: ParallelWaggleDr
       ))}
       <ParallelAddModel draft={draft} />
       <ParallelLineupMenu draft={draft} />
+      {draftVariants(draft) ? null : <ParallelAddVariant draft={draft} />}
       <span aria-hidden="true" className="min-w-0 flex-1" />
-      <ParallelOptionsPopover draft={draft} />
+      <ParallelFusePopover draft={draft} />
     </>
   )
 }

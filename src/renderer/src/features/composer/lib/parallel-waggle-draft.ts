@@ -223,15 +223,15 @@ export function parallelSendHint(
   return `Send to ${attemptsLabel(total)}`
 }
 
-/**
- * "Separate worktrees · Fuse later": the options button's words. A Chat has no project folder to
- * share or branch, so its Attempts are Chats and only the Fusion part is left.
- */
-export function parallelOptionsLabel(settings: ParallelWaggleSettings, chat: boolean) {
-  const fusion = settings.autoFuse ? 'Auto-fuse' : 'Fuse later'
-  if (chat) return fusion
-  const where = settings.workspace === 'separate-worktrees' ? 'Separate worktrees' : 'Shared folder'
-  return `${where} · ${fusion}`
+/** The words for where Attempts run: the upper dock's Parallel workspace control. */
+export const PARALLEL_WORKSPACE_LABEL = {
+  'separate-worktrees': 'Separate worktrees',
+  'shared-folder': 'Shared folder',
+} as const satisfies Record<ParallelWaggleWorkspaceMode, string>
+
+/** The fuse control's words at the end of the Waggle band. */
+export function parallelFuseLabel(settings: ParallelWaggleSettings) {
+  return settings.autoFuse ? 'Auto-fuse' : 'Fuse later'
 }
 
 /**

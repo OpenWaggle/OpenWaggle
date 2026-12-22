@@ -16,7 +16,7 @@ describe('Waggle dead-code scope', () => {
       'src/shared/types/waggle.ts',
       'src/shared/types/local-session-waggle.ts',
       'src/renderer/src/features/waggle/state/waggle-store.ts',
-      'src/renderer/src/features/composer/components/waggle/ComposerWaggleDock.tsx',
+      'src/renderer/src/features/composer/components/waggle/ComposerWaggleBand.tsx',
       'src/renderer/src/features/chat/hooks/useWaggleMetadataLookup.ts',
       'src/renderer/src/features/settings/hooks/useWagglePairs.ts',
     ]) {

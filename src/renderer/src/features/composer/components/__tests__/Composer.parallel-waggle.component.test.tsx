@@ -12,13 +12,13 @@ import {
   patchJsdomForComposer,
   PARALLEL_DEFAULTS,
   pickFromModelPicker,
-  pressDockButton,
+  pressBandButton,
   renderComposer,
   resetComposerWaggleStores,
   sendButton,
   startParallel,
   typeIntoComposer,
-  waggleDock,
+  waggleBand,
 } from './composer-waggle.test-support'
 
 vi.mock('@/shared/lib/ipc', async () => ({
@@ -65,7 +65,7 @@ describe('Model Picker modes', () => {
     // The picker's trigger names the mode where a model's name stood.
     expect(document.querySelector('[aria-haspopup="listbox"]')).toHaveTextContent('Parallel Waggle')
     expect(
-      within(waggleDock()).getByRole('button', { name: 'Waggle mode: Parallel' }),
+      within(waggleBand()).getByRole('button', { name: 'Waggle mode: Parallel' }),
     ).toBeVisible()
 
     await pickFromModelPicker('Sequential Waggle')
@@ -74,21 +74,21 @@ describe('Model Picker modes', () => {
     )
     expect(useComposerStore.getState().parallelWaggle).toBeNull()
     expect(document.querySelector('[aria-haspopup="listbox"]')).toHaveTextContent('Code Review')
-    expect(within(waggleDock()).getByRole('button', { name: 'Pair: Code Review' })).toBeVisible()
+    expect(within(waggleBand()).getByRole('button', { name: 'Pair: Code Review' })).toBeVisible()
 
     await pickFromModelPicker('GPT-6.1 Sol')
     expect(useComposerStore.getState().selectedWagglePreset).toBeNull()
-    expect(screen.queryByTestId('composer-waggle-dock')).toBeNull()
+    expect(screen.queryByTestId('composer-waggle-band')).toBeNull()
   })
 
-  it('leaves Waggle from the dock mode menu', async () => {
+  it('leaves Waggle from the band mode menu', async () => {
     await startParallel()
 
-    pressDockButton('Waggle mode: Parallel')
+    pressBandButton('Waggle mode: Parallel')
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Standard session' }))
 
     expect(useComposerStore.getState().parallelWaggle).toBeNull()
-    expect(screen.queryByTestId('composer-waggle-dock')).toBeNull()
+    expect(screen.queryByTestId('composer-waggle-band')).toBeNull()
   })
 
   it('offers no Sequential Waggle in a Chat, which has no project (ADR 0076)', async () => {
@@ -104,19 +104,19 @@ describe('Model Picker modes', () => {
   })
 })
 
-describe('Parallel Waggle dock', () => {
+describe('Parallel Waggle band', () => {
   it('starts empty, and never offers the virtual Auto model as an Attempt', async () => {
     await startParallel()
 
-    expect(within(waggleDock()).getByRole('button', { name: 'Add model' })).toBeVisible()
-    expect(within(waggleDock()).getByRole('button', { name: 'Lineups' })).toHaveTextContent(
+    expect(within(waggleBand()).getByRole('button', { name: 'Add model' })).toBeVisible()
+    expect(within(waggleBand()).getByRole('button', { name: 'Lineups' })).toHaveTextContent(
       'Start from lineup',
     )
     expect(screen.getByTestId('parallel-send-hint')).toHaveTextContent(
       'Choose at least two attempts',
     )
 
-    pressDockButton('Add model')
+    pressBandButton('Add model')
     await screen.findByRole('menuitem', { name: /Opus 5\.5/ })
     expect(
       screen.queryByRole('menuitem', { name: new RegExp(AUTO.split('/')[1] ?? 'Auto') }),
@@ -147,7 +147,7 @@ describe('Parallel Waggle dock', () => {
     await addModel('Opus 5\\.5')
 
     // One attempt is "1 attempt" in the chip's name, never "1 attempts".
-    pressDockButton(/^Opus 5\.5, .*, 1 attempt$/)
+    pressBandButton(/^Opus 5\.5, .*, 1 attempt$/)
     const increase = await screen.findByRole('button', { name: 'Increase Attempts for Opus 5.5' })
     fireEvent.click(increase)
 
@@ -156,7 +156,7 @@ describe('Parallel Waggle dock', () => {
     ])
     await waitFor(() => expect(sendButton()).toBeEnabled())
     expect(
-      within(waggleDock()).getByRole('button', { name: /^Opus 5\.5, .*, 2 attempts$/ }),
+      within(waggleBand()).getByRole('button', { name: /^Opus 5\.5, .*, 2 attempts$/ }),
     ).toHaveTextContent('×2')
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove Opus 5.5' }))
@@ -168,7 +168,7 @@ describe('Parallel Waggle dock', () => {
     await addModel('Opus 5\\.5')
     await addModel('GPT-6\\.1 Sol')
 
-    pressDockButton(/^GPT-6\.1 Sol/)
+    pressBandButton(/^GPT-6\.1 Sol/)
     fireEvent.change(await screen.findByLabelText('Thinking'), { target: { value: 'high' } })
 
     expect(useComposerStore.getState().parallelWaggle?.models.map((m) => m.thinkingLevel)).toEqual([
@@ -177,14 +177,12 @@ describe('Parallel Waggle dock', () => {
     ])
   })
 
-  it('adds, switches and removes prompt variants from the Options popover and variant tabs', async () => {
+  it('adds, switches and removes prompt variants from the band and the variant tabs', async () => {
     await startParallel()
     await addModel('Opus 5\\.5')
     typeIntoComposer('Concise prompt A')
 
-    pressDockButton('Separate worktrees · Fuse later')
-    fireEvent.click(await screen.findByRole('button', { name: 'Add prompt variant' }))
-
+    pressBandButton('Add prompt variant')
     const tablist = await screen.findByTestId('parallel-variant-tabs')
     expect(within(tablist).getByRole('tab', { name: 'Prompt variant A' })).toHaveAttribute(
       'aria-selected',
@@ -203,5 +201,44 @@ describe('Parallel Waggle dock', () => {
     fireEvent.click(within(tablist).getByRole('button', { name: 'Remove variant B' }))
     expect(screen.queryByTestId('parallel-variant-tabs')).toBeNull()
     expect(useComposerStore.getState().input).toBe('Concise prompt A')
+  })
+
+  it('is the first row of the composer card, with no dock of its own above it', async () => {
+    await startParallel()
+
+    const card = screen.getByRole('region', { name: 'Composer file drop zone' })
+    expect(card.firstElementChild).toBe(waggleBand())
+    expect(waggleBand()).toHaveClass('border-b', 'border-border')
+    // The upper docks sit directly on the card: the Waggle adds no open-bottom shell to the page.
+    expect(document.querySelectorAll('.rounded-t-xl')).toHaveLength(0)
+  })
+
+  it('keeps the prompt variant tabs in the card, under the band and above the editor', async () => {
+    await startParallel()
+    pressBandButton('Add prompt variant')
+
+    const tabs = await screen.findByTestId('parallel-variant-tabs')
+    const card = screen.getByRole('region', { name: 'Composer file drop zone' })
+    expect(card).toContainElement(tabs)
+    expect(waggleBand().compareDocumentPosition(tabs)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(tabs.compareDocumentPosition(screen.getByRole('textbox'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    // The tabs have their own "+", so the band's button is gone.
+    expect(within(waggleBand()).queryByRole('button', { name: 'Add prompt variant' })).toBeNull()
+  })
+
+  it('ends with the fuse control, in one row with the models, and has no options summary line', async () => {
+    await startParallel()
+    await addModel('Opus 5\\.5')
+
+    const band = waggleBand()
+    const fuse = within(band).getByRole('button', { name: 'Fuse later' })
+    expect(band.lastElementChild).toContainElement(fuse)
+    expect(
+      within(band).queryByRole('button', { name: /Separate worktrees|Shared folder/ }),
+    ).toBeNull()
+    // Where Attempts run is the upper dock's, not the band's.
+    expect(within(band).queryByRole('button', { name: /Where attempts run/ })).toBeNull()
   })
 })
