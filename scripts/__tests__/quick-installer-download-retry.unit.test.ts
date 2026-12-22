@@ -71,6 +71,30 @@ async function startServer(failures: number, failureStatus: number) {
   }
 }
 
+interface TunnelProxy {
+  readonly url: string
+  readonly connectCount: () => number
+  readonly close: () => Promise<void>
+}
+
+/** A proxy that answers each CONNECT with `answer` and then drops the tunnel. */
+async function startTunnelProxy(answer: string) {
+  let connects = 0
+  const proxy = http.createServer()
+  proxy.on('connect', (_request, socket) => {
+    connects += 1
+    socket.end(`${answer}\r\n\r\n`)
+  })
+  await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve))
+  const address: AddressInfo | string | null = proxy.address()
+  if (address === null || typeof address === 'string') throw new Error('Proxy has no TCP address.')
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    connectCount: () => connects,
+    close: () => new Promise<void>((resolve) => proxy.close(() => resolve())),
+  }
+}
+
 interface InstallerRun {
   readonly retries?: number
   /** Arguments for curl_with_retry after the URL's own flags. */
@@ -100,8 +124,9 @@ curl_with_retry -fsSL "$@"`
 }
 
 /**
- * A curl that behaves like macOS 27.3's: once `--retry` is among its arguments, any failure (a superset of the real bug, which hides the failures it does not retry, such as a 404)
- * exits 0 even with `--fail`.
+ * A curl that behaves like macOS 27.3's, and more: once `--retry` is among its arguments, every
+ * failure exits 0 even with `--fail`. The real one hides only the failures it does not retry,
+ * such as a 404, which is the case this pins.
  */
 async function writeCurlHidingErrorsUnderRetry(folder: string) {
   const shim = path.join(folder, 'curl')
@@ -119,6 +144,7 @@ esac
 
 describe('quick installer download retry', () => {
   let server: FlakyServer | undefined
+  let proxy: TunnelProxy | undefined
   let tmpdir = ''
 
   beforeEach(async () => {
@@ -128,6 +154,8 @@ describe('quick installer download retry', () => {
   afterEach(async () => {
     await server?.close()
     server = undefined
+    await proxy?.close()
+    proxy = undefined
     await fs.rm(tmpdir, { recursive: true, force: true })
   })
 
@@ -212,6 +240,33 @@ describe('quick installer download retry', () => {
     })
   })
 
+  // An https download through a proxy starts with CONNECT, whose 200 is not the asset's answer.
+  it('retries a proxy tunnel that drops after the proxy accepted it', async () => {
+    server = await startServer(0, 500)
+    proxy = await startTunnelProxy('HTTP/1.1 200 Connection established')
+
+    await expect(
+      downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir, {
+        retries: 1,
+        curlArgs: ['--proxytunnel', '--proxy', proxy.url],
+      }),
+    ).rejects.toMatchObject({ code: expect.any(Number) })
+    expect(proxy.connectCount()).toBe(2)
+  })
+
+  // curl exits 22 or 56 for the refusal, depending on its version.
+  it('does not retry a proxy that refuses the tunnel', async () => {
+    server = await startServer(0, 500)
+    proxy = await startTunnelProxy('HTTP/1.1 407 Proxy Authentication Required')
+
+    await expect(
+      downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir, {
+        curlArgs: ['--proxytunnel', '--proxy', proxy.url],
+      }),
+    ).rejects.toMatchObject({ code: expect.any(Number) })
+    expect(proxy.connectCount()).toBe(1)
+  })
+
   it('does not retry a permanent 404', async () => {
     server = await startServer(Number.POSITIVE_INFINITY, 404)
 
@@ -223,8 +278,8 @@ describe('quick installer download retry', () => {
   })
 
   // Once --retry is set, macOS 27.3's curl exits 0 for a failure it does not retry, such as a 404
-  // under --fail, so a 404
-  // passed as an empty download until the installer retried in its own loop.
+  // under --fail, which let a 404 pass as an empty download until the installer retried in its
+  // own loop.
   it('fails on a 404 with a curl that hides HTTP errors under --retry', async () => {
     server = await startServer(Number.POSITIVE_INFINITY, 404)
     const shim = path.join(tmpdir, 'shim')

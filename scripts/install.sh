@@ -57,16 +57,19 @@ curl_retryable_status() {
 }
 
 # Whether a curl failure is worth another attempt. The last status line in the
-# dumped headers names the response after any redirects (a proxy's CONNECT
-# answer is left out); none means no response came. 22 is an HTTP error under --fail. The others are DNS (6),
-# connection (7), timeout (28), TLS connect (35), empty reply (52), send or
-# receive failure (55, 56) and an HTTP/2 stream error (92), retried unless a
-# 2xx answer had begun.
+# dumped headers names the response after any redirects; none means no
+# response came. A proxy's "200 Connection established" answer to CONNECT is
+# skipped, so a tunnel that drops counts as no response, while a proxy's
+# refusal such as 407 stays a status. 22 is an HTTP error under --fail. The
+# others are DNS (6), connection (7), timeout (28), TLS connect (35), empty
+# reply (52), send or receive failure (55, 56) and an HTTP/2 stream error
+# (92), retried unless a 2xx answer had begun.
 curl_retryable_failure() {
   local exit_code="$1"
   local headers="$2"
   local status
-  status="$(sed -n 's/^HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p' "${headers}" | tail -n 1)"
+  status="$(sed -n -e '/^HTTP\/[0-9.]* 200 [Cc]onnection [Ee]stablished/d' \
+    -e 's/^HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p' "${headers}" | tail -n 1)"
   case "${exit_code}" in
     22) curl_retryable_status "${status}" ;;
     6 | 7 | 28 | 35 | 52 | 55 | 56 | 92)
@@ -87,7 +90,7 @@ curl_with_retry() {
   headers="$(mktemp "${TMPDIR:-/tmp}/openwaggle-curl-headers.XXXXXX")" || return 1
   while true; do
     exit_code=0
-    curl --suppress-connect-headers --dump-header "${headers}" "$@" || exit_code=$?
+    curl --dump-header "${headers}" "$@" || exit_code=$?
     if [ "${exit_code}" -eq 0 ]; then
       rm -f "${headers}"
       return 0
