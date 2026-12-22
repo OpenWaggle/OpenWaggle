@@ -1,5 +1,4 @@
 import { SessionId } from '@shared/types/brand'
-import type { SessionSummary } from '@shared/types/session'
 import {
   SESSION_QUERY_CONTRACT_VERSION,
   SESSION_QUERY_DISCOVERY_LIMIT,
@@ -22,7 +21,6 @@ export interface SidebarSearchCursor {
   readonly alias?: SidebarSearchSourceCursor
 }
 
-export type SidebarTerminalState = 'completed' | 'error'
 export type SidebarRemoteMode =
   | { readonly kind: 'none' }
   | {
@@ -31,22 +29,11 @@ export type SidebarRemoteMode =
       readonly projectPaths: readonly string[]
       readonly cursor?: SidebarSearchCursor
     }
-  | { readonly kind: 'status'; readonly ids: readonly SessionId[]; readonly offset: number }
-  | { readonly kind: 'interrupted'; readonly cursor?: string }
-  | { readonly kind: 'terminal'; readonly state: SidebarTerminalState; readonly cursor?: string }
 
-function terminalRunStatus(state: SidebarTerminalState) {
-  return state === 'completed' ? ('completed' as const) : ('failed' as const)
-}
-
-export async function hydrateSidebarSessions(
-  ids: readonly SessionId[],
-  beforeHydrate?: (sessions: readonly SessionSummary[]) => void,
-) {
+export async function hydrateSidebarSessions(ids: readonly SessionId[]) {
   const sessions = await loadInBatches(ids, SIDEBAR_SESSION_HYDRATION_BATCH_SIZE, (batch) =>
     api.listSessionsByIds(batch),
   )
-  beforeHydrate?.(sessions)
   useSessionStatusStore.getState().hydratePersistedStatuses(sessions)
   return sessions
 }
@@ -142,62 +129,4 @@ export async function querySidebarSearchPage(
     .slice(0, SIDEBAR_SEARCH_PAGE_LIMIT)
     .map(SessionId)
   return sidebarSearchPageResult(ids, nextCatalog, nextAlias)
-}
-
-export async function queryTerminalSidebarSessions(
-  state: SidebarTerminalState,
-  cursor?: string,
-  limit = SESSION_QUERY_DISCOVERY_LIMIT,
-) {
-  const response = await api.querySessionControl({
-    contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-    requestId: crypto.randomUUID(),
-    query: {
-      operation: 'list',
-      archived: false,
-      unreadTerminalStatus: terminalRunStatus(state),
-      limit,
-      ...(cursor ? { cursor } : {}),
-    },
-  })
-  if (response.outcome.operation !== 'list' || !('sessions' in response.outcome)) {
-    throw new Error('Terminal Session filtering returned an unexpected response.')
-  }
-  return {
-    ids: response.outcome.sessions.map((session) => SessionId(session.sessionId)),
-    nextCursor: response.outcome.nextCursor,
-    totalCount: response.outcome.totalCount,
-  }
-}
-
-export async function queryTerminalSidebarCounts(refreshKey: string) {
-  const [completed, error] = await Promise.all([
-    queryTerminalSidebarSessions('completed', undefined, 1),
-    queryTerminalSidebarSessions('error', undefined, 1),
-  ])
-  return {
-    refreshKey,
-    counts: { completed: completed.totalCount ?? 0, error: error.totalCount ?? 0 },
-  }
-}
-
-export async function queryInterruptedSidebarSessions(cursor?: string) {
-  const response = await api.querySessionControl({
-    contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-    requestId: crypto.randomUUID(),
-    query: {
-      operation: 'list',
-      archived: false,
-      interrupted: true,
-      limit: SESSION_QUERY_DISCOVERY_LIMIT,
-      ...(cursor ? { cursor } : {}),
-    },
-  })
-  if (response.outcome.operation !== 'list' || !('sessions' in response.outcome)) {
-    throw new Error('Interrupted Session filtering returned an unexpected response.')
-  }
-  return {
-    ids: response.outcome.sessions.map((session) => SessionId(session.sessionId)),
-    nextCursor: response.outcome.nextCursor,
-  }
 }

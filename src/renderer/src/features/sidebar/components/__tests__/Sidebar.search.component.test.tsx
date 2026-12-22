@@ -61,7 +61,7 @@ describe('Sidebar search lists, it does not narrow (ADR 0093, decision 11)', () 
     expect(screen.queryByRole('region', { name: 'Search results' })).toBeNull()
     expect(screen.getByRole('region', { name: 'Projects' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus()
-    expect(useSidebarFilterStore.getState()).toMatchObject({ query: '', activeState: null })
+    expect(useSidebarFilterStore.getState()).toMatchObject({ query: '' })
   })
 
   it('ranks best match first, then most recent, matching titles and project names', () => {

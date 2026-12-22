@@ -230,7 +230,7 @@ describe('Pinned shortcut positions', () => {
       sortMode: 'manual',
     })
 
-    // What the sidebar does when a state chip or a text query hides the first pin.
+    // What a view that hides the first pin does to the positions after it.
     const shown = all.filter((row) => String(row.session.id) !== 'a')
 
     expect(shown.map((row) => String(row.session.id))).toEqual(['b', 'c'])

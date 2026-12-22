@@ -14,10 +14,6 @@ interface SessionStatusState {
   statusUpdatedAt: Map<SessionId, number>
   /** When the user last visited (navigated to) a session */
   lastVisitedAt: Map<SessionId, number>
-  /** Advances after a terminal read receipt reaches the Host. */
-  terminalReceiptRevision: number
-  /** Advances when the Host signals that its terminal counts may have changed. */
-  hostTerminalCountRevision: number
   /**
    * What the agent is doing right now, per session.
    *
@@ -38,7 +34,6 @@ interface SessionStatusState {
   getPhase: (id: SessionId) => AgentPhaseLabel | null
   markVisited: (id: SessionId) => void
   markUnread: (id: SessionId) => void
-  noteHostTerminalCountChange: () => void
 }
 
 function updateStatusState(
@@ -225,9 +220,6 @@ const createSessionStatusState: StateCreator<SessionStatusState> = (set, get) =>
   const markReadReceipt = createSessionReadReceiptWriter({
     getValue: (id) => get().lastVisitedAt.get(id),
     setValue: (id, value) => set((state) => updateVisitedState(state, id, value)),
-    isTerminal: (id) => TERMINAL_STATUSES.has(get().statuses.get(id) ?? 'idle'),
-    noteTerminalReceiptSettled: () =>
-      set((state) => ({ terminalReceiptRevision: state.terminalReceiptRevision + 1 })),
   })
 
   return {
@@ -235,8 +227,6 @@ const createSessionStatusState: StateCreator<SessionStatusState> = (set, get) =>
     completedAt: new Map<SessionId, number>(),
     statusUpdatedAt: new Map<SessionId, number>(),
     lastVisitedAt: new Map<SessionId, number>(),
-    terminalReceiptRevision: 0,
-    hostTerminalCountRevision: 0,
     phases: new Map<SessionId, AgentPhaseLabel>(),
 
     setStatus(id: SessionId, status: SessionStatus, sourceUpdatedAt: number) {
@@ -292,10 +282,6 @@ const createSessionStatusState: StateCreator<SessionStatusState> = (set, get) =>
 
     markUnread(id: SessionId) {
       markReadReceipt(id, 0)
-    },
-
-    noteHostTerminalCountChange() {
-      set((state) => ({ hostTerminalCountRevision: state.hostTerminalCountRevision + 1 }))
     },
   }
 }

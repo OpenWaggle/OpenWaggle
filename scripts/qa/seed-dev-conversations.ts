@@ -250,7 +250,7 @@ async function main() {
     projectPath: index % ROLE_ALTERNATION === 0 ? projectA : projectB,
     updatedAt: Date.now() - index * ONE_HOUR_MS,
     messages: buildMessages(conversation, messageCount),
-    // One session left mid-run, so the state chips and roll-up pips have something to report.
+    // One session left mid-run, so the roll-up pips have something to report.
     ...(index === INTERRUPTED_SESSION_INDEX ? { interruptedRun: true } : {}),
   }))
 

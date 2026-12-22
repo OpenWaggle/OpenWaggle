@@ -7,7 +7,7 @@ import type { SidebarProjectGroup } from '../lib/sidebar-project-groups'
 import type { SidebarStateCount } from '../lib/sidebar-row-state'
 import type { SidebarProjectActions } from '../model'
 import { ProjectActionsMenu } from './SidebarProjectActionsMenu'
-import { SidebarProjectStatusPips } from './SidebarStatusIndicators'
+import { SidebarProjectStatusPips } from './SidebarProjectStatusPips'
 
 interface ProjectHeaderProps {
   readonly group: SidebarProjectGroup

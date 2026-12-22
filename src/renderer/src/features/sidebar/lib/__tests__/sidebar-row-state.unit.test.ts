@@ -1,5 +1,10 @@
+import { SessionId } from '@shared/types/brand'
 import { describe, expect, it } from 'vitest'
-import { mergeExactTerminalCounts, resolveVisibleSessionStatus } from '../sidebar-row-state'
+import {
+  buildProjectRollUp,
+  resolveVisibleSessionStatus,
+  type SidebarRowState,
+} from '../sidebar-row-state'
 
 /**
  * One rule for "has the user already seen this finish".
@@ -88,23 +93,41 @@ describe('resolveVisibleSessionStatus', () => {
   })
 })
 
-describe('mergeExactTerminalCounts', () => {
-  it('replaces page-local terminal counts while preserving live state counts', () => {
+describe('buildProjectRollUp', () => {
+  const row = (id: string, archived = false) => ({
+    id: SessionId(id),
+    title: id,
+    projectPath: '/repo',
+    createdAt: 1,
+    updatedAt: 1,
+    ...(archived ? { archived } : {}),
+  })
+  const states: Record<string, SidebarRowState> = {
+    input: 'awaiting-input',
+    done: 'completed',
+    done2: 'completed',
+    working: 'working',
+    idle: 'idle',
+    archived: 'error',
+  }
+
+  it('counts every state but idle, Done included, ranked, and skips archived rows', () => {
     expect(
-      mergeExactTerminalCounts(
+      buildProjectRollUp(
         [
-          { state: 'awaiting-input', count: 2 },
-          { state: 'error', count: 1 },
-          { state: 'working', count: 4 },
-          { state: 'completed', count: 3 },
+          row('done'),
+          row('idle'),
+          row('working'),
+          row('input'),
+          row('done2'),
+          row('archived', true),
         ],
-        { error: 250, completed: 175 },
+        (session) => states[String(session.id)] ?? 'idle',
       ),
     ).toEqual([
-      { state: 'awaiting-input', count: 2 },
-      { state: 'error', count: 250 },
-      { state: 'working', count: 4 },
-      { state: 'completed', count: 175 },
+      { state: 'awaiting-input', count: 1 },
+      { state: 'working', count: 1 },
+      { state: 'completed', count: 2 },
     ])
   })
 })

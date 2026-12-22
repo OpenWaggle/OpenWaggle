@@ -184,7 +184,6 @@ function applySessionHostRefresh(
     readonly refreshSessionTree: SessionTreeLifecycle['refreshSessionTree']
   },
 ) {
-  if (refresh.catalog) useSessionStatusStore.getState().noteHostTerminalCountChange()
   const catalogSessionIds = catalogRefreshSessionIds(refresh)
   if (refresh.catalog || catalogSessionIds.length > 0) {
     void input.refreshCatalogSessions(catalogSessionIds)
@@ -290,7 +289,6 @@ export function useSessionHostRefresh(input: {
   }, [activeSessionId, refreshCatalogSessions, queryClient, refreshSession, refreshSessionTree])
   useEffect(() => {
     return api.onSessionHostResyncRequired(() => {
-      useSessionStatusStore.getState().noteHostTerminalCountChange()
       invalidateSessionHostResyncQueries(queryClient)
       void loadChatSessions()
       void loadSessionTrees()
