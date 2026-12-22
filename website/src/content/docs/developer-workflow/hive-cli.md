@@ -532,6 +532,8 @@ The current local session protocol revision is 40, and the Session Host accepts 
 
 Revision 40 added several Memory providers at once (ADR 0097). The Session Host lists Comb and the Memory providers your extensions add, turns one on or off, and changes where new notes go. It also counts and copies your Personal notes from one provider to another, and imports notes from Hermes, OpenClaw or a Markdown file you choose. The notes list names the provider of each note. A revision 39 Session Host does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 39 client when it connects.
 
+Revision 40 also added a thinking-level choice to a usage-limit pause's Continue answer, so you can pick the thinking level alongside the replacement model without changing the global default.
+
 Revision 39 added extension installs. The Session Host installs an extension from npm, a Git repository, a `.zip` file or a folder, updates it, lists what you installed and removes it, for the `openwaggle extensions` command. It also removed the extension Trust, Approve and build, Approve update and Reload requests, because an installed extension is on (ADR 0096). A revision 38 Session Host does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 38 client when it connects.
 
 Revision 39 also added sender-declared `wake` on `report`, `report_wake_requires_ancestor`, and `sessions:wake-for-pending-reports` for waking an idle session from the Hive panel's pending reports bar.
