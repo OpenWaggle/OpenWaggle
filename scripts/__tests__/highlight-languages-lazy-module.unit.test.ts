@@ -124,7 +124,7 @@ describe('the highlight.js languages lazy module', () => {
     ['with no such object', 'for (const language of languages) {}', ['bash']],
   ] as const)('refuses Pi registering its eager languages %s', (_form, source, languages) => {
     expect(() => checkPiEagerRegistrations(source, languages)).toThrow(
-      'cannot read every highlight.js import of Pi',
+      'cannot match the eager languages Pi registers',
     )
   })
 

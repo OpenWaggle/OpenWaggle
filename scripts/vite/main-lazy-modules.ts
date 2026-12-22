@@ -43,9 +43,9 @@ export interface MainLazyModule {
   /** Packages whose source must reach a process only through this module, never the main bundle. */
   readonly owns: readonly string[]
   /**
-   * For a module built from a package's own entry: the package specifiers that, in the main build
-   * only, resolve to each group's `loader` instead, a source module that requires this file by path
-   * and exports what they would. The module's own build still resolves them to the package.
+   * Package specifiers that, in the main build only, resolve to each group's `loader` instead, a
+   * source module that requires this file by path and exports what they would. The module's own
+   * build still resolves them to the package.
    */
   readonly replaces?:
     | lazyModuleStandIns.MainLazyModuleReplacement

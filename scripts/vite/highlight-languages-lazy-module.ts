@@ -68,6 +68,15 @@ export function highlightFilesImportedBy(source: string) {
 
 const PI_EAGER_LANGUAGES_OBJECT = /^const eagerLanguages = \{(?<entries>[^}]*)\};$/mu
 
+function unreadablePiRegistrations(reason: string) {
+  return new Error(
+    'scripts/vite/highlight-languages-lazy-module.ts cannot match the eager languages Pi registers ' +
+      `in its dist/utils/syntax-highlight.js to the ones it imports: ${reason}. It reads ` +
+      '`const eagerLanguages = { <language>, … };` with one shorthand key per imported language: ' +
+      'teach it how Pi registers its eager languages now.',
+  )
+}
+
 /**
  * Checks that Pi registers each eager language under the name it imports it as: the lazy core
  * facade finds a language's grammar by the name Pi registers it under
@@ -77,16 +86,18 @@ const PI_EAGER_LANGUAGES_OBJECT = /^const eagerLanguages = \{(?<entries>[^}]*)\}
  */
 export function checkPiEagerRegistrations(source: string, languages: readonly string[]) {
   const entries = PI_EAGER_LANGUAGES_OBJECT.exec(source)?.groups?.entries
-  if (entries === undefined) throw unreadablePiImports('no `const eagerLanguages = { … };` object')
+  if (entries === undefined) {
+    throw unreadablePiRegistrations('no `const eagerLanguages = { … };` object')
+  }
   const registered = entries
     .split(',')
     .map((entry) => entry.trim())
     .filter((entry) => entry !== '')
   const unread = registered.filter((entry) => !/^\w+$/u.test(entry))
-  if (unread.length > 0) throw unreadablePiImports(`eagerLanguages has ${unread.join(', ')}`)
+  if (unread.length > 0) throw unreadablePiRegistrations(`eagerLanguages has ${unread.join(', ')}`)
   const sorted = (names: readonly string[]) => [...names].sort().join(', ')
   if (sorted(registered) !== sorted(languages)) {
-    throw unreadablePiImports(
+    throw unreadablePiRegistrations(
       `eagerLanguages registers ${sorted(registered)}, not the imported ${sorted(languages)}`,
     )
   }
