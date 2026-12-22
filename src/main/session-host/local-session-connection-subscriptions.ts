@@ -192,10 +192,15 @@ export class LocalSessionConnectionSubscriptions {
   }
 
   private sendLimitReached(requestId: string) {
-    const error = localSessionErrorFrameCode('subscription_limit_exceeded')
     const message = 'The Local Session subscription limit was reached.'
     return this.sendBounded(
-      { kind: 'error', requestId, ...error, message, retryable: true },
+      {
+        kind: 'error',
+        requestId,
+        ...localSessionErrorFrameCode('subscription_limit_exceeded'),
+        message,
+        retryable: true,
+      },
       'subscription:error',
     )
   }
