@@ -9,12 +9,21 @@ export function useElementWidth(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const element = ref.current
     if (!element || typeof ResizeObserver === 'undefined') return
+    let frame = 0
     const observer = new ResizeObserver((entries) => {
       const entry = entries.at(-1)
-      if (entry) setWidth(Math.round(entry.contentRect.width))
+      if (!entry) return
+      const next = Math.round(entry.contentRect.width)
+      // Set it on the next frame: a render inside the callback that changes what is observed makes
+      // the browser report "ResizeObserver loop completed with undelivered notifications".
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => setWidth(next))
     })
     observer.observe(element)
-    return () => observer.disconnect()
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
   }, [ref])
   return width
 }

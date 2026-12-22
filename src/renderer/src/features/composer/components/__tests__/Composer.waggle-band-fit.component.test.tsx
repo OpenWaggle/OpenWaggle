@@ -100,6 +100,12 @@ function bandWidthIs(width: number) {
   )
 }
 
+/** The band applies the width it measured on the next animation frame. */
+async function bandWidthApplied() {
+  await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+  await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+}
+
 function modelChips() {
   return within(bandRow()).queryAllByRole('button', { name: /, (1|\d) attempts?$/ })
 }
@@ -162,6 +168,7 @@ describe('The Parallel band is one line', () => {
     await renderComposer()
     startWith(entry(OPUS), entry(SOL), entry(SupportedModelId('google/neon')))
 
+    await bandWidthApplied()
     expect(modelChips()).toHaveLength(3)
     expect(within(bandRow()).queryByRole('button', { name: /more models?$/ })).toBeNull()
   })
@@ -177,6 +184,7 @@ describe('The Parallel band is one line', () => {
       entry(SupportedModelId('google/pro'), 'high', 2),
     )
 
+    await bandWidthApplied()
     expect(modelChips()).toHaveLength(3)
     const more = within(bandRow()).getByRole('button', { name: '2 more models' })
     expect(more).toHaveTextContent('+2')
@@ -201,6 +209,7 @@ describe('The Parallel band is one line', () => {
       entry(SupportedModelId('google/flash')),
     )
 
+    await bandWidthApplied()
     expect(modelChips()).toHaveLength(4)
     expect(within(bandRow()).queryByRole('button', { name: /more models?$/ })).toBeNull()
   })
