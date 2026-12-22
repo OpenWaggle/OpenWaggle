@@ -201,4 +201,24 @@ describe('openwaggle uninstall CLI (ADR 0095)', () => {
     expect(await runUninstallCli(['--yes'], deps)).toBe(6)
     expect(fake.files.has('/home/ada/.local/lib/openwaggle/host/1.0.0/bin/openwaggle')).toBe(true)
   })
+
+  it('asks a separate confirmation naming userDataDir for --purge-data and cancels when declined', async () => {
+    const fake = createFakeServerSystem({
+      files: {
+        '/home/ada/.local/lib/openwaggle/host/1.0.0/bin/openwaggle': {
+          content: '#!/bin/sh\n',
+          executable: true,
+        },
+        '/home/ada/.config/openwaggle/settings.json': { content: '{}' },
+      },
+    })
+    const { deps, stdout } = makeDeps(fake.system, {
+      openTerminal: () => makeTerminal(['y', 'n']),
+    })
+
+    expect(await runUninstallCli(['--purge-data'], deps)).toBe(6)
+    expect(stdout()).toContain('no app data was removed')
+    expect(fake.files.has('/home/ada/.config/openwaggle/settings.json')).toBe(true)
+    expect(fake.files.has('/home/ada/.local/lib/openwaggle/host/1.0.0/bin/openwaggle')).toBe(true)
+  })
 })

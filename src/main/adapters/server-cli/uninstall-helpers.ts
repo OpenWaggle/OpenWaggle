@@ -36,6 +36,23 @@ export async function askDesktopServiceHandoff(terminal: OpenedTerminal | null) 
   return trimmed === 'i' || trimmed === 'install' ? ('install' as const) : ('off' as const)
 }
 
+export async function confirmPurgeDataIfNeeded(
+  system: ServerSystem,
+  willPurge: boolean,
+  yes: boolean,
+  terminal: OpenedTerminal | null,
+  log: (line: string) => void,
+) {
+  if (!willPurge || yes) return true
+  const confirmed = await askConfirm(
+    terminal,
+    `Permanently delete all Sessions, settings, and app data in ${system.userDataDir}? [y/N] `,
+    false,
+  )
+  if (!confirmed) log('Uninstall cancelled; no app data was removed.')
+  return confirmed
+}
+
 export async function removeManagedCliShimIfOwned(system: ServerSystem, removedPaths: string[]) {
   const paths = linuxInstallPaths(system)
   const content = await Effect.runPromise(system.readFile(paths.cliShimPath))

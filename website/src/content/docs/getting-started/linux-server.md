@@ -119,4 +119,4 @@ To stop the Session Host, disable and remove `openwaggle-host.service`, and dele
 openwaggle uninstall
 ```
 
-Uninstalling keeps your sessions, settings, `~/.openwaggle/`, and `~/.pi/`. It also leaves systemd lingering as it was. Pass `--purge-data` to remove OpenWaggle's app data and cache folders while still keeping `~/.openwaggle/` and `~/.pi/`. See [Command line](/docs/developer-workflow/command-line) for all options and [Data and file locations](/docs/reference/data-locations) for every path.
+Uninstalling keeps your sessions, settings, `~/.openwaggle/`, and `~/.pi/`. It also leaves systemd lingering as it was. Pass `--purge-data` to also permanently delete your sessions, settings, and the rest of OpenWaggle's app data and cache folders, while still keeping `~/.openwaggle/` and `~/.pi/`. It asks a separate confirmation before deleting anything unless you pass `--yes`. See [Command line](/docs/developer-workflow/command-line) for all options and [Data and file locations](/docs/reference/data-locations) for every path.

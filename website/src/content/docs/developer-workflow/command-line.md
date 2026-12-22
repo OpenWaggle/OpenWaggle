@@ -415,5 +415,5 @@ openwaggle uninstall
 | --- | --- |
 | `-y`, `--yes` | Proceeds without interactive confirmation |
 | `--desktop` | Removes the Linux desktop AppImage and handles the boot service handoff |
-| `--purge-data` | Also removes OpenWaggle's app data and cache folders (still keeps `~/.openwaggle/` and `~/.pi/`) |
+| `--purge-data` | Also permanently deletes your sessions, settings, and the rest of OpenWaggle's app data and cache folders, after a separate confirmation unless `--yes` is passed (still keeps `~/.openwaggle/` and `~/.pi/`) |
 | `--json` | Prints the uninstall summary as JSON (implies `--yes`) |

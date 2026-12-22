@@ -14,6 +14,7 @@ import {
 import {
   askConfirm,
   askDesktopServiceHandoff,
+  confirmPurgeDataIfNeeded,
   purgeAppDataDirectories,
   removeExistingPaths,
   removeManagedCliShimIfOwned,
@@ -100,6 +101,9 @@ export async function uninstallStandaloneHost(input: {
       log('Uninstall cancelled.')
       return cancelledResult('standalone')
     }
+  }
+  if (!(await confirmPurgeDataIfNeeded(system, purgeData && !hasDesktopApp, yes, terminal, log))) {
+    return cancelledResult('standalone')
   }
   if (!hasDesktopApp && !(await stopHostSafely(dependencies.stopHost, yes, log))) {
     return cancelledResult('standalone')
@@ -205,6 +209,9 @@ export async function uninstallDesktopApp(input: {
       log('Uninstall cancelled.')
       return cancelledResult('desktop-app')
     }
+  }
+  if (!(await confirmPurgeDataIfNeeded(system, purgeData && !hasStandalone, yes, terminal, log))) {
+    return cancelledResult('desktop-app')
   }
   if (!(await stopHostSafely(dependencies.stopHost, yes, log))) {
     return cancelledResult('desktop-app')

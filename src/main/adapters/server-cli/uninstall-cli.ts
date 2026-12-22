@@ -71,9 +71,9 @@ Usage:
   openwaggle uninstall [--yes] [--desktop] [--purge-data] [--json]
 
 Options:
-  -y, --yes         Proceed without interactive confirmation
+  -y, --yes         Proceed without interactive confirmation (including --purge-data)
   --desktop         Remove the Linux desktop AppImage instead of the standalone Host
-  --purge-data      Also remove OpenWaggle's app data and cache directories
+  --purge-data      Permanently delete Sessions, settings, and app data/cache (keeps ~/.openwaggle and ~/.pi)
   --json            Print the uninstall summary as JSON (implies --yes)
   -h, --help        Show this help`
 }
