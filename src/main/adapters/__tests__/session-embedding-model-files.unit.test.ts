@@ -245,6 +245,17 @@ describe('the Session embedding model with files fetched on first use', () => {
     model.dispose()
   })
 
+  it('is never ready, and never launches, in a process that did not configure its files', async () => {
+    const configs: SessionEmbeddingJob[] = []
+    const model = new MultilingualE5SessionEmbeddingModel({ spawnChild: answeringChild(configs) })
+
+    expect(await model.availability()).toMatchObject({ state: 'failed' })
+    await expect(model.embedQueries(['hello'])).rejects.toBeInstanceOf(
+      SessionEmbeddingModelUnavailableError,
+    )
+    expect(configs).toEqual([])
+  })
+
   it('fails an embedding while the model cannot be downloaded', async () => {
     const configs: SessionEmbeddingJob[] = []
     const model = new MultilingualE5SessionEmbeddingModel({ spawnChild: answeringChild(configs) })

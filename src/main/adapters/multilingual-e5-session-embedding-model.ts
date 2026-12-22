@@ -1,5 +1,6 @@
 import {
   SessionEmbeddingModelFiles,
+  SessionEmbeddingModelUnavailableError,
   type SessionEmbeddingModelAvailability,
 } from './session-embedding-model-files'
 import { type EmbeddingTensor, SessionEmbeddingProcess } from './session-embedding-process'
@@ -85,6 +86,13 @@ function vectorsFromTensor(output: EmbeddingTensor, expectedCount: number) {
  * multilingual-e5 for Session discovery. Inference runs in a child process that exits after a
  * minute without work and on `dispose()` (idle-slim Host), so the Host never holds the model (D3).
  */
+/** A process that never configured the model files, nor a local model path (#690). */
+const UNCONFIGURED: SessionEmbeddingModelAvailability = {
+  state: 'failed',
+  reason: 'The Session embedding model is not configured in this process.',
+  retryAt: Number.MAX_SAFE_INTEGER,
+}
+
 export class MultilingualE5SessionEmbeddingModel implements SessionEmbeddingModel {
   readonly metadata = SESSION_EMBEDDING_MODEL
   #runtimeOptions: SessionEmbeddingRuntimeOptions = {}
@@ -135,10 +143,13 @@ export class MultilingualE5SessionEmbeddingModel implements SessionEmbeddingMode
 
   readonly availability = async () => {
     const files = this.#files
-    if (files === null || this.#runtimeOptions.localModelPath !== undefined) {
+    if (this.#runtimeOptions.localModelPath !== undefined) {
       const ready: SessionEmbeddingModelAvailability = { state: 'ready' }
       return ready
     }
+    // Not `ready`: a process that never configured the files would launch the model with no
+    // path, and transformers.js would write its cache inside its own package (#690).
+    if (files === null) return UNCONFIGURED
     await files.present()
     const current = files.availability()
     if (current.state === 'missing' || current.state === 'offline' || current.state === 'failed') {
@@ -176,6 +187,9 @@ export class MultilingualE5SessionEmbeddingModel implements SessionEmbeddingMode
   async #embed(texts: readonly string[]) {
     if (texts.length === 0) return []
     this.#used = true
+    if (this.#files === null && this.#runtimeOptions.localModelPath === undefined) {
+      throw new SessionEmbeddingModelUnavailableError(UNCONFIGURED)
+    }
     if (this.#files !== null && this.#runtimeOptions.localModelPath === undefined) {
       const localModelPath = await this.#files.ensure()
       this.#runtimeOptions = { localModelPath, allowRemoteModels: false }
