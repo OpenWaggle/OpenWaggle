@@ -46,6 +46,7 @@ export class SqliteSessionSemanticProjection {
   #modelRevisionReconciled = false
   #storageReconciled = false
 
+  readonly modelMetadata: SessionEmbeddingModel['metadata']
   private readonly sql: SqlClient.SqlClient
   private readonly model: SessionEmbeddingModel
   private readonly storagePolicy: SessionSemanticDiscoveryStoragePolicy
@@ -60,12 +61,14 @@ export class SqliteSessionSemanticProjection {
   ) {
     this.sql = sql
     this.model = model
+    this.modelMetadata = model.metadata
     this.storagePolicy = storagePolicy
     this.options = options
     if (!Number.isSafeInteger(storagePolicy.recordLimit) || storagePolicy.recordLimit < 1) {
       throw new Error('Semantic discovery record limit must be a positive safe integer.')
     }
   }
+
   readiness() {
     return this.#storedReadiness().pipe(
       Effect.flatMap((readiness) => withModelAvailability(readiness, this.model)),
