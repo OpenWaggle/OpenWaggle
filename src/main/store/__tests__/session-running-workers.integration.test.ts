@@ -137,13 +137,15 @@ describe('Running Workers on a parent summary (ADR 0065)', () => {
     expect(reviewerSummary?.lineage?.runningWorkerCount).toBeUndefined()
 
     await settleRun('run-implementer', 'completed', 100)
+    // The catalog page lists the Queen; a Worker is read by id (ADR 0051, amended 2026-12-22).
     const page = await listSessionCatalogPage(false, 50)
-    const byId = new Map(page.sessions.map((session) => [session.id, session]))
-    expect(byId.get(queen.id)?.lineage).toMatchObject({
+    expect(page.sessions.map((session) => session.id)).toEqual([queen.id])
+    expect(page.sessions[0]?.lineage).toMatchObject({
       runningWorkerCount: 0,
       workersLastRunEndedAt: 100,
     })
-    expect(byId.get(planner.id)?.lineage).toMatchObject({
+    const [settledPlanner] = await listSessionsByIds([planner.id])
+    expect(settledPlanner?.lineage).toMatchObject({
       runningWorkerCount: 0,
       workersLastRunEndedAt: 100,
     })

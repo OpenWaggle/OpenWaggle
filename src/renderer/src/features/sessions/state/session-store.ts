@@ -103,6 +103,21 @@ export interface SessionState extends SessionCatalogState {
   clearError: () => void
 }
 
+/**
+ * Reloads the catalog, then reads `sessionId`'s entry when the page did not: the page lists no
+ * Worker (ADR 0051, amended 2026-12-22), so a Worker's held entry is read again rather than kept
+ * as old as its last read, and the open Session's entry names its Hive.
+ */
+async function loadCatalogWith(get: () => SessionState, sessionId: SessionId) {
+  await get().loadSessions()
+  const { sessions, archivedSessions } = get()
+  const isTarget = (session: SessionSummary) => String(session.id) === String(sessionId)
+  const held = sessions.find(isTarget) ?? archivedSessions.find(isTarget)
+  if (held === undefined || held.lineage?.role === 'worker') {
+    await get().refreshCatalogSessions([sessionId])
+  }
+}
+
 export const useSessionStore = create<SessionState>((set, get) => ({
   ...createSessionCatalogState(set, get),
   activeSessionTree: null,
@@ -136,12 +151,12 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   },
 
   async refreshSessionsAndTree(sessionId) {
-    await get().loadSessions()
+    await loadCatalogWith(get, sessionId)
     await get().refreshSessionTree(sessionId)
   },
 
   async refreshSessionsAndWorkspace(sessionId, selection) {
-    await get().loadSessions()
+    await loadCatalogWith(get, sessionId)
     await get().refreshSessionWorkspace(sessionId, selection)
   },
 

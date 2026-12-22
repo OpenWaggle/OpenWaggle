@@ -102,6 +102,29 @@ function addUniqueProjectPath(paths: string[], path: string | null) {
   return true
 }
 
+/**
+ * Whether a Session is a Worker the sidebar leaves to the Hive panel. The window holds one only
+ * when something read it by id, since the catalog page lists none (ADR 0051, amended 2026-12-22),
+ * so a hidden Worker neither orders nor dates its project.
+ */
+function hiddenWorkerRule(excludeUnpinnedWorkers: boolean, pinned: ReadonlySet<string>) {
+  return (session: SessionSummary) =>
+    excludeUnpinnedWorkers && session.lineage?.role === 'worker' && !pinned.has(String(session.id))
+}
+
+/** Sessions by normalised project path; a Session in no project is left out. */
+function groupByProject(sessions: readonly SessionSummary[]) {
+  const sessionsByProject = new Map<string, SessionSummary[]>()
+  for (const session of sessions) {
+    const projectPath = normalizedProjectPath(session.projectPath)
+    if (!projectPath) continue
+    const projectSessions = sessionsByProject.get(projectPath) ?? []
+    projectSessions.push(session)
+    sessionsByProject.set(projectPath, projectSessions)
+  }
+  return sessionsByProject
+}
+
 export function buildSidebarProjectGroups({
   sessions,
   currentProjectPath,
@@ -112,18 +135,9 @@ export function buildSidebarProjectGroups({
   excludeUnpinnedWorkers = false,
   projectLabel = projectName,
 }: BuildSidebarProjectGroupsInput) {
-  const sessionsByProject = new Map<string, SessionSummary[]>()
-
-  for (const session of sessions) {
-    const projectPath = normalizedProjectPath(session.projectPath)
-    if (!projectPath) {
-      continue
-    }
-
-    const projectSessions = sessionsByProject.get(projectPath) ?? []
-    projectSessions.push(session)
-    sessionsByProject.set(projectPath, projectSessions)
-  }
+  const pinned = new Set(pinnedSessionIds.map(String))
+  const hiddenWorker = hiddenWorkerRule(excludeUnpinnedWorkers, pinned)
+  const sessionsByProject = groupByProject(sessions.filter((session) => !hiddenWorker(session)))
 
   const sessionlessProjectPaths: string[] = []
   for (const projectPath of recentProjects) {
@@ -145,8 +159,6 @@ export function buildSidebarProjectGroups({
     firstSessionCreatedAt: (projectPath) =>
       firstSessionCreatedAt(sessionsByProject.get(projectPath) ?? []),
   })
-  const pinned = new Set(pinnedSessionIds.map(String))
-
   // Keyed by the same normalisation the visible grouping uses, so a project resolves identically.
   const allByProject = new Map<string, SessionSummary[]>()
   for (const session of allSessions ?? sessions) {
@@ -159,8 +171,7 @@ export function buildSidebarProjectGroups({
 
   // Pinned Chats are hoisted, and Workers left to the Hive panel, as in a project group.
   const listed = (session: SessionSummary) =>
-    !pinned.has(String(session.id)) &&
-    !(excludeUnpinnedWorkers && session.lineage?.role === 'worker')
+    !pinned.has(String(session.id)) && !hiddenWorker(session)
 
   return {
     chats: sortSessions(sessions.filter(isChatSession).filter(listed), sortMode),

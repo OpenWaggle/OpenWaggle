@@ -10,12 +10,10 @@ import { useUIStore } from '@/shell/ui-store'
 import { useFullscreen } from '@/shell/useFullscreen'
 import { buildPinnedSessionRows } from '../lib/pinned-sessions'
 import { buildSidebarProjectGroups } from '../lib/sidebar-project-groups'
-import { mergeExactTerminalCounts } from '../lib/sidebar-row-state'
 import { hiveHomeQueenId, workerAttentionByQueen } from '../lib/worker-attention'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { isProjectExpanded, useSidebarViewStore } from '../state/sidebar-view-store'
 import { activeViewFromPathname } from './sidebar-view'
-import { useInterruptedSessionCount } from './useInterruptedSessionCount'
 import { useSidebarRowStates } from './useSidebarRowStates'
 import { useSidebarSearch } from './useSidebarSearch'
 
@@ -78,7 +76,7 @@ export function useSidebarState() {
   const git = useGit()
   const isFullscreen = useFullscreen()
   // Sort mode and project expansion persist across launches, so a collapsed tree stays
-  // collapsed. See sidebar-filter-store for why the search and its chip deliberately do not.
+  // collapsed. See sidebar-filter-store for why the search deliberately does not.
   const sortMode = useSidebarViewStore((s) => s.sessionSortMode)
   const setSortMode = useSidebarViewStore((s) => s.setSessionSortMode)
   const projectExpandedByPath = useSidebarViewStore((s) => s.projectExpandedByPath)
@@ -92,15 +90,9 @@ export function useSidebarState() {
 
   const activeSession = resolveActiveSessionState(chat.activeSessionId, sessions)
 
-  /*
-   * Chip counts come from every session. Counting only the Sessions a search lists would leave one
-   * chip on screen and hide the states the person wants to switch to.
-   */
-  const interruptedSessionCount = useInterruptedSessionCount(sessions.sessions)
-  const rowStates = useSidebarRowStates(sessions.sessions, interruptedSessionCount)
+  const rowStates = useSidebarRowStates(sessions.sessions)
   const search = useSidebarSearch({
     loadedSessions: sessions.sessions,
-    stateBySessionId: rowStates.stateBySessionId,
     recentProjects,
     projectDisplayNames,
   })
@@ -132,12 +124,8 @@ export function useSidebarState() {
   // A Queen's second line reports hidden Workers that need the user (ADR 0051).
   const workerAttention = useMemo(
     () =>
-      workerAttentionByQueen(
-        sessions.sessions,
-        rowStates.stateOf,
-        new Set(pins.map((pin) => String(pin.sessionId))),
-      ),
-    [sessions.sessions, rowStates, pins],
+      workerAttentionByQueen(sessions.sessions, new Set(pins.map((pin) => String(pin.sessionId)))),
+    [sessions.sessions, pins],
   )
 
   /*
@@ -148,8 +136,12 @@ export function useSidebarState() {
   const activeHiveRootId = useMemo(() => {
     const id = activeSession.activeSessionId
     if (id === null) return null
-    return hiveHomeQueenId(sessions.sessions.find((session) => String(session.id) === String(id)))
-  }, [activeSession.activeSessionId, sessions.sessions])
+    // The catalog lists no Worker (ADR 0051, amended 2026-12-22): the open one's tree names it.
+    return hiveHomeQueenId(
+      sessions.sessions.find((session) => String(session.id) === String(id)) ??
+        activeSession.matchingActiveSessionTree?.session,
+    )
+  }, [activeSession.activeSessionId, activeSession.matchingActiveSessionTree, sessions.sessions])
 
   return {
     activeBranchId: activeSession.activeBranchId,
@@ -159,7 +151,6 @@ export function useSidebarState() {
     /** A Sidebar page is open now; read when an action settles, never from a render. */
     isOnSidebarPage: () => activeViewFromPathname(pathnameRef.current) === 'page',
     chat,
-    chipCounts: mergeExactTerminalCounts(rowStates.chipCounts, search.terminalCounts),
     displayProjectName,
     projectRollUp: rowStates.rollUpFor,
     search,

@@ -7,6 +7,7 @@ import type { SessionSummary } from '@shared/types/session'
 import * as Effect from 'effect/Effect'
 import { runStoreEffect } from '../store-runtime'
 import { countHiveNeedsYou } from './hive-needs-you-count'
+import { attachHiveWorkerAttention } from './hive-worker-attention'
 import {
   attachArchivedBranchState,
   hydrateSessionRows,
@@ -85,10 +86,17 @@ function loadSessionRowsById(sql: SqlClient.SqlClient, sessionIds: readonly stri
   `.pipe(Effect.flatMap(decodeSqlRows(sessionSummaryRowSchema, 'sessions')))
 }
 
+/**
+ * Keyset page of the Sessions the sidebar lists: Queens and independent Sessions, never a Worker
+ * of either lineage (ADR 0051, amended 2026-12-22). Workers live in the Hive panel, which pages
+ * them itself; a Hive root carries the Workers its line reports (`lineage.workerAttention`), so
+ * the sidebar loads none to count them.
+ */
 export async function listSessionCatalogPage(
   archived: boolean,
   limit: number,
   encodedCursor?: string,
+  pendingRequests: ReadonlyMap<string, HivePendingRequest> = new Map(),
 ) {
   const cursor = decodeCatalogCursor(encodedCursor)
   return runStoreEffect(
@@ -97,12 +105,24 @@ export async function listSessionCatalogPage(
       const rows = yield* sql`
         SELECT ${sessionSummaryColumns(sql)} FROM sessions
         WHERE archived = ${archived ? 1 : 0}
+          AND NOT EXISTS (
+            SELECT 1 FROM session_spawn_lineage AS live
+            WHERE live.child_session_id = sessions.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM session_lineage AS historical
+            WHERE historical.session_id = sessions.id
+          )
           AND (${cursor?.updatedAt ?? null} IS NULL
             OR updated_at < ${cursor?.updatedAt ?? null}
             OR (updated_at = ${cursor?.updatedAt ?? null} AND id < ${cursor?.sessionId ?? null}))
         ORDER BY updated_at DESC, id DESC LIMIT ${limit + 1}
       `.pipe(Effect.flatMap(decodeSqlRows(sessionSummaryRowSchema, 'sessions')))
-      return catalogPage(yield* hydrateSessionNavigationRows(sql, rows), limit)
+      const page = catalogPage(yield* hydrateSessionNavigationRows(sql, rows), limit)
+      return {
+        ...page,
+        sessions: yield* attachHiveWorkerAttention(sql, page.sessions, pendingRequests),
+      }
     }),
   )
 }
@@ -139,15 +159,25 @@ export async function hasActiveSessionProjectPath(paths: readonly string[]) {
   )
 }
 
-export async function listSessionsByIds(sessionIds: readonly SessionId[]) {
+/**
+ * `pendingRequests`, the Host's parked requests, are passed by a read for the sidebar: a Hive root
+ * it returns then carries the Workers its line reports, as on a catalog page.
+ */
+export async function listSessionsByIds(
+  sessionIds: readonly SessionId[],
+  pendingRequests?: ReadonlyMap<string, HivePendingRequest>,
+) {
   if (sessionIds.length === 0) return []
   return runStoreEffect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
-      const sessions = yield* hydrateSessionNavigationRows(
+      const hydrated = yield* hydrateSessionNavigationRows(
         sql,
         yield* loadSessionRowsById(sql, sessionIds.map(String)),
       )
+      const sessions = pendingRequests
+        ? yield* attachHiveWorkerAttention(sql, hydrated, pendingRequests)
+        : hydrated
       const byId = new Map(sessions.map((session) => [session.id, session]))
       return sessionIds.flatMap((id) => {
         const session = byId.get(id)

@@ -13,8 +13,6 @@ interface ReceiptWriteQueue {
 interface ReceiptStateAccess {
   getValue(id: SessionId): number | undefined
   setValue(id: SessionId, value: number | undefined): void
-  isTerminal(id: SessionId): boolean
-  noteTerminalReceiptSettled(): void
 }
 
 /** Preserve the user's latest intent while serializing durable writes for each Session. */
@@ -43,10 +41,6 @@ export function createSessionReadReceiptWriter(access: ReceiptStateAccess) {
         })
         if (currentQueue.latestAttempt === attempt && access.getValue(id) === lastVisitedAt) {
           access.setValue(id, currentQueue.confirmedValue)
-        }
-      } finally {
-        if (currentQueue.latestAttempt === attempt && access.isTerminal(id)) {
-          access.noteTerminalReceiptSettled()
         }
       }
     }

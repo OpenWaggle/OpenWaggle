@@ -36,8 +36,8 @@ function placeLabel(session: SessionSummary, displayProjectName: (path: string) 
 }
 
 /**
- * Sidebar search's list, which takes the place of the sections while a query or a State chip is
- * set (ADR 0093, decisions 11 and 12). It takes their height and scrolls inside itself; the next
+ * Sidebar search's list, which takes the place of the sections while a query is set (ADR 0093,
+ * decision 11). It takes their height and scrolls inside itself; the next
  * Host page is read near its end.
  *
  * The rows are the `listbox` of the Search field's combobox. Focus stays in the field, which moves

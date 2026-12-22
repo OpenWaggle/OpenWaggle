@@ -15,6 +15,7 @@ import * as Effect from 'effect/Effect'
 import {
   type DesktopNotificationCandidate,
   type DesktopNotificationSubject,
+  desktopNotificationMayTargetWorker,
   desktopNotificationPermitted,
   desktopNotificationReadByVisit,
   desktopNotificationReplaces,
@@ -87,6 +88,7 @@ export class DesktopNotificationLedger {
       const preferences = settings.desktopNotifications
       const { category, reason } = input.candidate
       if (!desktopNotificationPermitted(preferences, input.candidate, input.subject)) return
+      if (yield* this.workerTargeted(input)) return
       const id = desktopNotificationIdFor(input.target)
       const standing = this.outstanding.get(id)
       if (standing && !desktopNotificationReplaces(standing.category, category)) return
@@ -148,6 +150,28 @@ export class DesktopNotificationLedger {
         yield* this.withdraw(target)
       }
     })
+  }
+
+  /**
+   * A notification read by a visit never belongs to a Worker, whichever path decided it: the
+   * person would have to find a hidden Worker to clear the badge. Its parent agent hears instead.
+   */
+  private workerTargeted(input: DesktopNotificationShowInput) {
+    const { target, candidate } = input
+    if (target.kind !== 'session' || desktopNotificationMayTargetWorker(candidate.category)) {
+      return Effect.succeed(false)
+    }
+    return this.dependencies.facts.session(target.sessionId).pipe(
+      Effect.map((session) => session !== null && session.parentSessionId !== null),
+      Effect.tap((worker) =>
+        worker
+          ? Effect.logWarning('A Desktop notification for a Worker was refused', {
+              sessionId: target.sessionId,
+              reason: candidate.reason,
+            })
+          : Effect.void,
+      ),
+    )
   }
 
   private alreadySeen(input: DesktopNotificationShowInput) {

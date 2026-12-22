@@ -2,7 +2,6 @@ import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { describe, expect, it } from 'vitest'
 import type { HiveDelegationState } from '@/queries/session-hive-contract'
-import type { SidebarRowState } from '../sidebar-row-state'
 import { hiveHomeQueenId, workerAttentionByQueen } from '../worker-attention'
 
 function worker(
@@ -35,43 +34,51 @@ function worker(
   } satisfies SessionSummary
 }
 
+function queen(
+  id: string,
+  attention: { readonly needYou: readonly string[]; readonly waiting: readonly string[] },
+  extra: { readonly archived?: boolean } = {},
+) {
+  return {
+    id: SessionId(id),
+    title: id,
+    projectPath: '/project',
+    createdAt: 1,
+    updatedAt: 1,
+    ...(extra.archived === undefined ? {} : { archived: extra.archived }),
+    lineage: {
+      role: 'queen',
+      directWorkerCount: 3,
+      activeDirectWorkerCount: 3,
+      workerAttention: {
+        needYouSessionIds: attention.needYou.map(SessionId),
+        waitingSessionIds: attention.waiting.map(SessionId),
+      },
+    },
+  } satisfies SessionSummary
+}
+
 describe('workerAttentionByQueen', () => {
-  it('counts only Needs you, and the Queen’s own Workers waiting for her (issue 380)', () => {
-    const states = new Map<string, SidebarRowState>([
-      ['parked', 'awaiting-input'],
-      ['errored', 'error'],
-    ])
+  it('counts the Workers the Host reports on each Queen, keyed by the Queen', () => {
     const counts = workerAttentionByQueen(
       [
-        worker('parked', 'working'),
-        // Stuck: its parent is idle with nothing queued.
-        worker('stuck', 'needs_attention', { parentWillAct: false }),
-        // The Queen is running, so she picks this failure up: waiting for her, not the person.
-        worker('failed', 'needs_attention', { parent: 'queen', parentWillAct: true }),
-        worker('review', 'ready_for_review', { parent: 'queen' }),
-        // Waiting for a Worker parent, not the Queen: her line does not count it.
-        worker('deep-review', 'ready_for_review'),
-        worker('revise', 'revision_requested'),
-        // A failed Run alone is the parent's to see, even with a red live status.
-        worker('errored', 'working'),
-        worker('gone', 'needs_attention', { archived: true }),
+        queen('queen', { needYou: ['parked', 'stuck'], waiting: ['review'] }),
+        queen('quiet', { needYou: [], waiting: [] }),
+        worker('loaded-worker', 'needs_attention'),
       ],
-      (session) => states.get(String(session.id)) ?? 'idle',
       new Set(),
     )
-    // Keyed by the Hive root, not the direct parent.
-    expect([...counts]).toEqual([['queen', { needYou: 2, waiting: 2 }]])
+    // A Worker the window happens to hold adds nothing: the Host already counted it.
+    expect([...counts]).toEqual([['queen', { needYou: 2, waiting: 1 }]])
   })
 
-  it('skips Workers that are not hidden in the Hive panel: pinned or historical', () => {
+  it('leaves out a pinned Worker, whose own row shows it, and an archived Queen', () => {
     const counts = workerAttentionByQueen(
       [
-        worker('pinned', 'needs_attention'),
-        worker('legacy', 'needs_attention', { historical: true }),
-        worker('hidden', 'needs_attention'),
+        queen('queen', { needYou: ['pinned', 'hidden'], waiting: ['pinned-waiting'] }),
+        queen('archived', { needYou: ['other'], waiting: [] }, { archived: true }),
       ],
-      () => 'idle',
-      new Set(['pinned']),
+      new Set(['pinned', 'pinned-waiting']),
     )
     expect([...counts]).toEqual([['queen', { needYou: 1, waiting: 0 }]])
   })

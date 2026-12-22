@@ -42,7 +42,7 @@ function press(key: string, times = 1) {
 
 const highlighted = () => screen.queryByRole('option', { selected: true })
 
-/** The Session stops being listed, as when it is archived or leaves a State chip's list. */
+/** The Session stops being listed, as when it is archived or deleted. */
 function removeSession(id: string) {
   act(() => {
     useChatStore.setState((state) => ({

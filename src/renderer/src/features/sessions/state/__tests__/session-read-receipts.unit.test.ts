@@ -13,7 +13,7 @@ describe('Session read receipt persistence', () => {
     vi.restoreAllMocks()
     vi.clearAllMocks()
     apiMocks.updateSessionTreeUiState.mockResolvedValue(undefined)
-    useSessionStatusStore.setState({ lastVisitedAt: new Map(), terminalReceiptRevision: 0 })
+    useSessionStatusStore.setState({ lastVisitedAt: new Map() })
   })
 
   it('serializes writes to one Session and persists the latest intent last', async () => {

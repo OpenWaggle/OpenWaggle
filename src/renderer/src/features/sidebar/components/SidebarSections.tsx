@@ -39,7 +39,7 @@ interface SidebarSectionsProps {
 }
 
 /**
- * The sidebar's sections between the action rows and the State strip (ADR 0093): Pages, Pinned,
+ * The sidebar's sections between the action rows and Settings (ADR 0093): Pages, Pinned,
  * then Projects and Chats in the person's order. Each keeps its own height and scrolls inside
  * itself; Projects takes the spare height, and `useSidebarSectionLayout` decides how much the
  * others take, by the short-window rule. Folded Projects gives the spare height to Chats, which

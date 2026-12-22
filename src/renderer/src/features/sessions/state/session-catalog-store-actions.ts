@@ -31,6 +31,8 @@ export interface SessionCatalogState {
   hiveSessions: readonly SessionSummary[]
   hiveContextSessionId: SessionId | null
   sessionsNextCursor: string | null
+  /** Active catalog pages held, so a full reload reads them all again instead of the first. */
+  sessionsLoadedPages: number
   hiveWorkersNextCursor: string | null
   sessionsLoadingMore: boolean
   /**
@@ -68,15 +70,39 @@ async function loadPinnedSessionSummaries() {
   return sessions
 }
 
-async function loadCatalog(set: CatalogSet) {
+/**
+ * The first `pages` pages of active Sessions, one page after another. A reload reads as many pages
+ * as the person already loaded: reading the first alone would drop the older Sessions from the
+ * sidebar and bring back the first page's cursor, so "Load more sessions" would reappear after
+ * the catalog was exhausted.
+ */
+async function loadActivePages(pages: number) {
+  const first = await api.listSessionCatalogPage(false, SESSION_CATALOG_PAGE_SIZE)
+  const sessions = [...first.sessions]
+  let nextCursor = first.nextCursor
+  let pagesRead = 1
+  while (nextCursor && pagesRead < pages) {
+    const page = await api.listSessionCatalogPage(false, SESSION_CATALOG_PAGE_SIZE, nextCursor)
+    sessions.push(...page.sessions)
+    nextCursor = page.nextCursor
+    pagesRead += 1
+  }
+  return { sessions, nextCursor, pagesRead }
+}
+
+async function loadArchivedPage() {
+  return api.listSessionCatalogPage(true, SESSION_CATALOG_PAGE_SIZE)
+}
+
+async function loadCatalog(set: CatalogSet, get: CatalogGet) {
   catalogOperationId += 1
   const requestId = catalogOperationId
   latestCatalogRequestId = requestId
   activeCatalogReadOperationIds.add(requestId)
   try {
     const [active, archived, pinned] = await Promise.all([
-      api.listSessionCatalogPage(false, SESSION_CATALOG_PAGE_SIZE),
-      api.listSessionCatalogPage(true, SESSION_CATALOG_PAGE_SIZE),
+      loadActivePages(get().sessionsLoadedPages),
+      loadArchivedPage(),
       loadPinnedSessionSummaries().catch((error: unknown) => {
         logger.warn('Failed to hydrate pinned Sessions', { error: String(error) })
         return []
@@ -97,16 +123,19 @@ async function loadCatalog(set: CatalogSet) {
         archived.sessions,
         pinned.filter((session) => session.archived === true),
       ).filter((session) => !protectedIds.has(String(session.id)))
+      const freshIds = new Set(
+        [...freshActive, ...freshArchived].map((session) => String(session.id)),
+      )
+      // The page lists no Worker (ADR 0051, amended 2026-12-22): one read by id, as the open one,
+      // stays, active or archived, until a read of its own drops it.
+      const keep = (session: SessionSummary) =>
+        protectedIds.has(String(session.id)) ||
+        (session.lineage?.role === 'worker' && !freshIds.has(String(session.id)))
       return {
-        sessions: appendUnique(
-          freshActive,
-          state.sessions.filter((session) => protectedIds.has(String(session.id))),
-        ),
-        archivedSessions: appendUnique(
-          freshArchived,
-          state.archivedSessions.filter((session) => protectedIds.has(String(session.id))),
-        ),
+        sessions: appendUnique(freshActive, state.sessions.filter(keep)),
+        archivedSessions: appendUnique(freshArchived, state.archivedSessions.filter(keep)),
         sessionsNextCursor: active.nextCursor ?? null,
+        sessionsLoadedPages: active.pagesRead,
         sessionsLoadingMore: false,
         sessionCatalogLoaded: true,
       }
@@ -183,13 +212,14 @@ async function refreshCatalogSessions(
 
 export function createSessionCatalogState(set: CatalogSet, get: CatalogGet) {
   // The chat and sidebar stores both load the catalog at startup; one load serves both.
-  const loadSessions = coalescedRead(() => loadCatalog(set))
+  const loadSessions = coalescedRead(() => loadCatalog(set, get))
   const result: SessionCatalogState = {
     sessions: [],
     archivedSessions: [],
     hiveSessions: [],
     hiveContextSessionId: null,
     sessionsNextCursor: null,
+    sessionsLoadedPages: 1,
     hiveWorkersNextCursor: null,
     sessionsLoadingMore: false,
     loadSessions,
@@ -212,6 +242,7 @@ export function createSessionCatalogState(set: CatalogSet, get: CatalogGet) {
         set((state) => ({
           sessions: appendUnique(state.sessions, currentPage),
           sessionsNextCursor: page.nextCursor ?? null,
+          sessionsLoadedPages: state.sessionsLoadedPages + 1,
           sessionsLoadingMore: false,
         }))
       } catch (error) {
