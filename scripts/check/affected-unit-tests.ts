@@ -19,18 +19,20 @@
  *   - the tests that import it, found through Vitest's module graph as `vitest related` finds
  *     them, which matters for TypeScript under `src/` and `packages/`. The graph follows a literal
  *     dynamic import such as `import('./x')`, not a computed one.
- *   - the unit test files that name it: their source text holds its full repository path where a
- *     path starts (`scripts/install.sh`, `.github/workflows/ci.yml`; `README.md` inside
- *     `fixtures/x/README.md` does not count), or holds one of its ancestor directories
- *     of two segments or more as a whole quoted string literal (`'.github/workflows'`,
- *     `"website/public/screenshots/"`). A test that reads a file or a directory from disk names it
+ *   - the unit test files that name it: their source text holds its full repository path
+ *     (`scripts/install.sh`, `.github/workflows/ci.yml`) not followed by more of a path
+ *     (`install.sh.bak`, `README.mdx`). A path of two segments or more counts wherever it appears
+ *     (`./x`, `${ROOT}/x`, a URL ending in it); a root file such as `README.md` must also start a
+ *     path (`../../README.md`, `${root}/README.md`, not `fixtures/x/README.md`). Or it holds
+ *     one of its ancestor directories of two segments or more as a whole quoted string literal
+ *     (`'.github/workflows'`, `"website/public/screenshots/"`). A test that reads a file or a directory from disk names it
  *     that way (.agents/standards.md, Testing), and the module graph does not see the read.
  *
  * The basename alone does not count: over the repository's 2,122 files outside the graph and
  * 3,250 unit test files, it selected 1.47 test files per changed file, every `package.json` 91
  * and every `README.md` 39, nearly all of them tests that never read it. A one-segment directory
  * (`'scripts'`, `'docs'`) does not count either, for the same reason. Measured again over 2,115
- * such files, the full path alone selects 0.23 test files per changed file, and 1.00 with the
+ * such files, the full path alone selects 0.24 test files per changed file, and 1.02 with the
  * directory literals. The test sources are read once per run, after the whole-tier checks.
  *
  * What this misses, and CI catches: a test that finds the files it reads by a glob, by a
@@ -90,13 +92,39 @@ function directoryLiterals(file: string) {
 const PATH_CHARACTER = /[\w./-]/u
 
 /**
- * Whether `source` holds `file`'s full path starting at a path boundary: `README.md` does not name
- * `fixtures/x/README.md`, and `scripts/install.sh` is not named by `x/scripts/install.sh`.
+ * What may come right before a root file's name: the start of the text or a character that is not
+ * part of a path, then any `./` or `../` prefixes, then a `/` that ends a root or variable
+ * (`'/README.md'`, `${root}/README.md`). A `/` after a directory name, as in
+ * `fixtures/x/README.md`, does not qualify.
+ */
+const ROOT_FILE_PREFIX = /(?:^|[^\w./-])(?:\.{1,2}\/)*\/?$/u
+
+/** Whether the text from `end` on continues the path, as `README.mdx` or `install.sh.bak` would. */
+function continuesPath(source: string, end: number) {
+  const after = source[end]
+  if (after === undefined) return false
+  if (/[\w-]/u.test(after)) return true
+  return after === '.' && /\w/u.test(source[end + 1] ?? '')
+}
+
+/** Whether a root file's name at `index` starts a path rather than ending a longer one. */
+function startsPath(source: string, index: number) {
+  const before = source[index - 1]
+  if (before === undefined || !PATH_CHARACTER.test(before)) return true
+  return ROOT_FILE_PREFIX.test(source.slice(0, index))
+}
+
+/**
+ * Whether `source` holds `file`'s full path, not followed by more of a path. A path of two
+ * segments or more counts wherever it appears (`./scripts/install.sh`, `${ROOT}/.github/...`, a
+ * URL ending in it). A root file such as `README.md` must also start a path, so that
+ * `fixtures/x/README.md` does not name it.
  */
 function namesPath(source: string, file: string) {
+  const rootFile = !file.includes('/')
   for (let index = source.indexOf(file); index !== -1; index = source.indexOf(file, index + 1)) {
-    const before = source[index - 1]
-    if (before === undefined || !PATH_CHARACTER.test(before)) return true
+    if (continuesPath(source, index + file.length)) continue
+    if (!rootFile || startsPath(source, index)) return true
   }
   return false
 }

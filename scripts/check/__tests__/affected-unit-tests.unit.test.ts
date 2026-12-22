@@ -19,10 +19,6 @@ const UNIT_TESTS = new Map([
   // Holds `website/public` only inside a longer path, and `scripts` only as one segment.
   ['scripts/__tests__/other.unit.test.ts', "join('website/public/robots.txt', 'scripts')"],
   ['src/main/__tests__/a.unit.test.ts', "import { a } from '../a'"],
-  // Hold `README.md` and `scripts/release.sh` only as the end of a longer path.
-  ['scripts/__tests__/fixture-readme.unit.test.ts', "readFile('fixtures/x/README.md')"],
-  ['scripts/__tests__/nested.unit.test.ts', 'const SCRIPT = "tools/scripts/release.sh"'],
-  ['scripts/__tests__/readme.unit.test.ts', 'expect(read(`README.md`)).toContain(url)'],
 ])
 
 function readUnitTests() {
@@ -88,11 +84,6 @@ describe('the unit tests a push runs', () => {
     expect(await namedBy([file])).toEqual([test])
   })
 
-  it('matches a full path only where a path starts, not inside a longer one', async () => {
-    expect(await namedBy(['README.md'])).toEqual(['scripts/__tests__/readme.unit.test.ts'])
-    expect(await namedBy(['scripts/release.sh'])).toEqual([])
-  })
-
   it.each([
     ['a doc', '.agents/memory/release-and-ci.md'],
     ['a file under a directory named only inside a longer path', 'website/public/x.svg'],
@@ -146,5 +137,37 @@ describe('the selector command line', () => {
     [['--base', '--list'], '--base needs a ref'],
   ])('refuses %j', (argv, message) => {
     expect(() => parseArguments(argv, root)).toThrow(message)
+  })
+})
+
+describe('a test that names a changed file by its full path', () => {
+  async function names(file: string, source: string) {
+    const test = 'scripts/__tests__/subject.unit.test.ts'
+    const selection = await selectUnitTests([file], async () => new Map([[test, source]]))
+    return selection.kind === 'related' && selection.files.includes(test)
+  }
+
+  it.each([
+    ['scripts/install.sh', "readFile('./scripts/install.sh')"],
+    ['src/renderer/index.html', "new URL('../../src/renderer/index.html', import.meta.url)"],
+    ['.github/workflows/release.yml', 'readFile(`${ROOT}/.github/workflows/release.yml`)'],
+    ['scripts/install.sh', "'https://raw.githubusercontent.com/o/r/main/scripts/install.sh'"],
+    ['scripts/release.sh', 'const SCRIPT = "tools/scripts/release.sh"'],
+    ['README.md', 'expect(read(`README.md`)).toContain(url)'],
+    ['README.md', "readFile('./README.md')"],
+    ['README.md', 'readFile(`${root}/README.md`)'],
+    ['README.md', "readFile(ROOT + '/README.md')"],
+    ['README.md', "readFile(join(__dirname, '../../README.md'))"],
+  ])('selects %s named as %s', async (file, source) => {
+    expect(await names(file, source)).toBe(true)
+  })
+
+  it.each([
+    ['README.md', "readFile('fixtures/x/README.md')"],
+    ['README.md', "readFile('README.mdx')"],
+    ['scripts/install.sh', "readFile('scripts/install.sh.bak')"],
+    ['scripts/install.sh', "readFile('scripts/install.sh-old')"],
+  ])('does not select %s for %s', async (file, source) => {
+    expect(await names(file, source)).toBe(false)
   })
 })
