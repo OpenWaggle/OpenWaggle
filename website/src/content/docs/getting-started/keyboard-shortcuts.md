@@ -102,7 +102,7 @@ These keys cannot be changed. If you give another command `Cmd/Ctrl+F` or `Cmd/C
 | `Cmd+Enter` | `Ctrl+Enter` | Submits a diff comment or review | Diff comment field |
 | `Escape` | `Escape` | Cancels a diff comment or review | Diff comment field |
 
-`Cmd/Ctrl+F` opens the sidebar's search field in place of the **Search** row, and opens the sidebar first if it is hidden. `Escape` in that field clears both the text and any state chip. See [Search](/docs/using-openwaggle/sidebar#search).
+`Cmd/Ctrl+F` opens the sidebar's search field in place of the **Search** row, and opens the sidebar first if it is hidden. `Escape` in that field clears the text and brings the sections back. See [Search](/docs/using-openwaggle/sidebar#search).
 
 `Cmd/Ctrl+1` to `Cmd/Ctrl+9` open the first nine rows of the **Pinned** section, in the order the section shows now, so they follow a reorder or a sort change. They work while the search list is open too. You can pin a tenth session, but it gets no shortcut.
 

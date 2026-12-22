@@ -43,7 +43,7 @@ describe('sidebarSearchMatchTier', () => {
     expect(sidebarSearchMatchTier('Fix the cache', 'alpha')).toBe(3)
   })
 
-  it('treats every title alike when nothing is typed, as with a chip alone', () => {
+  it('treats every title alike when nothing is typed', () => {
     expect(sidebarSearchMatchTier('Anything', '')).toBe(0)
   })
 })

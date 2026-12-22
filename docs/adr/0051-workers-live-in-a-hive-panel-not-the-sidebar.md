@@ -12,11 +12,13 @@ Refines: [ADR 0043](0043-unified-right-panel-with-a-panel-rail.md), which gains 
 
 Superseded in part by: [ADR 0059](0059-the-hive-groups-workers-by-who-acts-next.md). The panel groups Workers by who acts next, not by Delegation state, and only Needs you reaches the person outside it; that replaces the grouping and state names below and in both amendments.
 
+Superseded in part by: [ADR 0093](0093-the-sidebar-is-sections-that-each-scroll-and-pages-leave-settings.md), amended 2026-12-22. The status chips and their status filter are removed, and the project roll-ups count only the rows the sidebar lists, so no sidebar count includes a hidden Worker. Search still lists a matching Worker under its parent's name.
+
 Every Worker was an ordinary sidebar row, so one Hive could push a dozen rows into a project, hide its Queen among them and bury the user's own sessions. The fix is to stop listing Workers beside their Queen at all. The sidebar holds the sessions the user owns. A Hive's Workers are listed in one Right panel surface that stays docked while the user moves through the Hive.
 
 ## Decision
 
-- **The sidebar lists Queens and independent sessions.** A Worker appears there only as a Pinned session. Status chips and project roll-ups still count Workers, and a status filter or search that matches a Worker lists it as a flat row naming its parent (the Queen, for a direct Worker), so a count never points at nothing.
+- **The sidebar lists Queens and independent sessions.** A Worker appears there only as a Pinned session. Status chips and project roll-ups still count Workers, and a status filter or search that matches a Worker lists it as a flat row naming its parent (the Queen, for a direct Worker), so a count never points at nothing. (Superseded: since ADR 0093's amendment of 2026-12-22 there are no status chips and no sidebar count includes a hidden Worker.)
 - **Queen rows gain no new chrome.** They keep the existing `ChessQueen` glyph and Worker count, with no accent border. When a hidden Worker needs the user — its row state needs a person, or its Delegation state puts it under Needs you — the Queen's second line says so in the normal state vocabulary and colour, for example `1 needs input`.
 - **The Hive panel is a built-in Right panel surface.** Its rail icon is `ChessQueen`, the glyph already used for Hives, placed after Session Tree and Resources. It applies only to Sessions in a Hive. For any other Session it is disabled, with the reason in its tooltip, but keeps its rail position, as inapplicable extension panels already do. Its icon carries a dot while any Worker's Delegation needs the user; a Worker waiting on a parked request leaves its Delegation unchanged, so the Queen's sidebar line, which also reads row states, can report it when the dot does not.
 - **The panel lists the whole Hive from its Queen, at every depth.** It shows the same list from the Queen or any Worker and highlights the current Session. Workers below the first level are labelled `via ⟨parent⟩` rather than indented. Rows are grouped by what they need: Needs you, Review, Active, Done, then a collapsed `Archived · n` (the toggle row is the archived list's only label). Rows are a three-column layout — Session, Workspace, State — under one column header for the whole list; the State cell uses the short form of the Delegation state (You, Revision, Review, Working, Waiting, Accepted, Cancelled) because the group heading already names the family, and the Workspace and State cells explain themselves on hover.
@@ -38,13 +40,13 @@ Each was prototyped and reviewed with the maintainer.
 
 ## Consequences
 
-The Shortcut registry gains an unassigned Hive panel command, and the command palette lists it with the other panels. The sidebar's session grouping excludes unpinned Workers while chips, roll-ups, filters and search still see them. The Hive relations query widens from one Session's parent and direct Workers to the whole Hive under its root. The user documentation changes in the Hives guide, the Session Summary page, the right panel and shortcut references, and the pinned-session behaviour notes.
+The Shortcut registry gains an unassigned Hive panel command, and the command palette lists it with the other panels. The sidebar's session grouping excludes unpinned Workers while chips, roll-ups, filters and search still see them. (Superseded: since ADR 0093's amendment of 2026-12-22 only search still sees them.) The Hive relations query widens from one Session's parent and direct Workers to the whole Hive under its root. The user documentation changes in the Hives guide, the Session Summary page, the right panel and shortcut references, and the pinned-session behaviour notes.
 
 ## Amendment: one name per state (#356, 1.0.0-rc.1)
 
 The beta.25 QA found one Delegation state under five names and "Done" under three meanings. The labels above are replaced, and the decisions are otherwise unchanged:
 
-- The groups are **Needs attention**, **Ready for review**, **Active** and **Closed**. "Done" now names only a finished Run, as in the sidebar's status chip; CONTEXT.md lists "Active/Done group" among the terms to avoid for Delegation state.
+- The groups are **Needs attention**, **Ready for review**, **Active** and **Closed**. "Done" now names only a finished Run, as in the sidebar's status chip (removed by ADR 0093's amendment of 2026-12-22; Done remains a row state); CONTEXT.md lists "Active/Done group" among the terms to avoid for Delegation state.
 - The State cell shows the Delegation state's full label (Working, Waiting, Needs attention, Ready for review, Revision requested, Accepted, Cancelled) instead of a short form such as "You".
 - A Queen's sidebar line says `1 needs attention`, matching the group and the rail tooltip.
 - Each count names its scope: the panel header counts the whole Hive (`12 Workers in this Hive`), and the Session Hub's Hive row counts direct Workers by group (`3 direct Workers · 3 ready for review`). The sidebar's Worker count stays the direct count, named in its tooltip.

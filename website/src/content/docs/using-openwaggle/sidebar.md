@@ -17,10 +17,9 @@ From top to bottom:
 - **Pages**, the places you come back to.
 - **Pinned**, the sessions you pinned. It appears once you pin one.
 - **Projects**, which groups sessions by project, and **Chats**, the sessions that belong to no project. **Projects** comes first unless you swap them.
-- The state chips, which count your sessions by state, such as **Working** or **Error**.
 - **Settings**, with the update button beside it while an update is on its way. See [Update OpenWaggle](/docs/configuration/app-settings#update-openwaggle).
 
-![The whole sidebar, with the action rows, Pages and More, two pinned sessions, the projects, Chats, the state chips and Settings](/screenshots/sidebar.png)
+![The whole sidebar, with the action rows, Pages and More, two pinned sessions, the projects, Chats and Settings](/screenshots/sidebar.png)
 
 **Pinned**, **Projects** and **Chats** each scroll on their own, so a long list in one never pushes another out of sight. **Projects** takes the height that is left over. **Pinned** shows up to five rows before it scrolls. A section with nothing to list shrinks to its heading.
 
@@ -107,13 +106,13 @@ With fewer than three characters, search looks only at the sessions the sidebar 
 
 Search never hides rows inside **Projects** or **Chats**. Those lists always show every session. OpenWaggle forgets the search when you quit.
 
-### Show sessions in one state
+### See what a collapsed project holds
 
-The state chips sit above **Settings**. Each one names a state and shows how many sessions are in it, such as **Error 1** or **Working 2**. Idle sessions have no chip. A chip appears only while a session is in its state, and the row of chips is gone while every session is idle.
+A project's heading counts its sessions by state, one small badge per state, such as **Error 1** or **Working 2**. A session that finished since you last opened it counts as **Done**, in a muted badge. Idle sessions are not counted, and a project with nothing to report shows how many sessions it has instead.
 
-Click a chip to open the search list limited to that state, across every project, including collapsed ones. The most recent session comes first. Type to narrow it further. Click the chip again, or press `Escape`, to bring the sections back.
+The counts cover only the rows the project lists. Workers stay in the Hive panel and are never counted here. When a worker needs you, its Queen's row says so. See [Hives and sessions](/docs/using-openwaggle/hives-and-sessions).
 
-A collapsed project's heading also shows how many of its sessions are working or need you.
+To clear a **Done** count, open the session.
 
 ## Read a session's row
 
