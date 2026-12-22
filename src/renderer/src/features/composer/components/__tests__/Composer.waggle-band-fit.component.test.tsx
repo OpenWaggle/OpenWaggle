@@ -18,7 +18,7 @@ import {
 } from './composer-waggle.test-support'
 
 /*
- * The band is one line at the composer's usual width (about 700px, so a 674px band) with up to
+ * The band is one line at the composer's usual width (about 680px, so a 652px band) with up to
  * three models, and the models beyond that fold into "+N". jsdom lays nothing out, so these tests
  * check the structure that keeps it on one line and feed the band's width to the layout code.
  */
@@ -39,7 +39,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
   }),
 }))
 
-const USUAL_BAND_WIDTH = 674
+const USUAL_BAND_WIDTH = 652
 
 let restoreJsdom: () => void
 

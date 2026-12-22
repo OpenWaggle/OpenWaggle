@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { visibleModelChips } from '../parallel-band-fit'
 
-/** The composer is at most about 700px wide, which leaves its band 674px. */
-const USUAL_BAND = 674
+/** The composer is about 680px wide at most, which leaves its band 652px (measured in the app). */
+const USUAL_BAND = 652
 
 describe('visibleModelChips', () => {
   it('shows every chip while the band has no width yet', () => {

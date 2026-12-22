@@ -1,19 +1,21 @@
 /*
  * How many model chips of a Parallel Waggle band fit in its one line. A chip's name truncates, so
  * this is a budget, not a measurement: the band's width less the controls that never leave it,
- * divided by the room a chip may take.
+ * divided by the room a chip typically takes.
  *
- * The composer is at most about 700px wide, which leaves the band 674px: three chips and the "+N" that
- * holds the rest fit there.
+ * The composer is about 680px wide at most, which leaves its band about 652px (measured in the
+ * hidden app at 1200x800): three chips fit there with room to spare, and with more models the
+ * rest fold into one "+N" chip after the third. A chip may grow to its `max-w-30` (120px) before
+ * its name truncates. The row never wraps, so a chip wider than its slot only shrinks the others.
  */
 
 /**
  * The mode button, the divider, Add, Lineups and Add prompt variant (icons), and Fuse, with the
- * gaps between them.
+ * gaps between them: about 270px measured, with some slack.
  */
-const FIXED_CONTROLS_PX = 318
-/** A chip at its widest (`max-w-25`, 100px) and the gap after it. */
-const CHIP_SLOT_PX = 104
+const FIXED_CONTROLS_PX = 290
+/** A chip as wide as a typical name makes it (about 90px) with room to grow, and the gap. */
+const CHIP_SLOT_PX = 100
 /** The "+N" chip and its gap. */
 const OVERFLOW_CHIP_PX = 40
 

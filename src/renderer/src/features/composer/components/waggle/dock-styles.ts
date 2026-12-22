@@ -2,9 +2,9 @@
 export const DOCK_CHIP_CLASS =
   'no-drag inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-md border border-border-light bg-bg px-2 text-xs text-text-primary transition-colors hover:bg-bg-tertiary aria-expanded:bg-bg-tertiary'
 
-/** A model chip: its name truncates at 100px so three fit in the band's one line. */
+/** A model chip: its name truncates at 120px so three fit in the band's one line. */
 export const DOCK_MODEL_CHIP_CLASS =
-  'no-drag inline-flex h-6 max-w-25 min-w-0 items-center gap-1.5 rounded-md border border-border-light bg-bg px-2 text-xs text-text-primary transition-colors hover:bg-bg-tertiary aria-expanded:bg-bg-tertiary'
+  'no-drag inline-flex h-6 max-w-30 min-w-0 items-center gap-1.5 rounded-md border border-border-light bg-bg px-2 text-xs text-text-primary transition-colors hover:bg-bg-tertiary aria-expanded:bg-bg-tertiary'
 
 export const DOCK_ADD_CHIP_CLASS =
   'no-drag inline-flex h-6 min-w-0 items-center gap-1.5 rounded-md border border-dashed border-border-light px-2 text-xs text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary aria-expanded:bg-bg-hover'
