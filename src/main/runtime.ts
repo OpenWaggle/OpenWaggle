@@ -13,7 +13,6 @@ import { FilesystemSessionExportResourceResolverLive } from './adapters/filesyst
 import { FilesystemSessionResourceStoreLive } from './adapters/filesystem-session-resource-store'
 import { FilesystemWorkspaceFileLive } from './adapters/filesystem-workspace-file-service'
 import { LocalSessionCredentialVerifierLive } from './adapters/local-session-credential-verifier'
-import { MemoryServicesLive } from './adapters/memory/memory-live'
 import { PiSessionTranscriptRepairLive } from './adapters/pi/agent-kernel/snapshot-entry-id-repair'
 import { PiAgentSteeringServiceLive } from './adapters/pi/pi-agent-steering-adapter'
 import { registerPiBundledOAuthFlows } from './adapters/pi/pi-bundled-oauth'
@@ -36,7 +35,6 @@ import { SessionLifecyclePreparationServiceLive } from './adapters/session-lifec
 import { SettingsWagglePresetsRepositoryLive } from './adapters/settings-waggle-presets-repository'
 import { SharpSessionResourceImageValidatorLive } from './adapters/sharp-session-resource-image-validator'
 import { SharpSessionResourceThumbnailerLive } from './adapters/sharp-session-resource-thumbnailer'
-import { SqliteExtensionStorageRepositoryLive } from './adapters/sqlite-extension-storage-repository'
 import { SqliteSessionOutputRetryRepositoryLive } from './adapters/sqlite-session-output-retry-repository'
 import { SqliteSessionRepositoryLive as SqliteSessionRepositoryWithoutRepairLive } from './adapters/sqlite-session-repository'
 import { SqliteSessionResourceCleanupRepositoryLive } from './adapters/sqlite-session-resource-cleanup-repository'
@@ -62,6 +60,8 @@ import {
 } from './runtime-action-services'
 import { DesktopServicesLive } from './runtime-desktop-services'
 import { ExtensionRuntimeSelectionLive } from './runtime-extension-selection'
+import { ExtensionHostServicesLive } from './runtime-extension-host-services'
+import { MemoryWithExtensionProvidersLive } from './runtime-memory-services'
 import { HiveWorkerCleanupServicesLive } from './runtime-hive-cleanup-services'
 import {
   type HostServiceOptions,
@@ -83,9 +83,6 @@ import { setStoreEffectRunner } from './store/store-runtime'
 
 const SqliteSessionRepositoryLive = SqliteSessionRepositoryWithoutRepairLive.pipe(
   Layer.provide(PiSessionTranscriptRepairLive),
-)
-const ExtensionStorageRepositoryLive = SqliteExtensionStorageRepositoryLive.pipe(
-  Layer.provide(AppDatabaseLive),
 )
 const SessionResourceRepositoryLive = SqliteSessionResourceRepositoryLive.pipe(
   Layer.provide(AppDatabaseLive),
@@ -119,7 +116,7 @@ const ActiveProjectChangeDependenciesLive = Layer.mergeAll(
   SettingsService.Live,
   FilesystemDocsBundleLive,
   ExtensionRuntimeSelectionLive,
-  ExtensionStorageRepositoryLive,
+  ExtensionHostServicesLive,
   SessionResourceRepositoryLive,
   FilesystemSessionResourceStoreLive,
   SecureSessionResourceImageFetcherLive,
@@ -188,7 +185,7 @@ const SessionControlRunExecutorWithDependenciesLive = SessionControlRunExecutorL
       AppDatabaseLive,
       SessionControlPersistenceLive,
       PiSessionContinuationServicesLive.pipe(Layer.provide(ExtensionRuntimeSelectionLive)),
-      MemoryServicesLive,
+      MemoryWithExtensionProvidersLive,
     ),
   ),
 )
@@ -221,7 +218,7 @@ const AppLayer = Layer.mergeAll(
   ActiveProjectChangeWithDependenciesLive,
   FilesystemDocsBundleLive,
   ExtensionRuntimeSelectionLive,
-  ExtensionStorageRepositoryLive,
+  ExtensionHostServicesLive,
   SessionResourceRepositoryLive,
   SessionResourceCleanupRepositoryLive,
   SessionOutputRetryRepositoryLive,
@@ -251,7 +248,8 @@ const AppLayer = Layer.mergeAll(
   FilesystemInlineVisualizationLive,
   DesktopServicesLive,
   UsageStatisticsServicesLive,
-  MemoryServicesLive, // Memory's Host UI channels; the Run executor's layer too, one instance.
+  // Memory's Host UI channels; the Run executor's layer too, one instance.
+  MemoryWithExtensionProvidersLive,
 )
 
 let currentRuntime = ManagedRuntime.make(AppLayer)

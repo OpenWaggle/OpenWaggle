@@ -24,6 +24,8 @@ const DESKTOP_ONLY_EVENTS = [
     workingPath: '/project',
     progress: { phase: 'push', label: 'Pushing', index: 1, total: 2 },
   },
+  // ADR 0097: names a Memory provider's key.
+  { kind: 'memory-providers-changed', change: 'notes-changed', providerKey: 'ext:acme/vault' },
   // #634: the absolute path of a worktree a Session deletion kept.
   {
     kind: 'session-deletion-kept-worktree',

@@ -1,3 +1,4 @@
+import { NOTE_DETAILS_MAX_LENGTH, NOTE_TEXT_MAX_LENGTH } from '@shared/constants/memory'
 import type { MemoryNoteUntilEdit, MemoryNoteView } from '@shared/types/memory-notes-page'
 import { useId, useRef } from 'react'
 import { Button } from '@/shared/ui/Button'
@@ -5,9 +6,6 @@ import { Textarea } from '@/shared/ui/Textarea'
 import { TextInput } from '@/shared/ui/TextInput'
 import { untilInputValue } from './memory-notes-format'
 
-/** A note's one line is kept short so the always-loaded list stays small (#622 decision 16). */
-const NOTE_TEXT_MAX_LENGTH = 300
-const NOTE_DETAILS_MAX_LENGTH = 4000
 const TEXT_ROWS = 2
 
 export interface MemoryNoteDraft {

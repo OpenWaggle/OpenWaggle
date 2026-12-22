@@ -33,6 +33,7 @@ import { ATTACHMENTS_DRAIN_DECISIONS } from './drain-decisions/attachments'
 import { CONFIG_DRAIN_DECISIONS } from './drain-decisions/config'
 import { addAreaDecisions } from './drain-decisions/drain-decisions'
 import { GIT_DRAIN_DECISIONS } from './drain-decisions/git'
+import { MEMORY_DRAIN_ADMITTED } from './drain-decisions/memory'
 import { PROVIDER_SIGN_IN_DRAIN_DECISIONS } from './drain-decisions/provider-sign-in'
 import { TERMINAL_DRAIN_DECISIONS } from './drain-decisions/terminal'
 import { WORKSPACE_FILES_DRAIN_DECISIONS } from './drain-decisions/workspace-files'
@@ -214,9 +215,7 @@ describe('commands a draining Session Host still accepts', () => {
       'worktrees:automatic-removal-log',
       // The Host's outstanding Desktop notifications, held in memory.
       'desktop-notifications:list',
-      // The Memory page's notes list and counts read the notes folder and a small Host file.
-      'memory:list-notes',
-      'memory:activity-counts',
+      ...MEMORY_DRAIN_ADMITTED,
       'first-run:detect-ollama', // One request to a local Ollama, bounded at 1.5 s.
       // One GET to the provider's usage endpoint, bounded at 15 s; no Pi runtime is built.
       'providers:get-usage',

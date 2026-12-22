@@ -138,6 +138,23 @@ export type ExtensionSessionSummaryContribution = {
   readonly rows: readonly ExtensionSessionSummaryRow[]
 }
 
+/** Where a Memory provider stores notes: on the local computer or in a cloud service. */
+export type ExtensionMemoryProviderStorageKind = 'cloud' | 'local'
+
+/** Which Memory scope a provider supports: personal notes or project notes. */
+export type ExtensionMemoryProviderScopeKind = 'personal' | 'project'
+
+/** Static metadata for a Memory provider registered by the extension at run time. */
+export type ExtensionMemoryProviderContribution = {
+  readonly id: string
+  readonly name: string
+  readonly description?: string
+  readonly storageKind: ExtensionMemoryProviderStorageKind
+  readonly scopes: readonly ExtensionMemoryProviderScopeKind[]
+  readonly readOnly?: boolean
+  readonly settingsSectionId?: string
+}
+
 /** Every contribution a manifest declares, by family. */
 export type ExtensionContributions = {
   readonly commands?: readonly ExtensionCommandContribution[]
@@ -152,6 +169,7 @@ export type ExtensionContributions = {
   readonly interactionRenderers?: readonly ExtensionSurfaceContribution[]
   readonly statusWidgets?: readonly ExtensionSurfaceContribution[]
   readonly sessionSummarySections?: readonly ExtensionSessionSummaryContribution[]
+  readonly memoryProviders?: readonly ExtensionMemoryProviderContribution[]
 }
 
 /** A contribution registered at runtime, with its family. */

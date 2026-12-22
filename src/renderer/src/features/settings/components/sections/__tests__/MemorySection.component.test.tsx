@@ -12,6 +12,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
+import { COMB_ONLY } from './memory-providers.test-support'
 
 const PROJECT = '/work/openwaggle'
 const PERSONAL_FOLDER = '/Users/me/Library/Application Support/openwaggle/memory/personal'
@@ -96,6 +97,7 @@ function createApi() {
       () => Promise.resolve({ kind: 'done' }),
     ),
     getMemoryActivityCounts: vi.fn(() => Promise.resolve(COUNTS)),
+    listMemoryProviders: vi.fn(() => Promise.resolve(COMB_ONLY)),
     selectMemoryFolder: vi.fn(() => Promise.resolve<string | null>('/Users/me/Vault')),
     updateSettings: vi.fn(() => Promise.resolve({ ok: true } as const)),
     openPath: vi.fn(() => Promise.resolve(undefined)),

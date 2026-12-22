@@ -1,5 +1,5 @@
 import type { SchemaType } from '@shared/schema'
-import { DEFAULT_ALWAYS_LOADED_LIMIT } from '../constants/memory'
+import { COMB_MEMORY_PROVIDER_KEY, DEFAULT_ALWAYS_LOADED_LIMIT } from '../constants/memory'
 import type { settingsSchema } from '@shared/schemas/settings'
 import { DEFAULT_SESSION_TITLE_MODEL } from '../session-title-model'
 import { DEFAULT_AGENT_AUTHORIZATION_MODE } from './agent-authorization'
@@ -137,6 +137,9 @@ export const DEFAULT_SETTINGS: Settings = {
   memoryByProject: {},
   memoryAskBeforeSaving: false,
   memoryFirstSaveExplanation: null,
+  memoryProvidersEnabled: {},
+  memorySaveDestination: COMB_MEMORY_PROVIDER_KEY,
+  memoryProviderPins: {},
   appearancePreferences: DEFAULT_APPEARANCE_PREFERENCES,
   changeRequestOpenDestination: null,
   changeRequestOpenDestinationByProject: {},

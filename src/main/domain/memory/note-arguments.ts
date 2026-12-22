@@ -2,7 +2,7 @@
  * The two ways a save changes notes besides adding one (#622 decision 23): an expiry the agent
  * gives with `until`, and the notes a save replaces or removes with `replaces`.
  */
-import { isNoteId } from './note'
+import { isNoteReference } from './note-provider-ids'
 
 type Checked<T> =
   | { readonly ok: true; readonly value: T }
@@ -65,7 +65,7 @@ export function parseNoteUntil(raw: string, now: number) {
 /** The note IDs a save names in `replaces`, each once, or why they cannot be used. */
 export function normalizeReplacedNoteIds(raw: readonly string[]) {
   const ids = [...new Set(raw.map((id) => id.trim()))]
-  const invalid = ids.filter((id) => !isNoteId(id))
+  const invalid = ids.filter((id) => !isNoteReference(id))
   if (invalid.length > 0) {
     return refused(
       `${invalid.map((id) => JSON.stringify(id)).join(', ')} ${invalid.length === 1 ? 'is not a note ID' : 'are not note IDs'}; note IDs look like n_01kcm3x5r0a1b2c3d4e5f6g7h8.`,
@@ -76,5 +76,5 @@ export function normalizeReplacedNoteIds(raw: readonly string[]) {
       `"replaces" names ${ids.length} notes; one save replaces at most ${NOTE_REPLACES_MAX}.`,
     )
   }
-  return accepted(ids.filter(isNoteId))
+  return accepted(ids.filter(isNoteReference))
 }

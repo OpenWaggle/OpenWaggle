@@ -37,6 +37,15 @@ describe('normalizeReplacedNoteIds', () => {
     })
   })
 
+  it("takes an extension provider's qualified ID, so a save naming one reaches its provider", () => {
+    const qualified = 'ext:obsidian/vault:Travel.md'
+
+    expect(normalizeReplacedNoteIds([qualified, id(1)])).toEqual({
+      ok: true,
+      value: [qualified, id(1)],
+    })
+  })
+
   it('refuses anything that is not a note ID, and too many IDs', () => {
     expect(normalizeReplacedNoteIds(['n_1', '../x']).ok).toBe(false)
     const many = Array.from({ length: NOTE_REPLACES_MAX + 1 }, (_unused, index) => id(index))

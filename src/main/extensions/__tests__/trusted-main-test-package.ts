@@ -3,7 +3,7 @@ import path from 'node:path'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type { ExtensionBrokerTransport } from '@shared/extension-sdk-core'
 import { discoverExtensionPackages } from '../../adapters/extensions/discovery'
-import { activateTrustedMainExtension } from '../trusted-main-runtime'
+import { activateTrustedMainExtension } from '../trusted-main-activation'
 import type { DiscoveredExtensionPackage } from '../types'
 
 const unusedTransport: ExtensionBrokerTransport = async () => {

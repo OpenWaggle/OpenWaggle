@@ -48,6 +48,6 @@ describe('Local Session refusal messages (revision 36)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [39] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [40] })
   })
 })

@@ -17,6 +17,16 @@ export const NOTE_SECRET_KINDS = [
   'random-token',
 ] as const
 
+/**
+ * A note's limits: a one-line note fits an always-loaded list, and a longer fact belongs in
+ * `details`. The Host enforces them and the Settings editors cap their fields by them.
+ */
+export const NOTE_TEXT_MAX_LENGTH = 300
+export const NOTE_DETAILS_MAX_LENGTH = 4000
+
+/** The longest link a note keeps to open it where its provider holds it (`openUrl`). */
+export const NOTE_OPEN_URL_MAX_LENGTH = 4096
+
 /** The name of the tool that saves a Note, the same whichever Memory provider is active. */
 export const SAVE_NOTE_TOOL_NAME = 'save_note'
 
@@ -59,3 +69,6 @@ export const OPENWAGGLE_MEMORY_UNAVAILABLE_CUSTOM_TYPE = 'openwaggle-memory-unav
  * the dialog is answered; `answered` once Turn on, Not now or a dismissal closed it.
  */
 export const MEMORY_EXISTING_USER_SETUP_STATES = ['not-needed', 'pending', 'answered'] as const
+
+/** The built-in Memory provider's key (ADR 0097); an extension's is `ext:<extensionId>/<providerId>`. */
+export const COMB_MEMORY_PROVIDER_KEY = 'comb'

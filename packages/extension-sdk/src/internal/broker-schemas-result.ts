@@ -15,9 +15,23 @@ import {
   extensionStateSelectedReadResultSchema,
 } from './broker-schemas-openwaggle.js'
 import {
+  extensionEmbeddingsEmbedResultSchema,
+  extensionEmbeddingsInfoResultSchema,
+} from './broker-schemas-embeddings.js'
+import { extensionMemoryNotifyChangedResultSchema } from './broker-schemas-memory.js'
+import {
   extensionSessionResourcePublishResultSchema,
   extensionSessionResourcesListResultSchema,
 } from './broker-schemas-resources.js'
+import {
+  extensionSqliteCloseResultSchema,
+  extensionSqliteGetResultSchema,
+  extensionSqliteMigrateResultSchema,
+  extensionSqliteOpenResultSchema,
+  extensionSqliteQueryResultSchema,
+  extensionSqliteRunResultSchema,
+  extensionSqliteTransactionResultSchema,
+} from './broker-schemas-sqlite.js'
 import {
   extensionRuntimeRegisterContributionResultSchema,
   extensionRuntimeUnregisterContributionResultSchema,
@@ -50,6 +64,16 @@ export const extensionInvokeSuccessValueSchema = Schema.Union([
   extensionRuntimeUnregisterContributionResultSchema,
   extensionSessionResourcesListResultSchema,
   extensionSessionResourcePublishResultSchema,
+  extensionSqliteOpenResultSchema,
+  extensionSqliteQueryResultSchema,
+  extensionSqliteGetResultSchema,
+  extensionSqliteRunResultSchema,
+  extensionSqliteTransactionResultSchema,
+  extensionSqliteMigrateResultSchema,
+  extensionSqliteCloseResultSchema,
+  extensionEmbeddingsInfoResultSchema,
+  extensionEmbeddingsEmbedResultSchema,
+  extensionMemoryNotifyChangedResultSchema,
 ])
 
 /** A broker success whose value is not decoded yet, as the SDK has declared it since 0.1. */

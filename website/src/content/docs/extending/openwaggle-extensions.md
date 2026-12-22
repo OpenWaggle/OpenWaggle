@@ -478,7 +478,13 @@ Development fixtures live in `fixtures/extensions/`. They are for tests, demos, 
 bun run extension:qa:install
 ```
 
-The command copies each package and compiles its `src/*.ts` files into the `modules/*.js` files its manifest lists in `builtArtifacts`. This is a development helper, not a packaging step.
+The command copies each package and compiles its `src/*.ts` files into the `modules/*.js` files its manifest lists in `builtArtifacts`. A fixture that imports code from `@openwaggle/extension-sdk`, such as `openwaggle-memory-notebook`, gets each entry bundled into one file instead. This is a development helper, not a packaging step.
+
+To build one fixture into a folder of its own, for a folder install, name it and pass `--out`. Replace `FOLDER` with a folder outside the checkout. The command replaces what the folder holds.
+
+```bash
+bun run extension:qa:install openwaggle-memory-notebook --out FOLDER
+```
 
 ### Run the extension host tests
 
