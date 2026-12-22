@@ -117,9 +117,15 @@ describe('monitorSessionHostEventLoop', () => {
     expect(disconnectGc).toHaveBeenCalledOnce()
   })
 
-  it('wires PerformanceObserver for gc entries and disconnects it on stop', () => {
+  it('wires PerformanceObserver for gc entries, drains takeRecords before describing or resetting, and disconnects on stop', () => {
     const observe = vi.fn()
     const disconnect = vi.fn()
+    let pendingRecords: readonly { readonly duration: number }[] = []
+    const takeRecords = vi.fn(() => {
+      const drained = pendingRecords
+      pendingRecords = []
+      return drained
+    })
     let observerCallback:
       | ((list: { readonly getEntries: () => readonly { readonly duration: number }[] }) => void)
       | undefined
@@ -134,6 +140,7 @@ describe('monitorSessionHostEventLoop', () => {
       }
       observe = observe
       disconnect = disconnect
+      takeRecords = takeRecords
     }
 
     vi.stubGlobal('PerformanceObserver', FakePerformanceObserver)
@@ -152,11 +159,19 @@ describe('monitorSessionHostEventLoop', () => {
     })
 
     expect(observe).toHaveBeenCalledWith({ entryTypes: ['gc'] })
+    // Pending GC records from a healthy tick are drained and discarded on that healthy tick.
+    pendingRecords = [{ duration: 99 }]
+    tick(0)
+    expect(logger.warn).not.toHaveBeenCalled()
+
+    // Callback-delivered and pending takeRecords() GC entries both land in the stall report.
     observerCallback?.({ getEntries: () => [{ duration: 35.2 }, { duration: 14.8 }] })
+    pendingRecords = [{ duration: 25 }]
     tick(1_100)
+    expect(takeRecords).toHaveBeenCalled()
     expect(logger.warn).toHaveBeenCalledWith(
       'Session Host event loop stalled; clients may have timed out.',
-      expect.objectContaining({ gcMs: 50, gcCount: 2 }),
+      expect.objectContaining({ gcMs: 75, gcCount: 3 }),
     )
 
     stop()

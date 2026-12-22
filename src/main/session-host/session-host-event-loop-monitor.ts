@@ -19,6 +19,11 @@ export interface SessionHostOutboundByteUsage {
   readonly maxBytes: number
 }
 
+export interface SessionHostGcObserverHandle {
+  readonly flush?: () => void
+  readonly stop: () => void
+}
+
 export interface MonitorSessionHostEventLoopOptions {
   readonly outboundByteUsage?: () => SessionHostOutboundByteUsage | undefined
   readonly stallTracker?: SyncStallTracker
@@ -27,7 +32,9 @@ export interface MonitorSessionHostEventLoopOptions {
   readonly stallThresholdMs?: number
   readonly minReportIntervalMs?: number
   readonly now?: () => number
-  readonly observeGc?: (onEntry: (durationMs: number) => void) => () => void
+  readonly observeGc?: (
+    onEntry: (durationMs: number) => void,
+  ) => (() => void) | SessionHostGcObserverHandle
   readonly memoryUsage?: () => { readonly heapUsed: number; readonly rss: number }
 }
 
@@ -36,16 +43,23 @@ function bytesToMib(bytes: number) {
 }
 
 function observeProcessGc(onEntry: (durationMs: number) => void) {
-  if (typeof globalThis.PerformanceObserver !== 'function') return () => undefined
+  if (typeof globalThis.PerformanceObserver !== 'function') {
+    return { stop: () => undefined } satisfies SessionHostGcObserverHandle
+  }
   try {
     const observer = new globalThis.PerformanceObserver((list) => {
       for (const entry of list.getEntries()) onEntry(entry.duration)
     })
     observer.observe({ entryTypes: ['gc'] })
-    return () => observer.disconnect()
+    return {
+      flush: () => {
+        for (const entry of observer.takeRecords()) onEntry(entry.duration)
+      },
+      stop: () => observer.disconnect(),
+    } satisfies SessionHostGcObserverHandle
   } catch {
     // Runtimes without GC performance entries leave GC counters at zero.
-    return () => undefined
+    return { stop: () => undefined } satisfies SessionHostGcObserverHandle
   }
 }
 
@@ -64,10 +78,12 @@ export function monitorSessionHostEventLoop(
   const readMemory = options.memoryUsage ?? (() => process.memoryUsage())
   let gcMs = 0
   let gcCount = 0
-  const stopGcObserver = (options.observeGc ?? observeProcessGc)((durationMs) => {
+  const gcObserverResult = (options.observeGc ?? observeProcessGc)((durationMs) => {
     gcMs += durationMs
     gcCount += 1
   })
+  const gcObserver: SessionHostGcObserverHandle =
+    typeof gcObserverResult === 'function' ? { stop: gcObserverResult } : gcObserverResult
   const resetGc = () => {
     gcMs = 0
     gcCount = 0
@@ -88,6 +104,7 @@ export function monitorSessionHostEventLoop(
     ...(options.now === undefined ? {} : { now: options.now }),
     onHealthyTick: () => {
       tracker.clear()
+      gcObserver.flush?.()
       resetGc()
     },
     describe: () => {
@@ -98,6 +115,7 @@ export function monitorSessionHostEventLoop(
       }
       const slowSpans = tracker.drain()
       const activePhases = tracker.activePhases()
+      gcObserver.flush?.()
       const windowGcMs = Math.round(gcMs)
       const windowGcCount = gcCount
       resetGc()
@@ -119,6 +137,6 @@ export function monitorSessionHostEventLoop(
 
   return () => {
     stopMonitor()
-    stopGcObserver()
+    gcObserver.stop()
   }
 }
