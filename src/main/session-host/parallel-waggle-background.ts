@@ -3,7 +3,7 @@ import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../logger'
-import { mayChangeWorkerRuns } from '../application/hive-ancestor-refresh'
+import { mayChangeHiveAncestors } from '../application/hive-ancestor-refresh'
 import { HiveAncestry } from '../ports/hive-ancestry'
 import { ParallelWaggleGroupMaintenance } from '../ports/parallel-waggle-group-maintenance'
 import { tryGetSessionHostEventRuntime } from './session-host-events'
@@ -26,7 +26,7 @@ export function mayChangeParallelWaggleGroup(payload: SessionHostEventPayload) {
     const { type } = payload.event
     return type === 'agent_start' || type === 'agent_end' || type === 'agent_settled'
   }
-  return mayChangeWorkerRuns(payload)
+  return mayChangeHiveAncestors(payload)
 }
 
 /** The Session itself, or the nearest ancestor that is a group's member (a Hive Worker's Attempt). */
