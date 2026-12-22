@@ -10,6 +10,26 @@ import * as Effect from 'effect/Effect'
 import { AppLogger } from '../services/logger-service'
 import { makeCapabilityAudit } from './extension-capability-broker-model'
 
+const { CAPABILITY, METHOD, OUTCOME } = OPENWAGGLE_EXTENSION_BROKER
+
+/**
+ * Calls an extension makes at a high rate while it indexes or searches: a vault sync runs
+ * thousands of queries. A success is logged at debug, so the log is not drowned; a refusal of one
+ * still logs at info, like every other call.
+ */
+const HIGH_VOLUME_CALLS: ReadonlySet<string> = new Set([
+  `${CAPABILITY.SQLITE}:${METHOD.QUERY}`,
+  `${CAPABILITY.SQLITE}:${METHOD.GET}`,
+  `${CAPABILITY.EMBEDDINGS}:${METHOD.EMBED}`,
+])
+
+function isHighVolumeSuccess(audit: ExtensionCapabilityAuditEntry) {
+  return (
+    audit.outcome === OUTCOME.SUCCEEDED &&
+    HIGH_VOLUME_CALLS.has(`${audit.capability}:${audit.method}`)
+  )
+}
+
 function logAudit(audit: ExtensionCapabilityAuditEntry) {
   return Effect.gen(function* () {
     const logger = yield* AppLogger
@@ -23,7 +43,8 @@ function logAudit(audit: ExtensionCapabilityAuditEntry) {
       timestamp: audit.timestamp,
       ...(audit.failureCode !== undefined ? { failureCode: audit.failureCode } : {}),
     }
-    yield* logger.info('extension-broker', 'Extension capability call audited', data)
+    const log = isHighVolumeSuccess(audit) ? logger.debug : logger.info
+    yield* log('extension-broker', 'Extension capability call audited', data)
   })
 }
 

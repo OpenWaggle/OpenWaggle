@@ -1,5 +1,9 @@
 import { PERCENT_BASE } from '@shared/constants/math'
-import { ALWAYS_LOADED_LIMITS, MEMORY_EXISTING_USER_SETUP_STATES } from '@shared/constants/memory'
+import {
+  ALWAYS_LOADED_LIMITS,
+  MEMORY_EXISTING_USER_SETUP_STATES,
+  NOTE_LOAD_KINDS,
+} from '@shared/constants/memory'
 import { PI_SESSION_CONTINUATION_CHOICES } from '@shared/pi-session-continuation'
 import { Schema, SchemaCheck } from '@shared/schema'
 import { appearancePreferencesSchema } from '@shared/schemas/appearance-preferences'
@@ -128,6 +132,21 @@ export const settingsWireFields = {
   /** Memory: the saved row that shows the one-time explanation, and whether it was dismissed. */
   memoryFirstSaveExplanation: Schema.NullOr(
     Schema.Struct({ toolCallId: Schema.String, dismissed: Schema.Boolean }),
+  ),
+  /**
+   * Memory (ADR 0097): which providers are on, by provider key; a key not listed is its default,
+   * Comb on and an extension provider off.
+   */
+  memoryProvidersEnabled: Schema.Record(Schema.String, Schema.Boolean),
+  /** Memory (ADR 0097): the provider key new notes are saved to; Comb by default. */
+  memorySaveDestination: Schema.String,
+  /**
+   * Memory (ADR 0097): pins OpenWaggle keeps for a provider that cannot pin notes itself, by
+   * provider key, then set (`personal` or `project:<path>`), then the provider's note ID.
+   */
+  memoryProviderPins: Schema.Record(
+    Schema.String,
+    Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Literals(NOTE_LOAD_KINDS))),
   ),
   recentProjects: Schema.Array(Schema.String),
   skillTogglesByProject: togglesByProjectSchema,

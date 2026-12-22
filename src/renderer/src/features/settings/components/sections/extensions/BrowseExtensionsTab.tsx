@@ -189,13 +189,16 @@ export function BrowseExtensionsTab({
   refreshing,
   onRefresh,
   installs,
+  initialFilter = 'all',
 }: {
   readonly view: ExtensionDirectoryView
   readonly refreshing: boolean
   readonly onRefresh: () => void
   readonly installs: BrowseInstallState
+  /** The category chosen when Browse opens, as another page asked ("Find memory extensions"). */
+  readonly initialFilter?: ExtensionDirectoryFilter
 }) {
-  const [filter, setFilter] = useState<ExtensionDirectoryFilter>('all')
+  const [filter, setFilter] = useState<ExtensionDirectoryFilter>(initialFilter)
   const [sort, setSort] = useState<ExtensionDirectorySort>(DEFAULT_EXTENSION_DIRECTORY_SORT)
   const [limit, setLimit] = useState(BROWSE_PAGE_SIZE)
   const layout = useExtensionsBrowseStore((state) => state.layout)

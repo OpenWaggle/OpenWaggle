@@ -18,6 +18,9 @@ import type {
   SETTINGS_KEY_MEMORY_FIRST_SAVE_EXPLANATION,
   SETTINGS_KEY_MEMORY_IN_CHATS,
   SETTINGS_KEY_MEMORY_PERSONAL_NOTES_IN_PROJECTS,
+  SETTINGS_KEY_MEMORY_PROVIDER_PINS,
+  SETTINGS_KEY_MEMORY_PROVIDERS_ENABLED,
+  SETTINGS_KEY_MEMORY_SAVE_DESTINATION,
   SETTINGS_KEY_VOICE_LANGUAGE,
   SETTINGS_KEY_WEB_SEARCH,
 } from './keys'
@@ -29,6 +32,10 @@ import {
   resolveNextMemoryFirstSaveSettings,
   resolveStoredMemoryFirstSaveSettings,
 } from './memory-first-save-settings'
+import {
+  resolveNextMemoryProviderSettings,
+  resolveStoredMemoryProviderSettings,
+} from './memory-provider-settings'
 import { resolveNextMemorySettings, resolveStoredMemorySettings } from './memory-settings'
 import {
   resolveNextVoiceLanguageSettings,
@@ -51,6 +58,9 @@ export function resolveStoredSettings(storedSettings: {
   readonly [SETTINGS_KEY_MEMORY_ASK_BEFORE_SAVING]?: unknown
   readonly [SETTINGS_KEY_MEMORY_FIRST_SAVE_EXPLANATION]?: unknown
   readonly [SETTINGS_KEY_MEMORY_EXISTING_USER_SETUP]?: unknown
+  readonly [SETTINGS_KEY_MEMORY_PROVIDERS_ENABLED]?: unknown
+  readonly [SETTINGS_KEY_MEMORY_SAVE_DESTINATION]?: unknown
+  readonly [SETTINGS_KEY_MEMORY_PROVIDER_PINS]?: unknown
   readonly [SETTINGS_KEY_WEB_SEARCH]?: unknown
   readonly [SETTINGS_KEY_VOICE_LANGUAGE]?: unknown
 }) {
@@ -60,6 +70,7 @@ export function resolveStoredSettings(storedSettings: {
     ...resolveStoredMemoryCombFolderSettings(storedSettings),
     ...resolveStoredMemorySettings(storedSettings),
     ...resolveStoredMemoryFirstSaveSettings(storedSettings),
+    ...resolveStoredMemoryProviderSettings(storedSettings),
     ...resolveStoredWebSearchSettings(storedSettings),
     ...resolveStoredVoiceLanguageSettings(storedSettings),
   }
@@ -72,6 +83,7 @@ export function resolveNextSettings(current: Settings, partial: Partial<Settings
     ...resolveNextMemoryCombFolderSettings(current, partial),
     ...resolveNextMemorySettings(current, partial),
     ...resolveNextMemoryFirstSaveSettings(current, partial),
+    ...resolveNextMemoryProviderSettings(current, partial),
     ...resolveNextWebSearchSettings(current, partial),
     ...resolveNextVoiceLanguageSettings(current, partial),
   }

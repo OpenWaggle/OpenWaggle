@@ -7,7 +7,8 @@
  * that stopped partway is finished only from the Host's record of it, never guessed from the notes.
  */
 import type { NoteChange, NoteChangeState, NoteRecord } from '@shared/types/memory'
-import { isNoteId, type Note } from './note'
+import type { Note } from './note'
+import { isNoteReference } from './note-provider-ids'
 import { restoredNote } from './restored-note'
 
 /** The notes a change wrote and the ones it took away, by what the row recorded of them. */
@@ -104,7 +105,7 @@ function notesFromRecords(records: readonly NoteRecord[]) {
 
 function idsOf(notes: readonly Pick<NoteRecord, 'id'>[]) {
   const ids = notes.map((note) => note.id)
-  return ids.every(isNoteId) ? ids : null
+  return ids.every(isNoteReference) ? ids : null
 }
 
 /** The notes Restore saves again: the one a save wrote, recorded whole; none for a removal. */

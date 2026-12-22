@@ -10,6 +10,7 @@ import { HOST_UI_REVISION_37_FIRST_RUN_CHANNELS } from '@shared/types/host-ui-pr
 import {
   LOCAL_SESSION_EXTENSION_INSTALL_REVISION,
   LOCAL_SESSION_KEPT_WORKTREES_REVISION,
+  LOCAL_SESSION_MEMORY_PROVIDERS_REVISION,
   LOCAL_SESSION_MEMORY_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
   type LocalSessionCommandPayload,
@@ -44,6 +45,9 @@ function isFirstRunRequest(channel: string) {
 
 function unsupportedHostUiMessage(request: HostUiPayload['request']) {
   const revision = requiredHostUiRevision(request)
+  if (revision === LOCAL_SESSION_MEMORY_PROVIDERS_REVISION) {
+    return 'The connected Session Host does not support several Memory providers.'
+  }
   if (revision === LOCAL_SESSION_EXTENSION_INSTALL_REVISION) {
     // Revision 39 also carries report wake's Hive-panel channel.
     if (request.channel === 'sessions:wake-for-pending-reports') {

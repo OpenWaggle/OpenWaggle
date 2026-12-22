@@ -126,6 +126,11 @@ const eventPayloadSchema = Schema.Union([
     kind: Schema.Literal('worktree-inventory-changed'),
     revision: Schema.Number,
   }),
+  Schema.Struct({
+    kind: Schema.Literal('memory-providers-changed'),
+    change: Schema.Literals(['registered', 'unregistered', 'notes-changed']),
+    providerKey: Schema.optionalKey(Schema.String),
+  }),
   sessionEvent('session-transport', { event: transportEventSchema }),
   sessionEvent('session-worktree-launch', {
     model: Schema.String,

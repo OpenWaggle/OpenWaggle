@@ -164,7 +164,7 @@ Lists scheduled tasks for **All projects**, one project, or **Chats**, the tasks
 
 ### Memory
 
-A picker at the top chooses **Personal notes** or a project, such as **Project · jotter**. **Personal notes** shows these settings, the notes folder card and the notes list:
+A picker at the top chooses **Personal notes** or a project, such as **Project · jotter**. **Personal notes** shows these settings, the **Memory providers** card, **Import from other tools…** and the notes list:
 
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
@@ -181,7 +181,17 @@ A project in the picker shows one switch for that project instead:
 
 Tokens are OpenWaggle's own estimate, 3 characters per token, the same for every model. Each pinned note counts as its line at the start of a session, with its ID and a line break: `- [ID] text`. Details do not count. Lowering the limit deletes nothing. Sessions load pinned notes oldest first, as many as fit, and the page marks the rest **Not loaded: over the limit**. A save, a pin or an edit that would pass the limit is refused.
 
-The notes folder card reads **Kept by Comb, the built-in notes store**, with the folder's path, your home folder shortened to `~`:
+The **Memory providers** card lists Comb and every Memory provider an extension adds, each with a switch. See [Memory providers](/docs/using-openwaggle/memory#memory-providers).
+
+| Control | What it does |
+| --- | --- |
+| **Save new notes to** | Where new notes go: a provider that is on and not read-only. Shown when there is more than one provider. Comb by default. |
+| A provider's switch | Turns the provider on or off. Comb starts on and extension providers off. Locked on the provider new notes go to. |
+| **Manage in Extensions** | Opens the extension's details on the **Extensions** page. |
+| **Find memory extensions** | Opens **Browse** on the **Extensions** page with **Memory** chosen. |
+| **Copy notes…** | Copies Personal notes from one provider into another. Shown when two providers that take new notes are on and running. |
+
+While Comb is on, its row shows **Folder** with the folder's path, your home folder shortened to `~`:
 
 | Control | What it does |
 | --- | --- |
@@ -203,10 +213,13 @@ The notes list has three groups:
 | --- | --- |
 | **Pin: always load** | Moves the note to **Always loaded**. Refused when it would pass the limit. |
 | **Unpin: load on demand** | Moves the note to **On demand**. |
-| **Edit** | Changes **Note**, up to 300 characters, **Details**, up to 4,000, and **Until**. **No end date** clears the date. |
-| **Delete** | Deletes the note, with **Undo** on the line that follows. |
+| **Edit** | Changes **Note**, up to 300 characters, **Details**, up to 4,000, and **Until**. **No end date** clears the date. Not on a read-only note. |
+| **Delete** | Deletes the note, with **Undo** on the line that follows. Not on a read-only note. |
+| **Open where it is kept** | Opens the provider's link to the note in your browser. Shown when the provider gives one. |
 
-A note shows its source, **From** and the chat or session that saved it, **From a deleted Chat**, or **Written by you**. Its tags are **Confirmed by you** for a save you approved, **Until** and its last day, and **Not loaded: over the limit**. An **Until** date lasts through the end of that day in your computer's time zone.
+A group shows 200 notes at first. **Show 200 more** adds the next ones.
+
+A note shows its source, **From** and the chat or session that saved it, **From a deleted Chat**, **Written by you**, or **Imported from** and a file. While more than one provider is on, it names the provider that has it. Its tags are **Read-only**, **Confirmed by you** for a save you approved, **Until** and its last day, and **Not loaded: over the limit**. An **Until** date lasts through the end of that day in your computer's time zone.
 
 The last line counts what happened on this computer in the last 30 days: notes saved, undone in the chat, deleted and edited. The counts never leave your computer unless usage statistics are on, which send two of them as ranges. See [Usage statistics fields](/docs/reference/usage-statistics-fields#memory-fields).
 

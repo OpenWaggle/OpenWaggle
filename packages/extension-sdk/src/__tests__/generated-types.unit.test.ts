@@ -11,6 +11,8 @@ import type * as brokerGenerated from '../generated/broker'
 import type * as brokerSource from '../internal/type-sources/broker'
 import type * as docsGenerated from '../generated/docs'
 import type * as docsSource from '../internal/type-sources/docs'
+import type * as hostCapabilitiesGenerated from '../generated/host-capabilities'
+import type * as hostCapabilitiesSource from '../internal/type-sources/host-capabilities'
 import type * as manifestGenerated from '../generated/manifest'
 import type * as manifestSource from '../internal/type-sources/manifest'
 import type * as openwaggleGenerated from '../generated/openwaggle'
@@ -42,6 +44,16 @@ describe('the generated public types', () => {
     expectTypeOf<docsGenerated.ExtensionDocsResolveTopicResult>().toEqualTypeOf<docsSource.ExtensionDocsResolveTopicResult>()
     expectTypeOf<docsGenerated.ExtensionDocsDiscoveryView>().toEqualTypeOf<docsSource.ExtensionDocsDiscoveryView>()
     expectTypeOf<docsGenerated.FirstPartyDocsTopicSummary>().toEqualTypeOf<docsSource.FirstPartyDocsTopicSummary>()
+    expectTypeOf<hostCapabilitiesGenerated.ExtensionSqliteOpenBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionSqliteOpenBrokerResult>()
+    expectTypeOf<hostCapabilitiesGenerated.ExtensionSqliteQueryBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionSqliteQueryBrokerResult>()
+    expectTypeOf<hostCapabilitiesGenerated.ExtensionSqliteGetBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionSqliteGetBrokerResult>()
+    expectTypeOf<hostCapabilitiesGenerated.ExtensionSqliteRunBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionSqliteRunBrokerResult>()
+    expectTypeOf<hostCapabilitiesGenerated.ExtensionSqliteTransactionBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionSqliteTransactionBrokerResult>()
+    expectTypeOf<hostCapabilitiesGenerated.ExtensionSqliteMigrateBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionSqliteMigrateBrokerResult>()
+    expectTypeOf<hostCapabilitiesGenerated.ExtensionSqliteCloseBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionSqliteCloseBrokerResult>()
+    expectTypeOf<hostCapabilitiesGenerated.ExtensionEmbeddingsInfoBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionEmbeddingsInfoBrokerResult>()
+    expectTypeOf<hostCapabilitiesGenerated.ExtensionEmbeddingsEmbedBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionEmbeddingsEmbedBrokerResult>()
+    expectTypeOf<hostCapabilitiesGenerated.ExtensionMemoryNotifyChangedBrokerResult>().toEqualTypeOf<hostCapabilitiesSource.ExtensionMemoryNotifyChangedBrokerResult>()
     expectTypeOf<manifestGenerated.ExtensionCapabilityScope>().toEqualTypeOf<manifestSource.ExtensionCapabilityScope>()
     expectTypeOf<manifestGenerated.ExtensionContributionFamily>().toEqualTypeOf<manifestSource.ExtensionContributionFamily>()
     expectTypeOf<manifestGenerated.ExtensionContributionRuntime>().toEqualTypeOf<manifestSource.ExtensionContributionRuntime>()
@@ -59,6 +71,9 @@ describe('the generated public types', () => {
     expectTypeOf<manifestGenerated.ExtensionSessionSummaryDisclosure>().toEqualTypeOf<manifestSource.ExtensionSessionSummaryDisclosure>()
     expectTypeOf<manifestGenerated.ExtensionSessionSummaryState>().toEqualTypeOf<manifestSource.ExtensionSessionSummaryState>()
     expectTypeOf<manifestGenerated.ExtensionSessionSummaryContribution>().toEqualTypeOf<manifestSource.ExtensionSessionSummaryContribution>()
+    expectTypeOf<manifestGenerated.ExtensionMemoryProviderStorageKind>().toEqualTypeOf<manifestSource.ExtensionMemoryProviderStorageKind>()
+    expectTypeOf<manifestGenerated.ExtensionMemoryProviderScopeKind>().toEqualTypeOf<manifestSource.ExtensionMemoryProviderScopeKind>()
+    expectTypeOf<manifestGenerated.ExtensionMemoryProviderContribution>().toEqualTypeOf<manifestSource.ExtensionMemoryProviderContribution>()
     expectTypeOf<manifestGenerated.ExtensionContributions>().toEqualTypeOf<manifestSource.ExtensionContributions>()
     expectTypeOf<manifestGenerated.ExtensionContributionRegistration>().toEqualTypeOf<manifestSource.ExtensionContributionRegistration>()
     expectTypeOf<manifestGenerated.ExtensionContributionUnregistration>().toEqualTypeOf<manifestSource.ExtensionContributionUnregistration>()

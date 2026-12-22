@@ -5,6 +5,7 @@
 /** Why a broker call failed. */
 export type ExtensionInvokeFailureCode =
   | 'disabled-extension'
+  | 'host-error'
   | 'invalid-input'
   | 'invalid-payload'
   | 'out-of-scope'

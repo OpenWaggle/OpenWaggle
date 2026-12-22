@@ -35,7 +35,7 @@ function propertyKey(name: string) {
 }
 
 function wrapForArray(printed: string) {
-  return /[|&]/u.test(printed) ? `(${printed})` : printed
+  return /[|&]/u.test(printed) || printed.startsWith('readonly ') ? `(${printed})` : printed
 }
 
 const NULLISH_MEMBERS = new Set(['null', 'undefined'])
@@ -136,6 +136,7 @@ export function createTypePrinter(input: {
       return `${prefix}${wrapForArray(await print(element))}[]`
     }
     if (await checker.isTupleType(type)) return checker.typeToString(type)
+    if ((await type.getSymbol())?.name === 'Uint8Array') return 'Uint8Array'
     const properties = await checker.getPropertiesOfType(type)
     const indexInfos = await checker.getIndexInfosOfType(type)
     const [indexInfo] = indexInfos

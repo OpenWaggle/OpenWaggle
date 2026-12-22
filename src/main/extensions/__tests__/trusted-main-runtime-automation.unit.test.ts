@@ -4,10 +4,8 @@ import type { DiscoveredExtensionPackage } from '../types'
 
 vi.mock('../../env', () => ({ env: { OPENWAGGLE_AUTOMATION: '1' } }))
 
-import {
-  activateTrustedMainExtension,
-  TrustedMainAutomationDisabledError,
-} from '../trusted-main-runtime'
+import { activateTrustedMainExtension } from '../trusted-main-activation'
+import { TrustedMainAutomationDisabledError } from '../trusted-main-runtime'
 
 const extensionPackage = {
   id: 'automation-escape-probe',

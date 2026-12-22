@@ -12,6 +12,7 @@ const EXTENSION_BROKER_FAILURE_CODE = {
   OUT_OF_SCOPE: 'out-of-scope',
   UNSUPPORTED_CAPABILITY: 'unsupported-capability',
   UNSUPPORTED_METHOD: 'unsupported-method',
+  HOST_ERROR: 'host-error',
   TRANSPORT_FAILED: 'transport-failed',
 } as const
 
@@ -29,6 +30,10 @@ const EXTENSION_BROKER_CAPABILITY = {
   DOCS: 'openwaggle.docs',
   RUNTIME: 'openwaggle.runtime',
   RESOURCES: 'openwaggle.resources',
+  SQLITE: 'openwaggle.sqlite',
+  EMBEDDINGS: 'openwaggle.embeddings',
+  /** `notifyChanged` from a frame; authorized by `contributions.memoryProviders`, not `capabilities`. */
+  MEMORY: 'openwaggle.memory',
 } as const
 
 const EXTENSION_BROKER_METHOD = {
@@ -50,6 +55,15 @@ const EXTENSION_BROKER_METHOD = {
   UNREGISTER_CONTRIBUTION: 'unregister-contribution',
   LIST_RESOURCES: 'list-resources',
   PUBLISH_RESOURCE: 'publish-resource',
+  OPEN: 'open',
+  QUERY: 'query',
+  RUN: 'run',
+  TRANSACTION: 'transaction',
+  MIGRATE: 'migrate',
+  CLOSE: 'close',
+  INFO: 'info',
+  EMBED: 'embed',
+  NOTIFY_CHANGED: 'notify-changed',
 } as const
 
 const EXTENSION_BROKER_STATE_SELECTOR = {
@@ -110,6 +124,22 @@ const EXTENSION_BROKER_CAPABILITY_METHODS = [
   {
     capability: EXTENSION_BROKER_CAPABILITY.RESOURCES,
     methods: [EXTENSION_BROKER_METHOD.LIST_RESOURCES, EXTENSION_BROKER_METHOD.PUBLISH_RESOURCE],
+  },
+  {
+    capability: EXTENSION_BROKER_CAPABILITY.SQLITE,
+    methods: [
+      EXTENSION_BROKER_METHOD.OPEN,
+      EXTENSION_BROKER_METHOD.QUERY,
+      EXTENSION_BROKER_METHOD.GET,
+      EXTENSION_BROKER_METHOD.RUN,
+      EXTENSION_BROKER_METHOD.TRANSACTION,
+      EXTENSION_BROKER_METHOD.MIGRATE,
+      EXTENSION_BROKER_METHOD.CLOSE,
+    ],
+  },
+  {
+    capability: EXTENSION_BROKER_CAPABILITY.EMBEDDINGS,
+    methods: [EXTENSION_BROKER_METHOD.INFO, EXTENSION_BROKER_METHOD.EMBED],
   },
 ] as const
 
@@ -184,6 +214,16 @@ const EXTENSION_INSTALL_SOURCE = {
 const EXTENSION_RUNTIME_REQUIREMENT_TYPE = {
   BINARY: 'binary',
   COMMAND: 'command',
+} as const
+
+const EXTENSION_MEMORY_PROVIDER_STORAGE_KIND = {
+  LOCAL: 'local',
+  CLOUD: 'cloud',
+} as const
+
+const EXTENSION_MEMORY_PROVIDER_SCOPE = {
+  PERSONAL: 'personal',
+  PROJECT: 'project',
 } as const
 
 const EXTENSION_NETWORK_ACCESS_MODE = {
@@ -271,6 +311,12 @@ export const OPENWAGGLE_EXTENSION = {
   INSTALL_SOURCES: Object.freeze(Object.values(EXTENSION_INSTALL_SOURCE)),
   RUNTIME_REQUIREMENT_TYPE: EXTENSION_RUNTIME_REQUIREMENT_TYPE,
   RUNTIME_REQUIREMENT_TYPES: Object.freeze(Object.values(EXTENSION_RUNTIME_REQUIREMENT_TYPE)),
+  MEMORY_PROVIDER: {
+    STORAGE_KIND: EXTENSION_MEMORY_PROVIDER_STORAGE_KIND,
+    STORAGE_KINDS: Object.freeze(Object.values(EXTENSION_MEMORY_PROVIDER_STORAGE_KIND)),
+    SCOPE: EXTENSION_MEMORY_PROVIDER_SCOPE,
+    SCOPES: Object.freeze(Object.values(EXTENSION_MEMORY_PROVIDER_SCOPE)),
+  },
   NETWORK_ACCESS_MODE: EXTENSION_NETWORK_ACCESS_MODE,
   NETWORK_ACCESS_MODES: Object.freeze(Object.values(EXTENSION_NETWORK_ACCESS_MODE)),
 } as const

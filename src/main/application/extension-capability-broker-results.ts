@@ -4,6 +4,7 @@ import type { ExtensionInvokeInput } from '@shared/types/extension-broker'
 import type { DiscoveredExtensionPackage, ExtensionPackageScope } from '../extensions/types'
 import { auditedFailure, auditedSuccess } from './extension-capability-broker-audit'
 import { routeDocsCapability } from './extension-capability-broker-docs'
+import { routeEmbeddingsCapability } from './extension-capability-broker-embeddings'
 import { hostContextPayloadIsValid } from './extension-capability-broker-model'
 import {
   routeActionCapability,
@@ -12,6 +13,7 @@ import {
 } from './extension-capability-broker-openwaggle'
 import { routeSessionResourceCapability } from './extension-capability-broker-resources'
 import { routeRuntimeContributionCapability } from './extension-capability-broker-runtime'
+import { routeSqliteCapability } from './extension-capability-broker-sqlite'
 import { routeStorageCapability } from './extension-capability-broker-storage-dispatch'
 import {
   EXTENSION_PACKAGE_MUTATION_CAPABILITY_REJECTION,
@@ -60,6 +62,14 @@ export function routeAuthorizedInvocation(input: {
 
   if (input.invocation.capability === OPENWAGGLE_EXTENSION_BROKER.CAPABILITY.RESOURCES) {
     return routeSessionResourceCapability(input)
+  }
+
+  if (input.invocation.capability === OPENWAGGLE_EXTENSION_BROKER.CAPABILITY.SQLITE) {
+    return routeSqliteCapability(input)
+  }
+
+  if (input.invocation.capability === OPENWAGGLE_EXTENSION_BROKER.CAPABILITY.EMBEDDINGS) {
+    return routeEmbeddingsCapability(input)
   }
 
   if (input.invocation.capability !== OPENWAGGLE_EXTENSION_BROKER.CAPABILITY.HOST_CONTEXT) {

@@ -4,16 +4,24 @@ import { useResourceProject } from '@/features/settings/hooks/useResourceProject
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
 import { MemoryActivityLine } from './memory/MemoryActivityLine'
 import { MemoryFolderCard } from './memory/MemoryFolderCard'
+import { MemoryImportButton } from './memory/MemoryImportButton'
 import { MemoryNotesList } from './memory/MemoryNotesList'
+import { MemoryProvidersCard } from './memory/MemoryProvidersCard'
 import { MemoryScopePicker } from './memory/MemoryScopePicker'
 import { PersonalMemorySettings, ProjectMemorySwitch } from './memory/MemorySettingsCards'
-import { useMemoryNotes } from './memory/use-memory-notes'
+import { allProviderNames, noteProviderNames } from './memory/memory-providers-format'
+import {
+  useMemoryNotes,
+  useMemoryProviders,
+  useRefreshOnMemoryProviderChanges,
+} from './memory/use-memory-notes'
 
 const PERSONAL_NOTES: MemoryNotesScope = { kind: 'personal' }
 
 /**
- * The Memory page (#622 decision 20): the rules for notes, Comb's folder, and every Personal
- * note grouped as Sessions load them, with the local counts of the last 30 days. A project shows
+ * The Memory page (#622 decision 20): the rules for notes, the Memory providers with Comb's
+ * folder (ADR 0097), import from other tools, and every Personal note grouped as Sessions load
+ * them, with the local counts of the last 30 days. A project shows
  * only its "Use my Personal notes here" switch until Project notes ship (stage 7).
  *
  * The page never names the Environment: the desktop app is connected to one Session Host, on this
@@ -26,6 +34,8 @@ export function MemorySection() {
   // Only Personal notes are listed: Project notes ship in stage 7 of #622.
   const notes = useMemoryNotes(PERSONAL_NOTES)
   const page = notes.data
+  const providers = useMemoryProviders()
+  useRefreshOnMemoryProviderChanges()
 
   return (
     <SettingsSectionContainer className="space-y-5">
@@ -46,8 +56,16 @@ export function MemorySection() {
       {scope.kind === 'personal' ? (
         <>
           <PersonalMemorySettings />
-          <MemoryFolderCard scope={scope} folder={page?.folder ?? null} />
-          <MemoryNotesList scope={scope} query={notes} />
+          <MemoryProvidersCard
+            combSetup={<MemoryFolderCard scope={scope} folder={page?.folder ?? null} />}
+          />
+          <MemoryImportButton />
+          <MemoryNotesList
+            scope={scope}
+            query={notes}
+            providerNames={noteProviderNames(providers.data)}
+            allProviderNames={allProviderNames(providers.data)}
+          />
         </>
       ) : (
         <>

@@ -5,11 +5,14 @@
  * details as `save_note` would keep them.
  */
 import type { NoteRecord } from '@shared/types/memory'
-import { isNoteId, type Note, NoteId, normalizeNoteDetails, normalizeNoteText } from './note'
+import { type Note, NoteId, normalizeNoteDetails, normalizeNoteText } from './note'
+import { isNoteReference } from './note-provider-ids'
 
 /** The note to save again, or null when the record is not one that could have been saved. */
 export function restoredNote(record: NoteRecord) {
-  if (!isNoteId(record.id)) return null
+  // A shortened copy lost the rest of the provider's note and must never be written back (ADR 0097).
+  if (record.shortened === true) return null
+  if (!isNoteReference(record.id)) return null
   const text = normalizeNoteText(record.text)
   const details = normalizeNoteDetails(record.details)
   if (!text.ok || !details.ok) return null

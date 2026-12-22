@@ -26,6 +26,51 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   to `AppLayer` for the Host UI channels: the same layer object, so one instance.
   The Environment identity is a random UUID in `session-host/environment-identity.json`.
 
+## Several Memory providers (ADR 0097, Phase 2B)
+
+- Every caller of `MemoryProvider` gets the coordinator (`application/memory/memory-provider-coordinator.ts`,
+  `-selection.ts`, `-writes.ts`): Comb first, then each extension provider that is on
+  (`memoryProvidersEnabled`; Comb on unless listed off). Reads ask every provider at once; one that
+  fails or times out is left out as `skipped` and logged, and the read fails only when all fail.
+  Search results interleave per provider before the limit. One always-loaded limit covers all.
+- IDs: Comb keeps `n_…`; an extension note is `<providerKey>:<rawId>` (`note-provider-ids.ts`), with
+  `providerKey` set. Saves route by `providerKey`, else the qualified ID, else
+  `memorySaveDestination`. Read-only providers and `readOnly` notes are refused by save, replace,
+  delete, edit and move; pinning a note of a provider without `setLoad`, read-only or not, writes a host pin (`memoryProviderPins`) and never round-trips the capped note through `save`; a note OpenWaggle cut when reading it has `shortened: true`, so Edit, Move and Restore refuse to save the capped copy back and a copy lists it in `shortened`. `settingsHostPins` writes one at a time, and only a non-empty full (`expiry: 'all'`) list where every note decoded prunes pins missing across two consecutive full listings.
+- `adapters/memory/extension-memory-provider.ts` wraps a registered provider: timeouts (list 3 s,
+  search 5 s, write 10 s, status 2 s) with an abort signal, every answer's container decoded (`extension-memory-results.ts`: a result
+  that does not decode is `unavailable`, never a defect), note validation and caps, and
+  `withReturnedNoteScrubbing`. `runtime-memory-services.ts` provides the extensions' registry
+  (`InMemoryExtensionMemoryProviderRegistryLive`, the same layer object `ExtensionHostServicesLive`
+  holds, so one instance) and `DeclaredMemoryProviderCatalogLive` (manifests'
+  `contributions.memoryProviders`, global packages, no build) to `MemoryServicesLive`.
+- Notes from an extension provider are outside content (ADR 0088, ADR 0097): `prepareRunMemory`'s
+  `onProviderNotesRead` (the Run's `toolRecord.providerNotesRead`) fires when the opening holds one or a
+  `search_notes` result does, so the Run's saves ask (`OutsideContentKind` `memory-provider`).
+- A provider a project-scoped extension registered (`CoordinatedMemoryProvider.projectPath`) is offered
+  only to Sessions of that project: `prepareRunMemory` wraps the Run's provider in
+  `withSessionProject`, which provides `MemorySessionProject` to each call, and the coordinator
+  filters its providers by it (`offeredToProject`). A caller with no Session (Settings, copy) sees all.
+- `save_note` and `search_notes` get a `provider` enum only when more than one provider is on
+  (writable ones for save); with Comb alone their schemas are unchanged. Search lines end
+  `; in <name>` and quote a provider's `passage`.
+- Host UI revision 40 (`host-ui-revision-40.ts`): `memory:list-providers`, `memory:update-providers`
+  (`application/memory/memory-providers-page.ts` refuses a destination that is off, read-only or not
+  running), `memory:provider-notes-count`, `memory:copy-notes`, `memory:import-sources|preview|notes`;
+  the window's own `memory:choose-import-file`. `memory:list-notes` carries each note's provider
+  fields and `skippedProviders`.
+- `notifyChanged` and a provider registering or leaving reach the window as the desktop-only
+  sessionless Host event `memory-providers-changed` (`adapters/memory/memory-provider-change-events.ts`,
+  subscribed in `memoryProvidersLayer`, coalesced 250 ms); `useRefreshOnMemoryProviderChanges`
+  (MemorySection) invalidates the providers, notes and count queries with a 2 s trailing throttle. Open Sessions are not pushed to.
+- Renderer (`settings/components/sections/memory/`): `MemoryProvidersCard` holds a row per provider
+  (switch labelled with the extension's name, badges (`Extension by <extensionName>`), Comb's folder or the extension's `settingsSectionId` through
+  `SettingsContributionSlot`), "Save new notes to", and links that open the Extensions page through
+  `extensions-page-request-store` (Browse on Memory, or one extension's details). Rows name the
+  provider only while two or more are on; a read-only note only pins. `CopyNotesDialog` and
+  `MemoryImportDialog` are lazy views: their hooks (`useNotesCopy`, `useMemoryImport`) run in the
+  page, since a lazy chunk that imported the query hooks split two more startup chunks.
+
 ## Rules per Run and Settings
 
 - `runMemoryAccess` maps Settings and the Run to `memoryAccessForRun` (domain): a
@@ -87,7 +132,9 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
 
 ## save_note and search_notes
 
-- Order of a save: decode, scrub secrets, check the limit, ask for approval (with the scrubbed
+- Order of a save: decode, resolve where it goes (`checkSaveTarget`: the named provider or the
+  destination, and the providers of the notes it replaces, must be running, writable and keep the
+  scope, else the tool answers with that reason and asks nobody), scrub secrets, check the limit, ask for approval (with the scrubbed
   text), write, `onWritten`. An edited approval's text is scrubbed and checked against the limit
   again. A removal is asked as `{kind: 'remove', texts}`; a correction's card names the notes it
   replaces ("Update this note?"). Removals and declines live in `save-note-approval.ts`. After an

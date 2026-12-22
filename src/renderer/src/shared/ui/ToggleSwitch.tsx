@@ -7,6 +7,8 @@ interface ToggleSwitchProps {
   readonly checked: boolean
   readonly onCheckedChange: (checked: boolean) => void
   readonly label: string
+  /** The ID of the element that says more about the switch, such as why it is locked. */
+  readonly describedBy?: string
   readonly disabled?: boolean
   readonly className?: string
   readonly size?: ToggleSwitchSize
@@ -38,6 +40,7 @@ export function ToggleSwitch({
   checked,
   onCheckedChange,
   label,
+  describedBy,
   disabled = false,
   className,
   size = 'default',
@@ -64,6 +67,7 @@ export function ToggleSwitch({
       aria-checked={checked}
       aria-disabled={disabled}
       aria-label={label}
+      aria-describedby={describedBy}
       disabled={disabled && !focusableWhenDisabled}
       onClick={toggleFromClick}
       className={cn(

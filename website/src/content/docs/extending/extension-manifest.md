@@ -219,6 +219,7 @@ A rejected call returns one of these codes:
 | `out-of-scope` | The call names a project or session outside the contribution's scope |
 | `unsupported-capability` | This OpenWaggle does not have the capability |
 | `unsupported-method` | This OpenWaggle does not have the method |
+| `host-error` | The Host failed while running the call, such as a SQLite error |
 | `transport-failed` | The call did not reach OpenWaggle |
 
 ## Mount context

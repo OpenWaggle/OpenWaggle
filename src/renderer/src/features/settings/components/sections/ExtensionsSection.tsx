@@ -6,6 +6,7 @@ import { useSessions } from '@/features/sessions/hooks'
 import { useExtensionInstallActions } from '@/features/settings/hooks/useExtensionInstallActions'
 import { useExtensionsSectionController } from '@/features/settings/hooks/useExtensionsSectionController'
 import { usePreferences } from '@/features/settings/hooks/useSettings'
+import { useExtensionsPageRequestStore } from '@/features/settings/state/extensions-page-request-store'
 import {
   countBrowseShown,
   extensionDirectoryQueryOptions,
@@ -85,8 +86,12 @@ function useCountBrowseShown(tab: ExtensionsTab, view: ExtensionDirectoryView | 
  * on Installed otherwise, decided once the installed list has loaded (`installedCount` is null
  * before), so installing or removing the first extension does not switch tabs under them.
  */
-function useExtensionsTab(installedCount: number | null, onSelect: () => void) {
-  const [chosenTab, setChosenTab] = useState<ExtensionsTab | null>(null)
+function useExtensionsTab(
+  installedCount: number | null,
+  requestedTab: ExtensionsTab | null,
+  onSelect: () => void,
+) {
+  const [chosenTab, setChosenTab] = useState<ExtensionsTab | null>(requestedTab)
   const [openingTab, setOpeningTab] = useState<ExtensionsTab | null>(null)
   if (openingTab === null && installedCount !== null) {
     setOpeningTab(installedCount === 0 ? 'browse' : 'installed')
@@ -96,6 +101,22 @@ function useExtensionsTab(installedCount: number | null, onSelect: () => void) {
     setChosenTab(next)
   }
   return { tab: chosenTab ?? openingTab ?? 'installed', selectTab }
+}
+
+/**
+ * What another page asked the Extensions page to open with, read once as it opens: the tab, and
+ * the props that tab starts with.
+ */
+function useOpeningRequest() {
+  const [request] = useState(() => useExtensionsPageRequestStore.getState().request)
+  useEffect(() => {
+    useExtensionsPageRequestStore.getState().clear()
+  }, [])
+  return {
+    tab: request?.tab ?? null,
+    installed: request?.tab === 'installed' ? { openExtensionId: request.extensionId } : {},
+    browse: request?.tab === 'browse' ? { initialFilter: request.filter } : {},
+  }
 }
 
 /**
@@ -116,8 +137,10 @@ export function ExtensionsSection() {
   const packages = controller.view?.packages ?? []
   const installs = useExtensionInstallActions(packages)
   const directory = useExtensionDirectory()
+  const request = useOpeningRequest()
   const { tab, selectTab } = useExtensionsTab(
     controller.view === null ? null : packages.length,
+    request.tab,
     // An install or removal message belongs to the view it came from.
     installs.clearNotice,
   )
@@ -164,6 +187,7 @@ export function ExtensionsSection() {
             registry={controller.contributionRegistry}
             busy={{ mutatingId: controller.updatingExtensionId, actionKey: installs.busyKey }}
             projectLabel={projectLabel}
+            {...request.installed}
             actions={{
               setEnabled: (extensionPackage, enabled) =>
                 void controller.setEnabled(extensionPackage, enabled),
@@ -186,6 +210,7 @@ export function ExtensionsSection() {
               view={directory.view}
               refreshing={directory.refreshing}
               onRefresh={() => void directory.refresh()}
+              {...request.browse}
               installs={{
                 installedIds,
                 busyKey: installs.busyKey,

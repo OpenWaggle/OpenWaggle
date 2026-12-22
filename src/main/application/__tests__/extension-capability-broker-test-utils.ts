@@ -4,6 +4,7 @@ import type { ExtensionInvokeInput } from '@shared/types/extension-broker'
 import type { SessionContentTree, SessionDetail } from '@shared/types/session'
 import type { SessionResource } from '@shared/types/session-resource'
 import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
 import type { DiscoveredExtensionPackage, ExtensionLifecycleState } from '../../extensions/types'
 import type { ExtensionStorageItem } from '../../ports/extension-storage-repository'
 import type { UpsertSessionResourceInput } from '../../ports/session-resource-repository'
@@ -93,6 +94,8 @@ interface BrokerHarnessInput {
   readonly reconcileFailure?: Error
   readonly resources?: readonly SessionResource[]
   readonly resourceUpserts?: UpsertSessionResourceInput[]
+  /** Services the harness does not provide itself, such as the Memory provider registry. */
+  readonly extraLayer?: Layer.Layer<never>
 }
 
 export async function runBroker(input: BrokerHarnessInput) {
@@ -107,7 +110,7 @@ export function makeBrokerHarness(input: Omit<BrokerHarnessInput, 'invocation'>)
   const storageItems = [...(input.storageItems ?? [])]
   const resources = [...(input.resources ?? [])]
   const resourceUpserts = input.resourceUpserts ?? []
-  const layer = makeBrokerLayer({
+  const brokerLayer = makeBrokerLayer({
     packages: input.packages ?? [],
     lifecycles: input.lifecycles ?? [],
     ...(input.projectOverrides === undefined ? {} : { projectOverrides: input.projectOverrides }),
@@ -122,6 +125,8 @@ export function makeBrokerHarness(input: Omit<BrokerHarnessInput, 'invocation'>)
     resources,
     resourceUpserts,
   })
+  const layer =
+    input.extraLayer === undefined ? brokerLayer : Layer.merge(brokerLayer, input.extraLayer)
 
   function loadInvocationBinding(invocation: ExtensionInvokeInput) {
     const projectPaths = invocation.scope.kind === 'app' ? [] : [invocation.scope.projectPath]
