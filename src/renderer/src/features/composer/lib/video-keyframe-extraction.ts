@@ -6,6 +6,7 @@ const VIDEO_KEYFRAME_JPEG_QUALITY = 0.85
 const VIDEO_METADATA_TIMEOUT_MS = 5_000
 const VIDEO_SEEK_TIMEOUT_MS = 3_000
 const VIDEO_FRAME_TIMING_OFFSET = 0.5
+const VIDEO_HAVE_CURRENT_DATA = 2
 
 export interface ExtractedVideoKeyframe {
   readonly name: string
@@ -48,9 +49,10 @@ function scaledDimensions(width: number, height: number) {
 
 function waitForVideoEvent(
   video: HTMLVideoElement,
-  eventName: 'loadedmetadata' | 'seeked',
+  eventName: 'loadedmetadata' | 'loadeddata' | 'seeked',
   timeoutMs: number,
 ) {
+  if (video.error) return Promise.resolve(false)
   return new Promise<boolean>((resolve) => {
     let settled = false
     const finish = (ok: boolean) => {
@@ -88,6 +90,15 @@ function canvasToJpegBytes(canvas: HTMLCanvasElement) {
   })
 }
 
+function captureCurrentFrame(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+  context: CanvasRenderingContext2D,
+) {
+  context.drawImage(video, 0, 0, canvas.width, canvas.height)
+  return canvasToJpegBytes(canvas)
+}
+
 async function captureFrameAt(
   video: HTMLVideoElement,
   canvas: HTMLCanvasElement,
@@ -95,11 +106,31 @@ async function captureFrameAt(
   timestamp: number,
   seekTimeoutMs: number,
 ) {
+  if (video.error) return { status: 'seek-failed' as const }
   const seekPromise = waitForVideoEvent(video, 'seeked', seekTimeoutMs)
   video.currentTime = timestamp
-  if (!(await seekPromise)) return null
-  context.drawImage(video, 0, 0, canvas.width, canvas.height)
-  return canvasToJpegBytes(canvas)
+  if (!(await seekPromise) || video.error) return { status: 'seek-failed' as const }
+  const bytes = await captureCurrentFrame(video, canvas, context)
+  return bytes && bytes.byteLength > 0
+    ? { status: 'captured' as const, bytes }
+    : { status: 'empty' as const }
+}
+
+async function extractFirstDecodedFrame(input: {
+  readonly video: HTMLVideoElement
+  readonly canvas: HTMLCanvasElement
+  readonly context: CanvasRenderingContext2D
+  readonly stem: string
+  readonly seekTimeoutMs: number
+}) {
+  if (input.video.error) return []
+  if (input.video.readyState < VIDEO_HAVE_CURRENT_DATA) {
+    if (!(await waitForVideoEvent(input.video, 'loadeddata', input.seekTimeoutMs))) return []
+  }
+  if (input.video.error) return []
+  const bytes = await captureCurrentFrame(input.video, input.canvas, input.context)
+  if (!bytes || bytes.byteLength === 0) return []
+  return [{ name: `${input.stem}-frame-1.jpg`, bytes, mimeType: 'image/jpeg' as const }]
 }
 
 async function extractFramesFromLoadedVideo(input: {
@@ -117,22 +148,32 @@ async function extractFramesFromLoadedVideo(input: {
   if (!context) return []
 
   const stem = fileStem(input.fileName)
+  if (!Number.isFinite(input.video.duration) || input.video.duration <= 0) {
+    return extractFirstDecodedFrame({
+      video: input.video,
+      canvas: input.canvas,
+      context,
+      stem,
+      seekTimeoutMs: input.seekTimeoutMs,
+    })
+  }
   const timestamps = keyframeTimestamps(input.video.duration, input.targetCount)
   const frames: ExtractedVideoKeyframe[] = []
   for (let index = 0; index < timestamps.length; index += 1) {
     const timestamp = timestamps[index]
     if (timestamp === undefined) continue
-    const bytes = await captureFrameAt(
+    const captured = await captureFrameAt(
       input.video,
       input.canvas,
       context,
       timestamp,
       input.seekTimeoutMs,
     )
-    if (!bytes || bytes.byteLength === 0) continue
+    if (captured.status === 'seek-failed') break
+    if (captured.status === 'empty') continue
     frames.push({
       name: `${stem}-frame-${String(index + 1)}.jpg`,
-      bytes,
+      bytes: captured.bytes,
       mimeType: 'image/jpeg',
     })
   }

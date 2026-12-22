@@ -2,6 +2,11 @@ import type { PreparedAttachment } from '@shared/types/agent'
 import { act, renderHook } from '@testing-library/react'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  draftActivity,
+  preparingAttachmentsIn,
+  useComposerActivityStore,
+} from '@/features/composer/state/composer-activity-store'
 import { useComposerStore } from '@/features/composer/state/composer-store'
 import { getSubmitBlock } from '../../hooks/composer-submission-support'
 import type { ExtractedVideoKeyframe } from '../../lib/video-keyframe-extraction'
@@ -197,5 +202,70 @@ describe('useFileAttachment model modality, inputLimits, and video keyframes', (
       type: 'toast',
       message: 'Limited Vision accepts at most 1 image per message.',
     })
+  })
+
+  // Review finding: video keyframe extraction must stay wrapped inside trackAttachmentPreparation
+  // so attachment slots stay held and submission waits until keyframes finish landing.
+  it('keeps attachment preparation active while video keyframes are still extracting', async () => {
+    useComposerStore.setState({ activeDraftContextKey: 'session:video-test' })
+    const videoAttachment = {
+      id: 'video-pending',
+      kind: 'file' as const,
+      name: 'demo.mp4',
+      path: '/test/project/demo.mp4',
+      mimeType: 'video/mp4',
+      sizeBytes: 2_000_000,
+      extractedText: '',
+    }
+    const frameAttachment = {
+      id: 'frame-pending',
+      kind: 'image' as const,
+      name: 'demo-frame-1.jpg',
+      path: '/tmp/demo-frame-1.jpg',
+      mimeType: 'image/jpeg',
+      sizeBytes: 1024,
+      extractedText: '',
+    }
+    prepareAttachmentsMock.mockResolvedValue([{ attachment: videoAttachment, fileIndex: 0 }])
+    let resolveKeyframes: ((frames: readonly ExtractedVideoKeyframe[]) => void) | undefined
+    extractVideoKeyframesMock.mockImplementationOnce(
+      () =>
+        new Promise<readonly ExtractedVideoKeyframe[]>((resolve) => {
+          resolveKeyframes = resolve
+        }),
+    )
+    prepareImageAttachmentMock.mockResolvedValueOnce(frameAttachment)
+
+    const videoFile = new File(['mp4'], 'demo.mp4', { type: 'video/mp4' })
+    const params = createParams({
+      selectedModelCapabilities: { name: 'Vision Model', input: ['text', 'image'] },
+    })
+    const { result } = renderHook(() => useFileAttachment(params))
+
+    let dropPromise: Promise<void> | undefined
+    act(() => {
+      dropPromise = result.current.handleDrop(createDragEvent([videoFile]))
+    })
+    await vi.waitFor(() => {
+      expect(extractVideoKeyframesMock).toHaveBeenCalledOnce()
+    })
+
+    expect(draftActivity('session:video-test').preparingAttachments).toBe(1)
+    expect(
+      preparingAttachmentsIn(useComposerActivityStore.getState().preparing, 'session:video-test'),
+    ).toHaveLength(1)
+
+    await act(async () => {
+      resolveKeyframes?.([
+        { name: 'demo-frame-1.jpg', bytes: new Uint8Array([1, 2, 3]), mimeType: 'image/jpeg' },
+      ])
+      await dropPromise
+    })
+
+    expect(draftActivity('session:video-test').preparingAttachments).toBe(0)
+    expect(
+      preparingAttachmentsIn(useComposerActivityStore.getState().preparing, 'session:video-test'),
+    ).toHaveLength(0)
+    expect(params.addAttachments).toHaveBeenCalledWith([videoAttachment, frameAttachment])
   })
 })

@@ -283,6 +283,7 @@ export const TestLayer = Layer.mergeAll(
     fromPartial({
       isKnownModel: (model: string) =>
         Effect.sync(() => !harnessState.modelsNotInCatalog.has(model)),
+      getProviderForModel: () => Effect.succeed(fromPartial({ models: [] })),
     }),
   ),
   TestSessionProjectionLayer,

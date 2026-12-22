@@ -138,5 +138,20 @@ describe('ChatFileDropArea whole-chat drop zone', () => {
     })
     expect(screen.queryByText('Drop files to attach')).not.toBeInTheDocument()
     expect(handleDropFiles).not.toHaveBeenCalled()
+
+    // Review finding: window blur / dragend clears internalDragActive so a dropped dragend can
+    // never permanently break external file drops.
+    window.dispatchEvent(new Event('blur'))
+    fireEvent.dragEnter(transcript, {
+      dataTransfer: { types: ['Files'], files: [] },
+    })
+    expect(screen.getByText('Drop files to attach')).toBeInTheDocument()
+
+    setInternalDragActive(true)
+    window.dispatchEvent(new Event('dragend'))
+    fireEvent.dragEnter(transcript, {
+      dataTransfer: { types: ['Files'], files: [] },
+    })
+    expect(screen.getByText('Drop files to attach')).toBeInTheDocument()
   })
 })

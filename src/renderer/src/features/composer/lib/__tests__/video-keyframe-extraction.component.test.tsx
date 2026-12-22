@@ -6,26 +6,44 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function makeMockVideo(options: { readonly failsLoad?: boolean } = {}) {
+function makeMockVideo(
+  options: {
+    readonly failsLoad?: boolean
+    readonly duration?: number
+    readonly failSeek?: boolean
+    readonly readyState?: number
+    readonly dispatchLoadedData?: boolean
+    readonly onSetCurrentTime?: (next: number) => void
+  } = {},
+) {
   const video = document.createElement('video')
   if (!options.failsLoad) {
     Object.defineProperty(video, 'videoWidth', { value: 2560 })
     Object.defineProperty(video, 'videoHeight', { value: 1440 })
-    Object.defineProperty(video, 'duration', { value: 8 })
+    Object.defineProperty(video, 'duration', { value: options.duration ?? 8 })
+    Object.defineProperty(video, 'readyState', { value: options.readyState ?? 1 })
     let currentTimeValue = 0
     Object.defineProperty(video, 'currentTime', {
       get: () => currentTimeValue,
       set: (next: number) => {
         currentTimeValue = next
-        queueMicrotask(() => video.dispatchEvent(new Event('seeked')))
+        options.onSetCurrentTime?.(next)
+        if (!options.failSeek) {
+          queueMicrotask(() => video.dispatchEvent(new Event('seeked')))
+        } else {
+          queueMicrotask(() => video.dispatchEvent(new Event('error')))
+        }
       },
     })
   }
   video.load = () => {
     if (video.getAttribute('src')) {
-      queueMicrotask(() =>
-        video.dispatchEvent(new Event(options.failsLoad ? 'error' : 'loadedmetadata')),
-      )
+      queueMicrotask(() => {
+        video.dispatchEvent(new Event(options.failsLoad ? 'error' : 'loadedmetadata'))
+        if (!options.failsLoad && options.dispatchLoadedData) {
+          queueMicrotask(() => video.dispatchEvent(new Event('loadeddata')))
+        }
+      })
     }
   }
   return video
@@ -94,5 +112,51 @@ describe('video keyframe extraction', () => {
       }),
     ).resolves.toEqual([])
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:broken-video')
+  })
+
+  // Review finding: break on the first failed seek instead of waiting 4 x 3s.
+  it('stops attempting further seeks after the first seek fails', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:seek-fail')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    const drawImage = vi.fn()
+    const onSetCurrentTime = vi.fn()
+
+    const mp4 = new File(['mp4'], 'unseekable.mp4', { type: 'video/mp4' })
+    const frames = await extractVideoKeyframes(mp4, 4, {
+      seekTimeoutMs: 50,
+      createElements: () => ({
+        video: makeMockVideo({ failSeek: true, onSetCurrentTime }),
+        canvas: makeMockCanvas(drawImage),
+      }),
+    })
+
+    expect(frames).toEqual([])
+    expect(onSetCurrentTime).toHaveBeenCalledTimes(1)
+    expect(drawImage).not.toHaveBeenCalled()
+  })
+
+  // Review finding: MediaRecorder .webm files report Infinity duration and never fire seeked for 0.
+  it('captures the first decoded frame on loadeddata for non-finite duration videos without seeking', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:infinity-webm')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    const drawImage = vi.fn()
+    const onSetCurrentTime = vi.fn()
+
+    const webm = new File(['webm'], 'recording.webm', { type: 'video/webm' })
+    const frames = await extractVideoKeyframes(webm, 4, {
+      createElements: () => ({
+        video: makeMockVideo({
+          duration: Number.POSITIVE_INFINITY,
+          readyState: 1,
+          dispatchLoadedData: true,
+          onSetCurrentTime,
+        }),
+        canvas: makeMockCanvas(drawImage),
+      }),
+    })
+
+    expect(onSetCurrentTime).not.toHaveBeenCalled()
+    expect(drawImage).toHaveBeenCalledTimes(1)
+    expect(frames.map((frame) => frame.name)).toEqual(['recording-frame-1.jpg'])
   })
 })

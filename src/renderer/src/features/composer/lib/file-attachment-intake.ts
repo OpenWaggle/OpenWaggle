@@ -171,65 +171,90 @@ export interface PrepareAndAttachInput {
   readonly returnFocus: () => void
 }
 
+async function prepareFilesAndKeyframes(input: PrepareAndAttachInput) {
+  const { files, isCurrentDraft, selectedModelCapabilities } = input
+  const prepared = await prepareSelectedFiles(input.projectPath, files)
+  if (!isCurrentDraft()) {
+    discardPreparedAttachments(prepared.map(({ attachment }) => attachment))
+    return { status: 'draft-changed' as const, hadPrepared: prepared.length > 0 }
+  }
+  if (prepared.length === 0) {
+    return { status: 'empty' as const }
+  }
+  const preparedAttachments = prepared.map(({ attachment }) => attachment)
+  if (selectedModelCapabilities) {
+    const modelRefusal = modelAttachmentLimitError({
+      model: selectedModelCapabilities,
+      attachments: [...input.existingAttachments, ...preparedAttachments],
+    })
+    if (modelRefusal !== null) {
+      discardPreparedAttachments(preparedAttachments)
+      return { status: 'refused' as const, message: modelRefusal }
+    }
+  }
+
+  const keyframeAttachments = await prepareVideoKeyframeAttachments({
+    prepared,
+    files,
+    existingAttachments: input.existingAttachments,
+    usedSlotsBeforeBatch: input.usedSlotsBeforeBatch,
+    selectedModelCapabilities,
+  })
+  if (!isCurrentDraft()) {
+    discardPreparedAttachments([...preparedAttachments, ...keyframeAttachments])
+    return { status: 'draft-changed' as const, hadPrepared: true }
+  }
+
+  let acceptedKeyframes = keyframeAttachments
+  if (selectedModelCapabilities && acceptedKeyframes.length > 0) {
+    const withKeyframesRefusal = modelAttachmentLimitError({
+      model: selectedModelCapabilities,
+      attachments: [...input.existingAttachments, ...preparedAttachments, ...acceptedKeyframes],
+    })
+    if (withKeyframesRefusal !== null) {
+      discardPreparedAttachments(acceptedKeyframes)
+      acceptedKeyframes = []
+    }
+  }
+
+  return {
+    status: 'ready' as const,
+    prepared,
+    attachments: [...preparedAttachments, ...acceptedKeyframes],
+  }
+}
+
 export async function prepareAndAttach(input: PrepareAndAttachInput) {
-  const { files, setAttachmentError, onToast, isCurrentDraft, selectedModelCapabilities } = input
+  const { files, setAttachmentError, onToast, isCurrentDraft } = input
   try {
     setAttachmentError(null)
-    const prepared = await trackAttachmentPreparation(
-      prepareSelectedFiles(input.projectPath, files),
+    const outcome = await trackAttachmentPreparation(
+      prepareFilesAndKeyframes(input),
       files.map((file) => file.name),
     )
-    if (!isCurrentDraft()) {
-      discardPreparedAttachments(prepared.map(({ attachment }) => attachment))
-      if (prepared.length > 0) onToast?.(DRAFT_CHANGED_MESSAGE)
+    if (outcome.status === 'draft-changed') {
+      if (outcome.hadPrepared) onToast?.(DRAFT_CHANGED_MESSAGE)
       return
     }
-    if (prepared.length === 0) {
+    if (outcome.status === 'empty') {
       reportRefusal(NOTHING_ATTACHABLE_MESSAGE, setAttachmentError, onToast)
       return
     }
-    const preparedAttachments = prepared.map(({ attachment }) => attachment)
-    if (selectedModelCapabilities) {
-      const modelRefusal = modelAttachmentLimitError({
-        model: selectedModelCapabilities,
-        attachments: [...input.existingAttachments, ...preparedAttachments],
-      })
-      if (modelRefusal !== null) {
-        discardPreparedAttachments(preparedAttachments)
-        reportRefusal(modelRefusal, setAttachmentError, onToast)
-        return
-      }
-    }
-
-    const keyframeAttachments = await prepareVideoKeyframeAttachments({
-      prepared,
-      files,
-      existingAttachments: input.existingAttachments,
-      usedSlotsBeforeBatch: input.usedSlotsBeforeBatch,
-      selectedModelCapabilities,
-    })
-    if (!isCurrentDraft()) {
-      discardPreparedAttachments([...preparedAttachments, ...keyframeAttachments])
-      onToast?.(DRAFT_CHANGED_MESSAGE)
+    if (outcome.status === 'refused') {
+      reportRefusal(outcome.message, setAttachmentError, onToast)
       return
     }
 
-    let acceptedKeyframes = keyframeAttachments
-    if (selectedModelCapabilities && acceptedKeyframes.length > 0) {
-      const withKeyframesRefusal = modelAttachmentLimitError({
-        model: selectedModelCapabilities,
-        attachments: [...input.existingAttachments, ...preparedAttachments, ...acceptedKeyframes],
-      })
-      if (withKeyframesRefusal !== null) {
-        discardPreparedAttachments(acceptedKeyframes)
-        acceptedKeyframes = []
-      }
-    }
-
-    registerAttachmentPreviewUrls(prepared, files)
-    input.addAttachments([...preparedAttachments, ...acceptedKeyframes])
+    registerAttachmentPreviewUrls(outcome.prepared, files)
+    input.addAttachments(outcome.attachments)
     input.returnFocus()
-    onToast?.(attachedMessage(prepared.length, files.length - prepared.length, input.overCapacity))
+    onToast?.(
+      attachedMessage(
+        outcome.prepared.length,
+        files.length - outcome.prepared.length,
+        input.overCapacity,
+      ),
+    )
   } catch (err) {
     reportAttachmentError(err, setAttachmentError, onToast, isCurrentDraft)
   }

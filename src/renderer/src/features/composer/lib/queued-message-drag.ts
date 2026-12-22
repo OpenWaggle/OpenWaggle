@@ -12,9 +12,22 @@ const QUEUED_MESSAGE_TEXT_SELECTOR = '[data-qa="queued-message-text"]'
 
 let internalDragActive = false
 
+function clearInternalDragOnWindowEvent() {
+  setInternalDragActive(false)
+}
+
 /** Marks an internal OpenWaggle drag (e.g. queued-message reordering) so file drop zones ignore it. */
 export function setInternalDragActive(active: boolean) {
+  if (internalDragActive === active) return
   internalDragActive = active
+  if (typeof window === 'undefined') return
+  if (active) {
+    window.addEventListener('dragend', clearInternalDragOnWindowEvent, true)
+    window.addEventListener('blur', clearInternalDragOnWindowEvent)
+  } else {
+    window.removeEventListener('dragend', clearInternalDragOnWindowEvent, true)
+    window.removeEventListener('blur', clearInternalDragOnWindowEvent)
+  }
 }
 
 /** Whether a drag event carries external files rather than an internal OpenWaggle drag. */
