@@ -1,4 +1,8 @@
-import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
+/**
+ * Extension dialog and side-panel launchers for pending agent interactions, loaded lazily only when
+ * interactions and an extension registry are present. Imports no code the chat surface loads;
+ * shared helpers and components arrive through `CHAT_COMPOSER_EXTENSION_DIALOGS_HOST`.
+ */
 import type {
   AgentLoopInteraction,
   AgentLoopInteractionResponse,
@@ -6,27 +10,25 @@ import type {
 import type { ExtensionContributionRegistryView } from '@shared/types/extensions'
 import type { JsonObject, JsonValue } from '@shared/types/json'
 import { Suspense, useReducer, useRef } from 'react'
-import {
-  type ComposerExtensionActionLauncher,
-  ComposerExtensionActions,
-} from '@/features/composer/components'
-import {
-  agentLoopAuxiliarySurfacePayload,
-  agentLoopInputKey,
-  type ExtensionAgentLoopSurfaceInput,
-  type ExtensionDialogTarget,
-  type ExtensionSidePanelTarget,
-  resolveExtensionAgentLoopContributionEntries,
-  surfaceLabel,
-  surfaceTarget,
+import type { ComposerExtensionActionLauncher } from '@/features/composer/components'
+import type {
+  ExtensionAgentLoopSurfaceInput,
+  ExtensionDialogTarget,
+  ExtensionSidePanelTarget,
 } from '@/features/extensions'
-import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
-import { responseFromExtensionAction } from '../lib/agent-loop-interaction-response-actions'
-import { toExtensionInteractionView } from '../lib/agent-loop-interaction-view'
+import type { ChatComposerExtensionDialogsHost } from '../lib/chat-composer-extension-dialogs-host'
 import {
   LazyExtensionDialogSurfaceContent,
   LazyExtensionSidePanelSurfaceContent,
 } from './lazy-extension-surface-content'
+
+let host: ChatComposerExtensionDialogsHost
+
+export function installChatComposerExtensionDialogsHost(
+  chatSurface: ChatComposerExtensionDialogsHost,
+) {
+  host = chatSurface
+}
 
 type InteractionSurfaceInput = Extract<
   ExtensionAgentLoopSurfaceInput,
@@ -109,7 +111,7 @@ function pendingInteractionInputs(interactions: readonly AgentLoopInteraction[])
     interaction,
     surfaceInput: {
       surface: 'interaction',
-      interaction: toExtensionInteractionView(interaction),
+      interaction: host.toExtensionInteractionView(interaction),
     },
   })) satisfies readonly PendingInteractionDialogInput[]
 }
@@ -132,18 +134,18 @@ function buildExtensionDialogLaunchers({
   const launchers: ComposerExtensionActionLauncher[] = []
 
   for (const { interaction, surfaceInput } of inputs) {
-    const target = surfaceTarget(surfaceInput)
-    const dialogContributions = resolveExtensionAgentLoopContributionEntries({
+    const target = host.surfaceTarget(surfaceInput)
+    const dialogContributions = host.resolveExtensionAgentLoopContributionEntries({
       registry,
       target,
       requestedProjectPaths: projectPaths,
-      family: OPENWAGGLE_EXTENSION.CONTRIBUTION_FAMILY.DIALOGS,
+      family: host.OPENWAGGLE_EXTENSION.CONTRIBUTION_FAMILY.DIALOGS,
     })
-    const sidePanelContributions = resolveExtensionAgentLoopContributionEntries({
+    const sidePanelContributions = host.resolveExtensionAgentLoopContributionEntries({
       registry,
       target,
       requestedProjectPaths: projectPaths,
-      family: OPENWAGGLE_EXTENSION.CONTRIBUTION_FAMILY.SIDE_PANELS,
+      family: host.OPENWAGGLE_EXTENSION.CONTRIBUTION_FAMILY.SIDE_PANELS,
     })
 
     for (const contribution of dialogContributions) {
@@ -156,16 +158,16 @@ function buildExtensionDialogLaunchers({
       }
 
       launchers.push({
-        id: `extension-dialog:${entry.packagePath}:${entry.contentHash}:${entry.contributionId}:${agentLoopInputKey(surfaceInput)}`,
+        id: `extension-dialog:${entry.packagePath}:${entry.contentHash}:${entry.contributionId}:${host.agentLoopInputKey(surfaceInput)}`,
         title: entry.title,
-        description: `${surfaceLabel(surfaceInput)} from ${entry.extensionName}`,
+        description: `${host.surfaceLabel(surfaceInput)} from ${entry.extensionName}`,
         badge: 'Dialog',
         onOpen: () =>
           onOpenSurface({
             kind: 'dialog',
             interaction,
             target: dialogTarget,
-            surfacePayload: agentLoopAuxiliarySurfacePayload(surfaceInput, 'dialog'),
+            surfacePayload: host.agentLoopAuxiliarySurfacePayload(surfaceInput, 'dialog'),
           }),
       })
     }
@@ -180,16 +182,16 @@ function buildExtensionDialogLaunchers({
       }
 
       launchers.push({
-        id: `extension-side-panel:${entry.packagePath}:${entry.contentHash}:${entry.contributionId}:${agentLoopInputKey(surfaceInput)}`,
+        id: `extension-side-panel:${entry.packagePath}:${entry.contentHash}:${entry.contributionId}:${host.agentLoopInputKey(surfaceInput)}`,
         title: entry.title,
-        description: `${surfaceLabel(surfaceInput)} from ${entry.extensionName}`,
+        description: `${host.surfaceLabel(surfaceInput)} from ${entry.extensionName}`,
         badge: 'Side panel',
         onOpen: () =>
           onOpenSurface({
             kind: 'side-panel',
             interaction,
             target: sidePanelTarget,
-            surfacePayload: agentLoopAuxiliarySurfacePayload(surfaceInput, 'side-panel'),
+            surfacePayload: host.agentLoopAuxiliarySurfacePayload(surfaceInput, 'side-panel'),
           }),
       })
     }
@@ -211,6 +213,7 @@ function ActiveComposerSidePanelSurface({
   readonly onClose: () => void
   readonly onSurfaceAction: (actionId: string, payload?: JsonValue) => void
 }) {
+  const { PanelErrorBoundary } = host
   const surfaceProps = {
     error: null,
     loading: false,
@@ -240,6 +243,7 @@ export function ChatComposerExtensionDialogs({
   extensionProjectPaths,
   onRespond,
 }: ChatComposerExtensionDialogsProps) {
+  const { ComposerExtensionActions, PanelErrorBoundary } = host
   const [{ activeSurface, error }, dispatch] = useReducer(
     reduceComposerExtensionDialogState,
     INITIAL_DIALOG_STATE,
@@ -255,7 +259,7 @@ export function ChatComposerExtensionDialogs({
       return
     }
 
-    const response = responseFromExtensionAction({
+    const response = host.responseFromExtensionAction({
       interaction: activeSurface.interaction,
       actionId,
       ...(payload === undefined ? {} : { payload }),

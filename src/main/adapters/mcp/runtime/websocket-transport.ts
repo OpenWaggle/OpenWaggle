@@ -1,5 +1,6 @@
 import type { JSONRPCMessage, Transport, TransportSendOptions } from '@modelcontextprotocol/client'
-import WebSocket from 'ws'
+import type WebSocket from 'ws'
+import { loadWs } from '../../ws/ws'
 import { loadMcpClientSdk } from '../sdk/mcp-client-sdk'
 import { MCP_MAX_MESSAGE_BYTES } from './mcp-message-limit'
 import { normalizeMcpAllowedHosts } from './mcp-network-hosts'
@@ -62,12 +63,15 @@ export class LegacyWebSocketClientTransport implements Transport {
       websocket: true,
       ...(this.resolveHostname ? { resolveHostname: this.resolveHostname } : {}),
     })
-    // The SDK's parser loads before the socket exists, so each message parses as it arrives, in
-    // order with the close.
-    const { parseJSONRPCMessage } = await loadMcpClientSdk()
+    // The SDK's parser and `ws` load before the socket exists, so each message parses as it
+    // arrives, in order with the close.
+    const [{ parseJSONRPCMessage }, { WebSocket: WebSocketCtor }] = await Promise.all([
+      loadMcpClientSdk(),
+      loadWs(),
+    ])
 
     await new Promise<void>((resolve, reject) => {
-      const socket = new WebSocket(this.url, {
+      const socket = new WebSocketCtor(this.url, {
         headers: { ...this.headers, Host: this.url.host },
         followRedirects: false,
         lookup: createPinnedMcpLookup(target),
@@ -104,7 +108,7 @@ export class LegacyWebSocketClientTransport implements Transport {
 
   async send(message: JSONRPCMessage, _options?: TransportSendOptions) {
     const socket = this.socket
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
+    if (!socket || socket.readyState !== socket.OPEN) {
       throw new Error('Legacy MCP WebSocket transport is not connected.')
     }
     await new Promise<void>((resolve, reject) => {
@@ -115,12 +119,12 @@ export class LegacyWebSocketClientTransport implements Transport {
   async close() {
     const socket = this.socket
     this.socket = null
-    if (!socket || socket.readyState === WebSocket.CLOSED) return
+    if (!socket || socket.readyState === socket.CLOSED) return
     await new Promise<void>((resolve) => {
       socket.once('close', () => resolve())
       socket.close(NORMAL_WEBSOCKET_CLOSE_CODE, 'OpenWaggle MCP session closed')
       setTimeout(() => {
-        if (socket.readyState !== WebSocket.CLOSED) socket.terminate()
+        if (socket.readyState !== socket.CLOSED) socket.terminate()
         resolve()
       }, WEBSOCKET_CLOSE_TIMEOUT_MS).unref()
     })

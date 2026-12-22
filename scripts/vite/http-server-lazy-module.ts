@@ -8,7 +8,7 @@ import type { MainLazyModule } from './main-lazy-modules'
 /**
  * Effect's Node HTTP server (src/main/adapters/http-server/http-server-module-file.ts), which only
  * `openwaggle mcp serve` uses, for its loopback HTTP transport. The file bundles the Effect modules
- * it reaches; `ws`, which the main bundle holds, is handed over.
+ * it reaches; `ws` is loaded from `ws-module.js` and handed over as a peer.
  */
 export const HTTP_SERVER_LAZY_MODULE: MainLazyModule = {
   entry: path.resolve('src/main/adapters/http-server/http-server-module-entry.ts'),
