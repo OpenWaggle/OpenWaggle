@@ -8,6 +8,7 @@
  */
 import { classifyErrorMessage } from '@shared/domain/error-classifier'
 import { RunId, SupportedModelId } from '@shared/types/brand'
+import type { ThinkingLevel } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../logger'
 import type {
@@ -35,10 +36,16 @@ import {
 const logger = createLogger('usage-limit-pause')
 
 /**
- * Makes the picked model the Session's, as `sessions:set-model` does, from inside the paused Run
- * (ADR 0074, #443): refused when the project's restriction refuses it now.
+ * Makes the picked model (and optional thinking level) the Session's, as `sessions:set-model` and
+ * `sessions:set-thinking-level` do, from inside the paused Run (ADR 0074, ADR 0092, #443, #689):
+ * refused when the project's restriction refuses the model now. Never changes Pi's global default
+ * thinking level.
  */
-function switchSessionModel(input: UsageLimitPauseInput, model: string) {
+function switchSessionSettings(
+  input: UsageLimitPauseInput,
+  model: string,
+  thinkingLevel: ThinkingLevel | undefined,
+) {
   return Effect.gen(function* () {
     const refusal = yield* sessionModelSwitchRefusal({
       model,
@@ -46,10 +53,21 @@ function switchSessionModel(input: UsageLimitPauseInput, model: string) {
       settings: yield* (yield* SettingsService).get(),
     })
     if (refusal !== null) return refusal
+    const forRun = RunId(input.runId)
     const change = yield* input.sessionSettings.setModel(input.sessionId, SupportedModelId(model), {
-      forRun: RunId(input.runId),
+      forRun,
     })
     if (!change.changed) return `The Session's model could not change (${change.code}).`
+    if (thinkingLevel !== undefined) {
+      const thinkingChange = yield* input.sessionSettings.setThinkingLevel(
+        input.sessionId,
+        thinkingLevel,
+        { forRun },
+      )
+      if (!thinkingChange.changed) {
+        return `The Session's thinking level could not change (${thinkingChange.code}).`
+      }
+    }
     forgetRefusedContinuation(input.sessionId)
     publishSessionHostEvent({
       kind: 'session-list-changed',
@@ -97,6 +115,7 @@ export function createUsageLimitPause(input: UsageLimitPauseInput) {
     const services = yield* Effect.context<UsageLimitPauseServices>()
     const run = Effect.runPromiseWith(services)
     const sleep = input.sleep ?? sleepUnlessAborted
+    let currentThinkingLevel: ThinkingLevel = input.thinkingLevel
 
     async function waitForReset(paused: PausedLimit, errorMessage: string) {
       const now = (input.now ?? Date.now)()
@@ -112,7 +131,7 @@ export function createUsageLimitPause(input: UsageLimitPauseInput) {
       errorMessage: string,
       refusedPick?: string,
     ): Promise<UsageLimitPauseDecision> {
-      const [providerName, choices] = await run(
+      const [providerName, { choices, choiceThinkingLevels }] = await run(
         Effect.all([
           providerDisplayName(input.projectPath, paused.provider),
           modelChoices(input.projectPath, paused.provider),
@@ -128,7 +147,12 @@ export function createUsageLimitPause(input: UsageLimitPauseInput) {
                 .filter((text) => text !== undefined)
                 .join('\n\n'),
             }
-      const interaction = pauseInteraction(input, shown, { providerName, choices })
+      const interaction = pauseInteraction(input, shown, {
+        providerName,
+        choices,
+        thinkingLevel: currentThinkingLevel,
+        choiceThinkingLevels,
+      })
       const response = await requestAgentLoopInteraction({
         interaction,
         onEvent: input.onEvent,
@@ -139,11 +163,15 @@ export function createUsageLimitPause(input: UsageLimitPauseInput) {
       const choice = response.usageLimit
       if (choice === undefined) return STOP
       if (choice.choice === 'wait-for-reset') return waitForReset(paused, errorMessage)
-      const refusal = await run(switchSessionModel(input, choice.model))
+      const refusal = await run(switchSessionSettings(input, choice.model, choice.thinkingLevel))
       if (refusal === null) {
+        if (choice.thinkingLevel !== undefined) {
+          currentThinkingLevel = choice.thinkingLevel
+        }
         const decision: UsageLimitPauseDecision = {
           kind: 'continue',
           model: SupportedModelId(choice.model),
+          ...(choice.thinkingLevel === undefined ? {} : { thinkingLevel: choice.thinkingLevel }),
         }
         return decision
       }

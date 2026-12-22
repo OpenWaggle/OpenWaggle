@@ -7,7 +7,12 @@ import type {
   AgentLoopInteractionResponse,
 } from '@shared/types/agent-loop-interaction'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
-import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
+import {
+  DEFAULT_SETTINGS,
+  DEFAULT_THINKING_LEVEL,
+  type Settings,
+  type ThinkingLevel,
+} from '@shared/types/settings'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { Effect, Layer } from 'effect'
@@ -47,21 +52,29 @@ export function useSettings(next: Settings) {
   settings = next
 }
 
-function provider(id: string, models: readonly (readonly [string, boolean])[]) {
+function provider(
+  id: string,
+  models: readonly (readonly [string, boolean, readonly ThinkingLevel[]])[],
+) {
   return fromPartial<ProviderCapabilities>({
     id,
     displayName: id === 'openai-codex' ? 'ChatGPT' : id,
-    models: models.map(([modelId, available]) => ({ id: `${id}/${modelId}`, modelId, available })),
+    models: models.map(([modelId, available, availableThinkingLevels]) => ({
+      id: `${id}/${modelId}`,
+      modelId,
+      available,
+      availableThinkingLevels,
+    })),
   })
 }
 
 const PROVIDERS = [
-  provider('openai-codex', [['gpt-6', true]]),
-  provider('anthropic', [['opus', true]]),
-  provider('blocked', [['m', true]]),
+  provider('openai-codex', [['gpt-6', true, ['off', 'low', 'medium', 'high', 'xhigh']]]),
+  provider('anthropic', [['opus', true, ['off', 'minimal', 'low', 'medium', 'high', 'max']]]),
+  provider('blocked', [['m', true, ['off', 'medium']]]),
   provider('google', [
-    ['gemini', true],
-    ['offline', false],
+    ['gemini', true, ['off', 'low', 'medium', 'high']],
+    ['offline', false, ['off', 'medium']],
   ]),
 ]
 
@@ -103,11 +116,16 @@ function projectDirectory() {
   return directory
 }
 
-export async function pauseWith(options: { readonly controller?: AbortController } = {}) {
+export async function pauseWith(
+  options: { readonly controller?: AbortController; readonly thinkingLevel?: ThinkingLevel } = {},
+) {
   const events: AgentTransportEvent[] = []
   const sleeps: number[] = []
   const controller = options.controller ?? new AbortController()
   const setModel = vi.fn<SessionSettingsRepositoryShape['setModel']>(() =>
+    Effect.succeed({ changed: true }),
+  )
+  const setThinkingLevel = vi.fn<SessionSettingsRepositoryShape['setThinkingLevel']>(() =>
     Effect.succeed({ changed: true }),
   )
   const pause = await Effect.runPromise(
@@ -116,9 +134,10 @@ export async function pauseWith(options: { readonly controller?: AbortController
       runId: RUN_ID,
       projectPath: projectDirectory(),
       runModel: SupportedModelId('openai-codex/gpt-6'),
+      thinkingLevel: options.thinkingLevel ?? DEFAULT_THINKING_LEVEL,
       onEvent: (event) => events.push(event),
       signal: controller.signal,
-      sessionSettings: { setModel, setThinkingLevel: () => Effect.succeed({ changed: true }) },
+      sessionSettings: { setModel, setThinkingLevel },
       now: () => FAILED_AT,
       sleep: (ms, signal) => {
         sleeps.push(ms)
@@ -126,7 +145,7 @@ export async function pauseWith(options: { readonly controller?: AbortController
       },
     }).pipe(Effect.provide(services())),
   )
-  return { pause, events, sleeps, setModel, controller }
+  return { pause, events, sleeps, setModel, setThinkingLevel, controller }
 }
 
 export function pausedCard(events: readonly AgentTransportEvent[]) {

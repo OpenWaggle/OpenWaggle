@@ -1,5 +1,5 @@
 import { hiveNextActor, hivePendingRequestOf } from '@shared/domain/hive-next-actor'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   CREDITS,
   FAILED_AT,
@@ -12,6 +12,7 @@ import {
   answer,
   failure,
   pauseWith,
+  pausedCards,
   waitForCard,
   resetUsageLimitPauseFixtures,
 } from './usage-limit-pause.fixtures'
@@ -43,6 +44,11 @@ describe('the usage-limit pause (ADR 0092)', () => {
         model: 'openai-codex/gpt-6',
         // In the person's order: no restricted, unavailable or limited provider's model.
         choices: ['google/gemini', 'anthropic/opus'],
+        thinkingLevel: 'medium',
+        choiceThinkingLevels: {
+          'google/gemini': ['off', 'low', 'medium', 'high'],
+          'anthropic/opus': ['off', 'minimal', 'low', 'medium', 'high', 'max'],
+        },
         resetsAt: FAILED_AT + 33 * MINUTE_MS,
       },
     })
@@ -89,8 +95,33 @@ describe('the usage-limit pause (ADR 0092)', () => {
     await decision
   })
 
-  it('Continue makes the picked model the Session’s from inside the paused Run', async () => {
-    const { pause, events, setModel } = await pauseWith()
+  it('Continue makes the picked model and thinking level the Session’s from inside the paused Run', async () => {
+    const { pause, events, setModel, setThinkingLevel } = await pauseWith({
+      thinkingLevel: 'low',
+    })
+    const decision = pause.decide(failure(USAGE_LIMIT))
+    const card = await waitForCard(events)
+    expect(card.usageLimit?.thinkingLevel).toBe('low')
+
+    expect(
+      answer(card, {
+        kind: 'confirm',
+        accepted: true,
+        usageLimit: { choice: 'continue', model: 'anthropic/opus', thinkingLevel: 'high' },
+      }),
+    ).toMatchObject({ ok: true })
+
+    await expect(decision).resolves.toEqual({
+      kind: 'continue',
+      model: 'anthropic/opus',
+      thinkingLevel: 'high',
+    })
+    expect(setModel).toHaveBeenCalledWith(SESSION_ID, 'anthropic/opus', { forRun: RUN_ID })
+    expect(setThinkingLevel).toHaveBeenCalledWith(SESSION_ID, 'high', { forRun: RUN_ID })
+  })
+
+  it('Continue without a thinking level keeps the Session’s thinking level untouched', async () => {
+    const { pause, events, setModel, setThinkingLevel } = await pauseWith()
     const decision = pause.decide(failure(USAGE_LIMIT))
     const card = await waitForCard(events)
 
@@ -104,6 +135,37 @@ describe('the usage-limit pause (ADR 0092)', () => {
 
     await expect(decision).resolves.toEqual({ kind: 'continue', model: 'anthropic/opus' })
     expect(setModel).toHaveBeenCalledWith(SESSION_ID, 'anthropic/opus', { forRun: RUN_ID })
+    expect(setThinkingLevel).not.toHaveBeenCalled()
+  })
+
+  it('carries the newly chosen thinking level into a second pause in the same Run (#689)', async () => {
+    const { pause, events } = await pauseWith({ thinkingLevel: 'low' })
+    const firstDecision = pause.decide(failure(USAGE_LIMIT))
+    const firstCard = await waitForCard(events)
+    expect(firstCard.usageLimit?.thinkingLevel).toBe('low')
+
+    answer(firstCard, {
+      kind: 'confirm',
+      accepted: true,
+      usageLimit: { choice: 'continue', model: 'anthropic/opus', thinkingLevel: 'max' },
+    })
+    await expect(firstDecision).resolves.toEqual({
+      kind: 'continue',
+      model: 'anthropic/opus',
+      thinkingLevel: 'max',
+    })
+
+    const secondDecision = pause.decide({
+      errorMessage: CREDITS,
+      model: 'anthropic/opus',
+      failedAt: FAILED_AT + MINUTE_MS,
+    })
+    await vi.waitFor(() => expect(pausedCards(events)).toHaveLength(2))
+    const secondCard = pausedCards(events)[1]
+    expect(secondCard?.usageLimit?.thinkingLevel).toBe('max')
+
+    if (secondCard) answer(secondCard, { kind: 'confirm', accepted: false })
+    await expect(secondDecision).resolves.toEqual({ kind: 'stop' })
   })
 
   it('Wait for reset waits until the provider’s reset time, then retries', async () => {

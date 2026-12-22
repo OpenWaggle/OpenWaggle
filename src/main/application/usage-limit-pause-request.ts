@@ -12,6 +12,7 @@ import type {
 import type { SessionId, SupportedModelId } from '@shared/types/brand'
 import { parseModelRef } from '@shared/types/llm'
 import type { AgentErrorCode } from '@shared/types/errors'
+import type { ThinkingLevel } from '@shared/types/settings'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import { usageLimitHeadline } from '@shared/utils/desktop-notification-copy'
 import * as Effect from 'effect/Effect'
@@ -118,10 +119,12 @@ export interface UsageLimitPauseInput {
   readonly projectPath: string | null
   /** The model the Run started on, which its transport events name. */
   readonly runModel: SupportedModelId
+  /** The Run's effective thinking level when it started, preselected on the pause card (#689). */
+  readonly thinkingLevel: ThinkingLevel
   /** The Run's event stream, which records the request in the transcript. */
   readonly onEvent: (event: AgentTransportEvent) => void
   readonly signal: AbortSignal
-  /** Where the picked model becomes the Session's, as `sessions:set-model` writes it. */
+  /** Where the picked model and thinking level become the Session's, as Settings writes them. */
   readonly sessionSettings: SessionSettingsRepositoryShape
   readonly newInteractionId?: () => string
   readonly now?: () => number
@@ -191,11 +194,14 @@ export function modelChoices(projectPath: string | null, limitedProvider: string
   return Effect.gen(function* () {
     const settings = yield* (yield* SettingsService).get()
     const providers = yield* (yield* ProviderService).getAll(projectPath)
-    const available = new Set(
-      providers.flatMap((provider) =>
-        provider.models.filter((model) => model.available).map((model) => model.id),
-      ),
-    )
+    const availableThinkingLevelsByModel = new Map<string, readonly ThinkingLevel[]>()
+    for (const provider of providers) {
+      for (const model of provider.models) {
+        if (model.available) {
+          availableThinkingLevelsByModel.set(model.id, model.availableThinkingLevels)
+        }
+      }
+    }
     // An unreadable project settings file fails closed, as it does for a new Session: no model.
     const restriction = projectPath
       ? yield* loadProjectProviderRestriction(settings, projectPath).pipe(
@@ -203,12 +209,20 @@ export function modelChoices(projectPath: string | null, limitedProvider: string
           Effect.orElseSucceed(() => () => false),
         )
       : () => true
-    return usageLimitModelChoices({
+    const choices = usageLimitModelChoices({
       enabledModels: settings.enabledModels,
-      isAvailable: (modelRef) => available.has(modelRef),
+      isAvailable: (modelRef) => availableThinkingLevelsByModel.has(modelRef),
       allowsProvider: restriction,
       limitedProvider,
     })
+    const choiceThinkingLevels: Record<string, readonly ThinkingLevel[]> = {}
+    for (const modelRef of choices) {
+      const levels = availableThinkingLevelsByModel.get(modelRef)
+      if (levels !== undefined && levels.length > 0) {
+        choiceThinkingLevels[modelRef] = [...levels]
+      }
+    }
+    return { choices, choiceThinkingLevels }
   })
 }
 
@@ -222,9 +236,15 @@ export function providerDisplayName(projectPath: string | null, provider: string
 export function pauseInteraction(
   input: UsageLimitPauseInput,
   paused: PausedLimit,
-  details: { readonly providerName: string; readonly choices: readonly string[] },
+  details: {
+    readonly providerName: string
+    readonly choices: readonly string[]
+    readonly thinkingLevel: ThinkingLevel
+    readonly choiceThinkingLevels: Readonly<Record<string, readonly ThinkingLevel[]>>
+  },
 ) {
   const headline = usageLimitHeadline({ limit: paused.limit, providerName: details.providerName })
+  const choiceThinkingLevelsEntries = Object.entries(details.choiceThinkingLevels)
   const interaction: AgentLoopConfirmInteraction = {
     interactionId: (input.newInteractionId ?? (() => crypto.randomUUID()))(),
     sessionId: input.sessionId,
@@ -243,6 +263,14 @@ export function pauseInteraction(
       providerName: details.providerName,
       model: paused.model,
       choices: [...details.choices],
+      thinkingLevel: details.thinkingLevel,
+      ...(choiceThinkingLevelsEntries.length === 0
+        ? {}
+        : {
+            choiceThinkingLevels: Object.fromEntries(
+              choiceThinkingLevelsEntries.map(([model, levels]) => [model, [...levels]]),
+            ),
+          }),
       ...(paused.resetsAt === undefined ? {} : { resetsAt: paused.resetsAt }),
       ...(paused.providerMessage === undefined ? {} : { providerMessage: paused.providerMessage }),
     },
@@ -253,8 +281,9 @@ export function pauseInteraction(
 /**
  * Why an answer to a usage-limit pause is refused (ADR 0092), or undefined when it may settle it.
  * A usage-limit choice answers only a usage-limit pause; Continue names one of the models the
- * pause offered, and Wait for reset needs a reset time. An accepted answer with no choice is
- * refused, so nothing continues on a model the person did not pick.
+ * pause offered and a thinking level that model supports, and Wait for reset needs a reset time.
+ * An accepted answer with no choice is refused, so nothing continues on a model the person did not
+ * pick.
  */
 export function usageLimitAnswerRefusal(input: {
   readonly interaction: Exclude<AgentLoopInteraction, { readonly kind: 'notify' }>
@@ -275,7 +304,14 @@ export function usageLimitAnswerRefusal(input: {
       ? 'The provider gave no reset time to wait for; pick a model or stop.'
       : undefined
   }
-  return pause.choices.includes(choice.model)
-    ? undefined
-    : 'The picked model is not one this pause offers.'
+  if (!pause.choices.includes(choice.model)) {
+    return 'The picked model is not one this pause offers.'
+  }
+  if (choice.thinkingLevel !== undefined) {
+    const supportedLevels = pause.choiceThinkingLevels?.[choice.model]
+    if (supportedLevels !== undefined && !supportedLevels.includes(choice.thinkingLevel)) {
+      return 'The picked thinking level is not supported by the chosen model.'
+    }
+  }
+  return undefined
 }
