@@ -14,6 +14,10 @@ import {
 } from '../../ports/session-transcript-files'
 import { SessionWorkspaceResourceRepository } from '../../ports/session-workspace-resource-repository'
 import type { SessionDeletionRecord } from '../../store/session-details/session-deletion-journal'
+import {
+  stagedAttachmentPathForId,
+  stagedAttachmentsRoot,
+} from '../../utils/attachment-temp-directory'
 
 const SESSION_ID = SessionId('session-managed')
 const WORKTREE_PATH = '/project/.worktrees/session-managed'
@@ -145,6 +149,7 @@ beforeEach(async () => {
   mocks.commitSessionDeletion.mockImplementation(async () => ({
     ...record('durable-delete-complete', null),
     unusedHandoffSeeds: [],
+    stagedAttachmentIds: [],
   }))
   mocks.prepareSessionPiFileCleanup.mockImplementation(
     async (_id: SessionId, file: string | null) => record('pi-file-cleanup-pending', file),
@@ -164,6 +169,7 @@ describe('Session deletion of transcript copies the runtime would rediscover', (
     mocks.commitSessionDeletion.mockResolvedValueOnce({
       ...record('durable-delete-complete', recorded),
       unusedHandoffSeeds: [],
+      stagedAttachmentIds: [],
     })
     mocks.listTranscriptFiles.mockReturnValue([firstRun, abandoned])
 
@@ -249,5 +255,26 @@ describe('Session deletion of transcript copies the runtime would rediscover', (
     expect(mocks.prepareSessionDeletion).toHaveBeenLastCalledWith(SESSION_ID, recorded, {
       removingProject: true,
     })
+  })
+
+  // Review finding: deleting a Session removes its disk-backed staged .bin files immediately
+  // instead of leaving them until the next Host startup sweep.
+  it('removes disk-backed staged attachment files after committing Session deletion', async () => {
+    const stagedId = `attachment-${'f'.repeat(64)}`
+    const stagedPath = stagedAttachmentPathForId(stagedId)
+    await fs.mkdir(stagedAttachmentsRoot(), { recursive: true })
+    await fs.writeFile(stagedPath, Buffer.from('staged-session-attachment'))
+    mocks.commitSessionDeletion.mockResolvedValueOnce({
+      ...record('durable-delete-complete', null),
+      unusedHandoffSeeds: [],
+      stagedAttachmentIds: [stagedId],
+    })
+
+    try {
+      await expect(deleteSession()).resolves.toBeUndefined()
+      await expect(fs.stat(stagedPath)).rejects.toThrow()
+    } finally {
+      await fs.rm(stagedPath, { force: true })
+    }
   })
 })

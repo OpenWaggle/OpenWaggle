@@ -22,3 +22,14 @@ it('keeps a chip for each copy of a file attached twice, each with a key of its 
   // React reports two children with the same key, and may drop one of them as the list changes.
   expect(error.mock.calls.flat().join(' ')).not.toContain('same key')
 })
+
+it('renders a video icon for video file attachment chips', () => {
+  const parts: Extract<UIMessage['parts'][number], { type: 'text' }>[] = [
+    { type: 'text', content: '[Attachment] screen-recording.mp4' },
+  ]
+
+  const { container } = render(<UserMessageAttachmentChips messageId="u2" parts={parts} />)
+
+  expect(screen.getByText('screen-recording.mp4')).toBeInTheDocument()
+  expect(container.querySelector('.lucide-video')).toBeInTheDocument()
+})

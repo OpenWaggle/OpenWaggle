@@ -34,8 +34,9 @@ import {
 import { toWaggleInvocation, waggleInvocationSchema } from './waggle'
 
 /**
- * How the model gets an attachment: its text, the image, or the PDF. A `file` is one of a type the
- * reader refuses, which only a Chat accepts: the agent gets its copy in the Chat folder (ADR 0076).
+ * How the model gets an attachment: its text, the image, or the PDF. A `file` is any file kept
+ * as a copy on disk (videos, spreadsheets, archives, binary files): the agent gets its copied path
+ * in the Chat folder or the Session's attachment folder under `userData` (ADR 0076 amendment).
  */
 export const attachmentKindSchema = Schema.Literals(['text', 'image', 'pdf', 'file'])
 export const attachmentOriginSchema = Schema.Literals([
@@ -146,10 +147,10 @@ export const preparedAttachmentSchema = Schema.Struct({
   path: sessionInputPathSchema,
   mimeType: sessionInputItemTextSchema,
   // The widest bound any attachment kind may claim; each kind's own limit is enforced where the
-  // file is read (ADR 0068: images are bounded only by what the app will read in one piece).
+  // file is read (ADR 0068 / ADR 0076: copy-only files stream to disk up to MAX_FILE_SIZE_BYTES).
   sizeBytes: Schema.Number.pipe(
     Schema.check(SchemaCheck.int()),
-    Schema.check(SchemaCheck.between(0, ATTACHMENT.MAX_IMAGE_SIZE_BYTES)),
+    Schema.check(SchemaCheck.between(0, ATTACHMENT.MAX_FILE_SIZE_BYTES)),
   ),
   contentSha256: Schema.optionalKey(
     Schema.String.pipe(Schema.check(SchemaCheck.pattern(/^[a-f0-9]{64}$/))),

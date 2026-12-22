@@ -132,6 +132,34 @@ function mockedDiskFileSystem(disk: MockedDisk) {
       call('writeFile', path, disk.writeFileMock, [path, data, withoutUndefined(options)]).pipe(
         Effect.asVoid,
       ),
+    open: (path, options) =>
+      Effect.gen(function* () {
+        const flag = options?.flag ?? 'r'
+        if (flag === 'wx' && disk.files.has(path)) {
+          return yield* Effect.fail(
+            PlatformError.systemError({
+              _tag: 'AlreadyExists',
+              module: 'FileSystem',
+              method: 'open',
+              pathOrDescriptor: path,
+              cause: Object.assign(new Error(`EEXIST: ${path}`), { code: 'EEXIST' }),
+            }),
+          )
+        }
+        if (flag === 'wx' || flag === 'w') {
+          yield* call('writeFile', path, disk.writeFileMock, [
+            path,
+            new Uint8Array(0),
+            withoutUndefined(options),
+          ])
+        }
+        return fromPartial<FileSystem.File>({
+          writeAll: (chunk: Uint8Array) =>
+            call('writeFile', path, disk.writeFileMock, [path, chunk, { flag: 'a' }]).pipe(
+              Effect.asVoid,
+            ),
+        })
+      }),
     writeFileString: (path, data, options) =>
       call('writeFile', path, disk.writeFileMock, [
         path,

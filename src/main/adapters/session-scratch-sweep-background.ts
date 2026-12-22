@@ -4,6 +4,8 @@ import * as Effect from 'effect/Effect'
 import { appPaths } from '../host-shell/app-paths'
 import { createLogger } from '../logger'
 import {
+  cleanupOrphanedSessionAttachments,
+  cleanupStagedAttachments,
   cleanupTempAttachments,
   configureHostAttachmentRegistry,
 } from '../utils/attachment-temp-files'
@@ -30,6 +32,49 @@ export function sweepSessionScratchDirectoriesOnce(
     )
     if (removed > 0) logger.info('Removed stale session scratch directories', { removed })
     return removed
+  })
+}
+
+/**
+ * Expires unbound prepared attachments past their TTL, sweeps unreferenced disk-backed staged
+ * attachment files, and removes orphaned `<userData>/session-attachments/<sessionId>` folders.
+ */
+export function sweepStagedAndSessionAttachmentsOnce(
+  options: {
+    readonly stagedRoot?: string
+    readonly sessionAttachmentsRoot?: string
+    readonly now?: number
+  } = {},
+) {
+  return Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    const now = options.now ?? Date.now()
+    yield* sql`DELETE FROM session_prepared_attachments WHERE expires_at IS NOT NULL AND expires_at <= ${now}`
+    const [activeStagedRows, liveSessionRows] = yield* Effect.all([
+      sql<{ readonly id: string }>`
+        SELECT id FROM session_prepared_attachments WHERE kind = 'file' AND source_base64 = ''
+      `,
+      sql<{ readonly id: string }>`SELECT id FROM sessions`,
+    ])
+    const activeAttachmentIds = new Set(activeStagedRows.map((row) => row.id))
+    const liveSessionIds = new Set(liveSessionRows.map((row) => row.id))
+    const removedStaged = yield* Effect.tryPromise(() =>
+      cleanupStagedAttachments({
+        activeAttachmentIds,
+        ...(options.stagedRoot === undefined ? {} : { root: options.stagedRoot }),
+        now,
+      }),
+    )
+    const removedSessionDirs = yield* Effect.tryPromise(() =>
+      cleanupOrphanedSessionAttachments(liveSessionIds, options.sessionAttachmentsRoot, now),
+    )
+    if (removedStaged > 0 || removedSessionDirs > 0) {
+      logger.info('Removed stale staged or deleted Session attachments', {
+        removedStaged,
+        removedSessionDirs,
+      })
+    }
+    return { removedStaged, removedSessionDirs }
   })
 }
 
@@ -61,8 +106,8 @@ function warnUnlessInterrupted(message: string) {
 
 /**
  * The Host's disk sweeps once it serves clients: stale Session scratch directories, orphaned
- * model downloads, then temporary attachment copies older than a day (the Host is their only
- * writer, ADR 0079). Each failure is logged alone.
+ * model downloads, then temporary, staged and deleted-Session attachment copies (the Host is their
+ * only writer, ADR 0079). Each failure is logged alone.
  */
 export const runSessionScratchSweepBackground = Effect.forkScoped(
   Effect.gen(function* () {
@@ -75,6 +120,9 @@ export const runSessionScratchSweepBackground = Effect.forkScoped(
     yield* Effect.sync(configureHostAttachmentRegistry)
     yield* Effect.tryPromise(() => cleanupTempAttachments()).pipe(
       warnUnlessInterrupted('Temporary attachment cleanup failed'),
+    )
+    yield* sweepStagedAndSessionAttachmentsOnce().pipe(
+      warnUnlessInterrupted('Staged and Session attachment sweep failed'),
     )
   }),
 )

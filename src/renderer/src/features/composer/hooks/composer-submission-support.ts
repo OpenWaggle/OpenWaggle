@@ -1,6 +1,10 @@
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import type { AgentSendPayload, PreparedAttachment } from '@shared/types/agent'
-import { exceedsAttachmentTotalBytes } from '@shared/utils/attachment-limits'
+import {
+  exceedsAttachmentTotalBytes,
+  type ModelAttachmentCapabilities,
+  modelAttachmentLimitError,
+} from '@shared/utils/attachment-limits'
 import { useComposerStore } from '../state/composer-store'
 
 const SILENT_SUBMIT_BLOCK = { type: 'silent' } as const
@@ -22,6 +26,7 @@ interface SubmitBlockInput {
   readonly disabled?: boolean
   readonly requiresText: boolean
   readonly selectedModel: string | undefined
+  readonly selectedModelCapabilities?: ModelAttachmentCapabilities
 }
 
 export interface ComposerDraftSnapshot {
@@ -91,12 +96,21 @@ export function getSubmitBlock({
   disabled,
   requiresText,
   selectedModel,
+  selectedModelCapabilities,
 }: SubmitBlockInput) {
   if (requiresText && !payload.text) return SILENT_SUBMIT_BLOCK
   if (disabled || (!payload.text && payload.attachments.length === 0)) return SILENT_SUBMIT_BLOCK
   const attachmentLimit = attachmentLimitReason(payload.attachments)
   if (attachmentLimit) return toastSubmitBlock(attachmentLimitMessage(attachmentLimit))
   if (!selectedModel?.trim()) return toastSubmitBlock('Select a model in Settings before sending.')
+  if (selectedModelCapabilities && payload.attachments.length > 0) {
+    const modelRefusal = modelAttachmentLimitError({
+      model: selectedModelCapabilities,
+      attachments: payload.attachments,
+      promptText: payload.text,
+    })
+    if (modelRefusal !== null) return toastSubmitBlock(modelRefusal)
+  }
   return null
 }
 

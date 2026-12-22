@@ -52,6 +52,7 @@ const ADRS_AFTER_CHANGES = [
   'docs/adr/0096-extensions-are-installed-from-npm-git-a-zip-or-a-folder-and-trusted-by-installing.md',
   'docs/adr/0060-automatic-worktree-removal-counts-from-archive.md',
   'docs/adr/0097-memory-providers-register-through-the-extension-sdk-and-run-together.md',
+  'docs/adr/0076-a-chat-is-a-session-with-no-project-and-no-sandbox.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 

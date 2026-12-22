@@ -3,7 +3,11 @@ import type { HydratedAgentSendPayload } from '@shared/types/agent'
 import { describe, expect, it } from 'vitest'
 import { buildPiPromptInput } from '../pi-runtime-input'
 
-function makeModel(id: string, input: Model<'openai-responses'>['input']) {
+function makeModel(
+  id: string,
+  input: Model<'openai-responses'>['input'],
+  inputLimits?: Model<'openai-responses'>['inputLimits'],
+) {
   return {
     id,
     provider: 'test-provider',
@@ -12,6 +16,7 @@ function makeModel(id: string, input: Model<'openai-responses'>['input']) {
     name: id === 'image-model' ? 'Image Model' : 'Text Model',
     reasoning: false,
     input,
+    ...(inputLimits ? { inputLimits } : {}),
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow: 128_000,
     maxTokens: 16_384,
@@ -75,13 +80,41 @@ describe('buildPiPromptInput', () => {
     expect(result.text).toContain('Detailed migration spec')
   })
 
-  it('keeps attachment summaries in text when the selected Pi model is text-only', () => {
+  it('refuses inline image attachments when the selected Pi model is text-only', () => {
     const models = makeModels()
-    const result = buildPiPromptInput(models.text, makePayload())
+    expect(() => buildPiPromptInput(models.text, makePayload())).toThrow(
+      'Text Model does not support image attachments.',
+    )
+  })
 
-    expect(result.images).toEqual([])
-    expect(result.text).toContain('[Attachment: diagram.png]')
-    expect(result.text).toContain('Architecture diagram')
+  it('enforces declared Pi inputLimits.images.maxPerMessage and maxRequestBytes', () => {
+    const limitedCountModel = makeModel('image-model', ['text', 'image'], {
+      images: { maxPerMessage: 1 },
+    })
+    const [image] = makePayload().attachments
+    if (!image) throw new Error('Expected image attachment.')
+    expect(() =>
+      buildPiPromptInput(
+        limitedCountModel,
+        makePayload({
+          attachments: [image, { ...image, id: 'img-2', name: 'second.png' }],
+        }),
+      ),
+    ).toThrow('Image Model accepts at most 1 image per message.')
+
+    const limitedBytesModel = makeModel('image-model', ['text', 'image'], {
+      maxRequestBytes: 1024,
+      images: { resize: { maxBytes: 4096 } },
+    })
+    expect(() =>
+      buildPiPromptInput(
+        limitedBytesModel,
+        makePayload({
+          text: 'x'.repeat(2048),
+          attachments: [],
+        }),
+      ),
+    ).toThrow('Image Model has a 1 KB request limit.')
   })
 
   it('supports attachment-only prompts', () => {
@@ -92,22 +125,22 @@ describe('buildPiPromptInput', () => {
     expect(result.text.length).toBeGreaterThan(0)
   })
 
-  it("tells the agent where each attachment's copy in a Chat folder is", () => {
+  it("tells the agent where each attachment's copy is, including copy-only files on text-only models", () => {
     const models = makeModels()
     const [image, pdf] = makePayload().attachments
     if (!image || !pdf) throw new Error('Expected two attachments.')
     const result = buildPiPromptInput(
-      models.text,
+      models.image,
       makePayload({
         attachments: [
-          { ...image, chatFolderCopyPath: '/chats/rent/diagram.png' },
+          { ...image, copiedPath: '/chats/rent/diagram.png' },
           {
             ...pdf,
             kind: 'file',
             name: 'budget.xlsx',
             mimeType: 'application/octet-stream',
             extractedText: '',
-            chatFolderCopyPath: '/chats/rent/budget (2).xlsx',
+            copiedPath: '/chats/rent/budget (2).xlsx',
           },
         ],
       }),
@@ -119,6 +152,27 @@ describe('buildPiPromptInput', () => {
         '[Attachment: diagram.png]\nCopied to: /chats/rent/diagram.png\nArchitecture diagram',
         '[Attachment: budget.xlsx]\nCopied to: /chats/rent/budget (2).xlsx',
       ].join('\n\n'),
+    )
+
+    const videoResult = buildPiPromptInput(
+      models.text,
+      makePayload({
+        attachments: [
+          {
+            ...pdf,
+            kind: 'file',
+            name: 'demo.mp4',
+            mimeType: 'video/mp4',
+            sizeBytes: 50 * 1024 * 1024,
+            extractedText: '',
+            copiedPath: '/userData/session-attachments/session-1/demo.mp4',
+          },
+        ],
+      }),
+    )
+    expect(videoResult.images).toEqual([])
+    expect(videoResult.text).toContain(
+      '[Attachment: demo.mp4]\nCopied to: /userData/session-attachments/session-1/demo.mp4',
     )
   })
 

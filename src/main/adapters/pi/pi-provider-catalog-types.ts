@@ -1,6 +1,7 @@
-import type { AgentSessionServices, ModelRuntime } from '@earendil-works/pi-coding-agent'
-import type { ThinkingLevel } from '@shared/types/settings'
 import type { CredentialInfo } from '@earendil-works/pi-ai'
+import type { AgentSessionServices, ModelRuntime } from '@earendil-works/pi-coding-agent'
+import type { ModelInputLimits } from '@shared/types/llm'
+import type { ThinkingLevel } from '@shared/types/settings'
 
 export interface ProviderModelRecord {
   readonly ref: string
@@ -11,6 +12,7 @@ export interface ProviderModelRecord {
   readonly reasoning: boolean
   readonly availableThinkingLevels: readonly ThinkingLevel[]
   readonly input: readonly ('text' | 'image')[]
+  readonly inputLimits?: ModelInputLimits
   readonly contextWindow: number
   readonly maxTokens: number
   readonly api: string

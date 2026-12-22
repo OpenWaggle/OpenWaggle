@@ -161,6 +161,17 @@ export function deleteUnboundPlannedWorktrees(sql: SqlClient.SqlClient) {
   )
 }
 
+/** Disk-backed staged copy-only attachment IDs bound to `id`, read before its row cascades them. */
+export function listSessionStagedAttachmentIds(sql: SqlClient.SqlClient, id: SessionId) {
+  return Effect.map(
+    sql<{ readonly id: string }>`
+      SELECT id FROM session_prepared_attachments
+      WHERE session_id = ${id} AND kind = 'file' AND source_base64 = ''
+    `,
+    (rows) => rows.map((row) => row.id),
+  )
+}
+
 /** Refuses a deletion its foreign keys would refuse, by trying it and rolling it back. */
 export function assertSessionDeleteSatisfiesForeignKeys(sql: SqlClient.SqlClient, id: SessionId) {
   return Effect.gen(function* () {

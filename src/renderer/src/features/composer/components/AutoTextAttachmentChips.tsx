@@ -1,6 +1,7 @@
 import { PERCENT_BASE } from '@shared/constants/math'
 import type { AttachmentKind, PreparedAttachment } from '@shared/types/agent'
-import { Check, FileDown, FileIcon, FileText, ImageIcon, Loader2, X } from 'lucide-react'
+import { isVideoMimeType } from '@shared/utils/attachment-limits'
+import { Check, FileDown, FileIcon, FileText, ImageIcon, Loader2, Video, X } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import type { PendingTextAttachmentChip } from '../hooks/useAutoTextAttachment'
@@ -40,7 +41,7 @@ function AttachmentFileChip({
   readonly attachment: PreparedAttachment
   readonly onRemove: () => void
 }) {
-  const Icon = KIND_ICON[attachment.kind]
+  const Icon = isVideoMimeType(attachment.mimeType) ? Video : KIND_ICON[attachment.kind]
   const ext = getExtension(attachment.name)
 
   return (

@@ -114,6 +114,8 @@ function dedupeProviderModels(
       provider,
       available: model.available,
       availableThinkingLevels: model.availableThinkingLevels,
+      ...(model.input === undefined ? {} : { input: [...model.input] }),
+      ...(model.inputLimits === undefined ? {} : { inputLimits: model.inputLimits }),
       ...(model.contextWindow === undefined ? {} : { contextWindow: model.contextWindow }),
       ...(model.virtual ? { virtual: true } : {}),
     })

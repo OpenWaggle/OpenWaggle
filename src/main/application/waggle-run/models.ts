@@ -1,3 +1,4 @@
+import type { AgentSendPayload } from '@shared/types/agent'
 import { SupportedModelId } from '@shared/types/brand'
 import { parseModelRef } from '@shared/types/llm'
 import type { Settings } from '@shared/types/settings'
@@ -7,6 +8,7 @@ import type { ResolvedProviderRestriction } from '@shared/utils/provider-restric
 import * as Effect from 'effect/Effect'
 import { lastAnsweringModelReference } from '../../domain/session-model-fallback'
 import { ProviderService } from '../../ports/provider-service'
+import { waggleAttachmentModelRefusal } from '../agent-run/attachment-model-refusal'
 import { loadProjectProviderRestriction } from '../project-provider-restriction'
 
 export function resolveInitialWaggleRuntimeModel(input: {
@@ -67,6 +69,7 @@ export function resolveWaggleRunModels(input: {
   readonly model: SupportedModelId
   readonly session: Pick<SessionDetail, 'messages' | 'projectPath'>
   readonly settings: Settings
+  readonly payload?: Pick<AgentSendPayload, 'attachments' | 'text'>
 }) {
   return Effect.gen(function* () {
     const providerService = yield* ProviderService
@@ -97,6 +100,15 @@ export function resolveWaggleRunModels(input: {
       return unavailable(
         `${agent.label} uses ${agent.model}, which is not available in this project. Choose another model for ${agent.label}.`,
       )
+    }
+    if (input.payload) {
+      const attachmentRefusal = yield* waggleAttachmentModelRefusal({
+        config: input.config,
+        inheritedModel,
+        session: input.session,
+        payload: input.payload,
+      })
+      if (attachmentRefusal !== null) return unavailable(attachmentRefusal)
     }
     return { ok: true as const, inheritedModel }
   })

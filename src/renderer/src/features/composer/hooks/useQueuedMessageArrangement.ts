@@ -5,9 +5,11 @@ import type { SessionFollowUpQueueItem } from '@/features/chat/hooks'
 import {
   clearDragFeedback,
   clearDropLine,
+  INTERNAL_QUEUED_MESSAGE_DRAG_MIME,
   markDragSource,
   QUEUED_MESSAGE_ROW_SELECTOR,
   queuedRowAt,
+  setInternalDragActive,
   setQueuedMessageDragImage,
   showDropLine,
 } from '../lib/queued-message-drag'
@@ -92,8 +94,16 @@ export function useQueuedMessageArrangement(
     if (!draggedId || (rendered.length > 1 && rendered.includes(draggedId))) return
     draggedIdRef.current = null
     dropRef.current = null
+    setInternalDragActive(false)
     clearDragFeedback(listRef.current)
   }, [renderedOrder])
+
+  useLayoutEffect(
+    () => () => {
+      if (draggedIdRef.current !== null) setInternalDragActive(false)
+    },
+    [],
+  )
 
   async function moveAndFocus(followUpId: string, anchor: QueuedMessageAnchor) {
     const moved = await move(followUpId, anchor)
@@ -113,6 +123,7 @@ export function useQueuedMessageArrangement(
   function endDrag() {
     draggedIdRef.current = null
     dropRef.current = null
+    setInternalDragActive(false)
     clearDragFeedback(listRef.current)
   }
 
@@ -136,6 +147,8 @@ export function useQueuedMessageArrangement(
     onDragStart: (followUpId: string, event: DragEvent<HTMLElement>) => {
       draggedIdRef.current = followUpId
       dropRef.current = null
+      setInternalDragActive(true)
+      event.dataTransfer.setData(INTERNAL_QUEUED_MESSAGE_DRAG_MIME, followUpId)
       const row = queuedRowAt(listRef.current, event.currentTarget)
       if (!row) return
       setQueuedMessageDragImage(event.dataTransfer, row, event)

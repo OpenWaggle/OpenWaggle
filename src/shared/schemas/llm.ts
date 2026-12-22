@@ -30,6 +30,26 @@ export const providerAuthInfoSchema = Schema.Struct({
   apiKeyPreview: Schema.optionalKey(Schema.String),
 })
 
+export const modelInputModalitySchema = Schema.Literals(['text', 'image'])
+
+const modelImageResizeLimitsSchema = Schema.Struct({
+  maxWidth: Schema.optionalKey(Schema.Number),
+  maxHeight: Schema.optionalKey(Schema.Number),
+  maxBytes: Schema.optionalKey(Schema.Number),
+  jpegQuality: Schema.optionalKey(Schema.Number),
+})
+
+const modelImageInputLimitsSchema = Schema.Struct({
+  resize: Schema.optionalKey(modelImageResizeLimitsSchema),
+  maxPerMessage: Schema.optionalKey(Schema.Number),
+  maxPerRequest: Schema.optionalKey(Schema.Number),
+})
+
+export const modelInputLimitsSchema = Schema.Struct({
+  maxRequestBytes: Schema.optionalKey(Schema.Number),
+  images: Schema.optionalKey(modelImageInputLimitsSchema),
+})
+
 /** Display info for UI, generated dynamically from Pi model metadata. */
 export const modelDisplayInfoSchema = Schema.Struct({
   /** Canonical Pi model reference: "provider/modelId". */
@@ -41,6 +61,10 @@ export const modelDisplayInfoSchema = Schema.Struct({
   available: Schema.Boolean,
   /** Thinking levels available for this concrete provider/model selection. */
   availableThinkingLevels: Schema.Array(Schema.Literals(THINKING_LEVELS)),
+  /** Input modalities declared by Pi for this model (e.g. `['text']` or `['text', 'image']`). */
+  input: Schema.optionalKey(Schema.Array(modelInputModalitySchema)),
+  /** Provider input limits declared by Pi for this model (ADR 0068 amendment). */
+  inputLimits: Schema.optionalKey(modelInputLimitsSchema),
   /** Context window size in tokens (e.g., 200000, 1000000). Populated from provider metadata. */
   contextWindow: Schema.optionalKey(Schema.Number),
   /**

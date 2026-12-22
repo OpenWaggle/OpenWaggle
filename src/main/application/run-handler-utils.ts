@@ -2,6 +2,7 @@ import { ATTACHMENT, BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limit
 import type { PreparedAttachment } from '@shared/types/agent'
 import type { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
+import { attachmentMaxSizeBytes, countsTowardsDocumentTotal } from '@shared/utils/attachment-limits'
 import * as Effect from 'effect/Effect'
 import { buildDeterministicTitle } from '../agent/title-generator'
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
@@ -24,10 +25,9 @@ function validatePreparedAttachments(attachments: readonly PreparedAttachment[])
       throw new Error(`Duplicate prepared attachment capability: ${attachment.name}`)
     }
     capabilityIds.add(attachment.id)
-    // Pi reduces every prompt image for the selected model, so an image's size never decides
-    // whether the send can succeed and images do not count towards the file total (ADR 0068).
-    const maxSizeBytes =
-      attachment.kind === 'image' ? ATTACHMENT.MAX_IMAGE_SIZE_BYTES : ATTACHMENT.MAX_SIZE_BYTES
+    // Images (resized by Pi) and copy-only files (passed by disk path) have their own per-file
+    // crash guards and do not count towards the 20 MiB document total (ADR 0068 / ADR 0076).
+    const maxSizeBytes = attachmentMaxSizeBytes(attachment.kind)
     if (
       !Number.isSafeInteger(attachment.sizeBytes) ||
       attachment.sizeBytes < 0 ||
@@ -37,7 +37,7 @@ function validatePreparedAttachments(attachments: readonly PreparedAttachment[])
         `Attachment exceeds ${String(maxSizeBytes / MEBIBYTE)} MB: ${attachment.name}`,
       )
     }
-    if (attachment.kind === 'image') continue
+    if (!countsTowardsDocumentTotal(attachment.kind)) continue
     if (totalSizeBytes > ATTACHMENT.MAX_TOTAL_SIZE_BYTES - attachment.sizeBytes) {
       throw new Error(
         `Total document size exceeds ${String(ATTACHMENT.MAX_TOTAL_SIZE_BYTES / MEBIBYTE)} MB.`,
