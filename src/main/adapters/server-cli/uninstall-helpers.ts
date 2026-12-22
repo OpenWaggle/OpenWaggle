@@ -66,22 +66,28 @@ async function pathForms(system: ServerSystem, absolute: string) {
   return forms
 }
 
+/** Every form of each folder, its written path and its real path. */
+async function allPathForms(system: ServerSystem, folders: readonly string[]) {
+  return (await Promise.all(folders.map((folder) => pathForms(system, folder)))).flat()
+}
+
 /**
  * Refuses to purge a folder that holds more than OpenWaggle's app data: an empty or relative
- * path, the root folder, the home folder or a folder above it, or a folder that is or holds
- * `~/.openwaggle` or `~/.pi`, which a purge keeps. `OPENWAGGLE_USER_DATA_DIR` can name any of them,
- * directly or through a symbolic link, so both the path as written and its real path count.
+ * path, the root folder, the home folder or a folder above it, or a folder that is, holds or lies
+ * inside `~/.openwaggle` or `~/.pi`, which a purge keeps. `OPENWAGGLE_USER_DATA_DIR` can name any
+ * of them, directly or through a symbolic link, so both the path as written and its real path
+ * count.
  */
 export async function assertSafePurgeTargets(system: ServerSystem) {
   const home = system.homeDir.startsWith('/') ? resolvePosixPath(system.homeDir) : null
-  const kept =
+  const [homeForms, keptForms] =
     home === null
-      ? []
-      : (
-          await Promise.all(
-            [home, `${home}/.openwaggle`, `${home}/.pi`].map((folder) => pathForms(system, folder)),
-          )
-        ).flat()
+      ? [[], []]
+      : await Promise.all([
+          allPathForms(system, [home]),
+          allPathForms(system, [`${home}/.openwaggle`, `${home}/.pi`]),
+        ])
+  const holds = (form: string, folder: string) => folder === form || folder.startsWith(`${form}/`)
   const targets = await Promise.all(
     purgeTargets(system).map(async (target) => ({
       target,
@@ -94,7 +100,9 @@ export async function assertSafePurgeTargets(system: ServerSystem) {
       forms === null ||
       forms.some(
         (form) =>
-          form === '/' || kept.some((folder) => folder === form || folder.startsWith(`${form}/`)),
+          form === '/' ||
+          homeForms.some((folder) => holds(form, folder)) ||
+          keptForms.some((folder) => holds(form, folder) || form.startsWith(`${folder}/`)),
       )
     if (unsafe) {
       throw new Error(

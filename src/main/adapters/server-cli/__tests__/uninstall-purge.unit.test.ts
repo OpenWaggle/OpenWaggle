@@ -101,6 +101,10 @@ describe('openwaggle uninstall --purge-data (ADR 0095)', () => {
       '/home/ada',
       '/home/ada/',
       '/home/ada/.pi',
+      // Inside a folder a purge keeps
+      '/home/ada/.pi/agent',
+      '/home/ada/.openwaggle/data',
+      '/home/ada/.config/../.pi/agent',
       '',
       'data',
     ]) {
@@ -121,6 +125,8 @@ describe('openwaggle uninstall --purge-data (ADR 0095)', () => {
       [undefined, { '/home/ada/.config/openwaggle': '/home/ada' }],
       [undefined, { '/home/ada/.config/openwaggle': '/home/ada/.pi' }],
       [undefined, { '/home/ada/.cache/openwaggle': '/home/ada/.openwaggle' }],
+      [undefined, { '/home/ada/.config/openwaggle': '/home/ada/.pi/agent' }],
+      [undefined, { '/home/ada/.cache/openwaggle': '/home/ada/.openwaggle/cache' }],
       // The home folder is itself a link, and the data folder names its real path
       ['/data/ada', { '/home/ada': '/data/ada' }],
     ]
@@ -142,10 +148,11 @@ describe('openwaggle uninstall --purge-data (ADR 0095)', () => {
     )
     try {
       const home = path.join(root, 'home')
-      await fs.mkdir(path.join(home, '.pi'), { recursive: true })
+      await fs.mkdir(path.join(home, '.pi', 'agent'), { recursive: true })
       await fs.mkdir(path.join(home, '.config', 'openwaggle'), { recursive: true })
       await fs.symlink(home, path.join(root, 'to-home'))
       await fs.symlink(path.join(home, '.pi'), path.join(root, 'to-pi'))
+      await fs.symlink(path.join(home, '.pi', 'agent'), path.join(root, 'into-pi'))
       bindHostAppPaths({
         userData: () => path.join(root, 'user-data'),
         logs: () => path.join(root, 'logs'),
@@ -162,6 +169,9 @@ describe('openwaggle uninstall --purge-data (ADR 0095)', () => {
       })
 
       await expect(assertSafePurgeTargets(withData(path.join(root, 'to-home')))).rejects.toThrow(
+        /Refusing to delete/u,
+      )
+      await expect(assertSafePurgeTargets(withData(path.join(root, 'into-pi')))).rejects.toThrow(
         /Refusing to delete/u,
       )
       await expect(assertSafePurgeTargets(withData(path.join(root, 'to-pi')))).rejects.toThrow(

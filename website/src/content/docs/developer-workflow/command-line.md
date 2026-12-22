@@ -438,4 +438,4 @@ Without `--yes`, uninstall asks before it removes anything and stops the Session
 | `2` | An unknown option |
 | `6` | You cancelled, or the Session Host did not stop: agent runs were active with `--yes`, the desktop app is open, or the Session Host did not stop in time |
 
-`--purge-data` refuses to delete an app data or cache folder that holds more than OpenWaggle's data, such as your home folder, a folder above it, `~/.openwaggle/` or `~/.pi/`, which `OPENWAGGLE_USER_DATA_DIR` or `XDG_CACHE_HOME` could name directly or through a symbolic link. It then exits `1` before it removes anything.
+`--purge-data` refuses to delete an app data or cache folder that holds more than OpenWaggle's data, such as your home folder, a folder above it, or `~/.openwaggle/`, `~/.pi/` or a folder inside them, which `OPENWAGGLE_USER_DATA_DIR` or `XDG_CACHE_HOME` could name directly or through a symbolic link. It then exits `1` before it removes anything.
