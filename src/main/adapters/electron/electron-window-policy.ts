@@ -87,6 +87,12 @@ export function installAutomationDesktopUiBlockers() {
   for (const method of ['focus', 'restore', 'show', 'showInactive'] as const) {
     replaceMethod(NativeBaseWindow.prototype, method, blockedSyncMethod(`BaseWindow.${method}`))
   }
+  // A hidden window still plays audio: the Notification sounds it synthesizes, Settings' sound
+  // preview, a Browser preview page. Every web contents starts muted and stays muted.
+  Electron.app.on('web-contents-created', (_event, contents) => {
+    contents.setAudioMuted(true)
+    replaceMethod(contents, 'setAudioMuted', () => undefined)
+  })
   replaceMethod(Electron.Menu.prototype, 'popup', blockedSyncMethod('Menu.popup'))
   replaceMethod(Electron.Notification.prototype, 'show', blockedSyncMethod('Notification.show'))
   // Electron exposes both window classes as non-configurable module properties,

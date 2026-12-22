@@ -38,7 +38,7 @@ const electronMocks = vi.hoisted(() => {
   }
 
   return {
-    app: { focus: vi.fn() },
+    app: { focus: vi.fn(), on: vi.fn() },
     BaseWindow,
     BrowserWindow,
     Menu,
@@ -125,6 +125,19 @@ describe('automation desktop UI policy', () => {
       showNativeNotification({ id: 'a', groupId: 'a', title: 'Title', body: 'Body', silent: true }),
     ).toBeNull()
     expect(() => new electronMocks.Notification().show()).toThrow(AutomationDesktopUiError)
+  })
+
+  it('mutes every web contents for good, so a hidden window makes no sound', () => {
+    installAutomationDesktopUiBlockers()
+    const [event, listener] = electronMocks.app.on.mock.lastCall ?? []
+    expect(event).toBe('web-contents-created')
+
+    const nativeSetAudioMuted = vi.fn()
+    const contents = { setAudioMuted: nativeSetAudioMuted }
+    listener?.({}, contents)
+    contents.setAudioMuted(false)
+
+    expect(nativeSetAudioMuted.mock.calls).toEqual([[true]])
   })
 
   it('forces every Electron window hidden and blocks direct reveal methods', () => {
