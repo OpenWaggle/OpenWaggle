@@ -6,6 +6,8 @@ import type {
   SourceControlProviderInfo,
   SourceControlRepositoryIdentity,
 } from '@shared/types/git'
+import { toSourceControlFailure } from '@shared/types/change-request-driver'
+import { vcsChangeRequestOf } from '@shared/types/change-request-hosted'
 import { sourceControlRepositoryKey } from '@shared/types/source-control'
 import * as Effect from 'effect/Effect'
 import { runGit } from '../../adapters/git/run-git'
@@ -14,14 +16,16 @@ import {
   resolveRepositoryChangeRequestIdentity,
 } from '../../adapters/source-control/repository-context'
 import { SessionResourceRepository } from '../../ports/session-resource-repository'
-import type { SourceControlProvider } from '../../ports/source-control-provider'
 import { sessionFolderMissingSentence, verifySessionWorkingPath } from '../git/session-working-path'
 import { resolveSourceControlProvider } from './change-request-provider'
+import { changeRequestService } from './change-request-service-runtime'
 import { findCurrentChangeRequest } from './fork-change-requests'
 import { sourceControlSettingsAccess } from './source-control-runtime'
-import { rememberingProviderForRepository, withAttention } from './working-tree-source-control'
+import { withAttention } from './working-tree-source-control'
 
 const MAX_SESSION_CHANGE_REQUESTS = 50
+/** The open requests the inspector lists, as many as the CLI listed before. */
+const INSPECTOR_LIST_LIMIT = 50
 
 export const SESSION_CHANGE_REQUEST_MISMATCH: SourceControlFailure = {
   ok: false,
@@ -44,10 +48,9 @@ export type ResolvedChangeRequestProvider = NonNullable<
   Awaited<ReturnType<typeof resolveSourceControlProvider>>
 >
 
-/** One repository change requests may come from, with a provider bound to it. */
+/** One repository change requests may come from. */
 interface ChangeRequestRepositoryBinding {
   readonly repository: SourceControlRepositoryIdentity
-  readonly provider: SourceControlProvider
   readonly info: SourceControlProviderInfo
 }
 
@@ -66,11 +69,9 @@ async function currentRef(workingPath: string) {
 async function repositoryBindings(resolved: ResolvedChangeRequestProvider) {
   const origin: ChangeRequestRepositoryBinding = {
     repository: resolved.repository,
-    provider: resolved.provider,
     info: resolved.info,
   }
-  const access = sourceControlSettingsAccess()
-  const settings = await access.read()
+  const settings = await sourceControlSettingsAccess().read()
   const targetKey =
     settings.sourceControlChangeRequestRepositories[sourceControlRepositoryKey(resolved.repository)]
   const [host, ...rest] = targetKey?.split('/') ?? []
@@ -81,10 +82,10 @@ async function repositoryBindings(resolved: ResolvedChangeRequestProvider) {
     return binding
   }
   const repository = { provider: resolved.repository.provider, host, owner, repository: name }
-  const provider = await rememberingProviderForRepository(repository, access)
-  const binding: readonly ChangeRequestRepositoryBinding[] = provider
-    ? [origin, { repository, provider, info: { id: repository.provider, host } }]
-    : [origin]
+  const binding: readonly ChangeRequestRepositoryBinding[] = [
+    origin,
+    { repository, info: { id: repository.provider, host } },
+  ]
   return binding
 }
 
@@ -94,6 +95,32 @@ function bindRequest(bindings: readonly ChangeRequestRepositoryBinding[], url: s
     if (identity) return { binding, identity }
   }
   return null
+}
+
+/**
+ * The request's detail through the change-request service, in the CLI-era result shape. Read
+ * fresh: the inspector has always shown the host's answer of the moment (a push moves the head the
+ * merge is pinned to), and a fresh read still refreshes what the service holds for other readers.
+ */
+export async function serviceDetails(
+  bound: BoundRequest,
+  workingPath: string,
+  use: { readonly preparesWrite?: boolean } = {},
+) {
+  const outcome = await changeRequestService().detail(
+    {
+      repository: bound.binding.repository,
+      number: Number(bound.identity.reference),
+      workingPath,
+      // A merge's confirmation reads with the credential the merge will use, and names its account.
+      ...(use.preparesWrite === true ? { preparesWrite: true } : {}),
+    },
+    { fresh: true },
+  )
+  const result: ChangeRequestDetailsResult = outcome.ok
+    ? { ok: true, changeRequest: outcome.value }
+    : toSourceControlFailure(outcome)
+  return { result, account: outcome.ok ? (outcome.account ?? null) : null }
 }
 
 export function verifiedDetails(bound: BoundRequest, result: ChangeRequestDetailsResult) {
@@ -170,7 +197,7 @@ export function sessionOwnedChangeRequestUrls(
       if (current.result.ok) {
         const bound = bindRequest(bindings, current.result.changeRequest.url)
         if (bound) urls.add(bound.identity.url)
-        account = current.provider.account()
+        account = current.account
       }
     }
     return { branch, urls, account }
@@ -228,17 +255,20 @@ export function loadSessionChangeRequestPanel(
       bound.identity.url,
     )
     if (!ownership.urls.has(bound.identity.url)) return SESSION_CHANGE_REQUEST_MISMATCH
-    const provider = bound.binding.provider
-    const [list, rawDetails] = yield* Effect.promise(() =>
+    const [list, read] = yield* Effect.promise(() =>
       Promise.all([
-        provider.listChangeRequests(workingPath),
-        provider.getChangeRequestDetails(workingPath, bound.identity.reference),
+        changeRequestService().list({
+          target: { repository: bound.binding.repository, workingPath },
+          state: 'open',
+          limit: INSPECTOR_LIST_LIMIT,
+        }),
+        serviceDetails(bound, workingPath),
       ]),
     )
-    if (!list.ok) return withAttention(list, bound.binding.info)
-    const details = verifiedDetails(bound, rawDetails)
+    if (!list.ok) return withAttention(toSourceControlFailure(list), bound.binding.info)
+    const details = verifiedDetails(bound, read.result)
     if (!details.ok) return details
-    const listedRequests = list.changeRequests.flatMap((changeRequest) => {
+    const listedRequests = list.value.items.map(vcsChangeRequestOf).flatMap((changeRequest) => {
       const listed = bindRequest([bound.binding], changeRequest.url)
       return listed && ownership.urls.has(listed.identity.url)
         ? [{ ...changeRequest, url: listed.identity.url }]
@@ -254,7 +284,7 @@ export function loadSessionChangeRequestPanel(
           ...listedRequests.filter((request) => request.url !== details.changeRequest.url),
         ],
         selected: details.changeRequest,
-        account: provider.account() ?? ownership.account,
+        account: list.account ?? read.account ?? ownership.account,
       },
     } satisfies ChangeRequestPanelResult
   })

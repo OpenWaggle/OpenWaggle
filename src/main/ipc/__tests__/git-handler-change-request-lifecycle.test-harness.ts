@@ -1,7 +1,9 @@
 import type { VcsChangeRequestDetails } from '@shared/types/git'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
-import { type Mock, vi } from 'vitest'
+import { afterEach, type Mock, vi } from 'vitest'
+import { createLegacyCliChangeRequestDriver } from '../../adapters/source-control/legacy-cli-change-request-driver'
+import { configureChangeRequestDrivers } from '../../services/source-control/change-request-service-runtime'
 import {
   mergeConfirmedSessionChangeRequest,
   sessionChangeRequestMergeCandidate,
@@ -50,6 +52,11 @@ const hoistedLifecycleMocks: LifecycleMocks = vi.hoisted(() => ({
   showMessageBox: vi.fn(),
   invokeConfiguredHostUi: vi.fn(),
 }))
+
+// Every file that loads the harness gets the live drivers back after each test.
+afterEach(() => {
+  configureChangeRequestDrivers(null)
+})
 
 vi.mock('../typed-ipc', () => ({
   RelayedHostResult: class {
@@ -234,21 +241,26 @@ export function resetLifecycleHandlers() {
     .mockReset()
     .mockResolvedValue({ ok: true, changeRequest: details({ state: 'merged' }) })
   hoistedLifecycleMocks.invokeConfiguredHostUi.mockReset().mockImplementation(emulateHost)
+  const provider = {
+    id: 'github',
+    listChangeRequests: hoistedLifecycleMocks.listChangeRequests,
+    getChangeRequestDetails: hoistedLifecycleMocks.getChangeRequestDetails,
+    mergeChangeRequest: hoistedLifecycleMocks.mergeChangeRequest,
+    resolveChangeRequestForRef: hoistedLifecycleMocks.resolveChangeRequestForRef,
+    account: () => 'octocat',
+    forkParent: async () => ({ ok: true, parent: null }),
+    findChangeRequestForForkHead: async () => ({
+      ok: false,
+      code: 'no-change-request',
+      message: 'No pull request found for ref.',
+    }),
+  }
+  // The inspector reads its detail through the change-request service; give it the same CLI.
+  configureChangeRequestDrivers([
+    createLegacyCliChangeRequestDriver('github', async () => fromAny(provider)),
+  ])
   hoistedLifecycleMocks.resolveSourceControlProvider.mockReset().mockResolvedValue({
-    provider: {
-      id: 'github',
-      listChangeRequests: hoistedLifecycleMocks.listChangeRequests,
-      getChangeRequestDetails: hoistedLifecycleMocks.getChangeRequestDetails,
-      mergeChangeRequest: hoistedLifecycleMocks.mergeChangeRequest,
-      resolveChangeRequestForRef: hoistedLifecycleMocks.resolveChangeRequestForRef,
-      account: () => 'octocat',
-      forkParent: async () => ({ ok: true, parent: null }),
-      findChangeRequestForForkHead: async () => ({
-        ok: false,
-        code: 'no-change-request',
-        message: 'No pull request found for ref.',
-      }),
-    },
+    provider,
     info: { id: 'github', host: 'github.com' },
     repository: { provider: 'github', host: 'github.com', owner: 'o', repository: 'r' },
     remoteName: 'origin',

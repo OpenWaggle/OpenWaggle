@@ -4,6 +4,10 @@ import {
   type ChangeRequestLookup,
   NO_OPEN_CHANGE_REQUEST,
 } from '../../../services/source-control/fork-change-requests'
+import {
+  type FoundChangeRequest,
+  installFoundChangeRequestListener,
+} from '../../../services/source-control/found-change-request-listener'
 import { type ChangeRequestLookupScope, settleChangeRequest } from '../vcs-status-source-control'
 
 const ORIGIN: SourceControlRepositoryIdentity = {
@@ -109,5 +113,19 @@ describe('remembered change requests', () => {
     expect(settleChangeRequest(scope('/answered'), FORK_FAILED)).toMatchObject({
       changeRequest: null,
     })
+  })
+
+  // Linked change requests: only a found request is linked; "none" and a passing failure unlink nothing.
+  it('reports a found request to the Host, and nothing for an answer or a failed lookup', () => {
+    const reported: FoundChangeRequest[] = []
+    const release = installFoundChangeRequestListener((found) => reported.push(found))
+    settleChangeRequest(scope('/reported'), found(PARENT))
+    settleChangeRequest(scope('/reported'), failed())
+    settleChangeRequest(scope('/reported'), { kind: 'answered', state: NO_OPEN_CHANGE_REQUEST })
+    release()
+
+    expect(reported).toEqual([
+      { workingPath: '/reported', refName: 'feature', changeRequest: REQUEST },
+    ])
   })
 })

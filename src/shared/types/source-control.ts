@@ -101,6 +101,44 @@ export interface SourceControlProviderAccount {
   readonly active: boolean
 }
 
+/**
+ * Where a Provider credential came from, in the order OpenWaggle tries them (ADR 0098): a token
+ * saved in Settings, a token in the Session Host's environment, then the provider CLI's sign-in.
+ */
+export const PROVIDER_CREDENTIAL_SOURCES = ['settings', 'environment', 'cli'] as const
+export type ProviderCredentialSource = (typeof PROVIDER_CREDENTIAL_SOURCES)[number]
+
+/**
+ * The credential a host would use now, named by its source and never by its secret. A token's
+ * `account` is the login the host answered for it, or null when the host was not asked or did not
+ * answer.
+ */
+export type ProviderCredentialInUse =
+  | { readonly source: 'settings'; readonly account: string | null }
+  | { readonly source: 'environment'; readonly variable: string; readonly account: string | null }
+  | { readonly source: 'cli'; readonly cli: SourceControlCli; readonly account: string | null }
+
+/** A host's Provider credential as Settings shows it. */
+export interface SourceControlHostCredentialState {
+  /** When a token was saved in Settings for the host; null when none is saved. */
+  readonly savedTokenAt: number | null
+  /** The source a request would use now; null when no source has a credential. */
+  readonly inUse: ProviderCredentialInUse | null
+}
+
+/** A token to save in Settings for one Source control host. It never comes back. */
+export interface SourceControlHostTokenSave {
+  readonly provider: SourceControlProviderId
+  readonly host: string
+  readonly token: string
+}
+
+/** The saved token of one Source control host, to remove. */
+export interface SourceControlHostTokenRemoval {
+  readonly provider: SourceControlProviderId
+  readonly host: string
+}
+
 /** The user's choice for a host: a provider, or that it is neither GitHub nor GitLab. */
 export type SourceControlHostChoice = SourceControlProviderId | 'unsupported'
 
@@ -114,6 +152,8 @@ export interface SourceControlHostEntry {
   readonly cli: SourceControlCli | null
   readonly cliInstalled: boolean
   readonly accounts: readonly SourceControlProviderAccount[]
+  /** Null for a host whose provider OpenWaggle resolves no credential for yet. */
+  readonly credential: SourceControlHostCredentialState | null
 }
 
 export interface SourceControlHostsOverview {

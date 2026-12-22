@@ -21,6 +21,7 @@ import { runAutomaticWorktreeRemovalBackground } from './application/automatic-w
 import { runWorktreeInventoryWarmBackground } from './application/worktree-inventory-background'
 import { activateTrustedMainExtensionsForActiveProjectSafely } from './application/extension-trusted-main-activation-service'
 import { runFollowUpEditHoldExpiryBackground } from './application/follow-up-edit-hold-expiry'
+import { installChangeRequestSnapshotFollower } from './application/change-request-snapshot-follower'
 import {
   type DiscoveredSessionCreator,
   runPiSessionDiscoveryBackground,
@@ -31,6 +32,7 @@ import { runProviderSignInChecksBackground } from './auth/provider-sign-in-opera
 import { runDesktopNotificationsBackground } from './session-host/desktop-notification-background'
 import { runHiveAncestorRefreshBackground } from './session-host/hive-ancestor-refresh-background'
 import { installHiveParentWake } from './session-host/hive-parent-wake-installer'
+import { installLinkedChangeRequestSources } from './session-host/linked-change-request-sources'
 import { runScheduledTaskSchedulerBackground } from './session-host/scheduled-task-scheduler'
 import { installAppSessionToolGateway } from './session-host/session-tool-gateway-installer'
 import { runTranscriptTermRepairBackground } from './store/session-details/snapshot-transcript-term-projection'
@@ -75,6 +77,10 @@ export function startHostBackgroundServices() {
     yield* installHiveParentWake
     yield* runFollowUpEditHoldExpiryBackground
     yield* installSessionTitleWorker
+    // Before any client: its first status read can find a branch's change request to link.
+    yield* installLinkedChangeRequestSources
+    // Before any client: a read the first status makes updates linked snapshots.
+    yield* installChangeRequestSnapshotFollower
     // Before any client: its first readiness read can start the model download, which holds the
     // Host while it runs, long before the indexers' quiet start.
     yield* installSessionModelDownloadHold

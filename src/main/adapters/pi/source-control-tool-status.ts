@@ -63,7 +63,7 @@ async function lookUpChangeRequest(
     return {
       ...NO_LOOKUP,
       branch,
-      changeRequest: { url, title, state, account: current.provider.account() },
+      changeRequest: { url, title, state, account: current.account },
     }
   }
   const attention = backend.attentionForFailure(current.result, sourceControl.info)

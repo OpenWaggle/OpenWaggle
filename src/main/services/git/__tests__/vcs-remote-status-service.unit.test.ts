@@ -1,26 +1,26 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
+import { configureChangeRequestDrivers } from '../../source-control/change-request-service-runtime'
+import {
+  detail,
+  fakeDriver,
+  ok,
+} from '../../source-control/__tests__/change-request-service-fixtures'
 
-const { runGitMock, resolveChangeRequestForRefMock, runWithGitNetworkLockMock } = vi.hoisted(
-  () => ({
-    runGitMock: vi.fn(),
-    runWithGitNetworkLockMock: vi.fn(),
-    resolveChangeRequestForRefMock: vi.fn(),
-  }),
-)
+const { runGitMock, runWithGitNetworkLockMock } = vi.hoisted(() => ({
+  runGitMock: vi.fn(),
+  runWithGitNetworkLockMock: vi.fn(),
+}))
+
+/** The branch lookup of the GitHub driver behind the change-request service (ADR 0098). */
+const findForBranchMock = vi.fn<NonNullable<ChangeRequestDriver['findForBranch']>>()
 
 vi.mock('../../../adapters/source-control', () => ({
   getSourceControlProvider: (id?: string) =>
     id
       ? {
           id,
-          resolveChangeRequestForRef: resolveChangeRequestForRefMock,
           account: () => null,
-          forkParent: async () => ({ ok: true, parent: null }),
-          findChangeRequestForForkHead: async () => ({
-            ok: false,
-            code: 'no-change-request',
-            message: 'No pull request found for ref.',
-          }),
         }
       : undefined,
 }))
@@ -59,15 +59,34 @@ function routeGit(routes: Readonly<Record<string, ReturnType<typeof gitResult>>>
 describe('remote VCS status', () => {
   beforeEach(() => {
     runGitMock.mockReset()
-    resolveChangeRequestForRefMock.mockReset().mockResolvedValue({
+    findForBranchMock.mockReset().mockResolvedValue({
       ok: false,
       code: 'no-change-request',
       message: 'none',
     })
+    configureChangeRequestDrivers(
+      [
+        fakeDriver(
+          {
+            findForBranch: findForBranchMock,
+            forkParent: async () => ok({ found: false }),
+            findForForkHead: async () => ({
+              ok: false,
+              code: 'no-change-request',
+              message: 'No pull request found for ref.',
+            }),
+          },
+          { branchLookup: true, forkLookups: true },
+        ),
+      ],
+      { ttlMs: 0 },
+    )
     runWithGitNetworkLockMock
       .mockReset()
       .mockImplementation(async (_path, operation) => operation())
   })
+
+  afterEach(() => configureChangeRequestDrivers(null))
 
   it('fails with not-a-repo outside a repository', async () => {
     routeGit({ 'rev-parse --is-inside-work-tree': gitResult(128) })
@@ -110,19 +129,25 @@ describe('remote VCS status', () => {
       'symbolic-ref --quiet --short refs/remotes/origin/HEAD': gitResult(0, 'origin/main\n'),
       'remote get-url origin': gitResult(0, 'https://github.com/o/r.git\n'),
     })
-    resolveChangeRequestForRefMock.mockResolvedValue({
-      ok: true,
-      changeRequest: {
-        title: 'Add feature',
-        url: 'https://github.com/o/r/pull/7',
-        baseRef: 'main',
-        headRef: 'feature',
-        state: 'open',
-      },
-    })
+    findForBranchMock.mockResolvedValue(
+      ok(
+        detail({
+          title: 'Add feature',
+          url: 'https://github.com/o/r/pull/7',
+          headRef: 'feature',
+          repository: { provider: 'github', host: 'github.com', owner: 'o', repository: 'r' },
+        }),
+      ),
+    )
 
     const result = await getRemoteVcsStatus('/repo')
-    expect(resolveChangeRequestForRefMock).toHaveBeenCalledWith('/repo', 'feature')
+    expect(findForBranchMock).toHaveBeenCalledWith(
+      {
+        repository: { provider: 'github', host: 'github.com', owner: 'o', repository: 'r' },
+        workingPath: '/repo',
+      },
+      'feature',
+    )
     expect(result).toMatchObject({
       ok: true,
       status: { changeRequest: { url: 'https://github.com/o/r/pull/7', state: 'open' } },

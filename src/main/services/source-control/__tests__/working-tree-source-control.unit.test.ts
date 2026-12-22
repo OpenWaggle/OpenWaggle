@@ -1,11 +1,10 @@
-import type {
-  ChangeRequestResult,
-  SourceControlRepositoryIdentity,
-} from '@shared/types/change-request'
+import type { ChangeRequestResult } from '@shared/types/change-request'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createLegacyCliChangeRequestDriver } from '../../../adapters/source-control/legacy-cli-change-request-driver'
 import type { SourceControlProvider } from '../../../ports/source-control-provider'
+import { configureChangeRequestDrivers } from '../change-request-service-runtime'
 import { clearForkParentLookupsForTests, findCurrentChangeRequest } from '../fork-change-requests'
 import type { SourceControlSettingsAccess } from '../source-control-settings-access'
 import { createSerialSourceControlSettingsAccess } from '../source-control-settings-patch'
@@ -18,15 +17,17 @@ const NO_REQUEST: ChangeRequestResult = {
   code: 'no-change-request',
   message: 'No pull request found for ref.',
 }
-const FOUND: ChangeRequestResult = {
+const FOUND_REQUEST = {
+  title: 'Fix',
+  url: 'https://github.com/acme/app/pull/7',
+  baseRef: 'main',
+  headRef: 'fix',
+  state: 'open',
+} as const
+const FOUND: ChangeRequestResult = { ok: true, changeRequest: FOUND_REQUEST }
+const FOUND_IN_ORIGIN: ChangeRequestResult = {
   ok: true,
-  changeRequest: {
-    title: 'Fix',
-    url: 'https://github.com/acme/app/pull/7',
-    baseRef: 'main',
-    headRef: 'fix',
-    state: 'open',
-  },
+  changeRequest: { ...FOUND_REQUEST, url: 'https://github.com/jdoe/app/pull/3' },
 }
 
 type Stored = Awaited<ReturnType<SourceControlSettingsAccess['read']>>
@@ -58,8 +59,21 @@ function provider(overrides: Partial<SourceControlProvider>) {
     resolveChangeRequestForRef: async () => NO_REQUEST,
     forkParent: async () => ({ ok: true, parent: null }),
     findChangeRequestForForkHead: async () => NO_REQUEST,
+    account: () => null,
     ...overrides,
   })
+}
+
+/**
+ * The change-request service's GitHub driver, as the CLI adapter of each repository owner: the
+ * lookups go through the service, and each fake answers for its own repository.
+ */
+function useProviders(byOwner: Readonly<Record<string, SourceControlProvider>>) {
+  configureChangeRequestDrivers([
+    createLegacyCliChangeRequestDriver('github', async (repository) => {
+      return byOwner[repository.owner] ?? null
+    }),
+  ])
 }
 
 function sourceControlFor(origin: SourceControlProvider) {
@@ -75,9 +89,11 @@ function sourceControlFor(origin: SourceControlProvider) {
 
 describe('finding the current branch change request', () => {
   beforeEach(() => clearForkParentLookupsForTests())
+  afterEach(() => configureChangeRequestDrivers(null))
 
   it('uses the remote repository when it has the request', async () => {
-    const origin = provider({ resolveChangeRequestForRef: async () => FOUND })
+    const origin = provider({ resolveChangeRequestForRef: async () => FOUND_IN_ORIGIN })
+    useProviders({ jdoe: origin })
     const { access } = memoryAccess()
 
     const found = await findCurrentChangeRequest(
@@ -88,17 +104,15 @@ describe('finding the current branch change request', () => {
       async () => null,
     )
 
-    expect(found.result).toEqual(FOUND)
+    expect(found.result).toEqual(FOUND_IN_ORIGIN)
     expect(found.repository).toEqual(ORIGIN)
   })
 
   it('finds a fork request in the parent repository and remembers it', async () => {
     const findInParent = vi.fn(async () => FOUND)
     const origin = provider({ forkParent: async () => ({ ok: true, parent: PARENT }) })
+    useProviders({ jdoe: origin, acme: provider({ findChangeRequestForForkHead: findInParent }) })
     const { access, current } = memoryAccess()
-    const createProvider = vi.fn((repository: SourceControlRepositoryIdentity) =>
-      repository.owner === 'acme' ? provider({ findChangeRequestForForkHead: findInParent }) : null,
-    )
 
     const found = await findCurrentChangeRequest(
       sourceControlFor(origin),
@@ -106,7 +120,6 @@ describe('finding the current branch change request', () => {
       'fix',
       access,
       async () => null,
-      createProvider,
     )
 
     expect(found.result).toEqual(FOUND)
@@ -124,6 +137,12 @@ describe('finding the current branch change request', () => {
   it('remembers the parent repository as written, since GitLab paths are case-sensitive', async () => {
     const parent = { ...PARENT, owner: 'Acme-Group', repository: 'App' }
     const origin = provider({ forkParent: async () => ({ ok: true, parent }) })
+    const foundInParent: ChangeRequestResult = {
+      ok: true,
+      changeRequest: { ...FOUND_REQUEST, url: 'https://github.com/Acme-Group/App/pull/7' },
+    }
+    const inParent = provider({ findChangeRequestForForkHead: async () => foundInParent })
+    useProviders({ jdoe: origin, 'Acme-Group': inParent })
     const { access, current } = memoryAccess()
 
     await findCurrentChangeRequest(
@@ -132,16 +151,15 @@ describe('finding the current branch change request', () => {
       'fix',
       access,
       async () => null,
-      () => provider({ findChangeRequestForForkHead: async () => FOUND }),
     )
     const remembered = vi.fn(async () => ({ ok: true, parent: null }) as const)
+    useProviders({ jdoe: provider({ forkParent: remembered }), 'Acme-Group': inParent })
     const second = await findCurrentChangeRequest(
-      sourceControlFor(provider({ forkParent: remembered })),
+      sourceControlFor(origin),
       '/work',
       'fix',
       access,
       async () => null,
-      () => provider({ findChangeRequestForForkHead: async () => FOUND }),
     )
 
     expect(current().sourceControlChangeRequestRepositories).toEqual({
@@ -152,12 +170,11 @@ describe('finding the current branch change request', () => {
 
   it('checks an upstream remote on the same host', async () => {
     const origin = provider({})
+    useProviders({
+      jdoe: origin,
+      acme: provider({ findChangeRequestForForkHead: async () => FOUND }),
+    })
     const { access } = memoryAccess()
-    const createProvider = vi.fn((repository: SourceControlRepositoryIdentity) =>
-      repository.owner === 'acme'
-        ? provider({ findChangeRequestForForkHead: async () => FOUND })
-        : null,
-    )
 
     const found = await findCurrentChangeRequest(
       sourceControlFor(origin),
@@ -165,7 +182,6 @@ describe('finding the current branch change request', () => {
       'fix',
       access,
       async () => PARENT,
-      createProvider,
     )
 
     expect(found.repository).toEqual(PARENT)
@@ -174,6 +190,7 @@ describe('finding the current branch change request', () => {
   it('asks for the fork parent only once per repository', async () => {
     const forkParent = vi.fn(async () => ({ ok: true, parent: null }) as const)
     const origin = provider({ forkParent })
+    useProviders({ jdoe: origin })
     const { access } = memoryAccess()
 
     await findCurrentChangeRequest(sourceControlFor(origin), '/work', 'a', access, async () => null)
@@ -188,6 +205,7 @@ describe('finding the current branch change request', () => {
       .mockResolvedValueOnce({ ok: false })
       .mockResolvedValue({ ok: true, parent: null })
     const origin = provider({ forkParent })
+    useProviders({ jdoe: origin })
     const { access } = memoryAccess()
 
     await findCurrentChangeRequest(sourceControlFor(origin), '/work', 'a', access, async () => null)
@@ -200,6 +218,10 @@ describe('finding the current branch change request', () => {
   it('reports a fork parent that could not be asked, so "no request" is not taken as an answer', async () => {
     const origin = provider({ forkParent: async () => ({ ok: true, parent: PARENT }) })
     const timedOut: ChangeRequestResult = { ok: false, code: 'unknown', message: 'timed out' }
+    useProviders({
+      jdoe: origin,
+      acme: provider({ findChangeRequestForForkHead: async () => timedOut }),
+    })
     const { access } = memoryAccess()
 
     const found = await findCurrentChangeRequest(
@@ -208,7 +230,6 @@ describe('finding the current branch change request', () => {
       'fix',
       access,
       async () => null,
-      () => provider({ findChangeRequestForForkHead: async () => timedOut }),
     )
 
     expect(found.result).toEqual(NO_REQUEST)
@@ -219,6 +240,7 @@ describe('finding the current branch change request', () => {
     const forkParent = vi.fn(async () => ({ ok: true, parent: PARENT }) as const)
     const failure: ChangeRequestResult = { ok: false, code: 'cli-missing', message: 'gh missing' }
     const origin = provider({ resolveChangeRequestForRef: async () => failure, forkParent })
+    useProviders({ jdoe: origin })
     const { access } = memoryAccess()
 
     const found = await findCurrentChangeRequest(

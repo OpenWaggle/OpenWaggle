@@ -40,6 +40,7 @@ describe('source_control status', () => {
               { login: 'dana', active: true },
               { login: 'dana-bot', active: false },
             ],
+            credential: null,
           },
         ],
         cliInstalled: { gh: false, glab: true },

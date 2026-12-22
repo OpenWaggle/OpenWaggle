@@ -6,8 +6,9 @@ import type { GitActionProgressEvent } from '@shared/types/vcs'
 import { resolveLiveRemoteUrlRepository } from '../source-control/working-tree-source-control'
 import {
   buildChangeRequestFallbackUrl,
+  changeRequestReadiness,
+  createChangeRequest,
   resolveSourceControlProvider,
-  sourceControlProviderForRepository,
 } from '../source-control/change-request-provider'
 import { sourceControlSettingsAccess } from '../source-control/source-control-runtime'
 import { invalidateGitStatusCache } from '../git-status-cache'
@@ -116,21 +117,21 @@ export function createStackedActionDeps() {
     },
     push: (projectPath) => pushCurrentBranch(projectPath),
     pull: (projectPath) => pullCurrentBranch(projectPath),
+    // Through the change-request service, so the agent's and the person's reads see it at once.
     openChangeRequest: async (projectPath, payload) => {
-      const sourceControl = payload.targetRepository
-        ? await sourceControlProviderForRepository(payload.targetRepository)
-        : await resolveSourceControlProvider(projectPath)
-      if (!sourceControl) {
+      const repository =
+        payload.targetRepository ?? (await resolveSourceControlProvider(projectPath))?.repository
+      if (!repository) {
         return { ok: false, code: 'unknown', message: 'No supported source control provider.' }
       }
-      return sourceControl.provider.openChangeRequest(projectPath, payload)
+      return createChangeRequest(repository, projectPath, payload)
     },
     preflightChangeRequest: async (projectPath) => {
       const sourceControl = await resolveSourceControlProvider(projectPath)
       if (!sourceControl) {
         return { ok: false, code: 'unknown', message: 'No supported source control provider.' }
       }
-      const readiness = await sourceControl.provider.authStatus(projectPath)
+      const readiness = await changeRequestReadiness(sourceControl, projectPath)
       if (!readiness.ok || readiness.status.authenticated) return readiness
       const cli = sourceControl.provider.id === 'github' ? 'gh' : 'glab'
       const label = sourceControl.provider.id === 'github' ? 'GitHub' : 'GitLab'
