@@ -1,7 +1,8 @@
 import type { ExtensionBrokerTransport } from '@shared/extension-sdk-core'
 import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
+import { activateTrustedMainExtension } from '../extensions/trusted-main-activation'
 import {
-  activateTrustedMainExtension,
   hasTrustedMainRuntime,
   type TrustedMainExtensionModuleLoader,
 } from '../extensions/trusted-main-runtime'
@@ -9,8 +10,10 @@ import type { DiscoveredExtensionPackage, ExtensionLifecycleState } from '../ext
 import type { ActiveProjectChangeService } from '../ports/active-project-change-service'
 import type { DocsBundleService } from '../ports/docs-bundle-service'
 import type { ExtensionLifecycleRepository } from '../ports/extension-lifecycle-repository'
+import { ExtensionMemoryProviderRegistry } from '../ports/extension-memory-provider-registry'
 import type { ExtensionManagerService } from '../ports/extension-manager-service'
 import type { ExtensionProjectOverridesRepository } from '../ports/extension-project-overrides-repository'
+import { ExtensionSqliteHost } from '../ports/extension-sqlite-host'
 import type { ExtensionStorageRepository } from '../ports/extension-storage-repository'
 import type { SessionProjectionRepository } from '../ports/session-projection-repository'
 import type { SessionRepository } from '../ports/session-repository'
@@ -93,9 +96,31 @@ function clearTrustedMainContributionRegistrations(
   })
 }
 
+/**
+ * Closes the databases the stopped packages hold (ADR 0097): a disabled, removed or updated
+ * extension, or one a project turned off, keeps no file open. Memory providers leave with the
+ * extension's own cleanup (`activateTrustedMainExtension`). Runtimes with no SQLite host have none.
+ */
+function releaseExtensionDatabases(extensionPackages: readonly DiscoveredExtensionPackage[]) {
+  return Effect.gen(function* () {
+    const sqlite = yield* Effect.serviceOption(ExtensionSqliteHost)
+    if (Option.isNone(sqlite)) return
+    yield* Effect.forEach(
+      extensionPackages,
+      (extensionPackage) =>
+        sqlite.value.closeAllForOwner({
+          extensionId: extensionPackage.id,
+          packageScope: extensionPackage.scope,
+        }),
+      { discard: true },
+    )
+  })
+}
+
 function deactivateTrustedMainActivationKeys(activationKeys: readonly string[]) {
   return Effect.gen(function* () {
     const deactivatedPackages = yield* deactivateTrustedMainActivationKeysInState(activationKeys)
+    yield* releaseExtensionDatabases(deactivatedPackages)
     yield* clearTrustedMainContributionRegistrations(deactivatedPackages)
   })
 }
@@ -106,6 +131,8 @@ export function deactivateTrustedMainExtensionPackage(
   return Effect.gen(function* () {
     const deactivatedPackages =
       yield* deactivateTrustedMainExtensionPackageInState(extensionPackage)
+    // The package itself too: an extension with no main-process module opens databases from a frame.
+    yield* releaseExtensionDatabases([extensionPackage, ...deactivatedPackages])
     yield* clearTrustedMainContributionRegistrations(deactivatedPackages)
   })
 }
@@ -144,12 +171,14 @@ export function activateTrustedMainExtensionPackage(
 
     const services = yield* Effect.context<TrustedMainActivationServices>()
     const transport = makeBrokerTransport(services)
+    const memoryRegistry = yield* Effect.serviceOption(ExtensionMemoryProviderRegistry)
     const activation = yield* Effect.tryPromise({
       try: () =>
         activateTrustedMainExtension({
           extensionPackage,
           contentHash,
           transport,
+          ...(Option.isSome(memoryRegistry) ? { memoryRegistry: memoryRegistry.value } : {}),
           ...(dependencies.loadModule !== undefined ? { loadModule: dependencies.loadModule } : {}),
         }),
       catch: (error) => error,

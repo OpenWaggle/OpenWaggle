@@ -224,6 +224,13 @@ export class ExtensionStorageRepositoryError extends Data.TaggedError(
   readonly cause?: unknown
 }> {}
 
+/** A refusal or failure of an extension's `openwaggle.sqlite` call; `message` is what the extension reads. */
+export class ExtensionSqliteHostError extends Data.TaggedError('ExtensionSqliteHostError')<{
+  readonly operation: string
+  readonly message: string
+  readonly cause?: unknown
+}> {}
+
 export class ExtensionBuildRunnerError extends Data.TaggedError('ExtensionBuildRunnerError')<{
   readonly operation: string
   readonly cause?: unknown

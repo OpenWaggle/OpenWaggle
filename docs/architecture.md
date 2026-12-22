@@ -123,6 +123,7 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/adr/0094-the-session-host-runs-a-headless-browser-it-downloads-once.md`
 - `docs/adr/0095-a-standalone-linux-host-installs-from-a-verified-tarball.md`
 - `docs/adr/0096-extensions-are-installed-from-npm-git-a-zip-or-a-folder-and-trusted-by-installing.md`
+- `docs/adr/0097-memory-providers-register-through-the-extension-sdk-and-run-together.md`
 
 ## Testing
 

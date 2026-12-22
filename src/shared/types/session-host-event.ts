@@ -164,6 +164,17 @@ export type SessionHostEventPayload =
       readonly revision: number
     }
   | {
+      /**
+       * The Memory providers or their notes changed outside a person's own action in Settings: an
+       * extension registered or removed a provider, or called `sdk.memory.notifyChanged` (ADR 0097).
+       * Settings > Memory reads its providers and notes again; an open Session sees the new notes
+       * at its next Run or search.
+       */
+      readonly kind: 'memory-providers-changed'
+      readonly change: 'registered' | 'unregistered' | 'notes-changed'
+      readonly providerKey?: string
+    }
+  | {
       readonly kind: 'session-export-changed'
       readonly sessionId: string
       readonly exportOperationId: string
@@ -186,6 +197,7 @@ export type SessionlessHostEventPayload = Extract<
       | 'provider-sign-in-status'
       | 'git-operation-progress'
       | 'worktree-inventory-changed'
+      | 'memory-providers-changed'
   }
 >
 
@@ -200,6 +212,7 @@ const sessionlessHostEventKinds: ReadonlySet<string> = new Set([
   'provider-sign-in-status',
   'git-operation-progress',
   'worktree-inventory-changed',
+  'memory-providers-changed',
 ] satisfies readonly SessionlessHostEventPayload['kind'][])
 
 export function isSessionlessHostEvent(
@@ -213,14 +226,15 @@ const DESKTOP_APP_CALLER_ID = 'gui:local-user'
 
 /**
  * Sessionless events only the desktop app receives (ADR 0079), not `openwaggle hive watch`: sign-in
- * links, device codes, open-URL requests, machine progress, and the absolute path of a worktree a
- * Session deletion kept (#634). The one list event admission and
+ * links, device codes, open-URL requests, machine progress, Memory provider changes, and the
+ * absolute path of a worktree a Session deletion kept (#634). The one list event admission and
  * authorization both read; adding a kind is a foundation change.
  */
 export const DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS = [
   'client-request',
   'provider-sign-in-status',
   'git-operation-progress',
+  'memory-providers-changed',
   'session-deletion-kept-worktree',
   'worktree-inventory-changed',
 ] as const satisfies readonly SessionlessHostEventPayload['kind'][]

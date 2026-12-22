@@ -136,9 +136,12 @@ describe('GitHub Issues Overview extension fixture', () => {
       throw new Error('Expected the installed GitHub Issues Overview fixture manifest.')
     }
     const entries = Object.values(extensionPackage.manifest.contributions ?? {})
-      .flatMap((family) => family ?? [])
+      .flatMap<unknown>((family) => family ?? [])
       .flatMap((contribution) =>
-        'entry' in contribution && typeof contribution.entry === 'string'
+        typeof contribution === 'object' &&
+        contribution !== null &&
+        'entry' in contribution &&
+        typeof contribution.entry === 'string'
           ? [contribution.entry]
           : [],
       )

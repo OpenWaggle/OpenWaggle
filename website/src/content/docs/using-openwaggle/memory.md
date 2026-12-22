@@ -53,11 +53,12 @@ A note loads into every chat after it, so it is a good place to plant an instruc
 - ran a shell command that contains a URL or starts a network program, such as `curl`, `wget`, `git clone`, `git fetch`, `git pull`, `gh`, `npx` or `pip install`
 - read another session's conversation, including a search of past sessions that matched text in another session's transcript
 - received a result or a report from another session, such as a worker's
+- read a note from an extension's [Memory provider](#memory-providers), either among the notes loaded at the start of the run or in the result of a note search. Notes in Comb never count; a vault or another provider's notes might hold text from somewhere else
 - used a tool OpenWaggle does not know
 
 Listing sessions or checking their status does not count. A correction and a removal wait the same way as a save.
 
-The agent waits on a card labeled **Needs decision** above the message box. It shows the note, any longer details the agent saves with it under **Details**, the notes a correction replaces, and why it asks, such as "This turn read a web page, so a save needs your OK." Choose **Don’t save**, **Edit…** to change the text first, or **Save note**. A removal offers **Don’t remove** and **Remove note** and cannot be edited. A note you approve is marked **Confirmed by you** on the **Memory** page. A change you turn down shows as **Not saved** or **Not removed**, and nothing changes. If you stop the run without answering, nothing is saved either. If a note the card names changes or is deleted before you answer, for example on the **Memory** page, approving changes nothing, and OpenWaggle tells the agent why. Until you answer, the conversation shows the save as **Saving a note · waiting for you**.
+The agent waits on a card labeled **Needs decision** above the message box. It shows the note, any longer details the agent saves with it under **Details**, the notes a correction replaces, and why it asks, such as "This turn read a web page, so a save needs your OK." Choose **Don’t save**, **Edit…** to change the text first, or **Save note**. A removal offers **Don’t remove** and **Remove note** and cannot be edited. A Comb note you approve is marked **Confirmed by you** on the **Memory** page. Notes from an extension provider do not show that badge, because OpenWaggle cannot verify a provider's own confirmation claim. A change you turn down shows as **Not saved** or **Not removed**, and nothing changes. If you stop the run without answering, nothing is saved either. If a note the card names changes or is deleted before you answer, for example on the **Memory** page, approving changes nothing, and OpenWaggle tells the agent why. Until you answer, the conversation shows the save as **Saving a note · waiting for you**.
 
 ![A Needs decision card asking Save this note? because the agent read a web page, with Don’t save, Edit… and Save note](/screenshots/memory-approval-card.png)
 
@@ -75,7 +76,11 @@ Open the **Memory** page. Under **Personal notes**, the page groups your notes t
 
 ![The Memory page with its switches, the notes folder card, and Personal notes grouped into Always loaded and On demand](/screenshots/memory-page.png)
 
-Each note shows where it came from: a link to the chat that saved it, **From a deleted Chat**, or **Written by you** for a note no chat saved. It also shows whether the agent saved it or you edited it, and how long ago.
+Each note shows where it came from: a link to the chat that saved it, **From a deleted Chat**, or **Written by you** for a note no chat saved. It also shows whether the agent saved it or you edited it, and how long ago. A note you imported shows **Imported from** and the file instead.
+
+When more than one [Memory provider](#memory-providers) is on, each note names the provider that has it. Editing or deleting a note changes it there. A note can also show the folder its provider keeps it in, and **Open where it is kept** opens the provider's link to it in your browser. Only `https:` links work for now: a provider that links with another kind, such as `obsidian://`, shows no button. A read-only note shows **Read-only** and offers only **Pin: always load** or **Unpin: load on demand**, never **Edit** or **Delete**.
+
+A group shows its first 200 notes. **Show 200 more** adds the next ones. If a provider that is on does not answer, the list says **Notes from** that provider **are missing** and why, and shows the notes the others gave.
 
 **Edit** opens the note's text, its **Details** and its **Until** date. **Save** keeps your changes, and the note then reads **edited by you**. OpenWaggle checks your text the same way it checks the agent's, including the length limits and [secrets](#secrets-never-reach-your-notes).
 
@@ -147,9 +152,48 @@ On a new install, Memory starts on in chats and in projects. If you used OpenWag
 
 ![The dialog The agent can now keep notes, with Notes in Chats and Use my Personal notes in projects on, and Not now and Turn on](/screenshots/memory-setup-dialog.png)
 
+## Memory providers
+
+A Memory provider keeps your notes. **Comb**, built in, keeps them in a folder of Markdown files on your computer. An extension can add another, such as one that reads an Obsidian vault or a notes service in the cloud. The **Memory providers** card on the **Memory** page lists every provider, each with its own switch.
+
+The agent reads and searches every provider that is on. New notes go to one of them, the one **Save new notes to** names. That list holds only the providers that are on and can take new notes. The provider new notes go to reads **Saves new notes**, and its switch stays locked until you choose another one. Pinned notes from every provider share the one **Always-loaded limit**.
+
+When an extension's notes change, for example when you edit a file in your vault, the **Memory** page reads them again on its own. A session that is already open does not follow along: it finds the new notes the next time you send a message or the agent searches. The notes loaded at the start of that session stay as they were.
+
+Each row shows:
+
+- **Built in** for Comb, or **Extension**.
+- **Local** or **Cloud**, where the provider keeps your notes.
+- **Personal notes**, **Project notes** or **Personal and project notes**, the notes it can hold.
+- **Read-only** when OpenWaggle can read and search its notes but never save, edit or delete one, such as a vault of pages you wrote yourself.
+- **Ready**, **Needs setup** with what to do, **Unavailable** with why, or **Not running** while its extension is off or still starting.
+
+While a provider is on, its row shows its setup. Comb's is its folder, with **Open folder** and **Change folder…**. An extension's is the settings section the extension adds, the same one its details on the **Extensions** page show. **Manage in Extensions** opens those details. **Find memory extensions** opens **Browse** on the **Extensions** page with **Memory** chosen.
+
+## Copy notes between providers
+
+**Copy notes…** on the **Memory providers** card copies your Personal notes from one provider into another. It shows when two providers that can take new notes are on and running. Pick **From** and **Into**. **Into** starts at the provider new notes go to. The dialog counts the notes first, such as "Copy your 24 notes from Comb into SQLite Memory?", and **Copy** copies them.
+
+Each note keeps its text, details, source, end date and pin. Your notes stay in **From** as they were. A note **Into** already holds, by the same ID or the same text and details, is skipped, so copying twice copies nothing twice. Read-only notes are never copied. A pinned note that would take the always-loaded notes past the limit is copied on demand. The report says how many notes it copied and skipped, lists the notes it copied on demand, lists the notes it copied shortened, and lists each note it could not copy with why. A note is copied shortened when its text is over 300 characters or its details over 4,000, the most a note holds. Pinning a note a provider keeps never changes it there: OpenWaggle remembers the pin itself.
+
+To move to another provider for good, copy your notes into it, choose it under **Save new notes to**, then turn the old one off.
+
+## Import notes from other tools
+
+**Import from other tools…** on the **Memory** page brings in notes from Hermes or OpenClaw, or from any Markdown file. The dialog lists the memory files it finds on your computer, each with how many entries it holds:
+
+- Hermes: `memories/MEMORY.md` and `USER.md` in `~/.hermes`, or the folder `HERMES_HOME` names, and in each of its profiles.
+- OpenClaw: `MEMORY.md` and `USER.md` in `~/.openclaw/workspace`.
+
+**Choose a file…** picks another Markdown file. OpenWaggle reads these files and never changes them.
+
+Each entry becomes a draft note you can untick, or change with **Edit**, before anything is saved. An entry your notes already hold starts unticked and reads **Already in your notes**. Secrets are removed first, the same way as from a save, and an entry that was only a secret cannot be imported. **Import** saves the ticked notes to the provider new notes go to. They load on demand, so the agent finds them by searching, and each shows **Imported from** and the file.
+
 ## Where notes are kept and who sees them
 
-Notes stay on your computer, in a folder of Markdown files, one file per note. Personal notes are in `memory/personal/` in the [app data folder](/docs/reference/data-locations#memory-notes) unless you chose another folder. **Open folder** on the **Memory** page shows it. **Change folder…** picks another one, such as a folder you sync or a notes vault you already use. Changing the folder does not move your notes. The notes already saved stay in the old folder, and the agent reads the notes the new one holds.
+Comb keeps notes on your computer, in a folder of Markdown files, one file per note. Personal notes are in `memory/personal/` in the [app data folder](/docs/reference/data-locations#memory-notes) unless you chose another folder. **Open folder** in Comb's row on the **Memory** page shows it. **Change folder…** picks another one, such as a folder you sync or a notes vault you already use. Changing the folder does not move your notes. The notes already saved stay in the old folder, and the agent reads the notes the new one holds.
+
+A provider an extension adds keeps notes where that extension says, on your computer or in the cloud, as its **Local** or **Cloud** badge shows. OpenWaggle does not yet ask before it sends notes or search words to a **Cloud** provider you turned on, so check where the extension sends them first. An extension's provider is badged **Extension by** and the extension's name, and the same name is in its switch's label.
 
 Notes are sent to the model you use, like the rest of the conversation. The always-loaded notes are part of the start of every session, and a search of your notes adds the notes it finds. [Security and privacy](/docs/configuration/security-privacy#memory-notes) says more. Usage statistics include a few counts about Memory, never the text of a note. [Usage statistics fields](/docs/reference/usage-statistics-fields#memory-fields) lists them.
 

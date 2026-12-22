@@ -1751,6 +1751,67 @@
               }
             }
           }
+        },
+        "memoryProviders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "storageKind",
+              "scopes"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[a-z0-9][a-z0-9._/-]*$",
+                "maxLength": 128
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "maxLength": 120
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "maxLength": 2000
+              },
+              "storageKind": {
+                "type": "string",
+                "enum": [
+                  "local",
+                  "cloud"
+                ]
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "personal",
+                    "project"
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "readOnly": {
+                "type": "boolean"
+              },
+              "settingsSectionId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[a-z0-9][a-z0-9._/-]*$",
+                "maxLength": 128
+              }
+            }
+          },
+          "description": "Static metadata for Memory providers the extension registers at run time through sdk.memory.registerProvider."
         }
       },
       "description": "Contributions by family: where the package shows up in OpenWaggle."

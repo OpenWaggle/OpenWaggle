@@ -10,14 +10,20 @@ Types: `dist/index.d.ts`
 
 ```ts
 export type * from './agent-loop.js';
+export { ExtensionCapabilityError } from './capability-error.js';
 export { OPENWAGGLE_EXTENSION, OPENWAGGLE_EXTENSION_BROKER } from './constants.js';
 export type * from './context.js';
 export { createNoopExtensionSurfaceSdk, createOpenWaggleExtensionSharedModules, createOpenWaggleExtensionSurfaceContext, } from './context.js';
 export type * from './docs.js';
+export type * from './embeddings.js';
 export type * from './json.js';
+export type * from './main-runtime.js';
 export type * from './manifest.js';
 export { defineExtensionManifest } from './manifest.js';
+export type * from './memory.js';
+export { defineMemoryProvider } from './memory.js';
 export type * from './sdk-types.js';
+export type * from './sqlite.js';
 export type * from './syntax.js';
 export { createPlainExtensionSyntaxResult } from './syntax.js';
 export type * from './theme.js';
@@ -100,6 +106,95 @@ export interface JsonObject {
 export type JsonArray = JsonValue[];
 ```
 
+### Declarations from `dist/capability-error.d.ts`
+
+```ts
+import type { ExtensionInvokeFailureCode } from './generated/broker.js';
+/**
+ * Thrown by high-level Host capability helpers (such as `sdk.sqlite` and `sdk.embeddings`) when
+ * the broker rejects an invocation or returns a payload that fails validation.
+ */
+export declare class ExtensionCapabilityError extends Error {
+    readonly code: ExtensionInvokeFailureCode;
+    readonly capability: string;
+    readonly method: string;
+    readonly issues?: readonly string[];
+    constructor(input: {
+        readonly code: ExtensionInvokeFailureCode;
+        readonly capability: string;
+        readonly method: string;
+        readonly message: string;
+        readonly issues?: readonly string[];
+    });
+}
+```
+
+### Declarations from `dist/generated/broker.d.ts`
+
+```ts
+/** Why a broker call failed. */
+export type ExtensionInvokeFailureCode = 'disabled-extension' | 'host-error' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
+/** Whether the broker ran a call or refused it. */
+export type ExtensionInvokeOutcome = 'rejected' | 'succeeded';
+/** Where a broker call applies: the app, a project, a session or a branch. */
+export type ExtensionInvokeScope = {
+    readonly kind: 'app';
+} | {
+    readonly kind: 'branch';
+    readonly projectPath: string;
+    readonly sessionId: string;
+    readonly branchId: string;
+} | {
+    readonly kind: 'project';
+    readonly projectPath: string;
+} | {
+    readonly kind: 'session';
+    readonly projectPath: string;
+    readonly sessionId: string;
+};
+/** One broker call as the host receives it. */
+export type ExtensionInvokeInput = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: string;
+    readonly method: string;
+    readonly scope: ExtensionInvokeScope;
+    readonly payload?: unknown;
+};
+/** Why the broker refused or failed a call. */
+export type ExtensionInvokeError = {
+    readonly code: ExtensionInvokeFailureCode;
+    readonly message: string;
+    readonly issues?: readonly string[];
+};
+/** The audit record the broker keeps for every call. */
+export type ExtensionCapabilityAuditEntry = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: string;
+    readonly method: string;
+    readonly scope: ExtensionInvokeScope;
+    readonly outcome: ExtensionInvokeOutcome;
+    readonly timestamp: number;
+    readonly failureCode?: ExtensionInvokeFailureCode;
+};
+/** A broker call that failed. */
+export type ExtensionInvokeFailure = {
+    readonly ok: false;
+    readonly error: ExtensionInvokeError;
+    readonly audit?: ExtensionCapabilityAuditEntry;
+};
+/** The result of `hostContext.getScope`: the scope the host resolved for the contribution. */
+export type ExtensionHostContextResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.host.context';
+    readonly method: 'get-scope';
+    readonly scope: ExtensionInvokeScope;
+    readonly declaredScopes: readonly ('app' | 'branch' | 'project' | 'session')[];
+};
+```
+
 ### Declarations from `dist/constants.d.ts`
 
 ```ts
@@ -113,8 +208,12 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly DOCS: 'openwaggle.docs';
         readonly RUNTIME: 'openwaggle.runtime';
         readonly RESOURCES: 'openwaggle.resources';
+        readonly SQLITE: 'openwaggle.sqlite';
+        readonly EMBEDDINGS: 'openwaggle.embeddings';
+        /** `notifyChanged` from a frame; authorized by `contributions.memoryProviders`, not `capabilities`. */
+        readonly MEMORY: 'openwaggle.memory';
     };
-    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.host.context" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.state" | "openwaggle.storage")[];
+    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.memory" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
     readonly CAPABILITY_METHODS: readonly [{
         readonly capability: "openwaggle.host.context";
         readonly methods: readonly ["get-scope"];
@@ -139,6 +238,12 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
     }, {
         readonly capability: "openwaggle.resources";
         readonly methods: readonly ["list-resources", "publish-resource"];
+    }, {
+        readonly capability: "openwaggle.sqlite";
+        readonly methods: readonly ["open", "query", "get", "run", "transaction", "migrate", "close"];
+    }, {
+        readonly capability: "openwaggle.embeddings";
+        readonly methods: readonly ["info", "embed"];
     }];
     readonly METHOD: {
         readonly GET_SCOPE: 'get-scope';
@@ -159,8 +264,17 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly UNREGISTER_CONTRIBUTION: 'unregister-contribution';
         readonly LIST_RESOURCES: 'list-resources';
         readonly PUBLISH_RESOURCE: 'publish-resource';
+        readonly OPEN: 'open';
+        readonly QUERY: 'query';
+        readonly RUN: 'run';
+        readonly TRANSACTION: 'transaction';
+        readonly MIGRATE: 'migrate';
+        readonly CLOSE: 'close';
+        readonly INFO: 'info';
+        readonly EMBED: 'embed';
+        readonly NOTIFY_CHANGED: 'notify-changed';
     };
-    readonly METHODS: readonly ("delete" | "discover-docs" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "list" | "list-resources" | "publish-resource" | "read-state" | "register-contribution" | "resolve-docs-topic" | "select-project" | "set" | "unregister-contribution" | "update-setting" | "update-settings")[];
+    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "notify-changed" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
     readonly FAILURE_CODE: {
         readonly INVALID_INPUT: 'invalid-input';
         readonly INVALID_PAYLOAD: 'invalid-payload';
@@ -173,9 +287,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly OUT_OF_SCOPE: 'out-of-scope';
         readonly UNSUPPORTED_CAPABILITY: 'unsupported-capability';
         readonly UNSUPPORTED_METHOD: 'unsupported-method';
+        readonly HOST_ERROR: 'host-error';
         readonly TRANSPORT_FAILED: 'transport-failed';
     };
-    readonly FAILURE_CODES: readonly ("disabled-extension" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
+    readonly FAILURE_CODES: readonly ("disabled-extension" | "host-error" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
     readonly OUTCOME: {
         readonly SUCCEEDED: 'succeeded';
         readonly REJECTED: 'rejected';
@@ -286,6 +401,18 @@ export declare const OPENWAGGLE_EXTENSION: {
         readonly COMMAND: 'command';
     };
     readonly RUNTIME_REQUIREMENT_TYPES: readonly ("binary" | "command")[];
+    readonly MEMORY_PROVIDER: {
+        readonly STORAGE_KIND: {
+            readonly LOCAL: 'local';
+            readonly CLOUD: 'cloud';
+        };
+        readonly STORAGE_KINDS: readonly ("cloud" | "local")[];
+        readonly SCOPE: {
+            readonly PERSONAL: 'personal';
+            readonly PROJECT: 'project';
+        };
+        readonly SCOPES: readonly ("personal" | "project")[];
+    };
     readonly NETWORK_ACCESS_MODE: {
         readonly BROKERED: 'brokered';
         readonly RESTRICTED: 'restricted';
@@ -373,7 +500,10 @@ export declare function createOpenWaggleExtensionSurfaceContext(input: CreateOpe
 ### Declarations from `dist/sdk-types.d.ts`
 
 ```ts
+import type { ExtensionEmbeddingsSdk } from './embeddings.js';
 import type { JsonValue } from './json.js';
+import type { ExtensionMemoryNotifierSdk, ExtensionMemorySdk } from './memory.js';
+import type { ExtensionSqliteSdk } from './sqlite.js';
 import type { ExtensionActionSelectProjectResult, ExtensionDocsDiscoverPayload, ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicPayload, ExtensionDocsResolveTopicResult, ExtensionInvokeFailure, ExtensionInvokeInput, ExtensionInvokeResult, ExtensionInvokeScope, ExtensionInvokeSuccess, ExtensionModelPreferencesSettingsPatch, ExtensionRuntimeRegisterContributionPayload, ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionPayload, ExtensionRuntimeUnregisterContributionResult, ExtensionSessionResourcePublishPayload, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListPayload, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdatePayload, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './types.js';
 export type ExtensionOperationSuccess<TValue> = ExtensionInvokeSuccess<TValue>;
 export type ExtensionStorageGetOperationResult = ExtensionOperationSuccess<ExtensionStorageGetResult> | ExtensionInvokeFailure;
@@ -465,7 +595,7 @@ export interface ExtensionRuntimeContributionSdk {
     readonly registerContribution: (scope: ExtensionInvokeScope, registration: ExtensionRuntimeRegisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeRegisterContributionResult>>;
     readonly unregisterContribution: (scope: ExtensionInvokeScope, unregistration: ExtensionRuntimeUnregisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeUnregisterContributionResult>>;
 }
-export interface ExtensionBrokerSdk {
+interface ExtensionBrokerSdkCapabilities {
     readonly invoke: ExtensionSdkInvoke;
     readonly hostContext: {
         readonly getScope: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult>;
@@ -473,9 +603,398 @@ export interface ExtensionBrokerSdk {
     readonly storage: ExtensionPackageStorageSdk;
     readonly openWaggle: ExtensionOpenWaggleSdk;
     readonly runtime: ExtensionRuntimeContributionSdk;
+    /**
+     * Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). Typed
+     * optional because an extension can run on a Host older than the one it was built against, and
+     * the capability is opt-in: check it before use, or declare `openwaggle.sqlite` in `capabilities`
+     * and read the `ExtensionCapabilityError` an older Host answers with.
+     */
+    readonly sqlite?: ExtensionSqliteSdk;
+    /**
+     * Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). Typed
+     * optional for the same reason as `sqlite`: an older Host does not have it.
+     */
+    readonly embeddings?: ExtensionEmbeddingsSdk;
+}
+/** The broker SDK a frame (`context.sdk` in a federated module) gets. */
+export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /** `notifyChanged` only; registering a provider is for the `trusted.main` module (ADR 0097). */
+    readonly memory: ExtensionMemoryNotifierSdk;
+}
+/** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
+export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /**
+     * Present on hosts that support extension Memory providers (ADR 0097). Typed optional because an
+     * extension can run on a Host older than the one it was built against, which has no Memory
+     * providers; check it before `registerProvider`. A frame's `memory` is always there, since a
+     * frame is served by the Host it runs against.
+     */
+    readonly memory?: ExtensionMemorySdk;
 }
 export interface CreateOpenWaggleSdkOptions {
     readonly openExternal?: (url: string) => Promise<void>;
+}
+export {};
+```
+
+### Declarations from `dist/embeddings.d.ts`
+
+```ts
+/**
+ * Opt-in Host-managed local embeddings capability (`openwaggle.embeddings`) types (ADR 0097).
+ *
+ * Extensions declare `openwaggle.embeddings` in `openwaggle.extension.json` and call
+ * `context.sdk.embeddings?.info()` / `embed(...)` to share OpenWaggle's local embedding model
+ * instead of bundling duplicate model weights.
+ */
+export type ExtensionEmbeddingsUnavailableState = 'missing' | 'downloading' | 'offline' | 'failed';
+export interface ExtensionEmbeddingsUnavailable {
+    readonly available: false;
+    readonly state: ExtensionEmbeddingsUnavailableState;
+    readonly message?: string;
+}
+export interface ExtensionEmbeddingsAvailableInfo {
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+}
+export type ExtensionEmbeddingsInfo = ExtensionEmbeddingsAvailableInfo | ExtensionEmbeddingsUnavailable;
+export type ExtensionEmbeddingsPurpose = 'query' | 'passage';
+export interface ExtensionEmbeddingsEmbedRequest {
+    readonly texts: readonly string[];
+    readonly purpose: ExtensionEmbeddingsPurpose;
+}
+export interface ExtensionEmbeddingsAvailableResult {
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+    readonly vectors: readonly (readonly number[])[];
+}
+export type ExtensionEmbeddingsEmbedResult = ExtensionEmbeddingsAvailableResult | ExtensionEmbeddingsUnavailable;
+export interface ExtensionEmbeddingsSdk {
+    /** Report whether the Host local embedding model is ready or why it is currently unavailable. */
+    readonly info: () => Promise<ExtensionEmbeddingsInfo>;
+    /** Embed one or more strings for retrieval (`'query'`) or indexing (`'passage'`). */
+    readonly embed: (request: ExtensionEmbeddingsEmbedRequest) => Promise<ExtensionEmbeddingsEmbedResult>;
+}
+```
+
+### Declarations from `dist/memory.d.ts`
+
+```ts
+/**
+ * Memory provider contract for OpenWaggle extensions (ADR 0097).
+ *
+ * Extensions register Memory providers dynamically at run time from their `trusted.main` module
+ * through `context.sdk.memory.registerProvider(...)`, and may also declare static metadata under
+ * `contributions.memoryProviders` in `openwaggle.extension.json`. All operations use plain async
+ * TypeScript functions with no Effect dependency.
+ */
+export type MemoryProviderStorageKind = 'local' | 'cloud';
+export type MemoryProviderScopeKind = 'personal' | 'project';
+export type MemoryProviderScope = {
+    readonly kind: 'personal';
+} | {
+    readonly kind: 'project';
+    readonly projectPath: string;
+};
+export type MemoryNoteLoadKind = 'always' | 'on-demand';
+export type MemoryNoteAuthor = 'agent' | 'user';
+export type MemoryNoteExpiryFilter = 'current' | 'expired' | 'all';
+/**
+ * A Note returned by a Memory provider. Only `id` and `text` are required; OpenWaggle fills
+ * sensible defaults for omitted fields (such as `load: 'on-demand'`).
+ */
+export interface MemoryProviderReadNote {
+    /** Provider-owned non-empty string identifier for this note. */
+    readonly id: string;
+    /** One-line note text shown to the agent and in the Memory page. */
+    readonly text: string;
+    /** Longer supporting details for the note. */
+    readonly details?: string;
+    /** Whether the note always loads at Session start or only on search. Defaults to `'on-demand'`. */
+    readonly load?: MemoryNoteLoadKind;
+    /** Epoch milliseconds when this note stops applying. */
+    readonly expiresAt?: number;
+    /** The OpenWaggle Session ID that saved this note, when known. */
+    readonly sourceSessionId?: string;
+    /** External source label (for example an imported file or vault path). */
+    readonly importedFrom?: string;
+    /** Epoch milliseconds when the note was created. */
+    readonly createdAt?: number;
+    /** Epoch milliseconds when the note was last updated. */
+    readonly updatedAt?: number;
+    /** Who wrote the note's current text: the agent or the user. */
+    readonly generatedBy?: MemoryNoteAuthor;
+    /** Epoch milliseconds when the user confirmed this note. */
+    readonly confirmedByUserAt?: number;
+    /** Marks an individual note as read-only even when served by a read-write provider. */
+    readonly readOnly?: true;
+    /** Optional provider folder or grouping label shown in the Memory page. */
+    readonly folder?: string;
+    /**
+     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
+     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     */
+    readonly openUrl?: string;
+}
+/** A Note passed by OpenWaggle when saving to a read-write Memory provider. */
+export interface MemoryProviderWriteNote {
+    /** Note ID chosen by OpenWaggle, or an existing provider ID when updating a note in place. */
+    readonly id: string;
+    /** One-line note text. */
+    readonly text: string;
+    /** Longer supporting details for the note. */
+    readonly details?: string;
+    /** Whether the note always loads at Session start or is searched on demand. */
+    readonly load: MemoryNoteLoadKind;
+    /** Epoch milliseconds when this note stops applying. */
+    readonly expiresAt?: number;
+    /** The OpenWaggle Session ID that saved this note; omitted for notes written in Settings. */
+    readonly sourceSessionId?: string;
+    /** External source label preserved across imports or migrations. */
+    readonly importedFrom?: string;
+    /** Epoch milliseconds when the note was created. */
+    readonly createdAt: number;
+    /** Epoch milliseconds when the note was last updated. */
+    readonly updatedAt: number;
+    /** Who wrote the note's current text: the agent or the user. */
+    readonly generatedBy: MemoryNoteAuthor;
+    /** Epoch milliseconds when the user confirmed this note. */
+    readonly confirmedByUserAt?: number;
+}
+export interface MemoryProviderListNotesRequest {
+    readonly scope: MemoryProviderScope;
+    /** Filter by load kind; omitted lists both `'always'` and `'on-demand'`. */
+    readonly load?: MemoryNoteLoadKind;
+    /** Filter by expiry; defaults to `'current'` (excludes expired notes). */
+    readonly expiry?: MemoryNoteExpiryFilter;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderListNotesResult {
+    readonly notes: readonly MemoryProviderReadNote[];
+}
+export interface MemoryProviderSearchNotesRequest {
+    readonly scope: MemoryProviderScope;
+    /** Search words, already scrubbed of secrets by OpenWaggle. */
+    readonly query: string;
+    /** Maximum number of results to return. */
+    readonly limit?: number;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderSearchResult {
+    readonly note: MemoryProviderReadNote;
+    /** Provider-specific relevance score (higher is more relevant). */
+    readonly score?: number;
+    /** Optional matching excerpt or passage for long documents such as vault notes. */
+    readonly passage?: string;
+}
+export interface MemoryProviderSearchNotesResult {
+    readonly results: readonly MemoryProviderSearchResult[];
+}
+export interface MemoryProviderSaveNoteRequest {
+    readonly scope: MemoryProviderScope;
+    /** Added when its ID is new; full replace when the scope already holds a note with that ID. */
+    readonly note: MemoryProviderWriteNote;
+    /** Note IDs this save replaces or merges, removed in the same operation. */
+    readonly replaces?: readonly string[];
+    /** Previous scope when moving a note between scopes (for example Project to Personal). */
+    readonly movedFrom?: MemoryProviderScope;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderSaveNoteResult {
+    readonly note: MemoryProviderReadNote;
+    /** The IDs from `replaces` that existed in the scope and were removed. */
+    readonly replaced: readonly string[];
+}
+export interface MemoryProviderDeleteNotesRequest {
+    readonly scope: MemoryProviderScope;
+    readonly ids: readonly string[];
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderDeleteNotesResult {
+    /** The IDs from `ids` that existed in the scope and were removed. */
+    readonly deleted: readonly string[];
+}
+export interface MemoryProviderListBySourceSessionRequest {
+    readonly sourceSessionId: string;
+    /** Optional scope filter; omitted searches every scope the provider holds. */
+    readonly scope?: MemoryProviderScope;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderScopedNote {
+    readonly scope: MemoryProviderScope;
+    readonly note: MemoryProviderReadNote;
+}
+export interface MemoryProviderListBySourceSessionResult {
+    readonly notes: readonly MemoryProviderScopedNote[];
+}
+export interface MemoryProviderSetLoadRequest {
+    readonly scope: MemoryProviderScope;
+    readonly id: string;
+    readonly load: MemoryNoteLoadKind;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export type MemoryProviderStatus = {
+    readonly state: 'ready';
+} | {
+    readonly state: 'needs-setup';
+    readonly message: string;
+} | {
+    readonly state: 'unavailable';
+    readonly message: string;
+};
+export interface MemoryProviderBaseDefinition {
+    /** Stable provider ID within the extension; matches `contributions.memoryProviders[].id` if declared. */
+    readonly id: string;
+    /** Display name shown in Settings > Memory and provider badges. */
+    readonly name: string;
+    /** Short description shown in Settings > Memory. */
+    readonly description?: string;
+    /** Whether the provider stores notes locally or in a cloud service. */
+    readonly storageKind: MemoryProviderStorageKind;
+    /** Memory scopes supported by this provider (`'personal'`, `'project'`, or both). */
+    readonly scopes: readonly MemoryProviderScopeKind[];
+    /** Optional settings section contribution ID from this extension to link from Settings > Memory. */
+    readonly settingsSectionId?: string;
+    /** List notes in a scope. */
+    readonly list: (request: MemoryProviderListNotesRequest) => Promise<MemoryProviderListNotesResult>;
+    /** Search notes in a scope, best match first, leaving out expired notes. */
+    readonly search: (request: MemoryProviderSearchNotesRequest) => Promise<MemoryProviderSearchNotesResult>;
+    /**
+     * Optional: list notes saved from a specific Session. When omitted, OpenWaggle falls back to
+     * scanning `list` across active scopes.
+     */
+    readonly listBySourceSession?: (request: MemoryProviderListBySourceSessionRequest) => Promise<MemoryProviderListBySourceSessionResult>;
+    /**
+     * Optional: pin or unpin a note. When omitted, read-only or not, OpenWaggle stores pins
+     * host-side and never rewrites the note through `save` to pin it.
+     */
+    readonly setLoad?: (request: MemoryProviderSetLoadRequest) => Promise<void>;
+    /**
+     * Optional: report whether the provider is ready, needs setup, or is unavailable. When omitted,
+     * OpenWaggle treats the provider as ready until an operation fails.
+     */
+    readonly getStatus?: () => Promise<MemoryProviderStatus>;
+}
+export interface ReadOnlyMemoryProviderDefinition extends MemoryProviderBaseDefinition {
+    readonly readOnly: true;
+    readonly save?: never;
+    readonly delete?: never;
+}
+export interface ReadWriteMemoryProviderDefinition extends MemoryProviderBaseDefinition {
+    readonly readOnly?: false;
+    /** Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`. */
+    readonly save: (request: MemoryProviderSaveNoteRequest) => Promise<MemoryProviderSaveNoteResult>;
+    /** Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. */
+    readonly delete: (request: MemoryProviderDeleteNotesRequest) => Promise<MemoryProviderDeleteNotesResult>;
+}
+export type MemoryProviderDefinition = ReadOnlyMemoryProviderDefinition | ReadWriteMemoryProviderDefinition;
+/** Runtime Memory namespace passed on `context.sdk.memory` to `trusted.main` extensions. */
+export interface ExtensionMemorySdk {
+    /**
+     * Register a Memory provider for this extension. Returns an unsubscribe function; calling it
+     * (or deactivating the extension) unregisters the provider.
+     */
+    readonly registerProvider: (definition: MemoryProviderDefinition) => () => void;
+    /**
+     * Tell OpenWaggle that notes changed outside a tool call (for example from a file watcher), so
+     * Settings > Memory reads its providers and notes again. An open Session sees the new notes at
+     * its next Run or search; the notes loaded at its start do not change. Omit `providerId` to
+     * notify for every provider registered by this extension.
+     */
+    readonly notifyChanged: (providerId?: string) => void;
+}
+/**
+ * `context.sdk.memory` in a frame (a settings section, side panel or any other contribution that
+ * runs in the window). A frame cannot register a provider, but it can tell OpenWaggle that notes
+ * changed, for example after a settings action edited them.
+ */
+export interface ExtensionMemoryNotifierSdk {
+    /**
+     * Tell OpenWaggle that this extension's notes changed, so active views and open Sessions can
+     * refresh. Omit `providerId` to notify for every provider this extension registered. It reaches
+     * only this extension's own providers, so no other extension's `providerId` can be named.
+     *
+     * Allowed for any extension whose manifest declares `contributions.memoryProviders`, with no
+     * `capabilities` entry. For any other extension it throws `ExtensionCapabilityError` with the
+     * code `undeclared-capability`. Resolves once the Host has accepted the call; a provider that
+     * is not running yet is skipped.
+     */
+    readonly notifyChanged: (providerId?: string) => Promise<void>;
+}
+/**
+ * Returns a Memory provider definition unchanged, preserving its exact read-only or read-write
+ * type and checking its shape at compile time.
+ */
+export declare function defineMemoryProvider<const TProvider extends MemoryProviderDefinition>(provider: TProvider): TProvider;
+```
+
+### Declarations from `dist/sqlite.d.ts`
+
+```ts
+/**
+ * Opt-in Host-managed SQLite capability (`openwaggle.sqlite`) types (ADR 0097).
+ *
+ * Extensions declare `openwaggle.sqlite` in `openwaggle.extension.json` and call
+ * `context.sdk.sqlite?.open(name)` to get an isolated database without bundling native addons.
+ */
+/** Scalar value accepted as a SQLite bind parameter or returned in a query row. */
+export type ExtensionSqliteValue = string | number | boolean | null | Uint8Array;
+/** Positional or named SQLite bind parameters. */
+export type ExtensionSqliteParams = readonly ExtensionSqliteValue[] | Readonly<Record<string, ExtensionSqliteValue>>;
+/** Default row shape returned by `query` and `get` when no explicit `Row` type is supplied. */
+export type ExtensionSqliteRow = Readonly<Record<string, ExtensionSqliteValue>>;
+export interface ExtensionSqliteStatement {
+    readonly sql: string;
+    readonly params?: ExtensionSqliteParams;
+}
+export interface ExtensionSqliteRunResult {
+    readonly changes: number;
+    readonly lastInsertRowid: number | string | null;
+}
+export interface ExtensionSqliteMigration {
+    /** Positive integer version applied once in ascending order per database. */
+    readonly version: number;
+    /** Optional human-readable migration name. */
+    readonly name?: string;
+    /** One or more SQL statements executed atomically for this version. */
+    readonly sql: string | readonly string[];
+}
+export interface ExtensionSqliteMigrateResult {
+    readonly currentVersion: number;
+    readonly appliedVersions: readonly number[];
+}
+export interface ExtensionSqliteDatabase {
+    /** The logical database name passed to `sdk.sqlite.open(name)`. */
+    readonly name: string;
+    /** Run a SELECT-style query and return every matching row. */
+    readonly query: <Row = ExtensionSqliteRow>(sql: string, params?: ExtensionSqliteParams) => Promise<readonly Row[]>;
+    /** Run a SELECT-style query and return the first matching row, or `undefined` when empty. */
+    readonly get: <Row = ExtensionSqliteRow>(sql: string, params?: ExtensionSqliteParams) => Promise<Row | undefined>;
+    /** Execute one write statement (INSERT, UPDATE, DELETE, DDL). */
+    readonly run: (sql: string, params?: ExtensionSqliteParams) => Promise<ExtensionSqliteRunResult>;
+    /** Execute a sequence of statements inside one atomic transaction. */
+    readonly transaction: (statements: readonly ExtensionSqliteStatement[]) => Promise<readonly ExtensionSqliteRunResult[]>;
+    /** Apply any pending numbered schema migrations atomically in ascending version order. */
+    readonly migrate: (migrations: readonly ExtensionSqliteMigration[]) => Promise<ExtensionSqliteMigrateResult>;
+    /** Close this database handle and release Host resources. */
+    readonly close: () => Promise<void>;
+}
+export interface ExtensionSqliteSdk {
+    /**
+     * Open or create an extension-scoped SQLite database managed by the OpenWaggle Host.
+     * `name` must be a simple identifier of at most 64 characters (letters, digits, `.`, `_`, `-`,
+     * starting with a letter or digit) whose part before the first dot is not a name Windows
+     * reserves for a device (`con`, `prn`, `aux`, `nul`, `com1`-`com9`, `lpt1`-`lpt9`).
+     */
+    readonly open: (name: string) => Promise<ExtensionSqliteDatabase>;
 }
 ```
 
@@ -484,9 +1003,14 @@ export interface CreateOpenWaggleSdkOptions {
 ```ts
 export type * from './contribution-types.js';
 export type * from './core-types.js';
+export type * from './embeddings.js';
+export type * from './generated/host-capabilities.js';
+export type * from './main-runtime.js';
+export type * from './memory.js';
 export type * from './openwaggle-types.js';
 export type * from './registry-types.js';
 export type * from './runtime-types.js';
+export type * from './sqlite.js';
 export type * from './storage-types.js';
 export type * from './validation-types.js';
 ```
@@ -618,6 +1142,20 @@ export type ExtensionSessionSummaryContribution = {
     readonly state?: ExtensionSessionSummaryState;
     readonly rows: readonly ExtensionSessionSummaryRow[];
 };
+/** Where a Memory provider stores notes: on the local computer or in a cloud service. */
+export type ExtensionMemoryProviderStorageKind = 'cloud' | 'local';
+/** Which Memory scope a provider supports: personal notes or project notes. */
+export type ExtensionMemoryProviderScopeKind = 'personal' | 'project';
+/** Static metadata for a Memory provider registered by the extension at run time. */
+export type ExtensionMemoryProviderContribution = {
+    readonly id: string;
+    readonly name: string;
+    readonly description?: string;
+    readonly storageKind: ExtensionMemoryProviderStorageKind;
+    readonly scopes: readonly ExtensionMemoryProviderScopeKind[];
+    readonly readOnly?: boolean;
+    readonly settingsSectionId?: string;
+};
 /** Every contribution a manifest declares, by family. */
 export type ExtensionContributions = {
     readonly commands?: readonly ExtensionCommandContribution[];
@@ -632,6 +1170,7 @@ export type ExtensionContributions = {
     readonly interactionRenderers?: readonly ExtensionSurfaceContribution[];
     readonly statusWidgets?: readonly ExtensionSurfaceContribution[];
     readonly sessionSummarySections?: readonly ExtensionSessionSummaryContribution[];
+    readonly memoryProviders?: readonly ExtensionMemoryProviderContribution[];
 };
 /** A contribution registered at runtime, with its family. */
 export type ExtensionContributionRegistration = {
@@ -736,81 +1275,16 @@ export interface ExtensionInvokeSuccess<TValue = unknown> {
 export type ExtensionInvokeResult<TValue = unknown> = ExtensionInvokeSuccess<TValue> | ExtensionInvokeFailure;
 ```
 
-### Declarations from `dist/generated/broker.d.ts`
-
-```ts
-/** Why a broker call failed. */
-export type ExtensionInvokeFailureCode = 'disabled-extension' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
-/** Whether the broker ran a call or refused it. */
-export type ExtensionInvokeOutcome = 'rejected' | 'succeeded';
-/** Where a broker call applies: the app, a project, a session or a branch. */
-export type ExtensionInvokeScope = {
-    readonly kind: 'app';
-} | {
-    readonly kind: 'branch';
-    readonly projectPath: string;
-    readonly sessionId: string;
-    readonly branchId: string;
-} | {
-    readonly kind: 'project';
-    readonly projectPath: string;
-} | {
-    readonly kind: 'session';
-    readonly projectPath: string;
-    readonly sessionId: string;
-};
-/** One broker call as the host receives it. */
-export type ExtensionInvokeInput = {
-    readonly extensionId: string;
-    readonly contributionId: string;
-    readonly capability: string;
-    readonly method: string;
-    readonly scope: ExtensionInvokeScope;
-    readonly payload?: unknown;
-};
-/** Why the broker refused or failed a call. */
-export type ExtensionInvokeError = {
-    readonly code: ExtensionInvokeFailureCode;
-    readonly message: string;
-    readonly issues?: readonly string[];
-};
-/** The audit record the broker keeps for every call. */
-export type ExtensionCapabilityAuditEntry = {
-    readonly extensionId: string;
-    readonly contributionId: string;
-    readonly capability: string;
-    readonly method: string;
-    readonly scope: ExtensionInvokeScope;
-    readonly outcome: ExtensionInvokeOutcome;
-    readonly timestamp: number;
-    readonly failureCode?: ExtensionInvokeFailureCode;
-};
-/** A broker call that failed. */
-export type ExtensionInvokeFailure = {
-    readonly ok: false;
-    readonly error: ExtensionInvokeError;
-    readonly audit?: ExtensionCapabilityAuditEntry;
-};
-/** The result of `hostContext.getScope`: the scope the host resolved for the contribution. */
-export type ExtensionHostContextResult = {
-    readonly extensionId: string;
-    readonly contributionId: string;
-    readonly capability: 'openwaggle.host.context';
-    readonly method: 'get-scope';
-    readonly scope: ExtensionInvokeScope;
-    readonly declaredScopes: readonly ('app' | 'branch' | 'project' | 'session')[];
-};
-```
-
 ### Declarations from `dist/generated/broker-result.d.ts`
 
 ```ts
 import type { ExtensionHostContextResult } from './broker.js';
 import type { ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicResult } from './docs.js';
+import type { ExtensionEmbeddingsEmbedBrokerResult, ExtensionEmbeddingsInfoBrokerResult, ExtensionMemoryNotifyChangedBrokerResult, ExtensionSqliteCloseBrokerResult, ExtensionSqliteGetBrokerResult, ExtensionSqliteMigrateBrokerResult, ExtensionSqliteOpenBrokerResult, ExtensionSqliteQueryBrokerResult, ExtensionSqliteRunBrokerResult, ExtensionSqliteTransactionBrokerResult } from './host-capabilities.js';
 import type { ExtensionActionSelectProjectResult, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult } from './openwaggle.js';
 import type { ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './storage.js';
 /** Every result value the broker returns, one per capability method. */
-export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionHostContextResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
+export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionEmbeddingsEmbedBrokerResult | ExtensionEmbeddingsInfoBrokerResult | ExtensionHostContextResult | ExtensionMemoryNotifyChangedBrokerResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionSqliteCloseBrokerResult | ExtensionSqliteGetBrokerResult | ExtensionSqliteMigrateBrokerResult | ExtensionSqliteOpenBrokerResult | ExtensionSqliteQueryBrokerResult | ExtensionSqliteRunBrokerResult | ExtensionSqliteTransactionBrokerResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
 ```
 
 ### Declarations from `dist/generated/docs.d.ts`
@@ -894,6 +1368,124 @@ export type FirstPartyDocsTopicSummary = {
     readonly aliases: readonly string[];
     readonly keywords: readonly string[];
     readonly contentHash: string;
+};
+```
+
+### Declarations from `dist/generated/host-capabilities.d.ts`
+
+```ts
+/** Broker result for `openwaggle.sqlite` `open`. */
+export type ExtensionSqliteOpenBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'open';
+    readonly name: string;
+};
+/** Broker result for `openwaggle.sqlite` `query`. */
+export type ExtensionSqliteQueryBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'query';
+    readonly rows: readonly Readonly<Record<string, Uint8Array | boolean | number | string | null>>[];
+};
+/** Broker result for `openwaggle.sqlite` `get`. */
+export type ExtensionSqliteGetBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'get';
+    readonly row: Readonly<Record<string, Uint8Array | boolean | number | string | null>> | null;
+};
+/** Broker result for `openwaggle.sqlite` `run`. */
+export type ExtensionSqliteRunBrokerResult = {
+    readonly changes: number;
+    readonly lastInsertRowid: number | string | null;
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'run';
+};
+/** Broker result for `openwaggle.sqlite` `transaction`. */
+export type ExtensionSqliteTransactionBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'transaction';
+    readonly results: readonly {
+        readonly changes: number;
+        readonly lastInsertRowid: number | string | null;
+    }[];
+};
+/** Broker result for `openwaggle.sqlite` `migrate`. */
+export type ExtensionSqliteMigrateBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'migrate';
+    readonly currentVersion: number;
+    readonly appliedVersions: readonly number[];
+};
+/** Broker result for `openwaggle.sqlite` `close`. */
+export type ExtensionSqliteCloseBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'close';
+    readonly closed: true;
+};
+/** Broker result for `openwaggle.embeddings` `info`. */
+export type ExtensionEmbeddingsInfoBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'info';
+    readonly available: false;
+    readonly state: 'downloading' | 'failed' | 'missing' | 'offline';
+    readonly message?: string;
+} | {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'info';
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+};
+/** Broker result for `openwaggle.embeddings` `embed`. */
+export type ExtensionEmbeddingsEmbedBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'embed';
+    readonly available: false;
+    readonly state: 'downloading' | 'failed' | 'missing' | 'offline';
+    readonly message?: string;
+} | {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'embed';
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+    readonly vectors: readonly (readonly number[])[];
+};
+/** Broker result for `openwaggle.memory` `notify-changed`. */
+export type ExtensionMemoryNotifyChangedBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.memory';
+    readonly method: 'notify-changed';
+    readonly notified: true;
 };
 ```
 
@@ -1180,6 +1772,42 @@ export type ExtensionRuntimeUnregisterContributionResult = {
     readonly unregisteredContributionId: string;
     readonly unregistered: boolean;
 };
+```
+
+### Declarations from `dist/main-runtime.d.ts`
+
+```ts
+import type { ExtensionMainBrokerSdk } from './sdk-types.js';
+/** Whether the extension package was installed globally or for a single project. */
+export type ExtensionMainPackageScope = {
+    readonly kind: 'global';
+} | {
+    readonly kind: 'project';
+    readonly projectPath: string;
+};
+/** Identity metadata passed to a `trusted.main` extension's `activate(context)` entrypoint. */
+export interface ExtensionMainIdentity {
+    readonly id: string;
+    readonly name: string;
+    readonly version: string;
+    readonly packagePath: string;
+    readonly scope: ExtensionMainPackageScope;
+    readonly contentHash: string;
+}
+/** Context passed by OpenWaggle to a `trusted.main` extension module's `activate(context)`. */
+export interface ExtensionMainRuntimeContext {
+    readonly extension: ExtensionMainIdentity;
+    readonly sdk: ExtensionMainBrokerSdk;
+}
+/** Cleanup callback returned by `activate(context)`, run when the extension stops or reloads. */
+export type ExtensionMainCleanup = () => void | Promise<void>;
+export type ExtensionMainActivateResult = undefined | ExtensionMainCleanup;
+/** Entrypoint exported by a `trusted.main` extension module (`export function activate(...)`). */
+export type ExtensionMainActivate = (context: ExtensionMainRuntimeContext) => ExtensionMainActivateResult | Promise<ExtensionMainActivateResult>;
+/** Module shape loaded from `manifest.trusted.main`. */
+export interface ExtensionMainModule {
+    readonly activate: ExtensionMainActivate;
+}
 ```
 
 ### Declarations from `dist/openwaggle-types.d.ts`
@@ -1853,8 +2481,12 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly DOCS: 'openwaggle.docs';
         readonly RUNTIME: 'openwaggle.runtime';
         readonly RESOURCES: 'openwaggle.resources';
+        readonly SQLITE: 'openwaggle.sqlite';
+        readonly EMBEDDINGS: 'openwaggle.embeddings';
+        /** `notifyChanged` from a frame; authorized by `contributions.memoryProviders`, not `capabilities`. */
+        readonly MEMORY: 'openwaggle.memory';
     };
-    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.host.context" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.state" | "openwaggle.storage")[];
+    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.memory" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
     readonly CAPABILITY_METHODS: readonly [{
         readonly capability: "openwaggle.host.context";
         readonly methods: readonly ["get-scope"];
@@ -1879,6 +2511,12 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
     }, {
         readonly capability: "openwaggle.resources";
         readonly methods: readonly ["list-resources", "publish-resource"];
+    }, {
+        readonly capability: "openwaggle.sqlite";
+        readonly methods: readonly ["open", "query", "get", "run", "transaction", "migrate", "close"];
+    }, {
+        readonly capability: "openwaggle.embeddings";
+        readonly methods: readonly ["info", "embed"];
     }];
     readonly METHOD: {
         readonly GET_SCOPE: 'get-scope';
@@ -1899,8 +2537,17 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly UNREGISTER_CONTRIBUTION: 'unregister-contribution';
         readonly LIST_RESOURCES: 'list-resources';
         readonly PUBLISH_RESOURCE: 'publish-resource';
+        readonly OPEN: 'open';
+        readonly QUERY: 'query';
+        readonly RUN: 'run';
+        readonly TRANSACTION: 'transaction';
+        readonly MIGRATE: 'migrate';
+        readonly CLOSE: 'close';
+        readonly INFO: 'info';
+        readonly EMBED: 'embed';
+        readonly NOTIFY_CHANGED: 'notify-changed';
     };
-    readonly METHODS: readonly ("delete" | "discover-docs" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "list" | "list-resources" | "publish-resource" | "read-state" | "register-contribution" | "resolve-docs-topic" | "select-project" | "set" | "unregister-contribution" | "update-setting" | "update-settings")[];
+    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "notify-changed" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
     readonly FAILURE_CODE: {
         readonly INVALID_INPUT: 'invalid-input';
         readonly INVALID_PAYLOAD: 'invalid-payload';
@@ -1913,9 +2560,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly OUT_OF_SCOPE: 'out-of-scope';
         readonly UNSUPPORTED_CAPABILITY: 'unsupported-capability';
         readonly UNSUPPORTED_METHOD: 'unsupported-method';
+        readonly HOST_ERROR: 'host-error';
         readonly TRANSPORT_FAILED: 'transport-failed';
     };
-    readonly FAILURE_CODES: readonly ("disabled-extension" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
+    readonly FAILURE_CODES: readonly ("disabled-extension" | "host-error" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
     readonly OUTCOME: {
         readonly SUCCEEDED: 'succeeded';
         readonly REJECTED: 'rejected';
@@ -2026,6 +2674,18 @@ export declare const OPENWAGGLE_EXTENSION: {
         readonly COMMAND: 'command';
     };
     readonly RUNTIME_REQUIREMENT_TYPES: readonly ("binary" | "command")[];
+    readonly MEMORY_PROVIDER: {
+        readonly STORAGE_KIND: {
+            readonly LOCAL: 'local';
+            readonly CLOUD: 'cloud';
+        };
+        readonly STORAGE_KINDS: readonly ("cloud" | "local")[];
+        readonly SCOPE: {
+            readonly PERSONAL: 'personal';
+            readonly PROJECT: 'project';
+        };
+        readonly SCOPES: readonly ("personal" | "project")[];
+    };
     readonly NETWORK_ACCESS_MODE: {
         readonly BROKERED: 'brokered';
         readonly RESTRICTED: 'restricted';
@@ -2117,7 +2777,10 @@ export declare function createOpenWaggleExtensionSurfaceContext(input: CreateOpe
 ### Declarations from `dist/sdk-types.d.ts`
 
 ```ts
+import type { ExtensionEmbeddingsSdk } from './embeddings.js';
 import type { JsonValue } from './json.js';
+import type { ExtensionMemoryNotifierSdk, ExtensionMemorySdk } from './memory.js';
+import type { ExtensionSqliteSdk } from './sqlite.js';
 import type { ExtensionActionSelectProjectResult, ExtensionDocsDiscoverPayload, ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicPayload, ExtensionDocsResolveTopicResult, ExtensionInvokeFailure, ExtensionInvokeInput, ExtensionInvokeResult, ExtensionInvokeScope, ExtensionInvokeSuccess, ExtensionModelPreferencesSettingsPatch, ExtensionRuntimeRegisterContributionPayload, ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionPayload, ExtensionRuntimeUnregisterContributionResult, ExtensionSessionResourcePublishPayload, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListPayload, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdatePayload, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './types.js';
 export type ExtensionOperationSuccess<TValue> = ExtensionInvokeSuccess<TValue>;
 export type ExtensionStorageGetOperationResult = ExtensionOperationSuccess<ExtensionStorageGetResult> | ExtensionInvokeFailure;
@@ -2209,7 +2872,7 @@ export interface ExtensionRuntimeContributionSdk {
     readonly registerContribution: (scope: ExtensionInvokeScope, registration: ExtensionRuntimeRegisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeRegisterContributionResult>>;
     readonly unregisterContribution: (scope: ExtensionInvokeScope, unregistration: ExtensionRuntimeUnregisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeUnregisterContributionResult>>;
 }
-export interface ExtensionBrokerSdk {
+interface ExtensionBrokerSdkCapabilities {
     readonly invoke: ExtensionSdkInvoke;
     readonly hostContext: {
         readonly getScope: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult>;
@@ -2217,9 +2880,79 @@ export interface ExtensionBrokerSdk {
     readonly storage: ExtensionPackageStorageSdk;
     readonly openWaggle: ExtensionOpenWaggleSdk;
     readonly runtime: ExtensionRuntimeContributionSdk;
+    /**
+     * Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). Typed
+     * optional because an extension can run on a Host older than the one it was built against, and
+     * the capability is opt-in: check it before use, or declare `openwaggle.sqlite` in `capabilities`
+     * and read the `ExtensionCapabilityError` an older Host answers with.
+     */
+    readonly sqlite?: ExtensionSqliteSdk;
+    /**
+     * Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). Typed
+     * optional for the same reason as `sqlite`: an older Host does not have it.
+     */
+    readonly embeddings?: ExtensionEmbeddingsSdk;
+}
+/** The broker SDK a frame (`context.sdk` in a federated module) gets. */
+export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /** `notifyChanged` only; registering a provider is for the `trusted.main` module (ADR 0097). */
+    readonly memory: ExtensionMemoryNotifierSdk;
+}
+/** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
+export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /**
+     * Present on hosts that support extension Memory providers (ADR 0097). Typed optional because an
+     * extension can run on a Host older than the one it was built against, which has no Memory
+     * providers; check it before `registerProvider`. A frame's `memory` is always there, since a
+     * frame is served by the Host it runs against.
+     */
+    readonly memory?: ExtensionMemorySdk;
 }
 export interface CreateOpenWaggleSdkOptions {
     readonly openExternal?: (url: string) => Promise<void>;
+}
+export {};
+```
+
+### Declarations from `dist/embeddings.d.ts`
+
+```ts
+/**
+ * Opt-in Host-managed local embeddings capability (`openwaggle.embeddings`) types (ADR 0097).
+ *
+ * Extensions declare `openwaggle.embeddings` in `openwaggle.extension.json` and call
+ * `context.sdk.embeddings?.info()` / `embed(...)` to share OpenWaggle's local embedding model
+ * instead of bundling duplicate model weights.
+ */
+export type ExtensionEmbeddingsUnavailableState = 'missing' | 'downloading' | 'offline' | 'failed';
+export interface ExtensionEmbeddingsUnavailable {
+    readonly available: false;
+    readonly state: ExtensionEmbeddingsUnavailableState;
+    readonly message?: string;
+}
+export interface ExtensionEmbeddingsAvailableInfo {
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+}
+export type ExtensionEmbeddingsInfo = ExtensionEmbeddingsAvailableInfo | ExtensionEmbeddingsUnavailable;
+export type ExtensionEmbeddingsPurpose = 'query' | 'passage';
+export interface ExtensionEmbeddingsEmbedRequest {
+    readonly texts: readonly string[];
+    readonly purpose: ExtensionEmbeddingsPurpose;
+}
+export interface ExtensionEmbeddingsAvailableResult {
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+    readonly vectors: readonly (readonly number[])[];
+}
+export type ExtensionEmbeddingsEmbedResult = ExtensionEmbeddingsAvailableResult | ExtensionEmbeddingsUnavailable;
+export interface ExtensionEmbeddingsSdk {
+    /** Report whether the Host local embedding model is ready or why it is currently unavailable. */
+    readonly info: () => Promise<ExtensionEmbeddingsInfo>;
+    /** Embed one or more strings for retrieval (`'query'`) or indexing (`'passage'`). */
+    readonly embed: (request: ExtensionEmbeddingsEmbedRequest) => Promise<ExtensionEmbeddingsEmbedResult>;
 }
 ```
 
@@ -2234,14 +2967,338 @@ export interface JsonObject {
 export type JsonArray = JsonValue[];
 ```
 
+### Declarations from `dist/memory.d.ts`
+
+```ts
+/**
+ * Memory provider contract for OpenWaggle extensions (ADR 0097).
+ *
+ * Extensions register Memory providers dynamically at run time from their `trusted.main` module
+ * through `context.sdk.memory.registerProvider(...)`, and may also declare static metadata under
+ * `contributions.memoryProviders` in `openwaggle.extension.json`. All operations use plain async
+ * TypeScript functions with no Effect dependency.
+ */
+export type MemoryProviderStorageKind = 'local' | 'cloud';
+export type MemoryProviderScopeKind = 'personal' | 'project';
+export type MemoryProviderScope = {
+    readonly kind: 'personal';
+} | {
+    readonly kind: 'project';
+    readonly projectPath: string;
+};
+export type MemoryNoteLoadKind = 'always' | 'on-demand';
+export type MemoryNoteAuthor = 'agent' | 'user';
+export type MemoryNoteExpiryFilter = 'current' | 'expired' | 'all';
+/**
+ * A Note returned by a Memory provider. Only `id` and `text` are required; OpenWaggle fills
+ * sensible defaults for omitted fields (such as `load: 'on-demand'`).
+ */
+export interface MemoryProviderReadNote {
+    /** Provider-owned non-empty string identifier for this note. */
+    readonly id: string;
+    /** One-line note text shown to the agent and in the Memory page. */
+    readonly text: string;
+    /** Longer supporting details for the note. */
+    readonly details?: string;
+    /** Whether the note always loads at Session start or only on search. Defaults to `'on-demand'`. */
+    readonly load?: MemoryNoteLoadKind;
+    /** Epoch milliseconds when this note stops applying. */
+    readonly expiresAt?: number;
+    /** The OpenWaggle Session ID that saved this note, when known. */
+    readonly sourceSessionId?: string;
+    /** External source label (for example an imported file or vault path). */
+    readonly importedFrom?: string;
+    /** Epoch milliseconds when the note was created. */
+    readonly createdAt?: number;
+    /** Epoch milliseconds when the note was last updated. */
+    readonly updatedAt?: number;
+    /** Who wrote the note's current text: the agent or the user. */
+    readonly generatedBy?: MemoryNoteAuthor;
+    /** Epoch milliseconds when the user confirmed this note. */
+    readonly confirmedByUserAt?: number;
+    /** Marks an individual note as read-only even when served by a read-write provider. */
+    readonly readOnly?: true;
+    /** Optional provider folder or grouping label shown in the Memory page. */
+    readonly folder?: string;
+    /**
+     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
+     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     */
+    readonly openUrl?: string;
+}
+/** A Note passed by OpenWaggle when saving to a read-write Memory provider. */
+export interface MemoryProviderWriteNote {
+    /** Note ID chosen by OpenWaggle, or an existing provider ID when updating a note in place. */
+    readonly id: string;
+    /** One-line note text. */
+    readonly text: string;
+    /** Longer supporting details for the note. */
+    readonly details?: string;
+    /** Whether the note always loads at Session start or is searched on demand. */
+    readonly load: MemoryNoteLoadKind;
+    /** Epoch milliseconds when this note stops applying. */
+    readonly expiresAt?: number;
+    /** The OpenWaggle Session ID that saved this note; omitted for notes written in Settings. */
+    readonly sourceSessionId?: string;
+    /** External source label preserved across imports or migrations. */
+    readonly importedFrom?: string;
+    /** Epoch milliseconds when the note was created. */
+    readonly createdAt: number;
+    /** Epoch milliseconds when the note was last updated. */
+    readonly updatedAt: number;
+    /** Who wrote the note's current text: the agent or the user. */
+    readonly generatedBy: MemoryNoteAuthor;
+    /** Epoch milliseconds when the user confirmed this note. */
+    readonly confirmedByUserAt?: number;
+}
+export interface MemoryProviderListNotesRequest {
+    readonly scope: MemoryProviderScope;
+    /** Filter by load kind; omitted lists both `'always'` and `'on-demand'`. */
+    readonly load?: MemoryNoteLoadKind;
+    /** Filter by expiry; defaults to `'current'` (excludes expired notes). */
+    readonly expiry?: MemoryNoteExpiryFilter;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderListNotesResult {
+    readonly notes: readonly MemoryProviderReadNote[];
+}
+export interface MemoryProviderSearchNotesRequest {
+    readonly scope: MemoryProviderScope;
+    /** Search words, already scrubbed of secrets by OpenWaggle. */
+    readonly query: string;
+    /** Maximum number of results to return. */
+    readonly limit?: number;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderSearchResult {
+    readonly note: MemoryProviderReadNote;
+    /** Provider-specific relevance score (higher is more relevant). */
+    readonly score?: number;
+    /** Optional matching excerpt or passage for long documents such as vault notes. */
+    readonly passage?: string;
+}
+export interface MemoryProviderSearchNotesResult {
+    readonly results: readonly MemoryProviderSearchResult[];
+}
+export interface MemoryProviderSaveNoteRequest {
+    readonly scope: MemoryProviderScope;
+    /** Added when its ID is new; full replace when the scope already holds a note with that ID. */
+    readonly note: MemoryProviderWriteNote;
+    /** Note IDs this save replaces or merges, removed in the same operation. */
+    readonly replaces?: readonly string[];
+    /** Previous scope when moving a note between scopes (for example Project to Personal). */
+    readonly movedFrom?: MemoryProviderScope;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderSaveNoteResult {
+    readonly note: MemoryProviderReadNote;
+    /** The IDs from `replaces` that existed in the scope and were removed. */
+    readonly replaced: readonly string[];
+}
+export interface MemoryProviderDeleteNotesRequest {
+    readonly scope: MemoryProviderScope;
+    readonly ids: readonly string[];
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderDeleteNotesResult {
+    /** The IDs from `ids` that existed in the scope and were removed. */
+    readonly deleted: readonly string[];
+}
+export interface MemoryProviderListBySourceSessionRequest {
+    readonly sourceSessionId: string;
+    /** Optional scope filter; omitted searches every scope the provider holds. */
+    readonly scope?: MemoryProviderScope;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderScopedNote {
+    readonly scope: MemoryProviderScope;
+    readonly note: MemoryProviderReadNote;
+}
+export interface MemoryProviderListBySourceSessionResult {
+    readonly notes: readonly MemoryProviderScopedNote[];
+}
+export interface MemoryProviderSetLoadRequest {
+    readonly scope: MemoryProviderScope;
+    readonly id: string;
+    readonly load: MemoryNoteLoadKind;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export type MemoryProviderStatus = {
+    readonly state: 'ready';
+} | {
+    readonly state: 'needs-setup';
+    readonly message: string;
+} | {
+    readonly state: 'unavailable';
+    readonly message: string;
+};
+export interface MemoryProviderBaseDefinition {
+    /** Stable provider ID within the extension; matches `contributions.memoryProviders[].id` if declared. */
+    readonly id: string;
+    /** Display name shown in Settings > Memory and provider badges. */
+    readonly name: string;
+    /** Short description shown in Settings > Memory. */
+    readonly description?: string;
+    /** Whether the provider stores notes locally or in a cloud service. */
+    readonly storageKind: MemoryProviderStorageKind;
+    /** Memory scopes supported by this provider (`'personal'`, `'project'`, or both). */
+    readonly scopes: readonly MemoryProviderScopeKind[];
+    /** Optional settings section contribution ID from this extension to link from Settings > Memory. */
+    readonly settingsSectionId?: string;
+    /** List notes in a scope. */
+    readonly list: (request: MemoryProviderListNotesRequest) => Promise<MemoryProviderListNotesResult>;
+    /** Search notes in a scope, best match first, leaving out expired notes. */
+    readonly search: (request: MemoryProviderSearchNotesRequest) => Promise<MemoryProviderSearchNotesResult>;
+    /**
+     * Optional: list notes saved from a specific Session. When omitted, OpenWaggle falls back to
+     * scanning `list` across active scopes.
+     */
+    readonly listBySourceSession?: (request: MemoryProviderListBySourceSessionRequest) => Promise<MemoryProviderListBySourceSessionResult>;
+    /**
+     * Optional: pin or unpin a note. When omitted, read-only or not, OpenWaggle stores pins
+     * host-side and never rewrites the note through `save` to pin it.
+     */
+    readonly setLoad?: (request: MemoryProviderSetLoadRequest) => Promise<void>;
+    /**
+     * Optional: report whether the provider is ready, needs setup, or is unavailable. When omitted,
+     * OpenWaggle treats the provider as ready until an operation fails.
+     */
+    readonly getStatus?: () => Promise<MemoryProviderStatus>;
+}
+export interface ReadOnlyMemoryProviderDefinition extends MemoryProviderBaseDefinition {
+    readonly readOnly: true;
+    readonly save?: never;
+    readonly delete?: never;
+}
+export interface ReadWriteMemoryProviderDefinition extends MemoryProviderBaseDefinition {
+    readonly readOnly?: false;
+    /** Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`. */
+    readonly save: (request: MemoryProviderSaveNoteRequest) => Promise<MemoryProviderSaveNoteResult>;
+    /** Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. */
+    readonly delete: (request: MemoryProviderDeleteNotesRequest) => Promise<MemoryProviderDeleteNotesResult>;
+}
+export type MemoryProviderDefinition = ReadOnlyMemoryProviderDefinition | ReadWriteMemoryProviderDefinition;
+/** Runtime Memory namespace passed on `context.sdk.memory` to `trusted.main` extensions. */
+export interface ExtensionMemorySdk {
+    /**
+     * Register a Memory provider for this extension. Returns an unsubscribe function; calling it
+     * (or deactivating the extension) unregisters the provider.
+     */
+    readonly registerProvider: (definition: MemoryProviderDefinition) => () => void;
+    /**
+     * Tell OpenWaggle that notes changed outside a tool call (for example from a file watcher), so
+     * Settings > Memory reads its providers and notes again. An open Session sees the new notes at
+     * its next Run or search; the notes loaded at its start do not change. Omit `providerId` to
+     * notify for every provider registered by this extension.
+     */
+    readonly notifyChanged: (providerId?: string) => void;
+}
+/**
+ * `context.sdk.memory` in a frame (a settings section, side panel or any other contribution that
+ * runs in the window). A frame cannot register a provider, but it can tell OpenWaggle that notes
+ * changed, for example after a settings action edited them.
+ */
+export interface ExtensionMemoryNotifierSdk {
+    /**
+     * Tell OpenWaggle that this extension's notes changed, so active views and open Sessions can
+     * refresh. Omit `providerId` to notify for every provider this extension registered. It reaches
+     * only this extension's own providers, so no other extension's `providerId` can be named.
+     *
+     * Allowed for any extension whose manifest declares `contributions.memoryProviders`, with no
+     * `capabilities` entry. For any other extension it throws `ExtensionCapabilityError` with the
+     * code `undeclared-capability`. Resolves once the Host has accepted the call; a provider that
+     * is not running yet is skipped.
+     */
+    readonly notifyChanged: (providerId?: string) => Promise<void>;
+}
+/**
+ * Returns a Memory provider definition unchanged, preserving its exact read-only or read-write
+ * type and checking its shape at compile time.
+ */
+export declare function defineMemoryProvider<const TProvider extends MemoryProviderDefinition>(provider: TProvider): TProvider;
+```
+
+### Declarations from `dist/sqlite.d.ts`
+
+```ts
+/**
+ * Opt-in Host-managed SQLite capability (`openwaggle.sqlite`) types (ADR 0097).
+ *
+ * Extensions declare `openwaggle.sqlite` in `openwaggle.extension.json` and call
+ * `context.sdk.sqlite?.open(name)` to get an isolated database without bundling native addons.
+ */
+/** Scalar value accepted as a SQLite bind parameter or returned in a query row. */
+export type ExtensionSqliteValue = string | number | boolean | null | Uint8Array;
+/** Positional or named SQLite bind parameters. */
+export type ExtensionSqliteParams = readonly ExtensionSqliteValue[] | Readonly<Record<string, ExtensionSqliteValue>>;
+/** Default row shape returned by `query` and `get` when no explicit `Row` type is supplied. */
+export type ExtensionSqliteRow = Readonly<Record<string, ExtensionSqliteValue>>;
+export interface ExtensionSqliteStatement {
+    readonly sql: string;
+    readonly params?: ExtensionSqliteParams;
+}
+export interface ExtensionSqliteRunResult {
+    readonly changes: number;
+    readonly lastInsertRowid: number | string | null;
+}
+export interface ExtensionSqliteMigration {
+    /** Positive integer version applied once in ascending order per database. */
+    readonly version: number;
+    /** Optional human-readable migration name. */
+    readonly name?: string;
+    /** One or more SQL statements executed atomically for this version. */
+    readonly sql: string | readonly string[];
+}
+export interface ExtensionSqliteMigrateResult {
+    readonly currentVersion: number;
+    readonly appliedVersions: readonly number[];
+}
+export interface ExtensionSqliteDatabase {
+    /** The logical database name passed to `sdk.sqlite.open(name)`. */
+    readonly name: string;
+    /** Run a SELECT-style query and return every matching row. */
+    readonly query: <Row = ExtensionSqliteRow>(sql: string, params?: ExtensionSqliteParams) => Promise<readonly Row[]>;
+    /** Run a SELECT-style query and return the first matching row, or `undefined` when empty. */
+    readonly get: <Row = ExtensionSqliteRow>(sql: string, params?: ExtensionSqliteParams) => Promise<Row | undefined>;
+    /** Execute one write statement (INSERT, UPDATE, DELETE, DDL). */
+    readonly run: (sql: string, params?: ExtensionSqliteParams) => Promise<ExtensionSqliteRunResult>;
+    /** Execute a sequence of statements inside one atomic transaction. */
+    readonly transaction: (statements: readonly ExtensionSqliteStatement[]) => Promise<readonly ExtensionSqliteRunResult[]>;
+    /** Apply any pending numbered schema migrations atomically in ascending version order. */
+    readonly migrate: (migrations: readonly ExtensionSqliteMigration[]) => Promise<ExtensionSqliteMigrateResult>;
+    /** Close this database handle and release Host resources. */
+    readonly close: () => Promise<void>;
+}
+export interface ExtensionSqliteSdk {
+    /**
+     * Open or create an extension-scoped SQLite database managed by the OpenWaggle Host.
+     * `name` must be a simple identifier of at most 64 characters (letters, digits, `.`, `_`, `-`,
+     * starting with a letter or digit) whose part before the first dot is not a name Windows
+     * reserves for a device (`con`, `prn`, `aux`, `nul`, `com1`-`com9`, `lpt1`-`lpt9`).
+     */
+    readonly open: (name: string) => Promise<ExtensionSqliteDatabase>;
+}
+```
+
 ### Declarations from `dist/types.d.ts`
 
 ```ts
 export type * from './contribution-types.js';
 export type * from './core-types.js';
+export type * from './embeddings.js';
+export type * from './generated/host-capabilities.js';
+export type * from './main-runtime.js';
+export type * from './memory.js';
 export type * from './openwaggle-types.js';
 export type * from './registry-types.js';
 export type * from './runtime-types.js';
+export type * from './sqlite.js';
 export type * from './storage-types.js';
 export type * from './validation-types.js';
 ```
@@ -2271,8 +3328,12 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly DOCS: 'openwaggle.docs';
         readonly RUNTIME: 'openwaggle.runtime';
         readonly RESOURCES: 'openwaggle.resources';
+        readonly SQLITE: 'openwaggle.sqlite';
+        readonly EMBEDDINGS: 'openwaggle.embeddings';
+        /** `notifyChanged` from a frame; authorized by `contributions.memoryProviders`, not `capabilities`. */
+        readonly MEMORY: 'openwaggle.memory';
     };
-    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.host.context" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.state" | "openwaggle.storage")[];
+    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.memory" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
     readonly CAPABILITY_METHODS: readonly [{
         readonly capability: "openwaggle.host.context";
         readonly methods: readonly ["get-scope"];
@@ -2297,6 +3358,12 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
     }, {
         readonly capability: "openwaggle.resources";
         readonly methods: readonly ["list-resources", "publish-resource"];
+    }, {
+        readonly capability: "openwaggle.sqlite";
+        readonly methods: readonly ["open", "query", "get", "run", "transaction", "migrate", "close"];
+    }, {
+        readonly capability: "openwaggle.embeddings";
+        readonly methods: readonly ["info", "embed"];
     }];
     readonly METHOD: {
         readonly GET_SCOPE: 'get-scope';
@@ -2317,8 +3384,17 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly UNREGISTER_CONTRIBUTION: 'unregister-contribution';
         readonly LIST_RESOURCES: 'list-resources';
         readonly PUBLISH_RESOURCE: 'publish-resource';
+        readonly OPEN: 'open';
+        readonly QUERY: 'query';
+        readonly RUN: 'run';
+        readonly TRANSACTION: 'transaction';
+        readonly MIGRATE: 'migrate';
+        readonly CLOSE: 'close';
+        readonly INFO: 'info';
+        readonly EMBED: 'embed';
+        readonly NOTIFY_CHANGED: 'notify-changed';
     };
-    readonly METHODS: readonly ("delete" | "discover-docs" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "list" | "list-resources" | "publish-resource" | "read-state" | "register-contribution" | "resolve-docs-topic" | "select-project" | "set" | "unregister-contribution" | "update-setting" | "update-settings")[];
+    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "notify-changed" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
     readonly FAILURE_CODE: {
         readonly INVALID_INPUT: 'invalid-input';
         readonly INVALID_PAYLOAD: 'invalid-payload';
@@ -2331,9 +3407,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly OUT_OF_SCOPE: 'out-of-scope';
         readonly UNSUPPORTED_CAPABILITY: 'unsupported-capability';
         readonly UNSUPPORTED_METHOD: 'unsupported-method';
+        readonly HOST_ERROR: 'host-error';
         readonly TRANSPORT_FAILED: 'transport-failed';
     };
-    readonly FAILURE_CODES: readonly ("disabled-extension" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
+    readonly FAILURE_CODES: readonly ("disabled-extension" | "host-error" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
     readonly OUTCOME: {
         readonly SUCCEEDED: 'succeeded';
         readonly REJECTED: 'rejected';
@@ -2444,6 +3521,18 @@ export declare const OPENWAGGLE_EXTENSION: {
         readonly COMMAND: 'command';
     };
     readonly RUNTIME_REQUIREMENT_TYPES: readonly ("binary" | "command")[];
+    readonly MEMORY_PROVIDER: {
+        readonly STORAGE_KIND: {
+            readonly LOCAL: 'local';
+            readonly CLOUD: 'cloud';
+        };
+        readonly STORAGE_KINDS: readonly ("cloud" | "local")[];
+        readonly SCOPE: {
+            readonly PERSONAL: 'personal';
+            readonly PROJECT: 'project';
+        };
+        readonly SCOPES: readonly ("personal" | "project")[];
+    };
     readonly NETWORK_ACCESS_MODE: {
         readonly BROKERED: 'brokered';
         readonly RESTRICTED: 'restricted';
@@ -2568,6 +3657,20 @@ export type ExtensionSessionSummaryContribution = {
     readonly state?: ExtensionSessionSummaryState;
     readonly rows: readonly ExtensionSessionSummaryRow[];
 };
+/** Where a Memory provider stores notes: on the local computer or in a cloud service. */
+export type ExtensionMemoryProviderStorageKind = 'cloud' | 'local';
+/** Which Memory scope a provider supports: personal notes or project notes. */
+export type ExtensionMemoryProviderScopeKind = 'personal' | 'project';
+/** Static metadata for a Memory provider registered by the extension at run time. */
+export type ExtensionMemoryProviderContribution = {
+    readonly id: string;
+    readonly name: string;
+    readonly description?: string;
+    readonly storageKind: ExtensionMemoryProviderStorageKind;
+    readonly scopes: readonly ExtensionMemoryProviderScopeKind[];
+    readonly readOnly?: boolean;
+    readonly settingsSectionId?: string;
+};
 /** Every contribution a manifest declares, by family. */
 export type ExtensionContributions = {
     readonly commands?: readonly ExtensionCommandContribution[];
@@ -2582,6 +3685,7 @@ export type ExtensionContributions = {
     readonly interactionRenderers?: readonly ExtensionSurfaceContribution[];
     readonly statusWidgets?: readonly ExtensionSurfaceContribution[];
     readonly sessionSummarySections?: readonly ExtensionSessionSummaryContribution[];
+    readonly memoryProviders?: readonly ExtensionMemoryProviderContribution[];
 };
 /** A contribution registered at runtime, with its family. */
 export type ExtensionContributionRegistration = {
@@ -2690,7 +3794,7 @@ export type ExtensionInvokeResult<TValue = unknown> = ExtensionInvokeSuccess<TVa
 
 ```ts
 /** Why a broker call failed. */
-export type ExtensionInvokeFailureCode = 'disabled-extension' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
+export type ExtensionInvokeFailureCode = 'disabled-extension' | 'host-error' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
 /** Whether the broker ran a call or refused it. */
 export type ExtensionInvokeOutcome = 'rejected' | 'succeeded';
 /** Where a broker call applies: the app, a project, a session or a branch. */
@@ -2757,10 +3861,11 @@ export type ExtensionHostContextResult = {
 ```ts
 import type { ExtensionHostContextResult } from './broker.js';
 import type { ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicResult } from './docs.js';
+import type { ExtensionEmbeddingsEmbedBrokerResult, ExtensionEmbeddingsInfoBrokerResult, ExtensionMemoryNotifyChangedBrokerResult, ExtensionSqliteCloseBrokerResult, ExtensionSqliteGetBrokerResult, ExtensionSqliteMigrateBrokerResult, ExtensionSqliteOpenBrokerResult, ExtensionSqliteQueryBrokerResult, ExtensionSqliteRunBrokerResult, ExtensionSqliteTransactionBrokerResult } from './host-capabilities.js';
 import type { ExtensionActionSelectProjectResult, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult } from './openwaggle.js';
 import type { ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './storage.js';
 /** Every result value the broker returns, one per capability method. */
-export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionHostContextResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
+export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionEmbeddingsEmbedBrokerResult | ExtensionEmbeddingsInfoBrokerResult | ExtensionHostContextResult | ExtensionMemoryNotifyChangedBrokerResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionSqliteCloseBrokerResult | ExtensionSqliteGetBrokerResult | ExtensionSqliteMigrateBrokerResult | ExtensionSqliteOpenBrokerResult | ExtensionSqliteQueryBrokerResult | ExtensionSqliteRunBrokerResult | ExtensionSqliteTransactionBrokerResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
 ```
 
 ### Declarations from `dist/generated/docs.d.ts`
@@ -2844,6 +3949,124 @@ export type FirstPartyDocsTopicSummary = {
     readonly aliases: readonly string[];
     readonly keywords: readonly string[];
     readonly contentHash: string;
+};
+```
+
+### Declarations from `dist/generated/host-capabilities.d.ts`
+
+```ts
+/** Broker result for `openwaggle.sqlite` `open`. */
+export type ExtensionSqliteOpenBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'open';
+    readonly name: string;
+};
+/** Broker result for `openwaggle.sqlite` `query`. */
+export type ExtensionSqliteQueryBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'query';
+    readonly rows: readonly Readonly<Record<string, Uint8Array | boolean | number | string | null>>[];
+};
+/** Broker result for `openwaggle.sqlite` `get`. */
+export type ExtensionSqliteGetBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'get';
+    readonly row: Readonly<Record<string, Uint8Array | boolean | number | string | null>> | null;
+};
+/** Broker result for `openwaggle.sqlite` `run`. */
+export type ExtensionSqliteRunBrokerResult = {
+    readonly changes: number;
+    readonly lastInsertRowid: number | string | null;
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'run';
+};
+/** Broker result for `openwaggle.sqlite` `transaction`. */
+export type ExtensionSqliteTransactionBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'transaction';
+    readonly results: readonly {
+        readonly changes: number;
+        readonly lastInsertRowid: number | string | null;
+    }[];
+};
+/** Broker result for `openwaggle.sqlite` `migrate`. */
+export type ExtensionSqliteMigrateBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'migrate';
+    readonly currentVersion: number;
+    readonly appliedVersions: readonly number[];
+};
+/** Broker result for `openwaggle.sqlite` `close`. */
+export type ExtensionSqliteCloseBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'close';
+    readonly closed: true;
+};
+/** Broker result for `openwaggle.embeddings` `info`. */
+export type ExtensionEmbeddingsInfoBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'info';
+    readonly available: false;
+    readonly state: 'downloading' | 'failed' | 'missing' | 'offline';
+    readonly message?: string;
+} | {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'info';
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+};
+/** Broker result for `openwaggle.embeddings` `embed`. */
+export type ExtensionEmbeddingsEmbedBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'embed';
+    readonly available: false;
+    readonly state: 'downloading' | 'failed' | 'missing' | 'offline';
+    readonly message?: string;
+} | {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'embed';
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+    readonly vectors: readonly (readonly number[])[];
+};
+/** Broker result for `openwaggle.memory` `notify-changed`. */
+export type ExtensionMemoryNotifyChangedBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.memory';
+    readonly method: 'notify-changed';
+    readonly notified: true;
 };
 ```
 
@@ -3130,6 +4353,42 @@ export type ExtensionRuntimeUnregisterContributionResult = {
     readonly unregisteredContributionId: string;
     readonly unregistered: boolean;
 };
+```
+
+### Declarations from `dist/main-runtime.d.ts`
+
+```ts
+import type { ExtensionMainBrokerSdk } from './sdk-types.js';
+/** Whether the extension package was installed globally or for a single project. */
+export type ExtensionMainPackageScope = {
+    readonly kind: 'global';
+} | {
+    readonly kind: 'project';
+    readonly projectPath: string;
+};
+/** Identity metadata passed to a `trusted.main` extension's `activate(context)` entrypoint. */
+export interface ExtensionMainIdentity {
+    readonly id: string;
+    readonly name: string;
+    readonly version: string;
+    readonly packagePath: string;
+    readonly scope: ExtensionMainPackageScope;
+    readonly contentHash: string;
+}
+/** Context passed by OpenWaggle to a `trusted.main` extension module's `activate(context)`. */
+export interface ExtensionMainRuntimeContext {
+    readonly extension: ExtensionMainIdentity;
+    readonly sdk: ExtensionMainBrokerSdk;
+}
+/** Cleanup callback returned by `activate(context)`, run when the extension stops or reloads. */
+export type ExtensionMainCleanup = () => void | Promise<void>;
+export type ExtensionMainActivateResult = undefined | ExtensionMainCleanup;
+/** Entrypoint exported by a `trusted.main` extension module (`export function activate(...)`). */
+export type ExtensionMainActivate = (context: ExtensionMainRuntimeContext) => ExtensionMainActivateResult | Promise<ExtensionMainActivateResult>;
+/** Module shape loaded from `manifest.trusted.main`. */
+export interface ExtensionMainModule {
+    readonly activate: ExtensionMainActivate;
+}
 ```
 
 ### Declarations from `dist/openwaggle-types.d.ts`
@@ -3923,6 +5182,20 @@ export type ExtensionSessionSummaryContribution = {
     readonly state?: ExtensionSessionSummaryState;
     readonly rows: readonly ExtensionSessionSummaryRow[];
 };
+/** Where a Memory provider stores notes: on the local computer or in a cloud service. */
+export type ExtensionMemoryProviderStorageKind = 'cloud' | 'local';
+/** Which Memory scope a provider supports: personal notes or project notes. */
+export type ExtensionMemoryProviderScopeKind = 'personal' | 'project';
+/** Static metadata for a Memory provider registered by the extension at run time. */
+export type ExtensionMemoryProviderContribution = {
+    readonly id: string;
+    readonly name: string;
+    readonly description?: string;
+    readonly storageKind: ExtensionMemoryProviderStorageKind;
+    readonly scopes: readonly ExtensionMemoryProviderScopeKind[];
+    readonly readOnly?: boolean;
+    readonly settingsSectionId?: string;
+};
 /** Every contribution a manifest declares, by family. */
 export type ExtensionContributions = {
     readonly commands?: readonly ExtensionCommandContribution[];
@@ -3937,6 +5210,7 @@ export type ExtensionContributions = {
     readonly interactionRenderers?: readonly ExtensionSurfaceContribution[];
     readonly statusWidgets?: readonly ExtensionSurfaceContribution[];
     readonly sessionSummarySections?: readonly ExtensionSessionSummaryContribution[];
+    readonly memoryProviders?: readonly ExtensionMemoryProviderContribution[];
 };
 /** A contribution registered at runtime, with its family. */
 export type ExtensionContributionRegistration = {
@@ -4162,25 +5436,297 @@ Types: `dist/testing.d.ts`
  * passes the broker SDK as `context.sdk`; build one here over a transport you control to test code
  * that takes it. This entry bundles the SDK's result decoders.
  */
-export { createExtensionBrokerSdk, createExtensionBrokerSdkFromInvoke, toInvokeInput, } from './internal/broker-sdk.js';
+export { createExtensionBrokerSdk, createExtensionBrokerSdkFromInvoke, createExtensionMainBrokerSdkFromInvoke, toInvokeInput, } from './internal/broker-sdk.js';
+export { createExtensionEmbeddingsSdk } from './internal/embeddings-sdk.js';
+export { type MemoryProviderContractTestContext, type MemoryProviderContractTestRunner, type RunMemoryProviderContractTestsOptions, runMemoryProviderContractTests, } from './internal/memory-contract-suite.js';
 export { createRuntimeContributionSdk } from './internal/runtime-sdk.js';
-export type { CreateOpenWaggleSdkOptions, ExtensionBrokerSdk, ExtensionBrokerTransport, ExtensionSdkIdentity, ExtensionSdkInvoke, ExtensionSdkInvokeRequest, } from './sdk-types.js';
+export { createExtensionSqliteSdk } from './internal/sqlite-sdk.js';
+export type { CreateOpenWaggleSdkOptions, ExtensionBrokerSdk, ExtensionBrokerTransport, ExtensionMainBrokerSdk, ExtensionSdkIdentity, ExtensionSdkInvoke, ExtensionSdkInvokeRequest, } from './sdk-types.js';
 ```
 
 ### Declarations from `dist/internal/broker-sdk.d.ts`
 
 ```ts
-import type { CreateOpenWaggleSdkOptions, ExtensionBrokerSdk, ExtensionBrokerTransport, ExtensionSdkIdentity, ExtensionSdkInvoke, ExtensionSdkInvokeRequest } from '../sdk-types.js';
+import type { ExtensionMemorySdk } from '../memory.js';
+import type { CreateOpenWaggleSdkOptions, ExtensionBrokerSdk, ExtensionBrokerTransport, ExtensionMainBrokerSdk, ExtensionSdkIdentity, ExtensionSdkInvoke, ExtensionSdkInvokeRequest } from '../sdk-types.js';
 import type { ExtensionInvokeInput } from '../types.js';
 export declare const toInvokeInput: (identity: ExtensionSdkIdentity, request: ExtensionSdkInvokeRequest) => ExtensionInvokeInput;
+/** The broker SDK of a frame; its `memory` brokers `notifyChanged` to the Host. */
 export declare function createExtensionBrokerSdkFromInvoke(invoke: ExtensionSdkInvoke, options?: CreateOpenWaggleSdkOptions): ExtensionBrokerSdk;
+/**
+ * The broker SDK of a `trusted.main` module. Its `memory` is the in-process one the Host built
+ * over its provider registry, and is left out when the Host has none.
+ */
+export declare function createExtensionMainBrokerSdkFromInvoke(invoke: ExtensionSdkInvoke, options?: CreateOpenWaggleSdkOptions & {
+    readonly memory?: ExtensionMemorySdk;
+}): ExtensionMainBrokerSdk;
 export declare function createExtensionBrokerSdk(transport: ExtensionBrokerTransport, identity: ExtensionSdkIdentity, options?: CreateOpenWaggleSdkOptions): ExtensionBrokerSdk;
+```
+
+### Declarations from `dist/memory.d.ts`
+
+```ts
+/**
+ * Memory provider contract for OpenWaggle extensions (ADR 0097).
+ *
+ * Extensions register Memory providers dynamically at run time from their `trusted.main` module
+ * through `context.sdk.memory.registerProvider(...)`, and may also declare static metadata under
+ * `contributions.memoryProviders` in `openwaggle.extension.json`. All operations use plain async
+ * TypeScript functions with no Effect dependency.
+ */
+export type MemoryProviderStorageKind = 'local' | 'cloud';
+export type MemoryProviderScopeKind = 'personal' | 'project';
+export type MemoryProviderScope = {
+    readonly kind: 'personal';
+} | {
+    readonly kind: 'project';
+    readonly projectPath: string;
+};
+export type MemoryNoteLoadKind = 'always' | 'on-demand';
+export type MemoryNoteAuthor = 'agent' | 'user';
+export type MemoryNoteExpiryFilter = 'current' | 'expired' | 'all';
+/**
+ * A Note returned by a Memory provider. Only `id` and `text` are required; OpenWaggle fills
+ * sensible defaults for omitted fields (such as `load: 'on-demand'`).
+ */
+export interface MemoryProviderReadNote {
+    /** Provider-owned non-empty string identifier for this note. */
+    readonly id: string;
+    /** One-line note text shown to the agent and in the Memory page. */
+    readonly text: string;
+    /** Longer supporting details for the note. */
+    readonly details?: string;
+    /** Whether the note always loads at Session start or only on search. Defaults to `'on-demand'`. */
+    readonly load?: MemoryNoteLoadKind;
+    /** Epoch milliseconds when this note stops applying. */
+    readonly expiresAt?: number;
+    /** The OpenWaggle Session ID that saved this note, when known. */
+    readonly sourceSessionId?: string;
+    /** External source label (for example an imported file or vault path). */
+    readonly importedFrom?: string;
+    /** Epoch milliseconds when the note was created. */
+    readonly createdAt?: number;
+    /** Epoch milliseconds when the note was last updated. */
+    readonly updatedAt?: number;
+    /** Who wrote the note's current text: the agent or the user. */
+    readonly generatedBy?: MemoryNoteAuthor;
+    /** Epoch milliseconds when the user confirmed this note. */
+    readonly confirmedByUserAt?: number;
+    /** Marks an individual note as read-only even when served by a read-write provider. */
+    readonly readOnly?: true;
+    /** Optional provider folder or grouping label shown in the Memory page. */
+    readonly folder?: string;
+    /**
+     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
+     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     */
+    readonly openUrl?: string;
+}
+/** A Note passed by OpenWaggle when saving to a read-write Memory provider. */
+export interface MemoryProviderWriteNote {
+    /** Note ID chosen by OpenWaggle, or an existing provider ID when updating a note in place. */
+    readonly id: string;
+    /** One-line note text. */
+    readonly text: string;
+    /** Longer supporting details for the note. */
+    readonly details?: string;
+    /** Whether the note always loads at Session start or is searched on demand. */
+    readonly load: MemoryNoteLoadKind;
+    /** Epoch milliseconds when this note stops applying. */
+    readonly expiresAt?: number;
+    /** The OpenWaggle Session ID that saved this note; omitted for notes written in Settings. */
+    readonly sourceSessionId?: string;
+    /** External source label preserved across imports or migrations. */
+    readonly importedFrom?: string;
+    /** Epoch milliseconds when the note was created. */
+    readonly createdAt: number;
+    /** Epoch milliseconds when the note was last updated. */
+    readonly updatedAt: number;
+    /** Who wrote the note's current text: the agent or the user. */
+    readonly generatedBy: MemoryNoteAuthor;
+    /** Epoch milliseconds when the user confirmed this note. */
+    readonly confirmedByUserAt?: number;
+}
+export interface MemoryProviderListNotesRequest {
+    readonly scope: MemoryProviderScope;
+    /** Filter by load kind; omitted lists both `'always'` and `'on-demand'`. */
+    readonly load?: MemoryNoteLoadKind;
+    /** Filter by expiry; defaults to `'current'` (excludes expired notes). */
+    readonly expiry?: MemoryNoteExpiryFilter;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderListNotesResult {
+    readonly notes: readonly MemoryProviderReadNote[];
+}
+export interface MemoryProviderSearchNotesRequest {
+    readonly scope: MemoryProviderScope;
+    /** Search words, already scrubbed of secrets by OpenWaggle. */
+    readonly query: string;
+    /** Maximum number of results to return. */
+    readonly limit?: number;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderSearchResult {
+    readonly note: MemoryProviderReadNote;
+    /** Provider-specific relevance score (higher is more relevant). */
+    readonly score?: number;
+    /** Optional matching excerpt or passage for long documents such as vault notes. */
+    readonly passage?: string;
+}
+export interface MemoryProviderSearchNotesResult {
+    readonly results: readonly MemoryProviderSearchResult[];
+}
+export interface MemoryProviderSaveNoteRequest {
+    readonly scope: MemoryProviderScope;
+    /** Added when its ID is new; full replace when the scope already holds a note with that ID. */
+    readonly note: MemoryProviderWriteNote;
+    /** Note IDs this save replaces or merges, removed in the same operation. */
+    readonly replaces?: readonly string[];
+    /** Previous scope when moving a note between scopes (for example Project to Personal). */
+    readonly movedFrom?: MemoryProviderScope;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderSaveNoteResult {
+    readonly note: MemoryProviderReadNote;
+    /** The IDs from `replaces` that existed in the scope and were removed. */
+    readonly replaced: readonly string[];
+}
+export interface MemoryProviderDeleteNotesRequest {
+    readonly scope: MemoryProviderScope;
+    readonly ids: readonly string[];
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderDeleteNotesResult {
+    /** The IDs from `ids` that existed in the scope and were removed. */
+    readonly deleted: readonly string[];
+}
+export interface MemoryProviderListBySourceSessionRequest {
+    readonly sourceSessionId: string;
+    /** Optional scope filter; omitted searches every scope the provider holds. */
+    readonly scope?: MemoryProviderScope;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderScopedNote {
+    readonly scope: MemoryProviderScope;
+    readonly note: MemoryProviderReadNote;
+}
+export interface MemoryProviderListBySourceSessionResult {
+    readonly notes: readonly MemoryProviderScopedNote[];
+}
+export interface MemoryProviderSetLoadRequest {
+    readonly scope: MemoryProviderScope;
+    readonly id: string;
+    readonly load: MemoryNoteLoadKind;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export type MemoryProviderStatus = {
+    readonly state: 'ready';
+} | {
+    readonly state: 'needs-setup';
+    readonly message: string;
+} | {
+    readonly state: 'unavailable';
+    readonly message: string;
+};
+export interface MemoryProviderBaseDefinition {
+    /** Stable provider ID within the extension; matches `contributions.memoryProviders[].id` if declared. */
+    readonly id: string;
+    /** Display name shown in Settings > Memory and provider badges. */
+    readonly name: string;
+    /** Short description shown in Settings > Memory. */
+    readonly description?: string;
+    /** Whether the provider stores notes locally or in a cloud service. */
+    readonly storageKind: MemoryProviderStorageKind;
+    /** Memory scopes supported by this provider (`'personal'`, `'project'`, or both). */
+    readonly scopes: readonly MemoryProviderScopeKind[];
+    /** Optional settings section contribution ID from this extension to link from Settings > Memory. */
+    readonly settingsSectionId?: string;
+    /** List notes in a scope. */
+    readonly list: (request: MemoryProviderListNotesRequest) => Promise<MemoryProviderListNotesResult>;
+    /** Search notes in a scope, best match first, leaving out expired notes. */
+    readonly search: (request: MemoryProviderSearchNotesRequest) => Promise<MemoryProviderSearchNotesResult>;
+    /**
+     * Optional: list notes saved from a specific Session. When omitted, OpenWaggle falls back to
+     * scanning `list` across active scopes.
+     */
+    readonly listBySourceSession?: (request: MemoryProviderListBySourceSessionRequest) => Promise<MemoryProviderListBySourceSessionResult>;
+    /**
+     * Optional: pin or unpin a note. When omitted, read-only or not, OpenWaggle stores pins
+     * host-side and never rewrites the note through `save` to pin it.
+     */
+    readonly setLoad?: (request: MemoryProviderSetLoadRequest) => Promise<void>;
+    /**
+     * Optional: report whether the provider is ready, needs setup, or is unavailable. When omitted,
+     * OpenWaggle treats the provider as ready until an operation fails.
+     */
+    readonly getStatus?: () => Promise<MemoryProviderStatus>;
+}
+export interface ReadOnlyMemoryProviderDefinition extends MemoryProviderBaseDefinition {
+    readonly readOnly: true;
+    readonly save?: never;
+    readonly delete?: never;
+}
+export interface ReadWriteMemoryProviderDefinition extends MemoryProviderBaseDefinition {
+    readonly readOnly?: false;
+    /** Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`. */
+    readonly save: (request: MemoryProviderSaveNoteRequest) => Promise<MemoryProviderSaveNoteResult>;
+    /** Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. */
+    readonly delete: (request: MemoryProviderDeleteNotesRequest) => Promise<MemoryProviderDeleteNotesResult>;
+}
+export type MemoryProviderDefinition = ReadOnlyMemoryProviderDefinition | ReadWriteMemoryProviderDefinition;
+/** Runtime Memory namespace passed on `context.sdk.memory` to `trusted.main` extensions. */
+export interface ExtensionMemorySdk {
+    /**
+     * Register a Memory provider for this extension. Returns an unsubscribe function; calling it
+     * (or deactivating the extension) unregisters the provider.
+     */
+    readonly registerProvider: (definition: MemoryProviderDefinition) => () => void;
+    /**
+     * Tell OpenWaggle that notes changed outside a tool call (for example from a file watcher), so
+     * Settings > Memory reads its providers and notes again. An open Session sees the new notes at
+     * its next Run or search; the notes loaded at its start do not change. Omit `providerId` to
+     * notify for every provider registered by this extension.
+     */
+    readonly notifyChanged: (providerId?: string) => void;
+}
+/**
+ * `context.sdk.memory` in a frame (a settings section, side panel or any other contribution that
+ * runs in the window). A frame cannot register a provider, but it can tell OpenWaggle that notes
+ * changed, for example after a settings action edited them.
+ */
+export interface ExtensionMemoryNotifierSdk {
+    /**
+     * Tell OpenWaggle that this extension's notes changed, so active views and open Sessions can
+     * refresh. Omit `providerId` to notify for every provider this extension registered. It reaches
+     * only this extension's own providers, so no other extension's `providerId` can be named.
+     *
+     * Allowed for any extension whose manifest declares `contributions.memoryProviders`, with no
+     * `capabilities` entry. For any other extension it throws `ExtensionCapabilityError` with the
+     * code `undeclared-capability`. Resolves once the Host has accepted the call; a provider that
+     * is not running yet is skipped.
+     */
+    readonly notifyChanged: (providerId?: string) => Promise<void>;
+}
+/**
+ * Returns a Memory provider definition unchanged, preserving its exact read-only or read-write
+ * type and checking its shape at compile time.
+ */
+export declare function defineMemoryProvider<const TProvider extends MemoryProviderDefinition>(provider: TProvider): TProvider;
 ```
 
 ### Declarations from `dist/sdk-types.d.ts`
 
 ```ts
+import type { ExtensionEmbeddingsSdk } from './embeddings.js';
 import type { JsonValue } from './json.js';
+import type { ExtensionMemoryNotifierSdk, ExtensionMemorySdk } from './memory.js';
+import type { ExtensionSqliteSdk } from './sqlite.js';
 import type { ExtensionActionSelectProjectResult, ExtensionDocsDiscoverPayload, ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicPayload, ExtensionDocsResolveTopicResult, ExtensionInvokeFailure, ExtensionInvokeInput, ExtensionInvokeResult, ExtensionInvokeScope, ExtensionInvokeSuccess, ExtensionModelPreferencesSettingsPatch, ExtensionRuntimeRegisterContributionPayload, ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionPayload, ExtensionRuntimeUnregisterContributionResult, ExtensionSessionResourcePublishPayload, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListPayload, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdatePayload, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './types.js';
 export type ExtensionOperationSuccess<TValue> = ExtensionInvokeSuccess<TValue>;
 export type ExtensionStorageGetOperationResult = ExtensionOperationSuccess<ExtensionStorageGetResult> | ExtensionInvokeFailure;
@@ -4272,7 +5818,7 @@ export interface ExtensionRuntimeContributionSdk {
     readonly registerContribution: (scope: ExtensionInvokeScope, registration: ExtensionRuntimeRegisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeRegisterContributionResult>>;
     readonly unregisterContribution: (scope: ExtensionInvokeScope, unregistration: ExtensionRuntimeUnregisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeUnregisterContributionResult>>;
 }
-export interface ExtensionBrokerSdk {
+interface ExtensionBrokerSdkCapabilities {
     readonly invoke: ExtensionSdkInvoke;
     readonly hostContext: {
         readonly getScope: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult>;
@@ -4280,9 +5826,79 @@ export interface ExtensionBrokerSdk {
     readonly storage: ExtensionPackageStorageSdk;
     readonly openWaggle: ExtensionOpenWaggleSdk;
     readonly runtime: ExtensionRuntimeContributionSdk;
+    /**
+     * Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). Typed
+     * optional because an extension can run on a Host older than the one it was built against, and
+     * the capability is opt-in: check it before use, or declare `openwaggle.sqlite` in `capabilities`
+     * and read the `ExtensionCapabilityError` an older Host answers with.
+     */
+    readonly sqlite?: ExtensionSqliteSdk;
+    /**
+     * Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). Typed
+     * optional for the same reason as `sqlite`: an older Host does not have it.
+     */
+    readonly embeddings?: ExtensionEmbeddingsSdk;
+}
+/** The broker SDK a frame (`context.sdk` in a federated module) gets. */
+export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /** `notifyChanged` only; registering a provider is for the `trusted.main` module (ADR 0097). */
+    readonly memory: ExtensionMemoryNotifierSdk;
+}
+/** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
+export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /**
+     * Present on hosts that support extension Memory providers (ADR 0097). Typed optional because an
+     * extension can run on a Host older than the one it was built against, which has no Memory
+     * providers; check it before `registerProvider`. A frame's `memory` is always there, since a
+     * frame is served by the Host it runs against.
+     */
+    readonly memory?: ExtensionMemorySdk;
 }
 export interface CreateOpenWaggleSdkOptions {
     readonly openExternal?: (url: string) => Promise<void>;
+}
+export {};
+```
+
+### Declarations from `dist/embeddings.d.ts`
+
+```ts
+/**
+ * Opt-in Host-managed local embeddings capability (`openwaggle.embeddings`) types (ADR 0097).
+ *
+ * Extensions declare `openwaggle.embeddings` in `openwaggle.extension.json` and call
+ * `context.sdk.embeddings?.info()` / `embed(...)` to share OpenWaggle's local embedding model
+ * instead of bundling duplicate model weights.
+ */
+export type ExtensionEmbeddingsUnavailableState = 'missing' | 'downloading' | 'offline' | 'failed';
+export interface ExtensionEmbeddingsUnavailable {
+    readonly available: false;
+    readonly state: ExtensionEmbeddingsUnavailableState;
+    readonly message?: string;
+}
+export interface ExtensionEmbeddingsAvailableInfo {
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+}
+export type ExtensionEmbeddingsInfo = ExtensionEmbeddingsAvailableInfo | ExtensionEmbeddingsUnavailable;
+export type ExtensionEmbeddingsPurpose = 'query' | 'passage';
+export interface ExtensionEmbeddingsEmbedRequest {
+    readonly texts: readonly string[];
+    readonly purpose: ExtensionEmbeddingsPurpose;
+}
+export interface ExtensionEmbeddingsAvailableResult {
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+    readonly vectors: readonly (readonly number[])[];
+}
+export type ExtensionEmbeddingsEmbedResult = ExtensionEmbeddingsAvailableResult | ExtensionEmbeddingsUnavailable;
+export interface ExtensionEmbeddingsSdk {
+    /** Report whether the Host local embedding model is ready or why it is currently unavailable. */
+    readonly info: () => Promise<ExtensionEmbeddingsInfo>;
+    /** Embed one or more strings for retrieval (`'query'`) or indexing (`'passage'`). */
+    readonly embed: (request: ExtensionEmbeddingsEmbedRequest) => Promise<ExtensionEmbeddingsEmbedResult>;
 }
 ```
 
@@ -4297,14 +5913,81 @@ export interface JsonObject {
 export type JsonArray = JsonValue[];
 ```
 
+### Declarations from `dist/sqlite.d.ts`
+
+```ts
+/**
+ * Opt-in Host-managed SQLite capability (`openwaggle.sqlite`) types (ADR 0097).
+ *
+ * Extensions declare `openwaggle.sqlite` in `openwaggle.extension.json` and call
+ * `context.sdk.sqlite?.open(name)` to get an isolated database without bundling native addons.
+ */
+/** Scalar value accepted as a SQLite bind parameter or returned in a query row. */
+export type ExtensionSqliteValue = string | number | boolean | null | Uint8Array;
+/** Positional or named SQLite bind parameters. */
+export type ExtensionSqliteParams = readonly ExtensionSqliteValue[] | Readonly<Record<string, ExtensionSqliteValue>>;
+/** Default row shape returned by `query` and `get` when no explicit `Row` type is supplied. */
+export type ExtensionSqliteRow = Readonly<Record<string, ExtensionSqliteValue>>;
+export interface ExtensionSqliteStatement {
+    readonly sql: string;
+    readonly params?: ExtensionSqliteParams;
+}
+export interface ExtensionSqliteRunResult {
+    readonly changes: number;
+    readonly lastInsertRowid: number | string | null;
+}
+export interface ExtensionSqliteMigration {
+    /** Positive integer version applied once in ascending order per database. */
+    readonly version: number;
+    /** Optional human-readable migration name. */
+    readonly name?: string;
+    /** One or more SQL statements executed atomically for this version. */
+    readonly sql: string | readonly string[];
+}
+export interface ExtensionSqliteMigrateResult {
+    readonly currentVersion: number;
+    readonly appliedVersions: readonly number[];
+}
+export interface ExtensionSqliteDatabase {
+    /** The logical database name passed to `sdk.sqlite.open(name)`. */
+    readonly name: string;
+    /** Run a SELECT-style query and return every matching row. */
+    readonly query: <Row = ExtensionSqliteRow>(sql: string, params?: ExtensionSqliteParams) => Promise<readonly Row[]>;
+    /** Run a SELECT-style query and return the first matching row, or `undefined` when empty. */
+    readonly get: <Row = ExtensionSqliteRow>(sql: string, params?: ExtensionSqliteParams) => Promise<Row | undefined>;
+    /** Execute one write statement (INSERT, UPDATE, DELETE, DDL). */
+    readonly run: (sql: string, params?: ExtensionSqliteParams) => Promise<ExtensionSqliteRunResult>;
+    /** Execute a sequence of statements inside one atomic transaction. */
+    readonly transaction: (statements: readonly ExtensionSqliteStatement[]) => Promise<readonly ExtensionSqliteRunResult[]>;
+    /** Apply any pending numbered schema migrations atomically in ascending version order. */
+    readonly migrate: (migrations: readonly ExtensionSqliteMigration[]) => Promise<ExtensionSqliteMigrateResult>;
+    /** Close this database handle and release Host resources. */
+    readonly close: () => Promise<void>;
+}
+export interface ExtensionSqliteSdk {
+    /**
+     * Open or create an extension-scoped SQLite database managed by the OpenWaggle Host.
+     * `name` must be a simple identifier of at most 64 characters (letters, digits, `.`, `_`, `-`,
+     * starting with a letter or digit) whose part before the first dot is not a name Windows
+     * reserves for a device (`con`, `prn`, `aux`, `nul`, `com1`-`com9`, `lpt1`-`lpt9`).
+     */
+    readonly open: (name: string) => Promise<ExtensionSqliteDatabase>;
+}
+```
+
 ### Declarations from `dist/types.d.ts`
 
 ```ts
 export type * from './contribution-types.js';
 export type * from './core-types.js';
+export type * from './embeddings.js';
+export type * from './generated/host-capabilities.js';
+export type * from './main-runtime.js';
+export type * from './memory.js';
 export type * from './openwaggle-types.js';
 export type * from './registry-types.js';
 export type * from './runtime-types.js';
+export type * from './sqlite.js';
 export type * from './storage-types.js';
 export type * from './validation-types.js';
 ```
@@ -4334,8 +6017,12 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly DOCS: 'openwaggle.docs';
         readonly RUNTIME: 'openwaggle.runtime';
         readonly RESOURCES: 'openwaggle.resources';
+        readonly SQLITE: 'openwaggle.sqlite';
+        readonly EMBEDDINGS: 'openwaggle.embeddings';
+        /** `notifyChanged` from a frame; authorized by `contributions.memoryProviders`, not `capabilities`. */
+        readonly MEMORY: 'openwaggle.memory';
     };
-    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.host.context" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.state" | "openwaggle.storage")[];
+    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.memory" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
     readonly CAPABILITY_METHODS: readonly [{
         readonly capability: "openwaggle.host.context";
         readonly methods: readonly ["get-scope"];
@@ -4360,6 +6047,12 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
     }, {
         readonly capability: "openwaggle.resources";
         readonly methods: readonly ["list-resources", "publish-resource"];
+    }, {
+        readonly capability: "openwaggle.sqlite";
+        readonly methods: readonly ["open", "query", "get", "run", "transaction", "migrate", "close"];
+    }, {
+        readonly capability: "openwaggle.embeddings";
+        readonly methods: readonly ["info", "embed"];
     }];
     readonly METHOD: {
         readonly GET_SCOPE: 'get-scope';
@@ -4380,8 +6073,17 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly UNREGISTER_CONTRIBUTION: 'unregister-contribution';
         readonly LIST_RESOURCES: 'list-resources';
         readonly PUBLISH_RESOURCE: 'publish-resource';
+        readonly OPEN: 'open';
+        readonly QUERY: 'query';
+        readonly RUN: 'run';
+        readonly TRANSACTION: 'transaction';
+        readonly MIGRATE: 'migrate';
+        readonly CLOSE: 'close';
+        readonly INFO: 'info';
+        readonly EMBED: 'embed';
+        readonly NOTIFY_CHANGED: 'notify-changed';
     };
-    readonly METHODS: readonly ("delete" | "discover-docs" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "list" | "list-resources" | "publish-resource" | "read-state" | "register-contribution" | "resolve-docs-topic" | "select-project" | "set" | "unregister-contribution" | "update-setting" | "update-settings")[];
+    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "notify-changed" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
     readonly FAILURE_CODE: {
         readonly INVALID_INPUT: 'invalid-input';
         readonly INVALID_PAYLOAD: 'invalid-payload';
@@ -4394,9 +6096,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly OUT_OF_SCOPE: 'out-of-scope';
         readonly UNSUPPORTED_CAPABILITY: 'unsupported-capability';
         readonly UNSUPPORTED_METHOD: 'unsupported-method';
+        readonly HOST_ERROR: 'host-error';
         readonly TRANSPORT_FAILED: 'transport-failed';
     };
-    readonly FAILURE_CODES: readonly ("disabled-extension" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
+    readonly FAILURE_CODES: readonly ("disabled-extension" | "host-error" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
     readonly OUTCOME: {
         readonly SUCCEEDED: 'succeeded';
         readonly REJECTED: 'rejected';
@@ -4507,6 +6210,18 @@ export declare const OPENWAGGLE_EXTENSION: {
         readonly COMMAND: 'command';
     };
     readonly RUNTIME_REQUIREMENT_TYPES: readonly ("binary" | "command")[];
+    readonly MEMORY_PROVIDER: {
+        readonly STORAGE_KIND: {
+            readonly LOCAL: 'local';
+            readonly CLOUD: 'cloud';
+        };
+        readonly STORAGE_KINDS: readonly ("cloud" | "local")[];
+        readonly SCOPE: {
+            readonly PERSONAL: 'personal';
+            readonly PROJECT: 'project';
+        };
+        readonly SCOPES: readonly ("personal" | "project")[];
+    };
     readonly NETWORK_ACCESS_MODE: {
         readonly BROKERED: 'brokered';
         readonly RESTRICTED: 'restricted';
@@ -4631,6 +6346,20 @@ export type ExtensionSessionSummaryContribution = {
     readonly state?: ExtensionSessionSummaryState;
     readonly rows: readonly ExtensionSessionSummaryRow[];
 };
+/** Where a Memory provider stores notes: on the local computer or in a cloud service. */
+export type ExtensionMemoryProviderStorageKind = 'cloud' | 'local';
+/** Which Memory scope a provider supports: personal notes or project notes. */
+export type ExtensionMemoryProviderScopeKind = 'personal' | 'project';
+/** Static metadata for a Memory provider registered by the extension at run time. */
+export type ExtensionMemoryProviderContribution = {
+    readonly id: string;
+    readonly name: string;
+    readonly description?: string;
+    readonly storageKind: ExtensionMemoryProviderStorageKind;
+    readonly scopes: readonly ExtensionMemoryProviderScopeKind[];
+    readonly readOnly?: boolean;
+    readonly settingsSectionId?: string;
+};
 /** Every contribution a manifest declares, by family. */
 export type ExtensionContributions = {
     readonly commands?: readonly ExtensionCommandContribution[];
@@ -4645,6 +6374,7 @@ export type ExtensionContributions = {
     readonly interactionRenderers?: readonly ExtensionSurfaceContribution[];
     readonly statusWidgets?: readonly ExtensionSurfaceContribution[];
     readonly sessionSummarySections?: readonly ExtensionSessionSummaryContribution[];
+    readonly memoryProviders?: readonly ExtensionMemoryProviderContribution[];
 };
 /** A contribution registered at runtime, with its family. */
 export type ExtensionContributionRegistration = {
@@ -4753,7 +6483,7 @@ export type ExtensionInvokeResult<TValue = unknown> = ExtensionInvokeSuccess<TVa
 
 ```ts
 /** Why a broker call failed. */
-export type ExtensionInvokeFailureCode = 'disabled-extension' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
+export type ExtensionInvokeFailureCode = 'disabled-extension' | 'host-error' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
 /** Whether the broker ran a call or refused it. */
 export type ExtensionInvokeOutcome = 'rejected' | 'succeeded';
 /** Where a broker call applies: the app, a project, a session or a branch. */
@@ -4820,10 +6550,11 @@ export type ExtensionHostContextResult = {
 ```ts
 import type { ExtensionHostContextResult } from './broker.js';
 import type { ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicResult } from './docs.js';
+import type { ExtensionEmbeddingsEmbedBrokerResult, ExtensionEmbeddingsInfoBrokerResult, ExtensionMemoryNotifyChangedBrokerResult, ExtensionSqliteCloseBrokerResult, ExtensionSqliteGetBrokerResult, ExtensionSqliteMigrateBrokerResult, ExtensionSqliteOpenBrokerResult, ExtensionSqliteQueryBrokerResult, ExtensionSqliteRunBrokerResult, ExtensionSqliteTransactionBrokerResult } from './host-capabilities.js';
 import type { ExtensionActionSelectProjectResult, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult } from './openwaggle.js';
 import type { ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './storage.js';
 /** Every result value the broker returns, one per capability method. */
-export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionHostContextResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
+export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionEmbeddingsEmbedBrokerResult | ExtensionEmbeddingsInfoBrokerResult | ExtensionHostContextResult | ExtensionMemoryNotifyChangedBrokerResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionSqliteCloseBrokerResult | ExtensionSqliteGetBrokerResult | ExtensionSqliteMigrateBrokerResult | ExtensionSqliteOpenBrokerResult | ExtensionSqliteQueryBrokerResult | ExtensionSqliteRunBrokerResult | ExtensionSqliteTransactionBrokerResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
 ```
 
 ### Declarations from `dist/generated/docs.d.ts`
@@ -4907,6 +6638,124 @@ export type FirstPartyDocsTopicSummary = {
     readonly aliases: readonly string[];
     readonly keywords: readonly string[];
     readonly contentHash: string;
+};
+```
+
+### Declarations from `dist/generated/host-capabilities.d.ts`
+
+```ts
+/** Broker result for `openwaggle.sqlite` `open`. */
+export type ExtensionSqliteOpenBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'open';
+    readonly name: string;
+};
+/** Broker result for `openwaggle.sqlite` `query`. */
+export type ExtensionSqliteQueryBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'query';
+    readonly rows: readonly Readonly<Record<string, Uint8Array | boolean | number | string | null>>[];
+};
+/** Broker result for `openwaggle.sqlite` `get`. */
+export type ExtensionSqliteGetBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'get';
+    readonly row: Readonly<Record<string, Uint8Array | boolean | number | string | null>> | null;
+};
+/** Broker result for `openwaggle.sqlite` `run`. */
+export type ExtensionSqliteRunBrokerResult = {
+    readonly changes: number;
+    readonly lastInsertRowid: number | string | null;
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'run';
+};
+/** Broker result for `openwaggle.sqlite` `transaction`. */
+export type ExtensionSqliteTransactionBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'transaction';
+    readonly results: readonly {
+        readonly changes: number;
+        readonly lastInsertRowid: number | string | null;
+    }[];
+};
+/** Broker result for `openwaggle.sqlite` `migrate`. */
+export type ExtensionSqliteMigrateBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'migrate';
+    readonly currentVersion: number;
+    readonly appliedVersions: readonly number[];
+};
+/** Broker result for `openwaggle.sqlite` `close`. */
+export type ExtensionSqliteCloseBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'close';
+    readonly closed: true;
+};
+/** Broker result for `openwaggle.embeddings` `info`. */
+export type ExtensionEmbeddingsInfoBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'info';
+    readonly available: false;
+    readonly state: 'downloading' | 'failed' | 'missing' | 'offline';
+    readonly message?: string;
+} | {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'info';
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+};
+/** Broker result for `openwaggle.embeddings` `embed`. */
+export type ExtensionEmbeddingsEmbedBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'embed';
+    readonly available: false;
+    readonly state: 'downloading' | 'failed' | 'missing' | 'offline';
+    readonly message?: string;
+} | {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'embed';
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+    readonly vectors: readonly (readonly number[])[];
+};
+/** Broker result for `openwaggle.memory` `notify-changed`. */
+export type ExtensionMemoryNotifyChangedBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.memory';
+    readonly method: 'notify-changed';
+    readonly notified: true;
 };
 ```
 
@@ -5195,6 +7044,42 @@ export type ExtensionRuntimeUnregisterContributionResult = {
 };
 ```
 
+### Declarations from `dist/main-runtime.d.ts`
+
+```ts
+import type { ExtensionMainBrokerSdk } from './sdk-types.js';
+/** Whether the extension package was installed globally or for a single project. */
+export type ExtensionMainPackageScope = {
+    readonly kind: 'global';
+} | {
+    readonly kind: 'project';
+    readonly projectPath: string;
+};
+/** Identity metadata passed to a `trusted.main` extension's `activate(context)` entrypoint. */
+export interface ExtensionMainIdentity {
+    readonly id: string;
+    readonly name: string;
+    readonly version: string;
+    readonly packagePath: string;
+    readonly scope: ExtensionMainPackageScope;
+    readonly contentHash: string;
+}
+/** Context passed by OpenWaggle to a `trusted.main` extension module's `activate(context)`. */
+export interface ExtensionMainRuntimeContext {
+    readonly extension: ExtensionMainIdentity;
+    readonly sdk: ExtensionMainBrokerSdk;
+}
+/** Cleanup callback returned by `activate(context)`, run when the extension stops or reloads. */
+export type ExtensionMainCleanup = () => void | Promise<void>;
+export type ExtensionMainActivateResult = undefined | ExtensionMainCleanup;
+/** Entrypoint exported by a `trusted.main` extension module (`export function activate(...)`). */
+export type ExtensionMainActivate = (context: ExtensionMainRuntimeContext) => ExtensionMainActivateResult | Promise<ExtensionMainActivateResult>;
+/** Module shape loaded from `manifest.trusted.main`. */
+export interface ExtensionMainModule {
+    readonly activate: ExtensionMainActivate;
+}
+```
+
 ### Declarations from `dist/openwaggle-types.d.ts`
 
 ```ts
@@ -5298,11 +7183,68 @@ export type ExtensionValidationResult<TValue> = {
 };
 ```
 
+### Declarations from `dist/internal/embeddings-sdk.d.ts`
+
+```ts
+import type { ExtensionEmbeddingsSdk } from '../embeddings.js';
+import type { ExtensionSdkInvoke } from '../sdk-types.js';
+export declare function createExtensionEmbeddingsSdk(invoke: ExtensionSdkInvoke): ExtensionEmbeddingsSdk;
+```
+
+### Declarations from `dist/internal/memory-contract-suite.d.ts`
+
+```ts
+import type { MemoryProviderDefinition } from '../memory.js';
+/**
+ * Framework-agnostic test runner hooks. Works directly with Vitest (`{ describe, it }`),
+ * `bun:test` (`{ describe, test }`), and `node:test` (`{ describe, it }`).
+ */
+export type MemoryProviderContractTestRunner = {
+    readonly describe: (name: string, fn: () => void) => void;
+    readonly test: (name: string, fn: () => void | Promise<void>) => void;
+} | {
+    readonly describe: (name: string, fn: () => void) => void;
+    readonly it: (name: string, fn: () => void | Promise<void>) => void;
+};
+export interface MemoryProviderContractTestContext {
+    readonly provider: MemoryProviderDefinition;
+    /** Optional teardown called after each contract case finishes. */
+    readonly cleanup?: () => void | Promise<void>;
+}
+export interface RunMemoryProviderContractTestsOptions {
+    /** Suite title shown by the test runner. Defaults to `'Memory provider contract'`. */
+    readonly name?: string;
+    /** Test framework hooks (`describe` plus `test` or `it`). */
+    readonly runner: MemoryProviderContractTestRunner;
+    /** Create a fresh, isolated provider instance for each contract test case. */
+    readonly createProvider: () => MemoryProviderDefinition | MemoryProviderContractTestContext | Promise<MemoryProviderDefinition | MemoryProviderContractTestContext>;
+    /** Set `true` when testing a read-only provider so write-only cases are omitted cleanly. */
+    readonly readOnly?: boolean;
+    /** Two distinct project paths used when the provider supports the `'project'` scope. */
+    readonly projectPaths?: readonly [string, string];
+    /** Search query expected to match at least one seeded note on a read-only provider. */
+    readonly readOnlySearchQuery?: string;
+}
+/**
+ * Registers the OpenWaggle Memory provider contract test suite against any test runner
+ * (Vitest, `bun:test`, or `node:test`).
+ */
+export declare function runMemoryProviderContractTests(options: RunMemoryProviderContractTestsOptions): void;
+```
+
 ### Declarations from `dist/internal/runtime-sdk.d.ts`
 
 ```ts
 import type { ExtensionRuntimeContributionSdk, ExtensionSdkInvoke } from '../sdk-types.js';
 export declare function createRuntimeContributionSdk(invoke: ExtensionSdkInvoke): ExtensionRuntimeContributionSdk;
+```
+
+### Declarations from `dist/internal/sqlite-sdk.d.ts`
+
+```ts
+import type { ExtensionSdkInvoke } from '../sdk-types.js';
+import type { ExtensionSqliteSdk } from '../sqlite.js';
+export declare function createExtensionSqliteSdk(invoke: ExtensionSdkInvoke): ExtensionSqliteSdk;
 ```
 
 ## Export `./theme`
@@ -5679,9 +7621,14 @@ Types: `dist/types.d.ts`
 ```ts
 export type * from './contribution-types.js';
 export type * from './core-types.js';
+export type * from './embeddings.js';
+export type * from './generated/host-capabilities.js';
+export type * from './main-runtime.js';
+export type * from './memory.js';
 export type * from './openwaggle-types.js';
 export type * from './registry-types.js';
 export type * from './runtime-types.js';
+export type * from './sqlite.js';
 export type * from './storage-types.js';
 export type * from './validation-types.js';
 ```
@@ -5711,8 +7658,12 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly DOCS: 'openwaggle.docs';
         readonly RUNTIME: 'openwaggle.runtime';
         readonly RESOURCES: 'openwaggle.resources';
+        readonly SQLITE: 'openwaggle.sqlite';
+        readonly EMBEDDINGS: 'openwaggle.embeddings';
+        /** `notifyChanged` from a frame; authorized by `contributions.memoryProviders`, not `capabilities`. */
+        readonly MEMORY: 'openwaggle.memory';
     };
-    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.host.context" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.state" | "openwaggle.storage")[];
+    readonly CAPABILITIES: readonly ("openwaggle.actions" | "openwaggle.docs" | "openwaggle.embeddings" | "openwaggle.host.context" | "openwaggle.memory" | "openwaggle.resources" | "openwaggle.runtime" | "openwaggle.settings" | "openwaggle.sqlite" | "openwaggle.state" | "openwaggle.storage")[];
     readonly CAPABILITY_METHODS: readonly [{
         readonly capability: "openwaggle.host.context";
         readonly methods: readonly ["get-scope"];
@@ -5737,6 +7688,12 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
     }, {
         readonly capability: "openwaggle.resources";
         readonly methods: readonly ["list-resources", "publish-resource"];
+    }, {
+        readonly capability: "openwaggle.sqlite";
+        readonly methods: readonly ["open", "query", "get", "run", "transaction", "migrate", "close"];
+    }, {
+        readonly capability: "openwaggle.embeddings";
+        readonly methods: readonly ["info", "embed"];
     }];
     readonly METHOD: {
         readonly GET_SCOPE: 'get-scope';
@@ -5757,8 +7714,17 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly UNREGISTER_CONTRIBUTION: 'unregister-contribution';
         readonly LIST_RESOURCES: 'list-resources';
         readonly PUBLISH_RESOURCE: 'publish-resource';
+        readonly OPEN: 'open';
+        readonly QUERY: 'query';
+        readonly RUN: 'run';
+        readonly TRANSACTION: 'transaction';
+        readonly MIGRATE: 'migrate';
+        readonly CLOSE: 'close';
+        readonly INFO: 'info';
+        readonly EMBED: 'embed';
+        readonly NOTIFY_CHANGED: 'notify-changed';
     };
-    readonly METHODS: readonly ("delete" | "discover-docs" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "list" | "list-resources" | "publish-resource" | "read-state" | "register-contribution" | "resolve-docs-topic" | "select-project" | "set" | "unregister-contribution" | "update-setting" | "update-settings")[];
+    readonly METHODS: readonly ("close" | "delete" | "discover-docs" | "embed" | "get" | "get-scope" | "get-setting" | "get-settings" | "get-state" | "info" | "list" | "list-resources" | "migrate" | "notify-changed" | "open" | "publish-resource" | "query" | "read-state" | "register-contribution" | "resolve-docs-topic" | "run" | "select-project" | "set" | "transaction" | "unregister-contribution" | "update-setting" | "update-settings")[];
     readonly FAILURE_CODE: {
         readonly INVALID_INPUT: 'invalid-input';
         readonly INVALID_PAYLOAD: 'invalid-payload';
@@ -5771,9 +7737,10 @@ export declare const OPENWAGGLE_EXTENSION_BROKER: {
         readonly OUT_OF_SCOPE: 'out-of-scope';
         readonly UNSUPPORTED_CAPABILITY: 'unsupported-capability';
         readonly UNSUPPORTED_METHOD: 'unsupported-method';
+        readonly HOST_ERROR: 'host-error';
         readonly TRANSPORT_FAILED: 'transport-failed';
     };
-    readonly FAILURE_CODES: readonly ("disabled-extension" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
+    readonly FAILURE_CODES: readonly ("disabled-extension" | "host-error" | "invalid-input" | "invalid-payload" | "out-of-scope" | "transport-failed" | "undeclared-capability" | "undeclared-method" | "undeclared-scope" | "unknown-contribution" | "unknown-extension" | "unsupported-capability" | "unsupported-method")[];
     readonly OUTCOME: {
         readonly SUCCEEDED: 'succeeded';
         readonly REJECTED: 'rejected';
@@ -5884,6 +7851,18 @@ export declare const OPENWAGGLE_EXTENSION: {
         readonly COMMAND: 'command';
     };
     readonly RUNTIME_REQUIREMENT_TYPES: readonly ("binary" | "command")[];
+    readonly MEMORY_PROVIDER: {
+        readonly STORAGE_KIND: {
+            readonly LOCAL: 'local';
+            readonly CLOUD: 'cloud';
+        };
+        readonly STORAGE_KINDS: readonly ("cloud" | "local")[];
+        readonly SCOPE: {
+            readonly PERSONAL: 'personal';
+            readonly PROJECT: 'project';
+        };
+        readonly SCOPES: readonly ("personal" | "project")[];
+    };
     readonly NETWORK_ACCESS_MODE: {
         readonly BROKERED: 'brokered';
         readonly RESTRICTED: 'restricted';
@@ -6008,6 +7987,20 @@ export type ExtensionSessionSummaryContribution = {
     readonly state?: ExtensionSessionSummaryState;
     readonly rows: readonly ExtensionSessionSummaryRow[];
 };
+/** Where a Memory provider stores notes: on the local computer or in a cloud service. */
+export type ExtensionMemoryProviderStorageKind = 'cloud' | 'local';
+/** Which Memory scope a provider supports: personal notes or project notes. */
+export type ExtensionMemoryProviderScopeKind = 'personal' | 'project';
+/** Static metadata for a Memory provider registered by the extension at run time. */
+export type ExtensionMemoryProviderContribution = {
+    readonly id: string;
+    readonly name: string;
+    readonly description?: string;
+    readonly storageKind: ExtensionMemoryProviderStorageKind;
+    readonly scopes: readonly ExtensionMemoryProviderScopeKind[];
+    readonly readOnly?: boolean;
+    readonly settingsSectionId?: string;
+};
 /** Every contribution a manifest declares, by family. */
 export type ExtensionContributions = {
     readonly commands?: readonly ExtensionCommandContribution[];
@@ -6022,6 +8015,7 @@ export type ExtensionContributions = {
     readonly interactionRenderers?: readonly ExtensionSurfaceContribution[];
     readonly statusWidgets?: readonly ExtensionSurfaceContribution[];
     readonly sessionSummarySections?: readonly ExtensionSessionSummaryContribution[];
+    readonly memoryProviders?: readonly ExtensionMemoryProviderContribution[];
 };
 /** A contribution registered at runtime, with its family. */
 export type ExtensionContributionRegistration = {
@@ -6130,7 +8124,7 @@ export type ExtensionInvokeResult<TValue = unknown> = ExtensionInvokeSuccess<TVa
 
 ```ts
 /** Why a broker call failed. */
-export type ExtensionInvokeFailureCode = 'disabled-extension' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
+export type ExtensionInvokeFailureCode = 'disabled-extension' | 'host-error' | 'invalid-input' | 'invalid-payload' | 'out-of-scope' | 'transport-failed' | 'undeclared-capability' | 'undeclared-method' | 'undeclared-scope' | 'unknown-contribution' | 'unknown-extension' | 'unsupported-capability' | 'unsupported-method';
 /** Whether the broker ran a call or refused it. */
 export type ExtensionInvokeOutcome = 'rejected' | 'succeeded';
 /** Where a broker call applies: the app, a project, a session or a branch. */
@@ -6197,10 +8191,11 @@ export type ExtensionHostContextResult = {
 ```ts
 import type { ExtensionHostContextResult } from './broker.js';
 import type { ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicResult } from './docs.js';
+import type { ExtensionEmbeddingsEmbedBrokerResult, ExtensionEmbeddingsInfoBrokerResult, ExtensionMemoryNotifyChangedBrokerResult, ExtensionSqliteCloseBrokerResult, ExtensionSqliteGetBrokerResult, ExtensionSqliteMigrateBrokerResult, ExtensionSqliteOpenBrokerResult, ExtensionSqliteQueryBrokerResult, ExtensionSqliteRunBrokerResult, ExtensionSqliteTransactionBrokerResult } from './host-capabilities.js';
 import type { ExtensionActionSelectProjectResult, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult } from './openwaggle.js';
 import type { ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './storage.js';
 /** Every result value the broker returns, one per capability method. */
-export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionHostContextResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
+export type ExtensionInvokeSuccessValue = ExtensionActionSelectProjectResult | ExtensionDocsDiscoverResult | ExtensionDocsResolveTopicResult | ExtensionEmbeddingsEmbedBrokerResult | ExtensionEmbeddingsInfoBrokerResult | ExtensionHostContextResult | ExtensionMemoryNotifyChangedBrokerResult | ExtensionRuntimeRegisterContributionResult | ExtensionRuntimeUnregisterContributionResult | ExtensionSessionResourcePublishResult | ExtensionSessionResourcesListResult | ExtensionSettingsGetResult | ExtensionSettingsGetSettingResult | ExtensionSettingsUpdateResult | ExtensionSettingsUpdateSettingResult | ExtensionSqliteCloseBrokerResult | ExtensionSqliteGetBrokerResult | ExtensionSqliteMigrateBrokerResult | ExtensionSqliteOpenBrokerResult | ExtensionSqliteQueryBrokerResult | ExtensionSqliteRunBrokerResult | ExtensionSqliteTransactionBrokerResult | ExtensionStateCurrentBranchReadResult | ExtensionStateCurrentProjectReadResult | ExtensionStateCurrentSessionReadResult | ExtensionStateModelPreferencesReadResult | ExtensionStateReadResult | ExtensionStateRecentProjectsReadResult | ExtensionStorageDeleteResult | ExtensionStorageGetResult | ExtensionStorageListResult | ExtensionStorageSetResult;
 ```
 
 ### Declarations from `dist/generated/docs.d.ts`
@@ -6284,6 +8279,124 @@ export type FirstPartyDocsTopicSummary = {
     readonly aliases: readonly string[];
     readonly keywords: readonly string[];
     readonly contentHash: string;
+};
+```
+
+### Declarations from `dist/generated/host-capabilities.d.ts`
+
+```ts
+/** Broker result for `openwaggle.sqlite` `open`. */
+export type ExtensionSqliteOpenBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'open';
+    readonly name: string;
+};
+/** Broker result for `openwaggle.sqlite` `query`. */
+export type ExtensionSqliteQueryBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'query';
+    readonly rows: readonly Readonly<Record<string, Uint8Array | boolean | number | string | null>>[];
+};
+/** Broker result for `openwaggle.sqlite` `get`. */
+export type ExtensionSqliteGetBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'get';
+    readonly row: Readonly<Record<string, Uint8Array | boolean | number | string | null>> | null;
+};
+/** Broker result for `openwaggle.sqlite` `run`. */
+export type ExtensionSqliteRunBrokerResult = {
+    readonly changes: number;
+    readonly lastInsertRowid: number | string | null;
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'run';
+};
+/** Broker result for `openwaggle.sqlite` `transaction`. */
+export type ExtensionSqliteTransactionBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'transaction';
+    readonly results: readonly {
+        readonly changes: number;
+        readonly lastInsertRowid: number | string | null;
+    }[];
+};
+/** Broker result for `openwaggle.sqlite` `migrate`. */
+export type ExtensionSqliteMigrateBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'migrate';
+    readonly currentVersion: number;
+    readonly appliedVersions: readonly number[];
+};
+/** Broker result for `openwaggle.sqlite` `close`. */
+export type ExtensionSqliteCloseBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.sqlite';
+    readonly databaseId: string;
+    readonly method: 'close';
+    readonly closed: true;
+};
+/** Broker result for `openwaggle.embeddings` `info`. */
+export type ExtensionEmbeddingsInfoBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'info';
+    readonly available: false;
+    readonly state: 'downloading' | 'failed' | 'missing' | 'offline';
+    readonly message?: string;
+} | {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'info';
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+};
+/** Broker result for `openwaggle.embeddings` `embed`. */
+export type ExtensionEmbeddingsEmbedBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'embed';
+    readonly available: false;
+    readonly state: 'downloading' | 'failed' | 'missing' | 'offline';
+    readonly message?: string;
+} | {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.embeddings';
+    readonly method: 'embed';
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+    readonly vectors: readonly (readonly number[])[];
+};
+/** Broker result for `openwaggle.memory` `notify-changed`. */
+export type ExtensionMemoryNotifyChangedBrokerResult = {
+    readonly extensionId: string;
+    readonly contributionId: string;
+    readonly capability: 'openwaggle.memory';
+    readonly method: 'notify-changed';
+    readonly notified: true;
 };
 ```
 
@@ -6581,6 +8694,543 @@ export interface JsonObject {
     [key: string]: JsonValue;
 }
 export type JsonArray = JsonValue[];
+```
+
+### Declarations from `dist/embeddings.d.ts`
+
+```ts
+/**
+ * Opt-in Host-managed local embeddings capability (`openwaggle.embeddings`) types (ADR 0097).
+ *
+ * Extensions declare `openwaggle.embeddings` in `openwaggle.extension.json` and call
+ * `context.sdk.embeddings?.info()` / `embed(...)` to share OpenWaggle's local embedding model
+ * instead of bundling duplicate model weights.
+ */
+export type ExtensionEmbeddingsUnavailableState = 'missing' | 'downloading' | 'offline' | 'failed';
+export interface ExtensionEmbeddingsUnavailable {
+    readonly available: false;
+    readonly state: ExtensionEmbeddingsUnavailableState;
+    readonly message?: string;
+}
+export interface ExtensionEmbeddingsAvailableInfo {
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+}
+export type ExtensionEmbeddingsInfo = ExtensionEmbeddingsAvailableInfo | ExtensionEmbeddingsUnavailable;
+export type ExtensionEmbeddingsPurpose = 'query' | 'passage';
+export interface ExtensionEmbeddingsEmbedRequest {
+    readonly texts: readonly string[];
+    readonly purpose: ExtensionEmbeddingsPurpose;
+}
+export interface ExtensionEmbeddingsAvailableResult {
+    readonly available: true;
+    readonly modelId: string;
+    readonly dimensions: number;
+    readonly vectors: readonly (readonly number[])[];
+}
+export type ExtensionEmbeddingsEmbedResult = ExtensionEmbeddingsAvailableResult | ExtensionEmbeddingsUnavailable;
+export interface ExtensionEmbeddingsSdk {
+    /** Report whether the Host local embedding model is ready or why it is currently unavailable. */
+    readonly info: () => Promise<ExtensionEmbeddingsInfo>;
+    /** Embed one or more strings for retrieval (`'query'`) or indexing (`'passage'`). */
+    readonly embed: (request: ExtensionEmbeddingsEmbedRequest) => Promise<ExtensionEmbeddingsEmbedResult>;
+}
+```
+
+### Declarations from `dist/main-runtime.d.ts`
+
+```ts
+import type { ExtensionMainBrokerSdk } from './sdk-types.js';
+/** Whether the extension package was installed globally or for a single project. */
+export type ExtensionMainPackageScope = {
+    readonly kind: 'global';
+} | {
+    readonly kind: 'project';
+    readonly projectPath: string;
+};
+/** Identity metadata passed to a `trusted.main` extension's `activate(context)` entrypoint. */
+export interface ExtensionMainIdentity {
+    readonly id: string;
+    readonly name: string;
+    readonly version: string;
+    readonly packagePath: string;
+    readonly scope: ExtensionMainPackageScope;
+    readonly contentHash: string;
+}
+/** Context passed by OpenWaggle to a `trusted.main` extension module's `activate(context)`. */
+export interface ExtensionMainRuntimeContext {
+    readonly extension: ExtensionMainIdentity;
+    readonly sdk: ExtensionMainBrokerSdk;
+}
+/** Cleanup callback returned by `activate(context)`, run when the extension stops or reloads. */
+export type ExtensionMainCleanup = () => void | Promise<void>;
+export type ExtensionMainActivateResult = undefined | ExtensionMainCleanup;
+/** Entrypoint exported by a `trusted.main` extension module (`export function activate(...)`). */
+export type ExtensionMainActivate = (context: ExtensionMainRuntimeContext) => ExtensionMainActivateResult | Promise<ExtensionMainActivateResult>;
+/** Module shape loaded from `manifest.trusted.main`. */
+export interface ExtensionMainModule {
+    readonly activate: ExtensionMainActivate;
+}
+```
+
+### Declarations from `dist/sdk-types.d.ts`
+
+```ts
+import type { ExtensionEmbeddingsSdk } from './embeddings.js';
+import type { JsonValue } from './json.js';
+import type { ExtensionMemoryNotifierSdk, ExtensionMemorySdk } from './memory.js';
+import type { ExtensionSqliteSdk } from './sqlite.js';
+import type { ExtensionActionSelectProjectResult, ExtensionDocsDiscoverPayload, ExtensionDocsDiscoverResult, ExtensionDocsResolveTopicPayload, ExtensionDocsResolveTopicResult, ExtensionInvokeFailure, ExtensionInvokeInput, ExtensionInvokeResult, ExtensionInvokeScope, ExtensionInvokeSuccess, ExtensionModelPreferencesSettingsPatch, ExtensionRuntimeRegisterContributionPayload, ExtensionRuntimeRegisterContributionResult, ExtensionRuntimeUnregisterContributionPayload, ExtensionRuntimeUnregisterContributionResult, ExtensionSessionResourcePublishPayload, ExtensionSessionResourcePublishResult, ExtensionSessionResourcesListPayload, ExtensionSessionResourcesListResult, ExtensionSettingsGetResult, ExtensionSettingsGetSettingResult, ExtensionSettingsUpdatePayload, ExtensionSettingsUpdateResult, ExtensionSettingsUpdateSettingResult, ExtensionStateCurrentBranchReadResult, ExtensionStateCurrentProjectReadResult, ExtensionStateCurrentSessionReadResult, ExtensionStateModelPreferencesReadResult, ExtensionStateReadResult, ExtensionStateRecentProjectsReadResult, ExtensionStorageDeleteResult, ExtensionStorageGetResult, ExtensionStorageListResult, ExtensionStorageSetResult } from './types.js';
+export type ExtensionOperationSuccess<TValue> = ExtensionInvokeSuccess<TValue>;
+export type ExtensionStorageGetOperationResult = ExtensionOperationSuccess<ExtensionStorageGetResult> | ExtensionInvokeFailure;
+export type ExtensionStorageSetOperationResult = ExtensionOperationSuccess<ExtensionStorageSetResult> | ExtensionInvokeFailure;
+export type ExtensionStorageDeleteOperationResult = ExtensionOperationSuccess<ExtensionStorageDeleteResult> | ExtensionInvokeFailure;
+export type ExtensionStorageListOperationResult = ExtensionOperationSuccess<ExtensionStorageListResult> | ExtensionInvokeFailure;
+export type ExtensionRuntimeRegisterContributionOperationResult = ExtensionOperationSuccess<ExtensionRuntimeRegisterContributionResult> | ExtensionInvokeFailure;
+export type ExtensionRuntimeUnregisterContributionOperationResult = ExtensionOperationSuccess<ExtensionRuntimeUnregisterContributionResult> | ExtensionInvokeFailure;
+export type ExtensionStateReadOperationResult = ExtensionOperationSuccess<ExtensionStateReadResult> | ExtensionInvokeFailure;
+export type ExtensionStateCurrentProjectReadOperationResult = ExtensionOperationSuccess<ExtensionStateCurrentProjectReadResult> | ExtensionInvokeFailure;
+export type ExtensionStateCurrentSessionReadOperationResult = ExtensionOperationSuccess<ExtensionStateCurrentSessionReadResult> | ExtensionInvokeFailure;
+export type ExtensionStateCurrentBranchReadOperationResult = ExtensionOperationSuccess<ExtensionStateCurrentBranchReadResult> | ExtensionInvokeFailure;
+export type ExtensionStateRecentProjectsReadOperationResult = ExtensionOperationSuccess<ExtensionStateRecentProjectsReadResult> | ExtensionInvokeFailure;
+export type ExtensionStateModelPreferencesReadOperationResult = ExtensionOperationSuccess<ExtensionStateModelPreferencesReadResult> | ExtensionInvokeFailure;
+export type ExtensionSelectProjectOperationResult = ExtensionOperationSuccess<ExtensionActionSelectProjectResult> | ExtensionInvokeFailure;
+export type ExtensionDocsDiscoverOperationResult = ExtensionOperationSuccess<ExtensionDocsDiscoverResult> | ExtensionInvokeFailure;
+export type ExtensionDocsResolveTopicOperationResult = ExtensionOperationSuccess<ExtensionDocsResolveTopicResult> | ExtensionInvokeFailure;
+export type ExtensionSettingsGetOperationResult = ExtensionOperationSuccess<ExtensionSettingsGetResult> | ExtensionInvokeFailure;
+export type ExtensionSettingsGetSettingOperationResult = ExtensionOperationSuccess<ExtensionSettingsGetSettingResult> | ExtensionInvokeFailure;
+export type ExtensionSettingsUpdateOperationResult = ExtensionOperationSuccess<ExtensionSettingsUpdateResult> | ExtensionInvokeFailure;
+export type ExtensionSettingsUpdateSettingOperationResult = ExtensionOperationSuccess<ExtensionSettingsUpdateSettingResult> | ExtensionInvokeFailure;
+export type ExtensionSessionResourcesListOperationResult = ExtensionOperationSuccess<ExtensionSessionResourcesListResult> | ExtensionInvokeFailure;
+export type ExtensionSessionResourcePublishOperationResult = ExtensionOperationSuccess<ExtensionSessionResourcePublishResult> | ExtensionInvokeFailure;
+export interface ExtensionSdkIdentity {
+    readonly extensionId: string;
+    readonly contributionId: string;
+}
+export interface ExtensionSdkInvokeRequest {
+    readonly capability: string;
+    readonly method: string;
+    readonly scope: ExtensionInvokeScope;
+    readonly payload?: unknown;
+}
+export type ExtensionBrokerTransport = (input: ExtensionInvokeInput) => Promise<ExtensionInvokeResult>;
+export type ExtensionSdkInvoke = (request: ExtensionSdkInvokeRequest) => Promise<ExtensionInvokeResult>;
+export interface ExtensionStorageScopeSdk {
+    readonly get: (scope: ExtensionInvokeScope, key: string) => Promise<ExtensionInvokeResult<ExtensionStorageGetResult>>;
+    readonly set: (scope: ExtensionInvokeScope, key: string, value: JsonValue) => Promise<ExtensionInvokeResult<ExtensionStorageSetResult>>;
+    readonly delete: (scope: ExtensionInvokeScope, key: string) => Promise<ExtensionInvokeResult<ExtensionStorageDeleteResult>>;
+    readonly list: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStorageListResult>>;
+}
+export interface ExtensionPackageStorageKindSdk {
+    readonly global: ExtensionStorageScopeSdk;
+    readonly project: ExtensionStorageScopeSdk;
+}
+export interface ExtensionPackageStorageSdk {
+    readonly packageState: ExtensionPackageStorageKindSdk;
+    readonly packageConfig: ExtensionPackageStorageKindSdk;
+}
+export interface ExtensionOpenWaggleStateSdk {
+    readonly get: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateReadResult>>;
+    readonly readCurrentProject: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateCurrentProjectReadResult>>;
+    readonly readCurrentSession: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateCurrentSessionReadResult>>;
+    readonly readCurrentBranch: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateCurrentBranchReadResult>>;
+    readonly readRecentProjects: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateRecentProjectsReadResult>>;
+    readonly readModelPreferences: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionStateModelPreferencesReadResult>>;
+}
+export interface ExtensionOpenWaggleSettingsSdk {
+    readonly get: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionSettingsGetResult>>;
+    readonly getModelPreferences: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult<ExtensionSettingsGetSettingResult>>;
+    readonly updateModelPreferences: (scope: ExtensionInvokeScope, value: ExtensionModelPreferencesSettingsPatch) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateSettingResult>>;
+    readonly getProjectDisplayName: (scope: ExtensionInvokeScope, projectPath: string) => Promise<ExtensionInvokeResult<ExtensionSettingsGetSettingResult>>;
+    readonly setProjectDisplayName: (scope: ExtensionInvokeScope, projectPath: string, value: string | null) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateSettingResult>>;
+    readonly update: (scope: ExtensionInvokeScope, settings: ExtensionSettingsUpdatePayload) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateResult>>;
+}
+export interface ExtensionOpenWaggleSdk {
+    readonly state: ExtensionOpenWaggleStateSdk;
+    readonly actions: {
+        readonly selectProject: (scope: ExtensionInvokeScope, projectPath: string) => Promise<ExtensionInvokeResult<ExtensionActionSelectProjectResult>>;
+        readonly openExternal: (url: string) => Promise<void>;
+    };
+    readonly settings: ExtensionOpenWaggleSettingsSdk;
+    readonly docs: {
+        readonly discover: (scope: ExtensionInvokeScope, input?: ExtensionDocsDiscoverPayload) => Promise<ExtensionInvokeResult<ExtensionDocsDiscoverResult>>;
+        readonly resolveTopic: (scope: ExtensionInvokeScope, input: ExtensionDocsResolveTopicPayload) => Promise<ExtensionInvokeResult<ExtensionDocsResolveTopicResult>>;
+    };
+    readonly resources: ExtensionOpenWaggleResourcesSdk;
+}
+export type ExtensionSessionInvokeScope = Extract<ExtensionInvokeScope, {
+    readonly kind: 'session';
+}>;
+export interface ExtensionOpenWaggleResourcesSdk {
+    readonly list: (scope: ExtensionSessionInvokeScope, input?: ExtensionSessionResourcesListPayload) => Promise<ExtensionInvokeResult<ExtensionSessionResourcesListResult>>;
+    readonly publish: (scope: ExtensionSessionInvokeScope, resource: ExtensionSessionResourcePublishPayload) => Promise<ExtensionInvokeResult<ExtensionSessionResourcePublishResult>>;
+}
+/** @deprecated Use {@link ExtensionOpenWaggleResourcesSdk}. */
+export type ExtensionOpenWaggleSessionResourcesSdk = ExtensionOpenWaggleResourcesSdk;
+export interface ExtensionRuntimeContributionSdk {
+    readonly registerContribution: (scope: ExtensionInvokeScope, registration: ExtensionRuntimeRegisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeRegisterContributionResult>>;
+    readonly unregisterContribution: (scope: ExtensionInvokeScope, unregistration: ExtensionRuntimeUnregisterContributionPayload) => Promise<ExtensionInvokeResult<ExtensionRuntimeUnregisterContributionResult>>;
+}
+interface ExtensionBrokerSdkCapabilities {
+    readonly invoke: ExtensionSdkInvoke;
+    readonly hostContext: {
+        readonly getScope: (scope: ExtensionInvokeScope) => Promise<ExtensionInvokeResult>;
+    };
+    readonly storage: ExtensionPackageStorageSdk;
+    readonly openWaggle: ExtensionOpenWaggleSdk;
+    readonly runtime: ExtensionRuntimeContributionSdk;
+    /**
+     * Present when the host supports the opt-in `openwaggle.sqlite` capability (ADR 0097). Typed
+     * optional because an extension can run on a Host older than the one it was built against, and
+     * the capability is opt-in: check it before use, or declare `openwaggle.sqlite` in `capabilities`
+     * and read the `ExtensionCapabilityError` an older Host answers with.
+     */
+    readonly sqlite?: ExtensionSqliteSdk;
+    /**
+     * Present when the host supports the opt-in `openwaggle.embeddings` capability (ADR 0097). Typed
+     * optional for the same reason as `sqlite`: an older Host does not have it.
+     */
+    readonly embeddings?: ExtensionEmbeddingsSdk;
+}
+/** The broker SDK a frame (`context.sdk` in a federated module) gets. */
+export interface ExtensionBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /** `notifyChanged` only; registering a provider is for the `trusted.main` module (ADR 0097). */
+    readonly memory: ExtensionMemoryNotifierSdk;
+}
+/** The broker SDK a `trusted.main` module gets (`context.sdk` in `activate`). */
+export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
+    /**
+     * Present on hosts that support extension Memory providers (ADR 0097). Typed optional because an
+     * extension can run on a Host older than the one it was built against, which has no Memory
+     * providers; check it before `registerProvider`. A frame's `memory` is always there, since a
+     * frame is served by the Host it runs against.
+     */
+    readonly memory?: ExtensionMemorySdk;
+}
+export interface CreateOpenWaggleSdkOptions {
+    readonly openExternal?: (url: string) => Promise<void>;
+}
+export {};
+```
+
+### Declarations from `dist/memory.d.ts`
+
+```ts
+/**
+ * Memory provider contract for OpenWaggle extensions (ADR 0097).
+ *
+ * Extensions register Memory providers dynamically at run time from their `trusted.main` module
+ * through `context.sdk.memory.registerProvider(...)`, and may also declare static metadata under
+ * `contributions.memoryProviders` in `openwaggle.extension.json`. All operations use plain async
+ * TypeScript functions with no Effect dependency.
+ */
+export type MemoryProviderStorageKind = 'local' | 'cloud';
+export type MemoryProviderScopeKind = 'personal' | 'project';
+export type MemoryProviderScope = {
+    readonly kind: 'personal';
+} | {
+    readonly kind: 'project';
+    readonly projectPath: string;
+};
+export type MemoryNoteLoadKind = 'always' | 'on-demand';
+export type MemoryNoteAuthor = 'agent' | 'user';
+export type MemoryNoteExpiryFilter = 'current' | 'expired' | 'all';
+/**
+ * A Note returned by a Memory provider. Only `id` and `text` are required; OpenWaggle fills
+ * sensible defaults for omitted fields (such as `load: 'on-demand'`).
+ */
+export interface MemoryProviderReadNote {
+    /** Provider-owned non-empty string identifier for this note. */
+    readonly id: string;
+    /** One-line note text shown to the agent and in the Memory page. */
+    readonly text: string;
+    /** Longer supporting details for the note. */
+    readonly details?: string;
+    /** Whether the note always loads at Session start or only on search. Defaults to `'on-demand'`. */
+    readonly load?: MemoryNoteLoadKind;
+    /** Epoch milliseconds when this note stops applying. */
+    readonly expiresAt?: number;
+    /** The OpenWaggle Session ID that saved this note, when known. */
+    readonly sourceSessionId?: string;
+    /** External source label (for example an imported file or vault path). */
+    readonly importedFrom?: string;
+    /** Epoch milliseconds when the note was created. */
+    readonly createdAt?: number;
+    /** Epoch milliseconds when the note was last updated. */
+    readonly updatedAt?: number;
+    /** Who wrote the note's current text: the agent or the user. */
+    readonly generatedBy?: MemoryNoteAuthor;
+    /** Epoch milliseconds when the user confirmed this note. */
+    readonly confirmedByUserAt?: number;
+    /** Marks an individual note as read-only even when served by a read-write provider. */
+    readonly readOnly?: true;
+    /** Optional provider folder or grouping label shown in the Memory page. */
+    readonly folder?: string;
+    /**
+     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
+     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     */
+    readonly openUrl?: string;
+}
+/** A Note passed by OpenWaggle when saving to a read-write Memory provider. */
+export interface MemoryProviderWriteNote {
+    /** Note ID chosen by OpenWaggle, or an existing provider ID when updating a note in place. */
+    readonly id: string;
+    /** One-line note text. */
+    readonly text: string;
+    /** Longer supporting details for the note. */
+    readonly details?: string;
+    /** Whether the note always loads at Session start or is searched on demand. */
+    readonly load: MemoryNoteLoadKind;
+    /** Epoch milliseconds when this note stops applying. */
+    readonly expiresAt?: number;
+    /** The OpenWaggle Session ID that saved this note; omitted for notes written in Settings. */
+    readonly sourceSessionId?: string;
+    /** External source label preserved across imports or migrations. */
+    readonly importedFrom?: string;
+    /** Epoch milliseconds when the note was created. */
+    readonly createdAt: number;
+    /** Epoch milliseconds when the note was last updated. */
+    readonly updatedAt: number;
+    /** Who wrote the note's current text: the agent or the user. */
+    readonly generatedBy: MemoryNoteAuthor;
+    /** Epoch milliseconds when the user confirmed this note. */
+    readonly confirmedByUserAt?: number;
+}
+export interface MemoryProviderListNotesRequest {
+    readonly scope: MemoryProviderScope;
+    /** Filter by load kind; omitted lists both `'always'` and `'on-demand'`. */
+    readonly load?: MemoryNoteLoadKind;
+    /** Filter by expiry; defaults to `'current'` (excludes expired notes). */
+    readonly expiry?: MemoryNoteExpiryFilter;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderListNotesResult {
+    readonly notes: readonly MemoryProviderReadNote[];
+}
+export interface MemoryProviderSearchNotesRequest {
+    readonly scope: MemoryProviderScope;
+    /** Search words, already scrubbed of secrets by OpenWaggle. */
+    readonly query: string;
+    /** Maximum number of results to return. */
+    readonly limit?: number;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderSearchResult {
+    readonly note: MemoryProviderReadNote;
+    /** Provider-specific relevance score (higher is more relevant). */
+    readonly score?: number;
+    /** Optional matching excerpt or passage for long documents such as vault notes. */
+    readonly passage?: string;
+}
+export interface MemoryProviderSearchNotesResult {
+    readonly results: readonly MemoryProviderSearchResult[];
+}
+export interface MemoryProviderSaveNoteRequest {
+    readonly scope: MemoryProviderScope;
+    /** Added when its ID is new; full replace when the scope already holds a note with that ID. */
+    readonly note: MemoryProviderWriteNote;
+    /** Note IDs this save replaces or merges, removed in the same operation. */
+    readonly replaces?: readonly string[];
+    /** Previous scope when moving a note between scopes (for example Project to Personal). */
+    readonly movedFrom?: MemoryProviderScope;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderSaveNoteResult {
+    readonly note: MemoryProviderReadNote;
+    /** The IDs from `replaces` that existed in the scope and were removed. */
+    readonly replaced: readonly string[];
+}
+export interface MemoryProviderDeleteNotesRequest {
+    readonly scope: MemoryProviderScope;
+    readonly ids: readonly string[];
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderDeleteNotesResult {
+    /** The IDs from `ids` that existed in the scope and were removed. */
+    readonly deleted: readonly string[];
+}
+export interface MemoryProviderListBySourceSessionRequest {
+    readonly sourceSessionId: string;
+    /** Optional scope filter; omitted searches every scope the provider holds. */
+    readonly scope?: MemoryProviderScope;
+    /** Aborted when the host timeout expires or the operation is cancelled. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export interface MemoryProviderScopedNote {
+    readonly scope: MemoryProviderScope;
+    readonly note: MemoryProviderReadNote;
+}
+export interface MemoryProviderListBySourceSessionResult {
+    readonly notes: readonly MemoryProviderScopedNote[];
+}
+export interface MemoryProviderSetLoadRequest {
+    readonly scope: MemoryProviderScope;
+    readonly id: string;
+    readonly load: MemoryNoteLoadKind;
+    /** Aborted when the operation is cancelled or times out. Always set by OpenWaggle. */
+    readonly signal: AbortSignal;
+}
+export type MemoryProviderStatus = {
+    readonly state: 'ready';
+} | {
+    readonly state: 'needs-setup';
+    readonly message: string;
+} | {
+    readonly state: 'unavailable';
+    readonly message: string;
+};
+export interface MemoryProviderBaseDefinition {
+    /** Stable provider ID within the extension; matches `contributions.memoryProviders[].id` if declared. */
+    readonly id: string;
+    /** Display name shown in Settings > Memory and provider badges. */
+    readonly name: string;
+    /** Short description shown in Settings > Memory. */
+    readonly description?: string;
+    /** Whether the provider stores notes locally or in a cloud service. */
+    readonly storageKind: MemoryProviderStorageKind;
+    /** Memory scopes supported by this provider (`'personal'`, `'project'`, or both). */
+    readonly scopes: readonly MemoryProviderScopeKind[];
+    /** Optional settings section contribution ID from this extension to link from Settings > Memory. */
+    readonly settingsSectionId?: string;
+    /** List notes in a scope. */
+    readonly list: (request: MemoryProviderListNotesRequest) => Promise<MemoryProviderListNotesResult>;
+    /** Search notes in a scope, best match first, leaving out expired notes. */
+    readonly search: (request: MemoryProviderSearchNotesRequest) => Promise<MemoryProviderSearchNotesResult>;
+    /**
+     * Optional: list notes saved from a specific Session. When omitted, OpenWaggle falls back to
+     * scanning `list` across active scopes.
+     */
+    readonly listBySourceSession?: (request: MemoryProviderListBySourceSessionRequest) => Promise<MemoryProviderListBySourceSessionResult>;
+    /**
+     * Optional: pin or unpin a note. When omitted, read-only or not, OpenWaggle stores pins
+     * host-side and never rewrites the note through `save` to pin it.
+     */
+    readonly setLoad?: (request: MemoryProviderSetLoadRequest) => Promise<void>;
+    /**
+     * Optional: report whether the provider is ready, needs setup, or is unavailable. When omitted,
+     * OpenWaggle treats the provider as ready until an operation fails.
+     */
+    readonly getStatus?: () => Promise<MemoryProviderStatus>;
+}
+export interface ReadOnlyMemoryProviderDefinition extends MemoryProviderBaseDefinition {
+    readonly readOnly: true;
+    readonly save?: never;
+    readonly delete?: never;
+}
+export interface ReadWriteMemoryProviderDefinition extends MemoryProviderBaseDefinition {
+    readonly readOnly?: false;
+    /** Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`. */
+    readonly save: (request: MemoryProviderSaveNoteRequest) => Promise<MemoryProviderSaveNoteResult>;
+    /** Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. */
+    readonly delete: (request: MemoryProviderDeleteNotesRequest) => Promise<MemoryProviderDeleteNotesResult>;
+}
+export type MemoryProviderDefinition = ReadOnlyMemoryProviderDefinition | ReadWriteMemoryProviderDefinition;
+/** Runtime Memory namespace passed on `context.sdk.memory` to `trusted.main` extensions. */
+export interface ExtensionMemorySdk {
+    /**
+     * Register a Memory provider for this extension. Returns an unsubscribe function; calling it
+     * (or deactivating the extension) unregisters the provider.
+     */
+    readonly registerProvider: (definition: MemoryProviderDefinition) => () => void;
+    /**
+     * Tell OpenWaggle that notes changed outside a tool call (for example from a file watcher), so
+     * Settings > Memory reads its providers and notes again. An open Session sees the new notes at
+     * its next Run or search; the notes loaded at its start do not change. Omit `providerId` to
+     * notify for every provider registered by this extension.
+     */
+    readonly notifyChanged: (providerId?: string) => void;
+}
+/**
+ * `context.sdk.memory` in a frame (a settings section, side panel or any other contribution that
+ * runs in the window). A frame cannot register a provider, but it can tell OpenWaggle that notes
+ * changed, for example after a settings action edited them.
+ */
+export interface ExtensionMemoryNotifierSdk {
+    /**
+     * Tell OpenWaggle that this extension's notes changed, so active views and open Sessions can
+     * refresh. Omit `providerId` to notify for every provider this extension registered. It reaches
+     * only this extension's own providers, so no other extension's `providerId` can be named.
+     *
+     * Allowed for any extension whose manifest declares `contributions.memoryProviders`, with no
+     * `capabilities` entry. For any other extension it throws `ExtensionCapabilityError` with the
+     * code `undeclared-capability`. Resolves once the Host has accepted the call; a provider that
+     * is not running yet is skipped.
+     */
+    readonly notifyChanged: (providerId?: string) => Promise<void>;
+}
+/**
+ * Returns a Memory provider definition unchanged, preserving its exact read-only or read-write
+ * type and checking its shape at compile time.
+ */
+export declare function defineMemoryProvider<const TProvider extends MemoryProviderDefinition>(provider: TProvider): TProvider;
+```
+
+### Declarations from `dist/sqlite.d.ts`
+
+```ts
+/**
+ * Opt-in Host-managed SQLite capability (`openwaggle.sqlite`) types (ADR 0097).
+ *
+ * Extensions declare `openwaggle.sqlite` in `openwaggle.extension.json` and call
+ * `context.sdk.sqlite?.open(name)` to get an isolated database without bundling native addons.
+ */
+/** Scalar value accepted as a SQLite bind parameter or returned in a query row. */
+export type ExtensionSqliteValue = string | number | boolean | null | Uint8Array;
+/** Positional or named SQLite bind parameters. */
+export type ExtensionSqliteParams = readonly ExtensionSqliteValue[] | Readonly<Record<string, ExtensionSqliteValue>>;
+/** Default row shape returned by `query` and `get` when no explicit `Row` type is supplied. */
+export type ExtensionSqliteRow = Readonly<Record<string, ExtensionSqliteValue>>;
+export interface ExtensionSqliteStatement {
+    readonly sql: string;
+    readonly params?: ExtensionSqliteParams;
+}
+export interface ExtensionSqliteRunResult {
+    readonly changes: number;
+    readonly lastInsertRowid: number | string | null;
+}
+export interface ExtensionSqliteMigration {
+    /** Positive integer version applied once in ascending order per database. */
+    readonly version: number;
+    /** Optional human-readable migration name. */
+    readonly name?: string;
+    /** One or more SQL statements executed atomically for this version. */
+    readonly sql: string | readonly string[];
+}
+export interface ExtensionSqliteMigrateResult {
+    readonly currentVersion: number;
+    readonly appliedVersions: readonly number[];
+}
+export interface ExtensionSqliteDatabase {
+    /** The logical database name passed to `sdk.sqlite.open(name)`. */
+    readonly name: string;
+    /** Run a SELECT-style query and return every matching row. */
+    readonly query: <Row = ExtensionSqliteRow>(sql: string, params?: ExtensionSqliteParams) => Promise<readonly Row[]>;
+    /** Run a SELECT-style query and return the first matching row, or `undefined` when empty. */
+    readonly get: <Row = ExtensionSqliteRow>(sql: string, params?: ExtensionSqliteParams) => Promise<Row | undefined>;
+    /** Execute one write statement (INSERT, UPDATE, DELETE, DDL). */
+    readonly run: (sql: string, params?: ExtensionSqliteParams) => Promise<ExtensionSqliteRunResult>;
+    /** Execute a sequence of statements inside one atomic transaction. */
+    readonly transaction: (statements: readonly ExtensionSqliteStatement[]) => Promise<readonly ExtensionSqliteRunResult[]>;
+    /** Apply any pending numbered schema migrations atomically in ascending version order. */
+    readonly migrate: (migrations: readonly ExtensionSqliteMigration[]) => Promise<ExtensionSqliteMigrateResult>;
+    /** Close this database handle and release Host resources. */
+    readonly close: () => Promise<void>;
+}
+export interface ExtensionSqliteSdk {
+    /**
+     * Open or create an extension-scoped SQLite database managed by the OpenWaggle Host.
+     * `name` must be a simple identifier of at most 64 characters (letters, digits, `.`, `_`, `-`,
+     * starting with a letter or digit) whose part before the first dot is not a name Windows
+     * reserves for a device (`con`, `prn`, `aux`, `nul`, `com1`-`com9`, `lpt1`-`lpt9`).
+     */
+    readonly open: (name: string) => Promise<ExtensionSqliteDatabase>;
+}
 ```
 
 ### Declarations from `dist/openwaggle-types.d.ts`
@@ -6976,6 +9626,20 @@ export type ExtensionSessionSummaryContribution = {
     readonly state?: ExtensionSessionSummaryState;
     readonly rows: readonly ExtensionSessionSummaryRow[];
 };
+/** Where a Memory provider stores notes: on the local computer or in a cloud service. */
+export type ExtensionMemoryProviderStorageKind = 'cloud' | 'local';
+/** Which Memory scope a provider supports: personal notes or project notes. */
+export type ExtensionMemoryProviderScopeKind = 'personal' | 'project';
+/** Static metadata for a Memory provider registered by the extension at run time. */
+export type ExtensionMemoryProviderContribution = {
+    readonly id: string;
+    readonly name: string;
+    readonly description?: string;
+    readonly storageKind: ExtensionMemoryProviderStorageKind;
+    readonly scopes: readonly ExtensionMemoryProviderScopeKind[];
+    readonly readOnly?: boolean;
+    readonly settingsSectionId?: string;
+};
 /** Every contribution a manifest declares, by family. */
 export type ExtensionContributions = {
     readonly commands?: readonly ExtensionCommandContribution[];
@@ -6990,6 +9654,7 @@ export type ExtensionContributions = {
     readonly interactionRenderers?: readonly ExtensionSurfaceContribution[];
     readonly statusWidgets?: readonly ExtensionSurfaceContribution[];
     readonly sessionSummarySections?: readonly ExtensionSessionSummaryContribution[];
+    readonly memoryProviders?: readonly ExtensionMemoryProviderContribution[];
 };
 /** A contribution registered at runtime, with its family. */
 export type ExtensionContributionRegistration = {

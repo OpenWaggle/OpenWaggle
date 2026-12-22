@@ -24,11 +24,15 @@ export type OutsideContentKind =
   | 'network-command'
   | 'session-transcript'
   | 'worker-result'
+  | 'memory-provider'
   | 'unknown-tool'
 
 export interface OutsideContent {
   readonly kind: OutsideContentKind
-  /** The tool that brought it in; absent for a Worker result delivered to the Run. */
+  /**
+   * The tool that brought it in; absent for a Worker result delivered to the Run and for notes
+   * an extension's Memory provider supplied.
+   */
   readonly toolName?: string
 }
 
@@ -234,6 +238,7 @@ const OUTSIDE_CONTENT_PHRASES: Readonly<Record<OutsideContentKind, string>> = {
   'network-command': 'ran a command that reads from the internet',
   'session-transcript': "read another Session's conversation",
   'worker-result': 'received a result or report from another Session',
+  'memory-provider': "read notes from an extension's Memory provider",
   'unknown-tool': 'used a tool OpenWaggle does not know',
 }
 

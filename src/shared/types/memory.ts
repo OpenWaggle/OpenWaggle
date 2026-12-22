@@ -21,11 +21,26 @@ export interface NoteRecord {
   readonly load: NoteLoadKind
   readonly expiresAt?: number
   readonly sourceSessionId?: string
+  /** The other tool's file an imported note came from, such as "Hermes USER.md". */
+  readonly importedFrom?: string
   readonly createdAt: number
   readonly updatedAt: number
   readonly generatedBy: 'agent' | 'user'
   /** When the person confirmed the note (OKF `verified`), so Undo and Restore keep it. */
   readonly confirmedByUserAt?: number
+  /** The Memory provider that holds the note: `comb`, or `ext:<extensionId>/<providerId>`. */
+  readonly providerKey?: string
+  /** The agent and the notes page can read the note but not change or remove it (ADR 0097). */
+  readonly readOnly?: true
+  /** The provider's folder or grouping the note is in; absent at the top. */
+  readonly folder?: string
+  /** A link that opens the note where its provider keeps it. */
+  readonly openUrl?: string
+  /**
+   * OpenWaggle cut the provider's text or details to its limits when reading the note, so this
+   * record does not hold the provider's whole note and must never be saved back over it.
+   */
+  readonly shortened?: true
 }
 
 /**
@@ -97,6 +112,12 @@ export interface FoundNote {
   readonly load: NoteLoadKind
   /** The Session the note was saved from; absent for a note the person wrote in Settings. */
   readonly sourceSessionId?: string
+  /** The Memory provider that holds the note, when more than one is on (ADR 0097). */
+  readonly providerKey?: string
+  /** A note the agent cannot change or remove, such as a page of the user's vault. */
+  readonly readOnly?: true
+  /** The part of a long note or page that matched, when the provider returns one. */
+  readonly passage?: string
 }
 
 /** The details of a `search_notes` result. */
@@ -146,6 +167,20 @@ export interface MemoryFirstSaveExplanation {
 }
 
 export const DEFAULT_MEMORY_COMB_FOLDERS: MemoryCombFolders = { personal: null, projects: {} }
+
+/**
+ * Which Memory providers are on, by provider key (ADR 0097): `comb` or
+ * `ext:<extensionId>/<providerId>`. A key not listed is its default: Comb on, an extension off.
+ */
+export type MemoryProvidersEnabled = Readonly<Record<string, boolean>>
+
+/**
+ * Pins OpenWaggle keeps for notes of a provider that cannot pin them itself (ADR 0097): by provider
+ * key, then by set (`personal`, or `project:<projectPath>`), then by the provider's own note ID.
+ */
+export type MemoryProviderPins = Readonly<
+  Record<string, Readonly<Record<string, Readonly<Record<string, NoteLoadKind>>>>>
+>
 
 /** Who made a change to a note, as far as the note says. */
 export type NoteChangeOrigin =

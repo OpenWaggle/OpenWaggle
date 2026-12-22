@@ -70,6 +70,10 @@ const MANIFEST_OVERLAY: JsonSchemaOverlay = {
   '/properties/contributions': {
     description: 'Contributions by family: where the package shows up in OpenWaggle.',
   },
+  '/properties/contributions/properties/memoryProviders': {
+    description:
+      'Static metadata for Memory providers the extension registers at run time through sdk.memory.registerProvider.',
+  },
   '/properties/pi/properties/resourceRoots': {
     description: `Folders of Pi resources (skills, extensions, prompts, themes) the package adds. ${PATHS}`,
   },

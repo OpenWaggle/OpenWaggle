@@ -2,6 +2,7 @@
  * A Note in Memory (#622): one short, lasting fact the agent carries from one Session to the next.
  * This model is OpenWaggle's own; a Memory provider only stores it (decision 13).
  */
+import { NOTE_DETAILS_MAX_LENGTH, NOTE_TEXT_MAX_LENGTH } from '@shared/constants/memory'
 import type { NoteLoadKind } from '@shared/types/memory'
 import { Brand } from 'effect'
 
@@ -37,6 +38,12 @@ export interface Note {
   readonly expiresAt?: number
   /** The Session the note was saved from; absent for a note the person wrote in Settings. */
   readonly sourceSessionId?: string
+  /**
+   * The file another tool kept the note in, for a note the person imported from it (#622 slice
+   * 16, maintainer decision Q22), such as "Hermes USER.md"; absent for every other note. The
+   * notes page shows it; the agent never sees it. Edits, pins and copies keep it.
+   */
+  readonly importedFrom?: string
   readonly createdAt: number
   readonly updatedAt: number
   readonly generatedBy: NoteAuthor
@@ -45,11 +52,30 @@ export interface Note {
    * (decision 15). OKF's `verified` field; the notes page shows it as "Confirmed by you".
    */
   readonly confirmedByUserAt?: number
+  /**
+   * The Memory provider that holds the note (ADR 0097): `comb`, or an extension provider's key
+   * (`ext:<extensionId>/<providerId>`). OpenWaggle's provider coordinator sets it on every note it
+   * returns; a provider never needs to.
+   */
+  readonly providerKey?: string
+  /**
+   * The agent can read the note but neither change nor remove it (ADR 0097), such as a page of the
+   * user's own vault, or every note of a read-only provider.
+   */
+  readonly readOnly?: true
+  /** The provider's folder or grouping the note is in, for the notes page; absent at the top. */
+  readonly folder?: string
+  /** An `https:` link that opens the note where the provider keeps it; other schemes are dropped. */
+  readonly openUrl?: string
+  /**
+   * OpenWaggle cut the provider's text or details to its limits when it read the note, so this
+   * note is not the provider's whole note. A provider's own copy is never rewritten from it, and
+   * a copy of it into another provider is reported as shortened.
+   */
+  readonly shortened?: true
 }
 
-/** A one-line note that fits an always-loaded list; longer facts belong in `details`. */
-export const NOTE_TEXT_MAX_LENGTH = 300
-export const NOTE_DETAILS_MAX_LENGTH = 4000
+export { NOTE_DETAILS_MAX_LENGTH, NOTE_TEXT_MAX_LENGTH }
 
 const NOTE_ID_PREFIX = 'n_'
 /** Crockford's base32 in lower case: no i, l, o or u, so an ID reads back unambiguously. */

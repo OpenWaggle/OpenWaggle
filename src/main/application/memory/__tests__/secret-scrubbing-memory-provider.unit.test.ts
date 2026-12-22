@@ -14,7 +14,7 @@ import type {
 } from '../../../ports/memory-provider'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { prepareRunMemory } from '../run-memory'
-import { withSecretScrubbing } from '../secret-scrubbing-memory-provider'
+import { withReturnedNoteScrubbing, withSecretScrubbing } from '../secret-scrubbing-memory-provider'
 
 /* Joined at run time so secret scanners never see a whole fake secret in the source. */
 const API_KEY = ['sk-', 'proj-', 'A1b2C3d4E5f6G7h8I9j0'].join('')
@@ -72,6 +72,21 @@ describe('withSecretScrubbing', () => {
   it('keeps the kind of the provider it wraps, for usage statistics', () => {
     const { provider } = recordingProvider()
     expect(withSecretScrubbing({ ...provider, kind: 'extension' }).kind).toBe('extension')
+  })
+
+  it('reads the kind the wrapped provider reports now, never a copy made when it was wrapped', () => {
+    const { provider } = recordingProvider()
+    let kind: MemoryProviderShape['kind'] = 'comb'
+    const changing: MemoryProviderShape = {
+      ...provider,
+      get kind() {
+        return kind
+      },
+    }
+    const wrapped = withSecretScrubbing(changing)
+    kind = 'extension'
+    expect(wrapped.kind).toBe('extension')
+    expect(withReturnedNoteScrubbing(changing).kind).toBe('extension')
   })
 
   it('scrubs the search words before the provider searches', async () => {
@@ -224,5 +239,33 @@ describe('note tools given a secret', () => {
     const { tool } = await saveNoteTool()
     const result = await tool.execute({ text: 'Answers in Spanish.' })
     expect(result.text).not.toMatch(/removed|secret/iu)
+  })
+})
+
+describe('withReturnedNoteScrubbing (ADR 0097)', () => {
+  it("scrubs a listed or found note's text, details and passage before they reach the agent", async () => {
+    const { provider } = recordingProvider()
+    const page: Note = { ...note, readOnly: true, text: `Keys ${AWS_KEY}` }
+    const holding: MemoryProviderShape = {
+      ...provider,
+      kind: 'extension',
+      list: () => Effect.succeed({ notes: [page] }),
+      search: () =>
+        Effect.succeed({ results: [{ note: page, score: 2, passage: `the key ${API_KEY}` }] }),
+    }
+    const scrubbed: Note = {
+      ...page,
+      text: 'Keys [REDACTED_ACCESS_KEY]',
+      details: 'Backup AWS key [REDACTED_ACCESS_KEY]',
+    }
+
+    const wrapped = withReturnedNoteScrubbing(holding)
+    const { results } = await Effect.runPromise(
+      wrapped.search({ scope: PERSONAL_NOTES, query: 'key' }),
+    )
+    const { notes } = await Effect.runPromise(wrapped.list({ scope: PERSONAL_NOTES }))
+
+    expect(results).toEqual([{ note: scrubbed, score: 2, passage: 'the key [REDACTED_API_KEY]' }])
+    expect(notes).toEqual([scrubbed])
   })
 })

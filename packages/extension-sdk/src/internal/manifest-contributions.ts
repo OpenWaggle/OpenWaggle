@@ -174,6 +174,39 @@ export const extensionSessionSummaryContributionSchema = Schema.Struct({
   rows: Schema.Array(extensionSessionSummaryRowSchema),
 })
 
+export const extensionMemoryProviderStorageKindSchema = Schema.Literals(
+  OPENWAGGLE_EXTENSION.MEMORY_PROVIDER.STORAGE_KINDS,
+)
+
+export const extensionMemoryProviderScopeKindSchema = Schema.Literals(
+  OPENWAGGLE_EXTENSION.MEMORY_PROVIDER.SCOPES,
+)
+
+export const extensionMemoryProviderContributionSchema = Schema.Struct({
+  id: extensionContributionIdSchema,
+  name: extensionNonEmptyStringSchema.pipe(
+    Schema.check(SchemaCheck.maxLength(OPENWAGGLE_EXTENSION.LIMITS.NAME_MAX_LENGTH)),
+  ),
+  description: Schema.optionalKey(
+    extensionNonEmptyStringSchema.pipe(
+      Schema.check(SchemaCheck.maxLength(OPENWAGGLE_EXTENSION.LIMITS.DESCRIPTION_MAX_LENGTH)),
+    ),
+  ),
+  storageKind: extensionMemoryProviderStorageKindSchema,
+  scopes: Schema.Array(extensionMemoryProviderScopeKindSchema).pipe(
+    Schema.check(SchemaCheck.minItems(1)),
+    Schema.check(
+      Schema.makeFilter(
+        (scopes) =>
+          new Set(scopes).size === scopes.length || 'Must not list the same scope more than once.',
+        { toJsonSchema: () => ({ uniqueItems: true }) },
+      ),
+    ),
+  ),
+  readOnly: Schema.optionalKey(Schema.Boolean),
+  settingsSectionId: Schema.optionalKey(extensionContributionIdSchema),
+})
+
 export const extensionContributionsSchema = Schema.Struct({
   commands: Schema.optionalKey(Schema.Array(extensionCommandContributionSchema)),
   slashCommands: Schema.optionalKey(Schema.Array(extensionCommandContributionSchema)),
@@ -189,6 +222,7 @@ export const extensionContributionsSchema = Schema.Struct({
   sessionSummarySections: Schema.optionalKey(
     Schema.Array(extensionSessionSummaryContributionSchema),
   ),
+  memoryProviders: Schema.optionalKey(Schema.Array(extensionMemoryProviderContributionSchema)),
 })
 
 export const extensionCommandContributionRegistrationSchema = Schema.Struct({

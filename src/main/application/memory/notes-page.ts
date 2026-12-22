@@ -77,7 +77,7 @@ export function listMemoryNotesPage(scope: NoteScope, now: number = Date.now()) 
       }
       return page
     }
-    const { notes } = listed.success
+    const { notes, skipped } = listed.success
     const settings = yield* (yield* SettingsService).get()
     const limitTokens = settings.memoryAlwaysLoadedLimit
     const groups = groupNotesForPage(notes, now, limitTokens)
@@ -97,6 +97,7 @@ export function listMemoryNotesPage(scope: NoteScope, now: number = Date.now()) 
       },
       onDemand: groups.onDemand.map(view),
       expired: groups.expired.map(view),
+      ...(skipped === undefined || skipped.length === 0 ? {} : { skippedProviders: skipped }),
     }
     return page
   })

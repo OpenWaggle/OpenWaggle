@@ -139,6 +139,7 @@ function runMemoryOption({
     worker: input.worker === true,
     scheduledTask: input.scheduledTask !== undefined,
     ...(input.agentMemoryOff ? { agentMemoryOff: true } : {}),
+    onProviderNotesRead: context.toolRecord.providerNotesRead,
     approval: createNoteMutationApproval({
       sessionId: input.sessionId,
       runId: input.runId,

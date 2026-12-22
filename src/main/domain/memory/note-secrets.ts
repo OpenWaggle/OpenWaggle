@@ -213,11 +213,16 @@ export function scrubNoteForSaving<Content extends NoteContent>(content: Content
     removed: scrubbed.removed,
     ...(notice === undefined ? {} : { notice }),
   }
-  if (!hasTextBesidesSecrets(scrubbed.content.text)) {
-    result = {
-      ok: false,
-      reason: `The note text was only ${describeRemovedSecrets(scrubbed.removed)}, and notes never keep secrets.`,
-    }
-  }
+  const refusal = onlySecretsRefusal(scrubbed.content.text, scrubbed.removed)
+  if (refusal !== undefined) result = { ok: false, reason: refusal }
   return result
+}
+
+/**
+ * Why scrubbed text cannot be a note: it said nothing but the secrets of `kinds` that were removed
+ * from it. Undefined when it says something else too.
+ */
+export function onlySecretsRefusal(scrubbedText: string, kinds: readonly NoteSecretKind[]) {
+  if (hasTextBesidesSecrets(scrubbedText)) return undefined
+  return `The note text was only ${describeRemovedSecrets(kinds)}, and notes never keep secrets.`
 }

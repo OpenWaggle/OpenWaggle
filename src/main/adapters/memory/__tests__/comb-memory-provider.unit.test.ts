@@ -81,6 +81,37 @@ describe('Comb', () => {
     })
   })
 
+  it('records where an imported note came from, keeps it through an edit, and reads it back', async () => {
+    const { folder, provider } = await comb()
+    const { sourceSessionId: _none, ...rest } = note({ load: 'on-demand', generatedBy: 'user' })
+    const imported: Note = { ...rest, importedFrom: 'Hermes USER.md' }
+    const file = path.join(folder, `${imported.id}.md`)
+
+    await Effect.runPromise(provider.save({ scope: PERSONAL_NOTES, note: imported }))
+    expect(frontmatterOf(await readFile(file, 'utf8'))).toMatchObject({
+      'x-openwaggle-imported-from': 'Hermes USER.md',
+    })
+    const edited: Note = {
+      ...imported,
+      text: 'Answers in Portuguese.',
+      updatedAt: imported.updatedAt + 1,
+    }
+    await Effect.runPromise(provider.save({ scope: PERSONAL_NOTES, note: edited }))
+
+    expect(frontmatterOf(await readFile(file, 'utf8'))).toMatchObject({
+      description: 'Answers in Portuguese.',
+      'x-openwaggle-imported-from': 'Hermes USER.md',
+    })
+    await expect(Effect.runPromise(provider.list({ scope: PERSONAL_NOTES }))).resolves.toEqual({
+      notes: [edited],
+    })
+    const { importedFrom: _gone, ...unmarked } = edited
+    await Effect.runPromise(provider.save({ scope: PERSONAL_NOTES, note: unmarked }))
+    expect(frontmatterOf(await readFile(file, 'utf8'))).not.toHaveProperty(
+      'x-openwaggle-imported-from',
+    )
+  })
+
   it('replaces a note saved again with its ID, and removes the ones it replaces', async () => {
     const { provider } = await comb()
     const kept = note()

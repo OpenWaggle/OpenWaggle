@@ -52,6 +52,16 @@ const config: DoctorConfig = {
         rules: ['react-doctor/async-await-in-loop'],
       },
       {
+        // The Memory provider contract cases save and then read in a fixed order: a provider
+        // need not accept concurrent writes, and each step's assertion depends on the writes
+        // before it. memory-provider.unit.test runs the cases against sequential fakes.
+        files: [
+          'packages/extension-sdk/src/internal/memory-contract-suite.ts',
+          'packages/extension-sdk/src/internal/memory-contract-write-cases.ts',
+        ],
+        rules: ['react-doctor/async-await-in-loop'],
+      },
+      {
         // A correction writes the new note before it removes the notes it replaces, so a crash
         // between the two leaves both and never neither. comb-stores.unit.test covers the save.
         files: ['src/main/adapters/memory/comb-store.ts'],

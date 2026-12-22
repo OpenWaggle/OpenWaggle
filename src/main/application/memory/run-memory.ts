@@ -4,21 +4,16 @@
  * changed since the Session was shown them (decision 3). A failure to read notes never blocks the
  * reply: the Run carries on without them and the opening says they are unavailable.
  */
-import { isChatSession } from '@shared/domain/chat-session'
-import { projectMemorySettings } from '@shared/domain/project-memory-settings'
 import type { SessionDetail } from '@shared/types/session'
 import type { Settings } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import { selectAlwaysLoaded } from '../../domain/memory/always-loaded-limit'
 import { memoryOpeningText } from '../../domain/memory/memory-opening'
-import {
-  type MemoryRunAccess,
-  type MemoryRunLocation,
-  memoryAccessForRun,
-} from '../../domain/memory/memory-run-access'
+import type { MemoryRunAccess } from '../../domain/memory/memory-run-access'
 import type { NoteScope } from '../../domain/memory/note'
 import type { ScopedNote } from '../../domain/memory/note-changes'
+import { isExtensionProviderNote } from '../../domain/memory/note-provider-ids'
 import { notesInEffect } from '../../domain/memory/notes-in-effect'
 import { createLogger } from '../../logger'
 import type {
@@ -39,7 +34,10 @@ import type { OwnNoteWrite } from '../../domain/memory/note-changes'
 import { recordMemoryActivityIn } from './memory-activity'
 import { prepareNoteUpdates, type RunNoteUpdates, recordOwnNoteWrite } from './note-updates'
 import { createSaveNoteTool } from './save-note-tool'
+import { loadNoteToolProviders, type NoteToolProvider } from './note-tool-providers'
+import { runMemoryAccess } from './run-memory-access'
 import { createSearchNotesTool } from './search-notes-tool'
+import { inSessionProject, withSessionProject } from './with-session-project'
 
 const logger = createLogger('memory')
 
@@ -70,41 +68,14 @@ export interface PrepareRunMemoryInput {
   readonly activity?: MemoryActivityLogShape
   /** The notes corrections replaced; without it their save rows read as undone. */
   readonly replacedNotes?: ReplacedNotesStoreShape
+  /** The Memory providers that are on; with more than one, the note tools take `provider`. */
+  readonly providers?: readonly NoteToolProvider[]
+  /**
+   * Notes from an extension's Memory provider reached the Run (in its opening or a search): the
+   * Run has read outside content (ADR 0088, ADR 0097).
+   */
+  readonly onProviderNotesRead?: () => void
   readonly now?: () => number
-}
-
-/**
- * Where the Session works, with the switches that apply there. Project notes are stage 7 of #622:
- * until then no Run reads or saves them, whatever "Keep notes for this project" says.
- */
-function runLocation(input: Pick<PrepareRunMemoryInput, 'settings' | 'session'>) {
-  const { session, settings } = input
-  if (isChatSession(session)) return { kind: 'chat' } satisfies MemoryRunLocation
-  if (session.projectPath === null) return { kind: 'elsewhere' } satisfies MemoryRunLocation
-  const project = projectMemorySettings(settings.memoryByProject, session.projectPath)
-  return {
-    kind: 'project',
-    projectPath: session.projectPath,
-    personalNotes: settings.memoryPersonalNotesInProjects && project.usePersonalNotes,
-    projectNotes: false,
-  } satisfies MemoryRunLocation
-}
-
-/** The Memory rules of this Run (#622 decisions 4 and 10), or null when it gets none. */
-export function runMemoryAccess(
-  input: Pick<
-    PrepareRunMemoryInput,
-    'settings' | 'session' | 'worker' | 'scheduledTask' | 'waggle' | 'agentMemoryOff'
-  >,
-) {
-  return memoryAccessForRun({
-    location: runLocation(input),
-    notesInChats: input.settings.memoryInChats,
-    agentDefinitionMemory: input.agentMemoryOff !== true,
-    worker: input.worker,
-    scheduledTask: input.scheduledTask,
-    waggle: input.waggle === true,
-  })
 }
 
 /**
@@ -208,6 +179,8 @@ function noteTools(input: PrepareRunMemoryInput, access: MemoryRunAccess) {
   const search = createSearchNotesTool({
     reads: access.reads,
     provider: input.provider,
+    ...(input.providers ? { providers: input.providers } : {}),
+    ...(input.onProviderNotesRead ? { onProviderNotesRead: input.onProviderNotesRead } : {}),
     ...(input.now ? { now: input.now } : {}),
     ...(access.savesTo === null ? { readOnly: access.readOnly } : {}),
   })
@@ -237,6 +210,7 @@ function noteTools(input: PrepareRunMemoryInput, access: MemoryRunAccess) {
       environment: input.environment,
       alwaysLoadedLimit: input.settings.memoryAlwaysLoadedLimit,
       approval: input.approval,
+      ...(input.providers ? { providers: input.providers } : {}),
       ...(input.now ? { now: input.now } : {}),
       ...(seenNotes || activity || replacedNotes ? { onWritten } : {}),
     }),
@@ -245,11 +219,22 @@ function noteTools(input: PrepareRunMemoryInput, access: MemoryRunAccess) {
 }
 
 /** The Run's Memory, or undefined when the Run gets none. Never fails. */
-export function prepareRunMemory(input: PrepareRunMemoryInput) {
+export function prepareRunMemory(given: PrepareRunMemoryInput) {
   return Effect.gen(function* () {
+    // Every operation of the Run says which project it is for (ADR 0097).
+    const input: PrepareRunMemoryInput = {
+      ...given,
+      provider: withSessionProject(given.provider, given.session.projectPath),
+    }
     const access = runMemoryAccess(input)
     if (!access) return undefined
     const loaded = yield* loadNotes(input, access.reads)
+    if (
+      loaded.kind === 'loaded' &&
+      loaded.notes.some(({ note }) => isExtensionProviderNote(note))
+    ) {
+      input.onProviderNotesRead?.()
+    }
     const updates = yield* noteUpdatesFor(input, loaded)
     const memory: AgentKernelRunMemory = {
       opening: openingOf(loaded),
@@ -288,7 +273,7 @@ export function waggleRunMemory(
 export function loadRunMemory(
   input: Omit<
     PrepareRunMemoryInput,
-    'provider' | 'environment' | 'seenNotes' | 'activity' | 'replacedNotes'
+    'provider' | 'environment' | 'seenNotes' | 'activity' | 'replacedNotes' | 'providers'
   >,
 ) {
   return Effect.gen(function* () {
@@ -299,6 +284,7 @@ export function loadRunMemory(
     const activity = yield* Effect.serviceOption(MemoryActivityLog)
     const replacedNotes = yield* Effect.serviceOption(ReplacedNotesStore)
     if (Option.isNone(provider) || Option.isNone(environment)) return undefined
+    const providers = yield* inSessionProject(input.session.projectPath, loadNoteToolProviders())
     return yield* prepareRunMemory({
       ...input,
       provider: provider.value,
@@ -306,6 +292,7 @@ export function loadRunMemory(
       ...(Option.isSome(seenNotes) ? { seenNotes: seenNotes.value } : {}),
       ...(Option.isSome(activity) ? { activity: activity.value } : {}),
       ...(Option.isSome(replacedNotes) ? { replacedNotes: replacedNotes.value } : {}),
+      ...(providers === undefined ? {} : { providers }),
     })
   })
 }

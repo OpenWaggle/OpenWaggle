@@ -3,6 +3,7 @@ import { appendChatInstructionsSettingsWrites } from './chat-instructions-settin
 import { appendDesktopNotificationSettingsWrites } from './desktop-notification-settings'
 import { appendDiffSettingsWrites } from './diff-appearance-settings-snapshot'
 import { appendMemoryCombFolderSettingsWrites } from './memory-comb-folder-settings'
+import { appendMemoryProviderSettingsWrites } from './memory-provider-settings'
 import { appendMemoryFirstSaveSettingsWrites } from './memory-first-save-settings'
 import { appendMemorySettingsWrites } from './memory-settings'
 import {
@@ -291,6 +292,7 @@ export function collectSettingsPatchWrites(partial: Partial<Settings>, next: Set
   appendMemoryCombFolderSettingsWrites(writes, partial, next)
   appendMemorySettingsWrites(writes, partial, next)
   appendMemoryFirstSaveSettingsWrites(writes, partial, next)
+  appendMemoryProviderSettingsWrites(writes, partial, next)
   appendProviderRestrictionSettingsWrites(writes, partial, next)
   appendPiSessionContinuationSettingsWrites(writes, partial, next)
   appendSourceControlSettingsWrites(writes, partial, next)

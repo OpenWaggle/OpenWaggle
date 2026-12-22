@@ -18,8 +18,10 @@ import {
 import { SessionId } from '@shared/types/brand'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
+import type { NoteToolProvider } from '../../../application/memory/note-tool-providers'
 import { prepareRunMemory } from '../../../application/memory/run-memory'
 import type { AgentKernelRunMemory } from '../../../ports/agent-kernel-memory'
+import type { MemoryProviderShape } from '../../../ports/memory-provider'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { createCombMemoryProvider } from '../../memory/comb-memory-provider'
 import { createFileSeenNotesStore } from '../../memory/file-seen-notes-store'
@@ -28,6 +30,14 @@ import { createMemoryExtension, MEMORY_PROMPT_SECTION } from '../memory-extensio
 interface HarnessOptions {
   /** Pi's compaction settings; a small `maxThresholdTokens` compacts before a Run's request. */
   readonly compaction?: { readonly keepRecentTokens?: number; readonly maxThresholdTokens?: number }
+  /** The Host's Memory over the harness's Comb, when a test runs more providers than Comb. */
+  readonly memory?: (comb: MemoryProviderShape) => Promise<HarnessMemory>
+}
+
+/** The provider the Runs use and the providers their note tools may name (ADR 0097). */
+export interface HarnessMemory {
+  readonly provider: MemoryProviderShape
+  readonly providers?: readonly NoteToolProvider[]
 }
 
 interface RunOptions {
@@ -51,7 +61,9 @@ export async function createHarness(options: HarnessOptions = {}) {
     retry: { enabled: false },
     compaction: { keepRecentTokens: 10, ...options.compaction },
   })
-  const provider = createCombMemoryProvider({ personalFolder: path.join(directory, 'notes') })
+  const comb = createCombMemoryProvider({ personalFolder: path.join(directory, 'notes') })
+  const hostMemory: HarnessMemory = options.memory ? await options.memory(comb) : { provider: comb }
+  const { provider } = hostMemory
   const seenNotes = createFileSeenNotesStore(path.join(directory, 'seen-notes'))
   const sessionFiles = new Map<string, string>()
   const requests: TranscriptContext[] = []
@@ -82,6 +94,7 @@ export async function createHarness(options: HarnessOptions = {}) {
         worker: runOptions.worker === true,
         scheduledTask: false,
         provider,
+        ...(hostMemory.providers === undefined ? {} : { providers: hostMemory.providers }),
         environment: { current: () => Effect.succeed('env-home') },
         approval: { decide: () => Promise.resolve({ kind: 'go-ahead' }) },
         seenNotes,
@@ -176,7 +189,7 @@ export async function createHarness(options: HarnessOptions = {}) {
       )
   }
 
-  return { prepare, run, runWith, compact, requests, provider, memoryEntries, dispose }
+  return { prepare, run, runWith, compact, requests, provider, comb, memoryEntries, dispose }
 }
 
 /**

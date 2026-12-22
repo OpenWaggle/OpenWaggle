@@ -74,6 +74,18 @@ export type ExtensionSessionSummaryState = SchemaType<
 export type ExtensionSessionSummaryContribution = SchemaType<
   typeof Contributions.extensionSessionSummaryContributionSchema
 >
+/** Where a Memory provider stores notes: on the local computer or in a cloud service. */
+export type ExtensionMemoryProviderStorageKind = SchemaType<
+  typeof Contributions.extensionMemoryProviderStorageKindSchema
+>
+/** Which Memory scope a provider supports: personal notes or project notes. */
+export type ExtensionMemoryProviderScopeKind = SchemaType<
+  typeof Contributions.extensionMemoryProviderScopeKindSchema
+>
+/** Static metadata for a Memory provider registered by the extension at run time. */
+export type ExtensionMemoryProviderContribution = SchemaType<
+  typeof Contributions.extensionMemoryProviderContributionSchema
+>
 /** Every contribution a manifest declares, by family. */
 export type ExtensionContributions = SchemaType<typeof Contributions.extensionContributionsSchema>
 /** A contribution registered at runtime, with its family. */

@@ -12,7 +12,8 @@ import { useRefreshMemoryNotes } from './use-memory-notes'
 const logger = createRendererLogger('settings/memory')
 
 /**
- * Where Comb keeps the set of notes (#622 decision 21), with Open folder and Change folder…. The
+ * Where Comb keeps the set of notes (#622 decision 21), with Open folder and Change folder…, in
+ * Comb's row of the Memory providers while Comb is on (ADR 0097). The
  * Session Host runs on this computer (ADR 0079 stage 1), so its folder opens here; a client of a
  * remote Environment (ADR 0080) shows only the path until Reveal is settled there. The path shows
  * the home directory as `~`; its title and Open folder keep the full path.
@@ -57,13 +58,11 @@ export function MemoryFolderCard(props: {
   return (
     <section
       aria-label="Notes folder"
-      className="flex flex-col gap-2 rounded-lg border border-border bg-bg px-5 py-3"
+      className="mt-2 flex flex-col gap-2 border-t border-border pt-2"
     >
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-xs font-medium text-text-primary">
-            Kept by Comb, the built-in notes store
-          </span>
+          <span className="text-xs font-medium text-text-primary">Folder</span>
           <code className="truncate font-mono text-xs text-text-tertiary" title={folder.path}>
             {tildifyPath(folder.path)}
           </code>

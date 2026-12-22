@@ -60,6 +60,17 @@ function RegistryDiagnostics({
   )
 }
 
+/** The rows of `extensionId` in every scope, open from the start ("Manage in Extensions"). */
+function initiallyExpanded(groups: readonly ExtensionScopeGroup[], extensionId?: string) {
+  const keys: ReadonlySet<string> = new Set(
+    groups
+      .flatMap((group) => group.packages)
+      .filter((extensionPackage) => extensionPackage.id === extensionId)
+      .map(packageKey),
+  )
+  return keys
+}
+
 /** Installed (N): the extensions of each scope as compact rows that open their details. */
 export function InstalledExtensionsTab({
   groups,
@@ -68,6 +79,7 @@ export function InstalledExtensionsTab({
   busy,
   projectLabel,
   actions,
+  openExtensionId,
 }: {
   readonly groups: readonly ExtensionScopeGroup[]
   readonly entries: readonly ExtensionDirectoryEntry[]
@@ -75,8 +87,10 @@ export function InstalledExtensionsTab({
   readonly busy: InstalledTabBusy
   readonly projectLabel: (projectPath: string) => string
   readonly actions: InstalledTabActions
+  /** An extension whose details start open, as another page asked. */
+  readonly openExtensionId?: string
 }) {
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  const [expanded, setExpanded] = useState(() => initiallyExpanded(groups, openExtensionId))
   function toggle(key: string) {
     setExpanded((current) => {
       const next = new Set(current)

@@ -19,11 +19,17 @@ export interface RunToolRecord {
   readonly observe: (event: AgentTransportEvent) => void
   /** Worker results or reports from another Session reached the agent in this Run. */
   readonly resultsDelivered: (ids: readonly string[]) => void
+  /**
+   * Notes from an extension's Memory provider reached the Run, in its opening or a `search_notes`
+   * result (ADR 0097): their text is not the user's own, so a save then waits like after a web page.
+   */
+  readonly providerNotesRead: () => void
   /** The first outside content the Run read, or null while it has read none. */
   readonly outsideContent: () => OutsideContent | null
 }
 
 const WORKER_RESULT: OutsideContent = { kind: 'worker-result' }
+const PROVIDER_NOTES: OutsideContent = { kind: 'memory-provider' }
 
 function observedContent(event: AgentTransportEvent, ownSessionId: string) {
   if (event.type === 'tool_execution_start') {
@@ -54,6 +60,9 @@ export function createRunToolRecord(input: {
     },
     resultsDelivered: (ids) => {
       if (first === null && ids.length > 0) first = WORKER_RESULT
+    },
+    providerNotesRead: () => {
+      first ??= PROVIDER_NOTES
     },
     outsideContent: () => first,
   }

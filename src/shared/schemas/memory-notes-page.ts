@@ -3,11 +3,13 @@
  * show, and each change the page asks for. The Host checks the note itself (its text, details and
  * `until`) with Memory's own rules; these only bound the shapes.
  */
-import { NOTE_LOAD_KINDS } from '@shared/constants/memory'
+import { NOTE_LOAD_KINDS, NOTE_OPEN_URL_MAX_LENGTH } from '@shared/constants/memory'
 import { Schema, SchemaCheck } from '@shared/schema'
 
 const MAX_PATH_LENGTH = 4096
-const MAX_ID_LENGTH = 128
+/** An extension provider's qualified note ID can carry a vault path (ADR 0097). */
+const MAX_ID_LENGTH = 1024
+const MAX_PROVIDER_KEY_LENGTH = 256
 /** A note's text and details are bounded by Memory's own rules; these only stop a runaway value. */
 const MAX_TEXT_LENGTH = 20_000
 /** More notes than one page deletes or restores at once; a longer list is refused. */
@@ -38,10 +40,18 @@ const noteRecordSchema = Schema.Struct({
   load: noteLoadSchema,
   expiresAt: Schema.optionalKey(Schema.Finite),
   sourceSessionId: Schema.optionalKey(idSchema),
+  importedFrom: Schema.optionalKey(textSchema),
   createdAt: Schema.Finite,
   updatedAt: Schema.Finite,
   generatedBy: Schema.Literals(['agent', 'user']),
   confirmedByUserAt: Schema.optionalKey(Schema.Finite),
+  providerKey: Schema.optionalKey(idSchema),
+  readOnly: Schema.optionalKey(Schema.Literal(true)),
+  folder: Schema.optionalKey(textSchema),
+  openUrl: Schema.optionalKey(
+    Schema.String.pipe(Schema.check(SchemaCheck.maxLength(NOTE_OPEN_URL_MAX_LENGTH))),
+  ),
+  shortened: Schema.optionalKey(Schema.Literal(true)),
 })
 
 const untilEditSchema = Schema.Union([
@@ -86,5 +96,30 @@ export const memoryNotesCommandSchema = Schema.Union([
     operation: Schema.Literal('move-to-personal'),
     projectPath: pathSchema,
     noteId: idSchema,
+  }),
+])
+
+/** A Memory provider's key: `comb` or `ext:<extensionId>/<providerId>` (ADR 0097). */
+export const memoryProviderKeySchema = Schema.String.pipe(
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(MAX_PROVIDER_KEY_LENGTH)),
+)
+
+/** The copy of Personal notes from one Memory provider into another (#622 decision 5, ADR 0097). */
+export const memoryNotesCopyRequestSchema = Schema.Struct({
+  from: memoryProviderKeySchema,
+  to: memoryProviderKeySchema,
+})
+
+/** A change to which Memory providers are on, or where new notes go (ADR 0097). */
+export const memoryProvidersUpdateSchema = Schema.Union([
+  Schema.Struct({
+    operation: Schema.Literal('set-enabled'),
+    providerKey: memoryProviderKeySchema,
+    enabled: Schema.Boolean,
+  }),
+  Schema.Struct({
+    operation: Schema.Literal('set-destination'),
+    providerKey: memoryProviderKeySchema,
   }),
 ])

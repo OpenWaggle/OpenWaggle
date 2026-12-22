@@ -9,6 +9,7 @@ import { PERSONAL_NOTES } from '../../../domain/memory/note'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import type { NoteMutationApproval } from '../note-mutation-approval'
 import { createSaveNoteTool } from '../save-note-tool'
+import { recordingProvider, userPage } from './read-only-notes.test-support'
 
 const NOW = Date.UTC(2026, 11, 15, 12)
 
@@ -160,5 +161,91 @@ describe('save_note corrections and removals', () => {
     const result = await tool.execute(args)
     expect(result).toMatchObject({ isError: true, details: null })
     expect(result.text).toContain(reason)
+  })
+})
+
+describe('save_note and read-only notes (ADR 0097)', () => {
+  it.each([
+    ['correct', { text: 'Prefers aisle seats.' }],
+    ['remove', {}],
+  ])(
+    'refuses to %s a read-only note, says what to do instead, and writes nothing',
+    async (_verb, args) => {
+      const page = userPage()
+      const { provider, writes } = recordingProvider([page])
+      const tool = createSaveNoteTool({
+        scope: PERSONAL_NOTES,
+        sourceSessionId: 'chat-1',
+        provider,
+        environment: { current: () => Effect.succeed('env-home') },
+        alwaysLoadedLimit: DEFAULT_SETTINGS.memoryAlwaysLoadedLimit,
+        approval: { decide: () => Promise.resolve({ kind: 'go-ahead' }) },
+        now: () => NOW,
+      })
+
+      const result = await tool.execute({ ...args, replaces: [page.id] })
+
+      expect(result).toMatchObject({ isError: true, details: null })
+      expect(result.text).toContain(`${page.id} ("Travel") is a read-only note`)
+      expect(result.text).toMatch(/save your own note.*without "replaces".*tell the user/is)
+      expect(writes).toEqual([])
+    },
+  )
+})
+
+describe('save_note with several Memory providers (ADR 0097)', () => {
+  it('offers only the providers it can write to, and saves where the agent names', async () => {
+    const saved: (string | undefined)[] = []
+    const { provider } = recordingProvider([])
+    const providers = [
+      { key: 'comb', name: 'Comb', readOnly: false, scopes: ['personal'] as const },
+      { key: 'ext:notion/pages', name: 'Notion', readOnly: false, scopes: ['personal'] as const },
+      { key: 'ext:obsidian/vault', name: 'Vault', readOnly: true, scopes: ['personal'] as const },
+    ]
+    const tool = createSaveNoteTool({
+      scope: PERSONAL_NOTES,
+      sourceSessionId: 'chat-1',
+      provider: {
+        ...provider,
+        save: (request) =>
+          Effect.sync(() => {
+            saved.push(request.providerKey)
+            return { note: request.note, replaced: [] }
+          }),
+      },
+      environment: { current: () => Effect.succeed('env-home') },
+      alwaysLoadedLimit: DEFAULT_SETTINGS.memoryAlwaysLoadedLimit,
+      approval: { decide: () => Promise.resolve({ kind: 'go-ahead' }) },
+      now: () => NOW,
+      providers,
+    })
+
+    expect(tool.parameters.properties.provider).toMatchObject({
+      enum: ['comb', 'ext:notion/pages'],
+    })
+    await tool.execute({ text: 'Prefers tea.', provider: 'ext:notion/pages' })
+    await tool.execute({ text: 'Prefers coffee.' })
+    const refused = await tool.execute({ text: 'X.', provider: 'ext:obsidian/vault' })
+
+    expect(saved).toEqual(['ext:notion/pages', undefined])
+    expect(refused).toMatchObject({ isError: true })
+  })
+
+  it('offers no provider parameter with one place to save', () => {
+    const { provider } = recordingProvider([])
+    const tool = createSaveNoteTool({
+      scope: PERSONAL_NOTES,
+      sourceSessionId: 'chat-1',
+      provider,
+      environment: { current: () => Effect.succeed('env-home') },
+      alwaysLoadedLimit: DEFAULT_SETTINGS.memoryAlwaysLoadedLimit,
+      approval: { decide: () => Promise.resolve({ kind: 'go-ahead' }) },
+      providers: [
+        { key: 'comb', name: 'Comb', readOnly: false, scopes: ['personal'] },
+        { key: 'ext:obsidian/vault', name: 'Vault', readOnly: true, scopes: ['personal'] },
+      ],
+    })
+
+    expect(tool.parameters.properties.provider).toBeUndefined()
   })
 })
