@@ -47,6 +47,14 @@ QUIT_MAC_APP=""
 
 info()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 error() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+# Exits with the status of `openwaggle setup`, saying so when it did not finish.
+exit_with_setup_status() {
+  local status="$1"
+  if [ "${status}" -ne 0 ]; then
+    printf '\033[1;31merror:\033[0m openwaggle setup did not finish (exit status %s). Fix the problem it reported, then run `openwaggle setup` again.\n' "${status}" >&2
+  fi
+  exit "${status}"
+}
 
 # BEGIN TESTABLE RELEASE RESOLUTION
 # GitHub's API and release-asset storage occasionally answer with a transient
@@ -1134,9 +1142,9 @@ if [ "${SERVER_INSTALL}" = "1" ]; then
   # point the boot service at the desktop app's Host via `openwaggle setup`.
   if [ -x "${APPIMAGE_PATH}" ]; then
     info "OpenWaggle desktop app is already installed at ${APPIMAGE_PATH}; installing no tarball so this account runs one Session Host."
-    run_installed_cli "linux" "${APPIMAGE_PATH}" setup ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"} || \
-      error "Could not configure the desktop app's Session Host service. Update OpenWaggle and run \`openwaggle setup\`."
-    exit 0
+    SETUP_STATUS=0
+    run_installed_cli "linux" "${APPIMAGE_PATH}" setup ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"} || SETUP_STATUS=$?
+    exit_with_setup_status "${SETUP_STATUS}"
   fi
   INSTALLED_EXECUTABLE=""
   INSTALLED_VERSION="$(standalone_host_installed_version "${HOST_DIR}")"
@@ -1349,8 +1357,9 @@ if [ "${SERVER_INSTALL}" = "1" ]; then
   persist_selected_channel || error "Could not save the ${CHANNEL} update channel preference."
   rm -f "${DOWNLOAD_PATH}"
   info "Running openwaggle setup…"
-  "${CURRENT_LAUNCHER}" setup ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"} </dev/null
-  exit $?
+  SETUP_STATUS=0
+  "${CURRENT_LAUNCHER}" setup ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"} </dev/null || SETUP_STATUS=$?
+  exit_with_setup_status "${SETUP_STATUS}"
 elif [ "${PLATFORM}" = "mac" ]; then
   APPLICATIONS_DIR="${OPENWAGGLE_APPLICATIONS_DIR:-/Applications}"
   mkdir -p "${APPLICATIONS_DIR}"

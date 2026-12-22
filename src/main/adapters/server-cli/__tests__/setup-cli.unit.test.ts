@@ -161,6 +161,44 @@ describe('openwaggle setup CLI (ADR 0095)', () => {
     expect(JSON.parse(idle.stdout()).result).not.toHaveProperty('serviceRestart')
   })
 
+  it('exits 1 when the boot service fails, even though a Host started on demand answers', async () => {
+    const fake = createFakeServerSystem({
+      files: {
+        '/run/systemd/system': { content: '' },
+        '/home/ada/.local/lib/openwaggle/host/current/bin/openwaggle': {
+          content: '#!/bin/sh\n',
+          executable: true,
+        },
+      },
+      onExec: (command, args) => {
+        if (command === 'systemctl' && args[1] === 'is-active') {
+          return { exitCode: 3, stdout: '', stderr: '' }
+        }
+        if (command === 'systemctl' && args[1] === 'start') {
+          return { exitCode: 1, stdout: '', stderr: 'unit failed' }
+        }
+        return { exitCode: 0, stdout: '', stderr: '' }
+      },
+    })
+    const { deps, stdout } = makeSetupDeps({ system: fake.system })
+
+    expect(await runSetupCli(['--json'], deps)).toBe(1)
+    expect(JSON.parse(stdout())).toMatchObject({
+      result: { service: 'failed', host: { state: 'running' } },
+    })
+
+    // Without systemd, setup still finishes: the Host runs in the foreground instead
+    const noSystemd = createFakeServerSystem({
+      files: {
+        '/home/ada/.local/lib/openwaggle/host/current/bin/openwaggle': {
+          content: '#!/bin/sh\n',
+          executable: true,
+        },
+      },
+    })
+    expect(await runSetupCli(['--yes'], makeSetupDeps({ system: noSystemd.system }).deps)).toBe(0)
+  })
+
   it('prints a clear manual-run command when systemd is unavailable', async () => {
     const fake = createFakeServerSystem({
       files: {

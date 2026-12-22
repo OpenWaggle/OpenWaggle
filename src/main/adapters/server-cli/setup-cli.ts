@@ -163,6 +163,8 @@ async function executeSetup(input: {
       host,
     }
     if (json) await dependencies.writeStdout(sessionsCliResponseText('setup', report, true))
+    // A Host started on demand may answer although the boot service could not be installed
+    if (serviceOutcome.service === 'failed') return CLI_EXIT.FAILURE
     return host.state === 'running' ? CLI_EXIT.SUCCESS : CLI_EXIT.HOST_UNAVAILABLE
   } finally {
     terminal?.close()

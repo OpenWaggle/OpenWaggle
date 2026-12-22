@@ -68,7 +68,7 @@ describe('quick installer --server end-to-end install (ADR 0095)', () => {
       dir,
       '1.0.0-beta.60',
       'x64',
-      `#!/bin/sh\nprintf 'standalone %s\\n' "$*" >> "${logFile}"\nexit 0\n`,
+      `#!/bin/sh\nprintf 'standalone %s\\n' "$*" >> "${logFile}"\nexit "\${FAKE_SETUP_STATUS:-0}"\n`,
     )
     // Wraps curl to record the mode of the folder each download lands in
     const curlLog = path.join(dir, 'curl.log')
@@ -206,6 +206,16 @@ exec "${realCurl}" "$@"
     )
     expect(stopped.stdout).toContain('Checksum verified')
     expect(await fs.readFile(launcher, 'utf8')).toContain('standalone %s')
+
+    // A setup that did not finish fails the install with its own exit status
+    await fs.writeFile(launcher, '#!/bin/sh\necho \'{"state": "stopped"}\'\n', { mode: 0o755 })
+    const setupFailed = await execFileAsync(
+      'bash',
+      ['scripts/install.sh', '--server', '--yes', '--no-service'],
+      { env: { ...env, FAKE_SETUP_STATUS: '8' } },
+    ).catch(execFailure)
+    expect('code' in setupFailed ? setupFailed.code : 0).toBe(8)
+    expect(setupFailed.stderr).toContain('openwaggle setup did not finish (exit status 8)')
   })
 
   it('installs no tarball and configures the desktop app when OpenWaggle.AppImage is already installed', async () => {
@@ -224,25 +234,39 @@ exec "${realCurl}" "$@"
     )
     await fs.writeFile(
       path.join(appDir, 'OpenWaggle.AppImage'),
-      `#!/bin/sh\nprintf 'appimage %s\\n' "$*" >> "${logFile}"\nexit 0\n`,
+      `#!/bin/sh\nprintf 'appimage %s\\n' "$*" >> "${logFile}"\nexit "\${FAKE_SETUP_STATUS:-0}"\n`,
       { mode: 0o755 },
     )
 
+    const env = {
+      ...scriptEnv(),
+      PATH: `${stubs}:${scriptEnv().PATH ?? ''}`,
+      HOME: home,
+      TMPDIR: dir,
+    }
     const result = await execFileAsync(
       'bash',
       ['scripts/install.sh', '--server', '--yes', '--no-service'],
-      {
-        env: {
-          ...scriptEnv(),
-          PATH: `${stubs}:${scriptEnv().PATH ?? ''}`,
-          HOME: home,
-          TMPDIR: dir,
-        },
-      },
+      { env },
     )
 
     expect(result.stdout).toContain('one Session Host')
     expect(await fs.readFile(logFile, 'utf8')).toContain('appimage setup --yes --no-service')
     await expect(fs.access(path.join(appDir, 'host'))).rejects.toThrow()
+
+    // The desktop app's setup status is the installer's, so a failed service install fails it
+    const failed = await execFileAsync(
+      'bash',
+      ['scripts/install.sh', '--server', '--yes', '--no-service'],
+      { env: { ...env, FAKE_SETUP_STATUS: '1' } },
+    ).catch(execFailure)
+    expect('code' in failed ? failed.code : 0).toBe(1)
+    expect(failed.stderr).toContain('openwaggle setup did not finish (exit status 1)')
+    const unavailable = await execFileAsync(
+      'bash',
+      ['scripts/install.sh', '--server', '--yes', '--no-service'],
+      { env: { ...env, FAKE_SETUP_STATUS: '8' } },
+    ).catch(execFailure)
+    expect('code' in unavailable ? unavailable.code : 0).toBe(8)
   })
 })

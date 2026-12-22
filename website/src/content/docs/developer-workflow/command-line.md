@@ -387,6 +387,15 @@ openwaggle setup
 | `--skip-providers` | Skips the provider sign-in step |
 | `--json` | Prints the setup summary as JSON (implies `--yes`) |
 
+| Status | Meaning |
+| --- | --- |
+| `0` | Setup finished and the Session Host answers |
+| `1` | `openwaggle-host.service` could not be installed or started, or no installed OpenWaggle was found for it, even if a Session Host started on demand answers |
+| `2` | An unknown option |
+| `8` | The Session Host does not answer |
+
+`install.sh --server` runs `openwaggle setup` last and exits with its status.
+
 ## providers
 
 `openwaggle providers` manages AI provider credentials in Pi's `~/.pi/agent/auth.json` without a desktop window.
