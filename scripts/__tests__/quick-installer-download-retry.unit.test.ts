@@ -2,13 +2,21 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
 import { promisify } from 'node:util'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 const execFileAsync = promisify(execFile)
 const RESOLUTION_START = '# BEGIN TESTABLE RELEASE RESOLUTION'
 const RESOLUTION_END = '# END TESTABLE RELEASE RESOLUTION'
 const ASSET_BODY = 'openwaggle-dmg-bytes'
+const ASSET_PATH = '/openwaggle-arm64.dmg'
+const REDIRECT_PATH = '/download'
+const DROP_PATH = '/drops'
+const HTTP_ERROR_EXIT = 22
+const CONNECTION_REFUSED_EXIT = 7
+const PARTIAL_TRANSFER_EXIT = 18
 
 function releaseResolution(source: string) {
   const start = source.indexOf(RESOLUTION_START)
@@ -18,16 +26,34 @@ function releaseResolution(source: string) {
 }
 
 interface FlakyServer {
-  readonly url: string
-  readonly requestCount: () => number
+  readonly origin: string
+  readonly requestCount: (path: string) => number
   readonly close: () => Promise<void>
 }
 
+/**
+ * Answers `ASSET_PATH` with `failureStatus` for its first `failures` requests, then the asset.
+ * `REDIRECT_PATH` redirects there, as github.com redirects a release asset to its storage, and
+ * `DROP_PATH` promises a body and drops the connection after a few bytes of it.
+ */
 async function startServer(failures: number, failureStatus: number) {
-  let requests = 0
-  const server = http.createServer((_request, response) => {
-    requests += 1
-    if (requests <= failures) {
+  const requests = new Map<string, number>()
+  const server = http.createServer((request, response) => {
+    const url = request.url ?? ''
+    const count = (requests.get(url) ?? 0) + 1
+    requests.set(url, count)
+    if (url === REDIRECT_PATH) {
+      response.writeHead(302, { location: ASSET_PATH })
+      response.end()
+      return
+    }
+    if (url === DROP_PATH) {
+      response.writeHead(200, { 'content-length': String(ASSET_BODY.length * 10) })
+      response.write(ASSET_BODY.slice(0, 3))
+      response.socket?.destroy()
+      return
+    }
+    if (url === ASSET_PATH && count <= failures) {
       response.writeHead(failureStatus, { 'content-type': 'text/plain' })
       response.end('upstream error')
       return
@@ -39,61 +65,173 @@ async function startServer(failures: number, failureStatus: number) {
   const address: AddressInfo | string | null = server.address()
   if (address === null || typeof address === 'string') throw new Error('Server has no TCP address.')
   return {
-    url: `http://127.0.0.1:${address.port}/openwaggle-arm64.dmg`,
-    requestCount: () => requests,
+    origin: `http://127.0.0.1:${address.port}`,
+    requestCount: (requestPath: string) => requests.get(requestPath) ?? 0,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   }
 }
 
-async function downloadWithInstallerRetry(url: string, attempts?: number) {
+interface InstallerRun {
+  readonly retries?: number
+  /** Arguments for curl_with_retry after the URL's own flags. */
+  readonly curlArgs?: readonly string[]
+  /** A folder put first on PATH, to stand in for the system curl. */
+  readonly pathPrefix?: string
+}
+
+async function downloadWithInstallerRetry(url: string, tmpdir: string, run: InstallerRun = {}) {
   const source = await fs.readFile('scripts/install.sh', 'utf8')
   const script = `set -euo pipefail
 ${releaseResolution(source)}
-${attempts === undefined ? '' : `CURL_RETRY_ATTEMPTS=${String(attempts)}`}
-curl_with_retry -fsSL "$1"`
-  return execFileAsync('bash', ['-c', script, 'installer-download-retry-test', url])
+${run.retries === undefined ? '' : `CURL_RETRY_ATTEMPTS=${String(run.retries)}`}
+curl_with_retry -fsSL "$@"`
+  return execFileAsync(
+    'bash',
+    ['-c', script, 'installer-download-retry-test', ...(run.curlArgs ?? []), url],
+    {
+      env: {
+        ...process.env,
+        TMPDIR: tmpdir,
+        PATH:
+          run.pathPrefix === undefined ? process.env.PATH : `${run.pathPrefix}:${process.env.PATH}`,
+      },
+    },
+  )
+}
+
+/**
+ * A curl that behaves like macOS 27.3's: once `--retry` is among its arguments, an HTTP error
+ * exits 0 even with `--fail`.
+ */
+async function writeCurlHidingErrorsUnderRetry(folder: string) {
+  const shim = path.join(folder, 'curl')
+  await fs.writeFile(
+    shim,
+    `#!/bin/bash
+case " $* " in
+  *" --retry "*) /usr/bin/env -i PATH=/usr/bin:/bin curl "$@" || true ;;
+  *) exec /usr/bin/env -i PATH=/usr/bin:/bin curl "$@" ;;
+esac
+`,
+    { mode: 0o755 },
+  )
 }
 
 describe('quick installer download retry', () => {
   let server: FlakyServer | undefined
+  let tmpdir = ''
+
+  beforeEach(async () => {
+    tmpdir = await fs.mkdtemp(path.join(os.tmpdir(), 'installer-retry-'))
+  })
 
   afterEach(async () => {
     await server?.close()
     server = undefined
+    await fs.rm(tmpdir, { recursive: true, force: true })
   })
+
+  async function leftoverFiles() {
+    return (await fs.readdir(tmpdir)).filter((name) => name !== 'shim' && name !== 'asset')
+  }
 
   it('retries a transient GitHub 500 instead of aborting the install', async () => {
     server = await startServer(1, 500)
 
-    const result = await downloadWithInstallerRetry(server.url)
+    const result = await downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir)
 
     expect(result.stdout).toBe(ASSET_BODY)
-    expect(server.requestCount()).toBe(2)
+    expect(result.stderr).toContain('retrying in 1s')
+    expect(server.requestCount(ASSET_PATH)).toBe(2)
+    expect(await leftoverFiles()).toEqual([])
   })
 
   it('retries a rate limit too', async () => {
     server = await startServer(1, 429)
 
-    const result = await downloadWithInstallerRetry(server.url)
+    const result = await downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir)
 
     expect(result.stdout).toBe(ASSET_BODY)
-    expect(server.requestCount()).toBe(2)
+    expect(server.requestCount(ASSET_PATH)).toBe(2)
   })
 
-  it('fails once every attempt answered a transient error', async () => {
-    const attempts = 2
+  // github.com redirects an asset to its storage, which is where the 500 comes from.
+  it('retries a transient error behind a redirect', async () => {
+    server = await startServer(1, 500)
+
+    const result = await downloadWithInstallerRetry(`${server.origin}${REDIRECT_PATH}`, tmpdir)
+
+    expect(result.stdout).toBe(ASSET_BODY)
+    expect(server.requestCount(REDIRECT_PATH)).toBe(2)
+    expect(server.requestCount(ASSET_PATH)).toBe(2)
+  })
+
+  // The caller already holds the start of the body, which a second attempt would repeat.
+  it('does not retry a connection that drops once the body started', async () => {
+    server = await startServer(0, 500)
+
+    await expect(
+      downloadWithInstallerRetry(`${server.origin}${DROP_PATH}`, tmpdir),
+    ).rejects.toMatchObject({ code: PARTIAL_TRANSFER_EXIT })
+    expect(server.requestCount(DROP_PATH)).toBe(1)
+  })
+
+  it('writes the asset to the file the progress-bar download names', async () => {
+    server = await startServer(1, 503)
+    const asset = path.join(tmpdir, 'asset')
+
+    await downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir, {
+      curlArgs: ['--progress-bar', '-o', asset],
+    })
+
+    expect(await fs.readFile(asset, 'utf8')).toBe(ASSET_BODY)
+  })
+
+  it('fails with the HTTP error once every retry answered a transient error', async () => {
+    const retries = 1
     server = await startServer(Number.POSITIVE_INFINITY, 503)
 
-    await expect(downloadWithInstallerRetry(server.url, attempts)).rejects.toThrow()
-    expect(server.requestCount()).toBe(attempts)
+    await expect(
+      downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir, { retries }),
+    ).rejects.toMatchObject({ code: HTTP_ERROR_EXIT })
+    expect(server.requestCount(ASSET_PATH)).toBe(retries + 1)
+    expect(await leftoverFiles()).toEqual([])
+  })
+
+  it('retries a refused connection, then fails with its exit code', async () => {
+    server = await startServer(0, 500)
+    const refused = server.origin
+    await server.close()
+    server = undefined
+
+    const failure = downloadWithInstallerRetry(`${refused}${ASSET_PATH}`, tmpdir, { retries: 1 })
+
+    await expect(failure).rejects.toMatchObject({ code: CONNECTION_REFUSED_EXIT })
+    await expect(failure).rejects.toMatchObject({
+      stderr: expect.stringContaining('retrying in 1s'),
+    })
+  })
+
+  it('does not retry a permanent 404', async () => {
+    server = await startServer(Number.POSITIVE_INFINITY, 404)
+
+    await expect(
+      downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir),
+    ).rejects.toMatchObject({ code: HTTP_ERROR_EXIT })
+    expect(server.requestCount(ASSET_PATH)).toBe(1)
+    expect(await leftoverFiles()).toEqual([])
   })
 
   // macOS 27.3's curl exits 0 for an HTTP error once --retry is set, even with --fail, so a 404
   // passed as an empty download until the installer retried in its own loop.
-  it('does not retry a permanent 404', async () => {
+  it('fails on a 404 with a curl that hides HTTP errors under --retry', async () => {
     server = await startServer(Number.POSITIVE_INFINITY, 404)
+    const shim = path.join(tmpdir, 'shim')
+    await fs.mkdir(shim)
+    await writeCurlHidingErrorsUnderRetry(shim)
 
-    await expect(downloadWithInstallerRetry(server.url)).rejects.toThrow()
-    expect(server.requestCount()).toBe(1)
+    await expect(
+      downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir, { pathPrefix: shim }),
+    ).rejects.toMatchObject({ code: HTTP_ERROR_EXIT })
   })
 })
