@@ -106,4 +106,12 @@ describe('openwaggle uninstall --purge-data (ADR 0095)', () => {
       expect(fake.files.has(STANDALONE_LAUNCHER)).toBe(true)
     }
   })
+
+  it('says in its help that --yes stops only an idle Host and purges without asking', async () => {
+    const { deps, stdout } = makeDeps(standaloneInstall().system)
+    expect(await runUninstallCli(['--help'], deps)).toBe(0)
+    expect(stdout()).toContain('host stop --update --if-idle')
+    expect(stdout()).toContain('exits 6')
+    expect(stdout()).toContain('With --yes or --json it deletes them')
+  })
 })

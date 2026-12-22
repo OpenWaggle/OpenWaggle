@@ -65,9 +65,13 @@ Usage:
   openwaggle uninstall [--yes] [--desktop] [--purge-data] [--json]
 
 Options:
-  -y, --yes         Proceed without interactive confirmation (including --purge-data)
+  -y, --yes         Proceed without interactive confirmation. Stops the Session Host
+                    only when it is idle (host stop --update --if-idle), so uninstall
+                    exits 6 and removes nothing while agent runs are active
   --desktop         Remove the Linux desktop AppImage instead of the standalone Host
-  --purge-data      Permanently delete Sessions, settings, and app data/cache (keeps ~/.openwaggle and ~/.pi)
+  --purge-data      Permanently delete Sessions, settings, and app data/cache (keeps
+                    ~/.openwaggle and ~/.pi). With --yes or --json it deletes them
+                    without asking
   --json            Print the uninstall summary as JSON (implies --yes)
   -h, --help        Show this help`
 }

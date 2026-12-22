@@ -424,9 +424,18 @@ openwaggle uninstall
 
 | Option | What it does |
 | --- | --- |
-| `-y`, `--yes` | Proceeds without interactive confirmation |
+| `-y`, `--yes` | Proceeds without interactive confirmation. It stops the Session Host only when it is idle, as `openwaggle host stop --update --if-idle` does, so while agent runs are active uninstall removes nothing and exits `6` |
 | `--desktop` | Removes the Linux desktop AppImage and handles the boot service handoff |
-| `--purge-data` | Also permanently deletes your sessions, settings, and the rest of OpenWaggle's app data and cache folders, after a separate confirmation unless `--yes` is passed (still keeps `~/.openwaggle/` and `~/.pi/`). While the other install, the desktop app or the standalone Session Host, remains, it keeps the app data they share and says so, with `dataKeptFor` in `--json` |
+| `--purge-data` | Also permanently deletes your sessions, settings, and the rest of OpenWaggle's app data and cache folders, but keeps `~/.openwaggle/` and `~/.pi/`. It asks a separate confirmation first. With `--yes` or `--json` it deletes them without asking. While the other install, the desktop app or the standalone Session Host, remains, it keeps the app data they share and says so, with `dataKeptFor` in `--json` |
 | `--json` | Prints the uninstall summary as JSON (implies `--yes`) |
+
+Without `--yes`, uninstall asks before it removes anything and stops the Session Host as `openwaggle host stop --update` does, asking what to do about active agent runs.
+
+| Status | Meaning |
+| --- | --- |
+| `0` | Uninstalled, or nothing was installed |
+| `1` | Uninstall failed, or `--purge-data` refused the folder it would delete |
+| `2` | An unknown option |
+| `6` | You cancelled, or the Session Host did not stop: agent runs were active with `--yes`, the desktop app is open, or the Session Host did not stop in time |
 
 `--purge-data` refuses to delete an app data or cache folder that holds more than OpenWaggle's data, such as your home folder, a folder above it, `~/.openwaggle/` or `~/.pi/`, which `OPENWAGGLE_USER_DATA_DIR` or `XDG_CACHE_HOME` could name. It then exits `1` before it removes anything.
