@@ -235,6 +235,10 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - **session-host:** add stall attribution, bound outbound sends, and bound UI reads ([#705](https://github.com/OpenWaggle/OpenWaggle/pull/705))
 - **session-host:** filter and resynchronize background Host event subscribers ([#703](https://github.com/OpenWaggle/OpenWaggle/pull/703))
 
+### Performance
+
+- reclaim main and renderer budgets raised by #706, #703, and #705 ([#713](https://github.com/OpenWaggle/OpenWaggle/pull/713))
+
 ## [1.0.0-beta.57] - 2026-12-20
 
 ### Features
