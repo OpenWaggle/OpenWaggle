@@ -59,7 +59,7 @@
         "@modelcontextprotocol/ext-apps": "2.1.0",
         "@modelcontextprotocol/sdk": "1.32.2",
         "@oxlint/plugins": "1.98.0",
-        "@pierre/diffs": "1.7.3",
+        "@pierre/diffs": "1.7.2",
         "@playwright/test": "1.66.0",
         "@rolldown/plugin-babel": "0.3.2",
         "@sentry/core": "11.16.0",
@@ -1022,9 +1022,9 @@
 
     "@peculiar/webcrypto": ["@peculiar/webcrypto@1.7.2", "", { "dependencies": { "@peculiar/asn1-schema": "^2.7.0", "@peculiar/json-schema": "^1.1.12", "@peculiar/utils": "^2.0.2", "tslib": "^2.8.1", "webcrypto-core": "^1.9.2" } }, "sha512-ktTSACRJ5WdpfjHjFT2EWJQQPacGv1cPCDfEbdmpAHOxdFiYqPe4lfnXGA3D8Dg9/0kHPYSvyRlgujIOVlTdvQ=="],
 
-    "@pierre/diffs": ["@pierre/diffs@1.7.3", "", { "dependencies": { "@pierre/highlights": "0.7.0", "@pierre/patches": "0.0.1", "@pierre/theme": "2.1.0", "@pierre/theming": "1.0.2", "diff": "9.0.0", "hast-util-to-html": "9.0.5", "lru_map": "0.4.1", "shiki": "^3.0.0 || ^4.0.0" }, "peerDependencies": { "react": "^18.3.1 || ^19.0.0", "react-dom": "^18.3.1 || ^19.0.0" }, "optionalPeers": ["react", "react-dom"] }, "sha512-hWrOIKrfivPdzGsimfV5aCNXvaIH6OkI9LKUbSKEf9jNCb89zL5OI2NOOEEaHnZH2CzwtlEXgjPs1QGn4Oy3fQ=="],
+    "@pierre/diffs": ["@pierre/diffs@1.7.2", "", { "dependencies": { "@pierre/highlights": "0.6.0", "@pierre/patches": "0.0.1", "@pierre/theme": "2.1.0", "@pierre/theming": "1.0.2", "diff": "9.0.0", "hast-util-to-html": "9.0.5", "lru_map": "0.4.1", "shiki": "^3.0.0 || ^4.0.0" }, "peerDependencies": { "react": "^18.3.1 || ^19.0.0", "react-dom": "^18.3.1 || ^19.0.0" }, "optionalPeers": ["react", "react-dom"] }, "sha512-zMYTBWK4srIYKoKMTSwCVWxbgpJT8UXJ2v5ONTXBbzDSDYpOCpgqfoyQexDWo6FH9RDicZvkeZwIbiTrBBSJ2Q=="],
 
-    "@pierre/highlights": ["@pierre/highlights@0.7.0", "", {}, "sha512-ALiK8nPxIRwgJbQonY4xNxIpakVidT9WYsYZ55JQVlI9jGGdpWB/tvllzseU1TMQTxfmJhOT2UISFz2agL2fEw=="],
+    "@pierre/highlights": ["@pierre/highlights@0.6.0", "", {}, "sha512-5RhenEkZxlcsw2hrDaYlGyT6ERfQgHSvZxRg/ByZ11SVkoWuAwDMozL7HxUfUnOVyShD5WKMxqiakg8S/8Fi7A=="],
 
     "@pierre/patches": ["@pierre/patches@0.0.1", "", {}, "sha512-NycJQVQNuqmBdr7u1LsUcmkiIz1fRm9xhWZyRbm21oJYd0MVVCa45t9Lsuj5IKrTMBonxOuh4LMv+R3BpL4bmQ=="],
 

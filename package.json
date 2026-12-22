@@ -194,7 +194,7 @@
     "@modelcontextprotocol/ext-apps": "2.1.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@oxlint/plugins": "1.98.0",
-    "@pierre/diffs": "1.7.3",
+    "@pierre/diffs": "1.7.2",
     "@playwright/test": "1.66.0",
     "@rolldown/plugin-babel": "0.3.2",
     "@sentry/core": "11.16.0",
