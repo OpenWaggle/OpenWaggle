@@ -21,6 +21,7 @@ async function refresh(payload: SessionHostEventPayload) {
           looked.push(sessionId)
           return Effect.succeed(ANCESTORS[sessionId] ?? [])
         },
+        ancestorsWithWorkerActivitySince: () => Effect.succeed([]),
       }),
     ),
   )

@@ -19,6 +19,20 @@ function changesAncestors(event: AgentTransportEvent) {
   return true
 }
 
+function publishAncestorCatalogRefresh(
+  ancestorIds: readonly string[],
+  publish: (payload: SessionHostEventPayload) => void,
+) {
+  for (const ancestorId of ancestorIds) {
+    publish({
+      kind: 'session-list-changed',
+      sessionId: ancestorId,
+      change: 'updated',
+      catalogOnly: true,
+    })
+  }
+}
+
 /**
  * Whether a Host event may have changed what a Session's ancestors report about it. A Run that
  * started or settled changes their Running Workers and Done-below time (ADR 0065). A request
@@ -51,13 +65,22 @@ export function refreshHiveAncestors(
     if (!mayChangeHiveAncestors(payload) || !('sessionId' in payload)) return
     const ancestry = yield* HiveAncestry
     const ancestors = yield* ancestry.ancestorsOf(payload.sessionId)
-    for (const ancestorId of ancestors) {
-      publish({
-        kind: 'session-list-changed',
-        sessionId: ancestorId,
-        change: 'updated',
-        catalogOnly: true,
-      })
-    }
+    publishAncestorCatalogRefresh(ancestors, publish)
+  })
+}
+
+/**
+ * Resynchronizes every Spawn-lineage ancestor whose Workers currently have a live Run or had a Run
+ * updated at or after `since`, after the background subscriber missed Host events.
+ */
+export function refreshHiveAncestorsSince(
+  since: number,
+  publish: (payload: SessionHostEventPayload) => void,
+) {
+  return Effect.gen(function* () {
+    const ancestry = yield* HiveAncestry
+    const ancestors = yield* ancestry.ancestorsWithWorkerActivitySince(since)
+    publishAncestorCatalogRefresh(ancestors, publish)
+    return ancestors.length
   })
 }
