@@ -112,19 +112,26 @@ echo 0
     )
     expect(curlCapture.stdout).toContain('--proto =https --proto-redir =https')
 
-    // A piped installer ($0 = "bash") never copies a same-named file from the working folder:
-    // only a script path with a "/" is copied, anything else downloads the installer
+    // `bash install.sh` copies the installer it runs from, by its relative path. A piped
+    // installer has an empty BASH_SOURCE, so it downloads the installer and never copies a
+    // same-named file from the working folder
     const curlLog = path.join(dir, 'curl.log')
     await fs.writeFile(
       path.join(stubs, 'curl'),
       `#!/bin/sh\nprintf 'curl %s\\n' "$*" >> "${curlLog}"\nexit 0\n`,
       { mode: 0o755 },
     )
+    const handoffFrom = (scriptSource: string) =>
+      runInstallerBlock(
+        ['RELEASE RESOLUTION', 'RELEASE VERIFICATION', 'SERVER INSTALL'],
+        `cd "${dir}"; PATH="${stubs}:$PATH" OPENWAGGLE_SYSTEMD_DIR="${systemdDir}" OPENWAGGLE_INSTALL_PROMPT_INPUT="${promptFile}" OPENWAGGLE_REEXEC_TMPDIR="${dir}" OPENWAGGLE_INSTALL_SCRIPT_URL="https://openwaggle.example/install" handle_root_server_install 0 "" "" "${scriptSource}" --server --no-service`,
+      )
+    const local = await handoffFrom('install.sh')
+    expect('code' in local ? local.code : 0).toBe(20)
+    await expect(fs.access(curlLog)).rejects.toThrow()
+
     await fs.writeFile(path.join(dir, 'bash'), '#!/bin/sh\necho not-the-installer\n')
-    const piped = await runInstallerBlock(
-      ['RELEASE RESOLUTION', 'RELEASE VERIFICATION', 'SERVER INSTALL'],
-      `cd "${dir}"; PATH="${stubs}:$PATH" OPENWAGGLE_SYSTEMD_DIR="${systemdDir}" OPENWAGGLE_INSTALL_PROMPT_INPUT="${promptFile}" OPENWAGGLE_REEXEC_TMPDIR="${dir}" OPENWAGGLE_INSTALL_SCRIPT_URL="https://openwaggle.example/install" handle_root_server_install 0 "" "" "bash" --server --no-service`,
-    )
+    const piped = await handoffFrom('')
     expect('code' in piped ? piped.code : 0).toBe(20)
     expect(await fs.readFile(curlLog, 'utf8')).toContain('https://openwaggle.example/install')
   })

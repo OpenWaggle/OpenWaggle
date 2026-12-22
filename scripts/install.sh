@@ -463,7 +463,9 @@ handle_root_server_install() {
 
   local reexec_tmp="${OPENWAGGLE_REEXEC_TMPDIR:-/tmp}"
   local temp_reexec=""
-  if [[ "${script_source}" == */* ]] && [ -f "${script_source}" ]; then
+  # The installer's own file, also as `bash install.sh`. A piped installer (curl | bash) has an
+  # empty BASH_SOURCE, so it downloads itself rather than copy a same-named file from the folder.
+  if [ -n "${script_source}" ] && [ -f "${script_source}" ]; then
     temp_reexec="$(mktemp "${reexec_tmp}/openwaggle-install.XXXXXX")" || return 1
     cp "${script_source}" "${temp_reexec}" || { rm -f "${temp_reexec}"; return 1; }
   else
