@@ -33,9 +33,10 @@ import type {
 } from './source-control-settings-access'
 
 /**
- * A `checkToken` for saving a GitHub token: only to a host a person confirmed as GitHub
- * ({@link isDecidedGithubHost}), since the check sends the token there (ADR 0048). The host is asked who the token signs in as, and a refused token is not saved. The
- * answer names the account in Settings without asking again. A GitLab token is saved unchecked:
+ * A `checkToken` for saving a GitHub token: only to a host Settings lists as GitHub
+ * ({@link isDecidedGithubHost}), since the check sends the token there (ADR 0048). The host is
+ * asked who the token signs in as, and a refused token is not saved. The answer names the account
+ * in Settings without asking again. A GitLab token is saved unchecked:
  * no GitLab driver calls its API yet.
  */
 export function checkedTokenRefusal(
@@ -45,7 +46,7 @@ export function checkedTokenRefusal(
   return async (provider: SourceControlProviderId, host: string, token: string) => {
     if (provider !== 'github') return null
     if (!(await isGithubHost(host).catch(() => false))) {
-      return `Not saved: OpenWaggle sends a token only to a host you confirmed as GitHub. Add ${host} as a GitHub host first.`
+      return `Not saved: OpenWaggle sends a token only to a host it lists as GitHub. Add ${host} as a GitHub host first.`
     }
     const answer = await tokenLogin(host, token).catch(() => null)
     if (answer === null) {
@@ -58,9 +59,11 @@ export function checkedTokenRefusal(
 }
 
 /**
- * Whether a person confirmed `host` as GitHub: by its name, by their choice in Settings, by a
- * project declaration they approved, or by signing in to it with gh. A provider OpenWaggle only
- * detected (from the refs a remote advertises) does not count: a Gitea server advertises the same.
+ * Whether Settings lists `host` as GitHub, by any of the ways it decides a provider: its name, the
+ * person's choice, a project declaration they approved, a gh sign-in, or what OpenWaggle detected
+ * from the remote. The row that offers **Add token** shows that decision, and saving a token for
+ * the row is the person's own act, so a detected host counts too. A host Settings does not list,
+ * or lists as something else, gets no token.
  */
 export async function isDecidedGithubHost(
   access: SourceControlSettingsAccess,
@@ -75,6 +78,7 @@ export async function isDecidedGithubHost(
   if (approvedDeclarationHosts(settings.sourceControlProjectDeclarations)[key] === 'github') {
     return true
   }
+  if (settings.sourceControlDetectedHostProviders[key] === 'github') return true
   const cliHosts = await readCliHosts()
   return cliHosts.github.some((entry) => entry.host === key)
 }

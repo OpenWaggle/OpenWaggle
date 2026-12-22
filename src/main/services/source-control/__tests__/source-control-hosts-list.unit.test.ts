@@ -199,7 +199,7 @@ describe('the Source control hosts list', () => {
     const check = checkedTokenRefusal(tokenLogin, (host) => isDecidedGithubHost(access, host))
 
     await expect(check('github', 'evil.example.com', 'ghp_good')).resolves.toBe(
-      'Not saved: OpenWaggle sends a token only to a host you confirmed as GitHub. Add evil.example.com as a GitHub host first.',
+      'Not saved: OpenWaggle sends a token only to a host it lists as GitHub. Add evil.example.com as a GitHub host first.',
     )
     expect(tokenLogin).not.toHaveBeenCalled()
     await expect(check('github', 'code.acme.io', 'ghp_good')).resolves.toBeNull()
@@ -207,10 +207,10 @@ describe('the Source control hosts list', () => {
     expect(tokenLogin).toHaveBeenCalledTimes(2)
   })
 
-  it('counts a host gh is signed in to or an approved declaration names, not one it only detected', async () => {
+  it('counts every host Settings lists as GitHub, and none it lists as something else', async () => {
     const { access } = memoryAccess({
       sourceControlHostProviders: { 'not.acme.io': 'unsupported' },
-      sourceControlDetectedHostProviders: { 'gitea.acme.io': 'github' },
+      sourceControlDetectedHostProviders: { 'detected.acme.io': 'github', 'lab.acme.io': 'gitlab' },
       sourceControlProjectDeclarations: {
         '/repo': { approved: { 'declared.acme.io': 'github' }, declined: {} },
       },
@@ -226,7 +226,9 @@ describe('the Source control hosts list', () => {
 
     await expect(decided('ghe.acme.io')).resolves.toBe(true)
     await expect(decided('declared.acme.io')).resolves.toBe(true)
-    await expect(decided('gitea.acme.io')).resolves.toBe(false)
+    await expect(decided('detected.acme.io')).resolves.toBe(true)
+    await expect(decided('lab.acme.io')).resolves.toBe(false)
+    await expect(decided('unknown.acme.io')).resolves.toBe(false)
     await expect(decided('not.acme.io')).resolves.toBe(false)
   })
 })
