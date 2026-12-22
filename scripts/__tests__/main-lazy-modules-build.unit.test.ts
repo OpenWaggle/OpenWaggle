@@ -201,8 +201,8 @@ describe('the main build', () => {
     ])
   })
 
-  // highlight.js is Pi's dependency, not the app's: the loader's import of the core would not
-  // resolve, and must be the module the main bundle already holds, not a second copy.
+  // A stand-in's package can be Pi's dependency, not the app's, as highlight.js once was: the
+  // loader's import of its file would not resolve, and must be the main bundle's copy, not a second.
   it("resolves a loader's import of a file the main bundle keeps to that file", () => {
     const plugin = mainLazyModulesPlugin([WITH_STAND_INS])
     const resolve = (source: string, importer: string) =>

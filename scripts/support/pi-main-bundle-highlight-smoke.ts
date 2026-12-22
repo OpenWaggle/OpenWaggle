@@ -22,7 +22,7 @@ const EAGER_LANGUAGE_CODE = 'const answer = "bundle"'
 const EXPECTED_EAGER_HIGHLIGHT = '[keyword:const] answer = [string:"bundle"]'
 /** Languages highlight.js lists in `lib/index.js` that Pi does not register at startup. */
 const LATE_LANGUAGES = ['haskell', 'ini'] as const
-const LATE_LANGUAGE = 'haskell'
+const [LATE_LANGUAGE] = LATE_LANGUAGES
 const LATE_LANGUAGE_CODE = 'main :: IO ()\nmain = putStrLn "bundle"'
 /** What Pi's `highlight` makes of it with a theme that marks types and strings. */
 const EXPECTED_HIGHLIGHT = 'main :: [type:IO] ()\nmain = putStrLn [string:"bundle"]'

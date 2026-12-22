@@ -3,8 +3,8 @@ import { comparablePath } from './comparable-path'
 
 /**
  * A file of the package a lazy module is built from that the main bundle keeps, and that the lazy
- * module must act on through the main bundle's copy rather than one of its own: highlight.js's
- * core, on which Pi registered its eager languages
+ * module must act on through the main bundle's copy rather than one of its own. No lazy module uses
+ * one today: highlight.js's core was the last, until the core moved into its languages module
  * (scripts/vite/highlight-languages-lazy-module.ts).
  */
 export interface MainLazyModuleStandIn {
@@ -14,6 +14,12 @@ export interface MainLazyModuleStandIn {
   readonly file: string
   /** The source module that takes the file's place in the lazy module's own build. */
   readonly module: string
+}
+
+/** One group of package specifiers resolved to a single loader in the main build. */
+export interface MainLazyModuleReplacement {
+  readonly specifiers: readonly string[]
+  readonly loader: string
 }
 
 /** What the main build reads of a lazy module to resolve its loader's imports. */

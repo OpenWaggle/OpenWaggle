@@ -66,13 +66,45 @@ export function highlightFilesImportedBy(source: string) {
   return imports.map(({ file }) => file)
 }
 
+const PI_EAGER_LANGUAGES_OBJECT = /^const eagerLanguages = \{(?<entries>[^}]*)\};$/mu
+
+/**
+ * Checks that Pi registers each eager language under the name it imports it as: the lazy core
+ * facade finds a language's grammar by the name Pi registers it under
+ * (highlight-languages-module.ts), and highlight.js would quietly install plain text for one it
+ * cannot find. Reads Pi's `const eagerLanguages = { python, java, … }`, whose entries must be
+ * shorthand properties naming the imported languages, every one of them.
+ */
+export function checkPiEagerRegistrations(source: string, languages: readonly string[]) {
+  const entries = PI_EAGER_LANGUAGES_OBJECT.exec(source)?.groups?.entries
+  if (entries === undefined) throw unreadablePiImports('no `const eagerLanguages = { … };` object')
+  const registered = entries
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '')
+  const unread = registered.filter((entry) => !/^\w+$/u.test(entry))
+  if (unread.length > 0) throw unreadablePiImports(`eagerLanguages has ${unread.join(', ')}`)
+  const sorted = (names: readonly string[]) => [...names].sort().join(', ')
+  if (sorted(registered) !== sorted(languages)) {
+    throw unreadablePiImports(
+      `eagerLanguages registers ${sorted(registered)}, not the imported ${sorted(languages)}`,
+    )
+  }
+}
+
 /**
  * The highlight.js files Pi's syntax highlighting imports when it loads: the core and the eager
  * languages it registers on it. Read from its static imports, so a Pi release that registers other
  * languages at startup keeps them replaced with the lazy facade and no-op placeholder.
  */
 function piStartupHighlightFiles() {
-  return highlightFilesImportedBy(readFileSync(piSyntaxHighlightFile(), 'utf8'))
+  const source = readFileSync(piSyntaxHighlightFile(), 'utf8')
+  const files = highlightFilesImportedBy(source)
+  checkPiEagerRegistrations(
+    source,
+    files.flatMap((file) => LANGUAGE_FILE.exec(file)?.groups?.language ?? []),
+  )
+  return files
 }
 
 /** The names of the languages Pi registers when its syntax highlighting module loads, in order. */

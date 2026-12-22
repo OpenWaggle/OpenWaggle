@@ -9,6 +9,7 @@ import {
   HIGHLIGHT_JS_LANGUAGES_SPECIFIER,
 } from '../../src/main/adapters/pi/highlight/highlight-languages-module-file'
 import {
+  checkPiEagerRegistrations,
   HIGHLIGHT_LANGUAGES_LAZY_MODULE,
   highlightFilesImportedBy,
   highlightIndexLanguages,
@@ -107,6 +108,24 @@ describe('the highlight.js languages lazy module', () => {
     expect(() =>
       highlightFilesImportedBy('import bash from "highlight.js/lib/languages/bash.js";'),
     ).toThrow('cannot read every highlight.js import of Pi')
+  })
+
+  it('accepts eager registrations that name every imported language as shorthand', () => {
+    const source = 'const eagerLanguages = {\n    bash,\n    c,\n};'
+
+    expect(() => checkPiEagerRegistrations(source, ['c', 'bash'])).not.toThrow()
+  })
+
+  // The facade finds a grammar by the name Pi registers it under; highlight.js would install plain
+  // text for a name it cannot find, and the language count would not show it.
+  it.each([
+    ['under another key', 'const eagerLanguages = {\n    js: javascript,\n};', ['javascript']],
+    ['missing a language', 'const eagerLanguages = {\n    bash,\n};', ['bash', 'c']],
+    ['with no such object', 'for (const language of languages) {}', ['bash']],
+  ] as const)('refuses Pi registering its eager languages %s', (_form, source, languages) => {
+    expect(() => checkPiEagerRegistrations(source, languages)).toThrow(
+      'cannot read every highlight.js import of Pi',
+    )
   })
 
   it("reads every language of highlight.js's lib/index.js, in its order", () => {

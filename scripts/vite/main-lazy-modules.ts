@@ -30,26 +30,26 @@ import { SOURCE_CONTROL_LAZY_MODULES } from './pull-request-tools-lazy-module'
  * Session runs, costs all of them its bytes. A lazy module is still one compile-cached file, not
  * the many chunks code splitting would make of the bundle.
  */
-/** One group of package specifiers resolved to a single loader in the main build. */
-export interface MainLazyModuleReplacement {
-  readonly specifiers: readonly string[]
-  readonly loader: string
-}
-
 export interface MainLazyModule {
   readonly entry: string
   readonly fileName: string
   /** Installed packages the module loads at runtime from `node_modules` rather than bundles. */
   readonly external: readonly string[]
-  /** Packages the main bundle holds and hands the module when it loads it. */
+  /**
+   * Packages the main bundle holds and hands the module when it loads it, so neither is bundled
+   * twice nor loaded twice in one process. None when the module imports nothing the bundle holds.
+   */
   readonly peers?: MainLazyModulePeers
   /** Packages whose source must reach a process only through this module, never the main bundle. */
   readonly owns: readonly string[]
   /**
-   * Specifiers that, in the main build only, resolve to `loader` instead of the package. The
-   * module's own build still resolves them to the package.
+   * For a module built from a package's own entry: the package specifiers that, in the main build
+   * only, resolve to each group's `loader` instead, a source module that requires this file by path
+   * and exports what they would. The module's own build still resolves them to the package.
    */
-  readonly replaces?: MainLazyModuleReplacement | readonly MainLazyModuleReplacement[]
+  readonly replaces?:
+    | lazyModuleStandIns.MainLazyModuleReplacement
+    | readonly lazyModuleStandIns.MainLazyModuleReplacement[]
   /** Files of the packages it `owns` the main bundle holds too, as paths inside the package. */
   readonly shares?: readonly string[]
   /** Package files the main bundle keeps, each with what takes its place in the module's build. */
