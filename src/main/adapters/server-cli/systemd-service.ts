@@ -21,6 +21,8 @@ export {
 const UNIT_FILE_MODE = 0o644
 const SCRIPT_FILE_MODE = 0o755
 const ROOT_UID = 0
+/** Exceeds `TimeoutStopSec=35` on the unit so a draining Host never triggers a false timeout. */
+const SYSTEMCTL_LIFECYCLE_TIMEOUT_MS = 45_000
 
 /**
  * What the Host boot service runs on this Linux account (ADR 0095): one Host per account,
@@ -68,7 +70,11 @@ export interface ServerSystem {
   ) => Effect.Effect<void, Error>
   readonly removePath: (filePath: string) => Effect.Effect<void, Error>
   /** Runs a command capturing stdout/stderr, without interactive stdin. */
-  readonly exec: (command: string, args: readonly string[]) => Effect.Effect<CommandOutcome>
+  readonly exec: (
+    command: string,
+    args: readonly string[],
+    options?: { readonly timeoutMs?: number },
+  ) => Effect.Effect<CommandOutcome>
   /** Runs a command interactively (stdin inherited, e.g. for sudo password prompt). */
   readonly runInteractive: (
     command: string,
@@ -208,31 +214,36 @@ export function enableLinger(system: ServerSystem, options: { readonly interacti
 export function writeSystemdServiceFiles(system: ServerSystem, target: PreferredHostTarget) {
   return Effect.gen(function* () {
     const paths = linuxInstallPaths(system)
+    let changed = false
     if (target.kind === 'desktop-app') {
-      yield* system.writeFile(
-        target.serviceScriptPath,
-        renderDesktopHostServiceScript(target.appImagePath),
-        SCRIPT_FILE_MODE,
-      )
+      const scriptContent = renderDesktopHostServiceScript(target.appImagePath)
+      const existingScript = yield* system.readFile(target.serviceScriptPath)
+      if (existingScript !== scriptContent) {
+        yield* system.writeFile(target.serviceScriptPath, scriptContent, SCRIPT_FILE_MODE)
+        changed = true
+      }
     }
     const servicePath = buildServicePath(system.homeDir, system.envPath, paths.hostRoot)
-    yield* system.writeFile(
-      paths.systemdUnitPath,
-      renderSystemdUnit(target, { servicePath }),
-      UNIT_FILE_MODE,
-    )
-    return paths.systemdUnitPath
+    const unitContent = renderSystemdUnit(target, { servicePath })
+    const existingUnit = yield* system.readFile(paths.systemdUnitPath)
+    if (existingUnit !== unitContent) {
+      yield* system.writeFile(paths.systemdUnitPath, unitContent, UNIT_FILE_MODE)
+      changed = true
+    }
+    return { unitPath: paths.systemdUnitPath, changed }
   })
 }
 
 export function installAndStartSystemdService(system: ServerSystem, target: PreferredHostTarget) {
   return Effect.gen(function* () {
-    const unitPath = yield* writeSystemdServiceFiles(system, target)
-    const reload = yield* system.exec('systemctl', ['--user', 'daemon-reload'])
-    if (reload.exitCode !== 0) {
-      return yield* Effect.fail(
-        new Error(`systemctl --user daemon-reload failed: ${reload.stderr.trim()}`),
-      )
+    const { unitPath, changed } = yield* writeSystemdServiceFiles(system, target)
+    if (changed) {
+      const reload = yield* system.exec('systemctl', ['--user', 'daemon-reload'])
+      if (reload.exitCode !== 0) {
+        return yield* Effect.fail(
+          new Error(`systemctl --user daemon-reload failed: ${reload.stderr.trim()}`),
+        )
+      }
     }
     const enable = yield* system.exec('systemctl', ['--user', 'enable', SYSTEMD_SERVICE_NAME])
     if (enable.exitCode !== 0) {
@@ -240,11 +251,20 @@ export function installAndStartSystemdService(system: ServerSystem, target: Pref
         new Error(`systemctl --user enable failed: ${enable.stderr.trim()}`),
       )
     }
-    const restart = yield* system.exec('systemctl', ['--user', 'restart', SYSTEMD_SERVICE_NAME])
-    if (restart.exitCode !== 0) {
-      return yield* Effect.fail(
-        new Error(`systemctl --user restart failed: ${restart.stderr.trim()}`),
-      )
+    const active = yield* system.exec('systemctl', [
+      '--user',
+      'is-active',
+      '--quiet',
+      SYSTEMD_SERVICE_NAME,
+    ])
+    if (active.exitCode === 0 && !changed) return unitPath
+    const action = active.exitCode === 0 ? 'restart' : 'start'
+    const outcome = yield* system.exec('systemctl', ['--user', action, SYSTEMD_SERVICE_NAME], {
+      timeoutMs: SYSTEMCTL_LIFECYCLE_TIMEOUT_MS,
+    })
+    if (outcome.exitCode !== 0) {
+      const detail = outcome.stderr.trim() || `exit code ${String(outcome.exitCode)}`
+      return yield* Effect.fail(new Error(`systemctl --user ${action} failed: ${detail}`))
     }
     return unitPath
   })
@@ -255,7 +275,9 @@ export function disableAndRemoveSystemdService(system: ServerSystem) {
     const paths = linuxInstallPaths(system)
     const unitExists = yield* system.exists(paths.systemdUnitPath)
     if (yield* detectSystemdUserManager(system)) {
-      yield* system.exec('systemctl', ['--user', 'disable', '--now', SYSTEMD_SERVICE_NAME])
+      yield* system.exec('systemctl', ['--user', 'disable', '--now', SYSTEMD_SERVICE_NAME], {
+        timeoutMs: SYSTEMCTL_LIFECYCLE_TIMEOUT_MS,
+      })
     }
     if (unitExists) yield* system.removePath(paths.systemdUnitPath)
     yield* system.removePath(paths.desktopHostServiceScript)

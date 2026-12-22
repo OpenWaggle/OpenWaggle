@@ -19,7 +19,11 @@ export function createFakeServerSystem(options: FakeServerOptions = {}) {
   for (const [filePath, entry] of Object.entries(options.files ?? {})) {
     files.set(filePath, { content: entry.content, executable: Boolean(entry.executable) })
   }
-  const execCalls: { readonly command: string; readonly args: readonly string[] }[] = []
+  const execCalls: {
+    readonly command: string
+    readonly args: readonly string[]
+    readonly timeoutMs?: number
+  }[] = []
   const interactiveCalls: { readonly command: string; readonly args: readonly string[] }[] = []
   const removed: string[] = []
 
@@ -53,9 +57,13 @@ export function createFakeServerSystem(options: FakeServerOptions = {}) {
           if (key.startsWith(`${filePath}/`)) files.delete(key)
         }
       }),
-    exec: (command, args) =>
+    exec: (command, args, execOptions) =>
       Effect.sync(() => {
-        execCalls.push({ command, args })
+        execCalls.push(
+          execOptions?.timeoutMs === undefined
+            ? { command, args }
+            : { command, args, timeoutMs: execOptions.timeoutMs },
+        )
         return options.onExec?.(command, args) ?? { exitCode: 0, stdout: '', stderr: '' }
       }),
     runInteractive: (command, args) =>

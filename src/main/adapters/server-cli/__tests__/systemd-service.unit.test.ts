@@ -120,7 +120,8 @@ describe('systemd user service and one-Host-per-account resolution (ADR 0095)', 
     expect(script).toContain('--openwaggle-host-service')
   })
 
-  it('installs, reloads, enables, and restarts the systemd unit', async () => {
+  it('starts an inactive unit, skips restart when active and unchanged, and restarts when changed', async () => {
+    let serviceActive = false
     const fake = createFakeServerSystem({
       files: {
         '/run/systemd/system': { content: '' },
@@ -129,16 +130,21 @@ describe('systemd user service and one-Host-per-account resolution (ADR 0095)', 
           executable: true,
         },
       },
+      onExec: (command, args) => {
+        if (command === 'systemctl' && args[1] === 'is-active') {
+          return { exitCode: serviceActive ? 0 : 3, stdout: '', stderr: '' }
+        }
+        return { exitCode: 0, stdout: '', stderr: '' }
+      },
     })
+    const target = {
+      kind: 'standalone' as const,
+      launcherPath: '/home/ada/.local/lib/openwaggle/host/current/bin/openwaggle',
+      hostRoot: '/home/ada/.local/lib/openwaggle/host',
+    }
 
     expect(await Effect.runPromise(detectSystemdUserManager(fake.system))).toBe(true)
-    const unitPath = await Effect.runPromise(
-      installAndStartSystemdService(fake.system, {
-        kind: 'standalone',
-        launcherPath: '/home/ada/.local/lib/openwaggle/host/current/bin/openwaggle',
-        hostRoot: '/home/ada/.local/lib/openwaggle/host',
-      }),
-    )
+    const unitPath = await Effect.runPromise(installAndStartSystemdService(fake.system, target))
 
     expect(unitPath).toBe(linuxInstallPaths(fake.system).systemdUnitPath)
     expect(fake.files.get(unitPath)?.content).toContain(
@@ -148,8 +154,68 @@ describe('systemd user service and one-Host-per-account resolution (ADR 0095)', 
       ['systemctl', '--user', 'show-environment'],
       ['systemctl', '--user', 'daemon-reload'],
       ['systemctl', '--user', 'enable', SYSTEMD_SERVICE_NAME],
+      ['systemctl', '--user', 'is-active', '--quiet', SYSTEMD_SERVICE_NAME],
+      ['systemctl', '--user', 'start', SYSTEMD_SERVICE_NAME],
+    ])
+
+    // Second run while active and unchanged leaves the running Host uninterrupted
+    serviceActive = true
+    fake.execCalls.length = 0
+    await Effect.runPromise(installAndStartSystemdService(fake.system, target))
+    expect(fake.execCalls.map((call) => [call.command, ...call.args])).toEqual([
+      ['systemctl', '--user', 'enable', SYSTEMD_SERVICE_NAME],
+      ['systemctl', '--user', 'is-active', '--quiet', SYSTEMD_SERVICE_NAME],
+    ])
+
+    // Changed unit while active reloads and restarts
+    fake.execCalls.length = 0
+    await Effect.runPromise(
+      installAndStartSystemdService(fake.system, {
+        ...target,
+        launcherPath: '/home/ada/.local/lib/openwaggle/host/2.0.0/bin/openwaggle',
+      }),
+    )
+    expect(fake.execCalls.map((call) => [call.command, ...call.args])).toEqual([
+      ['systemctl', '--user', 'daemon-reload'],
+      ['systemctl', '--user', 'enable', SYSTEMD_SERVICE_NAME],
+      ['systemctl', '--user', 'is-active', '--quiet', SYSTEMD_SERVICE_NAME],
       ['systemctl', '--user', 'restart', SYSTEMD_SERVICE_NAME],
     ])
+    // A draining Host may take up to TimeoutStopSec=35 to stop, so lifecycle calls wait longer
+    expect(fake.execCalls.at(-1)?.timeoutMs).toBe(45_000)
+  })
+
+  it('reports a timed-out systemctl start with its own stderr and stops with the lifecycle timeout', async () => {
+    const fake = createFakeServerSystem({
+      files: {
+        '/run/systemd/system': { content: '' },
+        '/home/ada/.config/systemd/user/openwaggle-host.service': { content: 'old unit' },
+      },
+      onExec: (command, args) => {
+        if (command === 'systemctl' && args[1] === 'is-active') {
+          return { exitCode: 3, stdout: '', stderr: '' }
+        }
+        if (command === 'systemctl' && args[1] === 'start') {
+          return { exitCode: 124, stdout: '', stderr: 'Command timed out after 45s.' }
+        }
+        return { exitCode: 0, stdout: '', stderr: '' }
+      },
+    })
+    const target = {
+      kind: 'standalone' as const,
+      launcherPath: '/home/ada/.local/lib/openwaggle/host/current/bin/openwaggle',
+      hostRoot: '/home/ada/.local/lib/openwaggle/host',
+    }
+
+    const failure = await Effect.runPromise(
+      Effect.flip(installAndStartSystemdService(fake.system, target)),
+    )
+    expect(failure.message).toBe('systemctl --user start failed: Command timed out after 45s.')
+
+    fake.execCalls.length = 0
+    await Effect.runPromise(disableAndRemoveSystemdService(fake.system))
+    const disable = fake.execCalls.find((call) => call.args[1] === 'disable')
+    expect(disable?.timeoutMs).toBe(45_000)
   })
 
   it('reads lingering state and handles root, passwordless, interactive, and non-interactive enablement', async () => {

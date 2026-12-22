@@ -14,9 +14,11 @@ import {
 } from '../platform/platform-info'
 import type { CommandOutcome, ServerSystem } from './systemd-service'
 
-const EXEC_TIMEOUT = '15 seconds'
+const DEFAULT_EXEC_TIMEOUT_MS = 15_000
 const EXECUTABLE_BIT_MASK = 0o111
 const COMMAND_NOT_FOUND_EXIT_CODE = 127
+const COMMAND_TIMEOUT_EXIT_CODE = 124
+const MILLISECONDS_PER_SECOND = 1000
 
 function toError(cause: unknown) {
   return cause instanceof Error ? cause : new Error(String(cause))
@@ -82,8 +84,9 @@ export function makeServerSystem() {
     const xdgCacheHome = liveEnv.XDG_CACHE_HOME ?? path.join(homeDir, '.cache')
     const credentials = processCredentials()
 
-    const exec = (command: string, args: readonly string[]) =>
-      Effect.gen(function* () {
+    const exec: ServerSystem['exec'] = (command, args, options) => {
+      const timeoutMs = options?.timeoutMs ?? DEFAULT_EXEC_TIMEOUT_MS
+      return Effect.gen(function* () {
         const busEnv =
           command === 'systemctl'
             ? yield* resolveLinuxUserBusEnv({
@@ -113,16 +116,25 @@ export function makeServerSystem() {
           }),
         )
       }).pipe(
-        Effect.timeout(EXEC_TIMEOUT),
-        Effect.orElseSucceed(
-          () =>
-            ({
-              exitCode: COMMAND_NOT_FOUND_EXIT_CODE,
-              stdout: '',
-              stderr: '',
-            }) satisfies CommandOutcome,
+        Effect.timeoutOption(timeoutMs),
+        Effect.map((option) =>
+          option._tag === 'Some'
+            ? option.value
+            : ({
+                exitCode: COMMAND_TIMEOUT_EXIT_CODE,
+                stdout: '',
+                stderr: `Command timed out after ${String(timeoutMs / MILLISECONDS_PER_SECOND)}s.`,
+              } satisfies CommandOutcome),
+        ),
+        Effect.catch((error) =>
+          Effect.succeed({
+            exitCode: COMMAND_NOT_FOUND_EXIT_CODE,
+            stdout: '',
+            stderr: toError(error).message,
+          } satisfies CommandOutcome),
         ),
       )
+    }
 
     const system: ServerSystem = {
       platform,
