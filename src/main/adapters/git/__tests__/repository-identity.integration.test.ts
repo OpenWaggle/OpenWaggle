@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   git,
   gitAsTester,
@@ -121,5 +121,43 @@ describe('readRepositoryIdentity', () => {
     expect(await readRepositoryIdentity(root)).toBeNull()
     expect(await readRepositoryIdentity(path.join(root, 'missing'))).toBeNull()
     expect(await readRepositoryIdentity(file)).toBeNull()
+  })
+
+  it('rejects a folder whose .git file names a git directory that is gone', REAL_GIT, async () => {
+    const root = await scratch()
+    const folder = path.join(root, 'removed-worktree')
+    await fs.mkdir(folder)
+    await fs.writeFile(path.join(folder, '.git'), `gitdir: ${path.join(root, 'gone')}\n`)
+
+    await expect(readRepositoryIdentity(folder)).rejects.toThrow(/names a Git directory/u)
+  })
+
+  it('rejects a repository Git cannot read', REAL_GIT, async () => {
+    const root = await scratch()
+    const main = await repository(root, 'app')
+    await git(main, ['config', 'core.repositoryformatversion', '99'])
+
+    await expect(readRepositoryIdentity(main)).rejects.toThrow(/Git exited with code 128/u)
+  })
+})
+
+describe('readRepositoryIdentity and safe.directory', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('rejects a repository another user owns', REAL_GIT, async () => {
+    const root = await scratch()
+    const main = await repository(root, 'app', 'git@github.com:team/app.git')
+    // Git reads safe.directory only from the system, global and command-line config, and GitHub's
+    // ubuntu runners trust every repository in the system one; empty ones make the refusal Git's.
+    const noConfig = path.join(root, 'empty.gitconfig')
+    await fs.writeFile(noConfig, '')
+    vi.stubEnv('GIT_CONFIG_SYSTEM', noConfig)
+    vi.stubEnv('GIT_CONFIG_GLOBAL', noConfig)
+    vi.stubEnv('GIT_CONFIG_COUNT', '0')
+    vi.stubEnv('GIT_TEST_ASSUME_DIFFERENT_OWNER', '1')
+
+    await expect(readRepositoryIdentity(main)).rejects.toThrow(/another user owns it/u)
   })
 })
