@@ -2,6 +2,7 @@ import * as SchemaCheck from './schema-checks.js'
 import * as Schema from 'effect/Schema'
 import { OPENWAGGLE_EXTENSION, OPENWAGGLE_EXTENSION_BROKER } from '../constants.js'
 import { MANIFEST_JSON_SCHEMA } from './manifest-json-schema.js'
+import { OPEN_URL_SCHEME } from './open-url-scheme.js'
 
 export const extensionNonEmptyStringSchema = Schema.String.pipe(
   Schema.check(SchemaCheck.minLength(1)),
@@ -98,6 +99,34 @@ export function isRuntimeRequirementBinary(value: string) {
       !value.includes(OPENWAGGLE_EXTENSION.PATH.WINDOWS_SEPARATOR)) ||
     'Must be an executable name, not a path.'
   )
+}
+
+const REFUSED_OPEN_URL_SCHEMES: ReadonlySet<string> = new Set(OPEN_URL_SCHEME.REFUSED)
+
+/**
+ * Why OpenWaggle never opens a note link with `scheme` (lowercase, without the colon) for an
+ * extension, or null when the extension may declare it in `openUrlSchemes`. The Host runs the same
+ * rule again before it opens a link, so a manifest read before a rule changed opens nothing more.
+ */
+export function openUrlSchemeProblem(scheme: string) {
+  if (scheme.length > OPEN_URL_SCHEME.MAX_LENGTH) {
+    return `Must be at most ${OPEN_URL_SCHEME.MAX_LENGTH} characters.`
+  }
+  if (!OPEN_URL_SCHEME.PATTERN.test(scheme)) {
+    return 'Must be a URL scheme without the colon: a lowercase letter, then lowercase letters, digits, "+", "-" or ".".'
+  }
+  if (scheme === OPEN_URL_SCHEME.WEB) return 'https links open without being declared.'
+  if (REFUSED_OPEN_URL_SCHEMES.has(scheme)) {
+    return `OpenWaggle never opens ${scheme}: links for an extension.`
+  }
+  if (scheme.startsWith(OPEN_URL_SCHEME.RESERVED_PREFIX)) {
+    return `${scheme}: belongs to OpenWaggle itself.`
+  }
+  return null
+}
+
+export function isOpenUrlScheme(value: string) {
+  return openUrlSchemeProblem(value) ?? true
 }
 
 export function isNetworkOrigin(value: string) {

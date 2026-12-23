@@ -5,6 +5,7 @@
  * two agree on the same samples.
  */
 import { OPENWAGGLE_EXTENSION } from '../constants.js'
+import { OPEN_URL_SCHEME } from './open-url-scheme.js'
 
 const { LIMITS, PATTERNS, RUNTIME_MODULE_PROTOCOL } = OPENWAGGLE_EXTENSION
 
@@ -41,5 +42,10 @@ export const MANIFEST_JSON_SCHEMA = {
   NETWORK_ORIGIN: {
     pattern: String.raw`^https://(?:[a-z0-9_-]+(?:\.[a-z0-9_-]+)*|\[[0-9a-f:.]+\])(?::(?!443$)[0-9]{1,5})?$`,
     maxLength: LIMITS.NETWORK_ORIGIN_MAX_LENGTH,
+  },
+  /** A lowercase URL scheme other than https, a refused one or one of OpenWaggle's own. */
+  OPEN_URL_SCHEME: {
+    pattern: String.raw`^(?!(?:${[OPEN_URL_SCHEME.WEB, ...OPEN_URL_SCHEME.REFUSED].join('|')})$)(?!${OPEN_URL_SCHEME.RESERVED_PREFIX})${OPEN_URL_SCHEME.PATTERN.source.slice(1)}`,
+    maxLength: OPEN_URL_SCHEME.MAX_LENGTH,
   },
 } as const

@@ -733,8 +733,10 @@ export interface MemoryProviderReadNote {
     /** Optional provider folder or grouping label shown in the Memory page. */
     readonly folder?: string;
     /**
-     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
-     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     * Optional link that opens the source note: an `https:` link opens in the user's browser. A link
+     * with a scheme the manifest declares in `openUrlSchemes` (`obsidian://open?vault=…&file=…`)
+     * opens in the app that handles it, once the user allows that scheme for this extension. Any
+     * other scheme is dropped, and the note shows no link.
      */
     readonly openUrl?: string;
 }
@@ -1238,6 +1240,7 @@ export type OpenWaggleExtensionManifest = {
     readonly network?: {
         readonly origins: readonly string[];
     };
+    readonly openUrlSchemes?: readonly string[];
     readonly capabilities?: readonly ExtensionCapabilityDeclaration[];
     readonly contributions?: ExtensionContributions;
     readonly pi?: {
@@ -3021,8 +3024,10 @@ export interface MemoryProviderReadNote {
     /** Optional provider folder or grouping label shown in the Memory page. */
     readonly folder?: string;
     /**
-     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
-     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     * Optional link that opens the source note: an `https:` link opens in the user's browser. A link
+     * with a scheme the manifest declares in `openUrlSchemes` (`obsidian://open?vault=…&file=…`)
+     * opens in the app that handles it, once the user allows that scheme for this extension. Any
+     * other scheme is dropped, and the note shows no link.
      */
     readonly openUrl?: string;
 }
@@ -3753,6 +3758,7 @@ export type OpenWaggleExtensionManifest = {
     readonly network?: {
         readonly origins: readonly string[];
     };
+    readonly openUrlSchemes?: readonly string[];
     readonly capabilities?: readonly ExtensionCapabilityDeclaration[];
     readonly contributions?: ExtensionContributions;
     readonly pi?: {
@@ -5278,6 +5284,7 @@ export type OpenWaggleExtensionManifest = {
     readonly network?: {
         readonly origins: readonly string[];
     };
+    readonly openUrlSchemes?: readonly string[];
     readonly capabilities?: readonly ExtensionCapabilityDeclaration[];
     readonly contributions?: ExtensionContributions;
     readonly pi?: {
@@ -5517,8 +5524,10 @@ export interface MemoryProviderReadNote {
     /** Optional provider folder or grouping label shown in the Memory page. */
     readonly folder?: string;
     /**
-     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
-     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     * Optional link that opens the source note: an `https:` link opens in the user's browser. A link
+     * with a scheme the manifest declares in `openUrlSchemes` (`obsidian://open?vault=…&file=…`)
+     * opens in the app that handles it, once the user allows that scheme for this extension. Any
+     * other scheme is dropped, and the note shows no link.
      */
     readonly openUrl?: string;
 }
@@ -6442,6 +6451,7 @@ export type OpenWaggleExtensionManifest = {
     readonly network?: {
         readonly origins: readonly string[];
     };
+    readonly openUrlSchemes?: readonly string[];
     readonly capabilities?: readonly ExtensionCapabilityDeclaration[];
     readonly contributions?: ExtensionContributions;
     readonly pi?: {
@@ -8083,6 +8093,7 @@ export type OpenWaggleExtensionManifest = {
     readonly network?: {
         readonly origins: readonly string[];
     };
+    readonly openUrlSchemes?: readonly string[];
     readonly capabilities?: readonly ExtensionCapabilityDeclaration[];
     readonly contributions?: ExtensionContributions;
     readonly pi?: {
@@ -8968,8 +8979,10 @@ export interface MemoryProviderReadNote {
     /** Optional provider folder or grouping label shown in the Memory page. */
     readonly folder?: string;
     /**
-     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
-     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     * Optional link that opens the source note: an `https:` link opens in the user's browser. A link
+     * with a scheme the manifest declares in `openUrlSchemes` (`obsidian://open?vault=…&file=…`)
+     * opens in the app that handles it, once the user allows that scheme for this extension. Any
+     * other scheme is dropped, and the note shows no link.
      */
     readonly openUrl?: string;
 }
@@ -9722,6 +9735,7 @@ export type OpenWaggleExtensionManifest = {
     readonly network?: {
         readonly origins: readonly string[];
     };
+    readonly openUrlSchemes?: readonly string[];
     readonly capabilities?: readonly ExtensionCapabilityDeclaration[];
     readonly contributions?: ExtensionContributions;
     readonly pi?: {
