@@ -4,6 +4,7 @@ import { readsOf } from './server-cli-peer-reads.test-support'
 describe('the peer members a server CLI source reads', () => {
   const FILE = 'src/main/x/fixture.ts'
   const EFFECT = "import * as Effect from 'effect/Effect'\n"
+  const CREATE_REQUIRE = "import { createRequire } from 'node:module'\n"
 
   function read(source: string) {
     const { members, unsupported } = readsOf(FILE, source)
@@ -33,6 +34,12 @@ describe('the peer members a server CLI source reads', () => {
       "import './side-effect'\nconst from = 1\nexport { gen } from 'effect/Effect'",
       ['gen'],
     ],
+    ['a member bound by an import alias', `${EFFECT}import gen = Effect.gen`, ['gen']],
+    [
+      'nothing for a type-only import-require alias',
+      `${EFFECT}import type E = require('effect/Effect')`,
+      [],
+    ],
   ])('reads %s', (_name, source, members) => {
     expect(read(source)).toEqual({ members: { 'effect/Effect': members }, unsupported: [] })
   })
@@ -47,6 +54,19 @@ describe('the peer members a server CLI source reads', () => {
     ['a dynamic import of a peer', "await import('effect/Effect')"],
     ['a computed dynamic import', 'await import(specifier)'],
     ['a namespace exported on', `${EFFECT}export { Effect }`],
+    ['a peer loaded by require', "const Effect = require('effect/Effect')"],
+    ['a source loaded by require', "const x = require('./x')"],
+    ['a peer loaded by an import-require alias', "import Effect = require('effect/Effect')"],
+    [
+      'a peer loaded by a created require',
+      `${CREATE_REQUIRE}createRequire(import.meta.url)('effect/Effect')`,
+    ],
+    [
+      'a source loaded by a created require held in a name',
+      `${CREATE_REQUIRE}const load = createRequire(import.meta.url)\nload('../x')`,
+    ],
+    ['a workspace package the module would bundle', "import { a } from '@openwaggle/x'"],
+    ['a package the module would bundle', "import { a } from 'some-package'"],
   ])('fails on %s, which it cannot read members from', (_name, source) => {
     expect(read(source).unsupported).toHaveLength(1)
   })
@@ -61,7 +81,7 @@ describe('the peer members a server CLI source reads', () => {
       "export type { E } from './e'",
       "export * from './f'",
       "const g = () => import('./g')",
-      "import { h } from 'some-package'",
+      "import { join } from 'node:path'",
     ].join('\n')
 
     expect(readsOf(FILE, source).follows).toEqual([

@@ -106,8 +106,11 @@ describe('server CLI lazy module loader (ADR 0095)', () => {
     expect(await unwiredMembers(await handedPeers(), used)).toEqual([])
   })
 
-  it('reports a member handed over as another function of its peer', async () => {
-    const handed = fromPartial<ServerCliPeers>({ 'effect/Effect': { catch: Effect.fail } })
+  it.each([
+    ['handed over as another function of its peer', { catch: Effect.fail }],
+    ['left out of the handed peer', { fail: Effect.fail }],
+  ])('reports a member %s', async (_name, given) => {
+    const handed = fromPartial<ServerCliPeers>({ 'effect/Effect': given })
     const used = new Map<ServerCliPeer, ReadonlySet<string>>([
       ['effect/Effect', new Set(['catch'])],
     ])
