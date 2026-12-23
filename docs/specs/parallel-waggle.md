@@ -190,6 +190,26 @@ CLI, an MCP tool and the agent's `hive` tool). The maintainer's decisions, all f
     only, and never writes it. The file is not called "modes": "mode" already names access modes, Plan
     mode and the two Waggle modes.
 
+### Slice 2 as built (ADR 0105)
+
+- **Contract.** `parallel-waggle-v1` of protocol revision 40, one application service
+  (`executeParallelWaggleOperation`) and the group commands the window uses. It is authorized per
+  operation like the same act on a Session (`run`, `fuse`: `sessions:create` and `sessions:start`;
+  `wait`, `read`: `sessions:read`; `list`: `sessions:discover`; `keep`, `archive`, `rename`:
+  `sessions:organize`; `retry`: `sessions:message`), against every project and Session it reaches.
+- **CLI.** `openwaggle waggle run|wait|read|fuse|keep|list|archive|rename|retry`. `run` waits by
+  default (`--timeout-ms`, default 600000, exit 7 when it runs out), prints what `read` prints, and
+  `--no-wait` prints the group id. `--json` prints the usual envelope.
+- **MCP and agent.** `openwaggle_waggle` is offered only with the grants of `run`, and the hive
+  tool's `waggle_*` actions only to a Session that may launch one. Both return at once.
+- **`run --from-session`.** Eligibility is decision 6, checked by the Host (a Hive Worker, an
+  archived Session, a Session in a group, a Run or a running Worker in progress, a message with
+  attachments and a message that is not the person's are refused with `source-not-eligible`,
+  `message-not-found` or `message-not-resendable`). Each new Attempt forks before the message into
+  a worktree from the turn's checkpoint (the project's current commit when the turn has none).
+  Forking a Chat makes a new Chat in a Chat folder of its own, for the person only.
+- **Not yet.** The window's **Ask other models** and the Default lineup control are slice 3.
+
 ### v1.1 delivery slices
 
 | # | Slice | Depends on |

@@ -14,7 +14,7 @@
       "quantum": 262144
     },
     "main.boot.bytes": {
-      "value": 26624,
+      "value": 26880,
       "quantum": 256
     },
     "main.host-boot.bytes": {
@@ -34,7 +34,7 @@
       "quantum": 65536
     },
     "main.startup.host-node.bytes": {
-      "value": 9699328,
+      "value": 9764864,
       "quantum": 65536
     },
     "main.startup.cli-node.bytes": {

@@ -228,7 +228,7 @@ New servers go to `~/.openwaggle/mcp.json`, or with `-l` to `.openwaggle/mcp.jso
 
 ## OpenWaggle as an MCP server
 
-`openwaggle mcp serve` serves one tool, `openwaggle_hive`, to another MCP client. It does not start with the desktop app.
+`openwaggle mcp serve` serves the `openwaggle_hive` tool to another MCP client, and `openwaggle_waggle` when the server holds the grants to launch a session. It does not start with the desktop app.
 
 ### Serve options
 
@@ -278,6 +278,22 @@ Each operation is the [`openwaggle hive`](/docs/developer-workflow/hive-cli) sub
 | Worktrees | `worktrees-list`, `worktree-remove`, `worktree-recreate` |
 
 MCP does not offer scheduled tasks, because a server's grants last only as long as its process, and a scheduled task needs a creator that lasts. Use [`openwaggle schedules`](/docs/using-openwaggle/scheduled-tasks) or the agent's `hive` tool. MCP also does not offer the app's pin order, a separate worktree planning step, or a `clone` operation.
+
+### The openwaggle_waggle tool
+
+This tool runs a [Parallel Waggle](/docs/using-openwaggle/waggle-mode#run-a-parallel-waggle): one message to several models, each in a session of its own. Each operation is the [`openwaggle waggle`](/docs/developer-workflow/command-line#waggle) command of the same name. The server offers the tool only with `--grant sessions:create` and `--grant sessions:start`, and it lists only the operations its other grants allow.
+
+| Operation | Grants it needs | What it does |
+| --- | --- | --- |
+| `run` | `sessions:create`, `sessions:start` (`sessions:read` with `fromSession`) | Starts a group and returns its ID |
+| `fuse` | `sessions:create`, `sessions:start` | Starts a fusion of the finished attempts |
+| `wait` | `sessions:read` | Waits for the attempts to settle, up to `timeoutMs` |
+| `read` | `sessions:read` | Returns each attempt's status, final reply, lines changed and session ID |
+| `list` | `sessions:discover` | Lists the groups you have not archived |
+| `keep`, `archive`, `rename` | `sessions:organize` | Keeps one session, archives the group, or renames it |
+| `retry` | `sessions:message` | Sends an attempt's message again |
+
+`run` takes `prompt`, `projectPath` (inside the server's `--workspace` grants), and `models` as `[{ "model": "provider/model", "thinkingLevel": "high", "attempts": 2 }]` or `lineup`. With neither, it uses the default lineup, and it fails with `Name models with --models or --lineup, or set a default lineup` when there is none. With `fromSession` it asks other models about that session's latest message, or about `messageNodeId`. Every call returns at once, so `run` never waits for the attempts. Call `read` to look, or `wait` with `timeoutMs` to block for a while. The result is the same object in `content` and `structuredContent`, with `contract` `parallel-waggle-v1`, and a refusal fails with the code and kind as it does for `openwaggle_hive`.
 
 ### Operation rules
 

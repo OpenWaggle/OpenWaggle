@@ -35,6 +35,7 @@ A command name wins over a folder with the same name, so write `./hive` to open 
 | `providers` | Lists, signs in to, or signs out of AI providers without a desktop window. See [providers](#providers) |
 | `uninstall` | Removes the standalone Linux Session Host (or desktop AppImage) and cleans up its service. See [uninstall](#uninstall) |
 | `hive` | Finds, starts, messages, steers, waits for, and exports sessions, and reviews worker delegations. See [Hive CLI](/docs/developer-workflow/hive-cli) |
+| `waggle` | Sends one message to several models at once, and compares, fuses or keeps the results. See [waggle](#waggle) |
 | `schedules` | Creates and manages [scheduled tasks](/docs/using-openwaggle/scheduled-tasks) |
 | `agents` | Validates, imports, explains, and edits [agent definitions](/docs/extending/agent-definitions) |
 | `access` | Manages named access profiles for agents and scripts. See [Hive CLI](/docs/developer-workflow/hive-cli#access-profiles) |
@@ -160,6 +161,79 @@ After a Ctrl-C the session stays saved. Continue it with `openwaggle hive follow
 | `7` | A question was not answered before `--interaction-timeout-ms` ran out, so OpenWaggle stopped the run |
 | `8` | The Session Host is unavailable, or exited during the run |
 | `130` | The run was interrupted, or a second Ctrl-C stopped the command waiting while the run may still be finishing |
+
+## waggle
+
+`openwaggle waggle` starts a [Parallel Waggle](/docs/using-openwaggle/waggle-mode#run-a-parallel-waggle) from a terminal. It sends one message to several models, each in a session of its own, and waits for them to finish. The Session Host runs the attempts, so they keep going if you stop the command.
+
+Name the models with `--models`. Add `x2` to run a model twice:
+
+```sh
+openwaggle waggle run --models anthropic/claude-sonnet-5-5,openai/gpt-5.4x2 "find the cause of the flaky login test"
+```
+
+Or use a saved lineup, by name or ID:
+
+```sh
+openwaggle waggle run --lineup Pair "find the cause of the flaky login test"
+```
+
+With neither option, `run` uses your default lineup. Inside a project that sets its own default lineup, the project's default wins. With no default, `run` fails with `Name models with --models or --lineup, or set a default lineup`. A group has 2 to 16 attempts in all. A lineup name that more than one lineup has is an error that lists the matches. Use the ID then.
+
+### Ask other models about a session
+
+`--from-session` asks other models about a message you already sent. The session joins the group as an attempt. Each model you name forks the session just before the message, works in a worktree of its own from the code as that turn left it, and gets the message again. A chat forks into chats, each in its own chat folder.
+
+Replace `SESSION_ID` with the session's ID:
+
+```sh
+openwaggle waggle run --from-session SESSION_ID --models openai/gpt-5.4,google/gemini-3-pro
+```
+
+Without `--message`, `run` uses your latest message in that session. `--message NODE_ID` picks another one. The session must be a top-level session that is not in a Parallel Waggle already and has no run in progress. A message with attached files cannot be sent again yet.
+
+### Commands
+
+| Command | What it does |
+| --- | --- |
+| `run` | Starts a group. Waits for it unless you pass `--no-wait` |
+| `wait GROUP_ID` | Waits until every attempt settles, or `--timeout-ms` runs out |
+| `read GROUP_ID` | Prints each attempt's status, final reply, lines changed and session ID |
+| `fuse GROUP_ID` | Starts a fusion of the finished attempts. `--sessions` picks some, `--model` and `--thinking` pick the fusion model |
+| `keep GROUP_ID SESSION` | Keeps one session and archives the others. `--remove-other-worktrees` also removes their worktrees |
+| `list` | Lists the groups you have not archived |
+| `archive GROUP_ID` | Archives the whole group |
+| `rename GROUP_ID TITLE` | Renames the group |
+| `retry SESSION` | Sends an attempt's message again when it failed before the message went out |
+
+`detach` and **Add model** stay in the app.
+
+### Options
+
+| Option | What it does |
+| --- | --- |
+| `--models <list>` | Models as `provider/model`, comma-separated, each with an optional `xN` (1 to 4) |
+| `--lineup <name\|id>` | A saved lineup |
+| `--thinking <level>` | Thinking level for the `--models` |
+| `--project <path>` | The project the attempts work in. Without it, `run` uses the current folder |
+| `--workspace separate-worktrees\|shared-folder` | Where the attempts work. Default `separate-worktrees` |
+| `--prompt <text>` | The message, instead of the words after `run` |
+| `--title <title>` | The group's name |
+| `--auto-fuse --fusion-model <provider/model>` | Starts a fusion by itself once every attempt is done. `--fusion-thinking <level>` sets its thinking level |
+| `--from-session <session>`, `--message <node id>` | Ask other models about a message of a session |
+| `--no-wait` | Prints the group ID and returns |
+| `--timeout-ms <ms>` | How long `run` and `wait` wait. Default 600000 for `run` |
+| `--idempotency-key <key>` | A repeated `run` or `fuse` with the same key returns the first answer |
+| `--json` | Prints the response as a [JSON envelope](/docs/developer-workflow/hive-cli#json-output) |
+| `--profile <name>` | Runs as a named access profile |
+
+### Output and exit status
+
+`run` waits by default and prints what `read` prints: the group, then each attempt's model, status, final reply, lines added and removed and session ID. With `--no-wait` it prints only the group ID, and `wait` or `read` returns the same report later. `--json` prints one `response` envelope for `waggle run`, or `waggle read` and so on.
+
+`run` exits with 0 once every attempt has settled, whether it finished or failed, and with 7 when `--timeout-ms` ran out first. The attempts keep running, so `waggle wait GROUP_ID` picks them up. A refusal exits with the code for its [error kind](/docs/developer-workflow/hive-cli#error-kinds-and-exit-codes).
+
+Starting a group needs the same access as launching a session: `sessions:create` and `sessions:start`. `read`, `wait`, `fuse`, `keep`, `archive`, `rename` and `retry` need what the same act on a session needs. An agent running in OpenWaggle uses the `hive` tool's [`waggle_*` actions](/docs/reference/hive#parallel-waggle) instead.
 
 ## status
 

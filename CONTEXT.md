@@ -1736,7 +1736,7 @@ A saved **Sequential Waggle** setup: two agents (name, model, color, instruction
 _Avoid_: Waggle preset (code name only), team, duo
 
 **Parallel Waggle**:
-A **Waggle** mode in which two or more peer root Sessions are launched together from one prompt to work independently side by side, each optionally in its own **Session worktree**, so the person can compare results, **Keep** one, or **Fuse** them.
+A **Waggle** mode in which two or more peer root Sessions are launched together from one prompt to work independently side by side, each optionally in its own **Session worktree**, so the person can compare results, **Keep** one, or **Fuse** them. The window, `openwaggle waggle`, the `openwaggle_waggle` MCP tool and an agent's `hive` tool start and read the same group, whoever starts it: an agent that starts one is not its **Queen**, and nothing wakes it when the group settles.
 _Avoid_: parallel run, multi-run, comparison Hive
 
 **Lineup**:
@@ -1748,7 +1748,7 @@ The one **Lineup** a person marks as their default for **Parallel Waggle**, used
 _Avoid_: preferred lineup, auto lineup, default models
 
 **Ask other models**:
-The action on one of the person's messages in an existing Session that starts a **Parallel Waggle** from it: the Session joins as an **Attempt** and each added model answers that same message from the project as it was just before it.
+The action on one of the person's messages in an existing Session that starts a **Parallel Waggle** from it: the Session joins as an **Attempt** and each added model answers that same message from the project as it was just before it. `openwaggle waggle run --from-session` starts one from a terminal, an MCP client or an agent.
 _Avoid_: Compare, rerun with other models, branch with models
 
 **Attempt**:
