@@ -203,6 +203,7 @@ describe('Change request watch wakes', () => {
 
   it("keeps the request's title on one line in the message", () => {
     const wake = prepareWatchWake({
+      stateJson: null,
       pendingJson: JSON.stringify({ changes: [{ kind: 'merged' }], omittedComments: 0 }),
       ending: 'merged',
       commentOnlyWakes: 0,

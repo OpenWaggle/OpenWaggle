@@ -208,6 +208,7 @@ export function watchHarness(until: ChangeRequestWatchUntil, request: FakeReques
   /** The wake a delivery would send now; it clears the pending changes, as a started Run does. */
   const wake = () => {
     const prepared = prepareWatchWake({
+      stateJson: watch.stateJson,
       pendingJson: watch.pendingJson,
       ending: watch.ending,
       commentOnlyWakes: watch.commentOnlyWakes,
@@ -216,6 +217,7 @@ export function watchHarness(until: ChangeRequestWatchUntil, request: FakeReques
     })
     if (prepared) {
       watch.pendingJson = null
+      watch.stateJson = prepared.stateJson
       watch.commentOnlyWakes = prepared.commentOnlyWakes
     }
     return prepared

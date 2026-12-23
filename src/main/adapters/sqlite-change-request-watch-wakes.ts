@@ -78,7 +78,7 @@ export function makeWatchWakeStatements(sql: SqlClient.SqlClient) {
                 `
               : sql`
                   UPDATE session_change_request_watches
-                  SET delivering_key = NULL, pending_json = NULL,
+                  SET delivering_key = NULL, pending_json = NULL, state_json = ${input.stateJson},
                     comment_only_wakes = ${input.commentOnlyWakes}, updated_at = ${input.now}
                   WHERE session_id = ${input.sessionId} AND request_key = ${input.key}
                     AND delivering_key = ${input.idempotencyKey}

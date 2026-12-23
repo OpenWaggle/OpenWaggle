@@ -257,6 +257,23 @@ describe('Change request watches', () => {
     expect(changedSessions()).toContain('other')
   })
 
+  it('stops a watch after its tenth wake in a row that brought a failed check', async () => {
+    const request = fakeRequest({ checks: [{ id: 'ci', name: 'CI', status: 'pending' }] })
+    const harness = pollerHarness(request)
+    await watchClosed('other')
+    await harness.tick()
+    for (let push = 1; push <= 10; push += 1) {
+      expect(await summaries('other')).toHaveLength(1)
+      request.headCommit = `head${push}`
+      request.checks[0] = { id: 'ci', name: 'CI', status: 'failed' }
+      harness.advance()
+      await harness.tick()
+      expect(harness.wakes).toHaveLength(push)
+    }
+    expect(harness.wakes.at(-1)?.text).toContain('## The checks keep failing')
+    expect(await summaries('other')).toEqual([])
+  })
+
   it("ends an archived Session's watch without reading", async () => {
     const harness = pollerHarness(fakeRequest())
     await watchClosed('other')

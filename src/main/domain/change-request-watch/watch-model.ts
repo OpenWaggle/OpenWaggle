@@ -29,6 +29,11 @@ const WatchStateSchema = Schema.Struct({
   updatedAt: nullableString,
   /** Reads in a row of `headCommit` that found no checks at all. */
   checklessReads: Schema.Number,
+  /**
+   * Delivered wakes in a row that brought a failed check, with no pass between
+   * (`watch-stuck-checks.ts`). A state stored before the count existed has none, and counts 0.
+   */
+  failedCheckWakes: Schema.optionalKey(Schema.Number),
 })
 export type WatchState = typeof WatchStateSchema.Type
 
@@ -82,6 +87,12 @@ const ReadsFailedSchema = Schema.Struct({
   message: Schema.String,
 })
 
+/** The checks failed in `count` wakes in a row with no pass between, so the watch stops. */
+const ChecksKeepFailingSchema = Schema.Struct({
+  kind: Schema.Literal('checks-keep-failing'),
+  count: Schema.Number,
+})
+
 const WatchChangeSchema = Schema.Union([
   CheckFailedSchema,
   ChecksPassedSchema,
@@ -89,6 +100,7 @@ const WatchChangeSchema = Schema.Union([
   CommentSchema,
   EventSchema,
   ReadsFailedSchema,
+  ChecksKeepFailingSchema,
 ])
 export type WatchChange = typeof WatchChangeSchema.Type
 export type CommentChange = typeof CommentSchema.Type

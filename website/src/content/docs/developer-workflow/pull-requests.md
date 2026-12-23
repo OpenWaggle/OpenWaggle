@@ -57,6 +57,7 @@ A watch stops by itself:
 - after 3 reads in a row of the same head commit find no checks, if it was watching the checks. Its last message says no checks ran on that commit,
 - when you archive or delete the session,
 - after 10 messages in a row that held only comments,
+- after 10 messages in a row that each brought a failed check, with no passing run between them. Its last message says the checks keep failing, and asks the agent to tell you instead of trying another fix,
 - after 8 failed reads in a row. Its last message says why it stopped.
 
 When the host's rate limit stops a read, the watch waits until the host allows reads again, and that read does not count as failed. Watches are kept when the app restarts, and the next message holds only what changed since the last one.

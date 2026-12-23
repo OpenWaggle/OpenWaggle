@@ -36,11 +36,20 @@ const CHANGES: Record<string, WatchChange> = {
   conflicted: { kind: 'conflicted' },
   passed: { kind: 'checks-passed', headCommit: HEAD, names: ['test'] },
   noChecks: { kind: 'no-checks', headCommit: HEAD },
+  stuck: { kind: 'checks-keep-failing', count: 10 },
   merged: { kind: 'merged' },
   closed: { kind: 'closed' },
 }
 
-type Named = 'failed' | 'comment' | 'conflicted' | 'passed' | 'noChecks' | 'merged' | 'closed'
+type Named =
+  | 'failed'
+  | 'comment'
+  | 'conflicted'
+  | 'passed'
+  | 'noChecks'
+  | 'stuck'
+  | 'merged'
+  | 'closed'
 
 function listFor(...names: readonly Named[]) {
   return watchPlaybook(names.flatMap((name) => CHANGES[name] ?? []))
@@ -92,6 +101,8 @@ describe("a watch message's list of what to do", () => {
     }
     expect(listFor('merged')).toContain(QUOTED)
     expect(listFor('closed')).toContain(QUOTED)
+    expect(listFor('failed', 'comment', 'stuck')).toContain(QUOTED)
+    expect(listFor('failed', 'comment', 'stuck')).toContain(NO_NEW_AUTHORITY)
   })
 
   it('asks for no more work once the request is merged or closed, whatever came with it', () => {

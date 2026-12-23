@@ -70,6 +70,7 @@ function originJson(watch: StoredChangeRequestWatch) {
 
 function wakeInput(watch: StoredChangeRequestWatch) {
   return {
+    stateJson: watch.stateJson,
     pendingJson: watch.pendingJson,
     ending: watch.ending,
     commentOnlyWakes: watch.commentOnlyWakes,
@@ -123,6 +124,7 @@ function settleInterrupted(
       idempotencyKey: key,
       started,
       commentOnlyWakes: wake?.commentOnlyWakes ?? watch.commentOnlyWakes,
+      stateJson: wake?.stateJson ?? watch.stateJson,
       ends: started && (wake?.ends ?? watch.ending !== null),
       now,
     })
@@ -255,6 +257,7 @@ export function createChangeRequestWatchPoller<R>(deps: ChangeRequestWatchPoller
         idempotencyKey,
         started,
         commentOnlyWakes: wake.commentOnlyWakes,
+        stateJson: wake.stateJson,
         ends: wake.ends,
         now: deps.now(),
       })

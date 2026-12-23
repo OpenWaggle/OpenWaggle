@@ -249,6 +249,8 @@ function nextState(read: {
     reportedFailures: read.checks.reportedFailures,
     passedHead: read.checks.passedHead,
     checklessReads: read.checks.checklessReads,
+    // Only a delivered wake changes the count (watch-stuck-checks.ts); a read keeps it.
+    failedCheckWakes: state?.failedCheckWakes ?? 0,
     conflicted:
       observation.mergeability === 'unknown'
         ? (state?.conflicted ?? false)

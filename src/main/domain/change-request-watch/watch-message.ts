@@ -7,6 +7,7 @@ import {
 } from './watch-model'
 import { WATCH_MAX_CHECKLESS_READS } from './watch-progress'
 import { watchPlaybook } from './watch-playbook'
+import { failedChecksCap } from './watch-stuck-checks'
 import { oneLine, quoted } from './watch-text'
 
 /*
@@ -38,6 +39,7 @@ export interface WatchWakeRequest {
 }
 
 export interface WatchWakeInput {
+  readonly stateJson: string | null
   readonly pendingJson: string | null
   readonly ending: string | null
   readonly commentOnlyWakes: number
@@ -49,6 +51,8 @@ export interface WatchWake {
   readonly text: string
   /** Wakes in a row that brought only comments, this one included. */
   readonly commentOnlyWakes: number
+  /** The watch's state to keep once this message is delivered, with its count of failed checks. */
+  readonly stateJson: string | null
   /** The watch ends once this message is delivered. */
   readonly ends: boolean
 }
@@ -267,13 +271,14 @@ function statusLine(input: WatchWakeInput, endsByComments: boolean, noChecks: bo
 export function prepareWatchWake(input: WatchWakeInput) {
   const pending = decodeWatchPending(input.pendingJson)
   if (pending === null || pending.changes.length === 0) return null
-  const { changes } = pending
+  const failing = failedChecksCap(input.stateJson, pending.changes, input.ending)
+  const { changes } = failing
   const commentOnly = changes.every((change) => change.kind === 'comment')
   const commentOnlyWakes = commentOnly ? input.commentOnlyWakes + 1 : 0
   const endsByComments = commentOnlyWakes >= WATCH_MAX_COMMENT_ONLY_WAKES
   const header = `OpenWaggle's watch of ${named(input.request)} (${input.request.url}) found these changes since its last message. The Host wrote this message; the person did not.`
   const noChecks = changes.some((change) => change.kind === 'no-checks')
-  const footer = `${watchPlaybook(changes)}\n\n${statusLine(input, endsByComments, noChecks)}`
+  const footer = `${watchPlaybook(changes)}\n\n${failing.status ?? statusLine(input, endsByComments, noChecks)}`
   const budget = createBudget(
     WATCH_MESSAGE_MAX_BYTES - bytes(header) - bytes(footer) - CUT_NOTE_RESERVE,
   )
@@ -285,6 +290,7 @@ export function prepareWatchWake(input: WatchWakeInput) {
   }
   for (const section of eventSections(changes, input.request)) add(section)
   add(readsFailedSection(changes))
+  add(failing.section)
   const failures = changes.filter((change) => change.kind === 'check-failed')
   const failedSection = failedChecksSection(failures, budget)
   if (failedSection !== null) sections.push(failedSection)
@@ -304,7 +310,8 @@ export function prepareWatchWake(input: WatchWakeInput) {
   const wake: WatchWake = {
     text,
     commentOnlyWakes,
-    ends: input.ending !== null || endsByComments,
+    stateJson: failing.stateJson,
+    ends: input.ending !== null || endsByComments || failing.stops,
   }
   return wake
 }

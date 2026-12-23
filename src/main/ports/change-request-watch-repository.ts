@@ -102,8 +102,10 @@ export interface ChangeRequestWatchRepositoryShape {
     readonly callerId: string
   }) => Effect.Effect<void, SessionControlRepositoryError>
   /**
-   * Records how a wake went. A started one clears what it delivered and, when the watch ends with
-   * it, removes the watch; one that did not start keeps the pending changes for the next try.
+   * Records how a wake went. A started one clears what it delivered, keeps the watch's counts of
+   * wakes (`commentOnlyWakes`, and the count of failed checks in `stateJson`) and, when the watch
+   * ends with it, removes the watch; one that did not start keeps the pending changes for the next
+   * try and changes no count.
    */
   readonly finishDelivery: (input: {
     readonly sessionId: SessionId
@@ -111,6 +113,7 @@ export interface ChangeRequestWatchRepositoryShape {
     readonly idempotencyKey: string
     readonly started: boolean
     readonly commentOnlyWakes: number
+    readonly stateJson: string | null
     readonly ends: boolean
     readonly now: number
   }) => Effect.Effect<void, SessionControlRepositoryError>
