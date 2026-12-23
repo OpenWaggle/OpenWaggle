@@ -140,7 +140,6 @@
     "url": "https://github.com/OpenWaggle/OpenWaggle.git"
   },
   "dependencies": {
-    "@diegogbrisa/ts-match": "1.6.2",
     "@earendil-works/pi-ai": "catalog:pi-runtime",
     "@earendil-works/pi-coding-agent": "catalog:pi-runtime",
     "@earendil-works/pi-mcp": "catalog:pi-runtime",
@@ -151,6 +150,7 @@
     "@napi-rs/keyring": "2.1.3",
     "@openwaggle/extension-sdk": "workspace:*",
     "@openwaggle/pi-waggle": "workspace:*",
+    "@openwaggle/ts-match": "1.8.0",
     "@openwaggle/waggle-core": "workspace:*",
     "@openwaggle/web-access": "github:OpenWaggle/web-access#501867853461eb587a5c24311dedcbba7c406f56",
     "@silvia-odwyer/photon-node": "0.3.4",

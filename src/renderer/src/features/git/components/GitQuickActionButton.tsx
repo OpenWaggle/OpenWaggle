@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { GitStackedAction, VcsStatus } from '@shared/types/git'
 import { Button } from '@/shared/ui/Button'
 import { resolveQuickAction } from '../lib/git-quick-action'

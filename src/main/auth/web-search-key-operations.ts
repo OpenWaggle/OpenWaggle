@@ -3,7 +3,7 @@
  * keys when a Run starts, so it is also the one process that writes them: the file is
  * `userData/web-search-keys.json`, encrypted as the MCP secret vault is.
  */
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { webSearchService } from '@shared/types/web-search'
 import * as Effect from 'effect/Effect'
 import { McpVaultError } from '../ports/mcp-errors'

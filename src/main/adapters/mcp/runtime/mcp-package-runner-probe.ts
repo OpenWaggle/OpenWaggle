@@ -1,5 +1,5 @@
 /** How the package-runner probe is spawned (D1.2, review R5 P1-2). */
-import { match } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as ChildProcess from 'effect/process/ChildProcess'
@@ -141,18 +141,15 @@ function probeFailure(end: BoundedCommandEnd, stderr: string, timeoutMs: number)
     const diagnosis = stderrTail(stderr)
     return new Error(diagnosis ? `${failure} ${diagnosis}` : failure)
   }
-  return match(end)
-    .with({ _tag: 'Exited' }, ({ code }) => exited(`code ${String(code)}`))
-    .with({ _tag: 'Signaled' }, ({ signal }) => exited(signal))
+  return matchBy(end, '_tag')
+    .with('Exited', ({ code }) => exited(`code ${String(code)}`))
+    .with('Signaled', ({ signal }) => exited(signal))
     .with(
-      { _tag: 'TimedOut' },
+      'TimedOut',
       () => new Error(`The package runner probe timed out after ${String(timeoutMs)} ms.`),
     )
-    .with(
-      { _tag: 'OutputExceeded' },
-      () => new Error('The package runner probe printed more than it may.'),
-    )
-    .with({ _tag: 'Failed' }, ({ error }) => new Error(failureMessage(error), { cause: error }))
+    .with('OutputExceeded', () => new Error('The package runner probe printed more than it may.'))
+    .with('Failed', ({ error }) => new Error(failureMessage(error), { cause: error }))
     .exhaustive()
 }
 

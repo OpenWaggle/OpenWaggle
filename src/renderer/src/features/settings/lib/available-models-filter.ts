@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { ModelDisplayInfo } from '@shared/types/llm'
 import type { Provider } from '@shared/types/settings'
 

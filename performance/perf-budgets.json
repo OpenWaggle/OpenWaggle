@@ -34,7 +34,7 @@
       "quantum": 65536
     },
     "main.startup.host-node.bytes": {
-      "value": 9633792,
+      "value": 9699328,
       "quantum": 65536
     },
     "main.startup.cli-node.bytes": {
@@ -78,7 +78,7 @@
       "quantum": 1024
     },
     "renderer.initial.bytes": {
-      "value": 2007040,
+      "value": 2023424,
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {

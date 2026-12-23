@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { stream as streamBedrock } from '@earendil-works/pi-ai/api/bedrock-converse-stream'
 import { stream as streamOpenAiCompletions } from '@earendil-works/pi-ai/api/openai-completions'
 import { AMAZON_BEDROCK_MODELS } from '@earendil-works/pi-ai/providers/amazon-bedrock.models'

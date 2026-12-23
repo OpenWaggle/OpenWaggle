@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { WORKSPACE_FILES } from '@shared/constants/resource-limits'
 import type { WorkspaceEntryMutationResult } from '@shared/types/workspace-files'
 import { useQueryClient } from '@tanstack/react-query'

@@ -11,7 +11,7 @@
 import { Schema } from '@shared/schema'
 import { lenientOptional } from '@shared/schemas/lenient'
 import { Option } from 'effect'
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, type ThinkingLevel } from '@shared/types/settings'
 import {

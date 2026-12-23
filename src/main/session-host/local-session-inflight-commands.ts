@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { hostBackgroundGate } from '../application/host-background-gate'
 
 const MAX_LABEL_LENGTH = 64

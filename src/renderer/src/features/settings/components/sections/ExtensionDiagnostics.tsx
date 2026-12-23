@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { ExtensionDiagnosticView } from '@shared/types/extensions'
 import { cn } from '@/shared/lib/cn'
 import { formatDisplayPathsInText } from '@/shared/lib/display-path'

@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { SupportedModelId } from '@shared/types/brand'
 import type { HostUiRevision35Channel } from '@shared/types/host-ui-machine-channels/revision-35'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'

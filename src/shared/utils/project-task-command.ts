@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { ProjectTaskReference } from '../types/action-definitions'
 
 /** The displayed invocation and the Host must use the same runner arguments. */

@@ -2,7 +2,7 @@
  * The GET requests of the daily snapshot job (./usage-stats-snapshot.ts): every read is bounded by
  * `REQUEST_TIMEOUT_MS`, body included, and optional data turns a failed read into its reason.
  */
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { REQUEST_TIMEOUT_MS, type SnapshotJobOptions } from './usage-stats-snapshot-endpoint'
 
 const hasCode = isMatching({ code: P.string })

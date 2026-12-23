@@ -2,7 +2,7 @@
  * The statistics endpoint as the daily snapshot job (./usage-stats-snapshot.ts) calls it: the
  * bearer-token POST, the snapshot and flush URLs, and the flush loop.
  */
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { USAGE_STATS_FLUSH_PATH } from '../functions/_lib/snapshot-contract'
 import {
   USAGE_STATISTICS_ORIGIN,

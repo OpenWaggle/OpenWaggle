@@ -1,5 +1,5 @@
 import { USAGE_COST_LAYOUTS, type UsageCostLayout } from '@shared/types/usage-cost'
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { type KeyboardEvent, useEffect, useId } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'

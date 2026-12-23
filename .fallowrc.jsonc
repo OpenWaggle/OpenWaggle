@@ -373,7 +373,7 @@
     },
     {
       // oxlint.config.mts loads the lint plugins by path (jsPlugins), which needs a default export.
-      "files": ["scripts/oxlint/openwaggle-plugin.ts", "scripts/oxlint/ts-match-plugin.ts"],
+      "files": ["scripts/oxlint/openwaggle-plugin.ts"],
       "rules": { "unused-exports": "off" }
     }
   ],

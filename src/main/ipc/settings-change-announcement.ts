@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { OPENWAGGLE_EXTENSION_BROKER } from '@shared/constants/extension-broker'
 import type { IpcInvokeChannel } from '@shared/types/ipc'
 import { rendererWindows } from '../app-windows'

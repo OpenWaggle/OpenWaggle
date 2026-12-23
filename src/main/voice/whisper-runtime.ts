@@ -2,7 +2,7 @@
  * The transformers.js glue for local voice transcription, in the GUI main process: loading a
  * Whisper pipeline for transcription, and downloading the model in the background (#464).
  */
-import { assertMatching, P } from '@diegogbrisa/ts-match'
+import { assertMatching, P } from '@openwaggle/ts-match'
 import { VOICE_TIMEOUT } from '@shared/constants/time'
 import { VOICE_MODEL_BASE, VOICE_MODEL_TINY, type VoiceModel } from '@shared/types/voice'
 import { makeAsyncContext } from '../adapters/platform/async-context'

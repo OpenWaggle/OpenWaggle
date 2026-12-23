@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { SessionId } from '@shared/types/brand'
 
 export interface SessionResourceRow {

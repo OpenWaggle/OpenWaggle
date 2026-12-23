@@ -1,4 +1,4 @@
-import { match, P } from '@diegogbrisa/ts-match'
+import { match, P } from '@openwaggle/ts-match'
 
 const MAX_TRANSCRIPT_CHUNK_LENGTH = 12_000
 const SEARCHABLE_CUSTOM_MESSAGE_TYPES = new Set([

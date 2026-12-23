@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import {
   clearBrowserPreviewExternalFallback,
   normalizeBrowserPreviewUrl,
@@ -134,15 +134,13 @@ export function toggleWorkspaceRightPanel(ownerKey: string) {
     store.hidePanel(ownerKey)
     return true
   }
-  match(group.activeSurface)
-    .with({ kind: 'terminal' }, () => store.showTerminal(ownerKey))
-    .with({ kind: 'action' }, ({ projectPath, runId }) =>
-      store.showAction(ownerKey, projectPath, runId),
-    )
-    .with({ kind: 'browser' }, ({ previewId }) => store.showBrowser(ownerKey, previewId))
-    .with({ kind: 'project-actions' }, () => store.showIndexSurface(ownerKey, 'project-actions'))
-    .with({ kind: 'scheduled-tasks' }, () => store.showIndexSurface(ownerKey, 'scheduled-tasks'))
-    .with({ kind: 'all-panels' }, () => store.showIndexSurface(ownerKey, 'all-panels'))
+  matchBy(group.activeSurface, 'kind')
+    .with('terminal', () => store.showTerminal(ownerKey))
+    .with('action', ({ projectPath, runId }) => store.showAction(ownerKey, projectPath, runId))
+    .with('browser', ({ previewId }) => store.showBrowser(ownerKey, previewId))
+    .with('project-actions', () => store.showIndexSurface(ownerKey, 'project-actions'))
+    .with('scheduled-tasks', () => store.showIndexSurface(ownerKey, 'scheduled-tasks'))
+    .with('all-panels', () => store.showIndexSurface(ownerKey, 'all-panels'))
     .exhaustive()
   return true
 }

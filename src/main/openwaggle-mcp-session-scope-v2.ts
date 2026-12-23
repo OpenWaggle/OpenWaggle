@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
 import { mcpLocalRefusal, mcpQueryErrorRefusal } from './openwaggle-mcp-refusal-message'

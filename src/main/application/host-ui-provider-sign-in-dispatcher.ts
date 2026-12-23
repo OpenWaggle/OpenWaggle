@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import {
   HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS,
   MACHINE_V1_PROVIDER_SIGN_IN_CHANNELS,

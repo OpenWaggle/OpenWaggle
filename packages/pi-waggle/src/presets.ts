@@ -5,11 +5,18 @@ import {
   type WaggleConfig,
 } from '@openwaggle/waggle-core'
 import {
+  combinePiWagglePresetFiles,
+  getOpenWaggleProjectSettingsPath,
+  getOpenWaggleUserSettingsPath,
   getPiWaggleProjectPresetsPath,
+  getPiWaggleProjectSettingsPath,
   getPiWaggleUserPresetsPath,
+  getPiWaggleUserSettingsPath,
   type PiWagglePresetsFileData,
+  piWaggleScopeLayers,
   readPiWagglePresetsFileData,
-  writePiWagglePresetsFileData,
+  readPiWaggleSettingsFields,
+  updatePiWaggleScopeFileData,
 } from './preset-storage.js'
 
 const FIRST_DUPLICATE_PRESET_SUFFIX = 2
@@ -40,16 +47,45 @@ function emptyFileData() {
   return data
 }
 
-function readPresetFileDataOrEmpty(filePath: string) {
-  const promise: Promise<PiWagglePresetsFileData> =
-    readPiWagglePresetsFileData(filePath).catch(emptyFileData)
+function readOrEmpty<A>(read: () => Promise<A>, empty: A) {
+  const promise: Promise<A> = read().catch(() => empty)
   return promise
 }
 
+/**
+ * One scope's presets: the app's `.openwaggle/waggle.json` and Pi's own files, the `sequential`
+ * section of `.pi/waggle.json` or, while the file has none, the legacy `waggle-presets.json`
+ * beside it. For an id both hold, the greater `updatedAt` wins and a tie goes to Pi's file, so an
+ * edit in the app reaches `pi` and the other way round. Both writes of `pi-waggle` act on the
+ * `.pi` section, and the first one copies the legacy presets into it. The app's file is never
+ * written, and the removals it records hide Pi's unchanged entries (ADR 0103).
+ */
+async function readScopePresetData(files: {
+  readonly settings: string
+  readonly legacy: string
+  readonly openwaggle: string
+}) {
+  const [legacy, pi, openwaggle] = await Promise.all([
+    readOrEmpty(() => readPiWagglePresetsFileData(files.legacy), emptyFileData()),
+    readOrEmpty(() => readPiWaggleSettingsFields(files.settings), {}),
+    readOrEmpty(() => readPiWaggleSettingsFields(files.openwaggle), {}),
+  ])
+  const { piFiles, openwaggleFile } = piWaggleScopeLayers({ pi, legacy, openwaggle, own: 'pi' })
+  return combinePiWagglePresetFiles([openwaggleFile, piFiles])
+}
+
 export async function loadPiWagglePresetLayers(cwd?: string) {
-  const userDataPromise = readPresetFileDataOrEmpty(getPiWaggleUserPresetsPath())
+  const userDataPromise = readScopePresetData({
+    settings: getPiWaggleUserSettingsPath(),
+    legacy: getPiWaggleUserPresetsPath(),
+    openwaggle: getOpenWaggleUserSettingsPath(),
+  })
   const projectDataPromise = cwd
-    ? readPresetFileDataOrEmpty(getPiWaggleProjectPresetsPath(cwd))
+    ? readScopePresetData({
+        settings: getPiWaggleProjectSettingsPath(cwd),
+        legacy: getPiWaggleProjectPresetsPath(cwd),
+        openwaggle: getOpenWaggleProjectSettingsPath(cwd),
+      })
     : Promise.resolve(emptyFileData())
   const [userData, projectData] = await Promise.all([userDataPromise, projectDataPromise])
 
@@ -148,19 +184,19 @@ function nextUniquePresetId(baseId: string, existingIds: ReadonlySet<string>) {
 
 function persistPathForScope(scope: PiWaggleEditablePresetScope, cwd?: string) {
   if (scope === 'user') {
-    return getPiWaggleUserPresetsPath()
+    return getPiWaggleUserSettingsPath()
   }
   if (!cwd) {
     throw new Error('Project preset scope requires an active working directory')
   }
-  return getPiWaggleProjectPresetsPath(cwd)
+  return getPiWaggleProjectSettingsPath(cwd)
 }
 
 export function presetScopeLabel(scope: PiWaggleEditablePresetScope) {
-  const result: 'Project (.pi/waggle-presets.json)' | 'User (~/.pi/agent/waggle-presets.json)' =
+  const result: 'Project (.pi/waggle.json)' | 'User (~/.pi/agent/waggle.json)' =
     scope === 'project'
-      ? ('Project (.pi/waggle-presets.json)' as const)
-      : ('User (~/.pi/agent/waggle-presets.json)' as const)
+      ? ('Project (.pi/waggle.json)' as const)
+      : ('User (~/.pi/agent/waggle.json)' as const)
   return result
 }
 
@@ -169,8 +205,7 @@ async function updatePresetFile(
   update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData,
 ) {
   const filePath = persistPathForScope(input.scope, input.cwd)
-  const current = await readPiWagglePresetsFileData(filePath)
-  await writePiWagglePresetsFileData(filePath, update(current))
+  await updatePiWaggleScopeFileData(filePath, update)
 }
 
 export async function savePiWagglePreset(input: {

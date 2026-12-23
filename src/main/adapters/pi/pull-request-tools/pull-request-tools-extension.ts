@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match, matchBy } from '@openwaggle/ts-match'
 import { safeDecodeUnknown } from '@shared/schema'
 import { sourceControlConfigureRequestSchema } from '@shared/schemas/source-control'
 import { SessionId } from '@shared/types/brand'
@@ -70,7 +70,7 @@ const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
   'src/shared/utils/change-request-url.ts': changeRequestUrl,
   'src/shared/utils/source-control-presentation.ts': sourceControlPresentation,
   'src/shared/utils/utf8-byte-length.ts': utf8ByteLength,
-  '@diegogbrisa/ts-match': { match },
+  '@openwaggle/ts-match': { match, matchBy },
   'typebox/value': { Check, Errors },
 }
 

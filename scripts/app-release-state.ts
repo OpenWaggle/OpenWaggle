@@ -1,7 +1,7 @@
 import { SchemaParse } from '@shared/schema'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { Schema } from 'effect'
 import {
   APP_VERSION_PATTERN,
