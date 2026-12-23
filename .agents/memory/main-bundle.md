@@ -31,7 +31,7 @@ The web search fork is loaded with `import()` when a Session loads its extension
 - A default import of a Node builtin (`import path from 'node:path'`) pulls rolldown's `__toESM` helper (about 550 bytes) into `boot.js` or `host-boot.js`; the boot entries use named imports (`posix`/`win32` where both are needed).
 - The main bundle is one file, so a dynamic import inside it does not lower `main.startup.modules`.
 - A lazy module's peers list goes stale silently when a merge moves main code onto platform services: the main build then fails with "<module>.js bundles effect/dist/...". Rebuild (`bunx electron-vite build`) after such a merge and list the newly reached main-bundle sources (`platform-services.ts` and others) and the Effect members as peers.
-- A member missing from a lazy module's handed peer object (such as `Effect.timeoutOption` in the server CLI module) builds and passes source tests, then fails only at runtime as `undefined is not a function`; `server-cli-module.unit.test.ts` walks the module's sources and fails on any peer member read but not handed over (#719).
+- A member missing from a lazy module's handed peer object (such as `Effect.timeoutOption` in the server CLI module) builds and passes source tests, then fails only at runtime (`Effect.timeoutOption is not a function` on Node); `server-cli-module.unit.test.ts` walks the module's sources and fails on any member they read that the peer module exports but the handed object lacks or wires to another function (#719).
 
 ## V8 keeps the main bundle's source: write it in ASCII (December 2026)
 
