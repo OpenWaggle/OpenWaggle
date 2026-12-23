@@ -20,6 +20,8 @@ function controlTarget(
   payload: Extract<LocalSessionCommandPayload, { contract: 'session-control-v2' }>,
 ) {
   const command = payload.request.command
+  // A worktree removal names a project, which the filesystem scope narrowed to the grants.
+  if (command.operation === 'worktree-remove') return undefined
   if (command.operation !== 'report') return command.sessionId
   if (command.target.type === 'session') return [command.sessionId, command.target.sessionId]
   if (command.target.type === 'sessions') return [command.sessionId, ...command.target.sessionIds]
@@ -44,7 +46,7 @@ function queryTarget(
       (sessionId): sessionId is string => sessionId !== undefined,
     )
   }
-  if (query.operation === 'delegations-read') return
+  if (query.operation === 'delegations-read' || query.operation === 'worktrees-list') return
   if (query.operation === 'wait') return query.targets.map((target) => target.sessionId)
   return query.sessionId
 }

@@ -1,5 +1,6 @@
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
+import type { SessionControlMutationCommand } from '@shared/types/session-control'
 import { mcpLocalRefusal } from './openwaggle-mcp-refusal-message'
 import type { OpenWaggleMcpServeOptions } from './openwaggle-mcp-server-policy'
 import { assertProjectAllowed } from './openwaggle-mcp-workspace-policy'
@@ -7,6 +8,30 @@ import {
   assertFilesystemWriteScope,
   FilesystemWriteScopeError,
 } from './utils/filesystem-write-scope'
+
+/** A worktree removal names its project, narrowed to the grants like a project filter. */
+async function narrowWorktreeRemoval(
+  options: Pick<OpenWaggleMcpServeOptions, 'workspaceRoots' | 'sessionIds'>,
+  command: Extract<SessionControlMutationCommand, { operation: 'worktree-remove' }>,
+  payload: Extract<LocalSessionCommandPayload, { contract: 'session-control-v2' }>,
+) {
+  // The server's working directory is not an MCP caller's project: its grants are.
+  if (options.workspaceRoots.length === 0 || !command.projectPath) {
+    throw mcpLocalRefusal(
+      'target_scope_denied',
+      'Removing a worktree requires an explicit MCP workspace grant and its projectPath.',
+    )
+  }
+  const { workingPath: _serverDirectory, ...named } = command
+  const narrowed: LocalSessionCommandPayload = {
+    ...payload,
+    request: {
+      ...payload.request,
+      command: { ...named, projectPath: await assertProjectAllowed(options, command.projectPath) },
+    },
+  }
+  return narrowed
+}
 
 /**
  * Narrows a payload's project paths and export destination to the server's grants. A path
@@ -63,6 +88,12 @@ export async function prepareMcpSessionFilesystemScope(
         },
       }
     }
+  }
+  if (
+    payload.contract === 'session-control-v2' &&
+    payload.request.command.operation === 'worktree-remove'
+  ) {
+    payload = await narrowWorktreeRemoval(options, payload.request.command, payload)
   }
   if (
     payload.contract === 'session-control-v2' &&

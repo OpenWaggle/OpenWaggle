@@ -29,7 +29,15 @@ export function requiredSessionControlCapabilities(
           ? ['sessions:export', 'sessions:read', 'sessions:queue']
           : ['sessions:export', 'sessions:read'],
       )
-      .with('rename', 'archive', 'unarchive', 'handoff', () => ['sessions:organize'])
+      .with(
+        'rename',
+        'archive',
+        'unarchive',
+        'handoff',
+        'worktree-remove',
+        'worktree-recreate',
+        () => ['sessions:organize'],
+      )
       .with(
         'delegation-submit',
         'delegation-state',
@@ -74,7 +82,7 @@ export function requiredSessionLifecycleCapabilities(command: SessionLifecycleRe
 
 export function requiredSessionQueryCapabilities(query: SessionQueryRequest['query']) {
   return matchBy(query, 'operation')
-    .with('list', () => ['sessions:discover'])
+    .with('list', 'worktrees-list', () => ['sessions:discover'])
     .with('search', (query) =>
       query.searchScope === 'full-transcript'
         ? ['sessions:discover', 'sessions:read']

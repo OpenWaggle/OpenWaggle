@@ -11,6 +11,7 @@ import {
 import { readStatusGuidelines } from './sessions-tool-read-guidelines'
 import { SELF_ARCHIVE_GUIDELINE } from './sessions-tool-self-archive-guideline'
 import { searchEssential, searchGuideline } from './sessions-tool-search-guidelines'
+import { sessionsToolWorktreeGuideline } from './sessions-tool-worktree-guideline'
 
 type Permits = (action: string) => boolean
 
@@ -252,6 +253,7 @@ function sessionsToolGuidelines(permits: Permits) {
       ? 'Search before reading broad history, and page transcript items deliberately.'
       : undefined,
     ...exportGuidelines(permits),
+    sessionsToolWorktreeGuideline(permits),
     agentDefinitionGuideline(permits),
   ].filter((guideline): guideline is string => guideline !== undefined && guideline !== '')
 }

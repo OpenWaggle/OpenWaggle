@@ -69,6 +69,9 @@ Usage:
   openwaggle hive archive|unarchive <session-id>
   openwaggle hive handoff <session-id> --workspace local|existing|new-worktree
     [--workspace-id <id>] [--base-ref <ref>] [--start-from-origin]
+  openwaggle hive worktrees-list [--project <path>]
+  openwaggle hive worktree-remove <path> [--project <path>]
+  openwaggle hive worktree-recreate <session-id>
   openwaggle hive promote <session-id> <follow-up-id> --expected-run <run-id>
   openwaggle hive report <source-session-id> --text <message>
     (--upstream|--queen|--target <id>|--worker <name>)
@@ -147,6 +150,8 @@ New Worktree (create, launch, fork, spawn, handoff):
   --workspace new-worktree [--base-ref <ref>] [--start-from-origin]
 Catalog (list, search, delegations-list, delegations-conflicts): this project and its worktrees by
   default; --project <path> | --all. list --archived lists only archived Sessions
+Worktrees: this project by default; worktree-remove removes only one Settings > Worktrees finds
+  Safe, never with force; worktree-recreate refuses when anything is at the Session's worktree path
 Agent definitions (agent-definitions-list, agent-definitions-search): definitions turned off for
   the project are left out, as spawn and launch refuse them
 Unknown, missing-value, command-inapplicable, unexpected positional, and -- passthrough input

@@ -5,6 +5,7 @@ import {
   projectAuthorizationTarget,
   sessionAuthorizationTarget,
 } from './local-session-derived-authority'
+import { resolveWorktreeActionProject } from './worktree-action-project'
 
 /** What a Session query reaches: a project, a Session, or a Delegation's Sessions. */
 export function resolveQueryAuthorizationTarget(
@@ -24,6 +25,9 @@ export function resolveQueryAuthorizationTarget(
     }
     if (query.operation === 'list' || query.operation === 'search') {
       return projectAuthorizationTarget(query.projectPath)
+    }
+    if (query.operation === 'worktrees-list') {
+      return projectAuthorizationTarget(yield* resolveWorktreeActionProject(query))
     }
     if (query.operation === 'wait') return sessionAuthorizationTarget(query.targets[0]?.sessionId)
     const repository = yield* SessionAuthorizationTargetRepository
