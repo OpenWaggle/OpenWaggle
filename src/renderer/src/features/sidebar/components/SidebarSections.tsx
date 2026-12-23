@@ -65,6 +65,7 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
     projectsFolded && controller.hasMoreSessions ? controller.loadMoreSessions : null
   const chatCount =
     controller.sessionGroups.chats.length +
+    controller.sessionGroups.chatParallelWaggleGroups.length +
     (controller.draftChat ? 1 : 0) +
     (chatsLoadMore === null ? 0 : 1)
   const { ref, layout } = useSidebarSectionLayout(
@@ -103,6 +104,7 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
     <SidebarChatsSection
       key="chats"
       chats={controller.sessionGroups.chats}
+      parallelWaggleGroups={controller.sessionGroups.chatParallelWaggleGroups}
       draftChat={{
         open: controller.draftChat,
         current: renderState.draftCurrent,

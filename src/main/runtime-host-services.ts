@@ -33,6 +33,7 @@ import { runDesktopNotificationsBackground } from './session-host/desktop-notifi
 import { runHiveAncestorRefreshBackground } from './session-host/hive-ancestor-refresh-background'
 import { installHiveParentWake } from './session-host/hive-parent-wake-installer'
 import { installLinkedChangeRequestSources } from './session-host/linked-change-request-sources'
+import { runParallelWaggleBackground } from './session-host/parallel-waggle-background'
 import { runScheduledTaskSchedulerBackground } from './session-host/scheduled-task-scheduler'
 import { installAppSessionToolGateway } from './session-host/session-tool-gateway-installer'
 import { runTranscriptTermRepairBackground } from './store/session-details/snapshot-transcript-term-projection'
@@ -104,9 +105,10 @@ function afterQuietStart<A, E, R>(indexer: Effect.Effect<A, E, R>) {
 /**
  * Host services that start once the Host serves clients, in the scope of the services above
  * (A-F8). None of them answers a client request: export recovery, the scratch sweep, Desktop
- * notifications, the scheduler (it settles interrupted firings before it forks), Pi session discovery, the Usage
- * statistics reporter, the Hive ancestor refresh, Automatic worktree removal, the provider sign-in checks while a desktop app is
- * connected, the background indexers after a quiet delay, and
+ * notifications, Parallel Waggle groups (a stopped fan-out finishes, an automatic Fusion starts),
+ * the scheduler (it settles interrupted firings before it forks), Pi session discovery, the Usage
+ * statistics reporter, the Hive ancestor refresh, Automatic worktree removal, the provider sign-in
+ * checks while a desktop app is connected, the background indexers after a quiet delay, and
  * trusted-main extension activation, which runs user code for as long as it takes.
  */
 export function startHostServicesOnceListening<R = never>(options: HostServiceOptions<R> = {}) {
@@ -122,6 +124,8 @@ export function startHostServicesOnceListening<R = never>(options: HostServiceOp
     if (options.createDiscoveredSession) {
       yield* runPiSessionDiscoveryBackground(options.createDiscoveredSession)
     }
+    // After the tool gateway: it launches the members a stopped Host never launched.
+    yield* runParallelWaggleBackground
     yield* runUsageStatisticsReporterBackground
     yield* runAutomaticWorktreeRemovalBackground
     yield* runWorktreeInventoryWarmBackground

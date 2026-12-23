@@ -264,11 +264,17 @@ Lists your MCP servers with controls to add, turn off, sign in to and inspect th
 
 ### Waggle Mode
 
+The page saves each change as you make it. It has a Sequential Waggle part for pairs and a Parallel Waggle part for lineups and defaults.
+
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
-| Preset | A built-in or saved preset | None loaded | Loads two agents and their settings. **Save Changes** and **New Custom Preset** save to a presets file. |
-| Agent A, Agent B | A name, a model and a role description each | Named Agent A and Agent B, using the session's model | The two agents that take turns. |
-| **Stop when** | **Consensus**, **Manual** | **Consensus** | Whether the agents stop once they agree, or only when you stop them. |
-| **Max turns** | 4 to 20 | 8 | The most turns before Waggle stops. |
+| Pair | A built-in or custom pair | The first pair | The saved setup the cards select to edit. Built-in pairs are read-only. **Duplicate to edit** copies one. |
+| Agent A, Agent B | A name, a color, a model and instructions each | Per pair. The model is **Session model** | The two agents that take turns. |
+| **Max turns** | 2 to 20 | 8 | The most turns before the Waggle stops. It always applies. |
+| **Stop early on agreement** | On, off | On | Whether the Waggle stops before the turn limit once both agents call `waggle_agree`. |
+| Lineup | A name and a list of models | None | A saved set of models for a Parallel Waggle. Each model has a thinking level and 1 to 4 attempts. |
+| **Where attempts run** | **Separate worktrees**, **Shared folder** | **Separate worktrees** | Where each attempt of a Parallel Waggle works. |
+| **Fuse automatically** | On, off | Off | Starts a fusion once every attempt has finished. |
+| **Fusion model** | A model you turned on | None | The model of an automatic fusion. It shows when **Fuse automatically** is on. |
 
 See [Waggle](/docs/using-openwaggle/waggle-mode).

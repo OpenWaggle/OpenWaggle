@@ -24,7 +24,7 @@ The session's header shows **Queen** or **Worker** under its title, followed by 
 
 A worker is a full session. It has its own transcript, model and queue of messages, and it is saved like any other session. It keeps running when you switch to another session, and it can keep going after the Queen's own turn ends. Being the Queen gives a session no extra permissions over other sessions.
 
-If you want two agents to take turns in the same conversation instead, use [Waggle](/docs/using-openwaggle/waggle-mode).
+If you want two agents to take turns in the same conversation, or one message sent to several models to compare, use [Waggle](/docs/using-openwaggle/waggle-mode) instead.
 
 ## Start a Hive
 

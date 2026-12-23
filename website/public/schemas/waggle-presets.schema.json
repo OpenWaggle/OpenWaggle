@@ -28,7 +28,7 @@
           "name": {
             "type": "string",
             "maxLength": 16384,
-            "description": "Name shown in the / menu and in Settings."
+            "description": "Name shown in the / menu and on the Waggle Mode page."
           },
           "description": {
             "type": "string",
@@ -136,28 +136,53 @@
                 "description": "Agent A and Agent B, in turn order."
               },
               "stop": {
-                "type": "object",
-                "required": [
-                  "primary",
-                  "maxTurnsSafety"
-                ],
-                "properties": {
-                  "primary": {
-                    "type": "string",
-                    "enum": [
-                      "consensus",
-                      "user-stop"
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "stopEarlyOnAgreement",
+                      "maxTurns"
                     ],
-                    "description": "consensus: stop when the agents agree (Consensus). user-stop: run until you stop it (Manual)."
+                    "properties": {
+                      "stopEarlyOnAgreement": {
+                        "type": "boolean",
+                        "description": "true: stop before the turn limit once both agents have called waggle_agree. false: run every turn."
+                      },
+                      "maxTurns": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 20,
+                        "description": "Turn limit, always enforced. The Waggle Mode page offers 2 to 20."
+                      }
+                    },
+                    "additionalProperties": false
                   },
-                  "maxTurnsSafety": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 100,
-                    "description": "Turn limit, a safety cap in either mode. The Settings slider offers 4 to 20."
+                  {
+                    "type": "object",
+                    "required": [
+                      "primary",
+                      "maxTurnsSafety"
+                    ],
+                    "properties": {
+                      "primary": {
+                        "type": "string",
+                        "enum": [
+                          "consensus",
+                          "user-stop"
+                        ],
+                        "description": "Legacy. consensus loads as stopEarlyOnAgreement: true, user-stop as stopEarlyOnAgreement: false."
+                      },
+                      "maxTurnsSafety": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100,
+                        "description": "Legacy turn limit. It loads as maxTurns, limited to 2 to 20."
+                      }
+                    },
+                    "additionalProperties": false
                   }
-                },
-                "additionalProperties": false
+                ],
+                "description": "When the Waggle ends. The second form, primary and maxTurnsSafety, is what older versions saved; it still loads, as stopEarlyOnAgreement and maxTurns."
               }
             },
             "additionalProperties": false

@@ -1,6 +1,8 @@
 import { type RefObject, useEffect, useId, useRef } from 'react'
 import { useProviderStore } from '../../state/provider-store'
+import { ModelSelectorInheritRow, type ModelSelectorInherit } from './ModelSelectorInheritRow'
 import { ModelSelectorList } from './ModelSelectorList'
+import { type ModelSelectorMode, ModelSelectorModeRows } from './ModelSelectorModeRows'
 import type { FlatModel } from './types'
 
 // In rem, so the list grows with the interface scale as its text does: a fixed 220px cut a model's
@@ -17,6 +19,10 @@ interface ModelSelectorDropdownProps {
   readonly onSelectModel: (model: FlatModel) => void
   /** Present when a provider restriction narrows the project, so an empty list can say why. */
   readonly restriction?: { readonly allowedProviders: readonly string[] }
+  /** A first choice that is no model; with it the list is never empty. */
+  readonly inherit: ModelSelectorInherit | undefined
+  /** Waggle modes offered above the models; with them the list is never empty. */
+  readonly modes: readonly ModelSelectorMode[] | undefined
 }
 
 const DROPDOWN_CLASS =
@@ -75,8 +81,11 @@ export function ModelSelectorDropdown({
   onKeyDown,
   onSelectModel,
   restriction,
+  inherit,
+  modes,
 }: ModelSelectorDropdownProps) {
-  const isEmpty = models.length === 0
+  const hasModes = modes !== undefined && modes.length > 0
+  const isEmpty = models.length === 0 && !inherit && !hasModes
   const emptyStateId = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
   // The empty dialog has no option to tab to, so it takes focus to be read and closed with Escape.
@@ -120,6 +129,8 @@ export function ModelSelectorDropdown({
       style={DROPDOWN_STYLE}
     >
       <div className="overflow-y-auto">
+        {hasModes ? <ModelSelectorModeRows modes={modes} /> : null}
+        {inherit ? <ModelSelectorInheritRow inherit={inherit} /> : null}
         <ModelSelectorList
           models={models}
           selectedModel={selectedModel}

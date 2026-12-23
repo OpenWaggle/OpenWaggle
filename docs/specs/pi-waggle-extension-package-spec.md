@@ -117,7 +117,7 @@ User sends prompt
   -> extension switches model to Agent B
   -> after the current Pi run settles, extension appends the Agent B turn marker and sends the next automatic user message
   -> Agent B runs
-  -> repeat until consensus, max turns, user stop, or terminal error
+  -> repeat until both agents agree (when stop early on agreement is on), max turns, user stop, or terminal error
 ```
 
 OpenWaggle must not call Pi once per agent turn. It should start a normal Pi run with Waggle configured and observe Pi events/session entries.
@@ -141,8 +141,8 @@ export interface WaggleAgentSlot {
 }
 
 export interface WaggleStopConfig {
-  readonly primary: 'consensus' | 'user-stop'
-  readonly maxTurnsSafety: number
+  readonly stopEarlyOnAgreement: boolean
+  readonly maxTurns: number
 }
 ```
 

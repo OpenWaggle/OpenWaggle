@@ -1,7 +1,7 @@
 import type { AgentSendPayload } from '@shared/types/agent'
 import type { SessionId } from '@shared/types/brand'
 import type { LexicalEditor } from 'lexical'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { useEffect, useRef } from 'react'
 import { useComposerAttachments } from '../hooks/useComposerAttachments'
 import { useComposerQueuedEditMode } from '../hooks/useComposerQueuedEditMode'
@@ -19,6 +19,8 @@ import { ComposerHiddenFileInput } from './ComposerHiddenFileInput'
 import { ComposerModeControls } from './ComposerModeControls'
 import type { ComposerRunFinishing } from './ComposerSendControls'
 import { useQueuedMessageEditBars } from './QueuedMessageEditBar'
+import { ComposerWaggleBand } from './waggle/ComposerWaggleBand'
+import { ParallelVariantTabsRow } from './waggle/ParallelVariantTabsRow'
 
 interface ComposerProps {
   readonly sessionId?: string | null
@@ -46,6 +48,11 @@ interface ComposerProps {
      * edited, the composer is in edit mode: it shows the edit bar, and Enter saves the edit.
      */
     readonly queuedMessagesSessionId?: SessionId | null
+    /**
+     * Opens a started Parallel Waggle's Overview. The parent supplies it because it sits under the
+     * Router and the composer's hooks must render without one.
+     */
+    readonly openParallelWaggleGroup?: (groupId: string) => void
   }
   onToast?: (message: string) => void
 }
@@ -79,6 +86,16 @@ function withQueuedEditMode(
     placeholder: 'Edit the queued message',
     sendTitle: 'Save edit',
   }
+}
+
+/** Once a Run ends, focus returns to the editor unless the person focused something else. */
+function useFocusEditorWhenIdle(isLoading: boolean, editorRef: RefObject<LexicalEditor | null>) {
+  useEffect(() => {
+    const activeElement = document.activeElement
+    if (!isLoading && (activeElement === null || activeElement === document.body)) {
+      editorRef.current?.focus()
+    }
+  }, [isLoading, editorRef])
 }
 
 function runAnnouncement(isLoading: boolean, finishing: ComposerRunFinishing | undefined) {
@@ -127,6 +144,7 @@ export function Composer({
     allowEnqueue,
     enqueueWaggle: queuedEdit.waitingOnEdit,
     onToast,
+    openParallelWaggleGroup: mode?.openParallelWaggleGroup,
     editorRef,
     projectPath,
     attachments: attachments.attachments,
@@ -150,12 +168,7 @@ export function Composer({
 
   const editBars = useQueuedMessageEditBars(queuedEdit)
 
-  useEffect(() => {
-    const activeElement = document.activeElement
-    if (!isLoading && (activeElement === null || activeElement === document.body)) {
-      editorRef.current?.focus()
-    }
-  }, [isLoading])
+  useFocusEditorWhenIdle(isLoading, editorRef)
 
   return (
     <div className="shrink-0">
@@ -171,6 +184,7 @@ export function Composer({
         editorRef={editorRef}
         fileAttachment={attachments.fileAttachment}
       >
+        <ComposerWaggleBand />
         {editBars.aboveText}
         <ComposerHeader
           attachments={attachments}
@@ -178,6 +192,7 @@ export function Composer({
           onClearVoiceError={voice.clearError}
           onRetryVoice={voice.retryModelDownload}
         />
+        <ParallelVariantTabsRow />
         <ComposerEditorArea
           onSubmit={submit}
           {...(editHere ? { onEscape: queuedEdit.onEscape } : {})}

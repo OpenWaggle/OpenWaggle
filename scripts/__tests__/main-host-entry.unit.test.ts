@@ -117,6 +117,16 @@ describe('the Session Host Node entry build', () => {
     })
   })
 
+  it("tells only the commands' bundle that it is the standalone commands", async () => {
+    const [host, hostBoot, cli, cliBoot] = await runPlugin(['index.js'])
+
+    expect(cli?.define).toEqual({ ...DEFINE, __OW_STANDALONE_COMMANDS__: 'true' })
+    // The main build's define says false; the Host's builds take it as it is.
+    expect(host?.define).toBe(DEFINE)
+    expect(hostBoot?.define).toBe(DEFINE)
+    expect(cliBoot?.define).toBe(DEFINE)
+  })
+
   it('builds nothing after a build that did not write the app bundle', async () => {
     expect(await runPlugin(['pi-main-bundle-smoke.js'])).toEqual([])
   })

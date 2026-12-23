@@ -1,3 +1,4 @@
+import { ParallelWaggleGroupId } from '@shared/types/brand'
 import {
   DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS,
   type SessionHostEventEnvelope,
@@ -35,6 +36,11 @@ const DESKTOP_ONLY_EVENTS = [
   {
     kind: 'worktree-inventory-changed',
     revision: 1,
+  },
+  // ADR 0100: a group's summary names its project folder and quotes its replies.
+  {
+    kind: 'parallel-waggle-group-changed',
+    event: { type: 'removed', groupId: ParallelWaggleGroupId('group-1'), reason: 'archived' },
   },
 ] satisfies readonly SessionHostEventEnvelope['payload'][]
 

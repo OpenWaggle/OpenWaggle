@@ -26,15 +26,15 @@
       "quantum": 256
     },
     "main.startup.gui.bytes": {
-      "value": 10092544,
+      "value": 10158080,
       "quantum": 65536
     },
     "main.startup.session-host.bytes": {
-      "value": 10092544,
+      "value": 10158080,
       "quantum": 65536
     },
     "main.startup.host-node.bytes": {
-      "value": 9633792,
+      "value": 9764864,
       "quantum": 65536
     },
     "main.startup.cli-node.bytes": {
@@ -42,15 +42,15 @@
       "quantum": 65536
     },
     "main.startup.hive.bytes": {
-      "value": 10092544,
+      "value": 10158080,
       "quantum": 65536
     },
     "main.startup.run.bytes": {
-      "value": 10092544,
+      "value": 10158080,
       "quantum": 65536
     },
     "main.startup.mcp.bytes": {
-      "value": 10092544,
+      "value": 10158080,
       "quantum": 65536
     },
     "main.lazy-modules.bytes": {
@@ -58,7 +58,7 @@
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5280,
+      "value": 5328,
       "quantum": 16
     },
     "main.startup.package-modules": {
@@ -70,19 +70,19 @@
       "quantum": 1024
     },
     "preload.bytes": {
-      "value": 28160,
+      "value": 28928,
       "quantum": 256
     },
     "renderer.initial.entry.bytes": {
-      "value": 241664,
+      "value": 234496,
       "quantum": 1024
     },
     "renderer.initial.bytes": {
-      "value": 1892352,
+      "value": 2007040,
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {
-      "value": 872448,
+      "value": 876544,
       "quantum": 4096
     },
     "renderer.syntax-worker.bytes": {
@@ -98,19 +98,19 @@
       "quantum": 1024
     },
     "renderer.assets.files": {
-      "value": 580,
+      "value": 584,
       "quantum": 4
     },
     "renderer.assets.bytes": {
-      "value": 18415616,
+      "value": 18546688,
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {
-      "value": 140,
+      "value": 144,
       "quantum": 1
     },
     "renderer.chat-ready.chunks": {
-      "value": 134,
+      "value": 138,
       "quantum": 1
     },
     "host.startup.windows-powershell.first-launch": {

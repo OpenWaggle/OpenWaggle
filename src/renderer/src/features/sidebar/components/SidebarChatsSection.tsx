@@ -1,3 +1,4 @@
+import type { ParallelWaggleGroupSummary } from '@shared/types/parallel-waggle'
 import type { SessionSummary } from '@shared/types/session'
 import { useId } from 'react'
 import { cn } from '@/shared/lib/cn'
@@ -7,6 +8,7 @@ import type { SidebarSessionActions } from '../model'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionListItem } from './SessionListItem'
 import { SidebarDraftRow } from './SidebarDraftRow'
+import { SidebarParallelWaggleGroup } from './SidebarParallelWaggleGroup'
 import { SidebarScroller } from './SidebarScroller'
 import { SidebarSectionHead } from './SidebarSectionHead'
 import { SidebarChatsHeadActions } from './SidebarSectionOptions'
@@ -18,6 +20,8 @@ interface SidebarChatsActive {
 
 interface SidebarChatsSectionProps {
   readonly chats: readonly SessionSummary[]
+  /** Parallel Waggle groups of Chats (ADR 0100): one row each, above the Chats. */
+  readonly parallelWaggleGroups: readonly ParallelWaggleGroupSummary[]
   /** A new Chat is open and not yet sent, and what its row opens. */
   readonly draftChat: {
     readonly open: boolean
@@ -59,6 +63,7 @@ function chatHighlight(chat: SessionSummary, active: SidebarChatsActive) {
  */
 export function SidebarChatsSection({
   chats,
+  parallelWaggleGroups,
   draftChat,
   active,
   workerAttentionOf,
@@ -69,12 +74,17 @@ export function SidebarChatsSection({
   const folded = useSidebarViewStore((state) => state.chatsFolded)
   const setFolded = useSidebarViewStore((state) => state.setChatsFolded)
   const listId = useId()
-  const listShown = !folded && (chats.length > 0 || draftChat.open || scroll.loadMore !== null)
+  const listShown =
+    !folded &&
+    (chats.length > 0 ||
+      parallelWaggleGroups.length > 0 ||
+      draftChat.open ||
+      scroll.loadMore !== null)
   return (
     <section aria-label="Chats" data-qa="sidebar-section-chats" className="shrink-0">
       <SidebarSectionHead
         label="Chats"
-        count={chats.length}
+        count={chats.length + parallelWaggleGroups.length}
         fold={{ folded, onToggle: () => setFolded(!folded), controls: listShown ? listId : null }}
       >
         {/*
@@ -102,6 +112,14 @@ export function SidebarChatsSection({
                 />
               </li>
             ) : null}
+            {parallelWaggleGroups.map((group) => (
+              <SidebarParallelWaggleGroup
+                key={group.id}
+                group={group}
+                activeSessionId={active.sessionId}
+                onSelectSession={sessionActions.select}
+              />
+            ))}
             {chats.map((chat) => (
               <SessionListItem
                 key={String(chat.id)}

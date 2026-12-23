@@ -8,7 +8,9 @@ import type {
 import type { WaggleConfig, WaggleTurn } from '@openwaggle/waggle-core'
 import { decideNextWaggleTurn, getWaggleTurn } from '@openwaggle/waggle-core'
 
+import { createDeferred } from './deferred.js'
 import { onPiWaggleSettledAgentEnd } from './settled-run.js'
+import { registerWaggleAgreeTool } from './waggle-agree-tool.js'
 
 export { onPiWaggleSettledAgentEnd }
 
@@ -109,21 +111,6 @@ export interface PiWaggleExtensionController {
   readonly done: Promise<void>
   /** Ends the loop with `error`, such as a turn the host could not start. */
   readonly fail: (error: unknown) => void
-}
-
-function createDeferred() {
-  let resolveDeferred: (() => void) | undefined
-  let rejectDeferred: ((error: unknown) => void) | undefined
-  const promise = new Promise<void>((resolve, reject) => {
-    resolveDeferred = resolve
-    rejectDeferred = reject
-  })
-
-  if (!resolveDeferred || !rejectDeferred) {
-    throw new Error('Failed to create Pi Waggle completion promise')
-  }
-
-  return { promise, resolve: resolveDeferred, reject: rejectDeferred }
 }
 
 function createModelRefFromProviderQualifiedId(modelReference: string) {
@@ -324,6 +311,8 @@ export function createPiWaggleExtension<TMeta>(input: PiWaggleExtensionInput<TMe
     done: completion.promise,
     fail,
     factory: (pi) => {
+      // The extension lives for one Waggle, so the tool exists exactly while the agents can use it.
+      if (input.config.stop.stopEarlyOnAgreement) registerWaggleAgreeTool(pi)
       registerPiWaggleLoop(
         {
           ...input,

@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { useComposerStore } from '../state/composer-store'
 import type { VoiceRecorderMode } from '../hooks/useVoiceCapture'
 import { ComposerAttachButton } from './ComposerAttachButton'
 import { ComposerModelPicker } from './ComposerModelPicker'
@@ -7,6 +8,7 @@ import { type ComposerRunFinishing, ComposerSendControls } from './ComposerSendC
 import { ComposerVoiceButton } from './ComposerVoiceButton'
 import { ContextMeter } from './ContextMeter'
 import { ThinkingLevelMenu } from './ThinkingLevelMenu'
+import { ParallelSendHint } from './waggle/ParallelSendHint'
 
 interface ComposerToolbarProps {
   readonly disabled?: boolean
@@ -41,6 +43,8 @@ export function ComposerToolbar({
   editStatus,
 }: ComposerToolbarProps) {
   const editing = editStatus !== undefined && editStatus !== null
+  // A Parallel Waggle sets thinking per model in its dock, and no single Session has a context.
+  const parallel = useComposerStore((state) => state.parallelWaggle !== null)
   return (
     // The toolbar's width, as a container the toolbar itself can query: a container query never
     // matches the element that is the container.
@@ -75,8 +79,8 @@ export function ComposerToolbar({
             className="ml-auto flex min-w-0 items-center gap-2 @max-xl/composer-toolbar:gap-1.5 pointer-coarse:gap-3"
           >
             <ComposerModelPicker />
-            <ThinkingLevelMenu />
-            <ContextMeter />
+            {parallel ? null : <ThinkingLevelMenu />}
+            {parallel ? null : <ContextMeter />}
           </div>
         )}
         <div
@@ -88,6 +92,7 @@ export function ComposerToolbar({
           )}
           data-testid="composer-toolbar-primary-actions"
         >
+          <ParallelSendHint />
           <ComposerVoiceButton
             mode={voiceMode}
             onToggleVoice={onToggleVoice}

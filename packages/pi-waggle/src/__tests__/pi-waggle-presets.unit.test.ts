@@ -23,7 +23,7 @@ function preset(id: string, name: string) {
           color: 'amber',
         },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: 4 },
+      stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
     },
     isBuiltIn: true,
     createdAt: 0,

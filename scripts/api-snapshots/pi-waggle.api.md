@@ -305,9 +305,8 @@ export {};
 ```ts
 import type { AgentEndEvent } from '@earendil-works/pi-coding-agent';
 import type { WaggleConfig, WaggleConsensusCheckResult } from '@openwaggle/waggle-core';
-type PiAssistantMessage = Extract<AgentEndEvent['messages'][number], {
-    readonly role: 'assistant';
-}>;
+import { type WaggleAgreementState } from '@openwaggle/waggle-core';
+import { type PiAssistantMessage } from './turn-agreement.js';
 interface UnresolvedToolCall {
     readonly id: string;
     readonly name: string;
@@ -323,6 +322,12 @@ export interface PiWaggleTurnSummary {
      * every turn, such as a rejected sign-in or a missing model; absent means recoverable.
      */
     readonly terminalErrorRecoverable?: boolean;
+    /** The agent called `waggle_agree` (and it succeeded) this turn. */
+    readonly calledAgree: boolean;
+    /** The reason the agent gave `waggle_agree`, when it gave one. */
+    readonly agreeReason?: string;
+    /** The turn called a tool that writes to the project (`edit`, `write`). */
+    readonly madeChanges: boolean;
 }
 export interface PiWaggleTurnSummaryOptions {
     /**
@@ -335,6 +340,8 @@ export interface PiWaggleStopPolicyState {
     readonly consecutiveErrorTurns: number;
     readonly successfulTurnCount: number;
     readonly lastAssistantTexts: readonly [string, string];
+    /** Which agents' `waggle_agree` calls still stand (see `recordWaggleAgreementTurn`). */
+    readonly agreement: WaggleAgreementState;
 }
 export interface PiWaggleStopPolicyDecision {
     readonly continue: boolean;
@@ -356,6 +363,27 @@ export declare function evaluatePiWaggleStopPolicy(input: {
     readonly agentLabel: string;
 }): PiWaggleStopPolicyDecision;
 export {};
+```
+
+### Declarations from `dist/turn-agreement.d.ts`
+
+```ts
+import type { AgentEndEvent } from '@earendil-works/pi-coding-agent';
+import { type WaggleAgreementState, type WaggleConsensusCheckResult } from '@openwaggle/waggle-core';
+export type PiAssistantMessage = Extract<AgentEndEvent['messages'][number], {
+    readonly role: 'assistant';
+}>;
+export type PiToolResultMessage = Extract<AgentEndEvent['messages'][number], {
+    readonly role: 'toolResult';
+}>;
+export declare function isAssistantMessage(message: AgentEndEvent['messages'][number]): message is PiAssistantMessage;
+export declare function isToolResultMessage(message: AgentEndEvent['messages'][number]): message is PiToolResultMessage;
+export declare function agreementCall(messages: readonly AgentEndEvent['messages'][number][]): {
+    calledAgree: boolean;
+    agreeReason: string | undefined;
+};
+export declare function madeProjectChanges(assistantMessages: readonly PiAssistantMessage[]): boolean;
+export declare function toolAgreementResult(state: WaggleAgreementState): WaggleConsensusCheckResult;
 ```
 
 ## Export `./commands`
@@ -809,9 +837,8 @@ Types: `dist/stop-policy.d.ts`
 ```ts
 import type { AgentEndEvent } from '@earendil-works/pi-coding-agent';
 import type { WaggleConfig, WaggleConsensusCheckResult } from '@openwaggle/waggle-core';
-type PiAssistantMessage = Extract<AgentEndEvent['messages'][number], {
-    readonly role: 'assistant';
-}>;
+import { type WaggleAgreementState } from '@openwaggle/waggle-core';
+import { type PiAssistantMessage } from './turn-agreement.js';
 interface UnresolvedToolCall {
     readonly id: string;
     readonly name: string;
@@ -827,6 +854,12 @@ export interface PiWaggleTurnSummary {
      * every turn, such as a rejected sign-in or a missing model; absent means recoverable.
      */
     readonly terminalErrorRecoverable?: boolean;
+    /** The agent called `waggle_agree` (and it succeeded) this turn. */
+    readonly calledAgree: boolean;
+    /** The reason the agent gave `waggle_agree`, when it gave one. */
+    readonly agreeReason?: string;
+    /** The turn called a tool that writes to the project (`edit`, `write`). */
+    readonly madeChanges: boolean;
 }
 export interface PiWaggleTurnSummaryOptions {
     /**
@@ -839,6 +872,8 @@ export interface PiWaggleStopPolicyState {
     readonly consecutiveErrorTurns: number;
     readonly successfulTurnCount: number;
     readonly lastAssistantTexts: readonly [string, string];
+    /** Which agents' `waggle_agree` calls still stand (see `recordWaggleAgreementTurn`). */
+    readonly agreement: WaggleAgreementState;
 }
 export interface PiWaggleStopPolicyDecision {
     readonly continue: boolean;
@@ -860,4 +895,25 @@ export declare function evaluatePiWaggleStopPolicy(input: {
     readonly agentLabel: string;
 }): PiWaggleStopPolicyDecision;
 export {};
+```
+
+### Declarations from `dist/turn-agreement.d.ts`
+
+```ts
+import type { AgentEndEvent } from '@earendil-works/pi-coding-agent';
+import { type WaggleAgreementState, type WaggleConsensusCheckResult } from '@openwaggle/waggle-core';
+export type PiAssistantMessage = Extract<AgentEndEvent['messages'][number], {
+    readonly role: 'assistant';
+}>;
+export type PiToolResultMessage = Extract<AgentEndEvent['messages'][number], {
+    readonly role: 'toolResult';
+}>;
+export declare function isAssistantMessage(message: AgentEndEvent['messages'][number]): message is PiAssistantMessage;
+export declare function isToolResultMessage(message: AgentEndEvent['messages'][number]): message is PiToolResultMessage;
+export declare function agreementCall(messages: readonly AgentEndEvent['messages'][number][]): {
+    calledAgree: boolean;
+    agreeReason: string | undefined;
+};
+export declare function madeProjectChanges(assistantMessages: readonly PiAssistantMessage[]): boolean;
+export declare function toolAgreementResult(state: WaggleAgreementState): WaggleConsensusCheckResult;
 ```

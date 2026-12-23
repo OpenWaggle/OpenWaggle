@@ -61,10 +61,32 @@ function retainedLaunchContext(launch: WorktreeLaunchSnapshot) {
   }
 }
 
+/**
+ * Retry on a launch the Host made, which the window holds no prompt for: a Parallel Waggle Attempt
+ * (ADR 0100). The Host holds the Attempt's prompt, so it sends it again; any other Session has
+ * nothing to send. The Host's refusal reaches the card as the sentence under it.
+ */
+async function retryHostLaunchedSend(sessionId: SessionId) {
+  const previousLaunch = useBackgroundRunStore.getState().getWorktreeLaunch(sessionId)
+  const outcome = await api.retryParallelWaggleAttempt({ sessionId })
+  if (outcome.status === 'refused') {
+    // Not an Attempt of a group is no failure to show: there was never anything to send.
+    if (outcome.code === 'member-not-found') return
+    throw new Error(outcome.message)
+  }
+  // The Host's new Run reports its own launch; the stopped card goes unless that already did.
+  if (useBackgroundRunStore.getState().getWorktreeLaunch(sessionId) === previousLaunch) {
+    useBackgroundRunStore.getState().setWorktreeLaunch(sessionId, null)
+  }
+}
+
 export async function retryFirstSend(sessionIdValue: string, workLocally = false) {
   const sessionId = SessionId(sessionIdValue)
   const recovery = recoveryFor(sessionId)
-  if (!recovery) return
+  if (!recovery) {
+    if (!workLocally) await retryHostLaunchedSend(sessionId)
+    return
+  }
   if (!recovery.model) {
     throw new Error('Select a model before retrying.')
   }
@@ -137,7 +159,7 @@ export async function cancelFirstSend(sessionIdValue: string) {
       composer.replaceAttachments(recoveredDraft.attachments)
       composer.setSelectedWagglePreset(recoveredDraft.wagglePreset)
       if (composer.lexicalEditor) {
-        setEditorDraft(composer.lexicalEditor, recoveredDraft.input, recoveredDraft.wagglePreset)
+        setEditorDraft(composer.lexicalEditor, recoveredDraft.input)
       }
     }
     if (!originStillActive && targetDraftContextKey) {

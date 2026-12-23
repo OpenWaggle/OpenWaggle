@@ -1,0 +1,135 @@
+# Parallel Waggle and the Waggle Mode page: implementation spec
+
+Decision record: [ADR 0100](../adr/0100-parallel-waggle-is-a-host-owned-group-of-peer-root-sessions.md).
+Vocabulary: `CONTEXT.md` → `### Waggle` (Waggle, Sequential Waggle, Pair, Parallel Waggle, Lineup,
+Attempt, Fusion, Fusion model, Keep). Use those words in code, UI copy and docs. Never use "lane",
+"multi-run" or "parallel run".
+
+The approved interactive prototypes are in
+`~/Library/Application Support/openwaggle/visualizations/5e64942b-2057-40ab-9b39-6c6f83a3412d/`:
+
+| File | What it is the source of truth for |
+|---|---|
+| `openwaggle-waggle-visual-spec.html` | Composer (both modes), Parallel Overview, Fusion flow, Keep confirmation, Fusion session breadcrumb |
+| `waggle-mode-page-three-options.html`, prototype **A** | Waggle Mode page layout: pair cards, pair editor, turns block |
+| `parallel-lineups-prototype.html` | Lineups in the composer (start empty, Start from lineup, Save as lineup, Update) and on the page |
+
+The prototypes are a visual and behavioural reference. Build with the real components
+(`ComposerDock` for the docks above the card, `ModelSelector`, `Button`, `NumberStepper`, `SegmentedRadioGroup`, `Textarea`,
+`TextInput`, Lucide icons, provider icons) and the tokens in `src/renderer/src/styles/globals.css`.
+Do not copy the prototypes' HTML. Use no emoji or Unicode glyphs as icons, keep pills to a
+minimum, and never use a slider for a number.
+
+## v1 scope
+
+In scope:
+
+1. **Composer and Model Picker for both modes.** The top of the Model Picker offers Parallel Waggle
+   and Sequential Waggle. The Waggle controls are a band at the top of the composer card, one line
+   set off by a rule like the queued-message edit bar, with small popovers anchored to the chip
+   that was clicked. The band is part of the card, not a dock above it, so the session setup dock
+   (project, checkout, branch) and the queue stay fused to the card, in a plain Session as in a
+   Waggle.
+   - Parallel: the band starts empty, with **Add model** and **Start from lineup**. Each model
+     chip's popover sets the thinking level and the number of Attempts (1 to 4), and removes the
+     model. The lineup menu holds **Save as lineup…**, **Update "<name>"** (only when the chips came
+     from a lineup and were edited), **Clear models** and **Manage lineups…**. The band is one line at the composer's usual width with up to three models: Add, Lineups and a
+     small prompt-variant button are icons once models exist, a chip names its thinking level only
+     when it is not the default or off, and models beyond what fits fold into a **+N** chip whose
+     popover lists them with their settings. A small button adds a prompt variant. Once variants exist, their A/B tabs sit inside the card right above the
+     editor, below the band, and carry the "+" and the remove buttons. At the right end of the band
+     a compact **Fuse later / Auto-fuse** control opens a popover with **Fuse automatically** and
+     the **Fusion model**, which override the page defaults for this message. In the session setup
+     dock, **Separate worktrees / Shared folder** takes the place of "Current checkout", with the
+     same override of the page default for this message; a Chat has no such control, since it has
+     no folder to share or branch (ADR 0076). Send needs at least 2 Attempts in total. The virtual
+     `Auto` model cannot be an Attempt. Respect the provider restrictions in ADR 0071.
+   - Sequential: a pair picker, then the two agent chips (A → B), each with a popover for model,
+     name and instructions, then a turns popover ("≤ 8 turns", on one line with the rest) with the Max turns stepper and the Stop early on
+     agreement toggle. Changes made here apply to this message only. The pair picker also offers
+     **New custom pair…** and **Save as pair…**.
+2. **Waggle Mode page** (a sidebar page per ADR 0093), laid out as prototype A on one scrolling page:
+   - Sequential Waggle: pair cards in a 3-column grid with a **New pair** card, and below them the
+     selected pair's editor:
+     - an editable title and description;
+     - Duplicate, and Delete for custom pairs only;
+     - a notice that built-in pairs are read-only, with **Duplicate to edit**;
+     - the two agent cards side by side, each with name, color, model ("Session model" inherits)
+       and instructions;
+     - a **Turns** panel with the Max turns stepper (2 to 20), the Stop early on agreement switch,
+       a turn strip, and a sentence that sums it up.
+     
+     Changes save as you make them.
+   - Parallel Waggle: lineup cards with a **New lineup** card. The selected lineup's editor has an
+     editable name, Duplicate and Delete, and a table of models (model, thinking, Attempts,
+     remove) with an "Add a model…" select. Below that is **Running and fusing**, which applies to
+     the whole page:
+     - "Where attempts run" (Separate worktrees / Shared folder);
+     - "Fuse automatically" (off by default);
+     - the "Fusion model" select, shown only when automatic fusion is on.
+3. **Sequential stop rule.**
+   - In `packages/waggle-core`, `stop.primary` (`consensus` | `user-stop`) becomes
+     `stopEarlyOnAgreement: boolean`, defaulting to `true`, and `maxTurns` is always enforced.
+     Old stored values migrate on read: `consensus` becomes `true` and `user-stop` becomes `false`.
+   - `packages/pi-waggle` gains a `waggle_agree` tool. Both agents must call it for the Waggle to
+     stop early. The existing heuristic in `consensus.ts` stays as a fallback, made more
+     conservative.
+4. **Host-owned group** (ADR 0100).
+   - SQLite tables `parallel_waggle_groups` (id, project, base ref/commit, prompt, workspace mode,
+     auto-fuse settings, created/archived) and `parallel_waggle_members` (group id, session id,
+     role `attempt` | `fusion`, model, thinking, index, state).
+   - One Session Control command creates the group and fans out the Attempts: N root Sessions,
+     each with its own managed worktree from the same base (or the shared folder), each started
+     with the same prompt.
+   - The Host rolls up the group's status (Needs you, Running, Done), diff stats, files, duration
+     and cost per member, and publishes them to the renderer.
+5. **Sidebar, Overview and switcher.**
+   - The sidebar shows one collapsed group row with the provider icons and a rolled-up status.
+     Expanding it lists the Fusion first, then the Attempts.
+   - The Overview page shows a click-to-rename title, meta, an expandable original prompt caption,
+     Add model, a Fused-result card when one exists, and a 3-column grid of Attempt cards (grouped
+     into per-variant sections with variant badges when the group compares A/B prompt variants).
+     Each card has a reply excerpt, +/- counts, files, time, cost and status, with the actions
+     Open, Keep, Diff, Detach and Archive.
+   - A floating bar at the bottom of the Overview offers **Fuse results** / **Fuse again**, which
+     switches the cards into selection mode with Fusion model and thinking-level selects. It also
+     hosts the Keep confirmation.
+   - Inside a member Session, a strip below the header switches between Overview, the Fusion and
+     each Attempt, and offers **Keep this**.
+6. **Fusion.**
+   - Answers mode is used for Chats, non-git folders, a shared folder, or Attempts with no file
+     changes.
+   - Code mode snapshots each Attempt's worktree to a hidden ref (reuse
+     `workspace-handoff-git.ts` / `turn-checkpoint-refs.ts`), creates a fresh managed worktree at
+     the base commit, runs project Setup, and builds the prompt. Diffs are inlined when they fit in
+     ≤10% of the Fusion model's context; otherwise the prompt gives the refs to inspect with git.
+   - A Fusion is a normal root Session that opens immediately.
+   - An automatic Fusion starts on the Host once every Attempt is idle and done, including any Hive
+     Workers it spawned.
+   - The person can fuse again with any selection and any Fusion model.
+7. **Keep.**
+   - Keep archives every other active member.
+   - Worktrees with no changes are removed at once; worktrees with changes are kept.
+   - The confirmation has an opt-in **Also remove other worktrees** checkbox, which snapshots
+     those worktrees to a hidden ref and then removes them.
+   - When one member is left, it is an ordinary standalone Session.
+   - Snapshot refs are cleaned up when their Session is deleted.
+8. **Docs.** Update `website/src/content/docs/using-openwaggle/waggle-mode.md` per the
+   `write-docs` skill and ADR 0061, write common nouns in lowercase, and update the Waggle
+   memory/skill files that the change makes wrong.
+
+Deferred to v1.1: "Ask other models" on an existing session, the `openwaggle waggle …` CLI/MCP
+command, and a default lineup.
+
+## Delivery slices
+
+| # | Slice | Depends on |
+|---|---|---|
+| 1 | Sequential stop rule: waggle-core config + migration, `waggle_agree` tool, turn policy, tests | none |
+| 2 | Shared contracts: Lineup + Parallel defaults types/schemas and storage next to Waggle presets; Parallel Waggle group/member types, Session Control commands and events, IPC/preload surface | none |
+| 3 | Host: schema, group service, fan-out launch, status/diff/cost rollup, Keep with worktree rule | 2 |
+| 4 | Host: Fusion (answers + code), automatic Fusion, snapshot refs and cleanup | 3 |
+| 5 | Renderer: Waggle Mode page (prototype A + lineups + running defaults) | 1, 2 |
+| 6 | Renderer: composer + Model Picker for both modes | 1, 2, 3 |
+| 7 | Renderer: sidebar group row, Overview, member switcher, Fuse/Keep flows | 3, 4 |
+| 8 | Docs, memory, and Electron QA with screenshots | all |

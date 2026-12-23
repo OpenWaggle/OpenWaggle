@@ -28,6 +28,7 @@ function renderSubmission(input: {
 }) {
   return renderHook(() =>
     useComposerSubmission({
+      openParallelWaggleGroup: undefined,
       onSend: input.onSend,
       onEnqueue: () => false,
       isLoading: false,

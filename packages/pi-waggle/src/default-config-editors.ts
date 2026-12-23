@@ -4,17 +4,16 @@ import type {
   ExtensionContext,
 } from '@earendil-works/pi-coding-agent'
 import {
-  MAX_WAGGLE_MAX_TURNS_SAFETY,
-  MIN_WAGGLE_MAX_TURNS_SAFETY,
+  DEFAULT_WAGGLE_MAX_TURNS,
+  DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT,
   parseWaggleConfig,
   WAGGLE_INHERIT_MODEL,
-  WAGGLE_STOP_CONDITIONS,
   type WaggleConfig,
-  type WaggleStopCondition,
 } from '@openwaggle/waggle-core'
 import { agentMenuLabel, editAgentSlot, promptAgentSlot } from './default-agent-editor.js'
 import { modelReferenceForCurrentModel } from './default-model-picker.js'
 import { promptPrefilledText } from './default-prefilled-input.js'
+import { parseMaxTurns, promptStopEarlyOnAgreement } from './default-stop-editor.js'
 import {
   appendPiWaggleModeState,
   enabledPiWaggleModeState,
@@ -29,8 +28,6 @@ const DEFAULT_SECOND_AGENT_LABEL = 'Agent 2'
 const DEFAULT_FIRST_AGENT_ROLE = 'Plan the best approach and explain the structural reasoning.'
 const DEFAULT_SECOND_AGENT_ROLE =
   'Stress-test the plan for correctness, risks, and missing details.'
-const DEFAULT_STOP_CONDITION = 'consensus'
-const DEFAULT_MAX_TURNS_SAFETY = 8
 const ADVANCED_JSON_LABEL = 'Advanced JSON…'
 const DONE_LABEL = 'Done'
 
@@ -74,7 +71,10 @@ export function blankConfig() {
         color: 'amber',
       },
     ],
-    stop: { primary: DEFAULT_STOP_CONDITION, maxTurnsSafety: DEFAULT_MAX_TURNS_SAFETY },
+    stop: {
+      stopEarlyOnAgreement: DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT,
+      maxTurns: DEFAULT_WAGGLE_MAX_TURNS,
+    },
   }
   return config
 }
@@ -101,33 +101,6 @@ function editableActiveConfig(ctx: ExtensionCommandContext) {
   return blankConfig()
 }
 
-function parseMaxTurns(raw: string) {
-  const maxTurns = Number(raw.trim())
-  if (
-    !Number.isInteger(maxTurns) ||
-    maxTurns < MIN_WAGGLE_MAX_TURNS_SAFETY ||
-    maxTurns > MAX_WAGGLE_MAX_TURNS_SAFETY
-  ) {
-    throw new Error(
-      `Max turns must be an integer from ${String(MIN_WAGGLE_MAX_TURNS_SAFETY)} to ${String(MAX_WAGGLE_MAX_TURNS_SAFETY)}.`,
-    )
-  }
-
-  return maxTurns
-}
-
-async function promptStopCondition(
-  ctx: ExtensionCommandContext,
-  currentStopCondition: WaggleStopCondition,
-) {
-  if (!ctx.hasUI) return currentStopCondition
-  const selected = await ctx.ui.select('Choose Waggle stop condition', [...WAGGLE_STOP_CONDITIONS])
-  for (const stopCondition of WAGGLE_STOP_CONDITIONS) {
-    if (selected === stopCondition) return stopCondition
-  }
-  return null
-}
-
 export async function promptFullWaggleConfig(input: {
   readonly ctx: ExtensionCommandContext
   readonly initialConfig: WaggleConfig
@@ -139,21 +112,24 @@ export async function promptFullWaggleConfig(input: {
   const nextSecondAgent = await promptAgentSlot({ ctx: input.ctx, agent: secondAgent })
   if (!nextSecondAgent) return null
 
-  const stopCondition = await promptStopCondition(input.ctx, input.initialConfig.stop.primary)
-  if (!stopCondition) return null
+  const stopEarlyOnAgreement = await promptStopEarlyOnAgreement(
+    input.ctx,
+    input.initialConfig.stop.stopEarlyOnAgreement,
+  )
+  if (stopEarlyOnAgreement === null) return null
 
   const rawMaxTurns = await promptPrefilledText({
     ctx: input.ctx,
     title: 'Set Waggle max turns',
-    currentValue: String(input.initialConfig.stop.maxTurnsSafety),
+    currentValue: String(input.initialConfig.stop.maxTurns),
   })
   if (rawMaxTurns === null) return null
 
-  const maxTurnsSafety = parseMaxTurns(rawMaxTurns)
+  const maxTurns = parseMaxTurns(rawMaxTurns)
   const config: WaggleConfig | null = {
     ...input.initialConfig,
     agents: [nextFirstAgent, nextSecondAgent],
-    stop: { primary: stopCondition, maxTurnsSafety },
+    stop: { stopEarlyOnAgreement, maxTurns },
   }
   return config
 }
@@ -173,8 +149,8 @@ function guidedConfigOptions(ctx: ExtensionCommandContext, config: WaggleConfig)
   return [
     `Edit ${agentMenuLabel(ctx, firstAgent)}`,
     `Edit ${agentMenuLabel(ctx, secondAgent)}`,
-    `Set stop condition — ${config.stop.primary}`,
-    `Set max turns — ${String(config.stop.maxTurnsSafety)}`,
+    `Set stop early on agreement — ${config.stop.stopEarlyOnAgreement ? 'on' : 'off'}`,
+    `Set max turns — ${String(config.stop.maxTurns)}`,
     ADVANCED_JSON_LABEL,
     DONE_LABEL,
   ]
@@ -209,11 +185,15 @@ async function editSelectedConfigField(input: {
     return result
   }
 
-  if (input.selected.startsWith('Set stop condition')) {
-    const primary = await promptStopCondition(input.ctx, input.config.stop.primary)
-    const config = primary
-      ? { ...input.config, stop: { ...input.config.stop, primary } }
-      : input.config
+  if (input.selected.startsWith('Set stop early on agreement')) {
+    const stopEarlyOnAgreement = await promptStopEarlyOnAgreement(
+      input.ctx,
+      input.config.stop.stopEarlyOnAgreement,
+    )
+    const config =
+      stopEarlyOnAgreement === null
+        ? input.config
+        : { ...input.config, stop: { ...input.config.stop, stopEarlyOnAgreement } }
     const result: GuidedConfigEditResult = { action: 'continue', config }
     return result
   }
@@ -238,11 +218,11 @@ async function editMaxTurnsConfig(ctx: ExtensionCommandContext, config: WaggleCo
   const rawMaxTurns = await promptPrefilledText({
     ctx,
     title: 'Set Waggle max turns',
-    currentValue: String(config.stop.maxTurnsSafety),
+    currentValue: String(config.stop.maxTurns),
   })
   return rawMaxTurns === null
     ? config
-    : { ...config, stop: { ...config.stop, maxTurnsSafety: parseMaxTurns(rawMaxTurns) } }
+    : { ...config, stop: { ...config.stop, maxTurns: parseMaxTurns(rawMaxTurns) } }
 }
 
 async function editAdvancedJsonConfig(ctx: ExtensionCommandContext, config: WaggleConfig) {
@@ -307,7 +287,7 @@ export async function editActiveMaxTurns(input: {
     rawMaxTurns = await promptPrefilledText({
       ctx: input.ctx,
       title: 'Set Waggle max turns',
-      currentValue: String(config.stop.maxTurnsSafety),
+      currentValue: String(config.stop.maxTurns),
     })
   }
   if (!rawMaxTurns?.trim()) return
@@ -322,7 +302,7 @@ export async function editActiveMaxTurns(input: {
 
   const nextConfig = {
     ...config,
-    stop: { ...config.stop, maxTurnsSafety: maxTurns },
+    stop: { ...config.stop, maxTurns },
   } satisfies WaggleConfig
   appendModeState(input.pi, enabledPiWaggleModeState({ config: nextConfig }))
   setWaggleStatus(input.ctx, `Waggle enabled: custom configuration (${String(maxTurns)} turns)`)

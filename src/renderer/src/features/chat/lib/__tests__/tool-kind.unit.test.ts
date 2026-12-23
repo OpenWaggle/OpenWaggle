@@ -24,6 +24,7 @@ describe('toolKind', () => {
     expect(toolKind('set_goal_tasks')).toBe('goals')
     expect(toolKind('propose_goal_draft')).toBe('goals')
     expect(toolKind('waggle_invoke')).toBe('waggle')
+    expect(toolKind('waggle_agree')).toBe('waggle')
   })
 
   it('treats every browser preview tool as one family', () => {

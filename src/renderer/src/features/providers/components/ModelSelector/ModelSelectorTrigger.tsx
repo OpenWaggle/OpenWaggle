@@ -2,6 +2,7 @@ import { ChevronDown, Cpu } from 'lucide-react'
 import { type RefObject, useId } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import { MODE_ICON, type ModelSelectorMode } from './ModelSelectorModeRows'
 import { ProviderModelIcon } from './provider-icon'
 import type { FlatModel } from './types'
 
@@ -24,15 +25,19 @@ function TriggerFace({
   chosen,
   label,
   provider,
+  modeId,
 }: {
   readonly chosen: boolean
   readonly label: string
   readonly provider: FlatModel['provider'] | undefined
+  readonly modeId: ModelSelectorMode['id'] | undefined
 }) {
+  const ModeIcon = modeId === undefined ? null : MODE_ICON[modeId]
   return (
     <>
       {provider ? <SelectedModelIcon provider={provider} /> : null}
-      {!provider && chosen ? (
+      {ModeIcon ? <ModeIcon aria-hidden="true" className="size-3.5 shrink-0" /> : null}
+      {!provider && !ModeIcon && chosen ? (
         <Cpu
           aria-hidden="true"
           className="hidden size-3.5 shrink-0 @max-xs/composer-toolbar:block"
@@ -58,8 +63,15 @@ interface ModelSelectorTriggerProps {
   readonly title: string | undefined
   /** Whether the popup is open, and its role: a listbox of models, or a dialog saying why none. */
   readonly popup: { readonly open: boolean; readonly role: 'listbox' | 'dialog' }
-  readonly label: string
-  readonly provider: FlatModel['provider'] | undefined
+  /**
+   * The trigger's words and mark: a model's provider icon, or the icon of the Waggle mode the
+   * composer is in (`modeId`) where a provider mark would stand.
+   */
+  readonly face: {
+    readonly label: string
+    readonly provider: FlatModel['provider'] | undefined
+    readonly modeId?: ModelSelectorMode['id']
+  }
   readonly onToggle: () => void
   readonly onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => void
 }
@@ -82,13 +94,13 @@ export function ModelSelectorTrigger({
   disabled,
   title,
   popup,
-  label,
-  provider,
+  face,
   onToggle,
   onKeyDown,
 }: ModelSelectorTriggerProps) {
   const reasonId = useId()
   const describedReason = disabled && title ? title : undefined
+  const { label, provider, modeId } = face
   const chosen = label !== NO_MODEL_LABEL
   return (
     <>
@@ -112,10 +124,10 @@ export function ModelSelectorTrigger({
           'no-drag flex h-6.5 items-center gap-1.5 rounded-md border border-button-border px-2.5 transition-colors',
           chosen ? 'max-w-full min-w-0' : 'shrink-0',
           disabled ? 'cursor-not-allowed opacity-80' : 'hover:bg-bg-hover hover:text-text-primary',
-          provider ? 'text-text-secondary' : 'text-text-muted',
+          provider || modeId ? 'text-text-secondary' : 'text-text-muted',
         )}
       >
-        <TriggerFace chosen={chosen} label={label} provider={provider} />
+        <TriggerFace chosen={chosen} label={label} provider={provider} modeId={modeId} />
         {!disabled ? (
           <ChevronDown
             aria-hidden="true"

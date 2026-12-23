@@ -58,6 +58,10 @@ describe('openWaggleToolLabel', () => {
     expect(labelOf('waggle_invoke', { preset: 'code-review' }).done).toBe(
       'Handed off to Waggle · code-review',
     )
+    expect(labelOf('waggle_agree', { reason: 'Plan holds.' }).done).toBe(
+      'Agreed with the other agent · Plan holds.',
+    )
+    expect(labelOf('waggle_agree').done).toBe('Agreed with the other agent')
   })
 
   it('describes OpenWaggle docs lookups by query or topic', () => {

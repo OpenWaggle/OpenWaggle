@@ -36,19 +36,22 @@ export interface AgentRunContextExtensionInput {
   readonly mcpServerAllowlist?: readonly string[]
   /** The Run's note tools, which pass the allowlist: Memory decides them, not `tools` (#622). */
   readonly noteToolNames?: readonly string[]
+  /** Extra Host-owned run tools (such as `waggle_agree`) that pass an Agent's `tools` allowlist. */
+  readonly extraToolNames?: readonly string[]
 }
 
 type AllowlistInput = Pick<
   AgentRunContextExtensionInput,
-  'toolAllowlist' | 'mcpServerAllowlist' | 'noteToolNames'
+  'toolAllowlist' | 'mcpServerAllowlist' | 'noteToolNames' | 'extraToolNames'
 >
 
 function allowlistOf(input: AllowlistInput) {
+  const exempt = [...(input.noteToolNames ?? []), ...(input.extraToolNames ?? [])]
   return input.toolAllowlist
     ? agentToolAllowlist({
         tools: input.toolAllowlist,
         ...(input.mcpServerAllowlist ? { mcpServers: input.mcpServerAllowlist } : {}),
-        ...(input.noteToolNames ? { noteTools: input.noteToolNames } : {}),
+        ...(exempt.length > 0 ? { noteTools: exempt } : {}),
       })
     : null
 }
@@ -85,12 +88,16 @@ export function agentRunContextAllowlists(input: {
   readonly toolAllowlist?: readonly string[]
   readonly mcpServerAllowlist?: readonly string[]
   readonly memory?: AgentKernelRunMemory
+  readonly extraToolNames?: readonly string[]
 }) {
   return {
     ...(input.toolAllowlist ? { toolAllowlist: input.toolAllowlist } : {}),
     ...(input.mcpServerAllowlist ? { mcpServerAllowlist: input.mcpServerAllowlist } : {}),
     ...(input.toolAllowlist && input.memory
       ? { noteToolNames: input.memory.tools.map((tool) => tool.name) }
+      : {}),
+    ...(input.toolAllowlist && input.extraToolNames && input.extraToolNames.length > 0
+      ? { extraToolNames: input.extraToolNames }
       : {}),
   }
 }

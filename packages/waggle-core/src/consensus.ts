@@ -50,6 +50,25 @@ const AGREEMENT_PHRASES = [
   'no issues found',
 ] as const
 
+const HEDGE_WORDS = [
+  'but',
+  'however',
+  'although',
+  'though',
+  'except',
+  'unless',
+  'yet',
+  'still',
+  'not',
+  'only if',
+  'need to',
+  'needs to',
+  'should',
+  'concern',
+  'concerns',
+  'disagree',
+] as const
+
 export function evaluateConsensus(signals: readonly WaggleConsensusSignal[]) {
   const strongest = signals.reduce<WaggleConsensusSignal | null>((best, signal) => {
     if (!best || signal.confidence > best.confidence) {
@@ -137,7 +156,16 @@ export function checkConsensus(
   const topSignal = signals.reduce((left, right) =>
     left.confidence >= right.confidence ? left : right,
   )
-  const reached = averageConfidence >= CONSENSUS_THRESHOLD
+  // Conservative: one polite phrase is not agreement. It takes a clear, unhedged agreement
+  // phrase in a short reply plus a reply that mostly repeats the previous turn. Similar replies
+  // alone, shorter replies, or the approaching turn limit never stop a Waggle.
+  const agrees = signals.some(
+    (signal) =>
+      signal.type === 'explicit-agreement' && signal.confidence >= EXPLICIT_AGREEMENT_CONFIDENCE,
+  )
+  // A short reply is what a polite phrase looks like, so only repeating the other turn counts.
+  const corroborated = similaritySignal !== null
+  const reached = agrees && corroborated && averageConfidence >= CONSENSUS_THRESHOLD
 
   const result: WaggleConsensusCheckResult = {
     reached,
@@ -148,23 +176,42 @@ export function checkConsensus(
   return result
 }
 
-function checkExplicitAgreement(text: string) {
-  const lower = text.toLowerCase()
-  for (const phrase of AGREEMENT_PHRASES) {
-    if (!lower.includes(phrase)) {
-      continue
-    }
+function sentencesOf(text: string) {
+  return text
+    .toLowerCase()
+    .split(/[.!?\n;]+/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length > 0)
+}
 
-    const confidence =
-      text.trim().length <= AGREEMENT_SHORT_MESSAGE_THRESHOLD
-        ? EXPLICIT_AGREEMENT_CONFIDENCE
-        : AGREEMENT_LONG_MESSAGE_CONFIDENCE
-    const signal: WaggleConsensusSignal = {
-      type: 'explicit-agreement',
-      confidence,
-      reason: `Explicit agreement detected: "${phrase}"`,
+function containsPhrase(sentence: string, phrase: string) {
+  // The phrases are plain lowercase words, so they need no escaping.
+  return new RegExp(`(?:^|[^a-z])${phrase}(?:[^a-z]|$)`).test(sentence)
+}
+
+function isHedged(sentence: string) {
+  return HEDGE_WORDS.some((word) => containsPhrase(sentence, word))
+}
+
+function checkExplicitAgreement(text: string) {
+  for (const sentence of sentencesOf(text)) {
+    for (const phrase of AGREEMENT_PHRASES) {
+      // "I agree, but ..." or "looks good, though ..." is a disagreement with a polite opening.
+      if (!containsPhrase(sentence, phrase) || isHedged(sentence)) {
+        continue
+      }
+
+      const confidence =
+        text.trim().length <= AGREEMENT_SHORT_MESSAGE_THRESHOLD
+          ? EXPLICIT_AGREEMENT_CONFIDENCE
+          : AGREEMENT_LONG_MESSAGE_CONFIDENCE
+      const signal: WaggleConsensusSignal = {
+        type: 'explicit-agreement',
+        confidence,
+        reason: `Explicit agreement detected: "${phrase}"`,
+      }
+      return signal
     }
-    return signal
   }
 
   return null

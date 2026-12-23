@@ -53,7 +53,7 @@ const WAGGLE: WaggleConfig = {
     { label: 'Architect', model: FAKE_PROVIDER_MODEL, roleDescription: 'Designs', color: 'blue' },
     { label: 'Reviewer', model: FAKE_PROVIDER_MODEL, roleDescription: 'Reviews', color: 'amber' },
   ],
-  stop: { primary: 'consensus', maxTurnsSafety: 2 },
+  stop: { stopEarlyOnAgreement: true, maxTurns: 2 },
 }
 
 async function sendWaggle(sessionId: Parameters<typeof sendMessage>[0], text: string) {

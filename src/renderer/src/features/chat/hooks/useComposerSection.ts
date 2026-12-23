@@ -8,7 +8,7 @@ import type { AgentChatStatus, AgentCompactionStatus } from '@/features/chat/hoo
 import type { useStreamingPhase } from '@/features/chat/hooks/useStreamingPhase'
 import {
   insertSkillReferenceAtActiveSlash,
-  insertWagglePresetAtActiveSlash,
+  startSequentialWaggleAtActiveSlash,
 } from '@/features/composer/lib'
 import type { SessionForkTarget } from '../lib/session-fork-targets'
 
@@ -105,7 +105,7 @@ export function useComposerSection(params: ComposerSectionParams) {
     compactionStatus,
     onStopCollaboration: handleStopCollaboration,
     onSelectSkill: handleSelectSkill,
-    onStartWaggle: insertWagglePresetAtActiveSlash,
+    onStartWaggle: startSequentialWaggleAtActiveSlash,
     onSendWithWaggle: handleSendWithWaggle,
     onSteer: handleSteer,
     onCancel: stop,

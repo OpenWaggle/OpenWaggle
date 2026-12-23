@@ -118,6 +118,15 @@ const LABELS_BY_TOOL: ReadonlyMap<string, LabelBuilder> = new Map<string, LabelB
         'Waggle handoff',
       ),
   ],
+  [
+    'waggle_agree',
+    (args) =>
+      label(
+        { running: 'Agreeing with the other agent', done: 'Agreed with the other agent' },
+        stringArg(args, 'reason'),
+        'Waggle agreement',
+      ),
+  ],
   ['list_mcp_resources', mcpResourcesLabel('MCP resources')],
   ['list_mcp_resource_templates', mcpResourcesLabel('MCP resource templates')],
   [
