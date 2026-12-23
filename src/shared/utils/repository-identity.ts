@@ -1,3 +1,5 @@
+import { sharedRemoteHost } from './repository-identity-host'
+
 /**
  * Repository identity (CONTEXT.md, ADR 0080 "Projects first"): which Git repository a project
  * folder is a clone of, so a client can show the folders of one repository on several Environments
@@ -37,32 +39,22 @@ const URL_SCHEME = /^([a-z][a-z0-9+.-]*):\/\//iu
 const REMOTE_HELPER = /^[a-z][a-z0-9+.-]*::/iu
 /** `[user@]host:path` with no slash before the colon, which Git reads as SSH; `[::1]` in brackets. */
 const SCP_LIKE = /^(?:[^@/]*@)?(\[[^\]/]+\]|[^:/[\]]+):(.*)$/su
-const SURROUNDING_BRACKETS = /^\[|\]$/gu
-const IPV6_HOST = /:/u
-const TRAILING_DOT = /\.$/u
 const TRAILING_GIT = /\.git$/iu
 const SLASHES = /\/+/gu
 const EDGE_SLASHES = /^\/|\/$/gu
 /** The remote a repository is known by when it has one: the name `git clone` gives it. */
 const CLONED_REMOTE = 'origin'
 
-/** A URL path with its escapes decoded; a malformed escape is kept as written. */
-function decodedPath(pathname: string) {
-  try {
-    return decodeURIComponent(pathname)
-  } catch {
-    return pathname
-  }
-}
-
 /**
- * A host as one key: lowercase, without a trailing dot, an IPv6 address in brackets so a port
- * after it reads apart; null when there is none.
+ * A URL part with its escapes decoded; a malformed escape is kept as written. The parser escapes
+ * a non-ASCII host of an `ssh://` URL, which it does not read as a domain.
  */
-function hostKey(host: string) {
-  const name = host.toLowerCase().replace(SURROUNDING_BRACKETS, '').replace(TRAILING_DOT, '')
-  if (name === '') return null
-  return IPV6_HOST.test(name) ? `[${name}]` : name
+function decoded(part: string) {
+  try {
+    return decodeURIComponent(part)
+  } catch {
+    return part
+  }
 }
 
 /** A repository path as one key: single slashes, none at either end, no `.git` at the end. */
@@ -77,7 +69,7 @@ function pathKey(path: string) {
 
 /** `host/path`, with `:port` after the host when the remote names a port other than its default. */
 function joinKey(host: string, port: string, path: string) {
-  const hostPart = hostKey(host)
+  const hostPart = sharedRemoteHost(host)
   const pathPart = pathKey(path)
   if (hostPart === null || pathPart === null) return null
   return port === '' ? `${hostPart}/${pathPart}` : `${hostPart}:${port}/${pathPart}`
@@ -90,7 +82,7 @@ function urlKey(remoteUrl: string, scheme: string) {
     const url = new URL(remoteUrl)
     // A server answers SSH and HTTPS on their default ports; another port may be another server.
     const port = url.port === defaultPort ? '' : url.port
-    return joinKey(url.hostname, port, decodedPath(url.pathname))
+    return joinKey(decoded(url.hostname), port, decoded(url.pathname))
   } catch {
     return null
   }
@@ -110,14 +102,15 @@ function scpKey(remoteUrl: string) {
  *
  * The scheme, user, password, query and fragment are dropped, and so is the port when it is the
  * scheme's default (22 for SSH, 443 for HTTPS); any other port stays as `host:port`, since it may
- * reach another server on the same host. The host is lowercased and
- * the path is decoded, with its surrounding slashes and one `.git` at its end removed. The path
+ * reach another server on the same host. The host is written as the URL parser writes it
+ * (lowercase, punycode, every IPv4 form dotted) and the path is decoded, with its surrounding slashes and one `.git` at its end removed. The path
  * keeps its letter case, since a Git server may tell `Repo` from `repo`, and an SCP-like
  * address's path (relative to the login's home) reads the same as a URL's.
  *
  * Null for what names no repository another computer could also clone: a local path, a
- * `file://` URL, a remote helper (`ext::`, `codecommit::`) and anything Git would not read as a
- * network address.
+ * `file://` URL, a remote helper (`ext::`, `codecommit::`), a host that names another machine on
+ * each Environment (`sharedRemoteHost`: `localhost`, a loopback or private address, a single
+ * label such as an ssh_config alias) and anything Git would not read as a network address.
  */
 function normalizeRemoteUrl(remoteUrl: string) {
   const trimmed = remoteUrl.trim()
