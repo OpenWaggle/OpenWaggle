@@ -16,17 +16,22 @@ check in an update. This skill does not restate it. Read it first, then `DEPENDE
 
 ## Authority
 
-The maintainer approved this flow on 2026-12-24. Running this skill approves:
+The maintainer approved this flow on 2026-12-24. It applies only to the Session running this
+skill, and only to the PR it opens from its own `ow/deps-YYYY-MM-DD` branch in that Session. A
+Session that only runs `ready` or `babysit` gets none of it. Running this skill approves:
 
-- committing and pushing on its own `ow/deps-YYYY-MM-DD` branch, and lease-pushing a replay of
-  that branch onto `main` (git-guardrails skill);
-- resolving a review thread on that PR that a fix or evidence closed;
+- upgrading, adding an override for, or removing dependencies and patches, under
+  `docs/dependency-updates.md`;
+- creating the `ow/deps-YYYY-MM-DD` branch, committing and pushing on it, and lease-pushing a
+  replay of it onto `main` (git-guardrails skill);
+- resolving a review thread on that PR after a fix or evidence closed it;
 - adding the `perf-budget-increase` label under [Performance budgets](#performance-budgets);
-- squash-merging that PR under [Merge](#merge).
+- squash-merging that PR under [Merge](#merge);
+- archiving its own Session at the end.
 
-These override the "never merge" and "never resolve a review thread" rules of `AGENTS.md`, `ready`
-and `babysit` for that PR only. Everything else in those skills applies. Never use `--admin`, a
-ruleset bypass, `--no-verify` or a force push other than the lease push.
+These override the matching rules of `AGENTS.md`, `ready` and `babysit` for that PR only.
+Everything else in those skills applies. Never use `--admin`, a ruleset bypass, `--no-verify` or a
+force push other than the lease push.
 
 ## Scope
 
@@ -47,14 +52,17 @@ Every dependency, with no exclusions:
 
 The gates still hold:
 
-- **Release age.** Never add a `minimumReleaseAgeExcludes` entry, except for a security fix that
-  `docs/dependency-updates.md` allows. A release younger than seven days stays held, with its
-  `DEPENDENCIES.md` line dated, and next week takes it. Pi is already exempt.
-- **RC freeze.** When the newest published GitHub release is a `vX.Y.Z-rc.N`
-  (`gh release list --exclude-drafts --limit 10`), app code is frozen
-  (`docs/release-and-versioning.md#rc-freeze-and-promotion-guard`). Move only what the promotion
-  guard ignores, such as `website/` outside the bundled docs. When nothing is left, report "RC
-  freeze" and end.
+- **Release age.** `bun outdated` lists the newest release whatever its age, so check each
+  target's publish date (`bun pm view <name> time`). Never add a `minimumReleaseAgeExcludes`
+  entry, except for a security fix that `docs/dependency-updates.md` allows. A release younger than
+  seven days stays held, with its `DEPENDENCIES.md` line dated, and next week takes it. Pi is
+  already exempt.
+- **RC freeze.** List the app releases: `gh release list --exclude-drafts --limit 30`, keeping
+  only tags that match `^v\d+\.\d+\.\d+`, since package releases (`pi-waggle-v…`) share the list.
+  When the newest is a `-rc.N`, app code is frozen
+  (`docs/release-and-versioning.md#rc-freeze-and-promotion-guard`). Every dependency move changes
+  `bun.lock`, which the promotion guard does not ignore, so move nothing: report "RC freeze" and
+  end.
 
 ## Major impact: split it out and grill
 
@@ -73,19 +81,21 @@ A package or group has a major impact when any of these holds:
 
 Leave such a package at its version in the batch PR, and keep going with the rest. After the
 merge, or right away when nothing else moved, run `grill-with-docs` on each one in this Session:
-what changes, the options, and your recommendation. Its first question ends the Run. Put one line
-in that final message so a later week finds it: `deps-grill: name@from->to, …`. Once the
-maintainer settles them, the work goes through this same flow as its own PR.
+what changes, the options, and your recommendation. Its first question ends the Run. The final
+message lists the packages on one line, `deps-grill: name@from->to, …`, and the Session stays
+unarchived while it waits. Once the maintainer settles them, the work goes through this same flow
+as its own PR.
 
 ## Workflow
 
-1. **Start.** `git fetch origin`, then branch `ow/deps-YYYY-MM-DD` from `origin/main`. Run
+1. **Start.** `git fetch origin`, then `git switch -c ow/deps-YYYY-MM-DD origin/main`. Run
    `bun install --frozen-lockfile` when `node_modules` is missing.
 2. **Skip what is already open.** `gh pr list --state open --search "head:ow/deps-"` lists earlier
-   batches. Find earlier grills: `hive` `search` for `deps-grill:` among unarchived Sessions. Leave
-   out each package an open PR moves or an open grill names, and say so in the PR body. If an
-   earlier batch PR is open and is not waiting for the maintainer, finish it first with this
-   workflow from [Merge](#merge).
+   batches. Earlier grills are the unarchived Sessions of this schedule: `hive` `list` (it leaves
+   archived Sessions out) for titles starting "Weekly dependency bump", other than this one, then
+   `hive` `read` the last message of each for its `deps-grill:` line. Leave out each package an
+   open PR moves or an open grill names, and say so in the PR body. If an earlier batch PR is open
+   and is not waiting for the maintainer, finish it first, from [Merge](#merge).
 3. **Survey.** `bun outdated --recursive`, `DEPENDENCIES.md`, each `patches/*.patch`, the root
    `overrides`, the files in Scope. Write the plan as a table (package, from, to, kind of move,
    group, held-or-moves) to the scratch directory.
@@ -95,40 +105,44 @@ maintainer settles them, the work goes through this same flow as its own PR.
    with `tool_search`) when the repository has no changelog.
 5. **Patches.** For each `patchedDependencies` entry whose package moves: when the release fixes
    what the patch does, delete the patch, its registration and its `DEPENDENCIES.md` line, and run
-   the test that line names without the patch. When it does not, re-port the patch to the new
-   version (Pi: `docs/pi-runtime-upgrades.md` step 5). When the upstream issue is still open and
-   the package does not move, leave it.
+   the one test file that line names, alone with `--maxWorkers=1`, without the patch. When it does
+   not, re-port the patch to the new version (Pi: `docs/pi-runtime-upgrades.md` step 5). When the
+   upstream issue is still open and the package does not move, leave it.
 6. **Bump by group.** One commit per related group (`@effect/*`, `@tanstack/*`, `@xterm/*`, Pi,
    Sentry, Astro, the Bun canaries, Actions, toolchain, and so on). For each group: edit the
    versions, `bun install`, adapt the code to each breaking change, update `DEPENDENCIES.md` and any
-   doc, memory topic, ADR or skill the move makes wrong, then `bun run check:changed` and the tests
-   that cover the touched code. Check each group against [Major impact](#major-impact-split-it-out-and-grill)
-   as you go, and drop a group that trips it back to its old versions.
+   doc, memory topic, ADR or skill the move makes wrong, then `bun run check:changed` and
+   `bun run typecheck`. Run test tiers only as `AGENTS.md` allows: the one test file you are
+   writing, or one a hook or CI reported failing. Check each group against
+   [Major impact](#major-impact-split-it-out-and-grill) as you go, and drop a group that trips it
+   back to its old versions.
 7. **Native and Electron.** When `electron`, `node-pty`, `better-sqlite3` or `sharp` moved, run
    `bun run prepare:native:node`, `bun run prepare:native:electron`, `bun run build:unpack` and
    `bun run packaged-app:smoke`.
 8. **Renderer QA.** When a group the renderer loads moved (React, TanStack, Lexical, xterm, Tailwind,
    lucide), spawn a `qa` Worker on a hidden app (hive-orchestration skill). Never run headed QA.
-9. **Verify.** `bun install --frozen-lockfile`, `bun run check`, `bun run test`.
+9. **Verify.** `bun install --frozen-lockfile` and `bun run check`. The pre-push hook runs the unit
+   tests the change affects, and CI runs every tier.
 10. **Nothing moved.** When the plan is empty, or every move is held or split out, open no PR. Go
    to step 13.
 11. **PR.** Run the `pr` skill. Title `chore(deps): weekly dependency updates YYYY-MM-DD`, or
    `fix(deps): …` when `packages/**` changes (`docs/agents/release.md`). The body lists every move
    with its breaking changes and adaptations, every dropped or re-ported patch, what stays held and
    why, and what was split out to grill.
-12. **Ready, babysit, merge.** Run the `ready` skill, then `babysit` from its step 9, then
-   [Merge](#merge). A step in those skills that asks the maintainer is a grill: stop there.
+12. **Ready and merge.** Run the `ready` skill; its step 9 runs `babysit`. When `babysit`
+   converges, go to [Merge](#merge). A step in those skills that asks the maintainer is a grill:
+   stop there.
 13. **End.** Report the PR and merge commit, or "nothing to bump", or "RC freeze", with what stays
-   held. When this Session was started by the schedule and nothing waits for the maintainer,
-   archive it with `hive` `archive` as the last action.
+   held. When nothing waits for the maintainer, archive this Session with `hive` `archive` as the
+   last action. A Session a person started by hand stays as it is.
 
 ## Performance budgets
 
 `performance/perf-budgets.json` holds size budgets: package files and bytes, boot and startup
 bundle bytes, lazy modules. When a bump raises one above main's value:
 
-1. Find which package grew which metric. Run `bun run perf:budgets:update` so `check` passes on
-   the measured values.
+1. Find which package grew which metric (`.agents/memory/performance.md` says how to attribute
+   renderer bytes). Run `bun run perf:budgets:update` so `check` passes on the measured values.
 2. Bring it back down with fixes that keep behaviour: a narrower import or subpath entry, lazy
    loading of a module startup does not need, tree-shaking fixes in our config or barrels, one copy
    of a duplicated package through an override every consumer accepts, dropping a dependency the
@@ -138,8 +152,15 @@ bundle bytes, lazy modules. When a bump raises one above main's value:
    is grilled.
 4. When no allowed fix gets under main's value without a regression, add a `## Performance budget`
    section to the PR body: each metric over budget, by how much, what you tried, why each attempt
-   failed. Then add the `perf-budget-increase` label and re-run the Performance Gate job. A label
-   counts only for the push it was added after, so label again after each push.
+   failed. Then add the label and re-run the gate job:
+
+   ```bash
+   gh pr edit <n> --add-label perf-budget-increase
+   bun run pr:watch -- <n> --rerun-job <Performance Gate job id>
+   ```
+
+   The gate counts a label only when it was added after the run's first attempt began. After each
+   new push, remove it (`gh pr edit <n> --remove-label perf-budget-increase`) and add it again.
 
 Timings in the gate report never block. Copy a large timing regression into the PR body.
 
@@ -153,13 +174,24 @@ Merge only when all of these hold on the same head SHA:
 - no review thread is open. Resolve a thread only after a fix or evidence closed it. A thread that
   needs the maintainer stays open, and that is a grill.
 
+`babysit` does not resolve threads, so list the open ones and resolve each that is closed:
+
+```bash
+gh api graphql -F n=<n> -f query='query($n: Int!) { repository(owner: "OpenWaggle", name: "OpenWaggle") {
+  pullRequest(number: $n) { reviewThreads(first: 100) { nodes { id isResolved path line } } } } }'
+gh api graphql -f id=<thread id> -f query='mutation($id: ID!) {
+  resolveReviewThread(input: { threadId: $id }) { thread { isResolved } } }'
+```
+
 Then:
 
 ```bash
 gh pr merge <n> --squash --match-head-commit <sha>
 ```
 
-Never `--auto`: it would merge on the required checks alone. When `main` moved, replay the branch
-onto `origin/main`, lease-push it (git-guardrails skill), run a short review of
-`git range-diff origin/main <old-head> HEAD`, and run `babysit` again. A conflict only in
-`bun.lock` or in version lines is re-resolved with `bun install`. Any other conflict is a grill.
+Never `--auto`: it would merge on the required checks alone. The ruleset does not require an
+up-to-date branch, so replay onto `main` only when `gh pr view <n> --json mergeable` says
+`CONFLICTING`, or when `main` changed `bun.lock` or a manifest since the branch point. Replay with
+the lease push (git-guardrails skill), re-resolve `bun.lock` and version lines with `bun install`,
+run a short review of `git range-diff origin/main <old-head> HEAD`, and run `babysit` again. Any
+other conflict is a grill.

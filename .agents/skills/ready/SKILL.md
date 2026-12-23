@@ -13,7 +13,7 @@ Move a draft PR to ready for review once an independent reviewer has reviewed it
 - `bun run pr:ready` is the only way to mark ready. It refuses unless `--reviewed-sha` equals local `HEAD` and the PR head, runs `bun run check` and `build`, publishes the blast radius, posts the review evidence, then runs `gh pr ready`.
 - Any commit after a review makes it stale. Push, then review the new head. After replaying the branch onto a moved main (a lease push to the same `ow/*` branch, see the git-guardrails skill), the new round reviews only the replay's difference: `git range-diff origin/main <old-head> HEAD`.
 - Hooks always run; never skip them. When a hook or the gate fails, fix the cause. When the cause is outside the branch, stop and report it.
-- Do not merge. The maintainer merges. The one exception is a PR the `dependency-bump` skill opened, which merges itself under that skill's rules.
+- Do not merge. The maintainer merges. The one exception is the Session running the `dependency-bump` skill, for the PR it opened from its own `ow/deps-YYYY-MM-DD` branch: it merges under that skill's rules. A Session that only runs `ready` never merges.
 
 ## Convergence
 
