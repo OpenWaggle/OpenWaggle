@@ -48,6 +48,7 @@ describe('openUrlSchemes: the schemes besides https a note link may open (Q53, Q
     expect(validateExtensionManifest(MANIFEST)).toEqual({ success: true, value: MANIFEST })
   })
 
+  // Review round 2 (P3-5): the warning names the scheme once.
   it('keeps a manifest valid when a scheme is not on the list, and warns that it is ignored', () => {
     const result = validate(['obsidian', 'org.example+app', 'craft'])
 
@@ -58,11 +59,12 @@ describe('openUrlSchemes: the schemes besides https a note link may open (Q53, Q
         {
           path: 'openUrlSchemes.1',
           message:
-            "Ignored org.example+app: org.example+app: is not on OpenWaggle's list of apps note links may open.",
+            "Ignored org.example+app: it is not on OpenWaggle's list of apps whose links open or change a note.",
         },
         {
           path: 'openUrlSchemes.2',
-          message: "Ignored craft: craft: is not on OpenWaggle's list of apps note links may open.",
+          message:
+            "Ignored craft: it is not on OpenWaggle's list of apps whose links open or change a note.",
         },
       ],
     })
@@ -93,15 +95,13 @@ describe('openUrlSchemes: the schemes besides https a note link may open (Q53, Q
     'openwaggle',
     'openwaggle-notebook',
   ])('refuses %s with a warning, never an invalid manifest', (scheme) => {
-    expect(openUrlSchemeProblem(scheme)).toBe(
-      `OpenWaggle never opens ${scheme}: links for an extension.`,
-    )
+    expect(openUrlSchemeProblem(scheme)).toBe('OpenWaggle never opens it for an extension.')
     expect(validate([scheme])).toMatchObject({
       success: true,
       warnings: [
         {
           path: 'openUrlSchemes.0',
-          message: `Ignored ${scheme}: OpenWaggle never opens ${scheme}: links for an extension.`,
+          message: `Ignored ${scheme}: OpenWaggle never opens it for an extension.`,
         },
       ],
     })
@@ -113,7 +113,7 @@ describe('openUrlSchemes: the schemes besides https a note link may open (Q53, Q
       warnings: [
         {
           path: 'openUrlSchemes.0',
-          message: 'Ignored https: https links open without being declared.',
+          message: 'Ignored https: it opens without being declared.',
         },
       ],
     })

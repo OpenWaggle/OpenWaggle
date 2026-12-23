@@ -49,8 +49,7 @@ describe('a manifest that declares note link schemes OpenWaggle does not open', 
       {
         severity: 'warning',
         code: 'open-url-scheme-ignored',
-        message:
-          'openUrlSchemes.2: Ignored file: OpenWaggle never opens file: links for an extension.',
+        message: 'openUrlSchemes.2: Ignored file: OpenWaggle never opens it for an extension.',
         path: manifestPath,
       },
     ])

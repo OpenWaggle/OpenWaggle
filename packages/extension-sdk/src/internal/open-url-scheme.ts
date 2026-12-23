@@ -2,8 +2,10 @@
  * Which schemes a manifest's `openUrlSchemes` may declare, so its Memory notes' links open in
  * another app, each after the person allows it once (Q53, Q66 in ADR 0097). `https` links open
  * without a declaration. A declared scheme opens only when it is on
- * `OPEN_URL_SCHEME_POLICY.ALLOWED`, a short list of note and knowledge apps whose links open a page,
- * which OpenWaggle reviews and ships; adding one is a change to that list. `REFUSED` and
+ * `OPEN_URL_SCHEME_POLICY.ALLOWED`, a short list of note and knowledge apps whose links open or
+ * change a note (Obsidian's `new` makes one, Bear's `add-text` and `trash` change one), which
+ * OpenWaggle reviews and ships; adding one is a change to that list. Since a link may change a
+ * note, each scheme opens only after the person allows it for that extension. `REFUSED` and
  * `REFUSED_PREFIXES` stay as a second check whatever the list says: they run code, read local
  * files, reach the browser's or the system's own pages, start a system tool or store, or belong to
  * OpenWaggle. A declared scheme that does not open is dropped with a warning, never failing the
@@ -73,15 +75,15 @@ export function openUrlSchemeNameProblem(value: string) {
 export function openUrlSchemeProblem(scheme: string) {
   const nameProblem = openUrlSchemeNameProblem(scheme)
   if (nameProblem !== null) return nameProblem
-  if (scheme === OPEN_URL_SCHEME.WEB) return 'https links open without being declared.'
+  if (scheme === OPEN_URL_SCHEME.WEB) return 'it opens without being declared.'
   if (
     listed(OPEN_URL_SCHEME_POLICY.REFUSED, scheme) ||
     OPEN_URL_SCHEME_POLICY.REFUSED_PREFIXES.some((prefix) => scheme.startsWith(prefix))
   ) {
-    return `OpenWaggle never opens ${scheme}: links for an extension.`
+    return 'OpenWaggle never opens it for an extension.'
   }
   if (!listed(OPEN_URL_SCHEME_POLICY.ALLOWED, scheme)) {
-    return `${scheme}: is not on OpenWaggle's list of apps note links may open.`
+    return "it is not on OpenWaggle's list of apps whose links open or change a note."
   }
   return null
 }
@@ -105,7 +107,10 @@ export function partitionOpenUrlSchemes(declared: readonly string[]) {
   return { opened, ignored }
 }
 
-/** The warning for a declared scheme OpenWaggle ignores, as the SDK and the Host word it. */
+/**
+ * The warning for a declared scheme OpenWaggle ignores, as the SDK and the Host word it: "Ignored
+ * craft: it is not on …". The reason never names the scheme again.
+ */
 export function ignoredOpenUrlSchemeMessage(ignored: IgnoredOpenUrlScheme) {
   return `Ignored ${ignored.scheme}: ${ignored.reason}`
 }

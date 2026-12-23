@@ -17,10 +17,16 @@ import { hasUnsafeNoteUrlCharacter } from '@shared/utils/note-open-url'
 
 const WEB_SCHEME = OPEN_URL_SCHEME.WEB
 
-/** The scheme of `url`, lowercase and without the colon, or null when it is not an absolute URL. */
+/** A scheme name and its colon at the start of a link, as a URL parser would read it. */
+const LEADING_SCHEME = /^([a-z][a-z0-9+.-]*):/iu
+
+/**
+ * The scheme a link starts with, lowercase and without the colon, for a log, or null. It reads only
+ * the first characters, so a link too long to open is never parsed whole.
+ */
 export function noteLinkScheme(url: string) {
-  if (!URL.canParse(url)) return null
-  return new URL(url).protocol.replace(/:$/u, '')
+  const match = LEADING_SCHEME.exec(url.slice(0, OPEN_URL_SCHEME.MAX_LENGTH + 1))
+  return match?.[1]?.toLowerCase() ?? null
 }
 
 export type NoteLinkVerdict =

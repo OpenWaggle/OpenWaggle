@@ -1,5 +1,5 @@
 import { NOTE_OPEN_URL_MAX_LENGTH } from '@shared/constants/memory'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { noteLinkVerdict, openableNoteLinkHref } from '../note-link'
 
 const DECLARED = ['obsidian']
@@ -52,8 +52,31 @@ describe('which note links open, and in what form (Q53 review)', () => {
     const atCap = `${base}${'a'.repeat(NOTE_OPEN_URL_MAX_LENGTH - base.length)}`
 
     expect(noteLinkVerdict(atCap, [])).toMatchObject({ kind: 'web' })
-    expect(noteLinkVerdict(`${atCap}a`, [])).toMatchObject({ kind: 'refused', reason: 'too long' })
+    expect(noteLinkVerdict(`${atCap}a`, [])).toEqual({
+      kind: 'refused',
+      scheme: 'https',
+      reason: 'too long',
+    })
     expect(openableNoteLinkHref(`${atCap}a`)).toBeNull()
+  })
+
+  // Review round 2 (P3-6): the scheme for the log comes from the first characters only.
+  it('names the scheme of an over-long link without parsing it whole', () => {
+    const long = 'x'.repeat(NOTE_OPEN_URL_MAX_LENGTH)
+    const canParse = vi.spyOn(URL, 'canParse')
+
+    expect(noteLinkVerdict(`OBSIDIAN://open?file=${long}`, DECLARED)).toEqual({
+      kind: 'refused',
+      scheme: 'obsidian',
+      reason: 'too long',
+    })
+    expect(noteLinkVerdict(`${long}:not-a-scheme-start`, [])).toEqual({
+      kind: 'refused',
+      scheme: null,
+      reason: 'too long',
+    })
+    expect(canParse).not.toHaveBeenCalled()
+    canParse.mockRestore()
   })
 
   it('refuses a normalised link that grows past the cap', () => {
