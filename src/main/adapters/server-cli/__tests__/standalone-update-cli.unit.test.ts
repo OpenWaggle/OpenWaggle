@@ -28,6 +28,25 @@ describe('openwaggle update in the standalone build (ADR 0095)', () => {
     expect(output.stdout).toContain('Updated OpenWaggle 1.0.0 to 1.1.0.')
   })
 
+  it('removes what interrupted installs and updates left in the Host root, and nothing else', async () => {
+    const { dependencies, hostRoot } = await setUp()
+    const leftovers = [
+      '.update-a1b2',
+      '.extract.XyZ123',
+      '.current.5e6f',
+      '.pending-update.json.9a',
+    ]
+    for (const name of leftovers) await fs.mkdir(path.join(hostRoot, name))
+    await fs.mkdir(path.join(hostRoot, 'notes'))
+
+    expect(await runStandaloneUpdateCli(['--check'], dependencies)).toBe(0)
+    expect(await fs.readdir(hostRoot)).toEqual(expect.arrayContaining(leftovers))
+
+    expect(await runStandaloneUpdateCli(['--yes'], dependencies)).toBe(0)
+
+    expect((await fs.readdir(hostRoot)).sort()).toEqual(['1.0.0', '1.1.0', 'current', 'notes'])
+  })
+
   it('stops only an idle Host with --json, starts the new one on demand, and prints one result', async () => {
     const { dependencies, output, calls, hostRoot } = await setUp()
 

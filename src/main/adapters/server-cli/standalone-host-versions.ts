@@ -254,3 +254,34 @@ export function pruneHostVersions(hostRoot: string, kept: readonly string[]) {
     return removed
   })
 }
+
+/**
+ * What an interrupted install or update leaves in the Host root: `openwaggle update`'s `.update-*`
+ * staging folders and `.current.*` and `.pending-update.json.*` temporary files, and
+ * `install.sh`'s `.extract.*` folders. Only one update runs at a time, so none is in use when the
+ * next one starts.
+ */
+const LEFTOVER_PREFIXES = [
+  '.update-',
+  '.extract.',
+  `.${CURRENT_LINK_NAME}.`,
+  '.pending-update.json.',
+]
+
+/** Removes the leftovers of interrupted installs and updates, returning their names. */
+export function sweepInterruptedLeftovers(hostRoot: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const names = yield* fs.readDirectory(hostRoot).pipe(Effect.orElseSucceed(() => []))
+    const leftovers = names.filter((name) =>
+      LEFTOVER_PREFIXES.some((prefix) => name.startsWith(prefix)),
+    )
+    for (const name of leftovers) {
+      yield* fs
+        .remove(path.join(hostRoot, name), { recursive: true, force: true })
+        .pipe(Effect.ignore)
+    }
+    return leftovers
+  })
+}

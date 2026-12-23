@@ -6,6 +6,7 @@ import {
   pointCurrentAt,
   pruneHostVersions,
   stageHostVersion,
+  sweepInterruptedLeftovers,
   versionFolderOf,
 } from './standalone-host-versions'
 import { verifyStandaloneRelease } from './standalone-release-checks'
@@ -135,6 +136,7 @@ async function rollBack(
 export async function installRelease(input: InstallInput) {
   const { system, installed, release, progress, host } = input
   const { hostRoot } = linuxInstallPaths(system)
+  await runPlatform(sweepInterruptedLeftovers(hostRoot))
   const versionDirectory = await downloadAndStage(input)
   const mode: HostStartMode = (await Effect.runPromise(serviceRunsHost(system)))
     ? 'service'
