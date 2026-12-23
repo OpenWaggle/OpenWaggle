@@ -40,7 +40,7 @@ const ARROW_DIRECTIONS: Readonly<Record<string, string>> = {
 
 function headerDirection(direction: string | undefined) {
   if (!direction) return DEFAULT_DIRECTION
-  return ARROW_DIRECTIONS[direction] ?? direction.toUpperCase()
+  return ARROW_DIRECTIONS[direction.toLowerCase()] ?? direction.toUpperCase()
 }
 
 /** Rewrites what Mermaid accepts and beautiful-mermaid does not into the form it reads. */

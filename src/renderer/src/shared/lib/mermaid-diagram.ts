@@ -80,8 +80,18 @@ async function drawNow(source: string, appearance: string) {
 }
 
 function draw(source: string, key: string, appearance: string) {
-  const queued = previousDraw.then(() => drawNow(source, appearance))
-  previousDraw = queued.catch(() => undefined)
+  const queued = previousDraw
+    .then(() => drawNow(source, appearance))
+    .catch((error: unknown) => {
+      // Nothing in a draw is expected to throw; if it does, say so and let the queue go on.
+      const message = error instanceof Error ? error.message : String(error)
+      const result = {
+        kind: 'not-drawn',
+        reason: `The diagram could not be drawn: ${message}`,
+      } satisfies MermaidDrawing
+      return { result, lasting: false }
+    })
+  previousDraw = queued
   const drawing: Promise<MermaidDrawing> = queued.then(({ result, lasting }) => {
     // A temporary entry stays a while, so the mounted block reads this result instead of
     // suspending on a new promise each time it renders.
