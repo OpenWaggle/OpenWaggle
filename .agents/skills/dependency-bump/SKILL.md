@@ -16,16 +16,19 @@ check in an update. This skill does not restate it. Read it first, then `DEPENDE
 
 ## Authority
 
-The maintainer approved this flow on 2026-12-24. It applies only to the Session running this
-skill, and only to the PR it opens from its own `ow/deps-YYYY-MM-DD` branch in that Session. A
-Session that only runs `ready` or `babysit` gets none of it. Running this skill approves:
+The maintainer approved this flow on 2026-12-23, in the Session that wrote this skill (PR #718).
+It applies only to the Session running this skill, and only to the PR it opens from its own
+`ow/deps-YYYY-MM-DD` branch in that Session. A Session that only runs `ready` or `babysit` gets
+none of it. Running this skill approves:
 
 - upgrading, adding an override for, or removing dependencies and patches, under
   `docs/dependency-updates.md`;
+- adding the exact `minimumReleaseAgeExcludes` entries that [Scope](#scope) allows;
 - creating the `ow/deps-YYYY-MM-DD` branch, committing and pushing on it, and lease-pushing a
   replay of it onto `main` (git-guardrails skill);
 - resolving a review thread on that PR after a fix or evidence closed it;
-- adding the `perf-budget-increase` label under [Performance budgets](#performance-budgets);
+- adding, removing and re-adding the `perf-budget-increase` label, and re-running the
+  Performance Gate, under [Performance budgets](#performance-budgets);
 - squash-merging that PR under [Merge](#merge);
 - archiving its own Session at the end.
 
@@ -53,10 +56,15 @@ Every dependency, with no exclusions:
 The gates still hold:
 
 - **Release age.** `bun outdated` lists the newest release whatever its age, so check each
-  target's publish date (`bun pm view <name> time`). Never add a `minimumReleaseAgeExcludes`
-  entry, except for a security fix that `docs/dependency-updates.md` allows. A release younger than
-  seven days stays held, with its `DEPENDENCIES.md` line dated, and next week takes it. Pi is
-  already exempt.
+  target's publish date (`bun pm view <name> time`). A release younger than seven days stays held,
+  with its `DEPENDENCIES.md` line dated, and next week takes it. Pi is already exempt. Add a
+  `minimumReleaseAgeExcludes` entry only in the two cases the docs name, as an exact
+  `name@version` with its reason and removal date in a comment: a security fix
+  (`docs/dependency-updates.md`), and a dependency a new Pi release repins to a version younger
+  than seven days (`docs/pi-runtime-upgrades.md` step 3).
+- **Tests.** `AGENTS.md` and ADR 0099 decide which tests run locally, over every doc this skill
+  follows, `docs/pi-runtime-upgrades.md` step 7 included: the pre-push hook runs the affected
+  unit tests (all of them when `bun.lock` or `patches/` changes), and CI runs every tier.
 - **RC freeze.** List the app releases: `gh release list --exclude-drafts --limit 30`, keeping
   only tags that match `^v\d+\.\d+\.\d+`, since package releases (`pi-waggle-v…`) share the list.
   When the newest is a `-rc.N`, app code is frozen
@@ -91,11 +99,13 @@ as its own PR.
 1. **Start.** `git fetch origin`, then `git switch -c ow/deps-YYYY-MM-DD origin/main`. Run
    `bun install --frozen-lockfile` when `node_modules` is missing.
 2. **Skip what is already open.** `gh pr list --state open --search "head:ow/deps-"` lists earlier
-   batches. Earlier grills are the unarchived Sessions of this schedule: `hive` `list` (it leaves
-   archived Sessions out) for titles starting "Weekly dependency bump", other than this one, then
-   `hive` `read` the last message of each for its `deps-grill:` line. Leave out each package an
-   open PR moves or an open grill names, and say so in the PR body. If an earlier batch PR is open
-   and is not waiting for the maintainer, finish it first, from [Merge](#merge).
+   batches. Earlier grills are the unarchived Sessions of this schedule, which titles each Session
+   with its name, "Weekly dependency bump", and the date: `hive` `list` (it leaves archived
+   Sessions out), other than this one, then `hive` `read` the last message of each for its
+   `deps-grill:` line. Leave out each package an open PR moves or an open grill names, and say so
+   in the PR body. An earlier batch PR belongs to the Session that opened it: when that Session
+   is unarchived and not waiting for the maintainer, send it a `hive` `follow_up` to finish its PR.
+   Otherwise list the PR in the final report for the maintainer. Never merge it from here.
 3. **Survey.** `bun outdated --recursive`, `DEPENDENCIES.md`, each `patches/*.patch`, the root
    `overrides`, the files in Scope. Write the plan as a table (package, from, to, kind of move,
    group, held-or-moves) to the scratch directory.
@@ -104,8 +114,8 @@ as its own PR.
    each fix that touches a patch or a held pin. Use `web_search` and `fetch_content` (load them
    with `tool_search`) when the repository has no changelog.
 5. **Patches.** For each `patchedDependencies` entry whose package moves: when the release fixes
-   what the patch does, delete the patch, its registration and its `DEPENDENCIES.md` line, and run
-   the one test file that line names, alone with `--maxWorkers=1`, without the patch. When it does
+   what the patch does, delete the patch, its registration and its `DEPENDENCIES.md` line, and
+   name in the commit the test that line points at, which the hook or CI then runs. When it does
    not, re-port the patch to the new version (Pi: `docs/pi-runtime-upgrades.md` step 5). When the
    upstream issue is still open and the package does not move, leave it.
 6. **Bump by group.** One commit per related group (`@effect/*`, `@tanstack/*`, `@xterm/*`, Pi,
@@ -152,11 +162,13 @@ bundle bytes, lazy modules. When a bump raises one above main's value:
    is grilled.
 4. When no allowed fix gets under main's value without a regression, add a `## Performance budget`
    section to the PR body: each metric over budget, by how much, what you tried, why each attempt
-   failed. Then add the label and re-run the gate job:
+   failed. Then, once the gate's run has failed, add the label and re-run that run's failed jobs.
+   `pr:watch --rerun-job` refuses the gate, because it is not a required check:
 
    ```bash
    gh pr edit <n> --add-label perf-budget-increase
-   bun run pr:watch -- <n> --rerun-job <Performance Gate job id>
+   gh run list --workflow perf-gate.yml --branch <branch> --limit 1 --json databaseId,headSha
+   gh run rerun <run id> --failed
    ```
 
    The gate counts a label only when it was added after the run's first attempt began. After each
@@ -178,7 +190,8 @@ Merge only when all of these hold on the same head SHA:
 
 ```bash
 gh api graphql -F n=<n> -f query='query($n: Int!) { repository(owner: "OpenWaggle", name: "OpenWaggle") {
-  pullRequest(number: $n) { reviewThreads(first: 100) { nodes { id isResolved path line } } } } }'
+  pullRequest(number: $n) { reviewThreads(first: 100) { pageInfo { hasNextPage }
+  nodes { id isResolved path line } } } } }'
 gh api graphql -f id=<thread id> -f query='mutation($id: ID!) {
   resolveReviewThread(input: { threadId: $id }) { thread { isResolved } } }'
 ```

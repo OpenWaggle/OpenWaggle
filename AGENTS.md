@@ -75,7 +75,7 @@ OpenWaggle is an Electron desktop coding-agent UI on top of Pi.
 - PR workflow: `/pr` opens a draft, `/ready` gets an independent review and marks it ready, and `/babysit` runs as soon as a PR leaves draft (`.agents/skills/{pr,ready,babysit}`). Invoking one approves the commits and pushes it makes on the current branch; never merge (except the Session running the `dependency-bump` skill, for its own `ow/deps-*` PR), and never force push, except a lease push that replays your own `ow/*` PR branch onto main (see the git-guardrails skill).
 - Do not use destructive commands to resolve local conflicts. Ask if unrelated work blocks the task.
 - Prefer additive or isolated changes when another agent is active.
-- Add, remove or upgrade a dependency only with the maintainer's approval (the `dependency-bump` skill carries it); a held pin gets its line in `DEPENDENCIES.md`.
+- Add, remove or upgrade a dependency only with the maintainer's approval (the Session running the `dependency-bump` skill has it, for its own PR); a held pin gets its line in `DEPENDENCIES.md`.
 - A change that makes an ADR, doc, memory topic or skill wrong updates it in the same change.
 - After changing source, write or update the tests that cover it and run `bun run check:changed` and `bun run typecheck`. Do not run test tiers or `verify` yourself: the pre-push hook runs the affected unit tests and CI runs every tier. Agents may run alone, with `--maxWorkers=1`, the one test file they are writing, or the one a hook or CI reported failing.
 - Legacy vendor-specific agent configuration has been removed; keep this repository centered on `AGENTS.md` and `.agents/`.
