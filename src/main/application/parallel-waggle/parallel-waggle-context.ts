@@ -11,6 +11,7 @@ import type {
   ParallelWaggleRefusedOutcome,
 } from '@shared/types/parallel-waggle'
 import type { ParallelWaggleGroupId, ParallelWaggleMemberId } from '@shared/types/brand'
+import * as Effect from 'effect/Effect'
 import type { ParallelWaggleAdmissionShape } from '../../ports/parallel-waggle-admission'
 import type { ParallelWaggleGroupEventsShape } from '../../ports/parallel-waggle-group-events'
 import type { ParallelWaggleGroupRepositoryShape } from '../../ports/parallel-waggle-group-repository'
@@ -22,6 +23,28 @@ import type { ParallelWaggleWorkspacesShape } from '../../ports/parallel-waggle-
 export interface MemberReadCache<T> {
   readonly key: string
   readonly value: T
+}
+
+/** What a member read found, and whether it is worth keeping: a failed read is repeated, not cached. */
+export interface MemberRead<T> {
+  readonly value: T
+  readonly keep: boolean
+}
+
+/** Answers from the cache while `key` is the same, otherwise reads and keeps a read worth keeping. */
+export function cachedMemberRead<T>(
+  store: Map<ParallelWaggleMemberId, MemberReadCache<T>>,
+  memberId: ParallelWaggleMemberId,
+  key: string,
+  read: Effect.Effect<MemberRead<T>>,
+) {
+  return Effect.gen(function* () {
+    const hit = store.get(memberId)
+    if (hit?.key === key) return hit.value
+    const found = yield* read
+    if (found.keep) store.set(memberId, { key, value: found.value })
+    return found.value
+  })
 }
 
 export interface ParallelWaggleContext {

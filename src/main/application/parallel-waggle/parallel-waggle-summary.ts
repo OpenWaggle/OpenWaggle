@@ -32,7 +32,7 @@ import {
   isUnstarted,
   type ParallelWaggleSessionFacts,
 } from '../../domain/parallel-waggle/parallel-waggle-session-facts'
-import type { MemberReadCache, ParallelWaggleContext } from './parallel-waggle-context'
+import { cachedMemberRead, type ParallelWaggleContext } from './parallel-waggle-context'
 
 const logger = createLogger('parallel-waggle')
 
@@ -78,31 +78,21 @@ export type GroupReading =
       readonly settle: ReadingSettlement
     }
 
-/** A read the Host could not make now leaves the field empty; it is read again at the next change. */
-function lenient<A>(effect: Effect.Effect<A, Error>, fallback: A, what: string) {
+/** A read the Host could not make now leaves the field empty and is not kept: it is read again. */
+function attempted<A>(effect: Effect.Effect<A, Error>, fallback: A, what: string) {
   return effect.pipe(
+    Effect.map((value) => ({ value, keep: true })),
     Effect.catch((error) =>
       Effect.sync(() => {
         logger.warn(`Could not read ${what} of a Parallel Waggle member`, { error: error.message })
-        return fallback
+        return { value: fallback, keep: false }
       }),
     ),
   )
 }
 
-function cached<T>(
-  store: Map<ParallelWaggleMemberRecord['id'], MemberReadCache<T>>,
-  record: ParallelWaggleMemberRecord,
-  key: string,
-  read: Effect.Effect<T>,
-) {
-  return Effect.gen(function* () {
-    const hit = store.get(record.id)
-    if (hit?.key === key) return hit.value
-    const value = yield* read
-    store.set(record.id, { key, value })
-    return value
-  })
+function lenient<A>(effect: Effect.Effect<A, Error>, fallback: A, what: string) {
+  return attempted(effect, fallback, what).pipe(Effect.map((read) => read.value))
 }
 
 function bucket(now: number, windowMs: number) {
@@ -123,23 +113,22 @@ function memberDiff(
   const key = isFinishedState(state)
     ? `settled:${String(facts?.updatedAt)}`
     : `live:${String(bucket(ctx.now(), RUNNING_DIFF_REFRESH_MS))}`
-  return cached(
-    ctx.caches.diffs,
-    record,
-    key,
-    ctx.workspaces.diffStats({ workingPath: worktreePath, baseCommit }),
-  )
+  // The Host's Git answers null when it could not measure (a throw, a missing base): not kept.
+  const measure = ctx.workspaces
+    .diffStats({ workingPath: worktreePath, baseCommit })
+    .pipe(Effect.map((diff) => ({ value: diff, keep: diff !== null })))
+  return cachedMemberRead(ctx.caches.diffs, record.id, key, measure)
 }
 
 function memberReply(ctx: ParallelWaggleContext, read: ReadMember) {
   const { record, facts } = read
   if (facts === null || facts.run === 'none') return Effect.succeed<string | null>(null)
   const { sessionId } = facts
-  return cached(
+  return cachedMemberRead(
     ctx.caches.replies,
-    record,
+    record.id,
     `${String(facts.updatedAt)}:${read.state}`,
-    lenient(
+    attempted(
       ctx.sessions.lastReply({ sessionId, maxChars: PARALLEL_WAGGLE_REPLY_EXCERPT_MAX_LENGTH }),
       null,
       'the reply',
@@ -160,11 +149,11 @@ function memberCost(
   const key = isFinishedState(state)
     ? `settled:${String(facts.updatedAt)}`
     : `live:${String(bucket(ctx.now(), RUNNING_COST_REFRESH_MS))}`
-  return cached(
+  return cachedMemberRead(
     ctx.caches.costs,
-    record,
+    record.id,
     key,
-    lenient(ctx.sessions.costUsd({ piSessionId, sinceMs: group.createdAt }), null, 'the cost'),
+    attempted(ctx.sessions.costUsd({ piSessionId, sinceMs: group.createdAt }), null, 'the cost'),
   )
 }
 
