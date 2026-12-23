@@ -102,6 +102,9 @@ Commands that the agent runs with its `bash` or `powershell` tool get these, on 
 | `OPENWAGGLE_PROJECT_ROOT` | The project folder |
 | `OPENWAGGLE_WORKTREE_PATH` | The folder the session works in: its worktree, or the project folder |
 | `OPENWAGGLE_AGENT_RUN` | `1`. The `openwaggle` command then refuses to act as you, with exit code `4`, unless it names an access profile |
+| `GH_TOKEN` | The project's [GitHub credential](/docs/developer-workflow/pull-requests#choose-the-github-credential), when its remote is on github.com or a `*.ghe.com` host |
+
+OpenWaggle does not set `GH_TOKEN` when the shell already has `GH_TOKEN` or `GITHUB_TOKEN`, when its `GH_HOST` names another host, or in a chat. A command's output shows `[redacted]` in place of the token it got.
 
 Pi also sets `PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL` and `PI_REASONING_LEVEL` for these commands.
 

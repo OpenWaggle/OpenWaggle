@@ -7,6 +7,7 @@ import type {
   linkedChangeRequestTargetSchema,
 } from '@shared/schemas/linked-change-request'
 import type { SessionId } from './brand'
+import type { ChangeRequestWatch } from './change-request-watch'
 
 /**
  * The most links a Session holds that the person has not dismissed: the Change request inspector
@@ -31,6 +32,8 @@ export interface LinkedChangeRequest {
   /** Epoch milliseconds. */
   readonly linkedAt: number
   readonly snapshot: LinkedChangeRequestSnapshot | null
+  /** The Session's watch of this request, or null when it watches none (glossary: Change request watch). */
+  readonly watch: ChangeRequestWatch | null
 }
 
 /** What the sidebar draws for one linked request: enough for a glyph, its colour and its mark. */
@@ -44,6 +47,8 @@ export interface LinkedChangeRequestGlyph {
   /** Failed checks in the last snapshot, or null when the checks are not known. */
   readonly failedChecks: number | null
   readonly reviewDecision: LinkedChangeRequestSnapshot['reviewDecision']
+  /** The Session's watch of this request, or null. */
+  readonly watch: ChangeRequestWatch | null
 }
 
 /** One Session's linked requests, compact, for a many-Session read. */
@@ -79,3 +84,34 @@ export type LinkChangeRequestRefusal = 'invalid-url' | 'session-not-found' | 'li
 export type UnlinkChangeRequestResult =
   | { readonly status: 'unlinked' }
   | { readonly status: 'not-linked' }
+
+/** One of a Session's watches, with the request it follows. */
+export interface SessionChangeRequestWatch {
+  readonly sessionId: SessionId
+  readonly key: string
+  readonly identity: LinkedChangeRequestIdentity
+  readonly watch: ChangeRequestWatch
+}
+
+/**
+ * Why a watch did not start: the link was refused, the request is on a host OpenWaggle has no
+ * change-request driver for, or it is already merged or closed.
+ */
+export type ChangeRequestWatchRefusal = LinkChangeRequestRefusal | 'not-watchable' | 'finished'
+
+export type StartChangeRequestWatchResult =
+  /** `started` is a new watch, `updated` a new end condition, `unchanged` the same one again. */
+  | {
+      readonly status: 'started' | 'updated' | 'unchanged'
+      readonly link: LinkedChangeRequest
+      readonly watch: ChangeRequestWatch
+    }
+  | {
+      readonly status: 'refused'
+      readonly reason: ChangeRequestWatchRefusal
+      readonly message: string
+    }
+
+export type StopChangeRequestWatchResult =
+  | { readonly status: 'stopped' }
+  | { readonly status: 'not-watched' }

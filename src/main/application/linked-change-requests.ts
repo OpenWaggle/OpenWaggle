@@ -167,6 +167,7 @@ function glyphOf(link: LinkedChangeRequest) {
     state: link.snapshot?.state ?? null,
     failedChecks: link.snapshot?.checks?.failed ?? null,
     reviewDecision: link.snapshot?.reviewDecision ?? null,
+    watch: link.watch,
   }
   return glyph
 }

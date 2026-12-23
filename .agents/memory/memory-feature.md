@@ -229,7 +229,8 @@ text, so it applies the limit too.
 - The per-Run record (`application/memory/run-tool-record.ts`) is fed in `executeAgentRun`
   through `agent-run/run-observers.ts`, which wraps the Run's `onEvent` and the
   `onOrchestrationUpdatesDelivered` / `onPeerAgentReportsDelivered` callbacks (a delivered Worker
-  result or report counts as outside; so does a `hiveWake` Run from its start). The Pi adapter
+  result or report counts as outside; so does a `hiveWake` Run from its start, and a Run a Change
+  request watch woke, as `source-control`). The Pi adapter
   changes nothing. `loadAgentRunPreflight` therefore takes the Run's `AgentRunMemoryContext`;
   tests pass `quietRunMemoryContext()` (`agent-run/__tests__/preflight-test-support.ts`). A Waggle
   saves nothing and gets `UNASKABLE_NOTE_APPROVAL`.

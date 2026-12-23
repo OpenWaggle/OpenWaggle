@@ -30,6 +30,9 @@ describe('inferHeartbeatRunOutcome', () => {
         { name: 'hive', args: { action: 'status' } },
         { name: 'hive', args: { action: 'schedule_outcome' } },
         { name: 'project_actions', args: { action: 'output' } },
+        { name: 'pull_request_read', args: { sections: ['checks'] } },
+        { name: 'pull_request_list', args: {} },
+        { name: 'pull_request_checks', args: { action: 'logs' } },
       ]),
     ).toBe('idle')
   })
@@ -45,6 +48,9 @@ describe('inferHeartbeatRunOutcome', () => {
       ]),
     ).toBe('acted')
     expect(inferHeartbeatRunOutcome([{ name: 'hive', args: {} }])).toBe('acted')
+    expect(
+      inferHeartbeatRunOutcome([{ name: 'pull_request_checks', args: { action: 'rerun' } }]),
+    ).toBe('acted')
   })
 })
 

@@ -111,7 +111,7 @@ it('records the Scheduled task a Run was started by with its prompt display proj
     session,
     fromPartial<PiModel>({ input: ['text'] }),
     { text: 'Check CI', attachments: [] },
-    scheduledTask,
+    { scheduledTask },
   )
 
   expect(appendCustomEntry).toHaveBeenCalledWith(

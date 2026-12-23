@@ -7,6 +7,7 @@ import type { BrowserPreviewAutomationServiceShape } from '../../../ports/browse
 import { createBrowserPreviewAutomationExtension } from '../browser-preview-automation-extension'
 import { createProjectActionsToolExtension } from '../project-actions-tool-extension'
 import { providerToolSchemaViolations } from '../provider-tool-parameter-schema'
+import { createPullRequestToolsExtension } from '../pull-request-tools/pull-request-tools-extension'
 import { createSessionsToolExtension } from '../sessions-tool-extension'
 import { providerToolPayloads } from './provider-tool-payload.test-utils'
 
@@ -42,6 +43,9 @@ async function openWaggleTools() {
         runs: fromPartial({}),
         workspaces: fromPartial({}),
       }),
+    )),
+    ...(await collect(
+      createPullRequestToolsExtension({ sessionId: 'session-1', workspaces: fromPartial({}) }),
     )),
     ...(await collect(
       createSessionsToolExtension({
@@ -83,6 +87,26 @@ describe('tool schemas OpenWaggle hands to Pi', () => {
       // Only the hot actions' required properties are noted; help describes the others.
       expect(hive).toContain('"description":"Required for spawn."')
       expect(payload.has('sessions')).toBe(false)
+    }
+  })
+
+  it('declare every pull request tool with a strict flat object', async () => {
+    const payloads = await providerToolPayloads(await openWaggleTools())
+
+    for (const name of [
+      'pull_request_read',
+      'pull_request_list',
+      'pull_request_checks',
+      'pull_request_create',
+      'pull_request_update',
+      'pull_request_respond',
+      'pull_request_review',
+      'pull_request_merge',
+    ]) {
+      expect(payloads.bedrock.get(name)).toMatchObject({
+        type: 'object',
+        additionalProperties: false,
+      })
     }
   })
 })

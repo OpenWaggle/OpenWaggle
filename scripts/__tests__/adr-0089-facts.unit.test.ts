@@ -106,6 +106,10 @@ const CHANGES_AFTER_LATEST_ADRS: readonly { name: string; from: number; to: numb
 const FINAL_ADRS = [
   'docs/adr/0100-parallel-waggle-is-a-host-owned-group-of-peer-root-sessions.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
+/** ADRs that change the budgets after the final ones, each leading to a budget's value now. */
+const ADRS_AFTER_FINAL = [
+  'docs/adr/0101-a-change-request-watch-wakes-an-idle-session-and-the-agents-pull-request-tools-write-under-its-access-mode.md',
+].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
 function syncHookFunctions() {
@@ -120,9 +124,18 @@ function adrEntry(owner: string) {
   return ADR.slice(start, next === -1 ? undefined : next)
 }
 
-/** The value a budget has before the final ADRs: where one of them grows it from, else now. */
-function valueBeforeFinalAdrs(name: string) {
+/** The value a budget has after the final ADRs: where an ADR after them grows it from, else now. */
+function valueAfterFinalAdrs(name: string) {
   const now = budget(name)
+  const [next] = ADRS_AFTER_FINAL.flatMap((adr) => budgetGrowths(adr).growths).filter(
+    (growth) => growth.name === name,
+  )
+  return next === undefined || now === null ? now : { value: next.from, quantum: now.quantum }
+}
+
+/** The value a budget has before the final ADRs: where one of them grows it from, else after them. */
+function valueBeforeFinalAdrs(name: string) {
+  const now = valueAfterFinalAdrs(name)
   const [next] = FINAL_ADRS.flatMap((adr) => budgetGrowths(adr).growths).filter(
     (growth) => growth.name === name,
   )
@@ -275,8 +288,19 @@ describe('ADR 0089', () => {
     }
   })
 
-  it('leads each budget a final ADR grows, in whole quanta, to its value now', () => {
+  it('leads each budget a final ADR grows, in whole quanta, to the next ADR or to its value now', () => {
     for (const adr of FINAL_ADRS) {
+      const { growths } = budgetGrowths(adr)
+      expect(growths.length).toBeGreaterThan(0)
+      for (const { name, from, to, count, quantum } of growths) {
+        expect(valueAfterFinalAdrs(name), name).toEqual({ value: to, quantum })
+        expect(from + count * quantum, name).toBe(to)
+      }
+    }
+  })
+
+  it('leads each budget an ADR after the final ones grows, in whole quanta, to its value now', () => {
+    for (const adr of ADRS_AFTER_FINAL) {
       const { growths } = budgetGrowths(adr)
       expect(growths.length).toBeGreaterThan(0)
       for (const { name, from, to, count, quantum } of growths) {

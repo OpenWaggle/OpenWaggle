@@ -30,8 +30,8 @@ export type OutsideContentKind =
 export interface OutsideContent {
   readonly kind: OutsideContentKind
   /**
-   * The tool that brought it in; absent for a Worker result delivered to the Run and for notes
-   * an extension's Memory provider supplied.
+   * The tool that brought it in; absent for a Worker result delivered to the Run, for the message
+   * of a Change request watch's wake and for notes an extension's Memory provider supplied.
    */
   readonly toolName?: string
 }
@@ -92,6 +92,8 @@ const WEB_TOOL_KINDS: ReadonlyMap<string, OutsideContentKind> = new Map([
 
 const BROWSER_PREVIEW_TOOL_PREFIX = 'preview_'
 const SOURCE_CONTROL_TOOL_NAME = 'source_control'
+/** The agent's pull request tools (#702): a request's text is written by other people. */
+const PULL_REQUEST_TOOL_PREFIX = 'pull_request_'
 const SHELL_TOOL_NAMES: ReadonlySet<string> = new Set(['bash', 'powershell'])
 
 /**
@@ -132,7 +134,9 @@ function namedToolContent(toolName: string) {
   const web = WEB_TOOL_KINDS.get(toolName)
   if (web) return web
   if (toolName.startsWith(BROWSER_PREVIEW_TOOL_PREFIX)) return 'browser-preview'
-  if (toolName === SOURCE_CONTROL_TOOL_NAME) return 'source-control'
+  if (toolName === SOURCE_CONTROL_TOOL_NAME || toolName.startsWith(PULL_REQUEST_TOOL_PREFIX)) {
+    return 'source-control'
+  }
   if (parseMcpToolName(toolName) || isMcpServerReachToolName(toolName)) return 'mcp'
   return 'unknown-tool'
 }

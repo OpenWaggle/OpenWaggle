@@ -224,7 +224,10 @@ export async function runPiSession(
     operation: () =>
       input.hiveWake
         ? promptPiSessionForHiveWake(session)
-        : promptPiSession(session, model, input.payload, input.scheduledTask),
+        : promptPiSession(session, model, input.payload, {
+            ...(input.scheduledTask ? { scheduledTask: input.scheduledTask } : {}),
+            ...(input.changeRequestWatch ? { changeRequestWatch: input.changeRequestWatch } : {}),
+          }),
     buildErrorMessages: (appended) => buildClassicRunMessages(input, appended),
     buildSuccessMessages: (appended) => buildClassicRunMessages(input, appended),
   }).finally(() => {

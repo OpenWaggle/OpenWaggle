@@ -17,6 +17,8 @@ describe('toolKind', () => {
     expect(toolKind('ls')).toBe('ls')
     expect(toolKind('project_actions')).toBe('actions')
     expect(toolKind('source_control')).toBe('scm')
+    expect(toolKind('pull_request_read')).toBe('scm')
+    expect(toolKind('pull_request_merge')).toBe('scm')
     expect(toolKind('openwaggle_docs')).toBe('read')
     expect(toolKind('create_goal')).toBe('goals')
     expect(toolKind('get_goal')).toBe('goals')

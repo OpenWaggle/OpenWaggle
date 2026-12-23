@@ -152,6 +152,7 @@ describe('commands a draining Session Host still accepts', () => {
       hostUi('mcp:add-server', [{ projectPath: null, name: 'docs', scope: 'global', entry: {} }]),
       hostUi('mcp:sign-in', [{ projectPath: null, name: 'docs' }]),
       hostUi('agent-definitions:manage', [{ command: { operation: 'refresh-plan' } }]),
+      hostUi('change-request-watch:start', ['s', { url: 'u' }, 'closed']),
       control('message'),
       control('follow-up'),
       action({ type: 'start', actionId: 'dev', requestId: 'request-2' }),
