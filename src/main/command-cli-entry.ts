@@ -38,19 +38,13 @@ function runTopLevelCommand(command: TopLevelCliCommand, argv: readonly string[]
     .with('status', async () => (await import('./status-cli')).runStatusCli(argv))
     .with('host', async () => (await import('./host-cli')).runHostCli(argv))
     .with('setup', async () =>
-      (await (await import('./adapters/server-cli/server-cli-module')).loadServerCli()).runSetupCli(
-        argv,
-      ),
+      (await import('./adapters/server-cli/server-cli-api')).runSetupCli(argv),
     )
     .with('uninstall', async () =>
-      (
-        await (await import('./adapters/server-cli/server-cli-module')).loadServerCli()
-      ).runUninstallCli(argv),
+      (await import('./adapters/server-cli/server-cli-api')).runUninstallCli(argv),
     )
     .with('providers', async () =>
-      (
-        await (await import('./adapters/server-cli/server-cli-module')).loadServerCli()
-      ).runProvidersCli(argv),
+      (await import('./adapters/server-cli/server-cli-api')).runProvidersCli(argv),
     )
     .exhaustive()
 }
