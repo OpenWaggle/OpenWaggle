@@ -1,9 +1,11 @@
 import type { ParallelWaggleMember } from '@shared/types/parallel-waggle'
 import { Clock } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useBackgroundRunStore } from '@/features/chat/state'
 import { ProviderModelIcon } from '@/features/providers/components'
 import { formatDuration, formatElapsed, formatUsd } from '@/shared/lib/format'
 import { DiffCounts } from '@/shared/ui/DiffCounts'
+import { failureReasonOf } from '../lib/attempt-failure'
 import { memberProvider } from '../lib/parallel-waggle-groups'
 import { MemberStateGlyph } from './ParallelWaggleGlyphs'
 
@@ -47,10 +49,19 @@ const WAITING_COPY: Partial<Record<ParallelWaggleMember['state'], string>> = {
   stopped: 'Its run was stopped.',
 }
 
+/** Why a failed member did not start, from the launch the window holds for its Session. */
+function useFailureReason(member: ParallelWaggleMember) {
+  const launch = useBackgroundRunStore((state) =>
+    member.state === 'failed' ? state.worktreeLaunchBySessionId.get(member.sessionId) : undefined,
+  )
+  return failureReasonOf(launch)
+}
+
 /** The start of the member's latest reply, or a line that says why there is none yet. */
 export function MemberCardCopy({ member }: { readonly member: ParallelWaggleMember }) {
+  const failureReason = useFailureReason(member)
   const excerpt = member.replyExcerpt?.trim() ?? ''
-  const text = excerpt || (WAITING_COPY[member.state] ?? 'No reply.')
+  const text = excerpt || (failureReason ?? WAITING_COPY[member.state] ?? 'No reply.')
   return (
     <p
       className={
