@@ -104,9 +104,11 @@ const SERVER_CLI_PEERS: ServerCliPeers = {
   'src/shared/types/update-channel.ts': { isUpdateChannel },
   'effect/Effect': {
     all: Effect.all,
+    as: Effect.as,
     catch: Effect.catch,
     ensuring: Effect.ensuring,
     fail: Effect.fail,
+    flatMap: Effect.flatMap,
     gen: Effect.gen,
     ignore: Effect.ignore,
     map: Effect.map,
