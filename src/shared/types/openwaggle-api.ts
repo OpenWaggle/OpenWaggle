@@ -92,6 +92,7 @@ export interface OpenWaggleApi
   resolveDocsTopic: IpcInvokeMethod<'docs:resolve-topic'>
   getUsageCostView: IpcInvokeMethod<'usage-cost:get-view'>
   getUsageCostSessions: IpcInvokeMethod<'usage-cost:get-sessions'>
+  getUsageCostLayout: IpcInvokeMethod<'usage-cost:get-layout'>
 
   // Providers
   getProviderModels: IpcInvokeMethod<'providers:get-models'>

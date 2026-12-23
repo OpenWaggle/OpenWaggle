@@ -21,7 +21,10 @@ vi.mock('@tanstack/react-router', () => ({
   }) => options.select({ location: { pathname: '/' } }),
 }))
 
-vi.mock('@/features/usage-cost', () => ({ useTodaySpend: () => null }))
+vi.mock('@/features/usage-cost', () => ({
+  useTodaySpend: () => null,
+  usePrefetchUsageCostPage: () => () => {},
+}))
 vi.mock('@/features/scheduled-tasks', () => ({ useScheduledTasksNeedAttention: () => false }))
 
 beforeEach(() => {

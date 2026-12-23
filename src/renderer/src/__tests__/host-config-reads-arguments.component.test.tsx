@@ -11,7 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { createElement } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { realProject } from '../../../main/application/__tests__/host-ui-config-dispatch.test-support'
 
 vi.mock('@/shared/lib/ipc', async (importOriginal) => {
@@ -22,7 +22,17 @@ vi.mock('@/shared/lib/ipc', async (importOriginal) => {
 import { maybeOpenBranchSummaryPrompt } from '@/features/chat/lib/branch-summary-prompt-controller'
 import { useSessionTreeFilterMode } from '@/features/session-tree/hooks/useSessionTreeFilterMode'
 import { AuthorizationGrantsCard } from '@/features/settings/components/sections/AuthorizationGrantsCard'
-import { useUsageCostView } from '@/features/usage-cost/hooks/use-usage-cost-view'
+import { useTodaySpend } from '@/features/usage-cost'
+import {
+  useHivesLayout,
+  useModelsLayout,
+  useProjectsLayout,
+} from '@/features/usage-cost/hooks/use-usage-cost-layout'
+import { useUsageCostPageStore } from '@/features/usage-cost/state/usage-cost-page-store'
+import {
+  DEFAULT_USAGE_COST_PREFERENCES,
+  useUsageCostPreferencesStore,
+} from '@/features/usage-cost/state/usage-cost-preferences-store'
 import { fetchSkillResources } from '@/queries/skills'
 import { api } from '@/shared/lib/ipc'
 import { hostConfigCalls, hostConfigCallsTo } from './host-config-api.test-support'
@@ -173,33 +183,41 @@ describe("A project's AGENTS.md and saved approvals, read through the Host", () 
   )
 })
 
-describe('The Usage & Cost view, scanned by the Host', () => {
-  it('reads the totals and the sessions of every drill-down it offers', async () => {
-    const { result } = renderHook(() => useUsageCostView(), { wrapper: queryWrapper() })
+describe('The Usage & Cost page, scanned by the Host', () => {
+  afterEach(() => {
+    useUsageCostPreferencesStore.setState(DEFAULT_USAGE_COST_PREFERENCES)
+    useUsageCostPageStore.getState().reset()
+  })
+
+  it('reads every Usage layout over the range and origin it offers, and today’s spend', async () => {
+    useUsageCostPreferencesStore.setState({ preset: 'all' })
+    useUsageCostPageStore.getState().setOrigin('openwaggle')
+    const { result } = renderHook(
+      () => ({
+        projects: useProjectsLayout(),
+        models: useModelsLayout(),
+        hives: useHivesLayout(),
+        todaySpend: useTodaySpend(),
+      }),
+      { wrapper: queryWrapper() },
+    )
+    const layouts = await answeredCalls('usage-cost:get-layout', 3)
     await answeredCalls('usage-cost:get-view')
-    await answeredCalls('usage-cost:get-sessions')
 
-    act(() => result.current.setRange('all'))
-    act(() => result.current.setOrigin('openwaggle'))
-    act(() => result.current.toggleDay('2026-10-14'))
-    act(() => result.current.toggleModel({ provider: 'anthropic', modelId: 'claude-test' }))
-    // A project row without a path groups sessions recorded without a working directory.
-    act(() => result.current.toggleProject({ projectPath: null, label: 'Unknown location' }))
-    await waitFor(() => expect(result.current.sessionsLoading).toBe(false))
-    const views = await answeredCalls('usage-cost:get-view', 2)
-    const sessions = await answeredCalls('usage-cost:get-sessions', 2)
-
-    expect(views.at(-1)?.args).toEqual([{ preset: 'all', origin: 'openwaggle' }])
-    expect(sessions.at(-1)?.args).toEqual([
-      {
-        preset: 'all',
-        origin: 'openwaggle',
-        day: '2026-10-14',
-        provider: 'anthropic',
-        modelId: 'claude-test',
-        projectPath: null,
-      },
-    ])
-    expect(result.current.isError).toBe(false)
+    expect(layouts.map((call) => call.args)).toEqual(
+      expect.arrayContaining(
+        (['projects', 'models', 'hives'] as const).map((layout) => [
+          { preset: 'all', origin: 'openwaggle', layout },
+        ]),
+      ),
+    )
+    await waitFor(() => expect(result.current.hives.data).not.toBeNull())
+    expect(result.current.projects.data?.layout).toBe('projects')
+    expect(result.current.models.data?.layout).toBe('models')
+    expect(
+      [result.current.projects, result.current.models, result.current.hives].map(
+        (layout) => layout.errorMessage,
+      ),
+    ).toEqual([null, null, null])
   })
 })

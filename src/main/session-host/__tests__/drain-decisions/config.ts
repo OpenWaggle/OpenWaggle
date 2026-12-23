@@ -22,6 +22,7 @@ export const CONFIG_DRAIN_DECISIONS = {
   // Scan every Pi session file of the chosen range, which can take minutes on a long history.
   'usage-cost:get-view': 'refused',
   'usage-cost:get-sessions': 'refused',
+  'usage-cost:get-layout': 'refused',
   // One short write to the presets file or Pi's settings.json; nothing keeps running after it.
   'waggle-presets:save': 'settles',
   'waggle-presets:delete': 'settles',

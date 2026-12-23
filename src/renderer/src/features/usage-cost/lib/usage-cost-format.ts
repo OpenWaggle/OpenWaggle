@@ -51,10 +51,6 @@ export function totalCostUsd(bucket: UsageCostBucket) {
   return bucket.recordedCostUsd + bucket.estimatedCostUsd
 }
 
-export function usageShareOf(bucket: UsageCostBucket, totals: UsageCostBucket) {
-  return totals.tokens.total === 0 ? 0 : bucket.tokens.total / totals.tokens.total
-}
-
 /**
  * The local `YYYY-MM-DD` day `date` falls on, the key of the view's `days` (the Session Host's
  * `localDayKey`, on the same machine).

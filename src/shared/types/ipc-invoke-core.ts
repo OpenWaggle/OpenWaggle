@@ -61,6 +61,8 @@ import type { FollowUpEditHoldReference } from './session-control-queue'
 import type { SessionQueryRequest, SessionQueryResponse } from './session-query'
 import type { Settings } from './settings'
 import type {
+  UsageCostLayoutQuery,
+  UsageCostLayoutResult,
   UsageCostQuery,
   UsageCostSessionQuery,
   UsageCostSessionsResult,
@@ -108,6 +110,10 @@ export interface IpcCoreInvokeChannelMap
   'usage-cost:get-sessions': {
     args: [query: UsageCostSessionQuery]
     return: UsageCostSessionsResult
+  }
+  'usage-cost:get-layout': {
+    args: [query: UsageCostLayoutQuery]
+    return: UsageCostLayoutResult
   }
   'access-profiles:manage': {
     args: [command: LocalSessionProfileUiCommand]

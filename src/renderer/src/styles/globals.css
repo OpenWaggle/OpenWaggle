@@ -66,6 +66,17 @@
   --color-progress: #7dd3fc;
   /* Carries no semantic weight: idle, inactive, nothing pending. */
   --color-neutral: #9098a8;
+  /*
+   * Chart series: one colour per stacked layer (Usage & Cost's daily chart), and "other" for the
+   * rest. A categorical palette, so a layer's colour never reads as a state such as success.
+   */
+  --color-series-1: #f5a623;
+  --color-series-2: #60a5fa;
+  --color-series-3: #a78bfa;
+  --color-series-4: #4caf72;
+  --color-series-5: #e879f9;
+  --color-series-6: #7dd3fc;
+  --color-series-other: #9098a8;
 
   /* Design-specific tokens */
   --color-input-card-border: #2a2f3a;
@@ -1462,6 +1473,14 @@
  * every role actually re-renders: each value is loud and distinct, and runtime-gated.
  */
 :root[data-theme="dark"] {
+  /* Chart series, kept apart from the state roles so a layer never reads as one. */
+  --color-series-1: #f5a623;
+  --color-series-2: #60a5fa;
+  --color-series-3: #a78bfa;
+  --color-series-4: #4caf72;
+  --color-series-5: #e879f9;
+  --color-series-6: #7dd3fc;
+  --color-series-other: #9098a8;
   --color-bg: #141719;
   --color-bg-secondary: #1a1d22;
   --color-bg-tertiary: #20242b;
@@ -1566,6 +1585,13 @@
   --color-info: #8800ff;
   --color-review: #ff00ff;
   --color-plan: #00ffff;
+  --color-series-1: #ff8800;
+  --color-series-2: #0088ff;
+  --color-series-3: #ff00aa;
+  --color-series-4: #88ff00;
+  --color-series-5: #00ffaa;
+  --color-series-6: #aa88ff;
+  --color-series-other: #cccccc;
   --color-progress: #ffff00;
   --color-neutral: #ffcc00;
   --font-sans: "Comic Sans MS", "Chalkboard SE", cursive;

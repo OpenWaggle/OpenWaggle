@@ -38,6 +38,7 @@ const WORKING_HOST_UI_READS: ReadonlySet<string> = new Set([
   'worktrees:inventory',
   // Scan the Pi session files of the chosen range, which can take minutes on a long history.
   'usage-cost:get-view',
+  'usage-cost:get-layout',
   'usage-cost:get-sessions',
   // The first step of a Git mutation whose confirmed step a drain refuses (ADR 0079).
   'git:working-tree:revert-all-candidate',

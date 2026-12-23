@@ -20,6 +20,10 @@ import { LazyProjectSyntaxCatalogReaderLive } from '../../adapters/lazy-project-
 import { PiSessionTreePreferencesLive } from '../../adapters/pi/pi-session-tree-preferences-service'
 import { LazyPiUsageCostScannerLive } from '../../adapters/pi/usage-cost/lazy-pi-usage-cost-scanner'
 import { SettingsWagglePresetsRepositoryLive } from '../../adapters/settings-waggle-presets-repository'
+import {
+  UsageCostKnownSessionsService,
+  UsageCostManagedWorktreesService,
+} from '../../ports/usage-cost'
 import { WorkspaceProjectAuthorization } from '../../ports/workspace-project-authorization'
 import { SettingsService } from '../../services/settings-service'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
@@ -35,6 +39,18 @@ const settingsLayer = Layer.succeed(
     initialize: () => Effect.void,
     flushForTests: () => Effect.void,
   }),
+)
+
+/** No managed worktree has a Workspace record. */
+const managedWorktreesLayer = Layer.succeed(
+  UsageCostManagedWorktreesService,
+  UsageCostManagedWorktreesService.of({ list: () => Effect.succeed([]) }),
+)
+
+/** OpenWaggle knows no Session. */
+const knownSessionsLayer = Layer.succeed(
+  UsageCostKnownSessionsService,
+  UsageCostKnownSessionsService.of({ list: () => Effect.succeed([]) }),
 )
 
 /** The Host authorizes only `authorizedRoot`, as its own Session roots would. */
@@ -56,6 +72,8 @@ function hostLayer(authorizedRoot = '/nowhere') {
     SettingsWagglePresetsRepositoryLive,
     PiSessionTreePreferencesLive,
     LazyPiUsageCostScannerLive,
+    managedWorktreesLayer,
+    knownSessionsLayer,
     LazyProjectSyntaxCatalogReaderLive,
     authorizationLayer(authorizedRoot),
   )

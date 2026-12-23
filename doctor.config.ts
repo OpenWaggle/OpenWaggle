@@ -200,6 +200,14 @@ const config: DoctorConfig = {
         rules: ['react-doctor/async-await-in-loop'],
       },
       {
+        // The Usage & Cost scan parses one changed session file at a time: files run to
+        // gigabytes, so one at a time bounds memory, and the scan shares the Host's event loop
+        // with every Run's stream through its slicer. pi-usage-cost-scan-event-loop.unit.test
+        // checks the yielding.
+        files: ['src/main/adapters/pi/usage-cost/pi-usage-cost-scanner.ts'],
+        rules: ['react-doctor/async-await-in-loop'],
+      },
+      {
         // The keychain move (ADR 0090) opens one value at a time, so the system keychain shows
         // at most one prompt and a refusal names the value it refused; the Host then saves the
         // values in order, so the first failure leaves the rest for the next start to send.

@@ -5,6 +5,7 @@ import {
   localDayKey,
   rangeStartForPreset,
   selectUsageCostSessions,
+  summarizeUsageRecords,
   USAGE_COST_TOOLS_MODEL_ID,
   USAGE_COST_TOOLS_MODEL_PROVIDER,
   type UsageCostRecord,
@@ -27,7 +28,14 @@ function record(overrides: Partial<UsageCostRecord> & { timestampMs: number }) {
   } satisfies UsageCostRecord
 }
 
-function session(overrides: Partial<UsageCostScanSession> & { readonly file: string }) {
+/** A scanned session whose day buckets the scanner would have summed from `records`. */
+function session({
+  records = [],
+  ...overrides
+}: Partial<Omit<UsageCostScanSession, 'buckets'>> & {
+  readonly file: string
+  readonly records?: readonly UsageCostRecord[]
+}) {
   const result: UsageCostScanSession = {
     sessionId: null,
     title: null,
@@ -35,9 +43,9 @@ function session(overrides: Partial<UsageCostScanSession> & { readonly file: str
     resolvedProjectPath: null,
     origin: 'other-pi-clients',
     startedAtMs: null,
-    lastActivityMs: null,
-    records: [],
+    lastActivityMs: records.length === 0 ? null : Math.max(...records.map((r) => r.timestampMs)),
     ...overrides,
+    buckets: summarizeUsageRecords(records),
   }
   return result
 }
@@ -134,7 +142,7 @@ describe('aggregateUsageCostView', () => {
 
     const view = aggregateUsageCostView(input, QUERY, NOW)
     expect(view.days.map((day) => day.day)).toEqual(['2026-10-13', '2026-10-14'])
-    expect(localDayKey(afterLocalMidnight, NOW)).toBe('2026-10-14')
+    expect(localDayKey(afterLocalMidnight)).toBe('2026-10-14')
     const tools = view.models.find((model) => model.modelId === USAGE_COST_TOOLS_MODEL_ID)
     expect(tools).toBeDefined()
     expect(view.models[0]?.modelId).not.toBe(USAGE_COST_TOOLS_MODEL_ID)
@@ -240,7 +248,7 @@ describe('selectUsageCostSessions', () => {
     const sessionQuery: UsageCostSessionQuery = {
       preset: 'all',
       origin: 'all',
-      day: localDayKey(today, NOW),
+      day: localDayKey(today),
       provider: 'anthropic',
       modelId: 'claude-opus-5-5',
       projectPath: '/proj',
@@ -295,10 +303,25 @@ describe('selectUsageCostSessions', () => {
 })
 
 describe('rangeStartForPreset', () => {
-  it('maps presets to window bounds', () => {
+  it('starts a range of N days at local midnight N - 1 days before today', () => {
     expect(rangeStartForPreset('all', NOW)).toBeNull()
-    expect(rangeStartForPreset('7d', NOW)).toBe(NOW.getTime() - 7 * DAY_MS)
-    expect(rangeStartForPreset('30d', NOW)).toBe(NOW.getTime() - 30 * DAY_MS)
-    expect(rangeStartForPreset('90d', NOW)).toBe(NOW.getTime() - 90 * DAY_MS)
+    expect(rangeStartForPreset('7d', NOW)).toBe(new Date(2026, 9, 8).getTime())
+    expect(rangeStartForPreset('30d', NOW)).toBe(new Date(2026, 8, 15).getTime())
+    expect(rangeStartForPreset('90d', NOW)).toBe(new Date(2026, 6, 17).getTime())
+  })
+
+  it('keeps usage of the first day of the range and leaves out the day before', () => {
+    const input = viewInput([
+      session({
+        file: '/first.jsonl',
+        records: [record({ timestampMs: new Date(2026, 9, 8, 0, 5).getTime() })],
+      }),
+      session({
+        file: '/before.jsonl',
+        records: [record({ timestampMs: new Date(2026, 9, 7, 23, 55).getTime() })],
+      }),
+    ])
+    const view = aggregateUsageCostView(input, { preset: '7d', origin: 'all' }, NOW)
+    expect(view.days.map((day) => day.day)).toEqual(['2026-10-08'])
   })
 })
