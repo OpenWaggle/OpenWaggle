@@ -4,7 +4,11 @@ import { createLogger } from '../../logger'
 import { runPlatformEffect } from '../../platform/platform-services'
 import type { TerminalProcessIdentity } from './terminal-process-identity'
 import { signalTerminalProcessIdentity } from './terminal-process-kernel-api'
-import { refreshTerminalProcessPids, TERMINAL_PROCESS_SNAPSHOT_MS } from './terminal-process-tree'
+import {
+  closedTtyAbsenceRefresh,
+  refreshTerminalProcessPids,
+  TERMINAL_PROCESS_SNAPSHOT_MS,
+} from './terminal-process-tree'
 import type { LiveTerminalProcess } from './terminal-records'
 import { terminalBackendProcess } from './terminal-pty-backend-fields'
 
@@ -169,7 +173,13 @@ export async function refreshAndConfirmExit(
       rootExitedByIdentity: state.exitCode !== null,
     }
   }
-  if (timeoutMs <= 0) {
+  // A busy machine can spend the snapshot budget before this runs. The closed-tty absence proof
+  // needs no snapshot, so it still confirms an exit it proves instead of reporting a failure.
+  const absent =
+    timeoutMs <= 0
+      ? closedTtyAbsenceRefresh(rootPid, cachedPids, cachedIdentities, ttyClosed)
+      : null
+  if (timeoutMs <= 0 && absent === null) {
     return {
       confirmed: false,
       processPids: [...new Set([rootPid, ...cachedPids])],
@@ -184,16 +194,18 @@ export async function refreshAndConfirmExit(
       rootExitedByIdentity: false,
     }
   }
-  const refreshed = await refreshTerminalProcessPids(
-    rootPid,
-    cachedPids,
-    cachedIdentities,
-    tty,
-    ttyIdentity,
-    ttyClosed,
-    timeoutMs,
-    ttyClosed || ptyCloseRequested,
-  )
+  const refreshed =
+    absent ??
+    (await refreshTerminalProcessPids(
+      rootPid,
+      cachedPids,
+      cachedIdentities,
+      tty,
+      ttyIdentity,
+      ttyClosed,
+      timeoutMs,
+      ttyClosed || ptyCloseRequested,
+    ))
   return {
     confirmed: terminalExitProofIsComplete({
       platform: process.platform,
