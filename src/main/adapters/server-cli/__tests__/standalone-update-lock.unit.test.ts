@@ -154,4 +154,17 @@ describe('the standalone update lock (ADR 0095)', () => {
     expect(flockOutcome(1)).toEqual({ failure: 'flock -n exited with status 1' })
     expect(flockOutcome(64)).toEqual({ failure: 'flock -n exited with status 64' })
   })
+
+  it('fails --check with status 1 when it cannot try the lock, rather than call it free', async () => {
+    const { dependencies, output, hostRoot, flock } = await setUp()
+    const lockFile = path.join(hostRoot, UPDATE_LOCK_FILE_NAME)
+    await fs.writeFile(lockFile, '')
+    flock.state.outcome = { failure: 'the flock command (util-linux) is not installed' }
+
+    expect(await runStandaloneUpdateCli(['--check'], dependencies)).toBe(1)
+
+    expect(output.stderr).toContain(
+      `Could not check the update lock ${lockFile}: the flock command (util-linux) is not installed`,
+    )
+  })
 })

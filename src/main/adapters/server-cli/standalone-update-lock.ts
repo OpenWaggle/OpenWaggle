@@ -110,16 +110,31 @@ export async function withUpdateLock<A>(input: {
   }
 }
 
+function cannotCheck(lockFile: string, reason: unknown) {
+  const detail = reason instanceof Error ? reason.message : String(reason)
+  return new CliError('internal', `Could not check the update lock ${lockFile}: ${detail}`)
+}
+
+function missing(error: unknown) {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
+}
+
 /**
  * Whether another run holds the update lock in `lockFile`, for `--check`, which holds the lock
- * only for the instant it tries it, on a read-only descriptor it closes at once. A lock file that
- * is missing says no.
+ * only for the instant it tries it, on a read-only descriptor it closes at once. A missing lock
+ * file says no; a lock that cannot be tried fails (status 1) rather than read as free.
  */
 export async function updateLockBusy(lockFile: string, flock: TryFlock) {
-  const file = await openExistingLockFile(lockFile).catch(() => undefined)
+  const file = await openExistingLockFile(lockFile).catch((error: unknown) => {
+    if (missing(error)) return undefined
+    throw cannotCheck(lockFile, error)
+  })
   if (file === undefined) return false
   try {
-    return (await flock(file.descriptor)) === 'busy'
+    const outcome = await flock(file.descriptor)
+    if (outcome === 'held') return false
+    if (outcome === 'busy') return true
+    throw cannotCheck(lockFile, outcome.failure)
   } finally {
     await file.close().catch(() => undefined)
   }
