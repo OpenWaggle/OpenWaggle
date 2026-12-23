@@ -13,9 +13,11 @@ import {
   extensionSemverVersionSchema,
   isBuildCommand,
   isNetworkOrigin,
+  isOpenUrlSchemeName,
   isRuntimeRequirementBinary,
 } from './manifest-primitives.js'
 import { MANIFEST_JSON_SCHEMA } from './manifest-json-schema.js'
+import { OPEN_URL_SCHEME } from './open-url-scheme.js'
 
 export const extensionRuntimeRequirementTypeSchema = Schema.Literals(
   OPENWAGGLE_EXTENSION.RUNTIME_REQUIREMENT_TYPES,
@@ -84,6 +86,30 @@ export const extensionNetworkSchema = Schema.Struct({
     ),
   ),
 })
+/**
+ * The schemes besides https the extension's Memory notes may link to, each opened in another app
+ * once the person allows it (`obsidian` for `obsidian://open?vault=…`). Only the names are checked
+ * here: a scheme that is not on OpenWaggle's allow list, or is refused, is dropped with a warning
+ * (`partitionOpenUrlSchemes`), so a change to the list never makes a manifest invalid.
+ */
+export const extensionOpenUrlSchemesSchema = Schema.Array(
+  Schema.String.pipe(
+    Schema.check(
+      Schema.makeFilter(isOpenUrlSchemeName, {
+        toJsonSchema: () => MANIFEST_JSON_SCHEMA.OPEN_URL_SCHEME,
+      }),
+    ),
+  ),
+).pipe(
+  Schema.check(
+    Schema.makeFilter(
+      (schemes) =>
+        new Set(schemes).size === schemes.length || 'Must not list the same scheme more than once.',
+      { toJsonSchema: () => ({ uniqueItems: true }) },
+    ),
+  ),
+  Schema.check(SchemaCheck.maxItems(OPEN_URL_SCHEME.MAX_ITEMS)),
+)
 export const extensionDocsTopicDeclarationSchema = Schema.Struct({
   id: extensionContributionIdSchema,
   title: extensionNonEmptyStringSchema.pipe(
@@ -156,6 +182,7 @@ export const openWaggleExtensionManifestSchema = Schema.Struct({
   build: Schema.optionalKey(extensionBuildSchema),
   docs: Schema.optionalKey(extensionDocsSchema),
   network: Schema.optionalKey(extensionNetworkSchema),
+  openUrlSchemes: Schema.optionalKey(extensionOpenUrlSchemesSchema),
   capabilities: Schema.optionalKey(Schema.Array(extensionCapabilityDeclarationSchema)),
   contributions: Schema.optionalKey(extensionContributionsSchema),
   pi: Schema.optionalKey(

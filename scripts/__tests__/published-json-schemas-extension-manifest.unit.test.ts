@@ -11,6 +11,7 @@ const SCHEMA_URL = `https://openwaggle.ai/schemas/${EXTENSION_MANIFEST_SCHEMA_FI
 const FIXTURE_MANIFESTS = [
   'fixtures/extensions/openwaggle-github-issues-overview/openwaggle.extension.json',
   'fixtures/extensions/openwaggle-reload-qa/openwaggle.extension.json',
+  'fixtures/extensions/openwaggle-memory-notebook/openwaggle.extension.json',
 ]
 
 async function readManifest(relativePath: string) {
@@ -101,6 +102,19 @@ const FIELD_SAMPLES = [
   ['an uppercase origin', { network: { origins: ['https://API.github.com'] } }],
   ['an origin with port 443', { network: { origins: ['https://api.github.com:443'] } }],
   ['an IPv6 origin', { network: { origins: ['https://[::1]:8443'] } }],
+  ['a declared link scheme', { openUrlSchemes: ['obsidian', 'x-devonthink-item'] }],
+  ['a link scheme with + and .', { openUrlSchemes: ['org.example+app'] }],
+  ['https as a link scheme', { openUrlSchemes: ['https'] }],
+  ['http as a link scheme', { openUrlSchemes: ['http'] }],
+  ['javascript as a link scheme', { openUrlSchemes: ['javascript'] }],
+  ['view-source as a link scheme', { openUrlSchemes: ['view-source'] }],
+  ['an OpenWaggle link scheme', { openUrlSchemes: ['openwaggle-notebook'] }],
+  ['an uppercase link scheme', { openUrlSchemes: ['Obsidian'] }],
+  ['a link scheme with its colon', { openUrlSchemes: ['obsidian:'] }],
+  ['a link scheme starting with a digit', { openUrlSchemes: ['1password'] }],
+  ['an over-long link scheme', { openUrlSchemes: [`a${'b'.repeat(32)}`] }],
+  ['a link scheme listed twice', { openUrlSchemes: ['obsidian', 'obsidian'] }],
+  ['a link scheme starting like a refused one', { openUrlSchemes: ['httpx', 'datastore'] }],
 ] as const
 
 describe('published extension manifest JSON Schema', () => {

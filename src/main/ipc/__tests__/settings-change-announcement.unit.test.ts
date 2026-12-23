@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fakeDesktopWindow } from '../../__tests__/desktop-window.test-harness'
 import { registerMainWindow, registerPopOutWindow } from '../../app-windows'
 import type { RendererSurface } from '../../ports/desktop-shell/renderer-surfaces'
-import { announceSettingsWrite, SETTINGS_WRITING_CHANNELS } from '../settings-change-announcement'
+import {
+  announceSettingsChanged,
+  announceSettingsWrite,
+  SETTINGS_WRITING_CHANNELS,
+} from '../settings-change-announcement'
 
 /*
  * Every channel that writes Settings tells the other renderer windows, so a theme or model changed
@@ -31,7 +35,9 @@ afterEach(() => {
 
 describe('a Settings write from one window', () => {
   it.each(
-    [...SETTINGS_WRITING_CHANNELS.keys()].filter((channel) => channel !== 'extensions:invoke'),
+    [...SETTINGS_WRITING_CHANNELS.keys()].filter(
+      (channel) => channel !== 'extensions:invoke' && channel !== 'memory:revoke-note-link-scheme',
+    ),
   )('%s tells every other window, and not the writer', (channel) => {
     announceSettingsWrite(channel, fromMain, { ok: true })
 
@@ -63,5 +69,20 @@ describe('a Settings write from one window', () => {
     call(CAPABILITY.SETTINGS, METHOD.UPDATE_SETTINGS, false)
     call(CAPABILITY.ACTIONS, 'list-actions')
     expect(popOut.sent).toHaveLength(3)
+  })
+
+  it('counts a Take back of a note link Allow only when there was one to take back', () => {
+    announceSettingsWrite('memory:revoke-note-link-scheme', fromMain, { kind: 'unchanged' })
+    expect(popOut.sent).toEqual([])
+
+    announceSettingsWrite('memory:revoke-note-link-scheme', fromMain, { kind: 'revoked' })
+    expect(popOut.sent).toEqual([['settings:changed', null]])
+  })
+
+  it('tells the other windows of a write a handler made on the way', () => {
+    announceSettingsChanged(main.webContents)
+
+    expect(popOut.sent).toEqual([['settings:changed', null]])
+    expect(main.sent).toEqual([])
   })
 })

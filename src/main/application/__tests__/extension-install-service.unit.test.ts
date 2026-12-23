@@ -1,7 +1,11 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
+import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
+import { fromPartial } from '@total-typescript/shoehorn'
+import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
+import { SettingsService, type SettingsServiceShape } from '../../services/settings-service'
 import type { ExtensionPackageScope } from '../../extensions/types'
 import {
   installExtension,
@@ -243,4 +247,53 @@ describe('installing an extension from a folder', () => {
       `There is no folder at ${path.join(context.directory, 'my-extension')}. For an npm package, write npm:my-extension.`,
     )
   })
+})
+
+// Review P2 (Q53): a reinstalled extension asks again before its note links open in other apps.
+// Round 2 (P3-1, P3-2): Allows are kept per package, so a project's copy of the same ID is apart.
+describe('uninstalling an extension', () => {
+  it.each(['global', 'project'] as const)(
+    'forgets the note link schemes the person allowed the %s package, and no other package’s',
+    async (kind) => {
+      const context = await setupInstallTest()
+      const folder = path.join(context.directory, 'notebook')
+      await writeFiles(folder, packageFiles({ id: 'notebook-ext' }))
+      const projectPath = path.join(context.directory, 'project')
+      await fs.mkdir(projectPath)
+      const scope: ExtensionPackageScope =
+        kind === 'global' ? GLOBAL_SCOPE : { kind: 'project', projectPath }
+      await runInstall(context, installExtension({ source: folder, scope }))
+      const globalKey = 'global:notebook-ext'
+      const projectKey = `project:${projectPath}:notebook-ext`
+      let settings: Settings = {
+        ...DEFAULT_SETTINGS,
+        extensionOpenUrlSchemesAllowed: {
+          [globalKey]: ['obsidian'],
+          [projectKey]: ['logseq'],
+          'global:other': ['zotero'],
+        },
+      }
+      const settingsService = fromPartial<SettingsServiceShape>({
+        get: () => Effect.sync(() => settings),
+        update: (partial: Partial<Settings>) =>
+          Effect.sync(() => {
+            settings = { ...settings, ...partial }
+          }),
+      })
+
+      await runInstall(
+        context,
+        uninstallExtension({ scope, extensionId: 'notebook-ext' }).pipe(
+          Effect.provideService(SettingsService, settingsService),
+        ),
+      )
+
+      const { [kind === 'global' ? globalKey : projectKey]: _forgotten, ...kept } = {
+        [globalKey]: ['obsidian'],
+        [projectKey]: ['logseq'],
+        'global:other': ['zotero'],
+      }
+      expect(settings.extensionOpenUrlSchemesAllowed).toEqual(kept)
+    },
+  )
 })

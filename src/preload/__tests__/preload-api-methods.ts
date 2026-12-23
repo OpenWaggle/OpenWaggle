@@ -77,6 +77,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'uninstallExtension',
   'getExtensionDirectory',
   'selectExtensionInstallSource',
+  'chooseExtensionFolder',
   'discoverDocs',
   'resolveDocsTopic',
   'setProviderApiKey',

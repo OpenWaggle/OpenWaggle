@@ -3,6 +3,7 @@
  * sends the page for one set of notes, the changes the page asks for, and the local counts of the
  * last 30 days.
  */
+import type { ExtensionInstallScope } from './extension-install'
 import type { AlwaysLoadedLimit, NoteLoadKind, NoteRecord, NoteSource } from './memory'
 
 /** Which set of notes the page shows: Personal notes, or one project's notes. */
@@ -117,6 +118,55 @@ export type MemoryNotesCommand =
       readonly projectPath: string
       readonly noteId: string
     }
+
+/**
+ * The page asks to open a note's link (Q53). The Session Host reads the note and checks its link:
+ * an `https:` link opens; a link with a scheme the note's extension declares in `openUrlSchemes`
+ * opens once the person allowed that scheme for that extension.
+ */
+export interface MemoryNoteLinkRequest {
+  readonly scope: MemoryNotesScope
+  readonly noteId: string
+  /**
+   * The person answered Allow to the question a `needs-approval` answer asked: its one-time token,
+   * which the Host minted for that note, extension and scheme.
+   */
+  readonly approvalToken?: string
+}
+
+/** What the Session Host decided about a note's link. Only the window opens it. */
+export type MemoryNoteLinkDecision =
+  /** `allowed`: the Host saved the person's Allow on the way. */
+  | { readonly kind: 'open'; readonly url: string; readonly allowed?: true }
+  /**
+   * The extension declares the scheme, and the person has not allowed it for that extension. An
+   * Allow sends `approvalToken` back; it is good once, for a short time, for this note only.
+   */
+  | {
+      readonly kind: 'needs-approval'
+      readonly extensionId: string
+      readonly extensionName: string
+      readonly scheme: string
+      readonly approvalToken: string
+    }
+  | { readonly kind: 'refused'; readonly message: string }
+
+/** Take back the person's Allow of one scheme for one package, by ID and scope (Settings > Extensions). */
+export interface MemoryNoteLinkRevokeRequest {
+  readonly extensionId: string
+  readonly scope: ExtensionInstallScope
+  readonly scheme: string
+}
+
+/** `unchanged`: the extension had no Allow of that scheme to take back. */
+export interface MemoryNoteLinkRevokeResult {
+  readonly kind: 'revoked' | 'unchanged'
+}
+
+/** What opening a note's link did, as the page shows it. */
+export type MemoryNoteLinkResult =
+  | { readonly kind: 'opened'; readonly allowed?: true }
+  | Exclude<MemoryNoteLinkDecision, { readonly kind: 'open' }>
 
 export type MemoryNotesCommandResult =
   | { readonly kind: 'done' }

@@ -25,6 +25,9 @@ vi.mock('@/features/settings/hooks/useSettings', () => ({
 
 vi.mock('@/features/sessions/hooks', () => ({ useSessions: () => ({ sessions: [] }) }))
 
+const settingsSync = vi.hoisted(() => ({ applyChangedSettings: vi.fn(async () => undefined) }))
+vi.mock('@/features/settings/state/settings-change-sync', () => settingsSync)
+
 import { ExtensionsSection } from '../sections/ExtensionsSection'
 import { DISABLED_LIFECYCLE } from './extension-lifecycle-view-fixtures'
 import {
@@ -112,6 +115,7 @@ function rowOf(name: string) {
 
 describe('ExtensionsSection Installed', () => {
   beforeEach(() => {
+    settingsSync.applyChangedSettings.mockClear()
     resetExtensionsHost({
       packages: [QUOTA, PINNED, LOCAL],
       directory: directoryView([
@@ -273,6 +277,8 @@ describe('ExtensionsSection Installed', () => {
     })
     await waitFor(() => expect(screen.queryByText('local name')).toBeNull())
     expect(screen.getByRole('tab', { name: 'Installed (2)' })).toBeInTheDocument()
+    // Review round 3: the Host forgot its note link Allows, so this window reads Settings again.
+    expect(settingsSync.applyChangedSettings).toHaveBeenCalledOnce()
   })
 
   it('turns a global extension off for one project from its details', async () => {

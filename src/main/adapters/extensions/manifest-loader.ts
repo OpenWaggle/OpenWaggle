@@ -1,3 +1,7 @@
+import {
+  ignoredOpenUrlSchemeMessage,
+  partitionOpenUrlSchemes,
+} from '@openwaggle/extension-sdk/internal/open-url-scheme'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { parseJsonUnknown, safeDecodeUnknown } from '@shared/schema'
 import { openWaggleExtensionManifestSchema } from '@shared/schemas/extensions'
@@ -84,7 +88,26 @@ export async function loadExtensionManifest(manifestPath: string) {
   const result: LoadedManifestResult = {
     manifest: decoded.data,
     rawManifest,
-    diagnostics: [],
+    diagnostics: ignoredOpenUrlSchemeDiagnostics(decoded.data, manifestPath),
   }
   return result
+}
+
+/**
+ * A warning for each declared note link scheme OpenWaggle ignores (Q66): off the SDK's allow list,
+ * or refused. The manifest stays valid, so a change to the list never stops an extension.
+ */
+function ignoredOpenUrlSchemeDiagnostics(
+  manifest: NonNullable<DiscoveredExtensionPackage['manifest']>,
+  manifestPath: string,
+) {
+  return partitionOpenUrlSchemes(manifest.openUrlSchemes ?? []).ignored.map(
+    (ignored) =>
+      ({
+        severity: OPENWAGGLE_EXTENSION.DIAGNOSTIC.SEVERITY.WARNING,
+        code: OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODE.OPEN_URL_SCHEME_IGNORED,
+        message: `openUrlSchemes.${ignored.index}: ${ignoredOpenUrlSchemeMessage(ignored)}`,
+        path: manifestPath,
+      }) satisfies ExtensionDiagnostic,
+  )
 }

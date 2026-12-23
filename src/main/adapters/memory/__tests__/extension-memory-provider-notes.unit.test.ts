@@ -181,6 +181,35 @@ describe('an extension Memory provider’s notes, links and requests (ADR 0097)'
     ])
   })
 
+  it('keeps a link whose scheme the manifest declares, and still drops a refused one (Q53)', async () => {
+    const definition = readOnlyDefinition([
+      { id: 'b', text: 'Obsidian', openUrl: 'obsidian://open?vault=Work&file=b.md' },
+      { id: 'c', text: 'Script', openUrl: 'javascript:alert(1)' },
+      { id: 'h', text: 'Zotero', openUrl: 'zotero://select/items/1' },
+    ])
+    const coordinated = createExtensionMemoryProvider({
+      registered: {
+        key: KEY,
+        extensionId: 'obsidian',
+        extensionName: 'Obsidian',
+        providerId: definition.id,
+        packageScope: 'global',
+        definition,
+        // A manifest never gets `javascript` past validation; the Host refuses it anyway.
+        openUrlSchemes: ['obsidian', 'javascript'],
+      },
+    })
+
+    const { notes } = await Effect.runPromise(coordinated.provider.list({ scope: PERSONAL_NOTES }))
+
+    expect(coordinated.openUrlSchemes).toEqual(['obsidian', 'javascript'])
+    expect(notes.map((note) => [note.text, note.openUrl])).toEqual([
+      ['Obsidian', 'obsidian://open?vault=Work&file=b.md'],
+      ['Script', undefined],
+      ['Zotero', undefined],
+    ])
+  })
+
   it('names the project of a provider a project’s extension registered', () => {
     const definition = readOnlyDefinition([])
     const projectScoped = createExtensionMemoryProvider({

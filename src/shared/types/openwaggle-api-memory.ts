@@ -4,6 +4,8 @@ import type { IpcInvokeMethod } from './ipc-api-methods'
 export interface OpenWaggleMemoryApi {
   listMemoryNotes: IpcInvokeMethod<'memory:list-notes'>
   manageMemoryNotes: IpcInvokeMethod<'memory:manage-notes'>
+  openMemoryNoteLink: IpcInvokeMethod<'memory:open-note-link'>
+  revokeMemoryNoteLinkScheme: IpcInvokeMethod<'memory:revoke-note-link-scheme'>
   getMemoryActivityCounts: IpcInvokeMethod<'memory:activity-counts'>
   selectMemoryFolder: IpcInvokeMethod<'memory:select-folder'>
   listMemoryProviders: IpcInvokeMethod<'memory:list-providers'>

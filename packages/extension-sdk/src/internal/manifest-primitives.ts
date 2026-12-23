@@ -2,6 +2,7 @@ import * as SchemaCheck from './schema-checks.js'
 import * as Schema from 'effect/Schema'
 import { OPENWAGGLE_EXTENSION, OPENWAGGLE_EXTENSION_BROKER } from '../constants.js'
 import { MANIFEST_JSON_SCHEMA } from './manifest-json-schema.js'
+import { openUrlSchemeNameProblem } from './open-url-scheme.js'
 
 export const extensionNonEmptyStringSchema = Schema.String.pipe(
   Schema.check(SchemaCheck.minLength(1)),
@@ -98,6 +99,11 @@ export function isRuntimeRequirementBinary(value: string) {
       !value.includes(OPENWAGGLE_EXTENSION.PATH.WINDOWS_SEPARATOR)) ||
     'Must be an executable name, not a path.'
   )
+}
+
+/** A filter for one `openUrlSchemes` entry: its name only, since the list is checked apart. */
+export function isOpenUrlSchemeName(value: string) {
+  return openUrlSchemeNameProblem(value) ?? true
 }
 
 export function isNetworkOrigin(value: string) {

@@ -9,6 +9,8 @@ const memory = scopedInvoke('memory:')
 export const memoryApi = {
   listMemoryNotes: memory('list-notes'),
   manageMemoryNotes: memory('manage-notes'),
+  openMemoryNoteLink: memory('open-note-link'),
+  revokeMemoryNoteLinkScheme: memory('revoke-note-link-scheme'),
   getMemoryActivityCounts: memory('activity-counts'),
   selectMemoryFolder: memory('select-folder'),
   listMemoryProviders: memory('list-providers'),

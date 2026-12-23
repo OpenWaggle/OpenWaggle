@@ -1,5 +1,7 @@
 import { EXTENSION_FRAME_SURFACE_ACTION } from '@shared/constants/extension-frame'
 import type {
+  ExtensionChooseFolderInput,
+  ExtensionChosenFolder,
   OpenWaggleExtensionSyntaxHighlightInput,
   OpenWaggleExtensionSyntaxHighlightOptions,
   OpenWaggleExtensionSyntaxHighlightResult,
@@ -59,9 +61,13 @@ export function createFrameExtensionSdk(input: {
     options?: OpenWaggleExtensionSyntaxHighlightOptions,
   ) => Promise<OpenWaggleExtensionSyntaxHighlightResult>
   readonly post: FramePost
+  readonly chooseFolder: (
+    input?: ExtensionChooseFolderInput,
+  ) => Promise<ExtensionChosenFolder | null>
 }) {
   const brokerSdk = createExtensionBrokerSdkFromInvoke(input.invokeBroker, {
     openExternal: frameOpenExternal(input.post),
+    chooseFolder: input.chooseFolder,
   })
 
   return {

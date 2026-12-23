@@ -5,6 +5,8 @@ import {
 } from '@shared/constants/extension-frame'
 import { createOpenWaggleExtensionSharedModules } from '@shared/extension-context'
 import type {
+  ExtensionChooseFolderInput,
+  ExtensionChosenFolder,
   OpenWaggleExtensionSyntaxHighlightInput,
   OpenWaggleExtensionSyntaxHighlightOptions,
   OpenWaggleExtensionSyntaxHighlightResult,
@@ -32,6 +34,11 @@ type ExtensionFrameChildMessage =
       readonly input: ExtensionSdkInvokeRequest
     }
   | { readonly type: 'open-external'; readonly url: string }
+  | {
+      readonly type: 'choose-folder'
+      readonly requestId: string
+      readonly input: ExtensionChooseFolderInput
+    }
   | { readonly type: 'resize'; readonly height: number }
   | { readonly type: 'surface-action'; readonly actionId: string; readonly payload?: JsonValue }
   | {
@@ -48,9 +55,14 @@ let invokeSequence = 0
 let resizeAnimationFrame = 0
 let resizeObserver: ResizeObserver | null = null
 
-const pendingCalls: PendingFrameCalls = { invocations: new Map(), syntaxHighlights: new Map() }
+const pendingCalls: PendingFrameCalls = {
+  invocations: new Map(),
+  syntaxHighlights: new Map(),
+  folderChoices: new Map(),
+}
 const pendingInvocations = pendingCalls.invocations
 const pendingSyntaxHighlights = pendingCalls.syntaxHighlights
+const pendingFolderChoices = pendingCalls.folderChoices
 const frameId = frameIdFromLocation()
 
 function describeError(error: unknown) {
@@ -141,6 +153,8 @@ function runCleanup() {
     )
   }
   pendingSyntaxHighlights.clear()
+  for (const resolve of pendingFolderChoices.values()) resolve(null)
+  pendingFolderChoices.clear()
   if (cleanup === null) {
     return
   }
@@ -159,6 +173,17 @@ function invoke(input: ExtensionSdkInvokeRequest) {
   post({ type: 'invoke', requestId, input })
   return new Promise<ExtensionInvokeResult>((resolve) => {
     pendingInvocations.set(requestId, resolve)
+  })
+}
+
+/** The window's folder dialog; a disposed frame, like a cancel, gets null. */
+function chooseFolder(input: ExtensionChooseFolderInput = {}) {
+  if (disposed) return Promise.resolve(null)
+  const requestId = `folder-${String(++invokeSequence)}`
+  // An input the frame cannot post (a function, say) throws here and rejects the call.
+  return new Promise<ExtensionChosenFolder | null>((resolve) => {
+    post({ type: 'choose-folder', requestId, input })
+    pendingFolderChoices.set(requestId, resolve)
   })
 }
 
@@ -203,7 +228,7 @@ function mountContext(input: {
   return {
     ...input.config.context,
     root: input.root,
-    sdk: createFrameExtensionSdk({ invokeBroker: invoke, highlightSyntax, post }),
+    sdk: createFrameExtensionSdk({ invokeBroker: invoke, highlightSyntax, post, chooseFolder }),
     modules: createOpenWaggleExtensionSharedModules(input.config.context.theme),
   } satisfies OpenWaggleExtensionMountContext
 }

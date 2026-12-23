@@ -75,6 +75,7 @@ function manifestToSummary(manifest: NonNullable<DiscoveredExtensionPackage['man
     builtArtifactCount: manifest.builtArtifacts.length,
     capabilityCount: manifest.capabilities?.length ?? 0,
     contributionCount: countContributionFamilies(manifest.contributions),
+    memoryProviderCount: manifest.contributions?.memoryProviders?.length ?? 0,
     piResourceRootCount: manifest.pi?.resourceRoots?.length ?? 0,
     trustedMain: manifest.trusted?.main !== undefined,
     trustedRenderer: manifest.trusted?.renderer !== undefined,

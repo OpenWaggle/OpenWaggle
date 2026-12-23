@@ -1,8 +1,10 @@
+import { partitionOpenUrlSchemes } from '@openwaggle/extension-sdk/internal/open-url-scheme'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type {
   ExtensionCapabilityRequirementView,
   ExtensionNetworkAccessMode,
   ExtensionNetworkRequirementView,
+  ExtensionOpenUrlSchemesRequirementView,
   ExtensionPackageRequirementsView,
   ExtensionPrivilegeRequirementView,
   ExtensionRuntimeRequirementView,
@@ -117,6 +119,18 @@ function networkRequirementToView(manifest: ExtensionManifest, origins: readonly
   } satisfies ExtensionNetworkRequirementView
 }
 
+function openUrlSchemesRequirementToView(declared: readonly string[]) {
+  if (declared.length === 0) return null
+  const { opened, ignored } = partitionOpenUrlSchemes(declared)
+  return {
+    kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_OPEN_URL_SCHEMES,
+    id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.OPEN_URL_SCHEMES,
+    label: 'Links to other apps',
+    schemes: opened,
+    ignored: ignored.map((entry) => entry.scheme),
+  } satisfies ExtensionOpenUrlSchemesRequirementView
+}
+
 function localBuildRequirementToView(extensionPackage: DiscoveredExtensionPackage) {
   const manifest = extensionPackage.manifest
   const requiresLocalBuild =
@@ -174,6 +188,11 @@ function privilegeRequirementsToView(extensionPackage: DiscoveredExtensionPackag
   const networkRequirement = networkRequirementToView(manifest, manifest.network?.origins ?? [])
   if (networkRequirement) {
     requirements.push(networkRequirement)
+  }
+
+  const openUrlSchemesRequirement = openUrlSchemesRequirementToView(manifest.openUrlSchemes ?? [])
+  if (openUrlSchemesRequirement) {
+    requirements.push(openUrlSchemesRequirement)
   }
 
   const localBuildRequirement = localBuildRequirementToView(extensionPackage)

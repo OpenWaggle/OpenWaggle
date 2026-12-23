@@ -40,6 +40,8 @@ const EXTENSION_DIAGNOSTIC_CODE = {
   LIFECYCLE_STATE_UNAVAILABLE: 'lifecycle-state-unavailable',
   PROJECT_OVERRIDE_UNAVAILABLE: 'project-override-unavailable',
   PANEL_ICON_INVALID: 'panel-icon-invalid',
+  /** A warning: an `openUrlSchemes` entry not on the SDK's allow list, or refused (Q66). */
+  OPEN_URL_SCHEME_IGNORED: 'open-url-scheme-ignored',
   FILESYSTEM_ERROR: 'filesystem-error',
 } as const
 
@@ -59,6 +61,7 @@ const EXTENSION_PRIVILEGE_GRANT = {
   TRUSTED_RENDERER: 'openwaggle.privilege.trusted-renderer',
   NETWORK: 'openwaggle.privilege.network',
   LOCAL_BUILD: 'openwaggle.privilege.local-build',
+  OPEN_URL_SCHEMES: 'openwaggle.privilege.open-url-schemes',
 } as const
 
 const EXTENSION_RUNTIME_REQUIREMENT_TYPE = {
@@ -71,6 +74,7 @@ const EXTENSION_REQUIREMENT_KIND = {
   RUNTIME_COMMAND: 'runtime-command',
   PRIVILEGED_CAPABILITY: 'privileged-capability',
   PRIVILEGED_NETWORK: 'privileged-network',
+  PRIVILEGED_OPEN_URL_SCHEMES: 'privileged-open-url-schemes',
   PRIVILEGED_LOCAL_BUILD: 'privileged-local-build',
   PRIVILEGED_TRUSTED_MAIN: 'privileged-trusted-main',
   PRIVILEGED_TRUSTED_RENDERER: 'privileged-trusted-renderer',

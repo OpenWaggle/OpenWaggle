@@ -392,6 +392,7 @@ Extensions never import OpenWaggle's writable stores, renderer internals, Pi SDK
 
 - Read OpenWaggle state with `openWaggle.state.get(scope)`.
 - Change it with action calls such as `openWaggle.actions.selectProject(scope, projectPath)`.
+- Ask the user for a folder with `openWaggle.actions.chooseFolder({ title, defaultPath })`. It shows the folder dialog and returns `{ path }`, or `null` when the user cancels. It needs no capability. See [the manifest reference](/docs/extending/extension-manifest#capabilities).
 - Read and change settings with `openWaggle.settings.get(scope)` and `openWaggle.settings.update(scope, settings)`. The model preferences report Pi's global default thinking level as `thinkingLevel`, but an update cannot set it. The thinking level belongs to each session, and only the user changes it.
 - List and publish the open session's sources and outputs with `openWaggle.resources`. See [Add to the Session Summary](/docs/extending/extension-session-summary#publish-sources-and-outputs).
 
