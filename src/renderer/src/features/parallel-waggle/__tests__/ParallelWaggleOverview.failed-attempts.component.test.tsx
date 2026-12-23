@@ -197,18 +197,31 @@ describe('the Overview card of an Attempt that failed before it started', () => 
         }),
       )
     }
+    for (const sessionId of ['session-a3', 'session-a4']) {
+      launches.set(
+        SessionId(sessionId),
+        failedLaunch({
+          stage: 'worktree-created',
+          errorMessage: workspaceSetupBlockedMessage('review-required'),
+        }),
+      )
+    }
     await renderOverview(
       createGroup({
         status: 'running',
         members: [
           attempt('a1', OPUS, 0, { state: 'running', replyExcerpt: null }),
           attempt('a2', GPT, 1, { state: 'done', replyExcerpt: null }),
+          attempt('a3', GEMINI, 2, { state: 'running', replyExcerpt: null }),
+          attempt('a4', GPT, 3, { state: 'done', replyExcerpt: null }),
         ],
       }),
     )
 
     expect(within(cardOf('Opus 4')).getByText('Working on it…')).toBeInTheDocument()
     expect(within(cardOf('GPT-5')).getByText('No reply.')).toBeInTheDocument()
+    expect(within(cardOf('Gemini 3')).getByText('Working on it…')).toBeInTheDocument()
     expect(screen.queryByText('Git could not check out the files.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Workspace setup is waiting/u)).not.toBeInTheDocument()
   })
 })
