@@ -23,6 +23,7 @@ import { linuxInstallPaths } from './linux-install-paths'
 import { makeServerSystem } from './server-system'
 import { probeHostOnce } from './setup-cli'
 import { type ReleaseFetch, standaloneReleaseSource } from './standalone-release-fetch'
+import { holdProcessInterruptions } from './standalone-update-guard'
 import { type InstallHostControl, installRelease } from './standalone-update-install'
 import {
   type ReadUpdateChannel,
@@ -85,6 +86,10 @@ async function readSavedChannel(requested: UpdateChannel | undefined) {
   return result.response.updateChannel
 }
 
+function writeStderr(text: string) {
+  process.stderr.write(text)
+}
+
 export function defaultStandaloneUpdateDependencies() {
   const env = readLiveEnv()
   const dependencies: StandaloneUpdateDependencies = {
@@ -103,9 +108,8 @@ export function defaultStandaloneUpdateDependencies() {
     stopHost: stopHostForUpdateState,
     wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     writeStdout: writeCliStdout,
-    writeStderr: (text) => {
-      process.stderr.write(text)
-    },
+    writeStderr,
+    holdInterruptions: () => holdProcessInterruptions(writeStderr),
   }
   return dependencies
 }

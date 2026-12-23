@@ -30,6 +30,7 @@ import {
   removeDirectory,
   runPlatform,
 } from './standalone-update-platform'
+import type { InterruptionHold } from './standalone-update-guard'
 import type { InstalledHost } from './standalone-update-target'
 import { type ServerSystem, SYSTEMD_SERVICE_NAME } from './systemd-service'
 
@@ -47,6 +48,8 @@ export interface InstallHostControl {
   readonly stopHost: (options: { readonly ifIdle: boolean }) => Promise<string>
   readonly wait: (ms: number) => Promise<void>
   readonly writeStderr: (text: string) => void
+  /** Holds SIGHUP, SIGINT and SIGTERM while `current` names a version that has not answered. */
+  readonly holdInterruptions: () => InterruptionHold
 }
 
 export interface InstallInput {
@@ -156,27 +159,34 @@ export async function installRelease(input: InstallInput) {
     await removeDirectory(versionDirectory)
     throw error
   }
-  await runPlatform(pointCurrentAt(hostRoot, release.version))
-  await progress(
-    mode === 'service'
-      ? `Restarting ${SYSTEMD_SERVICE_NAME} on OpenWaggle ${release.version}…`
-      : `Starting the Session Host of OpenWaggle ${release.version}…`,
-  )
-  const health = await startAndCheck({
-    system,
-    mode,
-    launcher: system.join(versionDirectory, HOST_LAYOUT_FILES.launcher),
-    version: release.version,
-    stoppedHostInstanceId,
-    wait: host.wait,
-  })
-  if (!health.healthy) {
-    throw await rollBack({
-      ...input,
+  // From here until the verdict or the rollback, `current` may name a version that has not
+  // answered, so an interruption must not end the command.
+  const hold = host.holdInterruptions()
+  try {
+    await runPlatform(pointCurrentAt(hostRoot, release.version))
+    await progress(
+      mode === 'service'
+        ? `Restarting ${SYSTEMD_SERVICE_NAME} on OpenWaggle ${release.version}…`
+        : `Starting the Session Host of OpenWaggle ${release.version}…`,
+    ).catch(() => undefined)
+    const health = await startAndCheck({
+      system,
       mode,
-      versionDirectory,
-      reason: describeUnhealthy(health.observation, release.version),
+      launcher: system.join(versionDirectory, HOST_LAYOUT_FILES.launcher),
+      version: release.version,
+      stoppedHostInstanceId,
+      wait: host.wait,
     })
+    if (!health.healthy) {
+      throw await rollBack({
+        ...input,
+        mode,
+        versionDirectory,
+        reason: describeUnhealthy(health.observation, release.version),
+      })
+    }
+  } finally {
+    hold.release()
   }
   const running = await runPlatform(versionFolderOf(hostRoot, system.currentStandaloneLauncher))
   await runPlatform(
