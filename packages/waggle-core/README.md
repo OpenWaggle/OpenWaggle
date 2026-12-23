@@ -3,15 +3,15 @@
 
 # @openwaggle/waggle-core
 
-[![npm version](https://img.shields.io/npm/v/@openwaggle/waggle-core?color=f5a623)](https://www.npmjs.com/package/@openwaggle/waggle-core) [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.19-43853d)](https://openwaggle.ai/docs/packages/waggle-core/0.2/) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/OpenWaggle/OpenWaggle/blob/main/packages/waggle-core/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@openwaggle/waggle-core?color=f5a623)](https://www.npmjs.com/package/@openwaggle/waggle-core) [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.19-43853d)](https://openwaggle.ai/docs/packages/waggle-core/0.3/) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/OpenWaggle/OpenWaggle/blob/main/packages/waggle-core/LICENSE)
 
 Runtime-neutral Waggle policy, prompts, state, presets, and turn orchestration primitives.
 
-[Full documentation](https://openwaggle.ai/docs/packages/waggle-core/0.2/) · [OpenWaggle](https://openwaggle.ai/) · [Issues](https://github.com/OpenWaggle/OpenWaggle/issues)
+[Full documentation](https://openwaggle.ai/docs/packages/waggle-core/0.3/) · [OpenWaggle](https://openwaggle.ai/) · [Issues](https://github.com/OpenWaggle/OpenWaggle/issues)
 
 `@openwaggle/waggle-core` contains the reusable Waggle policy layer.
 
-Use it when you need Waggle configuration, built-in presets, prompt construction, state parsing, consensus checks, metadata helpers, or turn decisions without depending on Pi or the OpenWaggle desktop app.
+Use it when you need Waggle configuration, built-in presets, prompt construction, state parsing, agreement tracking, consensus checks, metadata helpers, or turn decisions without depending on Pi or the OpenWaggle desktop app.
 
 ## Install
 
@@ -46,9 +46,11 @@ import {
   BUILT_IN_WAGGLE_PRESETS,
   WAGGLE_INHERIT_MODEL,
   buildWaggleTurnPrompt,
+  createWaggleAgreementState,
   decideNextWaggleTurn,
   getWaggleTurn,
   parseWaggleConfig,
+  recordWaggleAgreementTurn,
 } from '@openwaggle/waggle-core'
 import type { WaggleConfig } from '@openwaggle/waggle-core'
 ```
@@ -57,18 +59,18 @@ Supported public subpaths include:
 
 | Subpath | Use it for |
 |---------|------------|
-| `@openwaggle/waggle-core` | Primary config, prompt, preset, state, consensus, event, and turn-policy exports. |
-| `@openwaggle/waggle-core/config` | Waggle config types, constants, and parsing helpers. |
+| `@openwaggle/waggle-core` | Primary config, agreement, prompt, preset, state, consensus, event, and turn-policy exports. |
+| `@openwaggle/waggle-core/config` | Waggle config types, constants, legacy stop-config migration, and parsing helpers. |
 | `@openwaggle/waggle-core/presets` | Built-in presets and preset merge helpers. |
 | `@openwaggle/waggle-core/prompts` | Prompt construction helpers. |
 | `@openwaggle/waggle-core/state` | Run state that records the current and completed turns. |
 | `@openwaggle/waggle-core/turn-policy` | Turn ownership and next-turn decisions. |
-| `@openwaggle/waggle-core/consensus` | Consensus result helpers. |
+| `@openwaggle/waggle-core/consensus` | Fallback text consensus helpers. |
 | `@openwaggle/waggle-core/events` | Runtime-neutral event metadata helpers. |
 
 ## Configure two agents
 
-Waggle mode currently models exactly two collaborating agents.
+Sequential Waggle models two collaborating agents taking turns.
 
 ```ts
 import { WAGGLE_INHERIT_MODEL } from '@openwaggle/waggle-core'
@@ -91,8 +93,8 @@ const config = {
     },
   ],
   stop: {
-    primary: 'consensus',
-    maxTurnsSafety: 8,
+    stopEarlyOnAgreement: true,
+    maxTurns: 8,
   },
 } satisfies WaggleConfig
 ```
@@ -113,29 +115,51 @@ if (!parsed.success) {
 const config = parsed.value
 ```
 
-## Decide turns
+`parseWaggleConfig` accepts a `stop.maxTurns` whole number from 2 to 20 and a boolean `stop.stopEarlyOnAgreement`. It also migrates legacy 0.2 stop configs (`{ primary: 'consensus' | 'user-stop', maxTurnsSafety }`) on read through `migrateLegacyWaggleStopConfig`.
+
+## Decide turns and track agreement
 
 ```ts
-import { buildWaggleTurnPrompt, decideNextWaggleTurn, getWaggleTurn } from '@openwaggle/waggle-core'
+import {
+  buildWaggleTurnPrompt,
+  createWaggleAgreementState,
+  decideNextWaggleTurn,
+  getWaggleTurn,
+  recordWaggleAgreementTurn,
+} from '@openwaggle/waggle-core'
 import type { WaggleConfig } from '@openwaggle/waggle-core'
 
-export function nextPrompt(config: WaggleConfig, userPrompt: string, turnNumber: number) {
+export function nextPrompt(
+  config: WaggleConfig,
+  userPrompt: string,
+  turnNumber: number,
+  state = createWaggleAgreementState(),
+  calledAgree = false,
+) {
   const turn = getWaggleTurn(config, turnNumber)
   const prompt = buildWaggleTurnPrompt({ config, userPrompt, turnNumber })
+  const agreement = recordWaggleAgreementTurn(state, {
+    turnNumber,
+    calledAgree,
+    madeChanges: false,
+  })
   const next = decideNextWaggleTurn(config, {
     turnNumber,
-    consensusReached: false,
+    agreementReached: agreement.reached,
   })
 
   return {
     turn,
     prompt,
+    agreementState: agreement.state,
     nextTurn: next.continue ? next.nextTurn : undefined,
   }
 }
 ```
 
-`decideNextWaggleTurn` stops when consensus is reached, a terminal error is reported, or `stop.maxTurnsSafety` would be exceeded. `parseWaggleConfig` accepts a `stop.maxTurnsSafety` that is a whole number from 1 to 100.
+`recordWaggleAgreementTurn` tracks each agent's latest `waggle_agree` call. A turn that writes to the project withdraws the other agent's agreement, and a turn that skips `waggle_agree` withdraws both agreements. Once both agreements stand, `agreement.reached` is `true`.
+
+`decideNextWaggleTurn` stops when `agreementReached` is `true` while `stop.stopEarlyOnAgreement` is on, when a terminal error is reported, or when `stop.maxTurns` would be exceeded.
 
 To keep a record of the run, `startWaggleRun` from `@openwaggle/waggle-core/state` creates the run state, and `completeWaggleTurn` records each finished turn and applies the same stop rules.
 
@@ -150,11 +174,11 @@ To keep a record of the run, `startWaggleRun` from `@openwaggle/waggle-core/stat
 | Node.js | 22.19 and newer |
 | Runtime | Browser-safe or server-side JavaScript |
 | Module format | ESM and CommonJS |
-| Waggle documentation | 0.2 |
+| Waggle documentation | 0.3 |
 
 ## Reference and support
 
-- [Complete API reference](https://openwaggle.ai/docs/packages/waggle-core/0.2/api-reference/)
+- [Complete API reference](https://openwaggle.ai/docs/packages/waggle-core/0.3/api-reference/)
 - [npm package](https://www.npmjs.com/package/@openwaggle/waggle-core)
 - [Package changelog](https://github.com/OpenWaggle/OpenWaggle/blob/main/packages/waggle-core/CHANGELOG.md)
 - [Report an issue](https://github.com/OpenWaggle/OpenWaggle/issues/new)
@@ -165,13 +189,16 @@ To keep a record of the run, `startWaggleRun` from `@openwaggle/waggle-core/stat
 
 **A host needs Pi commands or renderers.** Keep core runtime-neutral and integrate through `@openwaggle/pi-waggle` or a host-specific adapter.
 
-**Turn execution does not stop.** Always honor both the primary stop policy and `maxTurnsSafety`. The safety limit is the final guard against an endless loop.
+**Turn execution does not stop.** Always honor `stop.maxTurns`, and pass `agreementReached` from `recordWaggleAgreementTurn` (or the fallback `checkConsensus`) when `stop.stopEarlyOnAgreement` is on.
 
-## Migrating from 0.1
+## Migrating from 0.2
 
-Version 0.2 has the same API as 0.1, so code written for 0.1 works without changes. The new line comes from a build change. The package is now compiled with TypeScript 7.
+Version 0.3 replaces the stop condition enum with an explicit turn limit and early-stop toggle:
 
-`@openwaggle/pi-waggle` 0.2 depends on `@openwaggle/waggle-core` 0.2. If you install both, upgrade them together.
+- **Stop configuration.** `stop.primary` (`'consensus'` | `'user-stop'`) and `stop.maxTurnsSafety` (1 to 100) are replaced by `stop.stopEarlyOnAgreement` (boolean, default `true`) and `stop.maxTurns` (2 to 20, default `8`). `parseWaggleConfig` and `parseWagglePreset` still accept legacy 0.2 files by running `migrateLegacyWaggleStopConfig` on read.
+- **Turn completion.** `WaggleTurnCompletion.consensusReached` is replaced by `agreementReached`, and the stop reason `'consensus'` is now `'agreement'`.
+- **Agreement tracking.** `createWaggleAgreementState`, `recordWaggleAgreementTurn`, `WAGGLE_AGREE_TOOL_NAME`, and `WAGGLE_CHANGE_TOOL_NAMES` are new for tool-based early agreement.
+- **Upgrade together.** `@openwaggle/pi-waggle` 0.3 depends on `@openwaggle/waggle-core` 0.3. Upgrade both packages together so older 0.2 parsers do not skip presets written in the 0.3 stop format.
 
 ## License
 

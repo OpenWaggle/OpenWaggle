@@ -3,11 +3,11 @@
 
 # @openwaggle/extension-sdk
 
-[![npm version](https://img.shields.io/npm/v/@openwaggle/extension-sdk?color=f5a623)](https://www.npmjs.com/package/@openwaggle/extension-sdk) [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.19-43853d)](https://openwaggle.ai/docs/packages/extension-sdk/0.3/) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/OpenWaggle/OpenWaggle/blob/main/packages/extension-sdk/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@openwaggle/extension-sdk?color=f5a623)](https://www.npmjs.com/package/@openwaggle/extension-sdk) [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.19-43853d)](https://openwaggle.ai/docs/packages/extension-sdk/0.4/) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/OpenWaggle/OpenWaggle/blob/main/packages/extension-sdk/LICENSE)
 
 Browser-safe OpenWaggle extension SDK schemas, types, broker helpers, theme tokens, and federated-module context helpers.
 
-[Full documentation](https://openwaggle.ai/docs/packages/extension-sdk/0.3/) · [OpenWaggle](https://openwaggle.ai/) · [Issues](https://github.com/OpenWaggle/OpenWaggle/issues)
+[Full documentation](https://openwaggle.ai/docs/packages/extension-sdk/0.4/) · [OpenWaggle](https://openwaggle.ai/) · [Issues](https://github.com/OpenWaggle/OpenWaggle/issues)
 
 `@openwaggle/extension-sdk` is the package you write OpenWaggle extension surfaces with.
 
@@ -60,7 +60,7 @@ The package has these subpaths:
 
 | Subpath | Use it for |
 |---------|------------|
-| `@openwaggle/extension-sdk` | The main types and helpers, including `defineExtensionManifest`. |
+| `@openwaggle/extension-sdk` | The main types and helpers, including `defineExtensionManifest` and `defineMemoryProvider`. |
 | `@openwaggle/extension-sdk/context` | Mount context and shared-module helpers. |
 | `@openwaggle/extension-sdk/types` | Contribution, broker call, storage, and validation result types. The manifest and broker SDK types are on the main entry. |
 | `@openwaggle/extension-sdk/runtime` | Types for contributions you register while the extension runs. |
@@ -72,7 +72,7 @@ The package has these subpaths:
 | `@openwaggle/extension-sdk/ui` | UI class names and stylesheet helpers. |
 | `@openwaggle/extension-sdk/constants` | Manifest and broker constants. |
 | `@openwaggle/extension-sdk/validation` | Tooling. `validate*` helpers for manifests, capabilities, and themes. |
-| `@openwaggle/extension-sdk/testing` | Tooling. Broker SDK factories for tests and previews. |
+| `@openwaggle/extension-sdk/testing` | Tooling. Broker SDK factories and `runMemoryProviderContractTests` for tests and previews. |
 
 `/validation` and `/testing` bundle the SDK's validator, about 58 KB gzipped. Import them from build scripts and tests, not from code that runs inside OpenWaggle.
 
@@ -237,6 +237,8 @@ For a manifest you write as JSON, add `"$schema": "https://openwaggle.ai/schemas
 
 A side panel's optional `icon` is its Panel rail icon. Use a bundled [Lucide](https://lucide.dev/icons/) icon name in kebab-case, such as `'ticket'`, or `{ svg: 'assets/panel-icon.svg' }` for a single-colour SVG file inside the package. The path must be relative to the package root (no leading `/` or `\` and no drive letter), must not contain empty, `.` or `..` segments, must not have leading or trailing whitespace or NUL bytes, must be at most 260 characters, and must end in `.svg`. OpenWaggle uses only the icon's shape and paints it in the rail's colours. A missing or unusable icon falls back to a letter tile and an extension diagnostic. Only side panels accept `icon`, and the `ExtensionSidePanelIcon` type describes the values it takes. A side panel you register at run time follows the same rules, and its SVG file must be one a manifest side panel declares.
 
+The optional `category` field puts a listed extension under one of the category chips in the app's **Browse** and on [openwaggle.ai/extensions](https://openwaggle.ai/extensions/): `memory`, `workflow`, `usage`, `providers`, `devops`, `preview-and-files`, `agent-setup` or `themes`. A missing or unknown value is shown as Other. [List your extension](https://openwaggle.ai/docs/extending/list-your-extension/) says how an extension gets listed.
+
 The npm package version and the manifest's `sdk.openwaggle` range are separate contracts. The range above targets OpenWaggle's current `0.1` host SDK, which extension discovery accepts.
 
 ## Validate a manifest
@@ -288,7 +290,148 @@ const sdk = createExtensionBrokerSdk(transport, {
 })
 ```
 
-The transport receives each call with the identity you passed, and its result goes back to the caller. A success result needs an `audit` entry, as the broker's does. The double checks a success value the way `context.sdk` does, so a fake value of the wrong shape comes back as an `invalid-payload` failure. `createExtensionBrokerSdkFromInvoke` takes an invoke function instead of a transport, and `createNoopExtensionSurfaceSdk` from the main entry gives you a surface SDK for tests.
+The transport receives each call with the identity you passed, and its result goes back to the caller. A success result needs an `audit` entry, as the broker's does. The double checks a success value the way `context.sdk` does, so a fake value of the wrong shape comes back as an `invalid-payload` failure. `createExtensionBrokerSdkFromInvoke` takes an invoke function instead of a transport, `createExtensionMainBrokerSdkFromInvoke` builds the `trusted.main` flavour of the SDK (the one with `memory.registerProvider`), and `createNoopExtensionSurfaceSdk` from the main entry gives you a surface SDK for tests.
+
+## Memory providers
+
+A `trusted.main` extension can register one or more Memory providers at run time through `context.sdk.memory.registerProvider(...)` and notify OpenWaggle of external edits through `context.sdk.memory.notifyChanged(providerId?)`. All provider methods are plain async TypeScript functions; no Effect types appear in the public contract.
+
+Use `ExtensionMainActivate` and `defineMemoryProvider` so your extension stays end-to-end typed importing only from `@openwaggle/extension-sdk`:
+
+```ts
+import {
+  defineMemoryProvider,
+  type ExtensionMainActivate,
+} from '@openwaggle/extension-sdk'
+
+export const activate: ExtensionMainActivate = ({ sdk }) => {
+  if (!sdk.memory) return
+
+  const unregister = sdk.memory.registerProvider(
+    defineMemoryProvider({
+      id: 'obsidian.vault',
+      name: 'Obsidian Vault',
+      storageKind: 'local',
+      scopes: ['personal'],
+      readOnly: true,
+      async list({ scope, load, signal }) {
+        // Return { notes: MemoryProviderReadNote[] }
+        return { notes: [] }
+      },
+      async search({ scope, query, limit, signal }) {
+        // Return { results: [{ note, score?, passage? }] }
+        return { results: [] }
+      },
+      async getStatus() {
+        return { state: 'ready' }
+      },
+    }),
+  )
+
+  return () => {
+    unregister()
+  }
+}
+```
+
+- **Requests carry a signal.** Every request OpenWaggle makes (`list`, `search`, `save`, `delete`, `listBySourceSession`, `setLoad`) has a required `signal: AbortSignal`. It aborts when the call times out or is cancelled, so pass it to the `fetch` or file read you start and stop work early.
+- **Time limits.** OpenWaggle gives `list` 3 seconds, `search` 5 seconds, `save`, `delete` and `setLoad` 10 seconds, and `getStatus` 2 seconds. A call past its limit aborts its `signal` and counts as the provider being unavailable for that operation, and the provider is skipped, with a notice in Settings > Memory, so a slow one never holds up a run. A limit does not undo a write: a `save` or `delete` that passes 10 seconds may still complete in your store, so make each write safe to repeat and check your own store before you retry.
+- **Cloud providers.** `storageKind: 'cloud'` labels the provider **Cloud** in Settings, and it is used once the person turns it on. A consent step before notes or search words leave the computer (ADR 0083) is not in this release; it comes with slice 20 of the Memory work, so do not rely on OpenWaggle to ask.
+- **Read-only vs read-write.** Read-only providers (`readOnly: true`) implement only `list` and `search`. Read-write providers (`readOnly?: false`) add `save` (full replace on an existing ID and removes the notes listed in `replaces` in the same write) and `delete`.
+- **Optional methods with host fallbacks.** `listBySourceSession` falls back to scanning `list`; `setLoad` on a read-only provider falls back to host-side pinning so users can pin notes without modifying external files; `getStatus` defaults to `{ state: 'ready' }` until an operation fails.
+- **Links.** A note's optional `openUrl` opens the note where you keep it. Only `https:` links work for now: OpenWaggle drops any other scheme (`obsidian://`, `file:`, `javascript:`), logs it, and shows no link on the note.
+- **Static manifest metadata (optional).** Declare `contributions.memoryProviders` in `openwaggle.extension.json` (`id`, `name`, `description?`, `storageKind`, `scopes`, `readOnly?`, `settingsSectionId?`) so Settings > Memory and Browse can display provider metadata before the extension activates.
+
+### Notify from a frame
+
+A settings section, side panel or any other contribution that runs in the window gets `context.sdk.memory` too, with `notifyChanged` only. `registerProvider` stays in the `trusted.main` module, and the frame's type has no such method. Call it after the frame changes notes, so Settings > Memory reads its providers and notes again:
+
+```ts
+export async function mount(context: OpenWaggleExtensionMountContext) {
+  // ... delete or edit notes through context.sdk.sqlite, then:
+  await context.sdk.memory.notifyChanged('notebook')
+}
+```
+
+The call goes through OpenWaggle's broker and resolves once the Host accepts it. It needs no `capabilities` entry: an extension whose manifest declares `contributions.memoryProviders` may call it, and any other extension gets an `ExtensionCapabilityError` with the code `undeclared-capability`. It reaches only your own providers, so there is no way to name another extension's. Without `providerId` it notifies all of them, and a provider that is not running yet is skipped. In the `trusted.main` module, `notifyChanged` is the plain synchronous call it was. A burst of calls reaches Settings > Memory as one refresh. A session that is already open does not follow: it sees the new notes at its next run or its next `search_notes`, and the notes loaded at its start stay as they were.
+
+### Test a Memory provider against the contract
+
+`@openwaggle/extension-sdk/testing` exports `runMemoryProviderContractTests`, which works with Vitest (`{ describe, it }`), `bun:test` (`{ describe, test }`), and `node:test` (`{ describe, it }`) with no test-framework coupling:
+
+```ts
+import { describe, it } from 'vitest'
+import { runMemoryProviderContractTests } from '@openwaggle/extension-sdk/testing'
+import { createMyMemoryProvider } from './provider'
+
+runMemoryProviderContractTests({
+  name: 'MyMemoryProvider',
+  runner: { describe, it },
+  createProvider: () => createMyMemoryProvider(),
+})
+```
+
+The suite checks save, list, full replace by ID, `replaces` in the same write, delete removal from both `list` and `search`, `sourceSessionId` persistence and lookup, Personal/Project scope isolation, non-ASCII/multilingual round-trip and search, and read-only metadata/`list`/`search`/optional `setLoad`/`getStatus`.
+
+## Host-managed SQLite and local embeddings
+
+Extensions that need local indexes that survive a restart or semantic search can opt into Host-managed capabilities instead of shipping native SQLite addons or duplicate embedding models.
+
+### `openwaggle.sqlite`
+
+`context.sdk.sqlite`, `context.sdk.embeddings` and, in a `trusted.main` module, `context.sdk.memory` are typed optional because your extension can run on an OpenWaggle older than the SDK you built against, which lacks them. Check for them, or declare the capability and handle the `ExtensionCapabilityError` an older Host answers with.
+
+Declare `openwaggle.sqlite` with the methods you call (`open`, `query`, `get`, `run`, `transaction`, `migrate`, `close`) in `capabilities`, then open an extension-scoped database through `context.sdk.sqlite`:
+
+```ts
+interface IndexedNoteRow {
+  readonly id: string
+  readonly text: string
+}
+
+const db = await context.sdk.sqlite?.open('vault-index')
+if (db) {
+  await db.migrate([
+    { version: 1, name: 'init', sql: 'CREATE TABLE notes (id TEXT PRIMARY KEY, text TEXT NOT NULL)' },
+  ])
+  await db.run('INSERT OR REPLACE INTO notes (id, text) VALUES (?, ?)', ['n1', 'Hello'])
+  const rows = await db.query<IndexedNoteRow>('SELECT id, text FROM notes')
+  const first = await db.get<IndexedNoteRow>('SELECT id, text FROM notes WHERE id = ?', ['n1'])
+  await db.close()
+}
+```
+
+Each database is one file the Host places under `extension-data/<extension id>/<name>.sqlite` in OpenWaggle's user data folder. A project-scoped package gets its own folder inside it, so a global and a project install of the same id never share a file. The files and folders are owner-only (`0600` and `0700`). Names are lowercased for the file, so `Index` and `index` are one database. A name is at most 64 characters of letters, digits, dots, underscores and dashes, starting with a letter or digit, and its part before the first dot is not a name Windows reserves for a device (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`, in any case): `open` rejects `con` and `aux.v2` with an `invalid-payload` error, whichever system you run on, so a package opens everywhere.
+
+- **Opening.** The database runs in WAL mode with foreign keys on and a 5 second busy timeout. Every `open` returns a handle of its own, even for a name you already hold, and all handles of one name share one connection. An extension may keep 16 databases open at once, counted by name, not by handle.
+- **Statements.** `query`, `get` and `run` take one statement with positional or named parameters. `boolean` binds as `1` or `0`, a `Uint8Array` binds as a blob and comes back as a `Uint8Array`, and an integer past 2^53 comes back as a decimal string. `ATTACH`, `DETACH`, `VACUUM INTO` and the `temp_store_directory` pragma are refused, because a database is never given a path. A `BEGIN` left open by a call is rolled back when the call ends, so use `transaction`.
+- **`transaction`.** Every statement runs or none does.
+- **`migrate`.** OpenWaggle applies the migrations above the database's `PRAGMA user_version` in ascending order, each in its own transaction together with the version bump. A migration that fails stops the run and keeps the versions before it. Versions must be unique.
+- **Closing.** `close()` ends only the handle you call it on. Any call on that handle afterwards fails with a clear `ExtensionCapabilityError`, while your other handles on the same database keep working. So a settings section can open the database, use it and close it when it unmounts, with no effect on the `trusted.main` module. Declare `close` in the capability and in the contribution's `methods` to call it. The connection itself closes when its last handle does.
+- **Audit log.** OpenWaggle logs every capability call. A successful `query` or `get`, and a successful `embed`, log at debug level, since an index runs them in thousands; every other call, and any refused one, logs at info.
+- **Lifetime.** OpenWaggle closes all of an extension's databases when the extension is disabled, removed or updated, or when a project turns it off, whatever handles are still open. Open them again from `activate`.
+- **Switching projects.** A project switch reactivates the global extensions, and the databases a settings section, side panel or other frame holds close with the old project. The next call on such a handle fails with an `ExtensionCapabilityError` whose message says the handle is unknown or closed: `open` the database again by name and retry the call, which did not run. A frame that keeps a handle across projects should do this once per failure. The SDK does not reopen for you, because it cannot tell that failure apart from another without a code of its own; this may change in a later release.
+
+### `openwaggle.embeddings`
+
+Declare `openwaggle.embeddings` with `info` and/or `embed` in `capabilities`, then call `context.sdk.embeddings`. Both methods return a discriminated union so extensions fall back cleanly to lexical search when the local embedding model is not ready:
+
+```ts
+const info = await context.sdk.embeddings?.info()
+if (info?.available) {
+  const embedded = await context.sdk.embeddings?.embed({
+    texts: ['search query'],
+    purpose: 'query',
+  })
+  if (embedded?.available) {
+    // embedded.vectors: readonly (readonly number[])[]
+  }
+}
+```
+
+The model is the one OpenWaggle uses for session search (multilingual-e5-small, 384 dimensions), so there is one download and one model process for both. It is fetched on first use. While it is not on disk, both calls answer at once with `{ available: false, state: 'missing' | 'downloading' | 'offline' | 'failed', message?: string }` and never wait for the download. Reading the state can start that download, as session search does.
+
+One `embed` call takes at most 64 texts of at most 8,192 characters each. A longer list or text is rejected with an `invalid-payload` error, so split documents into passages and batch them. An empty `texts` list answers with `vectors: []` at once and does not run the model. Use `purpose: 'query'` for the text a person searches with and `'passage'` for the text you index. Broker rejections (such as an undeclared capability or invalid payload) throw `ExtensionCapabilityError`.
 
 ## Session resources
 
@@ -359,7 +502,7 @@ For the full extension package lifecycle and manifest model, see [OpenWaggle Ext
 
 ## Reference and support
 
-- [Complete API reference](https://openwaggle.ai/docs/packages/extension-sdk/0.3/api-reference/)
+- [Complete API reference](https://openwaggle.ai/docs/packages/extension-sdk/0.4/api-reference/)
 - [Manifest JSON Schema](https://openwaggle.ai/schemas/openwaggle-extension-manifest-v1.schema.json)
 - [npm package](https://www.npmjs.com/package/@openwaggle/extension-sdk)
 - [Package changelog](https://github.com/OpenWaggle/OpenWaggle/blob/main/packages/extension-sdk/CHANGELOG.md)
@@ -375,31 +518,16 @@ For the full extension package lifecycle and manifest model, see [OpenWaggle Ext
 
 **The extension bundle includes Effect.** A module OpenWaggle loads imports `/validation` or `/testing`. Move that import to a build script or a test.
 
-## Migrating from 0.2
+## Upgrading from 0.3
 
-Version 0.3 publishes types and result helpers instead of schemas. Code that only reads `context` and the types keeps working. Code that used the schemas, the validators, or the broker factory needs these changes:
+Version 0.4 adds:
 
-- **Schemas.** The 132 `*Schema` exports are gone, from `jsonValueSchema` to `openWaggleExtensionManifestSchema`. Use the matching type, which usually has the schema's name without `Schema`, such as `ExtensionSidePanelIcon` for `extensionSidePanelIconSchema`. To check a value at run time, use a `validate*` helper. To check a manifest in an editor, use the JSON Schema.
-- **Schemas whose type has another name.**
-  - `extensionRuntimeRequirementSchema`: `ExtensionRuntimeRequirementDeclaration`
-  - `docsDiscoveryViewSchema`: `ExtensionDocsDiscoveryView`
-  - `extensionDocsPackageScopeViewSchema`: `ExtensionPackageScopeView`
-  - `extensionInvokeSessionScopeSchema`: `ExtensionSessionInvokeScope`
-  - `extensionRouteContributionSchema` and `extensionSlotContributionSchema`: `ExtensionSurfaceContribution`
-  - `extensionStateSelectedReadResultSchema`: `ExtensionSelectedStateReadResult`
-  - `extensionInvokeDeclaredSuccessSchema` and `extensionInvokeDeclaredResultSchema`: `ExtensionInvokeSuccess<ExtensionInvokeSuccessValue>` and `ExtensionInvokeResult<ExtensionInvokeSuccessValue>`
-  - `extensionBuildSchema`, `extensionInstallSchema`, `extensionNetworkSchema`, and `extensionDocsSchema`: the matching field of `OpenWaggleExtensionManifest`, such as `NonNullable<OpenWaggleExtensionManifest['build']>`
-  - `extensionIdSchema`, `extensionContributionIdSchema`, `extensionRelativePathSchema`, `extensionSemverVersionSchema`, and `nonEmptyStringSchema`: `string`
-- **Schemas with no public type.** The broker payload schemas, such as `extensionStorageGetPayloadSchema` and the `extensionSettings*PayloadSchema` family, have no type, because `context.sdk` builds those payloads. Neither do the single scope kinds, such as `extensionInvokeAppScopeSchema`, which are `Extract<ExtensionInvokeScope, { kind: 'app' }>`, the per-family registration schemas, which are members of `ExtensionContributionRegistration`, and a few docs internals.
-- **`validateExtensionManifest`.** It moves to `@openwaggle/extension-sdk/validation`. It returns `{ success: true, value }` or `{ success: false, issues }` instead of `{ manifest, issues }`, and each issue is `{ path, message }` instead of a string. Read `result.value` where you read `result.manifest`, and check `result.success` instead of `issues.length`. The `ExtensionManifestValidationResult` type is now `ExtensionValidationResult<OpenWaggleExtensionManifest>`.
-- **`validateBrokerCapabilityDeclaration`.** It is new on `/validation`. It takes an `unknown` capability entry and returns a validation result.
-- **`isOpenWaggleExtensionTheme`.** It is now `validateOpenWaggleExtensionTheme` on `/validation`. Replace `if (isOpenWaggleExtensionTheme(value))` with `const result = validateOpenWaggleExtensionTheme(value)` and `if (result.success)`, and read the theme from `result.value`. Unlike the guard, `result.value` leaves out top-level fields the theme contract doesn't declare.
-- **Broker factories.** `createExtensionBrokerSdk`, `createExtensionBrokerSdkFromInvoke`, `createRuntimeContributionSdk`, and `toInvokeInput` move from the main entry, `/broker`, and `/runtime` to `/testing`. Extension code uses `context.sdk` instead.
-- **Subpaths.** `/broker` and `/manifest` are gone. Import their types and `defineExtensionManifest` from the main entry, and the validators from `/validation`.
-- **Invalid payload errors.** A broker result that fails to decode returns an `invalid-payload` error whose `issues` list every problem, each as `path: message`. In 0.2 it listed the first one only.
-- **New types.** `ExtensionHostContextResult`, `ExtensionSurfaceContribution`, `ExtensionSessionSummaryRow`, `ExtensionSessionSummaryDisclosure`, `ExtensionSessionSummaryState`, `ExtensionValidationResult`, and `ExtensionValidationIssue` are new public types.
+- The optional `category` field and `contributions.memoryProviders` entries on `OpenWaggleExtensionManifest`, the manifest JSON Schema, and `validateExtensionManifest`.
+- The Memory provider contract (`defineMemoryProvider`, `ExtensionMemorySdk`, `ExtensionMainRuntimeContext`, `ExtensionMainActivate`) and `runMemoryProviderContractTests` in `@openwaggle/extension-sdk/testing`.
+- The opt-in Host-managed `openwaggle.sqlite` (`sdk.sqlite`) and `openwaggle.embeddings` (`sdk.embeddings`) broker capabilities and `ExtensionCapabilityError`.
+- `sdk.memory.notifyChanged` in frames (`ExtensionMemoryNotifierSdk`), and `ExtensionMainBrokerSdk`, the type of `context.sdk` in a `trusted.main` module. `ExtensionBrokerSdk` is now the frame flavour: its `memory` has `notifyChanged` only.
 
-The runtime entries no longer include Effect. The main entry drops from 223 KB to 23 KB minified, and `/json`, `/docs`, `/agent-loop`, and `/runtime` now hold types only.
+Code and manifests written for 0.3 keep working without changes. A manifest with an empty `category`, one longer than the `name` limit, or a `memoryProviders` entry with empty or duplicate `scopes` fails validation.
 
 ## License
 
