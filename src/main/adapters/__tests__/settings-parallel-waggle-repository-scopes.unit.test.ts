@@ -2,7 +2,6 @@ import '../../install-node-platform-services'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { DEFAULT_PARALLEL_WAGGLE_DEFAULTS } from '@shared/constants/parallel-waggle'
 import { LineupId, SupportedModelId } from '@shared/types/brand'
 import type { LineupInput } from '@shared/types/parallel-waggle'
 import * as Effect from 'effect/Effect'
@@ -100,23 +99,6 @@ describe('SettingsParallelWaggleRepositoryLive: the four files', () => {
     })
 
     await expect(run((repository) => repository.listLineups())).resolves.toHaveLength(2)
-  })
-
-  it('never reads the old parallel-waggle.json, and never writes a Pi file', async () => {
-    const old = { lineups: [{ ...lineup('Old'), id: 'old', createdAt: 1, updatedAt: 1 }] }
-    await writeJson(path.join(os.homedir(), '.pi', 'agent', 'parallel-waggle.json'), old)
-    await writeJson(piUserFile(), { sequential: { presets: [] }, parallel: { lineups: [] } })
-    const piBefore = await fs.readFile(piUserFile(), 'utf8')
-
-    await expect(run((repository) => repository.listLineups())).resolves.toEqual([])
-    await run((repository) => repository.saveLineup(lineup('New')))
-    await run((repository) => repository.setDefaults(DEFAULT_PARALLEL_WAGGLE_DEFAULTS))
-
-    await expect(fs.readFile(piUserFile(), 'utf8')).resolves.toBe(piBefore)
-    await expect(fs.readdir(path.join(os.homedir(), '.pi', 'agent'))).resolves.toEqual([
-      'parallel-waggle.json',
-      'waggle.json',
-    ])
   })
 
   it("saves over a Pi file's Lineup in the OpenWaggle file and leaves the Pi file alone", async () => {

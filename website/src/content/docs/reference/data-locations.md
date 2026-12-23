@@ -95,6 +95,7 @@ Pi, the agent engine inside OpenWaggle, keeps its files in `~/.pi/agent/`, or in
 | `settings.json` | Pi's settings |
 | `mcp.json` | Pi's MCP servers for all projects |
 | `waggle.json` | Your Waggle pairs in the `sequential` section, which `pi` writes, and any `parallel` section you keep for Pi |
+| `parallel-waggle.json` | Your Parallel Waggle lineups and **Running and fusing** defaults as an earlier beta saved them. OpenWaggle reads it below `waggle.json` and never writes it |
 | `waggle-presets.json` | Your Waggle pairs as earlier versions saved them. OpenWaggle and `pi` read it, only while `waggle.json` in the same folder has no `sequential` section, and never write it |
 | `sessions/` | Pi session files, one folder per working directory |
 | `web-search-cache/` | The pages [web search](/docs/using-openwaggle/web-search) read, so the agent can go back to a long page. It uses a page for an hour, and deletes older pages when a session starts or when it reads another page. Only your user account can read them |

@@ -178,8 +178,10 @@ CLI, an MCP tool and the agent's `hive` tool). The maintainer's decisions, all f
     `waggle-presets.json` stays readable by both, and is never written, but only while the `waggle.json` in
     the same folder has no `sequential` section: `pi-waggle`'s first write copies its presets and hidden
     built-in ids into that section, so Delete and Restore in `pi` reach them.
-    `parallel-waggle.json` never shipped, so it is dropped. The file is not called "modes": "mode"
-    already names access modes, Plan mode and the two Waggle modes.
+    `parallel-waggle.json` (Lineups and the user's **Running and fusing** defaults) may ship in a beta before
+    this change, so the app still reads it, below every `waggle.json` and for Lineups and those defaults
+    only, and never writes it. The file is not called "modes": "mode" already names access modes, Plan
+    mode and the two Waggle modes.
 
 ### v1.1 delivery slices
 

@@ -81,7 +81,7 @@ Parallel Waggle v1.1 adds callers other than the window (the `openwaggle waggle`
 tool and a `hive` action), "Ask other models" and a default lineup. None of them changes the model above: a group is
 still a group of peer root Sessions however it starts. [The v1.1 spec](../specs/parallel-waggle.md#v11-scope) holds
 those decisions, and Lineups and defaults now live in `waggle.json` ([ADR 0103](0103-waggle-settings-live-in-one-waggle-json-per-scope.md)),
-not in `parallel-waggle.json`.
+and an earlier `parallel-waggle.json` is still read, below it, and never written.
 
 ## Bundle impact
 

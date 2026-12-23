@@ -6,16 +6,20 @@ import { homeDirectory } from './platform/platform-info'
 
 const logger = createLogger('waggle-settings')
 const PRESETS_FILE = 'waggle-presets.json'
+const PARALLEL_FILE = 'parallel-waggle.json'
 const SETTINGS_FILE = 'waggle.json'
 
 /**
  * The Waggle settings files of one scope, lowest priority first (ADR 0103): the legacy
- * `waggle-presets.json` that `pi-waggle` shipped, which is read and never written; Pi's
- * `waggle.json`, which only `pi-waggle` writes; and OpenWaggle's, the only file the app writes.
- * `legacy` holds Sequential presets alone. The other two hold both sections.
+ * `waggle-presets.json` that `pi-waggle` shipped and the legacy `parallel-waggle.json` that a
+ * release before this change may carry, both read and never written; Pi's `waggle.json`, which
+ * only `pi-waggle` writes; and OpenWaggle's, the only file the app writes. `legacy` holds
+ * Sequential presets alone and `legacyParallel` Lineups and defaults alone, as top-level keys. The
+ * other two hold both sections.
  */
 export interface WaggleSettingsScopeFiles {
   readonly legacy: string
+  readonly legacyParallel: string
   readonly pi: string
   readonly openwaggle: string
 }
@@ -23,13 +27,14 @@ export interface WaggleSettingsScopeFiles {
 function scopeFiles(piDirectory: string, openwaggleDirectory: string) {
   const files: WaggleSettingsScopeFiles = {
     legacy: platformPath().join(piDirectory, PRESETS_FILE),
+    legacyParallel: platformPath().join(piDirectory, PARALLEL_FILE),
     pi: platformPath().join(piDirectory, SETTINGS_FILE),
     openwaggle: platformPath().join(openwaggleDirectory, SETTINGS_FILE),
   }
   return files
 }
 
-/** `~/.pi/agent/waggle-presets.json`, `~/.pi/agent/waggle.json` and `~/.openwaggle/waggle.json`. */
+/** `~/.pi/agent/`'s legacy files and `waggle.json`, and `~/.openwaggle/waggle.json`. */
 export function userWaggleFiles() {
   const home = homeDirectory()
   return scopeFiles(
@@ -38,7 +43,7 @@ export function userWaggleFiles() {
   )
 }
 
-/** `<project>/.pi/waggle-presets.json`, `<project>/.pi/waggle.json` and `<project>/.openwaggle/waggle.json`. */
+/** `<project>/.pi/`'s legacy files and `waggle.json`, and `<project>/.openwaggle/waggle.json`. */
 export function projectWaggleFiles(projectPath: string) {
   return scopeFiles(
     platformPath().join(projectPath, '.pi'),

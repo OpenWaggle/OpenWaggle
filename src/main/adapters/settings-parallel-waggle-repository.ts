@@ -1,124 +1,41 @@
 import {
   type PiWaggleSettingsFields,
-  readPiWaggleSettingsFields,
   updatePiWaggleSettingsFields,
 } from '@openwaggle/pi-waggle/preset-storage'
 import {
   DEFAULT_PARALLEL_WAGGLE_DEFAULTS,
   MAX_LINEUPS_PER_FILE,
 } from '@shared/constants/parallel-waggle'
-import { safeDecodeUnknown } from '@shared/schema'
-import { lineupSchema, parallelWaggleDefaultsSchema } from '@shared/schemas/parallel-waggle'
-import { jsonObjectSchema } from '@shared/schemas/validation'
 import { LineupId } from '@shared/types/brand'
-import type { JsonObject, JsonValue } from '@shared/types/json'
 import type { Lineup, LineupInput, ParallelWaggleDefaults } from '@shared/types/parallel-waggle'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { createLogger } from '../logger'
 import { ParallelWaggleSettingsRepository } from '../ports/parallel-waggle-settings-repository'
 import {
-  waggleFilesOf,
+  DEFAULT_LINEUP_KEY,
+  DEFAULTS_KEY,
+  LINEUPS_KEY,
+  PARALLEL_KEY,
+  REMOVED_KEY,
+  lowerLineups,
+  parallelSettings,
+  readDefaultLineupId,
+  readDefaults,
+  readLegacyTolerantly,
+  readScope,
+  readScopes,
+  readSettings,
+  readTolerantly,
+  visibleLineups,
+  type StoredEntry,
+  type StoredSettings,
+} from './parallel-waggle-settings-files'
+import {
   projectWaggleFiles,
-  isRemoved,
-  readOrFallback,
-  removals,
   userWaggleFiles,
+  waggleFilesOf,
   withRemoved,
 } from './waggle-settings-paths'
-
-const logger = createLogger('parallel-waggle-settings-repository')
-
-const PARALLEL_KEY = 'parallel'
-const LINEUPS_KEY = 'lineups'
-const DEFAULTS_KEY = 'defaults'
-const DEFAULT_LINEUP_KEY = 'defaultLineup'
-const REMOVED_KEY = 'removedLineups'
-/** A scope's layers come as Pi's file then OpenWaggle's. */
-const FILES_PER_SCOPE = 2
-
-/**
- * One entry of a file's `parallel.lineups`: the Lineup it decodes to, or, when it does not decode,
- * the raw JSON as stored so a write puts it back unchanged.
- */
-type StoredEntry =
-  | { readonly lineup: Lineup; readonly raw: null }
-  | { readonly lineup: null; readonly raw: JsonValue }
-
-/**
- * What one file's `parallel` section holds, kept whole so a write puts back everything it did not
- * change. `fields` is the section as parsed: unknown keys (a newer OpenWaggle's), and `defaults`
- * as stored, even when they cannot be decoded, stay in it. `entries` are the raw items of
- * `lineups` in file order, including the ones that do not decode and those past the cap. The
- * file's other sections (`sequential` first) are never read here, and a write keeps them.
- */
-interface StoredSettings {
-  readonly fields: JsonObject
-  readonly entries: readonly StoredEntry[]
-}
-
-const EMPTY_SETTINGS: StoredSettings = { fields: {}, entries: [] }
-
-function readEntries(file: string, fields: JsonObject) {
-  const raw = fields[LINEUPS_KEY]
-  if (!Array.isArray(raw)) return []
-  const entries: StoredEntry[] = []
-  for (const entry of raw) {
-    const decoded = safeDecodeUnknown(lineupSchema, entry)
-    if (!decoded.success) {
-      logger.warn('Skipped a Lineup that could not be read', { file, issues: decoded.issues })
-    }
-    entries.push(
-      decoded.success ? { lineup: decoded.data, raw: null } : { lineup: null, raw: entry },
-    )
-  }
-  return entries
-}
-
-function decodeLineups(entries: readonly StoredEntry[]) {
-  return entries.flatMap((entry) => (entry.lineup ? [entry.lineup] : []))
-}
-
-function readDefaults(file: string, fields: JsonObject) {
-  const entry = fields[DEFAULTS_KEY]
-  if (entry === undefined) return null
-  const decoded = safeDecodeUnknown(parallelWaggleDefaultsSchema, entry)
-  if (decoded.success) return decoded.data
-  logger.warn('Ignored Parallel Waggle defaults that could not be read', {
-    file,
-    issues: decoded.issues,
-  })
-  return null
-}
-
-function readDefaultLineupId(fields: JsonObject) {
-  const id = fields[DEFAULT_LINEUP_KEY]
-  return typeof id === 'string' && id ? LineupId(id) : null
-}
-
-/** The `parallel` section of one file, from its top-level keys; none when it has no section. */
-function parallelSettings(file: string, topLevel: PiWaggleSettingsFields) {
-  const section = topLevel[PARALLEL_KEY]
-  if (section === undefined) return EMPTY_SETTINGS
-  const decoded = safeDecodeUnknown(jsonObjectSchema, section)
-  if (!decoded.success) {
-    throw new Error(`${file}: "${PARALLEL_KEY}" is not an object, so it was left as it is.`)
-  }
-  const fields: JsonObject = decoded.data
-  return { fields, entries: readEntries(file, fields) }
-}
-
-/**
- * The file's `parallel` settings; none when it is not there. A file that is not JSON, or whose top
- * level or `parallel` is not an object, fails the read: it is neither read nor overwritten.
- */
-async function readSettings(file: string) {
-  return parallelSettings(file, await readPiWaggleSettingsFields(file))
-}
-
-function readTolerantly(file: string) {
-  return readOrFallback(file, readSettings, EMPTY_SETTINGS)
-}
 
 /**
  * Changes one file's `parallel` section in one read-change-write that no other write of the file
@@ -153,41 +70,8 @@ function withEntries(
   }
 }
 
-/**
- * Each file of the user's scope and, with a project, the project's, lowest priority first (ADR
- * 0103): Pi's then OpenWaggle's, the user's then the project's.
- */
-async function readScopes(projectPath?: string | null) {
-  const user = userWaggleFiles()
-  const project = projectPath ? projectWaggleFiles(projectPath) : null
-  const files = [user.pi, user.openwaggle, ...(project ? [project.pi, project.openwaggle] : [])]
-  const layers = await Promise.all(files.map(readTolerantly))
-  return { layers }
-}
-
-/**
- * The Lineups the layers list, lowest priority first: Pi's file then OpenWaggle's of each scope. A
- * higher layer replaces one of the same id, and an OpenWaggle file's `removedLineups` hides its
- * Pi file's (ADR 0103).
- */
-function visibleLineups(layers: readonly StoredSettings[]) {
-  const lineups = layers.map((layer, index) => {
-    const removed =
-      index % FILES_PER_SCOPE === 0
-        ? removals(layers[index + 1]?.fields, REMOVED_KEY)
-        : new Map<string, number>()
-    return decodeLineups(layer.entries).filter((lineup) => !isRemoved(removed, lineup))
-  })
-  return lineups.flatMap((layer, index) => {
-    const overriding = new Set(
-      lineups.slice(index + 1).flatMap((higher) => higher.map((lineup) => lineup.id)),
-    )
-    return layer.filter((lineup) => !overriding.has(lineup.id))
-  })
-}
-
 async function listLineups(projectPath?: string | null) {
-  return visibleLineups((await readScopes(projectPath)).layers)
+  return visibleLineups(await readScopes(projectPath))
 }
 
 /** Saves into the `.openwaggle/waggle.json` of the scope, the one Lineups file the app writes. */
@@ -229,42 +113,48 @@ async function saveLineup(input: LineupInput, projectPath?: string | null) {
 async function deleteScope(id: LineupId, projectPath?: string | null) {
   if (!projectPath) return userWaggleFiles()
   const project = projectWaggleFiles(projectPath)
-  const layers = await Promise.all([project.pi, project.openwaggle].map(readTolerantly))
-  return visibleLineups(layers).some((lineup) => lineup.id === id) ? project : userWaggleFiles()
+  return visibleLineups([await readScope(project)]).some((lineup) => lineup.id === id)
+    ? project
+    : userWaggleFiles()
 }
 
 /**
- * Deletes from the `.openwaggle/waggle.json` of the scope where the Lineup lives. A Lineup that the scope's Pi file holds
- * is not the app's to remove, so the file records its id and `updatedAt` in `removedLineups` and
- * the scope stops listing that Lineup. A Lineup of the same id that is saved later in the Pi file
- * has another `updatedAt` and shows. `pi` ignores the record.
+ * Deletes from the `.openwaggle/waggle.json` of the scope where the Lineup lives. A Lineup that the
+ * scope's Pi or legacy file holds is not the app's to remove, so the file records its id and
+ * `updatedAt` in `removedLineups` and the scope stops listing that Lineup. A Lineup of the same id
+ * that is saved later in the Pi file has another `updatedAt` and shows. `pi` ignores the record.
  */
 async function deleteLineup(id: LineupId, projectPath?: string | null) {
   const files = await deleteScope(id, projectPath)
-  const [pi, current] = await Promise.all([
-    readTolerantly(files.pi),
-    readSettings(files.openwaggle),
-  ])
-  const holds = (settings: StoredSettings) =>
+  // The file the delete writes is read strictly, so one that cannot be read is not overwritten.
+  const [scope, current] = await Promise.all([readScope(files), readSettings(files.openwaggle)])
+  const lower = lowerLineups(scope).find((lineup) => lineup.id === id)
+  const ownsId = (settings: StoredSettings) =>
     settings.entries.some((entry) => entry.lineup?.id === id)
-  const inPi = pi.entries.find((entry) => entry.lineup?.id === id)?.lineup
-  if (!inPi && !holds(current)) return
+  if (!lower && !ownsId(current)) return
   await updateSettings(files.openwaggle, (latest) =>
     withEntries(
       latest,
       files.openwaggle,
       latest.entries.filter((entry) => entry.lineup?.id !== id),
-      inPi ?? undefined,
+      lower,
     ),
   )
 }
 
-/** The page-wide defaults come from the user's files: OpenWaggle's, else Pi's, else the starting ones. */
+/**
+ * The page-wide defaults come from the user's files: OpenWaggle's, else Pi's, else the legacy
+ * `parallel-waggle.json`'s, else the starting ones.
+ */
 async function getDefaults() {
   const user = userWaggleFiles()
-  for (const file of [user.openwaggle, user.pi]) {
-    const settings = await readTolerantly(file)
-    const defaults = readDefaults(file, settings.fields)
+  const reads: readonly [string, () => Promise<StoredSettings>][] = [
+    [user.openwaggle, () => readTolerantly(user.openwaggle)],
+    [user.pi, () => readTolerantly(user.pi)],
+    [user.legacyParallel, () => readLegacyTolerantly(user.legacyParallel)],
+  ]
+  for (const [file, read] of reads) {
+    const defaults = readDefaults(file, (await read()).fields)
     if (defaults) return defaults
   }
   return DEFAULT_PARALLEL_WAGGLE_DEFAULTS
@@ -283,13 +173,15 @@ function setDefaults(defaults: ParallelWaggleDefaults) {
  * A default that names none resolves to none; it does not fall back to the other scope's.
  */
 async function getDefaultLineup(projectPath?: string | null) {
-  const { layers } = await readScopes(projectPath)
+  const scopes = await readScopes(projectPath)
   // The highest file that chose one: the project's before the user's, `.openwaggle` before `.pi`.
-  const id = layers
+  // The legacy file never had a default Lineup.
+  const id = scopes
+    .flatMap((scope) => [scope.pi, scope.openwaggle])
     .toReversed()
     .map((layer) => readDefaultLineupId(layer.fields))
     .find((chosen) => chosen !== null)
-  return visibleLineups(layers).find((lineup) => lineup.id === id) ?? null
+  return visibleLineups(scopes).find((lineup) => lineup.id === id) ?? null
 }
 
 /**

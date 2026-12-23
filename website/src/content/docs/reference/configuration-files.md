@@ -42,6 +42,8 @@ Pi is the agent engine inside OpenWaggle, and it reads its own files too. Paths 
 | `<project>/.pi/waggle.json` | The project's Waggle pairs, in the `sequential` section. OpenWaggle also reads a `parallel` section here. | `/waggle` in `pi`, and you | [`waggle.schema.json`](https://openwaggle.ai/schemas/waggle.schema.json) |
 | `~/.pi/agent/waggle-presets.json` | Your Waggle pairs, as earlier versions saved them. OpenWaggle and `pi` read it only while `~/.pi/agent/waggle.json` has no `sequential` section, and never write it. | Earlier versions | [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json) |
 | `<project>/.pi/waggle-presets.json` | The project's pairs, as earlier versions saved them. Read only while `<project>/.pi/waggle.json` has no `sequential` section. | Earlier versions | [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json) |
+| `~/.pi/agent/parallel-waggle.json` | Your Parallel Waggle lineups and **Running and fusing** defaults, as an earlier beta saved them. OpenWaggle reads it below every `waggle.json`, and never writes it. | An earlier beta | None |
+| `<project>/.pi/parallel-waggle.json` | The project's Parallel Waggle lineups, as an earlier beta saved them. Read below every `waggle.json`, never written. | An earlier beta | None |
 | `<project>/.pi/skills/`, `extensions/`, `prompts/`, `themes/` | Pi skills, extensions, prompts and themes. | You | None |
 | `<project>/.agents/skills/`, `extensions/`, `prompts/`, `themes/` | Skills, extensions, prompts and themes shared with other agent tools. | You | None |
 
@@ -56,6 +58,7 @@ New OpenWaggle sessions never take their thinking level from a project file. The
 | Agent definition frontmatter | Allowed. See [Agent definitions](/docs/extending/agent-definitions#openwaggle-v1-format). |
 | `.openwaggle/actions.json` | Not allowed. OpenWaggle rejects any unknown key, `"$schema"` included. |
 | `waggle.json` | Allowed. OpenWaggle and `pi` keep it when they write the file. |
+| `parallel-waggle.json` | Not written by anything now. OpenWaggle only reads it. |
 | `waggle-presets.json` | Not written by anything now. OpenWaggle and `pi` only read it, and `pi` copies its pairs into `waggle.json` the first time it writes there. |
 
 For `actions.json`, point your editor at the schema instead. See [Get completion in your editor](/docs/configuration/per-project-config#json-schemas-for-editors).

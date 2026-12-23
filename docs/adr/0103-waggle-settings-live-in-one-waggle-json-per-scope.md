@@ -5,7 +5,9 @@ status: accepted
 # Waggle settings live in one waggle.json per scope
 
 Sequential **pairs** were kept in `waggle-presets.json` and Parallel Waggle's **Lineups** and defaults in a
-second file, `parallel-waggle.json`, both under Pi's `.pi` folders. Parallel Waggle v1.1 adds a **default lineup**
+second file, `parallel-waggle.json`, both under Pi's `.pi` folders. `waggle-presets.json` has shipped, and
+`parallel-waggle.json` is on `main` and may ship in a beta (beta.58, release PR #674) before this decision does.
+Parallel Waggle v1.1 adds a **default lineup**
 (a user one and an optional project one) and callers that read Waggle settings without the window. We keep all
 Waggle settings in one `waggle.json` per scope, and read and write it by ADR 0051's rule for MCP files, so
 OpenWaggle stays the GUI for the Pi ecosystem without touching files that belong to Pi's side.
@@ -21,7 +23,12 @@ OpenWaggle stays the GUI for the Pi ecosystem without touching files that belong
 
 The app reads four files, lowest priority first: `~/.pi/agent/waggle.json`, `~/.openwaggle/waggle.json`,
 `<project>/.pi/waggle.json`, `<project>/.openwaggle/waggle.json`. For the same pair or Lineup the project beats the
-global file and `.openwaggle` beats `.pi`. `parallel-waggle.json` never shipped, so it is dropped without a migration.
+global file and `.openwaggle` beats `.pi`. `parallel-waggle.json` (`~/.pi/agent/` and `<project>/.pi/`: Lineups and, in the user's file, the **Running and fusing**
+defaults, as top-level keys) may already be on someone's disk, so it is still read, below every `waggle.json` of its
+scope, for Lineups and for those defaults, and is never written. A project's file never sets defaults, and the file never
+had a default lineup. Like a legacy presets file, a Lineup in it can be deleted: the record in the scope's
+`.openwaggle/waggle.json` hides it (see below). There is no migration; the first Lineup or default the app saves goes to
+`.openwaggle/waggle.json`, which beats it.
 
 The shipped `waggle-presets.json` (user and project) is still read, so no one's pairs disappear, under one rule that
 the app and `@openwaggle/pi-waggle` apply the same way (`piWaggleScopeData` in `pi-waggle`'s `preset-storage.ts`): a
@@ -33,7 +40,7 @@ longer writes that file.
 A legacy file whose top level is not a JSON object (a list, a string) holds no pairs and a warning names it, as it did
 before this decision; it does not fail the read or the migrating write. A file that is not JSON still fails the write.
 
-The page-wide Parallel defaults come from the two user-level files only; a project file never sets them. The default
+The page-wide Parallel defaults come from the user-level files only (`.openwaggle`, then `.pi`, then the legacy `parallel-waggle.json`); a project file never sets them. The default
 lineup is read from all four: a project's (either folder) beats the user's inside that project, and an id that
 names no visible Lineup resolves to none, with no fall-back to the user's.
 
@@ -67,7 +74,8 @@ worked on every pair the app showed, and we keep that. The `.openwaggle/waggle.j
 removal in `sequential.removed` (pairs) or `parallel.removedLineups` (Lineups). A record is `{ "id", "fingerprint" }`,
 where the fingerprint is the `updatedAt` the removed entry had (both a pair and a Lineup carry one, so no hash is
 needed). A record hides the entry of that id in the lower files of that scope (the legacy file or the `sequential`
-section of `.pi/waggle.json` for pairs, `.pi/waggle.json` for Lineups) only while that entry still has the recorded
+section of `.pi/waggle.json` for pairs, `parallel-waggle.json` and `.pi/waggle.json` for Lineups, where Pi's file
+replaces the legacy one of the same id before the record is looked at) only while that entry still has the recorded
 `updatedAt`. Pi ids are name slugs, so a pair created later in `pi` under the same name has the same id: it has a new
 `updatedAt` and shows, and an unchanged entry, including one `pi-waggle` only copied from the legacy file, stays
 hidden. Delete acts in the scope where the entry lives. The page and the composer always send the selected project and
