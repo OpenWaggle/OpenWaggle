@@ -87,38 +87,47 @@ describe('repositoryIdentityOf', () => {
     expect(identityOfOrigin(url)).toEqual({ kind: 'local', commonDirectory: COMMON })
   })
 
-  it.each<{ rule: string; remotes: GitRemote[]; key: string }>([
+  it('is known by origin, whatever other remotes it has', () => {
+    const remotes: GitRemote[] = [
+      { name: 'a', url: 'https://host.test/a/app' },
+      { name: 'upstream', url: 'https://host.test/canonical/app' },
+      { name: 'origin', url: 'https://host.test/fork/app' },
+    ]
+    for (const listed of [remotes, remotes.toReversed()]) {
+      expect(repositoryIdentityOf(listed, COMMON)).toEqual({
+        kind: 'remote',
+        remote: 'host.test/fork/app',
+      })
+    }
+  })
+
+  // Two projects made from one template both name it; another remote must not merge them.
+  it.each<{ case: string; remotes: GitRemote[] }>([
     {
-      rule: 'origin before any other name',
+      case: 'no origin',
       remotes: [
-        { name: 'a', url: 'https://host.test/a/app' },
-        { name: 'upstream', url: 'https://host.test/canonical/app' },
-        { name: 'origin', url: 'https://host.test/fork/app' },
-      ],
-      key: 'host.test/fork/app',
-    },
-    {
-      rule: 'the first name in code point order without an origin',
-      remotes: [
-        { name: 'upstream', url: 'https://host.test/canonical/app' },
-        { name: 'Zeta', url: 'https://host.test/zeta/app' },
+        { name: 'upstream', url: 'https://host.test/template/app' },
         { name: 'fork', url: 'https://host.test/fork/app' },
       ],
-      key: 'host.test/zeta/app',
     },
     {
-      rule: 'the next remote when origin is a local path',
+      case: 'an origin at a local path',
       remotes: [
         { name: 'origin', url: '/srv/git/app.git' },
-        { name: 'upstream', url: 'git@host.test:canonical/app.git' },
+        { name: 'upstream', url: 'https://host.test/template/app' },
       ],
-      key: 'host.test/canonical/app',
     },
-  ])('picks $rule', ({ remotes, key }) => {
-    expect(repositoryIdentityOf(remotes, COMMON)).toEqual({ kind: 'remote', remote: key })
-    expect(repositoryIdentityOf(remotes.toReversed(), COMMON)).toEqual({
-      kind: 'remote',
-      remote: key,
+    {
+      case: 'an origin on a per-machine host',
+      remotes: [
+        { name: 'origin', url: 'ssh://localhost/srv/app' },
+        { name: 'upstream', url: 'https://host.test/template/app' },
+      ],
+    },
+  ])('has no remote identity with $case', ({ remotes }) => {
+    expect(repositoryIdentityOf(remotes, COMMON)).toEqual({
+      kind: 'local',
+      commonDirectory: COMMON,
     })
   })
 

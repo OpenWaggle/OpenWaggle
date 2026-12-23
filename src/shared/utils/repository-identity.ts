@@ -6,9 +6,9 @@ import { sharedRemoteHost } from './repository-identity-host'
  * as one project. A folder name never decides it, and a folder that is not a Git repository has
  * none.
  *
- * - `remote`: the repository's chosen remote (`pickIdentityRemote`), as `normalizeRemoteUrl` writes
+ * - `remote`: the repository's `origin` remote (`identityRemote`), as `normalizeRemoteUrl` writes
  *   it. Clones of the same remote on any Environment share it.
- * - `local`: a repository with no network remote, known by its common git directory (the real
+ * - `local`: a repository with no network `origin`, known by its common git directory (the real
  *   path). Its linked worktrees share it with the main checkout, but it means something only on
  *   the Environment that holds it, so it never matches a folder on another Environment.
  */
@@ -121,34 +121,25 @@ function normalizeRemoteUrl(remoteUrl: string) {
 }
 
 /**
- * The remote a repository is known by: `origin` when its URL is a network remote, else the first
- * other remote by name (code point order) whose URL is one. Null when none is.
+ * The key of the remote a repository is known by: its `origin`, when that is a network remote.
+ * Null otherwise, whatever other remotes it has.
  *
- * `origin` comes first because it is the remote `git clone` names, the one the person cloned from
- * on each computer. Another remote such as `upstream` is not preferred: two different projects
- * made from one template both name it, and that must not merge them.
+ * `origin` is the remote `git clone` names, the one the person cloned from on each computer. No
+ * other remote stands in for it: two different projects made from one template both name the
+ * template (as `upstream` or any other name), and that must not merge them.
  */
-function pickIdentityRemote(remotes: readonly GitRemote[]) {
-  const named = remotes.flatMap((remote) => {
-    const key = normalizeRemoteUrl(remote.url)
-    return key === null ? [] : [{ name: remote.name, key }]
-  })
-  const ordered = named.toSorted((a, b) => {
-    if (a.name === b.name) return 0
-    if (a.name === CLONED_REMOTE) return -1
-    if (b.name === CLONED_REMOTE) return 1
-    return a.name < b.name ? -1 : 1
-  })
-  return ordered[0] ?? null
+function identityRemote(remotes: readonly GitRemote[]) {
+  const origin = remotes.find((remote) => remote.name === CLONED_REMOTE)
+  return origin === undefined ? null : normalizeRemoteUrl(origin.url)
 }
 
 /**
- * The identity of a repository from its remotes and its common git directory: its chosen remote
- * (`pickIdentityRemote`), or the common directory when it has no network remote.
+ * The identity of a repository from its remotes and its common git directory: its `origin`
+ * (`identityRemote`), or the common directory when it has no network `origin`.
  */
 export function repositoryIdentityOf(remotes: readonly GitRemote[], commonDirectory: string) {
-  const remote = pickIdentityRemote(remotes)
+  const remote = identityRemote(remotes)
   const identity: RepositoryIdentity =
-    remote === null ? { kind: 'local', commonDirectory } : { kind: 'remote', remote: remote.key }
+    remote === null ? { kind: 'local', commonDirectory } : { kind: 'remote', remote }
   return identity
 }
