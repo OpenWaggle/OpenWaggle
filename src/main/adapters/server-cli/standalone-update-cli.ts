@@ -22,7 +22,7 @@ import { stopHostForUpdateState } from './host-stop'
 import { linuxInstallPaths } from './linux-install-paths'
 import { makeServerSystem } from './server-system'
 import { probeHostOnce } from './setup-cli'
-import { type ReleaseFetch, standaloneReleaseSource } from './standalone-release-source'
+import { type ReleaseFetch, standaloneReleaseSource } from './standalone-release-fetch'
 import { type InstallHostControl, installRelease } from './standalone-update-install'
 import {
   type ReadUpdateChannel,

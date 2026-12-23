@@ -8,7 +8,8 @@ import {
   type ReleaseCheckContext,
   verifyStandaloneRelease,
 } from '../standalone-release-checks'
-import { standaloneReleaseSource, type StandaloneRelease } from '../standalone-release-source'
+import { standaloneReleaseSource } from '../standalone-release-fetch'
+import type { StandaloneRelease } from '../standalone-release-source'
 import { checksumsFor, fakeReleaseServer } from './standalone-update.test-support'
 
 const TARBALL = 'openwaggle-host-1.2.0-linux-x64.tar.gz'

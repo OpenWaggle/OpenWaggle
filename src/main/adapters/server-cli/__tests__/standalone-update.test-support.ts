@@ -9,7 +9,7 @@ import { bindHostAppPaths } from '../../../host-shell/app-paths'
 import { PlatformServicesLive } from '../../../platform/platform-services'
 import { makeServerSystem } from '../server-system'
 import { standaloneHostRootName, standaloneHostTarballFileName } from '../standalone-host-names'
-import type { ReleaseFetch } from '../standalone-release-source'
+import type { ReleaseFetch } from '../standalone-release-fetch'
 import type { CommandOutcome, ServerSystem } from '../systemd-service'
 
 const NOT_FAKED_EXIT_CODE = 127

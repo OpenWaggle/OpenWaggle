@@ -6,8 +6,8 @@ import {
   type DownloadedReleaseAsset,
   fetchReleaseText,
   type StandaloneRelease,
-  type StandaloneReleaseSource,
 } from './standalone-release-source'
+import type { StandaloneReleaseSource } from './standalone-release-fetch'
 
 /*
  * ADR 0095: every standalone Host install and update runs through one ordered list of release
@@ -37,8 +37,8 @@ export interface ReleaseCheck {
 export class ReleaseCheckError extends CliError {
   override readonly name = 'ReleaseCheckError'
 
-  constructor(message: string) {
-    super('internal', `${message} Nothing was installed.`)
+  constructor(message: string, kind: 'internal' | 'timeout' = 'internal') {
+    super(kind, `${message} Nothing was installed.`)
   }
 }
 
@@ -63,6 +63,7 @@ async function verifySha256Checksum(context: ReleaseCheckContext) {
     const detail = error instanceof Error ? error.message : String(error)
     throw new ReleaseCheckError(
       `Could not download ${RELEASE_CHECKSUMS_ASSET_NAME} (${detail}); refusing to install an unverified release.`,
+      error instanceof CliError && error.kind === 'timeout' ? 'timeout' : 'internal',
     )
   })
   const expected = expectedChecksum(checksums, artifact.name)

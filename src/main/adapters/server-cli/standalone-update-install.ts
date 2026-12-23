@@ -13,9 +13,9 @@ import {
   downloadReleaseAsset,
   releaseAsset,
   type StandaloneRelease,
-  type StandaloneReleaseSource,
   tarballAssetName,
 } from './standalone-release-source'
+import type { StandaloneReleaseSource } from './standalone-release-fetch'
 import {
   describeUnhealthy,
   type HostStartMode,

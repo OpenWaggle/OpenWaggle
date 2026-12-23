@@ -9,31 +9,26 @@ import {
   RELEASE_CHECKSUMS_ASSET_NAME,
   standaloneHostTarballFileName,
 } from './standalone-host-names'
+import {
+  fetchPinned,
+  networkFailure,
+  readPinned,
+  type StandaloneReleaseSource,
+} from './standalone-release-fetch'
 
 /*
- * Where `openwaggle update` reads standalone Host releases from, and how it downloads them
- * (ADR 0095): over HTTPS only, with every redirect pinned to HTTPS, as `install.sh --server` does
- * with `curl --proto '=https' --proto-redir '=https'`. A loopback `http://` URL is allowed only
- * when the release API itself was overridden with one, which is how the install and update smokes
- * serve a release from the runner.
+ * Which standalone Host releases `openwaggle update` finds, and how it downloads one (ADR 0095),
+ * all through the pinned HTTPS fetch of `standalone-release-fetch.ts`.
  */
 
-export const DEFAULT_RELEASES_API_URL =
-  'https://api.github.com/repos/OpenWaggle/OpenWaggle/releases'
 const RELEASES_PER_PAGE = 100
 const MAX_RELEASE_PAGES = 100
-const MAX_REDIRECTS = 10
 const MS_PER_SECOND = 1_000
 const SECONDS_PER_MINUTE = 60
 const METADATA_TIMEOUT_MS = 30 * MS_PER_SECOND
 const DOWNLOAD_TIMEOUT_MS = 15 * SECONDS_PER_MINUTE * MS_PER_SECOND
 const HTTP_NOT_FOUND = 404
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 const DOWNLOAD_FILE_MODE = 0o600
-/** The host, an optional numeric port, then the path or the end, as `install.sh` matches it. */
-const LOOPBACK_HTTP_URL = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?(\/.*)?$/u
-
-export type ReleaseFetch = (url: string, init: RequestInit) => Promise<Response>
 
 /** One downloadable file of a release. */
 export interface StandaloneReleaseAsset {
@@ -48,16 +43,6 @@ export interface StandaloneRelease {
   readonly assets: readonly StandaloneReleaseAsset[]
 }
 
-/** The configured release endpoints and the fetch that reaches them. */
-export interface StandaloneReleaseSource {
-  readonly fetch: ReleaseFetch
-  /** The release list (`OPENWAGGLE_RELEASES_API_URL`, else GitHub's). */
-  readonly releasesApiUrl: string
-  /** One exact release's metadata (`OPENWAGGLE_RELEASE_API_URL`), which overrides the channel. */
-  readonly releaseApiUrl?: string
-  readonly allowLoopbackHttp: boolean
-}
-
 /** A downloaded release file and the SHA-256 of the bytes written to it. */
 export interface DownloadedReleaseAsset {
   readonly name: string
@@ -65,97 +50,27 @@ export interface DownloadedReleaseAsset {
   readonly sha256: string
 }
 
-function asError(cause: unknown) {
-  return cause instanceof Error ? cause : new Error(String(cause))
-}
-
-export function isLoopbackHttpUrl(url: string) {
-  return LOOPBACK_HTTP_URL.test(url)
-}
-
-/**
- * The release source the environment configures, as `install.sh` reads the same variables. An
- * override that is neither HTTPS nor loopback HTTP is refused rather than ignored.
- */
-export function standaloneReleaseSource(input: {
-  readonly fetch: ReleaseFetch
-  readonly releasesApiUrl?: string
-  readonly releaseApiUrl?: string
-}) {
-  const overrides = [input.releasesApiUrl, input.releaseApiUrl].filter(
-    (url): url is string => url !== undefined && url !== '',
-  )
-  for (const url of overrides) {
-    if (!url.startsWith('https://') && !isLoopbackHttpUrl(url)) {
-      throw new CliError('usage', `Refusing an insecure release API URL: ${url}`)
+function fetchJson(source: StandaloneReleaseSource, url: string, missing: string) {
+  const options = { timeoutMs: METADATA_TIMEOUT_MS, accept: 'application/vnd.github+json' }
+  return readPinned(source, url, options, async (response) => {
+    if (response.status === HTTP_NOT_FOUND) throw new CliError('not_found', missing)
+    // A rate limit or server error is not a missing release.
+    if (!response.ok) {
+      throw new CliError('internal', `Reading ${url} failed with HTTP ${response.status}.`)
     }
-  }
-  return {
-    fetch: input.fetch,
-    releasesApiUrl: input.releasesApiUrl || DEFAULT_RELEASES_API_URL,
-    ...(input.releaseApiUrl ? { releaseApiUrl: input.releaseApiUrl } : {}),
-    allowLoopbackHttp: overrides.length > 0 && overrides.every(isLoopbackHttpUrl),
-  } satisfies StandaloneReleaseSource
-}
-
-function refuseUrl(url: string, previous: string | undefined, source: StandaloneReleaseSource) {
-  if (url.startsWith('https://')) return
-  if (previous?.startsWith('https://')) {
-    throw new CliError('internal', `Refusing a redirect from HTTPS to an insecure URL: ${url}`)
-  }
-  if (source.allowLoopbackHttp && isLoopbackHttpUrl(url)) return
-  throw new CliError('internal', `Refusing to download over an insecure URL: ${url}`)
-}
-
-/**
- * Fetches a URL following at most `MAX_REDIRECTS` redirects by hand, so each hop is checked: every
- * URL must be HTTPS, or loopback HTTP from a loopback override, and HTTPS never redirects to HTTP.
- */
-export async function fetchPinned(
-  source: StandaloneReleaseSource,
-  url: string,
-  options: { readonly timeoutMs: number; readonly accept?: string },
-) {
-  const signal = AbortSignal.timeout(options.timeoutMs)
-  let current = url
-  let previous: string | undefined
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-    refuseUrl(current, previous, source)
-    const response = await source.fetch(current, {
-      redirect: 'manual',
-      signal,
-      headers: options.accept ? { accept: options.accept } : {},
-    })
-    if (!REDIRECT_STATUSES.has(response.status)) return response
-    const location = response.headers.get('location')
-    if (!location) throw new CliError('internal', `${current} redirected without a location.`)
-    previous = current
-    current = new URL(location, current).toString()
-  }
-  throw new CliError('internal', `${url} redirected more than ${MAX_REDIRECTS} times.`)
-}
-
-async function fetchJson(source: StandaloneReleaseSource, url: string, missing: string) {
-  const response = await fetchPinned(source, url, {
-    timeoutMs: METADATA_TIMEOUT_MS,
-    accept: 'application/vnd.github+json',
+    const body: unknown = await response.json()
+    return body
   })
-  if (response.status === HTTP_NOT_FOUND) throw new CliError('not_found', missing)
-  // A rate limit or server error is not a missing release.
-  if (!response.ok) {
-    throw new CliError('internal', `Reading ${url} failed with HTTP ${response.status}.`)
-  }
-  const body: unknown = await response.json()
-  return body
 }
 
-/** Reads a small text asset, such as `SHA256SUMS.txt`, through the same pinned fetch. */
-export async function fetchReleaseText(source: StandaloneReleaseSource, url: string) {
-  const response = await fetchPinned(source, url, { timeoutMs: METADATA_TIMEOUT_MS })
-  if (!response.ok) {
-    throw new CliError('internal', `Downloading ${url} failed with HTTP ${response.status}.`)
-  }
-  return response.text()
+/** Reads a small text asset, such as `SHA256SUMS.txt`, into memory through the pinned fetch. */
+export function fetchReleaseText(source: StandaloneReleaseSource, url: string) {
+  return readPinned(source, url, { timeoutMs: METADATA_TIMEOUT_MS }, (response) => {
+    if (!response.ok) {
+      throw new CliError('internal', `Downloading ${url} failed with HTTP ${response.status}.`)
+    }
+    return response.text()
+  })
 }
 
 function stringField(value: object, key: string) {
@@ -289,7 +204,7 @@ export function downloadReleaseAsset(
     const path = yield* Path.Path
     const response = yield* Effect.tryPromise({
       try: () => fetchPinned(source, asset.url, { timeoutMs: DOWNLOAD_TIMEOUT_MS }),
-      catch: asError,
+      catch: (error) => networkFailure(asset.url, error, DOWNLOAD_TIMEOUT_MS),
     })
     if (!response.ok || !response.body) {
       return yield* Effect.fail(
@@ -303,7 +218,10 @@ export function downloadReleaseAsset(
       Effect.gen(function* () {
         const file = yield* fs.open(target, { flag: 'w', mode: DOWNLOAD_FILE_MODE })
         while (true) {
-          const chunk = yield* Effect.tryPromise({ try: () => reader.read(), catch: asError })
+          const chunk = yield* Effect.tryPromise({
+            try: () => reader.read(),
+            catch: (error) => networkFailure(asset.url, error, DOWNLOAD_TIMEOUT_MS),
+          })
           if (chunk.done) return
           hasher.update(chunk.value)
           yield* file.writeAll(chunk.value)

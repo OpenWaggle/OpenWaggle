@@ -463,8 +463,8 @@ The standalone Session Host's update checks every release before it installs it.
 | Status | On the standalone Session Host |
 | --- | --- |
 | `0` | Updated, already up to date, or `--check` finished |
-| `1` | The download or the checksum failed, or the new version did not start and the update moved back to the previous one |
+| `1` | The release server could not be reached, the download or the checksum failed, or the new version did not start and the update moved back to the previous one |
 | `2` | A misused option, or `--version` is older than the installed version |
 | `5` | No standalone Session Host is installed, or the release does not exist or has no tarball for this machine |
 | `6` | You cancelled, agent runs were active with `--yes` or `--json`, or the desktop app runs this account's Session Host |
-| `7` | The Session Host had not stopped after 20 seconds |
+| `7` | Reading a release took over 30 seconds, its download took over 15 minutes, or the Session Host had not stopped after 20 seconds |

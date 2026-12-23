@@ -1,13 +1,16 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CliError } from '../../../cli-error'
 import {
-  downloadReleaseAsset,
   fetchPinned,
-  findChannelRelease,
-  findTaggedRelease,
   type ReleaseFetch,
   standaloneReleaseSource,
+} from '../standalone-release-fetch'
+import {
+  downloadReleaseAsset,
+  findChannelRelease,
+  findTaggedRelease,
 } from '../standalone-release-source'
 import { runPlatform } from '../standalone-update-platform'
 import {
@@ -143,6 +146,41 @@ describe('standalone Host release source (ADR 0095)', () => {
     expect(release?.assets.map((asset) => asset.name)).toEqual([
       'openwaggle-host-1.1.0-linux-x64.tar.gz',
     ])
+  })
+
+  it.each([
+    ['TimeoutError', 'timeout', 'did not answer within 1 seconds'],
+    ['AbortError', 'timeout', 'did not answer within 1 seconds'],
+    ['TypeError', 'internal', 'Could not reach https://api.test/a: fetch failed'],
+  ])('reports a fetch that fails with a %s as %s', async (name, kind, message) => {
+    const failure =
+      name === 'TypeError' ? new TypeError('fetch failed') : new DOMException('gone', name)
+    const source = standaloneReleaseSource({ fetch: () => Promise.reject(failure) })
+
+    const error = await fetchPinned(source, 'https://api.test/a', { timeoutMs: 1_000 }).catch(
+      (caught: unknown) => caught,
+    )
+
+    expect(error).toBeInstanceOf(CliError)
+    expect(error).toMatchObject({ kind, message: expect.stringContaining(message) })
+  })
+
+  it('reports a download whose body stops arriving in time as a timeout', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('partial'))
+        controller.error(new DOMException('The operation timed out.', 'TimeoutError'))
+      },
+    })
+    const source = standaloneReleaseSource({ fetch: async () => new Response(body) })
+    const directory = await makeTemporaryDirectory('openwaggle-download-')
+
+    const error = await runPlatform(
+      downloadReleaseAsset(source, { name: 'a.tar.gz', url: 'https://r.test/a.tar.gz' }, directory),
+    ).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(CliError)
+    expect(error).toMatchObject({ kind: 'timeout' })
   })
 
   it('streams a download into a private file and hashes what it wrote', async () => {

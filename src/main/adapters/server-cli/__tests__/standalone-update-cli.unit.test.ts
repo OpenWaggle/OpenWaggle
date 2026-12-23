@@ -203,6 +203,27 @@ describe('openwaggle update in the standalone build (ADR 0095)', () => {
     expect(await versions()).toEqual(['1.0.0'])
   })
 
+  it.each([
+    ['times out', new DOMException('The operation timed out.', 'TimeoutError'), 7],
+    ['cannot reach the server', new TypeError('fetch failed'), 1],
+  ])('exits %#: installs nothing when the download %s', async (_case, failure, exitCode) => {
+    const { dependencies, output, current, versions } = await setUp()
+    const served = dependencies.fetch
+    const failing = {
+      ...dependencies,
+      fetch: vi.fn(async (url: string, init: RequestInit) =>
+        url.endsWith('.tar.gz') ? Promise.reject(failure) : served(url, init),
+      ),
+    }
+
+    expect(await runStandaloneUpdateCli(['--yes'], failing)).toBe(exitCode)
+
+    expect(output.stderr).toContain('openwaggle-host-1.1.0-linux-x64.tar.gz')
+    expect(dependencies.stopHost).not.toHaveBeenCalled()
+    expect(await current()).toBe('1.0.0')
+    expect(await versions()).toEqual(['1.0.0'])
+  })
+
   it('moves current back and restarts the previous version when the new one does not answer', async () => {
     const { dependencies, output, calls, hostRoot, host, current, versions } = await setUp({
       broken: ['1.1.0'],

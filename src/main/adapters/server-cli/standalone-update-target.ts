@@ -9,8 +9,8 @@ import {
   findChannelRelease,
   findTaggedRelease,
   type StandaloneRelease,
-  type StandaloneReleaseSource,
 } from './standalone-release-source'
+import type { StandaloneReleaseSource } from './standalone-release-fetch'
 import { runPlatform } from './standalone-update-platform'
 import type { HostStartMode } from './standalone-update-host'
 import type { ServerSystem } from './systemd-service'
