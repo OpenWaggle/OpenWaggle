@@ -78,7 +78,7 @@ const ELECTRON_EXPORTS = [
   'shell',
 ]
 
-/** Started once per argument vector: `node PROBE_PATH <bundle> <electron exports JSON> ...argv`. */
+/** Started once per argument vector: `node PROBE_PATH <bundle> <exports JSON> <options JSON> ...argv`. */
 const PROBE_PATH = path.join(import.meta.dirname, 'main-bundle-startup-probe.mts')
 
 export interface StartupProbeResult {
@@ -104,25 +104,41 @@ const startupProbeOutputSchema = Schema.Struct({
 const strings = (values: readonly unknown[]) =>
   values.filter((entry): entry is string => typeof entry === 'string')
 
-/**
- * Evaluates `bundlePath` once per argument vector, in a throwaway HOME, and reports its loads.
- * `environment` adds variables to the probe's, such as `NODE_V8_COVERAGE`.
- */
+export interface StartupProbeOptions {
+  /** Variables added to the probe's environment, such as `NODE_V8_COVERAGE`. */
+  readonly environment?: Readonly<Record<string, string>>
+  /** Wait one macrotask after the load, so the work it queued runs and its errors count. */
+  readonly settle?: boolean
+  /** Hand the bundle its arguments as a packaged app's binary gets them, with no script path. */
+  readonly packagedArguments?: boolean
+}
+
+/** Evaluates `bundlePath` once per argument vector, in a throwaway HOME, and reports its loads. */
 export function probeStartupExternals(
   bundlePath: string,
   argumentVectors: readonly (readonly string[])[] = STARTUP_PROBE_ARGUMENTS,
-  environment: Readonly<Record<string, string>> = {},
+  options: StartupProbeOptions = {},
 ) {
+  const probeOptions = JSON.stringify({
+    settle: options.settle === true,
+    packagedArguments: options.packagedArguments === true,
+  })
   const home = mkdtempSync(path.join(tmpdir(), 'main-bundle-startup-'))
   try {
     return argumentVectors.map((argv) => {
       const output = execFileSync(
         nodeRuntime().execPath,
-        [PROBE_PATH, path.resolve(bundlePath), JSON.stringify(ELECTRON_EXPORTS), ...argv],
+        [
+          PROBE_PATH,
+          path.resolve(bundlePath),
+          JSON.stringify(ELECTRON_EXPORTS),
+          probeOptions,
+          ...argv,
+        ],
         {
           encoding: 'utf8',
           env: {
-            ...environment,
+            ...options.environment,
             PATH: scriptEnv().PATH ?? '',
             HOME: home,
             USERPROFILE: home,

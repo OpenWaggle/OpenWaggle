@@ -56,33 +56,53 @@ describe('executedSources', () => {
 })
 
 describe('serverCliEvaluationFailures', () => {
-  const route = { label: 'cli-main.js setup --help', route: true, evaluated: [SERVER_CLI_ENTRY] }
+  const COMMANDS = 'src/main/command-cli-entry.ts'
+  const route = {
+    label: 'cli-main.js setup --help',
+    route: true,
+    required: [SERVER_CLI_ENTRY],
+    evaluated: [COMMANDS, SERVER_CLI_ENTRY],
+    error: null,
+  }
+  const start = {
+    label: 'index.js --version',
+    route: false,
+    required: [COMMANDS],
+    evaluated: ['src/main/index.ts', COMMANDS],
+    error: null,
+  }
 
-  it('passes starts that evaluate no server CLI module when its route evaluates its entry', () => {
-    const start = { label: 'index.js --version', route: false, evaluated: ['src/main/index.ts'] }
-
+  it('passes starts that evaluate no server CLI module when each evaluates what it must', () => {
     expect(serverCliEvaluationFailures([start, route])).toEqual([])
   })
 
   it('fails a start that evaluates a server CLI module', () => {
-    const start = {
-      label: 'cli-main.js --version',
-      route: false,
-      evaluated: ['src/main/adapters/server-cli/setup-cli.ts', 'src/main/cli-main.ts'],
-    }
+    const evaluated = [...start.evaluated, 'src/main/adapters/server-cli/setup-cli.ts']
 
-    expect(serverCliEvaluationFailures([start, route])).toEqual([
+    expect(serverCliEvaluationFailures([{ ...start, evaluated }, route])).toEqual([
       expect.stringContaining(
-        '`cli-main.js --version` evaluates src/main/adapters/server-cli/setup-cli.ts;',
+        '`index.js --version` evaluates src/main/adapters/server-cli/setup-cli.ts;',
       ),
     ])
   })
 
-  it('fails a route that evaluates no server CLI entry, since the probe then sees nothing', () => {
+  it('fails a run that evaluates none of what it must, since the probe then sees nothing', () => {
     expect(
-      serverCliEvaluationFailures([{ ...route, evaluated: ['src/main/cli-main.ts'] }]),
+      serverCliEvaluationFailures([
+        { ...route, evaluated: [COMMANDS] },
+        { ...start, evaluated: ['src/main/index.ts'] },
+      ]),
     ).toEqual([
       expect.stringContaining(`\`cli-main.js setup --help\` evaluated no ${SERVER_CLI_ENTRY}`),
+      expect.stringContaining(`\`index.js --version\` evaluated no ${COMMANDS}`),
+    ])
+  })
+
+  it('fails a run the probe could not measure, with its error', () => {
+    const failed = { ...start, evaluated: [], error: 'TypeError: app.getPath is not a string' }
+
+    expect(serverCliEvaluationFailures([failed, route])).toEqual([
+      '`index.js --version` could not be measured: TypeError: app.getPath is not a string',
     ])
   })
 })
