@@ -78,15 +78,6 @@ const CHANGES_AFTER_ADRS: readonly { name: string; from: number; to: number }[] 
   { name: 'main.startup.package-modules', from: 1_936, to: 1_920 },
   { name: 'main.startup.host-node.bytes', from: 9_568_256, to: 9_502_720 },
   { name: 'main.startup.cli-node.bytes', from: 9_306_112, to: 9_240_576 },
-  // Parallel Waggle's Host group service and upkeep (ADR 0100).
-  ...STARTUP_ENTRIES.map((entry) => ({
-    name: `main.startup.${entry}.bytes`,
-    from: 9_895_936,
-    to: 10_027_008,
-  })),
-  { name: 'main.startup.modules', from: 5_232, to: 5_296 },
-  { name: 'main.startup.host-node.bytes', from: 9_502_720, to: 9_568_256 },
-  { name: 'main.startup.cli-node.bytes', from: 9_240_576, to: 9_764_864 },
 ]
 /**
  * ADRs that change the same budgets after those post-ADR changes, in order: a budget one changes
@@ -95,6 +86,7 @@ const CHANGES_AFTER_ADRS: readonly { name: string; from: number; to: number }[] 
 const ADRS_AFTER_LATEST_CHANGES = [
   'docs/adr/0098-source-control-drivers-call-the-providers-api-and-the-cli-is-one-credential-source.md',
   'docs/adr/0095-a-standalone-linux-host-installs-from-a-verified-tarball.md',
+  'docs/adr/0100-parallel-waggle-is-a-host-owned-group-of-peer-root-sessions.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 /**
  * Budget changes after those ADRs that no ADR states, in order: each starts from where the ADRs
