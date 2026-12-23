@@ -571,7 +571,7 @@ export interface ExtensionOpenWaggleSettingsSdk {
 }
 /** What the folder dialog of `openWaggle.actions.chooseFolder` shows. */
 export interface ExtensionChooseFolderInput {
-    /** The dialog's title, up to 200 characters, after the extension's name: `<Extension>: <title>`. */
+    /** The title, up to 200 characters, shown as `<Extension> (<id>): <title>`. */
     readonly title?: string;
     /** The folder the dialog opens in, up to 4,096 characters. */
     readonly defaultPath?: string;
@@ -2874,7 +2874,7 @@ export interface ExtensionOpenWaggleSettingsSdk {
 }
 /** What the folder dialog of `openWaggle.actions.chooseFolder` shows. */
 export interface ExtensionChooseFolderInput {
-    /** The dialog's title, up to 200 characters, after the extension's name: `<Extension>: <title>`. */
+    /** The title, up to 200 characters, shown as `<Extension> (<id>): <title>`. */
     readonly title?: string;
     /** The folder the dialog opens in, up to 4,096 characters. */
     readonly defaultPath?: string;
@@ -5849,7 +5849,7 @@ export interface ExtensionOpenWaggleSettingsSdk {
 }
 /** What the folder dialog of `openWaggle.actions.chooseFolder` shows. */
 export interface ExtensionChooseFolderInput {
-    /** The dialog's title, up to 200 characters, after the extension's name: `<Extension>: <title>`. */
+    /** The title, up to 200 characters, shown as `<Extension> (<id>): <title>`. */
     readonly title?: string;
     /** The folder the dialog opens in, up to 4,096 characters. */
     readonly defaultPath?: string;
@@ -8928,7 +8928,7 @@ export interface ExtensionOpenWaggleSettingsSdk {
 }
 /** What the folder dialog of `openWaggle.actions.chooseFolder` shows. */
 export interface ExtensionChooseFolderInput {
-    /** The dialog's title, up to 200 characters, after the extension's name: `<Extension>: <title>`. */
+    /** The title, up to 200 characters, shown as `<Extension> (<id>): <title>`. */
     readonly title?: string;
     /** The folder the dialog opens in, up to 4,096 characters. */
     readonly defaultPath?: string;
