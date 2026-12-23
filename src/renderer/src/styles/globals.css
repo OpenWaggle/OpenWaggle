@@ -39,6 +39,13 @@
   --color-accent: #f5a623;
   /* Lifted from #b87410 to clear the 4.5:1 floor on --color-bg-hover (was 3.71:1). */
   --color-accent-dim: #d18a2c;
+  /*
+   * A filled accent and the text on it. Dark has one amber for a fill and for text. The light
+   * Appearance splits them: its --color-accent is a dark amber that reads as text on white, and
+   * bright amber stays for fills, which then need dark text. See ADR 0105.
+   */
+  --color-accent-fill: var(--color-accent);
+  --color-on-accent: var(--color-bg);
   --color-success: #4caf72;
   --color-error: #ef4444;
   /*
@@ -1469,8 +1476,11 @@
  *
  * Default (attribute absent) is the dark Appearance, repeated here so `data-theme="dark"`
  * is an explicit, identical state. The dark type, spacing, radius and shadow tokens are the
- * `@theme static` values, which apply whenever no other Appearance overrides them. The debug Appearance is a dev/test-only proof that
- * every role actually re-renders: each value is loud and distinct, and runtime-gated.
+ * `@theme static` values, which apply whenever no other Appearance overrides them. The light
+ * Appearance (ADR 0105) gives a value to every colour the `@theme static` block writes as a
+ * literal; `bun run check:contrast` fails a literal it leaves dark. The debug Appearance is a
+ * dev/test-only proof that every role actually re-renders: each value is loud and distinct, and
+ * runtime-gated.
  */
 :root[data-theme="dark"] {
   /* Chart series, kept apart from the state roles so a layer never reads as one. */
@@ -1504,6 +1514,67 @@
   --color-plan: #e879f9;
   --color-progress: #7dd3fc;
   --color-neutral: #9098a8;
+  --focus-ring: transparent;
+  --focus-shadow: none;
+}
+
+/*
+ * Light Appearance (ADR 0105). Nothing in Settings selects it yet.
+ *
+ * Surfaces: a white main surface (--color-bg), a grey sidebar and panels (--color-bg-secondary),
+ * and cards one step greyer again. Every text role clears 4.5:1 on all five surfaces; the binding
+ * one is the selected row, --color-bg-active.
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #ffffff;
+  --color-bg-secondary: #f4f5f7;
+  --color-bg-tertiary: #f0f1f4;
+  --color-bg-hover: #e7e9ee;
+  --color-bg-active: #dcdfe6;
+  --color-border: #e3e5ea;
+  --color-border-light: #cdd2da;
+  --color-text-primary: #16181d;
+  --color-text-secondary: #363c47;
+  --color-text-tertiary: #596170;
+  --color-text-muted: #5b626f;
+  /* Text, links and outlines. Bright amber is 2:1 on white, so it stays for fills only. */
+  --color-accent: #8f5200;
+  --color-accent-dim: #7a4600;
+  --color-accent-fill: #f5a623;
+  --color-on-accent: #2a1a00;
+  --color-success: #176f42;
+  --color-error: #d92d20;
+  --color-error-text: #b42318;
+  --color-info-text: #1c5bcc;
+  --color-warning: #a64107;
+  --color-info: #2f6fe4;
+  --color-review: #743cdb;
+  --color-plan: #a526a3;
+  --color-progress: #096799;
+  --color-neutral: #596170;
+  --color-series-1: #d9860a;
+  --color-series-2: #2f6fe4;
+  --color-series-3: #743cdb;
+  --color-series-4: #1a7f4b;
+  --color-series-5: #a526a3;
+  --color-series-6: #0a84c1;
+  --color-series-other: #8a93a3;
+  --color-input-card-border: #cdd2da;
+  --color-button-border: #d5d9e0;
+  --color-diff-card-bg: #f7f8fa;
+  --color-diff-card-border: #e3e5ea;
+  --color-diff-bg: #fafbfc;
+  --color-diff-file-bg: #f4f5f7;
+  --color-diff-file-border: #cdd2da;
+  --color-diff-header-bg: #f0f1f4;
+  --color-diff-add-bg: #e6f4ea;
+  --color-diff-remove-bg: #fdecea;
+  --color-diff-add-mark: #177030;
+  /* --color-error is 4.2:1 on the removed-line ground; its text partner is 5.7:1. */
+  --color-diff-remove-text: var(--color-error-text);
+  --color-diff-highlight-bg: #fdf1d9;
+  --color-diff-stage-bg: #dff0e2;
   --focus-ring: transparent;
   --focus-shadow: none;
 }

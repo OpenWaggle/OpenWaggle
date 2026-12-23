@@ -4,160 +4,20 @@ import {
   DEFAULT_EXTENSION_THEME_TOKENS,
   SOURCE_EXTENSION_THEME_CSS_VARIABLES,
 } from '../packages/extension-sdk/src/theme-data.js'
+import {
+  type ColorValues,
+  HEX_COLOR_PATTERN,
+  PUBLIC_COLOR_ROLES,
+  findContrastFailures,
+} from './check-contrast-colors'
+import { parseThemeStaticVariables, resolveCssVariable } from './check-contrast-css'
+import { checkLightAppearance } from './check-contrast-light'
 import { isInvokedDirectly } from './support/direct-invocation'
 
 const GLOBALS_CSS_URL = new URL('../src/renderer/src/styles/globals.css', import.meta.url)
 
-const TEXT_CONTRAST_FLOOR = 4.5
-const NON_TEXT_CONTRAST_FLOOR = 3
 const PUBLIC_COLOR_ROLE_COUNT = 23
-const CHANNEL_MAX = 255
-const S_RGB_BREAKPOINT = 0.04045
-const S_RGB_SLOPE = 12.92
-const S_RGB_OFFSET = 0.055
-const S_RGB_EXPONENT = 1.055
-const S_RGB_GAMMA = 2.4
-const LUMA_RED = 0.2126
-const LUMA_GREEN = 0.7152
-const LUMA_BLUE = 0.0722
-const LUMINANCE_OFFSET = 0.05
-const HEX_BASE = 16
-const HEX_CHANNEL_LENGTH = 2
-const RED_CHANNEL_START = 1
-const GREEN_CHANNEL_START = 3
-const BLUE_CHANNEL_START = 5
 const RATIO_DECIMALS = 2
-const CSS_VALUE_CAPTURE_INDEX = 2
-const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i
-const CSS_DECLARATION_PATTERN = /(--[a-z0-9-]+)\s*:\s*([^;]+);/gi
-const CSS_VARIABLE_REFERENCE_PATTERN = /^var\(\s*(--[a-z0-9-]+)\s*\)$/i
-
-export const SURFACE_COLOR_ROLES = [
-  'background',
-  'surface',
-  'surfaceRaised',
-  'surfaceHover',
-  'surfaceActive',
-] as const
-
-export const DECORATIVE_BORDER_COLOR_ROLES = ['border', 'borderStrong'] as const
-
-export const TEXT_COLOR_ROLES = [
-  'text',
-  'textSubtle',
-  'textMuted',
-  'textDim',
-  'accent',
-  'accentDim',
-  'success',
-  'dangerText',
-  'warning',
-  'infoText',
-  'review',
-  'plan',
-  'progress',
-  'neutral',
-] as const
-
-export const NON_TEXT_COLOR_ROLES = ['danger', 'info'] as const
-
-export const PUBLIC_COLOR_ROLES = [
-  ...SURFACE_COLOR_ROLES,
-  ...DECORATIVE_BORDER_COLOR_ROLES,
-  ...TEXT_COLOR_ROLES,
-  ...NON_TEXT_COLOR_ROLES,
-] as const
-
-type ColorValues = Readonly<Record<string, string>>
-
-export interface RgbColor {
-  readonly red: number
-  readonly green: number
-  readonly blue: number
-}
-
-export interface ContrastFailure {
-  readonly role: string
-  readonly surface: string
-  readonly ratio: number
-  readonly floor: number
-}
-
-export function parseHexColor(hex: string) {
-  if (!HEX_COLOR_PATTERN.test(hex)) {
-    throw new Error(`Invalid six-digit hex color: ${hex}`)
-  }
-
-  return {
-    red: Number.parseInt(
-      hex.slice(RED_CHANNEL_START, RED_CHANNEL_START + HEX_CHANNEL_LENGTH),
-      HEX_BASE,
-    ),
-    green: Number.parseInt(
-      hex.slice(GREEN_CHANNEL_START, GREEN_CHANNEL_START + HEX_CHANNEL_LENGTH),
-      HEX_BASE,
-    ),
-    blue: Number.parseInt(
-      hex.slice(BLUE_CHANNEL_START, BLUE_CHANNEL_START + HEX_CHANNEL_LENGTH),
-      HEX_BASE,
-    ),
-  }
-}
-
-function channelToLinear(channel: number) {
-  const normalized = channel / CHANNEL_MAX
-  return normalized <= S_RGB_BREAKPOINT
-    ? normalized / S_RGB_SLOPE
-    : ((normalized + S_RGB_OFFSET) / S_RGB_EXPONENT) ** S_RGB_GAMMA
-}
-
-function relativeLuminance(hex: string) {
-  const color = parseHexColor(hex)
-  return (
-    LUMA_RED * channelToLinear(color.red) +
-    LUMA_GREEN * channelToLinear(color.green) +
-    LUMA_BLUE * channelToLinear(color.blue)
-  )
-}
-
-export function contrastRatio(first: string, second: string) {
-  const firstLuminance = relativeLuminance(first)
-  const secondLuminance = relativeLuminance(second)
-  const lighter = Math.max(firstLuminance, secondLuminance)
-  const darker = Math.min(firstLuminance, secondLuminance)
-  return (lighter + LUMINANCE_OFFSET) / (darker + LUMINANCE_OFFSET)
-}
-
-function colorValue(colors: ColorValues, role: string) {
-  const value = colors[role]
-  if (value === undefined) {
-    throw new Error(`Missing SDK color role: ${role}`)
-  }
-  return value
-}
-
-function failuresForRoles(colors: ColorValues, roles: readonly string[], floor: number) {
-  const failures: ContrastFailure[] = []
-
-  for (const role of roles) {
-    const foreground = colorValue(colors, role)
-    for (const surface of SURFACE_COLOR_ROLES) {
-      const ratio = contrastRatio(foreground, colorValue(colors, surface))
-      if (ratio < floor) {
-        failures.push({ role, surface, ratio, floor })
-      }
-    }
-  }
-
-  return failures
-}
-
-export function findContrastFailures(colors: ColorValues) {
-  return [
-    ...failuresForRoles(colors, TEXT_COLOR_ROLES, TEXT_CONTRAST_FLOOR),
-    ...failuresForRoles(colors, NON_TEXT_COLOR_ROLES, NON_TEXT_CONTRAST_FLOOR),
-  ] satisfies ContrastFailure[]
-}
 
 function compareContractKeys(label: string, values: ColorValues) {
   const issues: string[] = []
@@ -183,46 +43,6 @@ export function validatePublicColorContract(colors: ColorValues, sourceVariables
   issues.push(...compareContractKeys('SDK color contract', colors))
   issues.push(...compareContractKeys('Host color mapping', sourceVariables))
   return issues
-}
-
-export function parseThemeStaticVariables(css: string) {
-  const opening = /@theme\s+static\s*\{/i.exec(css)
-  if (opening?.index === undefined) {
-    throw new Error('Host stylesheet has no @theme static block')
-  }
-
-  const blockStart = opening.index + opening[0].length
-  const blockEnd = css.indexOf('\n}', blockStart)
-  if (blockEnd === -1) {
-    throw new Error('Host stylesheet has an unterminated @theme static block')
-  }
-
-  const variables = new Map<string, string>()
-  for (const match of css.slice(blockStart, blockEnd).matchAll(CSS_DECLARATION_PATTERN)) {
-    const name = match[1]
-    const value = match[CSS_VALUE_CAPTURE_INDEX]
-    if (name !== undefined && value !== undefined) variables.set(name, value.trim())
-  }
-  return variables
-}
-
-function resolveCssVariable(
-  name: string,
-  variables: ReadonlyMap<string, string>,
-  visited = new Set<string>(),
-): string | undefined {
-  if (visited.has(name)) return undefined
-  const value = variables.get(name)
-  if (value === undefined) return undefined
-
-  const reference = CSS_VARIABLE_REFERENCE_PATTERN.exec(value)
-  if (reference === null) return value
-  const target = reference[1]
-  if (target === undefined) return undefined
-
-  const nextVisited = new Set(visited)
-  nextVisited.add(name)
-  return resolveCssVariable(target, variables, nextVisited)
 }
 
 function comparableColor(value: string) {
@@ -270,6 +90,7 @@ export function checkContrastGate(
   const contractIssues = validatePublicColorContract(colors, sourceVariables)
   const issues = [...contractIssues, ...validateHostColorVariables(css, colors, sourceVariables)]
   if (contractIssues.length > 0) return issues
+  issues.push(...checkLightAppearance(css, sourceVariables))
 
   try {
     for (const failure of findContrastFailures(colors)) {
@@ -292,7 +113,9 @@ function main() {
     return
   }
 
-  console.log('Contrast check passed: 16 contrast roles, 5 surfaces, 23 host defaults.')
+  console.log(
+    'Contrast check passed: 16 contrast roles, 5 surfaces, 23 host defaults, dark and light.',
+  )
 }
 
 if (isInvokedDirectly(import.meta.url)) {
