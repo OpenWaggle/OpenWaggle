@@ -174,17 +174,22 @@ export async function unlockSessionWorktree(projectPath: string, worktreePath: s
 export async function releaseLocksOfMissingWorktrees(projectPath: string) {
   const listed = await runGit(projectPath, ['worktree', 'list', '--porcelain', '-z'])
   if (listed.code !== 0) return
-  for (const entry of parseRegisteredLocks(listed.stdout)) {
-    if (entry.reason === null || !isSessionLockReason(entry.reason)) continue
-    if (!(await pathNotFound(entry.path).catch(() => false))) continue
-    const unlocked = await runGit(projectPath, ['worktree', 'unlock', entry.path])
-    if (unlocked.code !== 0) {
-      logger.warn('Could not unlock a missing Session worktree', {
-        worktreePath: entry.path,
-        error: unlocked.stderr.trim(),
-      })
-    }
-  }
+  const ours = parseRegisteredLocks(listed.stdout).filter(
+    (entry) => entry.reason !== null && isSessionLockReason(entry.reason),
+  )
+  // Each unlock removes only that worktree's own `locked` file, so they can run together.
+  await Promise.all(
+    ours.map(async (entry) => {
+      if (!(await pathNotFound(entry.path).catch(() => false))) return
+      const unlocked = await runGit(projectPath, ['worktree', 'unlock', entry.path])
+      if (unlocked.code !== 0) {
+        logger.warn('Could not unlock a missing Session worktree', {
+          worktreePath: entry.path,
+          error: unlocked.stderr.trim(),
+        })
+      }
+    }),
+  )
 }
 
 /**

@@ -37,6 +37,7 @@ import {
 } from './workspace-handoff-module-file'
 import * as worktreeFailures from './worktree-failures'
 import * as worktreeGit from './worktree-git'
+import * as worktreeSessionLock from './worktree-session-lock'
 
 declare const __OW_MAIN_LAZY_MODULES__: boolean | undefined
 
@@ -63,6 +64,7 @@ const WORKSPACE_HANDOFF_PEERS: WorkspaceHandoffPeers = {
   'src/main/adapters/git/workspace-handoff-lfs-downloads.ts': lfsDownloads,
   'src/main/adapters/git/worktree-failures.ts': worktreeFailures,
   'src/main/adapters/git/worktree-git.ts': worktreeGit,
+  'src/main/adapters/git/worktree-session-lock.ts': worktreeSessionLock,
   'src/main/adapters/platform/hashing.ts': hashing,
   'src/main/adapters/platform/platform-info.ts': platformInfo,
   'src/main/logger.ts': logger,
