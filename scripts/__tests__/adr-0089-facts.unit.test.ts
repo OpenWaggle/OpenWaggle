@@ -78,6 +78,15 @@ const CHANGES_AFTER_ADRS: readonly { name: string; from: number; to: number }[] 
   { name: 'main.startup.package-modules', from: 1_936, to: 1_920 },
   { name: 'main.startup.host-node.bytes', from: 9_568_256, to: 9_502_720 },
   { name: 'main.startup.cli-node.bytes', from: 9_306_112, to: 9_240_576 },
+  // Parallel Waggle's Host group service and upkeep (ADR 0100).
+  ...STARTUP_ENTRIES.map((entry) => ({
+    name: `main.startup.${entry}.bytes`,
+    from: 9_895_936,
+    to: 10_027_008,
+  })),
+  { name: 'main.startup.modules', from: 5_232, to: 5_296 },
+  { name: 'main.startup.host-node.bytes', from: 9_502_720, to: 9_568_256 },
+  { name: 'main.startup.cli-node.bytes', from: 9_240_576, to: 9_764_864 },
 ]
 /**
  * ADRs that change the same budgets after those post-ADR changes, in order: a budget one changes

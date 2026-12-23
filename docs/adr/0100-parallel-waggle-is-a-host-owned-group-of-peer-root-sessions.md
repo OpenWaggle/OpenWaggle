@@ -75,7 +75,7 @@ a cautious fallback. No extra judge model is used.
 
 ## Bundle impact
 
-- The main bundle's budgets change against origin/main (60625ce49, after ADR 0097's Memory providers), each by whole quanta: `main.startup.<entry>.bytes` (gui, session-host, hive, run, mcp) from 9,895,936 to 9,961,472 (+1 × 65,536), `main.startup.host-node.bytes` from 9,502,720 to 9,568,256 (+1 × 65,536), `main.startup.cli-node.bytes` from 9,240,576 to 9,764,864 (+8 × 65,536), and `main.startup.modules` from 5,232 to 5,280 (+3 × 16), for the Parallel Waggle Host group service, schemas and adapters (git snapshot and removal checks stay inside the lazy `workspace-handoff-module.js`).
+- Parallel Waggle's main bundle budgets change against origin/main (57772d4d2, after ADR 0076 and the later budget reclaim), each by whole quanta: `main.startup.<entry>.bytes` (gui, session-host, hive, run, mcp) from 9,895,936 to 10,027,008 (+2 × 65,536), `main.startup.host-node.bytes` from 9,502,720 to 9,568,256 (+1 × 65,536), `main.startup.cli-node.bytes` from 9,240,576 to 9,764,864 (+8 × 65,536), and `main.startup.modules` from 5,232 to 5,296 (+4 × 16), for the Parallel Waggle Host group service, schemas, adapters and upkeep (git snapshot and removal checks stay inside the lazy `workspace-handoff-module.js`). The line does not open with "The main bundle's budgets" because the budget chain of ADR 0089 tests those from `CHANGES_AFTER_ADRS`, where this growth is the last entry.
 
 ## Considered Options
 

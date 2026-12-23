@@ -26,11 +26,11 @@
       "quantum": 256
     },
     "main.startup.gui.bytes": {
-      "value": 9961472,
+      "value": 10027008,
       "quantum": 65536
     },
     "main.startup.session-host.bytes": {
-      "value": 9961472,
+      "value": 10027008,
       "quantum": 65536
     },
     "main.startup.host-node.bytes": {
@@ -42,15 +42,15 @@
       "quantum": 65536
     },
     "main.startup.hive.bytes": {
-      "value": 9961472,
+      "value": 10027008,
       "quantum": 65536
     },
     "main.startup.run.bytes": {
-      "value": 9961472,
+      "value": 10027008,
       "quantum": 65536
     },
     "main.startup.mcp.bytes": {
-      "value": 9961472,
+      "value": 10027008,
       "quantum": 65536
     },
     "main.lazy-modules.bytes": {
@@ -58,7 +58,7 @@
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5280,
+      "value": 5296,
       "quantum": 16
     },
     "main.startup.package-modules": {
@@ -78,7 +78,7 @@
       "quantum": 1024
     },
     "renderer.initial.bytes": {
-      "value": 1998848,
+      "value": 2007040,
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {
