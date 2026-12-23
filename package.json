@@ -316,6 +316,9 @@
       "shiki": "4.6.1"
     },
     "adm-zip": "0.6.1",
+    "beautiful-mermaid": {
+      "elkjs": "0.12.2"
+    },
     "js-yaml@^4": "^4.3.2",
     "@xmldom/xmldom@<0.8.15": "0.8.15",
     "devalue@<5.9.1": "^5.9.1",
