@@ -150,13 +150,25 @@ async function saveWagglePreset(preset: WagglePreset, projectPath?: string | nul
 }
 
 /**
- * Deletes from the `.openwaggle/waggle.json` of the scope. A preset a Pi or legacy file of that
- * scope holds is not the app's to remove, so the file records its id and `updatedAt` as removed
- * and the scope stops listing that preset. A preset of the same id that is saved later in `pi`
- * has another `updatedAt` and shows. `pi` ignores the record.
+ * The scope a delete acts in: the selected project's when its files list the id, else the user's.
+ * With a project selected the page lists the user's pairs too, and a delete of one of those must
+ * reach the user's files, not only look in the project's.
+ */
+async function deleteScope(id: WagglePresetId, projectPath?: string | null) {
+  if (!projectPath) return userWaggleFiles()
+  const project = projectWaggleFiles(projectPath)
+  const holds = (await readScope(project)).presets.some((preset) => preset.id === id)
+  return holds ? project : userWaggleFiles()
+}
+
+/**
+ * Deletes from the `.openwaggle/waggle.json` of the scope where the pair lives (`deleteScope`). A
+ * preset a Pi or legacy file of that scope holds is not the app's to remove, so the file records
+ * its id and `updatedAt` as removed and the scope stops listing that preset. A preset of the same
+ * id that is saved later in `pi` has another `updatedAt` and shows. `pi` ignores the record.
  */
 async function deleteWagglePreset(id: WagglePresetId, projectPath?: string | null) {
-  const scope = waggleFilesOf(projectPath)
+  const scope = await deleteScope(id, projectPath)
   await updatePiWaggleSettingsFileData(scope.openwaggle, (current) => ({
     ...current,
     wagglePresets: current.wagglePresets.filter((preset) => preset.id !== id),

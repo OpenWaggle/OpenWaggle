@@ -65,8 +65,16 @@ needed). A record hides the entry of that id in the lower files of that scope (t
 section of `.pi/waggle.json` for pairs, `.pi/waggle.json` for Lineups) only while that entry still has the recorded
 `updatedAt`. Pi ids are name slugs, so a pair created later in `pi` under the same name has the same id: it has a new
 `updatedAt` and shows, and an unchanged entry, including one `pi-waggle` only copied from the legacy file, stays
-hidden. A delete in a project hides only inside that project, and a user delete hides the user's entry everywhere the
-user's files apply. A file never hides its own entries, so saving the id again shows it, and the app records a removal
+hidden. Delete acts in the scope where the entry lives. The page and the composer always send the selected project and
+list the user's entries with the project's, so with a project selected a delete first looks at the project's files: if
+they list the id, the delete is there (the removal, or the record, is in the project's `.openwaggle/waggle.json`); if
+only the user's files hold it, the delete acts in the user scope and records in `~/.openwaggle/waggle.json`. A project
+delete hides only inside that project, and a user delete hides the user's entry everywhere the user's files apply.
+When both scopes hold the id, the project's copy is the one shown and the one deleted, and the user's shows through.
+Saving is unchanged from before this decision: a new or edited pair or Lineup goes to the selected project's
+`.openwaggle/waggle.json`, or the user's when no project is selected, so editing a user entry with a project selected
+saves a project copy of it. A file never hides its own entries, so saving the id again shows it, and the app records a
+removal
 only when a lower file holds the id, so deleting its own pair leaves no trace. A record whose entry is gone stays until
 that id is deleted again, which replaces it.
 

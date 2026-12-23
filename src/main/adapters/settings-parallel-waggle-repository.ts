@@ -222,13 +222,25 @@ async function saveLineup(input: LineupInput, projectPath?: string | null) {
 }
 
 /**
- * Deletes from the `.openwaggle/waggle.json` of the scope. A Lineup that the scope's Pi file holds
+ * The scope a delete acts in: the selected project's when its files list the Lineup, else the
+ * user's. With a project selected the page lists the user's Lineups too, and a delete of one of
+ * those must reach the user's files.
+ */
+async function deleteScope(id: LineupId, projectPath?: string | null) {
+  if (!projectPath) return userWaggleFiles()
+  const project = projectWaggleFiles(projectPath)
+  const layers = await Promise.all([project.pi, project.openwaggle].map(readTolerantly))
+  return visibleLineups(layers).some((lineup) => lineup.id === id) ? project : userWaggleFiles()
+}
+
+/**
+ * Deletes from the `.openwaggle/waggle.json` of the scope where the Lineup lives. A Lineup that the scope's Pi file holds
  * is not the app's to remove, so the file records its id and `updatedAt` in `removedLineups` and
  * the scope stops listing that Lineup. A Lineup of the same id that is saved later in the Pi file
  * has another `updatedAt` and shows. `pi` ignores the record.
  */
 async function deleteLineup(id: LineupId, projectPath?: string | null) {
-  const files = waggleFilesOf(projectPath)
+  const files = await deleteScope(id, projectPath)
   const [pi, current] = await Promise.all([
     readTolerantly(files.pi),
     readSettings(files.openwaggle),
