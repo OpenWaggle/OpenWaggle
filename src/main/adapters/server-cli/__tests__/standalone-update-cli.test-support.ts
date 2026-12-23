@@ -31,6 +31,10 @@ function currentName(hostRoot: string) {
  * descriptor of the lock file at a time, until that descriptor closes: a closed descriptor, or one
  * whose number now names another file, no longer holds it. The same number tried again is a new
  * open of the file, since two open descriptors never share a number.
+ *
+ * Its limit: it tells holders apart by descriptor number in this process, not by open file
+ * description as the kernel does, so it cannot see a lock another process or a dup() holds.
+ * `scripts/__tests__/standalone-update-flock.integration.test.ts` runs the real flock on Linux.
  */
 export function fakeFlock() {
   const state: {

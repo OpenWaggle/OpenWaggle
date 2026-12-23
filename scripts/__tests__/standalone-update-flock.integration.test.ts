@@ -7,11 +7,15 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { CliError } from '../../src/main/cli-error'
 import { PlatformServicesLive } from '../../src/main/platform/platform-services'
 import { makeServerSystem } from '../../src/main/adapters/server-cli/server-system'
+import { runStandaloneUpdateCli } from '../../src/main/adapters/server-cli/standalone-update-cli'
 import {
   tryFlock,
   UPDATE_LOCK_FILE_NAME,
+  updateLockBusy,
   withUpdateLock,
 } from '../../src/main/adapters/server-cli/standalone-update-lock'
+import { setUp } from '../../src/main/adapters/server-cli/__tests__/standalone-update-cli.test-support'
+import { removeTemporaryDirectories } from '../../src/main/adapters/server-cli/__tests__/standalone-update.test-support'
 import { runInstallerBlock } from '../test-support/installer-blocks'
 
 const HELD_LINE = 'held'
@@ -29,6 +33,7 @@ const cleanups: (() => Promise<void> | void)[] = []
 
 afterEach(async () => {
   while (cleanups.length > 0) await cleanups.pop()?.()
+  await removeTemporaryDirectories()
 })
 
 async function hostRoot() {
@@ -125,6 +130,39 @@ describe.runIf(hasRealFlock())('the standalone update lock with a real flock (AD
     expect(await typeScriptTakes(root)).toBe(false)
 
     await first.release()
+    expect(await typeScriptTakes(root)).toBe(true)
+  })
+
+  it('probes the lock for --check without creating it or keeping it', async () => {
+    const root = await hostRoot()
+
+    expect(await updateLockBusy(lockOf(root), tryFlock)).toBe(false)
+    await expect(fs.access(lockOf(root))).rejects.toThrow()
+
+    await fs.writeFile(lockOf(root), '')
+    expect(await updateLockBusy(lockOf(root), tryFlock)).toBe(false)
+    expect(await typeScriptTakes(root)).toBe(true)
+
+    const update = await holdTypeScriptLock(root)
+    expect(await updateLockBusy(lockOf(root), tryFlock)).toBe(true)
+    await update.release()
+    expect(await updateLockBusy(lockOf(root), tryFlock)).toBe(false)
+  })
+
+  it('refuses openwaggle update and --check while another run holds the lock, then updates', async () => {
+    const { dependencies, output, hostRoot: root, current } = await setUp()
+    const withRealFlock = { ...dependencies, tryFlock }
+    const installer = await holdTypeScriptLock(root)
+
+    expect(await runStandaloneUpdateCli(['--yes'], withRealFlock)).toBe(6)
+    expect(await runStandaloneUpdateCli(['--check'], withRealFlock)).toBe(6)
+    expect(output.stderr).toContain(`Another OpenWaggle install or update is changing ${root}`)
+    expect(dependencies.stopHost).not.toHaveBeenCalled()
+    expect(await current()).toBe('1.0.0')
+
+    await installer.release()
+    expect(await runStandaloneUpdateCli(['--yes'], withRealFlock)).toBe(0)
+    expect(await current()).toBe('1.1.0')
     expect(await typeScriptTakes(root)).toBe(true)
   })
 
