@@ -185,4 +185,30 @@ describe('the Overview card of an Attempt that failed before it started', () => 
     ).toBeInTheDocument()
     expect(screen.queryByText(/Workspace setup is waiting/u)).not.toBeInTheDocument()
   })
+
+  it('shows no failure reason on an Attempt that is running or done, whatever its Session launched with', async () => {
+    const launches = useBackgroundRunStore.getState().worktreeLaunchBySessionId
+    for (const sessionId of ['session-a1', 'session-a2']) {
+      launches.set(
+        SessionId(sessionId),
+        failedLaunch({
+          stage: 'checking-out-files',
+          errorMessage: 'Git could not check out the files.',
+        }),
+      )
+    }
+    await renderOverview(
+      createGroup({
+        status: 'running',
+        members: [
+          attempt('a1', OPUS, 0, { state: 'running', replyExcerpt: null }),
+          attempt('a2', GPT, 1, { state: 'done', replyExcerpt: null }),
+        ],
+      }),
+    )
+
+    expect(within(cardOf('Opus 4')).getByText('Working on it…')).toBeInTheDocument()
+    expect(within(cardOf('GPT-5')).getByText('No reply.')).toBeInTheDocument()
+    expect(screen.queryByText('Git could not check out the files.')).not.toBeInTheDocument()
+  })
 })
