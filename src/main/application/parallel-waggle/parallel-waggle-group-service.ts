@@ -66,10 +66,7 @@ function retryBySession(
       Effect.gen(function* () {
         const group = yield* ctx.repository.getGroup(member.groupId)
         if (group === null) return refusal('group-not-found', 'The group no longer exists.')
-        const held =
-          group.status === 'active'
-            ? yield* holdGroupTo(ctx, group, caller?.authorizationCeiling)
-            : group
+        const held = group.status === 'active' ? yield* holdGroupTo(ctx, group, caller) : group
         return yield* retryAttempt(ctx, held, command, heldAttempts).pipe(Effect.orDie)
       }),
     )

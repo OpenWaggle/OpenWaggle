@@ -251,7 +251,7 @@ export function startFusion(
     if (stored.status !== 'active') {
       return refusal('group-not-active', 'The group is no longer active.')
     }
-    const group = yield* holdGroupTo(ctx, stored, caller?.authorizationCeiling)
+    const group = yield* holdGroupTo(ctx, stored, caller)
     const replay = yield* replayEarlierCommand(ctx, group, command.idempotencyKey)
     if (replay !== null) return replay
     const members = yield* ctx.repository.listMembers(group.id)

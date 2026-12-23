@@ -78,7 +78,15 @@ describe('a caller whose reach is derived from a Hive’s grants', () => {
   })
 })
 
-describe('the ceiling the group service is told to hold to', () => {
+const ASKING = {
+  authorizationCeiling: 'ask-for-approval',
+  authority: {
+    capabilities: [...LAUNCH, 'sessions:read', 'sessions:message'],
+    scope: { projectPaths: [APP] },
+  },
+} as const
+
+describe('the ceiling, capabilities and scope the group service is told to hold to', () => {
   const run = {
     operation: 'run',
     prompt: 'Fix the bug',
@@ -86,7 +94,7 @@ describe('the ceiling the group service is told to hold to', () => {
     models: MODELS,
   } as const satisfies ParallelWaggleOperationCommand
 
-  it('passes an ask-for-approval caller’s ceiling on to every command that starts Sessions', async () => {
+  it('passes an ask-for-approval caller’s ceiling and authority on to every command that starts Sessions', async () => {
     const calls = groupIn(APP)
     calls.sessions.set(SOURCE, APP)
     const asking = profileCaller(
@@ -99,21 +107,31 @@ describe('the ceiling the group service is told to hold to', () => {
     await runOperation(calls, { operation: 'fuse', groupId: GROUP_ID, model: MODEL_A }, asking)
     await runOperation(calls, { operation: 'retry', sessionId: SessionId('session-0') }, asking)
     expect(calls.commandCallers).toEqual([
-      { operation: 'create', caller: { authorizationCeiling: 'ask-for-approval' } },
-      { operation: 'ask', caller: { authorizationCeiling: 'ask-for-approval' } },
-      { operation: 'fuse', caller: { authorizationCeiling: 'ask-for-approval' } },
-      { operation: 'retry', caller: { authorizationCeiling: 'ask-for-approval' } },
+      { operation: 'create', caller: ASKING },
+      { operation: 'ask', caller: ASKING },
+      { operation: 'fuse', caller: ASKING },
+      { operation: 'retry', caller: ASKING },
     ])
   })
 
-  it('holds a yolo caller and the person to nothing', async () => {
+  it('passes a scoped yolo caller’s capabilities and scope on, as it passes its ceiling', async () => {
     const calls = groupIn(APP)
     await runOperation(calls, run, profileCaller(LAUNCH))
-    await runOperation(calls, run, PERSON)
     expect(calls.commandCallers).toEqual([
-      { operation: 'create', caller: {} },
-      { operation: 'create', caller: {} },
+      {
+        operation: 'create',
+        caller: {
+          authorizationCeiling: 'yolo',
+          authority: { capabilities: LAUNCH, scope: { projectPaths: [APP] } },
+        },
+      },
     ])
+  })
+
+  it('holds the person to nothing', async () => {
+    const calls = groupIn(APP)
+    await runOperation(calls, run, PERSON)
+    expect(calls.commandCallers).toEqual([{ operation: 'create', caller: {} }])
   })
 
   it('takes the ceiling of a Session agent as its profile authority carries it', async () => {
@@ -122,6 +140,9 @@ describe('the ceiling the group service is told to hold to', () => {
       ...catalogWide(LAUNCH, 'session-agent:agent:run', 'ask-for-approval'),
     }
     await runOperation(calls, run, agent)
-    expect(calls.commandCallers[0]?.caller).toEqual({ authorizationCeiling: 'ask-for-approval' })
+    expect(calls.commandCallers[0]?.caller).toMatchObject({
+      authorizationCeiling: 'ask-for-approval',
+      authority: { capabilities: LAUNCH, scope: { all: true } },
+    })
   })
 })

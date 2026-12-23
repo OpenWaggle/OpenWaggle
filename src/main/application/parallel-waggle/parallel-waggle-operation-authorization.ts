@@ -101,15 +101,23 @@ export function refuseUnreachableGroup(
 }
 
 /**
- * What the group service needs of the caller: its Authorization ceiling when `ask-for-approval`,
- * so every Session the group makes or messages is held to it. The person and a `yolo` caller hold
- * nothing back.
+ * What the group service needs of the caller: the Authorization ceiling, capabilities and scope
+ * `hive launch` would hand a Session this caller makes (the dispatcher's `callerCapabilities`,
+ * `callerAuthorizationCeiling` and `callerAuthorityScope`), so every Session the group makes or
+ * messages is held to them. The person has no authority to carry and holds nothing back.
  */
 export function commandCaller(caller: LocalSessionCallerIdentity) {
-  const held: ParallelWaggleCommandCaller =
-    caller.profileAuthority?.authorizationCeiling === 'ask-for-approval'
-      ? { authorizationCeiling: 'ask-for-approval' }
-      : {}
+  const authority = caller.profileAuthority
+  const held: ParallelWaggleCommandCaller = authority
+    ? {
+        authorizationCeiling: authority.authorizationCeiling,
+        authority: {
+          capabilities: [...authority.capabilities],
+          scope: caller.baseProfileScope ?? authority.scope,
+          ...(caller.workingDirectory ? { workingDirectory: caller.workingDirectory } : {}),
+        },
+      }
+    : {}
   return held
 }
 

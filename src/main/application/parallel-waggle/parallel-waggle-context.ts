@@ -13,12 +13,15 @@ import type {
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { ParallelWaggleGroupId, ParallelWaggleMemberId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
+import { intersectAuthorityScopes } from '../local-session-authority-limits'
 import type { ParallelWaggleAdmissionShape } from '../../ports/parallel-waggle-admission'
 import type { ParallelWaggleGroupEventsShape } from '../../ports/parallel-waggle-group-events'
 import type {
+  ParallelWaggleGroupAuthority,
   ParallelWaggleGroupRecord,
   ParallelWaggleGroupRepositoryShape,
 } from '../../ports/parallel-waggle-group-repository'
+import type { ParallelWaggleCommandCaller } from '../../ports/parallel-waggle-service'
 import type { ParallelWaggleSessionsShape } from '../../ports/parallel-waggle-sessions'
 import type { ParallelWaggleSettingsRepositoryShape } from '../../ports/parallel-waggle-settings-repository'
 import type { ParallelWaggleWorkspacesShape } from '../../ports/parallel-waggle-workspaces'
@@ -129,22 +132,61 @@ export function narrowerCeiling(
     : (left ?? right ?? null)
 }
 
+/** What two callers' authorities both allow; null is no authority at all, the person's. */
+export function narrowerAuthority(
+  left: ParallelWaggleGroupAuthority | null,
+  right: ParallelWaggleGroupAuthority | null | undefined,
+) {
+  if (right === null || right === undefined) return left
+  if (left === null) return right
+  const allowed = new Set(right.capabilities)
+  const narrowed: ParallelWaggleGroupAuthority = {
+    capabilities: left.capabilities.filter((capability) => allowed.has(capability)),
+    scope: intersectAuthorityScopes(left.scope, right.scope),
+    ...(left.workingDirectory === undefined ? {} : { workingDirectory: left.workingDirectory }),
+  }
+  return narrowed
+}
+
 /**
- * The group held to the caller's ceiling as well (ADR 0106). A caller whose ceiling is narrower
- * than the group's narrows the group for good, so a launch the sweep repeats or an automatic
- * Fusion is never wider than what the narrowest caller who touched the group was allowed.
+ * The group held to the caller's ceiling, capabilities and scope as well (ADR 0106). A caller
+ * narrower than the group narrows it for good, so a launch the sweep repeats or an automatic
+ * Fusion is never wider than what the narrowest caller who changed the group was allowed. The
+ * caller of a command calls this once the command is accepted: a refused one changes nothing.
  */
 export function holdGroupTo(
   ctx: ParallelWaggleContext,
   group: ParallelWaggleGroupRecord,
-  ceiling: AgentAuthorizationMode | undefined,
+  caller: ParallelWaggleCommandCaller | undefined,
 ) {
   return Effect.gen(function* () {
-    const held = narrowerCeiling(group.authorizationCeiling, ceiling)
-    if (held === null || held === group.authorizationCeiling) return group
-    yield* ctx.repository.setGroupCeiling(group.id, held)
-    return { ...group, authorizationCeiling: held } satisfies ParallelWaggleGroupRecord
+    const authorizationCeiling = narrowerCeiling(
+      group.authorizationCeiling,
+      caller?.authorizationCeiling,
+    )
+    const authority = narrowerAuthority(group.authority, caller?.authority)
+    if (
+      authorizationCeiling === group.authorizationCeiling &&
+      JSON.stringify(authority) === JSON.stringify(group.authority)
+    ) {
+      return group
+    }
+    yield* ctx.repository.setGroupHold(group.id, { authorizationCeiling, authority })
+    return { ...group, authorizationCeiling, authority } satisfies ParallelWaggleGroupRecord
   })
+}
+
+/** What a new group is held to from the start: what its caller was held to, null for the person. */
+export function callerHold(caller: ParallelWaggleCommandCaller | undefined) {
+  return {
+    authorizationCeiling: caller?.authorizationCeiling ?? null,
+    authority: caller?.authority ?? null,
+  }
+}
+
+/** What a call for the group is held to, as the Host's Sessions take it. */
+export function groupHold(group: ParallelWaggleGroupRecord) {
+  return { authorizationCeiling: group.authorizationCeiling, authority: group.authority }
 }
 
 export function refusal(code: ParallelWaggleRefusalCode, message: string) {

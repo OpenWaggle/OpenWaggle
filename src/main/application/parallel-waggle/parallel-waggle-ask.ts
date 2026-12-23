@@ -30,7 +30,7 @@ import type {
   ParallelWaggleGroupRecord,
   ParallelWaggleMemberRecord,
 } from '../../ports/parallel-waggle-group-repository'
-import { refusal, type ParallelWaggleContext } from './parallel-waggle-context'
+import { callerHold, refusal, type ParallelWaggleContext } from './parallel-waggle-context'
 import {
   archiveForks,
   forkAttempts,
@@ -175,7 +175,7 @@ function groupRecord(
     autoFusionState: 'waiting',
     autoFusionClaimedAt: null,
     autoFusionMemberId: null,
-    authorizationCeiling: input.caller?.authorizationCeiling ?? null,
+    ...callerHold(input.caller),
     status: 'active',
     createdAt: now,
     updatedAt: now,
@@ -241,7 +241,7 @@ export function askOtherModels(
       message,
       baseCommit: base.commit,
       members: planned,
-      authorizationCeiling: caller?.authorizationCeiling ?? null,
+      hold: callerHold(caller),
     })
     if ('refused' in forks) return refusal('workspace-unavailable', forks.refused)
     const created = forks.forked.map(({ member, sessionId }) => ({ ...member, sessionId }))

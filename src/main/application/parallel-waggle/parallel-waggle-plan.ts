@@ -25,7 +25,7 @@ import type {
   ParallelWaggleMemberRecord,
 } from '../../ports/parallel-waggle-group-repository'
 import type { ParallelWaggleCommandCaller } from '../../ports/parallel-waggle-service'
-import { refusal, type ParallelWaggleContext } from './parallel-waggle-context'
+import { callerHold, refusal, type ParallelWaggleContext } from './parallel-waggle-context'
 
 export function memberWorkspace(
   projectPath: string | null,
@@ -160,7 +160,7 @@ function buildGroupRecord(input: {
     autoFusionState: 'waiting',
     autoFusionClaimedAt: null,
     autoFusionMemberId: null,
-    authorizationCeiling: caller?.authorizationCeiling ?? null,
+    ...callerHold(caller),
     status: 'active',
     createdAt: now,
     updatedAt: now,

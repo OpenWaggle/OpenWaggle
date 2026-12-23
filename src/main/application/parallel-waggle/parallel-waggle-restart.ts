@@ -18,7 +18,7 @@ import {
   isUnstarted,
   type ParallelWaggleSessionFacts,
 } from '../../domain/parallel-waggle/parallel-waggle-session-facts'
-import { applied, type ParallelWaggleContext, refusal } from './parallel-waggle-context'
+import { applied, groupHold, type ParallelWaggleContext, refusal } from './parallel-waggle-context'
 import { publishGroup } from './parallel-waggle-publish'
 import type { ReadMember } from './parallel-waggle-summary'
 
@@ -41,7 +41,7 @@ function restartMember(
     sessionId: facts.sessionId,
     prompt: member.launchPrompt ?? group.promptText,
     attachmentIds: member.launchAttachmentIds,
-    authorizationCeiling: group.authorizationCeiling,
+    ...groupHold(group),
   })
 }
 

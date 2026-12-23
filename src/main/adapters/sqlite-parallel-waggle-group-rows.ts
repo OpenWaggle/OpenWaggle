@@ -1,4 +1,8 @@
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import {
+  localSessionAuthorityScopeSchema,
+  localSessionProfileCapabilitiesSchema,
+} from '@shared/schemas/local-session-profile'
 import { thinkingLevelSchema } from '@shared/schemas/parallel-waggle'
 import {
   ParallelWaggleGroupId,
@@ -7,6 +11,7 @@ import {
   SupportedModelId,
 } from '@shared/types/brand'
 import type {
+  ParallelWaggleGroupAuthority,
   ParallelWaggleGroupRecord,
   ParallelWaggleMemberRecord,
   ParallelWaggleStoredVariant,
@@ -30,6 +35,7 @@ export interface GroupRow {
   readonly auto_fusion_claimed_at: number | null
   readonly auto_fusion_member_id: string | null
   readonly authorization_ceiling: ParallelWaggleGroupRecord['authorizationCeiling']
+  readonly authority_json: string | null
   readonly status: ParallelWaggleGroupRecord['status']
   readonly created_at: number
   readonly updated_at: number
@@ -75,6 +81,25 @@ function parseVariants(json: string | null) {
   return variants
 }
 
+const authoritySchema = Schema.Struct({
+  capabilities: localSessionProfileCapabilitiesSchema,
+  scope: localSessionAuthorityScopeSchema,
+  workingDirectory: Schema.optionalKey(Schema.String),
+})
+
+function authorityFromRow(row: GroupRow) {
+  if (row.authority_json === null) return null
+  const authority: ParallelWaggleGroupAuthority = decodeUnknownOrThrow(
+    authoritySchema,
+    JSON.parse(row.authority_json),
+  )
+  return authority
+}
+
+export function encodeAuthority(authority: ParallelWaggleGroupAuthority | null) {
+  return authority === null ? null : JSON.stringify(authority)
+}
+
 export function groupFromRow(row: GroupRow) {
   const variants = parseVariants(row.variants_json)
   return {
@@ -96,6 +121,7 @@ export function groupFromRow(row: GroupRow) {
     autoFusionMemberId:
       row.auto_fusion_member_id === null ? null : ParallelWaggleMemberId(row.auto_fusion_member_id),
     authorizationCeiling: row.authorization_ceiling,
+    authority: authorityFromRow(row),
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -135,7 +161,8 @@ export function memberFromRow(row: MemberRow) {
 export const GROUP_COLUMNS = `id, idempotency_key, project_path, title, prompt_text,
   prompt_attachment_ids_json, variants_json, base_ref, base_commit, workspace_mode, auto_fuse,
   fusion_model, fusion_thinking_level, auto_fusion_state, auto_fusion_claimed_at,
-  auto_fusion_member_id, authorization_ceiling, status, created_at, updated_at`
+  auto_fusion_member_id, authorization_ceiling, authority_json, status,
+  created_at, updated_at`
 
 export const MEMBER_COLUMNS = `id, group_id, session_id, command_key, role, model, thinking_level,
   member_index, workspace, fusion_mode, fusion_source_member_ids_json, variant_label, launch_prompt,

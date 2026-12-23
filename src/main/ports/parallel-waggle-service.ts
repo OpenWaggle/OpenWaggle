@@ -21,6 +21,7 @@ import type {
 } from '@shared/types/parallel-waggle'
 import type { ParallelWaggleMemberReply } from '@shared/types/parallel-waggle-operations'
 import { Context, type Effect } from 'effect'
+import type { ParallelWaggleGroupAuthority } from './parallel-waggle-group-repository'
 
 /** A group as `wait` and `read` see it: its summary, and whether anything in it still runs. */
 export interface ParallelWaggleInspection {
@@ -32,10 +33,13 @@ export interface ParallelWaggleInspection {
 /**
  * What a command that starts or messages Sessions knows of the caller it runs for. The window's
  * commands carry none: the person is held to nothing. The operations of other callers (ADR 0106)
- * carry the caller's Authorization ceiling, which the group then holds its Sessions to.
+ * carry the caller's Authorization ceiling, capabilities and scope, which the group then holds its
+ * Sessions to.
  */
 export interface ParallelWaggleCommandCaller {
   readonly authorizationCeiling?: AgentAuthorizationMode
+  /** The capabilities and scope the caller's own `hive launch` would hand a Session it makes. */
+  readonly authority?: ParallelWaggleGroupAuthority
 }
 
 export interface ParallelWaggleServiceShape {

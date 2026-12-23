@@ -7,17 +7,20 @@
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { ThinkingLevel } from '@shared/types/settings'
+import type { ParallelWaggleGroupAuthority } from './parallel-waggle-group-repository'
 import type { ParallelWaggleAskSource } from '../domain/parallel-waggle/parallel-waggle-ask-source'
 import type { ParallelWaggleSessionFacts } from '../domain/parallel-waggle/parallel-waggle-session-facts'
 import { Context, type Effect } from 'effect'
 
 /**
- * The Authorization ceiling a call is held to: the narrowest ceiling of the caller the group runs
- * for (ADR 0106). The Session lifecycle and Session Control clamp the new Session and the Run by it,
- * as they do for the same caller on `hive launch`. Null or absent is the person, held to nothing.
+ * What a call is held to: the narrowest Authorization ceiling, capabilities and scope of the callers
+ * the group runs for (ADR 0106). The Session lifecycle and Session Control clamp the new Session and
+ * the Run by them, as they do for the same caller on `hive launch`. Null or absent is the person,
+ * held to nothing.
  */
 export interface ParallelWaggleCeilingInput {
   readonly authorizationCeiling?: AgentAuthorizationMode | null
+  readonly authority?: ParallelWaggleGroupAuthority | null
 }
 
 export interface ParallelWaggleLaunchInput extends ParallelWaggleCeilingInput {

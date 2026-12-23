@@ -43,11 +43,20 @@ agent's `hive` tool offers the actions the same way, from the session's capabili
 task acting for them) may start a group in a Chat, as only they make a Chat (ADR 0076).
 
 A group keeps the caller's limits. An agent, a profile or a schedule that starts a group holds an Authorization ceiling
-(`ask-for-approval` or `yolo`); the Attempts, the forks of Ask other models, the Fusion and every retry are started by
-the Host's own desktop caller, which would otherwise be a person with no ceiling. So the group stores the ceiling
-(`parallel_waggle_groups.authorization_ceiling`, migration 104; NULL is a person's group, held to nothing), every
-nested launch, fork and message is held to it, and it only ever narrows: a later caller with a wider ceiling does not
-widen it, and the automatic Fusion, the sweep and a relaunch use the stored one.
+(`ask-for-approval` or `yolo`), a set of capabilities and a scope (an MCP profile scoped to a project, an agent scoped
+to its own project). `hive launch` hands the Session it makes exactly those: the capability restriction, the authority
+snapshot scope and the ceiling. The Attempts, the forks of Ask other models, the Fusion and every retry are made by the
+Host's own desktop caller, which would otherwise be a person with no limits, whose Sessions carry a catalog-wide scope
+and every capability. So the group stores the three (`parallel_waggle_groups.authorization_ceiling` and
+`authority_json`, migration 104; NULL is a person's group, held to nothing), and every nested launch, fork and message
+is made by the desktop caller held to them (`localUserWithinLimits`, the Scheduled task mechanism), so the Attempt
+stores the scope and capabilities `hive launch` would give it. The first message of an Attempt, a retry and a relaunch
+add `sessions:message`, which a caller that may create and start Sessions does not necessarily hold. The caller's
+working directory is stored too, so the lifecycle moves the roots of an agent's scope to the new Session as it does for
+`hive launch`. A group only ever narrows: a later caller narrower than the group narrows it, by the ceiling, the
+capabilities both hold and the scope both name, and a wider caller does not widen it. The automatic Fusion, the sweep and a relaunch use the stored hold. Two limits:
+the Attempt records `gui:local-user` as its origin caller, not the profile's id, and a Chat group is refused for any
+caller with a scope (only the person makes a Chat).
 
 A Session can ask other models while no member row holds it. Any row holds it, so a Session that stays in a group's
 history (after Keep, a detach or an archived group) is refused with `source-not-eligible` and told to fork it first: the

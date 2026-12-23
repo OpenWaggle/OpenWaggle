@@ -46,7 +46,7 @@ describe('Parallel Waggle group ceiling migration (ADR 0106)', () => {
     expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION.id)
   })
 
-  it('adds the column to groups a database at 103 already holds, with no ceiling for them', async () => {
+  it('adds the columns to groups a database at 103 already holds, with no ceiling for them', async () => {
     const result = await withMigrationDatabase(tmpRoot, (sql) =>
       Effect.gen(function* () {
         yield* applyMigrations(sql, CHANGE_REQUEST_WATCH_MIGRATION.id)
@@ -59,14 +59,17 @@ describe('Parallel Waggle group ceiling migration (ADR 0106)', () => {
         const rows = yield* sql<{
           readonly id: string
           readonly authorization_ceiling: string | null
-        }>`SELECT id, authorization_ceiling FROM parallel_waggle_groups ORDER BY id`
+          readonly authority_json: string | null
+        }>`SELECT id, authorization_ceiling, authority_json FROM parallel_waggle_groups ORDER BY id`
+        yield* sql`UPDATE parallel_waggle_groups SET authority_json = ${'{"capabilities":[],"scope":{}}'}
+          WHERE id = 'asked'`
         const exit = yield* Effect.exit(insertGroup(sql, 'wrong', 'anything'))
         return { rows, rejected: exit._tag === 'Failure' }
       }),
     )
     expect(result.rows).toEqual([
-      { id: 'asked', authorization_ceiling: 'ask-for-approval' },
-      { id: 'old', authorization_ceiling: null },
+      { id: 'asked', authorization_ceiling: 'ask-for-approval', authority_json: null },
+      { id: 'old', authorization_ceiling: null, authority_json: null },
     ])
     expect(result.rejected).toBe(true)
   })

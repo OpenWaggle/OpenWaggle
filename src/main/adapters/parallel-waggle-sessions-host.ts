@@ -84,7 +84,7 @@ function forkRequest(input: ParallelWaggleForkInput) {
 function launch(input: ParallelWaggleLaunchInput) {
   return Effect.gen(function* () {
     const result = yield* dispatchNestedLocalSessionCommand({
-      caller: nestedCaller(input.projectPath ?? process.cwd(), input.authorizationCeiling),
+      caller: nestedCaller(input.projectPath ?? process.cwd(), input),
       payload: {
         contract: 'session-lifecycle-v2',
         request: {
@@ -125,7 +125,7 @@ function launch(input: ParallelWaggleLaunchInput) {
 function forkBefore(input: ParallelWaggleForkInput) {
   return Effect.gen(function* () {
     const result = yield* dispatchNestedLocalSessionCommand({
-      caller: nestedCaller(input.projectPath ?? process.cwd(), input.authorizationCeiling),
+      caller: nestedCaller(input.projectPath ?? process.cwd(), input),
       payload: {
         contract: 'session-lifecycle-v2',
         request: {
@@ -164,7 +164,7 @@ function restart(input: ParallelWaggleRestartInput) {
     // Before the first Run, the Session's setup may hold an answer a sibling's setup was given.
     yield* settleSessionSetup(input.sessionId)
     const result = yield* dispatchNestedLocalSessionCommand({
-      caller: nestedCaller(process.cwd(), input.authorizationCeiling),
+      caller: nestedCaller(process.cwd(), input, 'message'),
       payload: {
         contract: 'session-control-v2',
         request: {

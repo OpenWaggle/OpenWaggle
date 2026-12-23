@@ -1,8 +1,12 @@
 /**
  * What the Host's Parallel Waggle Sessions hand the dispatcher as the caller of a nested launch, fork
- * or message (ADR 0106): the person, or the person held to an `ask-for-approval` ceiling. And how
+ * or message (ADR 0106): the person, or the person held to the ceiling, capabilities and scope of the
+ * caller the group runs for. And how
  * a message the Host refuses for its model comes back: as a refusal, not a defect.
  */
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
@@ -19,7 +23,11 @@ import {
   LocalSessionProfileRepository,
   type LocalSessionProfileRepositoryShape,
 } from '../../ports/local-session-profile-repository'
-import { authorizationLayer } from '../../application/__tests__/local-session-command-dispatcher.test-support'
+import { SessionAuthorizationTargetRepository } from '../../ports/session-authorization-target-repository'
+import {
+  authorizationLayer,
+  settingsLayer,
+} from '../../application/__tests__/local-session-command-dispatcher.test-support'
 import { makeHostParallelWaggleSessions } from '../parallel-waggle-sessions-host'
 
 interface Nested {
@@ -153,6 +161,84 @@ describe('the caller of a Parallel Waggle Host launch, fork and message', () => 
         ),
       ).resolves.toBeUndefined()
     }
+  })
+
+  it('is the person held to the scope and capabilities of the caller the group runs for', async () => {
+    // The refresh checks a scope's project is a real folder.
+    const project = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-nested-')))
+    const authority = {
+      capabilities: ['sessions:create', 'sessions:start', 'sessions:read'],
+      scope: { projectPaths: [project] },
+      workingDirectory: project,
+    } as const
+    const hold = { authorizationCeiling: 'yolo', authority } as const
+    const launch = await recordCaller(() =>
+      sessions.launch({ ...launchInput, projectPath: project, ...hold }),
+    )
+    nested.calls.length = 0
+    const fork = await recordCaller(() =>
+      sessions.forkBefore({
+        idempotencyKey: 'fork-1',
+        sourceSessionId: SessionId('source-1'),
+        nodeId: 'node-1',
+        baseCommit: null,
+        projectPath: project,
+        ...hold,
+      }),
+    )
+    nested.calls.length = 0
+    const message = await recordCaller(() =>
+      sessions.restart({
+        sessionId: SessionId('session-1'),
+        prompt: 'Again',
+        attachmentIds: [],
+        ...hold,
+      }),
+    )
+    for (const { caller } of [launch, fork]) {
+      expect(caller.callerId).toBe('gui:local-user')
+      expect(caller.workingDirectory).toBe(project)
+      expect(caller.profileAuthority).toMatchObject({
+        capabilities: ['sessions:create', 'sessions:start', 'sessions:read'],
+        scope: { projectPaths: [project] },
+        authorizationCeiling: 'yolo',
+      })
+      // A scope that names projects never makes a Chat, as for the same caller on `hive launch`.
+      expect(makesChatForThePerson(caller)).toBe(false)
+    }
+    // The Host sends the first message of a Session its own group made: a launch's caller may.
+    expect(message.caller.profileAuthority?.capabilities).toEqual([
+      'sessions:create',
+      'sessions:start',
+      'sessions:read',
+      'sessions:message',
+    ])
+    // Every Session of the group works in the caller's project.
+    const targets = Layer.succeed(SessionAuthorizationTargetRepository, {
+      resolve: (sessionId) =>
+        Effect.succeed({
+          sessionId,
+          projectPath: project,
+          hiveRootSessionId: sessionId,
+          authorizationCeiling: 'yolo',
+        }),
+      resolveDelegation: () => Effect.die(new Error('unused')),
+      runInputWidensReach: () => Effect.succeed(false),
+      listLiveDerivedAuthorities: () => Effect.succeed([]),
+    })
+    const layer = Layer.mergeAll(targets, settingsLayer, profiles)
+    for (const { caller, payload } of [launch, fork, message]) {
+      const refreshed = await Effect.runPromise(
+        refreshNamedProfileCaller(caller).pipe(Effect.provide(layer)),
+      )
+      expect(refreshed.profileAuthority?.scope).toEqual({ projectPaths: [project] })
+      await expect(
+        Effect.runPromise(
+          authorizeLocalSessionCommand({ caller: refreshed, payload }).pipe(Effect.provide(layer)),
+        ),
+      ).resolves.toBeUndefined()
+    }
+    await fs.rm(project, { recursive: true, force: true })
   })
 
   it('answers a model the Host will not run as a refusal, and fails on any other error', async () => {

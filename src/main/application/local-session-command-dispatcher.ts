@@ -17,6 +17,7 @@ import {
   refreshNamedProfileCaller,
 } from './local-session-command-authorization'
 import { authorizeTargetForCaller } from './local-session-derived-authority'
+import { lifecycleCallerAuthority } from './local-session-lifecycle-caller-authority'
 import { answerMissingTarget } from './local-session-missing-target'
 import type {
   LocalSessionMutationAdmission,
@@ -225,14 +226,7 @@ function dispatchNonHostUiLocalSessionCommandImplementation(
       return yield* Effect.gen(function* () {
         const response = yield* executeSessionLifecycleCommand({
           callerId: admittedCaller.callerId,
-          ...(admittedCaller.profileAuthority && callerCapabilities
-            ? {
-                callerCapabilities,
-                callerAuthorizationCeiling: admittedCaller.profileAuthority.authorizationCeiling,
-                callerAuthorityScope:
-                  admittedCaller.baseProfileScope ?? admittedCaller.profileAuthority.scope,
-              }
-            : {}),
+          ...lifecycleCallerAuthority(admittedCaller, callerCapabilities),
           ...(admittedCaller.workingDirectory
             ? { initiatingWorkingDirectory: admittedCaller.workingDirectory }
             : {}),

@@ -35,6 +35,7 @@ export function groupRecord(id: string, key = `key-${id}`) {
     autoFusionClaimedAt: null,
     autoFusionMemberId: null,
     authorizationCeiling: null,
+    authority: null,
     status: 'active',
     createdAt: 1,
     updatedAt: 1,

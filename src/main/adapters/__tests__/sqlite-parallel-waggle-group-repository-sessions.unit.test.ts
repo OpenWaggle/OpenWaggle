@@ -57,27 +57,37 @@ describe('the Parallel Waggle group repository: Sessions and ceilings', () => {
     expect(result.members).toEqual(['m1', 'm4'])
   })
 
-  it('stores a group’s Authorization ceiling and narrows it on request', async () => {
+  it('stores a group’s Authorization ceiling, capabilities and scope, and narrows them on request', async () => {
+    const authority = {
+      capabilities: ['sessions:create', 'sessions:start'],
+      scope: { projectPaths: ['/projects/app'], exportRoots: ['/work'] },
+    } as const
     const result = await run(({ repository }) =>
       Effect.gen(function* () {
         yield* repository.insertGroup(groupRecord('g1'), [memberRecord('m1', 'g1')])
         yield* repository.insertGroup(
-          { ...groupRecord('g2'), authorizationCeiling: 'ask-for-approval' },
+          { ...groupRecord('g2'), authorizationCeiling: 'ask-for-approval', authority },
           [memberRecord('m2', 'g2')],
         )
         const person = yield* repository.getGroup(ParallelWaggleGroupId('g1'))
-        yield* repository.setGroupCeiling(ParallelWaggleGroupId('g1'), 'ask-for-approval')
+        yield* repository.setGroupHold(ParallelWaggleGroupId('g1'), {
+          authorizationCeiling: 'ask-for-approval',
+          authority: { capabilities: ['sessions:read'], scope: { all: true } },
+        })
         return {
-          person: person?.authorizationCeiling,
-          narrowed: (yield* repository.getGroup(ParallelWaggleGroupId('g1')))?.authorizationCeiling,
-          asked: (yield* repository.getGroup(ParallelWaggleGroupId('g2')))?.authorizationCeiling,
+          person: [person?.authorizationCeiling, person?.authority],
+          narrowed: (yield* repository.getGroup(ParallelWaggleGroupId('g1')))?.authority,
+          narrowedCeiling: (yield* repository.getGroup(ParallelWaggleGroupId('g1')))
+            ?.authorizationCeiling,
+          asked: (yield* repository.getGroup(ParallelWaggleGroupId('g2')))?.authority,
         }
       }),
     )
     expect(result).toEqual({
-      person: null,
-      narrowed: 'ask-for-approval',
-      asked: 'ask-for-approval',
+      person: [null, null],
+      narrowed: { capabilities: ['sessions:read'], scope: { all: true } },
+      narrowedCeiling: 'ask-for-approval',
+      asked: authority,
     })
   })
 })

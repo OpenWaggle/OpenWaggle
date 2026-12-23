@@ -12,7 +12,7 @@ import type {
   ParallelWaggleGroupRecord,
   ParallelWaggleMemberRecord,
 } from '../../ports/parallel-waggle-group-repository'
-import type { ParallelWaggleContext } from './parallel-waggle-context'
+import { groupHold, type ParallelWaggleContext } from './parallel-waggle-context'
 
 const logger = createLogger('parallel-waggle')
 
@@ -49,7 +49,7 @@ export function forkAttempts(
     readonly message: { readonly nodeId: string }
     readonly baseCommit: string | null
     readonly members: readonly ParallelWaggleMemberRecord[]
-    readonly authorizationCeiling: ParallelWaggleGroupRecord['authorizationCeiling']
+    readonly hold: ReturnType<typeof groupHold>
   },
 ) {
   return Effect.gen(function* () {
@@ -62,7 +62,7 @@ export function forkAttempts(
           nodeId: input.message.nodeId,
           baseCommit: input.baseCommit,
           projectPath: input.source.projectPath,
-          authorizationCeiling: input.authorizationCeiling,
+          ...input.hold,
         }),
       )
       const failure =
@@ -99,7 +99,7 @@ function sendMessage(
       attachmentIds: [],
       model: member.model,
       thinkingLevel: member.thinkingLevel,
-      authorizationCeiling: group.authorizationCeiling,
+      ...groupHold(group),
     })
     .pipe(
       Effect.map((outcome) => (outcome.status === 'started' ? null : outcome.message)),

@@ -1,0 +1,123 @@
+/**
+ * The capabilities and scope of the caller a group runs for, with its ceiling, reach every Session
+ * the Host makes or messages for it (ADR 0106).
+ */
+import { ParallelWaggleMemberId, SupportedModelId } from '@shared/types/brand'
+import type { ParallelWaggleGroupSummary } from '@shared/types/parallel-waggle'
+import * as Effect from 'effect/Effect'
+import { describe, expect, it } from 'vitest'
+import type { ParallelWaggleCommandCaller } from '../../../ports/parallel-waggle-service'
+import { insertSession } from '../../../services/__tests__/database-migrations.test-harness'
+import { ASK_SOURCE, askCommand, askSource } from './parallel-waggle-ask-fixtures.test-support'
+import {
+  createCommand,
+  FUSION_MODEL,
+  temporaryRoot,
+  withGroupService,
+  World,
+} from './parallel-waggle.test-support'
+
+const root = temporaryRoot()
+
+const PROJECT_SCOPED = {
+  authorizationCeiling: 'yolo',
+  authority: {
+    capabilities: ['sessions:create', 'sessions:start', 'sessions:read'],
+    scope: { projectPaths: ['/projects/app'], exportRoots: ['/work'] },
+    workingDirectory: '/work',
+  },
+} as const satisfies ParallelWaggleCommandCaller
+
+const NARROWER = {
+  authorizationCeiling: 'ask-for-approval',
+  authority: {
+    capabilities: ['sessions:create', 'sessions:start'],
+    scope: { projectPaths: ['/projects/app'], exportRoots: ['/work/sub'] },
+  },
+} as const satisfies ParallelWaggleCommandCaller
+
+function fuseCommand(group: ParallelWaggleGroupSummary, key = 'fuse-1') {
+  return {
+    idempotencyKey: key,
+    groupId: group.id,
+    memberIds: group.members.slice(0, 2).map((member) => ParallelWaggleMemberId(member.id)),
+    model: SupportedModelId(FUSION_MODEL),
+    thinkingLevel: 'high',
+  } as const
+}
+
+function storedHold(sql: Parameters<Parameters<typeof withGroupService>[2]>[0]['sql']) {
+  return sql<{
+    readonly authorization_ceiling: string | null
+    readonly authority_json: string | null
+  }>`
+    SELECT authorization_ceiling, authority_json FROM parallel_waggle_groups`
+}
+
+describe('the authority a group’s Sessions are made with', () => {
+  it('hands every launch of a group a scoped yolo caller started its scope and capabilities, and the ceiling', async () => {
+    const world = new World()
+    world.failLaunches = 1
+    await withGroupService(root, world, ({ parts }) =>
+      Effect.gen(function* () {
+        yield* parts.service.createGroup(createCommand(), PROJECT_SCOPED)
+        // The sweep repeats the launch that failed, with no caller.
+        yield* parts.maintenance.sweep()
+      }),
+    )
+    expect(world.launches).toHaveLength(3)
+    for (const launch of world.launches) {
+      expect(launch.authorizationCeiling).toBe('yolo')
+      expect(launch.authority).toEqual(PROJECT_SCOPED.authority)
+    }
+  })
+
+  it('hands the forks and the first message of Ask other models the same', async () => {
+    const world = new World()
+    world.ask.sources.set(ASK_SOURCE, askSource())
+    await withGroupService(root, world, ({ sql, parts }) =>
+      Effect.gen(function* () {
+        yield* insertSession(sql, ASK_SOURCE)
+        yield* parts.service.askOtherModels(askCommand(), PROJECT_SCOPED)
+      }),
+    )
+    expect(world.ask.forks.map((fork) => fork.authority)).toEqual([
+      PROJECT_SCOPED.authority,
+      PROJECT_SCOPED.authority,
+    ])
+    expect(world.restartInputs.map((restart) => restart.authority)).toEqual([
+      PROJECT_SCOPED.authority,
+      PROJECT_SCOPED.authority,
+    ])
+  })
+
+  it('holds nothing back for a group the person started', async () => {
+    const world = new World()
+    await withGroupService(root, world, ({ parts }) => parts.service.createGroup(createCommand()))
+    expect(world.launches.map((launch) => launch.authority ?? null)).toEqual([null, null, null])
+  })
+
+  it('narrows a group to what both callers allow when a narrower caller fuses in it', async () => {
+    const world = new World()
+    const rows = await withGroupService(root, world, ({ parts, sql }) =>
+      Effect.gen(function* () {
+        const created = yield* parts.service.createGroup(createCommand(), PROJECT_SCOPED)
+        if (created.status !== 'applied' || created.group === null) throw new Error('no group')
+        const fused = yield* parts.service.startFusion(fuseCommand(created.group), NARROWER)
+        expect(fused.status).toBe('applied')
+        return yield* storedHold(sql)
+      }),
+    )
+    const [row] = rows
+    expect(row?.authorization_ceiling).toBe('ask-for-approval')
+    expect(JSON.parse(row?.authority_json ?? 'null')).toEqual({
+      capabilities: ['sessions:create', 'sessions:start'],
+      scope: { projectPaths: ['/projects/app'], exportRoots: ['/work/sub'] },
+      workingDirectory: '/work',
+    })
+    expect(world.launches.at(-1)?.authority?.capabilities).toEqual([
+      'sessions:create',
+      'sessions:start',
+    ])
+  })
+})
