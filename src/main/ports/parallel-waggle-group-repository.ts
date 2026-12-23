@@ -163,6 +163,8 @@ export interface ParallelWaggleGroupRepositoryShape {
       readonly authority: ParallelWaggleGroupAuthority | null
     },
   ) => Effect.Effect<void>
+  /** Removes a group and its members, as if it was never made (an ask whose every send failed). */
+  readonly deleteGroup: (groupId: ParallelWaggleGroupId) => Effect.Effect<void>
   readonly setGroupTitle: (groupId: ParallelWaggleGroupId, title: string) => Effect.Effect<void>
   readonly setPromptAttachmentIds: (
     groupId: ParallelWaggleGroupId,

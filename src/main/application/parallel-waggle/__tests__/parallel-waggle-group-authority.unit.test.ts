@@ -121,3 +121,25 @@ describe('the authority a group’s Sessions are made with', () => {
     ])
   })
 })
+
+describe('Ask other models when no new Attempt could be sent the message', () => {
+  it('frees the source Session, so asking again from it succeeds', async () => {
+    const world = new World()
+    world.ask.sources.set(ASK_SOURCE, askSource())
+    world.refuseRestarts = true
+    const result = await withGroupService(root, world, ({ sql, parts }) =>
+      Effect.gen(function* () {
+        yield* insertSession(sql, ASK_SOURCE)
+        const first = yield* parts.service.askOtherModels(askCommand())
+        const left = yield* sql<{ readonly n: number }>`
+          SELECT COUNT(*) AS n FROM parallel_waggle_members WHERE session_id = ${ASK_SOURCE}`
+        world.refuseRestarts = false
+        const second = yield* parts.service.askOtherModels(askCommand({ idempotencyKey: 'ask-2' }))
+        return { first, left, second }
+      }),
+    )
+    expect(result.first).toMatchObject({ status: 'refused', code: 'model-unavailable' })
+    expect(result.left).toEqual([{ n: 0 }])
+    expect(result.second.status).toBe('applied')
+  })
+})

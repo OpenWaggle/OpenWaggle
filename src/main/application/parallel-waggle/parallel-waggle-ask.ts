@@ -266,6 +266,9 @@ export function askOtherModels(
           )
           if (active.length < MIN_ATTEMPTS_PER_GROUP) {
             yield* endGroup(ctx, record, 'dissolved')
+            // Nothing of the ask stays: a member row would hold the source Session, and keep a
+            // later ask from it out (`idx_parallel_waggle_members_session`).
+            yield* ctx.repository.deleteGroup(groupId)
             return refusal('model-unavailable', failure)
           }
         }

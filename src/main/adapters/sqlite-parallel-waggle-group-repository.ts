@@ -179,6 +179,11 @@ function updateMethods(sql: SqlClient.SqlClient) {
           authority_json = ${encodeAuthority(hold.authority)}, updated_at = ${Date.now()}
         WHERE id = ${groupId}`.pipe(Effect.asVoid, Effect.orDie)
     },
+    deleteGroup: (groupId) =>
+      sql`DELETE FROM parallel_waggle_groups WHERE id = ${groupId}`.pipe(
+        Effect.asVoid,
+        Effect.orDie,
+      ),
     setGroupTitle: (groupId, title) =>
       sql`UPDATE parallel_waggle_groups SET title = ${title}, updated_at = ${Date.now()}
         WHERE id = ${groupId}`.pipe(Effect.asVoid, Effect.orDie),

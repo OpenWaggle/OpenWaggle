@@ -61,7 +61,9 @@ caller with a scope (only the person makes a Chat).
 A Session can ask other models while no member row holds it. Any row holds it, so a Session that stays in a group's
 history (after Keep, a detach or an archived group) is refused with `source-not-eligible` and told to fork it first: the
 unique index on `session_id` stays as ADR 0100 has it, and history stays history. The insert re-checks inside its own
-transaction, so two concurrent asks end with one group and an archived set of forks for the other.
+transaction, so two concurrent asks end with one group and an archived set of forks for the other. An ask whose every
+new Attempt fails its first send ends the group and deletes it with its members, so the source Session is free for a
+later ask.
 
 `list`, `run`, `fuse` and the other mutating outcomes carry the group's prompt and Attempt replies, so they leave out
 `promptText`, the variants and the excerpts unless the caller holds `sessions:read` for every member. `read` is bounded

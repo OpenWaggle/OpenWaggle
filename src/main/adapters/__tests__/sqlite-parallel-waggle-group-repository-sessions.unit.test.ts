@@ -90,4 +90,21 @@ describe('the Parallel Waggle group repository: Sessions and ceilings', () => {
       asked: authority,
     })
   })
+
+  it('deletes a group with its members, which frees their Sessions for another group', async () => {
+    const result = await run(({ repository, sql }) =>
+      Effect.gen(function* () {
+        yield* insertSession(sql, 'session-1')
+        yield* repository.insertGroup(groupRecord('g1'), [
+          memberRecord('m1', 'g1', { sessionId: SessionId('session-1') }),
+        ])
+        yield* repository.deleteGroup(ParallelWaggleGroupId('g1'))
+        const again = yield* repository.insertGroup(groupRecord('g2'), [
+          memberRecord('m2', 'g2', { sessionId: SessionId('session-1') }),
+        ])
+        return { gone: yield* repository.getGroup(ParallelWaggleGroupId('g1')), again }
+      }),
+    )
+    expect(result).toEqual({ gone: null, again: true })
+  })
 })
