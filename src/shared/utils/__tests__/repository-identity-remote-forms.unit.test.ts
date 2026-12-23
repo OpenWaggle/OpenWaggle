@@ -116,6 +116,12 @@ describe('the remotes a Repository identity refuses', () => {
     'https://github.com:/o/r',
     'https://github.com:22a/o/r',
     'https://[github.com]/o/r',
+    // Brackets hold an IPv6 address, which always has a colon.
+    'https://[add.bee]/o/r',
+    'https://[8.8.8.8]/o/r',
+    'ssh://git@[8.8.8.8]:2222/o/r',
+    'git@[8.8.8.8]:o/r',
+    'git@[add.bee]:/srv/app',
     // Spaces, other schemes, helpers and local paths.
     ' git@github.com:o/r',
     'git@github.com:o/r ',

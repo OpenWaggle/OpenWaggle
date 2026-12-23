@@ -48,8 +48,11 @@ const SSH_FAMILY = 'ssh'
  * ssh would read as an option.
  */
 const NAME = '[A-Za-z0-9._][A-Za-z0-9._-]*'
-/** A host name of letters, digits, dots and hyphens (not first), or an IPv6 address in brackets. */
-const HOST = String.raw`\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.][A-Za-z0-9.-]*`
+/**
+ * A host name of letters, digits, dots and hyphens (not first), or an IPv6 address in brackets,
+ * which has a colon: `[8.8.8.8]` and `[add.bee]` are neither.
+ */
+const HOST = String.raw`\[[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*\]|[A-Za-z0-9.][A-Za-z0-9.-]*`
 /**
  * `<scheme>://[<user>@]<host>[:<port>]/<path>`. A host is a name of letters, digits, dots and
  * hyphens, or an IPv6 address in brackets; a port is digits.
