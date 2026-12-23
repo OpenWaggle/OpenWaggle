@@ -2,15 +2,16 @@
  * `openwaggle setup`, `uninstall` and `providers` are inlined into `index.js` and `cli-main.js`
  * (PR #719), and only their `import()` in `command-cli-entry.ts` keeps their modules from running
  * when another command, a window or a Host starts; the standalone build's `openwaggle update` is
- * inlined into `cli-main.js` only, behind an `import()` in `node-command-entry.ts` (PR #723). This probe runs the built bundles under V8
- * coverage and fails when a start evaluated a module of `src/main/adapters/server-cli/`, when a
- * run evaluated none of the modules it must (so the probe would see nothing), or when a run could
- * not be measured:
+ * inlined into `cli-main.js` only, behind an `import()` in `node-command-entry.ts` (PR #723). This
+ * probe runs the built bundles under V8 coverage and fails when a start evaluated a module of
+ * `src/main/adapters/server-cli/`, when a command's route evaluated another command's entry, when
+ * a run evaluated none of the modules it must (so the probe would see nothing), or when a run
+ * could not be measured:
  * - `cli-main.js`, the standalone build's commands, runs on Node to its end, as a server runs it
  *   through `cli-boot.js`: `--version` must evaluate `command-cli-entry.ts` and none of the server
- *   CLI, `setup --help` must evaluate `server-cli-api.ts`, and `update --help` must evaluate
- *   `standalone-update-cli.ts`. It is skipped on Windows, where no
- *   check has run it yet (standaloneCliSkipReason); Linux CI and macOS run the same bundle code;
+ *   CLI, `setup --help` must evaluate `server-cli-api.ts` and not `standalone-update-cli.ts`, and
+ *   `update --help` the reverse. It is skipped on Windows, where no check has run it yet
+ *   (standaloneCliSkipReason); Linux CI and macOS run the same bundle code;
  * - `index.js`, the desktop binary, needs a real Electron to start a window or run a command: under
  *   stubs, `app.getPath` answers with a stub and every such start throws. So this half sees the
  *   load only: `openwaggle --version` loaded under the startup probe's stubs
@@ -48,6 +49,11 @@ export interface ServerCliProbeRun {
   readonly route: boolean
   /** Source modules the run must evaluate, which shows the probe sees code run. */
   readonly required: readonly string[]
+  /**
+   * Server CLI modules a route run must not evaluate: another command's entry, which shows its
+   * `import()` pulled in that command too. A run that is not a route may evaluate none of them.
+   */
+  readonly forbidden: readonly string[]
   readonly evaluated: readonly string[]
   /** Why the run could not be measured, or null. */
   readonly error: string | null
@@ -110,8 +116,31 @@ function withCoverage(bundle: string, run: (home: string, coverage: string) => s
   }
 }
 
+/**
+ * A route of the standalone build's server CLI: the entry its `import()` loads, and the other
+ * route's entry, which it must not evaluate. `setup` reaching the updater, or `update` reaching
+ * `server-cli-api.ts`, puts the updater back in every bundle that holds the other commands.
+ */
+interface StandaloneRoute {
+  readonly entry: string
+  readonly forbidden: readonly string[]
+}
+
+const SETUP_ROUTE: StandaloneRoute = {
+  entry: SERVER_CLI_ENTRY,
+  forbidden: [STANDALONE_UPDATE_ENTRY],
+}
+const UPDATE_ROUTE: StandaloneRoute = {
+  entry: STANDALONE_UPDATE_ENTRY,
+  forbidden: [SERVER_CLI_ENTRY],
+}
+
 /** `node cli-boot.js <argv>` to its end, as a server runs the standalone build's commands. */
-function runStandaloneCli(directory: string, argv: readonly string[], routeEntry: string | null) {
+function runStandaloneCli(
+  directory: string,
+  argv: readonly string[],
+  routeEntry: StandaloneRoute | null,
+) {
   const { evaluated, error } = withCoverage(
     path.join(directory, CLI_MAIN_FILE_NAME),
     (home, coverage) =>
@@ -134,7 +163,8 @@ function runStandaloneCli(directory: string, argv: readonly string[], routeEntry
   const run: ServerCliProbeRun = {
     label: `${CLI_MAIN_FILE_NAME} ${argv.join(' ')}`,
     route: routeEntry !== null,
-    required: [routeEntry ?? COMMANDS_ENTRY],
+    required: [routeEntry?.entry ?? COMMANDS_ENTRY],
+    forbidden: routeEntry?.forbidden ?? [],
     evaluated,
     error,
   }
@@ -159,6 +189,7 @@ function loadDesktopBundle(directory: string, argv: readonly string[]) {
     label: `${MAIN_ENTRY_CHUNK} ${argv.join(' ')}`,
     route: false,
     required: [COMMANDS_ENTRY],
+    forbidden: [],
     evaluated,
     error,
   }
@@ -175,8 +206,8 @@ export function probeServerCliEvaluation(
     ...(skipped === null
       ? [
           runStandaloneCli(directory, ['--version'], null),
-          runStandaloneCli(directory, ['setup', '--help'], SERVER_CLI_ENTRY),
-          runStandaloneCli(directory, ['update', '--help'], STANDALONE_UPDATE_ENTRY),
+          runStandaloneCli(directory, ['setup', '--help'], SETUP_ROUTE),
+          runStandaloneCli(directory, ['update', '--help'], UPDATE_ROUTE),
         ]
       : []),
     loadDesktopBundle(directory, ['--version']),
@@ -184,12 +215,15 @@ export function probeServerCliEvaluation(
   return { runs, skipped }
 }
 
-/** What a run's outcome breaks: a start that evaluated the server CLI, a probe that saw nothing. */
+/**
+ * What a run's outcome breaks: a start that evaluated the server CLI, a route that evaluated
+ * another command's entry, a probe that saw nothing.
+ */
 function runFailures(run: ServerCliProbeRun) {
   if (run.error !== null) return [`\`${run.label}\` could not be measured: ${run.error}`]
   const missing = run.required.filter((source) => !run.evaluated.includes(source))
   const reached = run.route
-    ? []
+    ? run.evaluated.filter((source) => run.forbidden.includes(source))
     : run.evaluated.filter((source) => source.startsWith(SERVER_CLI_SOURCES))
   return [
     ...missing.map(

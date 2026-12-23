@@ -5,6 +5,7 @@ import {
   coverageEnvironment,
   SERVER_CLI_ENTRY,
   serverCliEvaluationFailures,
+  STANDALONE_UPDATE_ENTRY,
   standaloneCliSkipReason,
 } from '../main-bundle-server-cli-probe'
 
@@ -67,6 +68,7 @@ describe('serverCliEvaluationFailures', () => {
     label: 'cli-main.js setup --help',
     route: true,
     required: [SERVER_CLI_ENTRY],
+    forbidden: [],
     evaluated: [COMMANDS, SERVER_CLI_ENTRY],
     error: null,
   }
@@ -74,6 +76,7 @@ describe('serverCliEvaluationFailures', () => {
     label: 'index.js --version',
     route: false,
     required: [COMMANDS],
+    forbidden: [],
     evaluated: ['src/main/index.ts', COMMANDS],
     error: null,
   }
@@ -89,6 +92,27 @@ describe('serverCliEvaluationFailures', () => {
       expect.stringContaining(
         '`index.js --version` evaluates src/main/adapters/server-cli/setup-cli.ts;',
       ),
+    ])
+  })
+
+  it("fails a command's route that evaluates another command's entry", () => {
+    const setup = {
+      ...route,
+      forbidden: [STANDALONE_UPDATE_ENTRY],
+      evaluated: [...route.evaluated, STANDALONE_UPDATE_ENTRY],
+    }
+    const update = {
+      label: 'cli-main.js update --help',
+      route: true,
+      required: [STANDALONE_UPDATE_ENTRY],
+      forbidden: [SERVER_CLI_ENTRY],
+      evaluated: ['src/main/node-command-entry.ts', STANDALONE_UPDATE_ENTRY, SERVER_CLI_ENTRY],
+      error: null,
+    }
+
+    expect(serverCliEvaluationFailures([start, setup, update])).toEqual([
+      expect.stringContaining(`\`cli-main.js setup --help\` evaluates ${STANDALONE_UPDATE_ENTRY};`),
+      expect.stringContaining(`\`cli-main.js update --help\` evaluates ${SERVER_CLI_ENTRY};`),
     ])
   })
 
