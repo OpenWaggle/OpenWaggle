@@ -60,6 +60,37 @@ describe('standalone Host tarball entries (ADR 0095)', () => {
     expect(tarballEntriesProblem({ ...listing, root: ROOT })).toContain(message)
   })
 
+  it('refuses a chain of links that each stay inside the root but together lead out', () => {
+    // Each target resolves inside the root by name, yet on disk x/up is the root itself.
+    const chain = gnuListing([
+      [`${ROOT}/`, 'd'],
+      [`${ROOT}/x/`, 'd'],
+      [`${ROOT}/x/up`, 'l -> ..'],
+      [`${ROOT}/y`, 'l -> x/up/..'],
+      [`${ROOT}/z`, 'l -> y/..'],
+      [`${ROOT}/w`, 'l -> z/..'],
+      [`${ROOT}/w/ESCAPED`, '-'],
+    ])
+
+    expect(tarballEntriesProblem({ ...chain, root: ROOT })).toBe(
+      `${ROOT}/y links to x/up/.., outside ${ROOT}/`,
+    )
+    const fileUnderLink = gnuListing([
+      [`${ROOT}/`, 'd'],
+      [`${ROOT}/w`, 'l -> sub'],
+      [`${ROOT}/w/ESCAPED`, '-'],
+    ])
+    expect(tarballEntriesProblem({ ...fileUnderLink, root: ROOT })).toBe(
+      `${ROOT}/w/ESCAPED sits under the link ${ROOT}/w`,
+    )
+    const hardlinkThroughLink = gnuListing([
+      [`${ROOT}/`, 'd'],
+      [`${ROOT}/w`, 'l -> sub'],
+      [`${ROOT}/h`, `h link to ${ROOT}/w/file`],
+    ])
+    expect(tarballEntriesProblem({ ...hardlinkThroughLink, root: ROOT })).toContain('links to')
+  })
+
   it('refuses a listing whose names and lines do not pair up', () => {
     expect(
       tarballEntriesProblem({ names: `${ROOT}/a\n${ROOT}/b\n`, verbose: '-rw a\n', root: ROOT }),

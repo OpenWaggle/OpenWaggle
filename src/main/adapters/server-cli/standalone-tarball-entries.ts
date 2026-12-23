@@ -7,7 +7,9 @@ import type { ServerSystem } from './systemd-service'
  * (ADR 0095). The checksum says the file is the one the release published, not that its entries
  * are safe to extract, so every entry must sit inside the one root folder the release names: no
  * absolute name, no `..` component, no link whose target leaves the root, and only files,
- * folders and links. `tar -tzf` gives the names and `tar -tvzf` the type and link target of each,
+ * folders and links. Links are resolved by their names alone, so a chain of them could still lead
+ * out (`R/x/up -> ..`, `R/y -> x/up/..`, …, then `R/w/ESCAPED`): no entry may sit under a
+ * symbolic link, and no link's target may pass through one. `tar -tzf` gives the names and `tar -tvzf` the type and link target of each,
  * in the same order, on GNU tar and on bsdtar alike.
  */
 
@@ -37,8 +39,29 @@ function insideRoot(name: string, root: string) {
   return components(name)?.[0] === root
 }
 
-/** Resolves a symbolic link's target against the folder that holds the link. */
-function resolveLinkTarget(linkName: string, target: string) {
+/** An archive path without `.` components or a trailing slash, as links are compared. */
+function normalized(name: string) {
+  return name
+    .split('/')
+    .filter((part) => part !== '' && part !== '.')
+    .join('/')
+}
+
+/** The symbolic link among `symlinks` that `name` sits under, if any. */
+function linkAbove(name: string, symlinks: ReadonlySet<string>) {
+  const parts = normalized(name).split('/')
+  for (let length = 1; length < parts.length; length += 1) {
+    const prefix = parts.slice(0, length).join('/')
+    if (symlinks.has(prefix)) return prefix
+  }
+  return undefined
+}
+
+/**
+ * Resolves a symbolic link's target against the folder that holds the link, or undefined when it
+ * climbs above the archive or passes through another symbolic link.
+ */
+function resolveLinkTarget(linkName: string, target: string, symlinks: ReadonlySet<string>) {
   const resolved: string[] = []
   for (const part of [...linkName.split('/').slice(0, -1), ...target.split('/')]) {
     if (part === '' || part === '.') continue
@@ -47,6 +70,7 @@ function resolveLinkTarget(linkName: string, target: string) {
       resolved.pop()
     } else {
       resolved.push(part)
+      if (symlinks.has(resolved.join('/'))) return undefined
     }
   }
   return resolved.join('/')
@@ -76,16 +100,20 @@ function parseEntries(names: readonly string[], verbose: readonly string[]) {
   return entries
 }
 
-function entryProblem(entry: ArchiveEntry, root: string) {
+function entryProblem(entry: ArchiveEntry, root: string, symlinks: ReadonlySet<string>) {
   if (!ENTRY_TYPES.has(entry.type)) return `${entry.name} is not a file, folder or link`
   if (!insideRoot(entry.name, root)) return `${entry.name} is outside ${root}/`
+  const above = linkAbove(entry.name, symlinks)
+  if (above !== undefined) return `${entry.name} sits under the link ${above}`
   if (entry.target === undefined) return undefined
   const target =
     entry.type === 'h'
-      ? entry.target
+      ? linkAbove(entry.target, symlinks) === undefined
+        ? entry.target
+        : undefined
       : entry.target.startsWith('/')
         ? undefined
-        : resolveLinkTarget(entry.name, entry.target)
+        : resolveLinkTarget(entry.name, entry.target, symlinks)
   if (target === undefined || !insideRoot(target, root)) {
     return `${entry.name} links to ${entry.target}, outside ${root}/`
   }
@@ -104,8 +132,11 @@ export function tarballEntriesProblem(input: {
   const entries = parseEntries(lines(input.names), lines(input.verbose))
   if (!entries) return 'its listing could not be read'
   if (entries.length === 0) return 'it is empty'
+  const symlinks = new Set(
+    entries.filter((entry) => entry.type === 'l').map((entry) => normalized(entry.name)),
+  )
   for (const entry of entries) {
-    const problem = entryProblem(entry, input.root)
+    const problem = entryProblem(entry, input.root, symlinks)
     if (problem) return problem
   }
   return undefined
