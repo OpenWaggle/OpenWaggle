@@ -121,7 +121,17 @@ describe('Session worktree lock', () => {
     const { projectPath, worktreePath } = await repository()
     const payload = { path: worktreePath, branch: 'ow/session-gone', baseRef: 'main' }
     await createGitWorktree(projectPath, payload)
-    await rm(worktreePath, { recursive: true, force: true })
+    // Another deleted Session worktree, and one a person locked, which keeps its registration.
+    const otherPath = `${worktreePath}-other`
+    const personalPath = `${worktreePath}-personal`
+    await createGitWorktree(projectPath, { ...payload, path: otherPath, branch: 'ow/other' })
+    await git(projectPath, ['worktree', 'add', '-qb', 'ow/personal', personalPath])
+    await git(projectPath, ['worktree', 'lock', '--reason', 'mine', personalPath])
+    await Promise.all(
+      [worktreePath, otherPath, personalPath].map((gone) =>
+        rm(gone, { recursive: true, force: true }),
+      ),
+    )
     // Prune skips the locked registration, so a plain add at the path is refused.
     await git(projectPath, ['worktree', 'prune'])
     await expect(
@@ -131,6 +141,10 @@ describe('Session worktree lock', () => {
     await expect(createGitWorktree(projectPath, payload)).resolves.toMatchObject({ ok: true })
     expect(await readFile(join(worktreePath, 'README.md'), 'utf8')).toBe('initial\n')
     expect(await lockReasonOf(projectPath, worktreePath)).toBe(SESSION_WORKTREE_LOCK_REASON)
+    // The prune before the add cleared the other deleted Session worktree, as before the lock.
+    const registered = await git(projectPath, ['worktree', 'list', '--porcelain'])
+    expect(registered).not.toContain(otherPath)
+    expect(await lockReasonOf(projectPath, personalPath)).toBe('mine')
   })
 
   it("locks an older unlocked worktree on its next Run, and leaves a person's lock alone", async () => {

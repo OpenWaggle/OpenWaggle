@@ -17,7 +17,7 @@ import { createFailure, isSameFolder, removeFailure, worktreeFailure } from './w
 import { listGitWorktrees } from './worktree-list'
 import {
   lockSessionWorktree,
-  releaseLockOfMissingWorktree,
+  releaseLocksOfMissingWorktrees,
   withoutSessionLock,
 } from './worktree-session-lock'
 import {
@@ -84,8 +84,8 @@ async function createGitWorktreeUnlocked(
 
   // Clear stale registrations (e.g. a worktree directory deleted out-of-band)
   // so re-creating at the same path doesn't fail with "already registered". Prune skips a locked
-  // registration, so OpenWaggle's lock on this path comes off first when its folder is gone.
-  await releaseLockOfMissingWorktree(projectPath, worktreePath)
+  // registration, so OpenWaggle's lock comes off those whose folder is gone first.
+  await releaseLocksOfMissingWorktrees(projectPath)
   const prune = await runWorktreeGit(projectPath, ['worktree', 'prune'], options.signal)
   throwIfGitAborted(options.signal, prune)
 

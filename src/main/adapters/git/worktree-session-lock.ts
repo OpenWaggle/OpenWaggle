@@ -1,4 +1,5 @@
 import { createLogger } from '../../logger'
+import { withFileSystem } from '../../platform/platform-file-errors'
 import { platformPath } from '../../platform/platform-services'
 import { pathExists, pathNotFound, realPathOf } from './platform-files'
 import { runGit } from './run-git'
@@ -41,6 +42,19 @@ export function isPersonLockField(field: string) {
   return reason !== null && !isSessionLockReason(reason)
 }
 
+/**
+ * Whether the worktree whose git dir is `gitDir` has a lock (`git worktree lock`, recorded in its
+ * `locked` file) that is not OpenWaggle's own Session lock.
+ */
+export function hasPersonLock(gitDir: string) {
+  return withFileSystem((fs) =>
+    fs.readFileString(platformPath().join(gitDir, LOCKED_FIELD), 'utf8'),
+  ).then(
+    (reason) => !isSessionLockReason(reason),
+    () => false,
+  )
+}
+
 interface RegisteredLock {
   readonly path: string
   /** The lock reason, empty for a lock without one; null when the worktree is not locked. */
@@ -81,7 +95,8 @@ async function registeredLockOf(projectPath: string, worktreePath: string) {
   const listed = await runGit(projectPath, ['worktree', 'list', '--porcelain', '-z'])
   if (listed.code !== 0) return undefined
   const entries = parseRegisteredLocks(listed.stdout)
-  const absolute = platformPath().resolve(worktreePath)
+  // Relative to the project, as Git (which runs there) reads it.
+  const absolute = platformPath().resolve(projectPath, worktreePath)
   const spellings = new Set([absolute, await recordedForm(absolute)])
   const spelled = entries.find((entry) => spellings.has(entry.path))
   if (spelled) return spelled
@@ -150,16 +165,26 @@ export async function unlockSessionWorktree(projectPath: string, worktreePath: s
 }
 
 /**
- * Before a Session's worktree is made again at its recorded path: when its folder was deleted
- * behind Git's back, the registration Git keeps for it is locked, and `git worktree prune` skips a
- * locked one, so `git worktree add` refused the path ("a missing but locked worktree"). Only
- * OpenWaggle's lock is taken off, and only while nothing is at the path.
+ * Before `git worktree prune`: it skips a locked registration, so the registration of a Session
+ * worktree whose folder was deleted behind Git's back would stay, and `git worktree add` refuses
+ * that path ("a missing but locked worktree"). OpenWaggle's lock comes off every registration of
+ * the repository whose folder is gone, so prune clears them as it did before the lock. A person's
+ * lock stays, and so does every registration whose folder is there.
  */
-export async function releaseLockOfMissingWorktree(projectPath: string, worktreePath: string) {
-  const absolute = platformPath().resolve(projectPath, worktreePath)
-  const missing = await pathNotFound(absolute).catch(() => false)
-  if (!missing) return
-  await unlockSessionWorktree(projectPath, absolute)
+export async function releaseLocksOfMissingWorktrees(projectPath: string) {
+  const listed = await runGit(projectPath, ['worktree', 'list', '--porcelain', '-z'])
+  if (listed.code !== 0) return
+  for (const entry of parseRegisteredLocks(listed.stdout)) {
+    if (entry.reason === null || !isSessionLockReason(entry.reason)) continue
+    if (!(await pathNotFound(entry.path).catch(() => false))) continue
+    const unlocked = await runGit(projectPath, ['worktree', 'unlock', entry.path])
+    if (unlocked.code !== 0) {
+      logger.warn('Could not unlock a missing Session worktree', {
+        worktreePath: entry.path,
+        error: unlocked.stderr.trim(),
+      })
+    }
+  }
 }
 
 /**
@@ -173,9 +198,15 @@ export async function withoutSessionLock<Result extends { readonly code: number 
   remove: () => Promise<Result>,
 ) {
   const unlocked = await unlockSessionWorktree(projectPath, worktreePath)
-  const result = await remove()
-  if (result.code !== 0 && unlocked && (await pathExists(worktreePath))) {
-    await lockSessionWorktree(projectPath, worktreePath)
+  let removed = false
+  try {
+    const result = await remove()
+    removed = result.code === 0
+    return result
+  } finally {
+    // Also when the removal threw: a worktree that is still there keeps its lock.
+    if (!removed && unlocked && (await pathExists(worktreePath))) {
+      await lockSessionWorktree(projectPath, worktreePath)
+    }
   }
-  return result
 }

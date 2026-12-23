@@ -31,6 +31,7 @@ import { createHostUiWorktree, removeHostUiWorktree } from './host-ui-worktree-o
 import { listWorktreeInventory } from './worktree-inventory'
 import { hostWorktreeInventoryCache } from './worktree-inventory-background'
 import { resolveWorktreeActionProject } from './worktree-action-project'
+import { namesProject, projectScopeOf } from './worktree-action-scope'
 import { createCanonicalizer } from './worktree-usage'
 
 type WorktreesListQuery = Extract<SessionQuery, { readonly operation: 'worktrees-list' }>
@@ -98,18 +99,18 @@ export function listProjectWorktrees(query: WorktreesListQuery) {
     const projectPath = yield* resolveWorktreeActionProject(query)
     const inventory = yield* hostWorktreeInventoryCache.readForUi()
     const { linked, canonical } = yield* linkedWorktreesOf(projectPath)
+    const inScope = yield* projectScopeOf(projectPath, canonical)
     const worktrees: WorktreesListEntry[] = []
     for (const entry of inventory.entries) {
-      if (linked.has(yield* Effect.promise(() => canonical(entry.path)))) {
-        worktrees.push(listedEntry(entry))
-      }
+      if (!linked.has(yield* Effect.promise(() => canonical(entry.path)))) continue
+      if (yield* inScope(entry)) worktrees.push(listedEntry(entry))
     }
     const outcome: WorktreesListQueryOutcome = {
       operation: 'worktrees-list',
       projectPath,
       worktrees,
       // Problems of other projects name their paths, which this caller may not reach.
-      problems: inventory.problems.filter((problem) => problem.includes(projectPath)),
+      problems: inventory.problems.filter((problem) => namesProject(problem, projectPath)),
       ...(inventory.cachedAt === undefined ? {} : { checkedAt: inventory.cachedAt }),
     }
     return outcome
@@ -175,6 +176,10 @@ export function removeProjectWorktree(request: SessionWorktreeRequest<'worktree-
     }
     const inventory = yield* listWorktreeInventory(Date.now(), { onlyPath: registeredPath })
     const entry = inventory.entries.find((candidate) => candidate.path === registeredPath)
+    const inScope = yield* projectScopeOf(projectPath, canonical)
+    if (entry !== undefined && !(yield* inScope(entry))) {
+      return refuse('worktree_not_found', `${command.path} is not a worktree of ${projectPath}.`)
+    }
     if (entry === undefined) {
       return refuse(
         'worktree_not_found',

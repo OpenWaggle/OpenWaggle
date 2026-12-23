@@ -126,7 +126,16 @@ function layer(bound: SessionWorkspaceResource | null = workspace()) {
     ),
     Layer.succeed(
       SessionWorkspaceResourceRepository,
-      fromAny({ getBound: () => Effect.succeed(bound) }),
+      fromAny({
+        getBound: () => Effect.succeed(bound),
+        listWorkspaceOccupants: () =>
+          Effect.succeed([
+            { sessionId: 'session-1', sessionProjectPath: PROJECT },
+            { sessionId: 'session-queen', sessionProjectPath: PROJECT },
+            // A project inside the same repository: its worktrees are listed by Git as well.
+            { sessionId: 'session-other', sessionProjectPath: `${PROJECT}/packages/app` },
+          ]),
+      }),
     ),
     Layer.succeed(
       SessionProjectionRepository,
@@ -245,6 +254,18 @@ describe('worktree-remove', () => {
       path: worktreePath,
       branch: 'openwaggle/session-1',
     })
+  })
+
+  it("refuses a worktree of another project's Sessions in the same repository", async () => {
+    const sessions = entry().sessions.map((session) => ({ ...session, sessionId: 'session-other' }))
+    listWorktreeInventoryMock.mockReturnValue(
+      Effect.succeed({ entries: [entry({ sessions })], problems: [] }),
+    )
+
+    const response = await remove()
+
+    expect(response.outcome).toMatchObject({ effect: 'rejected', code: 'worktree_not_found' })
+    expect(removeHostUiWorktreeMock).not.toHaveBeenCalled()
   })
 
   it('refuses a path that is not a worktree of the project', async () => {

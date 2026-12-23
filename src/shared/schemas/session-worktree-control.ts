@@ -24,7 +24,8 @@ const worktreeCommandPathSchema = Schema.String.pipe(
  * Removes one worktree of a project through the Session Host's own checks: only one the
  * Settings > Worktrees inventory classifies, at the time of the call, as Safe to remove, and never
  * with force (revision 40). Without `projectPath` the project is the one `workingPath` stands for,
- * the caller's current project.
+ * the caller's current project. The request's idempotency key is not journalled: a repeated
+ * request reads the worktree again, so one already removed answers `worktree_not_found`.
  */
 export const worktreeRemoveCommandSchema = Schema.Struct({
   operation: Schema.Literal('worktree-remove'),
