@@ -28,6 +28,21 @@ function withLight(declaration: string, replacement: string) {
   return withLightOf(CSS, declaration, replacement)
 }
 
+/** The stylesheet with another light value for the staged-line ground, a colour no role reads. */
+function withLightValue(value: string) {
+  return withLight('--color-diff-stage-bg: #dff0e2;', `--color-diff-stage-bg: ${value};`)
+}
+
+/** The stylesheet with another default value for the same token. */
+function withTheme(value: string) {
+  return withBlock(
+    CSS,
+    '@theme static {',
+    '--color-diff-stage-bg: #1a2e1a;',
+    `--color-diff-stage-bg: ${value};`,
+  )
+}
+
 function check(css: string) {
   return checkLightAppearance(css, SOURCE_EXTENSION_THEME_CSS_VARIABLES.color)
 }
@@ -66,79 +81,86 @@ describe('the light Appearance in the contrast gate', () => {
   })
 
   it.each([
-    ['an eight-digit hex', '#1a2e1acc'],
-    ['a three-digit hex', '#132'],
-    ['rgb()', 'rgb(26 46 26)'],
-    ['a mix with a literal', 'color-mix(in srgb, #1a2e1a 50%, transparent)'],
-    ['a colour name', 'darkgreen'],
-    ['a colour name mixed with a token', 'color-mix(in srgb, white 50%, var(--color-bg))'],
-  ])('counts %s in the default theme as a literal', (_form, dark) => {
-    expect(CSS).toContain('--color-diff-stage-bg: #1a2e1a;')
-    const css = withLight('  --color-diff-stage-bg: #dff0e2;\n', '').replace(
-      '--color-diff-stage-bg: #1a2e1a;',
-      `--color-diff-stage-bg: ${dark};`,
-    )
-
-    expect(check(css)).toEqual(['Light Appearance has no value for --color-diff-stage-bg'])
+    '#1a2e1acc',
+    '#132',
+    'rgb(26 46 26)',
+    'darkgreen',
+    'color-mix(in srgb, white 50%, var(--color-bg))',
+    'color-mix(in oklab, var(--color-success) 20%, transparent)',
+    'var(--color-success, transparent)',
+  ])('refuses %s in the default theme, a form it does not read', (dark) => {
+    expect(check(withTheme(dark))).toEqual([
+      `--color-diff-stage-bg in @theme static is ${dark}; the gate reads a six-digit hex, a var() of one token, or a color-mix in srgb of one token with transparent`,
+    ])
   })
 
   it.each([
-    'color-mix(in srgb, var(--color-success) 20%, transparent)',
-    'color-mix(in oklab shorter hue, var(--color-success), var(--color-bg))',
     'var(--color-success)',
-    'transparent',
-  ])('leaves %s, made of tokens alone, to follow them into light', (dark) => {
-    expect(CSS).toContain('--color-diff-stage-bg: #1a2e1a;')
-    const css = CSS.replace('--color-diff-stage-bg: #1a2e1a;', `--color-diff-stage-bg: ${dark};`)
+    'color-mix(in srgb, var(--color-success) 20%, transparent)',
+    'color-mix(\n    in srgb,\n    var(--color-success) 12.5%,\n    transparent\n  )',
+  ])('leaves %s, made of one token, to follow it into light', (dark) => {
+    const withoutOverride = withLightOf(withTheme(dark), '  --color-diff-stage-bg: #dff0e2;\n', '')
 
-    expect(check(withLightOf(css, '  --color-diff-stage-bg: #dff0e2;\n', ''))).toEqual([])
+    expect(check(withoutOverride)).toEqual([])
   })
 
-  it('reports a light value copied from dark, and one that names no token', () => {
-    expect(
-      check(withLight('--color-diff-stage-bg: #dff0e2;', '--color-diff-stage-bg: #1A2E1A;')),
-    ).toEqual([
+  it('reports a default theme token that names no token, or itself', () => {
+    const message =
+      '--color-diff-stage-bg in @theme static names a token that does not exist, or itself'
+
+    expect(check(withTheme('var(--color-nothing)'))).toEqual([message])
+    expect(check(withTheme('var(--color-diff-stage-bg)'))).toEqual([message])
+  })
+
+  it('reports a light value copied from dark, whatever its case', () => {
+    expect(check(withLightValue('#1A2E1A'))).toEqual([
       'Light Appearance repeats the dark value of --color-diff-stage-bg; a colour both share is a var() of another token in @theme static',
     ])
-    expect(
-      check(
-        withLight(
-          '--color-diff-stage-bg: #dff0e2;',
-          '--color-diff-stage-bg: var(--color-nothing);',
-        ),
-      ),
-    ).toEqual(['Light Appearance value of --color-diff-stage-bg names a token that does not exist'])
   })
 
-  it.each(['#dff0e', 'notacolor', 'white', 'var(--color-success, #1a2e1a)'])(
-    'reports the light value %s, which is no hex, colour function or var() of one token',
-    (value) => {
-      const css = withLight('--color-diff-stage-bg: #dff0e2;', `--color-diff-stage-bg: ${value};`)
+  it('reports a light value that names no token, or itself', () => {
+    const message =
+      'Light Appearance value of --color-diff-stage-bg names a token that does not exist, or itself'
 
-      expect(check(css)).toEqual([
-        `Light Appearance value of --color-diff-stage-bg must be a hex, a colour function or a var() of one token: ${value}`,
-      ])
+    expect(check(withLightValue('var(--color-nothing)'))).toEqual([message])
+    expect(check(withLightValue('var(--color-diff-stage-bg)'))).toEqual([message])
+  })
+
+  it.each([
+    '#dff0e',
+    '#dfe',
+    'notacolor',
+    'white',
+    'transparent',
+    'rgb(223 240 226)',
+    'rgb(1 2 3) var(--color-bg)',
+    'var(--color-success, #1a2e1a)',
+  ])('refuses the light value %s, which is no six-digit hex or var() of one token', (value) => {
+    expect(check(withLightValue(value))).toEqual([
+      `Light Appearance value of --color-diff-stage-bg must be a six-digit hex or a var() of one token: ${value}`,
+    ])
+  })
+
+  it.each(['#DFF0E2', 'var(--color-success)', 'var( --color-diff-add-bg )'])(
+    'accepts the light value %s',
+    (value) => {
+      expect(check(withLightValue(value))).toEqual([])
     },
   )
 
-  it.each([
-    '#dfe',
-    '#dff0e2cc',
-    'rgb(223 240 226)',
-    'transparent',
-    'var(--color-success)',
-    'var(--color-diff-remove-num)',
-    'color-mix(in srgb, var(--color-success) 20%, transparent)',
-  ])('accepts the light value %s', (value) => {
-    const css = withLight('--color-diff-stage-bg: #dff0e2;', `--color-diff-stage-bg: ${value};`)
+  it('reports a light value for a token the default theme does not declare', () => {
+    const css = withLight('--color-diff-stage-bg: #dff0e2;', '--color-diff-staged-bg: #dff0e2;')
 
-    expect(check(css)).toEqual([])
+    expect(check(css)).toEqual([
+      'Light Appearance has no value for --color-diff-stage-bg',
+      'Light Appearance sets --color-diff-staged-bg, which @theme static does not declare',
+    ])
   })
 
-  it('reports a role whose light value is not a six-digit hex, which it cannot measure', () => {
-    const issues = check(withLight('--color-text-muted: #5b626f;', '--color-text-muted: #5b6;'))
+  it('reports a role that resolves to a tint, which it cannot measure', () => {
+    const tint = '--color-text-muted: var(--color-diff-remove-num);'
 
-    expect(issues).toEqual([
+    expect(check(withLight('--color-text-muted: #5b626f;', tint))).toEqual([
       'Light Appearance value of --color-text-muted for textDim is not a six-digit hex',
     ])
   })
