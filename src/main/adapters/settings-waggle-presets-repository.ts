@@ -1,8 +1,9 @@
 import {
-  getPiWaggleProjectPresetsPath,
-  getPiWaggleUserPresetsPath,
+  combinePiWagglePresetFiles,
+  type PiWagglePresetsFileData,
   readPiWagglePresetsFileData,
-  writePiWagglePresetsFileData,
+  readPiWaggleSettingsFileData,
+  updatePiWaggleSettingsFileData,
 } from '@openwaggle/pi-waggle/preset-storage'
 import { mergePiWagglePresetLayers } from '@openwaggle/pi-waggle/presets'
 import { safeDecodeUnknown } from '@shared/schema'
@@ -11,14 +12,16 @@ import { WagglePresetId } from '@shared/types/brand'
 import { createWaggleModelBinding, type WagglePreset } from '@shared/types/waggle'
 import { Effect, Layer } from 'effect'
 import { createLogger } from '../logger'
+import { describeError } from '../utils/describe-error'
 import { WagglePresetsRepository } from '../ports/waggle-presets-repository'
 import { BUILT_IN_WAGGLE_PRESETS } from './settings-waggle-presets-built-ins'
+import {
+  projectWaggleSettingsFiles,
+  userWaggleSettingsFiles,
+  type WaggleSettingsScopeFiles,
+} from './waggle-settings-paths'
 
 const logger = createLogger('waggle-presets-repository')
-
-function describeError(error: unknown) {
-  return error instanceof Error ? error.message : String(error)
-}
 
 function hydratePreset(raw: unknown) {
   const result = safeDecodeUnknown(wagglePresetSchema, raw)
@@ -66,63 +69,37 @@ function isWagglePreset(value: WagglePreset | null): value is WagglePreset {
   return value !== null
 }
 
-async function readPresetState(filePath: string) {
-  const data = await readPiWagglePresetsFileData(filePath)
+function emptyPresetState() {
+  return { presets: [] satisfies WagglePreset[], hiddenBuiltInPresetIds: [] satisfies string[] }
+}
+
+/** One scope's presets: the legacy file, then Pi's `waggle.json`, then OpenWaggle's (ADR 0103). */
+async function readScopePresetState(files: WaggleSettingsScopeFiles) {
+  const read = (label: string, filePath: string, readFile: typeof readPiWaggleSettingsFileData) =>
+    readFile(filePath).catch((error: unknown) => {
+      logger.warn(`Failed to read ${label} Waggle presets`, {
+        filePath,
+        error: describeError(error),
+      })
+      const empty: PiWagglePresetsFileData = { wagglePresets: [], hiddenBuiltInPresetIds: [] }
+      return empty
+    })
+  const [legacy, pi, openwaggle] = await Promise.all([
+    read('legacy', files.legacy, readPiWagglePresetsFileData),
+    read('Pi', files.pi, readPiWaggleSettingsFileData),
+    read('OpenWaggle', files.openwaggle, readPiWaggleSettingsFileData),
+  ])
+  const combined = combinePiWagglePresetFiles([legacy, pi, openwaggle])
   return {
-    presets: hydratePresets(data.wagglePresets),
-    hiddenBuiltInPresetIds: data.hiddenBuiltInPresetIds,
+    presets: hydratePresets(combined.wagglePresets),
+    hiddenBuiltInPresetIds: combined.hiddenBuiltInPresetIds,
   }
 }
 
-async function writeUserPresets(
-  presets: readonly WagglePreset[],
-  hiddenBuiltInPresetIds: readonly string[],
-) {
-  await writePiWagglePresetsFileData(getPiWaggleUserPresetsPath(), {
-    wagglePresets: presets,
-    hiddenBuiltInPresetIds,
-  })
-}
-
-async function readUserPresetState() {
-  return readPresetState(getPiWaggleUserPresetsPath())
-}
-
-async function readProjectPresetState(projectPath?: string | null) {
-  if (!projectPath) {
-    return { presets: [], hiddenBuiltInPresetIds: [] }
-  }
-
-  return readPresetState(getPiWaggleProjectPresetsPath(projectPath))
-}
-
-async function writeProjectPresets(
-  projectPath: string,
-  presets: readonly WagglePreset[],
-  hiddenBuiltInPresetIds: readonly string[],
-) {
-  await writePiWagglePresetsFileData(getPiWaggleProjectPresetsPath(projectPath), {
-    wagglePresets: presets,
-    hiddenBuiltInPresetIds,
-  })
-}
-
-async function loadScopedPresets(projectPath?: string | null) {
-  if (projectPath) {
-    const state = await readProjectPresetState(projectPath)
-    return {
-      ...state,
-      write: (presets: readonly WagglePreset[]) =>
-        writeProjectPresets(projectPath, presets, state.hiddenBuiltInPresetIds),
-    }
-  }
-
-  const state = await readUserPresetState()
-  return {
-    ...state,
-    write: (presets: readonly WagglePreset[]) =>
-      writeUserPresets(presets, state.hiddenBuiltInPresetIds),
-  }
+/** The one file the app writes for a scope: OpenWaggle's own `waggle.json`. */
+function writeTarget(projectPath?: string | null) {
+  return (projectPath ? projectWaggleSettingsFiles(projectPath) : userWaggleSettingsFiles())
+    .openwaggle
 }
 
 function validatePresetForSave(preset: WagglePreset) {
@@ -149,17 +126,10 @@ function normalizeSavedPreset(preset: WagglePreset) {
 
 async function listWagglePresets(projectPath?: string | null) {
   const [userState, projectState] = await Promise.all([
-    readUserPresetState().catch((error: unknown) => {
-      logger.warn('Failed to read user Waggle presets', { error: describeError(error) })
-      return { presets: [], hiddenBuiltInPresetIds: [] }
-    }),
-    readProjectPresetState(projectPath).catch((error: unknown) => {
-      logger.warn('Failed to read project Waggle presets', {
-        projectPath,
-        error: describeError(error),
-      })
-      return { presets: [], hiddenBuiltInPresetIds: [] }
-    }),
+    readScopePresetState(userWaggleSettingsFiles()),
+    projectPath
+      ? readScopePresetState(projectWaggleSettingsFiles(projectPath))
+      : emptyPresetState(),
   ])
 
   return mergePiWagglePresetLayers({
@@ -174,18 +144,28 @@ async function listWagglePresets(projectPath?: string | null) {
   })
 }
 
+/**
+ * Saves into the `.openwaggle/waggle.json` of the scope, replacing a preset of the same id there. A
+ * preset of that id in a Pi or legacy file stays where it is, and the saved one beats it.
+ */
 async function saveWagglePreset(preset: WagglePreset, projectPath?: string | null) {
-  const scoped = await loadScopedPresets(projectPath)
   const saved = normalizeSavedPreset(preset)
-  const nextPresets = scoped.presets.filter((existing) => existing.id !== saved.id)
-  await scoped.write([...nextPresets, saved])
+  await updatePiWaggleSettingsFileData(writeTarget(projectPath), (current) => ({
+    ...current,
+    wagglePresets: [...current.wagglePresets.filter((existing) => existing.id !== saved.id), saved],
+  }))
   return saved
 }
 
+/**
+ * Deletes from the `.openwaggle/waggle.json` of the scope only. A preset that a Pi or legacy file
+ * holds is not the app's to remove, and shows again.
+ */
 async function deleteWagglePreset(id: WagglePresetId, projectPath?: string | null) {
-  const scoped = await loadScopedPresets(projectPath)
-  const nextPresets = scoped.presets.filter((preset) => preset.id !== id)
-  await scoped.write(nextPresets)
+  await updatePiWaggleSettingsFileData(writeTarget(projectPath), (current) => ({
+    ...current,
+    wagglePresets: current.wagglePresets.filter((preset) => preset.id !== id),
+  }))
 }
 
 export const SettingsWagglePresetsRepositoryLive = Layer.succeed(

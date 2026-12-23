@@ -118,3 +118,7 @@ export async function realProject(prefix: string) {
 export function piAgentDirectory() {
   return path.join(os.homedir(), '.pi', 'agent')
 }
+
+export function openwaggleHomeDirectory() {
+  return path.join(os.homedir(), '.openwaggle')
+}

@@ -35,24 +35,77 @@ function lineup(name: string, attempts = 2) {
   } satisfies LineupInput
 }
 
-const userFile = () => path.join(os.homedir(), '.pi', 'agent', 'parallel-waggle.json')
+const userFile = () => path.join(os.homedir(), '.openwaggle', 'waggle.json')
 
-beforeEach(() => fs.rm(path.dirname(userFile()), { recursive: true, force: true }))
+beforeEach(async () => {
+  await fs.rm(path.join(os.homedir(), '.openwaggle'), { recursive: true, force: true })
+  await fs.rm(path.join(os.homedir(), '.pi'), { recursive: true, force: true })
+})
 
 describe('SettingsParallelWaggleRepositoryLive: data it does not understand', () => {
   const broken = { id: 'broken', name: '', models: [] }
   const fromNewerVersion = { id: 'newer', name: 'Newer', kind: 'ensemble', members: [1, 2] }
-  const projectFile = (project: string) => path.join(project, '.pi', 'parallel-waggle.json')
+  const projectFile = (project: string) => path.join(project, '.openwaggle', 'waggle.json')
 
+  /** A string is the file's text as it is; anything else is the content of its `parallel` section. */
   async function writeUserFile(content: unknown) {
     await fs.mkdir(path.dirname(userFile()), { recursive: true })
-    await fs.writeFile(userFile(), typeof content === 'string' ? content : JSON.stringify(content))
+    await fs.writeFile(
+      userFile(),
+      typeof content === 'string' ? content : JSON.stringify({ parallel: content }),
+    )
   }
 
-  async function readUserFile() {
+  async function readFile() {
     const parsed: unknown = JSON.parse(await fs.readFile(userFile(), 'utf8'))
     return parsed
   }
+
+  async function readUserFile() {
+    const file = await readFile()
+    return typeof file === 'object' && file !== null && 'parallel' in file ? file.parallel : null
+  }
+
+  it('keeps the sequential section and every other key of the file through every kind of write', async () => {
+    const sequential = { presets: [{ id: 'mine' }], hiddenBuiltInPresetIds: ['debate'], extra: 1 }
+    await fs.mkdir(path.dirname(userFile()), { recursive: true })
+    await fs.writeFile(
+      userFile(),
+      JSON.stringify({ $comment: 'hi', sequential, parallel: { lineups: [] }, tail: [1] }),
+    )
+
+    const saved = await run((repository) => repository.saveLineup(lineup('One')))
+    await run((repository) => repository.setDefaults(DEFAULT_PARALLEL_WAGGLE_DEFAULTS))
+    await run((repository) => repository.setDefaultLineup(saved.id))
+    await run((repository) => repository.deleteLineup(saved.id))
+
+    const file = await readFile()
+    expect(file).toEqual({
+      $comment: 'hi',
+      sequential,
+      parallel: {
+        lineups: [],
+        defaults: DEFAULT_PARALLEL_WAGGLE_DEFAULTS,
+        defaultLineup: saved.id,
+      },
+      tail: [1],
+    })
+    expect(Object.keys(file ?? {})).toEqual(['$comment', 'sequential', 'parallel', 'tail'])
+  })
+
+  it('refuses a parallel section that is not an object, and leaves the file as it is', async () => {
+    const text = '{"parallel":[1],"sequential":{"presets":[]}}'
+    await writeUserFile(text)
+
+    await expect(run((repository) => repository.saveLineup(lineup('Lost')))).rejects.toThrow(
+      /not an object/u,
+    )
+    await expect(
+      run((repository) => repository.setDefaults(DEFAULT_PARALLEL_WAGGLE_DEFAULTS)),
+    ).rejects.toThrow(/not an object/u)
+    await expect(run((repository) => repository.listLineups())).resolves.toEqual([])
+    await expect(fs.readFile(userFile(), 'utf8')).resolves.toBe(text)
+  })
 
   it('keeps a Lineup it cannot decode, in its place, through a save and a delete', async () => {
     const good = await run((repository) => repository.saveLineup(lineup('Good')))
@@ -116,10 +169,13 @@ describe('SettingsParallelWaggleRepositoryLive: data it does not understand', ()
 
   it('keeps the unknown keys and defaults of a project file through a save and a delete', async () => {
     const project = await temporaryTestDirectory('parallel-waggle-preserve-project-')
-    await fs.mkdir(path.join(project, '.pi'), { recursive: true })
+    await fs.mkdir(path.dirname(projectFile(project)), { recursive: true })
     await fs.writeFile(
       projectFile(project),
-      JSON.stringify({ team: 'blue', lineups: [broken], defaults: { anything: true } }),
+      JSON.stringify({
+        team: 'blue',
+        parallel: { lineups: [broken], defaults: { anything: true } },
+      }),
     )
 
     const saved = await run((repository) => repository.saveLineup(lineup('Project'), project))
@@ -127,8 +183,7 @@ describe('SettingsParallelWaggleRepositoryLive: data it does not understand', ()
 
     expect(JSON.parse(await fs.readFile(projectFile(project), 'utf8'))).toEqual({
       team: 'blue',
-      lineups: [broken],
-      defaults: { anything: true },
+      parallel: { lineups: [broken], defaults: { anything: true } },
     })
   })
 
@@ -178,7 +233,7 @@ describe('SettingsParallelWaggleRepositoryLive: data it does not understand', ()
     async (_name, text) => {
       await writeUserFile(text)
       const project = await temporaryTestDirectory('parallel-waggle-refuse-project-')
-      await fs.mkdir(path.join(project, '.pi'), { recursive: true })
+      await fs.mkdir(path.dirname(projectFile(project)), { recursive: true })
       await fs.writeFile(projectFile(project), text)
 
       await expect(run((repository) => repository.saveLineup(lineup('Lost')))).rejects.toThrow()
@@ -192,20 +247,17 @@ describe('SettingsParallelWaggleRepositoryLive: data it does not understand', ()
 
       await expect(fs.readFile(userFile(), 'utf8')).resolves.toBe(text)
       await expect(fs.readFile(projectFile(project), 'utf8')).resolves.toBe(text)
-      await expect(fs.readdir(path.dirname(userFile()))).resolves.toEqual(['parallel-waggle.json'])
+      await expect(fs.readdir(path.dirname(userFile()))).resolves.toEqual(['waggle.json'])
     },
   )
 
   it('refuses to write over lineups that is not a list, and leaves the file as it is', async () => {
-    const text = '{"lineups":{"id":"x"},"keep":1}'
+    const text = '{"parallel":{"lineups":{"id":"x"},"keep":1}}'
     await writeUserFile(text)
 
     await expect(run((repository) => repository.saveLineup(lineup('Lost')))).rejects.toThrow(
       /not a list/u,
     )
-    await expect(
-      run((repository) => repository.setDefaults(DEFAULT_PARALLEL_WAGGLE_DEFAULTS)),
-    ).rejects.toThrow(/not a list/u)
     await expect(fs.readFile(userFile(), 'utf8')).resolves.toBe(text)
   })
 
@@ -213,12 +265,17 @@ describe('SettingsParallelWaggleRepositoryLive: data it does not understand', ()
     await writeUserFile('[]')
 
     await expect(run((repository) => repository.saveLineup(lineup('Lost')))).rejects.toThrow(
-      /parallel-waggle\.json/u,
+      /waggle\.json/u,
     )
   })
 
   it('reads a bad file as empty, falls back to the starting defaults, and writes nothing', async () => {
-    for (const text of ['{ nope', '[]', '{"lineups":"x","defaults":5}']) {
+    for (const text of [
+      '{ nope',
+      '[]',
+      '{"parallel":{"lineups":"x","defaults":5}}',
+      '{"parallel":5}',
+    ]) {
       await writeUserFile(text)
 
       await expect(run((repository) => repository.listLineups())).resolves.toEqual([])
@@ -226,7 +283,7 @@ describe('SettingsParallelWaggleRepositoryLive: data it does not understand', ()
         DEFAULT_PARALLEL_WAGGLE_DEFAULTS,
       )
       await expect(fs.readFile(userFile(), 'utf8')).resolves.toBe(text)
-      await expect(fs.readdir(path.dirname(userFile()))).resolves.toEqual(['parallel-waggle.json'])
+      await expect(fs.readdir(path.dirname(userFile()))).resolves.toEqual(['waggle.json'])
     }
   })
 })

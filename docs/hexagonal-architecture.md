@@ -49,7 +49,7 @@ Effect `Context.Service` definitions. Interfaces that the domain and application
 - `pi/pi-agent-kernel-adapter.ts` — Implements AgentKernelService via Pi SDK
 - `sqlite-session-projection-repository.ts` — Implements SessionProjectionRepository via SQLite store
 - `sqlite-session-repository.ts` — Implements SessionRepository via SQLite store
-- `settings-waggle-presets-repository.ts` — Implements WagglePresetsRepository via built-in presets, user-data JSON, and project `.openwaggle/settings.json`
+- `settings-waggle-presets-repository.ts` — Implements WagglePresetsRepository via built-in presets and the `sequential` section of the `waggle.json` files (ADR 0103)
 - `pi/pi-provider-service.ts` — Implements ProviderService via Pi provider/model metadata
 - `pi/pi-provider-auth-service.ts` — Implements ProviderAuthService via Pi auth storage
 - `pi/pi-provider-oauth-service.ts` — Implements ProviderOAuthService via Pi auth storage
