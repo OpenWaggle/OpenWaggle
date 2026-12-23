@@ -1,11 +1,10 @@
 import type { AgentSendPayload, PreparedAttachment } from '@shared/types/agent'
 import { SupportedModelId } from '@shared/types/brand'
-import type { WagglePreset } from '@shared/types/waggle'
 import type { LexicalEditor } from 'lexical'
 import type { RefObject } from 'react'
 import { catalogModel, useProviderStore } from '@/features/providers/state'
 import { GUI_COMMAND_REQUIRES_IDLE_MESSAGE, isGuiOnlyComposerCommand } from '../commands'
-import { clearEditor, setEditorDraft } from '../lib/lexical-utils'
+import { clearEditor } from '../lib/lexical-utils'
 import { consumeSendResult, logExpectedSendRefusal, logShownSendFailure } from '../lib/send-result'
 import { trackComposerSubmission } from '../state/composer-activity-store'
 import {
@@ -16,7 +15,6 @@ import {
 import { useComposerStore } from '../state/composer-store'
 import {
   attachmentLimitMessage,
-  attachmentLimitReason,
   type ComposerDraftSnapshot,
   callAsPromise,
   canSend,
@@ -28,6 +26,7 @@ import {
   waggleInvocation,
 } from './composer-submission-support'
 import { totalGroupAttempts } from '../lib/parallel-waggle-variants'
+import { restoreFailedSendDraft } from './composer-draft-restore'
 import { useComposerModel } from './useComposerModel'
 import { useParallelWaggleSubmit } from './useParallelWaggleSubmit'
 
@@ -51,6 +50,8 @@ interface UseComposerSubmissionInput {
    */
   readonly enqueueWaggle?: boolean
   readonly onToast?: (message: string) => void
+  /** Opens a started Parallel Waggle's Overview. Navigation stays out of this hook (no Router). */
+  readonly openParallelWaggleGroup: ((groupId: string) => void) | undefined
   readonly editorRef: RefObject<LexicalEditor | null>
   readonly projectPath: string | null
   readonly attachments: readonly PreparedAttachment[]
@@ -76,50 +77,6 @@ type DispatchResult =
   | { readonly type: 'sent'; readonly completion?: Promise<void> }
   | { readonly type: 'queued'; readonly completion: Promise<boolean | undefined> }
 
-function mergeDraftText(submitted: string, current: string) {
-  if (!submitted || submitted === current) return current
-  return current ? `${submitted}\n\n${current}` : submitted
-}
-
-function mergeDraftAttachments(
-  submitted: readonly PreparedAttachment[],
-  current: readonly PreparedAttachment[],
-) {
-  return [
-    ...new Map(
-      [...submitted, ...current].map((attachment) => [attachment.id, attachment]),
-    ).values(),
-  ]
-}
-
-function restoreFailedSendDraft(
-  payload: AgentSendPayload,
-  contextKey: string | null,
-  submittedPreset: WagglePreset | null,
-  editor: LexicalEditor | null,
-) {
-  const state = useComposerStore.getState()
-  if (state.activeDraftContextKey === contextKey) {
-    const input = mergeDraftText(payload.text, state.input)
-    const preset = state.selectedWagglePreset ?? submittedPreset
-    const attachments = mergeDraftAttachments(payload.attachments, state.attachments)
-    state.setInput(input)
-    state.replaceAttachments(attachments)
-    state.setSelectedWagglePreset(preset)
-    if (editor) setEditorDraft(editor, input)
-    return attachmentLimitReason(attachments)
-  }
-  if (!contextKey) return null
-  const current = state.getScopedDraft(contextKey)
-  const attachments = mergeDraftAttachments(payload.attachments, current?.attachments ?? [])
-  state.saveScopedDraft(contextKey, {
-    input: mergeDraftText(payload.text, current?.input ?? ''),
-    attachments,
-    wagglePreset: current?.wagglePreset ?? submittedPreset,
-  })
-  return attachmentLimitReason(attachments)
-}
-
 export function useComposerSubmission({
   onSend,
   onEnqueue,
@@ -132,6 +89,7 @@ export function useComposerSubmission({
   allowEnqueue,
   enqueueWaggle = false,
   onToast,
+  openParallelWaggleGroup,
   editorRef,
   projectPath,
   attachments,
@@ -152,6 +110,7 @@ export function useComposerSubmission({
   const submitParallel = useParallelWaggleSubmit({
     projectPath,
     ...(onToast === undefined ? {} : { onToast }),
+    openGroup: openParallelWaggleGroup,
     disabled,
     requiresText,
     selectedModel,

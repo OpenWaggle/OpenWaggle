@@ -1,6 +1,4 @@
 import type { AgentSendPayload } from '@shared/types/agent'
-import type { ParallelWaggleGroupSummary } from '@shared/types/parallel-waggle'
-import { useNavigate } from '@tanstack/react-router'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import {
@@ -11,25 +9,17 @@ import {
 import { incompleteVariantLabel, resolvedVariantsForSend } from '../lib/parallel-waggle-variants'
 import { useComposerStore } from '../state/composer-store'
 
-type Navigate = ReturnType<typeof useNavigate>
-
-/** A started group opens on its Overview, which lists the Attempts as they run. */
-function openStartedGroup(navigate: Navigate, group: ParallelWaggleGroupSummary | null) {
-  if (!group) return
-  void navigate({ to: '/parallel-waggle/$groupId', params: { groupId: String(group.id) } })
-}
-
 async function runParallelWaggleSend({
   payload,
   projectPath,
   idempotencyKey,
-  navigate,
+  openGroup,
   onToast,
 }: {
   readonly payload: AgentSendPayload
   readonly projectPath: string | null
   readonly idempotencyKey: string
-  readonly navigate: Navigate
+  readonly openGroup: ((groupId: string) => void) | undefined
   readonly onToast: ((message: string) => void) | undefined
 }) {
   const draft = useComposerStore.getState().parallelWaggle
@@ -63,7 +53,11 @@ async function runParallelWaggleSend({
       onToast?.(outcome.message)
       return null
     }
-    return () => openStartedGroup(navigate, outcome.group)
+    // A started group opens on its Overview, which lists the Attempts as they run.
+    const { group } = outcome
+    return () => {
+      if (group) openGroup?.(String(group.id))
+    }
   } catch (cause) {
     onToast?.(ipcFailureMessage(cause, 'Could not start the Parallel Waggle.'))
     return null
@@ -75,17 +69,19 @@ async function runParallelWaggleSend({
  * the Host starts one root Session per Attempt. A refusal or a failed call shows as a toast and
  * leaves the draft as it was.
  *
- * Resolves to what opens the result once the group started, or null when it did not.
+ * Resolves to what opens the result once the group started, or null when it did not. Opening is
+ * the caller's `openGroup`: navigation belongs to a component under the Router, and this hook
+ * runs in `useComposerSubmission`, which must render without one.
  */
 export function useParallelWaggleSend({
   projectPath,
   onToast,
+  openGroup,
 }: {
   readonly projectPath: string | null
   readonly onToast?: (message: string) => void
+  readonly openGroup: ((groupId: string) => void) | undefined
 }) {
-  const navigate = useNavigate()
-
   return (payload: AgentSendPayload, idempotencyKey: string) =>
-    runParallelWaggleSend({ payload, projectPath, idempotencyKey, navigate, onToast })
+    runParallelWaggleSend({ payload, projectPath, idempotencyKey, openGroup, onToast })
 }

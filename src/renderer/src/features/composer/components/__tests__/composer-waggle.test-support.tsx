@@ -140,6 +140,11 @@ export async function renderComposer() {
         onCancel={vi.fn()}
         isLoading={false}
         onToast={onToast}
+        mode={{
+          // The parent under the Router opens the group, as `ChatComposerStack` does.
+          openParallelWaggleGroup: (groupId) =>
+            void view.router.navigate({ to: '/parallel-waggle/$groupId', params: { groupId } }),
+        }}
       />
     </QueryClientProvider>,
   )

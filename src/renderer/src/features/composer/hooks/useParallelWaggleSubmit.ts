@@ -12,6 +12,8 @@ const pendingParallelSubmissions = new Map<string, Promise<boolean>>()
 interface UseParallelWaggleSubmitInput {
   readonly projectPath: string | null
   readonly onToast?: (message: string) => void
+  /** Opens a started group's Overview; the Composer's parent supplies it from under the Router. */
+  readonly openGroup: ((groupId: string) => void) | undefined
   readonly disabled: boolean
   readonly requiresText: boolean
   readonly selectedModel: string | undefined
@@ -28,6 +30,7 @@ interface UseParallelWaggleSubmitInput {
 export function useParallelWaggleSubmit({
   projectPath,
   onToast,
+  openGroup,
   disabled,
   requiresText,
   selectedModel,
@@ -36,6 +39,7 @@ export function useParallelWaggleSubmit({
   const sendParallel = useParallelWaggleSend({
     projectPath,
     ...(onToast === undefined ? {} : { onToast }),
+    openGroup,
   })
 
   return function submitParallel(payload: AgentSendPayload) {

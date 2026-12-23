@@ -5,6 +5,7 @@ import type {
 } from '@shared/types/agent-loop-interaction'
 import type { SessionId } from '@shared/types/brand'
 import type { ExtensionContributionRegistryView } from '@shared/types/extensions'
+import { useNavigate } from '@tanstack/react-router'
 import { useSessionFollowUpQueue } from '@/features/chat/hooks/useSessionFollowUpQueue'
 import { useBranchSummaryStore } from '@/features/chat/state/branch-summary-store'
 import { useIsFinishingRunStoppable } from '@/features/chat/state/run-finishing-store'
@@ -198,6 +199,11 @@ export function ChatComposerStack({
   const followUpQueue = useSessionFollowUpQueue(activeSessionId)
   const finishing = useComposerRunFinishing(section.status, activeSessionId)
   const branchSummaryMode = useBranchSummaryStore((s) => s.prompt?.mode ?? null)
+  const navigate = useNavigate()
+  // The composer's hooks render without a Router, so the group opens from here.
+  const openParallelWaggleGroup = (groupId: string) => {
+    void navigate({ to: '/parallel-waggle/$groupId', params: { groupId } })
+  }
   return (
     <>
       <ComposerOverlays section={section} {...sessionTree} />
@@ -248,6 +254,7 @@ export function ChatComposerStack({
                 section.sessionDetailPending || !draftContextReady,
               ),
               queuedMessagesSessionId: activeSessionId,
+              openParallelWaggleGroup,
               onSendFailure: (cause) => composerSendFailureDisposition(cause, activeSessionId),
             }}
             onToast={onToast}
