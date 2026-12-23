@@ -1,6 +1,11 @@
 import type { PreparedAttachment } from '@shared/types/agent'
+import { SessionId, SupportedModelId } from '@shared/types/brand'
+import type { SessionDetail } from '@shared/types/session'
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useChatStore } from '@/features/chat/state'
+import { useProviderStore } from '@/features/providers/state'
 import { useComposerStore } from '../../state/composer-store'
 import { useComposerAttachments } from '../useComposerAttachments'
 
@@ -120,5 +125,61 @@ describe('composer long-paste isolation', () => {
     expect(hook.result.current.attachments.map((attachment) => attachment.name)).toEqual([
       'Pasted Text 1.md',
     ])
+  })
+})
+
+// The real provider store, holding a catalog that lists the Session's model: the selector that
+// reads the model's attachment limits once returned a new object on every read, and React re-ran
+// it until "Maximum update depth exceeded" replaced the composer.
+describe('composer attachments with the Session model in the catalog', () => {
+  const sessionId = SessionId('session-a')
+  const model = SupportedModelId('openai/test-model')
+
+  beforeEach(() => {
+    useComposerStore.setState(useComposerStore.getInitialState())
+    useChatStore.setState({
+      activeSessionId: sessionId,
+      activeSession: fromPartial<SessionDetail>({ id: sessionId, executionModel: model }),
+    })
+    useProviderStore.setState({
+      ...useProviderStore.getInitialState(),
+      providerModels: [
+        {
+          provider: 'openai',
+          displayName: 'OpenAI',
+          auth: {
+            configured: true,
+            source: 'api-key',
+            apiKeyConfigured: true,
+            apiKeySource: 'api-key',
+            oauthConnected: false,
+            supportsApiKey: true,
+            supportsOAuth: false,
+          },
+          models: [
+            {
+              id: model,
+              modelId: 'test-model',
+              name: 'Test Model',
+              provider: 'openai',
+              available: true,
+              availableThinkingLevels: [],
+            },
+          ],
+        },
+      ],
+    })
+  })
+
+  afterEach(() => {
+    useChatStore.setState(useChatStore.getInitialState())
+    useProviderStore.setState(useProviderStore.getInitialState())
+  })
+
+  it('renders, and keeps rendering as the draft changes', () => {
+    const hook = renderHook(() => useComposerAttachments({ projectPath: '/project' }))
+    act(() => useComposerStore.getState().setInput('a prompt'))
+    expect(hook.result.current.attachments).toEqual([])
+    expect(hook.result.current.attachmentError).toBeNull()
   })
 })

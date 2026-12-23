@@ -139,9 +139,10 @@ export function useComposerSubmission({
   const reset = useComposerStore((s) => s.reset)
   const pushHistory = useComposerStore((s) => s.pushHistory)
   const selectedModel = useComposerModel().model
-  const selectedModelCapabilities = useProviderStore((state) =>
-    selectedModel ? catalogModel(state.providerModels, SupportedModelId(selectedModel)) : undefined,
-  )
+  const providerModels = useProviderStore((state) => state.providerModels)
+  const selectedModelCapabilities = selectedModel
+    ? catalogModel(providerModels, SupportedModelId(selectedModel))
+    : undefined
 
   function clearComposerInput(snapshot?: ComposerDraftSnapshot) {
     if (snapshot && !isCurrentComposerDraft(snapshot)) {
