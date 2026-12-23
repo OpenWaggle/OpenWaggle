@@ -30,6 +30,8 @@ none of it. Running this skill approves:
 - adding, removing and re-adding the `perf-budget-increase` label, and re-running the
   Performance Gate, under [Performance budgets](#performance-budgets);
 - squash-merging that PR under [Merge](#merge);
+- sending a `hive` `follow_up` to an earlier, unarchived Session of this schedule so it finishes
+  its own `ow/deps-*` PR;
 - archiving its own Session at the end.
 
 These override the matching rules of `AGENTS.md`, `ready` and `babysit` for that PR only.
@@ -68,9 +70,9 @@ The gates still hold:
 - **RC freeze.** List the app releases: `gh release list --exclude-drafts --limit 30`, keeping
   only tags that match `^v\d+\.\d+\.\d+`, since package releases (`pi-waggle-v…`) share the list.
   When the newest is a `-rc.N`, app code is frozen
-  (`docs/release-and-versioning.md#rc-freeze-and-promotion-guard`). Every dependency move changes
-  `bun.lock`, which the promotion guard does not ignore, so move nothing: report "RC freeze" and
-  end.
+  (`docs/release-and-versioning.md#rc-freeze-and-promotion-guard`). Every move in Scope touches a
+  path the promotion guard does not ignore (`bun.lock`, a manifest, `.github/`, `.bun-version`,
+  `.node-version`), so move nothing: report "RC freeze" and end.
 
 ## Major impact: split it out and grill
 
@@ -96,7 +98,8 @@ as its own PR.
 
 ## Workflow
 
-1. **Start.** `git fetch origin`, then `git switch -c ow/deps-YYYY-MM-DD origin/main`. Run
+1. **Start.** `git fetch origin`, then `git switch -c ow/deps-YYYY-MM-DD origin/main`. When that
+   branch already exists on `origin`, a run already happened today: report it and end. Run
    `bun install --frozen-lockfile` when `node_modules` is missing.
 2. **Skip what is already open.** `gh pr list --state open --search "head:ow/deps-"` lists earlier
    batches. Earlier grills are the unarchived Sessions of this schedule, which titles each Session
@@ -122,7 +125,9 @@ as its own PR.
    Sentry, Astro, the Bun canaries, Actions, toolchain, and so on). For each group: edit the
    versions, `bun install`, adapt the code to each breaking change, update `DEPENDENCIES.md` and any
    doc, memory topic, ADR or skill the move makes wrong, then `bun run check:changed` and
-   `bun run typecheck`. Run test tiers only as `AGENTS.md` allows: the one test file you are
+   `bun run typecheck`. When a group grows a size budget, follow
+   [Performance budgets](#performance-budgets) before the next group, not only
+   `perf:budgets:update`. Run test tiers only as `AGENTS.md` allows: the one test file you are
    writing, or one a hook or CI reported failing. Check each group against
    [Major impact](#major-impact-split-it-out-and-grill) as you go, and drop a group that trips it
    back to its old versions.
@@ -131,8 +136,9 @@ as its own PR.
    `bun run packaged-app:smoke`.
 8. **Renderer QA.** When a group the renderer loads moved (React, TanStack, Lexical, xterm, Tailwind,
    lucide), spawn a `qa` Worker on a hidden app (hive-orchestration skill). Never run headed QA.
-9. **Verify.** `bun install --frozen-lockfile` and `bun run check`. The pre-push hook runs the unit
-   tests the change affects, and CI runs every tier.
+9. **Verify.** `bun install --frozen-lockfile` and `bun run check`. A failing `perf-budgets` step
+   goes through [Performance budgets](#performance-budgets). The pre-push hook runs the unit tests
+   the change affects, and CI runs every tier.
 10. **Nothing moved.** When the plan is empty, or every move is held or split out, open no PR. Go
    to step 13.
 11. **PR.** Run the `pr` skill. Title `chore(deps): weekly dependency updates YYYY-MM-DD`, or
@@ -158,17 +164,20 @@ bundle bytes, lazy modules. When a bump raises one above main's value:
    of a duplicated package through an override every consumer accepts, dropping a dependency the
    bump made redundant.
 3. Never add a patch to save bytes, pin a package back, remove or change a feature, or change a
-   budget, a metric or what it measures. A fix that trips [Major impact](#major-impact-split-it-out-and-grill)
+   metric's definition, its quantum or what it measures. `perf:budgets:update` only records the
+   measurement. A fix that trips [Major impact](#major-impact-split-it-out-and-grill)
    is grilled.
 4. When no allowed fix gets under main's value without a regression, add a `## Performance budget`
    section to the PR body: each metric over budget, by how much, what you tried, why each attempt
-   failed. Then, once the gate's run has failed, add the label and re-run that run's failed jobs.
-   `pr:watch --rerun-job` refuses the gate, because it is not a required check:
+   failed. Then wait until the gate's run for the PR's head SHA has `conclusion: failure`, add the
+   label, and re-run that run's failed jobs. `pr:watch --rerun-job` refuses the gate, because it
+   is not a required check:
 
    ```bash
+   gh run list --workflow perf-gate.yml --branch <branch> --limit 5 \
+     --json databaseId,headSha,status,conclusion
    gh pr edit <n> --add-label perf-budget-increase
-   gh run list --workflow perf-gate.yml --branch <branch> --limit 1 --json databaseId,headSha
-   gh run rerun <run id> --failed
+   gh run rerun <run id for the head SHA> --failed
    ```
 
    The gate counts a label only when it was added after the run's first attempt began. After each
@@ -184,9 +193,13 @@ Merge only when all of these hold on the same head SHA:
 - every check on that head passed, the advisory Performance Gate included (green, or green through
   the label above);
 - no review thread is open. Resolve a thread only after a fix or evidence closed it. A thread that
-  needs the maintainer stays open, and that is a grill.
+  needs the maintainer stays open, and that is a grill;
+- no person has asked to hold or change it: `gh pr view <n> --json reviewDecision,reviews,comments`
+  shows no `CHANGES_REQUESTED` and no comment or review from a person that a fix has not answered.
+  A request for a decision or a hold is a grill.
 
-`babysit` does not resolve threads, so list the open ones and resolve each that is closed:
+`babysit` does not resolve threads, so list the open ones (`isResolved: false`; when `hasNextPage`
+is true, page with `after:`) and resolve each that is closed:
 
 ```bash
 gh api graphql -F n=<n> -f query='query($n: Int!) { repository(owner: "OpenWaggle", name: "OpenWaggle") {

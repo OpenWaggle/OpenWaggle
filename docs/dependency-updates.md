@@ -130,7 +130,7 @@ instead.
 
 Update everything else in weekly batches, and never during an RC freeze. The
 `dependency-bump` skill (`.agents/skills/dependency-bump/SKILL.md`) is the procedure, and a
-weekly Launch schedule runs it every Monday: it moves every dependency to its newest allowed
+the maintainer's weekly Launch schedule runs it: it moves every dependency to its newest allowed
 release, related packages together (all `@effect/*`, all `@tanstack/*`, all `@xterm/*`), drops
 the patches new releases make unneeded, and squash-merges the PR once review and CI converge.
 An upgrade with a major impact on the codebase goes to the maintainer instead. A release the
