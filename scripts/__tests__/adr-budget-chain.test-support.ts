@@ -40,12 +40,19 @@ export const ADRS_AFTER_CHANGES_AFTER_FINAL = [
   'docs/adr/0103-waggle-settings-live-in-one-waggle-json-per-scope.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 /**
- * Budget changes after the newest ADRs, in order: each starts from where the ADRs left it, and the
- * last change is the budget's value now. ADR 0095 states the #719 change in a bullet no test
- * parses; these entries are its checked record.
+ * Budget changes after the newest ADRs, in order: each starts from where those ADRs left it, and
+ * the last change is the budget's value now.
  */
 export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; to: number }[] = [
+  // The Hive worktree actions (#726) took the main bundle's startup past both budgets; #733
+  // recorded what it measured: 5,299 modules and 10,094,442 bytes.
+  ...STARTUP_ENTRIES.map((entry) => ({
+    name: `main.startup.${entry}.bytes`,
+    from: 10_092_544,
+    to: 10_158_080,
+  })),
+  { name: 'main.startup.modules', from: 5_296, to: 5_312 },
   // The server CLI commands leave their lazy module (server-cli-module.js, 49,052 bytes) for the
-  // entries that route them, behind import(); every startup budget still holds them (#719).
+  // entries that route them, behind import() (#719, ADR 0095).
   { name: 'main.lazy-modules.bytes', from: 11_730_944, to: 11_665_408 },
 ]
