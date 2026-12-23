@@ -118,6 +118,31 @@ export type MemoryNotesCommand =
       readonly noteId: string
     }
 
+/**
+ * The page asks to open a note's link (Q53). The Session Host reads the note and checks its link:
+ * an `https:` link opens; a link with a scheme the note's extension declares in `openUrlSchemes`
+ * opens once the person allowed that scheme for that extension.
+ */
+export interface MemoryNoteLinkRequest {
+  readonly scope: MemoryNotesScope
+  readonly noteId: string
+  /** The person answered Allow to the one-time question for this extension and scheme. */
+  readonly allowScheme?: true
+}
+
+/** What the Session Host decided about a note's link. Only the window opens it. */
+export type MemoryNoteLinkDecision =
+  /** `allowed`: the Host saved the person's Allow on the way. */
+  | { readonly kind: 'open'; readonly url: string; readonly allowed?: true }
+  /** The extension declares the scheme, and the person has not allowed it for that extension. */
+  | { readonly kind: 'needs-approval'; readonly extensionName: string; readonly scheme: string }
+  | { readonly kind: 'refused'; readonly message: string }
+
+/** What opening a note's link did, as the page shows it. */
+export type MemoryNoteLinkResult =
+  | { readonly kind: 'opened'; readonly allowed?: true }
+  | Exclude<MemoryNoteLinkDecision, { readonly kind: 'open' }>
+
 export type MemoryNotesCommandResult =
   | { readonly kind: 'done' }
   /** The deleted notes, for the page's Undo. */

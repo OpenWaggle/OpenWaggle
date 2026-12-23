@@ -352,6 +352,25 @@ rewrites a hand-edited note. Logs name kinds only.
   deleting a Session's notes, `edited` from the page. "Confirmed by you" reads
   `confirmedByUserAt`, which `NoteRecord` carries so Undo and Restore keep it.
 
+## Note links that open in other apps (Q53, ADR 0097)
+
+- A manifest declares extra schemes in `openUrlSchemes` (`["obsidian"]`). The rule and refused list
+  live in the SDK (`openUrlSchemeProblem`, `internal/open-url-scheme.ts`); `https` is never
+  declared, `http`/`file`/`javascript`/`data`/browser-internal/`openwaggle*` schemes are refused.
+  `domain/memory/note-link.ts` applies it: `noteOf` keeps a link only when `noteLinkVerdict` is not
+  `refused` (the schemes ride `RegisteredExtensionMemoryProvider.openUrlSchemes` into the context
+  and `CoordinatedMemoryProvider`).
+- The renderer never sends a URL. **Open where it is kept** calls the window's
+  `memory:open-note-link` with scope and note ID (`ipc/memory-note-link.ts`), which asks the Host's
+  `memory:resolve-note-link` (`application/memory/note-links.ts`, not read-only: it may save an
+  Allow). The Host re-reads the note from its provider and checks declaration, refused list and
+  `Settings.extensionOpenUrlSchemesAllowed` (extension ID to schemes); the window re-checks the
+  refused list (`isOpenableNoteLink`) and calls `openExternal`, which hidden QA blocks.
+- `needs-approval` makes the page show `NoteLinkApprovalDialog`; Allow resends with
+  `allowScheme: true`, the Host saves it and answers `open` with `allowed`, and the window then
+  re-reads Settings (`applyChangedSettings`; `settings-change-announcement.ts` tells the others).
+  Take back lives in the extension's details (`ExtensionAllowedLinks`), through `settings:update`.
+
 ## Deleting a Session and its notes (slice 11)
 
 - `sessions:list-saved-notes` (Host UI revision 37, read-only, admitted while draining) returns

@@ -215,7 +215,7 @@ The notes list has three groups:
 | **Unpin: load on demand** | Moves the note to **On demand**. |
 | **Edit** | Changes **Note**, up to 300 characters, **Details**, up to 4,000, and **Until**. **No end date** clears the date. Not on a read-only note. |
 | **Delete** | Deletes the note, with **Undo** on the line that follows. Not on a read-only note. |
-| **Open where it is kept** | Opens the provider's link to the note in your browser. Shown when the provider gives one. |
+| **Open where it is kept** | Opens the provider's link to the note: an `https:` link in your browser, or a link its extension declares, such as `obsidian:`, in that app once you allow it. Shown when the provider gives one. |
 
 A group shows 200 notes at first. **Show 200 more** adds the next ones.
 

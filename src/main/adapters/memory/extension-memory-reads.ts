@@ -73,7 +73,11 @@ function pruneMissingPins(
 }
 
 export function sourceOf(context: Context) {
-  return { key: context.key, readOnly: context.definition.readOnly === true }
+  return {
+    key: context.key,
+    readOnly: context.definition.readOnly === true,
+    ...(context.openUrlSchemes === undefined ? {} : { openUrlSchemes: context.openUrlSchemes }),
+  }
 }
 
 export function supports(context: Context, scope: NoteScope) {

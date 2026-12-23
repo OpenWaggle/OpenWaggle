@@ -101,7 +101,7 @@ function createApi() {
     getMemoryActivityCounts: vi.fn(() =>
       Promise.resolve({ days: 30, saved: 0, undone: 0, deleted: 0, edited: 0 }),
     ),
-    openExternal: vi.fn(() => Promise.resolve(undefined)),
+    openMemoryNoteLink: vi.fn(() => Promise.resolve({ kind: 'opened' })),
     listExtensionContributions: vi.fn(() => Promise.resolve({ projectPaths: [], entries: [] })),
   }
 }
@@ -143,7 +143,10 @@ it('names each note’s provider while several are on, and lets a read-only note
     load: 'always',
   })
   await user.click(within(roadmap).getByRole('button', { name: 'Open where it is kept' }))
-  expect(api.openExternal).toHaveBeenCalledWith('https://vault.example/Projects/roadmap')
+  expect(api.openMemoryNoteLink).toHaveBeenCalledWith({
+    scope: { kind: 'personal' },
+    noteId: ROADMAP.id,
+  })
 
   expect(screen.getByText('Notes from Slow notes are missing: It took too long.')).toBeVisible()
 })

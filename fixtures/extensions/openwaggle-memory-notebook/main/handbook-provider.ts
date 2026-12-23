@@ -3,10 +3,15 @@ import { defineMemoryProvider, type MemoryProviderReadNote } from '@openwaggle/e
 export const HANDBOOK_PROVIDER_ID = 'handbook'
 
 const HANDBOOK_URL = 'https://openwaggle.ai/docs'
+/** The team keeps this part of the handbook in Obsidian; the manifest declares `obsidian`. */
+const HANDBOOK_VAULT_URL = 'obsidian://open?vault=Handbook&file='
 const DEFAULT_SEARCH_LIMIT = 10
 const COMBINING_MARKS = /\p{M}/gu
 
-/** A team handbook the extension ships: read-only notes with a folder and a link to the source. */
+/**
+ * A team handbook the extension ships: read-only notes with a folder and a link to the source, an
+ * `https:` page or, for the Team note, an `obsidian:` link that asks the person once (Q53).
+ */
 export const HANDBOOK_NOTES: readonly MemoryProviderReadNote[] = [
   {
     id: 'onboarding/first-build.md',
@@ -26,7 +31,7 @@ export const HANDBOOK_NOTES: readonly MemoryProviderReadNote[] = [
     text: 'The Friday café demo shows what the handbook team shipped that week.',
     details: 'Bring one screenshot; the demo lasts fifteen minutes.',
     folder: 'Team',
-    openUrl: `${HANDBOOK_URL}/team`,
+    openUrl: `${HANDBOOK_VAULT_URL}Team%2FFriday%20demo`,
   },
 ]
 

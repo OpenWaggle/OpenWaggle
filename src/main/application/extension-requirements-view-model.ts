@@ -3,6 +3,7 @@ import type {
   ExtensionCapabilityRequirementView,
   ExtensionNetworkAccessMode,
   ExtensionNetworkRequirementView,
+  ExtensionOpenUrlSchemesRequirementView,
   ExtensionPackageRequirementsView,
   ExtensionPrivilegeRequirementView,
   ExtensionRuntimeRequirementView,
@@ -117,6 +118,16 @@ function networkRequirementToView(manifest: ExtensionManifest, origins: readonly
   } satisfies ExtensionNetworkRequirementView
 }
 
+function openUrlSchemesRequirementToView(schemes: readonly string[]) {
+  if (schemes.length === 0) return null
+  return {
+    kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_OPEN_URL_SCHEMES,
+    id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.OPEN_URL_SCHEMES,
+    label: 'Links to other apps',
+    schemes,
+  } satisfies ExtensionOpenUrlSchemesRequirementView
+}
+
 function localBuildRequirementToView(extensionPackage: DiscoveredExtensionPackage) {
   const manifest = extensionPackage.manifest
   const requiresLocalBuild =
@@ -174,6 +185,11 @@ function privilegeRequirementsToView(extensionPackage: DiscoveredExtensionPackag
   const networkRequirement = networkRequirementToView(manifest, manifest.network?.origins ?? [])
   if (networkRequirement) {
     requirements.push(networkRequirement)
+  }
+
+  const openUrlSchemesRequirement = openUrlSchemesRequirementToView(manifest.openUrlSchemes ?? [])
+  if (openUrlSchemesRequirement) {
+    requirements.push(openUrlSchemesRequirement)
   }
 
   const localBuildRequirement = localBuildRequirementToView(extensionPackage)

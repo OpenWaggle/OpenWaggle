@@ -66,6 +66,8 @@ describe('Local Session Memory providers revision (40)', () => {
     ['memory:import-sources', []],
     ['memory:import-preview', [{ kind: 'chosen', name: 'notes.md', text: '- a' }]],
     ['memory:import-notes', [{ origin: 'notes.md', notes: [{ text: 'a' }] }]],
+    // Note links (Q53) were added to revision 40 before it shipped.
+    ['memory:resolve-note-link', [{ scope: { kind: 'personal' }, noteId: 'n_1' }]],
     // Source control host tokens (ADR 0098) were added to revision 40 before it shipped.
     ['source-control:save-host-token', [{ provider: 'github', host: 'github.com', token: 't' }]],
     ['source-control:remove-host-token', [{ provider: 'github', host: 'github.com' }]],
@@ -89,6 +91,8 @@ describe('Local Session Memory providers revision (40)', () => {
     expect(isReadOnlyHostUiInvocation('memory:update-providers', [])).toBe(false)
     expect(isReadOnlyHostUiInvocation('memory:copy-notes', [COPY])).toBe(false)
     expect(isReadOnlyHostUiInvocation('memory:import-notes', [])).toBe(false)
+    // It may save the person's Allow of a link scheme.
+    expect(isReadOnlyHostUiInvocation('memory:resolve-note-link', [])).toBe(false)
   })
 
   it.each([

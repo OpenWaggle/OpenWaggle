@@ -47,6 +47,7 @@ describe('the Memory Host UI channels (ADR 0097)', () => {
     ['memory:copy-notes', [{ from: 'comb' }]],
     ['memory:import-preview', [{ kind: 'found' }]],
     ['memory:import-notes', [{ origin: 'Hermes', notes: [] }]],
+    ['memory:resolve-note-link', [{ scope: { kind: 'personal' }, noteId: '', allowScheme: false }]],
   ] as const)('refuses %s with arguments it cannot read', async (channel, args) => {
     const result = await dispatch(channel, [...args])
 

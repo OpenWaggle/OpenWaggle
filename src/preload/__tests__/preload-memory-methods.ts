@@ -8,6 +8,7 @@ import type { OpenWaggleApi } from '@shared/types/openwaggle-api'
 export const PRELOAD_MEMORY_METHODS = [
   'listMemoryNotes',
   'manageMemoryNotes',
+  'openMemoryNoteLink',
   'getMemoryActivityCounts',
   'selectMemoryFolder',
   'listMemoryProviders',

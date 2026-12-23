@@ -75,6 +75,7 @@ describe('Memory Notebook fixture package', () => {
         })
         expect(entry.definition.readOnly === true).toBe(manifestEntry?.readOnly === true)
         expect(entry.definition.settingsSectionId).toBe(manifestEntry?.settingsSectionId)
+        expect(entry.openUrlSchemes).toEqual(['obsidian'])
       }
       const handbook = await host.provider(HANDBOOK_KEY)
       expect(handbook.setLoad).toBeUndefined()

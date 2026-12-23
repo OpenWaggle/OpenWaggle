@@ -24,6 +24,11 @@ export interface CoordinatedMemoryProvider {
   readonly extensionId?: string
   /** The name of that extension, as its manifest gives it; absent for Comb. */
   readonly extensionName?: string
+  /**
+   * The schemes besides https its extension's manifest lets note links use (`openUrlSchemes`,
+   * Q53); absent for Comb and for an extension that declares none.
+   */
+  readonly openUrlSchemes?: readonly string[]
   /** Every note is read-only and nothing can be saved to it. */
   readonly readOnly: boolean
   readonly storageKind: MemoryProviderStorageKind

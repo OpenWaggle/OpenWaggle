@@ -8,6 +8,9 @@ import type {
 } from './memory-note-import'
 import type {
   MemoryActivityCounts,
+  MemoryNoteLinkDecision,
+  MemoryNoteLinkRequest,
+  MemoryNoteLinkResult,
   MemoryNotesCommand,
   MemoryNotesCommandResult,
   MemoryNotesCopyReport,
@@ -28,6 +31,19 @@ export interface IpcMemoryInvokeChannelMap {
   'memory:list-notes': { args: [scope: MemoryNotesScope]; return: MemoryNotesPage }
   /** Edit, pin or unpin, delete, restore, delete the expired, or move a note. */
   'memory:manage-notes': { args: [command: MemoryNotesCommand]; return: MemoryNotesCommandResult }
+  /**
+   * The Session Host's decision on a note's link (Q53): the note's link to open, the one-time
+   * question to ask, or why it stays closed. Only the window calls it, from `memory:open-note-link`.
+   */
+  'memory:resolve-note-link': {
+    args: [request: MemoryNoteLinkRequest]
+    return: MemoryNoteLinkDecision
+  }
+  /**
+   * Opens a note's link where it is kept: the window asks the Host, checks the scheme again and
+   * opens the link itself. The renderer never hands it a URL.
+   */
+  'memory:open-note-link': { args: [request: MemoryNoteLinkRequest]; return: MemoryNoteLinkResult }
   /** The local counts of the last 30 days (#622 decision 18). */
   'memory:activity-counts': { args: []; return: MemoryActivityCounts }
   /**

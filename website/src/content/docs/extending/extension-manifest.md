@@ -27,6 +27,7 @@ This page lists the fields of `openwaggle.extension.json`, what OpenWaggle check
 | `build.outputs` | paths | No | `builtArtifacts` | Files the build writes |
 | `docs.topics` | list | No | | Docs the package ships. See [Docs topics](#docs-topics) |
 | `network.origins` | list of origins | No | | External origins the package may reach, each an exact HTTPS origin with no path, such as `https://api.github.com` |
+| `openUrlSchemes` | list of schemes | No | | Kinds of link besides `https` that its Memory notes' `openUrl` may use, such as `obsidian`. See [Note links](#note-links) |
 | `capabilities` | list | No | | SDK capabilities, methods, and scopes. See [Capabilities](#capabilities) |
 | `contributions` | object | No | | Contributions by family. See [Contribution families](#contribution-families) |
 | `pi.resourceRoots` | paths | No | | Folders of Pi resources (skills, extensions, prompts, themes) the package adds, loaded ahead of `.pi` |
@@ -75,6 +76,7 @@ Each entry in `runtimeRequirements` names one program the package needs. OpenWag
 | `description`, row `value`, state `message` | 2,000 characters |
 | A relative path | 260 characters |
 | A network origin | 300 characters, `https` only, with no path, query, fragment or trailing slash |
+| An `openUrlSchemes` entry | 32 characters. A lowercase letter, then lowercase letters, digits, `+`, `-` and `.`, with no colon |
 | A runtime requirement `binary` | 120 characters |
 | `build.command` | 500 characters |
 | Build time | 10 minutes |
@@ -291,6 +293,7 @@ An extension runs code on the user's computer with their permissions, at their o
 | Code in the app window | `trusted.renderer` | `trusted-renderer` entries. They still mount in the sandboxed extension frame |
 | Code in the main process | `trusted.main` | Code that runs in the main process when the extension loads |
 | Network access | `network.origins` | External origins the package may reach. Origins not declared are refused |
+| Links to other apps | `openUrlSchemes` | Memory note links that open in another app, each kind once the user allows it. See [Note links](#note-links) |
 | Build script | `install.source: "local-build"` and `build.command` | Runs local code at build time. OpenWaggle runs it when it finds the extension and after its sources change |
 | Runtime requirements | `runtimeRequirements` | Programs the package needs. A missing one keeps the extension from running until it is installed |
 | SDK capabilities | `capabilities` | The capabilities, methods, and scopes above |
@@ -304,6 +307,27 @@ How OpenWaggle enforces them in version 1:
 - Main-process code gets only the public SDK. While the module activates and cleans up, and in the callbacks it registers, OpenWaggle guards direct `fetch`, `node:http`, `node:https`, `electron.net`, raw `node:net`, raw `node:tls`, UDP sockets, direct DNS lookups, `node:http2`, `WebSocket`, child processes, cluster forks, and worker threads, however the module imports them. It allows only the exact HTTPS origins in `network.origins`. The guard does not follow redirects, and a target it cannot resolve fails. It rejects custom fetch agents, dispatchers and proxies, custom Node HTTP agents, connection factories, and DNS lookup functions, Unix socket paths, raw sockets, and ways out of the process or isolate.
 - The guard runs in the same process as the extension, so it is not a sandbox. Install a package only if you trust its code. Code can still reach the network through native code (a native addon). It can also change a shared object so that OpenWaggle's own code makes a request later. The guard does not stop the module from listening for incoming connections.
 - `trusted.renderer` code mounts in a frame. Importing it straight into the app's renderer is not supported, so it uses the SDK and mount context like any other contribution.
+
+## Note links
+
+A Memory provider's note can carry an `openUrl`, which **Open where it is kept** opens. An `https:` link opens in the user's browser and needs no declaration. For a link to another app, list its scheme, without the colon, in `openUrlSchemes`:
+
+```json
+"openUrlSchemes": ["obsidian"]
+```
+
+With that, a note whose `openUrl` is `obsidian://open?vault=Work&file=Plans` keeps its link. The first time the user opens a link of a declared kind, OpenWaggle asks whether the extension may open such links in other apps. The answer is kept for that extension and scheme, outside the extension, and the user can take it back in the extension's details. A link of a kind the manifest does not declare is dropped, and the note shows no button.
+
+OpenWaggle refuses these schemes, and a manifest that declares one is invalid:
+
+| Scheme | Why |
+| --- | --- |
+| `https` | Opens without a declaration |
+| `http` | Note links use `https` |
+| `file`, `javascript`, `data`, `vbscript`, `blob`, `filesystem` | Read local files or run code |
+| `about`, `chrome`, `chrome-extension`, `chrome-untrusted`, `devtools`, `view-source` | The browser's own pages |
+| `ms-msdt`, `search-ms` | Start a Windows tool |
+| Any scheme starting with `openwaggle` | OpenWaggle's own |
 
 ## Docs topics
 

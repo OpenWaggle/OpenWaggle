@@ -13,6 +13,7 @@ import { ProjectOverrideActions } from '../ExtensionProjectOverrideActions'
 import { SettingsContributionHost } from '../SettingsContributionHost'
 import { summarizePackageContributions } from '../extension-contribution-summary-model'
 import { visiblePackageDiagnostics } from '../extension-package-card-model'
+import { ExtensionAllowedLinks } from './ExtensionAllowedLinks'
 import { registryForPackage } from './extensions-page-model'
 
 function displayRootsOf(extensionPackage: ExtensionPackageSummary) {
@@ -80,6 +81,10 @@ export function InstalledExtensionDetails({
       <ExtensionPackageRequirements
         requirements={extensionPackage.requirements}
         displayRoots={displayRoots}
+      />
+      <ExtensionAllowedLinks
+        extensionId={extensionPackage.id}
+        extensionName={extensionPackage.manifest?.name ?? extensionPackage.id}
       />
       <ManifestBadges extensionPackage={extensionPackage} />
       <div className="flex flex-wrap gap-2">

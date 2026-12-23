@@ -55,6 +55,8 @@ export const SETTINGS_WRITING_CHANNELS: ReadonlyMap<
   ['browser-preview:guided-import-cookies', succeeded],
   ['source-control:configure', succeeded],
   ['extensions:invoke', extensionWroteSettings],
+  // The person's Allow of a note link scheme is saved on the way to opening the link (Q53).
+  ['memory:open-note-link', (result) => isMatching({ kind: 'opened', allowed: true }, result)],
 ])
 
 /**

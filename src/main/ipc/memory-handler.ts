@@ -1,7 +1,9 @@
 import * as Effect from 'effect/Effect'
+import { invokeConfiguredHostUi } from '../application/gui-session-command-router'
 import { readChosenMemoryFile } from '../application/memory/note-import-sources'
-import { browserWindowFromWebContents, showOpenDialog } from '../desktop-ui'
+import { browserWindowFromWebContents, openExternal, showOpenDialog } from '../desktop-ui'
 import type { OpenDialogRequest } from '../ports/desktop-shell/dialogs'
+import { openMemoryNoteLink } from './memory-note-link'
 import { hostHandle, typedHandle } from './typed-ipc'
 
 const FOLDER_DIALOG: OpenDialogRequest = {
@@ -35,6 +37,17 @@ export function registerMemoryHandlers() {
   hostHandle('memory:import-sources')
   hostHandle('memory:import-preview')
   hostHandle('memory:import-notes')
+  // The Host decides whether a note's link opens (Q53); only the window opens it.
+  typedHandle('memory:open-note-link', (_event, request) =>
+    Effect.tryPromise({
+      try: () =>
+        openMemoryNoteLink(request, {
+          resolve: (decided) => invokeConfiguredHostUi('memory:resolve-note-link', [decided]),
+          open: openExternal,
+        }),
+      catch: toError,
+    }),
+  )
   // The file is on the person's computer, so the window reads it and the Host gets its text.
   typedHandle('memory:choose-import-file', (event) =>
     Effect.gen(function* () {

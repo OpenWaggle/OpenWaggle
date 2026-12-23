@@ -93,6 +93,7 @@ export function createTrustedMainMemorySdk(input: {
   readonly registry: ExtensionMemoryProviderRegistryShape
 }) {
   const { extensionPackage, registry } = input
+  const openUrlSchemes = extensionPackage.manifest?.openUrlSchemes
   const unsubscribes = new Set<() => void>()
   let disposed = false
 
@@ -106,6 +107,7 @@ export function createTrustedMainMemorySdk(input: {
         extensionId: extensionPackage.id,
         extensionName: extensionPackage.manifest?.name ?? extensionPackage.id,
         providerId: definition.id,
+        ...(openUrlSchemes === undefined ? {} : { openUrlSchemes }),
         packageScope: extensionPackage.scope.kind,
         ...(extensionPackage.scope.kind === 'project'
           ? { projectPath: extensionPackage.scope.projectPath }

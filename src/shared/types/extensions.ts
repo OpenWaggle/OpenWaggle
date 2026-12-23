@@ -140,6 +140,14 @@ export interface ExtensionNetworkRequirementView {
   readonly accessModes: readonly ExtensionNetworkAccessMode[]
 }
 
+/** The schemes besides https its Memory notes' links may open in other apps (Q53). */
+export interface ExtensionOpenUrlSchemesRequirementView {
+  readonly kind: typeof OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_OPEN_URL_SCHEMES
+  readonly id: typeof OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.OPEN_URL_SCHEMES
+  readonly label: string
+  readonly schemes: readonly string[]
+}
+
 export interface ExtensionLocalBuildRequirementView {
   readonly kind: typeof OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_LOCAL_BUILD
   readonly id: typeof OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.LOCAL_BUILD
@@ -165,6 +173,7 @@ export interface ExtensionTrustedRendererRequirementView {
 export type ExtensionPrivilegeRequirementView =
   | ExtensionCapabilityRequirementView
   | ExtensionNetworkRequirementView
+  | ExtensionOpenUrlSchemesRequirementView
   | ExtensionLocalBuildRequirementView
   | ExtensionTrustedMainRequirementView
   | ExtensionTrustedRendererRequirementView

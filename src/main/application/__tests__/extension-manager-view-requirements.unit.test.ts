@@ -95,6 +95,7 @@ describe('listExtensionPackagesView requirements', () => {
       network: {
         origins: ['https://api.github.com'],
       },
+      openUrlSchemes: ['obsidian'],
       trusted: {
         main: 'dist/main.js',
         renderer: 'dist/renderer.js',
@@ -165,6 +166,12 @@ describe('listExtensionPackagesView requirements', () => {
           OPENWAGGLE_EXTENSION.NETWORK_ACCESS_MODE.DIRECT,
           OPENWAGGLE_EXTENSION.NETWORK_ACCESS_MODE.RESTRICTED,
         ],
+      },
+      {
+        kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_OPEN_URL_SCHEMES,
+        id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.OPEN_URL_SCHEMES,
+        label: 'Links to other apps',
+        schemes: ['obsidian'],
       },
       {
         kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_LOCAL_BUILD,
