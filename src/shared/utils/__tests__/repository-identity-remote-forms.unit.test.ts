@@ -160,4 +160,50 @@ describe('the remotes a Repository identity refuses', () => {
     )
     expect(accepting).toEqual([])
   })
+
+  // Property: allowed characters in a shape the grammar refuses give no identity either.
+  it('refuses every structural violation at a path, login or host position', () => {
+    const atPath = [
+      (part: string) => `https://github.com/team${part}/app.git`,
+      (part: string) => `git@github.com:team${part}/app.git`,
+      (part: string) => `git@git.example.org:/srv/team${part}/app`,
+      (part: string) => `ssh://git@git.example.org:2222/~ana/team${part}/app`,
+      (part: string) => `git://git.example.org/team${part}/app`,
+    ]
+    const pathParts = ['/', '/.', '/..', '/~', '/~ana', '/-x', '+', '+x', '@', '@@', ':', '/:']
+    const atLogin = [
+      (login: string) => `${login}@github.com:team/app.git`,
+      (login: string) => `ssh://${login}@github.com/team/app.git`,
+      (login: string) => `https://${login}@github.com/team/app.git`,
+    ]
+    const logins = ['', '-git', 'g:it', 'git:', 'git@', '@git', 'g@@it', 'g+it', '~git']
+    const atHost = [
+      (host: string) => `https://${host}/team/app.git`,
+      (host: string) => `ssh://git@${host}/team/app.git`,
+      (host: string) => `git@${host}:team/app.git`,
+    ]
+    const hosts = [
+      '-github.com',
+      'github.com:',
+      'github.com:2a',
+      'github.com:+22',
+      'github..com',
+      '@github.com',
+      'git@@github.com',
+      'github.com@',
+      '~github.com',
+      'github.com+',
+    ]
+    const violations = [
+      ...atPath.flatMap((form) => pathParts.map(form)),
+      ...atLogin.flatMap((form) => logins.map(form)),
+      ...atHost.flatMap((form) => hosts.map(form)),
+    ]
+    expect(violations.filter((remote) => identityOfOrigin(remote).kind !== 'local')).toEqual([])
+  })
+
+  it('refuses a + in a path', () => {
+    expect(identityOfOrigin('https://github.com/team/a+b.git')).toEqual(LOCAL)
+    expect(identityOfOrigin('git@github.com:team/c++.git')).toEqual(LOCAL)
+  })
 })
