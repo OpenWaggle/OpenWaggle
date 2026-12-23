@@ -123,6 +123,47 @@ describe('readRepositoryIdentity', () => {
     expect(await readRepositoryIdentity(file)).toBeNull()
   })
 
+  it(
+    'reads a bare repository, a folder inside .git and a symlink to a checkout',
+    REAL_GIT,
+    async () => {
+      const root = await scratch()
+      const bare = path.join(root, 'app.git')
+      await git(root, ['init', '--quiet', '--bare', bare])
+      const main = await repository(root, 'app', 'https://github.com/team/app')
+      const plain = await repository(root, 'plain')
+      const linked = path.join(root, 'linked')
+      await fs.symlink(plain, linked)
+
+      expect(await readRepositoryIdentity(bare)).toEqual({ kind: 'local', commonDirectory: bare })
+      await git(bare, ['remote', 'add', 'origin', 'git@github.com:team/app.git'])
+      expect(await readRepositoryIdentity(bare)).toEqual(APP)
+      expect(await readRepositoryIdentity(path.join(main, '.git', 'refs'))).toEqual(APP)
+      expect(await readRepositoryIdentity(linked)).toEqual({
+        kind: 'local',
+        commonDirectory: path.join(plain, '.git'),
+      })
+    },
+  )
+
+  // The identity is the URL Git fetches from, so one short name can be two repositories.
+  it('tells apart remotes that insteadOf sends to different repositories', REAL_GIT, async () => {
+    const root = await scratch()
+    const first = await repository(root, 'first', 'work:app')
+    const second = await repository(root, 'second', 'work:app')
+    await git(first, ['config', 'url.git@github.com:team-a/.insteadOf', 'work:'])
+    await git(second, ['config', 'url.git@github.com:team-b/.insteadOf', 'work:'])
+
+    expect(await readRepositoryIdentity(first)).toEqual({
+      kind: 'remote',
+      remote: 'github.com/team-a/app',
+    })
+    expect(await readRepositoryIdentity(second)).toEqual({
+      kind: 'remote',
+      remote: 'github.com/team-b/app',
+    })
+  })
+
   it('rejects a folder whose .git file names a git directory that is gone', REAL_GIT, async () => {
     const root = await scratch()
     const folder = path.join(root, 'removed-worktree')
