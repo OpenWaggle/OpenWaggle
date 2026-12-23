@@ -4,13 +4,12 @@
  * holds a colour of its own.
  */
 import { HEX_COLOR_PATTERN } from './check-contrast-colors'
-import { resolveCssVariable } from './check-contrast-css'
 
 const COLOR_VARIABLE_PREFIX = '--color-'
 const WHITESPACE_PATTERN = /\s+/g
-const TOKEN_REFERENCE_PATTERN = /^var\(\s*--[a-z0-9-]+\s*\)$/i
+const TOKEN_REFERENCE_PATTERN = /^var\(\s*(--[a-z0-9-]+)\s*\)$/i
 const TOKEN_TINT_PATTERN =
-  /^color-mix\(\s*in srgb\s*,\s*var\(\s*--[a-z0-9-]+\s*\)\s+\d+(?:\.\d+)?%\s*,\s*transparent\s*\)$/i
+  /^color-mix\(\s*in srgb\s*,\s*var\(\s*(--[a-z0-9-]+)\s*\)\s+\d+(?:\.\d+)?%\s*,\s*transparent\s*\)$/i
 const THEME_FORMS =
   'a six-digit hex, a var() of one token, or a color-mix in srgb of one token with transparent'
 
@@ -26,16 +25,37 @@ function colorEntries(variables: CssVariables) {
     .map(([name, value]) => [name, oneLine(value)] as const)
 }
 
+/** The token a `var()` or a tint is made of, or undefined for any other value. */
+function tokenOf(value: string) {
+  return (TOKEN_REFERENCE_PATTERN.exec(value) ?? TOKEN_TINT_PATTERN.exec(value))?.[1]
+}
+
+/**
+ * True when the tokens a colour is made of end at a literal: each one exists, and none leads back
+ * to a token already passed, which a browser would draw as no colour at all.
+ */
+function endsAtLiteral(name: string, variables: CssVariables) {
+  const passed = new Set<string>()
+  let current: string | undefined = name
+  while (current !== undefined) {
+    if (passed.has(current)) return false
+    passed.add(current)
+    const value = variables.get(current)
+    if (value === undefined) return false
+    current = tokenOf(oneLine(value))
+  }
+  return true
+}
+
 /**
  * A colour of the default theme is a literal, which light must replace, or made of one token, which
  * follows that token into light.
  */
 function themeIssue(name: string, value: string, theme: CssVariables, light: CssVariables) {
-  if (TOKEN_TINT_PATTERN.test(value)) return undefined
-  if (TOKEN_REFERENCE_PATTERN.test(value)) {
-    return resolveCssVariable(name, theme) === undefined
-      ? `${name} in @theme static names a token that does not exist, or itself`
-      : undefined
+  if (tokenOf(value) !== undefined) {
+    return endsAtLiteral(name, theme)
+      ? undefined
+      : `${name} in @theme static names a token that does not exist, or itself`
   }
   if (!HEX_COLOR_PATTERN.test(value)) {
     return `${name} in @theme static is ${value}; the gate reads ${THEME_FORMS}`
@@ -43,16 +63,20 @@ function themeIssue(name: string, value: string, theme: CssVariables, light: Css
   return light.has(name) ? undefined : `Light Appearance has no value for ${name}`
 }
 
-/** A light value is a hex of its own or one token that exists. */
+/**
+ * A light value is a hex of its own or one token that exists. "Its own" is measured against the
+ * literal of the default theme, the colour that would stay dark. A token the theme derives may
+ * take in light the colour it resolves to in dark: `--color-accent-fill` is bright amber in both.
+ */
 function lightIssue(name: string, value: string, theme: CssVariables, merged: CssVariables) {
   const dark = theme.get(name)
   if (dark === undefined) {
     return `Light Appearance sets ${name}, which @theme static does not declare`
   }
   if (TOKEN_REFERENCE_PATTERN.test(value)) {
-    return resolveCssVariable(name, merged) === undefined
-      ? `Light Appearance value of ${name} names a token that does not exist, or itself`
-      : undefined
+    return endsAtLiteral(name, merged)
+      ? undefined
+      : `Light Appearance value of ${name} names a token that does not exist, or itself`
   }
   if (!HEX_COLOR_PATTERN.test(value)) {
     return `Light Appearance value of ${name} must be a six-digit hex or a var() of one token: ${value}`

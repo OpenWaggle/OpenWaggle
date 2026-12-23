@@ -86,6 +86,7 @@ describe('the light Appearance in the contrast gate', () => {
     'rgb(26 46 26)',
     'darkgreen',
     'color-mix(in srgb, white 50%, var(--color-bg))',
+    'color-mix(in srgb, #1a2e1a 50%, transparent)',
     'color-mix(in oklab, var(--color-success) 20%, transparent)',
     'var(--color-success, transparent)',
   ])('refuses %s in the default theme, a form it does not read', (dark) => {
@@ -110,6 +111,12 @@ describe('the light Appearance in the contrast gate', () => {
 
     expect(check(withTheme('var(--color-nothing)'))).toEqual([message])
     expect(check(withTheme('var(--color-diff-stage-bg)'))).toEqual([message])
+    expect(check(withTheme('color-mix(in srgb, var(--color-nothing) 40%, transparent)'))).toEqual([
+      message,
+    ])
+    expect(
+      check(withTheme('color-mix(in srgb, var(--color-diff-stage-bg) 40%, transparent)')),
+    ).toEqual([message])
   })
 
   it('reports a light value copied from dark, whatever its case', () => {
@@ -129,6 +136,7 @@ describe('the light Appearance in the contrast gate', () => {
   it.each([
     '#dff0e',
     '#dfe',
+    '#dff0e2cc',
     'notacolor',
     'white',
     'transparent',
@@ -141,12 +149,14 @@ describe('the light Appearance in the contrast gate', () => {
     ])
   })
 
-  it.each(['#DFF0E2', 'var(--color-success)', 'var( --color-diff-add-bg )'])(
-    'accepts the light value %s',
-    (value) => {
-      expect(check(withLightValue(value))).toEqual([])
-    },
-  )
+  it.each([
+    '#DFF0E2',
+    'var(--color-success)',
+    'var( --color-diff-add-bg )',
+    'var(--color-diff-remove-num)',
+  ])('accepts the light value %s', (value) => {
+    expect(check(withLightValue(value))).toEqual([])
+  })
 
   it('reports a light value for a token the default theme does not declare', () => {
     const css = withLight('--color-diff-stage-bg: #dff0e2;', '--color-diff-staged-bg: #dff0e2;')
