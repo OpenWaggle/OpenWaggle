@@ -27,6 +27,10 @@ export interface Scenario {
   readonly extraVersions?: readonly string[]
   /** A version whose `status --json` hangs for `ms`, or until its timeout kills it. */
   readonly hanging?: { readonly version: string; readonly ms: number }
+  /** Versions whose Session Host starts but never reports itself running. */
+  readonly silent?: readonly string[]
+  /** Whether `openwaggle host stop --wait --json` fails. */
+  readonly stopFails?: boolean
 }
 
 /**
@@ -67,7 +71,11 @@ export async function setUp(scenario: Scenario = {}) {
     const appImage = path.join(home, '.local', 'lib', 'openwaggle', 'OpenWaggle.AppImage')
     await fs.writeFile(appImage, '', { mode: 0o755 })
   }
-  const host: { running: string | null; instance: number } = { running: '1.0.0', instance: 1 }
+  const host: { running: string | null; instance: number; silent: boolean } = {
+    running: '1.0.0',
+    instance: 1,
+    silent: false,
+  }
   const clock: { now: number; statusTimeouts: number[] } = { now: 0, statusTimeouts: [] }
   const hold: { active: boolean; log: string[]; markedAtStart: boolean[] } = {
     active: false,
@@ -79,6 +87,7 @@ export async function setUp(scenario: Scenario = {}) {
     hold.markedAtStart.push(existsSync(path.join(hostRoot, '.pending-update.json')))
     host.instance += 1
     host.running = scenario.broken?.includes(version) ? null : version
+    host.silent = scenario.silent?.includes(version) === true
     return host.running !== null
   }
   const ok = (stdout = '') => ({ exitCode: 0, stdout, stderr: '' })
@@ -89,7 +98,8 @@ export async function setUp(scenario: Scenario = {}) {
       clock.now += hung
       return { exitCode: 124, stdout: '', stderr: `Command timed out after ${String(hung)}ms.` }
     }
-    const state = host.running === null ? { state: 'not-running' } : { state: 'running' }
+    const state =
+      host.running === null || host.silent ? { state: 'not-running' } : { state: 'running' }
     const result = { version, host: { ...state, hostInstanceId: `host-${String(host.instance)}` } }
     return ok(JSON.stringify({ result }))
   }
@@ -107,7 +117,10 @@ export async function setUp(scenario: Scenario = {}) {
       if (args.join(' ') === 'host start --json') {
         return start(version) ? ok() : { exitCode: 8, stdout: '', stderr: 'Host did not start' }
       }
-      if (args.join(' ') === 'host stop --wait --json') host.running = null
+      if (args.join(' ') === 'host stop --wait --json') {
+        if (scenario.stopFails) return { exitCode: 7, stdout: '', stderr: 'Host did not exit' }
+        host.running = null
+      }
       if (args.join(' ') !== 'status --json') return ok()
       return status(version, options?.timeoutMs ?? 0)
     },

@@ -109,13 +109,22 @@ export function startHost(system: ServerSystem, mode: HostStartMode, launcher: s
   })
 }
 
-/** Stops a Host this update started on demand, before `current` moves back. */
+/**
+ * Stops a Host this update started on demand, before `current` moves back. Returns what failed,
+ * if anything.
+ */
 export function stopStartedHost(system: ServerSystem, launcher: string) {
   return system
     .exec(launcher, ['host', 'stop', '--wait', '--json'], {
       timeoutMs: LAUNCHER_COMMAND_TIMEOUT_MS,
     })
-    .pipe(Effect.map((outcome) => outcome.exitCode === 0))
+    .pipe(
+      Effect.map((outcome) =>
+        outcome.exitCode === 0
+          ? undefined
+          : `openwaggle host stop failed: ${commandDetail(outcome)}`,
+      ),
+    )
 }
 
 function field(value: unknown, key: string) {

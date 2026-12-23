@@ -108,7 +108,12 @@ async function rollBack(
   )
   if (mode === 'on-demand') {
     const failedLauncher = system.join(input.versionDirectory, HOST_LAYOUT_FILES.launcher)
-    await Effect.runPromise(stopStartedHost(system, failedLauncher))
+    const stopFailure = await Effect.runPromise(stopStartedHost(system, failedLauncher))
+    if (stopFailure) {
+      host.writeStderr(
+        `Could not stop the Session Host of OpenWaggle ${release.version} (${stopFailure}). It may still be running.\n`,
+      )
+    }
   }
   await runPlatform(pointCurrentAt(hostRoot, installed.name))
   const restored = await startAndCheck({

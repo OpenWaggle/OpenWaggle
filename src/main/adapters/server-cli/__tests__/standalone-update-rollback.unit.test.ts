@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { runStandaloneUpdateCli } from '../standalone-update-cli'
-import { setUp } from './standalone-update-cli.test-support'
+import { SERVICE, setUp } from './standalone-update-cli.test-support'
 import { removeTemporaryDirectories } from './standalone-update.test-support'
 
 afterEach(removeTemporaryDirectories)
@@ -60,5 +60,65 @@ describe('openwaggle update moving back from a version that does not start (ADR 
     expect(clock.now).toBe(60_000)
     expect(await current()).toBe('1.0.0')
     expect(output.stderr).toContain('openwaggle status exited with Command timed out after 9000ms.')
+  })
+
+  it('restarts the boot service on the previous version when restarting it on the new one fails', async () => {
+    const { dependencies, output, calls, host, current, versions } = await setUp({
+      service: true,
+      broken: ['1.1.0'],
+    })
+
+    expect(await runStandaloneUpdateCli(['--yes'], dependencies)).toBe(1)
+
+    const restarts = calls.filter(
+      (call) => call.command === 'systemctl' && call.args[1] === 'restart',
+    )
+    expect(restarts).toHaveLength(2)
+    expect(await current()).toBe('1.0.0')
+    expect(host.running).toBe('1.0.0')
+    expect(await versions()).toEqual(['1.0.0'])
+    expect(output.stderr).toContain(`systemctl --user restart ${SERVICE} failed`)
+    expect(output.stderr).toContain('whose Session Host is running again')
+  })
+
+  it.each([
+    ['as the boot service', { service: true }],
+    ['on demand', {}],
+  ])(
+    'moves back when the new Host starts %s but never answers within 60 seconds',
+    async (_case, mode) => {
+      const { dependencies, output, clock, host, current, versions } = await setUp({
+        ...mode,
+        silent: ['1.1.0'],
+      })
+
+      expect(await runStandaloneUpdateCli(['--yes'], dependencies)).toBe(1)
+
+      expect(clock.now).toBeGreaterThanOrEqual(60_000)
+      expect(await current()).toBe('1.0.0')
+      expect(host.running).toBe('1.0.0')
+      expect(await versions()).toEqual(['1.0.0'])
+      expect(output.stderr).toContain(
+        'OpenWaggle 1.1.0 did not start (the Session Host was not-running)',
+      )
+    },
+  )
+
+  it('still moves back, and says so, when the new Host it started will not stop', async () => {
+    const { dependencies, output, calls, hostRoot, current } = await setUp({
+      silent: ['1.1.0'],
+      stopFails: true,
+    })
+
+    expect(await runStandaloneUpdateCli(['--yes'], dependencies)).toBe(1)
+
+    expect(calls).toContainEqual({
+      command: path.join(hostRoot, '1.1.0', 'bin', 'openwaggle'),
+      args: ['host', 'stop', '--wait', '--json'],
+    })
+    expect(output.stderr).toContain(
+      'Could not stop the Session Host of OpenWaggle 1.1.0 (openwaggle host stop failed: Host did not exit). It may still be running.',
+    )
+    expect(await current()).toBe('1.0.0')
   })
 })
