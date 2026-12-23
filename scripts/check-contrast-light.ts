@@ -1,5 +1,5 @@
 /**
- * The light Appearance's half of the contrast gate (ADR 0104): it gives a value to every colour the
+ * The light Appearance's half of the contrast gate (ADR 0105): it gives a value to every colour the
  * `@theme static` block writes as a literal (check-contrast-forms.ts), its roles meet the floors
  * the dark ones meet, and the text on a filled accent is readable in both.
  */

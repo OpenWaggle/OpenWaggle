@@ -1,5 +1,5 @@
 /**
- * The colour forms the gate reads in the Host stylesheet's theme blocks (ADR 0104). The list is
+ * The colour forms the gate reads in the Host stylesheet's theme blocks (ADR 0105). The list is
  * closed: a value in any other form is refused by name, so the gate never guesses whether a value
  * holds a colour of its own.
  */

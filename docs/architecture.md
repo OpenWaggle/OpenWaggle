@@ -131,7 +131,7 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/adr/0102-hidden-qa-runs-trusted-main-only-from-named-folders.md`
 - `docs/adr/0103-waggle-settings-live-in-one-waggle-json-per-scope.md`
 - `docs/adr/0104-openwaggle-locks-session-worktrees-and-agents-remove-only-safe-ones.md`
-- `docs/adr/0104-the-light-appearance-splits-the-accent-and-new-installs-follow-the-system.md`
+- `docs/adr/0105-the-light-appearance-splits-the-accent-and-new-installs-follow-the-system.md`
 
 ## Testing
 
