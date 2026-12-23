@@ -47,6 +47,8 @@ Pi is the agent engine inside OpenWaggle, and it reads its own files too. Paths 
 | `<project>/.pi/skills/`, `extensions/`, `prompts/`, `themes/` | Pi skills, extensions, prompts and themes. | You | None |
 | `<project>/.agents/skills/`, `extensions/`, `prompts/`, `themes/` | Skills, extensions, prompts and themes shared with other agent tools. | You | None |
 
+`pi` shares the Waggle files with OpenWaggle only from `@openwaggle/pi-waggle` 0.3. Version 0.2.x does not read `.openwaggle/waggle.json`, and after 0.3 has copied a folder's `waggle-presets.json` into `waggle.json`, what 0.2.x saves to `waggle-presets.json` is ignored. See [Share pairs and lineups with your team](/docs/using-openwaggle/waggle-mode#share-pairs-and-lineups-with-your-team).
+
 New OpenWaggle sessions never take their thinking level from a project file. They ignore `defaultThinkingLevel` in `<project>/.pi/settings.json` and in the `pi` object of `.openwaggle/settings.json`. The exception is a session started with the `pi` command whose conversation never set a level. Continuing it in OpenWaggle uses the `defaultThinkingLevel` in the `.pi/settings.json` of the folder it ran in, then the global one, as `pi --resume` does. See [Thinking levels](/docs/configuration/thinking-levels).
 
 ## The `$schema` key

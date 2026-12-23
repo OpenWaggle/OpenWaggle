@@ -101,6 +101,8 @@ Pi, the agent engine inside OpenWaggle, keeps its files in `~/.pi/agent/`, or in
 | `web-search-cache/` | The pages [web search](/docs/using-openwaggle/web-search) read, so the agent can go back to a long page. It uses a page for an hour, and deletes older pages when a session starts or when it reads another page. Only your user account can read them |
 | `duckduckgo-cooldown.json` | The time until which web search leaves DuckDuckGo alone after a robot check. Only your user account can read it |
 
+The Waggle files here are shared with OpenWaggle only by `@openwaggle/pi-waggle` 0.3 and later. Version 0.2.x does not read `~/.openwaggle/waggle.json`, and after 0.3 has copied `waggle-presets.json` into `waggle.json`, a pair 0.2.x saves to `waggle-presets.json` is ignored.
+
 Without `PI_CODING_AGENT_DIR`, two things move the last two rows. If `XDG_CONFIG_HOME` is set in the Session Host's environment, they are in `$XDG_CONFIG_HOME/pi/`. Whichever folder that leaves, if it has no `web-search.json` for the `pi-web-access` package and `~/.pi/` has one, they are in `~/.pi/`. `PI_WEB_ACCESS_CACHE_ROOT` moves `web-search-cache/` alone, into the folder it names.
 
 Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by the `sessionDir` setting in the project's `.pi/settings.json` or Pi's global `settings.json`. OpenWaggle stores its new sessions there too, so `pi --resume` finds them. See [Pi runtime](/docs/developer-workflow/pi-runtime).
@@ -118,6 +120,8 @@ Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by t
 | `worktrees/` | Managed worktrees. See [Managed worktrees](#managed-worktrees) |
 | `chats/` | One folder for each chat. See [Chat folders](#chat-folders) |
 | `cache/tesseract/` | The text-recognition cache for image attachments |
+
+`pi` reads `waggle.json` here only from `@openwaggle/pi-waggle` 0.3 and later. Version 0.2.x ignores it.
 
 ## Standalone Linux Session Host
 
