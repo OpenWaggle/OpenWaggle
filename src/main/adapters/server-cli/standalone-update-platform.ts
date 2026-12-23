@@ -11,6 +11,24 @@ export function runPlatform<A, E>(effect: Effect.Effect<A, E, FileSystem.FileSys
   return Effect.runPromise(effect.pipe(Effect.provide(PlatformServicesLive)))
 }
 
+/** Flushes a file, or a folder's entries, to disk with fsync. */
+export function fsyncPath(fileOrFolder: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    yield* Effect.scoped(
+      Effect.flatMap(fs.open(fileOrFolder, { flag: 'r' }), (handle) => handle.sync),
+    )
+  })
+}
+
+/**
+ * `fsyncPath`, so a rename or a write survives a power loss. A file system that cannot fsync a
+ * folder leaves it to the system's own flush.
+ */
+export function syncToDisk(fileOrFolder: string) {
+  return fsyncPath(fileOrFolder).pipe(Effect.ignore)
+}
+
 /** A private (0700) temporary folder for a download, made with `mkdtemp`. */
 export function makePrivateTemporaryDirectory(prefix: string) {
   return runPlatform(

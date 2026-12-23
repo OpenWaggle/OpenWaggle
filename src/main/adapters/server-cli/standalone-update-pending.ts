@@ -17,7 +17,7 @@ import {
   stopHostBeforeSwap,
 } from './standalone-update-host'
 import type { InstallHostControl } from './standalone-update-install'
-import { removeDirectory, runPlatform } from './standalone-update-platform'
+import { removeDirectory, runPlatform, syncToDisk } from './standalone-update-platform'
 import type { ServerSystem } from './systemd-service'
 
 /*
@@ -74,7 +74,10 @@ export function writePendingUpdate(hostRoot: string, pending: PendingUpdate) {
     yield* fs.writeFileString(temporary, `${JSON.stringify(pending)}\n`, {
       mode: PRIVATE_FILE_MODE,
     })
+    // On disk before `current` moves, so a power loss never leaves `current` moved without it.
+    yield* syncToDisk(temporary)
     yield* fs.rename(temporary, target)
+    yield* syncToDisk(hostRoot)
   })
 }
 
