@@ -68,6 +68,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/adapters/server-cli/__tests__/standalone-release-source.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/standalone-update-cli.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/standalone-update-guard.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/standalone-update-pending.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/standalone-update-rollback.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/systemd-service.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/uninstall-cli.unit.test.ts',

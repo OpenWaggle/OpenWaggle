@@ -20,11 +20,11 @@ import {
   describeUnhealthy,
   type HostStartMode,
   serviceRunsHost,
-  startHost,
+  startAndCheck,
   stopHostBeforeSwap,
   stopStartedHost,
-  waitForHealthyHost,
 } from './standalone-update-host'
+import { clearPendingUpdate, writePendingUpdate } from './standalone-update-pending'
 import {
   makePrivateTemporaryDirectory,
   removeDirectory,
@@ -91,19 +91,6 @@ async function downloadAndStage(input: InstallInput) {
   }
 }
 
-async function startAndCheck(input: {
-  readonly system: ServerSystem
-  readonly mode: HostStartMode
-  readonly launcher: string
-  readonly version: string
-  readonly stoppedHostInstanceId: string | null
-  readonly wait: (ms: number) => Promise<void>
-}) {
-  const startFailure = await Effect.runPromise(startHost(input.system, input.mode, input.launcher))
-  if (startFailure) return { healthy: false, observation: { detail: startFailure } }
-  return waitForHealthyHost(input)
-}
-
 /** Moves `current` back to the version the update came from and starts its Host again. */
 async function rollBack(
   input: InstallInput & {
@@ -131,6 +118,7 @@ async function rollBack(
     wait: host.wait,
   })
   await removeDirectory(input.versionDirectory)
+  await runPlatform(clearPendingUpdate(hostRoot))
   const after = restored.healthy
     ? ', whose Session Host is running again'
     : `, but its Session Host did not answer either (${describeUnhealthy(restored.observation, installed.version)}). Check openwaggle status`
@@ -163,6 +151,14 @@ export async function installRelease(input: InstallInput) {
   // answered, so an interruption must not end the command.
   const hold = host.holdInterruptions()
   try {
+    // What no signal handler catches (SIGKILL, a crash, a power loss) the next update finds here.
+    await runPlatform(
+      writePendingUpdate(hostRoot, {
+        from: installed.name,
+        fromVersion: installed.version,
+        to: release.version,
+      }),
+    )
     await runPlatform(pointCurrentAt(hostRoot, release.version))
     await progress(
       mode === 'service'
@@ -185,6 +181,7 @@ export async function installRelease(input: InstallInput) {
         reason: describeUnhealthy(health.observation, release.version),
       })
     }
+    await runPlatform(clearPendingUpdate(hostRoot))
   } finally {
     hold.release()
   }

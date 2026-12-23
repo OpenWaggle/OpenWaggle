@@ -1,4 +1,4 @@
-import { readlinkSync } from 'node:fs'
+import { existsSync, readlinkSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
@@ -66,9 +66,14 @@ export async function setUp(scenario: Scenario = {}) {
     await fs.writeFile(appImage, '', { mode: 0o755 })
   }
   const host: { running: string | null; instance: number } = { running: '1.0.0', instance: 1 }
-  const hold: { active: boolean; log: string[] } = { active: false, log: [] }
+  const hold: { active: boolean; log: string[]; markedAtStart: boolean[] } = {
+    active: false,
+    log: [],
+    markedAtStart: [],
+  }
   const start = (version: string) => {
     hold.log.push(`start ${version}${hold.active ? ' (held)' : ''}`)
+    hold.markedAtStart.push(existsSync(path.join(hostRoot, '.pending-update.json')))
     host.instance += 1
     host.running = scenario.broken?.includes(version) ? null : version
     return host.running !== null

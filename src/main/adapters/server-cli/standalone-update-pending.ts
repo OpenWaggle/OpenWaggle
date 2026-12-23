@@ -1,0 +1,178 @@
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { CliError } from '../../cli-error'
+import { isReleaseVersion } from '../../release-versions'
+import { linuxInstallPaths } from './linux-install-paths'
+import {
+  HOST_LAYOUT_FILES,
+  pointCurrentAt,
+  readCurrentHostVersion,
+} from './standalone-host-versions'
+import {
+  describeUnhealthy,
+  type HostStartMode,
+  serviceRunsHost,
+  startAndCheck,
+  stopHostBeforeSwap,
+} from './standalone-update-host'
+import type { InstallHostControl } from './standalone-update-install'
+import { removeDirectory, runPlatform } from './standalone-update-platform'
+import type { ServerSystem } from './systemd-service'
+
+/*
+ * The pending-update marker (ADR 0095). `openwaggle update` writes it in the Host root just before
+ * it moves `current` to a version that has not answered yet, and removes it once the version has
+ * answered or the update has moved back. The signal hold covers Ctrl-C and a dropped SSH session;
+ * the marker covers what no handler catches: SIGKILL, a crash, or the machine losing power. The
+ * next update finds it and moves back to the version the interrupted one came from, and `--check`
+ * refuses until then.
+ */
+
+export const PENDING_UPDATE_FILE_NAME = '.pending-update.json'
+const PRIVATE_FILE_MODE = 0o600
+
+/** The update in progress: the folder `current` named before, and the version it moved to. */
+export interface PendingUpdate {
+  readonly from: string
+  readonly fromVersion: string
+  readonly to: string
+}
+
+function pendingPath(hostRoot: string) {
+  return Effect.map(Path.Path, (path) => path.join(hostRoot, PENDING_UPDATE_FILE_NAME))
+}
+
+/** A version folder's own name: never a path, a dot folder, or empty. */
+function isFolderName(name: unknown): name is string {
+  return typeof name === 'string' && name !== '' && !name.startsWith('.') && !/[/\\]/u.test(name)
+}
+
+function decodePendingUpdate(text: string) {
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    return undefined
+  }
+  if (typeof value !== 'object' || value === null) return undefined
+  const from: unknown = Reflect.get(value, 'from')
+  const fromVersion: unknown = Reflect.get(value, 'fromVersion')
+  const to: unknown = Reflect.get(value, 'to')
+  if (!isFolderName(from) || typeof fromVersion !== 'string') return undefined
+  if (typeof to !== 'string' || !isReleaseVersion(to)) return undefined
+  const pending: PendingUpdate = { from, fromVersion, to }
+  return pending
+}
+
+/** Writes the marker in one step: a private file beside it, renamed over it. */
+export function writePendingUpdate(hostRoot: string, pending: PendingUpdate) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const target = yield* pendingPath(hostRoot)
+    const temporary = `${target}.${globalThis.crypto.randomUUID()}`
+    yield* fs.writeFileString(temporary, `${JSON.stringify(pending)}\n`, {
+      mode: PRIVATE_FILE_MODE,
+    })
+    yield* fs.rename(temporary, target)
+  })
+}
+
+export function clearPendingUpdate(hostRoot: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    yield* fs.remove(yield* pendingPath(hostRoot), { force: true })
+  })
+}
+
+/** The marker an interrupted update left, `invalid` when it cannot be read, or null. */
+export function readPendingUpdate(hostRoot: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const text = yield* fs
+      .readFileString(yield* pendingPath(hostRoot))
+      .pipe(Effect.orElseSucceed(() => undefined))
+    if (text === undefined) return null
+    return decodePendingUpdate(text) ?? ('invalid' as const)
+  })
+}
+
+export interface RecoveryInput {
+  readonly system: ServerSystem
+  /** `--check` only reports, so it refuses instead of moving back. */
+  readonly checkOnly: boolean
+  readonly ifIdle: boolean
+  readonly progress: (line: string) => Promise<void>
+  readonly host: InstallHostControl
+}
+
+/** Moves `current` from the unchecked version back to the one the update came from. */
+async function moveBack(input: RecoveryInput, pending: PendingUpdate, hostRoot: string) {
+  const { system, host } = input
+  const mode: HostStartMode = (await Effect.runPromise(serviceRunsHost(system)))
+    ? 'service'
+    : 'on-demand'
+  const stoppedHostInstanceId = await host.probeHostInstance().catch(() => null)
+  await input.progress(`Stopping the Session Host of OpenWaggle ${pending.to}…`)
+  await stopHostBeforeSwap({ stopHost: host.stopHost, ifIdle: input.ifIdle })
+  const hold = host.holdInterruptions()
+  try {
+    await runPlatform(pointCurrentAt(hostRoot, pending.from))
+    return await startAndCheck({
+      system,
+      mode,
+      launcher: system.join(hostRoot, pending.from, HOST_LAYOUT_FILES.launcher),
+      version: pending.fromVersion,
+      stoppedHostInstanceId,
+      wait: host.wait,
+    })
+  } finally {
+    hold.release()
+  }
+}
+
+/**
+ * Finishes what an interrupted update left. When `current` still names the version it moved to,
+ * this moves back and ends the command, so the user sees it. When `current` already names the
+ * version it came from, only the unchecked folder and the marker remain, and the update goes on.
+ */
+export async function recoverInterruptedUpdate(input: RecoveryInput) {
+  const { system, host } = input
+  const { hostRoot } = linuxInstallPaths(system)
+  const pending = await runPlatform(readPendingUpdate(hostRoot))
+  if (pending === null) return
+  if (pending === 'invalid') {
+    host.writeStderr(`Removed ${PENDING_UPDATE_FILE_NAME}, which could not be read.\n`)
+    await runPlatform(clearPendingUpdate(hostRoot))
+    return
+  }
+  const current = await runPlatform(readCurrentHostVersion(hostRoot))
+  const fromInstalled = await Effect.runPromise(
+    system.exists(system.join(hostRoot, pending.from, HOST_LAYOUT_FILES.launcher)),
+  )
+  const unchecked = current?.name !== pending.from && fromInstalled
+  if (unchecked && input.checkOnly) {
+    throw new CliError(
+      'conflict',
+      `An earlier openwaggle update to ${pending.to} stopped before its Session Host answered. Run openwaggle update to move back to ${pending.fromVersion}.`,
+    )
+  }
+  const health = unchecked ? await moveBack(input, pending, hostRoot) : undefined
+  const currentName = unchecked ? pending.from : current?.name
+  if (currentName === pending.to) {
+    host.writeStderr(
+      `An earlier openwaggle update to ${pending.to} stopped before its Session Host answered, and ${pending.fromVersion} is no longer installed to move back to, so OpenWaggle stays on ${pending.to}.\n`,
+    )
+  } else {
+    await removeDirectory(system.join(hostRoot, pending.to))
+  }
+  await runPlatform(clearPendingUpdate(hostRoot))
+  if (!health) return
+  const after = health.healthy
+    ? ', whose Session Host is running again'
+    : `, but its Session Host did not answer either (${describeUnhealthy(health.observation, pending.fromVersion)}). Check openwaggle status`
+  throw new CliError(
+    'internal',
+    `An earlier openwaggle update to ${pending.to} stopped before its Session Host answered, so OpenWaggle moved back to ${pending.fromVersion}${after}. Run openwaggle update again to retry.`,
+  )
+}

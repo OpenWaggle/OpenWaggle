@@ -24,6 +24,7 @@ import { makeServerSystem } from './server-system'
 import { probeHostOnce } from './setup-cli'
 import { type ReleaseFetch, standaloneReleaseSource } from './standalone-release-fetch'
 import { holdProcessInterruptions } from './standalone-update-guard'
+import { recoverInterruptedUpdate } from './standalone-update-pending'
 import { type InstallHostControl, installRelease } from './standalone-update-install'
 import {
   type ReadUpdateChannel,
@@ -167,6 +168,14 @@ async function runUpdate(parsed: ParsedArguments, dependencies: StandaloneUpdate
   dependencies.assertMayUpdate()
   const system = await Effect.runPromise(dependencies.system)
   await refuseDesktopHost(system)
+  const ifIdle = json || hasFlag(parsed, 'yes') || hasFlag(parsed, 'y')
+  await recoverInterruptedUpdate({
+    system,
+    checkOnly: hasFlag(parsed, 'check'),
+    ifIdle,
+    progress,
+    host: dependencies,
+  })
   const installed = await readInstalledHost(system, dependencies.arch)
   const source = standaloneReleaseSource({ fetch: dependencies.fetch, ...dependencies.env })
   // As in the desktop app, --json reads the saved channel first so every result reports it.
@@ -197,7 +206,7 @@ async function runUpdate(parsed: ParsedArguments, dependencies: StandaloneUpdate
     installed,
     release,
     source,
-    ifIdle: json || hasFlag(parsed, 'yes') || hasFlag(parsed, 'y'),
+    ifIdle,
     progress,
     host: dependencies,
   })

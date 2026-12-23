@@ -192,3 +192,17 @@ export function describeUnhealthy(observation: HostObservation, version: string)
   }
   return `the Session Host was ${observation.state ?? 'not answering'}`
 }
+
+/** Starts the Host of the version `current` names and waits for it to answer. */
+export async function startAndCheck(input: {
+  readonly system: ServerSystem
+  readonly mode: HostStartMode
+  readonly launcher: string
+  readonly version: string
+  readonly stoppedHostInstanceId: string | null
+  readonly wait: (ms: number) => Promise<void>
+}) {
+  const startFailure = await Effect.runPromise(startHost(input.system, input.mode, input.launcher))
+  if (startFailure) return { healthy: false, observation: { detail: startFailure } }
+  return waitForHealthyHost(input)
+}
