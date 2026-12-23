@@ -69,8 +69,17 @@ once the nested send or launch is not refused, so a refused fuse or retry change
 stays planned, so its hold is kept for the sweep that repeats it). The automatic Fusion, the sweep and a relaunch use the
 stored hold.
 
-Two limits: the Attempt records `gui:local-user` as its origin caller, not the profile's id, and a Chat group is refused for
+The hold is a snapshot. It is the caller's limits at the time it acted, not a live reading of its profile, so revoking or
+narrowing a profile afterwards does not stop the group's sweep relaunch or its automatic Fusion; they run under what the
+group stored. A Scheduled task re-checks `profile_revoked` on every firing because it starts new work on its own for
+good; a group is bounded (2 to 16 Attempts) and only finishes what its caller already started, so it does not. Two
+limits: the Attempt records `gui:local-user` as its origin caller, not the profile's id, and a Chat group is refused for
 any caller with a scope (only the person makes a Chat).
+
+A `--from-session` source that a caller reaches only through a
+derived grant (a Hive's grants) passes the operation's own check, but the nested fork runs as the desktop caller held to
+the group's stored limits, whose scope does not include a grant derived from a Session, so the nested authorizer refuses
+it: the ask fails closed, with nothing forked, instead of widening the caller's reach.
 
 A `run` whose idempotency key an earlier group already holds is refused unless the caller reaches every member of that
 group, before the service replays it (a replay sends again what the first try left unsent). A brand-new group's members
