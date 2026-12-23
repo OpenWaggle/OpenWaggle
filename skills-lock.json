@@ -3,6 +3,7 @@
   "firstParty": [
     "babysit",
     "code-review",
+    "dependency-bump",
     "electron-qa",
     "electron-runtime",
     "herdr-orchestration",
