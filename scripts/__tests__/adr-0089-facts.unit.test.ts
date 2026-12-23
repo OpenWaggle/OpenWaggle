@@ -100,7 +100,6 @@ const CHANGES_AFTER_LATEST_ADRS: readonly { name: string; from: number; to: numb
   })),
   { name: 'main.startup.host-node.bytes', from: 9_568_256, to: 9_633_792 },
   { name: 'main.startup.cli-node.bytes', from: 9_306_112, to: 9_437_184 },
-  { name: 'main.startup.modules', from: 5_264, to: 5_280 },
 ]
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
