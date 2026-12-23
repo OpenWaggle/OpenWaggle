@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { SessionId } from '@shared/types/brand'
 import type { PreparationOperation } from '@shared/types/workspace-preparation'
 import * as Effect from 'effect/Effect'

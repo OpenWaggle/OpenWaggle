@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'

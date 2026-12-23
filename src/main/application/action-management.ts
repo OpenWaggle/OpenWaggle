@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { actionManagementRequestSchema } from '@shared/schemas/action-management'
 import type {

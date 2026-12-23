@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { ArrowDown, CircleArrowUp, Clock, Loader2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '@/shared/lib/ipc'

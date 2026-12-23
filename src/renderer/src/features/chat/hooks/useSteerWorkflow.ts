@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { SessionId } from '@shared/types/brand'
 import type { SessionControlSteeringReceipt } from '@shared/types/session-control'
 import {

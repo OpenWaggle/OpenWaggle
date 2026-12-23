@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { Schema } from '@shared/schema'
 import { jsonObjectSchema } from '@shared/schemas/validation'
 import { isSyntaxLanguageConfiguration } from '@shared/syntax-language-configuration'

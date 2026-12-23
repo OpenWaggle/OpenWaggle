@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { AgentsInstructionStatus } from '@shared/types/standards'
 import { resolveRootAgents } from './agents-resolver'
 

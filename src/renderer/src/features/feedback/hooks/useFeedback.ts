@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { AgentErrorInfo } from '@shared/types/errors'
 import type { FeedbackCategory, FeedbackPayload, GhCliStatus } from '@shared/types/feedback'
 import { useEffect, useState } from 'react'

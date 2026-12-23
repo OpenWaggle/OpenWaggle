@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'

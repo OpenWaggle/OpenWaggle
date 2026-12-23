@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { BrowserPreviewAutomationTypeInput } from '@shared/types/browser-preview-automation'
 import { BrowserPreviewActionNotPerformedError } from '../../../ports/browser-preview-automation-service'
 import type { BrowserPreviewAutomationActionContext } from './browser-preview-automation-control'

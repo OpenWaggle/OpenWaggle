@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { SessionId } from '@shared/types/brand'
 import type { ExtensionInvokeScope } from '@shared/types/extension-broker'

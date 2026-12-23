@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { AgentSession, SessionEntry } from '@earendil-works/pi-coding-agent'
 import { parseJsonUnknown, Schema } from '@shared/schema'
 import { isObjectValue } from '@shared/utils/object-shape'

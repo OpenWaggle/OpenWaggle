@@ -1,5 +1,5 @@
 import { createServer } from 'node:net'
-import { assertMatching, P } from '@diegogbrisa/ts-match'
+import { assertMatching, P } from '@openwaggle/ts-match'
 
 const PROBE_TIMEOUT_MS = 5_000
 

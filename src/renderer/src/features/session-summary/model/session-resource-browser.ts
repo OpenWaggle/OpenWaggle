@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { SessionBranch } from '@shared/types/session'
 import type {
   SessionResource,

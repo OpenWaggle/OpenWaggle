@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { AgentSession } from '@earendil-works/pi-coding-agent'
 import { MAX_RETURNED_STEER_OVERFLOW } from '@shared/types/session-control-returned-steers'
 import type {

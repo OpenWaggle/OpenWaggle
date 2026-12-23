@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { DesktopRelayAction } from '@shared/schemas/desktop-relay'
 import type {
   DesktopRelayNotificationEvent,

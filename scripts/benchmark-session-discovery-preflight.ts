@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 
 export const BENCHMARK_QUERY_PAGE_SIZE = 50
 export const BENCHMARK_SESSION_ID = 'session-000000'

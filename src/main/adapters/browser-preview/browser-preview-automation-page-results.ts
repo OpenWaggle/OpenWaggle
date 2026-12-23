@@ -1,5 +1,5 @@
 import { uncheckedFields } from '@shared/utils/object-shape'
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
 import { BrowserPreviewAutomationDocumentChangedError } from './browser-preview-automation-document-change'
 

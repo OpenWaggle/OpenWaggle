@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { GitCommitResult, GitStatusSummary } from '@shared/types/git'
 import { X } from 'lucide-react'
 import { useState } from 'react'

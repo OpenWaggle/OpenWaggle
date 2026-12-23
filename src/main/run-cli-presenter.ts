@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { TIME_UNIT } from '@shared/constants/time'
 import { Schema } from '@shared/schema'
 import type { JsonValue } from '@shared/types/json'

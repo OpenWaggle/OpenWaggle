@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { ExtensionContributionRegistryView } from '@shared/types/extensions'
 import type { JsonObject, JsonValue } from '@shared/types/json'
 import { Bot } from 'lucide-react'

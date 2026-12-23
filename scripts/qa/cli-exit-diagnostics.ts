@@ -1,4 +1,4 @@
-import { isMatching, match, P } from '@diegogbrisa/ts-match'
+import { isMatching, match, P } from '@openwaggle/ts-match'
 import { redactSensitiveText } from '../../src/shared/utils/redact'
 
 const CLI_DIAGNOSTIC_CHARACTER_LIMIT = 1_000

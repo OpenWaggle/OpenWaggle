@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import { constants } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { Terminal } from '@xterm/xterm'
 import {
   FINAL_CHARACTER,

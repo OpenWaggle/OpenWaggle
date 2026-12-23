@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { useFirstRunModel } from '../hooks/useFirstRunModel'

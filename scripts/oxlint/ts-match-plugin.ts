@@ -5,7 +5,7 @@ const preferMatchOverSwitchRule: Rule = {
     type: 'suggestion',
     messages: {
       preferMatch:
-        'Switch statements are disallowed; use match/matchBy from @diegogbrisa/ts-match.',
+        'Switch statements are disallowed; use match/matchBy from @openwaggle/ts-match.',
     },
   },
   create(context) {
@@ -25,7 +25,7 @@ const preferMatchOverElseIfRule: Rule = {
     type: 'suggestion',
     messages: {
       preferMatch:
-        'Else-if chains are disallowed; use match/matchBy from @diegogbrisa/ts-match or guard clauses.',
+        'Else-if chains are disallowed; use match/matchBy from @openwaggle/ts-match or guard clauses.',
     },
   },
   create(context) {

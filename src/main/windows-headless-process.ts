@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { env } from './env'
 import { runPlatformEffect } from './platform/platform-services'
 import { WINDOWS_HEADLESS_PROCESS_SCRIPT } from './windows-headless-process-source'

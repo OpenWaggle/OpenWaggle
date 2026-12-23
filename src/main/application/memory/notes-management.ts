@@ -7,7 +7,7 @@
  * person, and nothing changed, except a restore that stopped partway, which names the notes it
  * brought back.
  */
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { NoteRecord } from '@shared/types/memory'
 import type {
   MemoryNotesCommand,

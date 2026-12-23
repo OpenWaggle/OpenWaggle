@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import {
   HEARTBEAT_MIN_INTERVAL_MINUTES,
   type IsoWeekday,

@@ -15,7 +15,7 @@
  *   fragment with `type`, `anyOf`, `oneOf` or `$ref` replaces the generated one, any other
  *   fragment is merged into it. A check's `toJsonSchema` annotation is read the same way.
  */
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type * as SchemaAST from 'effect/SchemaAST'
 import {
   addAnnotations,

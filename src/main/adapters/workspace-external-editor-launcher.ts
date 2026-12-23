@@ -1,5 +1,5 @@
 import { homeDirectory } from './platform/platform-info'
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import {
   type WorkspaceExternalEditorId,
   workspaceExternalEditorLabel,

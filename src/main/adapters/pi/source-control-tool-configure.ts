@@ -1,5 +1,5 @@
 import { sha256 } from '../platform/hashing'
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { safeDecodeUnknown } from '@shared/schema'
 import { sourceControlConfigureRequestSchema } from '@shared/schemas/source-control'

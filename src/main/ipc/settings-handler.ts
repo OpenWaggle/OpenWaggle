@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import * as Effect from 'effect/Effect'
 import { getSettingsOperation } from '../application/settings-operations'
 import { refreshDesktopNotificationBadge } from '../desktop-notification-presenter'

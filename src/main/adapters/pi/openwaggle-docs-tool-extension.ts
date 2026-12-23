@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { OPENWAGGLE_DOCS_TOOL_NAME } from '@shared/constants/openwaggle-docs'
 import type { DocsDiscoveryView, DocsListInput } from '@shared/types/docs'
 import * as Effect from 'effect/Effect'

@@ -3,7 +3,7 @@
  * and the Session-tree preferences in Pi's `settings.json`, global and per project. The desktop
  * window relays these channels; it no longer opens the files itself.
  */
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { Schema } from '@shared/schema'
 import { wagglePresetDomainSchema } from '@shared/schemas/waggle'
 import { sessionInputIdSchema } from '@shared/schemas/session-input'

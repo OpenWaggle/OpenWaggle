@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { useEffect, useEffectEvent } from 'react'
 import { useChatStore } from '@/features/chat/state'
 import { useTerminalCommands } from '@/features/terminal'

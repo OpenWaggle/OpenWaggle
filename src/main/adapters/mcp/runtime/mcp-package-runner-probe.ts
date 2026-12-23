@@ -1,5 +1,5 @@
 /** How the package-runner probe is spawned (D1.2, review R5 P1-2). */
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as ChildProcess from 'effect/process/ChildProcess'

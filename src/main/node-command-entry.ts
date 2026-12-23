@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { nodeTopLevelCliEnvironment } from './boot/top-level-cli-environment'
 import { writeOutputAndExit, ignoreCliOutputStreamErrors } from './cli-output-exit'
 import { writeCliStdout, writeWritableChunk } from './cli-stdout'

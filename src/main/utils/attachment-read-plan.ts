@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { ATTACHMENT, BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import type { AttachmentOrigin, PreparedAttachment } from '@shared/types/agent'
 import { attachmentMaxSizeBytes } from '@shared/utils/attachment-limits'

@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { SourceControlProviderId } from '@shared/types/change-request'
 import {
   type ChangeRequestOpenDestinationResolution,

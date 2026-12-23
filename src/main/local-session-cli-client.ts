@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { sessionHostErrorKindForThrownCode } from '@shared/domain/session-host-refusals'
 import { formatErrorMessage } from '@shared/utils/node-error'
 import { CliError } from './cli-error'

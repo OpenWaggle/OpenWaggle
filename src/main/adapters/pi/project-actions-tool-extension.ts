@@ -1,5 +1,5 @@
 import { sha256 } from '../platform/hashing'
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { ACTION_DEFINITION_LIMITS } from '@shared/types/action-definitions'
 import { isActiveActionRun } from '@shared/types/action-runs'

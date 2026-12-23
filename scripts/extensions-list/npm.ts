@@ -3,7 +3,7 @@
  * from its published tarball, its downloads over the last 30 days, and its provenance.
  */
 import { createHash } from 'node:crypto'
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import {
   type ExtensionDirectoryLabel,
   EXTENSIONS_DIRECTORY_LISTING_TAG,

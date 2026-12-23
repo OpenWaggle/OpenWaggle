@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import type { JsonObject } from '@shared/types/json'
 import { parseSerializedToolPayload } from '@shared/utils/tool-result-state'
 import { getToolResultDetails, getToolResultText } from './tool-call-block'

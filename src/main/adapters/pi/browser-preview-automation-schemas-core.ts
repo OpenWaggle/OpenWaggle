@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import {
   BROWSER_PREVIEW_VIEWPORT_MAX_AREA,
   BROWSER_PREVIEW_VIEWPORT_MAX_DIMENSION,
