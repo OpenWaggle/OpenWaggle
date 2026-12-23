@@ -204,6 +204,15 @@ Notes on some calls:
 - Runtime registrations use the manifest's schemas. They cannot add capabilities, methods, or scopes, and cannot replace or remove a manifest contribution. Project and session registrations stay in the scope that made them. Registering the same family, id, and scope again replaces the earlier one. Branch scope fails.
 - `resources.publish` accepts `image` and `link` resources with credential-free HTTPS locators, in the `source` or `output` role. Publishing the same key, kind, role, and locator again changes nothing. `resources.list` takes a `limit` from 1 to 100 and returns `value.resources` (display details only), `value.total` (the exact session total), and `value.nextCursor`. Both reach only the mounted contribution's project and session.
 
+Two calls in a frame need no capability, because the frame's window handles them and the user sees each one:
+
+| SDK call | What it does |
+| --- | --- |
+| `openWaggle.actions.openExternal(url)` | Opens an `http:` or `https:` link in the user's browser. Any other link does nothing |
+| `openWaggle.actions.chooseFolder({ title, defaultPath })` | Shows the folder dialog, where the user can also make a new folder. Returns `{ path }`, or `null` when the user cancels |
+
+`chooseFolder` takes an optional `title` of up to 200 characters and an optional `defaultPath` of up to 4,096. With other input it returns `null` and shows no dialog. A frame shows one folder dialog at a time, and a second call while one is open returns `null`. Under automation (`OPENWAGGLE_AUTOMATION=1`, which hidden QA sets) no dialog opens and the call returns `null`. In a `trusted.main` module, which has no window, both calls throw.
+
 ### Failure codes
 
 A rejected call returns one of these codes:
@@ -305,6 +314,7 @@ How OpenWaggle enforces them in version 1:
 
 - Frame-mounted visual contributions run in a sandboxed iframe, with a CSP that limits network `connect-src` to `network.origins`.
 - Main-process code gets only the public SDK. While the module activates and cleans up, and in the callbacks it registers, OpenWaggle guards direct `fetch`, `node:http`, `node:https`, `electron.net`, raw `node:net`, raw `node:tls`, UDP sockets, direct DNS lookups, `node:http2`, `WebSocket`, child processes, cluster forks, and worker threads, however the module imports them. It allows only the exact HTTPS origins in `network.origins`. The guard does not follow redirects, and a target it cannot resolve fails. It rejects custom fetch agents, dispatchers and proxies, custom Node HTTP agents, connection factories, and DNS lookup functions, Unix socket paths, raw sockets, and ways out of the process or isolate.
+- A `trusted.main` module runs in OpenWaggle's main process and in the Session Host. It can use `node:fs` to read, list, stat and watch paths outside its package. OpenWaggle does not guard the file system. It guards only network access, DNS lookups, child processes and worker threads, and on Bun its scheduled jobs.
 - The guard runs in the same process as the extension, so it is not a sandbox. Install a package only if you trust its code. Code can still reach the network through native code (a native addon). It can also change a shared object so that OpenWaggle's own code makes a request later. The guard does not stop the module from listening for incoming connections.
 - `trusted.renderer` code mounts in a frame. Importing it straight into the app's renderer is not supported, so it uses the SDK and mount context like any other contribution.
 
