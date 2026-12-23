@@ -118,6 +118,15 @@ export const mcpSessionControlOperationSchemasV2 = [
     replyToReportId: optional(mcpSessionIdSchemaV2),
     ...idempotency,
   }),
+  operationSchema('worktree-remove', {
+    path: optional(mcpSessionPathSchemaV2),
+    projectPath: optional(mcpSessionPathSchemaV2),
+    ...idempotency,
+  }),
+  operationSchema('worktree-recreate', {
+    sessionId: optional(mcpSessionIdSchemaV2),
+    ...idempotency,
+  }),
   operationSchema('delegation-submit', {
     sessionId: optional(mcpSessionIdSchemaV2),
     delegationId: optional(mcpSessionIdSchemaV2),

@@ -19,6 +19,7 @@ import type {
   SessionQuerySummary,
 } from './session-query-discovery'
 import type { SessionItemsOutcome } from './session-query-items'
+import type { WorktreesListQueryOutcome } from './session-worktree-query'
 import type { SessionRunActivity, SessionRunStarter } from './session-run-activity'
 import type { ThinkingLevel } from './settings'
 import type { SessionWaitState } from './session-wait'
@@ -185,6 +186,7 @@ export type SessionQueryOutcome =
   | DelegationListQueryOutcome
   | DelegationReadQueryOutcome
   | DelegationConflictsQueryOutcome
+  | WorktreesListQueryOutcome
   | {
       readonly operation: 'wait'
       readonly timedOut: boolean

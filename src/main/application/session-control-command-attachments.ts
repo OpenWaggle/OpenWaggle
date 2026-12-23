@@ -45,7 +45,7 @@ export function bindSessionControlAttachments(
 ) {
   const command = payload.request.command
   const attachmentIds = controlAttachmentIds(command)
-  if (attachmentIds.length === 0) return Effect.void
+  if (attachmentIds.length === 0 || command.operation === 'worktree-remove') return Effect.void
   const bind = SessionControlAttachmentService.pipe(
     Effect.flatMap((service) =>
       service.bind({

@@ -157,30 +157,23 @@ describe('worktree service', () => {
     })
 
     it('verifies the base ref then adds the worktree with a new branch', async () => {
-      runGitMock
-        .mockResolvedValueOnce(gitResult(0)) // rev-parse verify
-        .mockResolvedValueOnce(gitResult(0)) // worktree prune
-        .mockResolvedValueOnce(gitResult(1)) // show-ref: branch absent, so create it
-        .mockResolvedValueOnce(gitResult(0)) // worktree add
+      // Answered by command: the Session lock's `worktree list` reads come between these steps.
+      runGitMock.mockImplementation(async (_projectPath, args) =>
+        gitResult(args[0] === 'show-ref' ? 1 : 0),
+      )
       await expect(
         createGitWorktree('/repo', { path: ' /wt/x ', branch: ' feat ', baseRef: ' main ' }),
       ).resolves.toEqual({ ok: true, message: 'Created worktree on feat.', path: '/wt/x' })
 
-      expect(runGitMock).toHaveBeenNthCalledWith(1, '/repo', [
-        'rev-parse',
-        '--verify',
-        'main^{commit}',
-      ])
-      expect(runGitMock).toHaveBeenNthCalledWith(2, '/repo', ['worktree', 'prune'])
-      // 4th call: rev-parse verify, worktree prune, show-ref branch probe, then add.
-      expect(runGitMock).toHaveBeenNthCalledWith(4, '/repo', [
-        'worktree',
-        'add',
-        '--no-track',
-        '-b',
-        'feat',
-        '/wt/x',
-        'main',
+      const steps = runGitMock.mock.calls
+        .map(([, args]) => args)
+        .filter((args) => !(args[0] === 'worktree' && args[1] === 'list'))
+      // Verify the base ref, prune, probe the branch (absent, so create it), then add.
+      expect(steps).toEqual([
+        ['rev-parse', '--verify', 'main^{commit}'],
+        ['worktree', 'prune'],
+        ['show-ref', '--verify', '--quiet', 'refs/heads/feat'],
+        ['worktree', 'add', '--no-track', '-b', 'feat', '/wt/x', 'main'],
       ])
     })
 

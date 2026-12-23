@@ -1,6 +1,6 @@
 import path from 'node:path'
 import * as SqlClient from 'effect/sql/SqlClient'
-import type { SessionControlMutationRequest } from '@shared/types/session-control'
+import type { SessionTargetedControlMutationRequest } from '@shared/types/session-control'
 import * as Effect from 'effect/Effect'
 import type * as Layer from 'effect/Layer'
 import { afterEach, beforeEach } from 'vitest'
@@ -25,7 +25,7 @@ export function sendWorkAs(
   key: string,
   operation: 'follow-up' | 'message' = 'follow-up',
 ) {
-  const command: SessionControlMutationRequest['command'] = {
+  const command: SessionTargetedControlMutationRequest['command'] = {
     operation,
     sessionId: 'worker',
     input: { text: MORE_WORK, attachmentIds: [] },

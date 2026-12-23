@@ -1,6 +1,7 @@
 import { runGit } from './run-git'
 import { writeLfsFilesOf } from './workspace-handoff-lfs'
 import { worktreeFailure } from './worktree-failures'
+import { unlockSessionWorktree } from './worktree-session-lock'
 
 /*
  * A worktree made without LFS downloads has its LFS files as pointers when `git worktree add`
@@ -33,7 +34,9 @@ export function sentence(text: string) {
 /** Removes the worktree and the branch made for it. Answers why it could not, or null. */
 export async function removeNewWorktree(created: NewWorktree) {
   const { projectPath, worktreePath, branch } = created
-  // Forced: the checkout holds files half written, which Git takes for changes.
+  // Forced: the checkout holds files half written, which Git takes for changes. A single force
+  // does not pass a lock, and a refused handoff removes a worktree the birth has locked.
+  await unlockSessionWorktree(projectPath, worktreePath)
   const removed = await runGit(projectPath, ['worktree', 'remove', '--force', worktreePath])
   if (removed.code !== 0) return said(removed)
   if (!created.createdBranch) return null

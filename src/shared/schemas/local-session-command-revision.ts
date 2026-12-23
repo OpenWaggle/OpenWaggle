@@ -70,6 +70,7 @@ import {
   LOCAL_SESSION_WAGGLE_REVISION,
   LOCAL_SESSION_WORKSPACE_AUTHORIZATION_REVISION,
   LOCAL_SESSION_WORKTREE_INVENTORY_REVISION,
+  LOCAL_SESSION_WORKTREE_TOOLS_REVISION,
   type LocalSessionCommandPayload,
 } from '@shared/types/local-session-protocol'
 
@@ -264,6 +265,9 @@ function requiredSessionControlRevision(payload: LocalSessionCommandPayload) {
   if (isRunStartModelCommand(payload)) return LOCAL_SESSION_RUN_START_MODEL_REVISION
   if (payload.contract !== 'session-control-v2') return undefined
   const { command } = payload.request
+  if (command.operation === 'worktree-remove' || command.operation === 'worktree-recreate') {
+    return LOCAL_SESSION_WORKTREE_TOOLS_REVISION
+  }
   if (command.operation === 'report' && command.input.wake !== undefined) {
     return LOCAL_SESSION_REPORT_WAKE_REVISION
   }
@@ -290,7 +294,15 @@ export function isChatsSearchQuery(payload: LocalSessionCommandPayload) {
   )
 }
 
+/** `worktrees-list` ships with the Hive's worktree actions. */
+export function isWorktreesListQuery(payload: LocalSessionCommandPayload) {
+  return (
+    payload.contract === 'session-query-v2' && payload.request.query.operation === 'worktrees-list'
+  )
+}
+
 export function requiredLocalSessionCommandRevision(payload: LocalSessionCommandPayload) {
+  if (isWorktreesListQuery(payload)) return LOCAL_SESSION_WORKTREE_TOOLS_REVISION
   if (isChatsSearchQuery(payload)) return LOCAL_SESSION_MEMORY_REVISION
   if (isChatMoveCommand(payload)) return LOCAL_SESSION_CHATS_REVISION
   const sessionControlRevision = requiredSessionControlRevision(payload)

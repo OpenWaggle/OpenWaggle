@@ -2,6 +2,7 @@ import {
   isChatsSearchQuery,
   isFollowUpEditCommand,
   isRunStartModelCommand,
+  isWorktreesListQuery,
   requiredHostUiRevision,
   requiredLocalSessionCommandRevision,
 } from '@shared/schemas/local-session-command-revision'
@@ -106,6 +107,17 @@ function unsupportedHostUiMessage(request: HostUiPayload['request']) {
     : 'The connected Session Host does not support Host UI requests.'
 }
 
+function unsupportedWorktreeMessage(payload: LocalSessionCommandPayload) {
+  if (isWorktreesListQuery(payload)) {
+    return 'The connected Session Host does not support listing worktrees.'
+  }
+  if (payload.contract !== 'session-control-v2') return undefined
+  const { operation } = payload.request.command
+  return operation === 'worktree-remove' || operation === 'worktree-recreate'
+    ? 'The connected Session Host does not support removing or recreating worktrees.'
+    : undefined
+}
+
 function unsupportedRevisionMessage(payload: LocalSessionCommandPayload) {
   if (isFollowUpEditCommand(payload)) {
     return 'The connected Session Host does not support editing queued messages.'
@@ -122,11 +134,14 @@ function unsupportedRevisionMessage(payload: LocalSessionCommandPayload) {
   if (isRunStartModelCommand(payload)) {
     return "The connected Session Host does not support changing a Session's model from a message or start."
   }
+  const worktree = unsupportedWorktreeMessage(payload)
+  if (worktree) return worktree
   if (payload.contract === 'session-control-v2') {
-    if (payload.request.command.operation === 'report') {
+    const { operation } = payload.request.command
+    if (operation === 'report') {
       return 'The connected Session Host does not support report wake.'
     }
-    return payload.request.command.operation === 'queue-adopt'
+    return operation === 'queue-adopt'
       ? 'The connected Session Host does not support sending a queued message as yourself.'
       : 'The connected Session Host does not support steering delivery receipts.'
   }

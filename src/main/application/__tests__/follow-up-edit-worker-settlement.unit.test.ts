@@ -1,7 +1,7 @@
 import { RunId, SessionId } from '@shared/types/brand'
 import {
   SESSION_CONTROL_CONTRACT_VERSION,
-  type SessionControlMutationRequest,
+  type SessionTargetedControlMutationRequest,
   type SessionControlMutationResponse,
 } from '@shared/types/session-control'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
@@ -18,7 +18,7 @@ import {
   settleDeferredWorkerDelegationAfterQueueChange,
 } from '../follow-up-edit-worker-settlement'
 
-const WITHDRAW: SessionControlMutationRequest = {
+const WITHDRAW: SessionTargetedControlMutationRequest = {
   contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
   requestId: 'request-1',
   idempotencyKey: 'key-1',
@@ -46,7 +46,7 @@ const UPDATED = response({
 })
 
 function run(input: {
-  readonly request: SessionControlMutationRequest
+  readonly request: SessionTargetedControlMutationRequest
   readonly response: SessionControlMutationResponse
   readonly settlementFails?: boolean
 }) {

@@ -1,14 +1,17 @@
 import { platformPath } from '../../platform/platform-services'
 import { realPathOf } from './platform-files'
 import { runGit } from './run-git'
+import { isSessionLockReason } from './worktree-session-lock'
 import { isNotFound, withFileSystem } from '../../platform/platform-file-errors'
 
 const COMMON_DIR = ['rev-parse', '--path-format=absolute', '--git-common-dir']
 
+/** Whether a lock other than OpenWaggle's own Session lock is on the worktree. */
 async function lockExists(gitDir: string) {
   try {
-    await withFileSystem((fs) => fs.lstat(platformPath().join(gitDir, 'locked')))
-    return true
+    const file = platformPath().join(gitDir, 'locked')
+    const reason = await withFileSystem((fs) => fs.readFileString(file, 'utf8'))
+    return !isSessionLockReason(reason)
   } catch (error) {
     if (isNotFound(error)) return false
     throw error
@@ -40,7 +43,8 @@ async function registeredDotGit(gitDir: string) {
  * - Its git dir was registered for this folder's `.git`, so a `cp -R` copy of another live
  *   worktree, which would share that worktree's HEAD and index, is not one.
  * - That git dir has no `locked` file: `git worktree add` writes one ("initializing") before it
- *   checks files out and removes it after, so a half-written checkout is `locked`.
+ *   checks files out and removes it after, so a half-written checkout is `locked`. OpenWaggle's
+ *   own Session lock, which a finished birth puts on, does not count.
  */
 export async function inspectLinkedWorktree(projectPath: string, candidatePath: string) {
   const [candidate, primary] = await Promise.all([

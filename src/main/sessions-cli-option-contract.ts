@@ -185,6 +185,9 @@ const ACTION_COMMAND_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   'delegations-list': [...DELEGATION_CATALOG_OPTIONS, 'state'],
   'delegations-read': ['limit', 'cursor'],
   'delegations-conflicts': [...DELEGATION_CATALOG_OPTIONS, 'delegation', 'kind', 'status'],
+  'worktrees-list': ['project'],
+  'worktree-remove': ['project', ...IDEMPOTENCY],
+  'worktree-recreate': [...IDEMPOTENCY],
   export: ['format', 'scope', 'branch', 'include-queue-bodies', 'limit'],
   'export-create': [
     'format',
