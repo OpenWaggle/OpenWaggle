@@ -15,7 +15,7 @@ The app data folder holds the session database, app settings, logs and the other
 | --- | --- |
 | macOS | `~/Library/Application Support/openwaggle/` |
 | Windows | `%APPDATA%\openwaggle\` |
-| Linux | `$XDG_CONFIG_HOME/openwaggle/`, which is `~/.config/openwaggle/` when `XDG_CONFIG_HOME` is not set |
+| Linux | `$XDG_CONFIG_HOME/openwaggle/` when `XDG_CONFIG_HOME` is an absolute path, and `~/.config/openwaggle/` otherwise |
 
 Every released channel, Stable, Beta, RC and Alpha, uses the same folder. A Dev build, such as one you run from a source checkout, uses its own folder beside it, named `OpenWaggle Dev (<branch>)`, so it never reads or changes your installed app's sessions, settings or credentials.
 
@@ -127,7 +127,7 @@ Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by t
 | `~/.local/bin/openwaggle` | Managed command shim pointing at the active install |
 | `$XDG_CONFIG_HOME/systemd/user/openwaggle-host.service` | Systemd user unit, in `~/.config/systemd/user/` unless `XDG_CONFIG_HOME` is set to an absolute path |
 
-The standalone Session Host uses the same Linux app data folder (`~/.config/openwaggle/` by default) as the desktop app. It, `openwaggle setup` and `openwaggle uninstall` use `$XDG_CONFIG_HOME/openwaggle/` only when `XDG_CONFIG_HOME` is set to an absolute path. See [Environment variables](/docs/reference/environment-variables#app-and-cli).
+The standalone Session Host uses the same Linux app data folder (`~/.config/openwaggle/` by default) as the desktop app. The desktop app, the standalone Session Host, `openwaggle setup` and `openwaggle uninstall` all use `$XDG_CONFIG_HOME/openwaggle/` only when `XDG_CONFIG_HOME` is set to an absolute path. See [Environment variables](/docs/reference/environment-variables#app-and-cli).
 
 ## Managed worktrees
 
