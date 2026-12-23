@@ -2,6 +2,7 @@ import {
   SESSION_HOST_ERROR_KINDS,
   type SessionHostErrorKind,
 } from '@shared/domain/session-host-refusals'
+import { CLI_EXIT } from './cli-exit'
 
 /**
  * Every OpenWaggle CLI error has one of these kinds, each with its own exit code (#351). The
@@ -13,18 +14,7 @@ export const CLI_ERROR_KINDS = SESSION_HOST_ERROR_KINDS
 
 export type CliErrorKind = SessionHostErrorKind
 
-export const CLI_EXIT = {
-  SUCCESS: 0,
-  FAILURE: 1,
-  USAGE: 2,
-  AUTHENTICATION: 3,
-  AUTHORIZATION: 4,
-  NOT_FOUND: 5,
-  CONFLICT: 6,
-  TIMEOUT: 7,
-  HOST_UNAVAILABLE: 8,
-  RESYNC_REQUIRED: 9,
-} as const
+export { CLI_EXIT }
 
 const EXIT_CODE_OF_KIND: Readonly<Record<CliErrorKind, number>> = {
   usage: CLI_EXIT.USAGE,

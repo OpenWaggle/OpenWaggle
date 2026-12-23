@@ -1,4 +1,4 @@
-import { SESSION_INPUT_LIMITS } from '../session-input-limits'
+import { SESSION_ID_MAX_LENGTH } from '../session-input-limits'
 import type { BuildChannel } from '../types/build-identity'
 
 /**
@@ -28,9 +28,7 @@ const SESSION_LINK_SCHEME_PATTERN = /^openwaggle:/i
 export const SESSION_LINK_FORMAT_HINT = `A Session link looks like ${SESSION_LINK_PREFIX}<session-id>.`
 
 function isLinkableSessionId(sessionId: string) {
-  return (
-    sessionId.length <= SESSION_INPUT_LIMITS.idLength && SESSION_LINK_ID_PATTERN.test(sessionId)
-  )
+  return sessionId.length <= SESSION_ID_MAX_LENGTH && SESSION_LINK_ID_PATTERN.test(sessionId)
 }
 
 /**

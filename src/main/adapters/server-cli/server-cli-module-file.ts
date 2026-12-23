@@ -10,6 +10,7 @@ export const SERVER_CLI_MODULE_FILE_NAME = 'server-cli-module.js'
 export const SERVER_CLI_PEER_SOURCES = [
   'src/main/adapters/pi/pi-provider-cli.ts',
   'src/main/adapters/platform/platform-info.ts',
+  'src/main/adapters/platform/xdg-base-folder.ts',
   'src/main/adapters/terminal-io/terminal-io.ts',
   'src/main/application-cli-arguments.ts',
   'src/main/cli-error.ts',
