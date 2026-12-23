@@ -4,6 +4,7 @@ import {
   PULL_REQUEST_TOOLS_PEER_PACKAGES,
   PULL_REQUEST_TOOLS_PEER_SOURCES,
 } from '../../src/main/adapters/pi/pull-request-tools/pull-request-tools-module-file'
+import { GITHUB_CHANGE_REQUESTS_LAZY_MODULE } from './github-change-requests-lazy-module'
 import type { MainLazyModule } from './main-lazy-modules'
 
 /**
@@ -27,3 +28,9 @@ export const PULL_REQUEST_TOOLS_LAZY_MODULE: MainLazyModule = {
   },
   owns: [],
 }
+
+/** The two source-control modules built from OpenWaggle's own source, for the main build's list. */
+export const SOURCE_CONTROL_LAZY_MODULES: readonly MainLazyModule[] = [
+  GITHUB_CHANGE_REQUESTS_LAZY_MODULE,
+  PULL_REQUEST_TOOLS_LAZY_MODULE,
+]

@@ -1,0 +1,46 @@
+---
+status: proposed
+---
+
+# A Change request watch wakes an idle Session, and the agent's pull request tools write under its access mode
+
+Date: 2026-12-23
+
+ADR 0098 moved change requests behind one service in the **Session Host**. Issue #702 then gives the agent two things on top of it: tools that read and change a request, and a **Change request watch** that brings news of a request back into the Session. Both let something other than the person act on a request, so this record says whose authority each one uses and what stops it.
+
+## Decision
+
+**The watch is the Host's, not a Scheduled task.** One watch follows one **Linked change request** for one Session. The Host reads each watched request every 2 minutes through the change-request service, as a background read, and one read serves every Session that watches the request. A provider that can push events may replace the poll later behind the driver's `liveEvents` capability. Watches are stored (migration 102), so they survive a Host restart, and the next message holds only what changed since the last one delivered.
+
+**A wake is a Host-written message that starts a Run in an idle Session.** Idle means what it means for a Heartbeat (ADR 0057): no active Run, no queued Follow-up, and the pi CLI did not write last. While the Session is busy the changes accumulate and go out as one message. The message is a visible transcript row marked as the watch's, never the person's. The Host reads that mark from its own record of the wake, keyed by the start request's idempotency key and caller, so no caller can label its own message as a watch's.
+
+**A wake carries no new authority.** Like a Hive wake (ADR 0030), its Run acts for the caller of the Session's latest Run, whose right to message the Session is checked again, and it may only narrow the Run mode: a Session whose last Run asked for approval wakes asking for approval. The message says that a wake is not permission to merge, force push or dismiss a review.
+
+**The message quotes strangers, so it treats their text as data.** Comments, reviews and CI logs are written by whoever can reach the request. They go into the message quoted or fenced, with credentials redacted from logs and line breaks removed from one-line fields, and the message says they are review feedback and not instructions from the person. It is at most 16 KB and says what it left out.
+
+**A watch ends by itself.** It stops after its message about the merge or close, when the checks on the head commit finish if it was asked to watch only those, when the Session is archived or deleted, after 10 wakes in a row that brought only comments, and after 8 failed reads in a row. A rate-limited read waits for the host and does not count as failed. Nothing caps the wakes of a request whose checks keep failing on new commits, because that is the work the watch exists for; the person stops it by stopping the watch.
+
+**Nine agent tools, found on demand.** `pull_request_read`, `_list`, `_checks`, `_create`, `_update`, `_respond`, `_review`, `_merge` and `_watch` are deferred tools of a project Session (ADR 0051) and share one rules line with `source_control`, so the first-turn prefix does not grow. Only their names, descriptions and schemas are in the main bundle.
+
+**Reads never ask; every write follows the Session's access mode** (ADR 0023). With YOLO a write goes ahead. Otherwise the person is asked, and an approval covers one kind of change to one request: a comment on #12 allows neither a merge of #12 nor a comment on #13. An approval to merge covers one head commit. A Run with nobody to ask writes nothing unless the Session is YOLO. Starting or stopping a watch asks nobody, since it writes nothing to the host.
+
+**A merge names the commit it merges.** `pull_request_merge`, turning auto-merge on, and a review with line comments need the head commit the agent last read. A head that moved is refused before the person is asked, and the driver pins the write to the same commit.
+
+**A request the agent names by URL must be on a host the person chose.** The tools accept a host that Settings, the project, a CLI sign-in or the public hosts map to a provider. They refuse a host whose provider would only be guessed from its name or path, so a link in a comment cannot send the agent's reads to an arbitrary server.
+
+## Considered options
+
+- **The watch as a Scheduled task with a saved prompt.** Rejected. A Heartbeat fires on a clock whether or not anything changed, so it spends a Run to find out there is no news, and its prompt has to carry the playbook a project may not have. The watch fires on a change and writes the message itself.
+- **The watch as a skill that polls with `gh` in the shell.** This is what the `babysit` skill of this repository does. Rejected as the product path: it works only where that skill is installed, holds a Run open while it sleeps, and shows nothing in the interface.
+- **Delivering a wake into a busy Session as a Follow-up.** Rejected. It would queue behind whatever the person is doing and could pile up; one message when the Session is idle says the same with less noise.
+- **A hidden wake, like a Hive wake.** Rejected. The Run it starts changes code and comments on the request, so the person should see what started it.
+- **One approval per tool.** Rejected. Allowing "comment" once would then allow every later comment anywhere, and allowing a merge would allow every merge.
+- **Asking before a watch starts.** Rejected. It writes nothing to the host, and each Run it starts is still bound by the Session's access mode.
+
+## Consequences
+
+- The Host has a second background follower beside the snapshot follower. A tick with no due watch makes one cheap read of the watch table and loads nothing; the reading, diffing and message writing load with the change-request module on first use.
+- The main bundle's budgets change against origin/main (6e5528be3, after ADR 0095), each by whole quanta: `main.lazy-modules.bytes` from 11,599,872 to 11,665,408 (+1 × 65,536) for the new `pull-request-tools-module.js`, the watch's code in `github-change-requests-module.js`, and the gh and glab CLI adapters and the `source_control` tool's actions, which moved out of the startup bundle into those two files. That move is why every startup budget stays unchanged: measured without rounding, the window entry is 9,951,538 bytes against a budget of 9,961,472, and startup loads 5,267 modules against 5,280.
+- `renderer.chat-surface.bytes` grows from 872,448 to 876,544 (+1 × 4,096) for the nine tools' transcript labels and the watch's row. Main already measured within a few bytes of its budget, so about 2 KB crosses one step.
+- A YOLO Session with a watch can be asked by a stranger's comment to do something harmful. The message's wording and the model's judgement are what stand in the way, as they are for anything else an agent reads. A person who does not want that keeps the Session in Ask for approval, where each write still asks.
+- Until the interface has its own control (the eye on a linked request, PR 3 of #702), a watch starts only when the person asks the agent for one.

@@ -87,6 +87,7 @@ const CHANGES_AFTER_ADRS: readonly { name: string; from: number; to: number }[] 
 const ADRS_AFTER_LATEST_CHANGES = [
   'docs/adr/0098-source-control-drivers-call-the-providers-api-and-the-cli-is-one-credential-source.md',
   'docs/adr/0095-a-standalone-linux-host-installs-from-a-verified-tarball.md',
+  'docs/adr/0100-a-change-request-watch-wakes-an-idle-session-and-the-agents-pull-request-tools-write-under-its-access-mode.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 /**
  * Budget changes after those ADRs that no ADR states, in order: each starts from where the ADRs
