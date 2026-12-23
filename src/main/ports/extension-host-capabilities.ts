@@ -109,6 +109,8 @@ export interface RegisteredExtensionMemoryProvider {
   readonly packageScope: ExtensionPackageScope
   readonly projectPath?: string
   readonly definition: MemoryProviderDefinition
+  /** The schemes besides https the extension's manifest declares in `openUrlSchemes` (Q53). */
+  readonly openUrlSchemes?: readonly string[]
 }
 
 /** Static metadata declared in `openwaggle.extension.json` under `contributions.memoryProviders`. */

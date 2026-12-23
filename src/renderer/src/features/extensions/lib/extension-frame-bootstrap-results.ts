@@ -21,11 +21,18 @@ export interface PendingFrameSyntaxHighlight {
 export interface PendingFrameCalls {
   readonly invocations: Map<string, (result: ExtensionInvokeResult) => void>
   readonly syntaxHighlights: Map<string, PendingFrameSyntaxHighlight>
+  readonly folderChoices: Map<string, (result: { readonly path: string } | null) => void>
 }
 
 type FrameResultMessage = Extract<
   ExtensionFrameParentMessage,
-  { readonly type: 'invoke-result' | 'syntax-highlight-result' | 'invalid-result' }
+  {
+    readonly type:
+      | 'invoke-result'
+      | 'syntax-highlight-result'
+      | 'choose-folder-result'
+      | 'invalid-result'
+  }
 >
 
 function settleInvocation(
@@ -36,6 +43,18 @@ function settleInvocation(
   const resolve = pending.invocations.get(requestId)
   if (!resolve) return
   pending.invocations.delete(requestId)
+  resolve(result)
+}
+
+/** Settles a pending `chooseFolder`; a result that failed its decode settles it as a cancel. */
+function settleFolderChoice(
+  pending: PendingFrameCalls,
+  requestId: string,
+  result: { readonly path: string } | null,
+) {
+  const resolve = pending.folderChoices.get(requestId)
+  if (!resolve) return
+  pending.folderChoices.delete(requestId)
   resolve(result)
 }
 
@@ -73,6 +92,10 @@ function settleInvalidResult(
     })
     return
   }
+  if (message.resultType === 'choose-folder-result') {
+    settleFolderChoice(pending, message.requestId, null)
+    return
+  }
   settleSyntaxHighlight(pending, message.requestId, (input) =>
     createPlainExtensionSyntaxResult({
       ...input,
@@ -87,6 +110,9 @@ export function settleFrameResult(pending: PendingFrameCalls, message: FrameResu
     .with('invoke-result', (result) => settleInvocation(pending, result.requestId, result.result))
     .with('syntax-highlight-result', (result) =>
       settleSyntaxHighlight(pending, result.requestId, () => result.result),
+    )
+    .with('choose-folder-result', (result) =>
+      settleFolderChoice(pending, result.requestId, result.result),
     )
     .with('invalid-result', (result) => settleInvalidResult(pending, result))
     .exhaustive()

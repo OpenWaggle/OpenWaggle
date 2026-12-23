@@ -35,6 +35,23 @@ describe('Memory provider settings', () => {
     })
   })
 
+  it('keep the note link schemes allowed per extension, once each, and drop emptied ones (Q53)', async () => {
+    const settings = await loadSettingsModule()
+    expect(settings.getSettings().extensionOpenUrlSchemesAllowed).toEqual({})
+
+    await settings.updateSettingsDurably({
+      extensionOpenUrlSchemesAllowed: {
+        'memory-notebook': ['obsidian', 'obsidian', 'zotero'],
+        emptied: [],
+      },
+    })
+    await settings.refreshSettingsStore()
+
+    expect(settings.getSettings().extensionOpenUrlSchemesAllowed).toEqual({
+      'memory-notebook': ['obsidian', 'zotero'],
+    })
+  })
+
   it('refuse to turn off the write destination, or to save to a provider that is off', async () => {
     const settings = await loadSettingsModule()
 

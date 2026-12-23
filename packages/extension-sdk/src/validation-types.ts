@@ -9,7 +9,15 @@ export interface ExtensionValidationIssue {
   readonly message: string
 }
 
-/** What a `validate*` helper returns: the valid value, or every issue it found. */
+/**
+ * What a `validate*` helper returns: the valid value, or every issue it found. A valid value may
+ * carry `warnings`, for parts OpenWaggle ignores without failing it, such as a manifest's
+ * `openUrlSchemes` entry that is not on OpenWaggle's allow list.
+ */
 export type ExtensionValidationResult<TValue> =
-  | { readonly success: true; readonly value: TValue }
+  | {
+      readonly success: true
+      readonly value: TValue
+      readonly warnings?: readonly ExtensionValidationIssue[]
+    }
   | { readonly success: false; readonly issues: readonly ExtensionValidationIssue[] }

@@ -32,6 +32,7 @@ function messageBoxOptions(request: MessageBoxRequest) {
 function openDialogOptions(request: OpenDialogRequest) {
   return {
     ...(request.title === undefined ? {} : { title: request.title }),
+    ...(request.message === undefined ? {} : { message: request.message }),
     ...(request.defaultPath === undefined ? {} : { defaultPath: request.defaultPath }),
     ...(request.buttonLabel === undefined ? {} : { buttonLabel: request.buttonLabel }),
     ...filters(request.filters),

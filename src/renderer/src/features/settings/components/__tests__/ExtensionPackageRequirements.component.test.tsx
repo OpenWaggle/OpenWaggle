@@ -1,6 +1,7 @@
 import type { ExtensionPackageSummary } from '@shared/types/extensions'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { PackageContributionDetails } from '../sections/ExtensionContributionSummary'
 import { ExtensionPackageRequirements } from '../sections/ExtensionPackageRequirements'
 import { RUNNING_LIFECYCLE } from './extension-lifecycle-view-fixtures'
 
@@ -27,6 +28,7 @@ const PRIVILEGED_PACKAGE = {
     builtArtifactCount: 2,
     capabilityCount: 1,
     contributionCount: 1,
+    memoryProviderCount: 0,
     piResourceRootCount: 0,
     trustedMain: true,
     trustedRenderer: false,
@@ -122,5 +124,50 @@ describe('ExtensionPackageRequirements', () => {
     expect(screen.getByText('Git CLI')).toBeInTheDocument()
     expect(screen.getByText('Binary: git')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Trust / })).not.toBeInTheDocument()
+  })
+
+  it('lists the note link schemes that open, and each one OpenWaggle ignores (Q66)', () => {
+    render(
+      <ExtensionPackageRequirements
+        requirements={{
+          runtime: [],
+          privileges: [
+            {
+              kind: 'privileged-open-url-schemes',
+              id: 'openwaggle.privilege.open-url-schemes',
+              label: 'Links to other apps',
+              schemes: ['obsidian'],
+              ignored: ['craft', 'file'],
+            },
+          ],
+        }}
+        displayRoots={[]}
+      />,
+    )
+
+    expect(screen.getByText('Links to other apps')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Opens links in other apps: obsidian:, each once you allow it; ignored: craft; ignored: file',
+      ),
+    ).toBeInTheDocument()
+  })
+})
+
+// Hidden QA: the details listed "Settings 1" and no Memory providers, which `trusted.main`
+// registers and the contribution registry never lists.
+describe('PackageContributionDetails', () => {
+  it('counts the Memory providers the manifest declares beside the registry families', () => {
+    render(
+      <PackageContributionDetails
+        summary={{ familyCounts: [{ family: 'settingsSections', count: 1 }], totalCount: 1 }}
+        fallbackCount={1}
+        memoryProviderCount={2}
+      />,
+    )
+
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(screen.getByText('Settings 1')).toBeInTheDocument()
+    expect(screen.getByText('Memory providers 2')).toBeInTheDocument()
   })
 })

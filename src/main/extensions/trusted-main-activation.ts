@@ -1,3 +1,4 @@
+import { partitionOpenUrlSchemes } from '@openwaggle/extension-sdk/internal/open-url-scheme'
 import type { MemoryProviderDefinition } from '@openwaggle/extension-sdk'
 import { extensionMemoryProviderContributionSchema } from '@openwaggle/extension-sdk/internal/manifest-contributions'
 import {
@@ -93,6 +94,10 @@ export function createTrustedMainMemorySdk(input: {
   readonly registry: ExtensionMemoryProviderRegistryShape
 }) {
   const { extensionPackage, registry } = input
+  // Only the schemes on the SDK's allow list; the manifest loader warned about the rest.
+  const declaredSchemes = extensionPackage.manifest?.openUrlSchemes
+  const openUrlSchemes =
+    declaredSchemes === undefined ? undefined : partitionOpenUrlSchemes(declaredSchemes).opened
   const unsubscribes = new Set<() => void>()
   let disposed = false
 
@@ -106,6 +111,7 @@ export function createTrustedMainMemorySdk(input: {
         extensionId: extensionPackage.id,
         extensionName: extensionPackage.manifest?.name ?? extensionPackage.id,
         providerId: definition.id,
+        ...(openUrlSchemes === undefined ? {} : { openUrlSchemes }),
         packageScope: extensionPackage.scope.kind,
         ...(extensionPackage.scope.kind === 'project'
           ? { projectPath: extensionPackage.scope.projectPath }

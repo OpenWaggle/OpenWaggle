@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { useProviderStore } from '@/features/providers/state'
 import { sameInstallSource } from '@/features/settings/components/sections/extensions/extensions-page-model'
 import { usePreferencesStore } from '@/features/settings/state'
+import { applyChangedSettings } from '@/features/settings/state/settings-change-sync'
 import { invalidateExtensionPackageQueries } from '@/queries/extensions'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
@@ -165,6 +166,8 @@ export function useExtensionInstallActions(installed: readonly ExtensionPackageS
         scope: packageInstallScope(extensionPackage),
         extensionId: extensionPackage.id,
       })
+      // The Host forgot the package's note link Allows; the other windows hear it, this one reads.
+      await applyChangedSettings()
       return result.removal === 'unlinked'
         ? `Removed ${title}; its folder stays.`
         : `Removed ${title}.`

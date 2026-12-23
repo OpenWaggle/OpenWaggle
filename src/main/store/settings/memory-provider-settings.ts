@@ -2,7 +2,8 @@
  * The Memory provider Settings (ADR 0097): `memoryProvidersEnabled` (which providers are on, by
  * key; Comb on and extension providers off unless listed), `memorySaveDestination` (the provider
  * new notes go to, Comb by default) and `memoryProviderPins` (pins OpenWaggle keeps for providers
- * that cannot pin a note themselves). The write destination is always on: a change that would turn
+ * that cannot pin a note themselves), and `extensionOpenUrlSchemesAllowed` (the note link schemes
+ * the person allowed each extension to open in another app, Q53). The write destination is always on: a change that would turn
  * it off, or point it at a provider that is off, is refused here, whoever asks for it. Whether the
  * destination can be written to is the Memory host's check, since only it sees the providers.
  */
@@ -13,6 +14,7 @@ import { safeDecodeUnknown, Schema } from '@shared/schema'
 import type { MemoryProviderPins, MemoryProvidersEnabled } from '@shared/types/memory'
 import type { Settings } from '@shared/types/settings'
 import {
+  SETTINGS_KEY_EXTENSION_OPEN_URL_SCHEMES_ALLOWED,
   SETTINGS_KEY_MEMORY_PROVIDER_PINS,
   SETTINGS_KEY_MEMORY_PROVIDERS_ENABLED,
   SETTINGS_KEY_MEMORY_SAVE_DESTINATION,
@@ -55,6 +57,25 @@ function resolvePins(raw: unknown) {
   return pins
 }
 
+const schemesAllowedSchema = Schema.Record(Schema.String, Schema.Array(Schema.String))
+
+/**
+ * The note link schemes the person allowed, by package (`noteLinkAllowKey`: scope and extension
+ * ID), or none when they were written in a shape OpenWaggle never writes. Each list keeps one entry
+ * per scheme.
+ */
+function resolveSchemesAllowed(raw: unknown) {
+  const decoded = safeDecodeUnknown(schemesAllowedSchema, raw)
+  const allowed: Settings['extensionOpenUrlSchemesAllowed'] = decoded.success
+    ? Object.fromEntries(
+        Object.entries(decoded.data)
+          .map(([extensionId, schemes]) => [extensionId, [...new Set(schemes)]] as const)
+          .filter(([extensionId, schemes]) => extensionId !== '' && schemes.length > 0),
+      )
+    : {}
+  return allowed
+}
+
 /** Refuses a destination that is off, which would leave saves going nowhere the person chose. */
 function checkDestinationOn(enabled: MemoryProvidersEnabled, destination: string) {
   if (!isMemoryProviderEnabled(enabled, destination)) {
@@ -66,6 +87,7 @@ export function resolveStoredMemoryProviderSettings(storedSettings: {
   readonly [SETTINGS_KEY_MEMORY_PROVIDERS_ENABLED]?: unknown
   readonly [SETTINGS_KEY_MEMORY_SAVE_DESTINATION]?: unknown
   readonly [SETTINGS_KEY_MEMORY_PROVIDER_PINS]?: unknown
+  readonly [SETTINGS_KEY_EXTENSION_OPEN_URL_SCHEMES_ALLOWED]?: unknown
 }) {
   const enabled = resolveEnabled(storedSettings[SETTINGS_KEY_MEMORY_PROVIDERS_ENABLED])
   const destination = resolveDestination(storedSettings[SETTINGS_KEY_MEMORY_SAVE_DESTINATION])
@@ -77,6 +99,9 @@ export function resolveStoredMemoryProviderSettings(storedSettings: {
       ? destination
       : COMB_MEMORY_PROVIDER_KEY,
     memoryProviderPins: resolvePins(storedSettings[SETTINGS_KEY_MEMORY_PROVIDER_PINS]),
+    extensionOpenUrlSchemesAllowed: resolveSchemesAllowed(
+      storedSettings[SETTINGS_KEY_EXTENSION_OPEN_URL_SCHEMES_ALLOWED],
+    ),
   }
 }
 
@@ -99,6 +124,10 @@ export function resolveNextMemoryProviderSettings(current: Settings, partial: Pa
       partial.memoryProviderPins === undefined
         ? current.memoryProviderPins
         : resolvePins(partial.memoryProviderPins),
+    extensionOpenUrlSchemesAllowed:
+      partial.extensionOpenUrlSchemesAllowed === undefined
+        ? current.extensionOpenUrlSchemesAllowed
+        : resolveSchemesAllowed(partial.extensionOpenUrlSchemesAllowed),
   }
 }
 
@@ -124,5 +153,11 @@ export function appendMemoryProviderSettingsWrites(
     partial.memoryProviderPins !== undefined,
     SETTINGS_KEY_MEMORY_PROVIDER_PINS,
     next.memoryProviderPins,
+  )
+  appendChangedSetting(
+    writes,
+    partial.extensionOpenUrlSchemesAllowed !== undefined,
+    SETTINGS_KEY_EXTENSION_OPEN_URL_SCHEMES_ALLOWED,
+    next.extensionOpenUrlSchemesAllowed,
   )
 }

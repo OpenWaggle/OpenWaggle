@@ -231,6 +231,16 @@
         }
       }
     },
+    "openUrlSchemes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9+.-]*$",
+        "maxLength": 32
+      },
+      "uniqueItems": true,
+      "maxItems": 8
+    },
     "capabilities": {
       "type": "array",
       "items": {

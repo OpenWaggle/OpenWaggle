@@ -5,6 +5,7 @@
  * two agree on the same samples.
  */
 import { OPENWAGGLE_EXTENSION } from '../constants.js'
+import { OPEN_URL_SCHEME } from './open-url-scheme.js'
 
 const { LIMITS, PATTERNS, RUNTIME_MODULE_PROTOCOL } = OPENWAGGLE_EXTENSION
 
@@ -41,5 +42,13 @@ export const MANIFEST_JSON_SCHEMA = {
   NETWORK_ORIGIN: {
     pattern: String.raw`^https://(?:[a-z0-9_-]+(?:\.[a-z0-9_-]+)*|\[[0-9a-f:.]+\])(?::(?!443$)[0-9]{1,5})?$`,
     maxLength: LIMITS.NETWORK_ORIGIN_MAX_LENGTH,
+  },
+  /**
+   * A lowercase URL scheme name. Whether it opens is OpenWaggle's allow list, checked apart: a
+   * scheme off the list is dropped with a warning and leaves the manifest valid.
+   */
+  OPEN_URL_SCHEME: {
+    pattern: OPEN_URL_SCHEME.PATTERN.source,
+    maxLength: OPEN_URL_SCHEME.MAX_LENGTH,
   },
 } as const

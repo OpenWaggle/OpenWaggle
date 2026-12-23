@@ -14,7 +14,7 @@ import type { ExtensionFrameConfig } from '@shared/types/extension-frame'
 import * as Result from 'effect/Result'
 import type { OpenWaggleFederatedModule } from './extension-federated-module'
 
-type ExtensionFrameResultType = 'invoke-result' | 'syntax-highlight-result'
+type ExtensionFrameResultType = 'invoke-result' | 'syntax-highlight-result' | 'choose-folder-result'
 
 export type ExtensionFrameParentMessage =
   | { readonly type: 'configure'; readonly config: ExtensionFrameConfig }
@@ -28,6 +28,11 @@ export type ExtensionFrameParentMessage =
       readonly type: 'syntax-highlight-result'
       readonly requestId: string
       readonly result: OpenWaggleExtensionSyntaxHighlightResult
+    }
+  | {
+      readonly type: 'choose-folder-result'
+      readonly requestId: string
+      readonly result: { readonly path: string } | null
     }
   | {
       /** A result for `requestId` that failed its decode; the frame still settles that call. */
@@ -87,13 +92,16 @@ const parentControlMessageSchema = Schema.Union([
 // names the call it settles; dropped whole, it would leave the extension's await hanging.
 const parentResultMessageSchema = Schema.Struct({
   ...parentEnvelope,
-  type: Schema.Literals(['invoke-result', 'syntax-highlight-result']),
+  type: Schema.Literals(['invoke-result', 'syntax-highlight-result', 'choose-folder-result']),
   requestId: Schema.String,
   result: unknownField,
 })
 
 const decodeInvokeResult = SchemaParse.decodeUnknownResult(extensionInvokeDeclaredResultSchema)
 const decodeSyntaxHighlightResult = SchemaParse.decodeUnknownResult(syntaxHighlightResultSchema)
+const decodeChosenFolder = SchemaParse.decodeUnknownResult(
+  Schema.NullOr(Schema.Struct({ path: Schema.String })),
+)
 
 function invalidResult(input: {
   readonly resultType: ExtensionFrameResultType
@@ -115,6 +123,13 @@ function decodedResultMessage(message: Schema.Schema.Type<typeof parentResultMes
     const decoded = decodeInvokeResult(message.result)
     const result: ExtensionFrameParentMessage = Result.isSuccess(decoded)
       ? { type: 'invoke-result', requestId, result: decoded.success }
+      : invalidResult({ resultType: message.type, requestId, error: decoded.failure })
+    return result
+  }
+  if (message.type === 'choose-folder-result') {
+    const decoded = decodeChosenFolder(message.result)
+    const result: ExtensionFrameParentMessage = Result.isSuccess(decoded)
+      ? { type: 'choose-folder-result', requestId, result: decoded.success }
       : invalidResult({ resultType: message.type, requestId, error: decoded.failure })
     return result
   }

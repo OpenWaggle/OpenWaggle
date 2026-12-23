@@ -8,7 +8,6 @@ import type {
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
-import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import type { MemoryNoteDraft } from './MemoryNoteEditor'
@@ -21,7 +20,9 @@ import {
   plural,
   SkippedProviders,
 } from './MemoryNotesNotices'
+import { NoteLinkApprovalDialog } from './NoteLinkApprovalDialog'
 import { useManageMemoryNotes } from './use-memory-notes'
+import { useNoteLink } from './use-note-link'
 
 /** Rows a group renders at first, and adds at each Show more: a provider can hold thousands. */
 const ROWS_PER_STEP = 200
@@ -87,6 +88,7 @@ function useNoteActions(
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [deletion, setDeletion] = useState<Deletion | null>(null)
+  const link = useNoteLink(scope, setMessage)
 
   async function send(command: MemoryNotesCommand, onDone?: () => void) {
     setBusy(true)
@@ -125,15 +127,11 @@ function useNoteActions(
     onSave: (note, draft: MemoryNoteDraft) =>
       run({ operation: 'edit', scope, noteId: note.id, ...draft }, () => setEditingId(null)),
     onDelete: (note) => run({ operation: 'delete', scope, noteIds: [note.id] }),
-    onOpen: (note) => {
-      setMessage(null)
-      api.openExternal(note.openUrl ?? '').catch((cause: unknown) => {
-        setMessage(ipcFailureMessage(cause, 'The note could not be opened.'))
-      })
-    },
+    onOpen: link.open,
   }
   return {
     actions,
+    link,
     message,
     deletion,
     deleteExpired: () => run({ operation: 'delete-expired', scope }),
@@ -201,6 +199,14 @@ function LoadedNotes(props: {
         busy={notes.actions.busy}
         onUndo={notes.undoDeletion}
       />
+      {notes.link.question === null ? null : (
+        <NoteLinkApprovalDialog
+          question={notes.link.question}
+          busy={notes.link.opening}
+          onAllow={notes.link.allow}
+          onCancel={notes.link.cancel}
+        />
+      )}
     </div>
   )
 }

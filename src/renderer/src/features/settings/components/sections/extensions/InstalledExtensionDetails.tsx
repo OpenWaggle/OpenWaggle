@@ -1,3 +1,4 @@
+import type { ExtensionInstallScope } from '@shared/types/extension-install'
 import type {
   ExtensionContributionRegistryView,
   ExtensionPackageSummary,
@@ -13,6 +14,7 @@ import { ProjectOverrideActions } from '../ExtensionProjectOverrideActions'
 import { SettingsContributionHost } from '../SettingsContributionHost'
 import { summarizePackageContributions } from '../extension-contribution-summary-model'
 import { visiblePackageDiagnostics } from '../extension-package-card-model'
+import { ExtensionAllowedLinks } from './ExtensionAllowedLinks'
 import { registryForPackage } from './extensions-page-model'
 
 function displayRootsOf(extensionPackage: ExtensionPackageSummary) {
@@ -25,6 +27,18 @@ function displayedPath(extensionPackage: ExtensionPackageSummary) {
   return extensionPackage.scope.kind === 'project'
     ? formatDisplayPath(extensionPackage.packagePath, [extensionPackage.scope.projectPath])
     : tildifyPath(extensionPackage.packagePath)
+}
+
+/** The package's scope as the Host keys its note link Allows; null for a project with no path. */
+function installScopeOf(extensionPackage: ExtensionPackageSummary) {
+  const { scope } = extensionPackage
+  if (scope.kind !== 'project') {
+    const global: ExtensionInstallScope = { kind: 'global' }
+    return global
+  }
+  if (scope.projectPath === undefined) return null
+  const project: ExtensionInstallScope = { kind: 'project', projectPath: scope.projectPath }
+  return project
 }
 
 /**
@@ -46,6 +60,7 @@ export function InstalledExtensionDetails({
   readonly onSetProjectDisabled: (projectPath: string, disabled: boolean) => void
 }) {
   const displayRoots = displayRootsOf(extensionPackage)
+  const allowScope = installScopeOf(extensionPackage)
   const packageRegistry = registryForPackage(registry, extensionPackage)
   const entries = packageRegistry?.entries ?? []
   const source = extensionPackage.installSource
@@ -81,6 +96,13 @@ export function InstalledExtensionDetails({
         requirements={extensionPackage.requirements}
         displayRoots={displayRoots}
       />
+      {allowScope === null ? null : (
+        <ExtensionAllowedLinks
+          extensionId={extensionPackage.id}
+          extensionName={extensionPackage.manifest?.name ?? extensionPackage.id}
+          scope={allowScope}
+        />
+      )}
       <ManifestBadges extensionPackage={extensionPackage} />
       <div className="flex flex-wrap gap-2">
         <ProjectOverrideActions

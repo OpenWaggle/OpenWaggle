@@ -27,6 +27,7 @@ This page lists the fields of `openwaggle.extension.json`, what OpenWaggle check
 | `build.outputs` | paths | No | `builtArtifacts` | Files the build writes |
 | `docs.topics` | list | No | | Docs the package ships. See [Docs topics](#docs-topics) |
 | `network.origins` | list of origins | No | | External origins the package may reach, each an exact HTTPS origin with no path, such as `https://api.github.com` |
+| `openUrlSchemes` | list of up to 8 schemes | No | | Kinds of link besides `https` that its Memory notes' `openUrl` may use, such as `obsidian`. Only schemes on OpenWaggle's list open. See [Note links](#note-links) |
 | `capabilities` | list | No | | SDK capabilities, methods, and scopes. See [Capabilities](#capabilities) |
 | `contributions` | object | No | | Contributions by family. See [Contribution families](#contribution-families) |
 | `pi.resourceRoots` | paths | No | | Folders of Pi resources (skills, extensions, prompts, themes) the package adds, loaded ahead of `.pi` |
@@ -75,6 +76,7 @@ Each entry in `runtimeRequirements` names one program the package needs. OpenWag
 | `description`, row `value`, state `message` | 2,000 characters |
 | A relative path | 260 characters |
 | A network origin | 300 characters, `https` only, with no path, query, fragment or trailing slash |
+| An `openUrlSchemes` entry | 32 characters. A lowercase letter, then lowercase letters, digits, `+`, `-` and `.`, with no colon. Up to 8 entries |
 | A runtime requirement `binary` | 120 characters |
 | `build.command` | 500 characters |
 | Build time | 10 minutes |
@@ -202,6 +204,15 @@ Notes on some calls:
 - Runtime registrations use the manifest's schemas. They cannot add capabilities, methods, or scopes, and cannot replace or remove a manifest contribution. Project and session registrations stay in the scope that made them. Registering the same family, id, and scope again replaces the earlier one. Branch scope fails.
 - `resources.publish` accepts `image` and `link` resources with credential-free HTTPS locators, in the `source` or `output` role. Publishing the same key, kind, role, and locator again changes nothing. `resources.list` takes a `limit` from 1 to 100 and returns `value.resources` (display details only), `value.total` (the exact session total), and `value.nextCursor`. Both reach only the mounted contribution's project and session.
 
+Two calls in a frame need no capability, because the frame's window handles them and the user sees each one:
+
+| SDK call | What it does |
+| --- | --- |
+| `openWaggle.actions.openExternal(url)` | Opens an `http:` or `https:` link in the user's browser. Any other link does nothing |
+| `openWaggle.actions.chooseFolder({ title, defaultPath })` | Shows the folder dialog, where the user can also make a new folder. Returns `{ path }`, or `null` when the user cancels |
+
+`chooseFolder` takes an optional `title` of up to 200 characters and an optional `defaultPath` of up to 4,096. With other input it returns `null` and shows no dialog. The dialog's title starts with your extension's name and ID, as in `Memory Notebook (memory-notebook): Choose the vault`, or `Memory Notebook (memory-notebook): Choose a folder` without a `title`. OpenWaggle shows it on one line: a line break, tab or other control character becomes a space. On macOS, where the dialog can hide its title, the same line is shown above the folder list. The app window shows one folder dialog at a time, whichever extension asked, and a call while one is open returns `null`. Under automation (`OPENWAGGLE_AUTOMATION=1`, which hidden QA sets) no dialog opens and the call returns `null`. In a `trusted.main` module, which has no window, both calls throw.
+
 ### Failure codes
 
 A rejected call returns one of these codes:
@@ -291,6 +302,7 @@ An extension runs code on the user's computer with their permissions, at their o
 | Code in the app window | `trusted.renderer` | `trusted-renderer` entries. They still mount in the sandboxed extension frame |
 | Code in the main process | `trusted.main` | Code that runs in the main process when the extension loads |
 | Network access | `network.origins` | External origins the package may reach. Origins not declared are refused |
+| Links to other apps | `openUrlSchemes` | Memory note links that open in another app, each kind once the user allows it. See [Note links](#note-links) |
 | Build script | `install.source: "local-build"` and `build.command` | Runs local code at build time. OpenWaggle runs it when it finds the extension and after its sources change |
 | Runtime requirements | `runtimeRequirements` | Programs the package needs. A missing one keeps the extension from running until it is installed |
 | SDK capabilities | `capabilities` | The capabilities, methods, and scopes above |
@@ -302,8 +314,56 @@ How OpenWaggle enforces them in version 1:
 
 - Frame-mounted visual contributions run in a sandboxed iframe, with a CSP that limits network `connect-src` to `network.origins`.
 - Main-process code gets only the public SDK. While the module activates and cleans up, and in the callbacks it registers, OpenWaggle guards direct `fetch`, `node:http`, `node:https`, `electron.net`, raw `node:net`, raw `node:tls`, UDP sockets, direct DNS lookups, `node:http2`, `WebSocket`, child processes, cluster forks, and worker threads, however the module imports them. It allows only the exact HTTPS origins in `network.origins`. The guard does not follow redirects, and a target it cannot resolve fails. It rejects custom fetch agents, dispatchers and proxies, custom Node HTTP agents, connection factories, and DNS lookup functions, Unix socket paths, raw sockets, and ways out of the process or isolate.
+- A `trusted.main` module runs in OpenWaggle's main process and in the Session Host. It can use `node:fs` to read, list, stat and watch paths outside its package. OpenWaggle does not guard the file system. It guards only network access, DNS lookups, child processes and worker threads, and on Bun its scheduled jobs.
 - The guard runs in the same process as the extension, so it is not a sandbox. Install a package only if you trust its code. Code can still reach the network through native code (a native addon). It can also change a shared object so that OpenWaggle's own code makes a request later. The guard does not stop the module from listening for incoming connections.
 - `trusted.renderer` code mounts in a frame. Importing it straight into the app's renderer is not supported, so it uses the SDK and mount context like any other contribution.
+
+## Note links
+
+A Memory provider's note can carry an `openUrl`, which **Open where it is kept** opens. An `https:` link opens in the user's browser and needs no declaration. For a link to another app, list its scheme, without the colon, in `openUrlSchemes`:
+
+```json
+"openUrlSchemes": ["obsidian"]
+```
+
+With that, a note whose `openUrl` is `obsidian://open?vault=Work&file=Plans` keeps its link. The first time the user opens a link of a declared kind, OpenWaggle asks whether the extension may open any link of that kind in other apps. The answer is kept for that extension package and scheme, outside the extension, and the user can take it back in the extension's details. A project's package and a global package with the same `id` each get their own answer. Uninstalling or removing the package forgets its answers. A link of a kind the manifest does not declare is dropped, and the note shows no button.
+
+Only these schemes open. OpenWaggle reviews each one: a note or knowledge app whose links open or change a note. Some of these links change a note rather than only open it, such as Obsidian's `new` or Bear's `add-text` and `trash`. That is why the user allows each kind once, for any link of that kind from that extension.
+
+| Scheme | App |
+| --- | --- |
+| `obsidian` | Obsidian |
+| `logseq` | Logseq |
+| `zotero` | Zotero |
+| `notion` | Notion |
+| `bear` | Bear |
+| `x-devonthink-item` | DEVONthink. The scheme only opens one record |
+| `joplin` | Joplin. Its links only open a note, a notebook or a tag |
+
+To ask for another app, open an issue or a pull request that adds it to the list in the SDK. A scheme that is not on the list is ignored: the manifest stays valid, OpenWaggle shows a warning that names the scheme, and the extension's details show `ignored: <scheme>`. `validateExtensionManifest` returns the same warning in `warnings`. Because of this, a change to the list never stops an installed extension from loading.
+
+OpenWaggle also refuses these schemes, whatever the list says, and ignores them the same way:
+
+| Scheme | Why |
+| --- | --- |
+| `https` | Opens without a declaration |
+| `http` | Note links use `https` |
+| `file`, `javascript`, `data`, `vbscript`, `blob`, `filesystem` | Read local files or run code |
+| `about`, `devtools`, `view-source`, and any scheme starting with `chrome` | The browser's own pages |
+| `search-ms`, and any scheme starting with `ms-`, `microsoft`, `x-apple` or `itms` | Start a system tool, a setting or a store |
+| Any scheme starting with `openwaggle` | OpenWaggle's own |
+
+A link opens only in the form the URL standard gives it. `OBSIDIAN://open?vault=Work` opens as `obsidian://open?vault=Work`. OpenWaggle drops a link instead of repairing it when it holds a control character, a space, a tab or a line break anywhere, when it carries a user name or password (`https://user:pw@…`), or when it is longer than 4,096 characters.
+
+Each part of OpenWaggle checks what it can see:
+
+| Where | What it checks |
+| --- | --- |
+| Session Host, when it lists notes | The link's form, the refusals, the list, and the manifest's `openUrlSchemes`. A link that fails is dropped |
+| Session Host, when the user opens a note | All of the above again on the note's current link, then the user's answer. A question carries a one-time answer for that note, extension and scheme. If, by the time the user answers, the note's link has another scheme or belongs to another extension, OpenWaggle saves nothing and asks again. A new link with the same scheme from the same extension opens, since the answer covers any link of that kind |
+| The app window, before it opens the link | The link's form, the refusals and the list. It never sees the manifest or the answers, so it relies on the Session Host for those |
+
+The one-time answer proves that the Session Host asked about that note, extension and scheme, and that the note's link still had that scheme and extension when the user answered. It does not prove that a person clicked **Allow**. Code running in OpenWaggle's own app page can call every action the app itself can, so it is trusted like the app, as is a `trusted.main` module, which runs inside OpenWaggle. Extension frames, inline visualizations and MCP Apps load in frames with their own origins and cannot reach those actions. They can neither ask the question nor answer it.
 
 ## Docs topics
 

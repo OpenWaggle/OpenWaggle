@@ -55,6 +55,14 @@ export const SETTINGS_WRITING_CHANNELS: ReadonlyMap<
   ['browser-preview:guided-import-cookies', succeeded],
   ['source-control:configure', succeeded],
   ['extensions:invoke', extensionWroteSettings],
+  // `memory:open-note-link` announces its Allow itself, since the open after it can still fail.
+  ['memory:revoke-note-link-scheme', (result) => isMatching({ kind: 'revoked' }, result)],
+  // Uninstalling a package, or removing it through the package workflow, forgets its note link
+  // Allows. Either throws when it fails, so an answer means it went through. No preload method
+  // calls `extensions:apply-package-remove` today, but its window handler is registered, so a
+  // call through it announces the write like an uninstall.
+  ['extensions:uninstall', succeeded],
+  ['extensions:apply-package-remove', succeeded],
 ])
 
 /**
@@ -72,14 +80,29 @@ export function announceSettingsWrite(
   try {
     const wrote = SETTINGS_WRITING_CHANNELS.get(channel)
     if (wrote === undefined || !wrote(result)) return
-    const writerId = invocation.sender.id
-    for (const window of rendererWindows()) {
-      if (window.webContents.id !== writerId) window.webContents.send('settings:changed', null)
-    }
+    tellOtherWindows(invocation.sender)
   } catch (error) {
     logger.warn('Could not tell the other windows Settings changed', {
       channel,
       error: String(error),
     })
+  }
+}
+
+function tellOtherWindows(writer: RendererSurface) {
+  for (const window of rendererWindows()) {
+    if (window.webContents.id !== writer.id) window.webContents.send('settings:changed', null)
+  }
+}
+
+/**
+ * Tells every window but `writer` that Settings changed, for a handler that wrote them on the way
+ * and may still fail after (the Allow of a note link, saved before the window opens the link).
+ */
+export function announceSettingsChanged(writer: RendererSurface) {
+  try {
+    tellOtherWindows(writer)
+  } catch (error) {
+    logger.warn('Could not tell the other windows Settings changed', { error: String(error) })
   }
 }

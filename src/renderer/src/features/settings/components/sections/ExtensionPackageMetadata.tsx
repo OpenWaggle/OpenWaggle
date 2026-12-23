@@ -57,6 +57,7 @@ export function PackageMetadata({
         <PackageContributionDetails
           summary={contributionSummary}
           fallbackCount={manifest?.contributionCount ?? 0}
+          memoryProviderCount={manifest?.memoryProviderCount ?? 0}
         />
       </MetadataItem>
       <MetadataItem label="Install source">{formatInstallSource(extensionPackage)}</MetadataItem>

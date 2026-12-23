@@ -46,6 +46,7 @@ export function installedPackage(id: string, overrides: Partial<ExtensionPackage
       builtArtifactCount: 1,
       capabilityCount: 0,
       contributionCount: 0,
+      memoryProviderCount: 0,
       piResourceRootCount: 0,
       trustedMain: false,
       trustedRenderer: false,
