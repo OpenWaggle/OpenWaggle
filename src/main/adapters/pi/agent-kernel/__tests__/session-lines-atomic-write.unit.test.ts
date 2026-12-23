@@ -11,6 +11,10 @@ import {
 let directory = ''
 let file = ''
 
+const NANOSECONDS_PER_MILLISECOND = 1_000_000n
+/** A modification time whose nanoseconds end just below a whole millisecond on Bun. */
+const BOUNDARY_SECONDS = 1_797_871_101.477
+
 beforeEach(async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'ow-session-lines-'))
   file = path.join(directory, 'session.jsonl')
@@ -64,14 +68,28 @@ describe('writeSessionLinesAtomically', () => {
   })
 })
 
+// `sessionFileState` reads the time as Effect's bigint stat gives it: the nanoseconds truncated to a
+// whole millisecond. `Math.floor(stats.mtimeMs)` disagrees about once in 6,000 writes, because a
+// float near 1.8e12 ms cannot hold nanoseconds: a time within about 120 ns below a millisecond
+// rounds up to the next one.
 describe('sessionFileState', () => {
   it('reads the size and the modification time in whole milliseconds', async () => {
-    const stats = await fs.stat(file)
+    const stats = await fs.stat(file, { bigint: true })
 
     expect(await sessionFileState(file)).toEqual({
-      size: stats.size,
-      mtimeMs: Math.floor(stats.mtimeMs),
+      size: Number(stats.size),
+      mtimeMs: Number(stats.mtimeNs / NANOSECONDS_PER_MILLISECOND),
     })
+  })
+
+  it('truncates a time just below a millisecond, where the float mtimeMs rounds up', async () => {
+    // Bun stores this as …476.999999998 ms: the float reads …477, the truncated time …476.
+    await fs.utimes(file, BOUNDARY_SECONDS, BOUNDARY_SECONDS)
+    const stats = await fs.stat(file, { bigint: true })
+
+    expect((await sessionFileState(file)).mtimeMs).toBe(
+      Number(stats.mtimeNs / NANOSECONDS_PER_MILLISECOND),
+    )
   })
 })
 
