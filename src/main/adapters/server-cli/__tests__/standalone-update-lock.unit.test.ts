@@ -48,7 +48,7 @@ describe('the standalone update lock (ADR 0095)', () => {
     expect(statSync(lockFile).mode & PERMISSION_BITS).toBe(PRIVATE_FILE_MODE)
   })
 
-  it('refuses while install.sh holds the lock, and goes ahead once it lets go', async () => {
+  it('refuses while another open file of the lock (as install.sh holds it) has it, and goes ahead once it closes', async () => {
     const { dependencies, hostRoot, flock, current } = await setUp()
     const installer = await holdLock(hostRoot, flock)
 
@@ -113,7 +113,20 @@ describe('the standalone update lock (ADR 0095)', () => {
     expect(flock.held()).toBe(false)
   })
 
-  it('says under --check that an update is running while one holds the lock, not that one was interrupted', async () => {
+  it('says under --check that an update is running while another run holds the lock, before any marker', async () => {
+    const { dependencies, output, hostRoot, flock } = await setUp()
+    const updater = await holdLock(hostRoot, flock)
+
+    expect(await runStandaloneUpdateCli(['--check'], dependencies)).toBe(6)
+
+    expect(output.stderr).toContain(
+      'Another OpenWaggle install or update is changing the Session Host right now',
+    )
+    closeSync(updater)
+    expect(await runStandaloneUpdateCli(['--check'], dependencies)).toBe(0)
+  })
+
+  it('says under --check that an update is running while it holds the lock after writing its marker, not that one was interrupted', async () => {
     const { dependencies, output, hostRoot, flock } = await setUp()
     await fs.cp(path.join(hostRoot, '1.0.0'), path.join(hostRoot, '1.1.0'), { recursive: true })
     await fs.rm(path.join(hostRoot, 'current'))
@@ -126,7 +139,7 @@ describe('the standalone update lock (ADR 0095)', () => {
 
     expect(await runStandaloneUpdateCli(['--check'], dependencies)).toBe(6)
     expect(output.stderr).toContain(
-      'Another OpenWaggle update is updating the Session Host to 1.1.0 right now',
+      'Another OpenWaggle install or update is changing the Session Host right now',
     )
     expect(output.stderr).not.toContain('stopped before its Session Host answered')
 

@@ -190,6 +190,15 @@ async function runUpdate(parsed: ParsedArguments, dependencies: StandaloneUpdate
   })
 }
 
+async function refuseWhileUpdating(system: ServerSystem, flock: TryFlock) {
+  const lockFile = system.join(linuxInstallPaths(system).hostRoot, UPDATE_LOCK_FILE_NAME)
+  if (!(await updateLockBusy(lockFile, flock))) return
+  throw new CliError(
+    'conflict',
+    'Another OpenWaggle install or update is changing the Session Host right now. Run openwaggle update --check again once it finishes.',
+  )
+}
+
 async function updateSteps(
   parsed: ParsedArguments,
   dependencies: StandaloneUpdateDependencies,
@@ -200,13 +209,12 @@ async function updateSteps(
     json ? Promise.resolve() : dependencies.writeStdout(`${line}\n`)
   const ifIdle = json || hasFlag(parsed, 'yes') || hasFlag(parsed, 'y')
   const checkOnly = hasFlag(parsed, 'check')
-  // --check holds no lock: it only tries it, to tell a live marker from an interrupted one.
-  const lockFile = system.join(linuxInstallPaths(system).hostRoot, UPDATE_LOCK_FILE_NAME)
-  const updateRunning = checkOnly && (await updateLockBusy(lockFile, dependencies.tryFlock))
+  // --check holds the lock only for the instant it tries it. While another run holds it, that run
+  // is changing the Host root, and a marker it wrote is not an interrupted update.
+  if (checkOnly) await refuseWhileUpdating(system, dependencies.tryFlock)
   await recoverInterruptedUpdate({
     system,
     checkOnly,
-    updateRunning,
     ifIdle,
     progress,
     host: dependencies,
