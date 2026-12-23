@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # A standalone Linux Host installs from a verified tarball and starts at boot as its user
