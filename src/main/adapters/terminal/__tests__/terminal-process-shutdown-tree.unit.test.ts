@@ -12,6 +12,8 @@ import {
   row,
   setupTerminalProcessShutdownTest,
   shutdownLiveTerminal,
+  TERMINAL_FORCE_SHUTDOWN_MS,
+  TERMINAL_GRACEFUL_SHUTDOWN_MS,
   table,
   teardownTerminalProcessShutdownTest,
 } from './terminal-process-shutdown-test-harness'
@@ -97,35 +99,51 @@ describe('terminal process-tree shutdown membership', () => {
     expect(refreshed.ttyProcessPids).toEqual([LATE_CHILD_PID])
   })
 
-  it('confirms a closed tty from exact pid absence without a second table process', async () => {
-    const fake = makeLiveProcess()
-    const record = makeRecord(fake.live)
-    record.activity = {
-      processName: null,
-      processNames: [],
-      ports: [],
-      processPids: [ROOT_PID],
-      processIdentities: identities(ROOT_PID),
-      tty: 'openwaggle-definitely-closed-test-tty',
-      processReliable: true,
-      reliable: true,
-    }
-    fake.kill.mockImplementation((signal) => {
-      if (signal === 'SIGHUP') record.termination?.notifyExit(0)
-    })
-    vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
-      if (pid === ROOT_PID && signal === 0) throw missingProcessError()
-      return true
-    })
-    probes.readProcessTable
-      .mockResolvedValueOnce(table({ ...row(ROOT_PID, 1, 'zsh'), tty: record.activity.tty }))
-      .mockResolvedValue(new Map())
+  // The clock stands still unless the case moves it, so the shutdown deadlines pass only when the
+  // case says so: a busy machine can stall this long between the first table read and the next.
+  it.each([
+    { stall: 'no stall', stalledMs: 0 },
+    {
+      stall: 'a stall past every shutdown deadline',
+      stalledMs: TERMINAL_GRACEFUL_SHUTDOWN_MS + TERMINAL_FORCE_SHUTDOWN_MS,
+    },
+  ])(
+    'confirms a closed tty from exact pid absence without a second table process, after $stall',
+    async ({ stalledMs }) => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      const fake = makeLiveProcess()
+      const record = makeRecord(fake.live)
+      record.activity = {
+        processName: null,
+        processNames: [],
+        ports: [],
+        processPids: [ROOT_PID],
+        processIdentities: identities(ROOT_PID),
+        tty: 'openwaggle-definitely-closed-test-tty',
+        processReliable: true,
+        reliable: true,
+      }
+      fake.kill.mockImplementation((signal) => {
+        if (signal === 'SIGHUP') record.termination?.notifyExit(0)
+      })
+      vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+        if (pid === ROOT_PID && signal === 0) throw missingProcessError()
+        return true
+      })
+      const firstTable = table({ ...row(ROOT_PID, 1, 'zsh'), tty: record.activity.tty })
+      probes.readProcessTable
+        .mockImplementationOnce(async () => {
+          vi.setSystemTime(Date.now() + stalledMs)
+          return firstTable
+        })
+        .mockResolvedValue(new Map())
 
-    await expect(shutdownLiveTerminal(record, vi.fn())).resolves.toBe(true)
+      await expect(shutdownLiveTerminal(record, vi.fn())).resolves.toBe(true)
 
-    expect(probes.readProcessTable).toHaveBeenCalledOnce()
-    expect(record.live).toBeNull()
-  })
+      expect(probes.readProcessTable).toHaveBeenCalledOnce()
+      expect(record.live).toBeNull()
+    },
+  )
 
   it('signals exact live tty members before closing a process-table-unavailable PTY', async () => {
     const fake = makeLiveProcess()
