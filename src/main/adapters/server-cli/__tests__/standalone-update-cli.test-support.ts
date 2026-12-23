@@ -16,6 +16,24 @@ import {
 } from './standalone-update.test-support'
 
 export const SERVICE = 'openwaggle-host.service'
+/** The boot ID of the simulated `/proc`. */
+export const BOOT_ID = 'boot-1'
+
+/** Writes the boot ID of a simulated `/proc`. */
+export async function writeProcBoot(procRoot: string, bootId: string) {
+  await fs.mkdir(path.join(procRoot, 'sys', 'kernel', 'random'), { recursive: true })
+  await fs.writeFile(path.join(procRoot, 'sys', 'kernel', 'random', 'boot_id'), `${bootId}\n`)
+}
+
+/** Writes `/proc/<pid>/stat` of a simulated `/proc`, whose field 22 is the start time. */
+export async function writeProcStart(procRoot: string, pid: number, start: string) {
+  const fields = ['S', ...Array.from({ length: 18 }, () => '0'), start, '0']
+  await fs.mkdir(path.join(procRoot, String(pid)), { recursive: true })
+  await fs.writeFile(
+    path.join(procRoot, String(pid), 'stat'),
+    `${String(pid)} (open waggle) ${fields.join(' ')}\n`,
+  )
+}
 
 export interface Scenario {
   readonly checksum?: string
@@ -44,6 +62,9 @@ export async function setUp(scenario: Scenario = {}) {
   const home = await makeTemporaryDirectory('openwaggle-update-home-')
   const hostRoot = path.join(home, '.local', 'lib', 'openwaggle', 'host')
   await installHostVersion(hostRoot, '1.0.0')
+  const procRoot = path.join(home, 'proc')
+  await writeProcBoot(procRoot, BOOT_ID)
+  await writeProcStart(procRoot, 1, '100')
   for (const version of scenario.extraVersions ?? []) {
     await fs.mkdir(path.join(hostRoot, version), { recursive: true })
   }
@@ -152,7 +173,12 @@ export async function setUp(scenario: Scenario = {}) {
       clock.now += ms
     },
     now: () => clock.now,
-    lockProcess: { pid: 1, isAlive: (pid) => livePids.has(pid), now: () => Date.now() },
+    lockProcess: {
+      pid: 1,
+      isAlive: (pid) => livePids.has(pid),
+      now: () => Date.now(),
+      procRoot,
+    },
     holdInterruptions: () => {
       hold.log.push(`hold at ${readlinkSync(path.join(hostRoot, 'current'))}`)
       hold.active = true
@@ -182,6 +208,7 @@ export async function setUp(scenario: Scenario = {}) {
     hold,
     clock,
     livePids,
+    procRoot,
     current,
     versions,
   }

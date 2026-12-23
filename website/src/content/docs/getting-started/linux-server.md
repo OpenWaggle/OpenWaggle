@@ -131,7 +131,7 @@ If the new Session Host does not answer in time, the update moves `current` back
 
 From step 4 until the new Session Host answers or the update has moved back, Ctrl-C, a closed SSH session and `SIGTERM` do not stop the command. It says it is finishing first. If the update is killed anyway, for example by `SIGKILL` or a power loss, the next `openwaggle update` moves back to the version you had and exits with status 1, and `openwaggle update --check` exits with status 6 until then. If you installed another version with the install script since, the update keeps it.
 
-One install or update changes `~/.local/lib/openwaggle/host` at a time. While one runs, `openwaggle update` exits with status 6 and the install script stops, both naming the process that holds `~/.local/lib/openwaggle/host/.update.lock`. A lock whose process has exited is taken over.
+One install or update changes `~/.local/lib/openwaggle/host` at a time. While one runs, `openwaggle update` exits with status 6 and the install script stops, both naming the process that holds the lock, the folder `~/.local/lib/openwaggle/host/.update.lock.d`. A lock left by a process that has exited, or by one from before the last restart, is taken over, and `openwaggle update --check` says when an update is running.
 
 The update keeps the version it replaced, so that a failed update can move back to it, and deletes older versions. No command switches back to the kept version by hand. To check for a release without installing it, run:
 

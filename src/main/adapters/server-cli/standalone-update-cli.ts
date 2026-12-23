@@ -27,6 +27,7 @@ import { holdProcessInterruptions } from './standalone-update-guard'
 import {
   acquireUpdateLock,
   currentUpdateLockProcess,
+  liveUpdateLockHolder,
   releaseUpdateLock,
   type UpdateLockProcess,
 } from './standalone-update-lock'
@@ -196,9 +197,17 @@ async function updateSteps(
   const progress = (line: string) =>
     json ? Promise.resolve() : dependencies.writeStdout(`${line}\n`)
   const ifIdle = json || hasFlag(parsed, 'yes') || hasFlag(parsed, 'y')
+  const checkOnly = hasFlag(parsed, 'check')
+  // --check takes no lock: it only asks whether a run holds it, to tell a live marker apart.
+  const running = checkOnly
+    ? await runPlatform(
+        liveUpdateLockHolder(linuxInstallPaths(system).hostRoot, dependencies.lockProcess),
+      )
+    : undefined
   await recoverInterruptedUpdate({
     system,
-    checkOnly: hasFlag(parsed, 'check'),
+    checkOnly,
+    ...(running ? { running } : {}),
     ifIdle,
     progress,
     host: dependencies,

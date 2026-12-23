@@ -132,6 +132,8 @@ export interface RecoveryInput {
   readonly system: ServerSystem
   /** `--check` only reports, so it refuses instead of moving back. */
   readonly checkOnly: boolean
+  /** Under `--check`, the run that holds the update lock, when one does: its marker is live. */
+  readonly running?: { readonly pid?: number }
   readonly ifIdle: boolean
   readonly progress: (line: string) => Promise<void>
   readonly host: InstallHostControl
@@ -160,6 +162,24 @@ async function moveBack(input: RecoveryInput, pending: PendingUpdate, hostRoot: 
   } finally {
     hold.release()
   }
+}
+
+/** --check changes nothing: it only says what the next update will do. */
+function reportForCheck(input: RecoveryInput, pending: PendingUpdate, unchecked: boolean) {
+  if (!unchecked) return
+  if (input.running) throw updateRunning(input.running.pid, pending)
+  throw new CliError(
+    'conflict',
+    `An earlier openwaggle update to ${pending.to} stopped before its Session Host answered. Run openwaggle update to move back to ${pending.fromVersion}.`,
+  )
+}
+
+function updateRunning(pid: number | undefined, pending: PendingUpdate) {
+  const who = pid === undefined ? 'Another OpenWaggle update' : `OpenWaggle process ${String(pid)}`
+  return new CliError(
+    'conflict',
+    `${who} is updating the Session Host to ${pending.to} right now. Run openwaggle update --check again once it finishes.`,
+  )
 }
 
 /** Removes a marker that cannot be read, or one whose update finished: its new Host answered. */
@@ -201,12 +221,8 @@ export async function recoverInterruptedUpdate(input: RecoveryInput) {
   const onUnchecked = current?.name === pending.to && pending.to !== pending.from
   const unchecked = onUnchecked && fromInstalled
   if (input.checkOnly) {
-    // --check changes nothing: it only says what the next update will do.
-    if (!unchecked) return
-    throw new CliError(
-      'conflict',
-      `An earlier openwaggle update to ${pending.to} stopped before its Session Host answered. Run openwaggle update to move back to ${pending.fromVersion}.`,
-    )
+    reportForCheck(input, pending, unchecked)
+    return
   }
   const health = unchecked ? await moveBack(input, pending, hostRoot) : undefined
   const currentName = unchecked ? pending.from : current?.name

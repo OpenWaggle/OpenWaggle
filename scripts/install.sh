@@ -638,35 +638,149 @@ update_symlink_atomically() {
   ln -sfn "${target}" "${link_path}"
 }
 
-# The lock `openwaggle update` takes too (ADR 0095), so one install or update changes the Host
-# root at a time. It is created only if absent and holds this shell's PID; a lock whose process has
-# exited is stale and is taken over.
-host_update_lock_owner() {
-  sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$1" 2>/dev/null | head -1
+# The lock `openwaggle update` takes too (ADR 0095; the rules are written out in
+# src/main/adapters/server-cli/standalone-update-lock.ts), so one install or update changes the
+# Host root at a time. It is the folder .update.lock.d, made with mkdir, whose `owner` file holds
+# pid=, start= (field 22 of /proc/<pid>/stat) and boot= (the boot ID). A lock is stale when its boot
+# ID is not this boot's, its process is gone, or its PID now names a process that started at another
+# time. Without a readable owner it is being written for 10 seconds, then stale. Tests point
+# HOST_LOCK_PROC_ROOT at a simulated /proc.
+HOST_UPDATE_LOCK_GRACE_SECONDS=10
+
+host_lock_start_time() {
+  local stat
+  stat="$(cat "${HOST_LOCK_PROC_ROOT:-/proc}/$1/stat" 2>/dev/null)" || return 0
+  stat="${stat##*) }"
+  # Field 22 is the 20th after the command name. The fields are numbers and one state letter.
+  # shellcheck disable=SC2086
+  set -- ${stat}
+  printf '%s' "${20:-}"
 }
 
-acquire_host_update_lock() {
-  local host_dir="$1" lock owner attempt
-  lock="${host_dir}/.update.lock"
-  mkdir -p "${host_dir}" || return 1
-  for attempt in 1 2; do
-    if ( set -C; printf '{"pid":%s,"startedAt":"%s"}\n' "$$" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "${lock}" ) 2>/dev/null; then
-      return 0
-    fi
-    owner="$(host_update_lock_owner "${lock}")"
-    if [ -n "${owner}" ] && [ "${owner}" != "$$" ] && kill -0 "${owner}" 2>/dev/null; then
-      printf 'OpenWaggle process %s is installing or updating the Session Host in %s. Run the installer again once it finishes. If nothing is running, remove %s.\n' "${owner}" "${host_dir}" "${lock}" >&2
-      return 2
-    fi
-    rm -f "${lock}"
-  done
+host_lock_boot_id() {
+  cat "${HOST_LOCK_PROC_ROOT:-/proc}/sys/kernel/random/boot_id" 2>/dev/null || true
+}
+
+host_lock_owner_content() {
+  printf 'pid=%s\nstart=%s\nboot=%s' "$$" "$(host_lock_start_time "$$")" "$(host_lock_boot_id)"
+}
+
+host_lock_field() {
+  { sed -n "s/^$2=//p" "$1" 2>/dev/null || true; } | head -1
+}
+
+host_lock_modified() {
+  stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || true
+}
+
+# Only "No such process" means gone: a process of another account (EPERM) is running.
+host_lock_pid_alive() {
+  local message
+  message="$(LC_ALL=C kill -0 "$1" 2>&1)" && return 0
+  case "${message}" in
+    *"No such process"*) return 1 ;;
+  esac
+  return 0
+}
+
+# Whether the owner file $1 says its lock is stale. Without one that reads, the lock is stale once
+# that file (or, when it cannot be read, the lock folder $2) is older than the grace.
+host_lock_is_stale() {
+  local owner_file="$1" lock="$2" pid boot now_boot start now_start modified
+  pid="$(host_lock_field "${owner_file}" pid)"
+  case "${pid}" in
+    '' | *[!0-9]* | 0)
+      if [ -r "${owner_file}" ]; then
+        modified="$(host_lock_modified "${owner_file}")"
+      else
+        modified="$(host_lock_modified "${lock}")"
+      fi
+      [ $(( $(date +%s) - ${modified:-0} )) -gt "${HOST_UPDATE_LOCK_GRACE_SECONDS}" ]
+      return
+      ;;
+  esac
+  boot="$(host_lock_field "${owner_file}" boot)"
+  now_boot="$(host_lock_boot_id)"
+  if [ -n "${boot}" ] && [ -n "${now_boot}" ] && [ "${boot}" != "${now_boot}" ]; then
+    return 0
+  fi
+  host_lock_pid_alive "${pid}" || return 0
+  start="$(host_lock_field "${owner_file}" start)"
+  now_start="$(host_lock_start_time "${pid}")"
+  [ -n "${start}" ] && [ -n "${now_start}" ] && [ "${start}" != "${now_start}" ]
+}
+
+host_lock_report_busy() {
+  local pid who
+  pid="$(host_lock_field "$1/owner" pid)"
+  who="Another OpenWaggle install or update"
+  [ -n "${pid}" ] && who="OpenWaggle process ${pid}"
+  printf '%s is installing or updating the Session Host in %s. Run the installer again once it finishes. If nothing is running, remove %s.\n' "${who}" "$(dirname "$1")" "$1" >&2
+}
+
+# Claims the stale owner file of lock $1 by renaming it to a name of this run's own, which only one
+# run can do, then judges it again. Still stale, it is removed. Live (another run took the lock over
+# after this one read it), it is written back with noclobber, which never replaces a file; until
+# then the lock has no owner and has just changed, so it reads as being written.
+host_lock_claim_stale_owner() {
+  local lock="$1" claim
+  claim="${lock}/owner.claim-$$-${RANDOM}${RANDOM}"
+  mv "${lock}/owner" "${claim}" 2>/dev/null || return 0
+  if host_lock_is_stale "${claim}" "${lock}"; then
+    rm -f "${claim}"
+    return 0
+  fi
+  ( set -C; umask 077; cat "${claim}" > "${lock}/owner" ) 2>/dev/null || true
+  rm -f "${claim}"
+  host_lock_report_busy "${lock}"
   return 1
 }
 
+# Returns 0 once this shell holds the lock, 2 while another run holds it, 1 when it cannot be made.
+acquire_host_update_lock() {
+  local host_dir="$1" lock made message attempt
+  lock="${host_dir}/.update.lock.d"
+  mkdir -p "${host_dir}" || return 1
+  for attempt in 1 2 3; do
+    made=0
+    if message="$(mkdir -m 700 "${lock}" 2>&1)"; then
+      made=1
+    elif [ ! -d "${lock}" ]; then
+      printf 'Could not create %s, the lock that lets one install or update change the Session Host at a time: %s\n' "${lock}" "${message}" >&2
+      return 1
+    elif ! host_lock_is_stale "${lock}/owner" "${lock}"; then
+      host_lock_report_busy "${lock}"
+      return 2
+    elif ! host_lock_claim_stale_owner "${lock}"; then
+      return 2
+    fi
+    if ( set -C; umask 077; printf '%s\n' "$(host_lock_owner_content)" > "${lock}/owner" ) 2>/dev/null; then
+      return 0
+    fi
+    if [ "${made}" = 1 ]; then
+      rm -rf "${lock}"
+      printf 'Could not write %s.\n' "${lock}/owner" >&2
+      return 1
+    fi
+    # Another run wrote its owner first, or the lock went away: look again.
+  done
+  host_lock_report_busy "${lock}"
+  return 2
+}
+
 release_host_update_lock() {
-  local lock="$1/.update.lock"
-  [ "$(host_update_lock_owner "${lock}")" = "$$" ] && rm -f "${lock}"
+  local lock="$1/.update.lock.d"
+  if [ "$(cat "${lock}/owner" 2>/dev/null || true)" = "$(host_lock_owner_content)" ]; then
+    rm -rf "${lock}"
+  fi
   return 0
+}
+
+# Takes the lock, and releases it (and removes the download) however the installer exits.
+take_host_update_lock_until_exit() {
+  HOST_UPDATE_LOCK_ROOT="$1"
+  acquire_host_update_lock "${HOST_UPDATE_LOCK_ROOT}" || return $?
+  trap 'rm -rf "${DOWNLOAD_DIR:-}"; release_host_update_lock "${HOST_UPDATE_LOCK_ROOT}"' EXIT
 }
 
 extract_standalone_host_tarball() {
@@ -1480,11 +1594,10 @@ if [ "${SERVER_INSTALL}" = "1" ]; then
   mkdir -p "${HOST_DIR}"
   INSTALL_PATH="${INSTALL_DIR}/openwaggle"
   CURRENT_LAUNCHER="${HOST_DIR}/current/bin/openwaggle"
-  acquire_host_update_lock "${HOST_DIR}" || {
+  take_host_update_lock_until_exit "${HOST_DIR}" || {
     rm -rf "${DOWNLOAD_DIR:-}"
-    error "Another OpenWaggle install or update is changing ${HOST_DIR}. OpenWaggle was not updated."
+    error "OpenWaggle was not updated."
   }
-  trap 'rm -rf "${DOWNLOAD_DIR:-}"; release_host_update_lock "${HOST_DIR}"' EXIT
   if [ -x "${CURRENT_LAUNCHER}" ]; then
     info "Stopping the OpenWaggle Session Host…"
     STOP_OUTPUT="$("${CURRENT_LAUNCHER}" host stop --update --json </dev/null 2>/dev/null || true)"
