@@ -75,7 +75,9 @@ names no visible Lineup resolves to none, with no fall-back to the user's.
   say), the rename replaces its real file and leaves the link, and the file keeps its mode. A link that points at nothing yet is
   followed to the path it names (resolved from the link's folder), so the write creates that file and the link stays; a
   chain of links that loops is refused. A `waggle.json` a write creates has mode 0600, as the Lineups
-  file had; an existing file keeps its mode.
+  file had; an existing file keeps its mode. A write queues by the real file it lands on, so two links to one file
+  never interleave, and when the system refuses the rename (EXDEV, EPERM or EBUSY: another volume, a file held open)
+  the file is written in place instead and the temporary file is removed.
 - A write is refused, and the file left as it is, when the file is not a JSON object or when `sequential` or `parallel`
   is present and not an object (`pi-waggle` for `sequential`, the app for `parallel`, and for the section a removal
   record goes in).

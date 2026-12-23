@@ -56,11 +56,43 @@ export async function readPiWaggleSettingsFields(filePath: string) {
   return fields
 }
 
-/** One read-change-write at a time per file in this process, so two saves in a row both land. */
+/**
+ * One read-change-write at a time per file in this process, so two saves in a row both land. A
+ * file has a queue under the path it is given, which keeps the saves in the order they were made,
+ * and a second one under the real file it writes, so two links to one file do not interleave.
+ */
 const settingsQueues = new Map<string, Promise<unknown>>()
+const realFileQueues = new Map<string, Promise<unknown>>()
+
+function enqueue<A>(queues: Map<string, Promise<unknown>>, key: string, work: () => Promise<A>) {
+  const run = (queues.get(key) ?? Promise.resolve()).then(work, work)
+  queues.set(key, run)
+  return run.finally(() => {
+    if (queues.get(key) === run) queues.delete(key)
+  })
+}
+
+/** Why a rename can fail where a write in place works: another volume, or a file held open. */
+const IN_PLACE_FALLBACK_CODES: ReadonlySet<unknown> = new Set(['EXDEV', 'EPERM', 'EBUSY'])
 
 function isMissing(error: unknown) {
   return error instanceof Error && 'code' in error && error.code === 'ENOENT'
+}
+
+/**
+ * Puts the finished temporary file in place with a rename. A rename the system refuses (another
+ * volume, a file held open) falls back to writing `target` in place, which keeps its mode and its
+ * inode; the caller removes the temporary file either way.
+ */
+async function replaceFile(temporary: string, target: string, text: string, mode?: number) {
+  try {
+    await rename(temporary, target)
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && IN_PLACE_FALLBACK_CODES.has(error.code))) {
+      throw error
+    }
+    await writeFile(target, text, { encoding: 'utf-8', mode: mode ?? NEW_FILE_MODE })
+  }
 }
 
 /**
@@ -119,26 +151,25 @@ export function updatePiWaggleSettingsFields(
     fields: PiWaggleSettingsFields,
   ) => PiWaggleSettingsFields | Promise<PiWaggleSettingsFields>,
 ) {
-  const work = async () => {
+  const write = async () => {
     const [next, { target, mode }] = await Promise.all([
       readPiWaggleSettingsFields(filePath).then(update),
       writeTarget(filePath),
     ])
+    const text = `${JSON.stringify(next, null, JSON_INDENT_SPACES)}\n`
     const temporary = `${target}.${randomUUID()}.tmp`
     await mkdir(dirname(target), { recursive: true })
     try {
-      await writeFile(temporary, `${JSON.stringify(next, null, JSON_INDENT_SPACES)}\n`, 'utf-8')
+      await writeFile(temporary, text, 'utf-8')
       // The umask never widens an existing file's mode, and a new file starts private.
       await chmod(temporary, mode ?? NEW_FILE_MODE)
-      await rename(temporary, target)
-    } catch (error) {
+      await replaceFile(temporary, target, text, mode)
+    } finally {
       await rm(temporary, { force: true })
-      throw error
     }
   }
-  const run = (settingsQueues.get(filePath) ?? Promise.resolve()).then(work, work)
-  settingsQueues.set(filePath, run)
-  return run.finally(() => {
-    if (settingsQueues.get(filePath) === run) settingsQueues.delete(filePath)
+  return enqueue(settingsQueues, filePath, async () => {
+    const { target } = await writeTarget(filePath)
+    return enqueue(realFileQueues, target, write)
   })
 }
