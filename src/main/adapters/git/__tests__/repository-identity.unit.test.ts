@@ -15,13 +15,13 @@ const NOT_RUN = { stdout: '', stderr: '', code: 1, executionFailed: true, execut
 const TIMED_OUT = { stdout: '', stderr: '', code: 1, timedOut: true }
 const FAILED = { stdout: '', stderr: 'fatal: bad config line 1', code: 128 }
 
-/** A Git that says this folder is its own common directory, then answers `listing`. */
-async function gitAnswering(listing: object) {
+/** A Git that says this folder is its own common directory, then answers `origin` read. */
+async function gitAnswering(origin: object) {
   const folder = await fs.realpath(await temporaryTestDirectory('openwaggle-identity-read-'))
   git.runGit.mockReset()
   git.runGit
     .mockResolvedValueOnce({ stdout: `${folder}\n`, stderr: '', code: 0 })
-    .mockResolvedValueOnce(listing)
+    .mockResolvedValueOnce(origin)
   return folder
 }
 
@@ -44,11 +44,44 @@ describe('readRepositoryIdentity when Git does not answer', () => {
     {
       failure: 'Git fails',
       result: FAILED,
-      reason: /could not list the remotes: Git exited with code 128/u,
+      reason: /could not read the origin remote: Git exited with code 128/u,
     },
-  ])('rejects when $failure on the remote listing', async ({ result, reason }) => {
+  ])('rejects when $failure on the origin read', async ({ result, reason }) => {
     const folder = await gitAnswering(result)
 
     await expect(readRepositoryIdentity(folder)).rejects.toThrow(reason)
+  })
+})
+
+describe('readRepositoryIdentity reading origin', () => {
+  it('knows a repository with no origin by its common directory', async () => {
+    const stderr = "error: No such remote 'origin'\n"
+    const folder = await gitAnswering({ stdout: '', stderr, code: 2 })
+
+    await expect(readRepositoryIdentity(folder)).resolves.toEqual({
+      kind: 'local',
+      commonDirectory: folder,
+    })
+  })
+
+  it('rejects any other failure that exits 2', async () => {
+    const folder = await gitAnswering({ stdout: '', stderr: 'usage: git remote', code: 2 })
+
+    await expect(readRepositoryIdentity(folder)).rejects.toThrow(/exited with code 2/u)
+  })
+
+  it.each([
+    {
+      url: 'https://github.com/team/app\n',
+      identity: { kind: 'remote', remote: 'github.com/team/app' },
+    },
+    { url: 'https://github.com/team/app\r\n', identity: null },
+    { url: 'https://github.com/team/app\n\n', identity: null },
+  ])('takes only the final newline off $url', async ({ url, identity }) => {
+    const folder = await gitAnswering({ stdout: url, stderr: '', code: 0 })
+
+    await expect(readRepositoryIdentity(folder)).resolves.toEqual(
+      identity ?? { kind: 'local', commonDirectory: folder },
+    )
   })
 })

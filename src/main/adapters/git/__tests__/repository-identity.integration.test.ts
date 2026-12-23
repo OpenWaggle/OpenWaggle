@@ -172,6 +172,41 @@ describe('readRepositoryIdentity', () => {
     })
   })
 
+  // A URL may hold a newline, so a remote's URL could write a line that reads as `origin`.
+  it(
+    'reads origin only from its own URL, never from a line another URL writes',
+    REAL_GIT,
+    async () => {
+      const root = await scratch()
+      const forged = await repository(root, 'forged')
+      const forgery = 'https://example.com/x\norigin\thttps://github.com/team/app'
+      await git(forged, ['config', 'remote.mirror.url', forgery])
+      const broken = await repository(root, 'broken')
+      await git(broken, ['config', 'remote.origin.url', 'https://github.com/team/app\nx'])
+
+      for (const folder of [forged, broken]) {
+        expect(await readRepositoryIdentity(folder)).toEqual({
+          kind: 'local',
+          commonDirectory: path.join(folder, '.git'),
+        })
+      }
+    },
+  )
+
+  it('reads the first URL origin fetches from, never its push URL', REAL_GIT, async () => {
+    const root = await scratch()
+    const main = await repository(root, 'app', 'https://github.com/team/app')
+    await git(main, ['config', '--add', 'remote.origin.url', 'https://github.com/team/other'])
+    await git(main, ['config', 'remote.origin.pushurl', 'https://github.com/team/push'])
+    await git(main, [
+      'config',
+      'url.https://github.com/team/push-.pushInsteadOf',
+      'https://github.com/team/',
+    ])
+
+    expect(await readRepositoryIdentity(main)).toEqual(APP)
+  })
+
   it('rejects a folder whose .git file names a git directory that is gone', REAL_GIT, async () => {
     const root = await scratch()
     const folder = path.join(root, 'removed-worktree')

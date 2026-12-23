@@ -1,4 +1,4 @@
-import { type GitRemote, repositoryIdentityOf } from '@shared/utils/repository-identity'
+import { repositoryIdentityOf } from '@shared/utils/repository-identity'
 import { isMissingPath, withFileSystem } from '../../platform/platform-file-errors'
 import { realPathOf } from './platform-files'
 import { type GitExecResult, gitFailureReason, runGit } from './run-git'
@@ -17,8 +17,19 @@ const MISSING_GIT_DIRECTORY = /not a git repository: /u
 /** The newline Git ends its answer with; a folder name may end in spaces, so nothing else goes. */
 const FINAL_NEWLINE = /\r?\n$/u
 const COMMON_DIRECTORY = ['rev-parse', '--path-format=absolute', '--git-common-dir']
-/** A `git remote -v` line for the URL a remote fetches from (`insteadOf` applied). */
-const FETCH_URL = /^([^\t]+)\t(.*) \(fetch\)$/u
+/** The remote a repository is known by: the name `git clone` gives it. */
+const CLONED_REMOTE = 'origin'
+/**
+ * The first URL `origin` fetches from, with `insteadOf` applied as `git fetch` applies it, and
+ * neither `pushurl` nor `pushInsteadOf`. It prints that one URL as it is, newline included, so no
+ * other remote's URL can write a line that reads as `origin`'s.
+ */
+const ORIGIN_URL = ['remote', 'get-url', CLONED_REMOTE]
+/** `git remote get-url` exits 2 when the repository has no such remote, and only then. */
+const NO_SUCH_REMOTE_CODE = 2
+const NO_SUCH_REMOTE = /No such remote/u
+/** The one newline Git ends the URL with; a newline or carriage return before it is the URL's. */
+const URL_END = /\n$/u
 
 /** Git that did not run says nothing about the folder, so the read fails instead of guessing. */
 function assertRan(result: GitExecResult) {
@@ -53,12 +64,16 @@ async function existingFolder(folder: string) {
   }
 }
 
-function fetchRemotes(stdout: string) {
-  return stdout.split(/\r?\n/u).flatMap((line) => {
-    const [, name, url] = FETCH_URL.exec(line) ?? []
-    const remote: GitRemote[] = name === undefined || url === undefined ? [] : [{ name, url }]
-    return remote
-  })
+/** `origin`'s URL (`ORIGIN_URL`), or null when the repository has no `origin`. */
+async function originUrl(commonDirectory: string) {
+  const args = ['--git-dir', commonDirectory, ...ORIGIN_URL]
+  const read = await runGit(commonDirectory, args, ENGLISH_GIT_OPTIONS)
+  assertRan(read)
+  if (read.code === NO_SUCH_REMOTE_CODE && NO_SUCH_REMOTE.test(read.stderr)) return null
+  if (read.code !== 0) {
+    throw new Error(`Git could not read the origin remote: ${gitFailureReason(read)}`)
+  }
+  return read.stdout.replace(URL_END, '')
 }
 
 /**
@@ -66,13 +81,13 @@ function fetchRemotes(stdout: string) {
  * null when the folder is missing or Git finds no repository in it or above it. A folder inside a
  * submodule belongs to the submodule's own repository.
  *
- * The remotes are read through the common git directory, as the main checkout sees them, so a
- * linked worktree has its main checkout's identity even with `extensions.worktreeConfig` giving
- * it remotes of its own.
+ * `origin` is read through the common git directory, as the main checkout sees it, so a linked
+ * worktree has its main checkout's identity even with `extensions.worktreeConfig` giving it
+ * remotes of its own. Git gives its first fetch URL with `insteadOf` applied (`ORIGIN_URL`).
  *
  * Rejects, with the reason, when Git cannot run, when it refuses the repository (another user
  * owns it, `safe.directory`), when the folder's `.git` file names a git directory that is gone,
- * on any other `rev-parse` failure, and when it cannot list the remotes: none of these says the
+ * on any other `rev-parse` failure, and when it cannot read `origin`: none of these says the
  * folder is outside a repository.
  */
 export async function readRepositoryIdentity(folder: string) {
@@ -85,14 +100,7 @@ export async function readRepositoryIdentity(folder: string) {
     throw new Error(refusal(common))
   }
   const commonDirectory = await realPathOf(common.stdout.replace(FINAL_NEWLINE, ''))
-  const listed = await runGit(
-    commonDirectory,
-    ['--git-dir', commonDirectory, 'remote', '-v'],
-    GIT_OPTIONS,
-  )
-  assertRan(listed)
-  if (listed.code !== 0) {
-    throw new Error(`Git could not list the remotes: ${gitFailureReason(listed)}`)
-  }
-  return repositoryIdentityOf(fetchRemotes(listed.stdout), commonDirectory)
+  const url = await originUrl(commonDirectory)
+  const remotes = url === null ? [] : [{ name: CLONED_REMOTE, url }]
+  return repositoryIdentityOf(remotes, commonDirectory)
 }
