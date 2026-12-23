@@ -95,6 +95,14 @@ describe('trustedMainAutomationFolder (ADR 0100)', () => {
           folderInstall(f.installed, { packagePath: path.join(root, 'other') }),
       },
     ],
+    [
+      'the package is a project install',
+      {
+        listed: (f: { installed: string }) => f.installed,
+        extensionPackage: (f: { installed: string }) =>
+          folderInstall(f.installed, { scope: { kind: 'project', projectPath: root } }),
+      },
+    ],
     ['the variable is empty', { listed: () => ' , ' }],
   ])('refuses when %s', async (_case, input) => {
     expect((await decide(input)).folder).toBeNull()

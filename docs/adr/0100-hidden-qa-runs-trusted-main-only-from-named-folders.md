@@ -4,7 +4,7 @@ status: accepted
 
 # Hidden QA runs `trusted.main` only from folders it names
 
-Date: 2026-12-22
+Date: 2026-12-23
 
 Under non-disruptive automation (`OPENWAGGLE_AUTOMATION=1`, which `bun run dev:debug` always sets) OpenWaggle never runs an extension's `trusted.main` module: `activateTrustedMainExtension` throws `TrustedMainAutomationDisabledError` before it loads any code. That keeps a hidden QA app from running main-process code from whatever extension its profile finds. It also means hidden QA cannot check a Memory provider extension (ADR 0097), whose providers register only from `trusted.main`: the Memory Notebook fixture showed its providers as not running, and the only way to see them live was the visible `dev:debug:headed`, which needs the maintainer's approval for each run. The maintainer chose (Q54 = A) a narrow, explicit exception for development builds.
 
@@ -25,4 +25,5 @@ Under non-disruptive automation (`OPENWAGGLE_AUTOMATION=1`, which `bun run dev:d
 
 - Hidden QA of a Memory provider extension builds the fixture folder (`bun run extension:qa:install openwaggle-memory-notebook --out <folder>`), starts `bun run dev:debug` with `OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS=1 OPENWAGGLE_AUTOMATION_TRUSTED_MAIN=<folder>`, and installs it from CDP with `window.api.installExtension({ source: '<folder>', scope: { kind: 'global' } })`.
 - Code from the listed folder runs in the hidden app's main process and its Session Host with the same network guard and broker as any `trusted.main` module. The variable is a development tool; a packaged app never honours it.
-- An npm, git or zip install from the same files still does not run under automation: only a folder install from a listed folder does.
+- An npm, git or zip install from the same files still does not run under automation: only a global folder install from a listed folder does. A project's `.openwaggle/extensions/.installs.json` ships with its repository, so a project install never qualifies.
+- The guard compares real paths, then the loader reads, hashes and stages the package from its recorded path, as it does for every `trusted.main` module. Someone who can retarget a symlink on that path between the check and the load can already edit the listed folder, so the gap gives nothing that user lacks.

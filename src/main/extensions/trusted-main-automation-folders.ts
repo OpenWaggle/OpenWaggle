@@ -64,6 +64,8 @@ export async function trustedMainAutomationFolder(input: {
   }
   const { extensionPackage } = input
   const installSource = extensionPackage.installSource
+  // A project's own install record ships with its repository, so only a global install qualifies.
+  if (extensionPackage.scope.kind !== 'global') return null
   if (installSource?.kind !== 'folder' || extensionPackage.linkedFolder !== true) return null
   const folders = await listedRealFolders(input.listedFolders, logger)
   if (folders.length === 0) return null
