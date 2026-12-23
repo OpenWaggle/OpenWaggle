@@ -7,12 +7,11 @@ import { useLaunchSetupState } from '../hooks/useLaunchSetupState'
 import type { WorkspaceSetupState } from '@/features/project-actions'
 import { LAUNCH_SETUP_VIEW } from '../lib/worktree-launch-setup'
 import { cancelFirstSend, retryFirstSend } from '../lib/worktree-launch-recovery'
+import { isLocalLaunch, launchStoppedAtSetup } from '../lib/launch-stopped-at-setup'
 import {
-  isLocalLaunch,
   type LaunchStepView,
   launchStepAnnouncement,
   launchStepViews,
-  launchStoppedAtSetup,
 } from '../lib/worktree-launch-steps'
 import { useChatDisplayText, useChatDisplayTextFormatter } from './ChatDisplayPathContext'
 import { WorktreeStep } from './WorktreeLaunchStep'

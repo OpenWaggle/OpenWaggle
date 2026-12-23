@@ -9,6 +9,12 @@ export interface ParallelWaggleSessionFacts {
   readonly title: string
   /** The member's managed worktree once it exists, else null. */
   readonly worktreePath: string | null
+  /**
+   * The worktree is made and checked out (its Workspace is `ready`). Its path is planned before
+   * `git worktree add` runs, so a folder that exists is not yet one to measure: a half-checked-out
+   * tree reads as every file deleted.
+   */
+  readonly worktreeReady: boolean
   readonly run: ParallelWaggleRunFact
   readonly activeRunId: string | null
   /**
