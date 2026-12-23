@@ -56,4 +56,35 @@ describe('quick installer --server and openwaggle update state (ADR 0095)', () =
     expect(await fs.readlink(path.join(hostRoot, 'current'))).toBe(VERSION)
     expect(existsSync(marker)).toBe(false)
   })
+
+  it('refuses while a live openwaggle update holds the lock, and takes over a stale one', async () => {
+    const { hostRoot } = await hostRootWithTarball()
+    const lock = path.join(hostRoot, '.update.lock')
+    await fs.writeFile(
+      lock,
+      JSON.stringify({ pid: process.pid, startedAt: '2025-01-01T00:00:00Z' }),
+    )
+
+    const refused = await runInstallerBlock(['SERVER INSTALL'], 'acquire_host_update_lock "$1"', [
+      hostRoot,
+    ])
+
+    expect('code' in refused ? refused.code : 0).toBe(2)
+    expect(refused.stderr).toContain(`OpenWaggle process ${String(process.pid)} is installing`)
+    const exited = execFileAsync('true')
+    const deadPid = exited.child.pid ?? 0
+    await exited
+    await fs.writeFile(lock, JSON.stringify({ pid: deadPid, startedAt: '2025-01-01T00:00:00Z' }))
+
+    const taken = await runInstallerBlock(
+      ['SERVER INSTALL'],
+      'acquire_host_update_lock "$1"; cat "$1/.update.lock"; release_host_update_lock "$1"',
+      [hostRoot],
+    )
+
+    expect('code' in taken ? taken.code : 0).toBe(0)
+    expect(taken.stdout).toMatch(/^\{"pid":\d+,"startedAt":"[^"]+"\}$/mu)
+    expect(taken.stdout).not.toContain(`"pid":${String(deadPid)},`)
+    expect(existsSync(lock)).toBe(false)
+  })
 })

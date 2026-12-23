@@ -123,4 +123,18 @@ describe('standalone Host version folders (ADR 0095)', () => {
       'notes',
     ])
   })
+
+  it('never prunes the version current names now, even when someone else moved it', async () => {
+    const hostRoot = await makeTemporaryDirectory('openwaggle-host-root-')
+    for (const version of ['0.9.0', '1.0.0', '1.1.0', '1.2.0']) {
+      await fs.mkdir(path.join(hostRoot, version))
+    }
+    // The update installed 1.2.0 from 1.1.0, but install.sh has since moved current to 0.9.0.
+    await fs.symlink('0.9.0', path.join(hostRoot, 'current'))
+
+    const removed = await runPlatform(pruneHostVersions(hostRoot, ['1.2.0', '1.1.0']))
+
+    expect(removed).toEqual(['1.0.0'])
+    expect((await fs.readdir(hostRoot)).sort()).toEqual(['0.9.0', '1.1.0', '1.2.0', 'current'])
+  })
 })

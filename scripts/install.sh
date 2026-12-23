@@ -553,6 +553,37 @@ update_symlink_atomically() {
   ln -sfn "${target}" "${link_path}"
 }
 
+# The lock `openwaggle update` takes too (ADR 0095), so one install or update changes the Host
+# root at a time. It is created only if absent and holds this shell's PID; a lock whose process has
+# exited is stale and is taken over.
+host_update_lock_owner() {
+  sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$1" 2>/dev/null | head -1
+}
+
+acquire_host_update_lock() {
+  local host_dir="$1" lock owner attempt
+  lock="${host_dir}/.update.lock"
+  mkdir -p "${host_dir}" || return 1
+  for attempt in 1 2; do
+    if ( set -C; printf '{"pid":%s,"startedAt":"%s"}\n' "$$" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "${lock}" ) 2>/dev/null; then
+      return 0
+    fi
+    owner="$(host_update_lock_owner "${lock}")"
+    if [ -n "${owner}" ] && [ "${owner}" != "$$" ] && kill -0 "${owner}" 2>/dev/null; then
+      printf 'OpenWaggle process %s is installing or updating the Session Host in %s. Run the installer again once it finishes. If nothing is running, remove %s.\n' "${owner}" "${host_dir}" "${lock}" >&2
+      return 2
+    fi
+    rm -f "${lock}"
+  done
+  return 1
+}
+
+release_host_update_lock() {
+  local lock="$1/.update.lock"
+  [ "$(host_update_lock_owner "${lock}")" = "$$" ] && rm -f "${lock}"
+  return 0
+}
+
 extract_standalone_host_tarball() {
   local tarball_path="$1"
   local host_dir="$2"
@@ -1364,6 +1395,11 @@ if [ "${SERVER_INSTALL}" = "1" ]; then
   mkdir -p "${HOST_DIR}"
   INSTALL_PATH="${INSTALL_DIR}/openwaggle"
   CURRENT_LAUNCHER="${HOST_DIR}/current/bin/openwaggle"
+  acquire_host_update_lock "${HOST_DIR}" || {
+    rm -rf "${DOWNLOAD_DIR:-}"
+    error "Another OpenWaggle install or update is changing ${HOST_DIR}. OpenWaggle was not updated."
+  }
+  trap 'rm -rf "${DOWNLOAD_DIR:-}"; release_host_update_lock "${HOST_DIR}"' EXIT
   if [ -x "${CURRENT_LAUNCHER}" ]; then
     info "Stopping the OpenWaggle Session Host…"
     STOP_OUTPUT="$("${CURRENT_LAUNCHER}" host stop --update --json </dev/null 2>/dev/null || true)"
@@ -1417,6 +1453,7 @@ if [ "${SERVER_INSTALL}" = "1" ]; then
   fi
   persist_selected_channel || error "Could not save the ${CHANNEL} update channel preference."
   rm -f "${DOWNLOAD_PATH}"
+  release_host_update_lock "${HOST_DIR}"
   info "Running openwaggle setup…"
   SETUP_STATUS=0
   "${CURRENT_LAUNCHER}" setup ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"} </dev/null || SETUP_STATUS=$?

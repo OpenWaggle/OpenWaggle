@@ -241,8 +241,12 @@ export function pruneHostVersions(hostRoot: string, kept: readonly string[]) {
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
+    // What `current` names now, read again: it is never pruned, whoever moved it.
+    const current = yield* fs
+      .readLink(path.join(hostRoot, CURRENT_LINK_NAME))
+      .pipe(Effect.orElseSucceed(() => undefined))
     const names = yield* fs.readDirectory(hostRoot)
-    const keptNames = new Set(kept)
+    const keptNames = new Set([...kept, ...(current ? [path.basename(current)] : [])])
     const others = names
       .filter((name) => !keptNames.has(name) && compareReleaseVersions(name, name) === 0)
       .sort((left, right) => compareReleaseVersions(right, left) ?? 0)

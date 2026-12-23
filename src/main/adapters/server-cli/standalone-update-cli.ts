@@ -24,7 +24,14 @@ import { makeServerSystem } from './server-system'
 import { probeHostOnce } from './setup-cli'
 import { type ReleaseFetch, standaloneReleaseSource } from './standalone-release-fetch'
 import { holdProcessInterruptions } from './standalone-update-guard'
+import {
+  acquireUpdateLock,
+  currentUpdateLockProcess,
+  releaseUpdateLock,
+  type UpdateLockProcess,
+} from './standalone-update-lock'
 import { recoverInterruptedUpdate } from './standalone-update-pending'
+import { runPlatform } from './standalone-update-platform'
 import { type InstallHostControl, installRelease } from './standalone-update-install'
 import {
   type ReadUpdateChannel,
@@ -62,6 +69,8 @@ export interface StandaloneUpdateDependencies extends InstallHostControl {
   readonly assertMayUpdate: () => void
   readonly readChannel: ReadUpdateChannel
   readonly writeStdout: (text: string) => Promise<void>
+  /** This process, as the update lock records and checks it. */
+  readonly lockProcess: UpdateLockProcess
 }
 
 async function readSavedChannel(requested: UpdateChannel | undefined) {
@@ -112,6 +121,7 @@ export function defaultStandaloneUpdateDependencies() {
     writeStdout: writeCliStdout,
     writeStderr,
     holdInterruptions: () => holdProcessInterruptions(writeStderr),
+    lockProcess: currentUpdateLockProcess(),
   }
   return dependencies
 }
@@ -163,12 +173,28 @@ async function refuseDesktopHost(system: ServerSystem) {
 }
 
 async function runUpdate(parsed: ParsedArguments, dependencies: StandaloneUpdateDependencies) {
-  const json = hasFlag(parsed, 'json')
-  const progress = (line: string) =>
-    json ? Promise.resolve() : dependencies.writeStdout(`${line}\n`)
   dependencies.assertMayUpdate()
   const system = await Effect.runPromise(dependencies.system)
   await refuseDesktopHost(system)
+  // --check changes nothing, so it needs no lock; anything else holds it until it returns.
+  if (hasFlag(parsed, 'check')) return updateSteps(parsed, dependencies, system)
+  const { hostRoot } = linuxInstallPaths(system)
+  const lock = await runPlatform(acquireUpdateLock(hostRoot, dependencies.lockProcess))
+  try {
+    return await updateSteps(parsed, dependencies, system)
+  } finally {
+    await runPlatform(releaseUpdateLock(lock)).catch(() => undefined)
+  }
+}
+
+async function updateSteps(
+  parsed: ParsedArguments,
+  dependencies: StandaloneUpdateDependencies,
+  system: ServerSystem,
+) {
+  const json = hasFlag(parsed, 'json')
+  const progress = (line: string) =>
+    json ? Promise.resolve() : dependencies.writeStdout(`${line}\n`)
   const ifIdle = json || hasFlag(parsed, 'yes') || hasFlag(parsed, 'y')
   await recoverInterruptedUpdate({
     system,

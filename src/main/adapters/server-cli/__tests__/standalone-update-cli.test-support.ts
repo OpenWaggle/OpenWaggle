@@ -77,6 +77,8 @@ export async function setUp(scenario: Scenario = {}) {
     silent: false,
   }
   const clock: { now: number; statusTimeouts: number[] } = { now: 0, statusTimeouts: [] }
+  /** Processes the update lock sees running: this run is process 1. */
+  const livePids = new Set([1])
   const hold: { active: boolean; log: string[]; markedAtStart: boolean[] } = {
     active: false,
     log: [],
@@ -147,6 +149,7 @@ export async function setUp(scenario: Scenario = {}) {
       clock.now += ms
     },
     now: () => clock.now,
+    lockProcess: { pid: 1, isAlive: (pid) => livePids.has(pid), now: () => Date.now() },
     holdInterruptions: () => {
       hold.log.push(`hold at ${readlinkSync(path.join(hostRoot, 'current'))}`)
       hold.active = true
@@ -167,5 +170,16 @@ export async function setUp(scenario: Scenario = {}) {
   const current = () => fs.readlink(path.join(hostRoot, 'current'))
   const versions = async () =>
     (await fs.readdir(hostRoot)).filter((name) => /^\d/u.test(name)).sort()
-  return { hostRoot, dependencies, output, calls, host, hold, clock, current, versions }
+  return {
+    hostRoot,
+    dependencies,
+    output,
+    calls,
+    host,
+    hold,
+    clock,
+    livePids,
+    current,
+    versions,
+  }
 }
