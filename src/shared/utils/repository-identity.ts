@@ -28,16 +28,21 @@ export interface GitRemote {
   readonly url: string
 }
 
-/** The URL schemes a key is read from, lowercase as Git requires, each with its default port. */
-const DEFAULT_PORTS = new Map([
-  ['ssh', '22'],
-  ['git+ssh', '22'],
-  ['ssh+git', '22'],
-  ['git', '9418'],
-  ['http', '80'],
-  ['https', '443'],
+/**
+ * The URL schemes a key is read from, lowercase as Git requires, each with its transport family
+ * and default port. On a self-hosted server an HTTP path is a route the server's router reads and
+ * an SSH path a folder on its disk, so the same path in two families may be two repositories; an
+ * SCP-like remote is in the `ssh` family.
+ */
+const URL_SCHEMES = new Map([
+  ['https', { family: 'http', defaultPort: '443' }],
+  ['http', { family: 'http', defaultPort: '80' }],
+  ['ssh', { family: 'ssh', defaultPort: '22' }],
+  ['git+ssh', { family: 'ssh', defaultPort: '22' }],
+  ['ssh+git', { family: 'ssh', defaultPort: '22' }],
+  ['git', { family: 'git', defaultPort: '9418' }],
 ])
-const SSH_SCHEMES = new Set(['ssh', 'git+ssh', 'ssh+git'])
+const SSH_FAMILY = 'ssh'
 /**
  * A user, login or path segment: letters, digits, `.`, `_` and `-`, not starting with `-`, which
  * ssh would read as an option.
@@ -87,14 +92,23 @@ function pathSegments(path: string) {
 /**
  * `host/path`, with `:port` after the host when the remote names a port other than its default,
  * and `~login@` before it for a path in that login's home folder. One `.git` at the end of the
- * path is dropped; null when nothing of its last segment would be left.
+ * path is dropped; null when nothing of its last segment would be left. Off the hosted providers
+ * the transport family comes first (`ssh:host/path`, `http:host/path`, `git:host/path`), which no
+ * hosted key starts with.
  */
-function remoteKey(host: string, port: string, segments: readonly string[], home: string | null) {
+function remoteKey(
+  family: string,
+  host: string,
+  port: string,
+  segments: readonly string[],
+  home: string | null,
+) {
   const last = (segments.at(-1) ?? '').replace(TRAILING_GIT, '')
   if (last === '' || RELATIVE_SEGMENTS.has(last)) return null
   const path = [...segments.slice(0, -1), last].join('/')
   const authority = port === '' ? host : `${host}:${port}`
-  return home === null ? `${authority}/${path}` : `~${home}@${authority}/${path}`
+  const key = home === null ? `${authority}/${path}` : `~${home}@${authority}/${path}`
+  return HOSTED_PROVIDERS.has(host) ? key : `${family}:${key}`
 }
 
 /** Whether an SSH path's first segment may name a home folder, and whether the path is in one. */
@@ -118,28 +132,30 @@ function sshPathKey(host: string, port: string, login: string, path: string, pla
     const rest = slash === -1 ? null : pathSegments(path.slice(slash + 1))
     const user = home.login || login
     if (rest === null || user === '' || HOSTED_PROVIDERS.has(host)) return null
-    return remoteKey(host, port, rest, user)
+    return remoteKey(SSH_FAMILY, host, port, rest, user)
   }
   const segments = pathSegments(path)
   if (segments === null) return null
-  if (HOSTED_PROVIDERS.has(host) || !place.inHome) return remoteKey(host, port, segments, null)
-  return login === '' ? null : remoteKey(host, port, segments, login)
+  if (HOSTED_PROVIDERS.has(host) || !place.inHome) {
+    return remoteKey(SSH_FAMILY, host, port, segments, null)
+  }
+  return login === '' ? null : remoteKey(SSH_FAMILY, host, port, segments, login)
 }
 
 function urlKey(remote: string) {
   const parts = namedGroups(URL_REMOTE.exec(remote), ['scheme', 'user', 'host', 'port', 'path'])
-  const defaultPort = DEFAULT_PORTS.get(parts?.scheme ?? '')
-  if (parts === null || defaultPort === undefined) return null
+  const scheme = URL_SCHEMES.get(parts?.scheme ?? '')
+  if (parts === null || scheme === undefined) return null
   const host = sharedRemoteHost(parts.host ?? '')
   if (host === null) return null
   // A server answers SSH and HTTPS on their default ports; another port may be another server.
-  const port = parts.port === undefined || parts.port === defaultPort ? '' : parts.port
+  const port = parts.port === undefined || parts.port === scheme.defaultPort ? '' : parts.port
   const path = parts.path ?? ''
-  if (SSH_SCHEMES.has(parts.scheme ?? '')) {
+  if (scheme.family === SSH_FAMILY) {
     return sshPathKey(host, port, parts.user ?? '', path, { homeAllowed: true, inHome: false })
   }
   const segments = pathSegments(path)
-  return segments === null ? null : remoteKey(host, port, segments, null)
+  return segments === null ? null : remoteKey(scheme.family, host, port, segments, null)
 }
 
 function scpKey(remote: string) {
@@ -169,12 +185,17 @@ function scpKey(remote: string) {
  * may start with `/`. Over SSH its first segment may be `~` or `~<login>`, a home folder. No `%`,
  * `?`, `#`, `\`, space, control character or other character is accepted anywhere.
  *
- * The key is `host/path`: the scheme and user are dropped, the port too when it is the scheme's
- * default (22 for SSH, 443 for HTTPS), the host is written as the URL parser writes it
- * (lowercase, every IPv4 form dotted), and one `.git` at the end of the path goes. The path keeps
- * its letter case, since a Git server may tell `Repo` from `repo`. An SSH path in a home folder
- * keeps the home as `~login@host/path`, and an SCP-like path without a leading `/` is in the
- * login's home, except on github.com, gitlab.com, bitbucket.org and codeberg.org, where
+ * The key is `<family>:host/path`, where the family is the transport's (`URL_SCHEMES`):
+ * `http` for `http` and `https`, `ssh` for `ssh`, `git+ssh`, `ssh+git` and SCP-like remotes,
+ * and `git` for `git`. On a self-hosted server an HTTP path is a route and an SSH path a folder,
+ * so the same path in two families stays two repositories. On github.com, gitlab.com,
+ * bitbucket.org and codeberg.org, where they are one, the key has no family (`host/path`), and
+ * no family key can start with one of those host names. The scheme and user are dropped, the port
+ * too when it is the scheme's default (22 for SSH, 443 for HTTPS), the host is written as the URL
+ * parser writes it (lowercase, every IPv4 form dotted), and one `.git` at the end of the path
+ * goes. The path keeps its letter case, since a Git server may tell `Repo` from `repo`. An SSH
+ * path in a home folder keeps the home as `ssh:~login@host/path`, and an SCP-like path without a
+ * leading `/` is in the login's home, except on the hosted providers, where
  * `git@github.com:owner/repo` is `github.com/owner/repo`.
  */
 function normalizeRemoteUrl(remote: string) {

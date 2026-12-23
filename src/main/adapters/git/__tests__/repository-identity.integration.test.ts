@@ -108,7 +108,7 @@ describe('readRepositoryIdentity', () => {
 
     expect(await readRepositoryIdentity(submodule)).toEqual({
       kind: 'remote',
-      remote: 'example.com/team/lib',
+      remote: 'http:example.com/team/lib',
     })
     expect(await readRepositoryIdentity(main)).toEqual(APP)
   })
