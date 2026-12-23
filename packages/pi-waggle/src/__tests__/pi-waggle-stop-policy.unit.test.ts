@@ -26,7 +26,7 @@ function config() {
         color: 'amber',
       },
     ],
-    stop: { primary: 'consensus', maxTurnsSafety: MAX_TURNS },
+    stop: { stopEarlyOnAgreement: true, maxTurns: MAX_TURNS },
   } satisfies WaggleConfig
 }
 
@@ -202,8 +202,8 @@ describe('pi-waggle stop policy', () => {
     expect(decision.turnSucceeded).toBe(true)
   })
 
-  it('completes when consensus is reached', () => {
-    const waggleConfig = config()
+  it('does not complete on a single polite agreement phrase', () => {
+    const waggleConfig = { ...config(), stop: { stopEarlyOnAgreement: true, maxTurns: 6 } }
     const first = evaluatePiWaggleStopPolicy({
       config: waggleConfig,
       turnNumber: 0,
@@ -215,22 +215,43 @@ describe('pi-waggle stop policy', () => {
       state: createPiWaggleStopPolicyState(),
       agentLabel: 'Architect',
     })
-    expect(first.continue).toBe(true)
 
     const second = evaluatePiWaggleStopPolicy({
       config: waggleConfig,
       turnNumber: 1,
       summary: summarizePiWaggleTurnMessages([
-        assistantMessage({
-          text: 'I agree, that plan is correct and we are aligned.',
-        }),
+        assistantMessage({ text: 'I agree, that plan is correct and we are aligned.' }),
       ]),
+      state: first.state,
+      agentLabel: 'Reviewer',
+    })
+
+    expect(second.continue).toBe(true)
+    expect(second.stop).toBeUndefined()
+  })
+
+  it('completes via the fallback when a reply repeats the plan and agrees', () => {
+    const waggleConfig = { ...config(), stop: { stopEarlyOnAgreement: true, maxTurns: 6 } }
+    const plan =
+      'I propose migrating orchestration into the package and keeping runtime state Pi-native.'
+    const first = evaluatePiWaggleStopPolicy({
+      config: waggleConfig,
+      turnNumber: 0,
+      summary: summarizePiWaggleTurnMessages([assistantMessage({ text: plan })]),
+      state: createPiWaggleStopPolicyState(),
+      agentLabel: 'Architect',
+    })
+
+    const second = evaluatePiWaggleStopPolicy({
+      config: waggleConfig,
+      turnNumber: 1,
+      summary: summarizePiWaggleTurnMessages([assistantMessage({ text: `${plan} I agree.` })]),
       state: first.state,
       agentLabel: 'Reviewer',
     })
 
     expect(second.continue).toBe(false)
     expect(second.stop?.classification).toBe('complete')
-    expect(second.stop?.reason).toContain('Consensus reached')
+    expect(second.stop?.reason).toContain('Agreement reached')
   })
 })

@@ -28,7 +28,7 @@ export const REVIEW_PRESET: WagglePreset = {
         color: 'amber',
       },
     ],
-    stop: { primary: 'consensus', maxTurnsSafety: 4 },
+    stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
   },
   isBuiltIn: false,
   createdAt: 1,

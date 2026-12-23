@@ -30,6 +30,11 @@ export interface ChangeRequestRepositoryTarget {
    * neither serves it from its cache nor keeps its answer.
    */
   readonly preparesWrite?: boolean
+  /**
+   * A read no person is waiting for, such as a Change request watch's poll: a driver with a quota
+   * budget sends it behind a person's reads and holds it back while the quota is in its reserve.
+   */
+  readonly background?: boolean
 }
 
 /** One change request: GitHub pull request number or GitLab merge request IID. */

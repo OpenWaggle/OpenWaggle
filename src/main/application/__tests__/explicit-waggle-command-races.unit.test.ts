@@ -119,7 +119,7 @@ function runWaggleCommand(withAttachment = false, hostRunCeiling?: number) {
           { label: 'A', model: 'openai/gpt-5.4', roleDescription: 'A', color: 'blue' },
           { label: 'B', model: 'openai/gpt-5.4', roleDescription: 'B', color: 'amber' },
         ],
-        stop: { primary: 'consensus', maxTurnsSafety: 4 },
+        stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
       },
     },
   }

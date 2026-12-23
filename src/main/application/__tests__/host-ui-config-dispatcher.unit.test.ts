@@ -25,7 +25,7 @@ function preset(id: string, name: string) {
         { label: 'Architect', model: 'anthropic/claude-test', roleDescription: 'A', color: 'blue' },
         { label: 'Reviewer', model: '$inherit', roleDescription: 'B', color: 'amber' },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: 8 },
+      stop: { stopEarlyOnAgreement: true, maxTurns: 8 },
     },
     isBuiltIn: false,
     createdAt: 1000,

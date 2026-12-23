@@ -40,14 +40,14 @@ function modelSummary(ctx: ExtensionContext, config: WaggleConfig) {
 }
 
 function configRowSummary(ctx: ExtensionContext, config: WaggleConfig) {
-  return `${String(config.stop.maxTurnsSafety)} turns · ${modelSummary(ctx, config)}`
+  return `${String(config.stop.maxTurns)} turns · ${modelSummary(ctx, config)}`
 }
 
 function configDetails(ctx: ExtensionContext, config: WaggleConfig, description?: string) {
   const [firstAgent, secondAgent] = config.agents
   return [
     ...(description ? [description] : []),
-    `Stop: ${config.stop.primary} · max ${String(config.stop.maxTurnsSafety)} turns`,
+    `Stop: max ${String(config.stop.maxTurns)} turns${config.stop.stopEarlyOnAgreement ? ' · early on agreement' : ''}`,
     `Agents: ${firstAgent.label} (${effectiveAgentModelLabel(ctx, firstAgent.model)}) ↔ ${secondAgent.label} (${effectiveAgentModelLabel(ctx, secondAgent.model)})`,
     `${firstAgent.label} prompt: ${promptPreview(firstAgent.roleDescription)}`,
     `${secondAgent.label} prompt: ${promptPreview(secondAgent.roleDescription)}`,

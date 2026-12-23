@@ -32,7 +32,7 @@ function config() {
         color: 'amber',
       },
     ],
-    stop: { primary: 'consensus', maxTurnsSafety: MAX_TURNS_SAFETY },
+    stop: { stopEarlyOnAgreement: true, maxTurns: MAX_TURNS_SAFETY },
   } satisfies WaggleConfig
 }
 
@@ -120,15 +120,15 @@ describe('waggle-core', () => {
     expect(next.currentTurn?.agentLabel).toBe('Reviewer')
   })
 
-  it('completes run state when consensus is reached', () => {
+  it('completes run state when agreement is reached', () => {
     const initial = startWaggleRun({ config: config() })
     const next = completeWaggleTurn(initial, {
       turnNumber: FIRST_TURN,
-      consensusReached: true,
+      agreementReached: true,
     })
 
     expect(next.status).toBe('complete')
-    expect(next.stopReason).toBe('consensus')
+    expect(next.stopReason).toBe('agreement')
     expect(next.currentTurn).toBeNull()
   })
 

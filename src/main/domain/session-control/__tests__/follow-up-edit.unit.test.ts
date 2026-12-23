@@ -43,7 +43,7 @@ const WAGGLE = toWaggleInvocation({
       { label: 'A', model: '$inherit', roleDescription: 'a', color: 'blue' },
       { label: 'B', model: 'openai/gpt-5', roleDescription: 'b', color: 'amber' },
     ],
-    stop: { primary: 'consensus', maxTurnsSafety: 4 },
+    stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
   },
 })
 const CHART = { title: 'Chart', sourcePath: '/tmp/chart.html', state: null }

@@ -11,11 +11,12 @@ export interface WaggleTurn {
   readonly agent: WaggleAgentSlot
 }
 
-export type WaggleStopReason = 'turn-limit' | 'consensus' | 'user-stop' | 'terminal-error'
+export type WaggleStopReason = 'turn-limit' | 'agreement' | 'user-stop' | 'terminal-error'
 
 export interface WaggleTurnCompletion {
   readonly turnNumber: number
-  readonly consensusReached?: boolean
+  /** The agents agreed this turn; it stops the Waggle only while `stop.stopEarlyOnAgreement` is on. */
+  readonly agreementReached?: boolean
   readonly terminalError?: string
 }
 
@@ -48,12 +49,13 @@ export function decideNextWaggleTurn(config: WaggleConfig, completion: WaggleTur
     return decision
   }
 
-  if (completion.consensusReached) {
-    const decision: WaggleTurnDecision = { continue: false, reason: 'consensus' }
+  if (completion.agreementReached && config.stop.stopEarlyOnAgreement) {
+    const decision: WaggleTurnDecision = { continue: false, reason: 'agreement' }
     return decision
   }
 
-  if (completedTurnCount(completion.turnNumber) >= config.stop.maxTurnsSafety) {
+  // Always enforced, whatever `stopEarlyOnAgreement` says.
+  if (completedTurnCount(completion.turnNumber) >= config.stop.maxTurns) {
     const decision: WaggleTurnDecision = { continue: false, reason: 'turn-limit' }
     return decision
   }

@@ -1,7 +1,8 @@
 import {
   type WaggleAgentColor as CoreWaggleAgentColor,
-  type WaggleCollaborationMode as CoreWaggleCollaborationMode,
-  type WaggleStopCondition as CoreWaggleStopCondition,
+  DEFAULT_WAGGLE_MAX_TURNS,
+  MAX_WAGGLE_MAX_TURNS,
+  MIN_WAGGLE_MAX_TURNS,
   WAGGLE_AGENT_COLORS,
   WAGGLE_INHERIT_MODEL,
 } from '@openwaggle/waggle-core'
@@ -24,11 +25,15 @@ import type {
 import { SupportedModelId } from './brand'
 import type { SupportedModelId as SupportedModelIdType } from './llm'
 
-export { WAGGLE_AGENT_COLORS, WAGGLE_INHERIT_MODEL }
+export {
+  DEFAULT_WAGGLE_MAX_TURNS,
+  MAX_WAGGLE_MAX_TURNS,
+  MIN_WAGGLE_MAX_TURNS,
+  WAGGLE_AGENT_COLORS,
+  WAGGLE_INHERIT_MODEL,
+}
 
-export type WaggleCollaborationMode = CoreWaggleCollaborationMode
 export type WaggleAgentColor = CoreWaggleAgentColor
-export type WaggleStopCondition = CoreWaggleStopCondition
 export type WaggleModelBinding = typeof WAGGLE_INHERIT_MODEL | SupportedModelIdType
 
 export function createWaggleModelBinding(model: string) {

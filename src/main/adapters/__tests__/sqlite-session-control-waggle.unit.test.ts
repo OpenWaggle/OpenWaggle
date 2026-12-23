@@ -44,7 +44,7 @@ describe('SQLite Session Control queued Waggle intent', () => {
             color: 'amber' as const,
           },
         ] as const,
-        stop: { primary: 'consensus' as const, maxTurnsSafety: 4 },
+        stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
       },
     }
 

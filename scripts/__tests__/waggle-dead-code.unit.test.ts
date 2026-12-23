@@ -16,9 +16,9 @@ describe('Waggle dead-code scope', () => {
       'src/shared/types/waggle.ts',
       'src/shared/types/local-session-waggle.ts',
       'src/renderer/src/features/waggle/state/waggle-store.ts',
-      'src/renderer/src/features/composer/components/nodes/WaggleMentionNode.ts',
+      'src/renderer/src/features/composer/components/waggle/ComposerWaggleBand.tsx',
       'src/renderer/src/features/chat/hooks/useWaggleMetadataLookup.ts',
-      'src/renderer/src/features/settings/hooks/useWaggleForm.ts',
+      'src/renderer/src/features/settings/hooks/useWagglePairs.ts',
     ]) {
       expect(isWaggleScopeFile(filePath, NO_IMPORTS), filePath).toBe(true)
     }
@@ -62,7 +62,7 @@ describe('Waggle dead-code scope', () => {
 
 function report(overrides: Record<string, unknown> = {}) {
   return {
-    schema_version: 11,
+    schema_version: 13,
     unused_files: [],
     unused_exports: [],
     unused_types: [],
@@ -157,8 +157,8 @@ describe('waggleDeadCodeFindings', () => {
     expect(() => waggleDeadCodeFindings([], scope)).toThrow(
       'fallow did not return a JSON report object.',
     )
-    expect(() => waggleDeadCodeFindings(report({ schema_version: 12 }), scope)).toThrow(
-      'fallow report schema 12 is not 11',
+    expect(() => waggleDeadCodeFindings(report({ schema_version: 14 }), scope)).toThrow(
+      'fallow report schema 14 is not 13',
     )
     const { unused_exports: _removed, ...withoutExports } = report()
     expect(() => waggleDeadCodeFindings(withoutExports, scope)).toThrow(

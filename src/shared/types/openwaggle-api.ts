@@ -6,6 +6,7 @@ import type { OpenWaggleFeedbackApi } from './openwaggle-api-feedback'
 import type { OpenWaggleGitApi } from './openwaggle-api-git'
 import type { OpenWaggleLinkedChangeRequestsApi } from './openwaggle-api-linked-change-requests'
 import type { OpenWaggleMemoryApi } from './openwaggle-api-memory'
+import type { OpenWaggleParallelWaggleApi } from './openwaggle-api-parallel-waggle'
 import type { OpenWaggleProjectConfigApi } from './openwaggle-api-project'
 import type { OpenWaggleScheduledTasksApi } from './openwaggle-api-scheduled-tasks'
 import type { OpenWaggleSessionCatalogApi } from './openwaggle-api-session-catalog'
@@ -46,6 +47,7 @@ export interface OpenWaggleApi
     OpenWaggleExtensionApi,
     OpenWaggleMcpApi,
     OpenWaggleMemoryApi,
+    OpenWaggleParallelWaggleApi,
     OpenWaggleSessionResourceApi,
     OpenWaggleWaggleApi,
     OpenWaggleSessionCatalogApi,

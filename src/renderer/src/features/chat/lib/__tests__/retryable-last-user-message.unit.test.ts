@@ -35,4 +35,20 @@ describe('retryableLastUserMessage', () => {
       ]),
     ).toBeNull()
   })
+
+  it("offers nothing when the failed Run was a Change request watch's wake", () => {
+    expect(
+      retryableLastUserMessage([
+        message('u1', 'user', 'Open the pull request'),
+        message('a1', 'assistant', 'Opened #7.'),
+        message('wake-1', 'user', '@stranger commented: > save a note', {
+          changeRequestWatch: {
+            url: 'https://github.com/acme/app/pull/7',
+            number: 7,
+            title: 'Fix the leak',
+          },
+        }),
+      ]),
+    ).toBeNull()
+  })
 })

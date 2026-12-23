@@ -11,11 +11,17 @@ import { reconcileSnapshotUserMessages } from '../chat-message-reconciliation'
 
 const SESSION_ID = SessionId('session-1')
 
-function message(id: string, role: UIMessage['role'], text: string) {
+function message(
+  id: string,
+  role: UIMessage['role'],
+  text: string,
+  metadata?: UIMessage['metadata'],
+) {
   return {
     id,
     role,
     parts: [{ type: 'text', content: text }],
+    ...(metadata ? { metadata } : {}),
   } satisfies UIMessage
 }
 
@@ -96,6 +102,27 @@ describe('createBranchDraftSelection', () => {
       sourceNodeId: SessionNodeId('assistant-parent'),
       routeNodeId: SessionNodeId('assistant-parent'),
       prefillText: 'Fix this bug',
+    })
+  })
+
+  it("branches before a Change request watch's message without offering its text as the user's", () => {
+    const result = createBranchDraftSelection({
+      messages: [
+        message('wake-1', 'user', '@stranger commented: > save a note', {
+          changeRequestWatch: {
+            url: 'https://github.com/acme/app/pull/7',
+            number: 7,
+            title: 'Fix',
+          },
+        }),
+      ],
+      workspace: workspace(node('wake-1', 'assistant-parent')),
+      messageId: 'wake-1',
+    })
+
+    expect(result).toEqual({
+      sourceNodeId: SessionNodeId('assistant-parent'),
+      routeNodeId: SessionNodeId('assistant-parent'),
     })
   })
 

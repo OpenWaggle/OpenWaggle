@@ -6,6 +6,7 @@ import type {
 import {
   type SourceControlAttention,
   type SourceControlHostState,
+  type SourceControlProviderSource,
   sourceControlCliForProvider,
   sourceControlRepositoryKey,
 } from '@shared/types/source-control'
@@ -144,6 +145,8 @@ export async function openWorkingTreeSourceControl(
 export interface RemoteUrlRepository {
   readonly repository: SourceControlRepositoryIdentity
   readonly authority: string
+  /** How the host's provider was decided. */
+  readonly source: SourceControlProviderSource | null
 }
 
 /**
@@ -162,9 +165,13 @@ export async function resolveRemoteUrlRepository(
     { workingPath, projectPath, probeRemote: false },
     { ...deps, readPrimaryRemote: async () => ({ name: 'origin', url: remoteUrl }) },
   )
-  return resolution.kind === 'resolved'
-    ? { repository: resolution.repository, authority: location.authority }
-    : null
+  if (resolution.kind !== 'resolved') return null
+  const resolved: RemoteUrlRepository = {
+    repository: resolution.repository,
+    authority: location.authority,
+    source: resolution.hostState.source,
+  }
+  return resolved
 }
 
 /** {@link resolveRemoteUrlRepository} with the live resolver and settings. */

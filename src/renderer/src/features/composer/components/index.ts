@@ -8,3 +8,4 @@ export {
   ComposerExtensionActions,
 } from './ComposerExtensionActions'
 export { QueuedMessages } from './QueuedMessages'
+export { ParallelWorkspaceControl } from './waggle/ParallelWorkspaceControl'

@@ -37,7 +37,7 @@ function makeWagglePreset() {
           color: 'amber',
         },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: 4 },
+      stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
     },
     isBuiltIn: false,
     createdAt: 1,

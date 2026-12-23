@@ -82,6 +82,19 @@ describe("a Run's shell environment for a credential", () => {
       shell: {},
       variables: [],
     },
+    // gh sends GH_TOKEN to the host GH_HOST names, so a github.com token must not go there.
+    {
+      name: 'a shell whose GH_HOST names another host',
+      use: credential(),
+      shell: { GH_HOST: 'acme.ghe.com' },
+      variables: [],
+    },
+    {
+      name: 'a shell whose GH_HOST names the same host',
+      use: credential({ host: 'acme.ghe.com' }),
+      shell: { GH_HOST: 'ACME.ghe.com' },
+      variables: ['GH_TOKEN'],
+    },
   ])('gives $variables for $name', ({ use, shell, variables }) => {
     const given = providerCredentialShellEnvironment(use, shell)
 

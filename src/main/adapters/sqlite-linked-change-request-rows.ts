@@ -11,6 +11,11 @@ import type {
 } from '@shared/types/linked-change-request'
 import { createLogger } from '../logger'
 import type { LinkedChangeRequestSnapshotPatch } from '../ports/linked-change-request-repository'
+import {
+  watchSummaryColumns,
+  watchSummaryFields,
+  watchSummaryOf,
+} from './sqlite-change-request-watch-rows'
 import { sqliteIntegerSchema } from './sqlite-row-schema'
 
 /** How a `session_change_request_links` row is read and its snapshot written. */
@@ -32,6 +37,7 @@ export const linkRowSchema = Schema.Struct({
   linked_at: sqliteIntegerSchema,
   dismissed_at: Schema.NullOr(sqliteIntegerSchema),
   snapshot_json: nullableString,
+  ...watchSummaryFields,
 })
 type LinkRow = typeof linkRowSchema.Type
 
@@ -51,6 +57,19 @@ export const LINK_COLUMNS = [
 ] as const
 
 export const TABLE = 'session_change_request_links'
+
+/**
+ * The link columns of `link` and the summary of its watch, for a read FROM `linkWithWatch`: every
+ * link the Host returns carries its watch (glossary: Change request watch).
+ */
+export const LINK_WITH_WATCH_COLUMNS = [
+  ...LINK_COLUMNS.map((column) => `link.${column}`),
+  watchSummaryColumns('watch'),
+].join(', ')
+
+export const LINK_WITH_WATCH = `session_change_request_links AS link
+  LEFT JOIN session_change_request_watches AS watch
+    ON watch.session_id = link.session_id AND watch.request_key = link.request_key`
 
 export function storedSnapshot(row: LinkRow) {
   if (row.snapshot_json === null) return { ok: true as const, snapshot: null }
@@ -95,6 +114,7 @@ export function linkOf(row: LinkRow) {
     source: source.data,
     linkedAt: row.linked_at,
     snapshot: snapshot.snapshot,
+    watch: watchSummaryOf(row, { key: row.request_key }),
   }
   return link
 }

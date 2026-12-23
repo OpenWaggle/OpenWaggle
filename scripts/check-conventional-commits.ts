@@ -2,7 +2,7 @@ import { execFile as execFileCallback } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import { type CommitSubject, readCommitSubjects } from './commit-subjects'
-import { isAncestor } from './git-ancestry'
+import { resolveEffectiveFrom, resolveSubjectFrom } from './commit-policy-range'
 import { collectUpstreamUpdateMergeHashes } from './upstream-merge-attribution'
 import { checkPackageReleaseLines } from './package-release-lines'
 import { touchesPublishablePackage } from './publishable-package-diff'
@@ -135,29 +135,6 @@ function resolveFrom(options: ConventionalCommitValidationOptions, baseline: str
     : options.from
 }
 
-async function resolveEffectiveFrom(input: {
-  readonly baseline: string
-  readonly cwd: string
-  readonly from: string
-  readonly to: string
-}) {
-  if (!(await isAncestor(input.cwd, input.baseline, input.to))) {
-    throw new Error(
-      `Bootstrap baseline ${input.baseline} is not an ancestor of ${input.to}; refusing to validate pre-baseline history.`,
-    )
-  }
-
-  if (
-    input.from === input.baseline ||
-    !(await isAncestor(input.cwd, input.from, input.to)) ||
-    (await isAncestor(input.cwd, input.from, input.baseline))
-  ) {
-    return input.baseline
-  }
-
-  return input.from
-}
-
 /**
  * Merges in the range whose incoming parents are all already contained in the base ref.
  * See {@link isUpstreamUpdateMerge} for why those are exempt from the package rule.
@@ -171,6 +148,9 @@ export async function validateConventionalCommits(
   const from = resolveFrom(options, baseline)
   const effectiveFrom = await resolveEffectiveFrom({ baseline, cwd, from, to })
   const commits = await readCommitSubjects(cwd, effectiveFrom, to)
+  const subjectFrom = await resolveSubjectFrom({ baseline, cwd, effectiveFrom, from, to })
+  const subjectCommits =
+    subjectFrom === effectiveFrom ? commits : await readCommitSubjects(cwd, subjectFrom, to)
   const upstreamMergeHashes = await collectUpstreamUpdateMergeHashes({
     /*
      * The requested base ref first: in CI that is the base branch's current tip, which is the ref
@@ -241,10 +221,11 @@ export async function validateConventionalCommits(
   return {
     commits,
     effectiveFrom,
+    subjectFrom,
     releaseLineWarnings: releaseLines.skipped,
     to,
     violations: [
-      ...validateConventionalCommitSubjects(commits, upstreamMergeHashes),
+      ...validateConventionalCommitSubjects(subjectCommits, upstreamMergeHashes),
       ...prTitleViolations,
       ...packageReleaseIntentViolations,
       ...releaseLines.violations,

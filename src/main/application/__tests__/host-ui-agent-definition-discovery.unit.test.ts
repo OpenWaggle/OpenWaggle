@@ -60,7 +60,7 @@ describe('agent-definitions:discover-imports', () => {
           // Resolved through Pi's own catalog, with no project and no sign-in.
           document: {
             name: 'reviewer',
-            model: 'anthropic/claude-sonnet-5-5',
+            model: 'anthropic/claude-sonnet-5-6',
             tools: ['read', 'grep'],
           },
         },

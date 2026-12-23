@@ -91,6 +91,9 @@
     // The entry the build makes github-change-requests-module.js from
     // (scripts/vite/github-change-requests-lazy-module.ts); it imports the peers slot.
     "src/main/adapters/source-control/github-change-requests/github-change-requests-module-entry.ts",
+    // The entry the build makes pull-request-tools-module.js from
+    // (scripts/vite/pull-request-tools-lazy-module.ts); it imports the peers slot.
+    "src/main/adapters/pi/pull-request-tools/pull-request-tools-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
@@ -410,6 +413,11 @@
     {
       "file": "src/main/adapters/source-control/github-change-requests/github-change-requests-module-peers.ts",
       "exports": ["githubChangeRequestsPeer"]
+    },
+    // The same for the pull request tools' module (scripts/vite/pull-request-tools-lazy-module.ts).
+    {
+      "file": "src/main/adapters/pi/pull-request-tools/pull-request-tools-module-peers.ts",
+      "exports": ["pullRequestToolsPeer"]
     },
     { "file": "scripts/package-release-promotion.ts", "exports": ["verifyPromotionBundle"] },
     {

@@ -66,7 +66,7 @@ The other four are behind **More**:
 - **Agents**, the worker limits and the project's agent definitions. See [Agent definitions](/docs/extending/agent-definitions).
 - **Extensions**, the extensions you installed and **Browse** to find more. See [Extensions](/docs/extending/plugins).
 - **MCP**, your MCP servers. See [MCP connections](/docs/configuration/mcp).
-- **Waggle Mode**, the Waggle presets. See [Waggle](/docs/using-openwaggle/waggle-mode).
+- **Waggle Mode**, your Sequential Waggle pairs, Parallel Waggle lineups and their defaults. See [Waggle](/docs/using-openwaggle/waggle-mode).
 
 **More** shows how many pages it holds. Click it to open one of them. The settings each page holds are listed in the [Settings reference](/docs/reference/settings#sidebar-pages).
 
@@ -132,7 +132,7 @@ Each of **Pinned**, **Projects** and **Chats** has a **Detailed rows** button on
 | Working or Connecting | Work is in progress. The row may also name the activity, such as Testing. |
 | Interrupted | Work stopped before it finished. Open the session to decide how to continue. |
 | Error | A request or action failed. Open the session for details. |
-| Waggle | A Waggle review with two agents is running. |
+| Waggle | A Sequential Waggle with two agents is running. |
 | Done | Work finished while you were away. |
 
 An idle session has no state label.

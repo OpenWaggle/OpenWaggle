@@ -9,6 +9,7 @@ Types: `dist/index.d.ts`
 ### Declarations from `dist/index.d.ts`
 
 ```ts
+export * from './agreement.js';
 export * from './config.js';
 export * from './consensus.js';
 export * from './events.js';
@@ -18,18 +19,70 @@ export * from './state.js';
 export * from './turn-policy.js';
 ```
 
+### Declarations from `dist/agreement.d.ts`
+
+```ts
+/** The tool each Waggle agent calls to say it has nothing left to add. */
+export declare const WAGGLE_AGREE_TOOL_NAME = "waggle_agree";
+/**
+ * Tools that write to the project. A turn that calls one changed something the other agent has
+ * not seen, so its own agreement does not count for the other agent.
+ */
+export declare const WAGGLE_CHANGE_TOOL_NAMES: readonly ['edit', 'write'];
+/** What one finished turn did, as far as agreement is concerned. */
+export interface WaggleAgreementTurn {
+    readonly turnNumber: number;
+    /** The agent called `waggle_agree` (and the call succeeded). */
+    readonly calledAgree: boolean;
+    /** The turn used a tool that writes to the project. */
+    readonly madeChanges: boolean;
+    /** The reason the agent gave to `waggle_agree`, if any. */
+    readonly agreeReason?: string;
+}
+export interface WaggleAgreementState {
+    /** Whether each agent's latest agreement still stands, indexed by agent. */
+    readonly agreed: readonly [boolean, boolean];
+    readonly reasons: readonly [string | undefined, string | undefined];
+}
+export interface WaggleAgreementUpdate {
+    readonly state: WaggleAgreementState;
+    /** Both agents' agreements stand: the Waggle may stop early. */
+    readonly reached: boolean;
+}
+export declare function createWaggleAgreementState(): WaggleAgreementState;
+/**
+ * The agreement rule. An agent's agreement is its latest `waggle_agree` call, and it stands until
+ * the other agent next does something substantive:
+ *
+ * - A turn that calls `waggle_agree` records that agent's agreement.
+ * - A turn that calls it but also writes to the project records the agreement and withdraws the
+ *   other agent's: it has not seen those changes.
+ * - A turn that does not call it is substantive (the agent still had something to add): it
+ *   withdraws that agent's own agreement and the other's.
+ *
+ * The Waggle has reached agreement when both agreements stand after a turn.
+ */
+export declare function recordWaggleAgreementTurn(state: WaggleAgreementState, turn: WaggleAgreementTurn): WaggleAgreementUpdate;
+```
+
 ### Declarations from `dist/config.d.ts`
 
 ```ts
-export declare const MIN_WAGGLE_MAX_TURNS_SAFETY = 1;
-export declare const MAX_WAGGLE_MAX_TURNS_SAFETY = 100;
+export declare const MIN_WAGGLE_MAX_TURNS = 2;
+export declare const MAX_WAGGLE_MAX_TURNS = 20;
+export declare const DEFAULT_WAGGLE_MAX_TURNS = 8;
+export declare const DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT = true;
 export declare const WAGGLE_INHERIT_MODEL = "$inherit";
 export declare const WAGGLE_COLLABORATION_MODES: readonly ['sequential'];
 export type WaggleCollaborationMode = (typeof WAGGLE_COLLABORATION_MODES)[number];
 export declare const WAGGLE_AGENT_COLORS: readonly ['blue', 'amber', 'emerald', 'violet'];
 export type WaggleAgentColor = (typeof WAGGLE_AGENT_COLORS)[number];
-export declare const WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
-export type WaggleStopCondition = (typeof WAGGLE_STOP_CONDITIONS)[number];
+/**
+ * The stop condition older versions stored (`stop.primary`). It only decodes now: see
+ * `migrateLegacyWaggleStopConfig`.
+ */
+export declare const LEGACY_WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
+export type LegacyWaggleStopCondition = (typeof LEGACY_WAGGLE_STOP_CONDITIONS)[number];
 export interface WaggleAgentSlot {
     readonly label: string;
     readonly model: string;
@@ -37,8 +90,13 @@ export interface WaggleAgentSlot {
     readonly color: WaggleAgentColor;
 }
 export interface WaggleStopConfig {
-    readonly primary: WaggleStopCondition;
-    readonly maxTurnsSafety: number;
+    /**
+     * Stop before `maxTurns` once both agents have called `waggle_agree` (or, as a conservative
+     * fallback, their replies clearly agree). Off, the Waggle runs every turn.
+     */
+    readonly stopEarlyOnAgreement: boolean;
+    /** The most turns the Waggle runs, always enforced. */
+    readonly maxTurns: number;
 }
 export interface WaggleConfig {
     readonly mode: WaggleCollaborationMode;
@@ -63,6 +121,18 @@ export type WaggleValidationResult<T> = {
 };
 export declare function isWaggleInheritedModel(model: string): model is typeof WAGGLE_INHERIT_MODEL;
 export declare function isProviderQualifiedWaggleModel(model: string): boolean;
+export declare const MIN_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 1;
+export declare const MAX_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 100;
+/** A legacy stop condition and turn limit as the current stop config. */
+export declare function waggleStopConfigFromLegacy(primary: LegacyWaggleStopCondition, maxTurnsSafety: number): WaggleStopConfig;
+/**
+ * Reads a stop config stored before `stopEarlyOnAgreement`: `{ primary, maxTurnsSafety }` becomes
+ * `{ stopEarlyOnAgreement, maxTurns }`, `consensus` turning the flag on and `user-stop` off, and
+ * the old 1 to 100 turn limit clamped into the 2 to 20 range. A value in the current shape, or a
+ * legacy value that was never valid (an unknown `primary`, a turn limit outside 1 to 100), comes
+ * back unchanged, so the caller's validation reports it.
+ */
+export declare function migrateLegacyWaggleStopConfig(value: unknown): unknown;
 export declare function parseWaggleConfig(value: unknown): WaggleValidationResult<WaggleConfig>;
 export declare function parseWagglePreset(value: unknown): WaggleValidationResult<WagglePreset>;
 ```
@@ -125,10 +195,11 @@ export interface WaggleTurn {
     readonly agentIndex: number;
     readonly agent: WaggleAgentSlot;
 }
-export type WaggleStopReason = 'turn-limit' | 'consensus' | 'user-stop' | 'terminal-error';
+export type WaggleStopReason = 'turn-limit' | 'agreement' | 'user-stop' | 'terminal-error';
 export interface WaggleTurnCompletion {
     readonly turnNumber: number;
-    readonly consensusReached?: boolean;
+    /** The agents agreed this turn; it stops the Waggle only while `stop.stopEarlyOnAgreement` is on. */
+    readonly agreementReached?: boolean;
     readonly terminalError?: string;
 }
 export interface WaggleTurnDecision {
@@ -194,15 +265,21 @@ Types: `dist/config.d.ts`
 ### Declarations from `dist/config.d.ts`
 
 ```ts
-export declare const MIN_WAGGLE_MAX_TURNS_SAFETY = 1;
-export declare const MAX_WAGGLE_MAX_TURNS_SAFETY = 100;
+export declare const MIN_WAGGLE_MAX_TURNS = 2;
+export declare const MAX_WAGGLE_MAX_TURNS = 20;
+export declare const DEFAULT_WAGGLE_MAX_TURNS = 8;
+export declare const DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT = true;
 export declare const WAGGLE_INHERIT_MODEL = "$inherit";
 export declare const WAGGLE_COLLABORATION_MODES: readonly ['sequential'];
 export type WaggleCollaborationMode = (typeof WAGGLE_COLLABORATION_MODES)[number];
 export declare const WAGGLE_AGENT_COLORS: readonly ['blue', 'amber', 'emerald', 'violet'];
 export type WaggleAgentColor = (typeof WAGGLE_AGENT_COLORS)[number];
-export declare const WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
-export type WaggleStopCondition = (typeof WAGGLE_STOP_CONDITIONS)[number];
+/**
+ * The stop condition older versions stored (`stop.primary`). It only decodes now: see
+ * `migrateLegacyWaggleStopConfig`.
+ */
+export declare const LEGACY_WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
+export type LegacyWaggleStopCondition = (typeof LEGACY_WAGGLE_STOP_CONDITIONS)[number];
 export interface WaggleAgentSlot {
     readonly label: string;
     readonly model: string;
@@ -210,8 +287,13 @@ export interface WaggleAgentSlot {
     readonly color: WaggleAgentColor;
 }
 export interface WaggleStopConfig {
-    readonly primary: WaggleStopCondition;
-    readonly maxTurnsSafety: number;
+    /**
+     * Stop before `maxTurns` once both agents have called `waggle_agree` (or, as a conservative
+     * fallback, their replies clearly agree). Off, the Waggle runs every turn.
+     */
+    readonly stopEarlyOnAgreement: boolean;
+    /** The most turns the Waggle runs, always enforced. */
+    readonly maxTurns: number;
 }
 export interface WaggleConfig {
     readonly mode: WaggleCollaborationMode;
@@ -236,6 +318,18 @@ export type WaggleValidationResult<T> = {
 };
 export declare function isWaggleInheritedModel(model: string): model is typeof WAGGLE_INHERIT_MODEL;
 export declare function isProviderQualifiedWaggleModel(model: string): boolean;
+export declare const MIN_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 1;
+export declare const MAX_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 100;
+/** A legacy stop condition and turn limit as the current stop config. */
+export declare function waggleStopConfigFromLegacy(primary: LegacyWaggleStopCondition, maxTurnsSafety: number): WaggleStopConfig;
+/**
+ * Reads a stop config stored before `stopEarlyOnAgreement`: `{ primary, maxTurnsSafety }` becomes
+ * `{ stopEarlyOnAgreement, maxTurns }`, `consensus` turning the flag on and `user-stop` off, and
+ * the old 1 to 100 turn limit clamped into the 2 to 20 range. A value in the current shape, or a
+ * legacy value that was never valid (an unknown `primary`, a turn limit outside 1 to 100), comes
+ * back unchanged, so the caller's validation reports it.
+ */
+export declare function migrateLegacyWaggleStopConfig(value: unknown): unknown;
 export declare function parseWaggleConfig(value: unknown): WaggleValidationResult<WaggleConfig>;
 export declare function parseWagglePreset(value: unknown): WaggleValidationResult<WagglePreset>;
 ```
@@ -300,15 +394,21 @@ export declare function metadataForWaggleTurn(input: {
 ### Declarations from `dist/config.d.ts`
 
 ```ts
-export declare const MIN_WAGGLE_MAX_TURNS_SAFETY = 1;
-export declare const MAX_WAGGLE_MAX_TURNS_SAFETY = 100;
+export declare const MIN_WAGGLE_MAX_TURNS = 2;
+export declare const MAX_WAGGLE_MAX_TURNS = 20;
+export declare const DEFAULT_WAGGLE_MAX_TURNS = 8;
+export declare const DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT = true;
 export declare const WAGGLE_INHERIT_MODEL = "$inherit";
 export declare const WAGGLE_COLLABORATION_MODES: readonly ['sequential'];
 export type WaggleCollaborationMode = (typeof WAGGLE_COLLABORATION_MODES)[number];
 export declare const WAGGLE_AGENT_COLORS: readonly ['blue', 'amber', 'emerald', 'violet'];
 export type WaggleAgentColor = (typeof WAGGLE_AGENT_COLORS)[number];
-export declare const WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
-export type WaggleStopCondition = (typeof WAGGLE_STOP_CONDITIONS)[number];
+/**
+ * The stop condition older versions stored (`stop.primary`). It only decodes now: see
+ * `migrateLegacyWaggleStopConfig`.
+ */
+export declare const LEGACY_WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
+export type LegacyWaggleStopCondition = (typeof LEGACY_WAGGLE_STOP_CONDITIONS)[number];
 export interface WaggleAgentSlot {
     readonly label: string;
     readonly model: string;
@@ -316,8 +416,13 @@ export interface WaggleAgentSlot {
     readonly color: WaggleAgentColor;
 }
 export interface WaggleStopConfig {
-    readonly primary: WaggleStopCondition;
-    readonly maxTurnsSafety: number;
+    /**
+     * Stop before `maxTurns` once both agents have called `waggle_agree` (or, as a conservative
+     * fallback, their replies clearly agree). Off, the Waggle runs every turn.
+     */
+    readonly stopEarlyOnAgreement: boolean;
+    /** The most turns the Waggle runs, always enforced. */
+    readonly maxTurns: number;
 }
 export interface WaggleConfig {
     readonly mode: WaggleCollaborationMode;
@@ -342,6 +447,18 @@ export type WaggleValidationResult<T> = {
 };
 export declare function isWaggleInheritedModel(model: string): model is typeof WAGGLE_INHERIT_MODEL;
 export declare function isProviderQualifiedWaggleModel(model: string): boolean;
+export declare const MIN_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 1;
+export declare const MAX_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 100;
+/** A legacy stop condition and turn limit as the current stop config. */
+export declare function waggleStopConfigFromLegacy(primary: LegacyWaggleStopCondition, maxTurnsSafety: number): WaggleStopConfig;
+/**
+ * Reads a stop config stored before `stopEarlyOnAgreement`: `{ primary, maxTurnsSafety }` becomes
+ * `{ stopEarlyOnAgreement, maxTurns }`, `consensus` turning the flag on and `user-stop` off, and
+ * the old 1 to 100 turn limit clamped into the 2 to 20 range. A value in the current shape, or a
+ * legacy value that was never valid (an unknown `primary`, a turn limit outside 1 to 100), comes
+ * back unchanged, so the caller's validation reports it.
+ */
+export declare function migrateLegacyWaggleStopConfig(value: unknown): unknown;
 export declare function parseWaggleConfig(value: unknown): WaggleValidationResult<WaggleConfig>;
 export declare function parseWagglePreset(value: unknown): WaggleValidationResult<WagglePreset>;
 ```
@@ -355,10 +472,11 @@ export interface WaggleTurn {
     readonly agentIndex: number;
     readonly agent: WaggleAgentSlot;
 }
-export type WaggleStopReason = 'turn-limit' | 'consensus' | 'user-stop' | 'terminal-error';
+export type WaggleStopReason = 'turn-limit' | 'agreement' | 'user-stop' | 'terminal-error';
 export interface WaggleTurnCompletion {
     readonly turnNumber: number;
-    readonly consensusReached?: boolean;
+    /** The agents agreed this turn; it stops the Waggle only while `stop.stopEarlyOnAgreement` is on. */
+    readonly agreementReached?: boolean;
     readonly terminalError?: string;
 }
 export interface WaggleTurnDecision {
@@ -390,15 +508,21 @@ export declare function mergeWagglePresets(input: {
 ### Declarations from `dist/config.d.ts`
 
 ```ts
-export declare const MIN_WAGGLE_MAX_TURNS_SAFETY = 1;
-export declare const MAX_WAGGLE_MAX_TURNS_SAFETY = 100;
+export declare const MIN_WAGGLE_MAX_TURNS = 2;
+export declare const MAX_WAGGLE_MAX_TURNS = 20;
+export declare const DEFAULT_WAGGLE_MAX_TURNS = 8;
+export declare const DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT = true;
 export declare const WAGGLE_INHERIT_MODEL = "$inherit";
 export declare const WAGGLE_COLLABORATION_MODES: readonly ['sequential'];
 export type WaggleCollaborationMode = (typeof WAGGLE_COLLABORATION_MODES)[number];
 export declare const WAGGLE_AGENT_COLORS: readonly ['blue', 'amber', 'emerald', 'violet'];
 export type WaggleAgentColor = (typeof WAGGLE_AGENT_COLORS)[number];
-export declare const WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
-export type WaggleStopCondition = (typeof WAGGLE_STOP_CONDITIONS)[number];
+/**
+ * The stop condition older versions stored (`stop.primary`). It only decodes now: see
+ * `migrateLegacyWaggleStopConfig`.
+ */
+export declare const LEGACY_WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
+export type LegacyWaggleStopCondition = (typeof LEGACY_WAGGLE_STOP_CONDITIONS)[number];
 export interface WaggleAgentSlot {
     readonly label: string;
     readonly model: string;
@@ -406,8 +530,13 @@ export interface WaggleAgentSlot {
     readonly color: WaggleAgentColor;
 }
 export interface WaggleStopConfig {
-    readonly primary: WaggleStopCondition;
-    readonly maxTurnsSafety: number;
+    /**
+     * Stop before `maxTurns` once both agents have called `waggle_agree` (or, as a conservative
+     * fallback, their replies clearly agree). Off, the Waggle runs every turn.
+     */
+    readonly stopEarlyOnAgreement: boolean;
+    /** The most turns the Waggle runs, always enforced. */
+    readonly maxTurns: number;
 }
 export interface WaggleConfig {
     readonly mode: WaggleCollaborationMode;
@@ -432,6 +561,18 @@ export type WaggleValidationResult<T> = {
 };
 export declare function isWaggleInheritedModel(model: string): model is typeof WAGGLE_INHERIT_MODEL;
 export declare function isProviderQualifiedWaggleModel(model: string): boolean;
+export declare const MIN_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 1;
+export declare const MAX_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 100;
+/** A legacy stop condition and turn limit as the current stop config. */
+export declare function waggleStopConfigFromLegacy(primary: LegacyWaggleStopCondition, maxTurnsSafety: number): WaggleStopConfig;
+/**
+ * Reads a stop config stored before `stopEarlyOnAgreement`: `{ primary, maxTurnsSafety }` becomes
+ * `{ stopEarlyOnAgreement, maxTurns }`, `consensus` turning the flag on and `user-stop` off, and
+ * the old 1 to 100 turn limit clamped into the 2 to 20 range. A value in the current shape, or a
+ * legacy value that was never valid (an unknown `primary`, a turn limit outside 1 to 100), comes
+ * back unchanged, so the caller's validation reports it.
+ */
+export declare function migrateLegacyWaggleStopConfig(value: unknown): unknown;
 export declare function parseWaggleConfig(value: unknown): WaggleValidationResult<WaggleConfig>;
 export declare function parseWagglePreset(value: unknown): WaggleValidationResult<WagglePreset>;
 ```
@@ -455,15 +596,21 @@ export declare function buildWaggleTurnPrompt(input: BuildWaggleTurnPromptInput)
 ### Declarations from `dist/config.d.ts`
 
 ```ts
-export declare const MIN_WAGGLE_MAX_TURNS_SAFETY = 1;
-export declare const MAX_WAGGLE_MAX_TURNS_SAFETY = 100;
+export declare const MIN_WAGGLE_MAX_TURNS = 2;
+export declare const MAX_WAGGLE_MAX_TURNS = 20;
+export declare const DEFAULT_WAGGLE_MAX_TURNS = 8;
+export declare const DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT = true;
 export declare const WAGGLE_INHERIT_MODEL = "$inherit";
 export declare const WAGGLE_COLLABORATION_MODES: readonly ['sequential'];
 export type WaggleCollaborationMode = (typeof WAGGLE_COLLABORATION_MODES)[number];
 export declare const WAGGLE_AGENT_COLORS: readonly ['blue', 'amber', 'emerald', 'violet'];
 export type WaggleAgentColor = (typeof WAGGLE_AGENT_COLORS)[number];
-export declare const WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
-export type WaggleStopCondition = (typeof WAGGLE_STOP_CONDITIONS)[number];
+/**
+ * The stop condition older versions stored (`stop.primary`). It only decodes now: see
+ * `migrateLegacyWaggleStopConfig`.
+ */
+export declare const LEGACY_WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
+export type LegacyWaggleStopCondition = (typeof LEGACY_WAGGLE_STOP_CONDITIONS)[number];
 export interface WaggleAgentSlot {
     readonly label: string;
     readonly model: string;
@@ -471,8 +618,13 @@ export interface WaggleAgentSlot {
     readonly color: WaggleAgentColor;
 }
 export interface WaggleStopConfig {
-    readonly primary: WaggleStopCondition;
-    readonly maxTurnsSafety: number;
+    /**
+     * Stop before `maxTurns` once both agents have called `waggle_agree` (or, as a conservative
+     * fallback, their replies clearly agree). Off, the Waggle runs every turn.
+     */
+    readonly stopEarlyOnAgreement: boolean;
+    /** The most turns the Waggle runs, always enforced. */
+    readonly maxTurns: number;
 }
 export interface WaggleConfig {
     readonly mode: WaggleCollaborationMode;
@@ -497,6 +649,18 @@ export type WaggleValidationResult<T> = {
 };
 export declare function isWaggleInheritedModel(model: string): model is typeof WAGGLE_INHERIT_MODEL;
 export declare function isProviderQualifiedWaggleModel(model: string): boolean;
+export declare const MIN_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 1;
+export declare const MAX_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 100;
+/** A legacy stop condition and turn limit as the current stop config. */
+export declare function waggleStopConfigFromLegacy(primary: LegacyWaggleStopCondition, maxTurnsSafety: number): WaggleStopConfig;
+/**
+ * Reads a stop config stored before `stopEarlyOnAgreement`: `{ primary, maxTurnsSafety }` becomes
+ * `{ stopEarlyOnAgreement, maxTurns }`, `consensus` turning the flag on and `user-stop` off, and
+ * the old 1 to 100 turn limit clamped into the 2 to 20 range. A value in the current shape, or a
+ * legacy value that was never valid (an unknown `primary`, a turn limit outside 1 to 100), comes
+ * back unchanged, so the caller's validation reports it.
+ */
+export declare function migrateLegacyWaggleStopConfig(value: unknown): unknown;
 export declare function parseWaggleConfig(value: unknown): WaggleValidationResult<WaggleConfig>;
 export declare function parseWagglePreset(value: unknown): WaggleValidationResult<WagglePreset>;
 ```
@@ -530,15 +694,21 @@ export declare function completeWaggleTurn(state: WaggleRunState, completion: Wa
 ### Declarations from `dist/config.d.ts`
 
 ```ts
-export declare const MIN_WAGGLE_MAX_TURNS_SAFETY = 1;
-export declare const MAX_WAGGLE_MAX_TURNS_SAFETY = 100;
+export declare const MIN_WAGGLE_MAX_TURNS = 2;
+export declare const MAX_WAGGLE_MAX_TURNS = 20;
+export declare const DEFAULT_WAGGLE_MAX_TURNS = 8;
+export declare const DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT = true;
 export declare const WAGGLE_INHERIT_MODEL = "$inherit";
 export declare const WAGGLE_COLLABORATION_MODES: readonly ['sequential'];
 export type WaggleCollaborationMode = (typeof WAGGLE_COLLABORATION_MODES)[number];
 export declare const WAGGLE_AGENT_COLORS: readonly ['blue', 'amber', 'emerald', 'violet'];
 export type WaggleAgentColor = (typeof WAGGLE_AGENT_COLORS)[number];
-export declare const WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
-export type WaggleStopCondition = (typeof WAGGLE_STOP_CONDITIONS)[number];
+/**
+ * The stop condition older versions stored (`stop.primary`). It only decodes now: see
+ * `migrateLegacyWaggleStopConfig`.
+ */
+export declare const LEGACY_WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
+export type LegacyWaggleStopCondition = (typeof LEGACY_WAGGLE_STOP_CONDITIONS)[number];
 export interface WaggleAgentSlot {
     readonly label: string;
     readonly model: string;
@@ -546,8 +716,13 @@ export interface WaggleAgentSlot {
     readonly color: WaggleAgentColor;
 }
 export interface WaggleStopConfig {
-    readonly primary: WaggleStopCondition;
-    readonly maxTurnsSafety: number;
+    /**
+     * Stop before `maxTurns` once both agents have called `waggle_agree` (or, as a conservative
+     * fallback, their replies clearly agree). Off, the Waggle runs every turn.
+     */
+    readonly stopEarlyOnAgreement: boolean;
+    /** The most turns the Waggle runs, always enforced. */
+    readonly maxTurns: number;
 }
 export interface WaggleConfig {
     readonly mode: WaggleCollaborationMode;
@@ -572,6 +747,18 @@ export type WaggleValidationResult<T> = {
 };
 export declare function isWaggleInheritedModel(model: string): model is typeof WAGGLE_INHERIT_MODEL;
 export declare function isProviderQualifiedWaggleModel(model: string): boolean;
+export declare const MIN_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 1;
+export declare const MAX_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 100;
+/** A legacy stop condition and turn limit as the current stop config. */
+export declare function waggleStopConfigFromLegacy(primary: LegacyWaggleStopCondition, maxTurnsSafety: number): WaggleStopConfig;
+/**
+ * Reads a stop config stored before `stopEarlyOnAgreement`: `{ primary, maxTurnsSafety }` becomes
+ * `{ stopEarlyOnAgreement, maxTurns }`, `consensus` turning the flag on and `user-stop` off, and
+ * the old 1 to 100 turn limit clamped into the 2 to 20 range. A value in the current shape, or a
+ * legacy value that was never valid (an unknown `primary`, a turn limit outside 1 to 100), comes
+ * back unchanged, so the caller's validation reports it.
+ */
+export declare function migrateLegacyWaggleStopConfig(value: unknown): unknown;
 export declare function parseWaggleConfig(value: unknown): WaggleValidationResult<WaggleConfig>;
 export declare function parseWagglePreset(value: unknown): WaggleValidationResult<WagglePreset>;
 ```
@@ -616,10 +803,11 @@ export interface WaggleTurn {
     readonly agentIndex: number;
     readonly agent: WaggleAgentSlot;
 }
-export type WaggleStopReason = 'turn-limit' | 'consensus' | 'user-stop' | 'terminal-error';
+export type WaggleStopReason = 'turn-limit' | 'agreement' | 'user-stop' | 'terminal-error';
 export interface WaggleTurnCompletion {
     readonly turnNumber: number;
-    readonly consensusReached?: boolean;
+    /** The agents agreed this turn; it stops the Waggle only while `stop.stopEarlyOnAgreement` is on. */
+    readonly agreementReached?: boolean;
     readonly terminalError?: string;
 }
 export interface WaggleTurnDecision {
@@ -645,10 +833,11 @@ export interface WaggleTurn {
     readonly agentIndex: number;
     readonly agent: WaggleAgentSlot;
 }
-export type WaggleStopReason = 'turn-limit' | 'consensus' | 'user-stop' | 'terminal-error';
+export type WaggleStopReason = 'turn-limit' | 'agreement' | 'user-stop' | 'terminal-error';
 export interface WaggleTurnCompletion {
     readonly turnNumber: number;
-    readonly consensusReached?: boolean;
+    /** The agents agreed this turn; it stops the Waggle only while `stop.stopEarlyOnAgreement` is on. */
+    readonly agreementReached?: boolean;
     readonly terminalError?: string;
 }
 export interface WaggleTurnDecision {
@@ -664,15 +853,21 @@ export declare function decideNextWaggleTurn(config: WaggleConfig, completion: W
 ### Declarations from `dist/config.d.ts`
 
 ```ts
-export declare const MIN_WAGGLE_MAX_TURNS_SAFETY = 1;
-export declare const MAX_WAGGLE_MAX_TURNS_SAFETY = 100;
+export declare const MIN_WAGGLE_MAX_TURNS = 2;
+export declare const MAX_WAGGLE_MAX_TURNS = 20;
+export declare const DEFAULT_WAGGLE_MAX_TURNS = 8;
+export declare const DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT = true;
 export declare const WAGGLE_INHERIT_MODEL = "$inherit";
 export declare const WAGGLE_COLLABORATION_MODES: readonly ['sequential'];
 export type WaggleCollaborationMode = (typeof WAGGLE_COLLABORATION_MODES)[number];
 export declare const WAGGLE_AGENT_COLORS: readonly ['blue', 'amber', 'emerald', 'violet'];
 export type WaggleAgentColor = (typeof WAGGLE_AGENT_COLORS)[number];
-export declare const WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
-export type WaggleStopCondition = (typeof WAGGLE_STOP_CONDITIONS)[number];
+/**
+ * The stop condition older versions stored (`stop.primary`). It only decodes now: see
+ * `migrateLegacyWaggleStopConfig`.
+ */
+export declare const LEGACY_WAGGLE_STOP_CONDITIONS: readonly ['consensus', 'user-stop'];
+export type LegacyWaggleStopCondition = (typeof LEGACY_WAGGLE_STOP_CONDITIONS)[number];
 export interface WaggleAgentSlot {
     readonly label: string;
     readonly model: string;
@@ -680,8 +875,13 @@ export interface WaggleAgentSlot {
     readonly color: WaggleAgentColor;
 }
 export interface WaggleStopConfig {
-    readonly primary: WaggleStopCondition;
-    readonly maxTurnsSafety: number;
+    /**
+     * Stop before `maxTurns` once both agents have called `waggle_agree` (or, as a conservative
+     * fallback, their replies clearly agree). Off, the Waggle runs every turn.
+     */
+    readonly stopEarlyOnAgreement: boolean;
+    /** The most turns the Waggle runs, always enforced. */
+    readonly maxTurns: number;
 }
 export interface WaggleConfig {
     readonly mode: WaggleCollaborationMode;
@@ -706,6 +906,18 @@ export type WaggleValidationResult<T> = {
 };
 export declare function isWaggleInheritedModel(model: string): model is typeof WAGGLE_INHERIT_MODEL;
 export declare function isProviderQualifiedWaggleModel(model: string): boolean;
+export declare const MIN_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 1;
+export declare const MAX_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 100;
+/** A legacy stop condition and turn limit as the current stop config. */
+export declare function waggleStopConfigFromLegacy(primary: LegacyWaggleStopCondition, maxTurnsSafety: number): WaggleStopConfig;
+/**
+ * Reads a stop config stored before `stopEarlyOnAgreement`: `{ primary, maxTurnsSafety }` becomes
+ * `{ stopEarlyOnAgreement, maxTurns }`, `consensus` turning the flag on and `user-stop` off, and
+ * the old 1 to 100 turn limit clamped into the 2 to 20 range. A value in the current shape, or a
+ * legacy value that was never valid (an unknown `primary`, a turn limit outside 1 to 100), comes
+ * back unchanged, so the caller's validation reports it.
+ */
+export declare function migrateLegacyWaggleStopConfig(value: unknown): unknown;
 export declare function parseWaggleConfig(value: unknown): WaggleValidationResult<WaggleConfig>;
 export declare function parseWagglePreset(value: unknown): WaggleValidationResult<WagglePreset>;
 ```

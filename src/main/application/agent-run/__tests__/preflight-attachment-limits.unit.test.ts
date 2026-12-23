@@ -132,7 +132,7 @@ function waggleWithModels(
         { label: 'Architect', model: firstModel, roleDescription: 'Plan', color: 'blue' },
         { label: 'Reviewer', model: secondModel, roleDescription: 'Review', color: 'amber' },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: 2 },
+      stop: { stopEarlyOnAgreement: true, maxTurns: 2 },
     },
   } satisfies WaggleInvocation
 }

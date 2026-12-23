@@ -53,7 +53,7 @@ Some things act on a project, so a chat doesn't have them:
 
 - **Changes** and **Project Actions** on the panel rail, and the commit button in the header.
 - A checkout, worktree or branch to choose. Before a chat's first run, OpenWaggle doesn't pull with Git as it does in a project, even when the folder is inside a repository.
-- [Waggle](/docs/using-openwaggle/waggle-mode), which needs a project.
+- [Sequential Waggle](/docs/using-openwaggle/waggle-mode), which needs a project. A chat can start a Parallel Waggle, whose attempts are chats.
 - Forking and cloning. A chat's messages have no **Fork from here**, and its menu has no **Clone to new session**.
 
 ## Move a chat to a project

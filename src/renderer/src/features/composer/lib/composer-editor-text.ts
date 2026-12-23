@@ -9,10 +9,8 @@ import {
   $isElementNode,
   $isRangeSelection,
   $isTextNode,
-  $nodesOfType,
 } from 'lexical'
 import { $createSkillMentionNode } from '../components/nodes/SkillMentionNode'
-import { $createWaggleMentionNode, WaggleMentionNode } from '../components/nodes/WaggleMentionNode'
 import { useComposerStore } from '../state/composer-store'
 import { findSlashCommandMatch, replaceSlashCommandMatch } from './slash-command'
 
@@ -101,41 +99,16 @@ export function insertSkillReferenceAtActiveSlash(skillId: string, skillName: st
   store.lexicalEditor.focus()
 }
 
-export function insertWagglePresetAtActiveSlash(preset: WagglePreset) {
+/**
+ * Starts a Sequential Waggle from the slash menu: the typed `/query` goes, and the composer's dock
+ * shows the Pair (there is no chip in the text). Changes made in the dock apply to this message
+ * only.
+ */
+export function startSequentialWaggleAtActiveSlash(preset: WagglePreset) {
+  consumeActiveSlashCommand()
   const store = useComposerStore.getState()
-  if (!store.lexicalEditor) {
-    consumeActiveSlashCommand()
-    store.setSelectedWagglePreset(preset)
-    return
-  }
-
-  store.lexicalEditor.update(() => {
-    const activeSlash = readActiveSlashTextNode()
-    if (!activeSlash) return
-
-    for (const existing of $nodesOfType(WaggleMentionNode)) existing.remove()
-    const { textNode, match } = activeSlash
-    const text = textNode.getTextContent()
-    const before = text.slice(0, match.startOffset)
-    const after = text.slice(match.endOffset)
-    const trailingTextContent =
-      after.startsWith(' ') || before.endsWith(' ') || !after ? after : ` ${after}`
-    const cursorOffset = trailingTextContent.length > 0 ? 1 : 0
-    const mentionNode = $createWaggleMentionNode(preset)
-    const trailingTextNode = $createTextNode(trailingTextContent)
-
-    if (before) {
-      textNode.setTextContent(before)
-      textNode.insertAfter(mentionNode)
-    } else {
-      textNode.replace(mentionNode)
-    }
-    mentionNode.insertAfter(trailingTextNode)
-    trailingTextNode.select(cursorOffset, cursorOffset)
-  })
-
   store.setSelectedWagglePreset(preset)
-  store.lexicalEditor.focus()
+  store.lexicalEditor?.focus()
 }
 
 export function insertSlashCommandTextAtActiveSlash(command: string) {

@@ -51,6 +51,9 @@ export function incorporatedUserMessageDisplay(
     sessionNodeCreatedOrder: position.createdOrder,
     ...(projection?.durableTextSha256 ? { durableTextSha256: projection.durableTextSha256 } : {}),
     ...(projection?.scheduledTask ? { scheduledTask: projection.scheduledTask } : {}),
+    ...(projection?.changeRequestWatch
+      ? { changeRequestWatch: projection.changeRequestWatch }
+      : {}),
   }
   return result
 }

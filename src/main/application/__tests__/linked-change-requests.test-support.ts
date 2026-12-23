@@ -8,7 +8,9 @@ import * as Layer from 'effect/Layer'
 import * as ManagedRuntime from 'effect/ManagedRuntime'
 import * as SqlClient from 'effect/sql/SqlClient'
 import { afterEach, beforeEach } from 'vitest'
+import { SqliteChangeRequestWatchRepositoryLive } from '../../adapters/sqlite-change-request-watch-repository'
 import { SqliteLinkedChangeRequestRepositoryLive } from '../../adapters/sqlite-linked-change-request-repository'
+import type { ChangeRequestWatchRepository } from '../../ports/change-request-watch-repository'
 import type { LinkedChangeRequestRepository } from '../../ports/linked-change-request-repository'
 import { SQLITE_PREPARE_CACHE_SIZE } from '../../services/database-constants'
 import { runMigrations } from '../../services/database-migration-runner'
@@ -80,7 +82,10 @@ function makeRuntime(filename: string) {
     SqlClient.SqlClient.pipe(Effect.map(countingSql)),
   ).pipe(Layer.provide(sqlite))
   return ManagedRuntime.make(
-    SqliteLinkedChangeRequestRepositoryLive.pipe(
+    Layer.mergeAll(
+      SqliteLinkedChangeRequestRepositoryLive,
+      SqliteChangeRequestWatchRepositoryLive,
+    ).pipe(
       Layer.provide(counted),
       Layer.provideMerge(Layer.effectDiscard(seedSessions).pipe(Layer.provide(sqlite))),
       Layer.provideMerge(sqlite),
@@ -89,10 +94,31 @@ function makeRuntime(filename: string) {
 }
 
 export function runLinks<A, E>(
-  effect: Effect.Effect<A, E, LinkedChangeRequestRepository | SqlClient.SqlClient>,
+  effect: Effect.Effect<
+    A,
+    E,
+    LinkedChangeRequestRepository | ChangeRequestWatchRepository | SqlClient.SqlClient
+  >,
 ) {
   if (!state.runtime) throw new Error('The link database is not open.')
   return state.runtime.runPromise(effect)
+}
+
+/** A Run of `session` started with this idempotency key, as `callerId`. */
+export function insertRun(
+  session: string,
+  runId: string,
+  idempotencyKey: string,
+  callerId: string,
+) {
+  return Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    yield* sql`
+      INSERT INTO session_runs (id, session_id, status, intent_json, created_at, updated_at)
+      VALUES (${runId}, ${session}, ${'active'},
+        ${JSON.stringify({ callerId, idempotencyKey })}, ${1}, ${1})
+    `
+  })
 }
 
 /** The URLs of a Session's links, oldest first. */

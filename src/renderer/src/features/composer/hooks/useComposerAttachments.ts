@@ -47,9 +47,10 @@ export function useComposerAttachments({
   const addAttachments = useComposerStore((s) => s.addAttachments)
   const removeAttachment = useComposerStore((s) => s.removeAttachment)
   const selectedModel = useComposerModel().model
-  const selectedModelCapabilities = useProviderStore((state) =>
-    selectedModel ? catalogModel(state.providerModels, SupportedModelId(selectedModel)) : undefined,
-  )
+  const providerModels = useProviderStore((state) => state.providerModels)
+  const selectedModelCapabilities = selectedModel
+    ? catalogModel(providerModels, SupportedModelId(selectedModel))
+    : undefined
   const textAttachment = useAutoTextAttachment({
     ...(disabled === undefined ? {} : { disabled }),
     attachments,

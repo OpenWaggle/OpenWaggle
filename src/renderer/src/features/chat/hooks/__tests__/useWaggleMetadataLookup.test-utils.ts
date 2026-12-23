@@ -20,7 +20,7 @@ export function makeConfig() {
         color: 'amber',
       },
     ],
-    stop: { primary: 'consensus', maxTurnsSafety: 10 },
+    stop: { stopEarlyOnAgreement: true, maxTurns: 10 },
   } satisfies WaggleConfig
 }
 

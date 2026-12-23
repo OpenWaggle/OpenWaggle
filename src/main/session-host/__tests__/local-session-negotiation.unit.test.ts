@@ -229,7 +229,7 @@ describe('Local Session protocol negotiation', () => {
               color: 'amber',
             },
           ],
-          stop: { primary: 'consensus', maxTurnsSafety: 4 },
+          stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
         },
       },
     }

@@ -123,10 +123,15 @@ function UserMessageContent({
   )
 }
 
-/** An unsent steer has no send time yet; a Scheduled task's prompt shows its own above it. */
+/**
+ * An unsent steer has no send time yet; a Scheduled task's prompt and a Change request watch's
+ * message show their own above them.
+ */
 function promptSendTime(message: UIMessage) {
   const metadata = message.metadata
-  return metadata?.steerDelivery || metadata?.scheduledTask ? undefined : message.createdAt
+  return metadata?.steerDelivery || metadata?.scheduledTask || metadata?.changeRequestWatch
+    ? undefined
+    : message.createdAt
 }
 
 interface UserMessageBubbleProps {
