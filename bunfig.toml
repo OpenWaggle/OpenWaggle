@@ -22,9 +22,12 @@ minimumReleaseAge = 604800
 # Pi packages are always exempt, by their bare name: OpenWaggle takes a Pi release when it ships,
 # as a person upgrading Pi themselves would. check:pi-runtime requires an entry for every Pi
 # package the pi-runtime catalog pins or bun.lock resolves (docs/dependency-updates.md).
-# Any other exception is one exact `name@version` with its reason, @diegogbrisa/ts-match
+# Any other exception is one exact `name@version` with its reason, @openwaggle/ts-match
 # included. Remove it once that version is seven days old; it exempts nothing after that.
 minimumReleaseAgeExcludes = [
+  # OpenWaggle's own pattern-matching library, published with provenance on 2026-12-23; remove on
+  # 2026-12-30.
+  "@openwaggle/ts-match@1.8.0",
   "@earendil-works/pi-agent-core",
   "@earendil-works/pi-ai",
   "@earendil-works/pi-codemode",

@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { interactionWaitsForPerson } from '@shared/domain/interaction-respondents'
 import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'

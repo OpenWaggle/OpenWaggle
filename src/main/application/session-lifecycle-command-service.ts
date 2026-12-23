@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { RunId, SessionId } from '@shared/types/brand'
 import type { SessionLifecycleResponse } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'

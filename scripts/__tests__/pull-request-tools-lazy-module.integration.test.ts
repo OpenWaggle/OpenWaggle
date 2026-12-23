@@ -86,7 +86,7 @@ describe('the emitted pull request tools module', () => {
   // Rolldown leaves a member the main bundle did not hand over undefined, which fails only the
   // tool call that reads it.
   it.each([
-    ['@diegogbrisa/ts-match', '@diegogbrisa/ts-match'],
+    ['@openwaggle/ts-match', '@openwaggle/ts-match'],
     ['typebox/value', 'typebox/value'],
     ['@shared/schema', 'src/shared/schema.ts'],
     ['@shared/schemas/source-control', 'src/shared/schemas/source-control.ts'],

@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import type { TSchema } from 'typebox'
 import { Check, Errors } from 'typebox/value'
 import { SESSION_TITLE_NON_BLANK_PATTERN } from '@shared/session-title'

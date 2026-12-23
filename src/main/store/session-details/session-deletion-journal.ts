@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import type { SessionDeleteOptions } from '@shared/types/session'

@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
 import type {
   BrowserPreviewAutomationConsoleEntry,

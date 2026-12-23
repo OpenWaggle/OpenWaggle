@@ -19,7 +19,7 @@
  *
  * Usage: `bun scripts/usage-stats-snapshot.ts [--dry-run]`
  */
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import {
   type SnapshotNpmPackage,
   type SnapshotRelease,

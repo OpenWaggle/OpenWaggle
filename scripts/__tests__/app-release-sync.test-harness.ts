@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { assertMatching, isMatching, P } from '@diegogbrisa/ts-match'
+import { assertMatching, isMatching, P } from '@openwaggle/ts-match'
 import { parse } from 'yaml'
 import { bunExecutable } from '../support/node-runtime'
 import {

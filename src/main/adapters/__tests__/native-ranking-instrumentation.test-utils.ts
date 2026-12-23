@@ -1,4 +1,4 @@
-import { assertMatching, P } from '@diegogbrisa/ts-match'
+import { assertMatching, P } from '@openwaggle/ts-match'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Statement from 'effect/sql/Statement'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'

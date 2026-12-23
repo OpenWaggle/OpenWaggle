@@ -1,4 +1,4 @@
-import { match, P } from '@diegogbrisa/ts-match'
+import { match, P } from '@openwaggle/ts-match'
 import type { MessagePart, TextPart } from '@shared/types/agent'
 import { ToolCallId } from '@shared/types/brand'
 import type { JsonValue } from '@shared/types/json'

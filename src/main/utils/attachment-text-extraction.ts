@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { boundedAttachmentText } from '@shared/utils/attachment-text'
 import { createLogger } from '../logger'
 import { scheduleAttachmentExtraction } from './attachment-extraction-scheduler'

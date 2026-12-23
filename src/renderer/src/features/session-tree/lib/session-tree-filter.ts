@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { SessionTreeFilterMode, SessionTreeNode } from '@shared/types/session'
 
 const BOOKKEEPING_NODE_KINDS: ReadonlySet<SessionTreeNode['kind']> = new Set([

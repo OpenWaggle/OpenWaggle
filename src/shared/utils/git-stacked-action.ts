@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { GitStackedAction, SourceControlProviderId } from '@shared/types/git'
 import type { LocalVcsStatus } from '../types/vcs'
 import {

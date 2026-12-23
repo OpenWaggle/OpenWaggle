@@ -128,9 +128,9 @@ describe('Lineups and defaults through the Session Host', () => {
     ])
 
     const file = JSON.parse(
-      await fs.readFile(path.join(project, '.pi', 'parallel-waggle.json'), 'utf8'),
+      await fs.readFile(path.join(project, '.openwaggle', 'waggle.json'), 'utf8'),
     )
-    expect(file.lineups).toEqual([shared])
+    expect(file.parallel.lineups).toEqual([shared])
     await expect(dispatch('parallel-waggle:list-lineups', [project])).resolves.toEqual([
       mine,
       shared,

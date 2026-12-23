@@ -1,5 +1,5 @@
 import { platformPath } from '../../platform/platform-services'
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { SourceControlProviderId } from '@shared/types/change-request'
 import { SOURCE_CONTROL_TOKEN_VARIABLES } from '@shared/types/source-control'
 import { homeDirectory } from '../../adapters/platform/platform-info'

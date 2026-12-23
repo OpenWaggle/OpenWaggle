@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { ProviderCredentialInUse, SourceControlHostEntry } from '@shared/types/git'
 import { Fragment, type ReactNode, useState } from 'react'
 

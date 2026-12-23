@@ -3,7 +3,7 @@
  * (#622 slice 16, decision 8): deterministic, no model. Hermes Agent's files split on `§`; any
  * other Markdown file splits into top-level bullets and paragraphs under the nearest heading.
  */
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { NOTE_DETAILS_MAX_LENGTH, NOTE_TEXT_MAX_LENGTH, noteTextAsOneLine } from './note'
 
 /** One entry of a memory file, as it was written, and the heading it sits under. */

@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { SessionHandoffWorkspaceSelection } from '@shared/types/session-organization'
 import { sessionWorktreeBranchForId } from '@shared/utils/worktree'
 import type { PreparedWorkspaceHandoff } from '../ports/session-workspace-handoff-service'

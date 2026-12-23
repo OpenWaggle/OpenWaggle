@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { useEffect, useEffectEvent } from 'react'
 import { useChatStore } from '@/features/chat/state'
 import { useTerminalCommands } from '@/features/terminal'
@@ -23,19 +23,19 @@ export function useSessionOpenReveal(input: {
   const reveal = useEffectEvent((sessionKey: string) => {
     const request = takeSessionOpenReveal(sessionKey)
     if (request === null) return
-    match(request)
-      .with({ kind: 'surface' }, ({ surface }) => {
+    matchBy(request, 'kind')
+      .with('surface', ({ surface }) => {
         if (isRightPanelSurfaceId(surface)) input.showSurface(surface)
       })
-      .with({ kind: 'running-workers' }, () => input.showRunningWorkers())
-      .with({ kind: 'panel' }, () => {
+      .with('running-workers', () => input.showRunningWorkers())
+      .with('panel', () => {
         if (!input.panelOpen) input.togglePanel()
       })
-      .with({ kind: 'terminal' }, () => {
+      .with('terminal', () => {
         if (!terminal.panelOpen) terminal.toggleTerminal()
       })
       // The turn and file were picked before the Session opened, with the diff panel in its query.
-      .with({ kind: 'turn-diff' }, () => {})
+      .with('turn-diff', () => {})
       .exhaustive()
   })
   useEffect(() => {

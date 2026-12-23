@@ -8,7 +8,7 @@ import type {
 } from '@shared/types/extension-install'
 import type { HostUiExtensionInstallChannel } from '@shared/types/host-ui-revision-39'
 import type { IpcInvokeArgs, IpcInvokeReturn } from '@shared/types/ipc'
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { CLI_EXIT, CliError, cliExitCodeForKind } from './cli-error'
 import { sessionsCliResponseText, writeSessionsCliError } from './sessions-cli-output'
 

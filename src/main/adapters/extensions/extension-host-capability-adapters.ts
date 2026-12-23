@@ -3,7 +3,7 @@ import type {
   ExtensionEmbeddingsAvailableResult,
   ExtensionEmbeddingsUnavailable,
 } from '@openwaggle/extension-sdk'
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import {
