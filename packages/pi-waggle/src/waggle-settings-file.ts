@@ -1,10 +1,22 @@
-import { chmod, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  mkdir,
+  readFile,
+  readlink,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 
 const JSON_INDENT_SPACES = 2
 /** The permission bits of a file's mode: what a rewrite keeps. */
 const PERMISSION_BITS = 0o7777
+/** Links followed to a missing file before the chain counts as a loop, as the OS does. */
+const MAX_LINK_HOPS = 40
 
 /** One value of a `waggle.json`, as stored: JSON that this package has not checked. */
 export type PiWaggleSettingsValue = string | number | boolean | null | object | undefined
@@ -50,16 +62,44 @@ function isMissing(error: unknown) {
 }
 
 /**
+ * Where a link that points at nothing leads, through any links between: the path a write has to
+ * create so that the link keeps working. A path that is no link, or is not there, is its own end.
+ */
+async function danglingLinkEnd(filePath: string) {
+  let current = filePath
+  for (let hop = 0; hop < MAX_LINK_HOPS; hop += 1) {
+    let link: string
+    try {
+      link = await readlink(current)
+    } catch (error) {
+      if (
+        isMissing(error) ||
+        (error instanceof Error && 'code' in error && error.code === 'EINVAL')
+      ) {
+        return current
+      }
+      throw error
+    }
+    current = resolve(dirname(current), link)
+  }
+  throw new Error(
+    `${filePath} is a chain of symbolic links that does not end, so it was left as it is.`,
+  )
+}
+
+/**
  * Where a write of `filePath` lands, and the permission bits it keeps. A symbolic link is followed
- * to its real file, so the rename replaces that file and leaves the link; a file that is not there
- * yet keeps the default mode.
+ * to its real file, so the rename replaces that file and leaves the link. A link that points at
+ * nothing yet is followed to the path it names, resolved from the link's own folder, so the write
+ * creates that file and the link is not replaced by a regular one. A file that is not there yet
+ * keeps the default mode.
  */
 async function writeTarget(filePath: string) {
   try {
     const target = await realpath(filePath)
     return { target, mode: (await stat(target)).mode & PERMISSION_BITS }
   } catch (error) {
-    if (isMissing(error)) return { target: filePath, mode: undefined }
+    if (isMissing(error)) return { target: await danglingLinkEnd(filePath), mode: undefined }
     throw error
   }
 }

@@ -47,7 +47,9 @@ names no visible Lineup resolves to none, with no fall-back to the user's.
   act on the section. A legacy file that cannot be read fails that write, so nothing is left behind unread. The scope's
   user file and project file migrate separately, each on its own first write.
 - A write goes through a temporary file and a rename. When a `waggle.json` is a symbolic link (a dotfiles repository,
-  say), the rename replaces its real file and leaves the link, and the file keeps its mode.
+  say), the rename replaces its real file and leaves the link, and the file keeps its mode. A link that points at nothing yet is
+  followed to the path it names (resolved from the link's folder), so the write creates that file and the link stays; a
+  chain of links that loops is refused.
 - A write is refused, and the file left as it is, when the file is not a JSON object or when `sequential` or `parallel`
   is present and not an object (`pi-waggle` for `sequential`, the app for `parallel`, and for the section a removal
   record goes in).

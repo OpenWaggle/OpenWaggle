@@ -5,6 +5,7 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  readlink,
   rm,
   stat,
   symlink,
@@ -74,5 +75,55 @@ describe('pi-waggle writes a waggle.json that is a symbolic link or has a mode',
     await savePiWagglePreset({ scope: 'user', preset: customPreset('mine', 'Mine') })
 
     expect((await stat(file)).mode & 0o777).toBe(0o640)
+  })
+
+  it('writes to the path a dangling link names, and keeps the link', async () => {
+    const link = getPiWaggleUserSettingsPath()
+    await mkdir(dirname(link), { recursive: true })
+    // A relative target in a folder that does not exist yet, resolved from the link's folder.
+    await symlink(join('..', '..', '..', 'dotfiles', 'pi', 'waggle.json'), link)
+    const real = join(root, 'dotfiles', 'pi', 'waggle.json')
+
+    await savePiWagglePreset({ scope: 'user', preset: customPreset('mine', 'Mine') })
+
+    expect((await lstat(link)).isSymbolicLink()).toBe(true)
+    expect(await readlink(link)).toBe(join('..', '..', '..', 'dotfiles', 'pi', 'waggle.json'))
+    expect(await readJson(real)).toEqual({
+      sequential: { presets: [expect.objectContaining({ id: 'mine' })] },
+    })
+    // Through the link the file reads the same, so a second save lands in the same file.
+    await savePiWagglePreset({ scope: 'user', preset: customPreset('two', 'Two') })
+    expect(await readJson(link)).toEqual(await readJson(real))
+    expect(await readdir(dirname(real))).toEqual(['waggle.json'])
+  })
+
+  it('follows a chain of dangling links to the last path, and an absolute link as it is', async () => {
+    const link = getPiWaggleUserSettingsPath()
+    const middle = join(root, 'middle.json')
+    const real = join(root, 'elsewhere', 'waggle.json')
+    await mkdir(dirname(link), { recursive: true })
+    await symlink(middle, link)
+    await symlink(real, middle)
+
+    await savePiWagglePreset({ scope: 'user', preset: customPreset('mine', 'Mine') })
+
+    expect((await lstat(link)).isSymbolicLink()).toBe(true)
+    expect((await lstat(middle)).isSymbolicLink()).toBe(true)
+    expect((await lstat(real)).isFile()).toBe(true)
+  })
+
+  it('refuses a chain of links that loops, and leaves it as it is', async () => {
+    const link = getPiWaggleUserSettingsPath()
+    const other = join(root, 'other.json')
+    await mkdir(dirname(link), { recursive: true })
+    await symlink(other, link)
+    await symlink(link, other)
+
+    await expect(
+      savePiWagglePreset({ scope: 'user', preset: customPreset('mine', 'Mine') }),
+    ).rejects.toThrow()
+
+    expect((await lstat(link)).isSymbolicLink()).toBe(true)
+    expect((await lstat(other)).isSymbolicLink()).toBe(true)
   })
 })
