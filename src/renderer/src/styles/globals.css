@@ -42,7 +42,7 @@
   /*
    * A filled accent and the text on it. Dark has one amber for a fill and for text. The light
    * Appearance splits them: its --color-accent is a dark amber that reads as text on white, and
-   * bright amber stays for fills, which then need dark text. See ADR 0103.
+   * bright amber stays for fills, which then need dark text. See ADR 0104.
    */
   --color-accent-fill: var(--color-accent);
   --color-on-accent: var(--color-bg);
@@ -1477,7 +1477,7 @@
  * Default (attribute absent) is the dark Appearance, repeated here so `data-theme="dark"`
  * is an explicit, identical state. The dark type, spacing, radius and shadow tokens are the
  * `@theme static` values, which apply whenever no other Appearance overrides them. The light
- * Appearance (ADR 0103) gives a value to every colour the `@theme static` block writes as a
+ * Appearance (ADR 0104) gives a value to every colour the `@theme static` block writes as a
  * literal; `bun run check:contrast` fails a literal it leaves dark. The debug Appearance is a
  * dev/test-only proof that every role actually re-renders: each value is loud and distinct, and
  * runtime-gated.
@@ -1519,7 +1519,7 @@
 }
 
 /*
- * Light Appearance (ADR 0103). Nothing in Settings selects it yet.
+ * Light Appearance (ADR 0104). Nothing in Settings selects it yet.
  *
  * Surfaces: a white main surface (--color-bg), a grey sidebar and panels (--color-bg-secondary),
  * and cards one step greyer again. Every text role clears 4.5:1 on all five surfaces; the binding
