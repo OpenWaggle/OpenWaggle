@@ -7,6 +7,7 @@ import {
   type ColorValues,
   HEX_COLOR_PATTERN,
   PUBLIC_COLOR_ROLES,
+  TEXT_CONTRAST_FLOOR,
   contrastRatio,
   findContrastFailures,
 } from './check-contrast-colors'
@@ -16,7 +17,6 @@ import {
   resolveCssVariable,
 } from './check-contrast-css'
 
-const TEXT_CONTRAST_FLOOR = 4.5
 const RATIO_DECIMALS = 2
 const COLOR_VARIABLE_PREFIX = '--color-'
 const ACCENT_FILL_VARIABLE = '--color-accent-fill'
@@ -24,12 +24,33 @@ const ON_ACCENT_VARIABLE = '--color-on-accent'
 
 type CssVariables = ReadonlyMap<string, string>
 
-/** A literal of the default theme the light block does not override would stay dark in light. */
+/** A colour written out (a hex of any length, `rgb()`, `oklch()`…), alone or inside a `color-mix`. */
+const LITERAL_COLOR_PATTERN = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i
+
+/** What is wrong with the light value of one literal colour, or undefined when it has its own. */
+function literalIssue(name: string, dark: string, light: CssVariables, merged: CssVariables) {
+  const lightValue = light.get(name)
+  if (lightValue === undefined) return `Light Appearance has no value for ${name}`
+  if (lightValue.toLowerCase() === dark.toLowerCase()) {
+    return `Light Appearance repeats the dark value of ${name}`
+  }
+  if (resolveCssVariable(name, merged) === undefined) {
+    return `Light Appearance value of ${name} names a token that does not exist`
+  }
+  return undefined
+}
+
+/**
+ * A colour of the default theme that names no other token would stay dark in light, unless the
+ * light block gives it a value of its own that resolves. One derived from tokens alone follows them.
+ */
 function literalsLeftDark(theme: CssVariables, light: CssVariables) {
   const issues: string[] = []
+  const merged = new Map([...theme, ...light])
   for (const [name, value] of theme) {
-    if (!name.startsWith(COLOR_VARIABLE_PREFIX) || !HEX_COLOR_PATTERN.test(value)) continue
-    if (!light.has(name)) issues.push(`Light Appearance has no value for ${name}`)
+    if (!name.startsWith(COLOR_VARIABLE_PREFIX) || !LITERAL_COLOR_PATTERN.test(value)) continue
+    const issue = literalIssue(name, value, light, merged)
+    if (issue !== undefined) issues.push(issue)
   }
   return issues
 }
@@ -69,9 +90,12 @@ function onAccentIssues(label: string, variables: CssVariables) {
 export function checkLightAppearance(css: string, sourceVariables: ColorValues) {
   let theme: CssVariables
   let light: CssVariables | undefined
+  let dark: CssVariables
   try {
     theme = parseThemeStaticVariables(css)
     light = parseAppearanceVariables(css, 'light')
+    // The dark block is unlayered, so its values are the ones a dark window draws.
+    dark = new Map([...theme, ...(parseAppearanceVariables(css, 'dark') ?? [])])
   } catch (error) {
     return [error instanceof Error ? error.message : String(error)]
   }
@@ -80,7 +104,7 @@ export function checkLightAppearance(css: string, sourceVariables: ColorValues) 
   const lightVariables = new Map([...theme, ...light])
   const issues = [
     ...literalsLeftDark(theme, light),
-    ...onAccentIssues('Dark Appearance', theme),
+    ...onAccentIssues('Dark Appearance', dark),
     ...onAccentIssues('Light Appearance', lightVariables),
   ]
   const colors = roleColors(lightVariables, sourceVariables, issues)

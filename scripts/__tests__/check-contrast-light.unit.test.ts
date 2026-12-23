@@ -11,13 +11,21 @@ const CSS = readFileSync(
 )
 const LIGHT_BLOCK = ':root[data-theme="light"] {'
 
-/** The stylesheet with one declaration of its light block replaced. */
-function withLight(declaration: string, replacement: string) {
-  const start = CSS.indexOf(LIGHT_BLOCK)
-  const end = CSS.indexOf('\n}', start)
-  const block = CSS.slice(start, end)
+/** A stylesheet with one declaration of the block that `opening` starts replaced. */
+function withBlock(css: string, opening: string, declaration: string, replacement: string) {
+  const start = css.indexOf(opening)
+  const end = css.indexOf('\n}', start)
+  const block = css.slice(start, end)
   expect(block).toContain(declaration)
-  return CSS.slice(0, start) + block.replace(declaration, replacement) + CSS.slice(end)
+  return css.slice(0, start) + block.replace(declaration, replacement) + css.slice(end)
+}
+
+function withLightOf(css: string, declaration: string, replacement: string) {
+  return withBlock(css, LIGHT_BLOCK, declaration, replacement)
+}
+
+function withLight(declaration: string, replacement: string) {
+  return withLightOf(CSS, declaration, replacement)
 }
 
 function check(css: string) {
@@ -42,6 +50,52 @@ describe('the light Appearance in the contrast gate', () => {
     ])
   })
 
+  it('reports an override that is only a comment', () => {
+    const commented = withLight(
+      '  --color-diff-stage-bg: #dff0e2;',
+      '  /* --color-diff-stage-bg: #dff0e2; */',
+    )
+
+    expect(check(commented)).toEqual(['Light Appearance has no value for --color-diff-stage-bg'])
+  })
+
+  it.each([
+    ['an eight-digit hex', '#1a2e1acc'],
+    ['a three-digit hex', '#132'],
+    ['rgb()', 'rgb(26 46 26)'],
+    ['a mix with a literal', 'color-mix(in srgb, #1a2e1a 50%, transparent)'],
+  ])('counts %s in the default theme as a literal', (_form, dark) => {
+    const css = withLight('  --color-diff-stage-bg: #dff0e2;\n', '').replace(
+      '--color-diff-stage-bg: #1a2e1a;',
+      `--color-diff-stage-bg: ${dark};`,
+    )
+
+    expect(check(css)).toEqual(['Light Appearance has no value for --color-diff-stage-bg'])
+  })
+
+  it('leaves a colour derived from tokens alone, which follows them into light', () => {
+    const css = CSS.replace(
+      '--color-diff-stage-bg: #1a2e1a;',
+      '--color-diff-stage-bg: color-mix(in srgb, var(--color-success) 20%, transparent);',
+    )
+
+    expect(check(withLightOf(css, '  --color-diff-stage-bg: #dff0e2;\n', ''))).toEqual([])
+  })
+
+  it('reports a light value copied from dark, and one that names no token', () => {
+    expect(
+      check(withLight('--color-diff-stage-bg: #dff0e2;', '--color-diff-stage-bg: #1A2E1A;')),
+    ).toEqual(['Light Appearance repeats the dark value of --color-diff-stage-bg'])
+    expect(
+      check(
+        withLight(
+          '--color-diff-stage-bg: #dff0e2;',
+          '--color-diff-stage-bg: var(--color-nothing);',
+        ),
+      ),
+    ).toEqual(['Light Appearance value of --color-diff-stage-bg names a token that does not exist'])
+  })
+
   it('reports a text role under 4.5:1 on a hovered and on a selected row', () => {
     // #656d7b is 4.8:1 on the sidebar, where a row rests.
     expect(
@@ -55,12 +109,25 @@ describe('the light Appearance in the contrast gate', () => {
   it('reports bright amber as light accent text', () => {
     const issues = check(withLight('--color-accent: #8f5200;', '--color-accent: #f5a623;'))
 
-    expect(issues).toContain('Light Appearance accent on surface is 2.03:1; requires 4.5:1')
+    expect(issues).toContain('Light Appearance accent on background is 2.03:1; requires 4.5:1')
   })
 
   it('reports unreadable text on a filled accent', () => {
     expect(check(withLight('--color-on-accent: #2a1a00;', '--color-on-accent: #f4f5f7;'))).toEqual([
       'Light Appearance --color-on-accent on --color-accent-fill is 1.86:1; requires 4.5:1',
+    ])
+  })
+
+  it('measures dark text on a filled accent from the dark block, which is what a dark window draws', () => {
+    const css = withBlock(
+      CSS,
+      ':root[data-theme="dark"] {',
+      '--color-bg: #141719;',
+      '--color-bg: #f5a623;',
+    )
+
+    expect(check(css)).toEqual([
+      'Dark Appearance --color-on-accent on --color-accent-fill is 1.00:1; requires 4.5:1',
     ])
   })
 

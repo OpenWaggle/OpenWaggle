@@ -1521,14 +1521,14 @@
 /*
  * Light Appearance (ADR 0103). Nothing in Settings selects it yet.
  *
- * Surfaces: a grey sidebar and title bar (--color-bg), a white main surface, and cards one step
- * greyer than the main surface. Every text role clears 4.5:1 on all five surfaces; the binding
+ * Surfaces: a white main surface (--color-bg), a grey sidebar and panels (--color-bg-secondary),
+ * and cards one step greyer again. Every text role clears 4.5:1 on all five surfaces; the binding
  * one is the selected row, --color-bg-active.
  */
 :root[data-theme="light"] {
   color-scheme: light;
-  --color-bg: #f4f5f7;
-  --color-bg-secondary: #ffffff;
+  --color-bg: #ffffff;
+  --color-bg-secondary: #f4f5f7;
   --color-bg-tertiary: #f0f1f4;
   --color-bg-hover: #e7e9ee;
   --color-bg-active: #dcdfe6;
@@ -1575,8 +1575,6 @@
   --color-diff-remove-text: var(--color-error-text);
   --color-diff-highlight-bg: #fdf1d9;
   --color-diff-stage-bg: #dff0e2;
-  --shadow-composer-dock:
-    0 -12px 28px -14px rgb(22 24 29 / 0.14), 0 18px 44px -28px rgb(22 24 29 / 0.18);
   --focus-ring: transparent;
   --focus-shadow: none;
 }

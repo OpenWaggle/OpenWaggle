@@ -1,5 +1,5 @@
 /** Colour roles and contrast arithmetic of the ADR 0024 colour contract. */
-const TEXT_CONTRAST_FLOOR = 4.5
+export const TEXT_CONTRAST_FLOOR = 4.5
 const NON_TEXT_CONTRAST_FLOOR = 3
 const CHANNEL_MAX = 255
 const S_RGB_BREAKPOINT = 0.04045
