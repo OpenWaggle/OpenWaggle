@@ -56,6 +56,9 @@ vi.mock('../gui-desktop-services', () => ({ startAppGuiDesktopServices }))
 vi.mock('../usage-statistics/usage-statistics-gui', () => ({ startGuiUsageStatistics: vi.fn() }))
 vi.mock('../store/settings', () => ({ hydrateSettingsStoreFromHost: vi.fn() }))
 
+// Startup schedules the voice model download on a real timer, which would write into userData.
+vi.mock('../voice/voice-model', () => ({ scheduleVoiceModelDownload: vi.fn() }))
+
 const { clearGuiBackend, startGuiBackend } = await import('../gui-backend-startup')
 const { createGuiStartupCoordinator } = await import('../gui-startup-coordinator')
 
