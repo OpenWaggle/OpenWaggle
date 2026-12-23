@@ -54,9 +54,10 @@ Run:
                       and each model you name forks just before the message and gets it again
                       (--models or --lineup name the new Attempts)
   --message <id>      The message to ask about (default: the Session's latest message of yours)
-  --no-wait           Print the group id and return; the default waits until every Attempt
-                      settles and prints what \`read\` prints
-  --timeout-ms <ms>   How long \`run\` waits for the Attempts (default ${String(PARALLEL_WAGGLE_DEFAULT_WAIT_MS)}); exit 7 when it runs out
+  --no-wait           Print the group as it started and return, with no replies; the default waits
+                      until every Attempt settles (finished, failed or waiting for you) and prints
+                      what \`read\` prints
+  --timeout-ms <ms>   How long \`run\` waits for the Attempts (default ${String(PARALLEL_WAGGLE_DEFAULT_WAIT_MS)}; ignored with --no-wait); exit 7 when it runs out
 
 Sessions: a <session> may be a Session link (openwaggle://sessions/<session-id>)
 Common: --json, --profile <name> [--credential-stdin|--profile-credential-file <path>]

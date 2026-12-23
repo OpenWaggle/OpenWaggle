@@ -359,7 +359,7 @@ OpenWaggle works out `nextActor` each time you read, by the same rule the Hive p
 
 ## Parallel Waggle
 
-The `hive` tool's `waggle_*` actions run a [Parallel Waggle](/docs/using-openwaggle/waggle-mode#run-a-parallel-waggle) from an agent. They are the [`openwaggle waggle`](/docs/developer-workflow/command-line#waggle) commands and the `openwaggle_waggle` MCP operations, with `waggle_` in front of the name. The tool offers them only to a session that may launch a session.
+The `hive` tool's `waggle_*` actions run a [Parallel Waggle](/docs/using-openwaggle/waggle-mode#run-a-parallel-waggle) from an agent. They are the [`openwaggle waggle`](/docs/developer-workflow/command-line#waggle) commands and the `openwaggle_waggle` MCP operations, with `waggle_` in front of the name. The tool offers each action to a session that holds the capability in the table below, so a session that cannot launch one can still read, wait for, keep or archive a group. Starting a group needs `sessions:create` and `sessions:start`.
 
 | Action | Capability | What it does |
 | --- | --- | --- |

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   SCHEDULES_CLI_AGENT_REFUSAL,
   STATUS_CLI_AGENT_REFUSAL,
+  WAGGLE_CLI_AGENT_REFUSAL,
   WAKE_CHECK_APPROVAL_AGENT_REFUSAL,
 } from '../cli-agent-refusals'
 import { CliError } from '../cli-error'
@@ -17,6 +18,7 @@ vi.mock('../local-session-cli-client', () => ({
 
 const { runSchedulesCli } = await import('../schedules-cli')
 const { readStatusReport } = await import('../status-cli')
+const { runWaggleCli } = await import('../waggle-cli')
 
 /** Refuses as the real client does for an agent Run without a named profile. */
 function refuseAgentRun() {
@@ -60,6 +62,25 @@ describe('the CLI refusal an agent Run gets for the user authority', () => {
     expect(mocks.createClient).toHaveBeenCalledWith(expect.anything(), {
       agentRefusal: WAKE_CHECK_APPROVAL_AGENT_REFUSAL,
     })
+  })
+
+  it('points openwaggle waggle at the waggle_* hive actions, and at a profile that may launch', async () => {
+    refuseAgentRun()
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+
+    const exitCode = await runWaggleCli(['list', '--json'])
+
+    expect(exitCode).not.toBe(0)
+    expect(mocks.createClient).toHaveBeenCalledWith(expect.anything(), {
+      agentRefusal: WAGGLE_CLI_AGENT_REFUSAL,
+    })
+    expect(JSON.parse(String(stderr.mock.calls[0]?.[0]))).toMatchObject({
+      type: 'error',
+      error: { kind: 'authorization', message: WAGGLE_CLI_AGENT_REFUSAL },
+    })
+    expect(WAGGLE_CLI_AGENT_REFUSAL).toMatch(/waggle_\* actions of your hive tool/)
+    expect(WAGGLE_CLI_AGENT_REFUSAL).toMatch(/hive\(\{ action: "help" \}\)/)
+    expect(WAGGLE_CLI_AGENT_REFUSAL).toMatch(/--profile .* sessions:create and sessions:start/)
   })
 
   it('points openwaggle status at the hive tool actions that answer the same question', async () => {

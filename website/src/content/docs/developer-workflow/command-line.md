@@ -221,17 +221,17 @@ Without `--message`, `run` uses your latest message in that session. `--message 
 | `--title <title>` | The group's name |
 | `--auto-fuse --fusion-model <provider/model>` | Starts a fusion by itself once every attempt is done. `--fusion-thinking <level>` sets its thinking level |
 | `--from-session <session>`, `--message <node id>` | Ask other models about a message of a session |
-| `--no-wait` | Prints the group ID and returns |
-| `--timeout-ms <ms>` | How long `run` and `wait` wait. Default 600000 for `run` |
+| `--no-wait` | Returns once the group has started, without waiting for the attempts |
+| `--timeout-ms <ms>` | How long `run` and `wait` wait. Default 600000 for `run`. `run --no-wait` does not wait, so it ignores it |
 | `--idempotency-key <key>` | A repeated `run` or `fuse` with the same key returns the first answer |
 | `--json` | Prints the response as a [JSON envelope](/docs/developer-workflow/hive-cli#json-output) |
 | `--profile <name>` | Runs as a named access profile |
 
 ### Output and exit status
 
-`run` waits by default and prints what `read` prints: the group, then each attempt's model, status, final reply, lines added and removed and session ID. With `--no-wait` it prints only the group ID, and `wait` or `read` returns the same report later. `--json` prints one `response` envelope for `waggle run`, or `waggle read` and so on.
+`run` waits by default and prints what `read` prints: the group, then each attempt's model, status, final reply, lines added and removed and session ID. With `--no-wait` it prints the group as it started (its ID, and each attempt's model and status, without replies), and `wait` or `read` returns the full report later. `--json` prints one `response` envelope for `waggle run`, or `waggle read` and so on.
 
-`run` exits with 0 once every attempt has settled, whether it finished or failed, and with 7 when `--timeout-ms` ran out first. The attempts keep running, so `waggle wait GROUP_ID` picks them up. A refusal exits with the code for its [error kind](/docs/developer-workflow/hive-cli#error-kinds-and-exit-codes).
+`run` exits with 0 once every attempt has settled, and with 7 when `--timeout-ms` ran out first. The attempts keep running, so `waggle wait GROUP_ID` picks them up. An attempt settles when it finishes, fails, or stops to wait for you: one waiting for an approval or an answer counts as settled, so `run` can return while an attempt waits on you. Check each attempt's status. A refusal exits with the code for its [error kind](/docs/developer-workflow/hive-cli#error-kinds-and-exit-codes).
 
 Starting a group needs the same access as launching a session: `sessions:create` and `sessions:start`. `read`, `wait`, `fuse`, `keep`, `archive`, `rename` and `retry` need what the same act on a session needs. An agent running in OpenWaggle uses the `hive` tool's [`waggle_*` actions](/docs/reference/hive#parallel-waggle) instead.
 

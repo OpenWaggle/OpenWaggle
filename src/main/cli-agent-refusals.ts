@@ -21,4 +21,4 @@ export const STATUS_CLI_AGENT_REFUSAL =
  * hive tool has the Parallel Waggle action when its Session holds the capabilities.
  */
 export const WAGGLE_CLI_AGENT_REFUSAL =
-  'OpenWaggle agents cannot run openwaggle waggle with the user\'s own access. Use the waggle action of your hive tool; if hive({ action: "help" }) lists none, its "Not available to this Session" section says why. Otherwise pass --profile with an access profile that has sessions:create and sessions:start.'
+  'OpenWaggle agents cannot run openwaggle waggle with the user\'s own access. Use the waggle_* actions of your hive tool; if hive({ action: "help" }) lists none, its "Not available to this Session" section says why. Otherwise pass --profile with an access profile that has sessions:create and sessions:start.'
