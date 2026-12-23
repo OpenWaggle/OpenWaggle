@@ -111,8 +111,9 @@ const ADRS_AFTER_FINAL = [
   'docs/adr/0101-a-change-request-watch-wakes-an-idle-session-and-the-agents-pull-request-tools-write-under-its-access-mode.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 /**
- * Budget changes after those ADRs that no ADR states, in order: each starts from where the ADRs
- * left it, and the last change is the budget's value now.
+ * Budget changes after those ADRs, in order: each starts from where the ADRs left it, and the
+ * last change is the budget's value now. A later note in ADR 0097 restates the #693 ones in prose,
+ * which no test parses; these entries are the checked record.
  */
 const CHANGES_AFTER_ADRS_AFTER_FINAL: readonly { name: string; from: number; to: number }[] = [
   // highlight.js's core and Pi's 21 eager languages move into the lazy languages module, and 26

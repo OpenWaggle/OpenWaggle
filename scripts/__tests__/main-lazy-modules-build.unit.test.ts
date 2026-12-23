@@ -223,6 +223,27 @@ describe('the main build', () => {
     expect(resolve('registry/lib/core.js', '/repo/node_modules/pi/highlight.js')).toBeNull()
   })
 
+  it('resolves the import of every loader of a module that replaces several groups', () => {
+    const plugin = mainLazyModulesPlugin([
+      {
+        ...WITH_STAND_INS,
+        replaces: [
+          { specifiers: ['registry/lib/index.js'], loader: '/repo/src/registry-all-languages.ts' },
+          { specifiers: ['registry/lib/extra.js'], loader: '/repo/src/registry-extra.ts' },
+        ],
+      },
+    ])
+    const resolve = (source: string, importer: string) =>
+      plugin.resolveId.handler.call(fromPartial({}), source, importer)
+
+    for (const loader of ['/repo/src/registry-all-languages.ts', '/repo/src/registry-extra.ts']) {
+      expect(resolve('registry/lib/core.js', loader)).toBe(
+        '/repo/node_modules/registry/lib/core.js',
+      )
+    }
+    expect(resolve('registry/lib/core.js', '/repo/src/registry-other.ts')).toBeNull()
+  })
+
   it("resolves a loader's import on Windows, where the importer's id has forward slashes", () => {
     const plugin = mainLazyModulesPlugin([
       {
