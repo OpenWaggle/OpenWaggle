@@ -48,7 +48,11 @@ describe('applyParallelWaggleGroupEvent', () => {
     const client = new QueryClient()
     client.setQueryData<ParallelWaggleGroupSummary[]>(queryKeys.parallelWaggleGroups, [STALE])
 
-    applyParallelWaggleGroupEvent(client, { type: 'removed', groupId: STALE.id })
+    applyParallelWaggleGroupEvent(client, {
+      type: 'removed',
+      groupId: STALE.id,
+      reason: 'archived',
+    })
 
     expect(client.getQueryData(queryKeys.parallelWaggleGroups)).toEqual([])
   })
