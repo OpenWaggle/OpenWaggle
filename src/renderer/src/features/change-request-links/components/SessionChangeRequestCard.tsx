@@ -16,13 +16,13 @@ import {
   changeRequestSiteName,
   changeRequestStatePresentation,
 } from '../lib/change-request-glyph'
-import { sidebarSessionActions } from '../lib/session-actions-registry'
-import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
+import { sidebarSessionActions } from '@/features/sidebar/lib'
+import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
 import { ChangeRequestCardDetails } from './SessionChangeRequestCardDetails'
 import {
   openSessionChangeRequest,
   openSessionChangeRequestOnSite,
-} from './session-change-request-destination'
+} from '../lib/session-change-request-destination'
 
 interface CardOpeners {
   /** The title: the person's Change request open destination, the inspector by default. */

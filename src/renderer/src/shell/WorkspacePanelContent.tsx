@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import type { SessionDetail } from '@shared/types/session'
+import { loadSessionSummaryComponents } from '@/features/session-summary'
 import type { TerminalOwnerContext } from '@/features/terminal'
 import { showChangeRequestInspector } from '@/shared/lib/right-panel-surfaces'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
@@ -29,7 +30,7 @@ const LazyWorkspaceScheduledTasksSurface = lazy(() =>
 )
 const LazyLinkedItemsPanel = lazy(() =>
   // The Session Summary's own lazy entry, so Linked items adds no entry that splits shared chunks.
-  import('@/features/session-summary/components').then((module) => ({
+  loadSessionSummaryComponents().then((module) => ({
     default: module.LinkedItemsPanel,
   })),
 )

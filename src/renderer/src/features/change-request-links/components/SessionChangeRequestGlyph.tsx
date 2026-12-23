@@ -7,12 +7,9 @@ import {
   changeRequestNumberLabel,
   changeRequestStatePresentation,
 } from '../lib/change-request-glyph'
-import type { SessionChangeRequestGlyphProps } from '../state/sidebar-change-request-store'
+import type { SessionChangeRequestGlyphProps } from '../model/sidebar-change-request'
 
 import { SessionChangeRequestCard } from './SessionChangeRequestCard'
-
-// One lazy chunk for the sidebar's change requests: `Sidebar` loads the read, rows the glyph.
-export { SidebarChangeRequestReader } from './SidebarChangeRequestReader'
 
 /**
  * A Session row's change request glyph (glossary: Linked change request): the main request's

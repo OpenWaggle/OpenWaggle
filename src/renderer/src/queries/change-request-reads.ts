@@ -10,7 +10,7 @@ import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { useLinkedChangeRequestEvents } from './linked-change-request-events'
-import { queryKeys } from './query-keys'
+import { changeRequestQueryKeys } from './linked-change-request-keys'
 
 /*
  * One change request's checks and conversation, read by its canonical URL through the Host's
@@ -59,7 +59,7 @@ const pickConversation = (read: ChangeRequestSectionRead) =>
 /** `url` null reads nothing. */
 export function changeRequestChecksQueryOptions(url: string | null) {
   return queryOptions({
-    queryKey: queryKeys.changeRequestChecks(url ?? ''),
+    queryKey: changeRequestQueryKeys.changeRequestChecks(url ?? ''),
     queryFn: url === null ? skipToken : () => readSection(url, 'checks', pickChecks),
     staleTime: CHANGE_REQUEST_READ_STALE_MS,
   })
@@ -68,7 +68,7 @@ export function changeRequestChecksQueryOptions(url: string | null) {
 /** `url` null reads nothing. */
 export function changeRequestConversationQueryOptions(url: string | null) {
   return queryOptions({
-    queryKey: queryKeys.changeRequestConversation(url ?? ''),
+    queryKey: changeRequestQueryKeys.changeRequestConversation(url ?? ''),
     queryFn: url === null ? skipToken : () => readSection(url, 'conversation', pickConversation),
     staleTime: CHANGE_REQUEST_READ_STALE_MS,
   })

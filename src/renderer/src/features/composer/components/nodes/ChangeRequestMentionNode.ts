@@ -9,7 +9,7 @@ import {
 } from 'lexical'
 import type { ReactNode } from 'react'
 import { createElement, lazy, Suspense } from 'react'
-import { loadChangeRequestChunk } from '@/features/change-request-links'
+import { loadSessionSummaryComponents } from '@/features/session-summary'
 import type {
   ChangeRequestMention,
   ChangeRequestMentionState,
@@ -22,7 +22,7 @@ export type SerializedChangeRequestMentionNode = Spread<
 
 // The chip comes with the `#` list that inserts it, so the composer's first paint carries neither.
 const ChangeRequestMentionChip = lazy(() =>
-  loadChangeRequestChunk().then((chunk) => ({ default: chunk.ChangeRequestMentionChip })),
+  loadSessionSummaryComponents().then((chunk) => ({ default: chunk.ChangeRequestMentionChip })),
 )
 
 /**

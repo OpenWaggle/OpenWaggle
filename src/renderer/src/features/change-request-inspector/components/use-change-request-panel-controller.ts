@@ -11,6 +11,7 @@ import { useRef, useState } from 'react'
 import { invalidateVcsStatus } from '@/features/git'
 import { refetchFailedReadOnFocus, retryFailedRead } from '@/queries/failed-read-retry'
 import { queryKeys } from '@/queries/query-keys'
+import { changeRequestQueryKeys } from '@/queries/linked-change-request-keys'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
@@ -157,8 +158,10 @@ export function useChangeRequestPanelController(input: ChangeRequestPanelControl
     const url = input.requestUrl
     if (url === null) return
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.changeRequestChecks(url) }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.changeRequestConversation(url) }),
+      queryClient.invalidateQueries({ queryKey: changeRequestQueryKeys.changeRequestChecks(url) }),
+      queryClient.invalidateQueries({
+        queryKey: changeRequestQueryKeys.changeRequestConversation(url),
+      }),
     ])
   }
 

@@ -6,11 +6,22 @@ const FEATURE = path.resolve(
   import.meta.dirname,
   '../../src/renderer/src/features/change-request-links',
 )
-/** The feature's first-load files: the transcript's scope, the chunk loader and the types. */
-const FIRST_LOAD_FILES = new Set([
-  'index.ts',
-  'components/ChangeRequestLinkScope.tsx',
-  'lib/load-change-request-chunk.ts',
+/** The feature's first-load files: the transcript's scope and the types. */
+const FIRST_LOAD_FILES = new Set(['index.ts', 'components/ChangeRequestLinkScope.tsx'])
+
+/**
+ * The sidebar's glyph, hover card and read, and what the card does with a request. They import the
+ * chat's and the sidebar's stores directly: the Session Summary's components, which they load
+ * with, already import those, so no shared chunk splits.
+ */
+const SIDEBAR_FILES = new Set([
+  'components/SessionChangeRequestCard.tsx',
+  'components/SessionChangeRequestCardDetails.tsx',
+  'components/SessionChangeRequestGlyph.tsx',
+  'components/SidebarChangeRequestReader.tsx',
+  'lib/change-request-glyph.ts',
+  'lib/session-change-request-destination.ts',
+  'lib/sidebar-change-request-open.ts',
 ])
 
 /**
@@ -47,7 +58,7 @@ function sourceFiles(directory: string): string[] {
 }
 
 const CHUNK_FILES = sourceFiles(FEATURE).filter(
-  (file) => !FIRST_LOAD_FILES.has(file) && !file.startsWith('model/'),
+  (file) => !FIRST_LOAD_FILES.has(file) && !SIDEBAR_FILES.has(file) && !file.startsWith('model/'),
 )
 
 describe('the change request chunk', () => {
@@ -62,13 +73,16 @@ describe('the change request chunk', () => {
     ).toEqual([])
   })
 
-  it('has one dynamic import, so the composer and the transcript share its preload list', () => {
+  it('loads only with the Session Summary components, adding no dynamic entry of its own', () => {
     const sites = sourceFiles(FEATURE).filter((file) =>
-      readFileSync(path.join(FEATURE, file), 'utf8').includes(
-        "import('../components/change-request-chunk')",
-      ),
+      readFileSync(path.join(FEATURE, file), 'utf8').includes('import('),
+    )
+    const summaryBarrel = readFileSync(
+      path.resolve(FEATURE, '../session-summary/components/index.ts'),
+      'utf8',
     )
 
-    expect(sites).toEqual(['lib/load-change-request-chunk.ts'])
+    expect(sites).toEqual([])
+    expect(summaryBarrel).toContain("} from '@/features/change-request-links/components'")
   })
 })

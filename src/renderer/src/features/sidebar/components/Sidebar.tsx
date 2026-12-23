@@ -3,7 +3,6 @@ import { Suspense, useId } from 'react'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import { cn } from '@/shared/lib/cn'
 import { SIDEBAR_LAYOUT } from '../constants/sidebar-layout'
-import { useSidebarChangeRequestHost } from '../hooks/sidebar-change-request-open'
 import { useSessionGitIndicators } from '../hooks/useSessionGitIndicators'
 import { useSidebarController } from '../hooks/useSidebarController'
 import { useSidebarSearchNavigation } from '../hooks/useSidebarSearchNavigation'
@@ -24,7 +23,6 @@ export function Sidebar() {
   // Each row shows its own working tree, so load status for every listed session's
   // working path (de-duplicated: local-mode sessions in one project share a tree).
   useSessionGitIndicators(listedSessions)
-  const changeRequestHost = useSidebarChangeRequestHost()
   const markUnread = useSessionStatusStore((state) => state.markUnread)
   const sidebarHidden = !controller.sidebarOpen || controller.activeView === 'settings'
   // A Sidebar page fills the main area, so its row is the current one and no Session row is.
@@ -92,7 +90,7 @@ export function Sidebar() {
       </nav>
       {/* One read of every listed row's change request glyph, not one per row. */}
       <Suspense fallback={null}>
-        <LazySidebarChangeRequestReader sessions={listedSessions} host={changeRequestHost} />
+        <LazySidebarChangeRequestReader sessions={listedSessions} />
       </Suspense>
     </div>
   )

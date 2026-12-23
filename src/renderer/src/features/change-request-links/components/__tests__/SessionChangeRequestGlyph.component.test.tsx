@@ -6,9 +6,9 @@ import type {
   LinkedChangeRequestView,
   SessionChangeRequestRow,
 } from '@/queries/linked-change-request-view'
-import { registerSidebarSessionActions } from '../../lib/session-actions-registry'
-import type { SidebarSessionActions } from '../../model'
-import { useSidebarChangeRequestStore } from '../../state/sidebar-change-request-store'
+import { registerSidebarSessionActions } from '@/features/sidebar/lib'
+import type { SidebarSessionActions } from '@/features/sidebar/model'
+import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
 import { SessionChangeRequestGlyph } from '../SessionChangeRequestGlyph'
 
 const { openAtDestination, linked } = vi.hoisted(() => {

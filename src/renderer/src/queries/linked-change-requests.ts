@@ -20,7 +20,7 @@ import {
   linkedChangeRequestViews,
   sessionChangeRequestRows,
 } from './linked-change-request-view'
-import { queryKeys } from './query-keys'
+import { changeRequestQueryKeys } from './linked-change-request-keys'
 
 /*
  * Linked change requests in the window (glossary: Linked change request): one Session's links for
@@ -34,7 +34,7 @@ const NO_ROWS = sessionChangeRequestRows({ summaries: [], truncated: false })
 /** One Session's links, oldest first (`linked-change-requests:list`); none to read for null. */
 export function sessionLinkedChangeRequestsQueryOptions(sessionId: SessionId | null) {
   return queryOptions({
-    queryKey: queryKeys.sessionLinkedChangeRequests(sessionId),
+    queryKey: changeRequestQueryKeys.sessionLinkedChangeRequests(sessionId),
     queryFn: sessionId === null ? skipToken : () => api.listLinkedChangeRequests(sessionId),
     // The Host's event says when they change.
     staleTime: Number.POSITIVE_INFINITY,
@@ -51,7 +51,7 @@ function summaryIds(sessionIds: readonly SessionId[] | null) {
 export function linkedChangeRequestSummariesQueryOptions(sessionIds: readonly SessionId[] | null) {
   const ids = summaryIds(sessionIds)
   return queryOptions({
-    queryKey: queryKeys.linkedChangeRequestSummaries(ids),
+    queryKey: changeRequestQueryKeys.linkedChangeRequestSummaries(ids),
     queryFn: () =>
       ids === null
         ? api.listLinkedChangeRequestSummaries()

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, CircleDashed, MinusCircle, XCircle } from 'lucide-react'
 import { useId } from 'react'
 import { useChangeRequestChecks } from '@/queries/change-request-reads'
-import { queryKeys } from '@/queries/query-keys'
+import { changeRequestQueryKeys } from '@/queries/linked-change-request-keys'
 import { useNow } from '@/shared/hooks/useNow'
 import { cn } from '@/shared/lib/cn'
 import {
@@ -116,7 +116,9 @@ export function ChangeRequestChecksTab({
   const idPrefix = useId()
   const now = useNow()
   const retry = () =>
-    void queryClient.invalidateQueries({ queryKey: queryKeys.changeRequestChecks(url) })
+    void queryClient.invalidateQueries({
+      queryKey: changeRequestQueryKeys.changeRequestChecks(url),
+    })
   if (outcome === null) return <TabReading>Reading checks…</TabReading>
   if (!outcome.ok) {
     return (

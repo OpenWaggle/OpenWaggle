@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useChangeRequestConversation } from '@/queries/change-request-reads'
-import { queryKeys } from '@/queries/query-keys'
+import { changeRequestQueryKeys } from '@/queries/linked-change-request-keys'
 import { useNow } from '@/shared/hooks/useNow'
 import {
   conversationItems,
@@ -30,7 +30,9 @@ export function ChangeRequestConversationTab({
   const queryClient = useQueryClient()
   const now = useNow()
   const retry = () =>
-    void queryClient.invalidateQueries({ queryKey: queryKeys.changeRequestConversation(url) })
+    void queryClient.invalidateQueries({
+      queryKey: changeRequestQueryKeys.changeRequestConversation(url),
+    })
   if (outcome === null) return <TabReading>Reading the conversation…</TabReading>
   if (!outcome.ok) {
     return (

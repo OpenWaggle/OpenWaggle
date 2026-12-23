@@ -1,7 +1,7 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import type { FileSuggestion } from '@shared/types/composer'
 import { lazy, Suspense } from 'react'
-import { loadChangeRequestChunk } from '@/features/change-request-links'
+import { loadSessionSummaryComponents } from '@/features/session-summary'
 import type { ChangeRequestMentionPeers } from '@/features/change-request-links/model'
 import { useChatStore } from '@/features/chat/state'
 import { useComposerProjectPath } from '../../hooks/useComposerProjectPath'
@@ -17,7 +17,9 @@ import { $createFileMentionNode } from '../nodes/FileMentionNode'
 
 // The `#` list loads the first time `#` is typed; the composer lends it its panel, keys and chip.
 const ChangeRequestMentionTypeahead = lazy(() =>
-  loadChangeRequestChunk().then((chunk) => ({ default: chunk.ChangeRequestMentionTypeahead })),
+  loadSessionSummaryComponents().then((chunk) => ({
+    default: chunk.ChangeRequestMentionTypeahead,
+  })),
 )
 
 const CHANGE_REQUEST_MENTION_PEERS: ChangeRequestMentionPeers = {

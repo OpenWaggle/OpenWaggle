@@ -1,20 +1,21 @@
 import type { SessionSummary } from '@shared/types/session'
 import { lazy, Suspense } from 'react'
+import { loadSessionSummaryComponents } from '@/features/session-summary'
 import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 
 /*
  * The change request read, glyphs and hover card load after the first paint (first-load budget),
- * as one chunk from one import site: `Sidebar` mounts the read, and by the time a row has a
- * summary, its glyph is loaded too.
+ * with the Session Summary's components (`loadSessionSummaryComponents`): `Sidebar` mounts the
+ * read, and by the time a row has a summary, its glyph is loaded too.
  */
-const loadChangeRequestChunk = () => import('./SessionChangeRequestGlyph')
-
 export const LazySidebarChangeRequestReader = lazy(() =>
-  loadChangeRequestChunk().then((module) => ({ default: module.SidebarChangeRequestReader })),
+  loadSessionSummaryComponents().then((module) => ({
+    default: module.SidebarChangeRequestReader,
+  })),
 )
 
 const LazySessionChangeRequestGlyph = lazy(() =>
-  loadChangeRequestChunk().then((module) => ({ default: module.SessionChangeRequestGlyph })),
+  loadSessionSummaryComponents().then((module) => ({ default: module.SessionChangeRequestGlyph })),
 )
 
 /**

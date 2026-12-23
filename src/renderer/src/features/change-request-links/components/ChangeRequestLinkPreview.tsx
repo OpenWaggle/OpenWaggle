@@ -5,6 +5,7 @@ import {
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import { useSessionLinkedChangeRequests } from '@/queries/linked-change-requests'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
+import { loadSessionSummaryComponents } from '@/features/session-summary'
 import { useUIStore } from '@/shell/ui-store'
 import type { ArmedLink } from '../lib/link-arming'
 import type { ChangeRequestLinkSession, TranscriptLinkPeers } from '../model/chunk-peers'
@@ -29,10 +30,10 @@ function menuPosition(event: MouseEvent, anchor: HTMLElement) {
 
 /**
  * Opens the request where the person's Change request open destination says, by the Session
- * Summary's own rule. Its chunk is the one the chat loads for the Summary, so this adds none.
+ * Summary's own rule. This preview loads with the Summary's components, so they are already here.
  */
 async function openLinkedChangeRequest(session: ChangeRequestLinkSession, url: string) {
-  const summary = await import('@/features/session-summary/components')
+  const summary = await loadSessionSummaryComponents()
   await summary.openChangeRequestAtDestination({
     url,
     projectPath: session.projectPath,

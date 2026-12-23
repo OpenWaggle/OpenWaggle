@@ -8,6 +8,7 @@ import {
   SessionMessageResourcesProvider,
   type SessionResourceBrowserTarget,
   useSessionResourceBackfill,
+  loadSessionSummaryComponents,
   useSessionResourceOwnerActivation,
 } from '@/features/session-summary'
 import type { SessionSummaryExtensionSidePanelTarget } from '@/features/session-summary/components'
@@ -34,12 +35,12 @@ import { DeletedPiSessionFileNotice } from './DeletedPiSessionFileNotice'
 // The Summary overlay and the resource viewer are overlays over the chat, not part of its first
 // paint, so their code loads beside the chat instead of inside its route chunk (renderer-load B8).
 const LazySessionSummaryHub = lazy(() =>
-  import('@/features/session-summary/components').then((module) => ({
+  loadSessionSummaryComponents().then((module) => ({
     default: module.SessionSummaryHub,
   })),
 )
 const LazySessionResourceViewer = lazy(() =>
-  import('@/features/session-summary/components').then((module) => ({
+  loadSessionSummaryComponents().then((module) => ({
     default: module.SessionResourceViewer,
   })),
 )

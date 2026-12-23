@@ -1,5 +1,5 @@
 import { $getRoot, $isElementNode, type LexicalEditor } from 'lexical'
-import { loadChangeRequestChunk } from '@/features/change-request-links'
+import { loadSessionSummaryComponents } from '@/features/session-summary'
 import { draftMaterializationGeneration, useChatStore } from '@/features/chat/state'
 import { rendererQueryClient } from '@/queries/query-client'
 import { createRendererLogger } from '@/shared/lib/logger'
@@ -34,7 +34,7 @@ export function linkMentionedChangeRequests(urls: readonly string[], delivered: 
     if (draftMaterializationGeneration() !== generation) return null
     return useChatStore.getState().activeSessionId
   }
-  void loadChangeRequestChunk()
+  void loadSessionSummaryComponents()
     .then((chunk) =>
       chunk.linkWhenDelivered(urls, delivered, { deliveredTo, queryClient: rendererQueryClient }),
     )

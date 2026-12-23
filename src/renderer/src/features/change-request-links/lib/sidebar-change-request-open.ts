@@ -4,7 +4,7 @@ import { useBranchSummaryStore, useChatStore } from '@/features/chat/state'
 import { useSessionStore } from '@/features/sessions/state'
 import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinator'
 import { useUIStore } from '@/shell/ui-store'
-import type { SidebarChangeRequestHost } from '../state/sidebar-change-request-store'
+import type { SidebarChangeRequestHost } from '../model/sidebar-change-request'
 
 /** The chat route's request key for the Change request inspector (`routePanelRequestFromSearch`). */
 const CHANGE_REQUEST_PANEL = 'change-request'
@@ -45,7 +45,7 @@ export async function openSessionChangeRequestInApp(
   })
 }
 
-/** What the sidebar's lazy change request card needs from the first load (`SidebarChangeRequestHost`). */
+/** What the sidebar's change request card does with a request (`SidebarChangeRequestHost`). */
 export function useSidebarChangeRequestHost() {
   const navigate = useNavigate()
   const showToast = useUIStore((state) => state.showToast)

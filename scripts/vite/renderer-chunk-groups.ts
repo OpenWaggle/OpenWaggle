@@ -25,7 +25,20 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    */
   {
     name: 'sidebar',
-    test: /src[\\/]renderer[\\/]src[\\/](?:features[\\/]sidebar[\\/]|shared[\\/]lib[\\/]sidebar-page|queries[\\/]usage-cost\.ts|features[\\/]usage-cost[\\/](?:lib[\\/]usage-cost-format|hooks[\\/]use-today-spend)\.ts|routes[\\/]-sidebar-page-route-surface\.tsx|shell[\\/]SidebarPageFrame\.tsx)/,
+    test: /src[\\/]renderer[\\/]src[\\/](?:features[\\/]sidebar[\\/]|features[\\/]session-summary[\\/]lib[\\/]load-session-summary-components\.ts|shared[\\/]lib[\\/]sidebar-page|queries[\\/]usage-cost\.ts|features[\\/]usage-cost[\\/](?:lib[\\/]usage-cost-format|hooks[\\/]use-today-spend)\.ts|routes[\\/]-sidebar-page-route-surface\.tsx|shell[\\/]SidebarPageFrame\.tsx)/,
+    tags: ['$initial'],
+    includeDependenciesRecursively: false,
+  },
+  /**
+   * Small modules the first load shares with lazy chunks, each of which was a chunk of its own
+   * (named by the set of lazy chunks that import it): about 500 bytes of import and export glue
+   * and a request before a chat is ready, for a module of 50 to 1,200 bytes. `index.html` loads
+   * them all anyway. Only first-load modules are caught (`$initial`), and only by name: a module
+   * a lazy surface alone uses stays with it.
+   */
+  {
+    name: 'first-load-shared',
+    test: /src[\\/](?:shared[\\/](?:build-identity-runtime|constants[\\/]time|domain[\\/](?:running-workers|session-host-unreachable)|utils[\\/](?:automatic-worktree-removal|code-point-length|object-shape|regex-named-groups|session-link|shortcut-rules|worktree))\.ts|renderer[\\/]src[\\/](?:features[\\/](?:settings[\\/]lib[\\/]right-panel-surface-shortcuts|terminal[\\/]lib[\\/]terminal-event-owner-alias)|queries[\\/]query-keys|shared[\\/](?:hooks[\\/](?:useNow|useUpdateStatus)|lib[\\/](?:browser-preview-owner-work|ipc-error-message|shortcut-display|window-buttons))|shell[\\/](?:active-session-running-workers|desktop-native-admission-store|right-panel[\\/]scheduled-tasks-panel-scope|useFullscreen|workspace-browser-close))\.ts)$/,
     tags: ['$initial'],
     includeDependenciesRecursively: false,
   },

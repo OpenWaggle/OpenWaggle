@@ -4,7 +4,7 @@ import { useMenuKeyboard } from '@/shared/hooks/useMenuKeyboard'
 import { useTopLayerPopover } from '@/shared/hooks/useTopLayerPopover'
 import { ContextMenu } from '@/shared/ui/ContextMenu'
 import type { ArmedLink, LinkArming } from '../lib/link-arming'
-import { loadChangeRequestChunk } from '../lib/load-change-request-chunk'
+import { loadSessionSummaryComponents } from '@/features/session-summary'
 import type { TranscriptLinkPeers } from '../model/chunk-peers'
 
 /*
@@ -13,7 +13,7 @@ import type { TranscriptLinkPeers } from '../model/chunk-peers'
  * load, with the change request chunk. One listener here serves every link in the transcript.
  */
 const ChangeRequestLinkPreview = lazy(() =>
-  loadChangeRequestChunk().then((chunk) => ({ default: chunk.ChangeRequestLinkPreview })),
+  loadSessionSummaryComponents().then((chunk) => ({ default: chunk.ChangeRequestLinkPreview })),
 )
 
 const TRANSCRIPT_LINK_PEERS: TranscriptLinkPeers = {

@@ -1,13 +1,11 @@
 import type { SessionId } from '@shared/types/brand'
-import type { SidebarChangeRequestHost } from '../state/sidebar-change-request-store'
-
-// The Summary's components open a request (ADR 0048's destination); one import site, one preload list.
-const loadSummaryComponents = () => import('@/features/session-summary/components')
+import { loadSessionSummaryComponents } from '@/features/session-summary'
+import type { SidebarChangeRequestHost } from '../model/sidebar-change-request'
 
 /**
  * Opens a linked request where the person's Change request open destination says
  * (`openChangeRequestAtDestination`): the inspector by default, the provider's page otherwise.
- * The Summary's components load with the chat; this joins them on the first press.
+ * The card itself is part of the Summary's components (ADR 0048's destination), already loaded.
  */
 export async function openSessionChangeRequest(input: {
   readonly host: SidebarChangeRequestHost
@@ -15,7 +13,7 @@ export async function openSessionChangeRequest(input: {
   readonly projectPath: string | null
   readonly url: string
 }) {
-  const { openChangeRequestAtDestination } = await loadSummaryComponents()
+  const { openChangeRequestAtDestination } = await loadSessionSummaryComponents()
   let opened: Promise<unknown> = Promise.resolve()
   await openChangeRequestAtDestination({
     url: input.url,
@@ -37,7 +35,7 @@ export async function openSessionChangeRequestOnSite(input: {
   readonly projectPath: string | null
   readonly url: string
 }) {
-  const { openChangeRequestAtDestination } = await loadSummaryComponents()
+  const { openChangeRequestAtDestination } = await loadSessionSummaryComponents()
   await openChangeRequestAtDestination({
     url: input.url,
     projectPath: input.projectPath,

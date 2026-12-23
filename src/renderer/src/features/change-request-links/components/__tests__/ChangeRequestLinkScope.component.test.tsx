@@ -25,7 +25,9 @@ vi.mock('@/shared/lib/ipc', async () => ({
 }))
 
 // The Session Summary's own opener, whose destination rule its tests cover.
-vi.mock('@/features/session-summary/components', () => ({
+// The previews load with the Session Summary's components; only their opener is a stand-in here.
+vi.mock('@/features/session-summary/components', async () => ({
+  ...(await import('@/features/change-request-links/components')),
   openChangeRequestAtDestination: mocks.openChangeRequestAtDestination,
 }))
 

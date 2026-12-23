@@ -1,11 +1,15 @@
-import { invoke } from './electron-transport'
+import { invoke, scopedInvoke } from './electron-transport'
+
+// One prefix helper for the four link channels: each spelled-out channel name cost the preload its
+// length (performance.md).
+const linkedChangeRequests = scopedInvoke('linked-change-requests:')
 
 /** Linked change requests (glossary: Linked change request), read and changed in the Session Host. */
 export const linkedChangeRequestsApi = {
-  listLinkedChangeRequests: invoke('linked-change-requests:list'),
-  listLinkedChangeRequestSummaries: invoke('linked-change-requests:summaries'),
-  linkChangeRequest: invoke('linked-change-requests:link'),
-  unlinkChangeRequest: invoke('linked-change-requests:unlink'),
+  listLinkedChangeRequests: linkedChangeRequests('list'),
+  listLinkedChangeRequestSummaries: linkedChangeRequests('summaries'),
+  linkChangeRequest: linkedChangeRequests('link'),
+  unlinkChangeRequest: linkedChangeRequests('unlink'),
   startChangeRequestWatch: invoke('change-request-watch:start'),
   stopChangeRequestWatch: invoke('change-request-watch:stop'),
   readChangeRequest: invoke('change-request:read'),

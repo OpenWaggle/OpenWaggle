@@ -53,6 +53,12 @@ const { listChangeRequests, linkChangeRequest } = vi.hoisted(() => ({
   linkChangeRequest: vi.fn(),
 }))
 
+// The `#` list loads with the Session Summary's components; the rest of the Summary is not under test.
+vi.mock(
+  '@/features/session-summary/components',
+  () => import('@/features/change-request-links/components'),
+)
+
 vi.mock('@/shared/lib/ipc', async () => ({
   api: (await import('@/test-utils/preload-api')).preloadApi({
     getSettings: vi.fn().mockResolvedValue({}),

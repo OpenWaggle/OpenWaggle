@@ -3,7 +3,7 @@ import type { LinkedChangeRequest } from '@shared/types/linked-change-request'
 import { type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { api } from '@/shared/lib/ipc'
-import { queryKeys } from './query-keys'
+import { changeRequestQueryKeys } from './linked-change-request-keys'
 
 /*
  * Keeps Linked change request queries current. The Host publishes `session-change-requests-changed`
@@ -19,10 +19,10 @@ interface ChangedSessions {
 
 function isChangedSessionsKey(queryKey: QueryKey, changed: ChangedSessions) {
   const [root, kind, scope] = queryKey
-  if (root === queryKeys.changeRequestReads[0]) {
+  if (root === changeRequestQueryKeys.changeRequestReads[0]) {
     return typeof kind === 'string' && changed.urls.has(kind)
   }
-  if (root !== queryKeys.linkedChangeRequests[0]) return false
+  if (root !== changeRequestQueryKeys.linkedChangeRequests[0]) return false
   if (kind === 'session') return typeof scope === 'string' && changed.sessions.has(scope)
   if (kind !== 'summaries') return false
   // A read of every Session's links may now include this one.
@@ -41,7 +41,7 @@ export function invalidateLinkedChangeRequestSessions(
   const urls = new Set<string>()
   for (const sessionId of sessions) {
     const links = queryClient.getQueryData<readonly LinkedChangeRequest[]>(
-      queryKeys.sessionLinkedChangeRequests(SessionId(sessionId)),
+      changeRequestQueryKeys.sessionLinkedChangeRequests(SessionId(sessionId)),
     )
     for (const link of links ?? []) urls.add(link.identity.url)
   }
@@ -71,8 +71,8 @@ function subscribe(queryClient: QueryClient) {
   })
   // Events were missed: every link and read may be stale.
   const stopResync = api.onSessionHostResyncRequired(() => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.linkedChangeRequests })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.changeRequestReads })
+    void queryClient.invalidateQueries({ queryKey: changeRequestQueryKeys.linkedChangeRequests })
+    void queryClient.invalidateQueries({ queryKey: changeRequestQueryKeys.changeRequestReads })
   })
   return () => {
     active = false
@@ -80,7 +80,7 @@ function subscribe(queryClient: QueryClient) {
     stopResync()
     // No event reaches these until a reader mounts again, so that reader reads them again.
     void queryClient.invalidateQueries({
-      queryKey: queryKeys.linkedChangeRequests,
+      queryKey: changeRequestQueryKeys.linkedChangeRequests,
       refetchType: 'none',
     })
   }
