@@ -113,7 +113,8 @@ const ADRS_AFTER_FINAL = [
 /**
  * Budget changes after those ADRs, in order: each starts from where the ADRs left it, and the
  * last change is the budget's value now. A later note in ADR 0097 restates the #693 main bundle
- * changes in prose, which no test parses; these entries are their checked record.
+ * changes and an ADR 0095 bullet the #719 ones, in prose no test parses; these entries are their
+ * checked record.
  */
 const CHANGES_AFTER_ADRS_AFTER_FINAL: readonly { name: string; from: number; to: number }[] = [
   // highlight.js's core and Pi's 21 eager languages move into the lazy languages module, and 26
@@ -127,6 +128,9 @@ const CHANGES_AFTER_ADRS_AFTER_FINAL: readonly { name: string; from: number; to:
   { name: 'main.startup.cli-node.bytes', from: 9_437_184, to: 9_371_648 },
   { name: 'main.startup.modules', from: 5_328, to: 5_296 },
   { name: 'main.startup.package-modules', from: 1_920, to: 1_904 },
+  // The server CLI commands leave their lazy module (server-cli-module.js, 49,052 bytes) for the
+  // entries that route them, behind import(); every startup budget still holds them (#719, ADR 0095).
+  { name: 'main.lazy-modules.bytes', from: 11_730_944, to: 11_665_408 },
 ]
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
