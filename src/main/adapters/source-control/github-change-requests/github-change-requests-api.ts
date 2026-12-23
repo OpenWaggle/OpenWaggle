@@ -12,6 +12,9 @@ import type {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
+import type { SourceControlProvider } from '../../../ports/source-control-provider'
+import { createGithubProvider, type SourceControlProviderOptions } from '../gh-cli-adapter'
+import { createGitlabProvider } from '../glab-cli-adapter'
 import { createGithubApiClient, type GithubApiClient } from '../github-api/github-api-client'
 import type { GithubApiFetch } from '../github-api/github-api-http'
 import { createGithubChangeRequestDriver } from '../github-driver/github-change-request-driver'
@@ -213,6 +216,20 @@ export type GithubChangeRequests = ReturnType<typeof createGithubChangeRequests>
  */
 export { createChangeRequestService } from '../../../services/source-control/change-request-service'
 export { createLegacyCliChangeRequestDriver } from '../legacy-cli-change-request-driver'
+
+/**
+ * The gh or glab CLI adapter bound to one repository (ADR 0012). The main bundle's provider
+ * (`getSourceControlProvider`, ../index.ts) builds it here on the first call of one of its methods.
+ */
+export function createCliSourceControlProvider(
+  id: SourceControlProvider['id'],
+  repository: ChangeRequestRepositoryTarget['repository'],
+  options: SourceControlProviderOptions,
+) {
+  const provider: SourceControlProvider =
+    id === 'github' ? createGithubProvider(repository, options) : createGitlabProvider(repository)
+  return provider
+}
 
 /*
  * A Change request watch's reading, diffing and message writing load with the service they read

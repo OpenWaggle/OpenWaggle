@@ -4,7 +4,8 @@
  * change-request service load on the first call of a `pull_request_*` tool. The main build keeps
  * them out of the main bundle, which every process reads and compiles at startup, and emits them
  * to this file beside it (scripts/vite/pull-request-tools-lazy-module.ts); the main bundle holds
- * only the tools' names, descriptions and schemas (pull-request-tools-parameters.ts).
+ * only the tools' names, descriptions and schemas (pull-request-tools-parameters.ts). The
+ * `source_control` tool's status and configure actions load here too, on its first call.
  *
  * The build scripts import this module, so it imports nothing.
  */
@@ -19,7 +20,12 @@ export const PULL_REQUEST_TOOLS_PEER_SOURCES = [
   'src/main/adapters/pi/agent-kernel/openwaggle-authorize-channel.ts',
   'src/main/adapters/pi/pull-request-tools/pull-request-tools-parameters.ts',
   'src/main/adapters/pi/source-control-tool-redaction.ts',
+  'src/main/adapters/platform/hashing.ts',
+  'src/shared/schema.ts',
+  'src/shared/schemas/source-control.ts',
+  'src/shared/types/source-control.ts',
   'src/shared/utils/change-request-url.ts',
+  'src/shared/utils/source-control-presentation.ts',
   'src/shared/utils/utf8-byte-length.ts',
 ] as const
 

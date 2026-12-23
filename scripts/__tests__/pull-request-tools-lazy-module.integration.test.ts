@@ -88,6 +88,8 @@ describe('the emitted pull request tools module', () => {
   it.each([
     ['@diegogbrisa/ts-match', '@diegogbrisa/ts-match'],
     ['typebox/value', 'typebox/value'],
+    ['@shared/schema', 'src/shared/schema.ts'],
+    ['@shared/schemas/source-control', 'src/shared/schemas/source-control.ts'],
   ] as const)('is handed every member it reads of %s', async (specifier, peer) => {
     const modules = await Promise.all(
       mapSources
@@ -106,7 +108,9 @@ describe('the emitted pull request tools module', () => {
     ])
   })
 
-  it('exposes the entry the tools call', () => {
+  it('exposes the entries the tools call', () => {
     expect(typeof api?.runPullRequestTool).toBe('function')
+    expect(typeof api?.readSourceControlStatus).toBe('function')
+    expect(typeof api?.configureSessionSourceControl).toBe('function')
   })
 })

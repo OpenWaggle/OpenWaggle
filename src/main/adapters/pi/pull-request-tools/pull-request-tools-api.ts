@@ -104,3 +104,11 @@ export async function runPullRequestTool(call: PullRequestToolCall) {
   call.signal?.throwIfAborted()
   return toolOutput(call, await answer(call))
 }
+
+/*
+ * The `source_control` tool's two actions load with the pull request tools, the same family over
+ * the same backend; the main bundle holds its registration and parameters
+ * (source-control-tool-extension.ts).
+ */
+export { configureSessionSourceControl } from '../source-control-tool-configure'
+export { readSourceControlStatus } from '../source-control-tool-status'

@@ -1,7 +1,11 @@
 import { match } from '@diegogbrisa/ts-match'
+import { safeDecodeUnknown } from '@shared/schema'
+import { sourceControlConfigureRequestSchema } from '@shared/schemas/source-control'
 import { SessionId } from '@shared/types/brand'
+import * as sourceControlTypes from '@shared/types/source-control'
 import * as changeRequestUrl from '@shared/utils/change-request-url'
 import { isObjectValue } from '@shared/utils/object-shape'
+import * as sourceControlPresentation from '@shared/utils/source-control-presentation'
 import * as utf8ByteLength from '@shared/utils/utf8-byte-length'
 import * as Effect from 'effect/Effect'
 import type { TSchema } from 'typebox'
@@ -20,6 +24,7 @@ import {
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
+import * as hashing from '../../platform/hashing'
 import * as authorizeChannel from '../agent-kernel/openwaggle-authorize-channel'
 import { onDemandToolRegistration } from '../openwaggle-on-demand-tools'
 import { LIVE_SOURCE_CONTROL_TOOL_BACKEND } from '../source-control-tool-backend'
@@ -58,7 +63,12 @@ const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
   'src/main/adapters/pi/agent-kernel/openwaggle-authorize-channel.ts': authorizeChannel,
   'src/main/adapters/pi/pull-request-tools/pull-request-tools-parameters.ts': parameters,
   'src/main/adapters/pi/source-control-tool-redaction.ts': redaction,
+  'src/main/adapters/platform/hashing.ts': hashing,
+  'src/shared/schema.ts': { safeDecodeUnknown },
+  'src/shared/schemas/source-control.ts': { sourceControlConfigureRequestSchema },
+  'src/shared/types/source-control.ts': sourceControlTypes,
   'src/shared/utils/change-request-url.ts': changeRequestUrl,
+  'src/shared/utils/source-control-presentation.ts': sourceControlPresentation,
   'src/shared/utils/utf8-byte-length.ts': utf8ByteLength,
   '@diegogbrisa/ts-match': { match },
   'typebox/value': { Check, Errors },
@@ -86,11 +96,12 @@ export async function loadPullRequestToolsModule(
 }
 
 /**
- * The tools past their registration, loaded on the first call. A built app keeps them in a file
- * of their own; the build sets `__OW_MAIN_LAZY_MODULES__` and so drops the import below. Anything
- * else that runs this source, such as a test, imports the module itself.
+ * The tools past their registration, and the `source_control` tool's two actions, loaded on the
+ * first call. A built app keeps them in a file of their own; the build sets
+ * `__OW_MAIN_LAZY_MODULES__` and so drops the import below. Anything else that runs this source,
+ * such as a test, imports the module itself.
  */
-const loadPullRequestTools = lazyModule<PullRequestToolsApi>(async () =>
+export const loadPullRequestTools = lazyModule<PullRequestToolsApi>(async () =>
   typeof __OW_MAIN_LAZY_MODULES__ === 'undefined'
     ? import('./pull-request-tools-api')
     : loadPullRequestToolsModule(),
