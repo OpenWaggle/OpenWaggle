@@ -1,4 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
+import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
+import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { configureChangeRequestDrivers } from '../../source-control/change-request-service-runtime'
+import { detail, fakeDriver } from '../../source-control/__tests__/change-request-service-fixtures'
 
 const { openWorkingTreeMock, findCurrentChangeRequestMock } = vi.hoisted(() => ({
   openWorkingTreeMock: vi.fn(),
@@ -21,7 +26,12 @@ const { localSourceControlState, resolveOpenChangeRequest } =
   await import('../vcs-status-source-control')
 
 const REMOTE = { name: 'origin', url: 'git@git.acme.io:team/app.git' }
-const REPOSITORY = { provider: 'gitlab', host: 'git.acme.io', owner: 'team', repository: 'app' }
+const REPOSITORY: SourceControlRepositoryIdentity = {
+  provider: 'gitlab',
+  host: 'git.acme.io',
+  owner: 'team',
+  repository: 'app',
+}
 const REQUEST = {
   title: 'Add the thing',
   url: 'https://git.acme.io/team/app/-/merge_requests/7',
@@ -30,10 +40,32 @@ const REQUEST = {
   state: 'open' as const,
 }
 
-/** A resolved GitLab working tree whose request lookup answers each call in turn. */
-function workingTreeAnswering(...answers: readonly unknown[]) {
-  const resolveChangeRequestForRef = vi.fn()
-  for (const answer of answers) resolveChangeRequestForRef.mockResolvedValueOnce(answer)
+interface LookupAnswer {
+  readonly ok: boolean
+  readonly changeRequest?: typeof REQUEST
+  readonly code?: 'unknown' | 'not-authenticated' | 'invalid-target' | 'no-change-request'
+  readonly message?: string
+}
+
+function outcomeOf(answer: LookupAnswer) {
+  const outcome: ChangeRequestOutcome<ChangeRequestSummary> =
+    answer.ok && answer.changeRequest
+      ? { ok: true, value: detail({ ...answer.changeRequest, repository: REPOSITORY }) }
+      : { ok: false, code: answer.code ?? 'unknown', message: answer.message ?? '' }
+  return outcome
+}
+
+/**
+ * A resolved GitLab working tree whose request lookup, through the change-request service's driver,
+ * answers each call in turn. The service caches nothing here, so each status read asks.
+ */
+function workingTreeAnswering(...answers: readonly LookupAnswer[]) {
+  const findForBranch = vi.fn<NonNullable<ReturnType<typeof fakeDriver>['findForBranch']>>()
+  for (const answer of answers) findForBranch.mockResolvedValueOnce(outcomeOf(answer))
+  configureChangeRequestDrivers(
+    [fakeDriver({ id: 'gitlab', findForBranch }, { branchLookup: true })],
+    { ttlMs: 0 },
+  )
   openWorkingTreeMock.mockResolvedValue({
     resolution: {
       kind: 'resolved',
@@ -46,7 +78,7 @@ function workingTreeAnswering(...answers: readonly unknown[]) {
       info: { id: 'gitlab', host: 'git.acme.io' },
       hostState: { host: 'git.acme.io', provider: 'gitlab', source: 'cli-sign-in' },
       repository: REPOSITORY,
-      provider: { resolveChangeRequestForRef, account: () => 'me' },
+      provider: { account: () => 'me' },
     },
   })
 }
@@ -55,6 +87,8 @@ describe('source-control part of the VCS status', () => {
   beforeEach(() => {
     openWorkingTreeMock.mockReset()
   })
+
+  afterEach(() => configureChangeRequestDrivers(null))
 
   it('carries the repository web address for provider fallbacks', async () => {
     openWorkingTreeMock.mockResolvedValue({
@@ -213,5 +247,5 @@ const PARENT = { ...REPOSITORY, owner: 'upstream-team' }
 const NO_REQUEST = { ok: false, code: 'no-change-request', message: 'No change request.' }
 
 function currentRequest(result: unknown, repository: unknown, forkLookupFailed = false) {
-  return { result, provider: { account: () => 'me' }, repository, forkLookupFailed }
+  return { result, account: 'me', repository, forkLookupFailed }
 }

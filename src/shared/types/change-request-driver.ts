@@ -1,0 +1,224 @@
+import type {
+  ChangeRequestMergeMethod,
+  SourceControlErrorCode,
+  SourceControlFailure,
+  SourceControlProviderId,
+  SourceControlRepositoryIdentity,
+} from './change-request'
+import type {
+  ChangeRequestAction,
+  ChangeRequestListState,
+  ChangeRequestReviewVerdict,
+  ChangeRequestUpdateMethod,
+} from './change-request-hosted'
+import type { SourceControlAttention } from './source-control'
+
+/*
+ * The provider-neutral change-request contract every source-control driver implements (ADR 0098).
+ * These are the parts the window and the agent read: what a host can do, how a request is named,
+ * and how an answer or a failure looks. The driver interface itself is a main-process port.
+ */
+
+/** A repository on a Source control host, plus a checkout of it when the caller has one. */
+export interface ChangeRequestRepositoryTarget {
+  readonly repository: SourceControlRepositoryIdentity
+  /** A checkout of the repository. Drivers that run a provider CLI run it there. */
+  readonly workingPath?: string
+  /**
+   * A read that prepares a write (a create's preflight, a merge's confirmation): it uses the
+   * credential the write will use, never a read's fallback account (ADR 0048), and the service
+   * neither serves it from its cache nor keeps its answer.
+   */
+  readonly preparesWrite?: boolean
+}
+
+/** One change request: GitHub pull request number or GitLab merge request IID. */
+export interface ChangeRequestTarget extends ChangeRequestRepositoryTarget {
+  readonly number: number
+}
+
+/** A Source control host whose provider was already decided (ADR 0048), for host-wide reads. */
+export interface ChangeRequestHostTarget {
+  readonly provider: SourceControlProviderId
+  readonly host: string
+  readonly workingPath?: string
+}
+
+/**
+ * One lifecycle action. A merge, and auto-merge once enabled, are pinned to the head commit the
+ * person or agent last read, so commits pushed after it never merge unseen.
+ */
+export type ChangeRequestActionInput =
+  | {
+      readonly action: 'merge'
+      readonly method: ChangeRequestMergeMethod
+      readonly expectedHeadCommit: string
+    }
+  | {
+      readonly action: 'enable-auto-merge'
+      readonly method: ChangeRequestMergeMethod
+      readonly expectedHeadCommit: string
+    }
+  | { readonly action: 'update-branch'; readonly method?: ChangeRequestUpdateMethod }
+  | {
+      readonly action:
+        | 'ready'
+        | 'draft'
+        | 'close'
+        | 'reopen'
+        | 'delete-branch'
+        | 'disable-auto-merge'
+    }
+
+/** Fields of a request a person or the agent can change. At least one is present. */
+export interface ChangeRequestUpdateInput {
+  readonly title?: string
+  readonly body?: string
+  readonly baseRef?: string
+}
+
+/**
+ * What one driver's host supports, as plain data so it can cross to the window, which hides what
+ * a host lacks. Viewer, repository list, summary and detail are always available; every flag here
+ * names an optional part of the contract.
+ */
+export interface ChangeRequestCapabilities {
+  /** States a repository list can be filtered to. */
+  readonly listStates: readonly ChangeRequestListState[]
+  /** Lists the requests that involve the viewer across the whole host, not one repository. */
+  readonly hostWideList: boolean
+  /** Conversation, review threads with their comments, and timeline. */
+  readonly activity: boolean
+  /** Checks with ids that stay the same between reads of one head. */
+  readonly checks: boolean
+  readonly checkLogs: boolean
+  readonly rerunChecks: boolean
+  /** Changed files with line counts, and one file's patch. */
+  readonly diff: boolean
+  /** Both sides of one changed file. */
+  readonly fileContents: boolean
+  /** Viewed-file marks are kept by the host; otherwise OpenWaggle keeps them. */
+  readonly viewedFilesOnHost: boolean
+  readonly viewerPermissions: boolean
+  /** Lifecycle actions. `enable-auto-merge` and `disable-auto-merge` stand for auto-merge. */
+  readonly actions: readonly ChangeRequestAction[]
+  readonly mergeMethods: readonly ChangeRequestMergeMethod[]
+  readonly updateBranchMethods: readonly ChangeRequestUpdateMethod[]
+  /** Title, description and base branch. */
+  readonly edit: boolean
+  readonly comment: boolean
+  readonly editComment: boolean
+  readonly threadReplies: boolean
+  readonly resolveThreads: boolean
+  readonly reactions: boolean
+  /** Verdicts a review can be submitted with; empty when the host takes no reviews here. */
+  readonly reviewVerdicts: readonly ChangeRequestReviewVerdict[]
+  /** A submitted review can carry comments on diff lines. */
+  readonly lineComments: boolean
+  readonly reviewers: boolean
+  readonly labels: boolean
+  readonly create: boolean
+  /** A request can be created as, and turned back into, a draft. */
+  readonly draftRequests: boolean
+  readonly checkout: boolean
+  readonly defaultBranch: boolean
+  /** Finds the request of one of the repository's branches, open or the latest of any state. */
+  readonly branchLookup: boolean
+  /** Finds the repository a fork came from and requests opened from a fork's branch. */
+  readonly forkLookups: boolean
+  /** The host pushes "this request changed", so readers need not poll as often. */
+  readonly liveEvents: boolean
+}
+
+/** A host that offers nothing beyond the always-available reads. */
+export const NO_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
+  listStates: [],
+  hostWideList: false,
+  activity: false,
+  checks: false,
+  checkLogs: false,
+  rerunChecks: false,
+  diff: false,
+  fileContents: false,
+  viewedFilesOnHost: false,
+  viewerPermissions: false,
+  actions: [],
+  mergeMethods: [],
+  updateBranchMethods: [],
+  edit: false,
+  comment: false,
+  editComment: false,
+  threadReplies: false,
+  resolveThreads: false,
+  reactions: false,
+  reviewVerdicts: [],
+  lineComments: false,
+  reviewers: false,
+  labels: false,
+  create: false,
+  draftRequests: false,
+  checkout: false,
+  defaultBranch: false,
+  branchLookup: false,
+  forkLookups: false,
+  liveEvents: false,
+}
+
+/** Failure codes of the contract: the CLI-era codes plus what a direct API call can answer. */
+export type ChangeRequestFailureCode =
+  | SourceControlErrorCode
+  /** The driver for this provider does not offer the operation, or no driver exists. */
+  | 'unsupported'
+  /** The account can see the request but may not do this. */
+  | 'forbidden'
+  /** A thread, comment, check or file the call named does not exist. */
+  | 'not-found'
+  | 'rate-limited'
+  /** The request's head moved since the caller read it, so a pinned write was refused. */
+  | 'head-moved'
+  /** The host understood the call and refused it, such as a merge its rules block; `message` says why. */
+  | 'rejected'
+
+export interface ChangeRequestFailure {
+  readonly ok: false
+  readonly code: ChangeRequestFailureCode
+  readonly message: string
+  /** What the person can do to fix it, when the failure has a known remedy. */
+  readonly attention?: SourceControlAttention
+  /** Epoch milliseconds after which a rate-limited call may be tried again. */
+  readonly retryAt?: number
+}
+
+export interface ChangeRequestValue<T> {
+  readonly ok: true
+  readonly value: T
+  /** The Provider account the driver acted as, when it knows. */
+  readonly account?: string
+}
+
+/** Every driver and service answer: a value or a typed failure. Nothing throws. */
+export type ChangeRequestOutcome<T> = ChangeRequestValue<T> | ChangeRequestFailure
+
+const LEGACY_FAILURE_CODES: ReadonlySet<ChangeRequestFailureCode> = new Set([
+  'cli-missing',
+  'not-authenticated',
+  'no-change-request',
+  'cancelled',
+  'invalid-target',
+  'unknown',
+] satisfies readonly SourceControlErrorCode[])
+
+function isLegacyFailureCode(code: ChangeRequestFailureCode): code is SourceControlErrorCode {
+  return LEGACY_FAILURE_CODES.has(code)
+}
+
+/** A contract failure in the CLI-era shape older callers and IPC schemas accept. */
+export function toSourceControlFailure(failure: ChangeRequestFailure) {
+  const value: SourceControlFailure = {
+    ok: false,
+    code: isLegacyFailureCode(failure.code) ? failure.code : 'unknown',
+    message: failure.message,
+    ...(failure.attention === undefined ? {} : { attention: failure.attention }),
+  }
+  return value
+}

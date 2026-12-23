@@ -8,7 +8,7 @@ import {
   gitRunStackedActionOptionsSchema,
 } from '@shared/schemas/git-requests'
 import { sourceControlConfigureRequestSchema } from '@shared/schemas/source-control'
-import type { HOST_UI_REVISION_35_GIT_CHANNELS } from '@shared/types/host-ui-machine-channels/git'
+import type { HOST_UI_GIT_CHANNELS } from '@shared/types/host-ui-machine-channels/git'
 import * as Effect from 'effect/Effect'
 import {
   checkoutChangeRequest,
@@ -38,6 +38,8 @@ import {
   readChangeRequestOpenDestination,
   readSourceControlHosts,
   refreshSourceControlStatus,
+  removeSourceControlHostToken,
+  saveSourceControlHostToken,
   sourceControlPathSchema,
   sourceControlProjectPathSchema,
 } from '../services/source-control/source-control-operations'
@@ -53,7 +55,7 @@ import { decodeSessionOperationArgument } from './host-ui-session-operation-vali
  * The Git and source-control operations of the Session Host (ADR 0079). `host-ui-git-dispatcher`
  * loads this module on the first Git request, so a process that runs no Git does not load Git.
  */
-export type HostUiGitChannel = (typeof HOST_UI_REVISION_35_GIT_CHANNELS)[number]
+export type HostUiGitChannel = (typeof HOST_UI_GIT_CHANNELS)[number]
 
 const THREE_ARGUMENTS = 3
 const THIRD_ARGUMENT_INDEX = 2
@@ -142,96 +144,111 @@ function dispatchGitMutationOperation(
   channel: Exclude<HostUiGitChannel, Parameters<typeof dispatchGitReadOperation>[0]>,
   args: readonly unknown[],
 ) {
-  return match(channel)
-    .with('git:commit', () =>
-      withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
-        decodeSecond(args, gitCommitPayloadSchema).pipe(
-          Effect.flatMap((payload) => commitGitOperation(projectPath, payload)),
+  return (
+    match(channel)
+      .with('git:commit', () =>
+        withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
+          decodeSecond(args, gitCommitPayloadSchema).pipe(
+            Effect.flatMap((payload) => commitGitOperation(projectPath, payload)),
+          ),
         ),
-      ),
-    )
-    .with('git:branches:checkout', () =>
-      withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
-        decodeSecond(args, gitBranchCheckoutPayloadSchema).pipe(
-          Effect.flatMap((payload) => checkoutBranch(projectPath, payload)),
+      )
+      .with('git:branches:checkout', () =>
+        withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
+          decodeSecond(args, gitBranchCheckoutPayloadSchema).pipe(
+            Effect.flatMap((payload) => checkoutBranch(projectPath, payload)),
+          ),
         ),
-      ),
-    )
-    .with('git:branches:create', () =>
-      withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
-        decodeSecond(args, gitBranchCreatePayloadSchema).pipe(
-          Effect.flatMap((payload) => createBranch(projectPath, payload)),
+      )
+      .with('git:branches:create', () =>
+        withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
+          decodeSecond(args, gitBranchCreatePayloadSchema).pipe(
+            Effect.flatMap((payload) => createBranch(projectPath, payload)),
+          ),
         ),
-      ),
-    )
-    .with('git:working-tree:stage-all', () => withProjectPath(args, 1, stageAll))
-    .with('git:working-tree:revert-all-candidate', () =>
-      withProjectPath(args, 1, (projectPath) =>
-        Effect.promise(() => readRevertAllCandidate(projectPath)),
-      ),
-    )
-    .with('git:working-tree:revert-all-confirmed', () =>
-      withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
-        decodeSecond(args, nullableStringSchema).pipe(
-          Effect.flatMap((fingerprint) => revertAllConfirmed(projectPath, fingerprint)),
+      )
+      .with('git:working-tree:stage-all', () => withProjectPath(args, 1, stageAll))
+      .with('git:working-tree:revert-all-candidate', () =>
+        withProjectPath(args, 1, (projectPath) =>
+          Effect.promise(() => readRevertAllCandidate(projectPath)),
         ),
-      ),
-    )
-    .with('git:stacked-action:plan', () =>
-      withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
-        decodeSecond(args, gitRunStackedActionOptionsSchema).pipe(
-          Effect.flatMap((options) => planStackedGitActionOperation(projectPath, options)),
+      )
+      .with('git:working-tree:revert-all-confirmed', () =>
+        withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
+          decodeSecond(args, nullableStringSchema).pipe(
+            Effect.flatMap((fingerprint) => revertAllConfirmed(projectPath, fingerprint)),
+          ),
         ),
-      ),
-    )
-    .with('git:stacked-action:run-confirmed', () => runConfirmedStackedAction(args))
-    .with('git:stacked-action:cancel', () =>
-      requireHostUiArgCount(args, 1).pipe(
-        Effect.andThen(decodeSessionOperationArgument(Schema.String, args[0])),
-        Effect.map(cancelStackedGitOperation),
-      ),
-    )
-    .with('git:change-request:preflight', () =>
-      withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
-        decodeSecond(args, changeRequestPreflightPayloadSchema).pipe(
-          Effect.flatMap((payload) => preflightChangeRequest(projectPath, payload)),
+      )
+      .with('git:stacked-action:plan', () =>
+        withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
+          decodeSecond(args, gitRunStackedActionOptionsSchema).pipe(
+            Effect.flatMap((options) => planStackedGitActionOperation(projectPath, options)),
+          ),
         ),
-      ),
-    )
-    .with('git:change-request:list', () => withProjectPath(args, 1, listChangeRequests))
-    .with('git:change-request:checkout', () =>
-      withProjectPath(args, THREE_ARGUMENTS, (repositoryPath) =>
+      )
+      .with('git:stacked-action:run-confirmed', () => runConfirmedStackedAction(args))
+      .with('git:stacked-action:cancel', () =>
+        requireHostUiArgCount(args, 1).pipe(
+          Effect.andThen(decodeSessionOperationArgument(Schema.String, args[0])),
+          Effect.map(cancelStackedGitOperation),
+        ),
+      )
+      .with('git:change-request:preflight', () =>
+        withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
+          decodeSecond(args, changeRequestPreflightPayloadSchema).pipe(
+            Effect.flatMap((payload) => preflightChangeRequest(projectPath, payload)),
+          ),
+        ),
+      )
+      .with('git:change-request:list', () => withProjectPath(args, 1, listChangeRequests))
+      .with('git:change-request:checkout', () =>
+        withProjectPath(args, THREE_ARGUMENTS, (repositoryPath) =>
+          Effect.gen(function* () {
+            const reference = yield* decodeSecond(args, referenceSchema)
+            const adoption = yield* decodeThird(args, adoptionSchema)
+            return yield* checkoutChangeRequest(repositoryPath, reference, adoption)
+          }),
+        ),
+      )
+      .with('source-control:hosts', () =>
+        requireHostUiArgCount(args, 0).pipe(Effect.andThen(readSourceControlHosts())),
+      )
+      .with('source-control:open-destination', () =>
+        requireHostUiArgCount(args, 1).pipe(
+          Effect.andThen(decodeSessionOperationArgument(sourceControlProjectPathSchema, args[0])),
+          Effect.flatMap(readChangeRequestOpenDestination),
+        ),
+      )
+      .with('source-control:refresh-status', () =>
+        requireHostUiArgCount(args, 1).pipe(
+          Effect.andThen(decodeSessionOperationArgument(sourceControlPathSchema, args[0])),
+          Effect.flatMap(refreshSourceControlStatus),
+        ),
+      )
+      .with('source-control:configure', () =>
+        requireHostUiArgCount(args, 1).pipe(
+          Effect.andThen(
+            decodeSessionOperationArgument(sourceControlConfigureRequestSchema, args[0]),
+          ),
+          Effect.flatMap(configureSourceControlOperation),
+        ),
+      )
+      // The token is checked by the operation, whose refusals never repeat it.
+      .with('source-control:save-host-token', () =>
         Effect.gen(function* () {
-          const reference = yield* decodeSecond(args, referenceSchema)
-          const adoption = yield* decodeThird(args, adoptionSchema)
-          return yield* checkoutChangeRequest(repositoryPath, reference, adoption)
+          yield* requireHostUiArgCount(args, 1)
+          return yield* saveSourceControlHostToken(args[0])
         }),
-      ),
-    )
-    .with('source-control:hosts', () =>
-      requireHostUiArgCount(args, 0).pipe(Effect.andThen(readSourceControlHosts())),
-    )
-    .with('source-control:open-destination', () =>
-      requireHostUiArgCount(args, 1).pipe(
-        Effect.andThen(decodeSessionOperationArgument(sourceControlProjectPathSchema, args[0])),
-        Effect.flatMap(readChangeRequestOpenDestination),
-      ),
-    )
-    .with('source-control:refresh-status', () =>
-      requireHostUiArgCount(args, 1).pipe(
-        Effect.andThen(decodeSessionOperationArgument(sourceControlPathSchema, args[0])),
-        Effect.flatMap(refreshSourceControlStatus),
-      ),
-    )
-    .with('source-control:configure', () =>
-      requireHostUiArgCount(args, 1).pipe(
-        Effect.andThen(
-          decodeSessionOperationArgument(sourceControlConfigureRequestSchema, args[0]),
-        ),
-        Effect.flatMap(configureSourceControlOperation),
-      ),
-    )
-    .exhaustive()
+      )
+      .with('source-control:remove-host-token', () =>
+        Effect.gen(function* () {
+          yield* requireHostUiArgCount(args, 1)
+          return yield* removeSourceControlHostToken(args[0])
+        }),
+      )
+      .exhaustive()
+  )
 }
 
 const GIT_READ_CHANNELS: ReadonlySet<HostUiGitChannel> = new Set([

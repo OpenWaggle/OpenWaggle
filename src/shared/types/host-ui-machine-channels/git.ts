@@ -1,3 +1,4 @@
+import { HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS } from '../host-ui-revision-40'
 import type { IpcInvokeChannel } from '../ipc'
 
 /**
@@ -32,6 +33,12 @@ export const HOST_UI_REVISION_35_GIT_CHANNELS = [
   'source-control:open-destination',
   'source-control:refresh-status',
   'source-control:configure',
+] as const satisfies readonly IpcInvokeChannel[]
+
+/** Every Git and source-control channel the Session Host answers, whatever revision added it. */
+export const HOST_UI_GIT_CHANNELS = [
+  ...HOST_UI_REVISION_35_GIT_CHANNELS,
+  ...HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]
 
 /** Those that only read: replayed after an ambiguous failure and answered while the Host drains. */

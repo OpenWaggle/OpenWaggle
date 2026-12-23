@@ -55,7 +55,7 @@ import { dispatchHostUiSkillsOperation } from './host-ui-skill-operation-dispatc
 import {
   dispatchHostUiSourceControlOperation,
   isHostUiSourceControlChannel,
-} from './host-ui-source-control-operation'
+} from './host-ui-source-control-channels'
 import { createHostUiWorktree, removeHostUiWorktree } from './host-ui-worktree-operation'
 import {
   dispatchHostUiWorktreesOperation,

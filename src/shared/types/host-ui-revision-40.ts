@@ -15,7 +15,7 @@ import type { IpcInvokeChannel } from './ipc'
  * Revision 40 also carries the Usage & Cost page's Usage layouts, added before 40 shipped
  * (`usage-cost:get-layout`, docs/specs/usage-cost-layouts.md): one layout's data for a range.
  */
-export const HOST_UI_REVISION_40_REQUIRED_CHANNELS = [
+export const HOST_UI_REVISION_40_MEMORY_PROVIDER_CHANNELS = [
   'memory:list-providers',
   'memory:update-providers',
   'memory:provider-notes-count',
@@ -24,4 +24,37 @@ export const HOST_UI_REVISION_40_REQUIRED_CHANNELS = [
   'memory:import-preview',
   'memory:import-notes',
   'usage-cost:get-layout',
+] as const satisfies readonly IpcInvokeChannel[]
+
+/**
+ * Revision 40 also carries tokens saved per Source control host (ADR 0098), added before 40
+ * shipped: Settings > Connections > Source control saves, replaces and removes a host's token in
+ * the Session Host, which is the one process that reads it. A revision-39 Host does not know them.
+ */
+export const HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS = [
+  'source-control:save-host-token',
+  'source-control:remove-host-token',
+] as const satisfies readonly IpcInvokeChannel[]
+
+/**
+ * Revision 40 also carries Linked change requests (issue #702), added before 40 shipped: a
+ * Session's links (`linked-change-requests:list`), the links of many Sessions in one read for the
+ * sidebar (`linked-change-requests:summaries`), and the person's link and unlink. The Host also
+ * publishes the Session event `session-change-requests-changed` when a Session's links or a link's
+ * snapshot change. A revision-39 Host knows neither.
+ */
+export const HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS = [
+  'linked-change-requests:list',
+  'linked-change-requests:summaries',
+  'linked-change-requests:link',
+  'linked-change-requests:unlink',
+] as const satisfies readonly IpcInvokeChannel[]
+
+export type HostUiLinkedChangeRequestChannel =
+  (typeof HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS)[number]
+
+export const HOST_UI_REVISION_40_REQUIRED_CHANNELS = [
+  ...HOST_UI_REVISION_40_MEMORY_PROVIDER_CHANNELS,
+  ...HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS,
+  ...HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]

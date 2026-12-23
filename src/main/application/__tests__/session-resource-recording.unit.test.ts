@@ -4,6 +4,10 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { describe, expect, it, vi } from 'vitest'
+import {
+  LinkedChangeRequestRepository,
+  type LinkedChangeRequestUpsert,
+} from '../../ports/linked-change-request-repository'
 import { SessionRepository } from '../../ports/session-repository'
 import type { UpsertSessionResourceInput } from '../../ports/session-resource-repository'
 import { SessionResourceRepository } from '../../ports/session-resource-repository'
@@ -163,6 +167,44 @@ describe('session Output recording', () => {
     expect(invalidated.mock.calls.map(([event]) => event)).toEqual([
       { sessionId: SessionId('session-1') },
       { sessionId: SessionId('session-2') },
+    ])
+  })
+
+  it('links a created change request to its Session as a composer link', async () => {
+    const linked: LinkedChangeRequestUpsert[] = []
+    const links = Layer.succeed(
+      LinkedChangeRequestRepository,
+      LinkedChangeRequestRepository.of({
+        upsert: (input) => {
+          linked.push(input)
+          return Effect.succeed({ status: 'limit-reached' })
+        },
+        dismiss: () => Effect.succeed(false),
+        listForSession: () => Effect.succeed([]),
+        listForSessions: () => Effect.succeed([]),
+        updateSnapshot: () => Effect.succeed([]),
+        sessionsInWorktree: () => Effect.succeed([]),
+      }),
+    )
+    const layer = Layer.merge(
+      recordingLayer([], () => ({ activeBranchId: null, activeNodeId: null })),
+      links,
+    )
+
+    await Effect.runPromise(
+      recordSessionChangeRequest(SessionId('session-1'), {
+        title: 'Add Session Summary',
+        url: 'https://github.com/openwaggle/openwaggle/pull/42',
+      }).pipe(Effect.provide(layer)),
+    )
+
+    expect(linked).toMatchObject([
+      {
+        sessionId: 'session-1',
+        source: 'composer',
+        identity: { provider: 'github', number: 42 },
+        snapshot: { title: 'Add Session Summary' },
+      },
     ])
   })
 })

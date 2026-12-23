@@ -1,4 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { ChangeRequestListInput } from '../../ports/change-request-driver'
+import {
+  detail,
+  fakeDriver,
+  ok,
+} from '../../services/source-control/__tests__/change-request-service-fixtures'
+import { configureChangeRequestDrivers } from '../../services/source-control/change-request-service-runtime'
 import {
   execFileMock,
   loadGitHandlers,
@@ -7,6 +14,12 @@ import {
 } from './git-handler.test-harness'
 
 type GitCallback = (error: Error | null, stdout: string, stderr: string) => void
+
+const UPSTREAM_REQUEST = detail({
+  title: 'Upstream PR',
+  url: 'https://github.com/example/repo/pull/7',
+  headRef: 'feature',
+})
 
 describe('change request adoption', () => {
   let registerGitHandlers: Awaited<ReturnType<typeof loadGitHandlers>>['registerGitHandlers']
@@ -27,6 +40,8 @@ describe('change request adoption', () => {
     )
     ;({ registerGitHandlers } = await loadGitHandlers())
   })
+
+  afterEach(() => configureChangeRequestDrivers(null))
 
   it('fetches the ref without touching any working tree when adoption is fetch', async () => {
     /*
@@ -150,36 +165,48 @@ describe('change request adoption', () => {
           callback(null, 'git@github.com:example/repo.git\n', '')
           return
         }
-        if (command === 'gh') {
-          callback(
-            null,
-            JSON.stringify([
-              {
-                title: 'Upstream PR',
-                url: 'https://github.com/example/repo/pull/7',
-                baseRefName: 'main',
-                headRefName: 'feature',
-                state: 'OPEN',
-                isDraft: false,
-              },
-            ]),
-            '',
-          )
-          return
-        }
         callback(new Error(`Unexpected command: ${command} ${joined}`), '', '')
       },
     )
+    // The GitHub driver of the change-request service answers; the CLI runs nothing (ADR 0098).
+    const listed: ChangeRequestListInput[] = []
+    configureChangeRequestDrivers([
+      fakeDriver({
+        list: async (input) => {
+          listed.push(input)
+          return ok({ items: [UPSTREAM_REQUEST], nextCursor: null })
+        },
+      }),
+    ])
     registerGitHandlers()
     const handler = registeredHandler('git:change-request:list')
 
     const result = await handler?.({}, '/tmp/repo')
 
-    expect(result).toMatchObject({ ok: true })
-    expect(executions).toContainEqual({
-      command: 'gh',
-      args: expect.stringMatching(/^pr list /),
+    expect(result).toEqual({
+      ok: true,
+      changeRequests: [
+        {
+          title: 'Upstream PR',
+          url: 'https://github.com/example/repo/pull/7',
+          baseRef: 'main',
+          headRef: 'feature',
+          state: 'open',
+        },
+      ],
     })
+    expect(listed.map((input) => input.target)).toEqual([
+      {
+        repository: {
+          provider: 'github',
+          host: 'github.com',
+          owner: 'example',
+          repository: 'repo',
+        },
+        workingPath: '/tmp/repo',
+      },
+    ])
+    expect(executions.some((entry) => entry.command === 'gh')).toBe(false)
   })
 
   it('checks out a GitLab merge request when the repository only has an upstream remote', async () => {

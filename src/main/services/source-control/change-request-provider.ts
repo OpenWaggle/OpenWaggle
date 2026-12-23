@@ -1,11 +1,18 @@
-import type { OpenChangeRequestPayload, SourceControlRepositoryIdentity } from '@shared/types/git'
+import type {
+  ChangeRequestResult,
+  OpenChangeRequestPayload,
+  SourceControlAuthResult,
+  SourceControlProviderInfo,
+  SourceControlRepositoryIdentity,
+} from '@shared/types/git'
+import { toSourceControlFailure } from '@shared/types/change-request-driver'
+import { vcsChangeRequestOf } from '@shared/types/change-request-hosted'
 import { buildHostedChangeRequestUrl } from '@shared/utils/change-request-browser-url'
+import type { SourceControlProvider } from '../../ports/source-control-provider'
+import { changeRequestService } from './change-request-service-runtime'
+import { resolvesProviderCredentials } from './provider-credential'
 import { sourceControlSettingsAccess } from './source-control-runtime'
-import {
-  openWorkingTreeSourceControl,
-  rememberingProviderForRepository,
-  repositoryWebUrlFor,
-} from './working-tree-source-control'
+import { openWorkingTreeSourceControl, repositoryWebUrlFor } from './working-tree-source-control'
 
 export async function buildChangeRequestFallbackUrl(
   projectPath: string,
@@ -32,20 +39,6 @@ export async function buildChangeRequestFallbackUrl(
   )
 }
 
-/** A provider bound to a target repository, as the account remembered for it (ADR 0048). */
-export async function sourceControlProviderForRepository(
-  repository: SourceControlRepositoryIdentity,
-) {
-  const provider = await rememberingProviderForRepository(repository, sourceControlSettingsAccess())
-  return provider
-    ? {
-        provider,
-        info: { id: repository.provider, host: repository.host },
-        repository,
-      }
-    : null
-}
-
 /**
  * The provider for a working tree's primary remote, decided by the shared source-control resolver
  * (ADR 0048): the user's host choices, approved project declarations, CLI sign-ins, git hints,
@@ -68,4 +61,60 @@ export async function resolveSourceControlProvider(
     remoteUrl: sourceControl.remote.url,
     webUrl: sourceControl.webUrl,
   }
+}
+
+/**
+ * Whether a change request can be created now, before a stacked action commits and pushes. A
+ * provider OpenWaggle resolves Provider credentials for asks its driver who it signs in as, with
+ * the credential the create will use, so a token saved in Settings or the Host's environment
+ * counts and an account the create would refuse fails here; any other asks its CLI as before.
+ */
+export async function changeRequestReadiness(
+  sourceControl: {
+    readonly provider: SourceControlProvider
+    readonly info: SourceControlProviderInfo
+    readonly repository: SourceControlRepositoryIdentity
+  },
+  projectPath: string,
+) {
+  if (!resolvesProviderCredentials(sourceControl.repository.provider)) {
+    // The create goes through the lazily loaded service: a module that cannot load fails here,
+    // before anything is committed or pushed.
+    const loaded = await changeRequestService().ready()
+    if (!loaded.ok) return toSourceControlFailure(loaded)
+    return sourceControl.provider.authStatus(projectPath)
+  }
+  // Asked with the credential the create will use, so a refusal comes before the push.
+  const outcome = await changeRequestService().viewer({
+    repository: sourceControl.repository,
+    workingPath: projectPath,
+    preparesWrite: true,
+  })
+  const readiness: SourceControlAuthResult = outcome.ok
+    ? {
+        ok: true,
+        status: {
+          authenticated: true,
+          account: outcome.value.login,
+          host: sourceControl.info.host,
+        },
+      }
+    : toSourceControlFailure(outcome)
+  return readiness
+}
+
+/** Creates a change request through the change-request service, in the CLI-era result shape. */
+export async function createChangeRequest(
+  repository: SourceControlRepositoryIdentity,
+  projectPath: string,
+  payload: OpenChangeRequestPayload,
+) {
+  const outcome = await changeRequestService().create(
+    { repository, workingPath: projectPath },
+    payload,
+  )
+  const result: ChangeRequestResult = outcome.ok
+    ? { ok: true, changeRequest: vcsChangeRequestOf(outcome.value) }
+    : toSourceControlFailure(outcome)
+  return result
 }

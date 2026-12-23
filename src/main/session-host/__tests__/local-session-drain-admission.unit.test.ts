@@ -174,6 +174,9 @@ describe('commands a draining Session Host still accepts', () => {
       'sessions:list-hive-page',
       'sessions:list-hive-tree-page',
       'sessions:list-pending-reports',
+      // One SQLite read of the Host's links; no provider is asked.
+      'linked-change-requests:list',
+      'linked-change-requests:summaries',
       'sessions:note-change-state',
       'sessions:list-saved-notes',
       'sessions:list-archived-branches',

@@ -6,7 +6,7 @@ section: "Using OpenWaggle"
 kind: "guide"
 ---
 
-OpenWaggle can open a GitHub pull request or a GitLab merge request for a session's branch, show its checks and reviews, and merge it, without leaving the app. It does this through the `gh` or `glab` command-line tool, so you need the right one installed and signed in to the remote's host. Start from the **Workspace** section of the [Session Summary](/docs/using-openwaggle/session-summary).
+OpenWaggle can open a GitHub pull request or a GitLab merge request for a session's branch, show its checks and reviews, and merge it, without leaving the app. For GitHub it calls GitHub's API with a [credential you choose](#choose-the-github-credential): a token saved in Settings, a token variable, or your `gh` sign-in. For GitLab it runs the `glab` command-line tool, so `glab` must be installed and signed in to the remote's host. Start from the **Workspace** section of the [Session Summary](/docs/using-openwaggle/session-summary).
 
 ## Create a request
 
@@ -16,7 +16,7 @@ OpenWaggle can open a GitHub pull request or a GitLab merge request for a sessio
 4. If local changes should go into the request, check **Commit and push local changes**.
 5. Choose **Create PR** or **Create draft PR** (**MR** on GitLab). `Cmd+Enter` on macOS or `Ctrl+Enter` on Windows and Linux runs **Create PR**.
 
-Before it creates a branch, commits or pushes anything, OpenWaggle checks that `gh` or `glab` can reach the remote's host. If it cannot, the panel says why and turns those actions off.
+Before it creates a branch, commits or pushes anything, OpenWaggle checks that it can reach the remote's host with your credential. If it cannot, the panel says why and turns those actions off.
 
 If you leave the description empty, OpenWaggle writes a short summary, with the changed-file totals when local changes will be committed. Once the request exists, the row reads **View PR** or **View MR**, and the request appears under the session's outputs.
 
@@ -26,9 +26,9 @@ If the provider creates the request but OpenWaggle cannot add it to the session'
 
 ## Check and merge a request
 
-**View PR** opens the request inspector in the right sidebar. It shows the title, a link to the provider, the base and head branches, whether the request is open, draft or merged, the changed-file totals, and a link to the branch diff. When `gh` or `glab` reports them, it also shows checks, reviews, whether the request can merge, and comment counts. It does not refresh by itself, so refresh it when you want the latest state. If the session created several requests, you can switch between them here.
+**View PR** opens the request inspector in the right sidebar. It shows the title, a link to the provider, the base and head branches, whether the request is open, draft or merged, the changed-file totals, and a link to the branch diff. When the provider reports them, it also shows checks, reviews, whether the request can merge, and comment counts. It does not refresh by itself, so refresh it when you want the latest state. If the session created several requests, you can switch between them here.
 
-**Open on GitHub** or **Open on GitLab** opens the request on the provider's site. When the provider says the request can merge, the inspector offers merge, squash or rebase. OpenWaggle asks you to confirm, checks the request and its head commit again, and then runs the merge through the CLI. A disabled merge says what blocks it, such as failing checks, missing reviews, conflicts, draft status or a provider rule.
+**Open on GitHub** or **Open on GitLab** opens the request on the provider's site. When the provider says the request can merge, the inspector offers merge, squash or rebase. OpenWaggle asks you to confirm, checks the request and its head commit again, and then sends the merge to the provider. A disabled merge says what blocks it, such as failing checks, missing reviews, conflicts, draft status or a provider rule.
 
 The inspector names the account that read the request, for example **via @jdoe_acme**.
 
@@ -46,14 +46,32 @@ When OpenWaggle cannot read a request, the row and the inspector say what is mis
 
 | Problem | What OpenWaggle offers |
 | --- | --- |
-| CLI missing | The install command for `gh` or `glab` |
+| CLI missing | The install command for `gh` or `glab`. For GitHub, only when no token is saved or set |
 | Signed out | **Sign in to** and the host name |
 | No access | The accounts it tried, and **Sign in with another account** |
 | Unknown host | A one-time question: GitHub, GitLab, or **Neither** |
 
 OpenWaggle looks for a missing CLI again when the window gets focus back. **Sign in to** runs `gh auth login --hostname` with that host, or the `glab` equivalent, in a new terminal tab of the session. **Sign in with another account** adds an account to the CLI when none of the accounts it tried can see the repository. Choose **Neither** for a host that is neither GitHub nor GitLab, and OpenWaggle stops asking.
 
-The sign-in terminal tab clears `GH_TOKEN`, `GITHUB_TOKEN` and `GITLAB_TOKEN`, because the CLI refuses to sign in while they are set. The CLI handles single sign-on in your browser. OpenWaggle always uses the CLI's stored sign-in and ignores those token variables.
+The sign-in terminal tab clears `GH_TOKEN`, `GITHUB_TOKEN` and `GITLAB_TOKEN`, because the CLI refuses to sign in while they are set. The CLI handles single sign-on in your browser. For GitLab, OpenWaggle always uses `glab`'s stored sign-in and ignores the GitLab token variables.
+
+When GitHub refuses a credential, the message names the one OpenWaggle used. A refused saved token says to replace or remove it in Settings. A refused token variable names the variable. If an organization requires single sign-on for the token, the message carries GitHub's link to authorize it.
+
+## Choose the GitHub credential
+
+For a GitHub host, OpenWaggle uses the first of these that exists:
+
+1. A token you saved for the host in **Settings > Connections > Source control**.
+2. A token variable in the environment OpenWaggle started with. `GH_TOKEN` and `GITHUB_TOKEN` apply to github.com and GitHub Enterprise Cloud hosts (`*.ghe.com`). `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` apply only to the host that `GH_HOST` names.
+3. Your `gh` sign-in for the host. OpenWaggle asks `gh` for the token of the account it remembered for the repository, then of the active account.
+
+A saved token and a token variable apply to every repository on the host, so they come before the account you picked for a repository. Each GitHub host row in Settings names the credential in use under the host name, for example **Signed in as @jdoe** for the `gh` sign-in or **Token for @jdoe · saved 20 Dec** for a saved token. The row names a token's account once OpenWaggle has checked or used the token, which saving it does.
+
+To save a token, choose **Add token** on the host's row, paste it and choose **Save**. The field says what the token needs and links to the page where GitHub creates one. OpenWaggle checks the token with GitHub first and does not save one GitHub refuses. It sends a token only to a host this list shows as GitHub. For any other host, add it as a GitHub host first. The token is stored encrypted on this computer and is never shown again. **Replace token** saves a new one. **Remove token** asks first, then deletes it.
+
+With a saved token or a token variable, you do not need `gh` to create, read or merge pull requests. Checking out a request's branch still runs `gh`.
+
+OpenWaggle's GitHub requests do not go through `HTTPS_PROXY`. On a network where GitHub answers only through a proxy, pull requests do not load, although `git` and `gh` in the terminal still work.
 
 ## How OpenWaggle recognizes a host
 
@@ -75,9 +93,9 @@ OpenWaggle resolves SSH host aliases from `~/.ssh/config` to the real host first
 
 ## Use several accounts on one host
 
-If `gh` holds more than one account for a host, for example a personal account and a GitHub Enterprise Cloud account on github.com, OpenWaggle first tries the account it remembered for the repository, then the active account. When that account cannot see the repository, it tries the others, each with its own stored token, for that one command. When an account other than the active one works, OpenWaggle remembers it for the repository.
+If `gh` holds more than one account for a host, for example a personal account and a GitHub Enterprise Cloud account on github.com, OpenWaggle first tries the account it remembered for the repository, then the active account. When that account cannot see the repository, it tries the others, each with its own stored token, for that one read. OpenWaggle remembers the account that could read the repository. A rate limit, a single sign-on refusal or a network failure does not move on to another account. A saved token or a token variable for the host comes before all of them.
 
-Creating, merging and checking out a request never switch accounts. They run once, as the account that last read the repository, and the merge confirmation names it. OpenWaggle never runs `gh auth switch`, so the active account in your own terminal stays the same.
+Creating, merging and checking out a request never switch accounts. They run once, as the account that last read the repository, and the merge confirmation names it. If `gh` no longer holds that account, OpenWaggle refuses and names it. OpenWaggle never runs `gh auth switch`, so the active account in your own terminal stays the same.
 
 ## Work from a fork
 
@@ -104,6 +122,6 @@ You can also tell the agent, for example "our GitLab is git.acme.io and open mer
 
 ## If you cannot create a request
 
-- Check that the remote is on GitHub or GitLab and that `gh` or `glab` is signed in to that host. **Settings > Connections > Source control** shows which provider OpenWaggle chose for the host and why.
+- Check that the remote is on GitHub or GitLab and that OpenWaggle has a credential for that host: a saved token, a token variable or a `gh` sign-in for GitHub, and a `glab` sign-in for GitLab. **Settings > Connections > Source control** shows which provider OpenWaggle chose for the host and why.
 - On a detached `HEAD`, create or check out a branch first.
 - A new feature branch needs at least one commit, or local changes selected under **Commit and push local changes**.

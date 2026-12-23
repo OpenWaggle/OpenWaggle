@@ -1,9 +1,17 @@
-import { describe, expect, it } from 'vitest'
-import { listSourceControlHosts } from '../source-control-hosts-list'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { clearTokenLoginsForTests, type ProviderTokenLogin } from '../provider-token-login'
+import {
+  checkedTokenRefusal,
+  isDecidedGithubHost,
+  listSourceControlHosts,
+} from '../source-control-hosts-list'
+import { memoryTokenStore } from './provider-credential-test-deps'
 import { CLI_HOSTS, memoryAccess } from './source-control-settings-memory'
 
+const SAVED_AT = Date.UTC(2026, 11, 20)
+
 describe('the Source control hosts list', () => {
-  it('merges CLI hosts with user choices and detected hosts', async () => {
+  it('merges CLI hosts with user choices, detected hosts and saved tokens, with each GitHub host credential', async () => {
     const { access } = memoryAccess({
       sourceControlHostProviders: { 'code.acme.io': 'github', 'bb.acme.io': 'unsupported' },
       sourceControlDetectedHostProviders: { 'git2.acme.io': 'gitlab' },
@@ -13,10 +21,14 @@ describe('the Source control hosts list', () => {
       },
     })
 
-    const overview = await listSourceControlHosts(access, {
-      readCliHosts: async () => CLI_HOSTS,
-      isCliInstalled: async (cli) => cli === 'gh',
-    })
+    const tokens = memoryTokenStore([
+      { provider: 'github', host: 'code.acme.io', token: 'ghp_saved', savedAt: SAVED_AT },
+    ])
+    const overview = await listSourceControlHosts(
+      access,
+      { readCliHosts: async () => CLI_HOSTS, isCliInstalled: async (cli) => cli === 'gh' },
+      { tokens: async () => tokens, environment: () => ({ GH_TOKEN: 'ghp_env' }) },
+    )
 
     expect(overview.cliInstalled).toEqual({ gh: true, glab: false })
     expect(overview.hosts).toEqual([
@@ -28,6 +40,7 @@ describe('the Source control hosts list', () => {
         cli: null,
         cliInstalled: false,
         accounts: [],
+        credential: null,
       },
       {
         host: 'code.acme.io',
@@ -37,6 +50,7 @@ describe('the Source control hosts list', () => {
         cli: 'gh',
         cliInstalled: true,
         accounts: [],
+        credential: { savedTokenAt: SAVED_AT, inUse: { source: 'settings', account: null } },
       },
       {
         host: 'decl.acme.io',
@@ -46,6 +60,7 @@ describe('the Source control hosts list', () => {
         cli: 'glab',
         cliInstalled: false,
         accounts: [],
+        credential: null,
       },
       {
         host: 'git.acme.io',
@@ -55,6 +70,7 @@ describe('the Source control hosts list', () => {
         cli: 'glab',
         cliInstalled: false,
         accounts: [{ login: 'jdoe', active: true }],
+        credential: null,
       },
       {
         host: 'git2.acme.io',
@@ -64,6 +80,7 @@ describe('the Source control hosts list', () => {
         cli: 'glab',
         cliInstalled: false,
         accounts: [],
+        credential: null,
       },
       {
         host: 'github.com',
@@ -76,7 +93,114 @@ describe('the Source control hosts list', () => {
           { login: 'jdoe', active: true },
           { login: 'jdoe_acme', active: false },
         ],
+        credential: {
+          savedTokenAt: null,
+          inUse: { source: 'environment', variable: 'GH_TOKEN', account: null },
+        },
       },
     ])
+  })
+
+  afterEach(() => clearTokenLoginsForTests())
+
+  it('names the account of a token the Host heard named, and asks the host nothing on a list', async () => {
+    const { access } = memoryAccess({ sourceControlHostProviders: { 'code.acme.io': 'github' } })
+    const tokens = memoryTokenStore([
+      { provider: 'github', host: 'code.acme.io', token: 'ghp_saved', savedAt: SAVED_AT },
+    ])
+    const list = () =>
+      listSourceControlHosts(
+        access,
+        { readCliHosts: async () => CLI_HOSTS, isCliInstalled: async () => true },
+        { tokens: async () => tokens, environment: () => ({ GH_TOKEN: 'ghp_env' }) },
+        true,
+      )
+    const inUse = (overview: Awaited<ReturnType<typeof list>>, host: string) =>
+      overview.hosts.find((entry) => entry.host === host)?.credential?.inUse
+
+    const unnamed = await list()
+    expect(inUse(unnamed, 'code.acme.io')).toEqual({ source: 'settings', account: null })
+
+    // What the check on Save, or a pull request read with the token, leaves behind.
+    const tokenLogin = vi.fn<ProviderTokenLogin>(async () => ({ ok: true, login: 'acme-bot' }))
+    await checkedTokenRefusal(tokenLogin, async () => true)('github', 'code.acme.io', 'ghp_saved')
+    const named = await list()
+
+    expect(inUse(named, 'code.acme.io')).toEqual({ source: 'settings', account: 'acme-bot' })
+    expect(inUse(named, 'github.com')).toEqual({
+      source: 'environment',
+      variable: 'GH_TOKEN',
+      account: null,
+    })
+    expect(tokenLogin).toHaveBeenCalledOnce()
+  })
+
+  it('refuses a token the host rejects without repeating it, and remembers an accepted one', async () => {
+    const tokenLogin = vi.fn<ProviderTokenLogin>(async (_host, token) =>
+      token === 'ghp_good'
+        ? { ok: true, login: 'acme-bot' }
+        : {
+            ok: false,
+            message: 'GitHub did not accept this token. It may be incomplete, expired or revoked.',
+          },
+    )
+    const check = checkedTokenRefusal(tokenLogin, async () => true)
+
+    const refused = await check('github', 'code.acme.io', 'ghp_bad')
+    expect(refused).toBe(
+      'Not saved: GitHub did not accept this token. It may be incomplete, expired or revoked.',
+    )
+    expect(refused).not.toContain('ghp_bad')
+    await expect(check('github', 'code.acme.io', 'ghp_good')).resolves.toBeNull()
+    // A GitLab token is never sent to GitHub.
+    await expect(check('gitlab', 'git.acme.io', 'glpat_x')).resolves.toBeNull()
+    expect(tokenLogin).toHaveBeenCalledTimes(2)
+    await expect(
+      checkedTokenRefusal(
+        async () => {
+          throw new Error('offline')
+        },
+        async () => true,
+      )('github', 'code.acme.io', 'ghp_good'),
+    ).resolves.toBe('Not saved: OpenWaggle could not check the token with code.acme.io.')
+  })
+
+  it('sends a token only to a host decided as GitHub', async () => {
+    const tokenLogin = vi.fn<ProviderTokenLogin>(async () => ({ ok: true, login: 'acme-bot' }))
+    const { access } = memoryAccess({ sourceControlHostProviders: { 'code.acme.io': 'github' } })
+    const check = checkedTokenRefusal(tokenLogin, (host) => isDecidedGithubHost(access, host))
+
+    await expect(check('github', 'evil.example.com', 'ghp_good')).resolves.toBe(
+      'Not saved: OpenWaggle sends a token only to a host it lists as GitHub. Add evil.example.com as a GitHub host first.',
+    )
+    expect(tokenLogin).not.toHaveBeenCalled()
+    await expect(check('github', 'code.acme.io', 'ghp_good')).resolves.toBeNull()
+    await expect(check('github', 'acme.ghe.com', 'ghp_good')).resolves.toBeNull()
+    expect(tokenLogin).toHaveBeenCalledTimes(2)
+  })
+
+  it('counts every host Settings lists as GitHub, and none it lists as something else', async () => {
+    const { access } = memoryAccess({
+      sourceControlHostProviders: { 'not.acme.io': 'unsupported' },
+      sourceControlDetectedHostProviders: { 'detected.acme.io': 'github', 'lab.acme.io': 'gitlab' },
+      sourceControlProjectDeclarations: {
+        '/repo': { approved: { 'declared.acme.io': 'github' }, declined: {} },
+      },
+    })
+    const readCliHosts = async () => ({
+      github: [
+        { host: 'ghe.acme.io', accounts: [] },
+        { host: 'not.acme.io', accounts: [] },
+      ],
+      gitlab: [],
+    })
+    const decided = (host: string) => isDecidedGithubHost(access, host, readCliHosts)
+
+    await expect(decided('ghe.acme.io')).resolves.toBe(true)
+    await expect(decided('declared.acme.io')).resolves.toBe(true)
+    await expect(decided('detected.acme.io')).resolves.toBe(true)
+    await expect(decided('lab.acme.io')).resolves.toBe(false)
+    await expect(decided('unknown.acme.io')).resolves.toBe(false)
+    await expect(decided('not.acme.io')).resolves.toBe(false)
   })
 })

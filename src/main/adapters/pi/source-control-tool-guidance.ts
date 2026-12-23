@@ -25,6 +25,13 @@ export function attentionNextStep(attention: SourceControlAttention | null) {
     )
     .with({ kind: 'not-signed-in' }, ({ provider, host, ignoredTokenVariables }) => {
       const steps = `The user must sign in to ${host}: use "Sign in" in the Session Summary, or run \`${sourceControlSignInCommand(provider, host)}\` in a terminal. Do not run the login yourself.`
+      if (provider === 'github') {
+        // ADR 0098: a token saved in Settings, then the Host's token variables, then gh.
+        const order = `To read, create and merge pull requests, OpenWaggle uses a token saved in Settings > Connections > Source control, then the Session Host's token variables for ${host}, then the gh sign-in; the user may save a token there instead. Checking out a pull request's branch always needs the gh sign-in.`
+        return ignoredTokenVariables.length > 0
+          ? `${steps} ${order} ${ignoredTokenVariables.join(', ')} ${ignoredTokenVariables.length === 1 ? 'does' : 'do'} not apply to ${host}.`
+          : `${steps} ${order}`
+      }
       return ignoredTokenVariables.length > 0
         ? `${steps} OpenWaggle ignores the token environment variables ${ignoredTokenVariables.join(', ')}; the CLI must hold the sign-in.`
         : steps

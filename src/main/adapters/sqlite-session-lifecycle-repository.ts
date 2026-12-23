@@ -21,6 +21,7 @@ import {
   reservedIdempotencyKeyRejection,
   resolveLifecycleTarget,
 } from './sqlite-session-lifecycle-admission'
+import { copySessionChangeRequestLinks } from './sqlite-session-change-request-link-copy'
 import { lifecycleOutcome } from './sqlite-session-lifecycle-outcome'
 import { persistLifecycleSession } from './sqlite-session-lifecycle-persistence'
 import {
@@ -193,6 +194,7 @@ function execute(
           authorityOrigin.callerId,
           storedAuthorityScope,
         )
+        yield* copySessionChangeRequestLinks(sql, input.request.command, input.session.sessionId)
         const outcome = yield* lifecycleOutcome(sql, input, {
           workspaceId: workspace.id,
           authorityOriginCallerId: authorityOrigin.callerId,

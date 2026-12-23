@@ -168,8 +168,13 @@ describe('SourceControlAttentionNotice', () => {
   it('signs in through one fresh Session terminal and re-checks when the command ends', async () => {
     const { onRecheck } = renderNotice(NOT_SIGNED_IN)
 
+    // GitHub reads a saved token and the Host's token variables first (ADR 0098), so the notice
+    // says which of them do not apply to this host rather than that none are read, and that
+    // checkout, still run by gh, needs gh's sign-in.
     expect(
-      screen.getByText("OpenWaggle uses gh's stored sign-in, not GITHUB_TOKEN or GH_TOKEN."),
+      screen.getByText(
+        "To read, create and merge pull requests, OpenWaggle uses a token saved in Settings, then the Session Host's token variables, then gh's sign-in. Checking out a pull request's branch needs gh's sign-in. GITHUB_TOKEN and GH_TOKEN do not apply to github.example.com.",
+      ),
     ).toBeInTheDocument()
     const signIn = screen.getByRole('button', { name: 'Sign in to github.example.com' })
     fireEvent.click(signIn)
@@ -216,6 +221,21 @@ describe('SourceControlAttentionNotice', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText(/stored sign-in/)).toBeNull()
+  })
+
+  it("keeps GitLab's note that glab's stored sign-in is used, not its token variables", () => {
+    renderNotice({
+      ...NOT_SIGNED_IN,
+      provider: 'gitlab',
+      host: 'gitlab.example.com',
+      cli: 'glab',
+      ignoredTokenVariables: ['GITLAB_TOKEN'],
+    })
+
+    expect(
+      screen.getByText("OpenWaggle uses glab's stored sign-in, not GITLAB_TOKEN."),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/token saved in Settings/)).toBeNull()
   })
 
   it('offers another account when none can see the repository', () => {

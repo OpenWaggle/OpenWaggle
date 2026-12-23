@@ -1,4 +1,9 @@
-import type { SourceControlConfigureRequest } from '@shared/types/git'
+import type {
+  SourceControlConfigureRequest,
+  SourceControlConfigureResult,
+  SourceControlHostTokenRemoval,
+  SourceControlHostTokenSave,
+} from '@shared/types/git'
 import { type QueryClient, queryOptions, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { api } from '@/shared/lib/ipc'
@@ -36,6 +41,36 @@ export async function configureSourceControl(
     ])
   }
   return result
+}
+
+/**
+ * A saved token changes which credential a host uses, so the hosts list is read again, and so is
+ * every open change-request panel: one that showed the old credential's refusal reads with the
+ * new one.
+ */
+async function afterTokenChange(queryClient: QueryClient, result: SourceControlConfigureResult) {
+  if (result.ok) {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.sourceControlHosts }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.changeRequestPanels }),
+    ])
+  }
+  return result
+}
+
+/** Saves or replaces a host's token in the Session Host; the token never comes back. */
+export async function saveSourceControlHostToken(
+  queryClient: QueryClient,
+  request: SourceControlHostTokenSave,
+) {
+  return afterTokenChange(queryClient, await api.saveSourceControlHostToken(request))
+}
+
+export async function removeSourceControlHostToken(
+  queryClient: QueryClient,
+  request: SourceControlHostTokenRemoval,
+) {
+  return afterTokenChange(queryClient, await api.removeSourceControlHostToken(request))
 }
 
 interface FreshnessSubscription {
