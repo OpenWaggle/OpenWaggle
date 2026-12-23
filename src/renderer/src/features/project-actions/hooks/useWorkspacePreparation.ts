@@ -6,6 +6,7 @@ import type {
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { retryFailedRead } from '@/queries/failed-read-retry'
 import { api } from '@/shared/lib/ipc'
+import { workspaceSetupState } from '../lib/workspace-setup-state'
 import { actionQueryKey, useScopeAgentWorking } from './useNativeActions'
 
 /** While setup or cleanup runs, poll its progress (B7/D9). */
@@ -55,4 +56,15 @@ export function useWorkspacePreparation(scope: ActionManagementScope | null) {
     onSettled: () => client.invalidateQueries({ queryKey }),
   })
   return { data: query.data, error: query.error, mutation }
+}
+
+/**
+ * Where the Workspace setup of the Session `sessionId` of the project `projectPath` stands
+ * (`workspaceSetupState`), for a card that says so in place of what the Host reported when the
+ * setup stopped a first send. Null while `projectPath` is null or the setup's state is not known.
+ */
+export function useSessionSetupState(sessionId: string, projectPath: string | null) {
+  return workspaceSetupState(
+    useWorkspacePreparation(projectPath ? { projectPath, sessionId } : null).data,
+  )
 }

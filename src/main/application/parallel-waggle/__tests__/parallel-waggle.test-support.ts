@@ -104,6 +104,7 @@ function factsFor(world: World, sessionId: string) {
     archived: false,
     title: `Title of ${sessionId}`,
     worktreePath: `/worktrees/${sessionId}`,
+    worktreeReady: true,
     run: 'completed',
     activeRunId: null,
     hasMessages: true,

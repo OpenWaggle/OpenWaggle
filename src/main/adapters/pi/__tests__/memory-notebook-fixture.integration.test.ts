@@ -11,7 +11,7 @@ import { loadNoteToolProviders } from '../../../application/memory/note-tool-pro
 import {
   ExtensionMemoryProviderRegistry,
   type ExtensionMemoryProviderRegistryShape,
-} from '../../../ports/extension-memory-provider-registry'
+} from '../../../ports/extension-host-capabilities'
 import { MemoryProvider, type MemoryProviderShape } from '../../../ports/memory-provider'
 import { SettingsService } from '../../../services/settings-service'
 import {

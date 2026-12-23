@@ -5,7 +5,7 @@ import type {
 } from '@shared/types/memory-providers'
 import { useNavigate } from '@tanstack/react-router'
 import { Blocks, Copy } from 'lucide-react'
-import { lazy, type ReactNode, Suspense, useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import {
   type ExtensionsPageRequest,
   useExtensionsPageRequestStore,
@@ -15,16 +15,13 @@ import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
+import { CopyNotesDialog } from './CopyNotesDialog'
 import { MemoryProviderRow } from './MemoryProviderRow'
 import { COMB_PROVIDER_KEY, copyableProviders, writableProviders } from './memory-providers-format'
 import { useNotesCopy } from './use-copy-notes'
 import { useMemoryProviders, useUpdateMemoryProviders } from './use-memory-notes'
 
 const logger = createRendererLogger('settings/memory')
-
-const CopyNotesDialog = lazy(() =>
-  import('./CopyNotesDialog').then((module) => ({ default: module.CopyNotesDialog })),
-)
 
 const MEMORY_EXTENSIONS: ExtensionsPageRequest = { tab: 'browse', filter: 'memory' }
 
@@ -78,21 +75,13 @@ function SaveDestination(props: {
   )
 }
 
-/**
- * The copy's state and reads stay with the page, so the dialog's own chunk holds only its view
- * and reaches no query module of the startup graph.
- */
 function CopyDialogHost(props: {
   readonly providers: readonly MemoryProviderView[]
   readonly destination: string
   readonly onClose: () => void
 }) {
   const controls = useNotesCopy(props.providers, props.destination)
-  return (
-    <Suspense fallback={null}>
-      <CopyNotesDialog controls={controls} providers={props.providers} onClose={props.onClose} />
-    </Suspense>
-  )
+  return <CopyNotesDialog controls={controls} providers={props.providers} onClose={props.onClose} />
 }
 
 function FindMemoryExtensions(props: { readonly onOpen: () => void }) {

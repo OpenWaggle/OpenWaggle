@@ -1,11 +1,9 @@
 /**
  * The Host's Memory provider (ADR 0097): Comb and every extension provider an active extension
- * registered and the person turned on, behind OpenWaggle's coordinator and secret scrubbing. The
- * extension registry is optional, read once when the layer is built: `runtime-memory-services.ts`
- * provides it to `MemoryServicesLive` for extension providers to run; without it only Comb does
- * (tests). Nothing here
- * loads an extension or calls a provider until an operation asks.
+ * registered and the person turned on, behind OpenWaggle's coordinator and secret scrubbing, plus
+ * manifest-declared provider discovery and coalesced `memory-providers-changed` Host events.
  */
+import type { Settings } from '@shared/types/settings'
 import { Context, Layer } from 'effect'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
@@ -14,10 +12,17 @@ import { createMemoryProviderCoordinator } from '../../application/memory/memory
 import { withSecretScrubbing } from '../../application/memory/secret-scrubbing-memory-provider'
 import type { NoteScope } from '../../domain/memory/note'
 import { COMB_PROVIDER_KEY } from '../../domain/memory/note-provider-ids'
+import type { DiscoveredExtensionPackage } from '../../extensions/types'
+import { createLogger } from '../../logger'
 import {
+  type DeclaredExtensionMemoryProvider,
+  type ExtensionMemoryProviderChangeEvent,
   ExtensionMemoryProviderRegistry,
+  type ExtensionMemoryProviderRegistryShape,
+  extensionMemoryProviderKey,
   type RegisteredExtensionMemoryProvider,
-} from '../../ports/extension-memory-provider-registry'
+} from '../../ports/extension-host-capabilities'
+import { ExtensionPackageDiscovery } from '../../ports/extension-manager-service'
 import {
   MemoryProvider,
   MemoryProviderError,
@@ -25,30 +30,98 @@ import {
 } from '../../ports/memory-provider'
 import {
   type CoordinatedMemoryProvider,
+  DeclaredMemoryProviderCatalog,
   type MemoryHostPinsShape,
   MemoryProviderDirectory,
   memoryPinSetKey,
 } from '../../ports/memory-providers'
 import { SettingsService, type SettingsServiceShape } from '../../services/settings-service'
-import type { Settings } from '@shared/types/settings'
+import { publishSessionHostEvent } from '../../session-host/session-host-events'
 import { createExtensionMemoryProvider } from './extension-memory-provider'
-import { publishMemoryProviderChanges } from './memory-provider-change-events'
 
+const logger = createLogger('memory')
 const COMB_NAME = 'Comb'
 const COMB_DESCRIPTION = "OpenWaggle's own notes, kept as Markdown files on this computer."
+const COALESCE_MS = 250
 
 function settingsUnavailable(cause: unknown) {
   return new MemoryProviderError('unavailable', 'Settings could not be read.', { cause })
 }
 
-/** The pins of every provider, as the `memoryProviderPins` Setting keeps them. */
 type StoredPins = Settings['memoryProviderPins']
 
-/**
- * Host pins kept in the `memoryProviderPins` Setting. A write reads the Setting, changes it and
- * writes it back, so writes go one at a time: two pins at once would each start from the same
- * Setting and the second would undo the first.
- */
+/** Every provider each package's manifest declares. */
+export function declaredMemoryProviders(packages: readonly DiscoveredExtensionPackage[]) {
+  return packages.flatMap((extension) => {
+    const manifest = extension.manifest
+    if (manifest === null) return []
+    return (manifest.contributions?.memoryProviders ?? []).map((entry) => {
+      const declared: DeclaredExtensionMemoryProvider = {
+        key: extensionMemoryProviderKey(manifest.id, entry.id),
+        extensionId: manifest.id,
+        extensionName: manifest.name,
+        packageScope: extension.scope.kind,
+        ...(extension.scope.kind === 'project' ? { projectPath: extension.scope.projectPath } : {}),
+        manifestEntry: entry,
+      }
+      return declared
+    })
+  })
+}
+
+/** The providers the extensions installed for every project declare. */
+export const DeclaredMemoryProviderCatalogLive = Layer.effect(
+  DeclaredMemoryProviderCatalog,
+  Effect.gen(function* () {
+    const discovery = yield* ExtensionPackageDiscovery
+    return {
+      listDeclared: () =>
+        discovery.listPackages({ projectPath: null }).pipe(
+          Effect.map(declaredMemoryProviders),
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              logger.warn('The declared Memory providers could not be read', {
+                error: error.message,
+              })
+              const none: readonly DeclaredExtensionMemoryProvider[] = []
+              return none
+            }),
+          ),
+        ),
+    }
+  }),
+)
+
+export function publishMemoryProviderChanges(
+  registry: Pick<ExtensionMemoryProviderRegistryShape, 'subscribe'>,
+  coalesceMs: number = COALESCE_MS,
+) {
+  const pending = new Map<string, ExtensionMemoryProviderChangeEvent>()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const flush = () => {
+    timer = undefined
+    const changes = [...pending.values()]
+    pending.clear()
+    for (const change of changes) {
+      publishSessionHostEvent({
+        kind: 'memory-providers-changed',
+        change: change.kind,
+        ...(change.key === undefined ? {} : { providerKey: change.key }),
+      })
+    }
+  }
+  const unsubscribe = registry.subscribe((event) => {
+    pending.set(`${event.kind}:${event.key ?? ''}`, event)
+    timer ??= setTimeout(flush, coalesceMs)
+  })
+  return () => {
+    unsubscribe()
+    if (timer !== undefined) clearTimeout(timer)
+    timer = undefined
+    pending.clear()
+  }
+}
+
 export function settingsHostPins(settings: SettingsServiceShape) {
   const oneAtATime = Semaphore.makeUnsafe(1)
   const change = (mutate: (current: StoredPins) => StoredPins | null) =>
@@ -139,7 +212,6 @@ export function memoryProvidersLayer(
     Effect.gen(function* () {
       const settings = yield* SettingsService
       const registry = yield* Effect.serviceOption(ExtensionMemoryProviderRegistry)
-      // The layer lives as long as the Host, so the subscription is never dropped.
       if (Option.isSome(registry)) publishMemoryProviderChanges(registry.value)
       const listRegistered = Option.isSome(registry)
         ? () => registry.value.listRegistered()

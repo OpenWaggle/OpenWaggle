@@ -102,32 +102,31 @@ const CHANGES_AFTER_LATEST_ADRS: readonly { name: string; from: number; to: numb
   { name: 'main.startup.host-node.bytes', from: 9_568_256, to: 9_633_792 },
   { name: 'main.startup.cli-node.bytes', from: 9_306_112, to: 9_437_184 },
 ]
-/** ADRs that change the budgets after the changes above: the last stage before a budget's value now. */
+/** ADRs that change the budgets after the changes above: a budget one changes starts from there. */
 const FINAL_ADRS = [
   'docs/adr/0100-parallel-waggle-is-a-host-owned-group-of-peer-root-sessions.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
-/**
- * ADRs that change the budgets after the final ones, each leading to where a change after them
- * starts, else to a budget's value now.
- */
+/** ADRs that change the budgets after the final ones: a budget one changes starts from there. */
 const ADRS_AFTER_FINAL = [
   'docs/adr/0101-a-change-request-watch-wakes-an-idle-session-and-the-agents-pull-request-tools-write-under-its-access-mode.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 /**
- * Budget changes after those ADRs that no ADR states yet, in order: each starts from where the
- * ADRs left it, and the last change is the budget's value now.
+ * Budget changes after those ADRs, in order: each starts from where the ADRs left it, and the
+ * last change is the budget's value now. A later note in ADR 0097 restates the #693 main bundle
+ * changes in prose, which no test parses; these entries are their checked record.
  */
-const CHANGES_AFTER_FINAL_ADRS: readonly { name: string; from: number; to: number }[] = [
-  // #719: the server CLI commands leave their 49 KB lazy module and are inlined, behind import(),
-  // into the entries that route them: index.js (+41,321 bytes) and cli-main.js (+41,208).
+const CHANGES_AFTER_ADRS_AFTER_FINAL: readonly { name: string; from: number; to: number }[] = [
+  // highlight.js's core and Pi's 21 eager languages move into the lazy languages module, and 26
+  // small Memory and extension Host modules fold into their neighbours (#693, noted in ADR 0097).
   ...STARTUP_ENTRIES.map((entry) => ({
     name: `main.startup.${entry}.bytes`,
     from: 10_158_080,
-    to: 10_223_616,
+    to: 10_092_544,
   })),
-  { name: 'main.startup.cli-node.bytes', from: 9_437_184, to: 9_502_720 }, // #719
-  { name: 'main.startup.modules', from: 5_328, to: 5_344 }, // #719: 14 modules in, 2 out
-  { name: 'main.lazy-modules.bytes', from: 11_730_944, to: 11_665_408 }, // #719: -49,052 bytes
+  { name: 'main.startup.host-node.bytes', from: 9_764_864, to: 9_633_792 },
+  { name: 'main.startup.cli-node.bytes', from: 9_437_184, to: 9_371_648 },
+  { name: 'main.startup.modules', from: 5_328, to: 5_296 },
+  { name: 'main.startup.package-modules', from: 1_920, to: 1_904 },
 ]
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
@@ -143,16 +142,16 @@ function adrEntry(owner: string) {
   return ADR.slice(start, next === -1 ? undefined : next)
 }
 
-/** The value a budget has after the ADRs after the final ones: where a change after them starts, else now. */
-function valueBeforeChangesAfterFinalAdrs(name: string) {
+/** The value a budget has after the ADRs after the final ones: where a change moves it from, else now. */
+function valueAfterAdrsAfterFinal(name: string) {
   const now = budget(name)
-  const change = CHANGES_AFTER_FINAL_ADRS.find((candidate) => candidate.name === name)
+  const change = CHANGES_AFTER_ADRS_AFTER_FINAL.find((candidate) => candidate.name === name)
   return change === undefined || now === null ? now : { value: change.from, quantum: now.quantum }
 }
 
 /** The value a budget has after the final ADRs: where an ADR after them grows it from, else after those. */
 function valueAfterFinalAdrs(name: string) {
-  const now = valueBeforeChangesAfterFinalAdrs(name)
+  const now = valueAfterAdrsAfterFinal(name)
   const [next] = ADRS_AFTER_FINAL.flatMap((adr) => budgetGrowths(adr).growths).filter(
     (growth) => growth.name === name,
   )
@@ -222,37 +221,34 @@ function valueAfter(name: string) {
   return next === undefined ? valueAfterAdrs(name) : { value: next.from, quantum: next.quantum }
 }
 
-/** Each budget an ADR of `adrs` grows, in whole quanta, ends where `end` says, from that ADR on. */
+/** Each budget `changes` moves runs on from its previous change, in whole quanta, to `valueOf`. */
+function expectChangesLeadTo(
+  changes: readonly { name: string; from: number; to: number }[],
+  valueOf: (name: string) => { value: unknown; quantum: unknown } | null,
+) {
+  for (const name of new Set(changes.map((change) => change.name))) {
+    const now = valueOf(name)
+    const own = changes.filter((change) => change.name === name)
+    own.forEach(({ from, to }, index) => {
+      expect(from, name).toBe(own[index - 1]?.to ?? from)
+      expect(Math.abs(to - from) % Number(now?.quantum), name).toBe(0)
+    })
+    expect(now?.value, name).toBe(own.at(-1)?.to)
+  }
+}
+
+/** Each budget an ADR of `adrs` grows, in whole quanta, ends at `valueOf` from that ADR on. */
 function expectAdrsLeadTo(
   adrs: readonly string[],
-  end: (
-    name: string,
-    index: number,
-  ) => { readonly value: unknown; readonly quantum: unknown } | null,
+  valueOf: (name: string, index: number) => { value: unknown; quantum: unknown } | null,
 ) {
   for (const [index, adr] of adrs.entries()) {
     const { growths } = budgetGrowths(adr)
     expect(growths.length).toBeGreaterThan(0)
     for (const { name, from, to, count, quantum } of growths) {
-      expect(end(name, index), name).toEqual({ value: to, quantum })
+      expect(valueOf(name, index), name).toEqual({ value: to, quantum })
       expect(from + count * quantum, name).toBe(to)
     }
-  }
-}
-
-/** Each budget `changes` moves, in a chain of whole quanta, ends where `end` says it does. */
-function expectChangesLeadTo(
-  changes: readonly { name: string; from: number; to: number }[],
-  end: (name: string) => { readonly value: unknown; readonly quantum: unknown } | null,
-) {
-  for (const name of new Set(changes.map((change) => change.name))) {
-    const now = end(name)
-    const chain = changes.filter((change) => change.name === name)
-    chain.forEach(({ from, to }, index) => {
-      expect(from, name).toBe(chain[index - 1]?.to ?? from)
-      expect(Math.abs(to - from) % Number(now?.quantum), name).toBe(0)
-    })
-    expect(now?.value, name).toBe(chain.at(-1)?.to)
   }
 }
 
@@ -281,37 +277,39 @@ describe('ADR 0089', () => {
   })
 
   it('leads each budget a later ADR grows again to its value now', () => {
-    expectAdrsLeadTo(LATER_ADRS, valueAfterAdrs)
+    expectAdrsLeadTo(LATER_ADRS, (name) => valueAfterAdrs(name))
   })
 
   it('leads each budget a later change moves, in whole quanta, to where the next ADR starts', () => {
-    expectChangesLeadTo(LATER_CHANGES, valueAfterLastAdrs)
+    expectChangesLeadTo(LATER_CHANGES, (name) => valueAfterLastAdrs(name))
   })
 
   it('leads each budget an ADR after the changes changes again to the next one, or to its value now', () => {
-    expectAdrsLeadTo(ADRS_AFTER_CHANGES, valueAfterLastAdrs)
+    expectAdrsLeadTo(ADRS_AFTER_CHANGES, (name, index) => valueAfterLastAdrs(name, index))
   })
 
   it('leads each budget a change after those ADRs moves, in whole quanta, to where the next ADR starts', () => {
-    expectChangesLeadTo(CHANGES_AFTER_ADRS, valueAfterLatestChanges)
+    expectChangesLeadTo(CHANGES_AFTER_ADRS, (name) => valueAfterLatestChanges(name))
   })
 
   it('leads each budget an ADR after those changes changes again to the next one, or to its value now', () => {
-    expectAdrsLeadTo(ADRS_AFTER_LATEST_CHANGES, valueAfterLatestChanges)
+    expectAdrsLeadTo(ADRS_AFTER_LATEST_CHANGES, (name, index) =>
+      valueAfterLatestChanges(name, index),
+    )
   })
   it('leads each budget a change after the latest ADRs moves, in whole quanta, to where the final ADR starts', () => {
-    expectChangesLeadTo(CHANGES_AFTER_LATEST_ADRS, valueBeforeFinalAdrs)
+    expectChangesLeadTo(CHANGES_AFTER_LATEST_ADRS, (name) => valueBeforeFinalAdrs(name))
   })
 
   it('leads each budget a final ADR grows, in whole quanta, to the next ADR or to its value now', () => {
-    expectAdrsLeadTo(FINAL_ADRS, valueAfterFinalAdrs)
+    expectAdrsLeadTo(FINAL_ADRS, (name) => valueAfterFinalAdrs(name))
   })
 
-  it('leads each budget an ADR after the final ones grows, in whole quanta, to the changes after it or its value now', () => {
-    expectAdrsLeadTo(ADRS_AFTER_FINAL, valueBeforeChangesAfterFinalAdrs)
+  it('leads each budget an ADR after the final ones grows, in whole quanta, to where a later change starts', () => {
+    expectAdrsLeadTo(ADRS_AFTER_FINAL, (name) => valueAfterAdrsAfterFinal(name))
   })
 
-  it('leads each budget a change after the final ADRs moves, in whole quanta, to its value now', () => {
-    expectChangesLeadTo(CHANGES_AFTER_FINAL_ADRS, budget)
+  it('leads each budget a change after the ADRs after the final ones moves, in whole quanta, to its value now', () => {
+    expectChangesLeadTo(CHANGES_AFTER_ADRS_AFTER_FINAL, (name) => budget(name))
   })
 })

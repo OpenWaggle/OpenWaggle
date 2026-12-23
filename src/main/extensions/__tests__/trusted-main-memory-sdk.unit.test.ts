@@ -1,6 +1,6 @@
 import type { MemoryProviderDefinition } from '@openwaggle/extension-sdk'
 import { describe, expect, it } from 'vitest'
-import { memoryProviderDefinitionProblem } from '../trusted-main-memory-sdk'
+import { memoryProviderDefinitionProblem } from '../trusted-main-activation'
 
 const READ_ONLY: MemoryProviderDefinition = {
   id: 'vault',

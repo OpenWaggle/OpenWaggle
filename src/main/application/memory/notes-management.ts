@@ -26,7 +26,7 @@ import {
 } from '../../domain/memory/note'
 import { parseNoteUntil } from '../../domain/memory/note-arguments'
 import { checkAlwaysLoadedChange } from '../../domain/memory/notes-page-groups'
-import { alreadyRestored, restoredNote } from '../../domain/memory/restored-note'
+import { alreadyRestored, restoredNote } from '../../domain/memory/note-arguments'
 import { createLogger } from '../../logger'
 import { MemoryProvider, type MemoryProviderShape } from '../../ports/memory-provider'
 import { SettingsService } from '../../services/settings-service'

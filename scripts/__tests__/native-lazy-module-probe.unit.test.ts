@@ -17,9 +17,16 @@ describe('the packaged probe of the main lazy modules', () => {
     fs.rmSync(mainDirectory, { recursive: true, force: true })
   })
 
+  /** `exports.a = { b: () => 1 }` for `a.b`: the function the probe reads, on its path. */
+  function exportSource(exportName: string) {
+    const [head = '', ...members] = exportName.split('.')
+    const value = members.reduceRight((inner, key) => `{ ${key}: ${inner} }`, '() => 1')
+    return `exports.${head} = ${value}\n`
+  }
+
   function emitAll() {
     for (const { fileName, exportName } of LAZY_MODULE_PROBE_EXPORTS) {
-      fs.writeFileSync(path.join(mainDirectory, fileName), `exports.${exportName} = () => 1\n`)
+      fs.writeFileSync(path.join(mainDirectory, fileName), exportSource(exportName))
     }
   }
 
@@ -58,6 +65,18 @@ describe('the packaged probe of the main lazy modules', () => {
 
     expect(() => assertMainLazyModulesLoad(mainDirectory)).toThrow(
       `Main lazy module ${path.join(mainDirectory, last.fileName)} did not load: truncated file`,
+    )
+  })
+
+  // The highlight.js file exports the core as an object (`core.highlight`).
+  it('fails on a file whose exported object lacks the function, naming its path', () => {
+    emitAll()
+    const highlight = LAZY_MODULE_PROBE_EXPORTS.find(({ exportName }) => exportName.includes('.'))
+    if (highlight === undefined) throw new Error('no probe export reads a member')
+    fs.writeFileSync(path.join(mainDirectory, highlight.fileName), 'exports.core = {}\n')
+
+    expect(() => assertMainLazyModulesLoad(mainDirectory)).toThrow(
+      `Main lazy module ${path.join(mainDirectory, highlight.fileName)} has no ${highlight.exportName} function.`,
     )
   })
 

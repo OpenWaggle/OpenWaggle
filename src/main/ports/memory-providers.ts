@@ -8,7 +8,7 @@ import type { NoteLoadKind } from '@shared/types/memory'
 import type { MemoryProviderStatusView } from '@shared/types/memory-providers'
 import { Context, type Effect } from 'effect'
 import type { NoteScope } from '../domain/memory/note'
-import type { DeclaredExtensionMemoryProvider } from './extension-memory-provider-registry'
+import type { DeclaredExtensionMemoryProvider } from './extension-host-capabilities'
 import type { MemoryProviderError, MemoryProviderShape } from './memory-provider'
 
 export type MemoryProviderStorageKind = 'local' | 'cloud'

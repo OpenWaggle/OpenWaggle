@@ -1,20 +1,48 @@
 /**
  * Calls into an extension's Memory provider (ADR 0097): each SDK promise inside Effect with an
- * `AbortSignal` and a timeout, failing as `unavailable` when it throws or is too slow, so one
- * provider never holds up a Run or the others.
+ * `AbortSignal`, a timeout, and schema decoding of the answer container, failing as `unavailable`
+ * when it throws, is too slow, or returns an unreadable shape.
  */
 import type { MemoryProviderDefinition } from '@openwaggle/extension-sdk'
-import { type DecodingSchema, safeDecodeUnknown } from '@shared/schema'
+import { type DecodingSchema, safeDecodeUnknown, Schema } from '@shared/schema'
 import type { MemoryProviderStatusView } from '@shared/types/memory-providers'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
 import { MemoryProviderError } from '../../ports/memory-provider'
 import type { MemoryHostPinsShape } from '../../ports/memory-providers'
-import { statusAnswerSchema } from './extension-memory-results'
 
 const logger = createLogger('memory')
 
 const MS_PER_SECOND = 1000
+
+export const listAnswerSchema = Schema.Struct({ notes: Schema.Array(Schema.Unknown) })
+
+export const searchAnswerSchema = Schema.Struct({ results: Schema.Array(Schema.Unknown) })
+
+export const saveAnswerSchema = Schema.Struct({
+  note: Schema.Unknown,
+  replaced: Schema.Array(Schema.String),
+})
+
+export const deleteAnswerSchema = Schema.Struct({ deleted: Schema.Array(Schema.String) })
+
+const noteScopeSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('personal') }),
+  Schema.Struct({ kind: Schema.Literal('project'), projectPath: Schema.String }),
+])
+
+export const sourceSessionAnswerSchema = Schema.Struct({
+  notes: Schema.Array(Schema.Struct({ scope: noteScopeSchema, note: Schema.Unknown })),
+})
+
+export const statusAnswerSchema = Schema.Union([
+  Schema.Struct({ state: Schema.Literal('ready') }),
+  Schema.Struct({ state: Schema.Literal('needs-setup'), message: Schema.String }),
+  Schema.Struct({ state: Schema.Literal('unavailable'), message: Schema.String }),
+])
+
+/** `setLoad` answers with nothing; whatever it resolves with is not read. */
+export const unreadAnswerSchema = Schema.Unknown
 
 /** 3 s to list, 5 s to search (ADR 0097); writes and the status get their own. */
 export const EXTENSION_MEMORY_TIMEOUTS = {
@@ -72,12 +100,6 @@ function unreadable(context: ExtensionMemoryContext, action: string, issues: unk
   )
 }
 
-/**
- * One SDK call, failing as `unavailable` when it throws, is too slow (`timeoutMs`) or answers with
- * something `answer` does not decode, so a provider that resolves `undefined` is left out like one
- * that fails. The signal is aborted when the call fails or times out, so a provider that honours it
- * stops its work. A timed-out write may still complete in the provider.
- */
 export function callProvider<A>(
   context: ExtensionMemoryContext,
   action: string,
@@ -86,7 +108,6 @@ export function callProvider<A>(
   answer: DecodingSchema<A>,
 ) {
   return Effect.tryPromise({
-    // `async` turns a synchronous throw and a non-promise answer into a rejection or a value.
     try: async (signal) => run(signal),
     catch: (cause) => {
       logger.warn('A Memory provider failed', {

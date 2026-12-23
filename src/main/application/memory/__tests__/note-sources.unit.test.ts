@@ -4,7 +4,7 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
 import { SessionRepository, type SessionRepositoryShape } from '../../../ports/session-repository'
-import { noteSourcesOf } from '../note-sources'
+import { noteSourcesOf } from '../notes-page'
 
 const SESSIONS: readonly SessionSummary[] = [
   fromPartial({

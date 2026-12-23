@@ -42,14 +42,13 @@ export interface MainLazyModule {
   /** Packages whose source must reach a process only through this module, never the main bundle. */
   readonly owns: readonly string[]
   /**
-   * For a module built from a package's own entry: the package specifiers that, in the main build
-   * only, resolve to `loader` instead, a source module that requires this file by path and exports
-   * what they would. The module's own build still resolves them to the package.
+   * Package specifiers that, in the main build only, resolve to each group's `loader` instead, a
+   * source module that requires this file by path and exports what they would. The module's own
+   * build still resolves them to the package.
    */
-  readonly replaces?: {
-    readonly specifiers: readonly string[]
-    readonly loader: string
-  }
+  readonly replaces?:
+    | lazyModuleStandIns.MainLazyModuleReplacement
+    | readonly lazyModuleStandIns.MainLazyModuleReplacement[]
   /** Files of the packages it `owns` the main bundle holds too, as paths inside the package. */
   readonly shares?: readonly string[]
   /** Package files the main bundle keeps, each with what takes its place in the module's build. */
@@ -237,8 +236,8 @@ export function mainBundleLoaderOf(
   specifier: string,
   modules: readonly MainLazyModule[] = MAIN_LAZY_MODULES,
 ) {
-  const module = modules.find((candidate) => candidate.replaces?.specifiers.includes(specifier))
-  return module?.replaces?.loader ?? null
+  const groups = modules.flatMap(({ replaces }) => lazyModuleStandIns.replacementsOf(replaces))
+  return groups.find((entry) => entry.specifiers.includes(specifier))?.loader ?? null
 }
 
 /** Whether a main build wrote the app's own bundle: a build of something else gets no lazy modules. */
