@@ -45,11 +45,14 @@ export async function openFrameExternalUrl(url: string) {
 let folderDialogOpen = false
 
 /**
- * One frame's folder dialog, titled "<Extension>: <title>" so the person sees which extension asks.
- * A request the window cannot read, one while a dialog is open, and a dialog that fails all answer
- * null.
+ * One frame's folder dialog, titled "<Extension> (<id>): <title>" so the person sees which
+ * extension asks; the main process makes it one line. A request the window cannot read, one while
+ * a dialog is open, and a dialog that fails all answer null.
  */
-export function createFrameFolderChooser(extensionName: string) {
+export function createFrameFolderChooser(extension: {
+  readonly extensionId: string
+  readonly extensionName: string
+}) {
   return async function chooseFrameFolder(request: unknown) {
     const decoded = safeDecodeUnknown(extensionFolderDialogRequestSchema, request)
     if (!decoded.success) {
@@ -63,7 +66,7 @@ export function createFrameFolderChooser(extensionName: string) {
     try {
       const title = decoded.data.title ?? EXTENSION_FRAME_FOLDER_DIALOG.DEFAULT_TITLE
       const chosen = await api.chooseExtensionFolder({
-        title: `${extensionName}: ${title}`,
+        title: `${extension.extensionName} (${extension.extensionId}): ${title}`,
         ...(decoded.data.defaultPath === undefined
           ? {}
           : { defaultPath: decoded.data.defaultPath }),

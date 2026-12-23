@@ -268,7 +268,7 @@ export function mountExtensionFrame(input: MountExtensionFrameInput) {
     configured: false,
     reportedHeight: null,
     syntaxRequests: createExtensionFrameSyntaxRequests(),
-    chooseFolder: createFrameFolderChooser(input.entry.extensionName),
+    chooseFolder: createFrameFolderChooser(input.entry),
   }
   const frame = input.frame
   const resolvedModuleUrl = input.moduleUrl

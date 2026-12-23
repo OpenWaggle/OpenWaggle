@@ -4,7 +4,7 @@ import { AutomationDesktopUiError } from '../../desktop-automation-policy'
 import type { DesktopDialogsShape } from '../../ports/desktop-shell/dialogs'
 import { chooseExtensionFolder, INVALID_FOLDER_REQUEST_MESSAGE } from '../extension-folder-dialog'
 
-const TITLE = 'Memory Notebook: Choose the vault'
+const TITLE = 'Memory Notebook (memory-notebook): Choose the vault'
 
 function dialogAnswering(answer: Awaited<ReturnType<DesktopDialogsShape['showOpenDialog']>>) {
   return vi.fn<DesktopDialogsShape['showOpenDialog']>(async () => answer)
@@ -19,7 +19,26 @@ describe('an extension frame folder dialog', () => {
     ).resolves.toBe('/Users/me/Vault')
     expect(showOpenDialog).toHaveBeenCalledWith(null, {
       title: TITLE,
+      // A macOS sheet may not show the title.
+      message: TITLE,
       defaultPath: '/Users/me',
+      properties: ['openDirectory', 'createDirectory'],
+    })
+  })
+
+  // Review round 2, P3-3.
+  it('puts the title on one line, whatever the frame or the manifest name holds', async () => {
+    const showOpenDialog = dialogAnswering({ canceled: true, filePaths: [] })
+
+    await chooseExtensionFolder(
+      null,
+      { title: 'Memory\nNotebook (memory-notebook): Choose\r\n\tthe\u2028vault\u0007' },
+      showOpenDialog,
+    )
+
+    expect(showOpenDialog).toHaveBeenCalledWith(null, {
+      title: TITLE,
+      message: TITLE,
       properties: ['openDirectory', 'createDirectory'],
     })
   })

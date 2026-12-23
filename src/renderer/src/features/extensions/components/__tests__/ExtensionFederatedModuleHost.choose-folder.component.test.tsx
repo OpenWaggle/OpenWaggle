@@ -95,7 +95,7 @@ it('answers the frame with the folder chosen in a dialog named for the extension
     ),
   )
   expect(apiMock.chooseExtensionFolder).toHaveBeenCalledWith({
-    title: 'Memory Notebook: Choose the vault',
+    title: 'Memory Notebook (memory-notebook): Choose the vault',
   })
 })
 

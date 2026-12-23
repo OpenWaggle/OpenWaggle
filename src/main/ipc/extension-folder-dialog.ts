@@ -14,6 +14,16 @@ import type { DesktopDialogsShape, OpenDialogRequest } from '../ports/desktop-sh
 import type { DesktopWindow } from '../ports/desktop-shell/desktop-windows'
 
 const logger = createLogger('extensions')
+/** Control characters, which include line breaks, and the Unicode line and paragraph separators. */
+const LINE_BREAKING = /[\p{Cc}\u2028\u2029]+/gu
+
+/** The dialog's text on one line: a frame's title or a manifest name cannot add lines to it. */
+function singleLine(text: string) {
+  return text
+    .replace(LINE_BREAKING, ' ')
+    .replace(/\s{2,}/gu, ' ')
+    .trim()
+}
 
 export const INVALID_FOLDER_REQUEST_MESSAGE = 'The folder dialog request is not valid.'
 
@@ -30,8 +40,12 @@ export async function chooseExtensionFolder(
     })
     throw new Error(INVALID_FOLDER_REQUEST_MESSAGE)
   }
+  // The title names the extension and its ID. macOS shows a sheet that may hide the title, so the
+  // same line is the message above the folder list there.
+  const title = singleLine(decoded.data.title)
   const dialog = {
-    title: decoded.data.title,
+    title,
+    message: title,
     ...(decoded.data.defaultPath === undefined ? {} : { defaultPath: decoded.data.defaultPath }),
     properties: ['openDirectory', 'createDirectory'],
   } satisfies OpenDialogRequest
