@@ -65,10 +65,9 @@ export interface GithubChangeRequestDriverOptions {
 }
 
 /**
- * Seam (#702): the priority a driver read goes out with. The contract's read methods do not say
- * yet whether a person or a poll asked, so every read is a person's. When they do, a poll passes
- * `background` through `withGithub` and the client holds it back while the quota is in its
- * reserve. Writes are always `foreground`.
+ * The priority a person's read goes out with. A read whose target says `background` (a Change
+ * request watch's poll) goes out as `background` instead, which the client holds back while the
+ * quota is in its reserve. Writes are always `foreground`.
  */
 export const GITHUB_DRIVER_READ_PRIORITY: GithubRequestPriority = 'foreground'
 
@@ -122,6 +121,8 @@ export interface GithubScope {
   readonly repository: SourceControlRepositoryIdentity | null
   /** A read that prepares a write: its credential is the one the write will use. */
   readonly preparesWrite?: boolean
+  /** A read no person waits for: it yields the quota's reserve to a person's reads. */
+  readonly background?: boolean
 }
 
 function success<T>(value: T) {
@@ -208,7 +209,11 @@ export async function withGithub<T>(
     if (!credential.ok) return credential
     const use = githubCredentialUse(scope.host, credential)
     const priority: GithubRequestPriority =
-      operation === 'write' ? 'foreground' : GITHUB_DRIVER_READ_PRIORITY
+      operation === 'write'
+        ? 'foreground'
+        : scope.background === true
+          ? 'background'
+          : GITHUB_DRIVER_READ_PRIORITY
     const session = createSession(
       options.client,
       { host: scope.host, token: credential.token },

@@ -1,4 +1,5 @@
 import { CHANGE_REQUEST_LINK_MIGRATION } from './change-request-link-migration'
+import { CHANGE_REQUEST_WATCH_MIGRATION } from './change-request-watch-migration'
 import { CHAT_FOLDER_ATTACHMENT_MIGRATION } from './chat-folder-attachment-migration'
 import { CHAT_FOLDER_DELETION_MIGRATION } from './chat-folder-deletion-migration'
 import { CHAT_FOLDER_WORKSPACE_MIGRATION } from './chat-folder-workspace-migration'
@@ -41,4 +42,5 @@ export const V1_RELEASE_MIGRATIONS: readonly AppMigration[] = [
   REPORT_WAKE_MIGRATION,
   CHANGE_REQUEST_LINK_MIGRATION,
   PARALLEL_WAGGLE_GROUP_MIGRATION,
+  CHANGE_REQUEST_WATCH_MIGRATION,
 ]

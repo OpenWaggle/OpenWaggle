@@ -213,3 +213,11 @@ export type GithubChangeRequests = ReturnType<typeof createGithubChangeRequests>
  */
 export { createChangeRequestService } from '../../../services/source-control/change-request-service'
 export { createLegacyCliChangeRequestDriver } from '../legacy-cli-change-request-driver'
+
+/*
+ * A Change request watch's reading, diffing and message writing load with the service they read
+ * through, on first use; the Session Host's poller keeps only the due check and the persistence.
+ */
+export { prepareWatchWake } from '../../../domain/change-request-watch/watch-message'
+export { readWatchedChangeRequest } from '../../../domain/change-request-watch/watch-observation'
+export { advanceWatch } from '../../../domain/change-request-watch/watch-progress'

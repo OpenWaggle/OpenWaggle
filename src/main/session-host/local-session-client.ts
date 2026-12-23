@@ -62,6 +62,9 @@ function memoryProvidersRevisionMessage(channel: string) {
   if (channel.startsWith('linked-change-requests:')) {
     return 'The connected Session Host does not support linked change requests.'
   }
+  if (channel.startsWith('change-request-watch:')) {
+    return 'The connected Session Host does not support watching change requests.'
+  }
   if (
     channel === 'source-control:save-host-token' ||
     channel === 'source-control:remove-host-token'

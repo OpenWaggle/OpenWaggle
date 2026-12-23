@@ -64,6 +64,25 @@ describe('UserMessageBubble Scheduled task provenance', () => {
     expect(container.querySelector('svg.lucide-calendar-clock')).toBeTruthy()
   })
 
+  it("labels a Change request watch's message as the Host's, with its request", () => {
+    const { container } = render(
+      <UserMessageBubble
+        message={scheduledMessage({
+          changeRequestWatch: {
+            url: 'https://github.com/o/r/pull/12',
+            number: 12,
+            title: 'Fix CI',
+          },
+        })}
+      />,
+    )
+
+    expect(screen.getByText('Watch · #12 Fix CI')).toBeInTheDocument()
+    const line = container.querySelector('[data-change-request-watch-provenance]')
+    expect(line?.querySelector('svg.lucide-eye')).toBeTruthy()
+    expect(container.querySelectorAll('time')).toHaveLength(1)
+  })
+
   it('shows no provenance for a message a person typed', () => {
     const { container } = render(<UserMessageBubble message={scheduledMessage(undefined)} />)
 

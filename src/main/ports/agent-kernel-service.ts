@@ -4,6 +4,7 @@ import type {
   Message,
   MessageScheduledTaskOrigin,
 } from '@shared/types/agent'
+import type { MessageChangeRequestWatchOrigin } from '@shared/types/change-request-watch'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { WorktreeLaunchProgress } from '@shared/types/background-run'
 import type { ContextCompactionResult, ContextUsageSnapshot } from '@shared/types/context-usage'
@@ -68,6 +69,8 @@ export interface AgentKernelRunInput {
   readonly runIdentityContext?: string
   /** The Scheduled task whose run sent this Run's request, recorded with its prompt message. */
   readonly scheduledTask?: MessageScheduledTaskOrigin
+  /** The Change request watch whose wake sent this Run's request, recorded with its prompt message. */
+  readonly changeRequestWatch?: MessageChangeRequestWatchOrigin
   /** Prompt with the Host's Hive wake message instead of a user message (`hive-wake-prompt.ts`). */
   readonly hiveWake?: true
   readonly peerAgentReports?: readonly PeerAgentReportContext[]

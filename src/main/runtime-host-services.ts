@@ -31,6 +31,7 @@ import { installSessionTitleWorker } from './application/session-title-scheduler
 import { runProviderSignInChecksBackground } from './auth/provider-sign-in-operations'
 import { runDesktopNotificationsBackground } from './session-host/desktop-notification-background'
 import { runHiveAncestorRefreshBackground } from './session-host/hive-ancestor-refresh-background'
+import { runChangeRequestWatchesBackground } from './session-host/change-request-watch-installer'
 import { installHiveParentWake } from './session-host/hive-parent-wake-installer'
 import { installLinkedChangeRequestSources } from './session-host/linked-change-request-sources'
 import { runParallelWaggleBackground } from './session-host/parallel-waggle-background'
@@ -121,6 +122,8 @@ export function startHostServicesOnceListening<R = never>(options: HostServiceOp
     yield* runHiveAncestorRefreshBackground
     // After the tool gateway and title worker: a Launch schedule's Session gets its title.
     yield* runScheduledTaskSchedulerBackground
+    // After the tool gateway: a watch's wake starts a Run, which may use the Session's tools.
+    yield* runChangeRequestWatchesBackground
     if (options.createDiscoveredSession) {
       yield* runPiSessionDiscoveryBackground(options.createDiscoveredSession)
     }

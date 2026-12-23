@@ -53,7 +53,17 @@ export function loadRunExecutionProfile(
           WHERE session_runs.id = ${durableSessionRunId(input.runId)}
             AND session_runs.session_id = sessions.id
           LIMIT 1
-        ) AS scheduled_task_json
+        ) AS scheduled_task_json,
+        (
+          SELECT wakes.origin_json
+          FROM session_runs
+          JOIN change_request_watch_wakes AS wakes
+            ON wakes.idempotency_key = json_extract(session_runs.intent_json, '$.idempotencyKey')
+            AND wakes.session_id = session_runs.session_id
+          WHERE session_runs.id = ${durableSessionRunId(input.runId)}
+            AND session_runs.session_id = sessions.id
+          LIMIT 1
+        ) AS change_request_watch_json
       FROM sessions
       JOIN session_execution_profiles ON session_execution_profiles.session_id = sessions.id
       JOIN session_workspace_bindings ON session_workspace_bindings.session_id = sessions.id

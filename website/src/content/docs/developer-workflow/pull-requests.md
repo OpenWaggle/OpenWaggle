@@ -1,6 +1,6 @@
 ---
 title: "Pull and merge requests"
-description: "Open a pull or merge request from a session, check its status and merge it, and set up GitHub or GitLab hosts and accounts."
+description: "Open a pull or merge request from a session, check its status, watch it and merge it, and set up GitHub or GitLab hosts and accounts."
 order: 4
 section: "Using OpenWaggle"
 kind: "guide"
@@ -31,6 +31,34 @@ If the provider creates the request but OpenWaggle cannot add it to the session'
 **Open on GitHub** or **Open on GitLab** opens the request on the provider's site. When the provider says the request can merge, the inspector offers merge, squash or rebase. OpenWaggle asks you to confirm, checks the request and its head commit again, and then sends the merge to the provider. A disabled merge says what blocks it, such as failing checks, missing reviews, conflicts, draft status or a provider rule.
 
 The inspector names the account that read the request, for example **via @jdoe_acme**.
+
+## Watch a request
+
+A watch keeps an eye on one request for one session and tells the session when something needs it. The agent in the session can start one, for example when you ask it to watch its pull request. A watch runs until the checks on the request's head commit finish, or until the request merges or closes. Starting it again with the other choice changes when it ends. A session has one watch per request.
+
+OpenWaggle reads the request every 2 minutes. It sends the session a message when, since its last message:
+
+- a check failed,
+- every required check passed,
+- someone other than the session's account commented or reviewed,
+- the request now conflicts with its base branch,
+- the request merged or closed.
+
+Your own comments and pushes, checks that are still running and changes it already reported send nothing.
+
+The message names each failed check with the last lines of its log, and quotes each comment and review with its author, file and line. It ends with what the agent should do: fix what the branch broke and answer the review comments. A message is never permission to merge, force push or dismiss a review, and the project's own rules come first. A message stays under 16 KB. When there is more, it says what it left out.
+
+In the transcript the message has a **Watch** line above it with the request's number and title, so you can tell it from one you typed. If the session is running, has a follow-up waiting, or you last used it from the pi CLI, OpenWaggle keeps the changes and sends them as one message once the session is idle. A watch is not a [scheduled task](/docs/using-openwaggle/scheduled-tasks) and does not appear among them.
+
+A watch stops by itself:
+
+- after its message about the merge or close,
+- once the checks finish, if it was watching the checks,
+- when you archive or delete the session,
+- after 10 messages in a row that held only comments,
+- after 8 failed reads in a row. Its last message says why it stopped.
+
+When the host's rate limit stops a read, the watch waits until the host allows reads again, and that read does not count as failed. Watches are kept when the app restarts, and the next message holds only what changed since the last one.
 
 ## Choose where requests open
 

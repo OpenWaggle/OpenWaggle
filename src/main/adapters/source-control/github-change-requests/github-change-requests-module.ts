@@ -138,6 +138,9 @@ export type LazyChangeRequestService = Pick<
   | 'list'
   | 'summary'
   | 'detail'
+  | 'checks'
+  | 'activity'
+  | 'checkLogs'
   | 'viewer'
   | 'findForBranch'
   | 'findForForkHead'
@@ -202,6 +205,9 @@ export function lazyChangeRequestService(build: () => Promise<ChangeRequestServi
     list: (...args) => forward((service) => service.list(...args)),
     summary: (...args) => forward((service) => service.summary(...args)),
     detail: (...args) => forward((service) => service.detail(...args)),
+    checks: (...args) => forward((service) => service.checks(...args)),
+    activity: (...args) => forward((service) => service.activity(...args)),
+    checkLogs: (...args) => forward((service) => service.checkLogs(...args)),
     viewer: (...args) => forward((service) => service.viewer(...args)),
     findForBranch: (...args) => forward((service) => service.findForBranch(...args)),
     findForForkHead: (...args) => forward((service) => service.findForForkHead(...args)),

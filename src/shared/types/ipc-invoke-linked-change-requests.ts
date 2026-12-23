@@ -1,9 +1,12 @@
 import type { SessionId } from './brand'
+import type { ChangeRequestWatchUntil } from './change-request-watch'
 import type {
   LinkChangeRequestResult,
   LinkedChangeRequest,
   LinkedChangeRequestSummaries,
   LinkedChangeRequestTarget,
+  StartChangeRequestWatchResult,
+  StopChangeRequestWatchResult,
   UnlinkChangeRequestResult,
 } from './linked-change-request'
 
@@ -33,5 +36,19 @@ export interface IpcLinkedChangeRequestInvokeChannelMap {
   'linked-change-requests:unlink': {
     args: [sessionId: SessionId, target: LinkedChangeRequestTarget]
     return: UnlinkChangeRequestResult
+  }
+  /**
+   * The person starts a Change request watch, until the request's checks finish or until it merges
+   * or closes; a request the Session has not linked is linked first. Starting it again changes the
+   * end condition.
+   */
+  'change-request-watch:start': {
+    args: [sessionId: SessionId, target: LinkedChangeRequestTarget, until: ChangeRequestWatchUntil]
+    return: StartChangeRequestWatchResult
+  }
+  /** The person stops a Change request watch; the link stays. */
+  'change-request-watch:stop': {
+    args: [sessionId: SessionId, target: LinkedChangeRequestTarget]
+    return: StopChangeRequestWatchResult
   }
 }

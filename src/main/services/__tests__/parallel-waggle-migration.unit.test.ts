@@ -5,6 +5,7 @@ import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runMigrations } from '../database-migration-runner'
 import { APP_MIGRATIONS } from '../database-migrations'
+import { CHANGE_REQUEST_LINK_MIGRATION } from '../change-request-link-migration'
 import { PARALLEL_WAGGLE_GROUP_MIGRATION } from '../parallel-waggle-migration'
 import { SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID } from '../session-host-schema-identity'
 import { insertSession, withMigrationDatabase } from './database-migrations.test-harness'
@@ -26,10 +27,14 @@ function insertGroup(sql: Parameters<typeof insertSession>[0], id: string) {
 }
 
 describe('Parallel Waggle group migration (ADR 0100)', () => {
-  it('is migration 102, the newest this binary supports', () => {
+  it('keeps id 102 right after the linked change requests, within the range a Host supports', () => {
     expect(PARALLEL_WAGGLE_GROUP_MIGRATION.id).toBe(102)
-    expect(APP_MIGRATIONS.at(-1)).toBe(PARALLEL_WAGGLE_GROUP_MIGRATION)
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(PARALLEL_WAGGLE_GROUP_MIGRATION.id)
+    expect(APP_MIGRATIONS.indexOf(PARALLEL_WAGGLE_GROUP_MIGRATION)).toBe(
+      APP_MIGRATIONS.indexOf(CHANGE_REQUEST_LINK_MIGRATION) + 1,
+    )
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(
+      PARALLEL_WAGGLE_GROUP_MIGRATION.id,
+    )
   })
 
   it('creates both tables on a migrated database, and running it again changes nothing', async () => {
