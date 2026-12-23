@@ -41,8 +41,8 @@ const DEFAULT_PORTS = new Map([
 const URL_SCHEME = /^([a-z][a-z0-9+.-]*):\/\//iu
 /** `<transport>::<address>`, a remote helper such as `ext::` or `codecommit::`. */
 const REMOTE_HELPER = /^[a-z][a-z0-9+.-]*::/iu
-/** `[user@]host:path` with no slash before the colon, which Git reads as SSH; `[::1]` in brackets. */
-const SCP_LIKE = /^(?:([^@/]*)@)?(\[[^\]/]+\]|[^:/[\]]+):(.*)$/su
+/** `]:`, which ends a bracketed SCP host and starts its path. */
+const BRACKET_END = ']:'
 /** An SSH path in a home folder: `~user/path`, or `~/path` in the login's own. */
 const HOME_PATH = /^~([^/]*)(?:\/(.*))?$/su
 const SSH_SCHEMES = new Set(['ssh', 'git+ssh', 'ssh+git'])
@@ -127,13 +127,62 @@ function urlKey(remoteUrl: string, scheme: string) {
   }
 }
 
-function scpKey(remoteUrl: string) {
-  const [, login = '', rawHost, path] = SCP_LIKE.exec(remoteUrl) ?? []
-  // One letter before the colon is a Windows drive (`C:/repo`), which Git reads as a path.
-  if (rawHost === undefined || path === undefined || rawHost.length === 1) return null
-  const host = sharedRemoteHost(rawHost)
+/**
+ * An SCP-like address split as Git splits it (`parse_connect_url` in its connect.c): the login
+ * and host before the first colon, the path after it, the colons of a bracketed host (`[::1]`,
+ * `git@[::1]`) excepted, and the login before the host's last `@`, as ssh reads it. So
+ * `x:y@github.com:o/r` is the path `y@github.com:o/r` on the host `x`.
+ *
+ * Null for what Git reads as a local path (no colon, or a slash before the first colon), for what
+ * it refuses as an ssh option (a host or path starting with `-`) and for a bracket form whose host
+ * this cannot read as Git would.
+ */
+function scpParts(address: string) {
+  const colon = address.indexOf(':')
+  const slash = address.indexOf('/')
+  if (colon === -1 || (slash !== -1 && slash < colon)) return null
+  const userBracket = address.indexOf('@[')
+  const open = userBracket === -1 ? (address.startsWith('[') ? 0 : -1) : userBracket + 1
+  if (open > colon) return null
+  const parts = open === -1 ? plainScpParts(address, colon) : bracketScpParts(address, open)
+  if (parts === null) return null
+  const target = parts.login === '' ? parts.host : parts.login
+  return target.startsWith('-') || parts.path.startsWith('-') ? null : parts
+}
+
+/**
+ * `[login@]host:path`: the login is before the last `@` of what comes before the colon. Null for
+ * an empty login (`@host`), which ssh refuses, and a stray bracket.
+ */
+function plainScpParts(address: string, colon: number) {
+  const target = address.slice(0, colon)
+  const at = target.lastIndexOf('@')
+  const host = target.slice(at + 1)
+  if (at === 0 || host.includes('[') || host.includes(']')) return null
+  const login = at === -1 ? '' : target.slice(0, at)
+  return { login, host, path: address.slice(colon + 1) }
+}
+
+/** `[host]:path` or `login@[host]:path`, the bracket closed right before the colon. */
+function bracketScpParts(address: string, open: number) {
+  const close = address.indexOf(']', open)
+  // `@[` at the start is an empty login.
+  if (close === -1 || !address.startsWith(BRACKET_END, close) || open === 1) return null
+  const login = open === 0 ? '' : address.slice(0, open - 1)
+  return {
+    login,
+    host: address.slice(open + 1, close),
+    path: address.slice(close + BRACKET_END.length),
+  }
+}
+
+function scpKey(address: string) {
+  const parts = scpParts(address)
+  // One letter before the colon is a Windows drive (`C:/repo`), which Git there reads as a path.
+  if (parts === null || parts.host.length === 1) return null
+  const host = sharedRemoteHost(parts.host)
   if (host === null) return null
-  return sshKey(host, '', login, path, !path.startsWith('/'))
+  return sshKey(host, '', parts.login, parts.path, !parts.path.startsWith('/'))
 }
 
 /**
@@ -155,11 +204,12 @@ function scpKey(remoteUrl: string) {
  * label such as an ssh_config alias) and anything Git would not read as a network address.
  */
 function normalizeRemoteUrl(remoteUrl: string) {
-  const trimmed = remoteUrl.trim()
-  const scheme = URL_SCHEME.exec(trimmed)?.[1]
-  if (scheme !== undefined) return urlKey(trimmed, scheme)
-  if (REMOTE_HELPER.test(trimmed)) return null
-  return scpKey(trimmed)
+  // Git reads a remote as written: a space at either end is part of its host or path.
+  if (remoteUrl !== remoteUrl.trim()) return null
+  const scheme = URL_SCHEME.exec(remoteUrl)?.[1]
+  if (scheme !== undefined) return urlKey(remoteUrl, scheme)
+  if (REMOTE_HELPER.test(remoteUrl)) return null
+  return scpKey(remoteUrl)
 }
 
 /**

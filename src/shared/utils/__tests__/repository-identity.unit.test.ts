@@ -25,7 +25,6 @@ describe('repositoryIdentityOf', () => {
     { form: 'a host with a trailing dot', url: 'https://github.com./openwaggle/app' },
     { form: 'a query and a fragment', url: 'https://github.com/openwaggle/app.git?x=1#y' },
     { form: 'doubled slashes', url: 'https://github.com//openwaggle//app.git' },
-    { form: 'surrounding spaces', url: '  https://github.com/openwaggle/app  ' },
     { form: 'SCP-like SSH', url: 'git@github.com:openwaggle/app.git' },
     { form: 'SCP-like SSH with an uppercase host', url: 'git@GITHUB.com:openwaggle/app' },
     { form: 'SCP-like SSH with no user', url: 'github.com:openwaggle/app.git' },
