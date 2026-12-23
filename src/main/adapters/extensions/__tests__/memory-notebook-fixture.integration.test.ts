@@ -83,6 +83,13 @@ describe('Memory Notebook fixture package', () => {
       expect(notes.every((note) => note.folder !== undefined && note.openUrl !== undefined)).toBe(
         true,
       )
+      // Hidden QA: without times the Memory page read them as changed in 1970.
+      expect(
+        notes.every(
+          (note) => (note.updatedAt ?? 0) >= (note.createdAt ?? Number.POSITIVE_INFINITY),
+        ),
+      ).toBe(true)
+      expect(notes.every((note) => (note.createdAt ?? 0) > Date.UTC(2026, 0, 1))).toBe(true)
     } finally {
       await host.deactivate()
     }

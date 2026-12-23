@@ -10,7 +10,8 @@ const COMBINING_MARKS = /\p{M}/gu
 
 /**
  * A team handbook the extension ships: read-only notes with a folder and a link to the source, an
- * `https:` page or, for the Team note, an `obsidian:` link that asks the person once (Q53).
+ * `https:` page or, for the Team note, an `obsidian:` link that asks the person once (Q53). Each
+ * carries the time it was written and last changed; without them a note reads as changed in 1970.
  */
 export const HANDBOOK_NOTES: readonly MemoryProviderReadNote[] = [
   {
@@ -19,12 +20,16 @@ export const HANDBOOK_NOTES: readonly MemoryProviderReadNote[] = [
     details: 'The install also prepares the native modules the app loads.',
     folder: 'Onboarding',
     openUrl: `${HANDBOOK_URL}/getting-started`,
+    createdAt: Date.UTC(2026, 8, 14, 9, 30),
+    updatedAt: Date.UTC(2026, 10, 2, 16, 5),
   },
   {
     id: 'style/commit-subjects.md',
     text: 'Commit subjects in the handbook project follow Conventional Commits.',
     folder: 'Style',
     openUrl: `${HANDBOOK_URL}/developer-workflow`,
+    createdAt: Date.UTC(2026, 8, 21, 11, 0),
+    updatedAt: Date.UTC(2026, 8, 21, 11, 0),
   },
   {
     id: 'team/friday-demo.md',
@@ -32,6 +37,8 @@ export const HANDBOOK_NOTES: readonly MemoryProviderReadNote[] = [
     details: 'Bring one screenshot; the demo lasts fifteen minutes.',
     folder: 'Team',
     openUrl: `${HANDBOOK_VAULT_URL}Team%2FFriday%20demo`,
+    createdAt: Date.UTC(2026, 9, 9, 14, 45),
+    updatedAt: Date.UTC(2026, 11, 4, 10, 15),
   },
 ]
 
