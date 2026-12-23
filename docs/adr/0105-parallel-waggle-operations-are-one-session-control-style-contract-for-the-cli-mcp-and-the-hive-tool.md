@@ -46,9 +46,11 @@ task acting for them) may start a group in a Chat, as only they make a Chat (ADR
 
 An agent that starts a group is not its Queen. Attempts are peer root Sessions as ADR 0100 says, the group records no
 caller, and nothing wakes the agent when the group settles. The agent, the MCP client and the CLI poll. `read` answers
-now with `settled` and each member's last reply (at most 20,000 characters, cut with an ellipsis). `wait` polls the same
-view every 2 seconds up to `timeoutMs` (default 600,000), and answers with `timedOut`. The CLI `run` waits by default
-and prints what `read` prints, exits 7 when its wait runs out, and `--no-wait` returns the group id. MCP and the hive
+now with `settled` and each member's last reply (at most 20,000 characters, and at most 100,000 in all: a group of many
+members gets an equal share each, cut with an ellipsis). `wait` polls the same
+view every 2 seconds up to `timeoutMs` (default 600,000; the hive tool allows at most 270,000), stops looking when the
+connection that asked for it goes away, and answers with `timedOut`. The CLI `run` waits by default
+and prints what `read` prints, exits 7 when its wait runs out, and `--no-wait` prints the group as it started and returns. A `needs-you` Attempt counts as settled. MCP and the hive
 actions return at once.
 
 ## Choosing the models
@@ -64,8 +66,10 @@ lineup outside the scope resolves to none (ADR 0103). A group has 2 to 16 Attemp
 source must be a root Session, not an Attempt, a Fusion or a Worker, in no group, with no Run, no pending request and no
 running descendant. The message is the latest of the person's on the active branch, or the one named, and it must not
 carry attachments yet. The source joins as an Attempt. Each new Attempt forks the source before the message
-(`fork --position before`), gets its own worktree from the checkpoint of the turn before it (ADR 0011; the project's
-current commit when that turn has none) and then gets the message again on its own model, four sends at a time. The forks
+(`fork --position before`), gets its own worktree from the nearest Turn checkpoint above the message that holds a snapshot (ADR 0011). When the turn
+directly before the message has none, an older turn's snapshot is used, and what the turns in between changed is not in
+the worktree. With no snapshot at all the base is the project's current commit, not the source Session's own branch.
+The outcome does not say which base was used, and the Attempt's diff shows what its model changed from there and then gets the message again on its own model, four sends at a time. The forks
 are made one after another. When one fails, the forks made so far are archived and no group is created. An Attempt
 whose send the Host refuses becomes a failed member that leaves the group.
 

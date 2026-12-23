@@ -13,50 +13,26 @@ import {
   Calls,
   GROUP_ID,
   MODEL_A,
-  MODEL_B,
   PERSON,
   profileCaller,
   runOperation,
   summary,
 } from './parallel-waggle-operations.test-support'
-
-const APP = '/projects/app'
-const OTHER = '/projects/other'
-const SOURCE = SessionId('source-1')
-const MODELS = [{ model: MODEL_A }, { model: MODEL_B }] as const
-const LAUNCH = ['sessions:create', 'sessions:start'] as const satisfies readonly SessionCapability[]
-
-/** A world where the group's two members work in `first` and `second`. */
-function groupIn(first: string, second = first) {
-  const calls = new Calls()
-  calls.sessions.set('session-0', first)
-  calls.sessions.set('session-1', second)
-  return calls
-}
+import {
+  APP,
+  catalogWide,
+  groupIn,
+  LAUNCH,
+  MODELS,
+  OTHER,
+  SOURCE,
+} from './parallel-waggle-operation-reach.test-support'
 
 const fromSession = {
   operation: 'run',
   fromSession: SOURCE,
   models: MODELS,
 } as const satisfies ParallelWaggleOperationCommand
-
-/** A caller reaching every project, as a catalog-wide profile or Queen would. */
-function catalogWide(
-  capabilities: readonly SessionCapability[],
-  callerId = 'profile:ci',
-  authorizationCeiling: 'yolo' | 'ask-for-approval' = 'yolo',
-) {
-  return {
-    callerId,
-    profileAuthority: {
-      profileId: 'ci',
-      profileName: 'ci',
-      capabilities,
-      scope: { all: true },
-      authorizationCeiling,
-    },
-  } as const satisfies LocalSessionCallerIdentity
-}
 
 describe('run --from-session', () => {
   it('refuses a source Session outside the caller’s scope, and asks nothing', async () => {
@@ -89,6 +65,24 @@ describe('run --from-session', () => {
     )
     expect(response.outcome.effect).toBe('started')
     expect(calls.asked).toHaveLength(1)
+  })
+
+  it('refuses a caller scoped to single Sessions, which may read the source but start nothing in its project', async () => {
+    const calls = new Calls()
+    calls.sessions.set(SOURCE, APP)
+    const bySession = {
+      callerId: 'profile:ci',
+      profileAuthority: {
+        profileId: 'ci',
+        profileName: 'ci',
+        capabilities: [...LAUNCH, 'sessions:read'],
+        scope: { sessionIds: [SOURCE] },
+        authorizationCeiling: 'yolo',
+      },
+    } as const satisfies LocalSessionCallerIdentity
+    const response = await runOperation(calls, fromSession, bySession)
+    expect(response.outcome).toMatchObject({ code: 'target_scope_denied', kind: 'authorization' })
+    expect(calls.asked).toEqual([])
   })
 
   it('makes a Chat group for the person only, never for a profile or a Session agent', async () => {
@@ -213,102 +207,5 @@ describe('retry', () => {
     const allowed = groupIn(APP)
     await runOperation(allowed, retry, profileCaller(['sessions:message']))
     expect(allowed.retried).toEqual([{ sessionId: 'session-0' }])
-  })
-})
-
-describe('a caller whose reach is derived from a Hive’s grants', () => {
-  function derived(sessionIds: readonly string[], capabilities: readonly SessionCapability[]) {
-    return {
-      callerId: 'session-agent:queen:run',
-      profileAuthority: {
-        profileId: 'session-agent:queen',
-        profileName: 'session-agent:queen',
-        capabilities: ['sessions:discover'],
-        scope: {},
-        authorizationCeiling: 'yolo',
-      },
-      derivedSessionAuthorities: sessionIds.map((sessionId) => ({
-        sessionId,
-        capabilities,
-        authorizationCeiling: 'yolo' as const,
-      })),
-    } satisfies LocalSessionCallerIdentity
-  }
-
-  it('reads a group when it holds the grant on every member, not when it lacks one', async () => {
-    const every = await runOperation(
-      groupIn(APP),
-      { operation: 'archive', groupId: GROUP_ID },
-      derived(['session-0', 'session-1'], ['sessions:organize']),
-    )
-    expect(every.outcome.effect).not.toBe('rejected')
-    const calls = groupIn(APP)
-    const some = await runOperation(
-      calls,
-      { operation: 'archive', groupId: GROUP_ID },
-      derived(['session-0'], ['sessions:organize']),
-    )
-    // The member it holds no grant on has only the caller's own capabilities to go on.
-    expect(some.outcome).toMatchObject({ effect: 'rejected', code: 'capability_denied' })
-    expect(calls.archived).toEqual([])
-  })
-
-  it('does not widen a grant to launching: a derived grant of read cannot fuse', async () => {
-    const calls = groupIn(APP)
-    const response = await runOperation(
-      calls,
-      { operation: 'fuse', groupId: GROUP_ID, model: MODEL_A },
-      derived(['session-0', 'session-1'], ['sessions:read']),
-    )
-    expect(response.outcome).toMatchObject({ effect: 'rejected', code: 'capability_denied' })
-    expect(calls.fused).toEqual([])
-  })
-})
-
-describe('the ceiling the group service is told to hold to', () => {
-  const run = {
-    operation: 'run',
-    prompt: 'Fix the bug',
-    projectPath: APP,
-    models: MODELS,
-  } as const satisfies ParallelWaggleOperationCommand
-
-  it('passes an ask-for-approval caller’s ceiling on to every command that starts Sessions', async () => {
-    const calls = groupIn(APP)
-    calls.sessions.set(SOURCE, APP)
-    const asking = profileCaller(
-      [...LAUNCH, 'sessions:read', 'sessions:message'],
-      [APP],
-      'ask-for-approval',
-    )
-    await runOperation(calls, run, asking)
-    await runOperation(calls, fromSession, asking)
-    await runOperation(calls, { operation: 'fuse', groupId: GROUP_ID, model: MODEL_A }, asking)
-    await runOperation(calls, { operation: 'retry', sessionId: SessionId('session-0') }, asking)
-    expect(calls.commandCallers).toEqual([
-      { operation: 'create', caller: { authorizationCeiling: 'ask-for-approval' } },
-      { operation: 'ask', caller: { authorizationCeiling: 'ask-for-approval' } },
-      { operation: 'fuse', caller: { authorizationCeiling: 'ask-for-approval' } },
-      { operation: 'retry', caller: { authorizationCeiling: 'ask-for-approval' } },
-    ])
-  })
-
-  it('holds a yolo caller and the person to nothing', async () => {
-    const calls = groupIn(APP)
-    await runOperation(calls, run, profileCaller(LAUNCH))
-    await runOperation(calls, run, PERSON)
-    expect(calls.commandCallers).toEqual([
-      { operation: 'create', caller: {} },
-      { operation: 'create', caller: {} },
-    ])
-  })
-
-  it('takes the ceiling of a Session agent as its profile authority carries it', async () => {
-    const calls = groupIn(APP)
-    const agent: LocalSessionCallerIdentity = {
-      ...catalogWide(LAUNCH, 'session-agent:agent:run', 'ask-for-approval'),
-    }
-    await runOperation(calls, run, agent)
-    expect(calls.commandCallers[0]?.caller).toEqual({ authorizationCeiling: 'ask-for-approval' })
   })
 })

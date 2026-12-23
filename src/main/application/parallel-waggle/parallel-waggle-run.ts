@@ -62,8 +62,12 @@ export function runFromSession(
       return rejection('source-not-eligible', 'That Session does not exist.')
     }
     const projectPath = source.value.projectPath ?? null
-    const chatDenied = refuseUnreachableProject(caller, projectPath, required)
-    if (chatDenied !== null) return rejectionOf(chatDenied)
+    // The new Attempts are Sessions started in the source's project (or Chats), so the caller needs
+    // create and start there as well as read on the source. A caller scoped to single Sessions
+    // (`--session`) may read the source and still not ask from it, stricter than a plain fork on
+    // purpose: the group is new Sessions it holds no grant on (ADR 0105).
+    const placeDenied = refuseUnreachableProject(caller, projectPath, required)
+    if (placeDenied !== null) return rejectionOf(placeDenied)
     const models = yield* resolveRunModels(command, projectPath)
     if ('status' in models) return rejection(models.code, models.message)
     const service = yield* ParallelWaggleService
