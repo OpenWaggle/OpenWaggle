@@ -38,4 +38,18 @@ describe('stale update download folders (ADR 0095)', () => {
     expect([live, other, target].every((folder) => existsSync(folder))).toBe(true)
     expect(existsSync(path.join(target, 'openwaggle-host.tar.gz'))).toBe(true)
   })
+
+  it('leaves every folder alone when it belongs to another account, or the account is unknown', async () => {
+    const temporary = await makeTemporaryDirectory('openwaggle-tmp-')
+    const now = Date.now()
+    const folder = path.join(temporary, `${DOWNLOAD_FOLDER_PREFIX}abc`)
+    await fs.mkdir(folder)
+    const time = (now - 2 * HOUR_MS) / SECONDS
+    utimesSync(folder, time, time)
+    const { uid } = await fs.stat(folder)
+
+    expect(await sweepStaleDownloadFolders(now, temporary, uid + 1)).toEqual([])
+    expect(await sweepStaleDownloadFolders(now, temporary, null)).toEqual([])
+    expect(existsSync(folder)).toBe(true)
+  })
 })

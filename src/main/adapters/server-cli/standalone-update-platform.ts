@@ -81,14 +81,19 @@ const STALE_DOWNLOAD_FOLDER_MS = 60 * 60 * 1_000
 /**
  * Removes download folders an update left in the temporary folder when Ctrl-C or SIGTERM ended
  * it mid-download: this account's own `openwaggle-update-download-*` folders older than an hour.
- * Returns their names.
+ * A folder whose owner, or this process's account, is unknown is left alone. Returns their names.
  */
-export function sweepStaleDownloadFolders(now: number, directory = temporaryDirectory()) {
+export function sweepStaleDownloadFolders(
+  now: number,
+  directory = temporaryDirectory(),
+  /** Null where the system has no account ids (Windows). */
+  uid: number | null = processCredentials()?.uid ?? null,
+) {
   return runPlatform(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const uid = processCredentials()?.uid
+      if (uid === null) return []
       const names = yield* fs.readDirectory(directory).pipe(Effect.orElseSucceed(() => []))
       const removed: string[] = []
       for (const name of names.filter((entry) => entry.startsWith(DOWNLOAD_FOLDER_PREFIX))) {
@@ -96,7 +101,7 @@ export function sweepStaleDownloadFolders(now: number, directory = temporaryDire
         // lstat: a link with this name is not a folder of ours.
         const info = yield* fs.lstat(folder).pipe(Effect.orElseSucceed(() => undefined))
         if (info?.type !== 'Directory') continue
-        if (uid !== undefined && info.uid._tag === 'Some' && info.uid.value !== uid) continue
+        if (info.uid._tag !== 'Some' || info.uid.value !== uid) continue
         const modified = info.mtime._tag === 'Some' ? info.mtime.value.getTime() : now
         if (now - modified < STALE_DOWNLOAD_FOLDER_MS) continue
         yield* fs.remove(folder, { recursive: true, force: true }).pipe(Effect.ignore)
