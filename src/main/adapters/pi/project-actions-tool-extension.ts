@@ -1,5 +1,5 @@
 import { sha256 } from '../platform/hashing'
-import { match } from '@openwaggle/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { ACTION_DEFINITION_LIMITS } from '@shared/types/action-definitions'
 import { isActiveActionRun } from '@shared/types/action-runs'
@@ -198,20 +198,18 @@ async function execute(
     projectPath: bound.projectPath,
     workspacePath: bound.workingPath,
   }
-  return match(params)
-    .with({ action: 'list' }, () => Effect.runPromise(input.catalog.read(workspace)))
-    .with({ action: 'discover' }, () => Effect.runPromise(input.catalog.discover(workspace)))
-    .with({ action: 'runs' }, () => Effect.runPromise(input.runs.list(workspace.workspaceId)))
-    .with({ action: 'output' }, ({ runId, afterOffset }) =>
+  return matchBy(params, 'action')
+    .with('list', () => Effect.runPromise(input.catalog.read(workspace)))
+    .with('discover', () => Effect.runPromise(input.catalog.discover(workspace)))
+    .with('runs', () => Effect.runPromise(input.runs.list(workspace.workspaceId)))
+    .with('output', ({ runId, afterOffset }) =>
       Effect.runPromise(input.runs.output(workspace.workspaceId, runId, afterOffset ?? 0)),
     )
-    .with({ action: 'start' }, (start) =>
-      startAction(input, workspace, start, requestId, ctx, signal),
-    )
-    .with({ action: 'propose' }, (propose) =>
+    .with('start', (start) => startAction(input, workspace, start, requestId, ctx, signal))
+    .with('propose', (propose) =>
       proposeRepair({ catalog: input.catalog, workspace, proposal: propose }),
     )
-    .with({ action: 'stop' }, async ({ runId }) => {
+    .with('stop', async ({ runId }) => {
       await authorize(ctx, 'stop', workspace.workspacePath, runId, signal)
       signal?.throwIfAborted()
       return Effect.runPromise(input.runs.stop(workspace.workspaceId, runId))

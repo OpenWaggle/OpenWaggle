@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import * as ChildProcess from 'effect/process/ChildProcess'
 import { getSafeChildEnv } from '../../../env'
 import { runPlatformEffect } from '../../../platform/platform-services'
@@ -30,18 +30,15 @@ function childEnvironment() {
 
 /** Why Docker did not answer, when it printed nothing to say so. */
 function endDescription(end: BoundedCommandEnd) {
-  return match(end)
-    .with({ _tag: 'Exited' }, ({ code }) => `docker exited with code ${String(code)}`)
-    .with({ _tag: 'Signaled' }, ({ signal }) => `docker was stopped by ${signal}`)
+  return matchBy(end, '_tag')
+    .with('Exited', ({ code }) => `docker exited with code ${String(code)}`)
+    .with('Signaled', ({ signal }) => `docker was stopped by ${signal}`)
+    .with('TimedOut', () => `docker did not answer within ${String(OCI_COMMAND_TIMEOUT_MS)} ms`)
     .with(
-      { _tag: 'TimedOut' },
-      () => `docker did not answer within ${String(OCI_COMMAND_TIMEOUT_MS)} ms`,
-    )
-    .with(
-      { _tag: 'OutputExceeded' },
+      'OutputExceeded',
       () => `docker printed more than ${String(OCI_COMMAND_MAX_BUFFER_BYTES)} bytes`,
     )
-    .with({ _tag: 'Failed' }, ({ error }) => failureMessage(error))
+    .with('Failed', ({ error }) => failureMessage(error))
     .exhaustive()
 }
 

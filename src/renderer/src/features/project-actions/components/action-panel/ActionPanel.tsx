@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { useEffect, useRef, useState } from 'react'
 import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import { proposalKey } from '../../lib/action-panel-drafts'
@@ -8,20 +8,17 @@ import { PreparationEditorPanel } from './PreparationEditorPanel'
 import { PreparationReviewPanel } from './PreparationReviewPanel'
 
 function requestKey(request: ActionPanelRequest) {
-  return match(request)
+  return matchBy(request, 'kind')
     .with(
-      { kind: 'action' },
+      'action',
       (value) =>
         `action:${value.scope.projectPath}:${value.actionId ?? 'new'}:${value.proposal ? proposalKey(value.proposal) : ''}`,
     )
     .with(
-      { kind: 'preparation' },
+      'preparation',
       (value) => `preparation:${value.scope.projectPath}:${value.profileId}:${value.phase}`,
     )
-    .with(
-      { kind: 'review' },
-      (value) => `review:${value.projectPath}:${value.review.entry.definition.id}`,
-    )
+    .with('review', (value) => `review:${value.projectPath}:${value.review.entry.definition.id}`)
     .exhaustive()
 }
 
@@ -56,14 +53,12 @@ export function ActionPanel({ request }: { readonly request: ActionPanelRequest 
   }, [])
   return (
     <div ref={rootRef} className="flex size-full min-h-0 flex-col" data-testid="action-panel">
-      {match(request)
-        .with({ kind: 'action' }, (value) => (
-          <ActionEditorPanel key={requestKey(value)} request={value} />
-        ))
-        .with({ kind: 'preparation' }, (value) => (
+      {matchBy(request, 'kind')
+        .with('action', (value) => <ActionEditorPanel key={requestKey(value)} request={value} />)
+        .with('preparation', (value) => (
           <PreparationEditorPanel key={requestKey(value)} request={value} />
         ))
-        .with({ kind: 'review' }, (value) => (
+        .with('review', (value) => (
           <PreparationReviewPanel key={requestKey(value)} request={value} />
         ))
         .exhaustive()}

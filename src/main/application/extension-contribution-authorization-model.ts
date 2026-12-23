@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type {
   ExtensionCapabilityDeclaration,
@@ -194,9 +194,9 @@ function capabilityDiagnostics(input: {
 }) {
   const binding = contributionCapabilityBinding(input.contribution)
 
-  return match(binding)
-    .with({ _tag: 'unbound' }, () => [])
-    .with({ _tag: 'bound' }, (bound) => {
+  return matchBy(binding, '_tag')
+    .with('unbound', () => [])
+    .with('bound', (bound) => {
       if (isExtensionPackageMutationCapability(bound.capability)) {
         return [
           contributionDiagnostic({

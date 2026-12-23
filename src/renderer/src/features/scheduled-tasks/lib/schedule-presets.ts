@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { match, matchBy } from '@openwaggle/ts-match'
 import {
   HEARTBEAT_MIN_INTERVAL_MINUTES,
   type IsoWeekday,
@@ -160,8 +160,8 @@ function dailyPreset(weekdays: readonly IsoWeekday[] | undefined) {
 /** The editor draft for a stored Task schedule, so Edit opens on the matching preset. */
 export function draftFromSchedule(schedule: TaskSchedule, kind: ScheduledTaskKind) {
   const base = defaultScheduleDraft(kind)
-  return match(schedule)
-    .with({ kind: 'interval' }, ({ everyMinutes }) => {
+  return matchBy(schedule, 'kind')
+    .with('interval', ({ everyMinutes }) => {
       const inHours = everyMinutes % MINUTES_PER_HOUR === 0
       return {
         ...base,
@@ -170,13 +170,13 @@ export function draftFromSchedule(schedule: TaskSchedule, kind: ScheduledTaskKin
         intervalUnit: inHours ? ('hours' as const) : ('minutes' as const),
       }
     })
-    .with({ kind: 'daily' }, ({ at, weekdays }) => ({
+    .with('daily', ({ at, weekdays }) => ({
       ...base,
       preset: dailyPreset(weekdays),
       time: at,
       weekdays: weekdays === undefined ? base.weekdays : sortedWeekdays(weekdays),
     }))
-    .with({ kind: 'rrule' }, ({ rule }) => ({ ...base, preset: 'rrule' as const, rule }))
+    .with('rrule', ({ rule }) => ({ ...base, preset: 'rrule' as const, rule }))
     .exhaustive() satisfies ScheduleDraft
 }
 
@@ -202,9 +202,9 @@ function describeDaily(at: string, weekdays: readonly IsoWeekday[] | undefined) 
 
 /** A short human description: "Every 30 minutes", "Weekdays at 09:00", "Custom rule". */
 export function describeSchedule(schedule: TaskSchedule) {
-  return match(schedule)
-    .with({ kind: 'interval' }, ({ everyMinutes }) => describeInterval(everyMinutes))
-    .with({ kind: 'daily' }, ({ at, weekdays }) => describeDaily(at, weekdays))
-    .with({ kind: 'rrule' }, () => 'Custom rule')
+  return matchBy(schedule, 'kind')
+    .with('interval', ({ everyMinutes }) => describeInterval(everyMinutes))
+    .with('daily', ({ at, weekdays }) => describeDaily(at, weekdays))
+    .with('rrule', () => 'Custom rule')
     .exhaustive()
 }

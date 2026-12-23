@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { GitBranchMutationResult } from '@shared/types/git'
 import { useComposerActionStore } from '@/features/composer/state/composer-action-store'
 import { useComposerStore } from '@/features/composer/state/composer-store'
@@ -36,7 +36,7 @@ export function useBranchPickerController({ onToast }: UseBranchPickerController
     // Checkout runs in the tree this session uses; the branch list belongs to the repo.
     const workingPath = git.workingPath
     const repositoryPath = git.repositoryPath
-    await match
+    await matchBy
       .promise(
         runBranchMutation(
           () =>
@@ -45,12 +45,13 @@ export function useBranchPickerController({ onToast }: UseBranchPickerController
               : Promise.resolve(NO_PROJECT_RESULT),
           onToast,
         ),
+        'ok',
       )
-      .with({ ok: true }, () => {
+      .with(true, () => {
         setBranchQuery('')
         openMenu(null)
       })
-      .with({ ok: false }, () => undefined)
+      .with(false, () => undefined)
       .exhaustive()
   }
 

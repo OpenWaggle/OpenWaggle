@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { DesktopRelayAction } from '@shared/schemas/desktop-relay'
 import type {
   DesktopRelayNotificationEvent,
@@ -35,17 +35,14 @@ function loggedLink(url: string) {
 
 /** The sentence a refused request gives the person, from what the relay answered. */
 function refusal(result: Exclude<DesktopRelayResult, { readonly kind: 'done' }>, what: string) {
-  return match(result)
-    .with({ kind: 'refused' }, ({ message }) => message)
+  return matchBy(result, 'kind')
+    .with('refused', ({ message }) => message)
     .with(
-      { kind: 'no-app' },
+      'no-app',
       () =>
         `The Session Host cannot ${what} without the desktop app; open OpenWaggle and try again.`,
     )
-    .with(
-      { kind: 'no-answer' },
-      () => `The desktop app did not answer when asked to ${what}; try again.`,
-    )
+    .with('no-answer', () => `The desktop app did not answer when asked to ${what}; try again.`)
     .exhaustive()
 }
 

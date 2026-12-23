@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { match, matchBy } from '@openwaggle/ts-match'
 import type { GitCommitResult, GitStatusSummary } from '@shared/types/git'
 import { X } from 'lucide-react'
 import { useState } from 'react'
@@ -72,10 +72,10 @@ export function CommitDialog({
   async function handleCommit() {
     if (!projectPath || !message.trim() || selectedPaths.size === 0) return
     setError(null)
-    await match
-      .promise(onCommit(message.trim(), amend, [...selectedPaths]))
-      .with({ ok: true }, () => onClose())
-      .with({ ok: false }, (result) => setError(humanCommitError(result)))
+    await matchBy
+      .promise(onCommit(message.trim(), amend, [...selectedPaths]), 'ok')
+      .with(true, () => onClose())
+      .with(false, (result) => setError(humanCommitError(result)))
       .exhaustive()
   }
 

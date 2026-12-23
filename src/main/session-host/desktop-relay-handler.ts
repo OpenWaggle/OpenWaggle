@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { safeDecodeUnknown } from '@shared/schema'
 import {
   type DesktopRelayAction,
@@ -83,22 +83,20 @@ export function makeDesktopRelayHandler(input: {
 
   async function perform(request: DesktopRelayRequest, action: DesktopRelayAction) {
     const done: DesktopRelayOutcome = { kind: 'done' }
-    return match(action)
-      .with({ kind: 'notify' }, ({ notification }) =>
-        Promise.resolve(notify(request, notification)),
-      )
-      .with({ kind: 'withdraw-notification' }, ({ id }) => {
+    return matchBy(action, 'kind')
+      .with('notify', ({ notification }) => Promise.resolve(notify(request, notification)))
+      .with('withdraw-notification', ({ id }) => {
         shown.get(id)?.close()
         shown.delete(id)
         input.ui.removeDeliveredNativeNotification(id)
         return Promise.resolve(done)
       })
-      .with({ kind: 'open-url' }, async ({ url }) => {
+      .with('open-url', async ({ url }) => {
         if (!isAllowedClientRequestUrl(url)) return refused(PAGE_REFUSAL)
         await input.ui.openExternal(url)
         return done
       })
-      .with({ kind: 'open-desktop-app' }, async ({ link }) => {
+      .with('open-desktop-app', async ({ link }) => {
         // The app writes the link again from the Session it names, so only that reaches the launch.
         const sessionId = link === undefined ? null : parseSessionLink(link)
         const ownLink = sessionId === null ? null : sessionLink(sessionId)

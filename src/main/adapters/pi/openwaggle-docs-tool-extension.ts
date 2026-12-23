@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { OPENWAGGLE_DOCS_TOOL_NAME } from '@shared/constants/openwaggle-docs'
 import type { DocsDiscoveryView, DocsListInput } from '@shared/types/docs'
 import * as Effect from 'effect/Effect'
@@ -229,10 +229,10 @@ async function readTopic(
 
 function execute(input: OpenWaggleDocsToolInput, params: unknown) {
   assertDocsToolArguments(params)
-  return match(params)
-    .with({ action: 'list' }, (list) => listTopics(input, list.source))
-    .with({ action: 'search' }, (search) => searchTopics(input, search))
-    .with({ action: 'read' }, (read) => readTopic(input, read))
+  return matchBy(params, 'action')
+    .with('list', (list) => listTopics(input, list.source))
+    .with('search', (search) => searchTopics(input, search))
+    .with('read', (read) => readTopic(input, read))
     .exhaustive() satisfies Promise<DocsToolOutput>
 }
 

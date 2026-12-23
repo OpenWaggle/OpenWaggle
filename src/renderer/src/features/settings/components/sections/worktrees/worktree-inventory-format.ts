@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { match, matchBy } from '@openwaggle/ts-match'
 import type {
   AutomaticWorktreeRemovalKeptReason,
   WorktreeAttention,
@@ -33,26 +33,26 @@ export function archivedAgo(archivedAt: number, now: number) {
 /** One short reason a worktree needs a decision before it can go. */
 export function attentionLabel(attention: WorktreeAttention) {
   return (
-    match(attention)
-      .with({ kind: 'open-sessions' }, ({ count }) =>
+    matchBy(attention, 'kind')
+      .with('open-sessions', ({ count }) =>
         count === 1
           ? 'A Session that is not archived uses it'
           : `${String(count)} open Sessions use it`,
       )
-      .with({ kind: 'uncommitted-changes' }, ({ count }) =>
+      .with('uncommitted-changes', ({ count }) =>
         plural(count, 'uncommitted change', 'uncommitted changes'),
       )
       .with(
-        { kind: 'unpublished-commits' },
+        'unpublished-commits',
         ({ count }) => `${plural(count, 'commit is', 'commits are')} not on a remote`,
       )
       // What Remove would refuse it with, so the row and the button say the same thing.
-      .with({ kind: 'submodule-work' }, ({ message }) => message)
-      .with({ kind: 'cleanup-failed' }, () => 'Workspace cleanup failed')
-      .with({ kind: 'locked' }, () => 'Locked by Git')
-      .with({ kind: 'unknown-state' }, () => 'Git could not report its changes')
-      .with({ kind: 'unmanaged' }, () => 'Created outside OpenWaggle')
-      .with({ kind: 'unrecorded' }, () => 'Not recorded by this OpenWaggle profile')
+      .with('submodule-work', ({ message }) => message)
+      .with('cleanup-failed', () => 'Workspace cleanup failed')
+      .with('locked', () => 'Locked by Git')
+      .with('unknown-state', () => 'Git could not report its changes')
+      .with('unmanaged', () => 'Created outside OpenWaggle')
+      .with('unrecorded', () => 'Not recorded by this OpenWaggle profile')
       .exhaustive()
   )
 }

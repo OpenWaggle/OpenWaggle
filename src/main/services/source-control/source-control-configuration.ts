@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { SourceControlProviderId } from '@shared/types/change-request'
 import {
   type ChangeRequestOpenDestinationResolution,
@@ -248,19 +248,17 @@ export async function configureSourceControl(
 ) {
   const resolvedDeps = { ...LIVE_SOURCE_CONTROL_CONFIGURATION_DEPS, ...deps }
   try {
-    return await match(request)
-      .with({ kind: 'set-host-provider' }, (value) =>
-        setHostProvider(value.host, value.provider, access),
-      )
-      .with({ kind: 'declare-project-host' }, (value) => declareProjectHost(value, access))
-      .with({ kind: 'decide-project-declaration' }, async (value) => {
+    return await matchBy(request, 'kind')
+      .with('set-host-provider', (value) => setHostProvider(value.host, value.provider, access))
+      .with('declare-project-host', (value) => declareProjectHost(value, access))
+      .with('decide-project-declaration', async (value) => {
         const hosts = canonicalDeclarations(value.hosts)
         if (!hosts) return failure('A declared host is not a hostname.')
         await recordDeclarationDecision(value.projectPath, value.decision, hosts, access)
         return { ok: true } satisfies SourceControlConfigureResult
       })
-      .with({ kind: 'set-open-destination' }, (value) => setOpenDestination(value, access))
-      .with({ kind: 'set-repository-account' }, (value) =>
+      .with('set-open-destination', (value) => setOpenDestination(value, access))
+      .with('set-repository-account', (value) =>
         setRepositoryAccount(value.repository, value.login, access, resolvedDeps),
       )
       .exhaustive()

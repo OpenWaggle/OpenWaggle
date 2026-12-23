@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { chatFolderOf } from '@shared/domain/chat-session'
 import type { SessionId } from '@shared/types/brand'
 import type { GitCommitSuccess } from '@shared/types/git'
@@ -89,7 +89,7 @@ function useHeaderGit(activeSessionId: SessionId | null) {
         message: 'No project selected.',
       }
     }
-    return match
+    return matchBy
       .promise(
         git.commit(git.workingPath, {
           ...(activeSessionId === null ? {} : { sessionId: activeSessionId }),
@@ -97,14 +97,15 @@ function useHeaderGit(activeSessionId: SessionId | null) {
           amend,
           paths,
         }),
+        'ok',
       )
-      .with({ ok: true }, (result) => {
+      .with(true, (result) => {
         bumpDiffRefreshKey()
         const toast = directCommitToast(result)
         showToast(toast.message, toast.variant)
         return result
       })
-      .with({ ok: false }, (result) => result)
+      .with(false, (result) => result)
       .exhaustive()
   }
 

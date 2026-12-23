@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { actionManagementRequestSchema } from '@shared/schemas/action-management'
 import type {
@@ -76,32 +76,32 @@ export function manageProjectActions(rawRequest: unknown) {
           : Effect.succeed({ ...workspace, workspaceId: workspace.workspaceId })
       return effect
     }
-    return yield* match(request.operation)
+    return yield* matchBy(request.operation, 'type')
       .with(
-        { type: 'preparation' },
-        { type: 'stop-setup' },
-        { type: 'select-preparation' },
-        { type: 'adopt-preparation' },
-        { type: 'review-snapshot' },
-        { type: 'run-preparation' },
-        { type: 'skip-preparation' },
+        'preparation',
+        'stop-setup',
+        'select-preparation',
+        'adopt-preparation',
+        'review-snapshot',
+        'run-preparation',
+        'skip-preparation',
         (operation) =>
           requireWorkspace().pipe(
             Effect.flatMap((workspace) => manageWorkspacePreparation(workspace, operation)),
           ),
       )
-      .with({ type: 'retained-preparation' }, () => listRetainedPreparation(workspace.projectPath))
-      .with({ type: 'worktree-usage' }, () =>
+      .with('retained-preparation', () => listRetainedPreparation(workspace.projectPath))
+      .with('worktree-usage', () =>
         listWorktreeUsage(workspace.projectPath).pipe(
           Effect.map((worktrees) => ({ type: 'worktree-usage', worktrees }) as const),
         ),
       )
-      .with({ type: 'worktree-removal-preview' }, ({ path }) =>
+      .with('worktree-removal-preview', ({ path }) =>
         previewWorktreeRemoval(workspace.projectPath, path).pipe(
           Effect.map((preview) => ({ type: 'worktree-removal-preview', ...preview }) as const),
         ),
       )
-      .with({ type: 'catalog' }, () =>
+      .with('catalog', () =>
         answerFolderMissing(
           workspace.workspacePath,
           catalog
@@ -114,7 +114,7 @@ export function manageProjectActions(rawRequest: unknown) {
             .pipe(Effect.map((catalog) => ({ type: 'catalog', catalog }) as const)),
         ),
       )
-      .with({ type: 'edit' }, ({ revision, edit }) =>
+      .with('edit', ({ revision, edit }) =>
         catalog
           .edit(
             {
@@ -128,7 +128,7 @@ export function manageProjectActions(rawRequest: unknown) {
           )
           .pipe(Effect.map((catalog) => ({ type: 'catalog', catalog }) as const)),
       )
-      .with({ type: 'discover' }, () =>
+      .with('discover', () =>
         answerFolderMissing(
           workspace.workspacePath,
           catalog
@@ -141,12 +141,12 @@ export function manageProjectActions(rawRequest: unknown) {
             .pipe(Effect.map((discovery) => ({ type: 'discovery', discovery }) as const)),
         ),
       )
-      .with({ type: 'runs' }, () =>
+      .with('runs', () =>
         (workspace.workspaceId ? runs.list(workspace.workspaceId) : Effect.succeed([])).pipe(
           Effect.map((runs) => ({ type: 'runs', runs }) as const),
         ),
       )
-      .with({ type: 'start' }, (operation) =>
+      .with('start', (operation) =>
         requireWorkspace().pipe(
           Effect.flatMap((workspace) =>
             runs.start({
@@ -164,13 +164,13 @@ export function manageProjectActions(rawRequest: unknown) {
           Effect.map((run) => ({ type: 'run', run }) as const),
         ),
       )
-      .with({ type: 'stop' }, ({ runId }) =>
+      .with('stop', ({ runId }) =>
         requireWorkspace().pipe(
           Effect.flatMap(({ workspaceId }) => runs.stop(workspaceId, runId)),
           Effect.map((run) => ({ type: 'run', run }) as const),
         ),
       )
-      .with({ type: 'output' }, ({ runId, afterOffset }) =>
+      .with('output', ({ runId, afterOffset }) =>
         requireWorkspace().pipe(
           Effect.flatMap(({ workspaceId }) => runs.output(workspaceId, runId, afterOffset)),
           Effect.map((output) => ({ type: 'output', output }) as const),

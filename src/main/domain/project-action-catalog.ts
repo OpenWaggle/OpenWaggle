@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { match, matchBy } from '@openwaggle/ts-match'
 import type {
   ActionCatalog,
   ActionCatalogEdit,
@@ -221,28 +221,28 @@ export function editActionCatalog(
   }
   if (edit.type === 'save-action') assertUniqueActionName(document, shared, edit.definition)
   const target = edit.storage === 'local' ? document.manifest : shared
-  const next = match(edit)
-    .with({ type: 'save-action' }, ({ definition }) => ({
+  const next = matchBy(edit, 'type')
+    .with('save-action', ({ definition }) => ({
       ...target,
       actions: upsert(target.actions, definition),
     }))
-    .with({ type: 'delete-action' }, ({ id }) => ({
+    .with('delete-action', ({ id }) => ({
       ...target,
       actions: target.actions.filter((definition) => definition.id !== id),
     }))
-    .with({ type: 'save-profile' }, ({ definition }) => ({
+    .with('save-profile', ({ definition }) => ({
       ...target,
       profiles: upsert(target.profiles, definition),
     }))
-    .with({ type: 'delete-profile' }, ({ id }) => {
+    .with('delete-profile', ({ id }) => {
       assertPreparationProfileCanBeDeleted(document.manifest, shared, edit.storage, id)
       return { ...target, profiles: target.profiles.filter((definition) => definition.id !== id) }
     })
-    .with({ type: 'save-preparation' }, ({ definition }) => ({
+    .with('save-preparation', ({ definition }) => ({
       ...target,
       preparation: upsertPreparation(target.preparation, definition),
     }))
-    .with({ type: 'delete-preparation' }, ({ id }) => ({
+    .with('delete-preparation', ({ id }) => ({
       ...target,
       preparation: target.preparation.filter((definition) => definition.id !== id),
     }))

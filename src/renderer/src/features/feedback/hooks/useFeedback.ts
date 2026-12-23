@@ -1,4 +1,4 @@
-import { match } from '@openwaggle/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { AgentErrorInfo } from '@shared/types/errors'
 import type { FeedbackCategory, FeedbackPayload, GhCliStatus } from '@shared/types/feedback'
 import { useEffect, useState } from 'react'
@@ -190,9 +190,9 @@ export function useFeedback(
     setSubmitting(true)
 
     try {
-      await match
-        .promise(api.submitFeedback(buildPayload()))
-        .with({ success: true }, (result) => {
+      await matchBy
+        .promise(api.submitFeedback(buildPayload()), 'success')
+        .with(true, (result) => {
           showPersistentToast({
             message: 'Issue created successfully',
             variant: 'success',
@@ -204,7 +204,7 @@ export function useFeedback(
           closeFeedbackModal()
           startFeedbackCooldown()
         })
-        .with({ success: false }, (result) => setError(result.error ?? 'Failed to create issue.'))
+        .with(false, (result) => setError(result.error ?? 'Failed to create issue.'))
         .exhaustive()
     } catch (err) {
       setError(ipcFailureMessage(err, 'An unexpected error occurred.'))
