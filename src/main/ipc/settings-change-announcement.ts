@@ -57,8 +57,10 @@ export const SETTINGS_WRITING_CHANNELS: ReadonlyMap<
   ['extensions:invoke', extensionWroteSettings],
   // `memory:open-note-link` announces its Allow itself, since the open after it can still fail.
   ['memory:revoke-note-link-scheme', (result) => isMatching({ kind: 'revoked' }, result)],
-  // Uninstalling forgets the extension's note link Allows.
+  // Uninstalling a package, or removing it through the package workflow, forgets its note link
+  // Allows. Either throws when it fails, so an answer means it went through.
   ['extensions:uninstall', succeeded],
+  ['extensions:apply-package-remove', succeeded],
 ])
 
 /**
