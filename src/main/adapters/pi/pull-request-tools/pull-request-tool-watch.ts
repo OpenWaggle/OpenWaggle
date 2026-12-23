@@ -51,6 +51,11 @@ async function start(
   // The read proves the request exists and gives the address the link is keyed by.
   const detail = await env.service((service) => service.detail(request.target))
   if (!detail.ok) return detail
+  const { state } = detail.value
+  if (state === 'merged' || state === 'closed') {
+    // The Host knows a new link's state only after its first read; the tool has just read it.
+    return failed('rejected', `${request.label} is already ${state}, so there is nothing to watch.`)
+  }
   const result = await watches.start(env.call.sessionId, detail.value.url, until)
   if (result.status === 'refused') return failed(REFUSAL_CODES[result.reason], result.message)
   return answered({

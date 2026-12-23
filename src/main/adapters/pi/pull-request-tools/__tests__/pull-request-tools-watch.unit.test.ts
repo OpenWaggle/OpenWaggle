@@ -103,6 +103,20 @@ describe('pull_request_watch', () => {
     expect(result.text).toBe('This change request is already merged, so there is nothing to watch.')
   })
 
+  it('refuses a request it has just read as merged, before the Host links it', async () => {
+    const host = watches()
+    const { run } = pullRequestToolsHarness({
+      driver: { detail: async () => ok(detail({ state: 'merged' })) },
+      watches: host,
+    })
+
+    const result = await run('pull_request_watch', { number: 7 })
+
+    expect(result.isError).toBe(true)
+    expect(result.text).toBe('acme/app#7 is already merged, so there is nothing to watch.')
+    expect(host.start).not.toHaveBeenCalled()
+  })
+
   it('starts nothing for a request the host does not have', async () => {
     const host = watches()
     const { run } = pullRequestToolsHarness({

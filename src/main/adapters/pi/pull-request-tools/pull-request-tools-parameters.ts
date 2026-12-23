@@ -313,7 +313,7 @@ export const PULL_REQUEST_TOOLS = [
   {
     name: 'pull_request_watch',
     label: 'Watch pull request',
-    description: `Have OpenWaggle watch a request for this Session, when the user asks you to watch it, babysit it or see it through. OpenWaggle reads it every 2 minutes and, once this Session is idle, starts a Run with a message that says what changed (failed checks with log tails, new comments and reviews, a conflict, the merge or close) and what to do. After starting one, finish your turn: do not poll, sleep or wait. A wake is never permission to merge. ${TARGET_NOTE} "stop" ends the watch; "list" shows this Session's watches.`,
+    description: `Have OpenWaggle watch a pull or merge request for this Session, when the user asks you to watch it, babysit it or see it through. OpenWaggle reads it every 2 minutes and, once this Session is idle, starts a Run with a message that says what changed (failed checks with log tails, new comments and reviews, a conflict, the merge or close) and what to do. After starting one, finish your turn: do not poll, sleep or wait. A wake is never permission to merge. ${TARGET_NOTE} "stop" ends the watch; "list" shows this Session's watches.`,
     parameters: watchParameters,
   },
 ] as const
