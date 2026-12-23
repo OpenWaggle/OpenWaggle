@@ -1,4 +1,5 @@
 import {
+  type PiWaggleSettingsFields,
   readPiWaggleSettingsFields,
   updatePiWaggleSettingsFields,
 } from '@openwaggle/pi-waggle/preset-storage'
@@ -86,7 +87,7 @@ function readDefaultLineupId(fields: JsonObject) {
 }
 
 /** The `parallel` section of one file, from its top-level keys; none when it has no section. */
-function parallelSettings(file: string, topLevel: Readonly<Record<string, unknown>>) {
+function parallelSettings(file: string, topLevel: PiWaggleSettingsFields) {
   const section = topLevel[PARALLEL_KEY]
   if (section === undefined) return EMPTY_SETTINGS
   const decoded = safeDecodeUnknown(jsonObjectSchema, section)
@@ -119,10 +120,7 @@ async function readTolerantly(file: string, what: string) {
  * in this process interleaves with, through a temporary file and a rename. `change` gets what the
  * section holds and answers its new content; every other key of the file goes back as it was.
  */
-function updateSettings(
-  file: string,
-  change: (current: StoredSettings) => Readonly<Record<string, unknown>>,
-) {
+function updateSettings(file: string, change: (current: StoredSettings) => PiWaggleSettingsFields) {
   return updatePiWaggleSettingsFields(file, (topLevel) => ({
     ...topLevel,
     [PARALLEL_KEY]: change(parallelSettings(file, topLevel)),

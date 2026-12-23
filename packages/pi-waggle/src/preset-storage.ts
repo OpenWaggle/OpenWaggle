@@ -138,10 +138,13 @@ export function getPiWaggleProjectSettingsPath(projectPath: string) {
   return join(projectPath, PI_CONFIG_DIR, WAGGLE_SETTINGS_FILE)
 }
 
-/** A `waggle.json` as stored: its top-level keys, each still unchecked. */
-export type PiWaggleSettingsFields = Readonly<Record<string, unknown>>
+/** One value of a `waggle.json`, as stored: JSON that this package has not checked. */
+export type PiWaggleSettingsValue = string | number | boolean | null | object
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+/** A `waggle.json` as stored: its top-level keys. */
+export type PiWaggleSettingsFields = Readonly<Record<string, PiWaggleSettingsValue>>
+
+function isRecord(value: unknown): value is PiWaggleSettingsFields {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -212,7 +215,7 @@ export function updatePiWaggleSettingsFields(
 
 function sequentialSection(fields: PiWaggleSettingsFields) {
   const section = fields[SEQUENTIAL_KEY]
-  const result: Readonly<Record<string, unknown>> = isRecord(section) ? section : {}
+  const result: PiWaggleSettingsFields = isRecord(section) ? section : {}
   return result
 }
 

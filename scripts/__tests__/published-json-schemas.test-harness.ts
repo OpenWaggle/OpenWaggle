@@ -202,18 +202,16 @@ export async function publishedPropertyNames(schemaPath: string) {
   return Object.keys(document.properties)
 }
 
-/** The object at `value[section]`, empty when it is not there. */
-function sectionOf(value: unknown, section: string) {
-  const fields: unknown =
-    typeof value === 'object' && value !== null ? Reflect.get(value, section) : {}
-  const result: Record<string, unknown> =
-    typeof fields === 'object' && fields !== null ? Object.fromEntries(Object.entries(fields)) : {}
-  return result
+/** The field `key` of `value`, when `value` is an object. */
+function fieldOf(value: unknown, key: string) {
+  const field: unknown =
+    typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined
+  return field
 }
 
 /** The array at `value[section][key]`, empty when it is not there. */
 function rawEntries(value: unknown, section: string, key: string) {
-  const entries = sectionOf(value, section)[key]
+  const entries = fieldOf(fieldOf(value, section), key)
   const list: readonly unknown[] = Array.isArray(entries) ? entries : []
   return list
 }
@@ -241,7 +239,7 @@ export async function readWaggleFileAtRuntime(value: unknown) {
   )
   const lineups = rawEntries(value, 'parallel', 'lineups')
   const keptLineups = lineups.filter((lineup) => safeDecodeUnknown(lineupSchema, lineup).success)
-  const defaults = sectionOf(value, 'parallel').defaults
+  const defaults = fieldOf(fieldOf(value, 'parallel'), 'defaults')
   const file: RuntimeWaggleFile = {
     presets: kept,
     skippedPresets: rawEntries(value, 'sequential', 'presets').length - kept.length,
