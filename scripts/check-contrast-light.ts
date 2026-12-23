@@ -25,19 +25,33 @@ const ON_ACCENT_VARIABLE = '--color-on-accent'
 type CssVariables = ReadonlyMap<string, string>
 
 /** A colour written out (a hex of any length, `rgb()`, `oklch()`…), alone or inside a `color-mix`. */
-const LITERAL_COLOR_PATTERN = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i
+const WRITTEN_COLOR_PATTERN = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i
+/** A whole value a browser accepts as one colour: a hex of a legal length, or a colour function. */
+const COLOR_VALUE_PATTERN =
+  /^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(.*\))$/i
+/** Keywords that hold no colour of their own. */
+const COLORLESS_KEYWORDS = new Set(['transparent', 'currentcolor', 'inherit'])
+
+/** True for a value with a colour of its own: written out, or a name such as `white`. */
+function holdsLiteralColor(value: string) {
+  if (WRITTEN_COLOR_PATTERN.test(value)) return true
+  return !value.includes('var(') && !COLORLESS_KEYWORDS.has(value.toLowerCase())
+}
 
 /** What is wrong with the light value of one literal colour, or undefined when it has its own. */
 function literalIssue(name: string, dark: string, light: CssVariables, merged: CssVariables) {
   const lightValue = light.get(name)
   if (lightValue === undefined) return `Light Appearance has no value for ${name}`
   if (lightValue.toLowerCase() === dark.toLowerCase()) {
-    return `Light Appearance repeats the dark value of ${name}`
+    return `Light Appearance repeats the dark value of ${name}; a colour both share is a var() of another token in @theme static`
   }
-  if (resolveCssVariable(name, merged) === undefined) {
+  const resolved = resolveCssVariable(name, merged)
+  if (resolved === undefined) {
     return `Light Appearance value of ${name} names a token that does not exist`
   }
-  return undefined
+  return COLOR_VALUE_PATTERN.test(resolved)
+    ? undefined
+    : `Light Appearance value of ${name} is not a colour: ${lightValue}`
 }
 
 /**
@@ -48,7 +62,7 @@ function literalsLeftDark(theme: CssVariables, light: CssVariables) {
   const issues: string[] = []
   const merged = new Map([...theme, ...light])
   for (const [name, value] of theme) {
-    if (!name.startsWith(COLOR_VARIABLE_PREFIX) || !LITERAL_COLOR_PATTERN.test(value)) continue
+    if (!name.startsWith(COLOR_VARIABLE_PREFIX) || !holdsLiteralColor(value)) continue
     const issue = literalIssue(name, value, light, merged)
     if (issue !== undefined) issues.push(issue)
   }

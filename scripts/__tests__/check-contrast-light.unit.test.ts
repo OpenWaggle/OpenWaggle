@@ -38,6 +38,12 @@ describe('the light Appearance in the contrast gate', () => {
     expect(checkContrastGate(CSS)).toEqual([])
   })
 
+  it('is part of the gate the check step runs', () => {
+    expect(checkContrastGate(withLight('  --color-diff-stage-bg: #dff0e2;\n', ''))).toEqual([
+      'Light Appearance has no value for --color-diff-stage-bg',
+    ])
+  })
+
   it('reports a stylesheet with no light block', () => {
     expect(check(CSS.replace(LIGHT_BLOCK, ':root[data-theme="sepia"] {'))).toEqual([
       'Host stylesheet has no light Appearance block',
@@ -64,7 +70,9 @@ describe('the light Appearance in the contrast gate', () => {
     ['a three-digit hex', '#132'],
     ['rgb()', 'rgb(26 46 26)'],
     ['a mix with a literal', 'color-mix(in srgb, #1a2e1a 50%, transparent)'],
+    ['a colour name', 'darkgreen'],
   ])('counts %s in the default theme as a literal', (_form, dark) => {
+    expect(CSS).toContain('--color-diff-stage-bg: #1a2e1a;')
     const css = withLight('  --color-diff-stage-bg: #dff0e2;\n', '').replace(
       '--color-diff-stage-bg: #1a2e1a;',
       `--color-diff-stage-bg: ${dark};`,
@@ -85,7 +93,9 @@ describe('the light Appearance in the contrast gate', () => {
   it('reports a light value copied from dark, and one that names no token', () => {
     expect(
       check(withLight('--color-diff-stage-bg: #dff0e2;', '--color-diff-stage-bg: #1A2E1A;')),
-    ).toEqual(['Light Appearance repeats the dark value of --color-diff-stage-bg'])
+    ).toEqual([
+      'Light Appearance repeats the dark value of --color-diff-stage-bg; a colour both share is a var() of another token in @theme static',
+    ])
     expect(
       check(
         withLight(
@@ -94,6 +104,25 @@ describe('the light Appearance in the contrast gate', () => {
         ),
       ),
     ).toEqual(['Light Appearance value of --color-diff-stage-bg names a token that does not exist'])
+  })
+
+  it.each(['#dff0e', 'notacolor', 'var(--color-nothing, #1a2e1a)'])(
+    'reports %s, which a browser would drop or resolve to dark, as no colour',
+    (value) => {
+      const css = withLight('--color-diff-stage-bg: #dff0e2;', `--color-diff-stage-bg: ${value};`)
+
+      expect(check(css)).toEqual([
+        `Light Appearance value of --color-diff-stage-bg is not a colour: ${value}`,
+      ])
+    },
+  )
+
+  it('reports a role whose light value is not a six-digit hex, which it cannot measure', () => {
+    const issues = check(withLight('--color-text-muted: #5b626f;', '--color-text-muted: #5b6;'))
+
+    expect(issues).toEqual([
+      'Light Appearance value of --color-text-muted for textDim is not a six-digit hex',
+    ])
   })
 
   it('reports a text role under 4.5:1 on a hovered and on a selected row', () => {
