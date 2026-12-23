@@ -112,6 +112,15 @@ describe('sessionFileState', () => {
     })
   })
 
+  // Bun is where the case below runs: if a Bun upgrade stopped storing the boundary time with its
+  // nanoseconds, that case would skip silently, so this one fails instead.
+  it.runIf(process.versions.bun !== undefined)(
+    'stores the boundary time so the two readings disagree, on Bun',
+    () => {
+      expect(boundaryTimeSplitsReadings()).toBe(true)
+    },
+  )
+
   // Runs where the runtime can store a time the two readings disagree on: Bun stores this one as
   // …476.999999998 ms, which the float reads as …477 and truncation as …476. Node stores whole
   // microseconds, so there the readings always agree and the case would prove nothing.
