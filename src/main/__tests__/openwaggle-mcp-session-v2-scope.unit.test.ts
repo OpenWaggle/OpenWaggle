@@ -100,6 +100,31 @@ describe('OpenWaggle MCP Session Control v2 scope', () => {
     ).rejects.toThrow('outside this server profile')
   })
 
+  it('narrows a worktree removal to a granted project and refuses one outside it', async () => {
+    const remove = (projectPath: string) =>
+      buildMcpSessionPayloadV2({
+        operation: 'worktree-remove',
+        path: path.join(fixtureRoot, 'worktrees', 'stale'),
+        projectPath,
+      })
+    const payload = await prepareMcpSessionFilesystemScope(
+      scopedOptions(),
+      remove(allowedProject()),
+    )
+    expect(payload).toMatchObject({
+      request: { command: { operation: 'worktree-remove', projectPath: allowedProject() } },
+    })
+    await expect(
+      prepareMcpSessionFilesystemScope(scopedOptions(), remove(privateRoot)),
+    ).rejects.toThrow('outside this server profile')
+    await expect(
+      prepareMcpSessionFilesystemScope(
+        { ...scopedOptions(), workspaceRoots: [] },
+        remove(allowedProject()),
+      ),
+    ).rejects.toThrow('requires an explicit MCP workspace grant')
+  })
+
   it('does not let an exact-Session grant mint authority for an unrelated project', async () => {
     const options = { ...scopedOptions(), workspaceRoots: [] }
     await expect(

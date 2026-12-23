@@ -25,6 +25,7 @@ import {
 import { canListInteraction } from './local-session-request-listing'
 import { refreshBeforeSessionQuery } from './pi-session-projection-refresh'
 import { withLiveRunActivity } from './agent-run/run-activity'
+import { worktreesListQueryResponse } from './session-worktree-action-access'
 
 function resolveAuthorizedSessionQueryCaller(
   caller: LocalSessionCallerIdentity,
@@ -285,6 +286,14 @@ export function dispatchSessionQuery(
 ) {
   if (payload.request.query.operation === 'requests-list') {
     return dispatchSessionRequestsListQuery(caller, payload, signal, resolveLiveCaller)
+  }
+  const worktrees = worktreesListQueryResponse(payload)
+  if (worktrees) {
+    const operation = Effect.gen(function* () {
+      yield* resolveAuthorizedSessionQueryCaller(caller, payload, resolveLiveCaller)
+      return yield* worktrees
+    })
+    return observeSessionQueryWithSignal(operation, signal)
   }
   if (
     payload.request.query.operation === 'wait' ||

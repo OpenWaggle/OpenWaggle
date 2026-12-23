@@ -13,13 +13,6 @@ type SessionControlPayload = Extract<
   { readonly contract: 'session-control-v2' }
 >
 
-/** The model a `message` or `start` asks the Session to switch to, if it names one. */
-export function requestedRunStartModel(payload: SessionControlPayload) {
-  const command = payload.request.command
-  if (command.operation !== 'message' && command.operation !== 'start') return undefined
-  return command.input.modelId
-}
-
 /**
  * Refuses a `message` or `start` that names a model the Session cannot switch to, before the
  * command is admitted, so the Session keeps its model and starts no Run:
@@ -33,11 +26,11 @@ export function requestedRunStartModel(payload: SessionControlPayload) {
  */
 export function refuseUnusableRunStartModel(payload: SessionControlPayload, settings: Settings) {
   return Effect.gen(function* () {
-    const model = requestedRunStartModel(payload)
+    const command = payload.request.command
+    if (command.operation !== 'message' && command.operation !== 'start') return
+    const model = command.input.modelId
     if (model === undefined) return
-    const target = yield* (yield* SessionAuthorizationTargetRepository).resolve(
-      payload.request.command.sessionId,
-    )
+    const target = yield* (yield* SessionAuthorizationTargetRepository).resolve(command.sessionId)
     const refusal = yield* sessionModelSwitchRefusal({
       model,
       projectPath: target.projectPath,

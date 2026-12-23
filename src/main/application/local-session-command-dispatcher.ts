@@ -52,6 +52,7 @@ import {
   refreshAdmissionBeforeStartedLifecycleProjection,
 } from './session-lifecycle-event-projection'
 import { requestLifecycleTitle } from './session-title-scheduler'
+import { dispatchWorktreeRemoval } from './session-worktree-action-access'
 
 export {
   configureGuiSessionCommandClient,
@@ -109,7 +110,13 @@ export function dispatchAdmittedSessionControlCommand(input: {
   readonly caller: LocalSessionCallerIdentity
   readonly payload: Extract<LocalSessionCommandPayload, { readonly contract: 'session-control-v2' }>
 }) {
-  const sessionId = input.payload.request.command.sessionId
+  const command = input.payload.request.command
+  // Names a project's worktree, not a Session: no attachments, serialization or Runs.
+  if (command.operation === 'worktree-remove') {
+    return dispatchWorktreeRemoval({ ...input.payload.request, command })
+  }
+  const request = { ...input.payload.request, command }
+  const sessionId = command.sessionId
   const executeCommand = Effect.gen(function* () {
     const settings = yield* SettingsService
     const snapshot = yield* settings.get()
@@ -117,20 +124,20 @@ export function dispatchAdmittedSessionControlCommand(input: {
     yield* bindSessionControlAttachments(input.caller, input.payload)
     const authority = profileAuthorityForCapabilities(
       input.caller,
-      requiredSessionControlCapabilities(input.payload.request.command),
+      requiredSessionControlCapabilities(command),
     )
     const response = yield* executeSessionControlMutation({
       callerId: input.caller.callerId,
       caller: input.caller,
       hostRunCeiling: snapshot.sessionHostRunCeiling,
       ...(authority ? { authority } : {}),
-      request: input.payload.request,
+      request,
     })
     publishControlResponse(response)
     publishRunStartModelChange(input.payload, response)
     return { contract: 'session-control-v2', response } as const
   })
-  if (isSessionControlInterruption(input.payload.request.command)) {
+  if (isSessionControlInterruption(command)) {
     return executeCommand.pipe(Effect.uninterruptible)
   }
   return Effect.gen(function* () {

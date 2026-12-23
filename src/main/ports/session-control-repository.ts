@@ -1,7 +1,7 @@
 import type { RunId } from '@shared/types/brand'
 import type {
   SessionControlMutationOutcome,
-  SessionControlMutationRequest,
+  SessionTargetedControlMutationRequest,
 } from '@shared/types/session-control'
 import { Context, type Effect } from 'effect'
 import type { SessionControlSessionState } from '../domain/session-control/message-aggregate'
@@ -20,7 +20,7 @@ export type SessionControlMutationDecision =
 
 export interface ExecuteSessionControlMutationInput {
   readonly callerId: string
-  readonly request: SessionControlMutationRequest
+  readonly request: SessionTargetedControlMutationRequest
   readonly hostRunCeiling?: number
   readonly decide: (state: SessionControlSessionState) => SessionControlMutationDecision
   /**

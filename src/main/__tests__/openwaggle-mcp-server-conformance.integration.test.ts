@@ -52,6 +52,7 @@ describe('OpenWaggle as an MCP server: protocol conformance (#350)', () => {
       'agent-definitions-search',
       'list',
       'search',
+      'worktrees-list',
     ])
     expect(tool.description).toContain('sessions:discover')
   })

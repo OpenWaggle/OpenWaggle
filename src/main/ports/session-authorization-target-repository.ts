@@ -27,6 +27,14 @@ export interface SessionAuthorizationTargetRepositoryShape {
     workspaceRoots: readonly string[],
   ) => Effect.Effect<readonly string[], SessionAuthorizationTargetRepositoryError>
   /**
+   * The project a working path stands for, by the Host's Workspace-to-project rule: a Session's
+   * ready managed worktree, or a directory inside one, is that Session's project; any other path
+   * is itself. A caller's current project, for the worktree actions.
+   */
+  readonly resolveWorkingPathProject?: (
+    workingPath: string,
+  ) => Effect.Effect<string, SessionAuthorizationTargetRepositoryError>
+  /**
    * Whether input from `callerId` into the Run `runId` of `sessionId` (a steer, a promoted
    * Follow-up, or an answer to a pending request) would come from a caller without the reach
    * that Run has. A Run that reaches every project must not take input from a narrower caller,

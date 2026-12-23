@@ -84,6 +84,12 @@ function authorizationPositionals(input: SessionToolInputV2) {
   ]
 }
 
+function worktreePositionals(input: SessionToolInputV2) {
+  if (input.operation === 'worktrees-list') return []
+  if (input.operation === 'worktree-remove') return input.path ? [input.path] : []
+  return undefined
+}
+
 function directPositionals(input: SessionToolInputV2, message: string | undefined) {
   const direct = input.sessionId ? [input.sessionId] : []
   if (input.operation === 'promote') {
@@ -105,6 +111,7 @@ export function mcpSessionPositionalsV2(input: SessionToolInputV2, message: stri
     queuePositionals(input) ??
     requestPositionals(input) ??
     authorizationPositionals(input) ??
+    worktreePositionals(input) ??
     mcpDelegationPositionals(input, message)
   if (resolved) return resolved
   return directPositionals(input, message)

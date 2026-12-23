@@ -57,4 +57,34 @@ describe('Pi-native Hive tool project scope', () => {
       request: { query: { archived: true, parentSessionId: 'session-queen' } },
     })
   })
+  it('sends the worktree actions to the current project unless they name one', () => {
+    expect(buildSessionsToolPayload({ action: 'worktrees_list' }, workerSource)).toMatchObject({
+      contract: 'session-query-v2',
+      request: { query: { operation: 'worktrees-list', workingPath: '/repo/.worktrees/worker' } },
+    })
+    expect(
+      buildSessionsToolPayload(
+        { action: 'worktree_remove', path: '/repo/.worktrees/old', projectPath: '/other' },
+        workerSource,
+      ),
+    ).toMatchObject({
+      contract: 'session-control-v2',
+      request: {
+        command: {
+          operation: 'worktree-remove',
+          path: '/repo/.worktrees/old',
+          projectPath: '/other',
+        },
+      },
+    })
+    expect(
+      buildSessionsToolPayload(
+        { action: 'worktree_recreate', sessionId: 'session-1' },
+        workerSource,
+      ),
+    ).toMatchObject({
+      contract: 'session-control-v2',
+      request: { command: { operation: 'worktree-recreate', sessionId: 'session-1' } },
+    })
+  })
 })
