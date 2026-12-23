@@ -237,6 +237,21 @@ function expectChangesLeadTo(
   }
 }
 
+/** Each budget an ADR of `adrs` grows, in whole quanta, ends at `valueOf` from that ADR on. */
+function expectAdrsLeadTo(
+  adrs: readonly string[],
+  valueOf: (name: string, index: number) => { value: unknown; quantum: unknown } | null,
+) {
+  for (const [index, adr] of adrs.entries()) {
+    const { growths } = budgetGrowths(adr)
+    expect(growths.length).toBeGreaterThan(0)
+    for (const { name, from, to, count, quantum } of growths) {
+      expect(valueOf(name, index), name).toEqual({ value: to, quantum })
+      expect(from + count * quantum, name).toBe(to)
+    }
+  }
+}
+
 describe('ADR 0089', () => {
   it("names every function of the Pi synchronous hooks' folder, as its rule reason does", () => {
     const reason = NODE_BUILTIN_OWNERS.find((owner) => owner.owners.includes(SYNC_HOOKS))?.reason
@@ -262,14 +277,7 @@ describe('ADR 0089', () => {
   })
 
   it('leads each budget a later ADR grows again to its value now', () => {
-    for (const adr of LATER_ADRS) {
-      const { growths } = budgetGrowths(adr)
-      expect(growths.length).toBeGreaterThan(0)
-      for (const { name, from, to, count, quantum } of growths) {
-        expect(valueAfterAdrs(name), name).toEqual({ value: to, quantum })
-        expect(from + count * quantum, name).toBe(to)
-      }
-    }
+    expectAdrsLeadTo(LATER_ADRS, (name) => valueAfterAdrs(name))
   })
 
   it('leads each budget a later change moves, in whole quanta, to where the next ADR starts', () => {
@@ -277,14 +285,7 @@ describe('ADR 0089', () => {
   })
 
   it('leads each budget an ADR after the changes changes again to the next one, or to its value now', () => {
-    for (const [index, adr] of ADRS_AFTER_CHANGES.entries()) {
-      const { growths } = budgetGrowths(adr)
-      expect(growths.length).toBeGreaterThan(0)
-      for (const { name, from, to, count, quantum } of growths) {
-        expect(valueAfterLastAdrs(name, index), name).toEqual({ value: to, quantum })
-        expect(from + count * quantum, name).toBe(to)
-      }
-    }
+    expectAdrsLeadTo(ADRS_AFTER_CHANGES, (name, index) => valueAfterLastAdrs(name, index))
   })
 
   it('leads each budget a change after those ADRs moves, in whole quanta, to where the next ADR starts', () => {
@@ -292,39 +293,20 @@ describe('ADR 0089', () => {
   })
 
   it('leads each budget an ADR after those changes changes again to the next one, or to its value now', () => {
-    for (const [index, adr] of ADRS_AFTER_LATEST_CHANGES.entries()) {
-      const { growths } = budgetGrowths(adr)
-      expect(growths.length).toBeGreaterThan(0)
-      for (const { name, from, to, count, quantum } of growths) {
-        expect(valueAfterLatestChanges(name, index), name).toEqual({ value: to, quantum })
-        expect(from + count * quantum, name).toBe(to)
-      }
-    }
+    expectAdrsLeadTo(ADRS_AFTER_LATEST_CHANGES, (name, index) =>
+      valueAfterLatestChanges(name, index),
+    )
   })
   it('leads each budget a change after the latest ADRs moves, in whole quanta, to where the final ADR starts', () => {
     expectChangesLeadTo(CHANGES_AFTER_LATEST_ADRS, (name) => valueBeforeFinalAdrs(name))
   })
 
   it('leads each budget a final ADR grows, in whole quanta, to the next ADR or to its value now', () => {
-    for (const adr of FINAL_ADRS) {
-      const { growths } = budgetGrowths(adr)
-      expect(growths.length).toBeGreaterThan(0)
-      for (const { name, from, to, count, quantum } of growths) {
-        expect(valueAfterFinalAdrs(name), name).toEqual({ value: to, quantum })
-        expect(from + count * quantum, name).toBe(to)
-      }
-    }
+    expectAdrsLeadTo(FINAL_ADRS, (name) => valueAfterFinalAdrs(name))
   })
 
   it('leads each budget an ADR after the final ones grows, in whole quanta, to where a later change starts', () => {
-    for (const adr of ADRS_AFTER_FINAL) {
-      const { growths } = budgetGrowths(adr)
-      expect(growths.length).toBeGreaterThan(0)
-      for (const { name, from, to, count, quantum } of growths) {
-        expect(valueAfterAdrsAfterFinal(name), name).toEqual({ value: to, quantum })
-        expect(from + count * quantum, name).toBe(to)
-      }
-    }
+    expectAdrsLeadTo(ADRS_AFTER_FINAL, (name) => valueAfterAdrsAfterFinal(name))
   })
 
   it('leads each budget a change after the ADRs after the final ones moves, in whole quanta, to its value now', () => {
