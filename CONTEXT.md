@@ -117,7 +117,7 @@ A desktop or browser client holding its own revocable credential for one **Envir
 _Avoid_: device (one device can hold several), CLI client profile (a local tool's identity), Local-user identity (proved by the operating system, not by pairing)
 
 **Repository identity**:
-What makes project folders on different **Environments** the same project: the Git repository they are clones of, known by its `origin` remote. When that is uncertain (no network `origin`, or a host that names a different machine on each Environment), the folder is only ever the same project as itself on its own Environment: a missed merge is fixable, a wrong one is not. A folder name never decides it, and a folder that is not a Git repository has none.
+What makes project folders on different **Environments** the same project: the Git repository they are clones of, known by its `origin` remote when that is written in a plain, canonical form and names a host that is the same machine from every Environment. Any other remote, or none, leaves the repository known only by its common git directory, so it is never the same project as a folder on another Environment. When unsure, two folders stay separate projects: a missed merge is fixable, a wrong one is not. A folder name never decides it, and a folder that is not a Git repository has none.
 _Avoid_: project name, project path (that identifies a project inside one Environment)
 
 **OpenWaggle Portal**:
