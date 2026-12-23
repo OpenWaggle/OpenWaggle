@@ -74,10 +74,17 @@ async function listLineups(projectPath?: string | null) {
   return visibleLineups(await readScopes(projectPath))
 }
 
-/** Saves into the `.openwaggle/waggle.json` of the scope, the one Lineups file the app writes. */
+/**
+ * Saves into the `.openwaggle/waggle.json` of the scope, the one Lineups file the app writes. A
+ * Lineup that only a Pi or legacy file holds keeps its `createdAt`: it is taken from the Lineups
+ * the scope lists, which is what the person edited.
+ */
 async function saveLineup(input: LineupInput, projectPath?: string | null) {
   const file = waggleFilesOf(projectPath).openwaggle
   const id = input.id ?? LineupId(globalThis.crypto.randomUUID())
+  const listedCreatedAt = input.id
+    ? (await listLineups(projectPath)).find((listed) => listed.id === id)?.createdAt
+    : undefined
   const saved: Lineup[] = []
   await updateSettings(file, (current) => {
     const isExisting = (entry: StoredEntry) => entry.lineup?.id === id
@@ -87,7 +94,7 @@ async function saveLineup(input: LineupInput, projectPath?: string | null) {
       id,
       name: input.name.trim(),
       models: input.models,
-      createdAt: existing?.createdAt ?? now,
+      createdAt: listedCreatedAt ?? existing?.createdAt ?? now,
       updatedAt: now,
     }
     const savedEntry: StoredEntry = { lineup, raw: null }
