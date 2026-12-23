@@ -1,6 +1,7 @@
 /**
  * What the Host's Parallel Waggle Sessions hand the dispatcher as the caller of a nested launch, fork
- * or message (ADR 0105): the person, or the person held to an `ask-for-approval` ceiling.
+ * or message (ADR 0105): the person, or the person held to an `ask-for-approval` ceiling. And how
+ * a message the Host refuses for its model comes back: as a refusal, not a defect.
  */
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
@@ -10,6 +11,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type HostEffectRunner, setHostEffectRunner } from '../../application/host-effect-runner'
+import { SessionModelChangeRefusedError } from '../../errors'
 import { makesChatForThePerson } from '../../domain/session-control/chat-creation'
 import { authorizeLocalSessionCommand } from '../../application/local-session-command-dispatcher'
 import { refreshNamedProfileCaller } from '../../application/local-session-derived-authority'
@@ -27,13 +29,14 @@ interface Nested {
 
 const nested = vi.hoisted(() => {
   const calls: unknown[] = []
-  return { calls }
+  const failure: { error: Error | null } = { error: null }
+  return { calls, failure }
 })
 
 vi.mock('../../application/local-session-nested-command', () => ({
   dispatchNestedLocalSessionCommand: (input: unknown) => {
     nested.calls.push(input)
-    return Effect.fail(new Error('stop after recording'))
+    return Effect.fail(nested.failure.error ?? new Error('stop after recording'))
   },
 }))
 
@@ -52,9 +55,11 @@ const callsMade = () => nested.calls.map((call) => fromAny<Nested, unknown>(call
 
 beforeEach(() => {
   nested.calls.length = 0
+  nested.failure.error = null
 })
 afterEach(() => {
   nested.calls.length = 0
+  nested.failure.error = null
 })
 
 const sessions = makeHostParallelWaggleSessions(fromAny<never, object>({}))
@@ -69,13 +74,17 @@ const launchInput = {
   attachmentIds: [],
 } as const
 
-/** Runs the Host's runner stand-in: the effect the sessions built runs here, as the Host would. */
-async function recordCaller(act: () => Effect.Effect<unknown, unknown>) {
+/** The Host's runner stand-in: the effect the sessions built runs here, as the Host would run it. */
+function installHostRunner() {
   const answer = (effect: unknown) =>
     Effect.isEffect(effect)
       ? Effect.runPromiseExit(fromAny<Effect.Effect<unknown, unknown>, typeof effect>(effect))
       : Promise.reject(new Error('The runner was not given an effect.'))
   setHostEffectRunner(fromAny<HostEffectRunner, typeof answer>(answer))
+}
+
+async function recordCaller(act: () => Effect.Effect<unknown, unknown>) {
+  installHostRunner()
   await Effect.runPromiseExit(act())
   const [call] = callsMade()
   if (call === undefined) throw new Error('No nested command was sent.')
@@ -144,5 +153,24 @@ describe('the caller of a Parallel Waggle Host launch, fork and message', () => 
         ),
       ).resolves.toBeUndefined()
     }
+  })
+
+  it('answers a model the Host will not run as a refusal, and fails on any other error', async () => {
+    installHostRunner()
+    const restart = () =>
+      Effect.runPromiseExit(
+        sessions.restart({ sessionId: SessionId('session-1'), prompt: 'Again', attachmentIds: [] }),
+      )
+    nested.failure.error = new SessionModelChangeRefusedError({
+      code: 'model_provider_restricted',
+      message: 'That provider is restricted here.',
+    })
+    const refused = await restart()
+    expect(refused._tag === 'Success' && refused.value).toEqual({
+      status: 'refused',
+      message: 'That provider is restricted here.',
+    })
+    nested.failure.error = new Error('The Host is busy.')
+    expect((await restart())._tag).toBe('Failure')
   })
 })

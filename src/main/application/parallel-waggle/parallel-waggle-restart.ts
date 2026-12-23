@@ -27,6 +27,10 @@ const logger = createLogger('parallel-waggle')
 /** Attempts the Host saw held by their setup, so it starts them once the setup lets them. */
 export type HeldAttempts = Set<ParallelWaggleMemberId>
 
+/**
+ * Sends the Attempt's prompt again. It names no model: the Session still has the one it was
+ * launched with, and naming it would run the Host's model check on a start that never had one.
+ */
 function restartMember(
   ctx: ParallelWaggleContext,
   group: ParallelWaggleGroupRecord,
@@ -37,8 +41,6 @@ function restartMember(
     sessionId: facts.sessionId,
     prompt: member.launchPrompt ?? group.promptText,
     attachmentIds: member.launchAttachmentIds,
-    model: member.model,
-    thinkingLevel: member.thinkingLevel,
     authorizationCeiling: group.authorizationCeiling,
   })
 }

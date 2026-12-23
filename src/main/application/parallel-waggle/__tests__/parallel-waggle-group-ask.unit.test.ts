@@ -64,6 +64,15 @@ describe('Parallel Waggle Ask other models (v1.1)', () => {
     expect(world.restarts.some((restart) => restart.sessionId === SOURCE)).toBe(false)
   })
 
+  it('sends each fork the message on its own model and thinking level', async () => {
+    const world = worldWith(source())
+    await ask(world, command())
+    expect(world.restartInputs.map((input) => [input.model, input.thinkingLevel])).toEqual([
+      [MODEL_B, 'medium'],
+      [MODEL_B, 'medium'],
+    ])
+  })
+
   it('starts from the project commit when the message has no checkpoint, and forks a Chat into a Chat folder', async () => {
     const project = worldWith(source({ checkpointCommit: null }))
     await ask(project, command())
@@ -160,5 +169,7 @@ describe('Parallel Waggle Ask other models (v1.1)', () => {
     world.refuseRestarts = true
     const [outcome] = await ask(world, command())
     expect(outcome).toMatchObject({ status: 'refused', code: 'model-unavailable' })
+    // The forks that never got the message are archived, not left as copies of the source.
+    expect(world.archived).toEqual(['session-1', 'session-2'])
   })
 })
