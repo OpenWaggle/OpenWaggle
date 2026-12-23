@@ -11,8 +11,13 @@ import {
   type ServerCliPeers,
 } from '../server-cli-module-file'
 
-const MODULE_DIRECTORY = path.resolve(import.meta.dirname, '..')
-const CHECKOUT = path.resolve(MODULE_DIRECTORY, '../../../..')
+const CHECKOUT = path.join(import.meta.dirname, '..', '..', '..', '..', '..')
+// The pre-push hook runs this test for a change to a file it names by its full repository path,
+// or under a directory it names as a literal (ADR 0099), so every source it walks is named here.
+const MODULE_DIRECTORY = 'src/main/adapters/server-cli'
+const MODULE_ENTRY = `${MODULE_DIRECTORY}/server-cli-module-entry.ts`
+/** The sources the module bundles from outside its directory. */
+const SOURCES_OUTSIDE_DIRECTORY = ['src/main/adapters/platform/xdg-base-folder.ts']
 const IMPORT_PATTERN = /(?:import|export)\s+(type\s+)?([^;]*?)\s+from\s+'([^']+)'/gu
 const DYNAMIC_IMPORT_PATTERN = /import\('(\.[^']+)'\)/gu
 
@@ -50,7 +55,7 @@ function membersRead(clause: string, source: string) {
 /** Each peer the module's own sources import, with the members they read of it. */
 async function peerMembersUsed() {
   const used = new Map<ServerCliPeer, Set<string>>()
-  const pending = ['src/main/adapters/server-cli/server-cli-module-entry.ts']
+  const pending = [MODULE_ENTRY]
   const seen = new Set<string>()
   while (pending.length > 0) {
     const file = pending.pop()
@@ -73,7 +78,7 @@ async function peerMembersUsed() {
       for (const member of membersRead(clause, source)) if (member) members.add(member)
     }
   }
-  return used
+  return { used, sources: [...seen] }
 }
 
 async function actualModule(peer: ServerCliPeer) {
@@ -129,8 +134,13 @@ describe('server CLI lazy module loader (ADR 0095)', () => {
       flushCompileCache: vi.fn(),
       defer: vi.fn(),
     })
+    const { used, sources } = await peerMembersUsed()
+    expect(
+      sources.filter((source) => !source.startsWith(`${MODULE_DIRECTORY}/`)).sort(),
+      'name each source the module bundles from outside its directory in SOURCES_OUTSIDE_DIRECTORY',
+    ).toEqual(SOURCES_OUTSIDE_DIRECTORY)
     const missing: string[] = []
-    for (const [peer, members] of await peerMembersUsed()) {
+    for (const [peer, members] of used) {
       const actual = await actualModule(peer)
       const given = handed?.[peer] ?? {}
       for (const member of members) {
