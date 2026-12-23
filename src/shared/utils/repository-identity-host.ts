@@ -21,8 +21,10 @@ const DOMAIN = /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)+$/u
  * Names that each network or computer gives its own machines, or that name none: the special-use
  * names of RFC 6761 (`test`, `invalid`, `example`, `localhost`) and mDNS (`local`), and names in
  * private use that ICANN keeps out of the root for the collisions they cause (`internal`, `lan`,
- * `localdomain`, `home.arpa`, `corp`, `home`, `intranet`, `private`, `mail`). `example.com`,
- * `.org` and `.net` are ordinary names one level down, and stay shared.
+ * `localdomain`, `home.arpa`, `corp`, `home`, `intranet`, `private`, `mail`), and the wildcard
+ * DNS services whose names answer with the address they spell, loopback included (`nip.io`,
+ * `sslip.io`, `xip.io`, `localtest.me`, `lvh.me`). `example.com`, `.org` and `.net` are
+ * ordinary names one level down, and stay shared.
  */
 const PER_NETWORK_SUFFIXES = [
   'localhost',
@@ -39,6 +41,11 @@ const PER_NETWORK_SUFFIXES = [
   'intranet',
   'private',
   'mail',
+  'nip.io',
+  'sslip.io',
+  'xip.io',
+  'localtest.me',
+  'lvh.me',
 ]
 const IPV4_PART_BITS = 8
 const IPV6_PART_BITS = 16
@@ -49,12 +56,13 @@ const IPV6_PART_BITS = 16
  *
  * - IPv4: this network (0/8), private (10/8, 172.16/12, 192.168/16), carrier NAT and Tailscale
  *   (100.64/10), loopback (127/8), link-local (169.254/16), IETF protocol assignments
- *   (192.0.0/24), benchmarking (198.18/15), multicast (224/4), and reserved (240/4, which holds
- *   the broadcast 255.255.255.255).
+ *   (192.0.0/24), documentation (192.0.2/24, 198.51.100/24, 203.0.113/24), benchmarking
+ *   (198.18/15), multicast (224/4), and reserved (240/4, which holds the broadcast
+ *   255.255.255.255).
  * - IPv6: IPv4-compatible (::/96, which holds `::` and `::1`), IPv4-mapped (::ffff:0:0/96) and
- *   IPv4-translated (::ffff:0:0:0/96), NAT64 (64:ff9b::/32), Teredo (2001::/32), 6to4
- *   (2002::/16), unique-local (fc00::/7), link-local (fe80::/10), site-local (fec0::/10) and
- *   multicast (ff00::/8).
+ *   IPv4-translated (::ffff:0:0:0/96), NAT64 (64:ff9b::/32), Teredo (2001::/32), documentation
+ *   (2001:db8::/32), 6to4 (2002::/16), unique-local (fc00::/7), link-local (fe80::/10),
+ *   site-local (fec0::/10) and multicast (ff00::/8).
  */
 const NON_GLOBAL_RANGES = [
   '0.0.0.0/8',
@@ -64,8 +72,11 @@ const NON_GLOBAL_RANGES = [
   '169.254.0.0/16',
   '172.16.0.0/12',
   '192.0.0.0/24',
+  '192.0.2.0/24',
   '192.168.0.0/16',
   '198.18.0.0/15',
+  '198.51.100.0/24',
+  '203.0.113.0/24',
   '224.0.0.0/4',
   '240.0.0.0/4',
   '::/96',
@@ -73,6 +84,7 @@ const NON_GLOBAL_RANGES = [
   '::ffff:0:0:0/96',
   '64:ff9b::/32',
   '2001::/32',
+  '2001:db8::/32',
   '2002::/16',
   'fc00::/7',
   'fe80::/10',
@@ -133,10 +145,10 @@ function canonicalHost(host: string) {
  * A remote's host as a key when it names the same machine from every Environment, else null.
  *
  * Only a domain name of two labels or more outside `PER_NETWORK_SUFFIXES` (`.test`, `.local`,
- * `.internal`, `.corp` and the rest), and an IP address outside `NON_GLOBAL_RANGES` (loopback,
- * private, link-local, multicast, reserved, an IPv4 inside an IPv6) are. A single label (`gitserver`, an ssh_config alias such
- * as `work`) or a loopback address names another machine, or none, on each Environment. An IPv6
- * address keeps its brackets.
+ * `.internal`, `.corp`, `nip.io` and the rest), and an IP address outside `NON_GLOBAL_RANGES`
+ * (loopback, private, link-local, documentation, multicast, reserved, an IPv4 inside an IPv6)
+ * are. A single label (`gitserver`, an ssh_config alias such as `work`) or a loopback address
+ * names another machine, or none, on each Environment. An IPv6 address keeps its brackets.
  */
 export function sharedRemoteHost(host: string) {
   const canonical = canonicalHost(host)

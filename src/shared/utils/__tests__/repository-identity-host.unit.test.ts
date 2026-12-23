@@ -78,6 +78,17 @@ describe('the host of a Repository identity', () => {
     '[64:ff9b:1::cb00:7107]',
     '[2001:0:cb00:7107::1]',
     '[2002:cb00:7107::1]',
+    // Documentation ranges.
+    '192.0.2.10',
+    '198.51.100.10',
+    '203.0.113.7',
+    '[2001:db8::7]',
+    // Wildcard DNS names that answer with the address they spell, loopback included.
+    '127.0.0.1.nip.io',
+    'app.sslip.io',
+    'x.xip.io',
+    'localtest.me',
+    'git.lvh.me',
   ])('gives no remote identity on host %s', (host) => {
     for (const form of FORMS) {
       expect(identityOfOrigin(form(host))).toEqual({ kind: 'local', commonDirectory: COMMON })
@@ -89,14 +100,16 @@ describe('the host of a Repository identity', () => {
     { host: 'example.org', key: 'example.org' },
     { host: 'example.net', key: 'example.net' },
     { host: 'test.example.com', key: 'test.example.com' },
-    { host: '203.0.113.7', key: '203.0.113.7' },
+    { host: '93.184.215.14', key: '93.184.215.14' },
     { host: '100.128.0.1', key: '100.128.0.1' },
-    { host: '[2001:db8::7]', key: '[2001:db8::7]' },
+    { host: '[2606:4700::7]', key: '[2606:4700::7]' },
+    { host: 'nip.io.example.com', key: 'nip.io.example.com' },
     { host: '198.20.0.1', key: '198.20.0.1' },
     { host: '192.0.1.1', key: '192.0.1.1' },
     { host: '223.255.255.1', key: '223.255.255.1' },
     { host: '[2003::1]', key: '[2003::1]' },
-    { host: 'bücher.example.com', key: 'xn--bcher-kva.example.com' },
+    { host: 'xn--bcher-kva.example.com', key: 'xn--bcher-kva.example.com' },
+    { host: 'GIT.Example.COM.', key: 'git.example.com' },
   ])('keeps a remote identity on host $host', ({ host, key }) => {
     const keys = FORMS.map((form) => identityOfOrigin(form(host)))
     expect(keys[0]).toEqual({ kind: 'remote', remote: `${key}/team/app` })
