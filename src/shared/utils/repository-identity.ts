@@ -71,7 +71,11 @@ const SEGMENT = new RegExp(`^${NAME}$`, 'u')
 const RELATIVE_SEGMENTS = new Set(['.', '..'])
 /** A home folder as an SSH path's first segment: `~` (the login's) or `~<login>`. */
 const HOME_SEGMENT = new RegExp(`^~(?<login>(?:${NAME})?)$`, 'u')
-const TRAILING_GIT = /\.git$/iu
+/**
+ * The `.git` a server may add to a repository's name, lowercase only: on a case-sensitive server
+ * `app.GIT` may be a repository of its own, and keeping it at worst misses a merge.
+ */
+const TRAILING_GIT = /\.git$/u
 /**
  * Hosted providers whose SSH paths name the same repository as their HTTPS paths: `owner/repo`
  * after the colon of `git@github.com:owner/repo` is not a folder in the login's home there.
