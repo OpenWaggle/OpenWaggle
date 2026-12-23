@@ -89,6 +89,8 @@ export function readMemberFacts(sessionId: SessionId) {
       archived: read.session.archived,
       title: read.session.title,
       worktreePath: read.workspace.kind === 'managed-worktree' ? read.workspace.workingPath : null,
+      worktreeReady:
+        read.workspace.kind === 'managed-worktree' && read.workspace.lifecycleState === 'ready',
       run: runFact(read.runtime.activeRunId, runs[0]),
       activeRunId: read.runtime.activeRunId,
       hasMessages: (detail?.messages.length ?? 0) > 0,
