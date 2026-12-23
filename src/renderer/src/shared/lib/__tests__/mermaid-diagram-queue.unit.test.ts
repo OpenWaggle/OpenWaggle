@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { drawMermaid } from '../mermaid-diagram'
 
 const draws = vi.hoisted(() => {
@@ -33,11 +33,6 @@ async function settled<T>(drawing: Promise<T>) {
 }
 
 describe('mermaid-diagram draw queue', () => {
-  // Vitest loads a module with real timers; under fake ones the first `import()` never settles.
-  beforeAll(async () => {
-    await import('../mermaid-draw')
-  })
-
   beforeEach(() => {
     draws.sources = []
     draws.throwFor = ''

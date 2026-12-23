@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react'
-import { Suspense, use, useDeferredValue, useState } from 'react'
-import { useAppearanceName } from '@/shared/hooks/useAppearanceName'
-import { drawMermaid, mermaidDrawPolicy } from '@/shared/lib/mermaid-diagram'
+import { Suspense, use, useDeferredValue, useState, useSyncExternalStore } from 'react'
+import {
+  drawMermaid,
+  mermaidDrawPolicy,
+  shownTheme,
+  subscribeToShownTheme,
+} from '@/shared/lib/mermaid-diagram'
 import { Button } from './Button'
 
 /** A diagram may shrink to the column down to this share of its size, then it scrolls. */
@@ -38,7 +42,9 @@ function DrawnDiagram({
   readonly sourceView: ReactNode
 }) {
   // A theme switch keeps the shown diagram until the new one is drawn, instead of suspending.
-  const appearance = useDeferredValue(useAppearanceName())
+  const appearance = useDeferredValue(
+    useSyncExternalStore(subscribeToShownTheme, shownTheme, shownTheme),
+  )
   const drawing = use(drawMermaid(source, appearance))
   if (drawing.kind === 'not-drawn') {
     return <NotDrawn reason={drawing.reason} sourceView={sourceView} />

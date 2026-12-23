@@ -1,7 +1,13 @@
 import { useSyncExternalStore } from 'react'
-import { currentAppearanceName } from '@/shared/lib/appearance'
+import { isOpenWaggleStandardAppearanceName } from '@/shared/lib/appearance'
 
 const APPEARANCE_DATA_ATTRIBUTE = 'data-theme'
+const DEFAULT_APPEARANCE = 'dark'
+
+function appearanceName() {
+  const name = document.documentElement.getAttribute(APPEARANCE_DATA_ATTRIBUTE)
+  return name === 'debug' || isOpenWaggleStandardAppearanceName(name) ? name : DEFAULT_APPEARANCE
+}
 
 function subscribeToAppearance(onChange: () => void) {
   const observer = new MutationObserver(onChange)
@@ -13,5 +19,5 @@ function subscribeToAppearance(onChange: () => void) {
 }
 
 export function useAppearanceName() {
-  return useSyncExternalStore(subscribeToAppearance, currentAppearanceName, currentAppearanceName)
+  return useSyncExternalStore(subscribeToAppearance, appearanceName, appearanceName)
 }

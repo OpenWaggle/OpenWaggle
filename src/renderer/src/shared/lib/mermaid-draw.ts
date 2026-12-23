@@ -2,7 +2,7 @@ import type { DiagramColors } from 'beautiful-mermaid'
 import { renderMermaidSVG } from 'beautiful-mermaid'
 import type { MermaidDrawing } from './mermaid-diagram'
 
-// Loaded on the first diagram, with beautiful-mermaid and ELK (`mermaid-diagram.ts`).
+// Part of the lazy Mermaid chunk, with beautiful-mermaid and ELK (`mermaid-diagram.ts`).
 
 const IMAGE_MIME_PREFIX = 'data:image/svg+xml;charset=utf-8,'
 

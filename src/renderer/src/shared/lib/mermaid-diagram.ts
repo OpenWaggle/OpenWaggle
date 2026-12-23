@@ -1,12 +1,13 @@
-import { currentAppearanceName } from './appearance'
+import { drawMermaidImage } from './mermaid-draw'
 
 /**
  * Draws a fenced ```mermaid block as a picture. beautiful-mermaid (the same renderer as the docs
  * site, `website/src/lib/markdown-mermaid.ts`) lays the diagram out in pure JavaScript and returns
  * SVG text. The SVG is shown through an `<img>` data URL, never put in the page: an image runs no
  * script and loads nothing from the network, so agent-written labels and `style` lines cannot
- * reach the renderer. Its colours are the current appearance's, read when it is drawn. The
- * drawing code (`mermaid-draw.ts`) and the library load on the first diagram.
+ * reach the renderer. Its colours are the current appearance's, read when it is drawn. This
+ * module, the drawing code (`mermaid-draw.ts`) and the library are one lazy chunk with
+ * `MermaidDiagram.tsx`, loaded by the first settled Mermaid block (`MarkdownCodeBlock.tsx`).
  */
 
 export type MermaidDrawing =
@@ -28,8 +29,25 @@ export type MermaidDrawing =
 const MAX_AUTO_DRAW_CHARS = 6_000
 const MAX_SOURCE_CHARS = 20_000
 const CACHE_LIMIT = 64
-/** A failed chunk load, or colours of another appearance, are dropped after this. */
+/** A draw that threw, or colours of another appearance, are dropped after this. */
 const TEMPORARY_ENTRY_MS = 30_000
+/**
+ * The appearance a drawing's colours belong to: the raw attribute is enough for a cache key.
+ * Read here, not through `useAppearanceName`, so the lazy diagram chunk shares no module with
+ * the first load: sharing one split it into a chunk of its own, one more chat-ready request.
+ */
+const THEME_ATTRIBUTE = 'data-theme'
+const DEFAULT_THEME = 'dark'
+
+export function shownTheme() {
+  return document.documentElement.getAttribute(THEME_ATTRIBUTE) ?? DEFAULT_THEME
+}
+
+export function subscribeToShownTheme(onChange: () => void) {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.documentElement, { attributeFilter: [THEME_ATTRIBUTE] })
+  return () => observer.disconnect()
+}
 const drawings = new Map<string, Promise<MermaidDrawing>>()
 
 /** Whether a block draws by itself, on a press, or not at all. */
@@ -50,19 +68,10 @@ function nextTask() {
 
 /** The drawing, and whether it stays cached for good or only for `TEMPORARY_ENTRY_MS`. */
 async function drawNow(source: string, appearance: string) {
-  const drawing = await import('./mermaid-draw').catch(() => null)
-  if (!drawing) {
-    // A chunk that failed to load is not this diagram's fault: a later mount tries again.
-    const result = {
-      kind: 'not-drawn',
-      reason: 'The diagram renderer did not load.',
-    } satisfies MermaidDrawing
-    return { result, lasting: false }
-  }
   await nextTask()
-  const result = drawing.drawMermaidImage(source)
+  const result = drawMermaidImage(source)
   // Colours are read when it is drawn; drawn in another appearance, it is not kept for this one.
-  return { result, lasting: currentAppearanceName() === appearance }
+  return { result, lasting: shownTheme() === appearance }
 }
 
 function draw(source: string, key: string, appearance: string) {

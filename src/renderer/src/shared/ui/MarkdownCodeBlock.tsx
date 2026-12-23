@@ -1,16 +1,32 @@
 import { Check, Copy } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { api } from '@/shared/lib/ipc'
 import { isReactElementWithProps } from '@/shared/lib/react-element-guard'
 import { Button } from './Button'
-import { MermaidDiagram } from './MermaidDiagram'
 import { PlainTextBlock } from './PlainTextBlock'
 import { SyntaxBlock } from './SyntaxBlock'
 
 const COPY_FEEDBACK_MS = 2_000
 const MERMAID_LANGUAGE = 'mermaid'
+
+/** A failed load of the diagram code leaves every Mermaid block as its source. */
+function MermaidSource({
+  sourceView,
+}: {
+  readonly source: string
+  readonly sourceView: ReactNode
+}) {
+  return <>{sourceView}</>
+}
+
+// The diagram code loads with the first settled Mermaid block, not with the chat surface.
+const LazyMermaidDiagram = lazy(() =>
+  import('./MermaidDiagram')
+    .then(({ MermaidDiagram }) => ({ default: MermaidDiagram }))
+    .catch(() => ({ default: MermaidSource })),
+)
 
 function textContent(node: ReactNode): string {
   if (typeof node === 'string') return node
@@ -97,7 +113,9 @@ export function MarkdownCodeBlock({
       </div>
       {/* A Mermaid block is drawn once it is complete; while it streams it stays text. */}
       {highlight && language?.toLowerCase() === MERMAID_LANGUAGE ? (
-        <MermaidDiagram source={source} sourceView={sourceView} />
+        <Suspense fallback={sourceView}>
+          <LazyMermaidDiagram source={source} sourceView={sourceView} />
+        </Suspense>
       ) : (
         sourceView
       )}

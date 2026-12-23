@@ -70,7 +70,7 @@ const LIBRARY_LOAD_TIMEOUT_MS = 30_000
 
 describe('StreamingText Mermaid blocks', () => {
   beforeAll(async () => {
-    await import('@/shared/lib/mermaid-draw')
+    await import('@/shared/ui/MermaidDiagram')
   }, LIBRARY_LOAD_TIMEOUT_MS)
 
   afterEach(() => {
