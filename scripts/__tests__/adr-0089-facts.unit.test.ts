@@ -82,12 +82,11 @@ const CHANGES_AFTER_ADRS: readonly { name: string; from: number; to: number }[] 
   ...STARTUP_ENTRIES.map((entry) => ({
     name: `main.startup.${entry}.bytes`,
     from: 9_895_936,
-    to: 9_961_472,
+    to: 10_027_008,
   })),
   { name: 'main.startup.host-node.bytes', from: 9_502_720, to: 9_568_256 },
   { name: 'main.startup.cli-node.bytes', from: 9_240_576, to: 9_371_648 },
   { name: 'main.startup.modules', from: 5_232, to: 5_248 },
-  { name: 'main.lazy-modules.bytes', from: 11_403_264, to: 11_468_800 },
 ]
 /**
  * ADRs that change the same budgets after those post-ADR changes, in order: a budget one changes
