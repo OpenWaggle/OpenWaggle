@@ -11,6 +11,10 @@ import { sharedRemoteHost } from './repository-identity-host'
  * - `local`: a repository with no network `origin`, known by its common git directory (the real
  *   path). Its linked worktrees share it with the main checkout, but it means something only on
  *   the Environment that holds it, so it never matches a folder on another Environment.
+ *
+ * Two identities are compared only through `sameRepository`, never with `===` or a deep equality:
+ * a `local` identity carries no Environment, and two Environments can hold a repository at the
+ * same path (two copies of one virtual machine).
  */
 export type RepositoryIdentity =
   | { readonly kind: 'remote'; readonly remote: string }
@@ -142,4 +146,27 @@ export function repositoryIdentityOf(remotes: readonly GitRemote[], commonDirect
   const identity: RepositoryIdentity =
     remote === null ? { kind: 'local', commonDirectory } : { kind: 'remote', remote }
   return identity
+}
+
+/** A folder's Repository identity (null when it has none) and the Environment it was read on. */
+export interface EnvironmentRepositoryIdentity {
+  readonly environmentId: string
+  readonly identity: RepositoryIdentity | null
+}
+
+/**
+ * Whether two folders hold the same repository, and so are one project: the same `remote`, or
+ * the same `local` common directory on the same Environment. A folder with no identity is never
+ * the same as another.
+ */
+export function sameRepository(a: EnvironmentRepositoryIdentity, b: EnvironmentRepositoryIdentity) {
+  const left = a.identity
+  const right = b.identity
+  if (left === null || right === null) return false
+  if (left.kind === 'remote') return right.kind === 'remote' && left.remote === right.remote
+  return (
+    right.kind === 'local' &&
+    a.environmentId === b.environmentId &&
+    left.commonDirectory === right.commonDirectory
+  )
 }

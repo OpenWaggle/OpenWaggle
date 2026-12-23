@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { type GitRemote, repositoryIdentityOf } from '../repository-identity'
+import {
+  type EnvironmentRepositoryIdentity,
+  type GitRemote,
+  type RepositoryIdentity,
+  repositoryIdentityOf,
+  sameRepository,
+} from '../repository-identity'
 
 const COMMON = '/work/app/.git'
 
@@ -215,5 +221,55 @@ describe('repositoryIdentityOf', () => {
 
   it('knows a repository with no remotes by its common git directory', () => {
     expect(repositoryIdentityOf([], COMMON)).toEqual({ kind: 'local', commonDirectory: COMMON })
+  })
+})
+
+describe('sameRepository', () => {
+  const APP: RepositoryIdentity = { kind: 'remote', remote: 'host.test/team/app' }
+  const OTHER: RepositoryIdentity = { kind: 'remote', remote: 'host.test/team/other' }
+  const LOCAL: RepositoryIdentity = { kind: 'local', commonDirectory: '/srv/app/.git' }
+  const ELSEWHERE: RepositoryIdentity = { kind: 'local', commonDirectory: '/srv/other/.git' }
+
+  function on(environmentId: string, identity: EnvironmentRepositoryIdentity['identity']) {
+    return { environmentId, identity }
+  }
+
+  it.each([
+    {
+      pair: 'one remote on two Environments',
+      a: on('laptop', APP),
+      b: on('server', APP),
+      same: true,
+    },
+    { pair: 'two remotes', a: on('laptop', APP), b: on('laptop', OTHER), same: false },
+    {
+      pair: 'one local folder on one Environment',
+      a: on('laptop', LOCAL),
+      b: on('laptop', LOCAL),
+      same: true,
+    },
+    // Two copies of one virtual machine hold a repository at the same path.
+    {
+      pair: 'one local path on two Environments',
+      a: on('laptop', LOCAL),
+      b: on('vm-copy', LOCAL),
+      same: false,
+    },
+    { pair: 'two local folders', a: on('laptop', LOCAL), b: on('laptop', ELSEWHERE), same: false },
+    {
+      pair: 'a remote and a local identity',
+      a: on('laptop', APP),
+      b: on('laptop', LOCAL),
+      same: false,
+    },
+    {
+      pair: 'two folders with no identity',
+      a: on('laptop', null),
+      b: on('laptop', null),
+      same: false,
+    },
+  ])('answers $same for $pair', ({ a, b, same }) => {
+    expect(sameRepository(a, b)).toBe(same)
+    expect(sameRepository(b, a)).toBe(same)
   })
 })
