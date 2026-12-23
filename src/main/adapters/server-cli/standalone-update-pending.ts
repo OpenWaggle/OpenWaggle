@@ -146,10 +146,12 @@ export async function recoverInterruptedUpdate(input: RecoveryInput) {
     await runPlatform(clearPendingUpdate(hostRoot))
     return
   }
-  const current = await runPlatform(readCurrentHostVersion(hostRoot))
-  const fromInstalled = await Effect.runPromise(
-    system.exists(system.join(hostRoot, pending.from, HOST_LAYOUT_FILES.launcher)),
-  )
+  const [current, fromInstalled] = await Promise.all([
+    runPlatform(readCurrentHostVersion(hostRoot)),
+    Effect.runPromise(
+      system.exists(system.join(hostRoot, pending.from, HOST_LAYOUT_FILES.launcher)),
+    ),
+  ])
   const unchecked = current?.name !== pending.from && fromInstalled
   if (unchecked && input.checkOnly) {
     throw new CliError(

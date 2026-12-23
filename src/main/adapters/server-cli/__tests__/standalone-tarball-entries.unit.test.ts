@@ -38,9 +38,9 @@ describe('standalone Host tarball entries (ADR 0095)', () => {
   it('accepts files, folders and links that stay inside the root, as GNU tar lists them', () => {
     const listing = gnuListing([
       [`${ROOT}/`, 'd'],
-      [`${ROOT}/node/bin/node`, '-'],
-      [`${ROOT}/node/bin/npm`, 'l -> ../lib/npm-cli.js'],
-      [`${ROOT}/bin/node`, `h link to ${ROOT}/node/bin/node`],
+      [`${ROOT}/app/out/main/cli-boot.js`, '-'],
+      [`${ROOT}/app/out/cli.js`, 'l -> main/cli-boot.js'],
+      [`${ROOT}/bin/cli-boot.js`, `h link to ${ROOT}/app/out/main/cli-boot.js`],
     ])
 
     expect(tarballEntriesProblem({ ...listing, root: ROOT })).toBeUndefined()
