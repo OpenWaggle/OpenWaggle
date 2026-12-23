@@ -11,9 +11,9 @@ import { openExistingLockFile, openLockFile } from '../protected-files/lock-file
  * The kernel drops it when the last descriptor of that open file closes, at exit, crash or
  * SIGKILL alike, so a lock is never stale. The file stays; its presence means nothing.
  *
- * Node has no flock call, so `flock -n 9` (util-linux) takes the lock on this process's open file,
- * passed to it as descriptor 9. The lock belongs to the open file, not to that child: it lasts
- * until this process closes the file. Node opens every file close-on-exec and passes a child only
+ * Node has no flock call, so `flock -n -E 75 9` (util-linux) takes the lock on this process's
+ * open file, passed to it as descriptor 9. The lock belongs to the open file, not to that child:
+ * it lasts until this process closes the file. Node opens every file close-on-exec and passes a child only
  * what its stdio names, so no other child (the Host that `host start` or systemd starts) holds it.
  */
 
@@ -21,7 +21,7 @@ export const UPDATE_LOCK_FILE_NAME = '.update.lock'
 const LOCK_FILE_MODE = 0o600
 /**
  * What `flock -n -E` exits with when another open file holds the lock, as in install.sh:
- * EX_TEMPFAIL, apart from flock's own failures (1 and the sysexits codes).
+ * EX_TEMPFAIL, apart from flock's own failure (1).
  */
 export const FLOCK_BUSY_EXIT = 75
 
@@ -111,9 +111,9 @@ export async function withUpdateLock<A>(input: {
 }
 
 /**
- * Whether another run holds the update lock in `lockFile`, for `--check`, which takes no lock: it
- * tries the lock on a read-only descriptor and closes it at once. A lock file that is missing or
- * cannot be tried says no.
+ * Whether another run holds the update lock in `lockFile`, for `--check`, which holds the lock
+ * only for the instant it tries it, on a read-only descriptor it closes at once. A lock file that
+ * is missing says no.
  */
 export async function updateLockBusy(lockFile: string, flock: TryFlock) {
   const file = await openExistingLockFile(lockFile).catch(() => undefined)
