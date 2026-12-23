@@ -1,6 +1,6 @@
 import { matchBy } from '@diegogbrisa/ts-match'
 import { nodeTopLevelCliEnvironment } from './boot/top-level-cli-environment'
-import { writeOutputAndExit, ignoreCliOutputStreamErrors } from './cli-output-exit'
+import { exitAfterOutput, writeOutputAndExit, ignoreCliOutputStreamErrors } from './cli-output-exit'
 import { writeCliStdout, writeWritableChunk } from './cli-stdout'
 import { startCommandCliIfRequested, startTopLevelCommand } from './command-cli-entry'
 import { appLifecycle } from './host-shell/app-lifecycle'
@@ -14,10 +14,6 @@ import { routeTopLevelCli, type TopLevelCliEnvironment } from './top-level-cli-r
 export const NO_DESKTOP_APP_MESSAGE =
   'This OpenWaggle has no desktop app: it is the Session Host for servers. Connect to it from the desktop app on another computer.\n'
 
-/** What `openwaggle update` answers until the standalone build updates itself (ADR 0095). */
-export const STANDALONE_UPDATE_MESSAGE =
-  'openwaggle update is not available in this build yet. Run the install script again to install a newer version.\n'
-
 /** stderr can be a closed pipe too; that must not become an uncaught stream error. */
 function writeStderr(text: string) {
   return writeWritableChunk(process.stderr, text)
@@ -30,6 +26,27 @@ function writeAndExit(write: () => Promise<void> | void, exitCode: number) {
     writeStderr,
     exit: (code) => commandProcess.exit(code),
   })
+}
+
+/**
+ * `openwaggle update` of the standalone build (ADR 0095), from the server CLI module: the desktop
+ * app's updater is not in this build.
+ */
+function startStandaloneUpdate(argv: readonly string[]) {
+  const exit = (code: number) => commandProcess.exit(code)
+  void commandProcess
+    .ready()
+    .then(async () => {
+      const { loadServerCli } = await import('./adapters/server-cli/server-cli-module')
+      return (await loadServerCli()).runStandaloneUpdateCli(argv)
+    })
+    .then((exitCode) => exitAfterOutput(exitCode, exit))
+    .catch(async (error: unknown) => {
+      await writeStderr(`error: ${error instanceof Error ? error.message : String(error)}\n`).catch(
+        () => undefined,
+      )
+      await exitAfterOutput(SESSION_CLI_EXIT.FAILURE, exit)
+    })
 }
 
 /**
@@ -58,9 +75,9 @@ export function startNodeCommand(
     })
     .with('command', (route) => startTopLevelCommand(route.command, route.argv))
     .with('delegate', (route) => {
-      // `help update` and `update --help` too: the help would describe the desktop app's updater.
+      // `help update` and `update --help` too: the standalone build's own help answers them.
       if (route.argv[0] === 'update') {
-        writeAndExit(() => writeStderr(STANDALONE_UPDATE_MESSAGE), SESSION_CLI_EXIT.USAGE)
+        startStandaloneUpdate(route.argv.slice(1))
         return
       }
       if (startCommandCliIfRequested(route.argv)) return
