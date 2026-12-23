@@ -25,15 +25,20 @@ function realFolder(folder: string) {
 
 /** The real paths of the listed folders; a relative path or a missing folder is left out, loudly. */
 async function listedRealFolders(listedFolders: string, logger: Pick<Logger, 'warn'>) {
-  const folders: string[] = []
-  for (const entry of listedFolders.split(LISTED_FOLDER_SEPARATOR)) {
-    const folder = entry.trim()
-    if (folder === '') continue
-    if (!platformPath().isAbsolute(folder)) {
+  const absolute = listedFolders
+    .split(LISTED_FOLDER_SEPARATOR)
+    .map((entry) => entry.trim())
+    .filter((folder) => {
+      if (folder === '') return false
+      if (platformPath().isAbsolute(folder)) return true
       logger.warn('Ignored a relative folder in OPENWAGGLE_AUTOMATION_TRUSTED_MAIN', { folder })
-      continue
-    }
-    const real = await realFolder(folder)
+      return false
+    })
+  const resolved = await Promise.all(
+    absolute.map(async (folder) => ({ folder, real: await realFolder(folder) })),
+  )
+  const folders: string[] = []
+  for (const { folder, real } of resolved) {
     if (real === null) {
       logger.warn('Ignored a missing folder in OPENWAGGLE_AUTOMATION_TRUSTED_MAIN', { folder })
       continue
