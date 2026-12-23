@@ -42,6 +42,22 @@ grants of `run`, lists the operations its other grants allow, and checks the `--
 agent's `hive` tool offers the actions the same way, from the session's capabilities. Only the person (or a Scheduled
 task acting for them) may start a group in a Chat, as only they make a Chat (ADR 0076).
 
+A group keeps the caller's limits. An agent, a profile or a schedule that starts a group holds an Authorization ceiling
+(`ask-for-approval` or `yolo`); the Attempts, the forks of Ask other models, the Fusion and every retry are started by
+the Host's own desktop caller, which would otherwise be a person with no ceiling. So the group stores the ceiling
+(`parallel_waggle_groups.authorization_ceiling`, migration 104; NULL is a person's group, held to nothing), every
+nested launch, fork and message is held to it, and it only ever narrows: a later caller with a wider ceiling does not
+widen it, and the automatic Fusion, the sweep and a relaunch use the stored one.
+
+A Session can ask other models while no member row holds it. Any row holds it, so a Session that stays in a group's
+history (after Keep, a detach or an archived group) is refused with `source-not-eligible` and told to fork it first: the
+unique index on `session_id` stays as ADR 0100 has it, and history stays history. The insert re-checks inside its own
+transaction, so two concurrent asks end with one group and an archived set of forks for the other.
+
+`list`, `run`, `fuse` and the other mutating outcomes carry the group's prompt and Attempt replies, so they leave out
+`promptText`, the variants and the excerpts unless the caller holds `sessions:read` for every member. `read` is bounded
+at 100,000 reply characters in all.
+
 ## Peer sessions, no link, no wake
 
 An agent that starts a group is not its Queen. Attempts are peer root Sessions as ADR 0100 says, the group records no
@@ -79,7 +95,14 @@ A Worker of a Chat still cannot be forked.
 
 ## Bundle impact
 
-- The main bundle's budgets change against origin/main (809c3cf31, after #726 and #733), each by whole quanta: `main.startup.host-node.bytes` from 9,699,328 to 9,764,864 (+1 × 65,536), `main.startup.cli-node.bytes` from 9,371,648 to 9,437,184 (+1 × 65,536), `main.startup.modules` from 5,296 to 5,328 (+2 × 16) and `main.boot.bytes` from 26,624 to 26,880 (+1 × 256), for the contract's schemas, the operation service, the `waggle` CLI, the MCP tool and the hive actions. Measured without rounding (`OPENWAGGLE_DEV_SLUG=perf-budgets bun run build`) the Host's Node entry loads 9,711,752 bytes (12,424 over the old budget, 53,112 under the new one), the CLI's Node entry 9,402,666 (31,018 over, 34,518 under), startup loads 5,323 modules and `boot.js` is 26,686 bytes. The modules budget starts from 5,296 because #733's step to 5,312 (recorded in `CHANGES_AFTER_NEWEST_ADRS` before this change) is the first of the two steps. The window and the other startup entries load 10,144,724 bytes, 13,356 under the budget #733 set, so those budgets do not change. The CLI and MCP code is behind dynamic imports, which saves nothing in a one-file bundle. Each growth was re-measured and not trimmed (`scripts/__tests__/adr-0089-facts.unit.test.ts`, `ADRS_AFTER_CHANGES_AFTER_FINAL`).
+- The main bundle's budgets change against origin/main (809c3cf31, after #726 and #733), each by whole quanta: `main.startup.host-node.bytes` from 9,699,328 to 9,764,864 (+1 × 65,536), `main.startup.cli-node.bytes` from 9,371,648 to 9,437,184 (+1 × 65,536), `main.startup.modules` from 5,296 to 5,328 (+2 × 16) and `main.boot.bytes` from 26,624 to 26,880 (+1 × 256), for the contract's schemas, the operation service, the `waggle` CLI, the MCP tool and the hive actions. Measured without rounding (`OPENWAGGLE_DEV_SLUG=perf-budgets bun run build`) the Host's Node entry loads 9,716,264 bytes (16,936 over the old budget, 48,600 under the new one), the CLI's Node entry 9,393,211 (21,563 over, 43,973 under), startup loads 5,321 modules (9 over) and `boot.js` is 26,686 bytes (62 over). The modules budget starts from 5,296 because #733's step to 5,312 (recorded in `CHANGES_AFTER_NEWEST_ADRS` before this change) is the first of the two steps. The window and the other startup entries load 10,138,017 bytes, 20,063 under the budget #733 set, so those budgets do not change. Own-source lazy modules (`main-bundle.md`) were tried, and measured where building one was not worth it:
+
+- The `waggle` CLI (`waggle-cli*.ts`, 22 KB of source) is folded into the server CLI lazy module (`server-cli-module.js`, now 62.8 KB), which already holds the other command CLIs: it adds 9 peers (`cli-agent-refusals`, `session-cli-exit-status`, `local-session-client`, five shared modules (the Parallel Waggle constants, brand, settings, session-wait and session-link) and ts-match) and no file. It took 11,333 bytes from the window's and the CLI's entry (10,149,350 to 10,138,017; 9,404,545 to 9,393,211), and nothing from the Host's, which holds no command CLI. It is why the window's budgets do not move.
+- The MCP tool (`openwaggle-mcp-waggle-tool.ts`) is not folded in. With it stubbed out the window's entry loses 2,767 bytes, the CLI's 2,766, the Host's none and 1 module, and a lazy file needs the nine operation schemas, `effect`'s `Schema` and four refusal helpers handed over as peers.
+- The operations service (`executeParallelWaggleOperation`, the authorization, outcomes, inspection and run modules) is the Host's own code that the dispatcher reaches. With the dispatcher's import stubbed out, so that a lazy module would cost nothing, the Host entry loses 10,712 bytes, the CLI's 10,232 and startup 5 modules. That is under the 16,936 and 21,563 the entries are over, and a lazy module would give back its loader, its file name module and its peers (the ports, the authorization functions and the shared schemas it imports). It is not built.
+- With the operations service, the Ask forks (`askOtherModels` in the group service) and the hive tool's `waggle_*` payload all stubbed out, the Host entry would reach 9,695,182 (4,146 under the old budget), the CLI's 9,380,135 (8,487 over) and startup 5,312 modules. Three lazy boundaries cannot fit in 4,146 bytes, and the CLI's budget would still rise, so none of the four raises goes away.
+
+Each growth was re-measured and not trimmed (`scripts/__tests__/adr-0089-facts.unit.test.ts`, `ADRS_AFTER_CHANGES_AFTER_FINAL`).
 
 ## Considered Options
 
