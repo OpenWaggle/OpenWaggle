@@ -51,7 +51,8 @@ export interface ServerCliProbeRun {
   readonly required: readonly string[]
   /**
    * Server CLI modules a route run must not evaluate: another command's entry, which shows its
-   * `import()` pulled in that command too. A run that is not a route may evaluate none of them.
+   * `import()` pulled in that command too. A run that is not a route has none listed: it must not
+   * evaluate any module of `src/main/adapters/server-cli/` at all.
    */
   readonly forbidden: readonly string[]
   readonly evaluated: readonly string[]
@@ -118,8 +119,9 @@ function withCoverage(bundle: string, run: (home: string, coverage: string) => s
 
 /**
  * A route of the standalone build's server CLI: the entry its `import()` loads, and the other
- * route's entry, which it must not evaluate. `setup` reaching the updater, or `update` reaching
- * `server-cli-api.ts`, puts the updater back in every bundle that holds the other commands.
+ * route's entry, which it must not evaluate. `setup` reaching the updater means `server-cli-api.ts`
+ * holds it again, and so does every bundle that holds the other commands (`index.js` too);
+ * `update` reaching `server-cli-api.ts` evaluates setup, uninstall and providers on its route.
  */
 interface StandaloneRoute {
   readonly entry: string
@@ -133,6 +135,25 @@ const SETUP_ROUTE: StandaloneRoute = {
 const UPDATE_ROUTE: StandaloneRoute = {
   entry: STANDALONE_UPDATE_ENTRY,
   forbidden: [SERVER_CLI_ENTRY],
+}
+
+/** The runs of `cli-main.js` the probe makes, and the route each one is, or null for none. */
+export const STANDALONE_CLI_RUNS: readonly {
+  readonly argv: readonly string[]
+  readonly route: StandaloneRoute | null
+}[] = [
+  { argv: ['--version'], route: null },
+  { argv: ['setup', '--help'], route: SETUP_ROUTE },
+  { argv: ['update', '--help'], route: UPDATE_ROUTE },
+]
+
+/** What a run of `cli-main.js` on `routeEntry` (null for none) must and must not evaluate. */
+export function standaloneRunExpectations(routeEntry: StandaloneRoute | null) {
+  return {
+    route: routeEntry !== null,
+    required: [routeEntry?.entry ?? COMMANDS_ENTRY],
+    forbidden: routeEntry?.forbidden ?? [],
+  }
 }
 
 /** `node cli-boot.js <argv>` to its end, as a server runs the standalone build's commands. */
@@ -162,9 +183,7 @@ function runStandaloneCli(
   )
   const run: ServerCliProbeRun = {
     label: `${CLI_MAIN_FILE_NAME} ${argv.join(' ')}`,
-    route: routeEntry !== null,
-    required: [routeEntry?.entry ?? COMMANDS_ENTRY],
-    forbidden: routeEntry?.forbidden ?? [],
+    ...standaloneRunExpectations(routeEntry),
     evaluated,
     error,
   }
@@ -204,11 +223,7 @@ export function probeServerCliEvaluation(
   const skipped = standaloneCliSkipReason(platform)
   const runs = [
     ...(skipped === null
-      ? [
-          runStandaloneCli(directory, ['--version'], null),
-          runStandaloneCli(directory, ['setup', '--help'], SETUP_ROUTE),
-          runStandaloneCli(directory, ['update', '--help'], UPDATE_ROUTE),
-        ]
+      ? STANDALONE_CLI_RUNS.map(({ argv, route }) => runStandaloneCli(directory, argv, route))
       : []),
     loadDesktopBundle(directory, ['--version']),
   ]
