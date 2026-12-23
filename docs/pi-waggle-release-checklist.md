@@ -5,7 +5,7 @@ upgrade. The automated part runs in CI on every pull request. The manual part lo
 package in the real Pi TUI, which no automated check does.
 
 This checklist is for the person releasing. An agent does not run the test commands below: CI runs
-them, and the pre-push hook runs the unit tests a change affects (ADR 0098).
+them, and the pre-push hook runs the unit tests a change affects (ADR 0099).
 
 ## Automated (CI)
 

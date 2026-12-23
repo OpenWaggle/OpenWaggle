@@ -1,6 +1,6 @@
 # OpenWaggle Verification Matrix
 
-Run the narrowest meaningful static checks while you work. Tests are not on that list: the pre-push hook runs the unit tests a change needs and CI runs every tier (ADR 0098).
+Run the narrowest meaningful static checks while you work. Tests are not on that list: the pre-push hook runs the unit tests a change needs and CI runs every tier (ADR 0099).
 
 ## Who runs which tests
 

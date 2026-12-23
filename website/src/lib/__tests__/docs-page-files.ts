@@ -27,7 +27,7 @@ function read(path: string) {
 
 /**
  * Where the docs pages are, as repository paths. Each test that reads them names both directories
- * as literals, so the pre-push hook runs it when a page changes (ADR 0098):
+ * as literals, so the pre-push hook runs it when a page changes (ADR 0099):
  * `{ published: 'website/src/content/docs', pending: 'website/src/content/package-docs-next' }`.
  * `pending` holds the pending package lines, which Release Please copies to
  * `docs/packages/<package>/<line>/` unchanged.

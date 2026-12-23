@@ -3,7 +3,7 @@
  * files changed since the merge base with origin/main need (committed, staged, unstaged or
  * untracked). CI runs every tier on the pushed commit, and `bun run test:unit` still runs the
  * whole tier, so the hook trades the tests no change names for a push that takes seconds
- * (ADR 0098).
+ * (ADR 0099).
  *
  *   bun --bun scripts/check/affected-unit-tests.ts [--base <ref>] [--list] [<file>...]
  *

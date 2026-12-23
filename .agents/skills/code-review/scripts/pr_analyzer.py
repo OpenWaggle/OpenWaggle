@@ -293,7 +293,7 @@ def recommend_checks(
     if code_change_exists:
         notes.append(
             'Tests run in the pre-push hook and in CI; do not run a test tier or verify by hand '
-            '(OpenWaggle ADR 0098).'
+            '(OpenWaggle ADR 0099).'
         )
 
     if code_change_exists and not classes['touches_tests']:

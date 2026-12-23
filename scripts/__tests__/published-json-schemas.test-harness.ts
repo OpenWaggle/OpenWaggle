@@ -47,7 +47,7 @@ function writeJson(filePath: string, value: unknown) {
 /**
  * The published schema at `schemaPath`, a repository path such as
  * `website/public/schemas/mcp.schema.json`. A test names the schema it reads by that full path, so
- * the pre-push hook runs it when the schema changes (ADR 0098).
+ * the pre-push hook runs it when the schema changes (ADR 0099).
  */
 export async function readPublishedSchema(schemaPath: string) {
   const parsed: unknown = JSON.parse(await readFile(path.join(REPOSITORY_ROOT, schemaPath), 'utf8'))

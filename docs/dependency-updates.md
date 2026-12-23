@@ -153,4 +153,4 @@ rebuilt for. An update to any of them needs
 `bun run prepare:native:node`, `bun run prepare:native:electron`, and a packaged build with
 `bun run build:unpack` and `bun run packaged-app:smoke`, because native ABI problems only show up there.
 
-Run `bun install --frozen-lockfile` and `bun run check` before opening the pull request. A `bun.lock` change makes the pre-push hook run the whole unit tier, and CI runs every tier (ADR 0098).
+Run `bun install --frozen-lockfile` and `bun run check` before opening the pull request. A `bun.lock` change makes the pre-push hook run the whole unit tier, and CI runs every tier (ADR 0099).

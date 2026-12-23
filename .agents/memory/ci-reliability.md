@@ -297,7 +297,7 @@ The maintainer's decisions:
   changed files as `related` instead of using `--changed`, so it can add every `scripts/` unit test
   when a file the graph cannot see changes (a workflow, a doc). For #631 that is 597 files: 312
   from the graph plus the 285 under `scripts/`. Finding them took Vitest 2 to 18 s in the runs
-  measured, and the whole `verify` took 49 s at load 9 to 14. Superseded by ADR 0098: the hook now
+  measured, and the whole `verify` took 49 s at load 9 to 14. Superseded by ADR 0099: the hook now
   adds only the unit tests that name a changed file (below, "Only the tests a change names").
 - The SQLite and backfill tests above moved to the integration tier, which runs them on Bun and,
   under `src/main`, on Node in CI (testing.md has the rule: seconds of CPU means integration).
@@ -308,7 +308,7 @@ The maintainer's decisions:
 
 Check `uptime` before reading a pre-push timeout as a regression.
 
-## Only the tests a change names (December 2026, ADR 0098)
+## Only the tests a change names (December 2026, ADR 0099)
 
 The every-`scripts/`-test rule above made a push of 3 files (`scripts/install.sh`, its test and
 a memory topic) run 338 test files and 3,701 tests in 12 minutes, at a load average that reached

@@ -187,4 +187,4 @@ Renderer architecture is enforced through linting and verification:
 - Type-aware `bun lint` (oxlint.config.mts) and oxfmt enforce TypeScript and style constraints.
 - React Doctor checks React Compiler compatibility and renderer anti-patterns.
 
-Run `bun run lint` and React Doctor for renderer changes according to `.agents/verification.md`; CI runs the component tier (ADR 0098).
+Run `bun run lint` and React Doctor for renderer changes according to `.agents/verification.md`; CI runs the component tier (ADR 0099).

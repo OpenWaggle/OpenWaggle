@@ -36,7 +36,7 @@ read-only checks are fine.
    lint rule or `no-cheating/<kind>`. Report what they find; do not repeat their work by hand.
    Beyond these static checks, you may run the one test file a hook or CI reported failing, alone
    with `--maxWorkers=1`. Do not run other test files, test tiers or `verify`: the pre-push hook runs
-   the unit tests the change affects and CI runs every tier on the pushed head (ADR 0098). Read the
+   the unit tests the change affects and CI runs every tier on the pushed head (ADR 0099). Read the
    tests instead, and judge whether they cover the behaviour the diff changes.
 3. Spend your attention on the rules no tool checks and on what no tool can see: correctness,
    regressions, data loss, security, missing or weak tests, architecture drift, Pi semantics
