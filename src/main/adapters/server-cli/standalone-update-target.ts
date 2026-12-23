@@ -84,6 +84,12 @@ function normalizeTag(value: string) {
   return tag
 }
 
+function incomparable(tag: string, installed: InstalledHost) {
+  return new CommandCliUsageError(
+    `OpenWaggle cannot compare ${tag} with the installed version ${installed.version}, so it does not install it.`,
+  )
+}
+
 /** An exact `--version`: never older than the installed one, and nothing to do when equal. */
 export async function resolveExactTarget(
   source: StandaloneReleaseSource,
@@ -92,11 +98,7 @@ export async function resolveExactTarget(
 ) {
   const tag = normalizeTag(version)
   const order = compareReleaseVersions(tag, installed.version)
-  if (order === undefined) {
-    throw new CommandCliUsageError(
-      `OpenWaggle cannot compare ${tag} with the installed version ${installed.version}, so it does not install it.`,
-    )
-  }
+  if (order === undefined) throw incomparable(tag, installed)
   if (order < 0) {
     throw new CommandCliUsageError(
       `OpenWaggle ${tag} is older than the installed ${installed.version}. Downgrades are unsupported: an older version may not open the data this version has already migrated.`,
@@ -146,9 +148,9 @@ function channelTarget(
 ) {
   if (!release) return { status: 'no-release', channel } satisfies UpdateTarget
   const order = compareReleaseVersions(release.version, installed.version)
-  if (order === undefined || order <= 0) {
-    return { status: 'up-to-date', channel } satisfies UpdateTarget
-  }
+  // An installed version that is not a release version cannot be called up to date.
+  if (order === undefined) throw incomparable(release.tag, installed)
+  if (order <= 0) return { status: 'up-to-date', channel } satisfies UpdateTarget
   const target: UpdateTarget = { status: 'available', channel, unsavedChannel, release }
   return target
 }

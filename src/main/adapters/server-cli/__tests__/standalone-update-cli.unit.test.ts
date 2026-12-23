@@ -182,6 +182,27 @@ describe('openwaggle update in the standalone build (ADR 0095)', () => {
     expect(await versions()).toEqual(['1.0.0'])
   })
 
+  it.each([['--check'], ['--yes']])(
+    'refuses %s on the channel when the installed version is not a release version',
+    async (flag) => {
+      const { dependencies, output, hostRoot, current } = await setUp()
+      const metadata = path.join(hostRoot, '1.0.0', 'app', 'standalone.json')
+      const installed: unknown = JSON.parse(await fs.readFile(metadata, 'utf8'))
+      await fs.writeFile(
+        metadata,
+        JSON.stringify({ ...Object(installed), version: 'custom-build' }),
+      )
+
+      expect(await runStandaloneUpdateCli([flag], dependencies)).toBe(2)
+
+      expect(output.stderr).toContain(
+        'OpenWaggle cannot compare v1.1.0 with the installed version custom-build',
+      )
+      expect(dependencies.stopHost).not.toHaveBeenCalled()
+      expect(await current()).toBe('1.0.0')
+    },
+  )
+
   it('says how to install the standalone Host when none is installed', async () => {
     const { dependencies, output, hostRoot } = await setUp()
     await fs.rm(path.join(hostRoot, 'current'))
