@@ -242,6 +242,13 @@ describe('the main build', () => {
       )
     }
     expect(resolve('registry/lib/core.js', '/repo/src/registry-other.ts')).toBeNull()
+    // Each group's own specifiers resolve to that group's loader.
+    expect(resolve('registry/lib/index.js', '/repo/src/registry-other.ts')).toBe(
+      '/repo/src/registry-all-languages.ts',
+    )
+    expect(resolve('registry/lib/extra.js', '/repo/src/registry-other.ts')).toBe(
+      '/repo/src/registry-extra.ts',
+    )
   })
 
   it("resolves a loader's import on Windows, where the importer's id has forward slashes", () => {

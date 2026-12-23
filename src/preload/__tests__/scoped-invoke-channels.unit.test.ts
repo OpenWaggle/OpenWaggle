@@ -34,7 +34,7 @@ describe('scoped preload channels', () => {
     async (method, channel) => {
       vi.mocked(ipcRenderer.invoke).mockResolvedValueOnce(undefined)
       await Reflect.apply(api[method], api, [])
-      expect(ipcRenderer.invoke).toHaveBeenCalledWith(channel)
+      expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(channel)
     },
   )
 })
