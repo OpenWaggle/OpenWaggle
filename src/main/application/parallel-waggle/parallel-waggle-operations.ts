@@ -64,8 +64,33 @@ function onReachableGroup(
   })
 }
 
-/** Waits for the group to settle for `timeoutMs`; `null` waits for nothing, as `read` does. */
-function waitForGroup(groupId: ParallelWaggleGroupId, timeoutMs: number | null) {
+/** Sleeps `ms`, or until `signal` aborts. */
+function sleepUnlessAborted(ms: number, signal: AbortSignal | undefined) {
+  if (signal === undefined) return Effect.sleep(ms)
+  return Effect.raceFirst(
+    Effect.sleep(ms),
+    Effect.callback<void>((resume) => {
+      if (signal.aborted) {
+        resume(Effect.void)
+        return
+      }
+      const onAbort = () => resume(Effect.void)
+      signal.addEventListener('abort', onAbort, { once: true })
+      return Effect.sync(() => signal.removeEventListener('abort', onAbort))
+    }),
+  )
+}
+
+/**
+ * Waits for the group to settle for `timeoutMs`; `null` waits for nothing, as `read` does. The wait
+ * ends at its next look once `signal` aborts (the client that asked disconnected, as Ctrl-C of
+ * `run` does), so no Host loop outlives its caller.
+ */
+function waitForGroup(
+  groupId: ParallelWaggleGroupId,
+  timeoutMs: number | null,
+  signal: AbortSignal | undefined,
+) {
   return Effect.gen(function* () {
     const service = yield* ParallelWaggleService
     const deadline = Date.now() + (timeoutMs ?? 0)
@@ -73,7 +98,7 @@ function waitForGroup(groupId: ParallelWaggleGroupId, timeoutMs: number | null) 
       const inspection = yield* service.inspectGroup(groupId)
       if (inspection === null) return noGroup()
       const timedOut = timeoutMs !== null && !inspection.settled && Date.now() >= deadline
-      if (inspection.settled || timedOut || timeoutMs === null) {
+      if (inspection.settled || timedOut || timeoutMs === null || signal?.aborted === true) {
         return {
           effect: 'group',
           group: inspection.group,
@@ -82,8 +107,9 @@ function waitForGroup(groupId: ParallelWaggleGroupId, timeoutMs: number | null) 
           replies: [...(yield* service.readReplies(inspection.group))],
         } as const satisfies ParallelWaggleOperationOutcome
       }
-      yield* Effect.sleep(
+      yield* sleepUnlessAborted(
         Math.min(PARALLEL_WAGGLE_WAIT_POLL_MS, Math.max(0, deadline - Date.now())),
+        signal,
       )
     }
   })
@@ -181,6 +207,7 @@ function operate(
   caller: LocalSessionCallerIdentity,
   command: ParallelWaggleOperationCommand,
   required: readonly SessionCapability[],
+  signal: AbortSignal | undefined,
 ) {
   return matchBy(command, 'operation')
     .with('run', (run) =>
@@ -190,11 +217,13 @@ function operate(
     )
     .with('wait', (wait) =>
       onReachableGroup(caller, wait.groupId, required, () =>
-        waitForGroup(wait.groupId, wait.timeoutMs ?? PARALLEL_WAGGLE_DEFAULT_WAIT_MS),
+        waitForGroup(wait.groupId, wait.timeoutMs ?? PARALLEL_WAGGLE_DEFAULT_WAIT_MS, signal),
       ),
     )
     .with('read', (read) =>
-      onReachableGroup(caller, read.groupId, required, () => waitForGroup(read.groupId, null)),
+      onReachableGroup(caller, read.groupId, required, () =>
+        waitForGroup(read.groupId, null, signal),
+      ),
     )
     .with('fuse', (command) =>
       onReachableGroup(caller, command.groupId, required, (group) => fuse(caller, group, command)),
@@ -227,10 +256,14 @@ function operate(
 }
 
 /** Executes one `parallel-waggle-v1` request for an authenticated caller (ADR 0105). */
-export function executeParallelWaggleOperation(input: {
-  readonly caller: LocalSessionCallerIdentity
-  readonly request: ParallelWaggleOperationRequest
-}) {
+export function executeParallelWaggleOperation(
+  input: {
+    readonly caller: LocalSessionCallerIdentity
+    readonly request: ParallelWaggleOperationRequest
+  },
+  /** Aborts when the connection that sent the request goes away. */
+  signal?: AbortSignal,
+) {
   return Effect.gen(function* () {
     const { request } = input
     const respond = (outcome: ParallelWaggleOperationOutcome) => ({
@@ -240,7 +273,7 @@ export function executeParallelWaggleOperation(input: {
       outcome,
     })
     const required = parallelWaggleOperationCapabilities(request.command)
-    const outcome = yield* operate(input.caller, request.command, required)
+    const outcome = yield* operate(input.caller, request.command, required, signal)
     return respond(yield* hideUnreadableContent(input.caller, outcome))
   })
 }

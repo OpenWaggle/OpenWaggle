@@ -134,6 +134,19 @@ export const PARALLEL_WAGGLE_OPERATIONS_CONTRACT_VERSION = 1 as const
 export const PARALLEL_WAGGLE_DEFAULT_WAIT_MS = 600_000
 /** The longest reply `read` and `wait` give for one member, cut so a long Run cannot flood a caller. */
 export const PARALLEL_WAGGLE_READ_REPLY_MAX_LENGTH = 20_000
+/**
+ * The most one `read` or `wait` gives for all the members of a group together, so a group of many
+ * Attempts cannot flood a caller either: each reply gets an equal share, up to the per-reply limit.
+ */
+export const PARALLEL_WAGGLE_READ_TOTAL_MAX_LENGTH = 100_000
+/** The least of its share a member's reply is cut to, however many members the group holds. */
+export const PARALLEL_WAGGLE_READ_REPLY_MIN_LENGTH = 1000
+/**
+ * The longest `waggle_wait` the `hive` tool takes in one call, as the tool's guideline says: a
+ * longer call would hold the agent's Run and its prompt cache cold. The CLI and the MCP tool wait
+ * up to the Host's maximum.
+ */
+export const PARALLEL_WAGGLE_TOOL_MAX_WAIT_MS = 270_000
 /** How often a `wait` looks at the group again. */
 export const PARALLEL_WAGGLE_WAIT_POLL_MS = 2000
 

@@ -20,10 +20,14 @@ export function isOperationContractPayload(
  * Runs a Scheduled tasks or Parallel Waggle request. Both authorize every operation against the
  * caller's capabilities and scope themselves, so the generic capability check does not run first.
  */
-export function executeOperationContract(input: {
-  readonly caller: LocalSessionCallerIdentity
-  readonly payload: OperationContractPayload
-}) {
+export function executeOperationContract(
+  input: {
+    readonly caller: LocalSessionCallerIdentity
+    readonly payload: OperationContractPayload
+  },
+  /** Aborts when the connection that sent the request goes away. */
+  signal?: AbortSignal,
+) {
   const { caller, payload } = input
   if (payload.contract === 'scheduled-tasks-v1') {
     return Effect.map(
@@ -32,7 +36,7 @@ export function executeOperationContract(input: {
     )
   }
   return Effect.map(
-    executeParallelWaggleOperation({ caller, request: payload.request }),
+    executeParallelWaggleOperation({ caller, request: payload.request }, signal),
     (response) => ({ contract: 'parallel-waggle-v1', response }) as const,
   )
 }

@@ -227,11 +227,12 @@ export function runOperation(
   calls: Calls,
   command: ParallelWaggleOperationCommand,
   caller: LocalSessionCallerIdentity = PERSON,
+  signal?: AbortSignal,
 ) {
   return Effect.runPromise(
-    executeParallelWaggleOperation({
-      caller,
-      request: { contractVersion: 1, requestId: 'request-1', command },
-    }).pipe(Effect.provide(operationLayers(calls))),
+    executeParallelWaggleOperation(
+      { caller, request: { contractVersion: 1, requestId: 'request-1', command } },
+      signal,
+    ).pipe(Effect.provide(operationLayers(calls))),
   )
 }

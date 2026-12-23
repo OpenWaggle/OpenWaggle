@@ -183,7 +183,7 @@ function dispatchNonHostUiLocalSessionCommandImplementation(
       return yield* executeLocalUiSessionCommand({ caller, payload: commandPayload })
     }
     if (isOperationContractPayload(commandPayload)) {
-      return yield* executeOperationContract({ caller, payload: commandPayload })
+      return yield* executeOperationContract({ caller, payload: commandPayload }, input.signal)
     }
     if (commandPayload.contract === 'session-query-v2') {
       return yield* dispatchObservedLocalSessionQuery({

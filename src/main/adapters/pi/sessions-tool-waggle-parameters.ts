@@ -2,13 +2,13 @@ import {
   MAX_ATTEMPTS_PER_GROUP,
   MAX_ATTEMPTS_PER_MODEL,
   MIN_ATTEMPTS_PER_MODEL,
+  PARALLEL_WAGGLE_TOOL_MAX_WAIT_MS,
 } from '@shared/constants/parallel-waggle'
 import {
   SESSION_TITLE_MAX_LENGTH,
   SESSION_TITLE_MIN_LENGTH,
   SESSION_TITLE_NON_BLANK_PATTERN,
 } from '@shared/session-title'
-import { SESSION_QUERY_MAX_WAIT_MS } from '@shared/types/session-query'
 import { Type } from 'typebox'
 import { sessionsToolProjectPath } from './sessions-tool-catalog-parameters'
 
@@ -81,7 +81,9 @@ export const sessionsToolWaggleParameters = [
   Type.Object({
     action: Type.Literal('waggle_wait'),
     groupId,
-    timeoutMs: Type.Optional(Type.Integer({ minimum: 0, maximum: SESSION_QUERY_MAX_WAIT_MS })),
+    timeoutMs: Type.Optional(
+      Type.Integer({ minimum: 0, maximum: PARALLEL_WAGGLE_TOOL_MAX_WAIT_MS }),
+    ),
   }),
   Type.Object({ action: Type.Literal('waggle_read'), groupId }),
   Type.Object({
