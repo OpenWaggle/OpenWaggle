@@ -105,9 +105,9 @@ describe('the light Appearance in the contrast gate', () => {
     expect(check(withoutOverride)).toEqual([])
   })
 
-  it('reports a default theme token that names no token, or itself', () => {
+  it('reports a default theme colour whose token is missing, is itself, or holds no colour', () => {
     const message =
-      '--color-diff-stage-bg in @theme static names a token that does not exist, or itself'
+      '--color-diff-stage-bg in @theme static names a token that does not exist, holds no colour, or leads back to itself'
 
     expect(check(withTheme('var(--color-nothing)'))).toEqual([message])
     expect(check(withTheme('var(--color-diff-stage-bg)'))).toEqual([message])
@@ -117,6 +117,11 @@ describe('the light Appearance in the contrast gate', () => {
     expect(
       check(withTheme('color-mix(in srgb, var(--color-diff-stage-bg) 40%, transparent)')),
     ).toEqual([message])
+    // --spacing is a length: a browser draws a colour made of it as no colour.
+    expect(check(withTheme('var(--spacing)'))).toEqual([message])
+    expect(check(withTheme('color-mix(in srgb, var(--spacing) 40%, transparent)'))).toEqual([
+      message,
+    ])
   })
 
   it('reports a light value copied from dark, whatever its case', () => {
@@ -125,12 +130,27 @@ describe('the light Appearance in the contrast gate', () => {
     ])
   })
 
-  it('reports a light value that names no token, or itself', () => {
+  it('reports a light value whose token is missing, is itself, or holds no colour', () => {
     const message =
-      'Light Appearance value of --color-diff-stage-bg names a token that does not exist, or itself'
+      'Light Appearance value of --color-diff-stage-bg names a token that does not exist, holds no colour, or leads back to itself'
 
     expect(check(withLightValue('var(--color-nothing)'))).toEqual([message])
     expect(check(withLightValue('var(--color-diff-stage-bg)'))).toEqual([message])
+    expect(check(withLightValue('var(--spacing)'))).toEqual([message])
+  })
+
+  it('follows a light value through a tint of the default theme to a missing token', () => {
+    const tint = '--color-diff-remove-num: color-mix(in srgb, var(--color-error) 40%, transparent);'
+    const css = withLightValue('var(--color-diff-remove-num)').replace(
+      tint,
+      '--color-diff-remove-num: color-mix(in srgb, var(--color-nothing) 40%, transparent);',
+    )
+
+    expect(CSS).toContain(tint)
+    expect(check(css)).toEqual([
+      '--color-diff-remove-num in @theme static names a token that does not exist, holds no colour, or leads back to itself',
+      'Light Appearance value of --color-diff-stage-bg names a token that does not exist, holds no colour, or leads back to itself',
+    ])
   })
 
   it.each([

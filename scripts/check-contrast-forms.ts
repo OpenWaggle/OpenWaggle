@@ -13,6 +13,8 @@ const TOKEN_TINT_PATTERN =
 const THEME_FORMS =
   'a six-digit hex, a var() of one token, or a color-mix in srgb of one token with transparent'
 
+const NO_LITERAL = 'names a token that does not exist, holds no colour, or leads back to itself'
+
 type CssVariables = ReadonlyMap<string, string>
 
 function oneLine(value: string) {
@@ -31,20 +33,21 @@ function tokenOf(value: string) {
 }
 
 /**
- * True when the tokens a colour is made of end at a literal: each one exists, and none leads back
- * to a token already passed, which a browser would draw as no colour at all.
+ * True when the tokens a colour is made of end at a six-digit hex: each one exists, the last holds
+ * a colour, and none leads back to a token already passed, which a browser draws as no colour.
  */
 function endsAtLiteral(name: string, variables: CssVariables) {
   const passed = new Set<string>()
-  let current: string | undefined = name
-  while (current !== undefined) {
-    if (passed.has(current)) return false
+  let current = name
+  while (!passed.has(current)) {
     passed.add(current)
     const value = variables.get(current)
     if (value === undefined) return false
-    current = tokenOf(oneLine(value))
+    const next = tokenOf(oneLine(value))
+    if (next === undefined) return HEX_COLOR_PATTERN.test(oneLine(value))
+    current = next
   }
-  return true
+  return false
 }
 
 /**
@@ -53,9 +56,7 @@ function endsAtLiteral(name: string, variables: CssVariables) {
  */
 function themeIssue(name: string, value: string, theme: CssVariables, light: CssVariables) {
   if (tokenOf(value) !== undefined) {
-    return endsAtLiteral(name, theme)
-      ? undefined
-      : `${name} in @theme static names a token that does not exist, or itself`
+    return endsAtLiteral(name, theme) ? undefined : `${name} in @theme static ${NO_LITERAL}`
   }
   if (!HEX_COLOR_PATTERN.test(value)) {
     return `${name} in @theme static is ${value}; the gate reads ${THEME_FORMS}`
@@ -76,7 +77,7 @@ function lightIssue(name: string, value: string, theme: CssVariables, merged: Cs
   if (TOKEN_REFERENCE_PATTERN.test(value)) {
     return endsAtLiteral(name, merged)
       ? undefined
-      : `Light Appearance value of ${name} names a token that does not exist, or itself`
+      : `Light Appearance value of ${name} ${NO_LITERAL}`
   }
   if (!HEX_COLOR_PATTERN.test(value)) {
     return `Light Appearance value of ${name} must be a six-digit hex or a var() of one token: ${value}`
