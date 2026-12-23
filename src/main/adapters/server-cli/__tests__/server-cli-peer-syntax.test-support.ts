@@ -1,6 +1,6 @@
 /**
  * The syntax the server CLI peer walker reads (`server-cli-peer-reads.test-support.ts`): where a
- * peer namespace's name sits, and the modules a statement or a call loads.
+ * peer namespace's name sits, and the modules an import, an export or an import alias loads.
  */
 import {
   type Directive,
@@ -171,26 +171,4 @@ export function importAlias(node: TSImportEqualsDeclaration) {
   while (innermost.left.type === 'TSQualifiedName') innermost = innermost.left
   if (innermost.left.type !== 'Identifier') return undefined
   return { namespace: innermost.left.name, member: innermost.right.name }
-}
-
-/**
- * The specifier a call loads through `require`, a `createRequire(…)` result, or a name in
- * `requires` that holds one.
- */
-export function requiredSpecifier(node: Node, requires: ReadonlySet<string>) {
-  if (node.type !== 'CallExpression') return undefined
-  const [argument] = node.arguments
-  if (argument?.type !== 'Literal' || typeof argument.value !== 'string') return undefined
-  const { callee } = node
-  const required =
-    (callee.type === 'Identifier' && requires.has(callee.name)) || isCreateRequire(callee)
-  return required ? argument.value : undefined
-}
-
-export function isCreateRequire(node: Node | null) {
-  return (
-    node?.type === 'CallExpression' &&
-    node.callee.type === 'Identifier' &&
-    node.callee.name === 'createRequire'
-  )
 }

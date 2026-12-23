@@ -8,14 +8,17 @@ import {
   type ServerCliPeer,
 } from '../server-cli-module-file'
 import {
+  type RequireNames,
+  requireNames,
+  requireUse,
+} from './server-cli-peer-requires.test-support'
+import {
   dynamicLoad,
   importAlias,
-  isCreateRequire,
   keyName,
   type ModuleLoad,
   namespaceReads,
   type Place,
-  requiredSpecifier,
   statementLoad,
   walk,
 } from './server-cli-peer-syntax.test-support'
@@ -36,6 +39,27 @@ export function isPeerSource(value: string) {
   return SERVER_CLI_PEER_SOURCES.some((peer) => peer === value)
 }
 
+/** File extensions a relative specifier may carry that the walker does not map to a source. */
+const UNMAPPED_EXTENSIONS = new Set([
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+  '.mts',
+  '.cts',
+  '.tsx',
+  '.json',
+])
+
+/** Why the walker cannot resolve `specifier`, or `undefined` when it can. */
+function unresolvable(specifier: string) {
+  if (specifier.startsWith('@/')) return 'a path alias the walker does not resolve'
+  if (!specifier.startsWith('.') && !specifier.startsWith('@shared/')) return undefined
+  const extension = path.posix.extname(specifier)
+  if (!UNMAPPED_EXTENSIONS.has(extension)) return undefined
+  return `a ${extension} specifier the walker does not map to its source`
+}
+
 /** The repository path a relative import of `file` resolves to, or a package's specifier. */
 function resolveImport(file: string, specifier: string) {
   if (specifier.startsWith('@shared/')) return `src/shared/${specifier.slice('@shared/'.length)}.ts`
@@ -53,8 +77,7 @@ interface SourceReader {
   readonly unsupported: string[]
   /** The local names of the peer namespaces the source imports. */
   readonly namespaces: Map<string, ServerCliPeer>
-  /** The names that call `require`: itself and each name holding a `createRequire(…)` result. */
-  readonly requires: Set<string>
+  readonly requireNames: RequireNames
 }
 
 function fail(reader: SourceReader, node: Node, what: string) {
@@ -69,6 +92,11 @@ function read(reader: SourceReader, peer: ServerCliPeer, names: readonly string[
 
 /** A module the source loads: a source to walk, a peer whose members it reads, or a package. */
 function load(reader: SourceReader, { node, specifier, names, namespaces }: ModuleLoad) {
+  const problem = unresolvable(specifier)
+  if (problem !== undefined) {
+    fail(reader, node, problem)
+    return
+  }
   const target = resolveImport(reader.file, specifier)
   if (isPeer(target)) {
     for (const local of namespaces) reader.namespaces.set(local, target)
@@ -95,12 +123,14 @@ function readImportAlias(reader: SourceReader, node: Node) {
 }
 
 /** A `require` of a peer or a source, which the walker does not read the members of. */
-function readRequire(reader: SourceReader, node: Node) {
-  if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
-    if (isCreateRequire(node.init)) reader.requires.add(node.id.name)
+function readRequire(reader: SourceReader, node: Node, place: Place | undefined) {
+  const use = requireUse(node, place, reader.requireNames)
+  if (use === undefined) return
+  if ('fail' in use) {
+    fail(reader, node, use.fail)
+    return
   }
-  const specifier = requiredSpecifier(node, reader.requires)
-  if (specifier === undefined) return
+  const specifier = use.load
   const target = resolveImport(reader.file, specifier)
   if (isPeer(target) || target.startsWith('src/')) {
     fail(reader, node, 'a require the walker cannot read')
@@ -117,7 +147,7 @@ function readNode(reader: SourceReader, node: Node, place: Place | undefined) {
     else load(reader, loaded)
   }
   readImportAlias(reader, node)
-  readRequire(reader, node)
+  readRequire(reader, node, place)
   if (node.type === 'ExportSpecifier' && place?.parent.type === 'ExportNamedDeclaration') {
     const local = keyName(node.local, false) ?? ''
     if (place.parent.source === null && reader.namespaces.has(local)) {
@@ -135,9 +165,11 @@ function readNode(reader: SourceReader, node: Node, place: Place | undefined) {
  * What `source`, at repository path `file`, reads of each peer and which repository sources it
  * loads. A read the walker cannot name the members of, such as a peer namespace passed on whole,
  * `export *` from a peer, a computed key or a `require` of a peer or a source, lands in
- * `unsupported`, as does a package the module would bundle without the walker following it.
+ * `unsupported`, as do a `require` it cannot follow, a specifier it cannot resolve, and a package
+ * the module would bundle without the walker following it.
  */
 export function readsOf(file: string, source: string) {
+  const { program, errors } = parseSync(file, source)
   const reader: SourceReader = {
     file,
     source,
@@ -145,9 +177,8 @@ export function readsOf(file: string, source: string) {
     follows: [],
     unsupported: [],
     namespaces: new Map(),
-    requires: new Set(['require']),
+    requireNames: requireNames(program),
   }
-  const { program, errors } = parseSync(file, source)
   for (const error of errors) reader.unsupported.push(`${file}: ${error.message}`)
   for (const statement of program.body) {
     const loaded = statementLoad(statement)
@@ -156,6 +187,22 @@ export function readsOf(file: string, source: string) {
   walk(program, (node, place) => readNode(reader, node, place))
   const { members, follows, unsupported } = reader
   return { members, follows, unsupported }
+}
+
+/** Why the source at `file` cannot be read, when it is a directory or does not exist. */
+async function missingSource(root: string, file: string) {
+  const exists = await fs.stat(path.join(root, file)).then(
+    (stat) => stat.isFile(),
+    () => false,
+  )
+  if (exists) return undefined
+  const directory = file.replace(/\.ts$/u, '')
+  const isDirectory = await fs.stat(path.join(root, directory)).then(
+    (stat) => stat.isDirectory(),
+    () => false,
+  )
+  if (isDirectory) return `${directory} as a directory, which the walker does not resolve`
+  return `${file}, which does not exist`
 }
 
 /**
@@ -168,10 +215,17 @@ export async function peerMembersUsed(root: string, entry: string) {
   const pending = [entry]
   const seen = new Set<string>()
   const unsupported: string[] = []
+  const importers = new Map<string, string>()
   for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
     if (seen.has(file)) continue
     seen.add(file)
+    const missing = await missingSource(root, file)
+    if (missing !== undefined) {
+      unsupported.push(`${importers.get(file) ?? file}: imports ${missing}`)
+      continue
+    }
     const reads = readsOf(file, await fs.readFile(path.join(root, file), 'utf8'))
+    for (const follow of reads.follows) if (!importers.has(follow)) importers.set(follow, file)
     pending.push(...reads.follows)
     unsupported.push(...reads.unsupported)
     for (const [peer, members] of reads.members) {

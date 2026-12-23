@@ -1,5 +1,8 @@
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { readsOf } from './server-cli-peer-reads.test-support'
+import { peerMembersUsed, readsOf } from './server-cli-peer-reads.test-support'
 
 describe('the peer members a server CLI source reads', () => {
   const FILE = 'src/main/x/fixture.ts'
@@ -44,31 +47,113 @@ describe('the peer members a server CLI source reads', () => {
     expect(read(source)).toEqual({ members: { 'effect/Effect': members }, unsupported: [] })
   })
 
+  const PEER_REQUIRE = 'a require the walker cannot read'
   it.each([
-    ['a namespace passed on as a value', `${EFFECT}run(Effect)`],
-    ['a namespace held in another name', `${EFFECT}const E = Effect`],
-    ['a member read by a computed key', `${EFFECT}Effect[name]()`],
-    ['a rest element of a destructured namespace', `${EFFECT}const { gen, ...rest } = Effect`],
-    ['every member re-exported', "export * from 'effect/Effect'"],
-    ['a namespace re-exported', "export * as Effect from 'effect/Effect'"],
-    ['a dynamic import of a peer', "await import('effect/Effect')"],
-    ['a computed dynamic import', 'await import(specifier)'],
-    ['a namespace exported on', `${EFFECT}export { Effect }`],
-    ['a peer loaded by require', "const Effect = require('effect/Effect')"],
-    ['a source loaded by require', "const x = require('./x')"],
-    ['a peer loaded by an import-require alias', "import Effect = require('effect/Effect')"],
+    ['a namespace passed on as a value', `${EFFECT}run(Effect)`, 'a peer namespace read whole'],
+    [
+      'a namespace held in another name',
+      `${EFFECT}const E = Effect`,
+      'a peer namespace read whole',
+    ],
+    ['a member read by a computed key', `${EFFECT}Effect[name]()`, 'a peer namespace read whole'],
+    [
+      'a rest element of a destructured namespace',
+      `${EFFECT}const { gen, ...rest } = Effect`,
+      'a peer namespace read whole',
+    ],
+    ['every member re-exported', "export * from 'effect/Effect'", 'a peer loaded whole'],
+    ['a namespace re-exported', "export * as Effect from 'effect/Effect'", 'a peer loaded whole'],
+    ['a dynamic import of a peer', "await import('effect/Effect')", 'a peer loaded whole'],
+    ['a computed dynamic import', 'await import(specifier)', 'an import the walker cannot resolve'],
+    ['a namespace exported on', `${EFFECT}export { Effect }`, 'a peer re-exported'],
+    ['a peer loaded by require', "const Effect = require('effect/Effect')", PEER_REQUIRE],
+    ['a source loaded by require', "const x = require('./x')", PEER_REQUIRE],
+    [
+      'a peer loaded by an import-require alias',
+      "import Effect = require('effect/Effect')",
+      'a peer loaded whole',
+    ],
     [
       'a peer loaded by a created require',
       `${CREATE_REQUIRE}createRequire(import.meta.url)('effect/Effect')`,
+      PEER_REQUIRE,
     ],
     [
       'a source loaded by a created require held in a name',
       `${CREATE_REQUIRE}const load = createRequire(import.meta.url)\nload('../x')`,
+      PEER_REQUIRE,
     ],
-    ['a workspace package the module would bundle', "import { a } from '@openwaggle/x'"],
-    ['a package the module would bundle', "import { a } from 'some-package'"],
-  ])('fails on %s, which it cannot read members from', (_name, source) => {
-    expect(read(source).unsupported).toHaveLength(1)
+    [
+      'a require of a computed specifier',
+      'const x = require(name)',
+      'a require of a specifier the walker cannot read',
+    ],
+    ['a peer loaded by module.require', "module.require('effect/Effect')", PEER_REQUIRE],
+    [
+      'a peer loaded by an aliased createRequire',
+      "import { createRequire as cr } from 'node:module'\ncr(import.meta.url)('effect/Effect')",
+      PEER_REQUIRE,
+    ],
+    [
+      'a peer loaded by createRequire from a node:module namespace',
+      "import * as m from 'node:module'\nm.createRequire(import.meta.url)('effect/Effect')",
+      PEER_REQUIRE,
+    ],
+    [
+      'require held in another name',
+      "const r = require\nr('effect/Effect')",
+      'require used as a value',
+    ],
+    ['module.require passed on', 'run(module.require)', 'require used as a value'],
+    [
+      'createRequire held in another name',
+      `${CREATE_REQUIRE}const c = createRequire`,
+      'createRequire used as a value',
+    ],
+    [
+      'a created require passed on without a name',
+      `${CREATE_REQUIRE}run(createRequire(import.meta.url))`,
+      'a createRequire result the walker cannot follow',
+    ],
+    [
+      'a created require called in a function declared above it',
+      `${CREATE_REQUIRE}function f() {\n  return load('effect/Effect')\n}\nconst load = createRequire(import.meta.url)`,
+      PEER_REQUIRE,
+    ],
+    [
+      'a workspace package the module would bundle',
+      "import { a } from '@openwaggle/x'",
+      'a package the module would bundle',
+    ],
+    [
+      'a package the module would bundle',
+      "import { a } from 'some-package'",
+      'a package the module would bundle',
+    ],
+    [
+      'a .js specifier',
+      "import { a } from './a.js'",
+      'a .js specifier the walker does not map to its source',
+    ],
+    ['an @/ path alias', "import { a } from '@/a'", 'a path alias the walker does not resolve'],
+  ])('fails on %s, which it cannot read members from', (_name, source, message) => {
+    expect(read(source).unsupported).toEqual([expect.stringContaining(`: ${message}`)])
+  })
+
+  it('fails on a directory import and a missing source, which it cannot walk', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'server-cli-peer-reads-'))
+    try {
+      await fs.mkdir(path.join(root, 'src/main/x/directory'), { recursive: true })
+      await fs.writeFile(path.join(root, FILE), "import './directory'\nimport './missing'\n")
+      await fs.writeFile(path.join(root, 'src/main/x/directory/index.ts'), '')
+
+      expect((await peerMembersUsed(root, FILE)).unsupported.sort()).toEqual([
+        `${FILE}: imports src/main/x/directory as a directory, which the walker does not resolve`,
+        `${FILE}: imports src/main/x/missing.ts, which does not exist`,
+      ])
+    } finally {
+      await fs.rm(root, { recursive: true, force: true })
+    }
   })
 
   it('follows the repository sources it loads at run time, not those it loads for types', () => {

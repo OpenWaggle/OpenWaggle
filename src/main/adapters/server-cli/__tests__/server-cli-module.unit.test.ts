@@ -49,7 +49,10 @@ async function unwiredMembers(
     const actual = await actualModule(peer)
     const given: object = handed[peer]
     for (const member of members) {
-      if (!(member in actual)) continue
+      if (!(member in actual)) {
+        unwired.push(`${peer}: ${member}, which the peer does not export`)
+        continue
+      }
       if (Reflect.get(given, member) !== Reflect.get(actual, member)) {
         unwired.push(`${peer}: ${member}`)
       }
@@ -107,14 +110,13 @@ describe('server CLI lazy module loader (ADR 0095)', () => {
   })
 
   it.each([
-    ['handed over as another function of its peer', { catch: Effect.fail }],
-    ['left out of the handed peer', { fail: Effect.fail }],
-  ])('reports a member %s', async (_name, given) => {
+    ['handed over as another function of its peer', 'catch', { catch: Effect.fail }, 'catch'],
+    ['left out of the handed peer', 'catch', { fail: Effect.fail }, 'catch'],
+    ['its peer does not export', 'nope', {}, 'nope, which the peer does not export'],
+  ])('reports a member %s', async (_name, member, given, reported) => {
     const handed = fromPartial<ServerCliPeers>({ 'effect/Effect': given })
-    const used = new Map<ServerCliPeer, ReadonlySet<string>>([
-      ['effect/Effect', new Set(['catch'])],
-    ])
+    const used = new Map<ServerCliPeer, ReadonlySet<string>>([['effect/Effect', new Set([member])]])
 
-    expect(await unwiredMembers(handed, used)).toEqual(['effect/Effect: catch'])
+    expect(await unwiredMembers(handed, used)).toEqual([`effect/Effect: ${reported}`])
   })
 })
