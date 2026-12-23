@@ -7,7 +7,7 @@ import { mapImportedModel } from '../../../agents/agent-definition-import-model'
 import { loadPiUserAgentDefinitionModels } from '../agent-definition-model-resolver'
 
 /**
- * A contract test against the Pi build in the lockfile (1.7.0): another tool's model names
+ * A contract test against the Pi build in the lockfile (1.11.0): another tool's model names
  * resolve through Pi's own model matching, so a Pi upgrade that changes the answers fails here.
  */
 let signedOut: Awaited<ReturnType<typeof loadPiUserAgentDefinitionModels>>
@@ -42,8 +42,8 @@ function map(
 
 describe('an imported model name, resolved by Pi', () => {
   it.each([
-    ['claude-code', 'sonnet', 'anthropic/claude-sonnet-5-5'],
-    ['claude-code', 'opus', 'anthropic/claude-opus-5-5'],
+    ['claude-code', 'sonnet', 'anthropic/claude-sonnet-5-6'],
+    ['claude-code', 'opus', 'anthropic/claude-opus-5-6'],
     ['claude-code', 'haiku', 'anthropic/claude-haiku-5-5'],
     ['claude-code', 'claude-sonnet-4-6', 'anthropic/claude-sonnet-4-6'],
     ['codex', 'gpt-6.2-sol', 'openai-codex/gpt-6.2-sol'],

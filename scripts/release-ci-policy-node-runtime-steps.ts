@@ -6,7 +6,7 @@ export const ACTION_SETUP_NODE = 'actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7
 
 /*
  * Node still runs Electron's tooling and the test tiers; Bun's own cache replaces setup-node's.
- * Jobs run on Node.js 24.23.0, the Node of Electron 45.6.1, which runs the desktop app and the
+ * Jobs run on Node.js 24.23.0, the Node of Electron 45.7.0, which runs the desktop app and the
  * Session Host it starts. Until the app moves to Electron 46, whose Node is 26, only the Host's
  * own tests and its smoke run on Node.js 26 as well, in Unit Tests (ADR 0090).
  */
