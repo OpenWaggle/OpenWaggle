@@ -28,9 +28,12 @@ interface LoaderStandIns {
   readonly standIns?: readonly MainLazyModuleStandIn[]
 }
 
-function replacementLoadersOf(replaces: LoaderStandIns['replaces']) {
+/** A lazy module's `replaces`, one group or several, as a list of groups. */
+export function replacementsOf<R extends { readonly loader: string }>(
+  replaces: R | readonly R[] | undefined,
+) {
   if (replaces === undefined) return []
-  return 'loader' in replaces ? [replaces.loader] : replaces.map((entry) => entry.loader)
+  return 'loader' in replaces ? [replaces] : replaces
 }
 
 /**
@@ -67,7 +70,7 @@ export function loaderStandInFileOf(
 ) {
   if (importer === undefined) return null
   const module = modules.find((candidate) =>
-    replacementLoadersOf(candidate.replaces).some((loader) => isFile(importer, loader)),
+    replacementsOf(candidate.replaces).some(({ loader }) => isFile(importer, loader)),
   )
   return module?.standIns?.find((standIn) => standIn.specifier === source)?.file ?? null
 }

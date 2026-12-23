@@ -233,21 +233,13 @@ export async function buildMainLazyModule(
   })
 }
 
-function replacementsOf(replaces: MainLazyModule['replaces']) {
-  if (replaces === undefined) return []
-  return 'loader' in replaces ? [replaces] : replaces
-}
-
 /** The source module the main bundle imports in place of `specifier`, or null for the package. */
 export function mainBundleLoaderOf(
   specifier: string,
   modules: readonly MainLazyModule[] = MAIN_LAZY_MODULES,
 ) {
-  return (
-    modules
-      .flatMap((candidate) => replacementsOf(candidate.replaces))
-      .find((entry) => entry.specifiers.includes(specifier))?.loader ?? null
-  )
+  const groups = modules.flatMap(({ replaces }) => lazyModuleStandIns.replacementsOf(replaces))
+  return groups.find((entry) => entry.specifiers.includes(specifier))?.loader ?? null
 }
 
 /** Whether a main build wrote the app's own bundle: a build of something else gets no lazy modules. */
