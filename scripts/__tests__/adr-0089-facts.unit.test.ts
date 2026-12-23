@@ -2,6 +2,13 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NODE_BUILTIN_OWNERS } from '../oxlint/rules/main-node-builtins.ts'
+import {
+  ADRS_AFTER_CHANGES_AFTER_FINAL,
+  ADRS_AFTER_FINAL,
+  CHANGES_AFTER_ADRS_AFTER_FINAL,
+  FINAL_ADRS,
+  STARTUP_ENTRIES,
+} from './adr-budget-chain.test-support.ts'
 import { budget, budgetGrowths } from './adr-budget-facts.test-support.ts'
 
 /** Facts ADR 0089 states about the code, checked against the code so they cannot drift. */
@@ -25,7 +32,6 @@ const LATER_ADRS = ['docs/adr/0090-the-session-host-runs-without-electron.md'].m
  * lowers the startup budgets and raises the lazy modules' one. A budget changed here starts from the
  * value the ADRs left it at, and the last change is the budget's value.
  */
-const STARTUP_ENTRIES = ['gui', 'session-host', 'hive', 'run', 'mcp']
 const LATER_CHANGES: readonly { name: string; from: number; to: number }[] = [
   // plist and JSZip move into lazy modules (scripts/vite/file-format-lazy-modules.ts).
   ...STARTUP_ENTRIES.map((entry) => ({
@@ -102,32 +108,6 @@ const CHANGES_AFTER_LATEST_ADRS: readonly { name: string; from: number; to: numb
   { name: 'main.startup.host-node.bytes', from: 9_568_256, to: 9_633_792 },
   { name: 'main.startup.cli-node.bytes', from: 9_306_112, to: 9_437_184 },
 ]
-/** ADRs that change the budgets after the changes above: a budget one changes starts from there. */
-const FINAL_ADRS = [
-  'docs/adr/0100-parallel-waggle-is-a-host-owned-group-of-peer-root-sessions.md',
-].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
-/** ADRs that change the budgets after the final ones: a budget one changes starts from there. */
-const ADRS_AFTER_FINAL = [
-  'docs/adr/0101-a-change-request-watch-wakes-an-idle-session-and-the-agents-pull-request-tools-write-under-its-access-mode.md',
-].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
-/**
- * Budget changes after those ADRs, in order: each starts from where the ADRs left it, and the
- * last change is the budget's value now. A later note in ADR 0097 restates the #693 main bundle
- * changes in prose, which no test parses; these entries are their checked record.
- */
-const CHANGES_AFTER_ADRS_AFTER_FINAL: readonly { name: string; from: number; to: number }[] = [
-  // highlight.js's core and Pi's 21 eager languages move into the lazy languages module, and 26
-  // small Memory and extension Host modules fold into their neighbours (#693, noted in ADR 0097).
-  ...STARTUP_ENTRIES.map((entry) => ({
-    name: `main.startup.${entry}.bytes`,
-    from: 10_158_080,
-    to: 10_092_544,
-  })),
-  { name: 'main.startup.host-node.bytes', from: 9_764_864, to: 9_633_792 },
-  { name: 'main.startup.cli-node.bytes', from: 9_437_184, to: 9_371_648 },
-  { name: 'main.startup.modules', from: 5_328, to: 5_296 },
-  { name: 'main.startup.package-modules', from: 1_920, to: 1_904 },
-]
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
 function syncHookFunctions() {
@@ -142,9 +122,18 @@ function adrEntry(owner: string) {
   return ADR.slice(start, next === -1 ? undefined : next)
 }
 
+/** The value a budget has after the newest ADRs: where an ADR of them grows it from, else now. */
+function valueBeforeNewestAdrs(name: string) {
+  const now = budget(name)
+  const [next] = ADRS_AFTER_CHANGES_AFTER_FINAL.flatMap((adr) => budgetGrowths(adr).growths).filter(
+    (growth) => growth.name === name,
+  )
+  return next === undefined || now === null ? now : { value: next.from, quantum: now.quantum }
+}
+
 /** The value a budget has after the ADRs after the final ones: where a change moves it from, else now. */
 function valueAfterAdrsAfterFinal(name: string) {
-  const now = budget(name)
+  const now = valueBeforeNewestAdrs(name)
   const change = CHANGES_AFTER_ADRS_AFTER_FINAL.find((candidate) => candidate.name === name)
   return change === undefined || now === null ? now : { value: change.from, quantum: now.quantum }
 }
@@ -309,7 +298,11 @@ describe('ADR 0089', () => {
     expectAdrsLeadTo(ADRS_AFTER_FINAL, (name) => valueAfterAdrsAfterFinal(name))
   })
 
-  it('leads each budget a change after the ADRs after the final ones moves, in whole quanta, to its value now', () => {
-    expectChangesLeadTo(CHANGES_AFTER_ADRS_AFTER_FINAL, (name) => budget(name))
+  it('leads each budget a change after the ADRs after the final ones moves, in whole quanta, to where the newest ADR starts', () => {
+    expectChangesLeadTo(CHANGES_AFTER_ADRS_AFTER_FINAL, (name) => valueBeforeNewestAdrs(name))
+  })
+
+  it('leads each budget a newest ADR grows, in whole quanta, to its value now', () => {
+    expectAdrsLeadTo(ADRS_AFTER_CHANGES_AFTER_FINAL, (name) => budget(name))
   })
 })
