@@ -36,6 +36,7 @@ import {
   osPlatform,
   processCredentials,
 } from '../platform/platform-info'
+import { xdgBaseFolder } from '../platform/xdg-base-folder'
 import { askSecretLine, openLinePrompt } from '../terminal-io/terminal-io'
 import type * as ServerCliApiModule from './server-cli-api'
 import { SERVER_CLI_MODULE_FILE_NAME, type ServerCliPeers } from './server-cli-module-file'
@@ -56,6 +57,7 @@ const SERVER_CLI_PEERS: ServerCliPeers = {
     osPlatform,
     processCredentials,
   },
+  'src/main/adapters/platform/xdg-base-folder.ts': { xdgBaseFolder },
   'src/main/adapters/terminal-io/terminal-io.ts': { askSecretLine, openLinePrompt },
   'src/main/application-cli-arguments.ts': { HOST_NODE_EXPOSE_GC_OPTION },
   'src/main/cli-error.ts': { CliError, CLI_EXIT, cliExitCodeForKind },
