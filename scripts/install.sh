@@ -625,7 +625,7 @@ update_channel_intent_path() {
   if [ "${PLATFORM}" = "mac" ]; then
     config_root="${HOME}/Library/Application Support"
   else
-    config_root="${XDG_CONFIG_HOME:-${HOME}/.config}"
+    config_root="$(xdg_config_home)"
   fi
   printf '%s/openwaggle/install-update-channel\n' "${config_root}"
 }

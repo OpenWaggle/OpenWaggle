@@ -49,7 +49,7 @@ Any one of these turns off usage statistics and error reports for the process. [
 | `LOCALAPPDATA`, `XDG_CACHE_HOME` | Where the startup cache goes on Windows and Linux | `~\AppData\Local`, `~/.cache` |
 | `XDG_CONFIG_HOME` | Where the app data folder goes on Linux | `~/.config` |
 
-On Linux, the standalone Session Host, `openwaggle setup`, `openwaggle uninstall` and the scripts that start the desktop AppImage's Session Host treat an empty or relative `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` or `XDG_STATE_HOME` as unset and use the default folder, as the [XDG Base Directory specification](https://specifications.freedesktop.org/basedir-spec/latest/) says.
+On Linux, the standalone Session Host, `openwaggle setup`, `openwaggle uninstall`, the install script and the scripts that start the desktop AppImage's Session Host treat an empty or relative `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` or `XDG_STATE_HOME` as unset and use the default folder, as the [XDG Base Directory specification](https://specifications.freedesktop.org/basedir-spec/latest/) says.
 
 ## Session Host browser
 
@@ -88,7 +88,7 @@ Pi, the agent engine inside OpenWaggle, reads these itself. [Pi's environment va
 | `OPENWAGGLE_RELEASES_API_URL` | Address the script lists releases from | `https://api.github.com/repos/<repository>/releases` |
 | `OPENWAGGLE_RELEASE_API_URL` | Address of one release to install, used instead of a channel or tag | Not set |
 
-The script also does not open the app when `CI` is set, over SSH (`SSH_CONNECTION` or `SSH_TTY` set), or on Linux when neither `DISPLAY` nor `WAYLAND_DISPLAY` is set. On Linux it saves the channel under `XDG_CONFIG_HOME`, `~/.config` by default.
+The script also does not open the app when `CI` is set, over SSH (`SSH_CONNECTION` or `SSH_TTY` set), or on Linux when neither `DISPLAY` nor `WAYLAND_DISPLAY` is set. On Linux it saves the channel under `XDG_CONFIG_HOME` when it is an absolute path, and under `~/.config` otherwise.
 
 ## Set for agent shell commands
 

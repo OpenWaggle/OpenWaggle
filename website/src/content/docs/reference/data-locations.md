@@ -203,7 +203,7 @@ OpenWaggle keeps compiled code between launches so the app starts faster. AppIma
 
 A Homebrew install uses the same `/Applications/OpenWaggle.app`. The app writes `~/.local/bin/openwaggle` when it opens, whichever way you installed it, so Homebrew never installs a command of its own. See [Homebrew uninstall](#homebrew-uninstall).
 
-The install script saves an update channel in `install-update-channel`, in `~/Library/Application Support/openwaggle/` on macOS or `$XDG_CONFIG_HOME/openwaggle/` (`~/.config/openwaggle/`) on Linux. It saves the channel `OPENWAGGLE_CHANNEL` names, or the default when there is no installed channel to keep. A re-run that keeps the installed app's channel writes nothing. See [Installation](/docs/getting-started/installation).
+The install script saves an update channel in `install-update-channel`, in `~/Library/Application Support/openwaggle/` on macOS. On Linux it is in `$XDG_CONFIG_HOME/openwaggle/` when `XDG_CONFIG_HOME` is an absolute path, and in `~/.config/openwaggle/` otherwise. It saves the channel `OPENWAGGLE_CHANNEL` names, or the default when there is no installed channel to keep. A re-run that keeps the installed app's channel writes nothing. See [Installation](/docs/getting-started/installation).
 
 ## Homebrew uninstall
 

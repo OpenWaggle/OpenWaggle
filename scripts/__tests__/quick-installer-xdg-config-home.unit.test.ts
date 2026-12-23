@@ -16,7 +16,7 @@ function setupUnitPath(xdgConfigHome: string) {
 
 async function installerOutput(command: string, xdgConfigHome: string) {
   const result = await runInstallerBlock(
-    ['XDG CONFIG HOME'],
+    ['XDG CONFIG HOME', 'UPDATE CHANNEL PREFERENCE'],
     `HOME="$1" XDG_CONFIG_HOME="$2" ${command}`,
     [HOME, xdgConfigHome],
   )
@@ -39,5 +39,27 @@ describe('the quick installer XDG config folder', () => {
   it('finds the systemd unit through that helper after a desktop install', async () => {
     const source = await fs.readFile('scripts/install.sh', 'utf8')
     expect(source).toContain('SYSTEMD_UNIT_PATH="$(host_systemd_unit_path)"')
+  })
+
+  it('saves the update channel in ~/.config unless XDG_CONFIG_HOME is an absolute path', async () => {
+    const intent = 'PLATFORM=linux; update_channel_intent_path'
+    expect(await installerOutput(intent, '/srv/ada/config')).toBe(
+      '/srv/ada/config/openwaggle/install-update-channel',
+    )
+    for (const value of ['', 'config', './config']) {
+      expect(await installerOutput(intent, value), value).toBe(
+        '/home/ada/.config/openwaggle/install-update-channel',
+      )
+    }
+  })
+
+  it('reads XDG_CONFIG_HOME only in xdg_config_home', async () => {
+    const source = await fs.readFile('scripts/install.sh', 'utf8')
+    const readers = source.split('\n').filter((line) => line.includes('XDG_CONFIG_HOME'))
+    expect(readers).toEqual([
+      '# XDG_CONFIG_HOME when it is an absolute path, else ~/.config. An empty or relative value counts',
+      '  case "${XDG_CONFIG_HOME:-}" in',
+      `    /*) printf '%s\\n' "\${XDG_CONFIG_HOME}" ;;`,
+    ])
   })
 })
