@@ -1,8 +1,6 @@
 import * as Layer from 'effect/Layer'
-import { ExtensionRuntimeSelectionLive } from '../runtime-extension-selection'
 import { AppDatabaseLive } from '../services/database-service'
 import { SettingsService } from '../services/settings-service'
-import { ProviderServiceLive } from './pi/pi-provider-service'
 import { HostParallelWaggleAdmissionLive } from './parallel-waggle-admission-host'
 import { HostParallelWaggleGroupEventsLive } from './parallel-waggle-group-events-host'
 import { ParallelWaggleGroupServiceLive } from './parallel-waggle-group-service-live'
@@ -15,8 +13,9 @@ import { SqliteParallelWaggleGroupRepositoryLive } from './sqlite-parallel-waggl
 /**
  * What Waggle keeps and serves on the Session Host: the Sequential Waggle presets, Parallel
  * Waggle's Lineups and defaults, and its groups of peer root Sessions (ADR 0100). The group
- * service needs the database, the provider catalog and the Settings service, which the runtime
- * provides to it.
+ * service needs the database and the Settings service, which this module provides, and the
+ * provider catalog (`ProviderService`), which the runtime provides: it must be the runtime's own
+ * layer, so the Host keeps one provider service and one catalog cache.
  */
 export const ParallelWaggleGroupsLive = ParallelWaggleGroupServiceLive.pipe(
   Layer.provide(
@@ -31,11 +30,7 @@ export const ParallelWaggleGroupsLive = ParallelWaggleGroupServiceLive.pipe(
   ),
 )
 
-const WaggleDependenciesLive = Layer.mergeAll(
-  AppDatabaseLive,
-  SettingsService.Live,
-  ProviderServiceLive.pipe(Layer.provide(ExtensionRuntimeSelectionLive)),
-)
+const WaggleDependenciesLive = Layer.mergeAll(AppDatabaseLive, SettingsService.Live)
 
 export const WaggleServicesLive = Layer.mergeAll(
   SettingsWagglePresetsRepositoryLive,

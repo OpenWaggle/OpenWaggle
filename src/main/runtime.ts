@@ -241,7 +241,8 @@ const AppLayer = Layer.mergeAll(
   SqliteUsageCostHostRecordsLive.pipe(Layer.provide(AppDatabaseLive)),
   LazyProjectSyntaxCatalogReaderLive,
   PiThinkingLevelDefaultLive,
-  WaggleServicesLive, // Presets, Lineups and Parallel Waggle's groups.
+  // Presets, Lineups and Parallel Waggle's groups, on the runtime's one provider service.
+  WaggleServicesLive.pipe(Layer.provide(ProviderServiceWithExtensionSelectionLive)),
   FilesystemWorkspaceFileLive,
   OperationAdapterLive,
   SessionControlServicesLive,
