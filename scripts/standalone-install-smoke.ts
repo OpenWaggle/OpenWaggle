@@ -143,7 +143,12 @@ export function assertSetupProbedSystemd(stdout: string, systemctlCalls: string)
       `openwaggle setup never ran systemctl ${SYSTEMCTL_PROBE_ARGUMENTS}; it logged: ${systemctlCalls || 'nothing'}`,
     )
   }
-  const parsed: unknown = JSON.parse(stdout)
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(stdout)
+  } catch {
+    throw new Error(`openwaggle setup --json printed no JSON: ${stdout}`)
+  }
   const result: unknown =
     typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'result') : null
   const service: unknown =

@@ -42,6 +42,12 @@ describe('standalone-install-smoke setup service probe', () => {
       '--user show-environment\n',
       "Expected openwaggle setup to report service 'unavailable'",
     ],
+    [
+      'setup printed something other than JSON',
+      'Error: setup failed\n',
+      '--user show-environment\n',
+      'openwaggle setup --json printed no JSON: Error: setup failed',
+    ],
   ])('fails when %s', (_name, stdout, calls, message) => {
     expect(() => assertSetupProbedSystemd(stdout, calls)).toThrow(message)
   })
