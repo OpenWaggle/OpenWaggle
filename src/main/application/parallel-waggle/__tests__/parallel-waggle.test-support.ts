@@ -28,7 +28,7 @@ import {
   insertSession,
   withMigrationDatabase,
 } from '../../../services/__tests__/database-migrations.test-harness'
-import type { ParallelWaggleContext } from '../parallel-waggle-context'
+import { makeParallelWaggleCaches, type ParallelWaggleContext } from '../parallel-waggle-context'
 import { makeParallelWaggleGroupService } from '../parallel-waggle-group-service'
 
 export const MODEL_A = 'anthropic/claude-sonnet-5-5'
@@ -258,7 +258,7 @@ export function makeContext(world: World, sql: SqlClient.SqlClient) {
     },
     now: () => world.clock,
     newId: () => world.nextId(),
-    caches: { diffs: new Map(), replies: new Map(), costs: new Map(), published: new Map() },
+    caches: makeParallelWaggleCaches(),
   }
   return context
 }

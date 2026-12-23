@@ -2,7 +2,10 @@ import { Context } from 'effect'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { makeParallelWaggleGroupService } from '../application/parallel-waggle/parallel-waggle-group-service'
-import type { ParallelWaggleContext } from '../application/parallel-waggle/parallel-waggle-context'
+import {
+  makeParallelWaggleCaches,
+  type ParallelWaggleContext,
+} from '../application/parallel-waggle/parallel-waggle-context'
 import { ParallelWaggleAdmission } from '../ports/parallel-waggle-admission'
 import { ParallelWaggleGroupEvents } from '../ports/parallel-waggle-group-events'
 import { ParallelWaggleGroupMaintenance } from '../ports/parallel-waggle-group-maintenance'
@@ -37,7 +40,7 @@ export const ParallelWaggleGroupServiceLive: Layer.Layer<
       settings: yield* ParallelWaggleSettingsRepository,
       now: () => Date.now(),
       newId: () => globalThis.crypto.randomUUID(),
-      caches: { diffs: new Map(), replies: new Map(), costs: new Map(), published: new Map() },
+      caches: makeParallelWaggleCaches(),
     }
     const { service, maintenance } = makeParallelWaggleGroupService(ctx)
     return Context.make(ParallelWaggleService, ParallelWaggleService.of(service)).pipe(

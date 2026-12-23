@@ -40,7 +40,56 @@ export interface ParallelWaggleContext {
     readonly costs: Map<ParallelWaggleMemberId, MemberReadCache<number | null>>
     /** The summary each group last published, as JSON, so an unchanged group is not published again. */
     readonly published: Map<ParallelWaggleGroupId, string>
+    /** The members each group's last reading kept, so the cached reads of one that left can go. */
+    readonly members: Map<ParallelWaggleGroupId, ReadonlySet<ParallelWaggleMemberId>>
   }
+}
+
+export function makeParallelWaggleCaches() {
+  const caches: ParallelWaggleContext['caches'] = {
+    diffs: new Map(),
+    replies: new Map(),
+    costs: new Map(),
+    published: new Map(),
+    members: new Map(),
+  }
+  return caches
+}
+
+function forgetMembers(
+  caches: ParallelWaggleContext['caches'],
+  memberIds: Iterable<ParallelWaggleMemberId>,
+) {
+  for (const id of memberIds) {
+    caches.diffs.delete(id)
+    caches.replies.delete(id)
+    caches.costs.delete(id)
+  }
+}
+
+/** Keeps the cached reads of the members a group still has; the others left it (archived, detached, deleted). */
+export function pruneMemberCaches(
+  ctx: ParallelWaggleContext,
+  groupId: ParallelWaggleGroupId,
+  liveMemberIds: readonly ParallelWaggleMemberId[],
+) {
+  const live = new Set(liveMemberIds)
+  forgetMembers(
+    ctx.caches,
+    [...(ctx.caches.members.get(groupId) ?? [])].filter((id) => !live.has(id)),
+  )
+  ctx.caches.members.set(groupId, live)
+}
+
+/** Drops everything cached for an ended group, its members' reads included. */
+export function forgetGroupCaches(
+  ctx: ParallelWaggleContext,
+  groupId: ParallelWaggleGroupId,
+  memberIds: readonly ParallelWaggleMemberId[],
+) {
+  forgetMembers(ctx.caches, [...(ctx.caches.members.get(groupId) ?? []), ...memberIds])
+  ctx.caches.members.delete(groupId)
+  ctx.caches.published.delete(groupId)
 }
 
 export function refusal(code: ParallelWaggleRefusalCode, message: string) {

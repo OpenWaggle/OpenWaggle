@@ -8,7 +8,11 @@ import type { ParallelWaggleGroupRemovalReason } from '@shared/types/parallel-wa
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
 import type { ParallelWaggleGroupRecord } from '../../ports/parallel-waggle-group-repository'
-import type { ParallelWaggleContext } from './parallel-waggle-context'
+import {
+  forgetGroupCaches,
+  type ParallelWaggleContext,
+  pruneMemberCaches,
+} from './parallel-waggle-context'
 import { readGroup, settleReading } from './parallel-waggle-summary'
 
 const logger = createLogger('parallel-waggle')
@@ -47,7 +51,12 @@ export function endGroup(
   return Effect.gen(function* () {
     yield* ctx.repository.setGroupStatus(group.id, reason === 'archived' ? 'archived' : 'dissolved')
     yield* discardRetainedAttachments(ctx, group)
-    ctx.caches.published.delete(group.id)
+    const members = yield* ctx.repository.listMembers(group.id)
+    forgetGroupCaches(
+      ctx,
+      group.id,
+      members.map((member) => member.id),
+    )
     yield* ctx.events.publish({ type: 'removed', groupId: group.id, reason })
   })
 }
@@ -72,6 +81,12 @@ export function publishGroup(
       yield* endGroup(ctx, group, reason)
       return { kind: 'ended', reason } as const
     }
+    // A member that left the group (archived, detached, deleted) takes its cached reads with it.
+    pruneMemberCaches(
+      ctx,
+      group.id,
+      reading.summary.members.map((member) => member.id),
+    )
     const json = JSON.stringify(reading.summary)
     if (ctx.caches.published.get(group.id) !== json) {
       ctx.caches.published.set(group.id, json)
