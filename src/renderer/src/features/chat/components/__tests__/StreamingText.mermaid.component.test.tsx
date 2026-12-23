@@ -84,6 +84,8 @@ describe('StreamingText Mermaid blocks', () => {
     // Mermaid's own header forms beautiful-mermaid refuses: frontmatter, `;`, no direction.
     ['flowchart', '---\ntitle: Plan\n---\nflowchart LR;\n  A["Plan start"] --> B', 'Plan start'],
     ['graph', 'graph; A["Inline start"]-->B', 'Inline start'],
+    ['graph', 'graph v\n  A["Arrow start"] --> B', 'Arrow start'],
+    ['flowchart', '---\r\n---\r\nflowchart td\r\n  A["Lower start"] --> B', 'Lower start'],
   ])('draws a settled %s block as an image', async (kind, source, label) => {
     await renderDrawn(source)
 

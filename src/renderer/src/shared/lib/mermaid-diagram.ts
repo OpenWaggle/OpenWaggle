@@ -26,10 +26,10 @@ export type MermaidDrawing =
 const MAX_AUTO_DRAW_CHARS = 6_000
 const MAX_SOURCE_CHARS = 20_000
 const CACHE_LIMIT = 64
-/** A renderer chunk that failed to load is tried again by a block mounted after this. */
-const LOAD_RETRY_DELAY_MS = 30_000
+/** A failed chunk load, or colours of another appearance, are dropped after this. */
+const TEMPORARY_ENTRY_MS = 30_000
 const FRONTMATTER_FENCE = '---'
-const drawings = new Map<string, ReturnType<typeof draw>>()
+const drawings = new Map<string, Promise<MermaidDrawing>>()
 
 /** The first word of the diagram's header line, after frontmatter and `%%` comments. */
 export function mermaidDiagramKind(source: string) {
@@ -62,29 +62,36 @@ function nextTask() {
   })
 }
 
-async function drawNow(source: string, key: string, appearance: string) {
-  const drawing = await import('./mermaid-draw').catch(() => {
-    // A chunk that failed to load is not this diagram's fault. The entry stays for a while, so
-    // the mounted block shows why instead of suspending on a new promise each time it renders.
-    setTimeout(() => drawings.delete(key), LOAD_RETRY_DELAY_MS)
-    return null
-  })
+/** The drawing, and whether it stays cached for good or only for `TEMPORARY_ENTRY_MS`. */
+async function drawNow(source: string, appearance: string) {
+  const drawing = await import('./mermaid-draw').catch(() => null)
   if (!drawing) {
-    return {
+    // A chunk that failed to load is not this diagram's fault: a later mount tries again.
+    const result = {
       kind: 'not-drawn',
       reason: 'The diagram renderer did not load.',
     } satisfies MermaidDrawing
+    return { result, lasting: false }
   }
   await nextTask()
-  const image = drawing.drawMermaidImage(source)
+  const result = drawing.drawMermaidImage(source)
   // Colours are read when it is drawn; drawn in another appearance, it is not kept for this one.
-  if (currentAppearanceName() !== appearance) drawings.delete(key)
-  return image
+  return { result, lasting: currentAppearanceName() === appearance }
 }
 
 function draw(source: string, key: string, appearance: string) {
-  const drawing = previousDraw.then(() => drawNow(source, key, appearance))
-  previousDraw = drawing
+  const queued = previousDraw.then(() => drawNow(source, appearance))
+  previousDraw = queued.catch(() => undefined)
+  const drawing: Promise<MermaidDrawing> = queued.then(({ result, lasting }) => {
+    // A temporary entry stays a while, so the mounted block reads this result instead of
+    // suspending on a new promise each time it renders.
+    if (!lasting) {
+      setTimeout(() => {
+        if (drawings.get(key) === drawing) drawings.delete(key)
+      }, TEMPORARY_ENTRY_MS)
+    }
+    return result
+  })
   return drawing
 }
 

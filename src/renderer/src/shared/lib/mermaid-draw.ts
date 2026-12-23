@@ -25,25 +25,32 @@ const FONT_IMPORT = /@import url\([^)]*\);\s*/gu
 const FONT_FAMILY = /font-family:\s*'Inter',\s*/gu
 const SVG_SIZE = /<svg [^>]*\bwidth="(?<width>[\d.]+)"[^>]*\bheight="(?<height>[\d.]+)"/u
 const UNSUPPORTED_HEADER_MESSAGE = 'Invalid mermaid header'
-const FRONTMATTER = /^---\n[\s\S]*?\n---\n/u
+const FRONTMATTER = /^---\r?\n(?:[\s\S]*?\r?\n)?---\r?\n/u
 /** Mermaid's own header forms that beautiful-mermaid refuses: no direction, `;`, a first statement. */
 const FLOWCHART_HEADER =
-  /^(?<keyword>graph|flowchart)(?:\s+(?<direction>TD|TB|LR|BT|RL))?\s*;?\s*(?<rest>.*)$/iu
+  /^(?<keyword>graph|flowchart)(?=[\s;]|$)(?:\s+(?<direction>TD|TB|LR|BT|RL|[<>^v])(?=[\s;]|$))?\s*;?\s*(?<rest>.*)$/iu
 const DEFAULT_DIRECTION = 'TD'
+/** Mermaid's arrow directions. */
+const ARROW_DIRECTIONS: Readonly<Record<string, string>> = {
+  v: 'TD',
+  '^': 'BT',
+  '>': 'LR',
+  '<': 'RL',
+}
+
+function headerDirection(direction: string | undefined) {
+  if (!direction) return DEFAULT_DIRECTION
+  return ARROW_DIRECTIONS[direction] ?? direction.toUpperCase()
+}
 
 /** Rewrites what Mermaid accepts and beautiful-mermaid does not into the form it reads. */
 function normalizedSource(source: string) {
-  const lines = source.replace(FRONTMATTER, '').split('\n')
+  const lines = source.replace(FRONTMATTER, '').split(/\r?\n/u)
   const headerIndex = lines.findIndex((line) => line.trim() && !line.trim().startsWith('%%'))
   const header = FLOWCHART_HEADER.exec(lines[headerIndex]?.trim() ?? '')?.groups
   if (header?.keyword) {
     const rest = header.rest ? [header.rest] : []
-    lines.splice(
-      headerIndex,
-      1,
-      `${header.keyword} ${header.direction ?? DEFAULT_DIRECTION}`,
-      ...rest,
-    )
+    lines.splice(headerIndex, 1, `${header.keyword} ${headerDirection(header.direction)}`, ...rest)
   }
   return lines.join('\n')
 }
