@@ -25,14 +25,13 @@ import { probeHostOnce } from './setup-cli'
 import { type ReleaseFetch, standaloneReleaseSource } from './standalone-release-fetch'
 import { holdProcessInterruptions } from './standalone-update-guard'
 import {
-  acquireUpdateLock,
-  currentUpdateLockProcess,
-  liveUpdateLockHolder,
-  releaseUpdateLock,
-  type UpdateLockProcess,
+  type TryFlock,
+  tryFlock,
+  UPDATE_LOCK_FILE_NAME,
+  updateLockBusy,
+  withUpdateLock,
 } from './standalone-update-lock'
 import { recoverInterruptedUpdate } from './standalone-update-pending'
-import { runPlatform } from './standalone-update-platform'
 import { type InstallHostControl, installRelease } from './standalone-update-install'
 import {
   type ReadUpdateChannel,
@@ -70,8 +69,8 @@ export interface StandaloneUpdateDependencies extends InstallHostControl {
   readonly assertMayUpdate: () => void
   readonly readChannel: ReadUpdateChannel
   readonly writeStdout: (text: string) => Promise<void>
-  /** This process, as the update lock records and checks it. */
-  readonly lockProcess: UpdateLockProcess
+  /** Tries the update lock on an open file: `flock -n`, or a test's stand-in. */
+  readonly tryFlock: TryFlock
 }
 
 async function readSavedChannel(requested: UpdateChannel | undefined) {
@@ -122,7 +121,7 @@ export function defaultStandaloneUpdateDependencies() {
     writeStdout: writeCliStdout,
     writeStderr,
     holdInterruptions: () => holdProcessInterruptions(writeStderr),
-    lockProcess: currentUpdateLockProcess(),
+    tryFlock,
   }
   return dependencies
 }
@@ -180,12 +179,15 @@ async function runUpdate(parsed: ParsedArguments, dependencies: StandaloneUpdate
   // --check changes nothing, so it needs no lock; anything else holds it until it returns.
   if (hasFlag(parsed, 'check')) return updateSteps(parsed, dependencies, system)
   const { hostRoot } = linuxInstallPaths(system)
-  const lock = await runPlatform(acquireUpdateLock(hostRoot, dependencies.lockProcess))
-  try {
-    return await updateSteps(parsed, dependencies, system)
-  } finally {
-    await runPlatform(releaseUpdateLock(lock)).catch(() => undefined)
-  }
+  const body = () => updateSteps(parsed, dependencies, system)
+  // Without a Host root there is nothing to lock or change: the steps say nothing is installed.
+  if (!(await Effect.runPromise(system.exists(hostRoot)))) return body()
+  return withUpdateLock({
+    hostRoot,
+    lockFile: system.join(hostRoot, UPDATE_LOCK_FILE_NAME),
+    flock: dependencies.tryFlock,
+    body,
+  })
 }
 
 async function updateSteps(
@@ -198,16 +200,13 @@ async function updateSteps(
     json ? Promise.resolve() : dependencies.writeStdout(`${line}\n`)
   const ifIdle = json || hasFlag(parsed, 'yes') || hasFlag(parsed, 'y')
   const checkOnly = hasFlag(parsed, 'check')
-  // --check takes no lock: it only asks whether a run holds it, to tell a live marker apart.
-  const running = checkOnly
-    ? await runPlatform(
-        liveUpdateLockHolder(linuxInstallPaths(system).hostRoot, dependencies.lockProcess),
-      )
-    : undefined
+  // --check holds no lock: it only tries it, to tell a live marker from an interrupted one.
+  const lockFile = system.join(linuxInstallPaths(system).hostRoot, UPDATE_LOCK_FILE_NAME)
+  const updateRunning = checkOnly && (await updateLockBusy(lockFile, dependencies.tryFlock))
   await recoverInterruptedUpdate({
     system,
     checkOnly,
-    ...(running ? { running } : {}),
+    updateRunning,
     ifIdle,
     progress,
     host: dependencies,

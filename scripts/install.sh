@@ -638,149 +638,44 @@ update_symlink_atomically() {
   ln -sfn "${target}" "${link_path}"
 }
 
-# The lock `openwaggle update` takes too (ADR 0095; the rules are written out in
-# src/main/adapters/server-cli/standalone-update-lock.ts), so one install or update changes the
-# Host root at a time. It is the folder .update.lock.d, made with mkdir, whose `owner` file holds
-# pid=, start= (field 22 of /proc/<pid>/stat) and boot= (the boot ID). A lock is stale when its boot
-# ID is not this boot's, its process is gone, or its PID now names a process that started at another
-# time. Without a readable owner it is being written for 10 seconds, then stale. Tests point
-# HOST_LOCK_PROC_ROOT at a simulated /proc.
-HOST_UPDATE_LOCK_GRACE_SECONDS=10
-
-host_lock_start_time() {
-  local stat
-  stat="$(cat "${HOST_LOCK_PROC_ROOT:-/proc}/$1/stat" 2>/dev/null)" || return 0
-  stat="${stat##*) }"
-  # Field 22 is the 20th after the command name. The fields are numbers and one state letter.
-  # shellcheck disable=SC2086
-  set -- ${stat}
-  printf '%s' "${20:-}"
-}
-
-host_lock_boot_id() {
-  cat "${HOST_LOCK_PROC_ROOT:-/proc}/sys/kernel/random/boot_id" 2>/dev/null || true
-}
-
-host_lock_owner_content() {
-  printf 'pid=%s\nstart=%s\nboot=%s' "$$" "$(host_lock_start_time "$$")" "$(host_lock_boot_id)"
-}
-
-host_lock_field() {
-  { sed -n "s/^$2=//p" "$1" 2>/dev/null || true; } | head -1
-}
-
-host_lock_modified() {
-  stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || true
-}
-
-# Only "No such process" means gone: a process of another account (EPERM) is running.
-host_lock_pid_alive() {
-  local message
-  message="$(LC_ALL=C kill -0 "$1" 2>&1)" && return 0
-  case "${message}" in
-    *"No such process"*) return 1 ;;
-  esac
-  return 0
-}
-
-# Whether the owner file $1 says its lock is stale. Without one that reads, the lock is stale once
-# that file (or, when it cannot be read, the lock folder $2) is older than the grace.
-host_lock_is_stale() {
-  local owner_file="$1" lock="$2" pid boot now_boot start now_start modified
-  pid="$(host_lock_field "${owner_file}" pid)"
-  case "${pid}" in
-    '' | *[!0-9]* | 0)
-      if [ -r "${owner_file}" ]; then
-        modified="$(host_lock_modified "${owner_file}")"
-      else
-        modified="$(host_lock_modified "${lock}")"
-      fi
-      [ $(( $(date +%s) - ${modified:-0} )) -gt "${HOST_UPDATE_LOCK_GRACE_SECONDS}" ]
-      return
-      ;;
-  esac
-  boot="$(host_lock_field "${owner_file}" boot)"
-  now_boot="$(host_lock_boot_id)"
-  if [ -n "${boot}" ] && [ -n "${now_boot}" ] && [ "${boot}" != "${now_boot}" ]; then
-    return 0
+# One install or update changes the Host root at a time (ADR 0095): this shell and
+# `openwaggle update` hold the same kernel lock, flock on <hostRoot>/.update.lock. The kernel drops
+# it when the last descriptor of that open file closes, at exit or SIGKILL alike, so it is never
+# stale; the file stays and means nothing. The lock is on descriptor 9, which every command this
+# shell runs inherits: a command that could leave a process running gets 9>&- through
+# without_host_update_lock, and the lock is let go before `openwaggle setup`.
+take_host_update_lock() {
+  local host_dir="$1" lock="$1/.update.lock" previous_umask status=0
+  if ! command -v flock >/dev/null 2>&1; then
+    printf 'The flock command (util-linux) is missing, so the installer cannot make sure no other install or update is changing %s. Install util-linux, then run the installer again.\n' "${host_dir}" >&2
+    return 1
   fi
-  host_lock_pid_alive "${pid}" || return 0
-  start="$(host_lock_field "${owner_file}" start)"
-  now_start="$(host_lock_start_time "${pid}")"
-  [ -n "${start}" ] && [ -n "${now_start}" ] && [ "${start}" != "${now_start}" ]
-}
-
-host_lock_report_busy() {
-  local pid who
-  pid="$(host_lock_field "$1/owner" pid)"
-  who="Another OpenWaggle install or update"
-  [ -n "${pid}" ] && who="OpenWaggle process ${pid}"
-  printf '%s is installing or updating the Session Host in %s. Run the installer again once it finishes. If nothing is running, remove %s.\n' "${who}" "$(dirname "$1")" "$1" >&2
-}
-
-# Claims the stale owner file of lock $1 by renaming it to a name of this run's own, which only one
-# run can do, then judges it again. Still stale, it is removed. Live (another run took the lock over
-# after this one read it), it is written back with noclobber, which never replaces a file; until
-# then the lock has no owner and has just changed, so it reads as being written.
-host_lock_claim_stale_owner() {
-  local lock="$1" claim
-  claim="${lock}/owner.claim-$$-${RANDOM}${RANDOM}"
-  mv "${lock}/owner" "${claim}" 2>/dev/null || return 0
-  if host_lock_is_stale "${claim}" "${lock}"; then
-    rm -f "${claim}"
-    return 0
+  previous_umask="$(umask)"
+  umask 077
+  if ! { exec 9>>"${lock}"; } 2>/dev/null; then
+    umask "${previous_umask}"
+    printf 'Could not open %s, the lock that lets one install or update change %s at a time.\n' "${lock}" "${host_dir}" >&2
+    return 1
   fi
-  ( set -C; umask 077; cat "${claim}" > "${lock}/owner" ) 2>/dev/null || true
-  rm -f "${claim}"
-  host_lock_report_busy "${lock}"
+  umask "${previous_umask}"
+  flock -n 9 || status=$?
+  [ "${status}" -eq 0 ] && return 0
+  exec 9>&-
+  if [ "${status}" -eq 1 ]; then
+    printf 'Another OpenWaggle install or update is changing %s. Run the installer again once it finishes.\n' "${host_dir}" >&2
+    return 2
+  fi
+  printf 'Could not lock %s: flock exited with status %s.\n' "${lock}" "${status}" >&2
   return 1
 }
 
-# Returns 0 once this shell holds the lock, 2 while another run holds it, 1 when it cannot be made.
-acquire_host_update_lock() {
-  local host_dir="$1" lock made message attempt
-  lock="${host_dir}/.update.lock.d"
-  mkdir -p "${host_dir}" || return 1
-  for attempt in 1 2 3; do
-    made=0
-    if message="$(mkdir -m 700 "${lock}" 2>&1)"; then
-      made=1
-    elif [ ! -d "${lock}" ]; then
-      printf 'Could not create %s, the lock that lets one install or update change the Session Host at a time: %s\n' "${lock}" "${message}" >&2
-      return 1
-    elif ! host_lock_is_stale "${lock}/owner" "${lock}"; then
-      host_lock_report_busy "${lock}"
-      return 2
-    elif ! host_lock_claim_stale_owner "${lock}"; then
-      return 2
-    fi
-    if ( set -C; umask 077; printf '%s\n' "$(host_lock_owner_content)" > "${lock}/owner" ) 2>/dev/null; then
-      return 0
-    fi
-    if [ "${made}" = 1 ]; then
-      rm -rf "${lock}"
-      printf 'Could not write %s.\n' "${lock}/owner" >&2
-      return 1
-    fi
-    # Another run wrote its owner first, or the lock went away: look again.
-  done
-  host_lock_report_busy "${lock}"
-  return 2
+# Runs a command without the lock's descriptor, so a process it leaves running never holds the lock.
+without_host_update_lock() {
+  "$@" 9>&-
 }
 
 release_host_update_lock() {
-  local lock="$1/.update.lock.d"
-  if [ "$(cat "${lock}/owner" 2>/dev/null || true)" = "$(host_lock_owner_content)" ]; then
-    rm -rf "${lock}"
-  fi
-  return 0
-}
-
-# Takes the lock, and releases it (and removes the download) however the installer exits.
-take_host_update_lock_until_exit() {
-  HOST_UPDATE_LOCK_ROOT="$1"
-  acquire_host_update_lock "${HOST_UPDATE_LOCK_ROOT}" || return $?
-  trap 'rm -rf "${DOWNLOAD_DIR:-}"; release_host_update_lock "${HOST_UPDATE_LOCK_ROOT}"' EXIT
+  exec 9>&-
 }
 
 extract_standalone_host_tarball() {
@@ -1594,13 +1489,13 @@ if [ "${SERVER_INSTALL}" = "1" ]; then
   mkdir -p "${HOST_DIR}"
   INSTALL_PATH="${INSTALL_DIR}/openwaggle"
   CURRENT_LAUNCHER="${HOST_DIR}/current/bin/openwaggle"
-  take_host_update_lock_until_exit "${HOST_DIR}" || {
+  take_host_update_lock "${HOST_DIR}" || {
     rm -rf "${DOWNLOAD_DIR:-}"
     error "OpenWaggle was not updated."
   }
   if [ -x "${CURRENT_LAUNCHER}" ]; then
     info "Stopping the OpenWaggle Session Host…"
-    STOP_OUTPUT="$("${CURRENT_LAUNCHER}" host stop --update --json </dev/null 2>/dev/null || true)"
+    STOP_OUTPUT="$(without_host_update_lock "${CURRENT_LAUNCHER}" host stop --update --json </dev/null 2>/dev/null || true)"
     STOP_STATE="$(printf '%s\n' "${STOP_OUTPUT}" | sed -n 's/.*"state": *"\([a-z-]*\)".*/\1/p' | head -1)"
     case "${STOP_STATE}" in
       stopped|not-running|not-installed) ;;
@@ -1651,7 +1546,7 @@ if [ "${SERVER_INSTALL}" = "1" ]; then
   fi
   persist_selected_channel || error "Could not save the ${CHANNEL} update channel preference."
   rm -f "${DOWNLOAD_PATH}"
-  release_host_update_lock "${HOST_DIR}"
+  release_host_update_lock
   info "Running openwaggle setup…"
   SETUP_STATUS=0
   "${CURRENT_LAUNCHER}" setup ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"} </dev/null || SETUP_STATUS=$?

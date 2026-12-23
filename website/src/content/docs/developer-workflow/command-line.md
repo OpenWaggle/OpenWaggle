@@ -463,7 +463,7 @@ The standalone Session Host's update checks every release before it installs it.
 | Status | On the standalone Session Host |
 | --- | --- |
 | `0` | Updated, already up to date, or `--check` finished |
-| `1` | The release server could not be reached, the release or its tarball was refused, the checksum failed, the update lock or marker could not be written, or the new version did not start and the update moved back to the previous one |
+| `1` | The release server could not be reached, the release or its tarball was refused, the checksum failed, the update lock could not be taken (for example, `flock` from util-linux is missing), the update marker could not be written, or the new version did not start and the update moved back to the previous one |
 | `2` | A misused option, `--version` is older than the installed version, or the installed version is not a release version it can compare |
 | `3` | The access profile's credential could not be read while reading the saved channel |
 | `4` | An OpenWaggle agent ran the command. Agents cannot check for or install updates |

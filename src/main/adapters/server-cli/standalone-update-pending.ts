@@ -132,8 +132,8 @@ export interface RecoveryInput {
   readonly system: ServerSystem
   /** `--check` only reports, so it refuses instead of moving back. */
   readonly checkOnly: boolean
-  /** Under `--check`, the run that holds the update lock, when one does: its marker is live. */
-  readonly running?: { readonly pid?: number }
+  /** Under `--check`, whether another run holds the update lock: then its marker is live. */
+  readonly updateRunning: boolean
   readonly ifIdle: boolean
   readonly progress: (line: string) => Promise<void>
   readonly host: InstallHostControl
@@ -167,18 +167,17 @@ async function moveBack(input: RecoveryInput, pending: PendingUpdate, hostRoot: 
 /** --check changes nothing: it only says what the next update will do. */
 function reportForCheck(input: RecoveryInput, pending: PendingUpdate, unchecked: boolean) {
   if (!unchecked) return
-  if (input.running) throw updateRunning(input.running.pid, pending)
+  if (input.updateRunning) throw updateRunning(pending)
   throw new CliError(
     'conflict',
     `An earlier openwaggle update to ${pending.to} stopped before its Session Host answered. Run openwaggle update to move back to ${pending.fromVersion}.`,
   )
 }
 
-function updateRunning(pid: number | undefined, pending: PendingUpdate) {
-  const who = pid === undefined ? 'Another OpenWaggle update' : `OpenWaggle process ${String(pid)}`
+function updateRunning(pending: PendingUpdate) {
   return new CliError(
     'conflict',
-    `${who} is updating the Session Host to ${pending.to} right now. Run openwaggle update --check again once it finishes.`,
+    `Another OpenWaggle update is updating the Session Host to ${pending.to} right now. Run openwaggle update --check again once it finishes.`,
   )
 }
 

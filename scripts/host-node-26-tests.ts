@@ -71,6 +71,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/adapters/server-cli/__tests__/standalone-update-download-sweep.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/standalone-update-guard.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/standalone-update-lock.unit.test.ts',
+  'src/main/adapters/protected-files/__tests__/lock-files.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/standalone-update-pending.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/standalone-update-platform.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/standalone-update-rollback.unit.test.ts',
@@ -100,6 +101,7 @@ export const HOST_NODE_26_INTEGRATION_TESTS = [
   'src/main/session-host/__tests__/desktop-relay.integration.test.ts',
   'src/main/adapters/tool-process-groups/__tests__/host-command-process-groups.integration.test.ts',
   'src/main/adapters/tool-process-groups/__tests__/tool-process-group-reaper.integration.test.ts',
+  'scripts/__tests__/standalone-update-flock.integration.test.ts',
 ] as const
 
 /** The folders whose every test is a Host test. */

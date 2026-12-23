@@ -44,7 +44,14 @@ describe('openwaggle update in the standalone build (ADR 0095)', () => {
 
     expect(await runStandaloneUpdateCli(['--yes'], dependencies)).toBe(0)
 
-    expect((await fs.readdir(hostRoot)).sort()).toEqual(['1.0.0', '1.1.0', 'current', 'notes'])
+    // The lock file stays: only a kernel lock on it means anything.
+    expect((await fs.readdir(hostRoot)).sort()).toEqual([
+      '.update.lock',
+      '1.0.0',
+      '1.1.0',
+      'current',
+      'notes',
+    ])
   })
 
   it('stops only an idle Host with --json, starts the new one on demand, and prints one result', async () => {

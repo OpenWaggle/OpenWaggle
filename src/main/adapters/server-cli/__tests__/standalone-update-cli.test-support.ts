@@ -1,4 +1,4 @@
-import { existsSync, readlinkSync } from 'node:fs'
+import { existsSync, fstatSync, readlinkSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
@@ -6,6 +6,7 @@ import { vi } from 'vitest'
 import type { UpdateChannel } from '@shared/types/update-channel'
 import { renderSystemdUnit } from '../systemd-service'
 import type { StandaloneUpdateDependencies } from '../standalone-update-cli'
+import type { FlockOutcome, TryFlock } from '../standalone-update-lock'
 import {
   checksumsFor,
   fakeReleaseServer,
@@ -25,23 +26,37 @@ function currentName(hostRoot: string) {
     return '(not a link)'
   }
 }
-/** The boot ID of the simulated `/proc`. */
-export const BOOT_ID = 'boot-1'
-
-/** Writes the boot ID of a simulated `/proc`. */
-export async function writeProcBoot(procRoot: string, bootId: string) {
-  await fs.mkdir(path.join(procRoot, 'sys', 'kernel', 'random'), { recursive: true })
-  await fs.writeFile(path.join(procRoot, 'sys', 'kernel', 'random', 'boot_id'), `${bootId}\n`)
-}
-
-/** Writes `/proc/<pid>/stat` of a simulated `/proc`, whose field 22 is the start time. */
-export async function writeProcStart(procRoot: string, pid: number, start: string) {
-  const fields = ['S', ...Array.from({ length: 18 }, () => '0'), start, '0']
-  await fs.mkdir(path.join(procRoot, String(pid)), { recursive: true })
-  await fs.writeFile(
-    path.join(procRoot, String(pid), 'stat'),
-    `${String(pid)} (open waggle) ${fields.join(' ')}\n`,
-  )
+/**
+ * A stand-in for `flock -n` on an open file, which macOS lacks. The lock belongs to one open
+ * descriptor of the lock file at a time, until that descriptor closes: a closed descriptor, or one
+ * whose number now names another file, no longer holds it. The same number tried again is a new
+ * open of the file, since two open descriptors never share a number.
+ */
+export function fakeFlock() {
+  const state: {
+    holder: { readonly fd: number; readonly ino: number } | undefined
+    /** Set to answer every try with this instead. */
+    outcome: FlockOutcome | undefined
+    readonly tried: number[]
+  } = { holder: undefined, outcome: undefined, tried: [] }
+  const stillOpen = (holder: { readonly fd: number; readonly ino: number }) => {
+    try {
+      return fstatSync(holder.fd).ino === holder.ino
+    } catch {
+      return false
+    }
+  }
+  const tryFlockFake: TryFlock = async (fd) => {
+    state.tried.push(fd)
+    if (state.outcome !== undefined) return state.outcome
+    const { holder } = state
+    if (holder !== undefined && holder.fd !== fd && stillOpen(holder)) return 'busy'
+    state.holder = { fd, ino: fstatSync(fd).ino }
+    return 'held'
+  }
+  /** Whether a descriptor still holds the lock. */
+  const held = () => state.holder !== undefined && stillOpen(state.holder)
+  return { state, tryFlock: tryFlockFake, held }
 }
 
 export interface Scenario {
@@ -71,9 +86,6 @@ export async function setUp(scenario: Scenario = {}) {
   const home = await makeTemporaryDirectory('openwaggle-update-home-')
   const hostRoot = path.join(home, '.local', 'lib', 'openwaggle', 'host')
   await installHostVersion(hostRoot, '1.0.0')
-  const procRoot = path.join(home, 'proc')
-  await writeProcBoot(procRoot, BOOT_ID)
-  await writeProcStart(procRoot, 1, '100')
   for (const version of scenario.extraVersions ?? []) {
     await fs.mkdir(path.join(hostRoot, version), { recursive: true })
   }
@@ -109,8 +121,7 @@ export async function setUp(scenario: Scenario = {}) {
     silent: false,
   }
   const clock: { now: number; statusTimeouts: number[] } = { now: 0, statusTimeouts: [] }
-  /** Processes the update lock sees running: this run is process 1. */
-  const livePids = new Set([1])
+  const flock = fakeFlock()
   const hold: { active: boolean; log: string[]; markedAtStart: boolean[] } = {
     active: false,
     log: [],
@@ -182,12 +193,7 @@ export async function setUp(scenario: Scenario = {}) {
       clock.now += ms
     },
     now: () => clock.now,
-    lockProcess: {
-      pid: 1,
-      isAlive: (pid) => livePids.has(pid),
-      now: () => Date.now(),
-      procRoot,
-    },
+    tryFlock: flock.tryFlock,
     holdInterruptions: () => {
       hold.log.push(`hold at ${currentName(hostRoot)}`)
       hold.active = true
@@ -216,8 +222,7 @@ export async function setUp(scenario: Scenario = {}) {
     host,
     hold,
     clock,
-    livePids,
-    procRoot,
+    flock,
     current,
     versions,
   }

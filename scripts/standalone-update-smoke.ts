@@ -4,7 +4,8 @@
  * start, and serves them with their SHA256SUMS.txt over loopback HTTP. In an isolated HOME/XDG it
  * installs the built version as `install.sh --server` lays it out, then proves that the update
  * refuses a bad checksum without touching anything, updates to the working version (current moves
- * and the new Host answers), and moves back when the next version does not start.
+ * and the new Host answers), that the Host it started holds no update lock and an update refuses a
+ * lock another process holds, and moves back when the next version does not start.
  *
  * Usage: bun scripts/standalone-update-smoke.ts <path-to-openwaggle-host-tarball.tar.gz>
  */
@@ -29,6 +30,7 @@ const HTTP_NOT_FOUND = 404
 const SHA256_HEX_LENGTH = 64
 const EXPECTED_ARGS_INDEX = 2
 const EXIT_FAILURE = 1
+const EXIT_CONFLICT = 6
 const JSON_INDENT = 2
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$/u
 /** The Session Host's boot file; without it a version's Host cannot start. */
@@ -277,7 +279,17 @@ export async function smokeStandaloneUpdate(tarballPath: string) {
       throw new Error(`The update removed the previous version ${built.version}.`)
     }
 
-    // 4. A version whose Host cannot start moves current back to the working one.
+    // 4. The Host it started holds no lock; an update refuses one another process holds.
+    const lockFile = path.join(hostRoot, '.update.lock')
+    expectExit(await run('flock', ['-n', lockFile, 'true'], env), 0, 'flock after the update')
+    const lockedArgs = ['-n', lockFile, launcher, 'update', '--yes']
+    const locked = await run('flock', lockedArgs, releaseEnv('failing'))
+    expectExit(locked, EXIT_CONFLICT, 'openwaggle update while another process holds the lock')
+    if (!locked.stderr.includes('Another OpenWaggle install or update is changing')) {
+      throw new Error(`Expected the update to refuse a held lock, got: ${locked.stderr}`)
+    }
+
+    // 5. A version whose Host cannot start moves current back to the working one.
     const rolledBack = await run(launcher, ['update', '--yes'], releaseEnv('failing'))
     expectExit(rolledBack, EXIT_FAILURE, 'openwaggle update to a failing version')
     if (!rolledBack.stderr.includes(`moved back to ${working}`)) {
