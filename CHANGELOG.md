@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **hive:** lock Session worktrees in Git and give agents safe worktree actions ([#726](https://github.com/OpenWaggle/OpenWaggle/pull/726))
 - **waggle:** keep Sequential pairs and Parallel Waggle Lineups in one waggle.json per scope ([#732](https://github.com/OpenWaggle/OpenWaggle/pull/732))
 - **chat:** draw Mermaid diagrams in agent replies ([#722](https://github.com/OpenWaggle/OpenWaggle/pull/722))
 - **extensions:** let hidden QA run trusted.main extensions from named folders ([#721](https://github.com/OpenWaggle/OpenWaggle/pull/721))
