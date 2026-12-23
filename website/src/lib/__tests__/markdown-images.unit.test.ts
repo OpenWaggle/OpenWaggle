@@ -4,6 +4,8 @@ import rehypeExternalLinks from 'rehype-external-links'
 import { describe, expect, it } from 'vitest'
 import { rehypeZoomableImages } from '../markdown-images'
 
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url)
+
 async function render(markdown: string) {
   // The order astro.config.ts uses: the image links go through rehype-external-links.
   const processor = await unified({
@@ -48,7 +50,7 @@ describe('zoomable doc images', () => {
   )
 
   it('stays wired into the Astro Markdown pipeline, before the link plugins', () => {
-    const config = readFileSync(new URL('../../../astro.config.ts', import.meta.url), 'utf8')
+    const config = readFileSync(new URL('website/astro.config.ts', REPOSITORY_ROOT), 'utf8')
     expect(config).toMatch(
       /rehypePlugins: \[\s*(?:\/\/[^\n]*\n\s*)*rehypeZoomableImages,\s*\[rehypeExternalLinks\b/u,
     )

@@ -7,6 +7,7 @@ import {
 import { agentTransportUserMessageSchema } from '@shared/schemas/agent-transport-user-message'
 import { worktreeLaunchProgressSchema } from '@shared/schemas/background-run'
 import { desktopNotificationSchema } from '@shared/schemas/desktop-notification'
+import { parallelWaggleGroupEventSchema } from '@shared/schemas/parallel-waggle'
 import { sessionHostEventCursorSchema } from '@shared/schemas/session-host-event-cursor'
 import {
   clientOpenUrlRequestSchema,
@@ -71,6 +72,10 @@ const gitActionProgressExactSchema = Schema.declare((value: unknown): value is o
   decodes(gitActionProgressEventSchema, value),
 )
 
+const parallelWaggleGroupEventExactSchema = Schema.declare((value: unknown): value is object =>
+  decodes(parallelWaggleGroupEventSchema, value),
+)
+
 function sessionEvent<const Kind extends string, Fields extends Schema.Struct.Fields>(
   kind: Kind,
   fields: Fields,
@@ -130,6 +135,10 @@ const eventPayloadSchema = Schema.Union([
     kind: Schema.Literal('memory-providers-changed'),
     change: Schema.Literals(['registered', 'unregistered', 'notes-changed']),
     providerKey: Schema.optionalKey(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('parallel-waggle-group-changed'),
+    event: parallelWaggleGroupEventExactSchema,
   }),
   sessionEvent('session-transport', { event: transportEventSchema }),
   sessionEvent('session-worktree-launch', {

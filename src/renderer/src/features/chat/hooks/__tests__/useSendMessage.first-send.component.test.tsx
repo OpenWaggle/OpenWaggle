@@ -68,7 +68,7 @@ const WAGGLE_CONFIG: WaggleConfig = {
       color: 'amber',
     },
   ],
-  stop: { primary: 'consensus', maxTurnsSafety: 2 },
+  stop: { stopEarlyOnAgreement: true, maxTurns: 2 },
 }
 
 describe("a session's first send", () => {

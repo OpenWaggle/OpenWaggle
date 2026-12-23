@@ -36,8 +36,9 @@ const sourceControlSchemaDocument = Schema.Struct({
   }),
 })
 
-const ACTIONS = 'project-actions-v1.schema.json'
-const SETTINGS = 'project-settings.schema.json'
+const SCHEMA_DIRECTORY = 'website/public/schemas'
+const ACTIONS = 'website/public/schemas/project-actions-v1.schema.json'
+const SETTINGS = 'website/public/schemas/project-settings.schema.json'
 
 afterEach(removeScratchDirectories)
 
@@ -47,7 +48,8 @@ describe('published JSON Schemas', () => {
   })
 
   it('are the only generated files in the schema directory', async () => {
-    const files = await readdir(path.join(REPOSITORY_ROOT, PUBLISHED_SCHEMA_DIRECTORY))
+    expect(PUBLISHED_SCHEMA_DIRECTORY).toBe(SCHEMA_DIRECTORY)
+    const files = await readdir(path.join(REPOSITORY_ROOT, SCHEMA_DIRECTORY))
     // The Agent definition schema is hand-written; agent-definition-published-schema.unit.test.ts checks it.
     expect(files.filter((file) => file !== 'agent-definition-v1.schema.json').sort()).toEqual(
       PUBLISHED_JSON_SCHEMAS.map((schema) => schema.fileName).sort(),

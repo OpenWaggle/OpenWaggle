@@ -66,12 +66,13 @@ describe('Local Session kept-worktrees revision (38)', () => {
     ['providers:get-usage', ['anthropic']],
     // Restart now's stop as the app's update joined 38 before it shipped (#667).
     ['agent:interrupt-runs-for-update', []],
-  ] as const)('sends %s only to a revision-38 Host', (channel, args) => {
+  ] as const)('requires revision 38 for %s', (channel, args) => {
     expect(HOST_UI_REVISION_38_REQUIRED_CHANNELS).toContain(channel)
     const command = hostUi(channel, args)
-    expect(supportedRevisionsForCommand(command)).toEqual([40])
+    expect(requiredHostUiRevision({ channel, args: [] })).toBe(38)
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 37)).toThrow(/revision 38/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 38)).toEqual(command)
+    expect(supportedRevisionsForCommand(command)).toEqual([40])
   })
 
   it('leaves Memory on revision 37, where beta.56 shipped it', () => {

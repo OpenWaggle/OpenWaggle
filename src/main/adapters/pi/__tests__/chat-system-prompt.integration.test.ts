@@ -161,7 +161,7 @@ describe('the system prompt of a Chat', () => {
   it('offers no project actions or source control, which act on a project', async () => {
     const folder = temporaryDirectory('openwaggle-chat-folder-')
     const projectActionsRule = "This Workspace's saved project actions and dev servers"
-    const sourceControlRule = 'How OpenWaggle reaches GitHub or GitLab for this remote'
+    const sourceControlRule = 'Pull requests (pull_request_*), host setup and View PR/MR failures'
 
     const project = await firstRequestPrompt(folder, {
       trustedExtensionFactories: runTrustedTools(folder, false),

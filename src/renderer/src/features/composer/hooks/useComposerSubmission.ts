@@ -1,11 +1,10 @@
 import type { AgentSendPayload, PreparedAttachment } from '@shared/types/agent'
 import { SupportedModelId } from '@shared/types/brand'
-import type { WagglePreset } from '@shared/types/waggle'
 import type { LexicalEditor } from 'lexical'
 import type { RefObject } from 'react'
 import { catalogModel, useProviderStore } from '@/features/providers/state'
 import { GUI_COMMAND_REQUIRES_IDLE_MESSAGE, isGuiOnlyComposerCommand } from '../commands'
-import { clearEditor, setEditorDraft } from '../lib/lexical-utils'
+import { clearEditor } from '../lib/lexical-utils'
 import { consumeSendResult, logExpectedSendRefusal, logShownSendFailure } from '../lib/send-result'
 import { trackComposerSubmission } from '../state/composer-activity-store'
 import {
@@ -16,7 +15,6 @@ import {
 import { useComposerStore } from '../state/composer-store'
 import {
   attachmentLimitMessage,
-  attachmentLimitReason,
   type ComposerDraftSnapshot,
   callAsPromise,
   canSend,
@@ -25,8 +23,12 @@ import {
   getSubmitBlock,
   isCurrentComposerDraft,
   queuedSubmissionKey,
+  waggleInvocation,
 } from './composer-submission-support'
+import { totalGroupAttempts } from '../lib/parallel-waggle-variants'
+import { restoreFailedSendDraft } from './composer-draft-restore'
 import { useComposerModel } from './useComposerModel'
+import { useParallelWaggleSubmit } from './useParallelWaggleSubmit'
 
 const pendingQueuedSubmissions = new Map<string, Promise<boolean>>()
 
@@ -48,6 +50,8 @@ interface UseComposerSubmissionInput {
    */
   readonly enqueueWaggle?: boolean
   readonly onToast?: (message: string) => void
+  /** Opens a started Parallel Waggle's Overview. Navigation stays out of this hook (no Router). */
+  readonly openParallelWaggleGroup: ((groupId: string) => void) | undefined
   readonly editorRef: RefObject<LexicalEditor | null>
   readonly projectPath: string | null
   readonly attachments: readonly PreparedAttachment[]
@@ -73,50 +77,6 @@ type DispatchResult =
   | { readonly type: 'sent'; readonly completion?: Promise<void> }
   | { readonly type: 'queued'; readonly completion: Promise<boolean | undefined> }
 
-function mergeDraftText(submitted: string, current: string) {
-  if (!submitted || submitted === current) return current
-  return current ? `${submitted}\n\n${current}` : submitted
-}
-
-function mergeDraftAttachments(
-  submitted: readonly PreparedAttachment[],
-  current: readonly PreparedAttachment[],
-) {
-  return [
-    ...new Map(
-      [...submitted, ...current].map((attachment) => [attachment.id, attachment]),
-    ).values(),
-  ]
-}
-
-function restoreFailedSendDraft(
-  payload: AgentSendPayload,
-  contextKey: string | null,
-  submittedPreset: WagglePreset | null,
-  editor: LexicalEditor | null,
-) {
-  const state = useComposerStore.getState()
-  if (state.activeDraftContextKey === contextKey) {
-    const input = mergeDraftText(payload.text, state.input)
-    const preset = state.selectedWagglePreset ?? submittedPreset
-    const attachments = mergeDraftAttachments(payload.attachments, state.attachments)
-    state.setInput(input)
-    state.replaceAttachments(attachments)
-    state.setSelectedWagglePreset(preset)
-    if (editor) setEditorDraft(editor, input, preset)
-    return attachmentLimitReason(attachments)
-  }
-  if (!contextKey) return null
-  const current = state.getScopedDraft(contextKey)
-  const attachments = mergeDraftAttachments(payload.attachments, current?.attachments ?? [])
-  state.saveScopedDraft(contextKey, {
-    input: mergeDraftText(payload.text, current?.input ?? ''),
-    attachments,
-    wagglePreset: current?.wagglePreset ?? submittedPreset,
-  })
-  return attachmentLimitReason(attachments)
-}
-
 export function useComposerSubmission({
   onSend,
   onEnqueue,
@@ -129,6 +89,7 @@ export function useComposerSubmission({
   allowEnqueue,
   enqueueWaggle = false,
   onToast,
+  openParallelWaggleGroup,
   editorRef,
   projectPath,
   attachments,
@@ -136,12 +97,25 @@ export function useComposerSubmission({
 }: UseComposerSubmissionInput) {
   const input = useComposerStore((s) => s.input)
   const selectedWagglePreset = useComposerStore((s) => s.selectedWagglePreset)
+  const parallelAttempts = useComposerStore((s) =>
+    s.parallelWaggle ? totalGroupAttempts(s.parallelWaggle) : null,
+  )
   const reset = useComposerStore((s) => s.reset)
   const pushHistory = useComposerStore((s) => s.pushHistory)
   const selectedModel = useComposerModel().model
-  const selectedModelCapabilities = useProviderStore((state) =>
-    selectedModel ? catalogModel(state.providerModels, SupportedModelId(selectedModel)) : undefined,
-  )
+  const providerModels = useProviderStore((state) => state.providerModels)
+  const selectedModelCapabilities = selectedModel
+    ? catalogModel(providerModels, SupportedModelId(selectedModel))
+    : undefined
+  const submitParallel = useParallelWaggleSubmit({
+    projectPath,
+    ...(onToast === undefined ? {} : { onToast }),
+    openGroup: openParallelWaggleGroup,
+    disabled,
+    requiresText,
+    selectedModel,
+    finish: finishSuccessfulSubmission,
+  })
 
   function clearComposerInput(snapshot?: ComposerDraftSnapshot) {
     if (snapshot && !isCurrentComposerDraft(snapshot)) {
@@ -185,6 +159,7 @@ export function useComposerSubmission({
   }
 
   function submitPayload(payload: AgentSendPayload) {
+    if (useComposerStore.getState().parallelWaggle) return submitParallel(payload)
     const draftSnapshot = captureCurrentComposerDraft()
     const pendingKey = queuedSubmissionKey(draftSnapshot, payload)
     const pending = pendingQueuedSubmissions.get(pendingKey)
@@ -254,45 +229,30 @@ export function useComposerSubmission({
     if (clearOnSubmit) clearComposerInput(draftSnapshot)
   }
 
-  function buildSubmissionPayload(
-    text: string,
-    payloadAttachments: readonly PreparedAttachment[],
-    preset: WagglePreset | null,
-  ) {
-    return {
-      text,
-      attachments: payloadAttachments,
-      ...(preset
-        ? {
-            waggle: {
-              presetId: preset.id,
-              presetName: preset.name,
-              source: 'user' as const,
-              config: preset.config,
-            },
-          }
-        : {}),
-    }
-  }
-
   function handleSubmit(text?: string) {
-    return submitPayload(
-      buildSubmissionPayload((text ?? input).trim(), attachments, selectedWagglePreset),
-    )
+    return submitPayload({
+      text: (text ?? input).trim(),
+      attachments,
+      ...waggleInvocation(selectedWagglePreset),
+    })
   }
 
   function sendComposed(text: string) {
     const state = useComposerStore.getState()
-    return submitPayload(
-      buildSubmissionPayload(text, state.attachments, state.selectedWagglePreset),
-    )
+    return submitPayload({
+      text,
+      attachments: state.attachments,
+      ...waggleInvocation(state.selectedWagglePreset),
+    })
   }
 
   function submitCurrentDraft() {
     const state = useComposerStore.getState()
-    void submitPayload(
-      buildSubmissionPayload(state.input.trim(), state.attachments, state.selectedWagglePreset),
-    )
+    void submitPayload({
+      text: state.input.trim(),
+      attachments: state.attachments,
+      ...waggleInvocation(state.selectedWagglePreset),
+    })
   }
 
   return {
@@ -305,6 +265,7 @@ export function useComposerSubmission({
       hasPreparingTextAttachment,
       selectedModel,
       requiresText,
+      parallelAttempts,
     }),
     handleSubmit,
     sendComposed,

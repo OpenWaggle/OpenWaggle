@@ -168,8 +168,8 @@ export const MARKETING_WAGGLE_CONFIG = {
     },
   ],
   stop: {
-    primary: 'consensus',
-    maxTurnsSafety: WAGGLE_MAX_TURNS_SAFETY,
+    stopEarlyOnAgreement: true,
+    maxTurns: WAGGLE_MAX_TURNS_SAFETY,
   },
 }
 

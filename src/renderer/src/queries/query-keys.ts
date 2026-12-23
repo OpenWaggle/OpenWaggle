@@ -8,6 +8,10 @@ export const queryKeys = {
   /** Every Project Actions query; a Host Session-state change refreshes them (B7/D9). */
   projectActions: ['native-actions'] as const,
   wagglePresets: (projectPath: string | null) => ['wagglePresets', projectPath] as const,
+  lineups: (projectPath: string | null) => ['lineups', projectPath] as const,
+  parallelWaggleDefaults: ['parallelWaggleDefaults'] as const,
+  /** The Host-owned Parallel Waggle groups; the sessionless `parallel-waggle-group-changed` event keeps it current. */
+  parallelWaggleGroups: ['parallelWaggleGroups'] as const,
   archivedSessions: ['archivedSessions'] as const,
   /** The Archived items page; each query appends its filter and sort. */
   archivedItems: ['archivedItems'] as const,

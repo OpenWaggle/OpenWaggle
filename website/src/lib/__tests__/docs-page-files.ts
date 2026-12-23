@@ -2,11 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const DOCS_ROOT = fileURLToPath(new URL('../../content/docs/', import.meta.url))
-/** Pending package lines, which Release Please copies to `docs/packages/<package>/<line>/` unchanged. */
-export const PENDING_PACKAGE_DOCS_ROOT = fileURLToPath(
-  new URL('../../content/package-docs-next/', import.meta.url),
-)
+const REPOSITORY_ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
 /** Stands in for the version line a pending page has not been given yet. */
 export const PENDING_LINE = 'next'
 
@@ -30,24 +26,38 @@ function read(path: string) {
 }
 
 /**
+ * Where the docs pages are, as repository paths. Each test that reads them names both directories
+ * as literals, so the pre-push hook runs it when a page changes (ADR 0099):
+ * `{ published: 'website/src/content/docs', pending: 'website/src/content/package-docs-next' }`.
+ * `pending` holds the pending package lines, which Release Please copies to
+ * `docs/packages/<package>/<line>/` unchanged.
+ */
+export interface DocsPageDirectories {
+  readonly published: string
+  readonly pending: string
+}
+
+/**
  * Every docs page, and every pending package page as `packages/<package>/next/<page>`. Promotion
  * copies a pending page into the docs collection byte for byte, so it has to pass the same schema
  * and style rules first: a pending page that breaks them fails the release PR after merge, when
  * only a new pull request can fix it.
  */
-export function docsPageFiles() {
-  const published = markdownFiles(DOCS_ROOT).map((file) => ({
+export function docsPageFiles(directories: DocsPageDirectories) {
+  const docsRoot = join(REPOSITORY_ROOT, directories.published)
+  const pendingRoot = join(REPOSITORY_ROOT, directories.pending)
+  const published = markdownFiles(docsRoot).map((file) => ({
     slug: file.replace(/\.mdx?$/u, ''),
-    path: join(DOCS_ROOT, file),
-    text: read(join(DOCS_ROOT, file)),
+    path: join(docsRoot, file),
+    text: read(join(docsRoot, file)),
     pending: false,
   }))
-  const pending = markdownFiles(PENDING_PACKAGE_DOCS_ROOT).map((file) => {
+  const pending = markdownFiles(pendingRoot).map((file) => {
     const [packageSlug = '', ...page] = file.replace(/\.mdx?$/u, '').split('/')
     return {
       slug: ['packages', packageSlug, PENDING_LINE, ...page].join('/'),
-      path: join(PENDING_PACKAGE_DOCS_ROOT, file),
-      text: read(join(PENDING_PACKAGE_DOCS_ROOT, file)),
+      path: join(pendingRoot, file),
+      text: read(join(pendingRoot, file)),
       pending: true,
     }
   })

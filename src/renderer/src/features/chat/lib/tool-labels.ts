@@ -4,6 +4,7 @@ import type { JsonObject } from '@shared/types/json'
 import { parseMcpToolName } from '@shared/utils/mcp-tool-names'
 import { label, stringArg, type ToolLabel, type Verbs, withDetail } from './tool-label-parts'
 import { previewLabel } from './tool-labels-browser-preview'
+import { pullRequestLabels } from './tool-labels-pull-requests'
 import { type SessionsToolTarget, sessionsLabel } from './tool-labels-sessions'
 import { webAccessLabel } from './tool-labels-web'
 
@@ -108,6 +109,7 @@ const LABELS_BY_TOOL: ReadonlyMap<string, LabelBuilder> = new Map<string, LabelB
   ['project_actions', projectActionsLabel],
   ['source_control', sourceControlLabel],
   ['openwaggle_docs', openWaggleDocsLabel],
+  ...pullRequestLabels(),
   ...goalLabels(),
   [
     'waggle_invoke',
@@ -116,6 +118,15 @@ const LABELS_BY_TOOL: ReadonlyMap<string, LabelBuilder> = new Map<string, LabelB
         { running: 'Handing off to Waggle', done: 'Handed off to Waggle' },
         stringArg(args, 'preset'),
         'Waggle handoff',
+      ),
+  ],
+  [
+    'waggle_agree',
+    (args) =>
+      label(
+        { running: 'Agreeing with the other agent', done: 'Agreed with the other agent' },
+        stringArg(args, 'reason'),
+        'Waggle agreement',
       ),
   ],
   ['list_mcp_resources', mcpResourcesLabel('MCP resources')],

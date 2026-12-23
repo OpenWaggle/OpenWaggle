@@ -55,6 +55,7 @@ function runContextOptions(input: AgentRunInput) {
       : {}),
     ...(input.runIdentityContext ? { runIdentityContext: input.runIdentityContext } : {}),
     ...(input.scheduledTask ? { scheduledTask: input.scheduledTask } : {}),
+    ...(input.changeRequestWatch ? { changeRequestWatch: input.changeRequestWatch } : {}),
     ...(input.hiveWake ? { hiveWake: input.hiveWake } : {}),
     ...runDeliveryContextOptions(input),
     ...(input.toolAllowlist ? { toolAllowlist: input.toolAllowlist } : {}),

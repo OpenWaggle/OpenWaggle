@@ -93,6 +93,7 @@ describe('the emitted GitHub change-request module', () => {
     ['effect/Result', 'effect/Result', []],
     ['@diegogbrisa/ts-match', '@diegogbrisa/ts-match', []],
     ['@shared/schema', 'src/shared/schema.ts', ['Schema']],
+    ['@shared/schemas/validation', 'src/shared/schemas/validation.ts', []],
   ] as const)('is handed every member it reads of %s', async (specifier, peer, namespaces) => {
     const modules = await Promise.all(
       mapSources
@@ -115,6 +116,19 @@ describe('the emitted GitHub change-request module', () => {
     expect(Object.keys(handedOver ?? {}).filter((name) => !name.startsWith('src/'))).toEqual([
       ...GITHUB_CHANGE_REQUESTS_PEER_PACKAGES,
     ])
+  })
+
+  it("builds the CLI adapter of a repository for the main bundle's provider", () => {
+    const repository = {
+      provider: 'gitlab',
+      host: 'gitlab.com',
+      owner: 'acme',
+      repository: 'app',
+    } as const
+    const provider = api?.createCliSourceControlProvider('gitlab', repository, {})
+
+    expect(provider?.id).toBe('gitlab')
+    expect(provider?.account()).toBeNull()
   })
 
   it('builds the change-request service over the GitHub driver it holds', async () => {

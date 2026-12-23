@@ -4,17 +4,16 @@ import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import type { SessionWorkspaceResourceRepositoryShape } from '../../ports/session-workspace-resource-repository'
 import { announceOnDemandTools, onDemandToolRegistration } from './openwaggle-on-demand-tools'
+import { loadPullRequestTools } from './pull-request-tools/pull-request-tools-extension'
 import {
   LIVE_SOURCE_CONTROL_TOOL_BACKEND,
   type SourceControlToolBackend,
 } from './source-control-tool-backend'
-import { configureSessionSourceControl } from './source-control-tool-configure'
 import {
   assertSourceControlArguments,
   sourceControlToolParameters,
 } from './source-control-tool-parameters'
 import { redactSourceControlText } from './source-control-tool-redaction'
-import { readSourceControlStatus } from './source-control-tool-status'
 import type { SynchronousExtensionFactory } from './synchronous-extension-factory'
 
 export type { SourceControlToolBackend } from './source-control-tool-backend'
@@ -41,16 +40,26 @@ async function execute(
   if (!bound) throw new Error('The Session no longer has an active Workspace.')
   const projectRoot = (await backend.resolveProjectRoot(bound.workingPath)) ?? bound.projectPath
   const scope = { workingPath: bound.workingPath, projectRoot }
+  // Both actions load with the pull request tools' module; the main bundle holds the registration.
+  const tools = await loadPullRequestTools()
   return match(params)
-    .with({ action: 'status' }, () => readSourceControlStatus(scope, backend))
+    .with({ action: 'status' }, () => tools.readSourceControlStatus(scope, backend))
     .with({ action: 'configure' }, (change) =>
-      configureSessionSourceControl(change, scope, backend, ctx, signal),
+      tools.configureSessionSourceControl(change, scope, backend, ctx, signal),
     )
     .exhaustive()
 }
 
+/**
+ * The one `<rules>` line for the whole source-control family, `source_control` and the
+ * `pull_request_*` tools (issue #702, story 59), so the pull request tools add nothing to the
+ * first-turn prefix. It is 9 o200k tokens shorter than source_control's own line was, because the
+ * Queen's budget had about 7 to spare. The pull request extension announces nothing.
+ * `projectToolExtensionFactories` (pi-agent-kernel-run.ts) registers both extensions together for
+ * a project Session and neither for a Chat, so the line never names tools the Run lacks.
+ */
 const SOURCE_CONTROL_RULE =
-  'How OpenWaggle reaches GitHub or GitLab for this remote, and why View PR/MR fails (source_control), loads with tool_search or runs from codemode.'
+  'Pull requests (pull_request_*), host setup and View PR/MR failures (source_control) load with tool_search or codemode.'
 
 export function createSourceControlToolExtension(input: SourceControlToolInput) {
   return ((pi) => {

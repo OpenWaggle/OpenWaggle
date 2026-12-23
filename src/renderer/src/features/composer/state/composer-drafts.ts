@@ -128,6 +128,8 @@ function buildDraftContextState(
     cursorIndex: nextDraft.input.length,
     attachments: [...nextDraft.attachments],
     selectedWagglePreset: nextDraft.wagglePreset ?? null,
+    // A Parallel Waggle belongs to the composer it was set up in, and starts empty again elsewhere.
+    parallelWaggle: null,
     attachmentError: null,
     dismissedSlashToken: null,
     slashHighlightIndex: 0,
@@ -177,6 +179,7 @@ function clearActiveDraftContextState() {
     cursorIndex: 0,
     attachments: [],
     selectedWagglePreset: null,
+    parallelWaggle: null,
     attachmentError: null,
   }
 }

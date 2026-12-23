@@ -208,6 +208,9 @@ function runClassic(input: RegisteredRunInput, context: RegisteredRunContext) {
       hydratedAttachments: context.resolvedAttachments,
       ...executionContext(input, context),
       ...(input.execution.scheduledTask ? { scheduledTask: input.execution.scheduledTask } : {}),
+      ...(input.execution.changeRequestWatch
+        ? { changeRequestWatch: input.execution.changeRequestWatch }
+        : {}),
       ...(input.execution.worker ? { worker: true } : {}),
       ...(input.request.intent.hiveWake ? { hiveWake: true } : {}),
       signal: input.controller.signal,

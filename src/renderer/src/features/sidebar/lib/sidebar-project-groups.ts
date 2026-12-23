@@ -1,4 +1,5 @@
 import { isChatSession } from '@shared/domain/chat-session'
+import type { ParallelWaggleGroupSummary } from '@shared/types/parallel-waggle'
 import type { SessionSummary } from '@shared/types/session'
 import { projectName } from '@/shared/lib/format'
 import {
@@ -30,12 +31,21 @@ export interface SidebarProjectGroup {
    * were all pinned reported nothing to archive at all.
    */
   readonly allSessions: readonly SessionSummary[]
+  /**
+   * This project's Parallel Waggle groups (ADR 0100), in the sort order. A group is one collapsed
+   * row; its members are not listed in `sessions`, so none appears twice.
+   */
+  readonly parallelWaggleGroups: readonly ParallelWaggleGroupSummary[]
+  /** The Sessions of those groups, which count in the project's roll-up though no row lists them. */
+  readonly parallelWaggleMemberSessions: readonly SessionSummary[]
 }
 
 export interface SidebarProjectGroups {
   readonly projects: readonly SidebarProjectGroup[]
   /** Chats, which belong to no project (ADR 0076), unpinned and in the sort order. */
   readonly chats: readonly SessionSummary[]
+  /** Parallel Waggle groups of Chats: one row each, in the sort order. */
+  readonly chatParallelWaggleGroups: readonly ParallelWaggleGroupSummary[]
 }
 
 interface BuildSidebarProjectGroupsInput {
@@ -68,6 +78,16 @@ interface BuildSidebarProjectGroupsInput {
    * it, so the list reads A->Z as displayed. Defaults to the folder name.
    */
   readonly projectLabel?: (projectPath: string) => string
+  /**
+   * The Parallel Waggle groups the Host publishes. Their members are Sessions with a row of their
+   * own in the group, so they are left out of the project and Chat lists; the groups take their
+   * place as one row each.
+   */
+  readonly parallelWaggleGroups?: readonly ParallelWaggleGroupSummary[]
+}
+
+function memberSessionIdsOf(groups: readonly ParallelWaggleGroupSummary[]) {
+  return new Set(groups.flatMap((group) => group.members.map((member) => String(member.sessionId))))
 }
 
 function normalizedProjectPath(path: string | null) {
@@ -134,6 +154,7 @@ export function buildSidebarProjectGroups({
   allSessions,
   excludeUnpinnedWorkers = false,
   projectLabel = projectName,
+  parallelWaggleGroups = [],
 }: BuildSidebarProjectGroupsInput) {
   const pinned = new Set(pinnedSessionIds.map(String))
   const hiddenWorker = hiddenWorkerRule(excludeUnpinnedWorkers, pinned)
@@ -160,21 +181,21 @@ export function buildSidebarProjectGroups({
       firstSessionCreatedAt(sessionsByProject.get(projectPath) ?? []),
   })
   // Keyed by the same normalisation the visible grouping uses, so a project resolves identically.
-  const allByProject = new Map<string, SessionSummary[]>()
-  for (const session of allSessions ?? sessions) {
-    const key = normalizedProjectPath(session.projectPath)
-    if (key === null) continue
-    const bucket = allByProject.get(key)
-    if (bucket === undefined) allByProject.set(key, [session])
-    else bucket.push(session)
-  }
+  const allByProject = groupByProject(allSessions ?? sessions)
 
+  // A group member is listed by its group's row, never as a row of its own.
+  const memberIds = memberSessionIdsOf(parallelWaggleGroups)
+  const sortGroups = (groups: readonly ParallelWaggleGroupSummary[]) =>
+    [...groups].sort(compareSessionsForSort(sortMode))
   // Pinned Chats are hoisted, and Workers left to the Hive panel, as in a project group.
   const listed = (session: SessionSummary) =>
-    !pinned.has(String(session.id)) && !hiddenWorker(session)
+    !memberIds.has(String(session.id)) && !pinned.has(String(session.id)) && !hiddenWorker(session)
 
   return {
     chats: sortSessions(sessions.filter(isChatSession).filter(listed), sortMode),
+    chatParallelWaggleGroups: sortGroups(
+      parallelWaggleGroups.filter((group) => normalizedProjectPath(group.projectPath) === null),
+    ),
     projects: projectPaths.map((projectPath) => {
       const projectSessions = sessionsByProject.get(projectPath) ?? []
       const unpinnedSessions = projectSessions.filter(listed)
@@ -187,6 +208,14 @@ export function buildSidebarProjectGroups({
         hoistedPinnedCount: projectSessions.filter((session) => pinned.has(String(session.id)))
           .length,
         allSessions: sortSessions(allByProject.get(projectPath) ?? projectSessions, sortMode),
+        parallelWaggleGroups: sortGroups(
+          parallelWaggleGroups.filter(
+            (group) => normalizedProjectPath(group.projectPath) === projectPath,
+          ),
+        ),
+        parallelWaggleMemberSessions: projectSessions.filter((session) =>
+          memberIds.has(String(session.id)),
+        ),
       }
     }),
   }

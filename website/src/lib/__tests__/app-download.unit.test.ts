@@ -11,6 +11,8 @@ import {
 } from '../app-download'
 import { type DownloadElement, showDownloadPlatform } from '../app-download-links'
 
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url)
+
 const MAC_SAFARI =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15'
 const WINDOWS_CHROME =
@@ -85,9 +87,9 @@ describe('the installer for a browser', () => {
 describe('installer names', () => {
   // install.sh and the release workflow rely on the same names (electron-builder.ts).
   it('follow the artifact name electron-builder gives each platform', () => {
-    const config = readFileSync(new URL('../../../../electron-builder.ts', import.meta.url), 'utf8')
+    const config = readFileSync(new URL('electron-builder.ts', REPOSITORY_ROOT), 'utf8')
     const appPackage: unknown = JSON.parse(
-      readFileSync(new URL('../../../../package.json', import.meta.url), 'utf8'),
+      readFileSync(new URL('package.json', REPOSITORY_ROOT), 'utf8'),
     )
     expect(appPackage).toMatchObject({ name: 'openwaggle' })
     expect(
@@ -112,7 +114,7 @@ describe('installer names', () => {
   })
 
   it('keep crawlers off the redirect to an installer', () => {
-    const robots = readFileSync(new URL('../../../public/robots.txt', import.meta.url), 'utf8')
+    const robots = readFileSync(new URL('website/public/robots.txt', REPOSITORY_ROOT), 'utf8')
     expect(robots.split(/\r?\n/u)).toContain('Disallow: /download')
   })
 

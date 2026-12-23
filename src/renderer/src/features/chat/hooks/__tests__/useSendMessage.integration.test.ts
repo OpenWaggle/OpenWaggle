@@ -153,7 +153,7 @@ describe('createSendHandlers', () => {
             color: 'amber',
           },
         ],
-        stop: { primary: 'consensus', maxTurnsSafety: 2 },
+        stop: { stopEarlyOnAgreement: true, maxTurns: 2 },
       }
 
       await handleSendWaggle(payload, config)

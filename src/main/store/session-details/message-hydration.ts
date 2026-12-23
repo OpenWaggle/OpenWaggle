@@ -1,5 +1,6 @@
 import { matchBy } from '@diegogbrisa/ts-match'
 import { Schema, type SchemaType, safeDecodeUnknown, SchemaCheck } from '@shared/schema'
+import { messageChangeRequestWatchOriginSchema } from '@shared/schemas/change-request-watch'
 import { messageScheduledTaskOriginSchema } from '@shared/schemas/message-scheduled-task-origin'
 import { attachmentKindSchema } from '@shared/schemas/validation'
 import { toolCallRequestSchema, toolCallResultSchema } from '@shared/schemas/message'
@@ -49,6 +50,7 @@ const messageMetadataSchema = Schema.Struct({
     Schema.String.pipe(Schema.check(SchemaCheck.pattern(/^[a-f0-9]{64}$/))),
   ),
   scheduledTask: Schema.optionalKey(messageScheduledTaskOriginSchema),
+  changeRequestWatch: Schema.optionalKey(messageChangeRequestWatchOriginSchema),
   hiveWake: Schema.optionalKey(Schema.Literal(true)),
   visualizationSessionId: Schema.optionalKey(Schema.String),
   waggle: Schema.optionalKey(waggleMetadataSchema),

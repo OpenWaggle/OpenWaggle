@@ -23,7 +23,7 @@ const TEST_PATH = /(?:^|\/)__tests__\/|\.test\.[cm]?tsx?$|(?:^|\/)test-(?:utils|
  * The fallow report keys this check reads, and the report version they are read from. A fallow
  * upgrade that changes either fails the check instead of silently finding nothing.
  */
-const FALLOW_REPORT_SCHEMA_VERSION = 11
+const FALLOW_REPORT_SCHEMA_VERSION = 13
 const DEAD_CODE_KINDS = [
   'unused_files',
   'unused_exports',

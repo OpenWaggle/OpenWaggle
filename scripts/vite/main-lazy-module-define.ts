@@ -5,3 +5,12 @@
  * package.
  */
 export const MAIN_LAZY_MODULE_DEFINE = { __OW_MAIN_LAZY_MODULES__: 'true' }
+
+/**
+ * Whether the bundle is the standalone build's commands (`cli-main.js`, ADR 0095): `false` in the
+ * desktop app's and the Host's bundles, `true` in the commands'. A command never serves a Session
+ * Host request, so the runtime leaves the Host's services out of it (`runtime-wiring.ts`)
+ * and the build drops their code from `cli-main.js`. Undefined, as under test, means the Host's.
+ */
+export const STANDALONE_COMMANDS_DEFINE_KEY = '__OW_STANDALONE_COMMANDS__'
+export const HOST_BUNDLE_DEFINE = { [STANDALONE_COMMANDS_DEFINE_KEY]: 'false' }

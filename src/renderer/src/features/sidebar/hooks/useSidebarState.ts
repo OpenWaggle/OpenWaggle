@@ -3,6 +3,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useChat } from '@/features/chat/hooks'
 import { useGit } from '@/features/git/hooks'
+import { useParallelWaggleGroups } from '@/features/parallel-waggle'
 import { useOpenProjectPath, useProject, useSessions } from '@/features/sessions/hooks'
 import { usePreferencesStore } from '@/features/settings/state'
 import { projectName } from '@/shared/lib/format'
@@ -73,6 +74,7 @@ export function useSidebarState() {
   const chat = useChat()
   const selectedModel = chat.activeSession?.executionModel
   const sessions = useSessions()
+  const { groups: parallelWaggleGroups } = useParallelWaggleGroups()
   const git = useGit()
   const isFullscreen = useFullscreen()
   // Sort mode and project expansion persist across launches, so a collapsed tree stays
@@ -120,6 +122,7 @@ export function useSidebarState() {
     pinnedSessionIds: pinnedRows.map((row) => String(row.session.id)),
     excludeUnpinnedWorkers: true,
     projectLabel: displayProjectName,
+    parallelWaggleGroups,
   })
   // A Queen's second line reports hidden Workers that need the user (ADR 0051).
   const workerAttention = useMemo(

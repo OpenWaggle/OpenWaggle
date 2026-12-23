@@ -16,7 +16,6 @@ Squash this PR when one Conventional Commit accurately describes its complete in
 
 ## Validation
 
-- [ ] `bun run verify` (pre-push baseline; the hook runs it automatically)
-- [ ] `bun run check`
-- [ ] Relevant tests
+- [ ] `bun run check:changed`, `bun run typecheck`
+- [ ] Tests: pre-push hook and CI
 - [ ] Package checks when a publishable package changed

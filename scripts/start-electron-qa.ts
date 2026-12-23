@@ -65,6 +65,30 @@ export async function prepareQaHome(
   }
 }
 
+const FORWARDED_FLAGS = [
+  'OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS',
+  'OPENWAGGLE_AUTOMATION_PROJECT_MCP',
+  'OPENWAGGLE_AUTOMATION_VOICE_MODEL',
+] as const
+
+// QA fixture Pi extensions (a fake provider or a router), a local extension list for Browse in
+// place of openwaggle.ai's (#671), and the folders whose `trusted.main` may run (ADR 0102).
+const FORWARDED_VALUES = [
+  'OPENWAGGLE_AUTOMATION_PI_EXTENSIONS',
+  'OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY',
+  'OPENWAGGLE_AUTOMATION_TRUSTED_MAIN',
+] as const
+
+function forwardedCallerVariables(caller: ReturnType<typeof scriptEnv>) {
+  const forwarded: Record<string, string> = {}
+  for (const name of FORWARDED_FLAGS) if (caller[name] === '1') forwarded[name] = '1'
+  for (const name of FORWARDED_VALUES) {
+    const value = caller[name]
+    if (value) forwarded[name] = value
+  }
+  return forwarded
+}
+
 /**
  * The QA app's environment. HOME, the Pi agent directory, and user data all live in the lease's
  * ephemeral profile: overriding user data alone still migrates the real `~/.openwaggle` and
@@ -77,13 +101,15 @@ export async function prepareQaHome(
  * so the app starts none of their servers (the repository's `.mcp.json` points one at each QA
  * CDP port); `OPENWAGGLE_AUTOMATION_PROJECT_MCP=1` connects them. Automation downloads no voice
  * model at startup; `OPENWAGGLE_AUTOMATION_VOICE_MODEL=1` downloads it as a first launch does.
+ * No extension's `trusted.main` runs; `OPENWAGGLE_AUTOMATION_TRUSTED_MAIN=<folder>[,<folder>…]`
+ * runs folder installs from exactly those absolute folders, in the app and its Session Host; a
+ * packaged build ignores it (ADR 0102). Flags pass on as `1`, values as the caller gave them.
  */
 export function electronEnvironment(
   lease: Pick<QaLease, 'automationIdentity' | 'metadata'>,
   callerEnvironment: NodeJS.ProcessEnv = process.env,
 ) {
   const home = qaHome(lease)
-  const caller = scriptEnv(callerEnvironment)
   return buildSafeElectronEnvironment({
     ELECTRON_ENABLE_LOGGING: '1',
     HOME: home.home,
@@ -94,26 +120,7 @@ export function electronEnvironment(
     OPENWAGGLE_AUTOMATION_PROJECT_PATH: lease.metadata.projectPath,
     OPENWAGGLE_DISABLE_SINGLE_INSTANCE: '1',
     OPENWAGGLE_USER_DATA_DIR: lease.metadata.profilePath,
-    ...(caller.OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS === '1'
-      ? { OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS: '1' }
-      : {}),
-    ...(caller.OPENWAGGLE_AUTOMATION_PROJECT_MCP === '1'
-      ? { OPENWAGGLE_AUTOMATION_PROJECT_MCP: '1' }
-      : {}),
-    ...(caller.OPENWAGGLE_AUTOMATION_VOICE_MODEL === '1'
-      ? { OPENWAGGLE_AUTOMATION_VOICE_MODEL: '1' }
-      : {}),
-    // A QA fixture extension (a fake provider or a router), named explicitly by the caller.
-    ...(caller.OPENWAGGLE_AUTOMATION_PI_EXTENSIONS
-      ? { OPENWAGGLE_AUTOMATION_PI_EXTENSIONS: caller.OPENWAGGLE_AUTOMATION_PI_EXTENSIONS }
-      : {}),
-    // A local extension list for Browse in place of openwaggle.ai's (issue #671).
-    ...(caller.OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY
-      ? {
-          OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY:
-            caller.OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY,
-        }
-      : {}),
+    ...forwardedCallerVariables(scriptEnv(callerEnvironment)),
   })
 }
 

@@ -48,6 +48,8 @@ describe('which tool calls bring outside content into a Run (#622 decision 15)',
     ['read_mcp_resource', 'mcp'],
     ['list_mcp_resources', 'mcp'],
     ['source_control', 'source-control'],
+    ['pull_request_read', 'source-control'],
+    ['pull_request_list', 'source-control'],
     // OpenWaggle does not know this one, so it counts as outside.
     ['some_extension_tool', 'unknown-tool'],
   ])('counts %s as outside (%s)', (toolName, kind) => {

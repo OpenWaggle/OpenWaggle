@@ -103,7 +103,7 @@ describe('Session Control queued Waggle delivery', () => {
           color: 'amber' as const,
         },
       ] as const,
-      stop: { primary: 'consensus' as const, maxTurnsSafety: 4 },
+      stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
     }
 
     const result = await Effect.runPromise(

@@ -17,6 +17,8 @@ describe('toolKind', () => {
     expect(toolKind('ls')).toBe('ls')
     expect(toolKind('project_actions')).toBe('actions')
     expect(toolKind('source_control')).toBe('scm')
+    expect(toolKind('pull_request_read')).toBe('scm')
+    expect(toolKind('pull_request_merge')).toBe('scm')
     expect(toolKind('openwaggle_docs')).toBe('read')
     expect(toolKind('create_goal')).toBe('goals')
     expect(toolKind('get_goal')).toBe('goals')
@@ -24,6 +26,7 @@ describe('toolKind', () => {
     expect(toolKind('set_goal_tasks')).toBe('goals')
     expect(toolKind('propose_goal_draft')).toBe('goals')
     expect(toolKind('waggle_invoke')).toBe('waggle')
+    expect(toolKind('waggle_agree')).toBe('waggle')
   })
 
   it('treats every browser preview tool as one family', () => {

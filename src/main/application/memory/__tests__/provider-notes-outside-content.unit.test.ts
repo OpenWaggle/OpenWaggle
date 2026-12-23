@@ -34,7 +34,11 @@ function harness(options: { vaultLoad: 'always' | 'on-demand' | null }) {
     choices: () =>
       Effect.succeed({ memoryProvidersEnabled: { [VAULT]: true }, memorySaveDestination: 'comb' }),
   })
-  const record = createRunToolRecord({ sessionId: 'chat-1', hiveWake: false })
+  const record = createRunToolRecord({
+    sessionId: 'chat-1',
+    hiveWake: false,
+    changeRequestWatchWake: false,
+  })
   const asked: unknown[] = []
   const approval: NoteMutationApproval = {
     decide: () => {
@@ -107,7 +111,11 @@ describe('notes from an extension’s Memory provider are outside content (ADR 0
   })
 
   it('keeps the first outside content the Run read', () => {
-    const record = createRunToolRecord({ sessionId: 'chat-1', hiveWake: true })
+    const record = createRunToolRecord({
+      sessionId: 'chat-1',
+      hiveWake: true,
+      changeRequestWatchWake: false,
+    })
 
     record.providerNotesRead()
 

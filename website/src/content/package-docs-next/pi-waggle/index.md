@@ -14,7 +14,7 @@ Waggle mode gives the same task to two configurable agents and lets them alterna
 
 For example, one agent can implement a change while another reviews it, an attacker can probe a design while a defender hardens it, or an advocate and critic can test competing approaches. Use Waggle mode when a task benefits from iteration and opposing viewpoints. Standard Pi mode is usually faster and cheaper for simple questions or one-step edits.
 
-The package depends on `@openwaggle/waggle-core`. It registers the `/waggle` and `/standard` commands and a `waggle_invoke` tool, renders each turn with Pi-native UI, and saves mode state as Pi custom entries.
+The package depends on `@openwaggle/waggle-core`. It registers the `/waggle` and `/standard` commands, the `waggle_invoke` tool, and the `waggle_agree` tool for early agreement, renders each turn with Pi-native UI, and saves mode state as Pi custom entries.
 
 ## Install in Pi
 
@@ -69,7 +69,7 @@ The default extension registers:
 | `/waggle new` | Creates a custom preset. |
 | `/waggle edit <preset-id>` | Edits a preset. Without an id, you pick one. |
 | `/waggle config` | Edits the active Waggle configuration. |
-| `/waggle turns <count>` | Sets the active turn safety limit. `max-turns` works too. |
+| `/waggle turns <count>` | Sets the active turn limit (2 to 20). `max-turns` works too. |
 | `/waggle off` | Disables Waggle mode for the current branch. |
 | `/standard` | Disables Waggle mode for the current branch. |
 
@@ -82,6 +82,10 @@ import { parsePiWaggleCommandArgs } from '@openwaggle/pi-waggle/commands'
 
 const intent = parsePiWaggleCommandArgs('code-review review this diff')
 ```
+
+## Early agreement with `waggle_agree`
+
+When `stop.stopEarlyOnAgreement` is on, the default extension registers the `waggle_agree` tool for the active Waggle turns. Each agent calls `waggle_agree` (with an optional short reason) when it agrees and has nothing to add. Once both agents have called it without intervening file-writing tool calls (`edit` or `write`) or substantive turns, the Waggle ends early. A conservative text-consensus check stays as a fallback when neither agent calls the tool.
 
 ## Let the agent start a Waggle
 
@@ -156,7 +160,7 @@ For runtime-neutral policy, use [`@openwaggle/waggle-core`](/docs/packages/waggl
 | Pi TUI | Host-provided peer. Match your host's TUI version |
 | TypeBox (`typebox`) | Host-provided peer. Match the version your Pi host supplies |
 | Module format | ESM and CommonJS |
-| Pi Waggle documentation | 0.2 |
+| Pi Waggle documentation | 0.3 |
 
 The peer declarations accept any version, but that is not a guarantee of compatibility with every Pi release. Version 0.2 needs Pi 1.1.0 or newer, as the troubleshooting section explains. The [repository dependency catalog](https://github.com/OpenWaggle/OpenWaggle/blob/main/package.json) records the versions used by the current source integration.
 
@@ -176,6 +180,14 @@ The peer declarations accept any version, but that is not a guarantee of compati
 **Peer dependency warnings appear.** Install the Pi AI, coding-agent, TUI and `typebox` versions used by your host. The package's wildcard peer declarations do not select those versions for you.
 
 **A Waggle never moves to the next turn.** Version 0.2 starts the next turn on Pi's `agent_settled` event, which Pi added in 0.80.4. It reads the event's `aborted` flag, added in Pi 1.1.0, to end the Waggle when you press Escape. Use Pi 1.1.0 or newer.
+
+## Migrating from 0.2
+
+Version 0.3 adopts the `@openwaggle/waggle-core` 0.3 stop rule and adds tool-based early agreement:
+
+- **Stop configuration.** Presets now use `stop.stopEarlyOnAgreement` (boolean) and `stop.maxTurns` (2 to 20). Legacy 0.2 files using `stop.primary` and `stop.maxTurnsSafety` migrate automatically on read, and saving writes the 0.3 format. Upgrade `@openwaggle/pi-waggle` and `@openwaggle/waggle-core` together so older 0.2 installations do not skip presets saved by 0.3.
+- **Stop-policy types.** `PiWaggleTurnSummary` now requires `calledAgree: boolean` and `madeChanges: boolean`, and `PiWaggleStopPolicyState` requires `agreement: WaggleAgreementState`. Use `summarizePiWaggleTurnMessages` and `createPiWaggleStopPolicyState` to construct them.
+- **Early agreement.** `waggle_agree` is registered when a Waggle starts with `stop.stopEarlyOnAgreement` enabled, and `madeProjectChanges` checks `edit` and `write` tool calls to withdraw the other agent's earlier agreement.
 
 ## Migrating from 0.1
 

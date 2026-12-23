@@ -2,6 +2,7 @@ export const LOCAL_SESSION_CURRENT_REVISION = 40 as const
 export const LOCAL_SESSION_MEMORY_PROVIDERS_REVISION = 40 as const
 export const LOCAL_SESSION_EXTENSION_INSTALL_REVISION = 39 as const
 export const LOCAL_SESSION_REPORT_WAKE_REVISION = 39 as const
+export const LOCAL_SESSION_PARALLEL_WAGGLE_REVISION = 39 as const
 export const LOCAL_SESSION_KEPT_WORKTREES_REVISION = 38 as const
 export const LOCAL_SESSION_MEMORY_REVISION = 37 as const
 export const LOCAL_SESSION_FIRST_RUN_REVISION = 37 as const
@@ -206,6 +207,12 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Refresh, each entry may carry its cached `reclaimableSpace`, and the desktop-only sessionless
  * `worktree-inventory-changed` event tells open Settings > Worktrees pages when a background
  * refresh or space measurement updated the Host's warm cache.
+ * Revision 39 also carries Parallel Waggle (ADR 0100), added before 39 shipped: its Host UI
+ * channels (`HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS`) list, save and delete Lineups, read
+ * and set the page-wide defaults, list and read the Host-owned groups of peer root Sessions, and
+ * create a group, add an Attempt, start a Fusion, Keep one member, archive a group, detach a
+ * member, rename a group or retry a held Attempt. The sessionless `parallel-waggle-group-changed`
+ * event publishes each group's summary.
  * Revision 40 runs Memory providers together (ADR 0097): Comb and the extension Memory providers
  * the person turned on. Its Host UI channels (`HOST_UI_REVISION_40_REQUIRED_CHANNELS`) list the
  * providers, turn one on or off or move where new notes are saved, count and copy notes between

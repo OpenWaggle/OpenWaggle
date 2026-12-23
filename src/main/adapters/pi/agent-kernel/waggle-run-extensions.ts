@@ -1,4 +1,5 @@
 import type { ExtensionFactory, InlineExtension } from '@earendil-works/pi-coding-agent'
+import { WAGGLE_AGREE_TOOL_NAME } from '@openwaggle/waggle-core'
 import type {
   AgentKernelRunInput,
   AgentKernelWaggleRunOptions,
@@ -32,6 +33,15 @@ export type PiWaggleKernelRunInput = AgentKernelRunInput & {
   readonly systemPromptAppendices?: readonly string[]
 } & PiRuntimeExtensionIsolationInput
 
+function waggleAllowlists(input: PiWaggleKernelRunInput) {
+  return agentRunContextAllowlists({
+    ...input,
+    ...(input.waggle.config.stop.stopEarlyOnAgreement
+      ? { extraToolNames: [WAGGLE_AGREE_TOOL_NAME] }
+      : {}),
+  })
+}
+
 export function createWaggleRunExtensions(
   input: PiWaggleKernelRunInput,
   waggleFactory: ExtensionFactory,
@@ -52,8 +62,9 @@ export function createWaggleRunExtensions(
     onDelivered: input.onDelegationSpecificationUpdatesDelivered ?? (() => {}),
   })
 
+  const allowlists = waggleAllowlists(input)
   // First of the Run's inline extensions, so a refused call never reaches OpenWaggle's approval.
-  const allowlistGuard = createAgentToolAllowlistGuard(agentRunContextAllowlists(input))
+  const allowlistGuard = createAgentToolAllowlistGuard(allowlists)
   return {
     factories: [
       ...(allowlistGuard ? [allowlistGuard] : []),
@@ -71,7 +82,7 @@ export function createWaggleRunExtensions(
               sessionIdentityContext: input.sessionIdentityContext,
               ...(input.runIdentityContext ? { runIdentityContext: input.runIdentityContext } : {}),
               ...(input.agentInstructions ? { agentInstructions: input.agentInstructions } : {}),
-              ...agentRunContextAllowlists(input),
+              ...allowlists,
             }),
           ]
         : []),

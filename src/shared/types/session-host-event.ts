@@ -8,6 +8,7 @@ import type {
   SessionExportOperationStatus,
   SessionExportProgress,
 } from './session-export-operation'
+import type { ParallelWaggleGroupEvent } from './parallel-waggle'
 import type { SemanticDiscoveryReadiness } from './session-query'
 import type { ThinkingLevel } from './settings'
 import type { AgentTransportEvent } from './stream'
@@ -184,6 +185,15 @@ export type SessionHostEventPayload =
       readonly sessionId: string
     }
   | {
+      /**
+       * A Parallel Waggle group changed (ADR 0100): the Host publishes its whole summary on every
+       * change of a member, of the rolled-up status or of a diff stat, and says when a group is
+       * gone. A group spans Sessions, so the event is sessionless.
+       */
+      readonly kind: 'parallel-waggle-group-changed'
+      readonly event: ParallelWaggleGroupEvent
+    }
+  | {
       readonly kind: 'session-export-changed'
       readonly sessionId: string
       readonly exportOperationId: string
@@ -207,6 +217,7 @@ export type SessionlessHostEventPayload = Extract<
       | 'git-operation-progress'
       | 'worktree-inventory-changed'
       | 'memory-providers-changed'
+      | 'parallel-waggle-group-changed'
   }
 >
 
@@ -222,6 +233,7 @@ const sessionlessHostEventKinds: ReadonlySet<string> = new Set([
   'git-operation-progress',
   'worktree-inventory-changed',
   'memory-providers-changed',
+  'parallel-waggle-group-changed',
 ] satisfies readonly SessionlessHostEventPayload['kind'][])
 
 export function isSessionlessHostEvent(
@@ -235,8 +247,9 @@ const DESKTOP_APP_CALLER_ID = 'gui:local-user'
 
 /**
  * Sessionless events only the desktop app receives (ADR 0079), not `openwaggle hive watch`: sign-in
- * links, device codes, open-URL requests, machine progress, Memory provider changes, and the
- * absolute path of a worktree a Session deletion kept (#634). The one list event admission and
+ * links, device codes, open-URL requests, machine progress, Memory provider changes, the absolute
+ * path of a worktree a Session deletion kept (#634), and a Parallel Waggle group's project folder
+ * and replies (ADR 0100). The one list event admission and
  * authorization both read; adding a kind is a foundation change.
  */
 export const DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS = [
@@ -246,6 +259,7 @@ export const DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS = [
   'memory-providers-changed',
   'session-deletion-kept-worktree',
   'worktree-inventory-changed',
+  'parallel-waggle-group-changed',
 ] as const satisfies readonly SessionlessHostEventPayload['kind'][]
 
 const desktopOnlyKinds: ReadonlySet<string> = new Set(DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS)
