@@ -20,7 +20,11 @@ const NOT_FAKED_EXIT_CODE = 127
  */
 export async function liveServerSystem(input: {
   readonly home: string
-  readonly onExec?: (command: string, args: readonly string[]) => CommandOutcome | undefined
+  readonly onExec?: (
+    command: string,
+    args: readonly string[],
+    options: { readonly timeoutMs?: number } | undefined,
+  ) => CommandOutcome | undefined
   /** Whether `/run/systemd/system` exists, as on a machine whose init is systemd. */
   readonly systemd?: boolean
 }) {
@@ -51,7 +55,7 @@ export async function liveServerSystem(input: {
       if (command === 'tar' || (command === 'env' && args[1] === 'tar')) {
         return live.exec(command, args, options)
       }
-      const outcome = input.onExec?.(command, args) ?? {
+      const outcome = input.onExec?.(command, args, options) ?? {
         exitCode: NOT_FAKED_EXIT_CODE,
         stdout: '',
         stderr: `${command} is not faked`,

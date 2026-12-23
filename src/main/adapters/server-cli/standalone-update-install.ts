@@ -48,6 +48,7 @@ export interface InstallHostControl {
   /** Stops the Session Host as an update does and returns its state (`host stop --update`). */
   readonly stopHost: (options: { readonly ifIdle: boolean }) => Promise<string>
   readonly wait: (ms: number) => Promise<void>
+  readonly now: () => number
   readonly writeStderr: (text: string) => void
   /** Holds SIGHUP, SIGINT and SIGTERM while `current` names a version that has not answered. */
   readonly holdInterruptions: () => InterruptionHold
@@ -116,7 +117,7 @@ async function rollBack(
     launcher: system.join(hostRoot, installed.name, HOST_LAYOUT_FILES.launcher),
     version: installed.version,
     stoppedHostInstanceId: null,
-    wait: host.wait,
+    clock: host,
   })
   await removeDirectory(input.versionDirectory)
   await runPlatform(clearPendingUpdate(hostRoot))
@@ -173,7 +174,7 @@ export async function installRelease(input: InstallInput) {
       launcher: system.join(versionDirectory, HOST_LAYOUT_FILES.launcher),
       version: release.version,
       stoppedHostInstanceId,
-      wait: host.wait,
+      clock: host,
     })
     if (!health.healthy) {
       throw await rollBack({

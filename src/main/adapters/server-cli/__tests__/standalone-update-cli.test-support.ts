@@ -25,6 +25,8 @@ export interface Scenario {
   readonly service?: boolean
   readonly appImage?: boolean
   readonly extraVersions?: readonly string[]
+  /** A version whose `status --json` hangs for `ms`, or until its timeout kills it. */
+  readonly hanging?: { readonly version: string; readonly ms: number }
 }
 
 /**
@@ -66,6 +68,7 @@ export async function setUp(scenario: Scenario = {}) {
     await fs.writeFile(appImage, '', { mode: 0o755 })
   }
   const host: { running: string | null; instance: number } = { running: '1.0.0', instance: 1 }
+  const clock: { now: number; statusTimeouts: number[] } = { now: 0, statusTimeouts: [] }
   const hold: { active: boolean; log: string[]; markedAtStart: boolean[] } = {
     active: false,
     log: [],
@@ -79,10 +82,21 @@ export async function setUp(scenario: Scenario = {}) {
     return host.running !== null
   }
   const ok = (stdout = '') => ({ exitCode: 0, stdout, stderr: '' })
+  const status = (version: string, timeoutMs: number) => {
+    clock.statusTimeouts.push(timeoutMs)
+    if (scenario.hanging?.version === version) {
+      const hung = Math.min(scenario.hanging.ms, timeoutMs)
+      clock.now += hung
+      return { exitCode: 124, stdout: '', stderr: `Command timed out after ${String(hung)}ms.` }
+    }
+    const state = host.running === null ? { state: 'not-running' } : { state: 'running' }
+    const result = { version, host: { ...state, hostInstanceId: `host-${String(host.instance)}` } }
+    return ok(JSON.stringify({ result }))
+  }
   const { system, calls } = await liveServerSystem({
     home,
     systemd: scenario.service === true,
-    onExec: (command, args) => {
+    onExec: (command, args, options) => {
       if (command === 'systemctl') {
         if (args[1] === 'restart') {
           return start(readlinkSync(path.join(hostRoot, 'current'))) ? ok() : undefined
@@ -95,15 +109,7 @@ export async function setUp(scenario: Scenario = {}) {
       }
       if (args.join(' ') === 'host stop --wait --json') host.running = null
       if (args.join(' ') !== 'status --json') return ok()
-      const state = host.running === null ? { state: 'not-running' } : { state: 'running' }
-      return ok(
-        JSON.stringify({
-          result: {
-            version,
-            host: { ...state, hostInstanceId: `host-${String(host.instance)}` },
-          },
-        }),
-      )
+      return status(version, options?.timeoutMs ?? 0)
     },
   })
   const output = { stdout: '', stderr: '' }
@@ -124,7 +130,10 @@ export async function setUp(scenario: Scenario = {}) {
       if (state === 'stopped') host.running = null
       return state
     }),
-    wait: async () => undefined,
+    wait: async (ms) => {
+      clock.now += ms
+    },
+    now: () => clock.now,
     holdInterruptions: () => {
       hold.log.push(`hold at ${readlinkSync(path.join(hostRoot, 'current'))}`)
       hold.active = true
@@ -145,5 +154,5 @@ export async function setUp(scenario: Scenario = {}) {
   const current = () => fs.readlink(path.join(hostRoot, 'current'))
   const versions = async () =>
     (await fs.readdir(hostRoot)).filter((name) => /^\d/u.test(name)).sort()
-  return { hostRoot, dependencies, output, calls, host, hold, current, versions }
+  return { hostRoot, dependencies, output, calls, host, hold, clock, current, versions }
 }

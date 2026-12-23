@@ -108,6 +108,7 @@ export function defaultStandaloneUpdateDependencies() {
     probeHostInstance: async () => (await probeHostOnce()).hostInstanceId ?? null,
     stopHost: stopHostForUpdateState,
     wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    now: () => Date.now(),
     writeStdout: writeCliStdout,
     writeStderr,
     holdInterruptions: () => holdProcessInterruptions(writeStderr),

@@ -124,7 +124,7 @@ async function moveBack(input: RecoveryInput, pending: PendingUpdate, hostRoot: 
       launcher: system.join(hostRoot, pending.from, HOST_LAYOUT_FILES.launcher),
       version: pending.fromVersion,
       stoppedHostInstanceId,
-      wait: host.wait,
+      clock: host,
     })
   } finally {
     hold.release()

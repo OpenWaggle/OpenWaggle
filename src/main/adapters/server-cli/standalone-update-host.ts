@@ -18,8 +18,8 @@ const MS_PER_SECOND = 1_000
 const SYSTEMCTL_RESTART_TIMEOUT_MS = 45 * MS_PER_SECOND
 const LAUNCHER_COMMAND_TIMEOUT_MS = 60 * MS_PER_SECOND
 /** A Host may migrate its database on its first start: up to 60 s, as `openwaggle setup` waits. */
-export const HEALTH_CHECK_ATTEMPTS = 120
-export const HEALTH_CHECK_INTERVAL_MS = 500
+const HEALTH_CHECK_TIMEOUT_MS = 60 * MS_PER_SECOND
+const HEALTH_CHECK_INTERVAL_MS = 500
 
 /** How the Host runs after the update: as the boot service, or started on demand. */
 export type HostStartMode = 'service' | 'on-demand'
@@ -129,11 +129,9 @@ function stringOf(value: unknown) {
 }
 
 /** What one `openwaggle status --json` run of `launcher` reports. */
-export function observeHost(system: ServerSystem, launcher: string) {
+export function observeHost(system: ServerSystem, launcher: string, timeoutMs: number) {
   return Effect.gen(function* () {
-    const outcome = yield* system.exec(launcher, ['status', '--json'], {
-      timeoutMs: LAUNCHER_COMMAND_TIMEOUT_MS,
-    })
+    const outcome = yield* system.exec(launcher, ['status', '--json'], { timeoutMs })
     if (outcome.exitCode !== 0) {
       return {
         detail: `openwaggle status exited with ${commandDetail(outcome)}`,
@@ -158,28 +156,37 @@ export function observeHost(system: ServerSystem, launcher: string) {
   })
 }
 
+/** The clock the health check reads and sleeps on; a fake in tests. */
+export interface HealthClock {
+  readonly now: () => number
+  readonly wait: (ms: number) => Promise<void>
+}
+
 /**
- * Waits, within a bounded time, until `launcher`'s `openwaggle status` answers with `version` and a
- * running Host that is not the one the update stopped. Returns the last observation either way.
+ * Waits until `launcher`'s `openwaggle status` answers with `version` and a running Host that is
+ * not the one the update stopped, for at most `HEALTH_CHECK_TIMEOUT_MS`. Each status run may take
+ * only the time left, so one that hangs cannot stretch the wait. Returns the last observation.
  */
 export async function waitForHealthyHost(input: {
   readonly system: ServerSystem
   readonly launcher: string
   readonly version: string
   readonly stoppedHostInstanceId: string | null
-  readonly wait: (ms: number) => Promise<void>
-  readonly attempts?: number
+  readonly clock: HealthClock
 }) {
+  const deadline = input.clock.now() + HEALTH_CHECK_TIMEOUT_MS
+  const remaining = () => deadline - input.clock.now()
   let last: HostObservation = {}
-  const attempts = input.attempts ?? HEALTH_CHECK_ATTEMPTS
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    last = await Effect.runPromise(observeHost(input.system, input.launcher))
+  while (remaining() > 0) {
+    const timeoutMs = Math.min(remaining(), LAUNCHER_COMMAND_TIMEOUT_MS)
+    last = await Effect.runPromise(observeHost(input.system, input.launcher, timeoutMs))
     const fresh =
       input.stoppedHostInstanceId === null || last.hostInstanceId !== input.stoppedHostInstanceId
     if (last.version === input.version && last.state === 'running' && fresh) {
       return { healthy: true, observation: last }
     }
-    await input.wait(HEALTH_CHECK_INTERVAL_MS)
+    const pause = Math.min(HEALTH_CHECK_INTERVAL_MS, remaining())
+    if (pause > 0) await input.clock.wait(pause)
   }
   return { healthy: false, observation: last }
 }
@@ -200,7 +207,7 @@ export async function startAndCheck(input: {
   readonly launcher: string
   readonly version: string
   readonly stoppedHostInstanceId: string | null
-  readonly wait: (ms: number) => Promise<void>
+  readonly clock: HealthClock
 }) {
   const startFailure = await Effect.runPromise(startHost(input.system, input.mode, input.launcher))
   if (startFailure) return { healthy: false, observation: { detail: startFailure } }

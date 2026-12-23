@@ -47,4 +47,18 @@ describe('openwaggle update moving back from a version that does not start (ADR 
       'so OpenWaggle moved back to 1.0.0, whose Session Host is running again.',
     )
   })
+
+  it('gives up on a status that hangs once 60 seconds have passed, whatever each call waits', async () => {
+    const { dependencies, output, clock, current } = await setUp({
+      hanging: { version: '1.1.0', ms: 25_000 },
+    })
+
+    expect(await runStandaloneUpdateCli(['--yes'], dependencies)).toBe(1)
+
+    // 25 s per call and 0.5 s between them: the third may only take the 9 s that are left.
+    expect(clock.statusTimeouts.slice(0, 3)).toEqual([60_000, 34_500, 9_000])
+    expect(clock.now).toBe(60_000)
+    expect(await current()).toBe('1.0.0')
+    expect(output.stderr).toContain('openwaggle status exited with Command timed out after 9000ms.')
+  })
 })
