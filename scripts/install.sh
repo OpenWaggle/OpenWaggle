@@ -42,13 +42,14 @@ error() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 # or a dropped connection before a 2xx answer began (a redirect may come
 # first), with backoff (1s, 2s, 4s, 8s, 16s), up to 5 retries. Any other HTTP
 # error, such as 404, any other curl failure (a bad URL, a certificate error)
-# and a connection that drops once a 2xx body started (the caller already holds
-# part of it) fail at once with curl's exit code. The retries are this loop
+# and a connection that drops once a 2xx body started (a caller reading stdout
+# already holds part of it) fail at once with curl's exit code. The retries are this loop
 # rather than curl's --retry: once --retry is set, the curl of macOS 27.3 exits
 # 0 for a failure it does not retry, such as HTTP 404 under --fail, which would
-# let a 404 pass as a download. A 429's Retry-After header is not read. An
-# interrupt or termination during the loop removes the header file, then exits
-# 130 or 143 as the installer's other traps do; the caller's traps come back
+# let a 404 pass as a download. A 429's Retry-After header is not read. When
+# an interrupt or termination reaches the loop's own shell (Ctrl-C reaches the
+# whole process group), the loop removes the header file and exits 130 or 143;
+# bash runs the trap once a running curl returns. The caller's traps come back
 # when the loop ends.
 CURL_RETRY_LIMIT=5
 

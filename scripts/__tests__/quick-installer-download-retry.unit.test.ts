@@ -167,26 +167,39 @@ describe('quick installer download retry', () => {
     expect(await fs.readFile(sleeps, 'utf8')).toBe('1\n2\n4\n')
   })
 
-  it('removes its header file and exits 143 when terminated during a retry', async () => {
+  it.each([
+    ['TERM', 143],
+    ['INT', 130],
+  ])('removes its header file and exits on %s during a retry', async (signal, code) => {
     server = await startServer(Number.POSITIVE_INFINITY, 500)
 
     await expect(
       downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir, {
-        before: 'sleep() { kill -TERM $$; }',
+        before: `sleep() { kill -${signal} $$; }`,
       }),
-    ).rejects.toMatchObject({ code: 143 })
+    ).rejects.toMatchObject({ code })
     expect(await leftoverFiles()).toEqual([])
   })
 
-  it("gives the caller's interrupt trap back once it returns", async () => {
+  it("gives the caller's traps back once it returns, quotes included", async () => {
     server = await startServer(0, 500)
 
     const result = await downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir, {
-      before: "trap 'echo caller' INT",
+      before: `trap 'echo caller' INT; trap "echo it's" TERM`,
       after: 'trap -p INT >&2; trap -p TERM >&2',
     })
 
-    expect(result.stderr).toBe("trap -- 'echo caller' SIGINT\n")
+    expect(result.stderr).toBe("trap -- 'echo caller' SIGINT\ntrap -- 'echo it'\\''s' SIGTERM\n")
+  })
+
+  it('leaves no trap behind for a caller that had none', async () => {
+    server = await startServer(0, 500)
+
+    const result = await downloadWithInstallerRetry(`${server.origin}${ASSET_PATH}`, tmpdir, {
+      after: 'trap -p INT >&2; trap -p TERM >&2',
+    })
+
+    expect(result.stderr).toBe('')
   })
 
   it('does not retry a permanent 404', async () => {

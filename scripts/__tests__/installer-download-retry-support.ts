@@ -122,6 +122,14 @@ interface InstallerRun {
   readonly after?: string
 }
 
+const PROXY_VARIABLES = new Set(['http_proxy', 'https_proxy', 'all_proxy', 'no_proxy'])
+
+function withoutProxy(env: NodeJS.ProcessEnv) {
+  return Object.fromEntries(
+    Object.entries(env).filter(([name]) => !PROXY_VARIABLES.has(name.toLowerCase())),
+  )
+}
+
 export async function downloadWithInstallerRetry(
   url: string,
   tmpdir: string,
@@ -139,7 +147,9 @@ ${run.after ?? ''}`
     ['-c', script, 'installer-download-retry-test', ...(run.curlArgs ?? []), url],
     {
       env: {
-        ...process.env,
+        ...withoutProxy(process.env),
+        // The local servers are reached directly, whatever proxy or curlrc the developer has.
+        CURL_HOME: tmpdir,
         TMPDIR: tmpdir,
         PATH:
           run.pathPrefix === undefined ? process.env.PATH : `${run.pathPrefix}:${process.env.PATH}`,
