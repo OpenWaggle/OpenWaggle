@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fromPartial } from '@total-typescript/shoehorn'
+import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
 import { loadServerCliModule } from '../server-cli-module'
 import { provideServerCliPeers, serverCliPeer } from '../server-cli-module-peers'
@@ -88,6 +89,42 @@ async function actualModule(peer: ServerCliPeer) {
   return typeof module === 'object' && module !== null ? module : {}
 }
 
+/** The peers the main bundle hands the built module. */
+async function handedPeers() {
+  let handed: ServerCliPeers | undefined
+  await loadServerCliModule('/app/out/main/server-cli-module.js', {
+    requireFile: () => ({
+      loadServerCli: async (peers: ServerCliPeers) => {
+        handed = peers
+        return {}
+      },
+    }),
+    flushCompileCache: vi.fn(),
+    defer: vi.fn(),
+  })
+  if (handed === undefined) throw new Error('the module was handed no peers')
+  return handed
+}
+
+/** `peer: member` for each runtime member read that the module is not handed as the peer's own. */
+async function unwiredMembers(
+  handed: ServerCliPeers,
+  used: ReadonlyMap<ServerCliPeer, ReadonlySet<string>>,
+) {
+  const unwired: string[] = []
+  for (const [peer, members] of used) {
+    const actual = await actualModule(peer)
+    const given: object = handed[peer]
+    for (const member of members) {
+      if (!(member in actual)) continue
+      if (Reflect.get(given, member) !== Reflect.get(actual, member)) {
+        unwired.push(`${peer}: ${member}`)
+      }
+    }
+  }
+  return unwired
+}
+
 describe('server CLI lazy module loader (ADR 0095)', () => {
   it('refuses a peer lookup before peers are provided and resolves after', () => {
     expect(() => serverCliPeer('src/main/cli-error.ts')).toThrow(
@@ -123,31 +160,21 @@ describe('server CLI lazy module loader (ADR 0095)', () => {
   // out of it is undefined at runtime: `openwaggle setup` failed calling `Effect.timeoutOption` and
   // `Effect.promise`, which only the source-level tests, importing `effect` itself, could reach.
   it('hands the module every runtime member its sources read of a peer', async () => {
-    let handed: ServerCliPeers | undefined
-    await loadServerCliModule('/app/out/main/server-cli-module.js', {
-      requireFile: () => ({
-        loadServerCli: async (peers: ServerCliPeers) => {
-          handed = peers
-          return {}
-        },
-      }),
-      flushCompileCache: vi.fn(),
-      defer: vi.fn(),
-    })
     const { used, sources } = await peerMembersUsed()
     expect(
       sources.filter((source) => !source.startsWith(`${MODULE_DIRECTORY}/`)).sort(),
       'name each source the module bundles from outside its directory in SOURCES_OUTSIDE_DIRECTORY',
     ).toEqual(SOURCES_OUTSIDE_DIRECTORY)
-    const missing: string[] = []
-    for (const [peer, members] of used) {
-      const actual = await actualModule(peer)
-      const given = handed?.[peer] ?? {}
-      for (const member of members) {
-        if (member in actual && !(member in given)) missing.push(`${peer}: ${member}`)
-      }
-    }
 
-    expect(missing).toEqual([])
+    expect(await unwiredMembers(await handedPeers(), used)).toEqual([])
+  })
+
+  it('reports a member handed over as another function of its peer', async () => {
+    const handed = fromPartial<ServerCliPeers>({ 'effect/Effect': { catch: Effect.fail } })
+    const used = new Map<ServerCliPeer, ReadonlySet<string>>([
+      ['effect/Effect', new Set(['catch'])],
+    ])
+
+    expect(await unwiredMembers(handed, used)).toEqual(['effect/Effect: catch'])
   })
 })
