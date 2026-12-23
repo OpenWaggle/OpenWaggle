@@ -64,7 +64,7 @@ export function createRunToolRecord(input: {
   readonly hiveWake: boolean
   /**
    * A Change request watch's wake started the Run; its prompt quotes the request's comments,
-   * reviews and CI logs, which strangers may have written (ADR 0100).
+   * reviews and CI logs, which strangers may have written (ADR 0101).
    */
   readonly changeRequestWatchWake: boolean
 }) {

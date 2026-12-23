@@ -24,7 +24,7 @@ Each line names a topic file and when to load it:
 - [`hive-wake`](.agents/memory/hive-wake.md): touching how an idle parent is woken for Worker updates or reports, Worker settlement or report delivery.
 - [`hive-delegation-revisions`](.agents/memory/hive-delegation-revisions.md): touching how a revision request, reopen or task change reaches the Worker (#454).
 - [`scheduled-tasks`](.agents/memory/scheduled-tasks.md): touching Heartbeats, Launch schedules or `openwaggle schedules`.
-- [`licensing`](.agents/memory/licensing.md): before changing license fields, publishing or adding a package, accepting code PRs, or editing `main`'s ruleset and `CODEOWNERS`: the MIT/GPL-3.0 split, the CLA, the trademark notice, the merge gate (ADR 0067).
+- [`licensing`](.agents/memory/licensing.md): before changing license fields, publishing or adding a package, accepting code PRs, or editing `main`'s ruleset and `CODEOWNERS` (ADR 0067).
 - [`access-and-authorization`](.agents/memory/access-and-authorization.md): touching authorization modes, grants, approvals, caller ceilings or catalog-wide reach.
 - [`cli`](.agents/memory/cli.md): touching the `openwaggle` CLI, CLI profiles and credentials, or CLI exit and error kinds.
 - [`renderer-transcript`](.agents/memory/renderer-transcript.md): touching `features/chat` transcript rows, scrolling, streaming render or edit/fork points.

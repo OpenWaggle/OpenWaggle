@@ -4,7 +4,7 @@ import type { UIMessage } from '@shared/types/chat-ui'
  * The text the error banner's Retry sends again: the last user message's text. A Hive wake row
  * and a Change request watch's row hold the Host's message, not a request the user made, so a
  * failed wake offers no Retry. Sent again as the person's own words, a watch's message would also
- * start a Run that does not know it quotes strangers (ADR 0100).
+ * start a Run that does not know it quotes strangers (ADR 0101).
  */
 export function retryableLastUserMessage(messages: readonly UIMessage[]) {
   let lastUserMessage: UIMessage | undefined
