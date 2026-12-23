@@ -9,25 +9,13 @@ import {
   SCHEDULED_TASK_GUIDELINES,
 } from './sessions-tool-schedule-guidelines'
 import { readStatusGuidelines } from './sessions-tool-read-guidelines'
+import { both, either } from './sessions-tool-guideline-lists'
+import { PARALLEL_WAGGLE_GUIDELINES } from './sessions-tool-waggle-guidelines'
 import { SELF_ARCHIVE_GUIDELINE } from './sessions-tool-self-archive-guideline'
 import { searchEssential, searchGuideline } from './sessions-tool-search-guidelines'
 import { sessionsToolWorktreeGuideline } from './sessions-tool-worktree'
 
 type Permits = (action: string) => boolean
-
-/** Two items join without a list comma. */
-const PAIR_LENGTH = 2
-
-/** "a", "a or b", "a, b, or c". */
-function either(items: readonly string[]) {
-  if (items.length <= PAIR_LENGTH) return items.join(' or ')
-  return `${items.slice(0, -1).join(', ')}, or ${items.at(-1)}`
-}
-
-function both(items: readonly string[]) {
-  if (items.length <= PAIR_LENGTH) return items.join(' and ')
-  return `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`
-}
 
 function permitted(permits: Permits, actions: readonly string[]) {
   return actions.filter(permits)
@@ -275,6 +263,7 @@ export function sessionsToolPromptGuidelines(grant: SessionsToolActionGrant) {
   const outcomeOnly = heartbeatOutcomeOnlyGuideline(permits)
   return [
     ...sessionsToolGuidelines(permits),
+    ...(permits('waggle_run') ? PARALLEL_WAGGLE_GUIDELINES : []),
     ...(offersScheduledTasks(grant.capabilities) ? SCHEDULED_TASK_GUIDELINES : []),
     ...(outcomeOnly ? [outcomeOnly] : []),
   ]
