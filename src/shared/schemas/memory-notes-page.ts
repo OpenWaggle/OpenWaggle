@@ -5,7 +5,7 @@
  */
 import { NOTE_LOAD_KINDS, NOTE_OPEN_URL_MAX_LENGTH } from '@shared/constants/memory'
 import { Schema, SchemaCheck } from '@shared/schema'
-import { hasUnsafeNoteUrlCharacter } from '@shared/utils/note-open-url'
+import { hasUnsafeNoteUrlCharacter } from '@shared/domain/note-link'
 import { extensionInstallScopeSchema } from './extension-install'
 
 const MAX_PATH_LENGTH = 4096

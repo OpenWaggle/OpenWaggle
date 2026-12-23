@@ -5,7 +5,7 @@ import type {
   MemoryNotesPage,
   MemoryNoteView,
 } from '@shared/types/memory-notes-page'
-import { noteLinkAllowKey } from '@shared/domain/note-link-allow-key'
+import { noteLinkAllowKey } from '@shared/domain/note-link'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'

@@ -13,7 +13,7 @@ import {
   openUrlSchemeProblem,
 } from '@openwaggle/extension-sdk/internal/open-url-scheme'
 import { NOTE_OPEN_URL_MAX_LENGTH } from '@shared/constants/memory'
-import { hasUnsafeNoteUrlCharacter } from '@shared/utils/note-open-url'
+import { hasUnsafeNoteUrlCharacter } from '@shared/domain/note-link'
 
 const WEB_SCHEME = OPEN_URL_SCHEME.WEB
 

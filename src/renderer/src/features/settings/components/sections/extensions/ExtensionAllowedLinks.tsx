@@ -1,4 +1,4 @@
-import { noteLinkAllowKey } from '@shared/domain/note-link-allow-key'
+import { noteLinkAllowKey } from '@shared/domain/note-link'
 import type { ExtensionInstallScope } from '@shared/types/extension-install'
 import { useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'

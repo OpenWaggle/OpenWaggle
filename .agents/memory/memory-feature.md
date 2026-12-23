@@ -361,7 +361,7 @@ rewrites a hand-edited note. Logs name kinds only.
   loader's `open-url-scheme-ignored` diagnostic, `ignored` in the requirements view), never an
   invalid manifest. `trusted-main-activation.ts` passes only the listed schemes to the registry.
 - `domain/memory/note-link.ts` reads every link through `new URL` and hands on its `href`; it
-  refuses `hasUnsafeNoteUrlCharacter` (C0, space, DEL; `shared/utils/note-open-url.ts`),
+  refuses `hasUnsafeNoteUrlCharacter` (C0, space, DEL; `shared/domain/note-link.ts`),
   credentials and >4,096 characters before or after normalising; an over-long link's scheme is
   read from its first characters (`noteLinkScheme`), never parsed whole. `noteLinkVerdict` (Host, with the declaration) and
   `openableNoteLinkHref` (window: form, refusals, list only).
