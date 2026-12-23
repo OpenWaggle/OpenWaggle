@@ -35,8 +35,8 @@
           "hash": "sha256-c3f9b767a0877b4bf35b85156041f2498f7a602fcffee41dbcd90f0179e170f4"
         }
       ],
-      "hash": "sha256-3beb7930f40007edfd6f393461ae165ca12abf15a21efd80bd1a7e87a5e5a122",
-      "localEdits": "The HITL loop template opens the app or preview URL the bug needs instead of a fixed localhost:3000 address."
+      "hash": "sha256-75926f28e7db1074ffa9bb5769def4c68f108516e10b13f1b029ea7df19e16a7",
+      "localEdits": "The HITL loop template opens the app or preview URL the bug needs instead of a fixed localhost:3000 address. ADR 0099: watching the regression test fail and pass runs that one file alone with --maxWorkers=1, never a tier or verify."
     },
     "fallow": {
       "upstream": [
@@ -175,7 +175,8 @@
           "hash": "sha256-c19d9a9dd3a23b41b323df2aef01e7b4345ebe11c8a0231bb7d94bafa2cdd105"
         }
       ],
-      "hash": "sha256-c19d9a9dd3a23b41b323df2aef01e7b4345ebe11c8a0231bb7d94bafa2cdd105"
+      "hash": "sha256-cb64a6a56d91da2456788e68db8ee9caf978340f8796f3053d7cf349314e6c12",
+      "localEdits": "ADR 0099: a red/green check runs only the one test file, alone with --maxWorkers=1, never a tier or verify."
     },
     "to-issues": {
       "upstream": [

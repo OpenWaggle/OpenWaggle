@@ -14,7 +14,8 @@ import {
 import { README_SCREENSHOT_DIRECTORY } from '../website-screenshot-readme'
 
 const REPOSITORY_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-const SCREENSHOT_DIRECTORY = path.join(REPOSITORY_ROOT, 'website', 'public', 'screenshots')
+const SCREENSHOT_DIRECTORY = path.join(REPOSITORY_ROOT, 'website/public/screenshots')
+const README_DIRECTORY = 'docs/media/readme'
 
 describe('website screenshot manifest', () => {
   it('captures exactly the screenshots the website ships', () => {
@@ -31,7 +32,8 @@ describe('website screenshot manifest', () => {
   })
 
   it("captures exactly the README's images with --readme, and refuses --only beside it", () => {
-    const shipped = readdirSync(path.join(REPOSITORY_ROOT, README_SCREENSHOT_DIRECTORY))
+    expect(README_SCREENSHOT_DIRECTORY.split(path.sep).join('/')).toBe(README_DIRECTORY)
+    const shipped = readdirSync(path.join(REPOSITORY_ROOT, README_DIRECTORY))
     expect([...README_SCREENSHOTS].sort()).toEqual(shipped.sort())
     expect(capturesReadme(['--readme'])).toBe(true)
     expect(capturesReadme([])).toBe(false)

@@ -9,7 +9,8 @@ import { expect, it } from 'vitest'
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const SCRIPTS = path.join(ROOT, 'scripts')
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u
-const MAIN_PATH = /\bsrc\/main\/[\w./-]+\.(?:ts|tsx|mts)\b/gu
+const MAIN_DIRECTORY = 'src/main'
+const MAIN_PATH = new RegExp(String.raw`\b${MAIN_DIRECTORY}/[\w./-]+\.(?:ts|tsx|mts)\b`, 'gu')
 /** Tests and their fixtures name made-up files on purpose. */
 const NAMES_MADE_UP_FILES = /(?:__tests__|fixtures)\/|\.test(?:-harness)?\.m?ts$/u
 

@@ -39,6 +39,6 @@ export const TEST_STEPS: readonly CheckStep[] = [
     // must never be cached.
     inputs: ['**'],
     findings: 'vitest',
-    hint: 'rerun one file: bun run test:unit:raw <file>; the whole tier: bun run test:unit',
+    hint: 'fix the code; optionally rerun the one failing file: bun run test:unit:raw <file> --maxWorkers=1',
   },
 ]

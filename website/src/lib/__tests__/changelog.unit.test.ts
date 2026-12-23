@@ -9,6 +9,8 @@ import {
   scopeHeadingIds,
 } from '../changelog'
 
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url)
+
 const FIXTURE = `# Changelog
 
 Intro paragraph with a [link](https://github.com/OpenWaggle/OpenWaggle/releases).
@@ -139,7 +141,7 @@ describe("the repository's CHANGELOG.md", () => {
   // Unreleased notes do not run the website build.
   it('parses into dated entries, newest first', () => {
     const entries = parseChangelog(
-      fs.readFileSync(new URL('../../../../CHANGELOG.md', import.meta.url), 'utf8'),
+      fs.readFileSync(new URL('CHANGELOG.md', REPOSITORY_ROOT), 'utf8'),
     )
 
     expect(entries.length).toBeGreaterThan(0)

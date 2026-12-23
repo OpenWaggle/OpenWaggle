@@ -2,14 +2,22 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { LIGHTBOX_IDS } from '../docs-image-lightbox'
 
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url)
+
 // Source checks, so they run in the root unit tier on every pull request; Astro's renderer is not
 // available there. docs-image-lightbox.unit.test.ts tests the script itself in a DOM.
 const COMPONENT = readFileSync(
-  new URL('../../components/docs/DocsImageLightbox.astro', import.meta.url),
+  new URL('website/src/components/docs/DocsImageLightbox.astro', REPOSITORY_ROOT),
   'utf8',
 )
-const BUTTON = readFileSync(new URL('../../components/ui/Button.astro', import.meta.url), 'utf8')
-const LAYOUT = readFileSync(new URL('../../layouts/DocsLayout.astro', import.meta.url), 'utf8')
+const BUTTON = readFileSync(
+  new URL('website/src/components/ui/Button.astro', REPOSITORY_ROOT),
+  'utf8',
+)
+const LAYOUT = readFileSync(
+  new URL('website/src/layouts/DocsLayout.astro', REPOSITORY_ROOT),
+  'utf8',
+)
 
 describe('the docs image lightbox markup', () => {
   it('is a labelled native dialog whose Close button submits a dialog form', () => {

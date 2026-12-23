@@ -3,6 +3,8 @@ import { unified } from '@astrojs/markdown-remark'
 import { describe, expect, it } from 'vitest'
 import { rehypeScrollableTables } from '../markdown-tables'
 
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url)
+
 async function render(markdown: string) {
   const processor = await unified({ rehypePlugins: [rehypeScrollableTables] }).createRenderer({
     syntaxHighlight: 'shiki',
@@ -27,14 +29,14 @@ describe('scrollable doc tables', () => {
   })
 
   it('keeps words whole in table cells, which overflow-wrap: anywhere on the page would break', () => {
-    const css = readFileSync(new URL('../../styles/prose.css', import.meta.url), 'utf8')
+    const css = readFileSync(new URL('website/src/styles/prose.css', REPOSITORY_ROOT), 'utf8')
     const tableRule = /\.prose-docs table \{[^}]*\}/u.exec(css)?.[0] ?? ''
     expect(tableRule).toContain('overflow-wrap: normal')
     expect(css).toMatch(/\.prose-docs \.docs-table-scroll \{[^}]*overflow-x: auto/u)
   })
 
   it('is registered in the Astro Markdown pipeline', () => {
-    const config = readFileSync(new URL('../../../astro.config.ts', import.meta.url), 'utf8')
+    const config = readFileSync(new URL('website/astro.config.ts', REPOSITORY_ROOT), 'utf8')
     expect(config).toContain('rehypeScrollableTables')
   })
 })
