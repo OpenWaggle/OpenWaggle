@@ -49,6 +49,7 @@ export function forkAttempts(
     readonly message: { readonly nodeId: string }
     readonly baseCommit: string | null
     readonly members: readonly ParallelWaggleMemberRecord[]
+    readonly authorizationCeiling: ParallelWaggleGroupRecord['authorizationCeiling']
   },
 ) {
   return Effect.gen(function* () {
@@ -61,6 +62,7 @@ export function forkAttempts(
           nodeId: input.message.nodeId,
           baseCommit: input.baseCommit,
           projectPath: input.source.projectPath,
+          authorizationCeiling: input.authorizationCeiling,
         }),
       )
       const failure =
@@ -84,15 +86,20 @@ export function forkAttempts(
   })
 }
 
-function sendMessage(ctx: ParallelWaggleContext, attempt: ForkedAttempt, prompt: string) {
+function sendMessage(
+  ctx: ParallelWaggleContext,
+  group: ParallelWaggleGroupRecord,
+  attempt: ForkedAttempt,
+) {
   const { member, sessionId } = attempt
   return ctx.sessions
     .restart({
       sessionId,
-      prompt,
+      prompt: group.promptText,
       attachmentIds: [],
       model: member.model,
       thinkingLevel: member.thinkingLevel,
+      authorizationCeiling: group.authorizationCeiling,
     })
     .pipe(
       Effect.map((outcome) => (outcome.status === 'started' ? null : outcome.message)),
@@ -110,7 +117,7 @@ export function startAttempts(
     const results = yield* Effect.forEach(
       attempts,
       (attempt) =>
-        sendMessage(ctx, attempt, group.promptText).pipe(
+        sendMessage(ctx, group, attempt).pipe(
           Effect.map((message) => ({ member: attempt.member, message })),
         ),
       { concurrency: SEND_CONCURRENCY },

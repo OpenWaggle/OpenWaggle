@@ -25,12 +25,14 @@ afterEach(async () => {
 })
 
 describe('Change request watch migration', () => {
-  it("keeps id 103 right after Parallel Waggle's groups, as the newest migration a Host supports", () => {
+  it("keeps id 103 right after Parallel Waggle's groups, within the range a Host supports", () => {
     expect(CHANGE_REQUEST_WATCH_MIGRATION.id).toBe(103)
     expect(APP_MIGRATIONS.indexOf(CHANGE_REQUEST_WATCH_MIGRATION)).toBe(
       APP_MIGRATIONS.indexOf(PARALLEL_WAGGLE_GROUP_MIGRATION) + 1,
     )
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(CHANGE_REQUEST_WATCH_MIGRATION.id)
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(
+      CHANGE_REQUEST_WATCH_MIGRATION.id,
+    )
   })
 
   it('creates the watch tables on a database at 102, and they go with the link and the Session', async () => {

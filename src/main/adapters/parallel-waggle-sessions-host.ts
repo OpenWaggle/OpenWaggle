@@ -4,13 +4,17 @@
  * Session Control, Session queries, and the Hive-aware archive. Nothing here is a second way to
  * make or read a Session.
  */
+import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { SessionId } from '@shared/types/brand'
+import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
+import { SESSION_CAPABILITIES } from '@shared/types/session-capability'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as SqlClient from 'effect/sql/SqlClient'
 import { type HostRunnerServices, runHostEffect } from '../application/host-effect-runner'
+import { localUserWithinLimits } from '../application/local-session-authority-limits'
 import { archiveSessionWithHive } from '../application/host-ui-hive-removal-operations'
 import { describeLocalSessionServerError } from '../session-host/local-session-server-frame'
 import { dispatchNestedLocalSessionCommand } from '../application/local-session-nested-command'
@@ -39,6 +43,26 @@ import {
 import { sessionSetupState, settleSessionSetup } from './parallel-waggle-setup-host'
 
 const DESKTOP_CALLER = 'gui:local-user'
+
+/**
+ * The caller of a nested Session command. The Host acts as the person, held to the Authorization
+ * ceiling of the caller the group runs for (ADR 0105): with `ask-for-approval` the Session the
+ * lifecycle makes, and the Run a message starts, are held to it as they are for the same caller on
+ * `hive launch`. Nothing else narrows the Host's own call, so a person's group is not held.
+ */
+function nestedCaller(
+  workingDirectory: string,
+  ceiling: AgentAuthorizationMode | null | undefined,
+) {
+  const caller: LocalSessionCallerIdentity = { callerId: DESKTOP_CALLER, workingDirectory }
+  return ceiling === 'ask-for-approval'
+    ? localUserWithinLimits(caller, {
+        capabilities: [...SESSION_CAPABILITIES],
+        scope: { all: true },
+        authorizationCeiling: ceiling,
+      })
+    : caller
+}
 
 function failure(cause: unknown) {
   return cause instanceof Error ? cause : new Error(String(cause))
@@ -84,7 +108,7 @@ function forkRequest(input: ParallelWaggleForkInput) {
 function launch(input: ParallelWaggleLaunchInput) {
   return Effect.gen(function* () {
     const result = yield* dispatchNestedLocalSessionCommand({
-      caller: { callerId: DESKTOP_CALLER, workingDirectory: input.projectPath ?? process.cwd() },
+      caller: nestedCaller(input.projectPath ?? process.cwd(), input.authorizationCeiling),
       payload: {
         contract: 'session-lifecycle-v2',
         request: {
@@ -125,7 +149,7 @@ function launch(input: ParallelWaggleLaunchInput) {
 function forkBefore(input: ParallelWaggleForkInput) {
   return Effect.gen(function* () {
     const result = yield* dispatchNestedLocalSessionCommand({
-      caller: { callerId: DESKTOP_CALLER, workingDirectory: input.projectPath ?? process.cwd() },
+      caller: nestedCaller(input.projectPath ?? process.cwd(), input.authorizationCeiling),
       payload: {
         contract: 'session-lifecycle-v2',
         request: {
@@ -164,7 +188,7 @@ function restart(input: ParallelWaggleRestartInput) {
     // Before the first Run, the Session's setup may hold an answer a sibling's setup was given.
     yield* settleSessionSetup(input.sessionId)
     const result = yield* dispatchNestedLocalSessionCommand({
-      caller: { callerId: DESKTOP_CALLER, workingDirectory: process.cwd() },
+      caller: nestedCaller(process.cwd(), input.authorizationCeiling),
       payload: {
         contract: 'session-control-v2',
         request: {

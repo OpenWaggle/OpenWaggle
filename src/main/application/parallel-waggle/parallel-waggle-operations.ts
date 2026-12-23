@@ -34,6 +34,7 @@ import * as Effect from 'effect/Effect'
 import { ParallelWaggleService } from '../../ports/parallel-waggle-service'
 import { ParallelWaggleSettingsRepository } from '../../ports/parallel-waggle-settings-repository'
 import {
+  commandCaller,
   refuseUnreachableGroup,
   refuseUnreachableSessions,
 } from './parallel-waggle-operation-authorization'
@@ -87,7 +88,11 @@ function waitForGroup(groupId: ParallelWaggleGroupId, timeoutMs: number | null) 
   })
 }
 
-function fuse(group: ParallelWaggleGroupSummary, command: ParallelWaggleFuseCommand) {
+function fuse(
+  caller: LocalSessionCallerIdentity,
+  group: ParallelWaggleGroupSummary,
+  command: ParallelWaggleFuseCommand,
+) {
   return Effect.gen(function* () {
     const service = yield* ParallelWaggleService
     const settings = yield* ParallelWaggleSettingsRepository
@@ -106,13 +111,16 @@ function fuse(group: ParallelWaggleGroupSummary, command: ParallelWaggleFuseComm
       return rejection('fusion-model-required', 'Name the Fusion model with --model.')
     }
     return changed(
-      yield* service.startFusion({
-        idempotencyKey: command.idempotencyKey ?? globalThis.crypto.randomUUID(),
-        groupId: group.id,
-        memberIds: members.map((member) => member.id),
-        model,
-        thinkingLevel: command.thinkingLevel ?? group.fusionThinkingLevel,
-      }),
+      yield* service.startFusion(
+        {
+          idempotencyKey: command.idempotencyKey ?? globalThis.crypto.randomUUID(),
+          groupId: group.id,
+          memberIds: members.map((member) => member.id),
+          model,
+          thinkingLevel: command.thinkingLevel ?? group.fusionThinkingLevel,
+        },
+        commandCaller(caller),
+      ),
     )
   })
 }
@@ -164,7 +172,7 @@ function retry(
     const unreachable = yield* refuseUnreachableSessions(caller, [sessionId], required)
     if (unreachable !== null) return rejectionOf(unreachable)
     const service = yield* ParallelWaggleService
-    return changed(yield* service.retryAttempt({ sessionId }))
+    return changed(yield* service.retryAttempt({ sessionId }, commandCaller(caller)))
   })
 }
 
@@ -188,7 +196,7 @@ function operate(
       onReachableGroup(caller, read.groupId, required, () => waitForGroup(read.groupId, null)),
     )
     .with('fuse', (command) =>
-      onReachableGroup(caller, command.groupId, required, (group) => fuse(group, command)),
+      onReachableGroup(caller, command.groupId, required, (group) => fuse(caller, group, command)),
     )
     .with('keep', (command) =>
       onReachableGroup(caller, command.groupId, required, (group) => keep(group, command)),

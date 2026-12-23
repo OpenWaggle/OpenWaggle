@@ -39,6 +39,7 @@ function restartMember(
     attachmentIds: member.launchAttachmentIds,
     model: member.model,
     thinkingLevel: member.thinkingLevel,
+    authorizationCeiling: group.authorizationCeiling,
   })
 }
 

@@ -3,6 +3,7 @@
  * groups and runs the commands on them. A command the person can fix is answered as a `refused`
  * outcome, never as a failure; only a bug or a broken disk fails.
  */
+import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { ParallelWaggleGroupId } from '@shared/types/brand'
 import type {
   AddParallelWaggleAttemptCommand,
@@ -28,6 +29,15 @@ export interface ParallelWaggleInspection {
   readonly settled: boolean
 }
 
+/**
+ * What a command that starts or messages Sessions knows of the caller it runs for. The window's
+ * commands carry none: the person is held to nothing. The operations of other callers (ADR 0105)
+ * carry the caller's Authorization ceiling, which the group then holds its Sessions to.
+ */
+export interface ParallelWaggleCommandCaller {
+  readonly authorizationCeiling?: AgentAuthorizationMode
+}
+
 export interface ParallelWaggleServiceShape {
   /** Every active group, newest first. */
   readonly listGroups: () => Effect.Effect<readonly ParallelWaggleGroupSummary[]>
@@ -36,6 +46,7 @@ export interface ParallelWaggleServiceShape {
   ) => Effect.Effect<ParallelWaggleGroupSummary | null>
   readonly createGroup: (
     command: CreateParallelWaggleGroupCommand,
+    caller?: ParallelWaggleCommandCaller,
   ) => Effect.Effect<ParallelWaggleOutcome>
   /** The group's summary and whether it settled, from a read that writes and publishes nothing. */
   readonly inspectGroup: (
@@ -46,12 +57,16 @@ export interface ParallelWaggleServiceShape {
     group: ParallelWaggleGroupSummary,
   ) => Effect.Effect<readonly ParallelWaggleMemberReply[]>
   /** Ask other models: a group that starts from an existing Session (v1.1). */
-  readonly askOtherModels: (command: AskOtherModelsCommand) => Effect.Effect<ParallelWaggleOutcome>
+  readonly askOtherModels: (
+    command: AskOtherModelsCommand,
+    caller?: ParallelWaggleCommandCaller,
+  ) => Effect.Effect<ParallelWaggleOutcome>
   readonly addAttempt: (
     command: AddParallelWaggleAttemptCommand,
   ) => Effect.Effect<ParallelWaggleOutcome>
   readonly startFusion: (
     command: StartParallelWaggleFusionCommand,
+    caller?: ParallelWaggleCommandCaller,
   ) => Effect.Effect<ParallelWaggleOutcome>
   readonly keep: (
     command: KeepParallelWaggleMemberCommand,
@@ -65,6 +80,7 @@ export interface ParallelWaggleServiceShape {
   /** Sends the prompt again to an Attempt whose first Run failed before it was sent. */
   readonly retryAttempt: (
     command: RetryParallelWaggleAttemptCommand,
+    caller?: ParallelWaggleCommandCaller,
   ) => Effect.Effect<ParallelWaggleOutcome>
   /** Renames an active group. */
   readonly renameGroup: (

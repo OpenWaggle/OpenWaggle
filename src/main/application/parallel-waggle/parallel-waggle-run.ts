@@ -8,6 +8,7 @@ import { ParallelWaggleService } from '../../ports/parallel-waggle-service'
 import { SessionAuthorizationTargetRepository } from '../../ports/session-authorization-target-repository'
 import { rejection, rejectionOf, started } from './parallel-waggle-operation-outcomes'
 import {
+  commandCaller,
   refuseUnreachableProject,
   refuseUnreachableSessions,
 } from './parallel-waggle-operation-authorization'
@@ -45,14 +46,17 @@ export function runFromSession(
     const models = yield* resolveRunModels(command, projectPath)
     if ('status' in models) return rejection(models.code, models.message)
     const service = yield* ParallelWaggleService
-    const outcome = yield* service.askOtherModels({
-      idempotencyKey: command.idempotencyKey ?? globalThis.crypto.randomUUID(),
-      sessionId,
-      ...(command.messageNodeId === undefined ? {} : { messageNodeId: command.messageNodeId }),
-      models: models.models,
-      ...(command.fusion === undefined ? {} : { fusion: command.fusion }),
-      ...(command.title === undefined ? {} : { title: command.title }),
-    })
+    const outcome = yield* service.askOtherModels(
+      {
+        idempotencyKey: command.idempotencyKey ?? globalThis.crypto.randomUUID(),
+        sessionId,
+        ...(command.messageNodeId === undefined ? {} : { messageNodeId: command.messageNodeId }),
+        models: models.models,
+        ...(command.fusion === undefined ? {} : { fusion: command.fusion }),
+        ...(command.title === undefined ? {} : { title: command.title }),
+      },
+      commandCaller(caller),
+    )
     return started(outcome, sessionId)
   })
 }
@@ -77,15 +81,18 @@ export function runNewGroup(
     const models = yield* resolveRunModels(command, projectPath)
     if ('status' in models) return rejection(models.code, models.message)
     const service = yield* ParallelWaggleService
-    const outcome = yield* service.createGroup({
-      idempotencyKey: command.idempotencyKey ?? globalThis.crypto.randomUUID(),
-      projectPath,
-      prompt: { text: command.prompt ?? text, attachments: [] },
-      models: models.models,
-      ...(command.workspace === undefined ? {} : { workspace: command.workspace }),
-      ...(command.fusion === undefined ? {} : { fusion: command.fusion }),
-      ...(command.title === undefined ? {} : { title: command.title }),
-    })
+    const outcome = yield* service.createGroup(
+      {
+        idempotencyKey: command.idempotencyKey ?? globalThis.crypto.randomUUID(),
+        projectPath,
+        prompt: { text: command.prompt ?? text, attachments: [] },
+        models: models.models,
+        ...(command.workspace === undefined ? {} : { workspace: command.workspace }),
+        ...(command.fusion === undefined ? {} : { fusion: command.fusion }),
+        ...(command.title === undefined ? {} : { title: command.title }),
+      },
+      commandCaller(caller),
+    )
     return started(outcome)
   })
 }

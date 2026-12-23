@@ -24,6 +24,7 @@ import type {
   ParallelWaggleGroupRecord,
   ParallelWaggleMemberRecord,
 } from '../../ports/parallel-waggle-group-repository'
+import type { ParallelWaggleCommandCaller } from '../../ports/parallel-waggle-service'
 import { refusal, type ParallelWaggleContext } from './parallel-waggle-context'
 
 export function memberWorkspace(
@@ -130,6 +131,7 @@ function refuseCreateCommand(
 function buildGroupRecord(input: {
   readonly ctx: ParallelWaggleContext
   readonly command: CreateParallelWaggleGroupCommand
+  readonly caller: ParallelWaggleCommandCaller | undefined
   readonly workspace: ParallelWaggleGroupRecord['workspace']
   readonly base: { readonly ref: string | null; readonly commit: string } | null
   readonly fusion: {
@@ -138,7 +140,7 @@ function buildGroupRecord(input: {
     readonly fusionThinkingLevel: ParallelWaggleGroupRecord['fusionThinkingLevel']
   }
 }) {
-  const { ctx, command, workspace, base, fusion } = input
+  const { ctx, command, caller, workspace, base, fusion } = input
   const now = ctx.now()
   const primaryPrompt = command.variants?.[0]?.prompt ?? command.prompt
   const text = primaryPrompt.text
@@ -158,6 +160,7 @@ function buildGroupRecord(input: {
     autoFusionState: 'waiting',
     autoFusionClaimedAt: null,
     autoFusionMemberId: null,
+    authorizationCeiling: caller?.authorizationCeiling ?? null,
     status: 'active',
     createdAt: now,
     updatedAt: now,
@@ -165,7 +168,11 @@ function buildGroupRecord(input: {
 }
 
 /** Validates a create command and answers the group record and members it would write. */
-export function planGroup(ctx: ParallelWaggleContext, command: CreateParallelWaggleGroupCommand) {
+export function planGroup(
+  ctx: ParallelWaggleContext,
+  command: CreateParallelWaggleGroupCommand,
+  caller?: ParallelWaggleCommandCaller,
+) {
   return Effect.gen(function* () {
     const defaults = yield* ctx.settings.getDefaults()
     const fusion = command.fusion ?? defaults
@@ -182,7 +189,7 @@ export function planGroup(ctx: ParallelWaggleContext, command: CreateParallelWag
       )
     }
     return {
-      group: buildGroupRecord({ ctx, command, workspace, base, fusion }),
+      group: buildGroupRecord({ ctx, command, caller, workspace, base, fusion }),
       attempts,
     }
   })

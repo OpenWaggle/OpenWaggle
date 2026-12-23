@@ -3,6 +3,7 @@
  * (ADR 0100), in `parallel_waggle_groups` and `parallel_waggle_members`. Every method fails only
  * when the database does, which the service treats as a defect.
  */
+import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SessionId } from '@shared/types/brand'
 import type { ParallelWaggleGroupId, ParallelWaggleMemberId } from '@shared/types/brand'
 import type { SupportedModelId } from '@shared/types/llm'
@@ -49,6 +50,12 @@ export interface ParallelWaggleGroupRecord {
   /** When the automatic Fusion was claimed, and the Fusion that claim planned (null until then). */
   readonly autoFusionClaimedAt: number | null
   readonly autoFusionMemberId: ParallelWaggleMemberId | null
+  /**
+   * The Authorization ceiling every Session the Host makes or messages for the group is held to:
+   * the narrowest ceiling of the callers that started or changed it (ADR 0105). Null is a group the
+   * person started, which nothing narrows.
+   */
+  readonly authorizationCeiling: AgentAuthorizationMode | null
   readonly status: ParallelWaggleGroupLifecycle
   readonly createdAt: number
   readonly updatedAt: number
@@ -89,11 +96,15 @@ export interface ParallelWaggleGroupRepositoryShape {
   readonly getGroup: (id: ParallelWaggleGroupId) => Effect.Effect<ParallelWaggleGroupRecord | null>
   /** Every active group, newest first. */
   readonly listActiveGroups: () => Effect.Effect<readonly ParallelWaggleGroupRecord[]>
-  /** The group and its first members, in one transaction. */
+  /**
+   * The group and its first members, in one transaction. False when a member's Session already
+   * holds a member row (of any group, in any membership): nothing is written then, as a Session
+   * belongs to at most one group.
+   */
   readonly insertGroup: (
     group: ParallelWaggleGroupRecord,
     members: readonly ParallelWaggleMemberRecord[],
-  ) => Effect.Effect<void>
+  ) => Effect.Effect<boolean>
   readonly insertMembers: (members: readonly ParallelWaggleMemberRecord[]) => Effect.Effect<void>
   /** Every member of the group, whatever its membership, by role, index and creation. */
   readonly listMembers: (
@@ -123,6 +134,11 @@ export interface ParallelWaggleGroupRepositoryShape {
   readonly setGroupStatus: (
     groupId: ParallelWaggleGroupId,
     status: ParallelWaggleGroupLifecycle,
+  ) => Effect.Effect<void>
+  /** Holds the group's Sessions to `ceiling` from now on (see `authorizationCeiling`). */
+  readonly setGroupCeiling: (
+    groupId: ParallelWaggleGroupId,
+    ceiling: AgentAuthorizationMode,
   ) => Effect.Effect<void>
   readonly setGroupTitle: (groupId: ParallelWaggleGroupId, title: string) => Effect.Effect<void>
   readonly setPromptAttachmentIds: (

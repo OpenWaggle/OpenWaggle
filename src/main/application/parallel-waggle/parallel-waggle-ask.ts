@@ -33,6 +33,7 @@ import type {
 import { refusal, type ParallelWaggleContext } from './parallel-waggle-context'
 import { forkAttempts, startAttempts } from './parallel-waggle-ask-forks'
 import { answerWithGroup } from './parallel-waggle-create'
+import type { ParallelWaggleCommandCaller } from '../../ports/parallel-waggle-service'
 import { refuseUnusableModels, plannedAttempts } from './parallel-waggle-plan'
 import { endGroup } from './parallel-waggle-publish'
 
@@ -141,6 +142,7 @@ function groupRecord(
       readonly fusionThinkingLevel: ThinkingLevel
     }
     readonly groupId: ParallelWaggleGroupId
+    readonly caller: ParallelWaggleCommandCaller | undefined
   },
 ) {
   const now = ctx.now()
@@ -161,6 +163,7 @@ function groupRecord(
     autoFusionState: 'waiting',
     autoFusionClaimedAt: null,
     autoFusionMemberId: null,
+    authorizationCeiling: input.caller?.authorizationCeiling ?? null,
     status: 'active',
     createdAt: now,
     updatedAt: now,
@@ -173,6 +176,7 @@ export function askOtherModels(
   command: AskOtherModelsCommand,
   lock: <A>(groupId: ParallelWaggleGroupId, effect: Effect.Effect<A>) => Effect.Effect<A>,
   replay: (groupId: ParallelWaggleGroupId) => Effect.Effect<ParallelWaggleOutcome>,
+  caller?: ParallelWaggleCommandCaller,
 ) {
   return Effect.gen(function* () {
     const earlier = yield* ctx.repository.findGroupByKey(command.idempotencyKey)
@@ -217,10 +221,11 @@ export function askOtherModels(
       message,
       baseCommit: base.commit,
       members: planned,
+      authorizationCeiling: caller?.authorizationCeiling ?? null,
     })
     if ('refused' in forks) return refusal('workspace-unavailable', forks.refused)
     const created = forks.forked.map(({ member, sessionId }) => ({ ...member, sessionId }))
-    const record = groupRecord(ctx, { command, source, message, base, fusion, groupId })
+    const record = groupRecord(ctx, { command, source, message, base, fusion, groupId, caller })
     return yield* lock(
       groupId,
       Effect.gen(function* () {

@@ -63,6 +63,7 @@ export function launchMember(
         thinkingLevel: member.thinkingLevel,
         prompt: member.launchPrompt ?? group.promptText,
         attachmentIds: member.launchAttachmentIds,
+        authorizationCeiling: group.authorizationCeiling,
         ...(member.fusion === null
           ? {}
           : { title: `Fusion: ${group.title}`.slice(0, FUSION_TITLE_MAX_LENGTH) }),

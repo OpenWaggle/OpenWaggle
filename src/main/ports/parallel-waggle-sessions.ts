@@ -4,13 +4,23 @@
  * composer and `hive launch` use: the Session lifecycle's `launch`, Session Control and the
  * Session queries. The service owns the group; this owns none of it.
  */
+import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { ThinkingLevel } from '@shared/types/settings'
 import type { ParallelWaggleAskSource } from '../domain/parallel-waggle/parallel-waggle-ask-source'
 import type { ParallelWaggleSessionFacts } from '../domain/parallel-waggle/parallel-waggle-session-facts'
 import { Context, type Effect } from 'effect'
 
-export interface ParallelWaggleLaunchInput {
+/**
+ * The Authorization ceiling a call is held to: the narrowest ceiling of the caller the group runs
+ * for (ADR 0105). The Session lifecycle and Session Control clamp the new Session and the Run by it,
+ * as they do for the same caller on `hive launch`. Null or absent is the person, held to nothing.
+ */
+export interface ParallelWaggleCeilingInput {
+  readonly authorizationCeiling?: AgentAuthorizationMode | null
+}
+
+export interface ParallelWaggleLaunchInput extends ParallelWaggleCeilingInput {
   /** Names the launch: a replay with the same key returns the Session it made. */
   readonly idempotencyKey: string
   /** The project folder; null launches a Chat in a Chat folder of its own (ADR 0076). */
@@ -32,7 +42,7 @@ export type ParallelWaggleLaunchOutcome =
   /** The Host refused to make the Session; the sentence is for the person. */
   | { readonly status: 'refused'; readonly message: string }
 
-export interface ParallelWaggleRestartInput {
+export interface ParallelWaggleRestartInput extends ParallelWaggleCeilingInput {
   readonly sessionId: SessionId
   readonly prompt: string
   /** Unbound attachments of the caller that no other Session holds. */
@@ -43,7 +53,7 @@ export interface ParallelWaggleRestartInput {
 }
 
 /** One Attempt forked from the Session Ask other models starts from (decision 4). */
-export interface ParallelWaggleForkInput {
+export interface ParallelWaggleForkInput extends ParallelWaggleCeilingInput {
   /** Names the fork: a replay with the same key returns the Session it made. */
   readonly idempotencyKey: string
   readonly sourceSessionId: SessionId

@@ -29,6 +29,7 @@ export interface GroupRow {
   readonly auto_fusion_state: ParallelWaggleGroupRecord['autoFusionState']
   readonly auto_fusion_claimed_at: number | null
   readonly auto_fusion_member_id: string | null
+  readonly authorization_ceiling: ParallelWaggleGroupRecord['authorizationCeiling']
   readonly status: ParallelWaggleGroupRecord['status']
   readonly created_at: number
   readonly updated_at: number
@@ -94,6 +95,7 @@ export function groupFromRow(row: GroupRow) {
     autoFusionClaimedAt: row.auto_fusion_claimed_at,
     autoFusionMemberId:
       row.auto_fusion_member_id === null ? null : ParallelWaggleMemberId(row.auto_fusion_member_id),
+    authorizationCeiling: row.authorization_ceiling,
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -133,7 +135,7 @@ export function memberFromRow(row: MemberRow) {
 export const GROUP_COLUMNS = `id, idempotency_key, project_path, title, prompt_text,
   prompt_attachment_ids_json, variants_json, base_ref, base_commit, workspace_mode, auto_fuse,
   fusion_model, fusion_thinking_level, auto_fusion_state, auto_fusion_claimed_at,
-  auto_fusion_member_id, status, created_at, updated_at`
+  auto_fusion_member_id, authorization_ceiling, status, created_at, updated_at`
 
 export const MEMBER_COLUMNS = `id, group_id, session_id, command_key, role, model, thinking_level,
   member_index, workspace, fusion_mode, fusion_source_member_ids_json, variant_label, launch_prompt,

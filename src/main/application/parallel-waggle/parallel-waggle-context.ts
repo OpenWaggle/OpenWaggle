@@ -10,11 +10,15 @@ import type {
   ParallelWaggleRefusalCode,
   ParallelWaggleRefusedOutcome,
 } from '@shared/types/parallel-waggle'
+import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { ParallelWaggleGroupId, ParallelWaggleMemberId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import type { ParallelWaggleAdmissionShape } from '../../ports/parallel-waggle-admission'
 import type { ParallelWaggleGroupEventsShape } from '../../ports/parallel-waggle-group-events'
-import type { ParallelWaggleGroupRepositoryShape } from '../../ports/parallel-waggle-group-repository'
+import type {
+  ParallelWaggleGroupRecord,
+  ParallelWaggleGroupRepositoryShape,
+} from '../../ports/parallel-waggle-group-repository'
 import type { ParallelWaggleSessionsShape } from '../../ports/parallel-waggle-sessions'
 import type { ParallelWaggleSettingsRepositoryShape } from '../../ports/parallel-waggle-settings-repository'
 import type { ParallelWaggleWorkspacesShape } from '../../ports/parallel-waggle-workspaces'
@@ -113,6 +117,34 @@ export function forgetGroupCaches(
   forgetMembers(ctx.caches, [...(ctx.caches.members.get(groupId) ?? []), ...memberIds])
   ctx.caches.members.delete(groupId)
   ctx.caches.published.delete(groupId)
+}
+
+/** The narrower of two ceilings; null is no ceiling at all, the person's. */
+export function narrowerCeiling(
+  left: AgentAuthorizationMode | null | undefined,
+  right: AgentAuthorizationMode | null | undefined,
+) {
+  return left === 'ask-for-approval' || right === 'ask-for-approval'
+    ? ('ask-for-approval' as const)
+    : (left ?? right ?? null)
+}
+
+/**
+ * The group held to the caller's ceiling as well (ADR 0105). A caller whose ceiling is narrower
+ * than the group's narrows the group for good, so a launch the sweep repeats or an automatic
+ * Fusion is never wider than what the narrowest caller who touched the group was allowed.
+ */
+export function holdGroupTo(
+  ctx: ParallelWaggleContext,
+  group: ParallelWaggleGroupRecord,
+  ceiling: AgentAuthorizationMode | undefined,
+) {
+  return Effect.gen(function* () {
+    const held = narrowerCeiling(group.authorizationCeiling, ceiling)
+    if (held === null || held === group.authorizationCeiling) return group
+    yield* ctx.repository.setGroupCeiling(group.id, held)
+    return { ...group, authorizationCeiling: held } satisfies ParallelWaggleGroupRecord
+  })
 }
 
 export function refusal(code: ParallelWaggleRefusalCode, message: string) {

@@ -15,6 +15,7 @@ import type {
 } from '@shared/types/parallel-waggle'
 import type { SupportedModelId } from '@shared/types/llm'
 import type { ThinkingLevel } from '@shared/types/settings'
+import type { ParallelWaggleCommandCaller } from '../../ports/parallel-waggle-service'
 import * as Effect from 'effect/Effect'
 import {
   fusionModeFor,
@@ -32,7 +33,7 @@ import {
   FUSION_REPLY_CHARACTER_CAP,
   fusionDiffBudgetChars,
 } from '../parallel-waggle-fusion-prompt'
-import { refusal, type ParallelWaggleContext } from './parallel-waggle-context'
+import { holdGroupTo, refusal, type ParallelWaggleContext } from './parallel-waggle-context'
 import { answerWithGroup, replayEarlierCommand } from './parallel-waggle-create'
 import { dropRefusedMembers, launchMembers } from './parallel-waggle-launch'
 import { refuseUnusableModels } from './parallel-waggle-plan'
@@ -239,13 +240,18 @@ export function beginFusion(
 }
 
 /** Validates the selection of a `start-fusion` command and starts the Fusion. */
-export function startFusion(ctx: ParallelWaggleContext, command: StartParallelWaggleFusionCommand) {
+export function startFusion(
+  ctx: ParallelWaggleContext,
+  command: StartParallelWaggleFusionCommand,
+  caller?: ParallelWaggleCommandCaller,
+) {
   return Effect.gen(function* () {
-    const group = yield* ctx.repository.getGroup(command.groupId)
-    if (group === null) return refusal('group-not-found', 'The group no longer exists.')
-    if (group.status !== 'active') {
+    const stored = yield* ctx.repository.getGroup(command.groupId)
+    if (stored === null) return refusal('group-not-found', 'The group no longer exists.')
+    if (stored.status !== 'active') {
       return refusal('group-not-active', 'The group is no longer active.')
     }
+    const group = yield* holdGroupTo(ctx, stored, caller?.authorizationCeiling)
     const replay = yield* replayEarlierCommand(ctx, group, command.idempotencyKey)
     if (replay !== null) return replay
     const members = yield* ctx.repository.listMembers(group.id)

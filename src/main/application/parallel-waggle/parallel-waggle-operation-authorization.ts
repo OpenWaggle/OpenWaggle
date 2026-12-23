@@ -10,6 +10,7 @@ import type { ParallelWaggleGroupSummary } from '@shared/types/parallel-waggle'
 import type { SessionCapability } from '@shared/types/session-capability'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import * as Effect from 'effect/Effect'
+import type { ParallelWaggleCommandCaller } from '../../ports/parallel-waggle-service'
 import { makesChatForThePerson } from '../../domain/session-control/chat-creation'
 import { SessionAuthorizationTargetRepository } from '../../ports/session-authorization-target-repository'
 import {
@@ -96,4 +97,17 @@ export function refuseUnreachableGroup(
     group.members.map((member) => member.sessionId),
     required,
   )
+}
+
+/**
+ * What the group service needs of the caller: its Authorization ceiling when `ask-for-approval`,
+ * so every Session the group makes or messages is held to it. The person and a `yolo` caller hold
+ * nothing back.
+ */
+export function commandCaller(caller: LocalSessionCallerIdentity) {
+  const held: ParallelWaggleCommandCaller =
+    caller.profileAuthority?.authorizationCeiling === 'ask-for-approval'
+      ? { authorizationCeiling: 'ask-for-approval' }
+      : {}
+  return held
 }
