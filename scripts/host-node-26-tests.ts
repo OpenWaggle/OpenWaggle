@@ -62,6 +62,18 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/adapters/server-cli/__tests__/server-system.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/setup-cli.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/setup-service.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/standalone-host-versions.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/standalone-release-checks.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/standalone-release-source.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/standalone-tarball-entries.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/standalone-update-cli.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/standalone-update-download-sweep.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/standalone-update-guard.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/standalone-update-lock.unit.test.ts',
+  'src/main/adapters/protected-files/__tests__/lock-files.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/standalone-update-pending.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/standalone-update-platform.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/standalone-update-rollback.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/systemd-service.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/uninstall-cli.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/uninstall-desktop-entry.unit.test.ts',
@@ -88,6 +100,7 @@ export const HOST_NODE_26_INTEGRATION_TESTS = [
   'src/main/session-host/__tests__/desktop-relay.integration.test.ts',
   'src/main/adapters/tool-process-groups/__tests__/host-command-process-groups.integration.test.ts',
   'src/main/adapters/tool-process-groups/__tests__/tool-process-group-reaper.integration.test.ts',
+  'scripts/__tests__/standalone-update-flock.integration.test.ts',
 ] as const
 
 /** The folders whose every test is a Host test. */

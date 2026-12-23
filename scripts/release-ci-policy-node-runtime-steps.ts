@@ -64,6 +64,12 @@ const STANDALONE_HOST_TARBALL_SMOKE_STEP = `      - name: Smoke standalone Linux
         run: bun scripts/standalone-tarball-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz --expect-channel dev`
 const STANDALONE_HOST_INSTALL_SMOKE_STEP = `      - name: Smoke standalone Linux x64 Host install script
         run: bun scripts/standalone-install-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz`
+/*
+ * `openwaggle update` from the built tarball to a later version served on loopback, then to one
+ * whose Session Host cannot start, which must move `current` back (ADR 0095).
+ */
+const STANDALONE_HOST_UPDATE_SMOKE_STEP = `      - name: Smoke standalone Linux x64 Host update and rollback
+        run: bun scripts/standalone-update-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz`
 
 /** The Unit Tests steps after `bun run test:unit`. */
 export const NODE_RUNTIME_UNIT_STEPS = [
@@ -78,4 +84,5 @@ export const NODE_RUNTIME_UNIT_STEPS = [
   STANDALONE_HOST_TARBALL_FLOOR_STEP,
   STANDALONE_HOST_TARBALL_SMOKE_STEP,
   STANDALONE_HOST_INSTALL_SMOKE_STEP,
+  STANDALONE_HOST_UPDATE_SMOKE_STEP,
 ] as const

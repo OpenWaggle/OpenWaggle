@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { compareReleaseVersions, isVersionEligibleForChannel } from '../release-versions'
 import {
-  compareReleaseVersions,
   configureUpdaterFeed,
-  isVersionEligibleForChannel,
   type UpdateFeedRuntime,
   updaterMetadataAssetName,
 } from '../update-feed'

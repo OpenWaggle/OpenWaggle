@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   stderr: vi.fn(async (_output: NodeJS.WritableStream, _text: string) => undefined),
   delegate: vi.fn((_argv: readonly string[]) => true),
   command: vi.fn(),
+  update: vi.fn(async (_argv: readonly string[]) => 0),
 }))
 
 vi.mock('../cli-output-flush', () => ({ flushCliOutput: async () => undefined }))
@@ -16,9 +17,11 @@ vi.mock('../command-cli-entry', () => ({
   startCommandCliIfRequested: mocks.delegate,
   startTopLevelCommand: mocks.command,
 }))
+vi.mock('../adapters/server-cli/standalone-update-cli', () => ({
+  runStandaloneUpdateCli: mocks.update,
+}))
 
-const { NO_DESKTOP_APP_MESSAGE, STANDALONE_UPDATE_MESSAGE, startNodeCommand } =
-  await import('../node-command-entry')
+const { NO_DESKTOP_APP_MESSAGE, startNodeCommand } = await import('../node-command-entry')
 
 const environment = {
   workingDirectory: path.resolve('/work'),
@@ -65,17 +68,22 @@ describe("the standalone build's command entry (ADR 0095)", () => {
     expect(mocks.delegate).toHaveBeenCalledWith(['hive', 'list'])
   })
 
-  // ADR 0095: the standalone build updates by its install script until `openwaggle update` lands.
-  it.each([[['update']], [['update', '--channel', 'beta']], [['help', 'update']]])(
-    'answers %j with a clear message that updating is not in this build yet',
-    async (argv) => {
-      startNodeCommand(argv, environment)
+  // ADR 0095: the standalone build runs its own `openwaggle update`, never the desktop updater.
+  it.each([
+    [['update'], []],
+    [
+      ['update', '--channel', 'beta'],
+      ['--channel', 'beta'],
+    ],
+    [['help', 'update'], ['--help']],
+  ])('runs the standalone update for %j and exits with its code', async (argv, updateArgv) => {
+    mocks.update.mockResolvedValueOnce(6)
+    startNodeCommand(argv, environment)
 
-      await vi.waitFor(() => expect(mocks.exit).toHaveBeenCalledWith(2))
-      expect(mocks.stderr).toHaveBeenCalledWith(process.stderr, STANDALONE_UPDATE_MESSAGE)
-      expect(mocks.delegate).not.toHaveBeenCalled()
-    },
-  )
+    await vi.waitFor(() => expect(mocks.exit).toHaveBeenCalledWith(6))
+    expect(mocks.update).toHaveBeenCalledWith(updateArgv)
+    expect(mocks.delegate).not.toHaveBeenCalled()
+  })
 
   it('refuses a command group it does not know as an unknown command', async () => {
     mocks.delegate.mockReturnValueOnce(false)
@@ -88,8 +96,8 @@ describe("the standalone build's command entry (ADR 0095)", () => {
     )
   })
 
-  // Neither opens a window nor updates here, so the help offers neither.
-  it('prints help without the desktop app or its updater', async () => {
+  // No window opens here, so the help offers none; `update` is the standalone build's own.
+  it('prints help without the desktop app', async () => {
     startNodeCommand(['--help'], environment)
 
     await vi.waitFor(() => expect(mocks.exit).toHaveBeenCalledWith(0))
@@ -98,6 +106,6 @@ describe("the standalone build's command entry (ADR 0095)", () => {
     expect(help).toContain('  hive ')
     expect(help).not.toContain('desktop app on')
     expect(help).not.toContain('Open the desktop app')
-    expect(help).not.toMatch(/^ {2}update /mu)
+    expect(help).toMatch(/^ {2}update /mu)
   })
 })

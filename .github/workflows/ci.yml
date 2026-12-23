@@ -245,6 +245,9 @@ jobs:
       - name: Smoke standalone Linux x64 Host install script
         run: bun scripts/standalone-install-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz
 
+      - name: Smoke standalone Linux x64 Host update and rollback
+        run: bun scripts/standalone-update-smoke.ts .tmp/standalone-host/openwaggle-host-*.tar.gz
+
   test-integration-component:
     name: Integration & Component Tests
     # Half of the Bun integration tests (Vitest's --shard splits the files by a hash of their

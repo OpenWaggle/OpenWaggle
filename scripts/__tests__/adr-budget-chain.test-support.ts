@@ -59,4 +59,10 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'main.lazy-modules.bytes', from: 11_730_944, to: 11_665_408 },
   { name: 'main.startup.cli-node.bytes', from: 9_371_648, to: 9_437_184 },
   { name: 'main.startup.modules', from: 5_312, to: 5_328 },
+  // The standalone build's `openwaggle update` (#723, ADR 0095) is inlined into cli-main.js only,
+  // behind an import() in node-command-entry.ts. Against main 05bc878d7, cli-main.js holds its
+  // 40,945 bytes and measures 9,452,069 (main 9,411,124); index.js and host-main.js stay within
+  // main's budgets, and so do the startup modules: 5,321 against main's 5,320, the one more being
+  // release-versions.ts in index.js, split out of update-feed.ts so both updaters share it.
+  { name: 'main.startup.cli-node.bytes', from: 9_437_184, to: 9_502_720 },
 ]

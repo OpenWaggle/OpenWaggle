@@ -64,6 +64,12 @@ describe('quick installer --server end-to-end install (ADR 0095)', () => {
       '#!/bin/sh\n[ "$1" = "-s" ] && echo Linux || echo x86_64\n',
       { mode: 0o755 },
     )
+    // The real flock where there is one (Linux); macOS has none, so the lock is taken as given.
+    await fs.writeFile(
+      path.join(stubs, 'flock'),
+      `#!/bin/sh\nreal="$(PATH='${scriptEnv().PATH ?? ''}' command -v flock || true)"\n[ -n "$real" ] && exec "$real" "$@"\nexit 0\n`,
+      { mode: 0o755 },
+    )
     const { tarballName, bytes, sha256 } = await createSyntheticTarball(
       dir,
       '1.0.0-beta.60',
