@@ -176,7 +176,8 @@ async function runUpdate(parsed: ParsedArguments, dependencies: StandaloneUpdate
   dependencies.assertMayUpdate()
   const system = await Effect.runPromise(dependencies.system)
   await refuseDesktopHost(system)
-  // --check changes nothing, so it needs no lock; anything else holds it until it returns.
+  // --check changes nothing, so it only tries the lock (in updateSteps); anything else holds it
+  // until it returns.
   if (hasFlag(parsed, 'check')) return updateSteps(parsed, dependencies, system)
   const { hostRoot } = linuxInstallPaths(system)
   const body = () => updateSteps(parsed, dependencies, system)
