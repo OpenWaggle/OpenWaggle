@@ -30,6 +30,8 @@ export const HEARTBEAT_READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   'openwaggle_docs',
   'preview_status',
   'preview_snapshot',
+  'pull_request_read',
+  'pull_request_list',
 ])
 
 /** Hive tool actions that only read, and the Run outcome report itself. */
@@ -58,6 +60,7 @@ const READ_ONLY_TOOL_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
   hive: HEARTBEAT_READ_ONLY_HIVE_ACTIONS,
   project_actions: new Set(['list', 'discover', 'runs', 'output']),
   source_control: new Set(['status']),
+  pull_request_checks: new Set(['list', 'logs']),
 }
 
 export interface HeartbeatToolUse {

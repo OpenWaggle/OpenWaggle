@@ -1,0 +1,29 @@
+import path from 'node:path'
+import {
+  PULL_REQUEST_TOOLS_MODULE_FILE_NAME,
+  PULL_REQUEST_TOOLS_PEER_PACKAGES,
+  PULL_REQUEST_TOOLS_PEER_SOURCES,
+} from '../../src/main/adapters/pi/pull-request-tools/pull-request-tools-module-file'
+import type { MainLazyModule } from './main-lazy-modules'
+
+/**
+ * The agent's pull request tools past their registration (issue #702,
+ * src/main/adapters/pi/pull-request-tools/pull-request-tools-module-file.ts), built from
+ * OpenWaggle's own source. Its peers are the main bundle's modules it imports (the tools' schemas,
+ * the authorize channel, redaction, the change-request URL parser), so the file holds no copy of
+ * a module the main bundle holds (`peers.sources`, checked by `check:main-bundle`).
+ */
+export const PULL_REQUEST_TOOLS_LAZY_MODULE: MainLazyModule = {
+  entry: path.resolve('src/main/adapters/pi/pull-request-tools/pull-request-tools-module-entry.ts'),
+  fileName: PULL_REQUEST_TOOLS_MODULE_FILE_NAME,
+  external: [],
+  peers: {
+    packages: PULL_REQUEST_TOOLS_PEER_PACKAGES,
+    sources: PULL_REQUEST_TOOLS_PEER_SOURCES,
+    slot: path.resolve(
+      'src/main/adapters/pi/pull-request-tools/pull-request-tools-module-peers.ts',
+    ),
+    slotExport: 'pullRequestToolsPeer',
+  },
+  owns: [],
+}

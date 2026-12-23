@@ -93,6 +93,7 @@ OpenWaggle adds its own tools:
 | Browser preview controls | Drive the session's [browser preview](/docs/developer-workflow/browser-preview) | On demand |
 | `project_actions` | Lists saved actions and discovered tasks, and starts, inspects, reads the output of, or stops the same managed runs the Session Summary shows | On demand |
 | `source_control` | Explains how OpenWaggle reaches GitHub or GitLab for the project | On demand |
+| `pull_request_*` | Read, list, create, update, review and merge [pull and merge requests](/docs/developer-workflow/pull-requests#let-the-agent-work-on-requests), and read or re-run their checks | On demand |
 | `openwaggle_docs` | Lists, searches, and reads the docs installed with the app: these OpenWaggle docs, the Pi docs, and the docs of OpenWaggle extensions enabled for the project | On demand |
 | Web tools | `web_search`, `fetch_content`, `get_search_content` and `source_check` search the web and read pages, with no key by default. The search line names the service that answered. Turning off **Settings > Web search** removes them | On demand |
 
@@ -100,7 +101,7 @@ An on-demand tool is not declared to the model until Pi's `tool_search` loads it
 
 A few more details:
 
-- A [chat](/docs/using-openwaggle/chats) has no project, so its agent gets neither `project_actions` nor `source_control`. The other tools stay. In place of Pi's opening instructions, a chat's agent gets OpenWaggle's opening for a general assistant, followed by your **Chat instructions** and the tool list, rules and docs Pi would have written.
+- A [chat](/docs/using-openwaggle/chats) has no project, so its agent gets none of `project_actions`, `source_control` and the `pull_request_*` tools. The other tools stay. In place of Pi's opening instructions, a chat's agent gets OpenWaggle's opening for a general assistant, followed by your **Chat instructions** and the tool list, rules and docs Pi would have written.
 - `openwaggle_docs` also replaces Pi's list of its own documentation paths, so the agent answers questions about OpenWaggle without guessing file paths.
 - The web tools come from OpenWaggle's fork of [pi-web-access](https://github.com/nicobailon/pi-web-access). By default a search goes to OpenAI's hosted search when the session's model runs on a ChatGPT sign-in, and to Exa otherwise, then to DuckDuckGo when Exa is at its limit or down. The service that searches receives the query text. A GPT model on an OpenAI key or on Azure starts with Exa. In **Settings > Web search** you pick another service, add its key, and set the order OpenWaggle tries when a service reaches its limit. See [Web search](/docs/using-openwaggle/web-search). A change applies to the next message. OpenWaggle ignores `web-search.json`, and does not load a copy of `pi-web-access` installed for the `pi` command.
 - The `hive` tool declares the actions agents use most. `hive({ action: "help" })` lists every action with its parameters and the full Hive rules. OpenWaggle cuts a result longer than 32 KB to one page and saves the whole result to the session's scratch directory.

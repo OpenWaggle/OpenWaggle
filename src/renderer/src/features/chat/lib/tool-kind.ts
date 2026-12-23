@@ -28,6 +28,8 @@ export type ToolKind =
   | 'other'
 
 const BROWSER_PREVIEW_TOOL_PREFIX = 'preview_'
+/** The agent's pull request tools (issue #702): `pull_request_read`, `pull_request_merge`… */
+const PULL_REQUEST_TOOL_PREFIX = 'pull_request_'
 
 /**
  * The Hive tool was named `sessions` before ADR 0053. A transcript that recorded a call under that
@@ -74,5 +76,6 @@ export function toolKind(name: string) {
   if (known) return known
   if (isMcpServerReachToolName(name) || parseMcpToolName(name)) return 'mcp' as const
   if (name.startsWith(BROWSER_PREVIEW_TOOL_PREFIX)) return 'browser' as const
+  if (name.startsWith(PULL_REQUEST_TOOL_PREFIX)) return 'scm' as const
   return 'other' as const
 }

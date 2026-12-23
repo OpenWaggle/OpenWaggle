@@ -64,6 +64,20 @@ describe('openWaggleToolLabel', () => {
     expect(labelOf('waggle_agree').done).toBe('Agreed with the other agent')
   })
 
+  it('names the pull request a pull_request tool acts on, and what it does', () => {
+    expect(labelOf('pull_request_read', { number: 12 }).done).toBe('Read pull request · #12')
+    expect(
+      labelOf('pull_request_merge', { url: 'https://github.com/acme/app/pull/7' }).running,
+    ).toBe('Merging pull request · #7...')
+    expect(labelOf('pull_request_checks', { action: 'rerun' }).done).toBe('Re-ran checks')
+    expect(labelOf('pull_request_review', { verdict: 'approve', number: 3 }).done).toBe(
+      'Approved pull request · #3',
+    )
+    expect(labelOf('pull_request_list', { involving: 'review-requested' }).done).toBe(
+      'Listed pull requests · review-requested',
+    )
+  })
+
   it('describes OpenWaggle docs lookups by query or topic', () => {
     expect(labelOf('openwaggle_docs', { action: 'search', query: 'hives' }).done).toBe(
       'Searched OpenWaggle docs · hives',

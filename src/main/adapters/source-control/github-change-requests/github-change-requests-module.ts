@@ -153,6 +153,10 @@ export type LazyChangeRequestService = Pick<
 > & {
   /** Loads the module and builds the service, so a caller about to write learns it cannot. */
   readonly ready: () => Promise<ChangeRequestOutcome<null>>
+  /** Any call of the service, such as the agent's pull request tools make; loads it first. */
+  readonly use: <T>(
+    run: (service: ChangeRequestService) => Promise<ChangeRequestOutcome<T>>,
+  ) => Promise<ChangeRequestOutcome<T>>
 }
 
 /** Tells each listener; one that throws never stops the others or the read that fed them. */
@@ -216,6 +220,7 @@ export function lazyChangeRequestService(build: () => Promise<ChangeRequestServi
     runAction: (...args) => forward((service) => service.runAction(...args)),
     invalidateAll: () => current?.invalidateAll(),
     ready: () => forward(async () => ({ ok: true, value: null })),
+    use: forward,
     onRead: (listener) => {
       readListeners.add(listener)
       return () => {

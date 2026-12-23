@@ -20,6 +20,7 @@ import { WEB_ACCESS_LAZY_MODULE } from './web-access-lazy-module'
 import { WORKSPACE_HANDOFF_LAZY_MODULE } from './workspace-handoff-lazy-module'
 import { WS_LAZY_MODULE } from './ws-lazy-module'
 import { GITHUB_CHANGE_REQUESTS_LAZY_MODULE } from './github-change-requests-lazy-module'
+import { PULL_REQUEST_TOOLS_LAZY_MODULE } from './pull-request-tools-lazy-module'
 
 /**
  * A part of the main process's code the main build keeps out of the main bundle, in a CommonJS file
@@ -102,6 +103,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   FAST_GLOB_LAZY_MODULE,
   WS_LAZY_MODULE,
   GITHUB_CHANGE_REQUESTS_LAZY_MODULE,
+  PULL_REQUEST_TOOLS_LAZY_MODULE,
 ]
 
 const PEER_MODULE_PREFIX = '\0openwaggle-lazy-module-peer:'

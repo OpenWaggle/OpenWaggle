@@ -60,6 +60,29 @@ A watch stops by itself:
 
 When the host's rate limit stops a read, the watch waits until the host allows reads again, and that read does not count as failed. Watches are kept when the app restarts, and the next message holds only what changed since the last one.
 
+## Let the agent work on requests
+
+In a project session, the agent has its own pull request tools, so it reads and changes requests through OpenWaggle instead of running `gh` or `glab`. Ask it to "read the review comments on my PR" or "open a draft PR for this branch", and it uses the same host and credential as the Session Summary.
+
+| Tool | What the agent does with it |
+| --- | --- |
+| `pull_request_read` | Reads a request: summary, conversation, review threads, checks, changed files or the diff |
+| `pull_request_list` | Lists a repository's requests, or yours across the host |
+| `pull_request_checks` | Lists checks, reads the end of failed logs, or re-runs failed checks |
+| `pull_request_create` | Opens a request for a branch that is already pushed |
+| `pull_request_update` | Changes the title, description, base, draft state, labels or reviewers, or closes or reopens it |
+| `pull_request_respond` | Comments, replies in a review thread, or resolves a thread |
+| `pull_request_review` | Approves, requests changes or comments, with line comments |
+| `pull_request_merge` | Merges, or turns auto-merge on or off |
+
+The agent names a request by its link, by its number, or not at all. With no request named, it works on the request for the session's branch. A number without a repository means the repository of the session's remote. A link to another host works only if **Settings > Connections > Source control** already lists that host as GitHub or GitLab.
+
+Reading never asks you. Every change follows the session's access mode. With **YOLO**, it goes ahead. With **Ask for approval**, OpenWaggle shows what the agent wants to do, such as the comment it will post, and waits for you. An approval covers one kind of change to one request. Allowing a comment on #12 does not allow a merge of #12 or a comment on #13. Merging, closing and approving each need their own approval. If a run has no window to ask in, the agent changes nothing unless the session is in **YOLO**.
+
+`pull_request_create` never pushes. The agent pushes the branch first, and the new request appears under the session's outputs. To merge, the agent passes the head commit it last read. If someone pushed since then, OpenWaggle refuses the merge and the agent reads the request again. The tool tells the agent to merge only when you asked for it.
+
+A long answer, such as a large diff or many review threads, is cut at 32 KB. The answer says which part was cut and how to ask for the rest, and the whole answer is saved in the session's scratch directory.
+
 ## Choose where requests open
 
 By default, **View PR** opens the inspector. The icon at the end of the row opens the request on the provider's site instead, and so does `Cmd`-click on macOS or `Ctrl`-click on Windows and Linux.
@@ -156,7 +179,7 @@ The first time a project declares hosts, the Session Summary asks you to approve
 
 These settings belong to the project, not to one session. OpenWaggle stores them for the repository's main checkout, so they apply to every session of the project, new worktrees included. A host the agent declares from a worktree session applies to the whole project at once. A shared open setting written in a worktree takes effect once that change reaches the main checkout.
 
-You can also tell the agent, for example "our GitLab is git.acme.io and open merge requests on the website". Its `source_control` tool reads the current setup and changes it after you approve. Signing in is always your step.
+You can also tell the agent, for example "our GitLab is git.acme.io and open merge requests on the website". Its `source_control` tool reads the current setup and changes it after you approve. Signing in is always your step. The pull request tools never add a host. They use the hosts listed here.
 
 ## If you cannot create a request
 

@@ -1,6 +1,7 @@
 import { isChatSession } from '@shared/domain/chat-session'
 import * as Effect from 'effect/Effect'
 import { resolveEffectiveAuthorizationMode } from '../../application/agent-authorization-mode'
+import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { withRetainedScratchDirectory } from '../../application/session-scratch-retention'
 import type {
   AgentKernelRunInput,
@@ -36,6 +37,7 @@ import {
 } from './project-actions-tool-extension'
 import { createSessionsToolExtension } from './sessions-tool-extension'
 import { createSourceControlToolExtension } from './source-control-tool-extension'
+import { createPullRequestToolsExtension } from './pull-request-tools/pull-request-tools-extension'
 import type { SynchronousExtensionFactory } from './synchronous-extension-factory'
 
 export function createBrowserPreviewRuntimeResources(input: {
@@ -133,9 +135,9 @@ export function createRunSessionsExtension(
 }
 
 /**
- * The Run's tools that act on a project: its saved actions and dev servers, and how OpenWaggle
- * reaches its Git host. A Chat has no project, so it gets neither the tools nor their rule lines
- * (ADR 0076); a Chat moved to a project gets them from its next Run.
+ * The Run's tools that act on a project: its saved actions and dev servers, how OpenWaggle
+ * reaches its Git host, and its pull and merge requests. A Chat has no project, so it gets none of
+ * the tools nor their rule lines (ADR 0076); a Chat moved to a project gets them from its next Run.
  */
 function projectToolExtensionFactories(
   input: Parameters<typeof createRunTrustedExtensionFactories>[0],
@@ -151,12 +153,14 @@ function projectToolExtensionFactories(
       sessionId: input.sessionId,
       workspaces: input.projectActions.workspaces,
     }),
+    // The Session, its access mode and its scratch directory.
+    createPullRequestToolsExtension({ ...input, workspaces: input.projectActions.workspaces }),
   ]
 }
 
 /**
  * The Run's trusted first-party tools: browser preview, docs, and in a project Session its project
- * actions and source control.
+ * actions, source control and pull requests.
  */
 export function createRunTrustedExtensionFactories(input: {
   readonly sessionId: AgentKernelRunInput['session']['id']
@@ -168,6 +172,10 @@ export function createRunTrustedExtensionFactories(input: {
   readonly projectActions: ProjectActionToolServices
   readonly docs: OpenWaggleDocsToolServices
   readonly docsBundlePath: string | null
+  /** The Session's access mode now, for a pull request write in a Run with no approver. */
+  readonly resolveAuthorizationMode?: () => Promise<AgentAuthorizationMode>
+  /** Where a pull request tool saves a result too large for the model. */
+  readonly scratchDirectory?: string
 }) {
   return [
     ...input.browserPreview.trustedExtensionFactories,
@@ -232,17 +240,18 @@ function runPiAgentKernelTurn(
       projectPath,
       scratchDirectory,
     )
+    const resolveAuthorizationMode = () =>
+      resolveEffectiveAuthorizationMode(
+        input.session.id,
+        input.runAuthorizationOverride,
+        input.authorityCallerId,
+      )
     const browserPreviewResources = createBrowserPreviewRuntimeResources({
       enabled: dependencies.enableBrowserPreviewAutomation,
       sessionId: input.session.id,
       workingPath: executionPath,
       service: dependencies.browserPreviewAutomation,
-      resolveAuthorizationMode: () =>
-        resolveEffectiveAuthorizationMode(
-          input.session.id,
-          input.runAuthorizationOverride,
-          input.authorityCallerId,
-        ),
+      resolveAuthorizationMode,
     })
     const trustedExtensionFactories = createRunTrustedExtensionFactories({
       sessionId: input.session.id,
@@ -253,6 +262,8 @@ function runPiAgentKernelTurn(
       projectActions: dependencies.projectActions,
       docs: dependencies.docs,
       docsBundlePath,
+      resolveAuthorizationMode,
+      ...(scratchDirectory ? { scratchDirectory } : {}),
     })
     const systemPromptAppendices = [
       ...browserPreviewResources.systemPromptAppendices,

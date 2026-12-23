@@ -16,6 +16,9 @@ const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   'preview_status',
   'preview_snapshot',
   'preview_wait_for',
+  // The pull request tools that only read the Source control host.
+  'pull_request_read',
+  'pull_request_list',
 ])
 
 /**
@@ -48,6 +51,7 @@ const READ_ONLY_ACTIONS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ],
   ['project_actions', new Set(['list', 'discover', 'runs', 'output'])],
   ['source_control', new Set(['status'])],
+  ['pull_request_checks', new Set(['list', 'logs'])],
 ])
 
 const hasAction = isMatching({ action: P.string })

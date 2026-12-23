@@ -1,0 +1,102 @@
+import { match } from '@diegogbrisa/ts-match'
+import type { Static, TSchema } from 'typebox'
+import { Check, Errors } from 'typebox/value'
+import { pullRequestChecks } from './pull-request-tool-checks'
+import type {
+  PullRequestToolAnswer,
+  PullRequestToolCall,
+  PullRequestToolEnv,
+} from './pull-request-tool-context'
+import { createPullRequest } from './pull-request-tool-create'
+import { listPullRequests } from './pull-request-tool-list'
+import { mergePullRequest } from './pull-request-tool-merge'
+import { readPullRequest } from './pull-request-tool-read'
+import { respondOnPullRequest, reviewPullRequest } from './pull-request-tool-respond'
+import { failed, toolOutput } from './pull-request-tool-result'
+import { updatePullRequest } from './pull-request-tool-update'
+import { PULL_REQUEST_TOOL_PARAMETERS as SCHEMAS } from './pull-request-tools-parameters'
+
+/*
+ * What the main bundle calls of the pull request tools' module (pull-request-tools-module-file.ts):
+ * one entry for every tool. It checks the arguments, finds the Session's Workspace and runs the
+ * tool's handler over the change-request service.
+ */
+
+/** Optional arguments some providers send as `null` mean "not given". */
+function withoutNulls(params: unknown) {
+  if (typeof params !== 'object' || params === null || Array.isArray(params)) return params
+  return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== null))
+}
+
+function invalidArguments(name: string, schema: TSchema, params: unknown) {
+  const details = [...Errors(schema, params)]
+    .map((error) => `${error.instancePath || 'arguments'}: ${error.message}`)
+    .join('; ')
+  return failed('invalid-target', `Invalid ${name} arguments: ${details}`)
+}
+
+/** Runs a handler with the arguments once they pass its tool's schema. */
+function checked<S extends TSchema>(
+  name: string,
+  schema: S,
+  params: unknown,
+  handler: (params: Static<S>) => Promise<PullRequestToolAnswer>,
+) {
+  if (!Check(schema, params)) return Promise.resolve(invalidArguments(name, schema, params))
+  return handler(params)
+}
+
+function handle(env: PullRequestToolEnv, params: unknown) {
+  const { name } = env.call
+  return match(name)
+    .with('pull_request_read', () =>
+      checked(name, SCHEMAS.pull_request_read, params, (args) => readPullRequest(env, args)),
+    )
+    .with('pull_request_list', () =>
+      checked(name, SCHEMAS.pull_request_list, params, (args) => listPullRequests(env, args)),
+    )
+    .with('pull_request_checks', () =>
+      checked(name, SCHEMAS.pull_request_checks, params, (args) => pullRequestChecks(env, args)),
+    )
+    .with('pull_request_create', () =>
+      checked(name, SCHEMAS.pull_request_create, params, (args) => createPullRequest(env, args)),
+    )
+    .with('pull_request_update', () =>
+      checked(name, SCHEMAS.pull_request_update, params, (args) => updatePullRequest(env, args)),
+    )
+    .with('pull_request_respond', () =>
+      checked(name, SCHEMAS.pull_request_respond, params, (args) =>
+        respondOnPullRequest(env, args),
+      ),
+    )
+    .with('pull_request_review', () =>
+      checked(name, SCHEMAS.pull_request_review, params, (args) => reviewPullRequest(env, args)),
+    )
+    .with('pull_request_merge', () =>
+      checked(name, SCHEMAS.pull_request_merge, params, (args) => mergePullRequest(env, args)),
+    )
+    .exhaustive()
+}
+
+async function answer(call: PullRequestToolCall) {
+  const params = withoutNulls(call.params)
+  const schema: TSchema = SCHEMAS[call.name]
+  if (!Check(schema, params)) return invalidArguments(call.name, schema, params)
+  const workspace = await call.workspace()
+  if (!workspace) return failed('invalid-target', 'The Session no longer has an active Workspace.')
+  const projectRoot =
+    (await call.backend.resolveProjectRoot(workspace.workingPath)) ?? workspace.projectPath
+  const env: PullRequestToolEnv = {
+    call,
+    workingPath: workspace.workingPath,
+    projectRoot,
+    service: (run) => call.backend.service().use(run),
+  }
+  return handle(env, params)
+}
+
+/** Runs one call of one pull request tool and shapes what the model reads. */
+export async function runPullRequestTool(call: PullRequestToolCall) {
+  call.signal?.throwIfAborted()
+  return toolOutput(call, await answer(call))
+}

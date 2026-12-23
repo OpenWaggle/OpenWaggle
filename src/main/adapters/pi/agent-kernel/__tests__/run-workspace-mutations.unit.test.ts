@@ -44,6 +44,9 @@ describe('isReadOnlyToolCall', () => {
     ['hive', { action: 'wait' }],
     ['project_actions', { action: 'runs' }],
     ['source_control', { action: 'status' }],
+    ['pull_request_read', { sections: ['summary'] }],
+    ['pull_request_list', {}],
+    ['pull_request_checks', { action: 'logs' }],
   ])('treats %s %j as read-only', (toolName, args) => {
     expect(isReadOnlyToolCall(toolName, args)).toBe(true)
   })
@@ -64,6 +67,8 @@ describe('isReadOnlyToolCall', () => {
     ['hive', 'read'],
     ['project_actions', { action: 'start' }],
     ['source_control', { action: 'configure' }],
+    ['pull_request_checks', { action: 'rerun' }],
+    ['pull_request_merge', { expectedHeadCommit: 'abc1234' }],
   ])('treats %s %j as possibly mutating', (toolName, args) => {
     expect(isReadOnlyToolCall(toolName, args)).toBe(false)
   })

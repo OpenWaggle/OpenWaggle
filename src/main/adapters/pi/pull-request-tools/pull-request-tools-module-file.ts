@@ -1,0 +1,34 @@
+/**
+ * The pull request tools' place in a built app (issue #702, PR 2). Checking a call's arguments,
+ * resolving the request it names, asking the user, shaping the result and the calls into the
+ * change-request service load on the first call of a `pull_request_*` tool. The main build keeps
+ * them out of the main bundle, which every process reads and compiles at startup, and emits them
+ * to this file beside it (scripts/vite/pull-request-tools-lazy-module.ts); the main bundle holds
+ * only the tools' names, descriptions and schemas (pull-request-tools-parameters.ts).
+ *
+ * The build scripts import this module, so it imports nothing.
+ */
+export const PULL_REQUEST_TOOLS_MODULE_FILE_NAME = 'pull-request-tools-module.js'
+
+/**
+ * The main bundle's source modules the tools import, by their path from the checkout. The emitted
+ * file holds none of them: the main bundle hands its own over when it loads the file
+ * (`check:main-bundle` fails the file if it holds any module a main chunk holds).
+ */
+export const PULL_REQUEST_TOOLS_PEER_SOURCES = [
+  'src/main/adapters/pi/agent-kernel/openwaggle-authorize-channel.ts',
+  'src/main/adapters/pi/pull-request-tools/pull-request-tools-parameters.ts',
+  'src/main/adapters/pi/source-control-tool-redaction.ts',
+  'src/shared/utils/change-request-url.ts',
+  'src/shared/utils/utf8-byte-length.ts',
+] as const
+
+/** The packages the tools import, all of which the main bundle holds. */
+export const PULL_REQUEST_TOOLS_PEER_PACKAGES = ['@diegogbrisa/ts-match', 'typebox/value'] as const
+
+export type PullRequestToolsPeer =
+  | (typeof PULL_REQUEST_TOOLS_PEER_SOURCES)[number]
+  | (typeof PULL_REQUEST_TOOLS_PEER_PACKAGES)[number]
+
+/** Each peer's module, as the main bundle imported it. */
+export type PullRequestToolsPeers = Readonly<Record<PullRequestToolsPeer, object>>

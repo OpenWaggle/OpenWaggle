@@ -1,0 +1,177 @@
+import { match } from '@diegogbrisa/ts-match'
+import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
+import { answeredByGitHub, parseChangeRequestUrl } from '@shared/utils/change-request-url'
+import type { PullRequestToolEnv, ResolvedPullRequest } from './pull-request-tool-context'
+import { failed } from './pull-request-tool-result'
+
+/*
+ * Which request, or which repository, a call names (issue #702, "Agent tools"): a `url`, a `number`
+ * with an optional `repository` on the remote's host, or neither for the request of the Session's
+ * branch. The repository defaults to the Session's remote, decided by the same resolver as the
+ * Session Summary (ADR 0048). A request on another host is allowed when the person's settings know
+ * that host; the provider of an unknown host is never guessed.
+ */
+
+export interface PullRequestTargetParameters {
+  readonly url?: string
+  readonly number?: number
+  readonly repository?: string
+}
+
+const PROVIDER_NAMES = { github: 'GitHub', gitlab: 'GitLab', 'tanstack-source': 'TanStack Source' }
+
+type Resolved<T> = { readonly ok: true; readonly value: T } | ReturnType<typeof failed>
+
+function found<T>(value: T) {
+  const resolved: Resolved<T> = { ok: true, value }
+  return resolved
+}
+
+/** The Session remote's resolved repository, or why there is none. */
+export async function sessionSourceControl(env: PullRequestToolEnv) {
+  const { backend } = env.call
+  const opened = await backend.openWorkingTree(env.workingPath, backend.access(), {
+    probeRemote: true,
+    projectPath: env.projectRoot,
+  })
+  if (opened.sourceControl) return found(opened.sourceControl)
+  const message = match(opened.resolution)
+    .with({ kind: 'no-remote' }, () => "This Session's working tree has no git remote.")
+    .with(
+      { kind: 'undecided' },
+      ({ hostState }) =>
+        `OpenWaggle does not know whether ${hostState.host} runs GitHub or GitLab. Run source_control status for the next step.`,
+    )
+    .otherwise(
+      () =>
+        "OpenWaggle found no GitHub or GitLab repository behind this Session's remote. Run source_control status for the next step.",
+    )
+  return failed('invalid-target', message)
+}
+
+/** `owner/name` on the same host as `base`; a GitLab owner may hold groups (`group/sub/name`). */
+export function namedRepository(base: SourceControlRepositoryIdentity, value: string) {
+  const parts = value.trim().split('/')
+  const name = parts.at(-1)
+  const owner = parts.slice(0, -1)
+  const valid =
+    name !== undefined &&
+    owner.length > 0 &&
+    parts.every((part) => part.length > 0 && part !== '.' && part !== '..')
+  if (!valid) {
+    return failed('invalid-target', `repository must be "owner/name"; "${value}" is not.`)
+  }
+  return found<SourceControlRepositoryIdentity>({
+    ...base,
+    owner: owner.join('/'),
+    repository: name,
+  })
+}
+
+/** The repository a call names, or the Session remote's. */
+export async function resolveRepository(env: PullRequestToolEnv, repository: string | undefined) {
+  const session = await sessionSourceControl(env)
+  if (!session.ok) return session
+  if (repository === undefined) return found(session.value.repository)
+  return namedRepository(session.value.repository, repository)
+}
+
+function labelOf(repository: SourceControlRepositoryIdentity, number: number) {
+  return `${repository.owner}/${repository.repository}#${String(number)}`
+}
+
+function request(
+  env: PullRequestToolEnv,
+  repository: SourceControlRepositoryIdentity,
+  number: number,
+) {
+  const value: ResolvedPullRequest = {
+    target: { repository, number, workingPath: env.workingPath },
+    label: labelOf(repository, number),
+  }
+  return found(value)
+}
+
+async function fromUrl(env: PullRequestToolEnv, url: string) {
+  // The path's shape says which provider the address claims; the person's settings must agree.
+  const parsed = parseChangeRequestUrl(url, answeredByGitHub)
+  if (!parsed?.provider || parsed.owner === null || parsed.repository === null) {
+    return failed('invalid-target', `"${url}" is not the address of a pull or merge request.`)
+  }
+  if (parsed.number === null) {
+    return failed('invalid-target', `"${url}" is not the address of a pull or merge request.`)
+  }
+  if (parsed.provider === 'tanstack-source') {
+    return failed('unsupported', 'OpenWaggle cannot read TanStack Source requests yet.')
+  }
+  const repository = await env.call.backend.resolveRemoteRepository(
+    env.workingPath,
+    `https://${parsed.host}/${parsed.owner}/${parsed.repository}.git`,
+  )
+  if (!repository) {
+    return failed(
+      'invalid-target',
+      `OpenWaggle does not know which provider runs ${parsed.host}. Ask the user to choose GitHub or GitLab for it in Settings > Connections > Source control, or to let you set it with source_control.`,
+    )
+  }
+  if (repository.provider !== parsed.provider) {
+    return failed(
+      'invalid-target',
+      `${parsed.host} runs ${PROVIDER_NAMES[repository.provider]} in the user's settings, but "${url}" is a ${PROVIDER_NAMES[parsed.provider]} address.`,
+    )
+  }
+  return request(env, repository, parsed.number)
+}
+
+async function ofCurrentBranch(env: PullRequestToolEnv) {
+  const { backend } = env.call
+  const session = await sessionSourceControl(env)
+  if (!session.ok) return session
+  const branch = await backend.currentBranch(env.workingPath)
+  if (!branch) {
+    return failed(
+      'invalid-target',
+      "This Session's working tree is not on a branch, so it has no request of its own. Name one by url or number.",
+    )
+  }
+  const current = await backend.findCurrentChangeRequest(
+    session.value,
+    env.workingPath,
+    branch,
+    backend.access(),
+  )
+  if (!current.result.ok) return current.result
+  const number = parseChangeRequestUrl(current.result.changeRequest.url, answeredByGitHub)?.number
+  if (number === undefined || number === null) {
+    return failed(
+      'unknown',
+      `OpenWaggle could not read the number of ${current.result.changeRequest.url}.`,
+    )
+  }
+  return request(env, current.repository, number)
+}
+
+/** The request a call names. */
+export async function resolvePullRequest(
+  env: PullRequestToolEnv,
+  params: PullRequestTargetParameters,
+) {
+  if (params.url !== undefined) {
+    if (params.number !== undefined || params.repository !== undefined) {
+      return failed(
+        'invalid-target',
+        'Name the request by url, or by number and repository, not both.',
+      )
+    }
+    return fromUrl(env, params.url)
+  }
+  if (params.number !== undefined) {
+    const repository = await resolveRepository(env, params.repository)
+    if (!repository.ok) return repository
+    return request(env, repository.value, params.number)
+  }
+  if (params.repository !== undefined) {
+    return failed('invalid-target', 'repository names a request only together with number.')
+  }
+  return ofCurrentBranch(env)
+}

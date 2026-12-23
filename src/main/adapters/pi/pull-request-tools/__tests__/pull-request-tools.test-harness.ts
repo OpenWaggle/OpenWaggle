@@ -1,0 +1,167 @@
+import type {
+  ExtensionAPI,
+  ExtensionToolContext,
+  ToolDefinition,
+} from '@earendil-works/pi-coding-agent'
+import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
+import type {
+  ChangeRequestResult,
+  SourceControlRepositoryIdentity,
+} from '@shared/types/change-request'
+import type { ChangeRequestCapabilities } from '@shared/types/change-request-driver'
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { fromPartial } from '@total-typescript/shoehorn'
+import * as Effect from 'effect/Effect'
+import { afterEach, vi } from 'vitest'
+import type { ChangeRequestDriver } from '../../../../ports/change-request-driver'
+import type { SourceControlProvider } from '../../../../ports/source-control-provider'
+import { fakeDriver } from '../../../../services/source-control/__tests__/change-request-service-fixtures'
+import {
+  changeRequestService,
+  configureChangeRequestDrivers,
+} from '../../../../services/source-control/change-request-service-runtime'
+import type { SourceControlRemoteResolution } from '../../../../services/source-control/source-control-remote-resolution'
+import type { SourceControlSettingsAccess } from '../../../../services/source-control/source-control-settings-access'
+import { OPENWAGGLE_AUTHORIZE_KEY } from '../../agent-kernel/openwaggle-authorize-channel'
+import type { PullRequestToolBackend } from '../pull-request-tool-context'
+import { createPullRequestToolsExtension } from '../pull-request-tools-extension'
+
+export const WORKING_PATH = '/worktrees/session-1'
+export const PROJECT_ROOT = '/projects/app'
+
+export const GITHUB_REPOSITORY = {
+  provider: 'github',
+  host: 'github.com',
+  owner: 'acme',
+  repository: 'app',
+} as const satisfies SourceControlRepositoryIdentity
+
+afterEach(() => {
+  configureChangeRequestDrivers(null)
+})
+
+export interface HarnessOptions {
+  readonly driver?: Partial<ChangeRequestDriver>
+  readonly capabilities?: Partial<ChangeRequestCapabilities>
+  /** What the user answers when asked; never asked when the channel lets a YOLO Session pass. */
+  readonly approved?: boolean
+  readonly hasUI?: boolean
+  readonly mode?: AgentAuthorizationMode
+  readonly branch?: string | null
+  /** What the lookup of the Session branch's request answers. */
+  readonly current?: ChangeRequestResult
+  /** What deciding the provider of another URL's repository answers. */
+  readonly resolveRemote?: (remoteUrl: string) => SourceControlRepositoryIdentity | null
+}
+
+function resolved() {
+  const resolution: SourceControlRemoteResolution = {
+    kind: 'resolved',
+    remote: { name: 'origin', url: 'git@github.com:acme/app.git' },
+    repository: GITHUB_REPOSITORY,
+    hostState: { host: 'github.com', provider: 'github', source: 'public-host' },
+    attention: null,
+  }
+  return {
+    resolution,
+    sourceControl: {
+      remote: resolution.remote,
+      repository: resolution.repository,
+      hostState: resolution.hostState,
+      info: { id: 'github' as const, host: 'github.com' },
+      provider: fromPartial<SourceControlProvider>({}),
+      webUrl: 'https://github.com/acme/app',
+    },
+  }
+}
+
+/** The pull request tools over the real change-request service with a fake driver. */
+export function pullRequestToolsHarness(options: HarnessOptions = {}) {
+  const driver = fakeDriver(options.driver, {
+    listStates: ['open', 'closed', 'merged', 'all'],
+    ...options.capabilities,
+  })
+  configureChangeRequestDrivers([driver], { ttlMs: 0 })
+  const access: SourceControlSettingsAccess = {
+    read: async () => DEFAULT_SETTINGS,
+    patch: vi.fn(async () => undefined),
+  }
+  const backend = {
+    access: () => access,
+    openWorkingTree: vi.fn<PullRequestToolBackend['openWorkingTree']>(async () => resolved()),
+    resolveProjectRoot: vi.fn(async () => PROJECT_ROOT),
+    currentBranch: vi.fn(async () => (options.branch === undefined ? 'fix' : options.branch)),
+    findCurrentChangeRequest: vi.fn<PullRequestToolBackend['findCurrentChangeRequest']>(
+      async () => ({
+        result: options.current ?? {
+          ok: false,
+          code: 'no-change-request',
+          message: 'No pull request found for fix.',
+        },
+        account: null,
+        repository: GITHUB_REPOSITORY,
+        forkLookupFailed: false,
+      }),
+    ),
+    service: changeRequestService,
+    resolveRemoteRepository: vi.fn(async (_workingPath: string, remoteUrl: string) =>
+      options.resolveRemote ? options.resolveRemote(remoteUrl) : null,
+    ),
+    linkCreated: vi.fn<PullRequestToolBackend['linkCreated']>(async () => 'linked'),
+    saveFullResult: vi.fn(async () => '/scratch/pull-request-results/call.json'),
+  } satisfies PullRequestToolBackend
+  const authorize = vi.fn(async () => options.approved ?? true)
+  const ctx = fromPartial<ExtensionToolContext>({
+    hasUI: options.hasUI ?? true,
+    ui: Object.assign({ confirm: async () => false }, { [OPENWAGGLE_AUTHORIZE_KEY]: authorize }),
+  })
+  const tools = new Map<string, ToolDefinition>()
+  const rules: string[] = []
+  createPullRequestToolsExtension({
+    sessionId: 'session-1',
+    workspaces: {
+      getBound: () =>
+        Effect.succeed({
+          id: 'workspace-1',
+          projectPath: PROJECT_ROOT,
+          workingPath: WORKING_PATH,
+          kind: 'managed-worktree',
+          pending: false,
+          worktreeBranch: 'fix',
+        }),
+    },
+    backend,
+    resolveAuthorizationMode: async () => options.mode ?? 'ask-for-approval',
+    scratchDirectory: '/scratch',
+  })(
+    fromPartial<ExtensionAPI>({
+      registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),
+      on: (event: string, handler: (event: unknown) => unknown) => {
+        if (event !== 'before_agent_start') return
+        const options = { promptGuidelines: rules, sections: {} }
+        handler({ systemPromptOptions: options })
+      },
+      getAllTools: () => [],
+      getActiveTools: () => [],
+    }),
+  )
+  const run = async (name: string, params: unknown) => {
+    const tool = tools.get(name)
+    if (!tool) throw new Error(`${name} was not registered`)
+    const result = await tool.execute('call-1', params, undefined, undefined, ctx)
+    const [content] = result.content
+    const text = content?.type === 'text' ? content.text : ''
+    return {
+      text,
+      details: result.details,
+      isError: 'isError' in result && result.isError,
+    }
+  }
+  return { run, tools, rules, driver, backend, authorize }
+}
+
+/** The JSON a successful call answered. */
+export function parsed(result: { readonly text: string }) {
+  const value: unknown = JSON.parse(result.text)
+  return value
+}

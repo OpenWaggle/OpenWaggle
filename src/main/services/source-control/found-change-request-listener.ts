@@ -1,6 +1,7 @@
 import type { VcsChangeRequest } from '@shared/types/change-request'
 import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
+import type { LinkChangeRequestResult } from '@shared/types/linked-change-request'
 import type { ChangeRequestChange } from './change-request-service-changes'
 import type { ChangeRequestRead } from './change-request-service-core'
 import { createLogger } from '../../logger'
@@ -75,5 +76,45 @@ export function reportChangeRequestNotice(notice: ChangeRequestNotice) {
     logger.warn('A change-request notice could not be reported', {
       error: error instanceof Error ? error.message : String(error),
     })
+  }
+}
+
+/** A change request the agent's `pull_request_create` opened, for its Session. */
+export interface AgentCreatedChangeRequest {
+  readonly sessionId: string
+  readonly url: string
+  readonly title: string
+}
+
+/** Links it with the `agent-tool` source and answers how that went. */
+type AgentChangeRequestLinker = (
+  created: AgentCreatedChangeRequest,
+) => Promise<LinkChangeRequestResult['status']>
+
+let agentLinker: AgentChangeRequestLinker | null = null
+
+/**
+ * The Session Host links each request the agent's tool creates to the Session that created it
+ * (glossary: Linked change request). Only one linker is installed; the release removes it.
+ */
+export function installAgentChangeRequestLinker(next: AgentChangeRequestLinker) {
+  agentLinker = next
+  return () => {
+    if (agentLinker === next) agentLinker = null
+  }
+}
+
+/**
+ * Links a request the agent created. Null where no linker is installed (a process without the
+ * links) or the link could not be written; the request exists either way.
+ */
+export async function linkAgentCreatedChangeRequest(created: AgentCreatedChangeRequest) {
+  try {
+    return (await agentLinker?.(created)) ?? null
+  } catch (error) {
+    logger.warn('A change request the agent created could not be linked', {
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return null
   }
 }
