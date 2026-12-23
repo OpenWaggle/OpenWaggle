@@ -11,6 +11,7 @@ import { lazyExternalRequiresPlugin } from './lazy-external-requires'
 import { isLazyMainExternal, rolldownExternalFixPlugin } from './main-externals'
 import { mainLazyModulesPlugin } from './main-lazy-modules'
 import { nodeBuiltinsPlugin } from './node-builtins'
+import { STANDALONE_COMMANDS_DEFINE_KEY } from './main-lazy-module-define'
 import { piInteractiveMainPlugin } from './pi-interactive-main-plugin'
 
 /** The Session Host's Node entry (ADR 0090), emitted beside the main bundle. */
@@ -173,7 +174,8 @@ export function mainHostEntryPlugin(runBuild: (config: InlineConfig) => Promise<
       await runBuild(
         mainHostBuildConfig({
           outDir,
-          define,
+          // The commands never serve a Host request (main-lazy-module-define.ts).
+          define: { ...define, [STANDALONE_COMMANDS_DEFINE_KEY]: 'true' },
           alias,
           entry: MAIN_CLI_ENTRY,
           fileName: CLI_MAIN_FILE_NAME,

@@ -33,7 +33,6 @@ import { SessionControlIdentityServiceLive } from './adapters/session-control-id
 import { SessionControlRunExecutorLive } from './adapters/session-control-run-executor'
 import { SessionLifecycleIdentityServiceLive } from './adapters/session-lifecycle-identity-service'
 import { SessionLifecyclePreparationServiceLive } from './adapters/session-lifecycle-preparation-service'
-import { WaggleServicesLive } from './adapters/waggle-services'
 import { SharpSessionResourceImageValidatorLive } from './adapters/sharp-session-resource-image-validator'
 import { SharpSessionResourceThumbnailerLive } from './adapters/sharp-session-resource-thumbnailer'
 import { SqliteSessionOutputRetryRepositoryLive } from './adapters/sqlite-session-output-retry-repository'
@@ -60,7 +59,6 @@ import {
   SessionProjectionWithActionsLive as SqliteSessionProjectionRepositoryLive,
 } from './runtime-action-services'
 import { DesktopServicesLive } from './runtime-desktop-services'
-import { installEffectRunners } from './runtime-effect-runners'
 import { ExtensionRuntimeSelectionLive } from './runtime-extension-selection'
 import { ExtensionHostServicesLive } from './runtime-extension-host-services'
 import { MemoryWithExtensionProvidersLive } from './runtime-memory-services'
@@ -81,6 +79,7 @@ import { AppLogger } from './services/logger-service'
 import { SettingsService } from './services/settings-service'
 import { configureSourceControlSettingsAccess } from './services/source-control/source-control-runtime'
 import { PlatformServicesLive } from './platform/platform-services'
+import { installEffectRunners, WaggleServicesLive } from './runtime-wiring'
 
 const SqliteSessionRepositoryLive = SqliteSessionRepositoryWithoutRepairLive.pipe(
   Layer.provide(PiSessionTranscriptRepairLive),
