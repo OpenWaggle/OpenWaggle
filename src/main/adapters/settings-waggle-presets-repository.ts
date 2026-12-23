@@ -3,9 +3,9 @@ import {
   type PiWagglePresetsFileData,
   readPiWagglePresetsFileData,
   type PiWaggleSettingsFields,
+  piWaggleScopeData,
   piWaggleSequentialData,
   readPiWaggleSettingsFields,
-  readPiWaggleSettingsFileData,
   updatePiWaggleSettingsFields,
   updatePiWaggleSettingsFileData,
 } from '@openwaggle/pi-waggle/preset-storage'
@@ -62,19 +62,31 @@ const REMOVED_KEY = 'removed'
 const NO_PRESETS: PiWagglePresetsFileData = { wagglePresets: [], hiddenBuiltInPresetIds: [] }
 const NO_FIELDS: PiWaggleSettingsFields = {}
 
-/** One scope's presets: the legacy file, then Pi's `waggle.json`, then OpenWaggle's (ADR 0103). */
-async function readScope(files: WaggleSettingsScopeFiles) {
-  const [legacy, pi, fields] = await Promise.all([
+/**
+ * The presets of the scope's lower files, which the app never writes: `.pi/waggle.json`'s
+ * `sequential` section or, while that file has none, the legacy `waggle-presets.json` beside it
+ * (the rule `pi-waggle` applies, ADR 0103).
+ */
+async function readLowerFiles(files: WaggleSettingsScopeFiles) {
+  const [legacy, pi] = await Promise.all([
     readOrFallback(files.legacy, readPiWagglePresetsFileData, NO_PRESETS),
-    readOrFallback(files.pi, readPiWaggleSettingsFileData, NO_PRESETS),
+    readOrFallback(files.pi, readPiWaggleSettingsFields, NO_FIELDS),
+  ])
+  return piWaggleScopeData(pi, legacy)
+}
+
+/** One scope's presets: the lower files, then OpenWaggle's `waggle.json` (ADR 0103). */
+async function readScope(files: WaggleSettingsScopeFiles) {
+  const [lower, fields] = await Promise.all([
+    readLowerFiles(files),
     readOrFallback(files.openwaggle, readPiWaggleSettingsFields, NO_FIELDS),
   ])
   const removed = removedIds(fields.sequential, REMOVED_KEY)
   const combined = combinePiWagglePresetFiles([
-    ...[legacy, pi].map((file) => ({
-      ...file,
-      wagglePresets: file.wagglePresets.filter((preset) => !removed.has(preset.id)),
-    })),
+    {
+      ...lower,
+      wagglePresets: lower.wagglePresets.filter((preset) => !removed.has(preset.id)),
+    },
     piWaggleSequentialData(fields),
   ])
   return {
@@ -147,12 +159,8 @@ async function deleteWagglePreset(id: WagglePresetId, projectPath?: string | nul
     ...current,
     wagglePresets: current.wagglePresets.filter((preset) => preset.id !== id),
   }))
-  const lower = await Promise.all([
-    readOrFallback(scope.legacy, readPiWagglePresetsFileData, NO_PRESETS),
-    readOrFallback(scope.pi, readPiWaggleSettingsFileData, NO_PRESETS),
-  ])
-  const inLower = lower.some((file) => file.wagglePresets.some((preset) => preset.id === id))
-  if (inLower) {
+  const lower = await readLowerFiles(scope)
+  if (lower.wagglePresets.some((preset) => preset.id === id)) {
     await updatePiWaggleSettingsFields(scope.openwaggle, (fields) => ({
       ...fields,
       sequential: withRemoved(fields.sequential, REMOVED_KEY, id),

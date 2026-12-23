@@ -47,47 +47,70 @@ describe('SettingsWagglePresetsRepositoryLive: waggle.json files', () => {
     return presets.find((preset) => preset.id === id)?.name
   }
 
-  it('reads them lowest first: legacy, Pi, OpenWaggle, then the project', async () => {
+  it('reads them lowest first: Pi, OpenWaggle, then the project', async () => {
     const at = files()
-    await seed(at.legacyUser, { wagglePresets: [createPreset({ id: 'a', name: 'Legacy user' })] })
     await seed(at.piUser, {
-      sequential: { presets: [createPreset({ id: 'a', name: 'Pi user' })] },
+      sequential: {
+        presets: [
+          createPreset({ id: 'a', name: 'Pi user' }),
+          createPreset({ id: 'd', name: 'Pi user, beaten by Pi project' }),
+        ],
+      },
     })
     await seed(at.user, {
       sequential: { presets: [createPreset({ id: 'a', name: 'OpenWaggle user' })] },
-    })
-    await seed(at.legacyProject, {
-      wagglePresets: [createPreset({ id: 'b', name: 'Legacy project' })],
-    })
-    await seed(at.piProject, {
-      sequential: { presets: [createPreset({ id: 'b', name: 'Pi project' })] },
-    })
-    await seed(at.project, {
-      sequential: { presets: [createPreset({ id: 'b', name: 'OpenWaggle project' })] },
-    })
-    await seed(at.legacyUser, {
-      wagglePresets: [
-        createPreset({ id: 'a', name: 'Legacy user' }),
-        createPreset({ id: 'c', name: 'Legacy user over nothing' }),
-        createPreset({ id: 'd', name: 'Legacy user, beaten by Pi project' }),
-      ],
     })
     await seed(at.piProject, {
       sequential: {
         presets: [
           createPreset({ id: 'b', name: 'Pi project' }),
-          createPreset({ id: 'd', name: 'Pi project over legacy user' }),
+          createPreset({ id: 'd', name: 'Pi project over user' }),
         ],
       },
+    })
+    await seed(at.project, {
+      sequential: { presets: [createPreset({ id: 'b', name: 'OpenWaggle project' })] },
     })
 
     expect(await nameOf('a')).toBe('OpenWaggle user')
     expect(await nameOf('b')).toBe('OpenWaggle project')
-    expect(await nameOf('c')).toBe('Legacy user over nothing')
-    expect(await nameOf('d')).toBe('Pi project over legacy user')
-    // Outside the project only the user's three files count.
+    expect(await nameOf('d')).toBe('Pi project over user')
+    // Outside the project only the user's files count.
     expect(await nameOf('a', null)).toBe('OpenWaggle user')
     expect(await nameOf('b', null)).toBeUndefined()
+    expect(await nameOf('d', null)).toBe('Pi user, beaten by Pi project')
+  })
+
+  it("reads a folder's legacy file only while its waggle.json has no sequential section (ADR 0103)", async () => {
+    const at = files()
+    await seed(at.legacyUser, {
+      wagglePresets: [
+        createPreset({ id: 'a', name: 'Legacy user' }),
+        createPreset({ id: 'c', name: 'Legacy only' }),
+      ],
+      hiddenBuiltInPresetIds: ['debate'],
+    })
+    await seed(at.user, { sequential: { presets: [createPreset({ id: 'e', name: 'Mine' })] } })
+
+    // No waggle.json in the folder: the legacy file is read.
+    expect(await nameOf('a', null)).toBe('Legacy user')
+    expect(await nameOf('c', null)).toBe('Legacy only')
+    expect(await nameOf('debate', null)).toBeUndefined()
+
+    // A waggle.json with only a parallel section: still read.
+    await seed(at.piUser, { parallel: { lineups: [] } })
+    expect(await nameOf('c', null)).toBe('Legacy only')
+
+    // Once the folder's waggle.json has a sequential section, the legacy file is not read.
+    await seed(at.piUser, {
+      sequential: { presets: [createPreset({ id: 'a', name: 'Pi user' })] },
+    })
+    expect(await nameOf('a', null)).toBe('Pi user')
+    expect(await nameOf('c', null)).toBeUndefined()
+    expect(
+      (await runWithRepository((repository) => repository.list(null))).map((p) => p.id),
+    ).toContain('debate')
+    expect(await nameOf('e', null)).toBe('Mine')
   })
 
   it('lets a Pi project file beat the user OpenWaggle file, because a project beats global', async () => {

@@ -107,7 +107,7 @@ export function wagglePresetsJsonSchema() {
       fileName: WAGGLE_PRESETS_SCHEMA_FILE,
       title: 'OpenWaggle Waggle presets',
       description:
-        'The legacy Waggle presets file, <project>/.pi/waggle-presets.json or ~/.pi/agent/waggle-presets.json. OpenWaggle and pi-waggle still read it, below waggle.json, and never write it.',
+        'The legacy Waggle presets file, <project>/.pi/waggle-presets.json or ~/.pi/agent/waggle-presets.json. OpenWaggle and pi-waggle still read it, and never write it, but only while the waggle.json in the same folder has no sequential section: pi-waggle’s first write copies its presets and hidden built-in ids into that section.',
     },
     jsonSchemaFromEffect(
       wagglePresetsFileSchema(),
@@ -158,7 +158,7 @@ const WAGGLE_FILE_OVERLAY: JsonSchemaOverlay = {
   ),
   [SEQUENTIAL]: {
     description:
-      'Sequential Waggle: your pairs, which the file calls presets. pi-waggle in the pi CLI reads and writes this section of .pi/waggle.json and nothing else.',
+      'Sequential Waggle: your pairs, which the file calls presets. pi-waggle in the pi CLI reads and writes this section of .pi/waggle.json and nothing else. While a folder’s waggle.json has no sequential section, the legacy waggle-presets.json beside it is read instead; pi-waggle’s first write copies its presets and hidden built-in ids into this section, and that file is not read after that.',
   },
   [PARALLEL]: {
     description:
@@ -204,7 +204,7 @@ const WAGGLE_FILE_OVERLAY: JsonSchemaOverlay = {
   [`${DEFAULTS}/properties/fusionThinkingLevel`]: { description: 'Thinking level of the Fusion.' },
   [`${SEQUENTIAL}/properties/removed`]: {
     description:
-      'Ids of pairs the app removed from this scope. They hide a pair of the same id in the same scope’s .pi/waggle.json or waggle-presets.json. Saving the pair again shows it, because a file never hides its own pairs. pi ignores this list, so /waggle in pi still shows those pairs.',
+      'Ids of pairs the app removed from this scope. They hide a pair of the same id in the same scope’s .pi/waggle.json, or in waggle-presets.json while .pi/waggle.json has no sequential section. Saving the pair again shows it, because a file never hides its own pairs. pi ignores this list, so /waggle in pi still shows those pairs.',
   },
   [`${PARALLEL}/properties/removedLineups`]: {
     description:

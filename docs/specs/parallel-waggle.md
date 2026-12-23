@@ -175,7 +175,9 @@ CLI, an MCP tool and the agent's `hive` tool). The maintainer's decisions, all f
     app writes only `.openwaggle` files. ADR 0103 has the reasons.
 11. **Pi and legacy files.** `@openwaggle/pi-waggle` inside the `pi` CLI reads and writes
     `.pi/waggle.json`, the `sequential` section only, and never touches `parallel`. The shipped
-    `waggle-presets.json` stays readable by both, at the lowest priority, and is never written.
+    `waggle-presets.json` stays readable by both, and is never written, but only while the `waggle.json` in
+    the same folder has no `sequential` section: `pi-waggle`'s first write copies its presets and hidden
+    built-in ids into that section, so Delete and Restore in `pi` reach them.
     `parallel-waggle.json` never shipped, so it is dropped. The file is not called "modes": "mode"
     already names access modes, Plan mode and the two Waggle modes.
 

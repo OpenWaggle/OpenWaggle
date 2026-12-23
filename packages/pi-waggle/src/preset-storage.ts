@@ -151,10 +151,12 @@ const settingsQueues = new Map<string, Promise<unknown>>()
  */
 export function updatePiWaggleSettingsFields(
   filePath: string,
-  update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields,
+  update: (
+    fields: PiWaggleSettingsFields,
+  ) => PiWaggleSettingsFields | Promise<PiWaggleSettingsFields>,
 ) {
   const work = async () => {
-    const next = update(await readPiWaggleSettingsFields(filePath))
+    const next = await update(await readPiWaggleSettingsFields(filePath))
     const temporary = `${filePath}.${randomUUID()}.tmp`
     await mkdir(dirname(filePath), { recursive: true })
     try {
@@ -172,6 +174,11 @@ export function updatePiWaggleSettingsFields(
   })
 }
 
+/** Whether the file's keys hold a `sequential` section: an object, however little it holds. */
+function hasSequentialSection(fields: PiWaggleSettingsFields) {
+  return isRecord(fields[SEQUENTIAL_KEY])
+}
+
 function sequentialSection(fields: PiWaggleSettingsFields) {
   const section = fields[SEQUENTIAL_KEY]
   const result: PiWaggleSettingsFields = isRecord(section) ? section : {}
@@ -185,12 +192,52 @@ export function piWaggleSequentialData(fields: PiWaggleSettingsFields) {
 }
 
 /**
+ * One folder's presets (ADR 0103): the `sequential` section of its `waggle.json`, or, while that
+ * file has none, the legacy `waggle-presets.json` beside it. `legacy` is that file's presets.
+ * Once the section is there the legacy file is not read, which is how a delete or a restore
+ * reaches what the legacy file held: `pi-waggle`'s first write copies it into the section.
+ */
+export function piWaggleScopeData(fields: PiWaggleSettingsFields, legacy: PiWagglePresetsFileData) {
+  return hasSequentialSection(fields) ? piWaggleSequentialData(fields) : legacy
+}
+
+/**
  * The presets of a `waggle.json`'s `sequential` section: the legacy `waggle-presets.json`'s
  * `wagglePresets` and `hiddenBuiltInPresetIds` under the names `presets` and
  * `hiddenBuiltInPresetIds`. Nothing else in the file is read.
  */
 export async function readPiWaggleSettingsFileData(filePath: string) {
   return piWaggleSequentialData(await readPiWaggleSettingsFields(filePath))
+}
+
+/** The legacy `waggle-presets.json` that sits in the same folder as the `waggle.json` at `filePath`. */
+function legacyPresetsBeside(filePath: string) {
+  return join(dirname(filePath), WAGGLE_PRESETS_FILE)
+}
+
+function updateSequentialData(
+  filePath: string,
+  update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData,
+  seedFromLegacy: boolean,
+) {
+  return updatePiWaggleSettingsFields(filePath, async (fields) => {
+    const section = sequentialSection(fields)
+    const current =
+      seedFromLegacy && !hasSequentialSection(fields)
+        ? await readPiWagglePresetsFileData(legacyPresetsBeside(filePath))
+        : piWaggleSequentialData(fields)
+    const data = update(current)
+    const hidden = uniqueStrings(data.hiddenBuiltInPresetIds)
+    // An undefined value is left out of the JSON, so no hidden ids writes no key.
+    return {
+      ...fields,
+      [SEQUENTIAL_KEY]: {
+        ...section,
+        [PRESETS_KEY]: data.wagglePresets,
+        [HIDDEN_BUILT_INS_KEY]: hidden.length > 0 ? hidden : undefined,
+      },
+    }
+  })
 }
 
 /**
@@ -202,19 +249,21 @@ export function updatePiWaggleSettingsFileData(
   filePath: string,
   update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData,
 ) {
-  return updatePiWaggleSettingsFields(filePath, (fields) => {
-    const data = update(piWaggleSequentialData(fields))
-    const hidden = uniqueStrings(data.hiddenBuiltInPresetIds)
-    // An undefined value is left out of the JSON, so no hidden ids writes no key.
-    return {
-      ...fields,
-      [SEQUENTIAL_KEY]: {
-        ...sequentialSection(fields),
-        [PRESETS_KEY]: data.wagglePresets,
-        [HIDDEN_BUILT_INS_KEY]: hidden.length > 0 ? hidden : undefined,
-      },
-    }
-  })
+  return updateSequentialData(filePath, update, false)
+}
+
+/**
+ * `updatePiWaggleSettingsFileData` for the `waggle.json` `pi-waggle` owns. While the file has no
+ * `sequential` section, `update` gets the presets and hidden built-in ids of the legacy
+ * `waggle-presets.json` beside it, and the write puts the result in the new section: the first
+ * write migrates the legacy file, which is never written or deleted (ADR 0103). A legacy file that
+ * cannot be read fails the write, so it is not left behind unread.
+ */
+export function updatePiWaggleScopeFileData(
+  filePath: string,
+  update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData,
+) {
+  return updateSequentialData(filePath, update, true)
 }
 
 /** Replaces the `sequential` section's presets and hidden built-ins; see the update above. */

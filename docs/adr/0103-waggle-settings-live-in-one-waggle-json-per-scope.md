@@ -21,9 +21,15 @@ OpenWaggle stays the GUI for the Pi ecosystem without touching files that belong
 
 The app reads four files, lowest priority first: `~/.pi/agent/waggle.json`, `~/.openwaggle/waggle.json`,
 `<project>/.pi/waggle.json`, `<project>/.openwaggle/waggle.json`. For the same pair or Lineup the project beats the
-global file and `.openwaggle` beats `.pi`. The shipped `waggle-presets.json` (user and project) is still read by
-the app and by `@openwaggle/pi-waggle`, below every `waggle.json`, so no one's pairs disappear. `parallel-waggle.json`
-never shipped, so it is dropped without a migration.
+global file and `.openwaggle` beats `.pi`. `parallel-waggle.json` never shipped, so it is dropped without a migration.
+
+The shipped `waggle-presets.json` (user and project) is still read, so no one's pairs disappear, under one rule that
+the app and `@openwaggle/pi-waggle` apply the same way (`piWaggleScopeData` in `pi-waggle`'s `preset-storage.ts`): a
+folder's legacy file is read only while that folder's `waggle.json` has no `sequential` section. With a section, the
+section alone holds that folder's pairs and hidden built-in ids, and the legacy file is no longer read. The legacy file
+is never written or deleted. Without this rule `pi`'s Delete and Restore would silently do nothing for what only the
+legacy file holds: the legacy file would still be read below the section, so the entry would come back, and `pi` no
+longer writes that file.
 
 The page-wide Parallel defaults come from the two user-level files only; a project file never sets them. The default
 lineup is read from all four: a project's (either folder) beats the user's inside that project, and an id that
@@ -33,7 +39,11 @@ names no visible Lineup resolves to none, with no fall-back to the user's.
 
 - The app writes only `.openwaggle/waggle.json` (user or project). It never writes a `.pi` file or a legacy file.
 - `@openwaggle/pi-waggle` inside the `pi` CLI reads and writes `.pi/waggle.json`, the `sequential` section only. It
-  keeps every other key as it found it and never touches `parallel`.
+  keeps every other key as it found it and never touches `parallel`. Its first write to a `.pi/waggle.json` with no
+  `sequential` section (save, delete, hide or restore) starts from the legacy file beside it: it copies the legacy
+  presets and hidden built-in ids into the new section, applies the change, and writes. From then on Delete and Restore
+  act on the section. A legacy file that cannot be read fails that write, so nothing is left behind unread. The scope's
+  user file and project file migrate separately, each on its own first write.
 - Each writer keeps keys it does not know, so a newer or older release does not lose the other's data.
 
 Because each file has one writer, no lock is needed between Pi and OpenWaggle.

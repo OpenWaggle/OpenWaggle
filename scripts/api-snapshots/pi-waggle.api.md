@@ -249,9 +249,16 @@ export declare function readPiWaggleSettingsFields(filePath: string): Promise<Re
  * goes back as it was read. `waggle.json` has one writer per scope but two sections, so every
  * writer goes through here and keeps the section it does not own.
  */
-export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields): Promise<void>;
+export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields | Promise<PiWaggleSettingsFields>): Promise<void>;
 /** The presets and hidden built-in ids of the `sequential` section of a file's keys. */
 export declare function piWaggleSequentialData(fields: PiWaggleSettingsFields): PiWagglePresetsFileData;
+/**
+ * One folder's presets (ADR 0103): the `sequential` section of its `waggle.json`, or, while that
+ * file has none, the legacy `waggle-presets.json` beside it. `legacy` is that file's presets.
+ * Once the section is there the legacy file is not read, which is how a delete or a restore
+ * reaches what the legacy file held: `pi-waggle`'s first write copies it into the section.
+ */
+export declare function piWaggleScopeData(fields: PiWaggleSettingsFields, legacy: PiWagglePresetsFileData): PiWagglePresetsFileData;
 /**
  * The presets of a `waggle.json`'s `sequential` section: the legacy `waggle-presets.json`'s
  * `wagglePresets` and `hiddenBuiltInPresetIds` under the names `presets` and
@@ -264,6 +271,14 @@ export declare function readPiWaggleSettingsFileData(filePath: string): Promise<
  * key of the section goes back as it was.
  */
 export declare function updatePiWaggleSettingsFileData(filePath: string, update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData): Promise<void>;
+/**
+ * `updatePiWaggleSettingsFileData` for the `waggle.json` `pi-waggle` owns. While the file has no
+ * `sequential` section, `update` gets the presets and hidden built-in ids of the legacy
+ * `waggle-presets.json` beside it, and the write puts the result in the new section: the first
+ * write migrates the legacy file, which is never written or deleted (ADR 0103). A legacy file that
+ * cannot be read fails the write, so it is not left behind unread.
+ */
+export declare function updatePiWaggleScopeFileData(filePath: string, update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData): Promise<void>;
 /** Replaces the `sequential` section's presets and hidden built-ins; see the update above. */
 export declare function writePiWaggleSettingsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
 /**
@@ -782,9 +797,16 @@ export declare function readPiWaggleSettingsFields(filePath: string): Promise<Re
  * goes back as it was read. `waggle.json` has one writer per scope but two sections, so every
  * writer goes through here and keeps the section it does not own.
  */
-export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields): Promise<void>;
+export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields | Promise<PiWaggleSettingsFields>): Promise<void>;
 /** The presets and hidden built-in ids of the `sequential` section of a file's keys. */
 export declare function piWaggleSequentialData(fields: PiWaggleSettingsFields): PiWagglePresetsFileData;
+/**
+ * One folder's presets (ADR 0103): the `sequential` section of its `waggle.json`, or, while that
+ * file has none, the legacy `waggle-presets.json` beside it. `legacy` is that file's presets.
+ * Once the section is there the legacy file is not read, which is how a delete or a restore
+ * reaches what the legacy file held: `pi-waggle`'s first write copies it into the section.
+ */
+export declare function piWaggleScopeData(fields: PiWaggleSettingsFields, legacy: PiWagglePresetsFileData): PiWagglePresetsFileData;
 /**
  * The presets of a `waggle.json`'s `sequential` section: the legacy `waggle-presets.json`'s
  * `wagglePresets` and `hiddenBuiltInPresetIds` under the names `presets` and
@@ -797,6 +819,14 @@ export declare function readPiWaggleSettingsFileData(filePath: string): Promise<
  * key of the section goes back as it was.
  */
 export declare function updatePiWaggleSettingsFileData(filePath: string, update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData): Promise<void>;
+/**
+ * `updatePiWaggleSettingsFileData` for the `waggle.json` `pi-waggle` owns. While the file has no
+ * `sequential` section, `update` gets the presets and hidden built-in ids of the legacy
+ * `waggle-presets.json` beside it, and the write puts the result in the new section: the first
+ * write migrates the legacy file, which is never written or deleted (ADR 0103). A legacy file that
+ * cannot be read fails the write, so it is not left behind unread.
+ */
+export declare function updatePiWaggleScopeFileData(filePath: string, update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData): Promise<void>;
 /** Replaces the `sequential` section's presets and hidden built-ins; see the update above. */
 export declare function writePiWaggleSettingsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
 /**

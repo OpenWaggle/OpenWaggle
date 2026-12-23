@@ -5,15 +5,15 @@ import {
   type WaggleConfig,
 } from '@openwaggle/waggle-core'
 import {
-  combinePiWagglePresetFiles,
   getPiWaggleProjectPresetsPath,
   getPiWaggleProjectSettingsPath,
   getPiWaggleUserPresetsPath,
   getPiWaggleUserSettingsPath,
   type PiWagglePresetsFileData,
+  piWaggleScopeData,
   readPiWagglePresetsFileData,
-  readPiWaggleSettingsFileData,
-  updatePiWaggleSettingsFileData,
+  readPiWaggleSettingsFields,
+  updatePiWaggleScopeFileData,
 } from './preset-storage.js'
 
 const FIRST_DUPLICATE_PRESET_SUFFIX = 2
@@ -44,18 +44,22 @@ function emptyFileData() {
   return data
 }
 
-function readOrEmpty(read: () => Promise<PiWagglePresetsFileData>) {
-  const promise: Promise<PiWagglePresetsFileData> = read().catch(emptyFileData)
+function readOrEmpty<A>(read: () => Promise<A>, empty: A) {
+  const promise: Promise<A> = read().catch(() => empty)
   return promise
 }
 
-/** One scope's presets: the legacy `waggle-presets.json` below the scope's `waggle.json`. */
+/**
+ * One folder's presets: the `sequential` section of its `waggle.json` or, while the file has
+ * none, the legacy `waggle-presets.json` beside it. Both writes of `pi-waggle` act on the section,
+ * and the first one copies the legacy presets into it (ADR 0103).
+ */
 async function readScopePresetData(settingsPath: string, legacyPath: string) {
-  const [legacy, settings] = await Promise.all([
-    readOrEmpty(() => readPiWagglePresetsFileData(legacyPath)),
-    readOrEmpty(() => readPiWaggleSettingsFileData(settingsPath)),
+  const [legacy, fields] = await Promise.all([
+    readOrEmpty(() => readPiWagglePresetsFileData(legacyPath), emptyFileData()),
+    readOrEmpty(() => readPiWaggleSettingsFields(settingsPath), {}),
   ])
-  return combinePiWagglePresetFiles([legacy, settings])
+  return piWaggleScopeData(fields, legacy)
 }
 
 export async function loadPiWagglePresetLayers(cwd?: string) {
@@ -184,7 +188,7 @@ async function updatePresetFile(
   update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData,
 ) {
   const filePath = persistPathForScope(input.scope, input.cwd)
-  await updatePiWaggleSettingsFileData(filePath, update)
+  await updatePiWaggleScopeFileData(filePath, update)
 }
 
 export async function savePiWagglePreset(input: {

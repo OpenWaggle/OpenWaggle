@@ -106,7 +106,7 @@ Presets live in a `waggle.json` file, in the `sequential` section: `~/.pi/agent/
 }
 ```
 
-A project preset beats a user preset with the same id. The extension reads and writes only the `sequential` section. Any other key in the file, such as the `parallel` section OpenWaggle keeps for Parallel Waggle, is left as it is. Presets you saved earlier in `waggle-presets.json` are still read, below the same scope's `waggle.json`, and that file is never written. To drop a preset that only the old file holds, delete it from that file.
+A project preset beats a user preset with the same id. The extension reads and writes only the `sequential` section. Any other key in the file, such as the `parallel` section OpenWaggle keeps for Parallel Waggle, is left as it is. Presets you saved earlier in `waggle-presets.json` are still read, but only while the `waggle.json` in the same folder has no `sequential` section. The first time the extension saves, deletes, hides or restores a preset in that file, it copies the old file's presets and hidden built-in ids into the new `sequential` section, and from then on only that section counts. So deleting or restoring a preset that only the old file held works as for any other preset. The old file is never written or deleted, and a file that cannot be read stops that first write instead of being skipped.
 
 ## Runtime state and messages
 
@@ -202,7 +202,7 @@ Version 0.3 adopts the `@openwaggle/waggle-core` 0.3 stop rule and adds tool-bas
 
 - **Stop configuration.** Presets now use `stop.stopEarlyOnAgreement` (boolean) and `stop.maxTurns` (2 to 20). Legacy 0.2 files using `stop.primary` and `stop.maxTurnsSafety` migrate automatically on read, and saving writes the 0.3 format. Upgrade `@openwaggle/pi-waggle` and `@openwaggle/waggle-core` together so older 0.2 installations do not skip presets saved by 0.3.
 - **Stop-policy types.** `PiWaggleTurnSummary` now requires `calledAgree: boolean` and `madeChanges: boolean`, and `PiWaggleStopPolicyState` requires `agreement: WaggleAgreementState`. Use `summarizePiWaggleTurnMessages` and `createPiWaggleStopPolicyState` to construct them.
-- **Preset files.** Presets are saved in the `sequential` section of `waggle.json` (`~/.pi/agent/waggle.json`, `.pi/waggle.json`) instead of `waggle-presets.json`. The old files are still read, below `waggle.json`, and never written. Other keys in `waggle.json` are kept.
+- **Preset files.** Presets are saved in the `sequential` section of `waggle.json` (`~/.pi/agent/waggle.json`, `.pi/waggle.json`) instead of `waggle-presets.json`. The old files are still read while the folder's `waggle.json` has no `sequential` section, and never written. The first write to `waggle.json` copies their presets and hidden built-in ids into it. Other keys in `waggle.json` are kept.
 - **Early agreement.** `waggle_agree` is registered when a Waggle starts with `stop.stopEarlyOnAgreement` enabled, and `madeProjectChanges` checks `edit` and `write` tool calls to withdraw the other agent's earlier agreement.
 
 ## Migrating from 0.1

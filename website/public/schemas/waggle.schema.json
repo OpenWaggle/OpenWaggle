@@ -228,11 +228,11 @@
             "type": "string",
             "minLength": 1
           },
-          "description": "Ids of pairs the app removed from this scope. They hide a pair of the same id in the same scope’s .pi/waggle.json or waggle-presets.json. Saving the pair again shows it, because a file never hides its own pairs. pi ignores this list, so /waggle in pi still shows those pairs."
+          "description": "Ids of pairs the app removed from this scope. They hide a pair of the same id in the same scope’s .pi/waggle.json, or in waggle-presets.json while .pi/waggle.json has no sequential section. Saving the pair again shows it, because a file never hides its own pairs. pi ignores this list, so /waggle in pi still shows those pairs."
         }
       },
       "additionalProperties": false,
-      "description": "Sequential Waggle: your pairs, which the file calls presets. pi-waggle in the pi CLI reads and writes this section of .pi/waggle.json and nothing else."
+      "description": "Sequential Waggle: your pairs, which the file calls presets. pi-waggle in the pi CLI reads and writes this section of .pi/waggle.json and nothing else. While a folder’s waggle.json has no sequential section, the legacy waggle-presets.json beside it is read instead; pi-waggle’s first write copies its presets and hidden built-in ids into this section, and that file is not read after that."
     },
     "parallel": {
       "type": "object",

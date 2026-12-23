@@ -12,7 +12,6 @@ vi.mock('node:os', async (importOriginal) => ({
 
 import {
   combinePiWagglePresetFiles,
-  getPiWaggleProjectPresetsPath,
   getPiWaggleProjectSettingsPath,
   getPiWaggleUserPresetsPath,
   getPiWaggleUserSettingsPath,
@@ -22,7 +21,6 @@ import {
 } from '../preset-storage.js'
 import {
   deletePiWaggleCustomPreset,
-  loadPiWagglePresetLayers,
   mergePiWagglePresetLayers,
   savePiWagglePreset,
   suppressPiWaggleBuiltInPreset,
@@ -160,33 +158,12 @@ describe('pi-waggle waggle.json', () => {
     await deletePiWaggleCustomPreset({ scope: 'user', presetId: 'mine' })
 
     expect(await readFile(legacy, 'utf-8')).toBe(before)
+    // The first save copied the legacy preset into the section; only the deleted one is gone.
     expect(
-      (await readPiWaggleSettingsFileData(getPiWaggleUserSettingsPath())).wagglePresets,
-    ).toEqual([])
-  })
-
-  it('reads the legacy file below waggle.json in each scope, and a project over the user', async () => {
-    await writePiWagglePresetsFile(getPiWaggleUserPresetsPath(), [
-      customPreset('shared', 'Legacy user'),
-      customPreset('legacy-only', 'Legacy only'),
-    ])
-    await writeJson(getPiWaggleUserSettingsPath(), {
-      sequential: { presets: [customPreset('shared', 'Settings user')] },
-    })
-    await writePiWagglePresetsFile(getPiWaggleProjectPresetsPath(project), [
-      customPreset('project-shared', 'Legacy project'),
-      customPreset('shared', 'Legacy project over user'),
-    ])
-    await writeJson(getPiWaggleProjectSettingsPath(project), {
-      sequential: { presets: [customPreset('project-shared', 'Settings project')] },
-    })
-
-    const resolved = mergePiWagglePresetLayers(await loadPiWagglePresetLayers(project))
-    const names = new Map(resolved.map((entry) => [entry.preset.id, entry.preset.name]))
-
-    expect(names.get('legacy-only')).toBe('Legacy only')
-    expect(names.get('project-shared')).toBe('Settings project')
-    expect(names.get('shared')).toBe('Legacy project over user')
+      (await readPiWaggleSettingsFileData(getPiWaggleUserSettingsPath())).wagglePresets.map(
+        (preset) => preset.id,
+      ),
+    ).toEqual(['legacy-one'])
   })
 
   it('combines files lowest first, so the later preset wins in the merge, and keeps every hidden id', () => {

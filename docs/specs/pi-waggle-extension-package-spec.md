@@ -151,7 +151,7 @@ export interface WaggleStopConfig {
 
 Presets should become Pi-compatible, not OpenWaggle-only.
 
-Storage (ADR 0103): the `sequential` section of one `waggle.json` per scope. `pi-waggle` reads and writes only `.pi` files and never touches the `parallel` section. The earlier `waggle-presets.json` files are still read, below `waggle.json`, and never written.
+Storage (ADR 0103): the `sequential` section of one `waggle.json` per scope. `pi-waggle` reads and writes only `.pi` files and never touches the `parallel` section. The earlier `waggle-presets.json` files are still read, only while the `waggle.json` in the same folder has no `sequential` section, and never written; the first `pi-waggle` write to that `waggle.json` copies their presets and hidden built-in ids into the section.
 
 ```txt
 ~/.pi/agent/waggle.json
