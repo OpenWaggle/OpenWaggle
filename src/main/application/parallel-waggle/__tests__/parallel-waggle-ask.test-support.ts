@@ -17,6 +17,8 @@ export class AskState {
   forks: ParallelWaggleForkInput[] = []
   /** Forks that refuse, by the order they are asked in (1 is the first). */
   refuseForkAt: number | null = null
+  /** How long each fork takes, so two asks on one Session overlap. */
+  forkDelayMs = 0
 }
 
 export function makeAskDoubles(world: World, sql: SqlClient.SqlClient) {
@@ -32,6 +34,7 @@ export function makeAskDoubles(world: World, sql: SqlClient.SqlClient) {
     forkBefore: (input) =>
       Effect.gen(function* () {
         world.ask.forks.push(input)
+        if (world.ask.forkDelayMs > 0) yield* Effect.sleep(world.ask.forkDelayMs)
         if (world.ask.refuseForkAt === world.ask.forks.length) {
           return { status: 'refused', message: 'The fork was refused.' } as const
         }

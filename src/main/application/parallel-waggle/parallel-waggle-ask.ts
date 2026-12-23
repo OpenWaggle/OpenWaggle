@@ -31,7 +31,12 @@ import type {
   ParallelWaggleMemberRecord,
 } from '../../ports/parallel-waggle-group-repository'
 import { refusal, type ParallelWaggleContext } from './parallel-waggle-context'
-import { forkAttempts, startAttempts } from './parallel-waggle-ask-forks'
+import {
+  archiveForks,
+  forkAttempts,
+  resendUnsent,
+  startAttempts,
+} from './parallel-waggle-ask-forks'
 import { answerWithGroup } from './parallel-waggle-create'
 import type { ParallelWaggleCommandCaller } from '../../ports/parallel-waggle-service'
 import { refuseUnusableModels, plannedAttempts } from './parallel-waggle-plan'
@@ -66,10 +71,17 @@ function refuseAsk(
   fusion: { readonly autoFuse: boolean; readonly fusionModel: SupportedModelId | null },
 ) {
   return Effect.gen(function* () {
+    // Any member row holds the Session (`idx_parallel_waggle_members_session`), whatever its
+    // membership or group status: a Kept or detached Attempt stays in its group's history.
     const member = yield* ctx.repository.findMemberBySession(source.sessionId)
     const group = member === null ? null : yield* ctx.repository.getGroup(member.groupId)
-    const alreadyInGroup = member?.membership === 'active' && group?.status === 'active'
-    const refused = refuseAskSource(source, alreadyInGroup)
+    const holding =
+      member === null
+        ? null
+        : member.membership === 'active' && group?.status === 'active'
+          ? ('active' as const)
+          : ('history' as const)
+    const refused = refuseAskSource(source, holding)
     if (refused !== null) return refusal(refused.code, refused.message)
     if (source.model === null) {
       return refusal('source-not-eligible', 'That Session has no model to join the group with.')
@@ -180,7 +192,15 @@ export function askOtherModels(
 ) {
   return Effect.gen(function* () {
     const earlier = yield* ctx.repository.findGroupByKey(command.idempotencyKey)
-    if (earlier !== null) return yield* lock(earlier.id, replay(earlier.id))
+    if (earlier !== null) {
+      return yield* lock(
+        earlier.id,
+        Effect.gen(function* () {
+          if (earlier.status === 'active') yield* resendUnsent(ctx, earlier)
+          return yield* replay(earlier.id)
+        }),
+      )
+    }
     const source = yield* ctx.sessions
       .askSource({
         sessionId: command.sessionId,
@@ -229,7 +249,16 @@ export function askOtherModels(
     return yield* lock(
       groupId,
       Effect.gen(function* () {
-        yield* ctx.repository.insertGroup(record, [joined, ...created])
+        const forkIds = forks.forked.map((entry) => entry.sessionId)
+        // The check and the insert share a transaction, so two asks on one Session cannot both win;
+        // the forks made for the one that lost, or that failed, are archived.
+        const inserted = yield* ctx.repository
+          .insertGroup(record, [joined, ...created])
+          .pipe(Effect.onError(() => archiveForks(ctx, forkIds)))
+        if (!inserted) {
+          yield* archiveForks(ctx, forkIds)
+          return refusal('source-not-eligible', 'That Session joined another Parallel Waggle.')
+        }
         const failure = yield* startAttempts(ctx, record, forks.forked)
         if (failure !== null && created.length > 0) {
           const active = (yield* ctx.repository.listMembers(groupId)).filter(

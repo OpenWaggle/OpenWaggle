@@ -20,7 +20,7 @@ const logger = createLogger('parallel-waggle')
 const SEND_CONCURRENCY = 4
 
 /** Archives forks a command made before it gave up, so no half-made group leaves Sessions behind. */
-function archiveForks(ctx: ParallelWaggleContext, sessionIds: readonly SessionId[]) {
+export function archiveForks(ctx: ParallelWaggleContext, sessionIds: readonly SessionId[]) {
   return Effect.forEach(
     sessionIds,
     (sessionId) =>
@@ -131,6 +131,44 @@ export function startAttempts(
       failed.map((entry) => entry.member.id),
       'detached',
     )
+    // A fork that never got the message is an empty copy of the source: it leaves no Session or
+    // worktree behind, as a fork that failed before the group was written.
+    const failedIds = new Set(failed.map((entry) => entry.member.id))
+    yield* archiveForks(
+      ctx,
+      attempts
+        .filter((attempt) => failedIds.has(attempt.member.id))
+        .map((attempt) => attempt.sessionId),
+    )
     return failed.length === 0 ? null : (failed[0]?.message ?? null)
+  })
+}
+
+/**
+ * The forks of a group a crash left unsent: an Attempt that holds a message to send (the ask's
+ * forks do, the joined Session does not), whose Session has not run since it was forked. A replay
+ * of the command sends it, so the replay returns the group the first try meant to make.
+ */
+export function resendUnsent(ctx: ParallelWaggleContext, group: ParallelWaggleGroupRecord) {
+  return Effect.gen(function* () {
+    const members = yield* ctx.repository.listMembers(group.id)
+    const unsent: ForkedAttempt[] = []
+    for (const member of members) {
+      if (
+        member.role !== 'attempt' ||
+        member.membership !== 'active' ||
+        member.sessionId === null ||
+        member.launchPrompt === null
+      ) {
+        continue
+      }
+      const facts = yield* ctx.sessions
+        .facts(member.sessionId)
+        .pipe(Effect.catch(() => Effect.succeed(null)))
+      if (facts !== null && !facts.archived && facts.run === 'none' && facts.activeRunId === null) {
+        unsent.push({ member, sessionId: member.sessionId })
+      }
+    }
+    if (unsent.length > 0) yield* startAttempts(ctx, group, unsent)
   })
 }

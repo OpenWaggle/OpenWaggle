@@ -49,15 +49,30 @@ function refused(code: ParallelWaggleAskRefusal['code'], message: string) {
   return { code, message }
 }
 
+/**
+ * Whether a member row holds the Session, whatever its membership or its group's status: `active`
+ * in a group that runs, `history` when it was kept, detached or archived, or its group ended. A
+ * Session belongs to at most one group, so a row of either kind keeps it from starting another.
+ */
+export type ParallelWaggleSessionHolding = 'active' | 'history' | null
+
 /** The refusal Ask other models earns for a source Session, or null when it may go on. */
-export function refuseAskSource(source: ParallelWaggleAskSource, alreadyInGroup: boolean) {
+export function refuseAskSource(
+  source: ParallelWaggleAskSource,
+  holding: ParallelWaggleSessionHolding,
+) {
   const ineligible = (message: string) => refused('source-not-eligible', message)
   if (source.worker) {
     return ineligible('A Hive Worker cannot start a Parallel Waggle. Use Add model on its Hive.')
   }
   if (source.archived) return ineligible('That Session is archived.')
-  if (alreadyInGroup) {
+  if (holding === 'active') {
     return ineligible('That Session is already in a Parallel Waggle. Use Add model on its group.')
+  }
+  if (holding === 'history') {
+    return ineligible(
+      'That Session was in a Parallel Waggle, and stays in its history. Fork it to ask other models.',
+    )
   }
   if (source.runActive) return ineligible('Wait for the current run to finish.')
   if (source.messageMissing) {

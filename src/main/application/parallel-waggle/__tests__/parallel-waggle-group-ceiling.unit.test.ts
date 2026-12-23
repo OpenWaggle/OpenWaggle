@@ -4,17 +4,13 @@
  * a launch the sweep repeats, the automatic Fusion, a Fusion and a retry another caller asks for.
  */
 import { SessionId, SupportedModelId } from '@shared/types/brand'
-import type { AskOtherModelsCommand } from '@shared/types/parallel-waggle'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
-import type { ParallelWaggleAskSource } from '../../../domain/parallel-waggle/parallel-waggle-ask-source'
 import { insertSession } from '../../../services/__tests__/database-migrations.test-harness'
+import { ASK_SOURCE, askCommand, askSource } from './parallel-waggle-ask-fixtures.test-support'
 import {
   createCommand,
   FUSION_MODEL,
-  MODEL_A,
-  MODEL_B,
-  PROJECT,
   temporaryRoot,
   withGroupService,
   World,
@@ -22,36 +18,12 @@ import {
 
 const root = temporaryRoot()
 const ASK = { authorizationCeiling: 'ask-for-approval' } as const
-const SOURCE = SessionId('source-1')
 
 const AUTO = {
   autoFuse: true,
   fusionModel: SupportedModelId(FUSION_MODEL),
   fusionThinkingLevel: 'high',
 } as const
-
-function source() {
-  return {
-    sessionId: SOURCE,
-    title: 'Fix the bug',
-    projectPath: PROJECT,
-    workspace: 'worktree',
-    model: SupportedModelId(MODEL_A),
-    thinkingLevel: 'high',
-    archived: false,
-    worker: false,
-    runActive: false,
-    message: { nodeId: 'node-2', text: 'Fix the login bug', hasAttachments: false },
-    messageMissing: false,
-    checkpointCommit: 'c'.repeat(40),
-  } satisfies ParallelWaggleAskSource
-}
-
-const askCommand = {
-  idempotencyKey: 'ask-1',
-  sessionId: SOURCE,
-  models: [{ model: SupportedModelId(MODEL_B), thinkingLevel: 'medium', attempts: 2 }],
-} satisfies AskOtherModelsCommand
 
 describe('Parallel Waggle groups held to their caller’s Authorization ceiling', () => {
   it('launches every Attempt of a group an ask-for-approval caller started under that ceiling', async () => {
@@ -93,11 +65,11 @@ describe('Parallel Waggle groups held to their caller’s Authorization ceiling'
 
   it('holds the forks and the message of Ask other models to the caller’s ceiling', async () => {
     const world = new World()
-    world.ask.sources.set(SOURCE, source())
+    world.ask.sources.set(ASK_SOURCE, askSource())
     await withGroupService(root, world, ({ sql, parts }) =>
       Effect.gen(function* () {
-        yield* insertSession(sql, SOURCE)
-        const outcome = yield* parts.service.askOtherModels(askCommand, ASK)
+        yield* insertSession(sql, ASK_SOURCE)
+        const outcome = yield* parts.service.askOtherModels(askCommand(), ASK)
         expect(outcome.status).toBe('applied')
       }),
     )

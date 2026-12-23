@@ -1,48 +1,23 @@
-import { SessionId, SupportedModelId } from '@shared/types/brand'
+import { SupportedModelId } from '@shared/types/brand'
 import type { AskOtherModelsCommand } from '@shared/types/parallel-waggle'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
-import type { ParallelWaggleAskSource } from '../../../domain/parallel-waggle/parallel-waggle-ask-source'
 import { insertSession } from '../../../services/__tests__/database-migrations.test-harness'
 import {
-  MODEL_A,
-  MODEL_B,
-  PROJECT,
-  temporaryRoot,
-  withGroupService,
-  World,
-} from './parallel-waggle.test-support'
+  ASK_CHECKPOINT,
+  ASK_SOURCE,
+  askCommand,
+  askSource,
+  askWorld,
+} from './parallel-waggle-ask-fixtures.test-support'
+import type { World } from './parallel-waggle.test-support'
+import { MODEL_A, MODEL_B, temporaryRoot, withGroupService } from './parallel-waggle.test-support'
 
 const root = temporaryRoot()
-const CHECKPOINT = 'c'.repeat(40)
-const SOURCE = SessionId('source-1')
-
-function source(overrides: Partial<ParallelWaggleAskSource> = {}) {
-  return {
-    sessionId: SOURCE,
-    title: 'Fix the bug',
-    projectPath: PROJECT,
-    workspace: 'worktree',
-    model: SupportedModelId(MODEL_A),
-    thinkingLevel: 'high',
-    archived: false,
-    worker: false,
-    runActive: false,
-    message: { nodeId: 'node-2', text: 'Fix the login bug', hasAttachments: false },
-    messageMissing: false,
-    checkpointCommit: CHECKPOINT,
-    ...overrides,
-  } satisfies ParallelWaggleAskSource
-}
-
-function command(overrides: Partial<AskOtherModelsCommand> = {}) {
-  return {
-    idempotencyKey: 'ask-1',
-    sessionId: SOURCE,
-    models: [{ model: SupportedModelId(MODEL_B), thinkingLevel: 'medium', attempts: 2 }],
-    ...overrides,
-  } satisfies AskOtherModelsCommand
-}
+const CHECKPOINT = ASK_CHECKPOINT
+const SOURCE = ASK_SOURCE
+const source = askSource
+const command = askCommand
 
 function ask(world: World, ...commands: readonly AskOtherModelsCommand[]) {
   return withGroupService(root, world, ({ sql, parts }) =>
@@ -55,11 +30,7 @@ function ask(world: World, ...commands: readonly AskOtherModelsCommand[]) {
   )
 }
 
-function worldWith(sourceSession: ParallelWaggleAskSource) {
-  const world = new World()
-  world.ask.sources.set(sourceSession.sessionId, sourceSession)
-  return world
-}
+const worldWith = askWorld
 
 describe('Parallel Waggle Ask other models (v1.1)', () => {
   it('joins the Session as an Attempt, forks each new one before the message, and sends it again', async () => {
