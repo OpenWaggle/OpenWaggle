@@ -145,8 +145,10 @@ Options:
  */
 async function refuseDesktopHost(system: ServerSystem) {
   const paths = linuxInstallPaths(system)
-  const appInstalled = await Effect.runPromise(system.isExecutable(paths.appImagePath))
-  const unit = await Effect.runPromise(system.readFile(paths.systemdUnitPath))
+  const [appInstalled, unit] = await Promise.all([
+    Effect.runPromise(system.isExecutable(paths.appImagePath)),
+    Effect.runPromise(system.readFile(paths.systemdUnitPath)),
+  ])
   if (!appInstalled && !servicePointsToDesktopApp(unit)) return
   throw new CliError(
     'conflict',

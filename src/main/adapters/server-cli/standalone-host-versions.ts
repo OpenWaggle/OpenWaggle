@@ -229,10 +229,11 @@ export function pruneHostVersions(hostRoot: string, kept: readonly string[]) {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const names = yield* fs.readDirectory(hostRoot)
+    const keptNames = new Set(kept)
     const others = names
-      .filter((name) => !kept.includes(name) && compareReleaseVersions(name, name) === 0)
+      .filter((name) => !keptNames.has(name) && compareReleaseVersions(name, name) === 0)
       .sort((left, right) => compareReleaseVersions(right, left) ?? 0)
-    const room = Math.max(0, KEPT_HOST_VERSIONS - new Set(kept).size)
+    const room = Math.max(0, KEPT_HOST_VERSIONS - keptNames.size)
     const removed = others.slice(room)
     for (const name of removed) {
       yield* fs.remove(path.join(hostRoot, name), { recursive: true, force: true })
