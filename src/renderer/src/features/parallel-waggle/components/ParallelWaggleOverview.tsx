@@ -156,6 +156,7 @@ function OverviewBody({
     onDiff: (member) => void navigation.openDiff(String(member.sessionId)),
     onDetach: (member) => void actions.detachMember(member.id),
     onArchive: (member) => void actions.archiveMember(member.sessionId),
+    projectPath: group.projectPath,
   }
   const keep =
     keepMember === undefined

@@ -87,4 +87,47 @@ describe('a failed member read (ADR 0100)', () => {
       }),
     )
   })
+
+  it('measures no diff while its worktree is still being made, and one once it is ready', async () => {
+    const world = new World()
+    // Git would answer a half-checked-out folder as every file deleted (+0 −1487098).
+    world.diffs.set('/worktrees/session-1', { additions: 0, deletions: 1_487_098, files: 12_184 })
+    world.facts.set('session-1', { worktreeReady: false, run: 'none', startedAt: null })
+    await withGroupService(root, world, ({ parts, ctx }) =>
+      Effect.gen(function* () {
+        const created = yield* parts.service.createGroup(createCommand())
+        if (created.status !== 'applied' || created.group === null) throw new Error('no group')
+        const group = yield* ctx.repository.getGroup(created.group.id)
+        if (group === null) throw new Error('no record')
+        ctx.caches.diffs.clear()
+        const measured: string[] = []
+        const watched = {
+          ...ctx,
+          workspaces: {
+            ...ctx.workspaces,
+            diffStats: (input: Parameters<typeof ctx.workspaces.diffStats>[0]) => {
+              measured.push(input.workingPath)
+              return ctx.workspaces.diffStats(input)
+            },
+          },
+        }
+        const firstDiff = (reading: Effect.Success<ReturnType<typeof readGroup>>) =>
+          reading.kind === 'active' ? reading.summary.members[0]?.diff : undefined
+
+        expect(firstDiff(yield* readGroup(watched, group))).toBeNull()
+        expect(measured).not.toContain('/worktrees/session-1')
+        const first = (yield* ctx.repository.listMembers(group.id))[0]
+        if (first === undefined) throw new Error('no member')
+        expect(ctx.caches.diffs.has(first.id)).toBe(false)
+
+        world.facts.set('session-1', { worktreeReady: true, run: 'none', startedAt: null })
+        expect(firstDiff(yield* readGroup(watched, group))).toEqual({
+          additions: 0,
+          deletions: 1_487_098,
+          files: 12_184,
+        })
+        expect(measured).toContain('/worktrees/session-1')
+      }),
+    )
+  })
 })
