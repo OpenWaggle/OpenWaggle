@@ -14,107 +14,6 @@ function identityOfOrigin(url: string) {
 }
 
 describe('repositoryIdentityOf', () => {
-  it.each([
-    { form: 'HTTPS', url: 'https://github.com/openwaggle/app.git' },
-    { form: 'HTTPS without .git', url: 'https://github.com/openwaggle/app' },
-    { form: 'HTTPS with a trailing slash', url: 'https://github.com/openwaggle/app.git/' },
-    { form: 'HTTPS with credentials', url: 'https://user:token@github.com/openwaggle/app.git' },
-    { form: 'HTTPS on its port', url: 'https://github.com:443/openwaggle/app' },
-    { form: 'HTTP', url: 'http://github.com/openwaggle/app' },
-    { form: 'an uppercase host', url: 'https://GitHub.COM/openwaggle/app.git' },
-    { form: 'a host with a trailing dot', url: 'https://github.com./openwaggle/app' },
-    { form: 'doubled slashes', url: 'https://github.com//openwaggle//app.git' },
-    { form: 'SCP-like SSH', url: 'git@github.com:openwaggle/app.git' },
-    { form: 'SCP-like SSH with an uppercase host', url: 'git@GITHUB.com:openwaggle/app' },
-    { form: 'SCP-like SSH with no user', url: 'github.com:openwaggle/app.git' },
-    { form: 'an ssh:// URL', url: 'ssh://git@github.com/openwaggle/app.git' },
-    { form: 'an ssh:// URL with a port', url: 'ssh://git@github.com:22/openwaggle/app.git' },
-    { form: 'an uppercase scheme', url: 'SSH://git@github.com/openwaggle/app' },
-    { form: 'git+ssh://', url: 'git+ssh://git@github.com/openwaggle/app.git' },
-    { form: 'ssh+git://', url: 'ssh+git://git@github.com/openwaggle/app.git' },
-    { form: 'git://', url: 'git://github.com/openwaggle/app.git' },
-    { form: 'an uppercase .GIT', url: 'https://github.com/openwaggle/app.GIT' },
-  ])('reads $form as the same repository', ({ url }) => {
-    expect(identityOfOrigin(url)).toEqual({ kind: 'remote', remote: 'github.com/openwaggle/app' })
-  })
-
-  it.each([
-    {
-      form: 'a nested group',
-      url: 'git@gitlab.com:group/sub/app.git',
-      key: 'gitlab.com/group/sub/app',
-    },
-    {
-      form: 'an escaped path',
-      url: 'https://git.example.org/team/my%20app',
-      key: 'git.example.org/team/my app',
-    },
-    {
-      form: 'a home path',
-      url: 'ssh://git.example.org/~ana/app.git',
-      key: '~ana@git.example.org/app',
-    },
-    { form: 'an IPv6 host', url: 'ssh://git@[2001:DB8::1]/app.git', key: '[2001:db8::1]/app' },
-    {
-      form: 'a bracketed SCP host',
-      url: 'git@[2001:db8::1]:app.git',
-      key: '~git@[2001:db8::1]/app',
-    },
-    {
-      form: 'an HTTPS port',
-      url: 'https://git.example.org:8443/a/app',
-      key: 'git.example.org:8443/a/app',
-    },
-    {
-      form: 'an SSH port',
-      url: 'ssh://git@git.example.org:2222/a/app',
-      key: 'git.example.org:2222/a/app',
-    },
-    {
-      form: 'an IPv6 host and port',
-      url: 'ssh://git@[2001:db8::1]:2222/app',
-      key: '[2001:db8::1]:2222/app',
-    },
-    {
-      form: "git://'s default port",
-      url: 'git://git.example.org:9418/a/app',
-      key: 'git.example.org/a/app',
-    },
-    {
-      form: "HTTP on HTTPS's port",
-      url: 'http://git.example.org:443/a/app',
-      key: 'git.example.org:443/a/app',
-    },
-    {
-      form: 'a path in other case',
-      url: 'https://github.com/OpenWaggle/App',
-      key: 'github.com/OpenWaggle/App',
-    },
-    {
-      form: 'a name ending in .git twice',
-      url: 'https://git.example.org/a/app.git.git',
-      key: 'git.example.org/a/app.git',
-    },
-  ])('keeps the repository path of $form', ({ url, key }) => {
-    expect(identityOfOrigin(url)).toEqual({ kind: 'remote', remote: key })
-  })
-
-  it.each([
-    { form: 'a local path', url: '/srv/git/app.git' },
-    { form: 'a relative path', url: '../app.git' },
-    { form: 'a Windows drive path', url: 'C:/repositories/app.git' },
-    { form: 'a Windows backslash path', url: 'C:\\repositories\\app' },
-    { form: 'a file:// URL', url: 'file:///srv/git/app.git' },
-    { form: 'a remote helper', url: 'ext::ssh -i key git.example.org %S app' },
-    { form: 'a codecommit helper', url: 'codecommit::us-east-1://app' },
-    { form: 'an unknown scheme', url: 'svn://git.example.org/app' },
-    { form: 'a host with no path', url: 'https://github.com/' },
-    { form: 'a path of only .git', url: 'git@git.example.org:.git' },
-    { form: 'an empty URL', url: '' },
-  ])('gives no remote identity for $form', ({ url }) => {
-    expect(identityOfOrigin(url)).toEqual({ kind: 'local', commonDirectory: COMMON })
-  })
-
   it('is known by origin, whatever other remotes it has', () => {
     const remotes: GitRemote[] = [
       { name: 'a', url: 'https://git.example.org/a/app' },
@@ -204,11 +103,6 @@ describe('repositoryIdentityOf', () => {
     },
     { form: 'HTTPS', url: 'https://git.example.com/team/app', key: 'git.example.com/team/app' },
     {
-      form: 'HTTPS under ~',
-      url: 'https://git.example.com/~git/team/app',
-      key: 'git.example.com/~git/team/app',
-    },
-    {
       form: 'another login',
       url: 'ana@git.example.com:team/app',
       key: '~ana@git.example.com/team/app',
@@ -222,7 +116,8 @@ describe('repositoryIdentityOf', () => {
     'git.example.com:team/app',
     'ssh://git.example.com/~/team/app',
     'git@git.example.com:~',
-  ])('gives no remote identity to %s, in a home with no login named', (url) => {
+    'https://git.example.com/~git/team/app',
+  ])('gives no remote identity to %s, in a home with no login named or over HTTPS', (url) => {
     expect(identityOfOrigin(url)).toEqual({ kind: 'local', commonDirectory: COMMON })
   })
 

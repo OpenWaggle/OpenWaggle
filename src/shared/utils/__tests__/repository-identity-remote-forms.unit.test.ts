@@ -8,93 +8,156 @@ function identityOfOrigin(url: string) {
   return repositoryIdentityOf([{ name: 'origin', url }], COMMON)
 }
 
-// Git splits an SCP-like address at its first colon (`parse_connect_url` in connect.c).
-describe('an SCP-like remote, read as Git reads it', () => {
+// The grammar fails closed: only a plain, canonical remote gets a key, and the key is exact.
+describe('the remotes a Repository identity accepts', () => {
   it.each([
-    // ssh runs to the host `x`, with the path `y@github.com:o/r`.
-    { form: 'a colon in the login', url: 'x:y@github.com:o/r' },
-    { form: 'a colon in the login, absolute path', url: 'x:y@git.example.com:/p' },
-    { form: 'a slash before the first colon', url: 'team/app:github.com:o/r' },
-    { form: 'a relative path with a colon', url: './github.com:o/r' },
-    { form: 'an empty login', url: '@github.com:o/r' },
-    { form: 'an empty login before a bracket', url: '@[2001:db8::1]:app' },
-    { form: 'a host read as an ssh option', url: '-oProxyCommand=x@github.com:o/r' },
-    { form: 'a path read as an ssh option', url: 'git@github.com:-o/r' },
-    { form: 'a bracket not closed', url: 'git@[2001:db8::1:app' },
-    { form: 'a bracket not before the colon', url: 'git@[2001:db8::1]x:app' },
-    { form: 'a host and port in brackets', url: '[git@git.example.com:2222]:team/app' },
-    { form: 'a bracket after the colon', url: 'git@github.com:o/r@[x]' },
-    { form: 'a stray bracket', url: 'git@git]hub.com:o/r' },
-    { form: 'a space before', url: ' git@github.com:o/r' },
-    { form: 'a space after', url: 'git@github.com:o/r ' },
-    { form: 'a space around a URL', url: '  https://github.com/o/r  ' },
-  ])('gives no remote identity to $form', ({ url }) => {
-    expect(identityOfOrigin(url)).toEqual(LOCAL)
-  })
-
-  it.each([
-    { form: 'the last @ before the host', url: 'a@b@github.com:o/r', key: 'github.com/o/r' },
-    { form: 'a port-like path', url: 'github.com:2222/o/r', key: 'github.com/2222/o/r' },
-    { form: 'a bracketed host', url: '[2001:db8::1]:/srv/app', key: '[2001:db8::1]/srv/app' },
-    {
-      form: 'a login and a bracketed host',
-      url: 'git@[2001:db8::1]:/srv/app',
-      key: '[2001:db8::1]/srv/app',
-    },
-    { form: 'a colon in the path', url: 'git@github.com:o/r:x', key: 'github.com/o/r:x' },
-  ])('reads $form', ({ url, key }) => {
+    { url: 'https://github.com/openwaggle/app.git', key: 'github.com/openwaggle/app' },
+    { url: 'https://github.com/openwaggle/app', key: 'github.com/openwaggle/app' },
+    { url: 'https://github.com/openwaggle/app.git/', key: 'github.com/openwaggle/app' },
+    { url: 'https://github.com/openwaggle/app.GIT', key: 'github.com/openwaggle/app' },
+    { url: 'https://github.com:443/openwaggle/app', key: 'github.com/openwaggle/app' },
+    { url: 'https://user@github.com/openwaggle/app', key: 'github.com/openwaggle/app' },
+    { url: 'https://GitHub.COM/openwaggle/app.git', key: 'github.com/openwaggle/app' },
+    { url: 'https://github.com./openwaggle/app', key: 'github.com/openwaggle/app' },
+    { url: 'http://github.com/openwaggle/app', key: 'github.com/openwaggle/app' },
+    { url: 'git://github.com/openwaggle/app.git', key: 'github.com/openwaggle/app' },
+    { url: 'ssh://git@github.com/openwaggle/app.git', key: 'github.com/openwaggle/app' },
+    { url: 'ssh://git@github.com:22/openwaggle/app.git', key: 'github.com/openwaggle/app' },
+    { url: 'git+ssh://git@github.com/openwaggle/app.git', key: 'github.com/openwaggle/app' },
+    { url: 'ssh+git://git@github.com/openwaggle/app.git', key: 'github.com/openwaggle/app' },
+    { url: 'git@github.com:openwaggle/app.git', key: 'github.com/openwaggle/app' },
+    { url: 'git@GITHUB.com:openwaggle/app', key: 'github.com/openwaggle/app' },
+    { url: 'git@github.com:/openwaggle/app', key: 'github.com/openwaggle/app' },
+    { url: 'git@gitlab.com:group/sub/app.git', key: 'gitlab.com/group/sub/app' },
+    { url: 'https://github.com/OpenWaggle/App', key: 'github.com/OpenWaggle/App' },
+    { url: 'https://github.com/o/my_app-1.2', key: 'github.com/o/my_app-1.2' },
+    { url: 'https://github.com/o/.config', key: 'github.com/o/.config' },
+    { url: 'https://git.example.org/a/app.git.git', key: 'git.example.org/a/app.git' },
+    { url: 'https://git.example.org:8443/a/app', key: 'git.example.org:8443/a/app' },
+    { url: 'http://git.example.org:443/a/app', key: 'git.example.org:443/a/app' },
+    { url: 'git://git.example.org:9418/a/app', key: 'git.example.org/a/app' },
+    { url: 'ssh://git@git.example.org:2222/a/app', key: 'git.example.org:2222/a/app' },
+    { url: 'ssh://git.example.org/~ana/app.git', key: '~ana@git.example.org/app' },
+    { url: 'ssh://git@git.example.org/~/app', key: '~git@git.example.org/app' },
+    { url: 'git@git.example.org:app.git', key: '~git@git.example.org/app' },
+    { url: 'ana@git.example.org:~git/app', key: '~git@git.example.org/app' },
+    { url: 'git@git.example.org:/srv/app', key: 'git.example.org/srv/app' },
+    { url: 'ssh://git@[2606:4700::1]/app.git', key: '[2606:4700::1]/app' },
+    { url: 'ssh://git@[2606:4700::1]:2222/app', key: '[2606:4700::1]:2222/app' },
+    { url: 'git@[2606:4700::1]:app.git', key: '~git@[2606:4700::1]/app' },
+    { url: 'https://93.184.215.14/a/app', key: '93.184.215.14/a/app' },
+  ])('reads $url as $key', ({ url, key }) => {
     expect(identityOfOrigin(url)).toEqual({ kind: 'remote', remote: key })
   })
 })
 
-// A query is part of what the server is asked for, and Git decodes `%2F` to a slash on SSH only.
-describe('a URL remote with a query or escapes', () => {
+describe('the remotes a Repository identity refuses', () => {
   it.each([
-    { form: 'a query', url: 'https://github.com/o/r.git?x=1' },
-    { form: 'a fragment', url: 'https://github.com/o/r.git#y' },
-    { form: 'a query and a fragment', url: 'https://github.com/o/r.git?x=1#y' },
-    { form: 'an SSH fragment', url: 'ssh://git@github.com/o/r#y' },
-  ])('gives no remote identity to $form', ({ url }) => {
+    // Review round 3: each of these merged, or could merge, two repositories.
+    'ssh://b.com/~c/../d',
+    'ssh://b.com/x/../~c/d',
+    'ssh://b.com/%2e%2e/x',
+    'b.com:/~c/d',
+    'git@b.com:/~c/d',
+    'ssh://b.com//~c/d',
+    'b.com:/~/x',
+    'git@b.com:/~/x',
+    'ssh://git@b.com/a?',
+    'ssh://git@b.com/a#',
+    'https://github.com/a?x=1',
+    'ssh://git@b.com/%ff',
+    'git@b.com:/%ff',
+    'https://github.com/%25ff',
+    'caf%e9',
+    'https://github.com/a\\b',
+    'https://github.com/o/\tr',
+    'https://github.com/o/r\n',
+    'git@github.com:o/r\n',
+    'SSH://github.com/o/r',
+    // Escapes, queries, fragments and credentials.
+    'https://github.com/o/my%20app',
+    'https://github.com/o%2Fr',
+    'https://github.com/o/r#y',
+    'https://user:token@github.com/o/r',
+    'https://@github.com/o/r',
+    // Paths outside the segment grammar.
+    'https://github.com//o/r',
+    'https://github.com/o//r',
+    'https://github.com/o/r//',
+    'https://github.com/./o/r',
+    'https://github.com/o/..',
+    'https://github.com/o/.git',
+    'https://github.com/o/..git',
+    'https://github.com/',
+    'https://github.com',
+    'https://git.example.com/~git/team/app',
+    'ssh://git@github.com/~git/o/r',
+    'git@github.com:~git/o/r',
+    'git@github.com:-o/r',
+    'git@github.com:o/r:x',
+    'git@github.com:o/r@x',
+    'git@git.example.org:.git',
+    'git@git.example.org:~',
+    // SCP-like addresses Git splits at their first colon, and logins outside the grammar.
+    'x:y@github.com:o/r',
+    'x:y@git.example.com:/p',
+    'a@b@github.com:o/r',
+    'team/app:github.com:o/r',
+    'github.com:openwaggle/app.git',
+    '@github.com:o/r',
+    '-oProxyCommand=x@github.com:o/r',
+    '[git@git.example.com:2222]:team/app',
+    'git@[2606:4700::1:app',
+    'git@[2606:4700::1]x:app',
+    '[2606:4700::1]:/srv/app',
+    // Hosts and ports outside the grammar.
+    'https://bücher.example.com/o/r',
+    'https://-github.com/o/r',
+    'https://github.com:/o/r',
+    'https://github.com:22a/o/r',
+    'https://[github.com]/o/r',
+    // Spaces, other schemes, helpers and local paths.
+    ' git@github.com:o/r',
+    'git@github.com:o/r ',
+    'svn://git.example.org/app',
+    'ftp://git.example.org/app',
+    'file:///srv/git/app.git',
+    'ext::ssh -i key git.example.org %S app',
+    'codecommit::us-east-1://app',
+    '/srv/git/app.git',
+    '../app.git',
+    'C:/repositories/app.git',
+    'C:\\repositories\\app',
+    '',
+  ])('gives no remote identity to %j', (url) => {
     expect(identityOfOrigin(url)).toEqual(LOCAL)
   })
 
-  it.each([
-    { escape: 'a slash', url: 'https://github.com/o%2Fr', key: 'github.com/o%2Fr' },
-    { escape: 'a small slash', url: 'https://github.com/o%2fr', key: 'github.com/o%2Fr' },
-    { escape: 'a backslash', url: 'https://github.com/o%5Cr', key: 'github.com/o%5Cr' },
-    { escape: 'a question mark', url: 'https://github.com/o%3Fr', key: 'github.com/o%3Fr' },
-    { escape: 'a hash', url: 'https://github.com/o%23r', key: 'github.com/o%23r' },
-    { escape: 'a percent', url: 'https://github.com/o%25r', key: 'github.com/o%25r' },
-    {
-      escape: 'an escaped percent escape',
-      url: 'https://github.com/o%252Fr',
-      key: 'github.com/o%252Fr',
-    },
-    { escape: 'a letter', url: 'https://github.com/%6F/r', key: 'github.com/o/r' },
-    { escape: 'a malformed escape', url: 'https://github.com/o%zz/r', key: 'github.com/o%25zz/r' },
-  ])('keeps the escape of $escape', ({ url, key }) => {
-    expect(identityOfOrigin(url)).toEqual({ kind: 'remote', remote: key })
-  })
-
-  it.each([
-    { pair: 'a/b and a%2Fb', a: 'https://github.com/a/b', b: 'https://github.com/a%2Fb' },
-    {
-      pair: 'a/b and a%5Cb over SSH',
-      a: 'ssh://git@github.com/a/b',
-      b: 'ssh://git@github.com/a%5Cb',
-    },
-  ])('keeps $pair apart', ({ a, b }) => {
-    expect(identityOfOrigin(a)).not.toEqual(identityOfOrigin(b))
-  })
-
-  // An SCP-like path is literal, so its `%`, `?`, `#` and `\` read as a URL's escapes.
-  it.each([
-    { scp: 'git@github.com:o/a%b', url: 'ssh://git@github.com/o/a%25b' },
-    { scp: 'git@github.com:o/a?b', url: 'https://github.com/o/a%3Fb' },
-    { scp: 'git@github.com:o/a#b', url: 'https://github.com/o/a%23b' },
-    { scp: 'git@github.com:o/a%2Fb', url: 'https://github.com/o/a%252Fb' },
-  ])('reads $scp as $url', ({ scp, url }) => {
-    expect(identityOfOrigin(scp)).toEqual(identityOfOrigin(url))
-    expect(identityOfOrigin(scp)).not.toEqual(LOCAL)
+  // Property: a character outside the grammar, put anywhere in an accepted remote, refuses it.
+  it('refuses every accepted remote with a character outside the grammar in it', () => {
+    const accepted = [
+      'https://github.com/team/app.git',
+      'ssh://git@git.example.org:2222/~ana/app',
+      'git@github.com:team/app.git',
+      'git@[2606:4700::1]:team/app',
+    ]
+    const outside = [
+      ...Array.from({ length: 128 }, (_, code) => String.fromCharCode(code)).filter(
+        (character) => !/[A-Za-z0-9._~/:@[\]+-]/u.test(character),
+      ),
+      'é',
+      '\u00a0',
+      '\u2028',
+      '\u{1f600}',
+    ]
+    const accepting = accepted.flatMap((remote) =>
+      outside.flatMap((character) =>
+        Array.from({ length: remote.length + 1 }, (_, index) => {
+          const changed = `${remote.slice(0, index)}${character}${remote.slice(index)}`
+          return identityOfOrigin(changed).kind === 'local' ? [] : [changed]
+        }).flat(),
+      ),
+    )
+    expect(accepting).toEqual([])
   })
 })
