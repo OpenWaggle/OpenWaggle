@@ -3,7 +3,7 @@
 Host notes for ADR 0100, a group of peer root Sessions and its Fusion: the group service and its
 upkeep, the Host effect runner, Keep and the hidden snapshot refs, and the automatic Fusion's
 claim. Load when touching `application/parallel-waggle/` or the Parallel Waggle adapters. The
-group tables and migration 101 are in `persistence-and-migrations.md`.
+group tables and migration 102 are in `persistence-and-migrations.md`.
 
 ## Group service and upkeep
 
