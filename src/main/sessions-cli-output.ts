@@ -76,15 +76,22 @@ type CliEnvelopeGroup =
   | 'agents'
   | 'mcp'
   | 'extensions'
+  | 'providers'
   | 'recovery'
 
 /**
  * A `--json` envelope's `command`: the command path after `openwaggle`, space-separated, such as
  * `hive list`, `host stop` or `access profiles list` (ADR 0063). The type rejects a bare
- * subcommand, which is what `hive` and `schedules` printed before 1.0. `status` and `update` are
- * whole commands; `update` prints an envelope only for `update --check --json`.
+ * subcommand, which is what `hive` and `schedules` printed before 1.0. `status`, `update`,
+ * `setup` and `uninstall` are whole commands; `update` prints an envelope only for
+ * `update --check --json`.
  */
-export type CliEnvelopeCommand = 'status' | 'update' | `${CliEnvelopeGroup} ${string}`
+export type CliEnvelopeCommand =
+  | 'status'
+  | 'update'
+  | 'setup'
+  | 'uninstall'
+  | `${CliEnvelopeGroup} ${string}`
 
 export function writeSessionsCliResponse(
   command: CliEnvelopeCommand,

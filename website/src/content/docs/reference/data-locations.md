@@ -55,7 +55,7 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | `memory/` | Your notes, unless you chose another folder on the **Memory** page. See [Memory notes](#memory-notes) |
 | `usage-statistics/` | Usage statistics recorded today and not yet sent. See [When statistics are sent](/docs/configuration/usage-statistics#when-statistics-are-sent). Also `last-known-setting.json`, the **Share anonymous usage statistics and error reports** value the Session Host last loaded. See [Error reports](/docs/configuration/usage-statistics#error-reports) |
 | `session-data/` | The window's browser profile: local storage, cookies and cache |
-| `session-host-appimage/` | Linux AppImage only. The Session Host's record of its own mount of the AppImage. Without FUSE it holds an unpacked copy of the app instead. OpenWaggle removes it when the Session Host stops |
+| `session-host-appimage/` | Linux AppImage only. The Session Host's record of its own mount of the AppImage. Without FUSE it holds an unpacked copy of the app instead. OpenWaggle removes it when the Session Host stops, clears what a killed Session Host left at the next start, and removes the folder with `openwaggle uninstall --desktop` |
 | `shell-environment.json` | The environment read from your login shell at the last launch, so the next launch starts faster |
 
 The sidebar's sort order, which projects are collapsed, the order of **Projects** and **Chats**, the height of **Chats**, the order of the pages, whether **Pages** is folded, each section's **Detailed rows** and the **Pinned** section's sort live in the window's local storage under `session-data/`, so OpenWaggle remembers them between launches. Pinned sessions and their dragged order are in the session database. OpenWaggle does not remember a search, so the app never opens on an old search.
@@ -116,6 +116,19 @@ Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by t
 | `chats/` | One folder for each chat. See [Chat folders](#chat-folders) |
 | `cache/tesseract/` | The text-recognition cache for image attachments |
 
+## Standalone Linux Session Host
+
+| Path | Contents |
+| --- | --- |
+| `~/.local/lib/openwaggle/host/<version>/` | Extracted standalone Linux Session Host tarball (`bin/openwaggle`, `node/`, `app/`, `openwaggle-docs/`, `extensions-directory.json`, `THIRD_PARTY_NOTICES.md`) |
+| `~/.local/lib/openwaggle/host/current` | Symlink to the active version folder |
+| `~/.local/lib/openwaggle/desktop-host-service.sh` | Runner script created when `openwaggle-host.service` runs the desktop AppImage's Session Host |
+| `~/.local/state/openwaggle/session-host-appimage/` | Without FUSE, the unpacked copy of the desktop AppImage that `openwaggle-host.service` runs, under `$XDG_STATE_HOME` when it is set to an absolute path. OpenWaggle removes the copy when the service stops. A service that was killed leaves its copy, which the next start of the service clears, and `openwaggle uninstall --desktop` removes the folder |
+| `~/.local/bin/openwaggle` | Managed command shim pointing at the active install |
+| `$XDG_CONFIG_HOME/systemd/user/openwaggle-host.service` | Systemd user unit, in `~/.config/systemd/user/` unless `XDG_CONFIG_HOME` is set to an absolute path |
+
+The standalone Session Host uses the same Linux app data folder (`~/.config/openwaggle/` by default) as the desktop app. It, `openwaggle setup` and `openwaggle uninstall` use `$XDG_CONFIG_HOME/openwaggle/` only when `XDG_CONFIG_HOME` is set to an absolute path. See [Environment variables](/docs/reference/environment-variables#app-and-cli).
+
 ## Managed worktrees
 
 OpenWaggle creates each managed worktree outside your project, at `~/.openwaggle/worktrees/<project folder name>/<workspace ID>`. A new worktree's branch is `ow/session-<workspace ID>`, the same ID as its folder. It can differ from the session ID. Sessions that share a workspace use the same checkout. Worktrees made by older versions keep the names they were created with, so check **Session Summary > Workspace** for a session's real path and branch. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees).
@@ -134,7 +147,7 @@ Archiving a chat keeps its folder. Deleting the chat moves the folder to the Tra
 | --- | --- |
 | macOS | `~/Library/Application Support/openwaggle/memory/personal/` |
 | Windows | `%APPDATA%\openwaggle\memory\personal\` |
-| Linux | `~/.config/openwaggle/memory/personal/`, or `$XDG_CONFIG_HOME/openwaggle/memory/personal/` when `XDG_CONFIG_HOME` is set |
+| Linux | `memory/personal/` in the [app data folder](#app-data-folder), `~/.config/openwaggle/memory/personal/` by default |
 
 Notes about a project, which come in a later version, go in `memory/projects/<project>-<hash>/` beside it. `<project>` is the project folder's name in lowercase, with every run of other characters than a to z and digits turned into `-`, up to 40 characters. `<hash>` is the first 16 hexadecimal digits of the SHA-256 of the project's full path, so two projects with the same name never share notes.
 
@@ -191,7 +204,7 @@ OpenWaggle keeps compiled code between launches so the app starts faster. AppIma
 
 A Homebrew install uses the same `/Applications/OpenWaggle.app`. The app writes `~/.local/bin/openwaggle` when it opens, whichever way you installed it, so Homebrew never installs a command of its own. See [Homebrew uninstall](#homebrew-uninstall).
 
-The install script saves an update channel in `install-update-channel`, in `~/Library/Application Support/openwaggle/` on macOS or `$XDG_CONFIG_HOME/openwaggle/` (`~/.config/openwaggle/`) on Linux. It saves the channel `OPENWAGGLE_CHANNEL` names, or the default when there is no installed channel to keep. A re-run that keeps the installed app's channel writes nothing. See [Installation](/docs/getting-started/installation).
+The install script saves an update channel in `install-update-channel`, in `~/Library/Application Support/openwaggle/` on macOS. On Linux it is in `$XDG_CONFIG_HOME/openwaggle/` when `XDG_CONFIG_HOME` is an absolute path, and in `~/.config/openwaggle/` otherwise. It saves the channel `OPENWAGGLE_CHANNEL` names, or the default when there is no installed channel to keep. A re-run that keeps the installed app's channel writes nothing. See [Installation](/docs/getting-started/installation).
 
 ## Homebrew uninstall
 

@@ -5,12 +5,25 @@
 # https://raw.githubusercontent.com/OpenWaggle/OpenWaggle/main/scripts/install.sh
 # Opens the app when it finishes. Pass --no-launch (`bash -s -- --no-launch`) or set
 # OPENWAGGLE_NO_LAUNCH=1 to skip that; it is also skipped over SSH, in CI, and without a display.
+# Pass --server (`bash -s -- --server`) on Linux to install the standalone Session Host tarball
+# and run `openwaggle setup` (supports --yes, --no-service, --skip-providers, --allow-root).
 set -euo pipefail
 
+ORIGINAL_ARGS=("$@")
 NO_LAUNCH_ARGUMENT=""
+SERVER_INSTALL=""
+ALLOW_ROOT_ARGUMENT=""
+SETUP_YES_ARGUMENT=""
+SETUP_NO_SERVICE_ARGUMENT=""
+SETUP_SKIP_PROVIDERS_ARGUMENT=""
 for installer_argument in "$@"; do
   case "${installer_argument}" in
     --no-launch) NO_LAUNCH_ARGUMENT="1" ;;
+    --server) SERVER_INSTALL="1" ;;
+    --allow-root) ALLOW_ROOT_ARGUMENT="1" ;;
+    --yes|-y) SETUP_YES_ARGUMENT="1" ;;
+    --no-service) SETUP_NO_SERVICE_ARGUMENT="1" ;;
+    --skip-providers) SETUP_SKIP_PROVIDERS_ARGUMENT="1" ;;
     *) printf '\033[1;31merror:\033[0m Unknown option: %s\n' "${installer_argument}" >&2; exit 1 ;;
   esac
 done
@@ -34,6 +47,14 @@ QUIT_MAC_APP=""
 
 info()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 error() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+# Exits with the status of `openwaggle setup`, saying so when it did not finish.
+exit_with_setup_status() {
+  local status="$1"
+  if [ "${status}" -ne 0 ]; then
+    printf '\033[1;31merror:\033[0m openwaggle setup did not finish (exit status %s). Fix the problem it reported, then run `openwaggle setup` again.\n' "${status}" >&2
+  fi
+  exit "${status}"
+}
 
 # BEGIN TESTABLE RELEASE RESOLUTION
 # GitHub's API and release-asset storage occasionally answer with a transient
@@ -44,6 +65,27 @@ CURL_RETRY_ATTEMPTS=5
 
 curl_with_retry() {
   curl --retry "${CURL_RETRY_ATTEMPTS}" "$@"
+}
+
+# Refuses plain HTTP redirects on HTTPS URLs while keeping loopback test URLs working.
+curl_release_download() {
+  local url="$1"
+  shift
+  case "${url}" in
+    https://*) curl_with_retry --proto '=https' --proto-redir '=https' "$@" "${url}" ;;
+    *) curl_with_retry "$@" "${url}" ;;
+  esac
+}
+
+# Fetches release metadata. A --server install pins an HTTPS URL to HTTPS, redirects included, as
+# it does its downloads, so a redirect cannot hand it metadata over plain HTTP.
+curl_release_metadata() {
+  local url="$1"
+  if [ "${SERVER_INSTALL:-}" = "1" ]; then
+    curl_release_download "${url}" -fsSL
+  else
+    curl_with_retry -fsSL "${url}"
+  fi
 }
 
 extract_release_tags() {
@@ -66,7 +108,7 @@ fetch_release_pages() {
   local page_json
   local tag_count
   while true; do
-    page_json="$(curl_with_retry -fsSL "$(release_page_url "${base_url}" "${page}")")" || return 1
+    page_json="$(curl_release_metadata "$(release_page_url "${base_url}" "${page}")")" || return 1
     printf '%s\n' "${page_json}"
     tag_count="$(extract_release_tags "${page_json}" | wc -l | tr -d '[:space:]')"
     [ "${tag_count}" -lt 100 ] && return 0
@@ -156,9 +198,10 @@ resolve_release_tag() {
 select_asset_url() {
   local release_json="$1"
   local asset_pattern="$2"
-  printf '%s' "${release_json}" | grep '"browser_download_url"' | \
-    sed -n "s/.*\"browser_download_url\": *\"\([^\"]*\)\".*/\1/p" | \
-    grep -E "/${asset_pattern}\$" | head -1
+  { printf '%s' "${release_json}" | \
+      grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*"' || true; } | \
+    sed 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/' | \
+    { grep -E "/${asset_pattern}\$" || true; } | head -1
 }
 
 # Prints the SHA-256 that `sha256sum`-format SHA256SUMS.txt lists for exactly this file name.
@@ -170,13 +213,419 @@ expected_checksum() {
 }
 # END TESTABLE RELEASE RESOLUTION
 
+# BEGIN TESTABLE RELEASE VERIFICATION
+# ADR 0095: every standalone Host install runs through one ordered list of release checks.
+# Each entry is "<since-version>:<check-name>:<function-name>", recording the release version
+# the check arrived in. Stronger checks (such as artifact attestation verification) append one
+# entry here with nothing else changing. A failed check removes the downloaded artifact and fails
+# closed with no override.
+RELEASE_CHECKS=(
+  "0.0.0:sha256-checksum:verify_release_checksum"
+)
+
+release_version_meets_minimum() {
+  local target_version="$1"
+  local min_version="$2"
+  local target_clean="${target_version#v}"
+  local min_clean="${min_version#v}"
+  [ "${min_clean}" = "0.0.0" ] && return 0
+  # Unparseable or empty target versions fail closed by running every configured check.
+  release_tag_is_supported "${target_version}" || return 0
+  [ "${target_clean}" = "${min_clean}" ] && return 0
+  release_is_newer "${target_version}" "${min_version}"
+}
+
+# A plain HTTP URL whose host is loopback: the host, an optional numeric port, then the path or the
+# end, so neither http://127.0.0.1:80@evil.example/ nor http://localhost.evil.example/ matches.
+is_loopback_http_url() {
+  local pattern='^http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?(/.*)?$'
+  [[ "$1" =~ ${pattern} ]]
+}
+
+release_url_is_allowed() {
+  local url="$1"
+  local api_url="${2:-}"
+  case "${url}" in
+    https://*) return 0 ;;
+  esac
+  if [ -n "${api_url}" ] && is_loopback_http_url "${api_url}" && is_loopback_http_url "${url}"; then
+    return 0
+  fi
+  return 1
+}
+
+compute_sha256() {
+  local file_path="$1"
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "${file_path}" | awk '{print $1}'
+    return 0
+  fi
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "${file_path}" | awk '{print $1}'
+    return 0
+  fi
+  return 1
+}
+
+verify_release_checksum() {
+  local release_json="$1"
+  local artifact_path="$2"
+  local file_name="$3"
+  local api_override="${4:-}"
+  local sha_url sha_file expected expected_lower actual actual_lower
+
+  sha_url="$(select_asset_url "${release_json}" 'SHA256SUMS\.txt')"
+  if [ -z "${sha_url}" ]; then
+    printf 'Release metadata does not include SHA256SUMS.txt; refusing to install an unverified release.\n' >&2
+    return 1
+  fi
+  if ! release_url_is_allowed "${sha_url}" "${api_override}"; then
+    printf 'Refusing to fetch SHA256SUMS.txt over an insecure URL: %s\n' "${sha_url}" >&2
+    return 1
+  fi
+  sha_file="$(mktemp "${TMPDIR:-/tmp}/openwaggle-sha256sums.XXXXXX")" || return 1
+  if ! curl_release_download "${sha_url}" -fsSL -o "${sha_file}"; then
+    rm -f "${sha_file}"
+    printf 'Failed to download SHA256SUMS.txt; refusing to install an unverified release.\n' >&2
+    return 1
+  fi
+  expected="$(expected_checksum "${sha_file}" "${file_name}")"
+  rm -f "${sha_file}"
+  if [ -z "${expected}" ] || ! printf '%s\n' "${expected}" | grep -Eq '^[0-9a-fA-F]{64}$'; then
+    printf 'SHA256SUMS.txt does not list a valid SHA-256 checksum for %s; refusing to install an unverified release.\n' "${file_name}" >&2
+    return 1
+  fi
+  if ! actual="$(compute_sha256 "${artifact_path}")" || [ -z "${actual}" ]; then
+    printf 'Neither sha256sum nor shasum is available to verify %s; refusing to install.\n' "${file_name}" >&2
+    return 1
+  fi
+  expected_lower="$(printf '%s' "${expected}" | tr '[:upper:]' '[:lower:]')"
+  actual_lower="$(printf '%s' "${actual}" | tr '[:upper:]' '[:lower:]')"
+  if [ "${expected_lower}" != "${actual_lower}" ]; then
+    printf 'Checksum mismatch for %s! Expected %s, got %s. Refusing to install.\n' \
+      "${file_name}" "${expected_lower}" "${actual_lower}" >&2
+    return 1
+  fi
+  return 0
+}
+
+verify_release_artifact() {
+  local release_json="$1"
+  local artifact_path="$2"
+  local file_name="$3"
+  local api_override="${4:-}"
+  local target_version="${5:-}"
+  local entry min_version check_name check_fn ran_checks=0
+  if [ "${#RELEASE_CHECKS[@]}" -eq 0 ]; then
+    rm -f "${artifact_path}"
+    printf 'No release verification checks are configured; refusing to install.\n' >&2
+    return 1
+  fi
+  for entry in "${RELEASE_CHECKS[@]}"; do
+    IFS=':' read -r min_version check_name check_fn <<< "${entry}"
+    if [ -z "${min_version}" ] || [ -z "${check_name}" ] || [ -z "${check_fn}" ]; then
+      rm -f "${artifact_path}"
+      printf 'Malformed release check entry: %s\n' "${entry}" >&2
+      return 1
+    fi
+    if ! release_version_meets_minimum "${target_version}" "${min_version}"; then
+      continue
+    fi
+    ran_checks=$((ran_checks + 1))
+    if ! "${check_fn}" "${release_json}" "${artifact_path}" "${file_name}" "${api_override}"; then
+      rm -f "${artifact_path}"
+      return 1
+    fi
+  done
+  if [ "${ran_checks}" -eq 0 ]; then
+    rm -f "${artifact_path}"
+    printf 'No release verification checks applied to %s; refusing to install.\n' \
+      "${target_version:-unknown}" >&2
+    return 1
+  fi
+  return 0
+}
+# END TESTABLE RELEASE VERIFICATION
+
+# BEGIN TESTABLE SERVER INSTALL
+# Warns about each option that only a --server install reads, when it is passed without --server.
+warn_server_only_options() {
+  local server="$1" option
+  shift
+  [ "${server}" = "1" ] && return 0
+  for option in "$@"; do
+    case "${option}" in
+      --yes|-y|--no-service|--skip-providers|--allow-root)
+        printf '\033[1;33mwarning:\033[0m %s only applies with --server, so this desktop app install ignores it.\n' "${option}" >&2
+        ;;
+    esac
+  done
+}
+
+# The newest release whose CLI has no `openwaggle setup`.
+LAST_VERSION_WITHOUT_SETUP="1.0.0-beta.57"
+
+# Whether an installed desktop app's CLI has `openwaggle setup`, from its version. An older or
+# unknown version is never asked: one before 1.0.0-beta.1 opens its window for a command it does
+# not know, and a later one only fails.
+installed_cli_has_setup() {
+  local version="$1"
+  release_tag_is_supported "${version}" && release_is_newer "${version}" "${LAST_VERSION_WITHOUT_SETUP}"
+}
+
+is_valid_linux_username() {
+  local username="$1"
+  [ "${username}" != "root" ] || return 1
+  printf '%s\n' "${username}" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$'
+}
+
+refuse_root_server_install() {
+  local uid="$1"
+  local allow_root="${2:-}"
+  if [ "${uid}" -eq 0 ] && [ "${allow_root}" != "1" ]; then
+    printf 'Refusing to install the standalone Session Host as root. Run this as a regular user account (or create one with `useradd -m openwaggle` and run with `sudo -u`), or pass --allow-root to install for root.\n' >&2
+    return 1
+  fi
+  return 0
+}
+
+# Offers creating a dedicated Linux user with `useradd` and re-running the installer with
+# `sudo -u <user> -H` when run interactively as root without `--allow-root` (ADR 0095).
+# Returns 0 to continue in-process, 20 when delegated install succeeded, or non-zero on failure.
+handle_root_server_install() {
+  local uid="$1"
+  local allow_root="${2:-}"
+  local non_interactive="${3:-}"
+  local script_source="${4:-}"
+  shift 4
+  local script_args=("$@")
+
+  if [ "${uid}" -ne 0 ] || [ "${allow_root}" = "1" ]; then
+    return 0
+  fi
+
+  local prompt_in=""
+  if [ "${non_interactive}" != "1" ]; then
+    if [ -n "${OPENWAGGLE_INSTALL_PROMPT_INPUT:-}" ]; then
+      prompt_in="${OPENWAGGLE_INSTALL_PROMPT_INPUT}"
+    elif [ -t 0 ]; then
+      prompt_in="/dev/stdin"
+    elif [ -r /dev/tty ]; then
+      prompt_in="/dev/tty"
+    fi
+  fi
+
+  if [ -z "${prompt_in}" ] || ! command -v useradd >/dev/null 2>&1 || ! command -v sudo >/dev/null 2>&1; then
+    refuse_root_server_install "${uid}" "${allow_root}"
+    return 1
+  fi
+
+  local answer=""
+  local target_user=""
+  local default_user="openwaggle"
+  printf 'Running as root is not recommended for the OpenWaggle Session Host (agent tools run as the installing account).\n' >&2
+  {
+    printf 'Create a dedicated user account and re-run the installer with sudo -u? [Y/n] ' >&2
+    IFS= read -r answer || answer="n"
+    case "${answer}" in
+      ""|y|Y|yes|YES|Yes) ;;
+      *)
+        refuse_root_server_install "${uid}" "${allow_root}"
+        return 1
+        ;;
+    esac
+    printf 'Username for OpenWaggle [%s]: ' "${default_user}" >&2
+    IFS= read -r target_user || target_user=""
+  } < "${prompt_in}"
+
+  target_user="${target_user:-${default_user}}"
+  if ! is_valid_linux_username "${target_user}"; then
+    printf 'Invalid Linux username "%s". Use lowercase letters, digits, "_" or "-", starting with a letter or "_", and not "root".\n' "${target_user}" >&2
+    return 1
+  fi
+
+  if ! id -u "${target_user}" >/dev/null 2>&1; then
+    local user_shell="/bin/sh"
+    [ -x /bin/bash ] && user_shell="/bin/bash"
+    printf 'Creating user account "%s"…\n' "${target_user}" >&2
+    if ! useradd -m -s "${user_shell}" "${target_user}"; then
+      printf 'Failed to create user account "%s".\n' "${target_user}" >&2
+      return 1
+    fi
+  else
+    printf 'Using existing user account "%s"…\n' "${target_user}" >&2
+  fi
+
+  if [ -d "${OPENWAGGLE_SYSTEMD_DIR:-/run/systemd/system}" ] && command -v loginctl >/dev/null 2>&1; then
+    printf 'Enabling systemd lingering for "%s"…\n' "${target_user}" >&2
+    loginctl enable-linger "${target_user}" >/dev/null 2>&1 || true
+  fi
+
+  local reexec_tmp="${OPENWAGGLE_REEXEC_TMPDIR:-/tmp}"
+  local temp_reexec=""
+  # The installer's own file, also as `bash install.sh`. A piped installer (curl | bash) has an
+  # empty BASH_SOURCE, so it downloads itself rather than copy a same-named file from the folder.
+  if [ -n "${script_source}" ] && [ -f "${script_source}" ]; then
+    temp_reexec="$(mktemp "${reexec_tmp}/openwaggle-install.XXXXXX")" || return 1
+    cp "${script_source}" "${temp_reexec}" || { rm -f "${temp_reexec}"; return 1; }
+  else
+    local install_url="${OPENWAGGLE_INSTALL_SCRIPT_URL:-https://openwaggle.ai/install}"
+    if ! release_url_is_allowed "${install_url}" "${OPENWAGGLE_RELEASE_API_URL:-}"; then
+      printf 'Refusing to download installer over an insecure URL: %s\n' "${install_url}" >&2
+      return 1
+    fi
+    temp_reexec="$(mktemp "${reexec_tmp}/openwaggle-install.XXXXXX")" || return 1
+    if ! curl_release_download "${install_url}" -fsSL -o "${temp_reexec}"; then
+      rm -f "${temp_reexec}"
+      printf 'Failed to download %s to re-run as %s.\n' "${install_url}" "${target_user}" >&2
+      return 1
+    fi
+  fi
+  chmod 644 "${temp_reexec}" || { rm -f "${temp_reexec}"; return 1; }
+
+  local sudo_env=()
+  local target_uid=""
+  target_uid="$(id -u "${target_user}" 2>/dev/null || true)"
+  if [ -n "${target_uid}" ] && [ -d "${OPENWAGGLE_SYSTEMD_DIR:-/run/systemd/system}" ]; then
+    sudo_env+=("XDG_RUNTIME_DIR=/run/user/${target_uid}")
+    sudo_env+=("DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${target_uid}/bus")
+  fi
+  local env_name
+  for env_name in \
+    OPENWAGGLE_INSTALL_REPO \
+    OPENWAGGLE_RELEASE_TAG \
+    OPENWAGGLE_CHANNEL \
+    OPENWAGGLE_RELEASE_API_URL \
+    OPENWAGGLE_RELEASES_API_URL \
+    OPENWAGGLE_NO_LAUNCH; do
+    if [ -n "${!env_name:-}" ]; then
+      sudo_env+=("${env_name}=${!env_name}")
+    fi
+  done
+
+  printf 'Re-running installer as %s…\n' "${target_user}" >&2
+  local status=0
+  if [ "${#sudo_env[@]}" -gt 0 ]; then
+    sudo -u "${target_user}" -H env "${sudo_env[@]}" bash "${temp_reexec}" ${script_args[@]+"${script_args[@]}"} || status=$?
+  else
+    sudo -u "${target_user}" -H bash "${temp_reexec}" ${script_args[@]+"${script_args[@]}"} || status=$?
+  fi
+  rm -f "${temp_reexec}"
+  if [ "${status}" -ne 0 ]; then
+    return "${status}"
+  fi
+  return 20
+}
+
+standalone_host_arch() {
+  case "$1" in
+    x86_64|amd64) printf '%s\n' "x64" ;;
+    arm64|aarch64) printf '%s\n' "arm64" ;;
+    *) return 1 ;;
+  esac
+}
+
+standalone_host_installed_version() {
+  local host_dir="$1"
+  local metadata_path="${host_dir}/current/app/standalone.json"
+  local version=""
+  if [ -f "${metadata_path}" ]; then
+    version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${metadata_path}" | head -1)"
+  fi
+  if [ -z "${version}" ] && [ -L "${host_dir}/current" ]; then
+    version="$(basename "$(readlink "${host_dir}/current")")"
+  fi
+  printf '%s\n' "${version}"
+}
+
+update_symlink_atomically() {
+  local target="$1"
+  local link_path="$2"
+  local link_dir tmp_link
+  link_dir="$(dirname "${link_path}")"
+  tmp_link="${link_dir}/.current.$$.tmp"
+  rm -f "${tmp_link}"
+  ln -s "${target}" "${tmp_link}"
+  if mv -Tf "${tmp_link}" "${link_path}" 2>/dev/null; then
+    return 0
+  fi
+  rm -f "${tmp_link}"
+  ln -sfn "${target}" "${link_path}"
+}
+
+extract_standalone_host_tarball() {
+  local tarball_path="$1"
+  local host_dir="$2"
+  local version_no_v="$3"
+  local host_arch="$4"
+  local extract_dir expected_root extracted_root destination backup_dir
+
+  mkdir -p "${host_dir}"
+  extract_dir="$(mktemp -d "${host_dir}/.extract.XXXXXX")" || return 1
+  chmod 700 "${extract_dir}"
+  if ! tar -xzf "${tarball_path}" -C "${extract_dir}"; then
+    rm -rf "${extract_dir}"
+    printf 'Failed to extract %s.\n' "${tarball_path}" >&2
+    return 1
+  fi
+  expected_root="openwaggle-host-${version_no_v}-linux-${host_arch}"
+  extracted_root="${extract_dir}/${expected_root}"
+  if [ ! -d "${extracted_root}" ]; then
+    extracted_root="$(find "${extract_dir}" -mindepth 1 -maxdepth 1 -type d | head -1)"
+  fi
+  if [ -z "${extracted_root}" ] || [ ! -x "${extracted_root}/bin/openwaggle" ] || \
+    [ ! -f "${extracted_root}/app/standalone.json" ]; then
+    rm -rf "${extract_dir}"
+    printf 'Archive does not contain a valid standalone Session Host layout.\n' >&2
+    return 1
+  fi
+  destination="${host_dir}/${version_no_v}"
+  backup_dir=""
+  if [ -e "${destination}" ]; then
+    backup_dir="${host_dir}/.${version_no_v}.backup.$$"
+    rm -rf "${backup_dir}"
+    mv "${destination}" "${backup_dir}" || { rm -rf "${extract_dir}"; return 1; }
+  fi
+  if ! mv "${extracted_root}" "${destination}"; then
+    [ -z "${backup_dir}" ] || mv "${backup_dir}" "${destination}" 2>/dev/null || true
+    rm -rf "${extract_dir}"
+    return 1
+  fi
+  if ! update_symlink_atomically "${version_no_v}" "${host_dir}/current"; then
+    rm -rf "${destination}"
+    [ -z "${backup_dir}" ] || mv "${backup_dir}" "${destination}" 2>/dev/null || true
+    rm -rf "${extract_dir}"
+    return 1
+  fi
+  [ -z "${backup_dir}" ] || rm -rf "${backup_dir}"
+  rm -rf "${extract_dir}"
+  return 0
+}
+# END TESTABLE SERVER INSTALL
+
+# BEGIN TESTABLE XDG CONFIG HOME
+# XDG_CONFIG_HOME when it is an absolute path, else ~/.config. An empty or relative value counts
+# as unset, as the XDG Base Directory spec says and as `openwaggle setup` reads it.
+xdg_config_home() {
+  case "${XDG_CONFIG_HOME:-}" in
+    /*) printf '%s\n' "${XDG_CONFIG_HOME}" ;;
+    *) printf '%s\n' "${HOME}/.config" ;;
+  esac
+}
+
+# Where `openwaggle setup` writes the Session Host's systemd user unit.
+host_systemd_unit_path() {
+  printf '%s/systemd/user/openwaggle-host.service\n' "$(xdg_config_home)"
+}
+# END TESTABLE XDG CONFIG HOME
+
 # BEGIN TESTABLE UPDATE CHANNEL PREFERENCE
 update_channel_intent_path() {
   local config_root
   if [ "${PLATFORM}" = "mac" ]; then
     config_root="${HOME}/Library/Application Support"
   else
-    config_root="${XDG_CONFIG_HOME:-${HOME}/.config}"
+    config_root="$(xdg_config_home)"
   fi
   printf '%s/openwaggle/install-update-channel\n' "${config_root}"
 }
@@ -718,7 +1167,47 @@ esac
 # --- Find the installed app ---
 # INSTALLED_VERSION is what the downgrade guard compares with. INSTALLED_CLI_VERSION is the version
 # of the executable itself, which decides whether it may be run.
-if [ "${PLATFORM}" = "mac" ]; then
+warn_server_only_options "${SERVER_INSTALL}" ${ORIGINAL_ARGS[@]+"${ORIGINAL_ARGS[@]}"}
+SETUP_ARGS=()
+[ "${SETUP_YES_ARGUMENT}" = "1" ] && SETUP_ARGS+=("--yes")
+[ "${SETUP_NO_SERVICE_ARGUMENT}" = "1" ] && SETUP_ARGS+=("--no-service")
+[ "${SETUP_SKIP_PROVIDERS_ARGUMENT}" = "1" ] && SETUP_ARGS+=("--skip-providers")
+
+if [ "${SERVER_INSTALL}" = "1" ]; then
+  [ "${PLATFORM}" = "linux" ] || error "The standalone Session Host (--server) is only supported on Linux."
+  ROOT_INSTALL_STATUS=0
+  handle_root_server_install "$(id -u)" "${ALLOW_ROOT_ARGUMENT}" "${SETUP_YES_ARGUMENT}" "${BASH_SOURCE[0]:-}" \
+    ${ORIGINAL_ARGS[@]+"${ORIGINAL_ARGS[@]}"} || ROOT_INSTALL_STATUS=$?
+  if [ "${ROOT_INSTALL_STATUS}" -eq 20 ]; then
+    exit 0
+  elif [ "${ROOT_INSTALL_STATUS}" -ne 0 ]; then
+    exit "${ROOT_INSTALL_STATUS}"
+  fi
+  HOST_ARCH="$(standalone_host_arch "${ARCH}")" || \
+    error "Unsupported architecture for standalone Linux Session Host: ${ARCH}"
+  if [ "${HOST_ARCH}" = "arm64" ]; then
+    info "Linux ARM64 is a preview build of the standalone Session Host."
+  fi
+  APP_DIR="${HOME}/.local/lib/openwaggle"
+  HOST_DIR="${APP_DIR}/host"
+  APPIMAGE_PATH="${APP_DIR}/OpenWaggle.AppImage"
+  # ADR 0095: one Host per account — when the desktop app is installed, install no tarball and
+  # point the boot service at the desktop app's Host via `openwaggle setup`.
+  if [ -x "${APPIMAGE_PATH}" ]; then
+    info "OpenWaggle desktop app is already installed at ${APPIMAGE_PATH}; installing no tarball so this account runs one Session Host."
+    RECORDED_APPIMAGE_VERSION="$(cat "${APP_DIR}/version" 2>/dev/null || true)"
+    APPIMAGE_CLI_VERSION="$(appimage_version "${APPIMAGE_PATH}")"
+    APPIMAGE_CLI_VERSION="${APPIMAGE_CLI_VERSION:-${RECORDED_APPIMAGE_VERSION}}"
+    installed_cli_has_setup "${APPIMAGE_CLI_VERSION}" || \
+      error "The OpenWaggle desktop app at ${APPIMAGE_PATH} (version ${APPIMAGE_CLI_VERSION:-unknown}) is too old to set up the Session Host service. Update the desktop app with \`curl -fsSL https://openwaggle.ai/install | bash\` (without --server), then run \`openwaggle setup\`."
+    SETUP_STATUS=0
+    run_installed_cli "linux" "${APPIMAGE_PATH}" setup ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"} || SETUP_STATUS=$?
+    exit_with_setup_status "${SETUP_STATUS}"
+  fi
+  INSTALLED_EXECUTABLE=""
+  INSTALLED_VERSION="$(standalone_host_installed_version "${HOST_DIR}")"
+  INSTALLED_CLI_VERSION=""
+elif [ "${PLATFORM}" = "mac" ]; then
   APPLICATIONS_DIR="${OPENWAGGLE_APPLICATIONS_DIR:-/Applications}"
   INSTALLED_EXECUTABLE="${APPLICATIONS_DIR}/${MAC_APP_BUNDLE_NAME}/Contents/MacOS/OpenWaggle"
   INSTALLED_VERSION="$(mac_app_version "${APPLICATIONS_DIR}/${MAC_APP_BUNDLE_NAME}")"
@@ -738,7 +1227,7 @@ DOWNGRADE_HINT=""
 # --- Resolve and fetch release info ---
 if [ -n "${RELEASE_API_URL}" ]; then
   info "Fetching release metadata…"
-  RELEASE_JSON="$(curl_with_retry -fsSL "${RELEASE_API_URL}")" || error "Failed to fetch release info. Is the repo public?"
+  RELEASE_JSON="$(curl_release_metadata "${RELEASE_API_URL}")" || error "Failed to fetch release info. Is the repo public?"
 elif [ -n "${RELEASE_TAG}" ]; then
   case "${RELEASE_TAG}" in
     v*) ;;
@@ -746,7 +1235,7 @@ elif [ -n "${RELEASE_TAG}" ]; then
   esac
   release_tag_is_supported "${RELEASE_TAG}" || error "Invalid release version: ${RELEASE_TAG}"
   info "Fetching release metadata…"
-  RELEASE_JSON="$(curl_with_retry -fsSL "https://api.github.com/repos/${REPO}/releases/tags/${RELEASE_TAG}")" || \
+  RELEASE_JSON="$(curl_release_metadata "https://api.github.com/repos/${REPO}/releases/tags/${RELEASE_TAG}")" || \
     error "Failed to fetch release ${RELEASE_TAG}."
 else
   case "${REQUESTED_CHANNEL}" in
@@ -792,7 +1281,7 @@ else
     info "Update channel: ${CHANNEL}"
   fi
   DOWNGRADE_HINT="It is ahead of the ${CHANNEL} channel; set OPENWAGGLE_CHANNEL or OPENWAGGLE_RELEASE_TAG to install another release."
-  RELEASE_JSON="$(curl_with_retry -fsSL "https://api.github.com/repos/${REPO}/releases/tags/${RELEASE_TAG}")" || \
+  RELEASE_JSON="$(curl_release_metadata "https://api.github.com/repos/${REPO}/releases/tags/${RELEASE_TAG}")" || \
     error "Failed to fetch release ${RELEASE_TAG}."
 fi
 VERSION="$(printf '%s' "${RELEASE_JSON}" | grep '"tag_name"' | head -1 | sed 's/.*"tag_name": *"\([^"]*\)".*/\1/')"
@@ -803,47 +1292,133 @@ info "Resolved version: ${VERSION}"
 refuse_downgrade "${INSTALLED_VERSION}" "${VERSION}" "${DOWNGRADE_HINT}"
 
 # --- Determine asset name ---
-if [ "${PLATFORM}" = "mac" ]; then
+if [ "${SERVER_INSTALL}" = "1" ]; then
+  ASSET_PATTERN="openwaggle-host-.*-linux-${HOST_ARCH}\\.tar\\.gz"
+elif [ "${PLATFORM}" = "mac" ]; then
   ASSET_PATTERN="openwaggle-.*-${ARCH_LABEL}\\.dmg"
 elif [ "${PLATFORM}" = "linux" ]; then
   ASSET_PATTERN="openwaggle-.*-${ARCH_LABEL}\\.AppImage"
 fi
 
 ASSET_URL="$(select_asset_url "${RELEASE_JSON}" "${ASSET_PATTERN}")"
-[ -z "${ASSET_URL:-}" ] && error "No matching asset found for ${PLATFORM}/${ARCH_LABEL}"
+[ -z "${ASSET_URL:-}" ] && error "No matching asset found for ${PLATFORM}/${HOST_ARCH:-${ARCH_LABEL}}"
 
 FILENAME="$(basename "${ASSET_URL}")"
 
 # --- Download ---
 TMPDIR="${TMPDIR:-/tmp}"
-DOWNLOAD_PATH="${TMPDIR}/${FILENAME}"
-info "Downloading ${FILENAME}…"
-curl_with_retry -fSL --progress-bar -o "${DOWNLOAD_PATH}" "${ASSET_URL}"
+DOWNLOAD_DIR=""
+API_SOURCE_URL="${RELEASE_API_URL:-${RELEASES_API_URL}}"
+if [ "${SERVER_INSTALL}" = "1" ]; then
+  release_url_is_allowed "${ASSET_URL}" "${API_SOURCE_URL}" || \
+    error "Refusing to download release asset over an insecure URL: ${ASSET_URL}"
+  DOWNLOAD_DIR="$(mktemp -d "${TMPDIR}/openwaggle-install.XXXXXX")" || \
+    error "Could not create a private temporary directory for the download."
+  chmod 700 "${DOWNLOAD_DIR}"
+  trap 'rm -rf "${DOWNLOAD_DIR:-}"' EXIT
+  DOWNLOAD_PATH="${DOWNLOAD_DIR}/${FILENAME}"
+  info "Downloading ${FILENAME}…"
+  curl_release_download "${ASSET_URL}" -fSL --progress-bar -o "${DOWNLOAD_PATH}"
+else
+  DOWNLOAD_PATH="${TMPDIR}/${FILENAME}"
+  info "Downloading ${FILENAME}…"
+  curl_with_retry -fSL --progress-bar -o "${DOWNLOAD_PATH}" "${ASSET_URL}"
+fi
 
-# --- Verify SHA256 if checksum file exists ---
-SHA_URL="$(printf '%s' "${RELEASE_JSON}" | grep '"browser_download_url"' | sed -n "s/.*\"browser_download_url\": *\"\([^\"]*\\)\".*/\1/p" | grep "SHA256SUMS" | head -1)"
-if [ -n "${SHA_URL:-}" ]; then
-  info "Verifying checksum…"
-  SHA_FILE="${TMPDIR}/SHA256SUMS.txt"
-  curl_with_retry -fsSL -o "${SHA_FILE}" "${SHA_URL}"
-  EXPECTED="$(expected_checksum "${SHA_FILE}" "${FILENAME}")"
-  if [ -n "${EXPECTED}" ]; then
-    if command -v sha256sum >/dev/null 2>&1; then
-      ACTUAL="$(sha256sum "${DOWNLOAD_PATH}" | awk '{print $1}')"
-    else
-      ACTUAL="$(shasum -a 256 "${DOWNLOAD_PATH}" | awk '{print $1}')"
+# --- Verify release ---
+if [ "${SERVER_INSTALL}" = "1" ]; then
+  info "Verifying release checksum…"
+  verify_release_artifact "${RELEASE_JSON}" "${DOWNLOAD_PATH}" "${FILENAME}" "${API_SOURCE_URL}" "${VERSION}" || \
+    error "Release verification failed; nothing was installed."
+  info "Checksum verified ✓"
+else
+  SHA_URL="$(printf '%s' "${RELEASE_JSON}" | grep '"browser_download_url"' | sed -n "s/.*\"browser_download_url\": *\"\([^\"]*\\)\".*/\1/p" | grep "SHA256SUMS" | head -1)"
+  if [ -n "${SHA_URL:-}" ]; then
+    info "Verifying checksum…"
+    SHA_FILE="${TMPDIR}/SHA256SUMS.txt"
+    curl_with_retry -fsSL -o "${SHA_FILE}" "${SHA_URL}"
+    EXPECTED="$(expected_checksum "${SHA_FILE}" "${FILENAME}")"
+    if [ -n "${EXPECTED}" ]; then
+      if command -v sha256sum >/dev/null 2>&1; then
+        ACTUAL="$(sha256sum "${DOWNLOAD_PATH}" | awk '{print $1}')"
+      else
+        ACTUAL="$(shasum -a 256 "${DOWNLOAD_PATH}" | awk '{print $1}')"
+      fi
+      if [ "${EXPECTED}" != "${ACTUAL}" ]; then
+        rm -f "${DOWNLOAD_PATH}" "${SHA_FILE}"
+        error "Checksum mismatch! Expected ${EXPECTED}, got ${ACTUAL}"
+      fi
+      info "Checksum verified ✓"
     fi
-    if [ "${EXPECTED}" != "${ACTUAL}" ]; then
-      rm -f "${DOWNLOAD_PATH}" "${SHA_FILE}"
-      error "Checksum mismatch! Expected ${EXPECTED}, got ${ACTUAL}"
-    fi
-    info "Checksum verified ✓"
+    rm -f "${SHA_FILE}"
   fi
-  rm -f "${SHA_FILE}"
 fi
 
 # --- Install ---
-if [ "${PLATFORM}" = "mac" ]; then
+if [ "${SERVER_INSTALL}" = "1" ]; then
+  INSTALL_DIR="${HOME}/.local/bin"
+  mkdir -p "${INSTALL_DIR}"
+  mkdir -p "${HOST_DIR}"
+  INSTALL_PATH="${INSTALL_DIR}/openwaggle"
+  CURRENT_LAUNCHER="${HOST_DIR}/current/bin/openwaggle"
+  if [ -x "${CURRENT_LAUNCHER}" ]; then
+    info "Stopping the OpenWaggle Session Host…"
+    STOP_OUTPUT="$("${CURRENT_LAUNCHER}" host stop --update --json </dev/null 2>/dev/null || true)"
+    STOP_STATE="$(printf '%s\n' "${STOP_OUTPUT}" | sed -n 's/.*"state": *"\([a-z-]*\)".*/\1/p' | head -1)"
+    case "${STOP_STATE}" in
+      stopped|not-running|not-installed) ;;
+      cancelled)
+        rm -rf "${DOWNLOAD_DIR:-}"
+        error "Update cancelled. OpenWaggle was not updated."
+        ;;
+      desktop-open)
+        rm -rf "${DOWNLOAD_DIR:-}"
+        error "OpenWaggle desktop app is open. Quit it, then run the installer again."
+        ;;
+      timed-out)
+        rm -rf "${DOWNLOAD_DIR:-}"
+        error "The Session Host did not stop in time. Wait for active runs to finish, then run the installer again."
+        ;;
+      replaced)
+        rm -rf "${DOWNLOAD_DIR:-}"
+        error "Another OpenWaggle process restarted the Session Host. Close it, then run the installer again."
+        ;;
+      *)
+        rm -rf "${DOWNLOAD_DIR:-}"
+        error "Could not confirm that the running Session Host stopped (state: ${STOP_STATE:-unknown}). Stop it first with \`openwaggle host stop --wait\`, then run the installer again."
+        ;;
+    esac
+  fi
+  VERSION_NO_V="${VERSION#v}"
+  info "Extracting ${FILENAME} into ${HOST_DIR}/${VERSION_NO_V}…"
+  extract_standalone_host_tarball "${DOWNLOAD_PATH}" "${HOST_DIR}" "${VERSION_NO_V}" "${HOST_ARCH}" || {
+    rm -f "${DOWNLOAD_PATH}"
+    error "Failed to extract standalone Session Host into ${HOST_DIR}/${VERSION_NO_V}."
+  }
+  ESCAPED_LAUNCHER="$(printf '%s' "${CURRENT_LAUNCHER}" | sed "s/'/'\"'\"'/g")"
+  SHIM_TEMP_PATH="$(mktemp "${INSTALL_DIR}/.openwaggle-cli.XXXXXX")"
+  {
+    printf '%s\n' '#!/bin/sh'
+    printf '%s\n' "${CLI_SHIM_MARKER}"
+    printf 'exec '\''%s'\'' "$@"\n' "${ESCAPED_LAUNCHER}"
+  } > "${SHIM_TEMP_PATH}"
+  chmod +x "${SHIM_TEMP_PATH}"
+  install_cli_shim_atomically "${SHIM_TEMP_PATH}" "${INSTALL_PATH}" "linux" "${HOME}/.local/share/applications/openwaggle.desktop" || {
+    rm -f "${DOWNLOAD_PATH}"
+    error "Could not replace ${INSTALL_PATH} safely; no unrecognized target was overwritten"
+  }
+  info "Installed standalone Session Host to ${HOST_DIR}/${VERSION_NO_V}"
+  info "Installed CLI to ${INSTALL_PATH}"
+  if ! echo "${PATH}" | grep -q "${INSTALL_DIR}"; then
+    info "Add ${INSTALL_DIR} to your PATH if not already present"
+  fi
+  persist_selected_channel || error "Could not save the ${CHANNEL} update channel preference."
+  rm -f "${DOWNLOAD_PATH}"
+  info "Running openwaggle setup…"
+  SETUP_STATUS=0
+  "${CURRENT_LAUNCHER}" setup ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"} </dev/null || SETUP_STATUS=$?
+  exit_with_setup_status "${SETUP_STATUS}"
+elif [ "${PLATFORM}" = "mac" ]; then
   APPLICATIONS_DIR="${OPENWAGGLE_APPLICATIONS_DIR:-/Applications}"
   mkdir -p "${APPLICATIONS_DIR}"
   # Physical, as running_mac_gui_pids compares bundle paths.
@@ -897,6 +1472,10 @@ elif [ "${PLATFORM}" = "linux" ]; then
   DESKTOP_DIR="${HOME}/.local/share/applications"
   DESKTOP_PATH="${DESKTOP_DIR}/openwaggle.desktop"
   # An open app keeps running, and keeps its Host, until the user quits it and stops the Host.
+  if [ ! -x "${APPIMAGE_PATH}" ] && [ -x "${APP_DIR}/host/current/bin/openwaggle" ]; then
+    info "Stopping the standalone OpenWaggle Session Host before switching to the desktop app…"
+    "${APP_DIR}/host/current/bin/openwaggle" host stop --update --json </dev/null >/dev/null 2>&1 || true
+  fi
   stop_session_host_for_update "${APPIMAGE_PATH}" "${INSTALLED_CLI_VERSION}"
   install_executable_atomically "${DOWNLOAD_PATH}" "${APPIMAGE_PATH}"
   printf '%s\n' "${VERSION#v}" > "${APPIMAGE_VERSION_PATH}"
@@ -912,6 +1491,16 @@ elif [ "${PLATFORM}" = "linux" ]; then
     error "Could not replace ${INSTALL_PATH} safely; no unrecognized target was overwritten"
 
   write_linux_desktop_entry "${DESKTOP_DIR}" "${APPIMAGE_PATH}"
+
+  SYSTEMD_UNIT_PATH="$(host_systemd_unit_path)"
+  if [ -f "${SYSTEMD_UNIT_PATH}" ]; then
+    info "Updating openwaggle-host.service to run the desktop app's Session Host (one Host per account)…"
+    if run_installed_cli "linux" "${APPIMAGE_PATH}" setup --yes --skip-providers >/dev/null 2>&1; then
+      info "openwaggle-host.service now runs the desktop app's Session Host. The standalone Host in ${APP_DIR}/host is no longer used."
+    else
+      info "Run \`openwaggle setup --yes --skip-providers\` to point openwaggle-host.service at the desktop app's Session Host."
+    fi
+  fi
 
   info "Installed app to ${APPIMAGE_PATH}"
   info "Installed CLI to ${INSTALL_PATH}"

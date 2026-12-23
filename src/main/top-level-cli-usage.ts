@@ -13,6 +13,9 @@ Commands:
   run          Run an agent in a project and stream its reply to the terminal
   status       Show whether the Session Host is running and which runs are active
   host         Check on or stop the background Session Host
+  setup        Set up the boot service, sign in to a provider, and check the Host
+  providers    List, sign in to, or sign out of AI providers
+  uninstall    Remove the standalone Session Host and its service
   hive         Coordinate Sessions: spawn and message Workers, review Delegations, wait, export
   schedules    Create and manage Scheduled tasks (Heartbeats and Launch schedules)
   agents       Validate, import, explain, and edit Agent definitions

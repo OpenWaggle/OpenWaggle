@@ -12,6 +12,7 @@ import { bindHostInstanceLock } from '../../host-shell/instance-lock'
 import { bindHostNetworkFetch } from '../../host-shell/network-fetch'
 import { bindHostOsShell } from '../../host-shell/os-shell'
 import { hostName } from '../platform/platform-info'
+import { xdgBaseFolder } from '../platform/xdg-base-folder'
 import { makeNodeBuildIdentity } from './node-build-identity'
 import { makeNodeChildScriptRuntime } from './node-child-script-runtime'
 import { makeNodeDesktopInstanceLock } from './node-desktop-instance-lock'
@@ -21,6 +22,19 @@ import { isProcessAlive } from './node-process-alive'
 import { makeHostStateRootPaths } from './node-host-state-root'
 import { readProcessStartTime } from './node-process-start-time'
 import { makeNodeHostOsShell } from './node-host-trash'
+
+/**
+ * The XDG folders the Host shell passes to its adapters: only an absolute `XDG_CONFIG_HOME` or
+ * `XDG_DATA_HOME` counts, an empty or relative one falls back to its default (`xdgBaseFolder`).
+ */
+export function nodeHostXdgFolders(live: Readonly<Record<string, string | undefined>>) {
+  const xdgConfigHome = xdgBaseFolder(live.XDG_CONFIG_HOME)
+  const xdgDataHome = xdgBaseFolder(live.XDG_DATA_HOME)
+  return {
+    config: xdgConfigHome === undefined ? {} : { xdgConfigHome },
+    data: xdgDataHome === undefined ? {} : { xdgDataHome },
+  }
+}
 
 /**
  * Binds every Host shell slot to its Node adapter (ADR 0090), before anything reads one: the Host
@@ -38,12 +52,13 @@ export const bindNodeHostShell = (input: {
     // Electron read it as the process started; the processes the Host starts must not inherit it.
     dropElectronRunAsNode()
     const live = readLiveEnv()
+    const xdg = nodeHostXdgFolders(live)
     const platform = process.platform
     const paths = yield* makeHostStateRootPaths({
       platform,
       homeDirectory: input.homeDirectory,
       ...(live.OPENWAGGLE_USER_DATA_DIR ? { userDataOverride: live.OPENWAGGLE_USER_DATA_DIR } : {}),
-      ...(live.XDG_CONFIG_HOME ? { xdgConfigHome: live.XDG_CONFIG_HOME } : {}),
+      ...xdg.config,
       ...(live.APPDATA ? { appData: live.APPDATA } : {}),
       devProductName: BUILD_CHANNEL === 'dev' ? PRODUCT_NAME : null,
       mainDirectory: input.mainDirectory,
@@ -56,7 +71,7 @@ export const bindNodeHostShell = (input: {
       yield* makeNodeHostOsShell({
         platform,
         homeDirectory: input.homeDirectory,
-        ...(live.XDG_DATA_HOME ? { xdgDataHome: live.XDG_DATA_HOME } : {}),
+        ...xdg.data,
         stateRoot: paths.userData(),
       }),
     )

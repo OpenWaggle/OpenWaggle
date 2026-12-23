@@ -18,8 +18,13 @@ const mocks = vi.hoisted(() => {
     }),
     flushErrorReporting: vi.fn(async () => void order.push('flush-reports')),
     installDesktopUiBlockers: vi.fn(),
+    drainReason: vi.fn<() => 'recovery' | 'upgrade' | 'stop' | null>(() => null),
     startHost: vi.fn(async () => ({
-      liveness: { ownerCount: () => 1, hasAcceptedClient: () => true },
+      liveness: {
+        ownerCount: () => 1,
+        hasAcceptedClient: () => true,
+        drainReason: () => mocks.drainReason(),
+      },
       stop: vi.fn(async () => undefined),
       waitUntilStopped: vi.fn(async () => undefined),
     })),
@@ -108,6 +113,7 @@ vi.mock('../runtime', () => ({
 vi.mock('../store/settings', () => ({ initializeSettingsStore: mocks.initializeSettings }))
 
 import {
+  SERVICE_HOST_DRAIN_RESTART_EXIT_CODE,
   SERVICE_HOST_PROFILE_OWNED_EXIT_CODE,
   SESSION_HOST_SERVICE_SWITCH,
 } from '../host-main-file'
@@ -198,5 +204,35 @@ describe('Session Host launched while another Host owns the profile', () => {
     expect(mocks.exit).toHaveBeenCalledWith(SERVICE_HOST_PROFILE_OWNED_EXIT_CODE)
     expect(SERVICE_HOST_PROFILE_OWNED_EXIT_CODE).not.toBe(0)
     expect(mocks.startHost).not.toHaveBeenCalled()
+  })
+
+  it.each(['upgrade', 'recovery'] as const)(
+    'exits with a restart status when a service Host finishes a %s drain',
+    async (reason) => {
+      mocks.drainReason.mockReturnValueOnce(reason)
+      mocks.switches.add(SESSION_HOST_SERVICE_SWITCH)
+      try {
+        expect(startSessionHostCliIfRequested(['session-host-internal'])).toBe(true)
+        await vi.waitFor(() => expect(mocks.exit).toHaveBeenCalled())
+      } finally {
+        mocks.switches.clear()
+      }
+
+      expect(mocks.exit).toHaveBeenCalledWith(SERVICE_HOST_DRAIN_RESTART_EXIT_CODE)
+      expect(SERVICE_HOST_DRAIN_RESTART_EXIT_CODE).not.toBe(0)
+    },
+  )
+
+  it('exits with 0 when a service Host finishes an explicit stop drain', async () => {
+    mocks.drainReason.mockReturnValueOnce('stop')
+    mocks.switches.add(SESSION_HOST_SERVICE_SWITCH)
+    try {
+      expect(startSessionHostCliIfRequested(['session-host-internal'])).toBe(true)
+      await vi.waitFor(() => expect(mocks.exit).toHaveBeenCalled())
+    } finally {
+      mocks.switches.clear()
+    }
+
+    expect(mocks.exit).toHaveBeenCalledWith(0)
   })
 })

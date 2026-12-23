@@ -31,6 +31,9 @@ A command name wins over a folder with the same name, so write `./hive` to open 
 | `run` | Runs an agent in a project and streams its reply to the terminal |
 | `status` | Shows whether the Session Host is running and which runs are active |
 | `host` | Checks on, starts, or stops the background Session Host |
+| `setup` | Sets up the Linux boot service, signs in to a provider, and checks that the Session Host answers. See [setup](#setup) |
+| `providers` | Lists, signs in to, or signs out of AI providers without a desktop window. See [providers](#providers) |
+| `uninstall` | Removes the standalone Linux Session Host (or desktop AppImage) and cleans up its service. See [uninstall](#uninstall) |
 | `hive` | Finds, starts, messages, steers, waits for, and exports sessions, and reviews worker delegations. See [Hive CLI](/docs/developer-workflow/hive-cli) |
 | `schedules` | Creates and manages [scheduled tasks](/docs/using-openwaggle/scheduled-tasks) |
 | `agents` | Validates, imports, explains, and edits [agent definitions](/docs/extending/agent-definitions) |
@@ -366,3 +369,73 @@ The record also keeps the web address of the repository the extension lives in, 
 | `5` | No extension with that ID is installed in that scope |
 | `6` | `update <id>` named an extension that was put in by hand |
 | `8` | The Session Host is unavailable |
+
+## setup
+
+`openwaggle setup` configures the Linux systemd user service (`openwaggle-host.service`), checks user lingering, checks or prompts for AI provider sign-in, and verifies that the Session Host answers. See [Install on a Linux server](/docs/getting-started/linux-server).
+
+When the service is running and setup changes its unit, setup stops the Session Host the way `openwaggle host stop --update` does before it restarts the service, with `--if-idle` when you pass `--yes` or `--json`. A Session Host that does not stop keeps running, and setup prints the `systemctl --user restart openwaggle-host.service` command to run later.
+
+```sh
+openwaggle setup
+```
+
+| Option | What it does |
+| --- | --- |
+| `-y`, `--yes` | Accepts defaults without interactive prompts |
+| `--no-service` | Skips installing and starting `openwaggle-host.service` |
+| `--skip-providers` | Skips the provider sign-in step |
+| `--json` | Prints the setup summary as JSON (implies `--yes`) |
+
+| Status | Meaning |
+| --- | --- |
+| `0` | Setup finished and the Session Host answers |
+| `1` | `openwaggle-host.service` could not be installed or started, or no installed OpenWaggle was found for it, even if a Session Host started on demand answers |
+| `2` | An unknown option |
+| `8` | The Session Host does not answer |
+
+`install.sh --server` runs `openwaggle setup` last and exits with its status.
+
+## providers
+
+`openwaggle providers` manages AI provider credentials in Pi's `~/.pi/agent/auth.json` without a desktop window.
+
+```sh
+openwaggle providers list
+```
+
+```sh
+openwaggle providers login
+```
+
+| Command | What it does |
+| --- | --- |
+| `list [--json]` | Lists available providers, their auth state, and supported methods |
+| `login [<provider>] [--api-key \| --api-key-stdin] [--method oauth\|api-key]` | Signs in with browser OAuth (printing the URL and code for remote use) or saves an API key |
+| `logout <provider>` | Removes stored credentials for `<provider>` |
+
+## uninstall
+
+`openwaggle uninstall` removes the standalone Linux Session Host (or the Linux desktop AppImage with `--desktop`) and cleans up `openwaggle-host.service`. It leaves systemd lingering as it was and keeps `~/.openwaggle/` and `~/.pi/`.
+
+```sh
+openwaggle uninstall
+```
+
+| Option | What it does |
+| --- | --- |
+| `-y`, `--yes` | Proceeds without interactive confirmation. It stops the Session Host only when it is idle, as `openwaggle host stop --update --if-idle` does, so while agent runs are active uninstall removes nothing and exits `6` |
+| `--desktop` | Removes the Linux desktop AppImage and its `openwaggle.desktop` entry, from `~/.local/share/applications/` and from `$XDG_DATA_HOME/applications/`, and handles the boot service handoff |
+| `--purge-data` | Also permanently deletes your sessions, settings, and the rest of OpenWaggle's app data and cache folders, but keeps `~/.openwaggle/` and `~/.pi/`. It asks a separate confirmation first. With `--yes` or `--json` it deletes them without asking. While the other install, the desktop app or the standalone Session Host, remains, it keeps the app data they share and says so, with `dataKeptFor` in `--json` |
+| `--json` | Prints the uninstall summary as JSON (implies `--yes`) |
+
+Without `--yes`, uninstall asks before it removes anything and stops the Session Host as `openwaggle host stop --update` does, asking what to do about active agent runs.
+
+| Status | Meaning |
+| --- | --- |
+| `0` | Uninstalled, or nothing was installed |
+| `1` | Uninstall failed, or `--purge-data` refused the folder it would delete |
+| `2` | An unknown option |
+| `6` | You cancelled, or the Session Host did not stop: agent runs were active with `--yes`, the desktop app is open, or the Session Host did not stop in time |
+
+`--purge-data` refuses to delete an app data or cache folder that holds more than OpenWaggle's data, such as your home folder, a folder above it, or `~/.openwaggle/`, `~/.pi/` or a folder inside them, which `OPENWAGGLE_USER_DATA_DIR` or `XDG_CACHE_HOME` could name directly or through a symbolic link. It then exits `1` before it removes anything.

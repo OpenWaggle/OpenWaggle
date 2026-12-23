@@ -83,6 +83,105 @@ export type LineAnswer =
   | { readonly kind: 'interrupted' }
   | { readonly kind: 'ended' }
 
+interface RawTtyReadable extends NodeJS.ReadableStream {
+  readonly isTTY: true
+  readonly isRaw?: boolean
+  setRawMode: (mode: boolean) => void
+}
+
+function isRawTtyInput(stream: NodeJS.ReadableStream): stream is RawTtyReadable {
+  return (
+    'isTTY' in stream &&
+    stream.isTTY === true &&
+    'setRawMode' in stream &&
+    typeof stream.setRawMode === 'function'
+  )
+}
+
+/**
+ * Asks for a secret (API key, token) on `terminal` without echoing typed characters when `input`
+ * is a TTY. Falls back to `openLinePrompt` on non-TTY streams (such as tests).
+ */
+export function askSecretLine(terminal: LineTerminal, question: string, signal?: AbortSignal) {
+  if (!isRawTtyInput(terminal.input)) {
+    const prompt = openLinePrompt(terminal)
+    return prompt.askLine(question, signal).finally(() => prompt.close())
+  }
+  const ttyInput = terminal.input
+  const setRawMode = ttyInput.setRawMode.bind(ttyInput)
+  return new Promise<LineAnswer>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason instanceof Error ? signal.reason : new Error('Aborted'))
+      return
+    }
+    const previousRaw = Boolean(ttyInput.isRaw)
+    let value = ''
+    let settled = false
+    const cleanup = () => {
+      ttyInput.removeListener('data', onData)
+      ttyInput.removeListener('end', onEnd)
+      ttyInput.removeListener('error', onError)
+      signal?.removeEventListener('abort', onAbort)
+      try {
+        setRawMode(previousRaw)
+      } catch {
+        // Stream may already be closed.
+      }
+      ttyInput.pause()
+    }
+    const finish = (answer: LineAnswer) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      terminal.output.write('\n')
+      resolve(answer)
+    }
+    const onAbort = () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      terminal.output.write('\n')
+      reject(signal?.reason instanceof Error ? signal.reason : new Error('Aborted'))
+    }
+    const onEnd = () => finish({ kind: 'ended' })
+    const onError = (error: Error) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(error)
+    }
+    const onData = (chunk: Buffer | string) => {
+      const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8')
+      for (const character of text) {
+        if (character === '\x03') {
+          finish({ kind: 'interrupted' })
+          return
+        }
+        if (character === '\x04') {
+          finish({ kind: 'ended' })
+          return
+        }
+        if (character === '\r' || character === '\n') {
+          finish({ kind: 'line', text: value })
+          return
+        }
+        if (character === '\x7f' || character === '\x08') {
+          value = value.slice(0, -1)
+          continue
+        }
+        if (character >= ' ') value += character
+      }
+    }
+    terminal.output.write(question)
+    setRawMode(true)
+    ttyInput.resume()
+    ttyInput.on('data', onData)
+    ttyInput.once('end', onEnd)
+    ttyInput.once('error', onError)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 /**
  * Asks questions on `terminal`, one line each, until closed. On a terminal the line is read in
  * raw mode, so Ctrl-C answers `interrupted` instead of reaching the process as SIGINT. A question

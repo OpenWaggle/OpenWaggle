@@ -10,6 +10,8 @@ const RESOLUTION_START = '# BEGIN TESTABLE RELEASE RESOLUTION'
 const RESOLUTION_END = '# END TESTABLE RELEASE RESOLUTION'
 const PREFERENCE_START = '# BEGIN TESTABLE UPDATE CHANNEL PREFERENCE'
 const PREFERENCE_END = '# END TESTABLE UPDATE CHANNEL PREFERENCE'
+const XDG_CONFIG_START = '# BEGIN TESTABLE XDG CONFIG HOME'
+const XDG_CONFIG_END = '# END TESTABLE XDG CONFIG HOME'
 
 function releaseResolution(source: string) {
   const start = source.indexOf(RESOLUTION_START)
@@ -24,7 +26,13 @@ function updateChannelPreference(source: string) {
   if (start < 0 || end <= start) {
     throw new Error('Installer update channel preference was not found.')
   }
-  return source.slice(start + PREFERENCE_START.length, end)
+  // The preference finds the config folder through xdg_config_home
+  const xdgStart = source.indexOf(XDG_CONFIG_START)
+  const xdgEnd = source.indexOf(XDG_CONFIG_END)
+  if (xdgStart < 0 || xdgEnd <= xdgStart) {
+    throw new Error('Installer xdg_config_home was not found.')
+  }
+  return `${source.slice(xdgStart + XDG_CONFIG_START.length, xdgEnd)}\n${source.slice(start + PREFERENCE_START.length, end)}`
 }
 
 async function resolveRelease(
