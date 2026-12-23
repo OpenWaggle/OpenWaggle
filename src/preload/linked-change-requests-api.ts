@@ -8,4 +8,5 @@ export const linkedChangeRequestsApi = {
   unlinkChangeRequest: invoke('linked-change-requests:unlink'),
   startChangeRequestWatch: invoke('change-request-watch:start'),
   stopChangeRequestWatch: invoke('change-request-watch:stop'),
+  readChangeRequest: invoke('change-request:read'),
 }

@@ -1,6 +1,8 @@
 import type { SessionId } from './brand'
 import type { ChangeRequestWatchUntil } from './change-request-watch'
 import type {
+  ChangeRequestSectionRead,
+  ChangeRequestSectionName,
   LinkChangeRequestResult,
   LinkedChangeRequest,
   LinkedChangeRequestSummaries,
@@ -50,5 +52,15 @@ export interface IpcLinkedChangeRequestInvokeChannelMap {
   'change-request-watch:stop': {
     args: [sessionId: SessionId, target: LinkedChangeRequestTarget]
     return: StopChangeRequestWatchResult
+  }
+  /**
+   * One section of one request, read by its URL through the Host's change-request service: its
+   * checks on the head, or its conversation, review threads and timeline. The answer names the
+   * section; a failure says why, such as `unsupported` for a host whose provider is not decided,
+   * `not-authenticated` or `rate-limited`.
+   */
+  'change-request:read': {
+    args: [target: LinkedChangeRequestTarget, section: ChangeRequestSectionName]
+    return: ChangeRequestSectionRead
   }
 }

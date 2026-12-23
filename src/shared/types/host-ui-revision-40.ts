@@ -94,9 +94,19 @@ export const HOST_UI_REVISION_40_PARALLEL_WAGGLE_SETTLING_CHANNELS = [
   'parallel-waggle:set-default-lineup',
 ] as const satisfies readonly (typeof HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS)[number][]
 
+/**
+ * Revision 40 also carries a window's reads of one change request by its URL (issue #702), added
+ * before 40 shipped: one section of it, its checks or its conversation, through the Host's
+ * change-request service. A revision-39 Host does not know it.
+ */
+export const HOST_UI_REVISION_40_CHANGE_REQUEST_READ_CHANNELS = [
+  'change-request:read',
+] as const satisfies readonly IpcInvokeChannel[]
+
 export type HostUiLinkedChangeRequestChannel =
   | (typeof HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS)[number]
   | (typeof HOST_UI_REVISION_40_CHANGE_REQUEST_WATCH_CHANNELS)[number]
+  | (typeof HOST_UI_REVISION_40_CHANGE_REQUEST_READ_CHANNELS)[number]
 
 export const HOST_UI_REVISION_40_REQUIRED_CHANNELS = [
   ...HOST_UI_REVISION_40_MEMORY_PROVIDER_CHANNELS,
@@ -104,4 +114,5 @@ export const HOST_UI_REVISION_40_REQUIRED_CHANNELS = [
   ...HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS,
   ...HOST_UI_REVISION_40_CHANGE_REQUEST_WATCH_CHANNELS,
   ...HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS,
+  ...HOST_UI_REVISION_40_CHANGE_REQUEST_READ_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]

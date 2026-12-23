@@ -16,12 +16,15 @@ import {
 } from '@shared/types/linked-change-request'
 import {
   answeredByGitHub,
-  isKnownGitHubHost,
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestIdentityOf,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
 import * as Effect from 'effect/Effect'
+import {
+  isWorkingWhileChecksRun,
+  mainLinkedChangeRequest,
+} from '../domain/source-control/linked-change-request-summary'
 import { changeRequestsCreatedByCommand } from '../domain/source-control/shell-created-change-requests'
 import { createLogger } from '../logger'
 import {
@@ -29,6 +32,7 @@ import {
   type LinkedChangeRequestSnapshotPatch,
 } from '../ports/linked-change-request-repository'
 import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
+import { settingsGitHubHostTest } from '../services/source-control/source-control-settings-access'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
 
 const logger = createLogger('linked-change-requests')
@@ -93,19 +97,10 @@ function linkIdentity(
   })
 }
 
-/**
- * GitHub by name, or a host the person's Settings map to GitHub: chosen there, or detected once
- * they confirmed the host. A choice in Settings outranks a detection.
- */
+/** The hosts Settings make GitHub (`settingsGitHubHostTest`). */
 function settingsGitHubHosts() {
   return Effect.promise(() => sourceControlSettingsAccess().read()).pipe(
-    Effect.map((settings) => {
-      const providers = {
-        ...settings.sourceControlDetectedHostProviders,
-        ...settings.sourceControlHostProviders,
-      }
-      return (host: string) => isKnownGitHubHost(host) || providers[host] === 'github'
-    }),
+    Effect.map(settingsGitHubHostTest),
   )
 }
 
@@ -183,20 +178,27 @@ export function listLinkedChangeRequestSummaries(sessionIds: readonly SessionId[
     if (sessionIds?.length === 0) return summariesOf([], false)
     const repository = yield* LinkedChangeRequestRepository
     const links = yield* repository.listForSessions(sessionIds)
-    const bySession = new Map<SessionId, LinkedChangeRequestGlyph[]>()
+    const bySession = new Map<SessionId, LinkedChangeRequest[]>()
     for (const link of links) {
-      const glyphs = bySession.get(link.sessionId) ?? []
-      glyphs.push(glyphOf(link))
-      bySession.set(link.sessionId, glyphs)
+      const sessionLinks = bySession.get(link.sessionId) ?? []
+      sessionLinks.push(link)
+      bySession.set(link.sessionId, sessionLinks)
     }
     // The repository reads one Session past the bound, most recent first, to tell it was reached.
     const truncated =
       sessionIds === null && bySession.size > LINKED_CHANGE_REQUEST_SUMMARY_MAX_SESSIONS
     const summaries = [...bySession]
       .slice(0, LINKED_CHANGE_REQUEST_SUMMARY_MAX_SESSIONS)
-      .map(([sessionId, requests]) => {
-        const summary: SessionLinkedChangeRequestSummary = { sessionId, requests }
-        return summary
+      .flatMap(([sessionId, sessionLinks]) => {
+        const main = mainLinkedChangeRequest(sessionLinks)
+        if (main === null) return []
+        const summary: SessionLinkedChangeRequestSummary = {
+          sessionId,
+          requests: sessionLinks.map(glyphOf),
+          mainKey: main.key,
+          workingWhileChecksRun: isWorkingWhileChecksRun(sessionLinks),
+        }
+        return [summary]
       })
     return summariesOf(summaries, truncated)
   })
