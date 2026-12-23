@@ -22,12 +22,33 @@ export function fsyncPath(fileOrFolder: string) {
   })
 }
 
+/** What a file system that cannot fsync a folder answers: EINVAL, ENOTSUP or EISDIR. */
+const FOLDER_SYNC_UNSUPPORTED = new Set(['EINVAL', 'ENOTSUP', 'EISDIR'])
+
+/** Whether `error` says this file system cannot fsync a folder, rather than that the fsync failed. */
+export function folderSyncUnsupported(error: unknown) {
+  const cause: unknown =
+    typeof error === 'object' && error !== null && 'cause' in error ? error.cause : undefined
+  const code: unknown =
+    typeof cause === 'object' && cause !== null && 'code' in cause ? cause.code : undefined
+  return typeof code === 'string' && FOLDER_SYNC_UNSUPPORTED.has(code)
+}
+
+/** Flushes a written file to disk; any failure fails the caller. */
+export function syncFile(file: string) {
+  return fsyncPath(file)
+}
+
 /**
- * `fsyncPath`, so a rename or a write survives a power loss. A file system that cannot fsync a
- * folder leaves it to the system's own flush.
+ * Flushes a folder's entries, so a rename in it survives a power loss. A file system that cannot
+ * fsync a folder leaves it to the system's own flush; any other failure fails the caller.
  */
-export function syncToDisk(fileOrFolder: string) {
-  return fsyncPath(fileOrFolder).pipe(Effect.ignore)
+export function syncFolder(folder: string) {
+  return fsyncPath(folder).pipe(
+    Effect.catch((error) =>
+      folderSyncUnsupported(error) ? Effect.succeed(undefined) : Effect.fail(error),
+    ),
+  )
 }
 
 /** A private (0700) temporary folder for a download, made with `mkdtemp`. */

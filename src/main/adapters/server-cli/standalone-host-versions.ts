@@ -5,7 +5,7 @@ import { CliError } from '../../cli-error'
 import { compareReleaseVersions, isReleaseVersion } from '../../release-versions'
 import { standaloneHostRootName } from './standalone-host-names'
 import { checkTarballEntries } from './standalone-tarball-entries'
-import { PRIVATE_DIRECTORY_MODE, syncToDisk } from './standalone-update-platform'
+import { PRIVATE_DIRECTORY_MODE, syncFolder } from './standalone-update-platform'
 import type { ServerSystem } from './systemd-service'
 
 /*
@@ -229,7 +229,7 @@ export function pointCurrentAt(hostRoot: string, name: string) {
     yield* fs
       .rename(temporary, path.join(hostRoot, CURRENT_LINK_NAME))
       .pipe(Effect.tapError(() => fs.remove(temporary, { force: true }).pipe(Effect.ignore)))
-    yield* syncToDisk(hostRoot)
+    yield* syncFolder(hostRoot)
   })
 }
 
