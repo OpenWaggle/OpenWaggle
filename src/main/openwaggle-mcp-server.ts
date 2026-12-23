@@ -11,9 +11,11 @@ import { serveDualEraMcpStdio } from './mcp-server-stdio'
 import type { OpenWaggleMcpServeOptions } from './openwaggle-mcp-server-policy'
 import {
   type McpSessionHostExecutor,
+  createMcpSessionHostExecutor,
   mcpSessionHostIdentity,
   registerOpenWaggleSessionToolV2,
 } from './openwaggle-mcp-session-tool-v2'
+import { registerOpenWaggleWaggleTool } from './openwaggle-mcp-waggle-tool'
 import { openLocalSessionConnection } from './session-host/local-session-client-connection'
 import { ensureLocalSessionHost } from './session-host/local-session-host-launcher'
 import {
@@ -114,7 +116,7 @@ export async function createOpenWaggleMcpServer(
     { name: 'OpenWaggle', version: options.version },
     {
       instructions:
-        'Use openwaggle_hive for durable Session and Hive orchestration through Session Control v2. Follow-ups remain queued for the next Run; Steering targets one exact active Run. Raw shell and transparent upstream MCP passthrough are intentionally unavailable.',
+        'Use openwaggle_hive for durable Session and Hive orchestration through Session Control v2. Follow-ups remain queued for the next Run; Steering targets one exact active Run. Use openwaggle_waggle to send one message to several models at once (Parallel Waggle); it returns at once and a client polls read or wait. Raw shell and transparent upstream MCP passthrough are intentionally unavailable.',
       cacheHints: {
         'tools/list': { ttlMs: CATALOG_CACHE_TTL_MS, cacheScope: 'private' },
         'prompts/list': { ttlMs: CATALOG_CACHE_TTL_MS, cacheScope: 'private' },
@@ -131,6 +133,15 @@ export async function createOpenWaggleMcpServer(
     version: options.version,
     ...(dependencies.execute ? { execute: dependencies.execute } : {}),
   })
+  registerOpenWaggleWaggleTool(
+    server,
+    options,
+    dependencies.execute ??
+      createMcpSessionHostExecutor(options, {
+        userDataRoot: options.userDataRoot,
+        version: options.version,
+      }),
+  )
   return server
 }
 

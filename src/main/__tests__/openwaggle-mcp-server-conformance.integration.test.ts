@@ -1,4 +1,5 @@
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import type { SessionCapability } from '@shared/types/session-capability'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({
@@ -55,6 +56,30 @@ describe('OpenWaggle as an MCP server: protocol conformance (#350)', () => {
       'worktrees-list',
     ])
     expect(tool.description).toContain('sessions:discover')
+  })
+
+  it('adds openwaggle_waggle only to a caller that may launch a Session (v1.1, ADR 0105)', async () => {
+    const client = await host.connect(
+      host.serveOptions({
+        grants: new Set<SessionCapability>(['sessions:create', 'sessions:start', 'sessions:read']),
+      }),
+    )
+    const { tools } = await client.listTools()
+
+    expect(tools.map((tool) => tool.name).toSorted()).toEqual([
+      'openwaggle_hive',
+      'openwaggle_waggle',
+    ])
+    const waggle = tools.find((tool) => tool.name === 'openwaggle_waggle')
+    if (!waggle) throw new Error('openwaggle_waggle is missing.')
+    const operations = [
+      ...JSON.stringify(waggle.inputSchema).matchAll(
+        /"operation":\{"type":"string","enum":\["([^"]+)"\]\}/g,
+      ),
+    ].map((match) => match[1])
+    expect(operations.toSorted((left, right) => String(left).localeCompare(String(right)))).toEqual(
+      ['fuse', 'read', 'run', 'wait'],
+    )
   })
 
   it('answers tools/call with the canonical result in text and structured content', async () => {
