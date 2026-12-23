@@ -1,7 +1,6 @@
 import {
   combinePiWagglePresetFiles,
   type PiWagglePresetsFileData,
-  readPiWagglePresetsFileData,
   type PiWaggleSettingsFields,
   piWaggleScopeData,
   piWaggleSequentialData,
@@ -21,6 +20,7 @@ import {
   waggleFilesOf,
   projectWaggleFiles,
   isRemoved,
+  readLegacyPresets,
   readOrFallback,
   removals,
   userWaggleFiles,
@@ -70,7 +70,7 @@ const NO_FIELDS: PiWaggleSettingsFields = {}
  */
 async function readLowerFiles(files: WaggleSettingsScopeFiles) {
   const [legacy, pi] = await Promise.all([
-    readOrFallback(files.legacy, readPiWagglePresetsFileData, NO_PRESETS),
+    readOrFallback(files.legacy, readLegacyPresets, NO_PRESETS),
     readOrFallback(files.pi, readPiWaggleSettingsFields, NO_FIELDS),
   ])
   return piWaggleScopeData(pi, legacy)

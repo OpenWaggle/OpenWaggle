@@ -1,3 +1,4 @@
+import { readPiWagglePresetsFileData } from '@openwaggle/pi-waggle/preset-storage'
 import { createLogger } from '../logger'
 import { platformPath } from '../platform/platform-services'
 import { describeError } from '../utils/describe-error'
@@ -55,6 +56,13 @@ export function readOrFallback<A>(file: string, read: (file: string) => Promise<
   return read(file).catch((error: unknown) => {
     logger.warn('Failed to read a Waggle settings file', { file, error: describeError(error) })
     return fallback
+  })
+}
+
+/** The legacy presets file, read as `pi-waggle` reads it, with its warnings in the app's log. */
+export function readLegacyPresets(file: string) {
+  return readPiWagglePresetsFileData(file, (message, warnedFile) => {
+    logger.warn(message, { file: warnedFile })
   })
 }
 

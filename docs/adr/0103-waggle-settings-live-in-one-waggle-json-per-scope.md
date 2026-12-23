@@ -30,6 +30,8 @@ section alone holds that folder's pairs and hidden built-in ids, and the legacy 
 is never written or deleted. Without this rule `pi`'s Delete and Restore would silently do nothing for what only the
 legacy file holds: the legacy file would still be read below the section, so the entry would come back, and `pi` no
 longer writes that file.
+A legacy file whose top level is not a JSON object (a list, a string) holds no pairs and a warning names it, as it did
+before this decision; it does not fail the read or the migrating write. A file that is not JSON still fails the write.
 
 The page-wide Parallel defaults come from the two user-level files only; a project file never sets them. The default
 lineup is read from all four: a project's (either folder) beats the user's inside that project, and an id that

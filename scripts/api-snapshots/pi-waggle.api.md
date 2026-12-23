@@ -217,6 +217,8 @@ export declare function parsePiWaggleModeState(value: unknown): PiWaggleModeStat
 
 ```ts
 import { type WagglePreset } from '@openwaggle/waggle-core';
+import { type PiWaggleSettingsFields } from './waggle-settings-file.js';
+export { readPiWaggleSettingsFields, updatePiWaggleSettingsFields, type PiWaggleSettingsFields, type PiWaggleSettingsValue, } from './waggle-settings-file.js';
 export interface PiWagglePresetsFileData {
     readonly wagglePresets: readonly WagglePreset[];
     readonly hiddenBuiltInPresetIds: readonly string[];
@@ -225,8 +227,15 @@ export interface PiWagglePresetsFileData {
 export declare function getPiWaggleUserPresetsPath(agentDir?: string): string;
 /** The legacy `waggle-presets.json` of a project. It is read, and no longer written. */
 export declare function getPiWaggleProjectPresetsPath(projectPath: string): string;
-/** The legacy `waggle-presets.json`'s presets; a file that is not there holds none. */
-export declare function readPiWagglePresetsFileData(filePath: string): Promise<PiWagglePresetsFileData>;
+/** Where a warning about a file goes: `console.warn`, or a logger the host passes in. */
+export type PiWaggleWarn = (message: string, file: string) => void;
+/**
+ * The legacy `waggle-presets.json`'s presets; a file that is not there holds none. As before
+ * ADR 0103, a file whose top level is not an object (a list, a string) holds none either, and
+ * `warn` names it, so reading and the migration's seeding go on without it. A file that is not
+ * JSON still fails the read.
+ */
+export declare function readPiWagglePresetsFileData(filePath: string, warn?: PiWaggleWarn): Promise<PiWagglePresetsFileData>;
 export declare function readPiWagglePresetsFile(filePath: string): Promise<readonly WagglePreset[]>;
 export declare function writePiWagglePresetsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
 export declare function writePiWagglePresetsFile(filePath: string, presets: readonly WagglePreset[]): Promise<void>;
@@ -234,23 +243,6 @@ export declare function writePiWagglePresetsFile(filePath: string, presets: read
 export declare function getPiWaggleUserSettingsPath(agentDir?: string): string;
 /** A project's `.pi/waggle.json`, which `pi-waggle` reads and writes. */
 export declare function getPiWaggleProjectSettingsPath(projectPath: string): string;
-/** One value of a `waggle.json`, as stored: JSON that this package has not checked. */
-export type PiWaggleSettingsValue = string | number | boolean | null | object | undefined;
-/** A `waggle.json` as stored: its top-level keys. */
-export type PiWaggleSettingsFields = Readonly<Record<string, PiWaggleSettingsValue>>;
-/**
- * The file's top-level keys, empty when it is not there. A file that is not JSON, or whose top
- * level is not an object, fails the read, so a write never overwrites it.
- */
-export declare function readPiWaggleSettingsFields(filePath: string): Promise<Readonly<Record<string, PiWaggleSettingsValue>>>;
-/**
- * Reads the file, applies `update` to its top-level keys and writes the result through a
- * temporary file and a rename, so a reader never sees half a file. A key the update leaves alone
- * goes back as it was read, and the file keeps its mode and, if it is a symbolic link, its link.
- * `waggle.json` has one writer per scope but two sections, so every writer goes through here and
- * keeps the section it does not own.
- */
-export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields | Promise<PiWaggleSettingsFields>): Promise<void>;
 /** The presets and hidden built-in ids of the `sequential` section of a file's keys. */
 export declare function piWaggleSequentialData(fields: PiWaggleSettingsFields): PiWagglePresetsFileData;
 /**
@@ -287,6 +279,31 @@ export declare function writePiWaggleSettingsFileData(filePath: string, data: Pi
  * preset replace an earlier one of the same id, and every file's hidden built-ins hide.
  */
 export declare function combinePiWagglePresetFiles(files: readonly PiWagglePresetsFileData[]): PiWagglePresetsFileData;
+```
+
+### Declarations from `dist/waggle-settings-file.d.ts`
+
+```ts
+/** One value of a `waggle.json`, as stored: JSON that this package has not checked. */
+export type PiWaggleSettingsValue = string | number | boolean | null | object | undefined;
+/** A `waggle.json` as stored: its top-level keys. */
+export type PiWaggleSettingsFields = Readonly<Record<string, PiWaggleSettingsValue>>;
+export declare function isRecord(value: unknown): value is PiWaggleSettingsFields;
+/** The file's JSON, `{}` when it is not there or blank; a file that is not JSON fails the read. */
+export declare function readJsonValue(filePath: string): Promise<unknown>;
+/**
+ * The file's top-level keys, empty when it is not there. A file that is not JSON, or whose top
+ * level is not an object, fails the read, so a write never overwrites it.
+ */
+export declare function readPiWaggleSettingsFields(filePath: string): Promise<Readonly<Record<string, PiWaggleSettingsValue>>>;
+/**
+ * Reads the file, applies `update` to its top-level keys and writes the result through a
+ * temporary file and a rename, so a reader never sees half a file. A key the update leaves alone
+ * goes back as it was read, and the file keeps its mode and, if it is a symbolic link, its link.
+ * `waggle.json` has one writer per scope but two sections, so every writer goes through here and
+ * keeps the section it does not own.
+ */
+export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields | Promise<PiWaggleSettingsFields>): Promise<void>;
 ```
 
 ### Declarations from `dist/presets.d.ts`
@@ -766,6 +783,8 @@ Types: `dist/preset-storage.d.ts`
 
 ```ts
 import { type WagglePreset } from '@openwaggle/waggle-core';
+import { type PiWaggleSettingsFields } from './waggle-settings-file.js';
+export { readPiWaggleSettingsFields, updatePiWaggleSettingsFields, type PiWaggleSettingsFields, type PiWaggleSettingsValue, } from './waggle-settings-file.js';
 export interface PiWagglePresetsFileData {
     readonly wagglePresets: readonly WagglePreset[];
     readonly hiddenBuiltInPresetIds: readonly string[];
@@ -774,8 +793,15 @@ export interface PiWagglePresetsFileData {
 export declare function getPiWaggleUserPresetsPath(agentDir?: string): string;
 /** The legacy `waggle-presets.json` of a project. It is read, and no longer written. */
 export declare function getPiWaggleProjectPresetsPath(projectPath: string): string;
-/** The legacy `waggle-presets.json`'s presets; a file that is not there holds none. */
-export declare function readPiWagglePresetsFileData(filePath: string): Promise<PiWagglePresetsFileData>;
+/** Where a warning about a file goes: `console.warn`, or a logger the host passes in. */
+export type PiWaggleWarn = (message: string, file: string) => void;
+/**
+ * The legacy `waggle-presets.json`'s presets; a file that is not there holds none. As before
+ * ADR 0103, a file whose top level is not an object (a list, a string) holds none either, and
+ * `warn` names it, so reading and the migration's seeding go on without it. A file that is not
+ * JSON still fails the read.
+ */
+export declare function readPiWagglePresetsFileData(filePath: string, warn?: PiWaggleWarn): Promise<PiWagglePresetsFileData>;
 export declare function readPiWagglePresetsFile(filePath: string): Promise<readonly WagglePreset[]>;
 export declare function writePiWagglePresetsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
 export declare function writePiWagglePresetsFile(filePath: string, presets: readonly WagglePreset[]): Promise<void>;
@@ -783,23 +809,6 @@ export declare function writePiWagglePresetsFile(filePath: string, presets: read
 export declare function getPiWaggleUserSettingsPath(agentDir?: string): string;
 /** A project's `.pi/waggle.json`, which `pi-waggle` reads and writes. */
 export declare function getPiWaggleProjectSettingsPath(projectPath: string): string;
-/** One value of a `waggle.json`, as stored: JSON that this package has not checked. */
-export type PiWaggleSettingsValue = string | number | boolean | null | object | undefined;
-/** A `waggle.json` as stored: its top-level keys. */
-export type PiWaggleSettingsFields = Readonly<Record<string, PiWaggleSettingsValue>>;
-/**
- * The file's top-level keys, empty when it is not there. A file that is not JSON, or whose top
- * level is not an object, fails the read, so a write never overwrites it.
- */
-export declare function readPiWaggleSettingsFields(filePath: string): Promise<Readonly<Record<string, PiWaggleSettingsValue>>>;
-/**
- * Reads the file, applies `update` to its top-level keys and writes the result through a
- * temporary file and a rename, so a reader never sees half a file. A key the update leaves alone
- * goes back as it was read, and the file keeps its mode and, if it is a symbolic link, its link.
- * `waggle.json` has one writer per scope but two sections, so every writer goes through here and
- * keeps the section it does not own.
- */
-export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields | Promise<PiWaggleSettingsFields>): Promise<void>;
 /** The presets and hidden built-in ids of the `sequential` section of a file's keys. */
 export declare function piWaggleSequentialData(fields: PiWaggleSettingsFields): PiWagglePresetsFileData;
 /**
@@ -836,6 +845,31 @@ export declare function writePiWaggleSettingsFileData(filePath: string, data: Pi
  * preset replace an earlier one of the same id, and every file's hidden built-ins hide.
  */
 export declare function combinePiWagglePresetFiles(files: readonly PiWagglePresetsFileData[]): PiWagglePresetsFileData;
+```
+
+### Declarations from `dist/waggle-settings-file.d.ts`
+
+```ts
+/** One value of a `waggle.json`, as stored: JSON that this package has not checked. */
+export type PiWaggleSettingsValue = string | number | boolean | null | object | undefined;
+/** A `waggle.json` as stored: its top-level keys. */
+export type PiWaggleSettingsFields = Readonly<Record<string, PiWaggleSettingsValue>>;
+export declare function isRecord(value: unknown): value is PiWaggleSettingsFields;
+/** The file's JSON, `{}` when it is not there or blank; a file that is not JSON fails the read. */
+export declare function readJsonValue(filePath: string): Promise<unknown>;
+/**
+ * The file's top-level keys, empty when it is not there. A file that is not JSON, or whose top
+ * level is not an object, fails the read, so a write never overwrites it.
+ */
+export declare function readPiWaggleSettingsFields(filePath: string): Promise<Readonly<Record<string, PiWaggleSettingsValue>>>;
+/**
+ * Reads the file, applies `update` to its top-level keys and writes the result through a
+ * temporary file and a rename, so a reader never sees half a file. A key the update leaves alone
+ * goes back as it was read, and the file keeps its mode and, if it is a symbolic link, its link.
+ * `waggle.json` has one writer per scope but two sections, so every writer goes through here and
+ * keeps the section it does not own.
+ */
+export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields | Promise<PiWaggleSettingsFields>): Promise<void>;
 ```
 
 ## Export `./presets`
