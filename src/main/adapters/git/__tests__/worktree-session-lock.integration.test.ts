@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -12,7 +12,12 @@ import {
   validateGitWorktreeRemoval,
 } from '../worktree'
 import { inspectLinkedWorktree } from '../worktree-membership'
-import { SESSION_WORKTREE_LOCK_REASON, ensureSessionWorktreeLocked } from '../worktree-session-lock'
+import {
+  SESSION_WORKTREE_LOCK_REASON,
+  ensureSessionWorktreeLocked,
+  hasPersonLock,
+  withoutSessionLock,
+} from '../worktree-session-lock'
 
 /*
  * A disk cleanup in another Session ran `git worktree remove` on a Queen's worktree because its
@@ -162,5 +167,29 @@ describe('Session worktree lock', () => {
       ok: false,
     })
     expect(await lockReasonOf(projectPath, worktreePath)).toBe('mine')
+  })
+
+  it("tells OpenWaggle's lock from a person's, and keeps its lock when a removal throws", async () => {
+    const { projectPath, worktreePath } = await repository()
+    // Given relative to the project, as Git (which runs there) reads it.
+    await createGitWorktree(projectPath, {
+      path: relative(projectPath, worktreePath),
+      branch: 'ow/session-relative',
+      baseRef: 'main',
+    })
+    expect(await lockReasonOf(projectPath, worktreePath)).toBe(SESSION_WORKTREE_LOCK_REASON)
+    const gitDir = (await git(worktreePath, ['rev-parse', '--absolute-git-dir'])).trim()
+    await expect(hasPersonLock(gitDir)).resolves.toBe(false)
+
+    await expect(
+      withoutSessionLock(projectPath, worktreePath, async () => {
+        throw new Error('removal crashed')
+      }),
+    ).rejects.toThrow('removal crashed')
+    expect(await lockReasonOf(projectPath, worktreePath)).toBe(SESSION_WORKTREE_LOCK_REASON)
+
+    await git(projectPath, ['worktree', 'unlock', worktreePath])
+    await git(projectPath, ['worktree', 'lock', '--reason', 'mine', worktreePath])
+    await expect(hasPersonLock(gitDir)).resolves.toBe(true)
   })
 })
