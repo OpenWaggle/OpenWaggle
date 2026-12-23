@@ -28,7 +28,7 @@ import { addOllamaToPiModels } from '../pi-models-config-ollama'
 import { piDefaultModels } from '../pi-default-models'
 
 /**
- * A contract test against the Pi build in the lockfile: the answers are Pi 1.10.0's own
+ * A contract test against the Pi build in the lockfile: the answers are Pi 1.11.0's own
  * `defaultModelPerProvider` entries. A Pi upgrade that changes them, or stops using them when a
  * Session starts with no model, fails here instead of turning on another model.
  */

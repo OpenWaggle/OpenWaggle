@@ -17,3 +17,14 @@ export async function isAncestor(cwd: string, ancestor: string, descendant: stri
     return false
   }
 }
+
+/** The best common ancestor of `left` and `right`, or undefined when they share no history. */
+export async function mergeBase(cwd: string, left: string, right: string) {
+  try {
+    const { stdout } = await execFile('git', ['merge-base', left, right], { cwd })
+    const base = stdout.trim()
+    return base.length > 0 ? base : undefined
+  } catch {
+    return undefined
+  }
+}
