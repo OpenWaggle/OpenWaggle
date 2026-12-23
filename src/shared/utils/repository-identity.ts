@@ -42,7 +42,15 @@ const URL_SCHEME = /^([a-z][a-z0-9+.-]*):\/\//iu
 /** `<transport>::<address>`, a remote helper such as `ext::` or `codecommit::`. */
 const REMOTE_HELPER = /^[a-z][a-z0-9+.-]*::/iu
 /** `[user@]host:path` with no slash before the colon, which Git reads as SSH; `[::1]` in brackets. */
-const SCP_LIKE = /^(?:[^@/]*@)?(\[[^\]/]+\]|[^:/[\]]+):(.*)$/su
+const SCP_LIKE = /^(?:([^@/]*)@)?(\[[^\]/]+\]|[^:/[\]]+):(.*)$/su
+/** An SSH path in a home folder: `~user/path`, or `~/path` in the login's own. */
+const HOME_PATH = /^~([^/]*)(?:\/(.*))?$/su
+const SSH_SCHEMES = new Set(['ssh', 'git+ssh', 'ssh+git'])
+/**
+ * Hosted providers whose SSH paths name the same repository as their HTTPS paths: `owner/repo`
+ * after the colon of `git@github.com:owner/repo` is not a folder in the login's home there.
+ */
+const HOSTED_PROVIDERS = new Set(['github.com', 'gitlab.com', 'bitbucket.org', 'codeberg.org'])
 const TRAILING_GIT = /\.git$/iu
 const SLASHES = /\/+/gu
 const EDGE_SLASHES = /^\/|\/$/gu
@@ -71,32 +79,61 @@ function pathKey(path: string) {
   return key === '' ? null : key
 }
 
-/** `host/path`, with `:port` after the host when the remote names a port other than its default. */
-function joinKey(host: string, port: string, path: string) {
-  const hostPart = sharedRemoteHost(host)
+/**
+ * `host/path`, with `:port` after the host when the remote names a port other than its default,
+ * and `~user@` before it for a path in that user's home folder on the host.
+ */
+function remoteKey(host: string, port: string, path: string, home: string | null) {
   const pathPart = pathKey(path)
-  if (hostPart === null || pathPart === null) return null
-  return port === '' ? `${hostPart}/${pathPart}` : `${hostPart}:${port}/${pathPart}`
+  if (pathPart === null) return null
+  const authority = port === '' ? host : `${host}:${port}`
+  return home === null ? `${authority}/${pathPart}` : `~${home}@${authority}/${pathPart}`
+}
+
+/**
+ * The key of an SSH remote. SSH reaches a folder on the host as the login: `/srv/app` is that
+ * folder, while `~ana/app` and a path without a leading slash after an SCP colon (`host:app`) are
+ * in a home folder, so they keep it as `~ana@host/app`. A path in the login's own home with no
+ * login named gives no key: the login comes from each computer's user name or ssh_config. A
+ * hosted provider's paths are never in a home folder.
+ */
+function sshKey(host: string, port: string, login: string, path: string, inHome: boolean) {
+  if (HOSTED_PROVIDERS.has(host)) return remoteKey(host, port, path, null)
+  const home = HOME_PATH.exec(path)
+  if (home !== null) {
+    const [, named = '', rest = ''] = home
+    const user = named === '' ? login : named
+    return user === '' ? null : remoteKey(host, port, rest, user)
+  }
+  if (!inHome) return remoteKey(host, port, path, null)
+  return login === '' ? null : remoteKey(host, port, path, login)
 }
 
 function urlKey(remoteUrl: string, scheme: string) {
-  const defaultPort = DEFAULT_PORTS.get(scheme.toLowerCase())
+  const lower = scheme.toLowerCase()
+  const defaultPort = DEFAULT_PORTS.get(lower)
   if (defaultPort === undefined) return null
   try {
     const url = new URL(remoteUrl)
+    const host = sharedRemoteHost(decoded(url.hostname))
+    if (host === null) return null
     // A server answers SSH and HTTPS on their default ports; another port may be another server.
     const port = url.port === defaultPort ? '' : url.port
-    return joinKey(decoded(url.hostname), port, decoded(url.pathname))
+    const path = decoded(url.pathname)
+    if (!SSH_SCHEMES.has(lower)) return remoteKey(host, port, path, null)
+    return sshKey(host, port, decoded(url.username), path.replace(EDGE_SLASHES, ''), false)
   } catch {
     return null
   }
 }
 
 function scpKey(remoteUrl: string) {
-  const [, host, path] = SCP_LIKE.exec(remoteUrl) ?? []
+  const [, login = '', rawHost, path] = SCP_LIKE.exec(remoteUrl) ?? []
   // One letter before the colon is a Windows drive (`C:/repo`), which Git reads as a path.
-  if (host === undefined || path === undefined || host.length === 1) return null
-  return joinKey(host, '', path)
+  if (rawHost === undefined || path === undefined || rawHost.length === 1) return null
+  const host = sharedRemoteHost(rawHost)
+  if (host === null) return null
+  return sshKey(host, '', login, path, !path.startsWith('/'))
 }
 
 /**
@@ -107,9 +144,10 @@ function scpKey(remoteUrl: string) {
  * The scheme, user, password, query and fragment are dropped, and so is the port when it is the
  * scheme's default (22 for SSH, 443 for HTTPS); any other port stays as `host:port`, since it may
  * reach another server on the same host. The host is written as the URL parser writes it
- * (lowercase, punycode, every IPv4 form dotted) and the path is decoded, with its surrounding slashes and one `.git` at its end removed. The path
- * keeps its letter case, since a Git server may tell `Repo` from `repo`, and an SCP-like
- * address's path (relative to the login's home) reads the same as a URL's.
+ * (lowercase, punycode, every IPv4 form dotted) and the path is decoded, with its surrounding
+ * slashes and one `.git` at its end removed. The path keeps its letter case, since a Git server
+ * may tell `Repo` from `repo`. An SSH path in a home folder keeps the home (`sshKey`), except on
+ * a hosted provider such as GitHub, where `git@github.com:owner/repo` is `github.com/owner/repo`.
  *
  * Null for what names no repository another computer could also clone: a local path, a
  * `file://` URL, a remote helper (`ext::`, `codecommit::`), a host that names another machine on

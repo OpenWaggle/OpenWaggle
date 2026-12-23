@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import { repositoryIdentityOf } from '../repository-identity'
+
+const COMMON = '/work/app/.git'
+
+function identityOfOrigin(url: string) {
+  return repositoryIdentityOf([{ name: 'origin', url }], COMMON)
+}
+
+// The host of every scheme, SCP-like addresses included, as `sharedRemoteHost` reads it.
+describe('the host of a Repository identity', () => {
+  const FORMS = [
+    (host: string) => `https://${host}/team/app.git`,
+    (host: string) => `http://${host}:8080/team/app`,
+    (host: string) => `ssh://git@${host}/team/app.git`,
+    (host: string) => `git+ssh://${host}:2222/team/app`,
+    (host: string) => `git://${host}/team/app`,
+    (host: string) => `git@${host}:team/app.git`,
+  ]
+
+  // Each of these names another machine, or this one, on each Environment.
+  it.each([
+    'localhost',
+    'LocalHost',
+    'localhost.',
+    'git.localhost',
+    '127.0.0.1',
+    '127.1',
+    '127.255.0.9',
+    '2130706433',
+    '0x7f000001',
+    '0177.0.0.1',
+    '0.0.0.0',
+    '[::1]',
+    '[::]',
+    '[::ffff:127.0.0.1]',
+    '[::ffff:7f00:1]',
+    '[::ffff:192.168.1.2]',
+    'gitserver',
+    'work',
+    '10.0.0.5',
+    '172.16.4.1',
+    '192.168.1.10',
+    '100.64.0.1',
+    '169.254.1.1',
+    '[fe80::1]',
+    '[fd12:3456::1]',
+    'nas.local',
+    'git.internal',
+    'box.lan',
+    'box.localdomain',
+    'nas.home.arpa',
+  ])('gives no remote identity on host %s', (host) => {
+    for (const form of FORMS) {
+      expect(identityOfOrigin(form(host))).toEqual({ kind: 'local', commonDirectory: COMMON })
+    }
+  })
+
+  it.each([
+    { host: 'git.example.com', key: 'git.example.com' },
+    { host: '203.0.113.7', key: '203.0.113.7' },
+    { host: '100.128.0.1', key: '100.128.0.1' },
+    { host: '[2001:db8::7]', key: '[2001:db8::7]' },
+    { host: '[::ffff:203.0.113.7]', key: '[::ffff:cb00:7107]' },
+    { host: 'bücher.example', key: 'xn--bcher-kva.example' },
+  ])('keeps a remote identity on host $host', ({ host, key }) => {
+    const keys = FORMS.map((form) => identityOfOrigin(form(host)))
+    expect(keys[0]).toEqual({ kind: 'remote', remote: `${key}/team/app` })
+    expect(keys[2]).toEqual(keys[0])
+    expect(keys[3]).toEqual({ kind: 'remote', remote: `${key}:2222/team/app` })
+  })
+})

@@ -51,9 +51,13 @@ describe('repositoryIdentityOf', () => {
       url: 'https://host.test/team/my%20app',
       key: 'host.test/team/my app',
     },
-    { form: 'a home path', url: 'ssh://host.test/~ana/app.git', key: 'host.test/~ana/app' },
+    { form: 'a home path', url: 'ssh://host.test/~ana/app.git', key: '~ana@host.test/app' },
     { form: 'an IPv6 host', url: 'ssh://git@[2001:DB8::1]/app.git', key: '[2001:db8::1]/app' },
-    { form: 'a bracketed SCP host', url: 'git@[2001:db8::1]:app.git', key: '[2001:db8::1]/app' },
+    {
+      form: 'a bracketed SCP host',
+      url: 'git@[2001:db8::1]:app.git',
+      key: '~git@[2001:db8::1]/app',
+    },
     { form: 'an HTTPS port', url: 'https://host.test:8443/a/app', key: 'host.test:8443/a/app' },
     { form: 'an SSH port', url: 'ssh://git@host.test:2222/a/app', key: 'host.test:2222/a/app' },
     {
@@ -137,65 +141,71 @@ describe('repositoryIdentityOf', () => {
     })
   })
 
-  const FORMS = [
-    (host: string) => `https://${host}/team/app.git`,
-    (host: string) => `http://${host}:8080/team/app`,
-    (host: string) => `ssh://git@${host}/team/app.git`,
-    (host: string) => `git+ssh://${host}:2222/team/app`,
-    (host: string) => `git://${host}/team/app`,
-    (host: string) => `git@${host}:team/app.git`,
-  ]
+  // `git@github.com:owner/repo` is GitHub's `owner/repo`, not a folder in the git login's home.
+  it.each(['github.com', 'gitlab.com', 'bitbucket.org', 'codeberg.org'])(
+    'reads an SCP-like path on %s as its HTTPS path',
+    (host) => {
+      const https = identityOfOrigin(`https://${host}/team/app.git`)
+      expect(https).toEqual({ kind: 'remote', remote: `${host}/team/app` })
+      expect(identityOfOrigin(`git@${host}:team/app.git`)).toEqual(https)
+      expect(identityOfOrigin(`ssh://git@${host}/team/app.git`)).toEqual(https)
+    },
+  )
 
-  // Each of these names another machine, or this one, on each Environment.
+  // On any other host `host:team/app` is in the login's home folder, `ssh://host/team/app` is not.
   it.each([
-    'localhost',
-    'LocalHost',
-    'localhost.',
-    'git.localhost',
-    '127.0.0.1',
-    '127.1',
-    '127.255.0.9',
-    '2130706433',
-    '0x7f000001',
-    '0177.0.0.1',
-    '0.0.0.0',
-    '[::1]',
-    '[::]',
-    '[::ffff:127.0.0.1]',
-    '[::ffff:7f00:1]',
-    '[::ffff:192.168.1.2]',
-    'gitserver',
-    'work',
-    '10.0.0.5',
-    '172.16.4.1',
-    '192.168.1.10',
-    '100.64.0.1',
-    '169.254.1.1',
-    '[fe80::1]',
-    '[fd12:3456::1]',
-    'nas.local',
-    'git.internal',
-    'box.lan',
-    'box.localdomain',
-    'nas.home.arpa',
-  ])('gives no remote identity on host %s', (host) => {
-    for (const form of FORMS) {
-      expect(identityOfOrigin(form(host))).toEqual({ kind: 'local', commonDirectory: COMMON })
-    }
+    {
+      form: 'SCP-like',
+      url: 'git@git.example.com:team/app.git',
+      key: '~git@git.example.com/team/app',
+    },
+    {
+      form: 'SCP-like in home',
+      url: 'ana@git.example.com:~git/team/app',
+      key: '~git@git.example.com/team/app',
+    },
+    {
+      form: 'ssh:// in home',
+      url: 'ssh://git@git.example.com/~/team/app',
+      key: '~git@git.example.com/team/app',
+    },
+    {
+      form: 'ssh:// in a named home',
+      url: 'ssh://git.example.com/~git/team/app',
+      key: '~git@git.example.com/team/app',
+    },
+    {
+      form: 'ssh:// absolute',
+      url: 'ssh://git@git.example.com/team/app',
+      key: 'git.example.com/team/app',
+    },
+    {
+      form: 'SCP-like absolute',
+      url: 'git@git.example.com:/team/app',
+      key: 'git.example.com/team/app',
+    },
+    { form: 'HTTPS', url: 'https://git.example.com/team/app', key: 'git.example.com/team/app' },
+    {
+      form: 'HTTPS under ~',
+      url: 'https://git.example.com/~git/team/app',
+      key: 'git.example.com/~git/team/app',
+    },
+    {
+      form: 'another login',
+      url: 'ana@git.example.com:team/app',
+      key: '~ana@git.example.com/team/app',
+    },
+  ])('keeps the home of $form on a self-hosted server', ({ url, key }) => {
+    expect(identityOfOrigin(url)).toEqual({ kind: 'remote', remote: key })
   })
 
+  // The login then comes from each computer's user name or ssh_config.
   it.each([
-    { host: 'git.example.com', key: 'git.example.com' },
-    { host: '203.0.113.7', key: '203.0.113.7' },
-    { host: '100.128.0.1', key: '100.128.0.1' },
-    { host: '[2001:db8::7]', key: '[2001:db8::7]' },
-    { host: '[::ffff:203.0.113.7]', key: '[::ffff:cb00:7107]' },
-    { host: 'bücher.example', key: 'xn--bcher-kva.example' },
-  ])('keeps a remote identity on host $host', ({ host, key }) => {
-    const keys = FORMS.map((form) => identityOfOrigin(form(host)))
-    expect(keys[0]).toEqual({ kind: 'remote', remote: `${key}/team/app` })
-    expect(keys[2]).toEqual(keys[0])
-    expect(keys[3]).toEqual({ kind: 'remote', remote: `${key}:2222/team/app` })
+    'git.example.com:team/app',
+    'ssh://git.example.com/~/team/app',
+    'git@git.example.com:~',
+  ])('gives no remote identity to %s, in a home with no login named', (url) => {
+    expect(identityOfOrigin(url)).toEqual({ kind: 'local', commonDirectory: COMMON })
   })
 
   // Two servers on one host, one per port, hold different repositories under the same path.

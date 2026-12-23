@@ -10,7 +10,7 @@ import { temporaryTestDirectory } from '../../../test-support/temporary-test-dir
 import { readRepositoryIdentity } from '../repository-identity'
 
 const REAL_GIT = { timeout: REAL_GIT_TEST_TIMEOUT_MS }
-const APP = { kind: 'remote', remote: 'host.test/team/app' }
+const APP = { kind: 'remote', remote: 'github.com/team/app' }
 
 /** A temporary folder by its real path, as Git prints it (macOS's is behind a link). */
 async function scratch() {
@@ -38,7 +38,7 @@ describe('readRepositoryIdentity', () => {
     REAL_GIT,
     async () => {
       const root = await scratch()
-      const main = await repository(root, 'app', 'git@host.test:team/app.git')
+      const main = await repository(root, 'app', 'git@github.com:team/app.git')
       const worktree = await linkedWorktree(main, path.join(root, 'app-feature'))
 
       for (const folder of [main, path.join(main, 'packages', 'core'), worktree]) {
@@ -61,10 +61,10 @@ describe('readRepositoryIdentity', () => {
 
   it('matches clones whose remotes are written differently', REAL_GIT, async () => {
     const root = await scratch()
-    const overSsh = await repository(root, 'laptop', 'ssh://git@HOST.test:22/team/app.git')
-    const overHttps = await repository(root, 'server', 'https://host.test/team/app')
+    const overSsh = await repository(root, 'laptop', 'ssh://git@GitHub.com:22/team/app.git')
+    const overHttps = await repository(root, 'server', 'https://github.com/team/app')
     const shortened = await repository(root, 'short', 'work:app')
-    await git(shortened, ['config', 'url.git@host.test:team/.insteadOf', 'work:'])
+    await git(shortened, ['config', 'url.git@github.com:team/.insteadOf', 'work:'])
 
     for (const folder of [overSsh, overHttps, shortened]) {
       expect(await readRepositoryIdentity(folder)).toEqual(APP)
@@ -93,7 +93,7 @@ describe('readRepositoryIdentity', () => {
   it('gives a submodule the identity of its own repository', REAL_GIT, async () => {
     const root = await scratch()
     const library = await repository(root, 'library')
-    const main = await repository(root, 'app', 'git@host.test:team/app.git')
+    const main = await repository(root, 'app', 'git@github.com:team/app.git')
     await gitAsTester(main, [
       '-c',
       'protocol.file.allow=always',
