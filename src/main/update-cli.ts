@@ -26,7 +26,8 @@ import {
   stopSessionHostBeforeInstall,
 } from './update-cli-exact-version'
 import { runBundledInstaller } from './update-cli-installers'
-import { configureUpdaterFeed, isVersionEligibleForChannel } from './update-feed'
+import { isVersionEligibleForChannel } from './release-versions'
+import { configureUpdaterFeed } from './update-feed'
 
 const UPDATE_AGENT_REFUSAL =
   'OpenWaggle agents cannot check for or install OpenWaggle updates. Ask the user to run openwaggle update.'

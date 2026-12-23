@@ -13,7 +13,7 @@ import {
   releaseForTag,
   runBundledInstaller,
 } from './update-cli-installers'
-import { compareReleaseVersions } from './update-feed'
+import { compareReleaseVersions } from './release-versions'
 
 export const EXIT = CLI_EXIT
 const RELEASE_TAG_PATTERN = /^v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/u
