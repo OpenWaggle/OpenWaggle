@@ -98,3 +98,14 @@ grant them), but the notice removes the assumption.
 - `package.json` `license` fields: `MIT` for the four packages, `GPL-3.0-only` for the root.
 - Do not add per-file license headers; the repo deliberately uses LICENSE files + package
   fields only (recorded in ADR 0067).
+
+## Bundled dependencies need a GPL-compatible license (December 2026)
+
+The app is GPL-3.0-only, so code bundled into it (the renderer chunks included) must carry a
+license the GPL can absorb. No check catches this: read the `license` field of every package a new
+dependency pulls in. The chat's Mermaid diagrams (PR #722) use `beautiful-mermaid` (MIT), whose
+`elkjs@^0.11.0` range resolves `0.11.1`, EPL-2.0 with no Secondary License designation, which the
+GPL cannot absorb. From `0.12.0` elkjs is `EPL-2.0 OR GPL-3.0-or-later`, so a root `overrides`
+entry pins `elkjs@0.12.2` under `beautiful-mermaid` (`DEPENDENCIES.md`). Do not drop it while
+`beautiful-mermaid` still asks for `^0.11`.
+
