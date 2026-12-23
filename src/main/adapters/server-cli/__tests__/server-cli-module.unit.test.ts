@@ -1,8 +1,87 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { loadServerCliModule } from '../server-cli-module'
 import { provideServerCliPeers, serverCliPeer } from '../server-cli-module-peers'
-import type { ServerCliPeers } from '../server-cli-module-file'
+import {
+  SERVER_CLI_PEER_PACKAGES,
+  SERVER_CLI_PEER_SOURCES,
+  type ServerCliPeer,
+  type ServerCliPeers,
+} from '../server-cli-module-file'
+
+const MODULE_DIRECTORY = path.resolve(import.meta.dirname, '..')
+const CHECKOUT = path.resolve(MODULE_DIRECTORY, '../../../..')
+const IMPORT_PATTERN = /(?:import|export)\s+(type\s+)?([^;]*?)\s+from\s+'([^']+)'/gu
+const DYNAMIC_IMPORT_PATTERN = /import\('(\.[^']+)'\)/gu
+
+function isPeer(value: string): value is ServerCliPeer {
+  return SERVER_CLI_PEER_PACKAGES.some((peer) => peer === value) || isPeerSource(value)
+}
+
+function isPeerSource(value: string) {
+  return SERVER_CLI_PEER_SOURCES.some((peer) => peer === value)
+}
+
+/** The checkout path a relative import resolves to, or the specifier of a package import. */
+function resolveImport(fromFile: string, specifier: string) {
+  if (specifier.startsWith('@shared/')) return `src/shared/${specifier.slice('@shared/'.length)}.ts`
+  if (!specifier.startsWith('.')) return specifier
+  const resolved = path.resolve(path.dirname(fromFile), specifier)
+  return path.relative(CHECKOUT, resolved.endsWith('.ts') ? resolved : `${resolved}.ts`)
+}
+
+/** The members an import clause reads of its module: named imports, or `namespace.member` uses. */
+function membersRead(clause: string, source: string) {
+  const namespace = /^\*\s+as\s+(\w+)$/u.exec(clause.trim())?.[1]
+  if (namespace) {
+    return [...source.matchAll(new RegExp(`\\b${namespace}\\.(\\w+)`, 'gu'))].map(
+      (match) => match[1] ?? '',
+    )
+  }
+  return clause
+    .replace(/[{}]/gu, '')
+    .split(',')
+    .map((entry) => entry.trim().split(/\s+as\s+/u)[0] ?? '')
+    .filter((name) => !name.startsWith('type '))
+}
+
+/** Each peer the module's own sources import, with the members they read of it. */
+async function peerMembersUsed() {
+  const used = new Map<ServerCliPeer, Set<string>>()
+  const pending = ['src/main/adapters/server-cli/server-cli-module-entry.ts']
+  const seen = new Set<string>()
+  while (pending.length > 0) {
+    const file = pending.pop()
+    if (file === undefined || seen.has(file)) continue
+    seen.add(file)
+    const absolute = path.join(CHECKOUT, file)
+    const source = await fs.readFile(absolute, 'utf8')
+    for (const [, specifier = ''] of source.matchAll(DYNAMIC_IMPORT_PATTERN)) {
+      pending.push(resolveImport(absolute, specifier))
+    }
+    for (const [, typeOnly, clause = '', specifier = ''] of source.matchAll(IMPORT_PATTERN)) {
+      const target = resolveImport(absolute, specifier)
+      if (typeOnly) continue
+      if (!isPeer(target)) {
+        if (target.startsWith('src/')) pending.push(target)
+        continue
+      }
+      const members = used.get(target) ?? new Set<string>()
+      used.set(target, members)
+      for (const member of membersRead(clause, source)) if (member) members.add(member)
+    }
+  }
+  return used
+}
+
+async function actualModule(peer: ServerCliPeer) {
+  const module: unknown = isPeerSource(peer)
+    ? await import(path.join(CHECKOUT, peer))
+    : await import(peer)
+  return typeof module === 'object' && module !== null ? module : {}
+}
 
 describe('server CLI lazy module loader (ADR 0095)', () => {
   it('refuses a peer lookup before peers are provided and resolves after', () => {
@@ -33,5 +112,32 @@ describe('server CLI lazy module loader (ADR 0095)', () => {
     })
     expect(loaded).toBe(api)
     expect(flushCompileCache).toHaveBeenCalledTimes(1)
+  })
+
+  // The built module reads each peer from the object the main bundle hands it, so a member left
+  // out of it is undefined at runtime: `openwaggle setup` failed calling `Effect.timeoutOption` and
+  // `Effect.promise`, which only the source-level tests, importing `effect` itself, could reach.
+  it('hands the module every runtime member its sources read of a peer', async () => {
+    let handed: ServerCliPeers | undefined
+    await loadServerCliModule('/app/out/main/server-cli-module.js', {
+      requireFile: () => ({
+        loadServerCli: async (peers: ServerCliPeers) => {
+          handed = peers
+          return {}
+        },
+      }),
+      flushCompileCache: vi.fn(),
+      defer: vi.fn(),
+    })
+    const missing: string[] = []
+    for (const [peer, members] of await peerMembersUsed()) {
+      const actual = await actualModule(peer)
+      const given = handed?.[peer] ?? {}
+      for (const member of members) {
+        if (member in actual && !(member in given)) missing.push(`${peer}: ${member}`)
+      }
+    }
+
+    expect(missing).toEqual([])
   })
 })
