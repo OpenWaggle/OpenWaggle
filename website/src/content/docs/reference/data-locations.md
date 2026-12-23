@@ -94,7 +94,7 @@ Pi, the agent engine inside OpenWaggle, keeps its files in `~/.pi/agent/`, or in
 | `models.json` | Custom providers and models |
 | `settings.json` | Pi's settings |
 | `mcp.json` | Pi's MCP servers for all projects |
-| `waggle.json` | Your Waggle pairs in the `sequential` section, which `pi` writes, and any `parallel` section you keep for Pi |
+| `waggle.json` | Your Waggle pairs in the `sequential` section, which `pi` writes (OpenWaggle reads it and never writes it), and any `parallel` section you keep for Pi |
 | `parallel-waggle.json` | Your Parallel Waggle lineups and **Running and fusing** defaults as an earlier beta saved them. OpenWaggle reads it below `waggle.json` and never writes it |
 | `waggle-presets.json` | Your Waggle pairs as earlier versions saved them. OpenWaggle and `pi` read it, only while `waggle.json` in the same folder has no `sequential` section, and never write it |
 | `sessions/` | Pi session files, one folder per working directory |
@@ -112,7 +112,7 @@ Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by t
 | Path | Contents |
 | --- | --- |
 | `mcp.json` | OpenWaggle's MCP servers for all projects |
-| `waggle.json` | Your Waggle pairs, Parallel Waggle lineups, **Running and fusing** defaults and default lineup. The **Waggle Mode** page writes it |
+| `waggle.json` | Your Waggle pairs, Parallel Waggle lineups, **Running and fusing** defaults and default lineup. The **Waggle Mode** page writes it, and `pi` reads its `sequential` section without writing the file |
 | `mcp/` | The MCP Registry cache, backups of `mcp.json`, and `mcp.log` |
 | `agents/` | Your agent definitions |
 | `worktrees/` | Managed worktrees. See [Managed worktrees](#managed-worktrees) |

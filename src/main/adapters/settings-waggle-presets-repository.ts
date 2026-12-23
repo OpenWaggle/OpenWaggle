@@ -3,7 +3,8 @@ import {
   type PiWagglePresetsFileData,
   type PiWaggleSettingsFields,
   piWaggleScopeData,
-  piWaggleSequentialData,
+  piWaggleScopeLayers,
+  SEQUENTIAL_REMOVED_KEY,
   readPiWaggleSettingsFields,
   updatePiWaggleSettingsFields,
   updatePiWaggleSettingsFileData,
@@ -19,10 +20,8 @@ import { BUILT_IN_WAGGLE_PRESETS } from './settings-waggle-presets-built-ins'
 import {
   waggleFilesOf,
   projectWaggleFiles,
-  isRemoved,
   readLegacyPresets,
   readOrFallback,
-  removals,
   userWaggleFiles,
   withRemoved,
   type WaggleSettingsScopeFiles,
@@ -58,10 +57,17 @@ function hydratePresets(raw: readonly unknown[]) {
   })
 }
 
-const REMOVED_KEY = 'removed'
-
 const NO_PRESETS: PiWagglePresetsFileData = { wagglePresets: [], hiddenBuiltInPresetIds: [] }
 const NO_FIELDS: PiWaggleSettingsFields = {}
+
+/** The scope's Pi-side files, which the app never writes: `.pi/waggle.json` and the legacy `waggle-presets.json`. */
+async function readPiFiles(files: WaggleSettingsScopeFiles) {
+  const [legacy, pi] = await Promise.all([
+    readOrFallback(files.legacy, readLegacyPresets, NO_PRESETS),
+    readOrFallback(files.pi, readPiWaggleSettingsFields, NO_FIELDS),
+  ])
+  return { legacy, pi }
+}
 
 /**
  * The presets of the scope's lower files, which the app never writes: `.pi/waggle.json`'s
@@ -69,27 +75,21 @@ const NO_FIELDS: PiWaggleSettingsFields = {}
  * (the rule `pi-waggle` applies, ADR 0103).
  */
 async function readLowerFiles(files: WaggleSettingsScopeFiles) {
-  const [legacy, pi] = await Promise.all([
-    readOrFallback(files.legacy, readLegacyPresets, NO_PRESETS),
-    readOrFallback(files.pi, readPiWaggleSettingsFields, NO_FIELDS),
-  ])
+  const { legacy, pi } = await readPiFiles(files)
   return piWaggleScopeData(pi, legacy)
 }
 
-/** One scope's presets: the lower files, then OpenWaggle's `waggle.json` (ADR 0103). */
+/**
+ * One scope's presets: the lower files, then OpenWaggle's `waggle.json`, which wins an id
+ * (ADR 0103). `pi` reads the same files with its own `.pi` files on top.
+ */
 async function readScope(files: WaggleSettingsScopeFiles) {
-  const [lower, fields] = await Promise.all([
-    readLowerFiles(files),
+  const [piFiles, fields] = await Promise.all([
+    readPiFiles(files),
     readOrFallback(files.openwaggle, readPiWaggleSettingsFields, NO_FIELDS),
   ])
-  const removed = removals(fields.sequential, REMOVED_KEY)
-  const combined = combinePiWagglePresetFiles([
-    {
-      ...lower,
-      wagglePresets: lower.wagglePresets.filter((preset) => !isRemoved(removed, preset)),
-    },
-    piWaggleSequentialData(fields),
-  ])
+  const layers = piWaggleScopeLayers({ ...piFiles, openwaggle: fields })
+  const combined = combinePiWagglePresetFiles([layers.piFiles, layers.openwaggleFile])
   return {
     presets: hydratePresets(combined.wagglePresets),
     hiddenBuiltInPresetIds: combined.hiddenBuiltInPresetIds,
@@ -179,7 +179,7 @@ async function deleteWagglePreset(id: WagglePresetId, projectPath?: string | nul
       ...fields,
       sequential: withRemoved(
         fields.sequential,
-        REMOVED_KEY,
+        SEQUENTIAL_REMOVED_KEY,
         lower,
         `${scope.openwaggle}: "sequential"`,
       ),

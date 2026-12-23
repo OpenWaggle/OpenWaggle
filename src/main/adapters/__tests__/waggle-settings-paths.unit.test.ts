@@ -1,13 +1,14 @@
 import '../../install-node-platform-services'
 import { describe, expect, it } from 'vitest'
-import { isRemoved, removals, withRemoved } from '../waggle-settings-paths'
+import { isPiWaggleRemoved, piWaggleRemovals } from '@openwaggle/pi-waggle/preset-storage'
+import { withRemoved } from '../waggle-settings-paths'
 
 const KEY = 'removed'
 const LABEL = 'waggle.json: "sequential"'
 
 describe('waggle.json removal records (ADR 0103)', () => {
   it('reads the records of a section and ignores anything else in the list', () => {
-    const records = removals(
+    const records = piWaggleRemovals(
       {
         [KEY]: [
           { id: 'a', fingerprint: 1 },
@@ -22,17 +23,17 @@ describe('waggle.json removal records (ADR 0103)', () => {
     )
 
     expect([...records]).toEqual([['a', 1]])
-    expect(removals(undefined, KEY).size).toBe(0)
-    expect(removals([1], KEY).size).toBe(0)
-    expect(removals({ [KEY]: 'a' }, KEY).size).toBe(0)
+    expect(piWaggleRemovals(undefined, KEY).size).toBe(0)
+    expect(piWaggleRemovals([1], KEY).size).toBe(0)
+    expect(piWaggleRemovals({ [KEY]: 'a' }, KEY).size).toBe(0)
   })
 
   it('hides an entry only while its updatedAt is the one that was removed', () => {
-    const records = removals(withRemoved({}, KEY, { id: 'a', updatedAt: 5 }, LABEL), KEY)
+    const records = piWaggleRemovals(withRemoved({}, KEY, { id: 'a', updatedAt: 5 }, LABEL), KEY)
 
-    expect(isRemoved(records, { id: 'a', updatedAt: 5 })).toBe(true)
-    expect(isRemoved(records, { id: 'a', updatedAt: 6 })).toBe(false)
-    expect(isRemoved(records, { id: 'b', updatedAt: 5 })).toBe(false)
+    expect(isPiWaggleRemoved(records, { id: 'a', updatedAt: 5 })).toBe(true)
+    expect(isPiWaggleRemoved(records, { id: 'a', updatedAt: 6 })).toBe(false)
+    expect(isPiWaggleRemoved(records, { id: 'b', updatedAt: 5 })).toBe(false)
   })
 
   it('adds a record, replaces the one of the same id and keeps the section’s other keys', () => {

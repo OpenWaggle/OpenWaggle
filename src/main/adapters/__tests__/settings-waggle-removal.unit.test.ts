@@ -160,19 +160,29 @@ describe('removing what only a Pi or legacy file holds (ADR 0103)', () => {
     expect(await readJson(at().user)).toEqual({ sequential: { presets: [] } })
   })
 
-  it('leaves pi-waggle seeing its own .pi entry, and keeps the record when it writes', async () => {
+  it('hides it in pi-waggle too, which leaves its .pi file as it is, and keeps the record when it writes', async () => {
     await seed(at().piProject, {
       sequential: { presets: [createPreset({ id: 'pi', name: 'Pi pair' })] },
     })
     await runWithRepository((repository) => repository.delete(WagglePresetId('pi'), project))
     expect(await presetNames(project)).toEqual([])
 
-    const layers = await loadPiWagglePresetLayers(project)
+    expect((await loadPiWagglePresetLayers(project)).projectPresets).toEqual([])
 
-    expect(layers.projectPresets.map((preset) => preset.id)).toEqual(['pi'])
+    await savePiWagglePreset({
+      cwd: project,
+      scope: 'project',
+      preset: createPreset({ id: 'new', name: 'New', updatedAt: 9 }),
+    })
     expect(await readJson(at().project)).toMatchObject({
       sequential: { removed: [{ id: 'pi', fingerprint: 100 }] },
     })
+    expect(await readJson(at().piProject)).toMatchObject({
+      sequential: { presets: [{ id: 'new' }, { id: 'pi' }] },
+    })
+    expect(
+      (await loadPiWagglePresetLayers(project)).projectPresets.map((preset) => preset.id),
+    ).toEqual(['new'])
   })
 
   it('shows a pair re-created in Pi under the id of a deleted one, and keeps hiding the unchanged one', async () => {

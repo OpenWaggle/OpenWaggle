@@ -14,6 +14,9 @@ import {
 
 const PROJECT_SCOPE_LABEL = 'Project (.pi/waggle.json)'
 const USER_SCOPE_LABEL = 'User (~/.pi/agent/waggle.json)'
+/** What `pi` says when a change did not reach what the OpenWaggle app's `waggle.json` holds. */
+const APP_FILE_NOTICE =
+  "OpenWaggle's waggle.json holds it, and pi never writes that file. Change it in the OpenWaggle app."
 const MANAGE_EDIT_LABEL = 'Edit existing preset…'
 const MANAGE_DELETE_LABEL = 'Delete preset…'
 const MANAGE_RESTORE_LABEL = 'Restore hidden presets…'
@@ -97,6 +100,13 @@ async function deletePreset(input: {
     scope: input.preset.scope,
     presetId: input.preset.preset.id,
   })
+  const stillListed = resolvedPresetsForUi(await loadPiWagglePresetLayers(input.ctx.cwd)).some(
+    (entry) => entry.preset.id === input.preset.preset.id && entry.scope === input.preset.scope,
+  )
+  if (stillListed) {
+    notify(input.ctx, `${input.preset.preset.name} is still listed: ${APP_FILE_NOTICE}`, 'warning')
+    return
+  }
   notify(input.ctx, `Deleted Waggle preset: ${input.preset.preset.name}`, 'info')
 }
 
@@ -115,6 +125,13 @@ async function restoreHiddenPreset(input: {
     scope: selected.scope,
     presetId: selected.preset.id,
   })
+  const stillHidden = hiddenBuiltInPresetsForUi(await loadPiWagglePresetLayers(input.ctx.cwd)).some(
+    (entry) => entry.preset.id === selected.preset.id && entry.scope === selected.scope,
+  )
+  if (stillHidden) {
+    notify(input.ctx, `${selected.preset.name} is still hidden: ${APP_FILE_NOTICE}`, 'warning')
+    return
+  }
   notify(input.ctx, `Restored built-in preset: ${selected.preset.name}`, 'info')
 }
 

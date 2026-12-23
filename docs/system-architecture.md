@@ -60,7 +60,7 @@ Node and Electron always ship `node:sqlite`, and dependencies such as undici loa
 
 ## Waggle Presets
 
-Waggle presets are resolved through `WagglePresetsRepository`, which the Session Host runs. Built-in presets are bundled in the adapter, presets come from four `waggle.json` files (`~/.pi/agent/`, `~/.openwaggle/`, `<project>/.pi/` and `<project>/.openwaggle/`, ADR 0103), with the legacy `waggle-presets.json` of a folder read only while that folder's `waggle.json` has no `sequential` section. The project overrides the user and `.openwaggle` overrides `.pi` for the same id. The app writes only the `.openwaggle` files.
+Waggle presets are resolved through `WagglePresetsRepository`, which the Session Host runs. Built-in presets are bundled in the adapter, presets come from four `waggle.json` files (`~/.pi/agent/`, `~/.openwaggle/`, `<project>/.pi/` and `<project>/.openwaggle/`, ADR 0103), with the legacy `waggle-presets.json` of a folder read only while that folder's `waggle.json` has no `sequential` section. The project overrides the user and `.openwaggle` overrides `.pi` for the same id. The app writes only the `.openwaggle` files, and `@openwaggle/pi-waggle` reads them too (its own `.pi` files win in `pi`).
 
 ## Waggle
 

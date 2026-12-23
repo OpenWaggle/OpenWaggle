@@ -1,4 +1,8 @@
-import { readPiWagglePresetsFileData } from '@openwaggle/pi-waggle/preset-storage'
+import {
+  type PiWaggleRemovable,
+  piWaggleRemovals,
+  readPiWagglePresetsFileData,
+} from '@openwaggle/pi-waggle/preset-storage'
 import { createLogger } from '../logger'
 import { platformPath } from '../platform/platform-services'
 import { describeError } from '../utils/describe-error'
@@ -75,46 +79,21 @@ function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** An entry a removal record can name: a pair or a Lineup, which both carry `updatedAt`. */
-interface RemovableEntry {
-  readonly id: string
-  readonly updatedAt: number
-}
-
-/**
- * The removal records of a `waggle.json` section's `key` list (ADR 0103), by id. A record is
- * `{ id, fingerprint }`, where the fingerprint is the `updatedAt` the removed entry had; anything
- * else in the list is ignored.
- */
-export function removals(section: unknown, key: string) {
-  const list: unknown = isObject(section) ? Reflect.get(section, key) : []
-  const records = new Map<string, number>()
-  for (const record of Array.isArray(list) ? list : []) {
-    const id: unknown = isObject(record) ? Reflect.get(record, 'id') : undefined
-    const fingerprint: unknown = isObject(record) ? Reflect.get(record, 'fingerprint') : undefined
-    if (typeof id === 'string' && typeof fingerprint === 'number') records.set(id, fingerprint)
-  }
-  return records
-}
-
-/**
- * Whether a record hides `entry`: only while the entry is the one that was removed. The same id
- * with another `updatedAt` is a new or changed entry, and shows.
- */
-export function isRemoved(records: ReadonlyMap<string, number>, entry: RemovableEntry) {
-  return records.get(entry.id) === entry.updatedAt
-}
-
 /**
  * `section` with a record of `entry` in its `key` list, replacing an earlier record of the same id.
  * A section that is present and not an object is refused, so it is never overwritten; `label`
  * names it in the message.
  */
-export function withRemoved(section: unknown, key: string, entry: RemovableEntry, label: string) {
+export function withRemoved(
+  section: unknown,
+  key: string,
+  entry: PiWaggleRemovable,
+  label: string,
+) {
   if (section !== undefined && !isObject(section)) {
     throw new Error(`${label} is not an object, so it was left as it is.`)
   }
-  const records = removals(section, key).set(entry.id, entry.updatedAt)
+  const records = piWaggleRemovals(section, key).set(entry.id, entry.updatedAt)
   return {
     ...(isObject(section) ? section : {}),
     [key]: [...records].map(([id, fingerprint]) => ({ id, fingerprint })),

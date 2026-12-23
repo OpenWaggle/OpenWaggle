@@ -1,5 +1,7 @@
 import {
+  isPiWaggleRemoved,
   type PiWaggleSettingsFields,
+  piWaggleRemovals,
   readPiWaggleSettingsFields,
 } from '@openwaggle/pi-waggle/preset-storage'
 import { safeDecodeUnknown } from '@shared/schema'
@@ -10,10 +12,8 @@ import type { JsonObject, JsonValue } from '@shared/types/json'
 import type { Lineup } from '@shared/types/parallel-waggle'
 import { createLogger } from '../logger'
 import {
-  isRemoved,
   projectWaggleFiles,
   readOrFallback,
-  removals,
   userWaggleFiles,
   type WaggleSettingsScopeFiles,
 } from './waggle-settings-paths'
@@ -172,8 +172,8 @@ export function lowerLineups(scope: ScopeSettings) {
  * a Lineup only while it has the recorded `updatedAt` (ADR 0103).
  */
 function shownLowerLineups(scope: ScopeSettings) {
-  const removed = removals(scope.openwaggle.fields, REMOVED_KEY)
-  return lowerLineups(scope).filter((lineup) => !isRemoved(removed, lineup))
+  const removed = piWaggleRemovals(scope.openwaggle.fields, REMOVED_KEY)
+  return lowerLineups(scope).filter((lineup) => !isPiWaggleRemoved(removed, lineup))
 }
 
 /** The Lineups the scopes list, lowest priority first: each scope's lower files, then its OpenWaggle file. */

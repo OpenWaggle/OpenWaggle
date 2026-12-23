@@ -5,12 +5,15 @@ import {
   type WaggleConfig,
 } from '@openwaggle/waggle-core'
 import {
+  combinePiWagglePresetFiles,
+  getOpenWaggleProjectSettingsPath,
+  getOpenWaggleUserSettingsPath,
   getPiWaggleProjectPresetsPath,
   getPiWaggleProjectSettingsPath,
   getPiWaggleUserPresetsPath,
   getPiWaggleUserSettingsPath,
   type PiWagglePresetsFileData,
-  piWaggleScopeData,
+  piWaggleScopeLayers,
   readPiWagglePresetsFileData,
   readPiWaggleSettingsFields,
   updatePiWaggleScopeFileData,
@@ -50,25 +53,38 @@ function readOrEmpty<A>(read: () => Promise<A>, empty: A) {
 }
 
 /**
- * One folder's presets: the `sequential` section of its `waggle.json` or, while the file has
- * none, the legacy `waggle-presets.json` beside it. Both writes of `pi-waggle` act on the section,
- * and the first one copies the legacy presets into it (ADR 0103).
+ * One scope's presets, lowest priority first: the app's `.openwaggle/waggle.json`, then Pi's own
+ * files, which win an id: the `sequential` section of `.pi/waggle.json` or, while the file has
+ * none, the legacy `waggle-presets.json` beside it. Both writes of `pi-waggle` act on the `.pi`
+ * section, and the first one copies the legacy presets into it. The app's file is never written,
+ * and the removals it records hide Pi's unchanged entries (ADR 0103).
  */
-async function readScopePresetData(settingsPath: string, legacyPath: string) {
-  const [legacy, fields] = await Promise.all([
-    readOrEmpty(() => readPiWagglePresetsFileData(legacyPath), emptyFileData()),
-    readOrEmpty(() => readPiWaggleSettingsFields(settingsPath), {}),
+async function readScopePresetData(files: {
+  readonly settings: string
+  readonly legacy: string
+  readonly openwaggle: string
+}) {
+  const [legacy, pi, openwaggle] = await Promise.all([
+    readOrEmpty(() => readPiWagglePresetsFileData(files.legacy), emptyFileData()),
+    readOrEmpty(() => readPiWaggleSettingsFields(files.settings), {}),
+    readOrEmpty(() => readPiWaggleSettingsFields(files.openwaggle), {}),
   ])
-  return piWaggleScopeData(fields, legacy)
+  const { piFiles, openwaggleFile } = piWaggleScopeLayers({ pi, legacy, openwaggle })
+  return combinePiWagglePresetFiles([openwaggleFile, piFiles])
 }
 
 export async function loadPiWagglePresetLayers(cwd?: string) {
-  const userDataPromise = readScopePresetData(
-    getPiWaggleUserSettingsPath(),
-    getPiWaggleUserPresetsPath(),
-  )
+  const userDataPromise = readScopePresetData({
+    settings: getPiWaggleUserSettingsPath(),
+    legacy: getPiWaggleUserPresetsPath(),
+    openwaggle: getOpenWaggleUserSettingsPath(),
+  })
   const projectDataPromise = cwd
-    ? readScopePresetData(getPiWaggleProjectSettingsPath(cwd), getPiWaggleProjectPresetsPath(cwd))
+    ? readScopePresetData({
+        settings: getPiWaggleProjectSettingsPath(cwd),
+        legacy: getPiWaggleProjectPresetsPath(cwd),
+        openwaggle: getOpenWaggleProjectSettingsPath(cwd),
+      })
     : Promise.resolve(emptyFileData())
   const [userData, projectData] = await Promise.all([userDataPromise, projectDataPromise])
 

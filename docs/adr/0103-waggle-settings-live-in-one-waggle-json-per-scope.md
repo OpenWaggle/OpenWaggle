@@ -21,6 +21,10 @@ OpenWaggle stays the GUI for the Pi ecosystem without touching files that belong
 
 ## Where it is read
 
+The rule is the same on both sides: each side reads both folders of a scope, writes its own, and its own file wins
+an id. A pair saved in the app shows in `pi`, and a pair saved in `pi` shows in the app. Before this decision the app
+and `pi` shared `waggle-presets.json`, so this keeps that sharing without the `pi` CLI writing an `.openwaggle` file.
+
 The app reads four files, lowest priority first: `~/.pi/agent/waggle.json`, `~/.openwaggle/waggle.json`,
 `<project>/.pi/waggle.json`, `<project>/.openwaggle/waggle.json`. For the same pair or Lineup the project beats the
 global file and `.openwaggle` beats `.pi`. `parallel-waggle.json` (`~/.pi/agent/` and `<project>/.pi/`: Lineups and, in the user's file, the **Running and fusing**
@@ -29,6 +33,12 @@ scope, for Lineups and for those defaults, and is never written. A project's fil
 had a default lineup. Like a legacy presets file, a Lineup in it can be deleted: the record in the scope's
 `.openwaggle/waggle.json` hides it (see below). There is no migration; the first Lineup or default the app saves goes to
 `.openwaggle/waggle.json`, which beats it.
+
+`@openwaggle/pi-waggle` inside the `pi` CLI reads the `sequential` section of the same files, in the opposite order
+inside a scope: `~/.openwaggle/waggle.json` below `~/.pi/agent/waggle.json`, and
+`<project>/.openwaggle/waggle.json` below `<project>/.pi/waggle.json`. A project pair still beats a user pair. So in
+`pi` a pair of its own `.pi` file wins over the app's pair of the same id, as the `.openwaggle` file wins in the app.
+The hidden built-in ids of the `sequential` section of every file hide in both. It never reads the `parallel` section.
 
 The shipped `waggle-presets.json` (user and project) is still read, so no one's pairs disappear, under one rule that
 the app and `@openwaggle/pi-waggle` apply the same way (`piWaggleScopeData` in `pi-waggle`'s `preset-storage.ts`): a
@@ -47,7 +57,8 @@ names no visible Lineup resolves to none, with no fall-back to the user's.
 ## Where it is written
 
 - The app writes only `.openwaggle/waggle.json` (user or project). It never writes a `.pi` file or a legacy file.
-- `@openwaggle/pi-waggle` inside the `pi` CLI reads and writes `.pi/waggle.json`, the `sequential` section only. It
+- `@openwaggle/pi-waggle` inside the `pi` CLI writes `.pi/waggle.json`, the `sequential` section only. It never writes
+  an `.openwaggle` file (it reads them, see above). It
   keeps every other key as it found it and never touches `parallel`. Its first write to a `.pi/waggle.json` with no
   `sequential` section (save, delete, hide or restore) starts from the legacy file beside it: it copies the legacy
   presets and hidden built-in ids into the new section, applies the change, and writes. From then on Delete and Restore
@@ -91,9 +102,14 @@ removal
 only when a lower file holds the id, so deleting its own pair leaves no trace. A record whose entry is gone stays until
 that id is deleted again, which replaces it.
 
-`pi` ignores the lists: it keeps every key it does not know, as it does `parallel`, and its own view of its `.pi` files is
-unchanged. So a pair deleted in OpenWaggle is still in `/waggle` in `pi`. The alternative, writing the `.pi` file, was
-rejected for the reasons above.
+`pi` reads the `sequential.removed` list the same way (it never reads `parallel.removedLineups`: Lineups are the
+app's alone). In `pi` the lower files are its own: the `sequential` section of `.pi/waggle.json`, or the legacy file
+while that has no section. A record in the `.openwaggle/waggle.json` of the scope hides an entry of those files that still
+has the recorded `updatedAt`, so a pair deleted in the app disappears in `/waggle`, unless `pi` saved a newer version of
+that id since: its own newer entry shows, in `pi` and in the app. `pi` never writes the app's file, so it cannot undo a
+removal or delete what only the app's file holds: Delete and Restore in `/waggle` reach the `.pi` file only, and `pi` says
+so when the pair or built-in preset still shows because the app's file holds it. The alternative, writing the `.pi` file
+from the app, was rejected for the reasons above.
 
 ## Bundle impact
 

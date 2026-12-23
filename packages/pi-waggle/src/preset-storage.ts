@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { parseWagglePreset, type WagglePreset } from '@openwaggle/waggle-core'
+import { isPiWaggleRemoved, piWaggleRemovals, SEQUENTIAL_REMOVED_KEY } from './waggle-removals.js'
 import {
   isRecord,
   readJsonValue,
@@ -10,6 +11,12 @@ import {
   updatePiWaggleSettingsFields,
 } from './waggle-settings-file.js'
 
+export {
+  isPiWaggleRemoved,
+  piWaggleRemovals,
+  SEQUENTIAL_REMOVED_KEY,
+  type PiWaggleRemovable,
+} from './waggle-removals.js'
 export {
   readPiWaggleSettingsFields,
   updatePiWaggleSettingsFields,
@@ -20,6 +27,7 @@ export {
 const JSON_INDENT_SPACES = 2
 const PI_CONFIG_DIR = '.pi'
 const PI_AGENT_DIR = 'agent'
+const OPENWAGGLE_CONFIG_DIR = '.openwaggle'
 /** The shipped presets file: still read, never written (ADR 0103). */
 const WAGGLE_PRESETS_FILE = 'waggle-presets.json'
 const WAGGLE_SETTINGS_FILE = 'waggle.json'
@@ -139,6 +147,16 @@ export function getPiWaggleProjectSettingsPath(projectPath: string) {
   return join(projectPath, PI_CONFIG_DIR, WAGGLE_SETTINGS_FILE)
 }
 
+/** The user's `~/.openwaggle/waggle.json`: the OpenWaggle app's file, which `pi-waggle` reads and never writes. */
+export function getOpenWaggleUserSettingsPath(home: string = homedir()) {
+  return join(home, OPENWAGGLE_CONFIG_DIR, WAGGLE_SETTINGS_FILE)
+}
+
+/** A project's `.openwaggle/waggle.json`, the app's, which `pi-waggle` reads and never writes. */
+export function getOpenWaggleProjectSettingsPath(projectPath: string) {
+  return join(projectPath, OPENWAGGLE_CONFIG_DIR, WAGGLE_SETTINGS_FILE)
+}
+
 /** Whether the file's keys hold a `sequential` section: an object, however little it holds. */
 function hasSequentialSection(fields: PiWaggleSettingsFields) {
   return isRecord(fields[SEQUENTIAL_KEY])
@@ -173,6 +191,36 @@ export function piWaggleSequentialData(fields: PiWaggleSettingsFields) {
  */
 export function piWaggleScopeData(fields: PiWaggleSettingsFields, legacy: PiWagglePresetsFileData) {
   return hasSequentialSection(fields) ? piWaggleSequentialData(fields) : legacy
+}
+
+/**
+ * One scope's pairs as two lists (ADR 0103), the app's and Pi's side, from the three files that
+ * can hold them. `pi` is the `.pi/waggle.json`'s keys and `legacy` the `waggle-presets.json`
+ * beside it, read by the rule above; `openwaggle` is the app's `waggle.json`'s keys. Each side
+ * reads both folders and writes its own, and its own wins an id, so the caller puts `piFiles`
+ * over `openwaggleFile` in `pi-waggle` and the other way round in the app. The app's
+ * `sequential.removed` records hide an entry of `piFiles` while it keeps the recorded
+ * `updatedAt`, which is how a pair deleted in the app disappears in `pi`, unless `pi` saved a
+ * newer one under that id since. `pi` never writes the app's file, and the app never writes Pi's.
+ */
+export function piWaggleScopeLayers(input: {
+  readonly pi: PiWaggleSettingsFields
+  readonly legacy: PiWagglePresetsFileData
+  readonly openwaggle: PiWaggleSettingsFields
+}) {
+  const removed = piWaggleRemovals(input.openwaggle[SEQUENTIAL_KEY], SEQUENTIAL_REMOVED_KEY)
+  const piSide = piWaggleScopeData(input.pi, input.legacy)
+  const layers: {
+    readonly piFiles: PiWagglePresetsFileData
+    readonly openwaggleFile: PiWagglePresetsFileData
+  } = {
+    piFiles: {
+      ...piSide,
+      wagglePresets: piSide.wagglePresets.filter((preset) => !isPiWaggleRemoved(removed, preset)),
+    },
+    openwaggleFile: piWaggleSequentialData(input.openwaggle),
+  }
+  return layers
 }
 
 /**
@@ -246,12 +294,14 @@ export function writePiWaggleSettingsFileData(filePath: string, data: PiWagglePr
 }
 
 /**
- * Several files' presets as one, lowest priority first. `mergePiWagglePresetLayers` lets a later
- * preset replace an earlier one of the same id, and every file's hidden built-ins hide.
+ * Several files' presets as one, lowest priority first: a later preset replaces an earlier one of
+ * the same id, and every file's hidden built-ins hide.
  */
 export function combinePiWagglePresetFiles(files: readonly PiWagglePresetsFileData[]) {
+  const byId = new Map<string, WagglePreset>()
+  for (const preset of files.flatMap((file) => file.wagglePresets)) byId.set(preset.id, preset)
   const data: PiWagglePresetsFileData = {
-    wagglePresets: files.flatMap((file) => file.wagglePresets),
+    wagglePresets: [...byId.values()],
     hiddenBuiltInPresetIds: uniqueStrings(files.flatMap((file) => file.hiddenBuiltInPresetIds)),
   }
   return data

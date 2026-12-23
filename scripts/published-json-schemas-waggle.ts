@@ -209,7 +209,7 @@ const WAGGLE_FILE_OVERLAY: JsonSchemaOverlay = {
   [`${DEFAULTS}/properties/fusionThinkingLevel`]: { description: 'Thinking level of the Fusion.' },
   [`${SEQUENTIAL}/properties/removed`]: {
     description:
-      'Records of pairs the app removed from this scope. A record hides the pair of the same id in the same scope’s lower files (.pi/waggle.json, or waggle-presets.json while .pi/waggle.json has no sequential section), but only while that pair still has the updatedAt it had when it was removed. A pair of that id that is saved or edited later, in pi for example, shows again. Saving the pair in this file shows it too, because a file never hides its own pairs. pi ignores this list, so /waggle in pi still shows the removed pairs.',
+      'Records of pairs the app removed from this scope. A record hides the pair of the same id in the same scope’s lower files (.pi/waggle.json, or waggle-presets.json while .pi/waggle.json has no sequential section), but only while that pair still has the updatedAt it had when it was removed. A pair of that id that is saved or edited later, in pi for example, shows again. Saving the pair in this file shows it too, because a file never hides its own pairs. The pi CLI reads this list as well, so /waggle in pi stops showing a removed pair that its own files hold unchanged, and shows one it saved since.',
   },
   [`${SEQUENTIAL}/properties/removed/items/properties/id`]: {
     description: 'The id of the pair that was removed.',
@@ -219,7 +219,7 @@ const WAGGLE_FILE_OVERLAY: JsonSchemaOverlay = {
   },
   [`${PARALLEL}/properties/removedLineups`]: {
     description:
-      'Records of Lineups the app removed from this scope. A record hides the Lineup of the same id in the same scope’s .pi/waggle.json, but only while that Lineup still has the updatedAt it had when it was removed. A Lineup of that id that is saved or edited later shows again. Saving the Lineup in this file shows it too, because a file never hides its own Lineups.',
+      'Records of Lineups the app removed from this scope. A record hides the Lineup of the same id in the same scope’s .pi/waggle.json or parallel-waggle.json, but only while that Lineup still has the updatedAt it had when it was removed. A Lineup of that id that is saved or edited later shows again. Saving the Lineup in this file shows it too, because a file never hides its own Lineups.',
   },
   [`${PARALLEL}/properties/removedLineups/items/properties/id`]: {
     description: 'The id of the Lineup that was removed.',

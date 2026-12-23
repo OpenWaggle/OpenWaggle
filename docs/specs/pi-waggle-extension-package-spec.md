@@ -33,7 +33,7 @@ Implementation must stay faithful to:
 Preset storage is OpenWaggle-owned:
 
 - Built-in presets live in `src/main/adapters/settings-waggle-presets-repository.ts`.
-- Custom presets live in `waggle.json` files (ADR 0103), read from `~/.pi/agent/`, `~/.openwaggle/`, `<project>/.pi/` and `<project>/.openwaggle/`. The app writes only the `.openwaggle` ones.
+- Custom presets live in `waggle.json` files (ADR 0103), read from `~/.pi/agent/`, `~/.openwaggle/`, `<project>/.pi/` and `<project>/.openwaggle/`. The app writes only the `.openwaggle` ones and `pi-waggle` only the `.pi` ones; each side reads both, and its own wins.
 - Pi settings live separately under `.openwaggle/settings.json#pi` and are bridged by `src/main/adapters/pi/openwaggle-pi-settings-storage.ts`.
 
 Runtime orchestration is split:
@@ -151,7 +151,7 @@ export interface WaggleStopConfig {
 
 Presets should become Pi-compatible, not OpenWaggle-only.
 
-Storage (ADR 0103): the `sequential` section of one `waggle.json` per scope. `pi-waggle` reads and writes only `.pi` files and never touches the `parallel` section. The earlier `waggle-presets.json` files are still read, only while the `waggle.json` in the same folder has no `sequential` section, and never written; the first `pi-waggle` write to that `waggle.json` copies their presets and hidden built-in ids into the section.
+Storage (ADR 0103): the `sequential` section of one `waggle.json` per scope. `pi-waggle` writes only `.pi` files and never touches the `parallel` section. It also reads the `sequential` section of the app's `.openwaggle/waggle.json` files, below its own `.pi` files, and honours their `sequential.removed` records. The earlier `waggle-presets.json` files are still read, only while the `waggle.json` in the same folder has no `sequential` section, and never written; the first `pi-waggle` write to that `waggle.json` copies their presets and hidden built-in ids into the section.
 
 ```txt
 ~/.pi/agent/waggle.json

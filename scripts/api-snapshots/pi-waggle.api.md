@@ -218,6 +218,7 @@ export declare function parsePiWaggleModeState(value: unknown): PiWaggleModeStat
 ```ts
 import { type WagglePreset } from '@openwaggle/waggle-core';
 import { type PiWaggleSettingsFields } from './waggle-settings-file.js';
+export { isPiWaggleRemoved, piWaggleRemovals, SEQUENTIAL_REMOVED_KEY, type PiWaggleRemovable, } from './waggle-removals.js';
 export { readPiWaggleSettingsFields, updatePiWaggleSettingsFields, type PiWaggleSettingsFields, type PiWaggleSettingsValue, } from './waggle-settings-file.js';
 export interface PiWagglePresetsFileData {
     readonly wagglePresets: readonly WagglePreset[];
@@ -243,6 +244,10 @@ export declare function writePiWagglePresetsFile(filePath: string, presets: read
 export declare function getPiWaggleUserSettingsPath(agentDir?: string): string;
 /** A project's `.pi/waggle.json`, which `pi-waggle` reads and writes. */
 export declare function getPiWaggleProjectSettingsPath(projectPath: string): string;
+/** The user's `~/.openwaggle/waggle.json`: the OpenWaggle app's file, which `pi-waggle` reads and never writes. */
+export declare function getOpenWaggleUserSettingsPath(home?: string): string;
+/** A project's `.openwaggle/waggle.json`, the app's, which `pi-waggle` reads and never writes. */
+export declare function getOpenWaggleProjectSettingsPath(projectPath: string): string;
 /** The presets and hidden built-in ids of the `sequential` section of a file's keys. */
 export declare function piWaggleSequentialData(fields: PiWaggleSettingsFields): PiWagglePresetsFileData;
 /**
@@ -252,6 +257,24 @@ export declare function piWaggleSequentialData(fields: PiWaggleSettingsFields): 
  * reaches what the legacy file held: `pi-waggle`'s first write copies it into the section.
  */
 export declare function piWaggleScopeData(fields: PiWaggleSettingsFields, legacy: PiWagglePresetsFileData): PiWagglePresetsFileData;
+/**
+ * One scope's pairs as two lists (ADR 0103), the app's and Pi's side, from the three files that
+ * can hold them. `pi` is the `.pi/waggle.json`'s keys and `legacy` the `waggle-presets.json`
+ * beside it, read by the rule above; `openwaggle` is the app's `waggle.json`'s keys. Each side
+ * reads both folders and writes its own, and its own wins an id, so the caller puts `piFiles`
+ * over `openwaggleFile` in `pi-waggle` and the other way round in the app. The app's
+ * `sequential.removed` records hide an entry of `piFiles` while it keeps the recorded
+ * `updatedAt`, which is how a pair deleted in the app disappears in `pi`, unless `pi` saved a
+ * newer one under that id since. `pi` never writes the app's file, and the app never writes Pi's.
+ */
+export declare function piWaggleScopeLayers(input: {
+    readonly pi: PiWaggleSettingsFields;
+    readonly legacy: PiWagglePresetsFileData;
+    readonly openwaggle: PiWaggleSettingsFields;
+}): {
+    readonly piFiles: PiWagglePresetsFileData;
+    readonly openwaggleFile: PiWagglePresetsFileData;
+};
 /**
  * The presets of a `waggle.json`'s `sequential` section: the legacy `waggle-presets.json`'s
  * `wagglePresets` and `hiddenBuiltInPresetIds` under the names `presets` and
@@ -275,8 +298,8 @@ export declare function updatePiWaggleScopeFileData(filePath: string, update: (d
 /** Replaces the `sequential` section's presets and hidden built-ins; see the update above. */
 export declare function writePiWaggleSettingsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
 /**
- * Several files' presets as one, lowest priority first. `mergePiWagglePresetLayers` lets a later
- * preset replace an earlier one of the same id, and every file's hidden built-ins hide.
+ * Several files' presets as one, lowest priority first: a later preset replaces an earlier one of
+ * the same id, and every file's hidden built-ins hide.
  */
 export declare function combinePiWagglePresetFiles(files: readonly PiWagglePresetsFileData[]): PiWagglePresetsFileData;
 ```
@@ -304,6 +327,30 @@ export declare function readPiWaggleSettingsFields(filePath: string): Promise<Re
  * keeps the section it does not own.
  */
 export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields | Promise<PiWaggleSettingsFields>): Promise<void>;
+```
+
+### Declarations from `dist/waggle-removals.d.ts`
+
+```ts
+/** The list in a `waggle.json`'s `sequential` section that records the pairs the app deleted. */
+export declare const SEQUENTIAL_REMOVED_KEY = "removed";
+/** An entry a removal record can name: a pair or a Lineup, which both carry `updatedAt`. */
+export interface PiWaggleRemovable {
+    readonly id: string;
+    readonly updatedAt: number;
+}
+/**
+ * The removal records of a `waggle.json` section's `key` list (ADR 0103), by id. OpenWaggle writes
+ * one when its Delete reaches an entry that a file it never writes holds. A record is
+ * `{ id, fingerprint }`, where the fingerprint is the `updatedAt` the removed entry had; anything
+ * else in the list is ignored.
+ */
+export declare function piWaggleRemovals(section: unknown, key: string): Map<string, number>;
+/**
+ * Whether a record hides `entry`: only while the entry is the one that was removed. The same id
+ * with another `updatedAt` is a new or changed entry, and shows.
+ */
+export declare function isPiWaggleRemoved(records: ReadonlyMap<string, number>, entry: PiWaggleRemovable): boolean;
 ```
 
 ### Declarations from `dist/presets.d.ts`
@@ -784,6 +831,7 @@ Types: `dist/preset-storage.d.ts`
 ```ts
 import { type WagglePreset } from '@openwaggle/waggle-core';
 import { type PiWaggleSettingsFields } from './waggle-settings-file.js';
+export { isPiWaggleRemoved, piWaggleRemovals, SEQUENTIAL_REMOVED_KEY, type PiWaggleRemovable, } from './waggle-removals.js';
 export { readPiWaggleSettingsFields, updatePiWaggleSettingsFields, type PiWaggleSettingsFields, type PiWaggleSettingsValue, } from './waggle-settings-file.js';
 export interface PiWagglePresetsFileData {
     readonly wagglePresets: readonly WagglePreset[];
@@ -809,6 +857,10 @@ export declare function writePiWagglePresetsFile(filePath: string, presets: read
 export declare function getPiWaggleUserSettingsPath(agentDir?: string): string;
 /** A project's `.pi/waggle.json`, which `pi-waggle` reads and writes. */
 export declare function getPiWaggleProjectSettingsPath(projectPath: string): string;
+/** The user's `~/.openwaggle/waggle.json`: the OpenWaggle app's file, which `pi-waggle` reads and never writes. */
+export declare function getOpenWaggleUserSettingsPath(home?: string): string;
+/** A project's `.openwaggle/waggle.json`, the app's, which `pi-waggle` reads and never writes. */
+export declare function getOpenWaggleProjectSettingsPath(projectPath: string): string;
 /** The presets and hidden built-in ids of the `sequential` section of a file's keys. */
 export declare function piWaggleSequentialData(fields: PiWaggleSettingsFields): PiWagglePresetsFileData;
 /**
@@ -818,6 +870,24 @@ export declare function piWaggleSequentialData(fields: PiWaggleSettingsFields): 
  * reaches what the legacy file held: `pi-waggle`'s first write copies it into the section.
  */
 export declare function piWaggleScopeData(fields: PiWaggleSettingsFields, legacy: PiWagglePresetsFileData): PiWagglePresetsFileData;
+/**
+ * One scope's pairs as two lists (ADR 0103), the app's and Pi's side, from the three files that
+ * can hold them. `pi` is the `.pi/waggle.json`'s keys and `legacy` the `waggle-presets.json`
+ * beside it, read by the rule above; `openwaggle` is the app's `waggle.json`'s keys. Each side
+ * reads both folders and writes its own, and its own wins an id, so the caller puts `piFiles`
+ * over `openwaggleFile` in `pi-waggle` and the other way round in the app. The app's
+ * `sequential.removed` records hide an entry of `piFiles` while it keeps the recorded
+ * `updatedAt`, which is how a pair deleted in the app disappears in `pi`, unless `pi` saved a
+ * newer one under that id since. `pi` never writes the app's file, and the app never writes Pi's.
+ */
+export declare function piWaggleScopeLayers(input: {
+    readonly pi: PiWaggleSettingsFields;
+    readonly legacy: PiWagglePresetsFileData;
+    readonly openwaggle: PiWaggleSettingsFields;
+}): {
+    readonly piFiles: PiWagglePresetsFileData;
+    readonly openwaggleFile: PiWagglePresetsFileData;
+};
 /**
  * The presets of a `waggle.json`'s `sequential` section: the legacy `waggle-presets.json`'s
  * `wagglePresets` and `hiddenBuiltInPresetIds` under the names `presets` and
@@ -841,8 +911,8 @@ export declare function updatePiWaggleScopeFileData(filePath: string, update: (d
 /** Replaces the `sequential` section's presets and hidden built-ins; see the update above. */
 export declare function writePiWaggleSettingsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
 /**
- * Several files' presets as one, lowest priority first. `mergePiWagglePresetLayers` lets a later
- * preset replace an earlier one of the same id, and every file's hidden built-ins hide.
+ * Several files' presets as one, lowest priority first: a later preset replaces an earlier one of
+ * the same id, and every file's hidden built-ins hide.
  */
 export declare function combinePiWagglePresetFiles(files: readonly PiWagglePresetsFileData[]): PiWagglePresetsFileData;
 ```
@@ -870,6 +940,30 @@ export declare function readPiWaggleSettingsFields(filePath: string): Promise<Re
  * keeps the section it does not own.
  */
 export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields | Promise<PiWaggleSettingsFields>): Promise<void>;
+```
+
+### Declarations from `dist/waggle-removals.d.ts`
+
+```ts
+/** The list in a `waggle.json`'s `sequential` section that records the pairs the app deleted. */
+export declare const SEQUENTIAL_REMOVED_KEY = "removed";
+/** An entry a removal record can name: a pair or a Lineup, which both carry `updatedAt`. */
+export interface PiWaggleRemovable {
+    readonly id: string;
+    readonly updatedAt: number;
+}
+/**
+ * The removal records of a `waggle.json` section's `key` list (ADR 0103), by id. OpenWaggle writes
+ * one when its Delete reaches an entry that a file it never writes holds. A record is
+ * `{ id, fingerprint }`, where the fingerprint is the `updatedAt` the removed entry had; anything
+ * else in the list is ignored.
+ */
+export declare function piWaggleRemovals(section: unknown, key: string): Map<string, number>;
+/**
+ * Whether a record hides `entry`: only while the entry is the one that was removed. The same id
+ * with another `updatedAt` is a new or changed entry, and shows.
+ */
+export declare function isPiWaggleRemoved(records: ReadonlyMap<string, number>, entry: PiWaggleRemovable): boolean;
 ```
 
 ## Export `./presets`
