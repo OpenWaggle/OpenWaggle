@@ -94,9 +94,6 @@ export const api: OpenWaggleApi = {
   selectExtensionInstallSource: invoke('extensions:select-install-source'),
   discoverDocs: invoke('docs:discover'),
   resolveDocsTopic: invoke('docs:resolve-topic'),
-  getUsageCostView: invoke('usage-cost:get-view'),
-  getUsageCostLayout: invoke('usage-cost:get-layout'),
-  getUsageCostSessions: invoke('usage-cost:get-sessions'),
 
   ...providersApi,
   ...parallelWaggleApi,
