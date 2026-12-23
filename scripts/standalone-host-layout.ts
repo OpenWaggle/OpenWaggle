@@ -16,13 +16,10 @@ export const STANDALONE_HOST_RESOURCES = [
   { from: 'build/extensions-directory.json', to: 'extensions-directory.json' },
 ] as const
 
-export function standaloneHostRootName(version: string, arch: StandaloneHostArch) {
-  return `openwaggle-host-${version}-linux-${arch}`
-}
-
-export function standaloneHostTarballFileName(version: string, arch: StandaloneHostArch) {
-  return `${standaloneHostRootName(version, arch)}.tar.gz`
-}
+export {
+  standaloneHostRootName,
+  standaloneHostTarballFileName,
+} from '../src/main/adapters/server-cli/standalone-host-names'
 
 function standaloneHostSupportTier(arch: StandaloneHostArch) {
   return arch === 'x64' ? ('supported' as const) : ('preview' as const)

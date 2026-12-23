@@ -638,6 +638,52 @@ update_symlink_atomically() {
   ln -sfn "${target}" "${link_path}"
 }
 
+# One install or update changes the Host root at a time (ADR 0095): this shell and
+# `openwaggle update` hold the same kernel lock, flock on <hostRoot>/.update.lock. The kernel drops
+# it when the last descriptor of that open file closes, at exit or SIGKILL alike, so it is never
+# stale; the file stays and means nothing. The lock is on descriptor 9, which every command this
+# shell runs inherits: a command that could leave a process running gets 9>&- through
+# without_host_update_lock, and the lock is let go before `openwaggle setup`.
+take_host_update_lock() {
+  local host_dir="$1" lock="$1/.update.lock" previous_umask status=0
+  if ! command -v flock >/dev/null 2>&1; then
+    printf 'The flock command (util-linux) is missing, so the installer cannot make sure no other install or update is changing %s. Install util-linux, then run the installer again.\n' "${host_dir}" >&2
+    return 1
+  fi
+  # exec 9>> follows a link, where openwaggle update opens with O_NOFOLLOW: refuse one.
+  if [ -L "${lock}" ]; then
+    printf '%s is a symbolic link, so the installer does not lock through it. Remove it, then run the installer again.\n' "${lock}" >&2
+    return 1
+  fi
+  previous_umask="$(umask)"
+  umask 077
+  if ! { exec 9>>"${lock}"; } 2>/dev/null; then
+    umask "${previous_umask}"
+    printf 'Could not open %s, the lock that lets one install or update change %s at a time.\n' "${lock}" "${host_dir}" >&2
+    return 1
+  fi
+  umask "${previous_umask}"
+  # 75 (EX_TEMPFAIL), as in openwaggle update, tells a held lock from flock's own failures (1).
+  flock -n -E 75 9 || status=$?
+  [ "${status}" -eq 0 ] && return 0
+  exec 9>&-
+  if [ "${status}" -eq 75 ]; then
+    printf 'Another OpenWaggle install or update is changing %s. Run the installer again once it finishes.\n' "${host_dir}" >&2
+    return 2
+  fi
+  printf 'Could not lock %s: flock exited with status %s.\n' "${lock}" "${status}" >&2
+  return 1
+}
+
+# Runs a command without the lock's descriptor, so a process it leaves running never holds the lock.
+without_host_update_lock() {
+  "$@" 9>&-
+}
+
+release_host_update_lock() {
+  exec 9>&-
+}
+
 extract_standalone_host_tarball() {
   local tarball_path="$1"
   local host_dir="$2"
@@ -684,6 +730,9 @@ extract_standalone_host_tarball() {
   fi
   [ -z "${backup_dir}" ] || rm -rf "${backup_dir}"
   rm -rf "${extract_dir}"
+  # current now names this install, so an interrupted `openwaggle update`'s marker no longer
+  # describes it, and the next update must not move back from it.
+  rm -f "${host_dir}/.pending-update.json"
   return 0
 }
 # END TESTABLE SERVER INSTALL
@@ -1175,6 +1224,12 @@ installed_update_channel() {
   [ -n "${finished}" ] || stop_channel_read "${pid}"
   wait "${pid}" 2>/dev/null || true
   trap - INT TERM
+  # Its --check refuses while an install or update holds the update lock: then this one would be
+  # refused too, after saying it saves the default channel, so it stops here.
+  if grep -q 'is changing the Session Host right now' "${output}" 2>/dev/null; then
+    rm -f "${output}"
+    error "Another OpenWaggle install or update is changing the Session Host right now. Run the installer again once it finishes."
+  fi
   INSTALLED_CHANNEL="$(sed -En 's/.*"savedChannel":[[:space:]]*"(stable|beta|alpha)".*/\1/p' \
     "${output}" | head -1)"
   rm -f "${output}"
@@ -1446,9 +1501,13 @@ if [ "${SERVER_INSTALL}" = "1" ]; then
   mkdir -p "${HOST_DIR}"
   INSTALL_PATH="${INSTALL_DIR}/openwaggle"
   CURRENT_LAUNCHER="${HOST_DIR}/current/bin/openwaggle"
+  take_host_update_lock "${HOST_DIR}" || {
+    rm -rf "${DOWNLOAD_DIR:-}"
+    error "OpenWaggle was not updated."
+  }
   if [ -x "${CURRENT_LAUNCHER}" ]; then
     info "Stopping the OpenWaggle Session Host…"
-    STOP_OUTPUT="$("${CURRENT_LAUNCHER}" host stop --update --json </dev/null 2>/dev/null || true)"
+    STOP_OUTPUT="$(without_host_update_lock "${CURRENT_LAUNCHER}" host stop --update --json </dev/null 2>/dev/null || true)"
     STOP_STATE="$(printf '%s\n' "${STOP_OUTPUT}" | sed -n 's/.*"state": *"\([a-z-]*\)".*/\1/p' | head -1)"
     case "${STOP_STATE}" in
       stopped|not-running|not-installed) ;;
@@ -1499,6 +1558,7 @@ if [ "${SERVER_INSTALL}" = "1" ]; then
   fi
   persist_selected_channel || error "Could not save the ${CHANNEL} update channel preference."
   rm -f "${DOWNLOAD_PATH}"
+  release_host_update_lock
   info "Running openwaggle setup…"
   SETUP_STATUS=0
   "${CURRENT_LAUNCHER}" setup ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"} </dev/null || SETUP_STATUS=$?

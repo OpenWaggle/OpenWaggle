@@ -5,8 +5,13 @@ import {
   coverageEnvironment,
   SERVER_CLI_ENTRY,
   serverCliEvaluationFailures,
+  STANDALONE_CLI_RUNS,
+  STANDALONE_UPDATE_ENTRY,
+  standaloneRunExpectations,
   standaloneCliSkipReason,
 } from '../main-bundle-server-cli-probe'
+
+const COMMANDS_ENTRY_SOURCE = 'src/main/command-cli-entry.ts'
 
 /**
  * A two-line bundle: `a.ts` maps to offsets 0 and 3 (line 2, column 0), `b.ts` to offset 1.
@@ -67,6 +72,7 @@ describe('serverCliEvaluationFailures', () => {
     label: 'cli-main.js setup --help',
     route: true,
     required: [SERVER_CLI_ENTRY],
+    forbidden: [],
     evaluated: [COMMANDS, SERVER_CLI_ENTRY],
     error: null,
   }
@@ -74,6 +80,7 @@ describe('serverCliEvaluationFailures', () => {
     label: 'index.js --version',
     route: false,
     required: [COMMANDS],
+    forbidden: [],
     evaluated: ['src/main/index.ts', COMMANDS],
     error: null,
   }
@@ -89,6 +96,27 @@ describe('serverCliEvaluationFailures', () => {
       expect.stringContaining(
         '`index.js --version` evaluates src/main/adapters/server-cli/setup-cli.ts;',
       ),
+    ])
+  })
+
+  it("fails a command's route that evaluates another command's entry", () => {
+    const setup = {
+      ...route,
+      forbidden: [STANDALONE_UPDATE_ENTRY],
+      evaluated: [...route.evaluated, STANDALONE_UPDATE_ENTRY],
+    }
+    const update = {
+      label: 'cli-main.js update --help',
+      route: true,
+      required: [STANDALONE_UPDATE_ENTRY],
+      forbidden: [SERVER_CLI_ENTRY],
+      evaluated: ['src/main/node-command-entry.ts', STANDALONE_UPDATE_ENTRY, SERVER_CLI_ENTRY],
+      error: null,
+    }
+
+    expect(serverCliEvaluationFailures([start, setup, update])).toEqual([
+      expect.stringContaining(`\`cli-main.js setup --help\` evaluates ${STANDALONE_UPDATE_ENTRY};`),
+      expect.stringContaining(`\`cli-main.js update --help\` evaluates ${SERVER_CLI_ENTRY};`),
     ])
   })
 
@@ -109,6 +137,33 @@ describe('serverCliEvaluationFailures', () => {
 
     expect(serverCliEvaluationFailures([failed, route])).toEqual([
       '`index.js --version` could not be measured: TypeError: app.getPath is not a string',
+    ])
+  })
+})
+
+describe('the standalone runs the probe makes', () => {
+  // The lists check:main-bundle runs against cli-main.js: a route that loses its forbidden entry
+  // would let setup --help evaluate the updater (or update --help the other commands) unseen.
+  it('requires and forbids exactly these entries on each run', () => {
+    expect(
+      STANDALONE_CLI_RUNS.map(({ argv, route }) => ({
+        argv,
+        ...standaloneRunExpectations(route),
+      })),
+    ).toEqual([
+      { argv: ['--version'], route: false, required: [COMMANDS_ENTRY_SOURCE], forbidden: [] },
+      {
+        argv: ['setup', '--help'],
+        route: true,
+        required: [SERVER_CLI_ENTRY],
+        forbidden: [STANDALONE_UPDATE_ENTRY],
+      },
+      {
+        argv: ['update', '--help'],
+        route: true,
+        required: [STANDALONE_UPDATE_ENTRY],
+        forbidden: [SERVER_CLI_ENTRY],
+      },
     ])
   })
 })

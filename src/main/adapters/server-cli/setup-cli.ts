@@ -37,7 +37,8 @@ const SETUP_BOOLEAN_OPTIONS = new Set([
   'h',
 ])
 
-async function probeHostOnce() {
+/** Asks whether a Session Host answers, without starting one. */
+export async function probeHostOnce() {
   const client = await defaultStatusCliDependencies.prepareClientInput(parseMcpCliArguments([]))
   const probe = await probeRunningHost(client, defaultStatusCliDependencies.probe)
   const check: SetupHostCheck =
