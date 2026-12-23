@@ -53,6 +53,12 @@ const SSH_SCHEMES = new Set(['ssh', 'git+ssh', 'ssh+git'])
 const HOSTED_PROVIDERS = new Set(['github.com', 'gitlab.com', 'bitbucket.org', 'codeberg.org'])
 const TRAILING_GIT = /\.git$/iu
 const SLASHES = /\/+/gu
+/** The escapes of `/`, `\`, `?`, `#` and `%`, which a URL path keeps (`urlPath`). */
+const KEPT_ESCAPES = /(%2f|%5c|%3f|%23|%25)/iu
+const KEPT_ESCAPE = /^%(?:2f|5c|3f|23|25)$/iu
+/** What a path writes as an escape once decoded: `%`, `\`, `?` and `#`. */
+const RESERVED_IN_PATH = /[%\\?#]/gu
+const HEX = 16
 const EDGE_SLASHES = /^\/|\/$/gu
 /** The remote a repository is known by when it has one: the name `git clone` gives it. */
 const CLONED_REMOTE = 'origin'
@@ -67,6 +73,28 @@ function decoded(part: string) {
   } catch {
     return part
   }
+}
+
+/**
+ * A URL path as one key: decoded, except for the escapes of `/`, `\`, `?`, `#` and `%`, which
+ * stay escaped (in capitals), so `a%2Fb` is not `a/b`.
+ */
+function urlPath(pathname: string) {
+  return pathname
+    .split(KEPT_ESCAPES)
+    .map((part) => (KEPT_ESCAPE.test(part) ? part.toUpperCase() : escapedPath(decoded(part))))
+    .join('')
+}
+
+/**
+ * A path as written, with `%`, `\`, `?` and `#` escaped as a URL path keeps them, so an SCP-like
+ * `host:a%b` and `ssh://host/a%25b` read the same, and a decoded path cannot forge a kept escape.
+ */
+function escapedPath(path: string) {
+  return path.replace(
+    RESERVED_IN_PATH,
+    (character) => `%${character.charCodeAt(0).toString(HEX).toUpperCase()}`,
+  )
 }
 
 /** A repository path as one key: single slashes, none at either end, no `.git` at the end. */
@@ -115,11 +143,13 @@ function urlKey(remoteUrl: string, scheme: string) {
   if (defaultPort === undefined) return null
   try {
     const url = new URL(remoteUrl)
+    // A query or fragment is part of what the server is asked for, or of an SSH path.
+    if (url.search !== '' || url.hash !== '') return null
     const host = sharedRemoteHost(decoded(url.hostname))
     if (host === null) return null
     // A server answers SSH and HTTPS on their default ports; another port may be another server.
     const port = url.port === defaultPort ? '' : url.port
-    const path = decoded(url.pathname)
+    const path = urlPath(url.pathname)
     if (!SSH_SCHEMES.has(lower)) return remoteKey(host, port, path, null)
     return sshKey(host, port, decoded(url.username), path.replace(EDGE_SLASHES, ''), false)
   } catch {
@@ -182,7 +212,8 @@ function scpKey(address: string) {
   if (parts === null || parts.host.length === 1) return null
   const host = sharedRemoteHost(parts.host)
   if (host === null) return null
-  return sshKey(host, '', parts.login, parts.path, !parts.path.startsWith('/'))
+  const path = escapedPath(parts.path)
+  return sshKey(host, '', parts.login, path, !path.startsWith('/'))
 }
 
 /**
@@ -190,18 +221,21 @@ function scpKey(address: string) {
  * `git@GitHub.com:owner/repo.git`, `ssh://git@github.com:22/owner/repo` and
  * `https://user:token@github.com/owner/repo.git/` are all `github.com/owner/repo`.
  *
- * The scheme, user, password, query and fragment are dropped, and so is the port when it is the
- * scheme's default (22 for SSH, 443 for HTTPS); any other port stays as `host:port`, since it may
- * reach another server on the same host. The host is written as the URL parser writes it
- * (lowercase, punycode, every IPv4 form dotted) and the path is decoded, with its surrounding
- * slashes and one `.git` at its end removed. The path keeps its letter case, since a Git server
- * may tell `Repo` from `repo`. An SSH path in a home folder keeps the home (`sshKey`), except on
- * a hosted provider such as GitHub, where `git@github.com:owner/repo` is `github.com/owner/repo`.
+ * The scheme, user and password are dropped, and so is the port when it is the scheme's default
+ * (22 for SSH, 443 for HTTPS); any other port stays as `host:port`, since it may reach another
+ * server on the same host. The host is written as the URL parser writes it (lowercase, punycode,
+ * every IPv4 form dotted). A URL's path is decoded except for the escapes of `/`, `\`, `?`, `#`
+ * and `%`, which stay escaped (`urlPath`), and an SCP-like path is escaped the same way
+ * (`escapedPath`); then its surrounding slashes and one `.git` at its end are removed. The path
+ * keeps its letter case, since a Git server may tell `Repo` from `repo`. An SSH path in a home
+ * folder keeps the home (`sshKey`), except on a hosted provider such as GitHub, where
+ * `git@github.com:owner/repo` is `github.com/owner/repo`.
  *
  * Null for what names no repository another computer could also clone: a local path, a
- * `file://` URL, a remote helper (`ext::`, `codecommit::`), a host that names another machine on
- * each Environment (`sharedRemoteHost`: `localhost`, a loopback or private address, a single
- * label such as an ssh_config alias) and anything Git would not read as a network address.
+ * `file://` URL, a URL with a query or a fragment, a remote helper (`ext::`, `codecommit::`), a
+ * host that names another machine on each Environment (`sharedRemoteHost`: `localhost`, a
+ * loopback or private address, a single label such as an ssh_config alias) and anything Git
+ * would not read as a network address.
  */
 function normalizeRemoteUrl(remoteUrl: string) {
   // Git reads a remote as written: a space at either end is part of its host or path.

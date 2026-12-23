@@ -23,7 +23,6 @@ describe('repositoryIdentityOf', () => {
     { form: 'HTTP', url: 'http://github.com/openwaggle/app' },
     { form: 'an uppercase host', url: 'https://GitHub.COM/openwaggle/app.git' },
     { form: 'a host with a trailing dot', url: 'https://github.com./openwaggle/app' },
-    { form: 'a query and a fragment', url: 'https://github.com/openwaggle/app.git?x=1#y' },
     { form: 'doubled slashes', url: 'https://github.com//openwaggle//app.git' },
     { form: 'SCP-like SSH', url: 'git@github.com:openwaggle/app.git' },
     { form: 'SCP-like SSH with an uppercase host', url: 'git@GITHUB.com:openwaggle/app' },
