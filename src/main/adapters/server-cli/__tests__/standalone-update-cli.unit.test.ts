@@ -275,6 +275,19 @@ describe('openwaggle update in the standalone build (ADR 0095)', () => {
     expect(dependencies.stopHost).not.toHaveBeenCalled()
   })
 
+  it('refuses a --version whose release answers with another version, and installs nothing', async () => {
+    const { dependencies, output, current, versions } = await setUp()
+    const served = `${dependencies.env.releasesApiUrl}/tags/v1.1.0`
+    const overridden = { ...dependencies, env: { ...dependencies.env, releaseApiUrl: served } }
+
+    expect(await runStandaloneUpdateCli(['--version', '1.2.0'], overridden)).toBe(1)
+
+    expect(output.stderr).toContain('answered with OpenWaggle 1.1.0, not the requested 1.2.0')
+    expect(dependencies.stopHost).not.toHaveBeenCalled()
+    expect(await current()).toBe('1.0.0')
+    expect(await versions()).toEqual(['1.0.0'])
+  })
+
   it('says how to install the standalone Host when none is installed', async () => {
     const { dependencies, output, hostRoot } = await setUp()
     await fs.rm(path.join(hostRoot, 'current'))

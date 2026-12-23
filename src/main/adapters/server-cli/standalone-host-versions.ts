@@ -2,7 +2,7 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
 import { CliError } from '../../cli-error'
-import { compareReleaseVersions } from '../../release-versions'
+import { compareReleaseVersions, isReleaseVersion } from '../../release-versions'
 import { standaloneHostRootName } from './standalone-host-names'
 import { PRIVATE_DIRECTORY_MODE } from './standalone-update-platform'
 import type { ServerSystem } from './systemd-service'
@@ -174,6 +174,12 @@ export function stageHostVersion(input: {
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
+    // The version names the folder this replaces, so it must be a version and never a path.
+    if (!isReleaseVersion(input.version)) {
+      return yield* Effect.fail(
+        new CliError('internal', `${JSON.stringify(input.version)} is not a release version.`),
+      )
+    }
     yield* fs.makeDirectory(input.hostRoot, { recursive: true })
     const staging = yield* fs.makeTempDirectory({ directory: input.hostRoot, prefix: '.update-' })
     return yield* Effect.gen(function* () {

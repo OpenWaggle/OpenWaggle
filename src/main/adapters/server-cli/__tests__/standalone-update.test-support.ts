@@ -161,7 +161,8 @@ export function fakeReleaseServer(releases: readonly ServedRelease[]) {
     }
     const tagged = /^\/releases\/tags\/(.+)$/u.exec(parsed.pathname)
     if (tagged) {
-      const release = releases.find((candidate) => candidate.tag === tagged[1])
+      const tag = decodeURIComponent(tagged[1] ?? '')
+      const release = releases.find((candidate) => candidate.tag === tag)
       return release ? Response.json(releaseJson(release)) : new Response(null, { status: 404 })
     }
     const download = /^\/download\/([^/]+)\/(.+)$/u.exec(parsed.pathname)

@@ -103,11 +103,16 @@ export async function resolveExactTarget(
     )
   }
   if (order === 0) return { status: 'up-to-date' } satisfies UpdateTarget
-  const target: UpdateTarget = {
-    status: 'available',
-    unsavedChannel: false,
-    release: await findTaggedRelease(source, tag),
+  const release = await findTaggedRelease(source, tag)
+  // OPENWAGGLE_RELEASE_API_URL answers with whatever release it names, whatever was asked for.
+  const requested = tag.slice(1)
+  if (release.version !== requested) {
+    throw new CliError(
+      'internal',
+      `The release source answered with OpenWaggle ${release.version}, not the requested ${requested}. Nothing was installed.`,
+    )
   }
+  const target: UpdateTarget = { status: 'available', unsavedChannel: false, release }
   return target
 }
 

@@ -81,6 +81,27 @@ describe('standalone Host version folders (ADR 0095)', () => {
     expect((await fs.readdir(hostRoot)).sort()).toEqual(['1.0.0', 'current'])
   })
 
+  it('never stages a version that is a path, so nothing outside the Host root is replaced', async () => {
+    const home = await makeTemporaryDirectory('openwaggle-home-')
+    const hostRoot = path.join(home, 'host')
+    await installHostVersion(hostRoot, '1.0.0')
+    await fs.writeFile(path.join(home, 'keep'), 'kept')
+    const tarball = await makeHostTarball({ version: '1.1.0' })
+
+    await expect(
+      runPlatform(
+        stageHostVersion({
+          system: await liveSystem(),
+          hostRoot,
+          tarballPath: tarball.tarballPath,
+          version: '../keep',
+          arch: 'x64',
+        }),
+      ),
+    ).rejects.toThrow('is not a release version')
+    expect(await fs.readFile(path.join(home, 'keep'), 'utf8')).toBe('kept')
+  })
+
   it('keeps the current, previous and running versions and prunes the rest', async () => {
     const hostRoot = await makeTemporaryDirectory('openwaggle-host-root-')
     for (const version of ['0.9.0', '1.0.0', '1.0.1-beta.2', '1.1.0', '1.2.0']) {

@@ -22,7 +22,11 @@ import {
 } from '../../local-session-cli-client'
 import { hasFlag, option, parseMcpCliArguments } from '../../mcp-cli-arguments'
 import { PlatformServicesLive, platformPath } from '../../platform/platform-services'
-import { compareReleaseVersions, newestEligibleRelease } from '../../release-versions'
+import {
+  compareReleaseVersions,
+  isReleaseVersion,
+  newestEligibleRelease,
+} from '../../release-versions'
 import {
   LEGACY_MANAGED_CLI_SHIM_MARKER,
   MANAGED_CLI_SHIM_MARKER,
@@ -84,7 +88,11 @@ const SERVER_CLI_PEERS: ServerCliPeers = {
   },
   'src/main/mcp-cli-arguments.ts': { hasFlag, option, parseMcpCliArguments },
   'src/main/platform/platform-services.ts': { PlatformServicesLive },
-  'src/main/release-versions.ts': { compareReleaseVersions, newestEligibleRelease },
+  'src/main/release-versions.ts': {
+    compareReleaseVersions,
+    isReleaseVersion,
+    newestEligibleRelease,
+  },
   'src/main/services/cli-shim-content.ts': {
     LEGACY_MANAGED_CLI_SHIM_MARKER,
     MANAGED_CLI_SHIM_MARKER,

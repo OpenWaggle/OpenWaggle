@@ -5,6 +5,7 @@ import {
   downloadReleaseAsset,
   fetchPinned,
   findChannelRelease,
+  findTaggedRelease,
   type ReleaseFetch,
   standaloneReleaseSource,
 } from '../standalone-release-source'
@@ -106,6 +107,42 @@ describe('standalone Host release source (ADR 0095)', () => {
     expect((await findChannelRelease(source, 'beta', 'x64'))?.tag).toBe('v1.2.0-beta.3')
     expect((await findChannelRelease(source, 'stable', 'x64'))?.tag).toBe('v1.1.0')
     expect((await findChannelRelease(source, 'alpha', 'arm64'))?.tag).toBe('v1.2.0-rc.1')
+  })
+
+  it.each(['v../..', 'v1.0.0/../../evil', 'vv1.0.0', 'v1.0', '../current'])(
+    'refuses a release tagged %j, whose version would name a folder',
+    async (tag) => {
+      const server = fakeReleaseServer([{ tag, files: {} }])
+      const source = standaloneReleaseSource({
+        fetch: server.fetch,
+        releaseApiUrl: `${server.releasesApiUrl}/tags/${encodeURIComponent(tag)}`,
+      })
+
+      await expect(findTaggedRelease(source, 'v1.1.0')).rejects.toThrow(
+        'is not an OpenWaggle release version',
+      )
+      await expect(findChannelRelease(source, 'stable', 'x64')).rejects.toThrow(
+        'is not an OpenWaggle release version',
+      )
+    },
+  )
+
+  it('skips a listed release whose tag is not a release version, and an asset named as a path', async () => {
+    const server = fakeReleaseServer([
+      { tag: 'v9.9.9/../../evil', files: { 'openwaggle-host-9.9.9-linux-x64.tar.gz': 'x' } },
+      { tag: 'v1.1.0', files: { 'openwaggle-host-1.1.0-linux-x64.tar.gz': 'x', '../x': 'x' } },
+    ])
+    const source = standaloneReleaseSource({
+      fetch: server.fetch,
+      releasesApiUrl: server.releasesApiUrl,
+    })
+
+    const release = await findChannelRelease(source, 'stable', 'x64')
+
+    expect(release?.tag).toBe('v1.1.0')
+    expect(release?.assets.map((asset) => asset.name)).toEqual([
+      'openwaggle-host-1.1.0-linux-x64.tar.gz',
+    ])
   })
 
   it('streams a download into a private file and hashes what it wrote', async () => {

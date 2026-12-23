@@ -51,6 +51,14 @@ function isEligibleReleaseChannel(
   return releaseChannel !== 'alpha' || updateChannel === 'alpha'
 }
 
+/**
+ * Whether `version` is a release version as a version folder and tarball name it, without the
+ * tag's `v`: `1.2.3`, or `1.2.3-alpha.1`, `-beta.1` or `-rc.1`.
+ */
+export function isReleaseVersion(version: string) {
+  return !version.startsWith('v') && parseReleaseVersion(version) !== undefined
+}
+
 export function isVersionEligibleForChannel(version: string, channel: UpdateChannel) {
   const parsed = parseReleaseVersion(version)
   return parsed !== undefined && isEligibleReleaseChannel(parsed.channel, channel)

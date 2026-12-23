@@ -4,7 +4,7 @@ import * as Path from 'effect/Path'
 import { sha256Hasher } from '../platform/hashing'
 import { CliError } from '../../cli-error'
 import type { UpdateChannel } from '@shared/types/update-channel'
-import { newestEligibleRelease } from '../../release-versions'
+import { isReleaseVersion, newestEligibleRelease } from '../../release-versions'
 import {
   RELEASE_CHECKSUMS_ASSET_NAME,
   standaloneHostTarballFileName,
@@ -163,13 +163,7 @@ function stringField(value: object, key: string) {
   return typeof field === 'string' ? field : undefined
 }
 
-/** A release from GitHub's release JSON, or undefined when it is not one. */
-function decodeRelease(value: unknown) {
-  if (typeof value !== 'object' || value === null) return undefined
-  const tag = stringField(value, 'tag_name')
-  const assets: unknown = Reflect.get(value, 'assets')
-  if (!tag || !Array.isArray(assets)) return undefined
-  const listed: readonly unknown[] = assets
+function decodeAssets(listed: readonly unknown[]) {
   const decoded: StandaloneReleaseAsset[] = []
   for (const asset of listed) {
     if (typeof asset !== 'object' || asset === null) continue
@@ -177,19 +171,39 @@ function decodeRelease(value: unknown) {
     if (!url) continue
     // A release list from GitHub names each asset; install.sh's loopback fixtures only give URLs.
     const name = stringField(asset, 'name') ?? url.slice(url.lastIndexOf('/') + 1)
+    // A download is written under its name, so a name must not be a path.
+    if (name === '' || name.includes('/') || name === '.' || name === '..') continue
     decoded.push({ name, url })
   }
-  return {
-    tag,
-    version: tag.replace(/^v/u, ''),
-    assets: decoded,
-  } satisfies StandaloneRelease
+  return decoded
+}
+
+/**
+ * A release from GitHub's release JSON: undefined when it is not one, and an `invalidTag` when
+ * its tag is not a release version. The version names a folder in the Host root and the `current`
+ * link, so a tag such as `v../..` must never become one.
+ */
+function decodeRelease(value: unknown) {
+  if (typeof value !== 'object' || value === null) return undefined
+  const tag = stringField(value, 'tag_name')
+  const assets: unknown = Reflect.get(value, 'assets')
+  if (!tag || !Array.isArray(assets)) return undefined
+  const version = tag.replace(/^v/u, '')
+  if (!isReleaseVersion(version)) return { invalidTag: tag, release: undefined }
+  const release: StandaloneRelease = { tag, version, assets: decodeAssets(assets) }
+  return { invalidTag: undefined, release }
 }
 
 function decodeReleaseOrThrow(value: unknown, url: string) {
-  const release = decodeRelease(value)
-  if (!release) throw new CliError('internal', `${url} did not answer with a release.`)
-  return release
+  const decoded = decodeRelease(value)
+  if (decoded?.release) return decoded.release
+  if (decoded === undefined) {
+    throw new CliError('internal', `${url} did not answer with a release.`)
+  }
+  throw new CliError(
+    'internal',
+    `${url} answered with the release tag ${JSON.stringify(decoded.invalidTag)}, which is not an OpenWaggle release version. Nothing was installed.`,
+  )
 }
 
 function pageUrl(base: string, page: number) {
@@ -205,7 +219,7 @@ async function fetchAllReleases(source: StandaloneReleaseSource) {
     if (!Array.isArray(body)) throw new CliError('internal', `${url} did not answer with a list.`)
     const entries: readonly unknown[] = body
     for (const entry of entries) {
-      const release = decodeRelease(entry)
+      const release = decodeRelease(entry)?.release
       if (release) releases.push(release)
     }
     if (entries.length < RELEASES_PER_PAGE) return releases
