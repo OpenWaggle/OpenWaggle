@@ -78,7 +78,7 @@ export interface WatchObservation {
   /** Null when the conversation was not read, or the account the Session acts as is unknown. */
   readonly comments: readonly WatchComment[] | null
   readonly viewer: string | null
-  /** Log tails of failed checks, by check name. */
+  /** Log tails of failed checks, by check id: two checks may share a name. */
   readonly logs: ReadonlyMap<string, WatchLog>
 }
 

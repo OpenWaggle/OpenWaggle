@@ -100,11 +100,19 @@ export function findAssistantMessageNode(input: CreateBranchDraftSelectionInput)
   return node?.kind === 'assistant_message' ? node : null
 }
 
+/**
+ * Whether the Host wrote the row: a Hive wake notice or a Change request watch's message.
+ * Branching there must not offer its text as the user's; a watch's message quotes strangers, and
+ * sent as the person's it would start a Run that does not know so (ADR 0100).
+ */
+function hostWroteMessage(metadata: { hiveWake?: true; changeRequestWatch?: object } | undefined) {
+  return metadata?.hiveWake === true || metadata?.changeRequestWatch !== undefined
+}
+
 export function createBranchDraftSelectionFromNode(node: SessionTranscriptNode) {
   if (node.kind === 'user_message' && node.parentId) {
-    // A Hive wake notice is the Host's text: branching there must not send it as the user's.
-    const hiveWake = node.hiveWake || node.message?.metadata?.hiveWake
-    const text = node.message && !hiveWake ? getAgentMessageText(node.message).trim() : ''
+    const hostWritten = node.hiveWake || hostWroteMessage(node.message?.metadata)
+    const text = node.message && !hostWritten ? getAgentMessageText(node.message).trim() : ''
     return {
       sourceNodeId: node.parentId,
       routeNodeId: node.parentId,
@@ -127,7 +135,7 @@ export function createBranchDraftSelection({
   const node = findTranscriptNode(workspace, messageId, message)
 
   if (message?.role === 'user' && node?.parentId) {
-    const text = getUiMessageText(message).trim()
+    const text = hostWroteMessage(message.metadata) ? '' : getUiMessageText(message).trim()
     return {
       sourceNodeId: node.parentId,
       routeNodeId: node.parentId,

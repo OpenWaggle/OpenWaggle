@@ -17,6 +17,7 @@ import {
   CHANGE_REQUEST_WATCH_TICK_MS,
   createChangeRequestWatchPoller,
 } from './change-request-watch-poller'
+import { createChangeRequestWatchStartSignal } from './change-request-watch-start-signal'
 
 const logger = createLogger('change-request-watch')
 
@@ -49,25 +50,9 @@ export const runChangeRequestWatchesBackground = Effect.gen(function* () {
     list: (sessionId) => run(listSessionChangeRequestWatches(SessionId(sessionId))),
   })
   yield* Effect.addFinalizer(() => Effect.sync(releaseAgent))
-  // A watch started while a tick runs is remembered, so the next wait ends at once.
-  let started = false
-  let wake: (() => void) | null = null
-  const release = onChangeRequestWatchStarted(() => {
-    started = true
-    wake?.()
-  })
+  const started = createChangeRequestWatchStartSignal()
+  const release = onChangeRequestWatchStarted(started.notify)
   yield* Effect.addFinalizer(() => Effect.sync(release))
-  const waitForStart = Effect.callback<void>((resume) => {
-    const go = () => {
-      started = false
-      resume(Effect.void)
-    }
-    if (started) go()
-    else wake = go
-    return Effect.sync(() => {
-      wake = null
-    })
-  })
   const loop = Effect.gen(function* () {
     while (true) {
       yield* poller.tick.pipe(
@@ -79,7 +64,7 @@ export const runChangeRequestWatchesBackground = Effect.gen(function* () {
           }),
         ),
       )
-      yield* Effect.raceFirst(waitForStart, Effect.sleep(CHANGE_REQUEST_WATCH_TICK_MS))
+      yield* Effect.raceFirst(started.wait, Effect.sleep(CHANGE_REQUEST_WATCH_TICK_MS))
     }
   })
   yield* Effect.forkScoped(loop)
