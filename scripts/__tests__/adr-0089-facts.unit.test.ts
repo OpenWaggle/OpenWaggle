@@ -125,7 +125,7 @@ const CHANGES_AFTER_ADRS_AFTER_FINAL: readonly { name: string; from: number; to:
   })),
   { name: 'main.startup.host-node.bytes', from: 9_764_864, to: 9_633_792 },
   { name: 'main.startup.cli-node.bytes', from: 9_437_184, to: 9_371_648 },
-  { name: 'main.startup.modules', from: 5_328, to: 5_280 },
+  { name: 'main.startup.modules', from: 5_328, to: 5_296 },
   { name: 'main.startup.package-modules', from: 1_920, to: 1_904 },
 ]
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
