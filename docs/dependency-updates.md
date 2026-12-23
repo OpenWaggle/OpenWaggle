@@ -129,7 +129,7 @@ remove the entry by hand once it passes. A vulnerable transitive dependency gets
 instead.
 
 Update everything else in weekly batches, and never during an RC freeze. The
-`dependency-bump` skill (`.agents/skills/dependency-bump/SKILL.md`) is the procedure, and a
+`dependency-bump` skill (`.agents/skills/dependency-bump/SKILL.md`) is the procedure, and
 the maintainer's weekly Launch schedule runs it: it moves every dependency to its newest allowed
 release, related packages together (all `@effect/*`, all `@tanstack/*`, all `@xterm/*`), drops
 the patches new releases make unneeded, and squash-merges the PR once review and CI converge.

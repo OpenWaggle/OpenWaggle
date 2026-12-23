@@ -18,8 +18,10 @@ check in an update. This skill does not restate it. Read it first, then `DEPENDE
 
 The maintainer approved this flow on 2026-12-23, in the Session that wrote this skill (PR #718).
 It applies only to the Session running this skill, and only to the PR it opens from its own
-`ow/deps-YYYY-MM-DD` branch in that Session. A Session that only runs `ready` or `babysit` gets
-none of it. Running this skill approves:
+`ow/deps-YYYY-MM-DD` branch in that Session; the one reach beyond it is the `follow_up` below,
+which asks an earlier Session to finish that Session's own PR. A Session that only runs `ready` or
+`babysit` gets none of it. The Host still decides which `hive` actions a Session holds
+(`sessions:discover`, `sessions:message`, `sessions:organize`); this approval grants none. Running this skill approves:
 
 - upgrading, adding an override for, or removing dependencies and patches, under
   `docs/dependency-updates.md`;
@@ -70,9 +72,9 @@ The gates still hold:
 - **RC freeze.** List the app releases: `gh release list --exclude-drafts --limit 30`, keeping
   only tags that match `^v\d+\.\d+\.\d+`, since package releases (`pi-waggle-v…`) share the list.
   When the newest is a `-rc.N`, app code is frozen
-  (`docs/release-and-versioning.md#rc-freeze-and-promotion-guard`). Every move in Scope touches a
-  path the promotion guard does not ignore (`bun.lock`, a manifest, `.github/`, `.bun-version`,
-  `.node-version`), so move nothing: report "RC freeze" and end.
+  (`docs/release-and-versioning.md#rc-freeze-and-promotion-guard`). Every package move changes
+  `bun.lock`, and the toolchain and Actions moves change `.bun-version`, `.node-version` or
+  `.github/`, none of which the promotion guard ignores, so move nothing: report "RC freeze" and end.
 
 ## Major impact: split it out and grill
 
@@ -98,8 +100,9 @@ as its own PR.
 
 ## Workflow
 
-1. **Start.** `git fetch origin`, then `git switch -c ow/deps-YYYY-MM-DD origin/main`. When that
-   branch already exists on `origin`, a run already happened today: report it and end. Run
+1. **Start.** `git fetch origin`. When `git ls-remote --exit-code --heads origin
+   ow/deps-YYYY-MM-DD` finds today's branch, a run already happened today: go to step 13.
+   Otherwise `git switch -c ow/deps-YYYY-MM-DD origin/main`, and run
    `bun install --frozen-lockfile` when `node_modules` is missing.
 2. **Skip what is already open.** `gh pr list --state open --search "head:ow/deps-"` lists earlier
    batches. Earlier grills are the unarchived Sessions of this schedule, which titles each Session
@@ -107,8 +110,9 @@ as its own PR.
    Sessions out), other than this one, then `hive` `read` the last message of each for its
    `deps-grill:` line. Leave out each package an open PR moves or an open grill names, and say so
    in the PR body. An earlier batch PR belongs to the Session that opened it: when that Session
-   is unarchived and not waiting for the maintainer, send it a `hive` `follow_up` to finish its PR.
-   Otherwise list the PR in the final report for the maintainer. Never merge it from here.
+   is unarchived and not waiting for the maintainer, and this Session holds `sessions:message`,
+   send it a `hive` `follow_up` to finish its PR. Otherwise list the PR in the final report for
+   the maintainer. Never merge it from here.
 3. **Survey.** `bun outdated --recursive`, `DEPENDENCIES.md`, each `patches/*.patch`, the root
    `overrides`, the files in Scope. Write the plan as a table (package, from, to, kind of move,
    group, held-or-moves) to the scratch directory.
@@ -195,15 +199,17 @@ Merge only when all of these hold on the same head SHA:
 - no review thread is open. Resolve a thread only after a fix or evidence closed it. A thread that
   needs the maintainer stays open, and that is a grill;
 - no person has asked to hold or change it: `gh pr view <n> --json reviewDecision,reviews,comments`
-  shows no `CHANGES_REQUESTED` and no comment or review from a person that a fix has not answered.
-  A request for a decision or a hold is a grill.
+  shows no `CHANGES_REQUESTED`, and no comment or review from a person (not a bot) that a fix has
+  not answered. A `CHANGES_REQUESTED` clears only when that person approves or dismisses it, so
+  after the fix ask them in chat: it is a grill, as is a request to hold or decide.
 
-`babysit` does not resolve threads, so list the open ones (`isResolved: false`; when `hasNextPage`
-is true, page with `after:`) and resolve each that is closed:
+`babysit` does not resolve threads, so list the open ones (`isResolved: false`) and resolve each
+that is closed. While `hasNextPage` is true, run the query again with `-f after=<endCursor>`:
 
 ```bash
-gh api graphql -F n=<n> -f query='query($n: Int!) { repository(owner: "OpenWaggle", name: "OpenWaggle") {
-  pullRequest(number: $n) { reviewThreads(first: 100) { pageInfo { hasNextPage }
+gh api graphql -F n=<n> -f query='query($n: Int!, $after: String) {
+  repository(owner: "OpenWaggle", name: "OpenWaggle") { pullRequest(number: $n) {
+  reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
   nodes { id isResolved path line } } } } }'
 gh api graphql -f id=<thread id> -f query='mutation($id: ID!) {
   resolveReviewThread(input: { threadId: $id }) { thread { isResolved } } }'
