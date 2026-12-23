@@ -40,7 +40,7 @@ A command name wins over a folder with the same name, so write `./hive` to open 
 | `access` | Manages named access profiles for agents and scripts. See [Hive CLI](/docs/developer-workflow/hive-cli#access-profiles) |
 | `mcp` | Adds, lists, and signs in to [MCP servers](/docs/configuration/mcp-reference#command-line), or serves OpenWaggle over MCP |
 | `extensions` | Installs, lists, updates, and removes [OpenWaggle extensions](/docs/extending/openwaggle-extensions). See [extensions](#extensions) |
-| `update` | Checks for and installs updates |
+| `update` | Checks for and installs updates. See [update](#update) |
 | `recovery` | Inspects or restores the copy of the database made before a migration |
 | `browser` | Sets up a Linux machine for the Session Host's headless browser. See [browser setup](#browser-setup) |
 
@@ -439,3 +439,32 @@ Without `--yes`, uninstall asks before it removes anything and stops the Session
 | `6` | You cancelled, or the Session Host did not stop: agent runs were active with `--yes`, the desktop app is open, or the Session Host did not stop in time |
 
 `--purge-data` refuses to delete an app data or cache folder that holds more than OpenWaggle's data, such as your home folder, a folder above it, or `~/.openwaggle/`, `~/.pi/` or a folder inside them, which `OPENWAGGLE_USER_DATA_DIR` or `XDG_CACHE_HOME` could name directly or through a symbolic link. It then exits `1` before it removes anything.
+
+## update
+
+`openwaggle update` checks for and installs a newer release of the build you run. On the desktop app it updates the app. [Change the update channel](/docs/getting-started/installation#change-the-update-channel) describes that. On the standalone Linux Session Host it updates the tarball in `~/.local/lib/openwaggle/host`, as [Update the standalone Session Host](/docs/getting-started/linux-server#update-the-standalone-session-host) describes. Neither runs on its own.
+
+```sh
+openwaggle update --check
+```
+
+| Option | What it does |
+| --- | --- |
+| `--channel <channel>` | Updates from `stable`, `beta` or `alpha` and saves that channel. With `--check`, it only looks |
+| `--version <version>` | Installs this exact release without changing the saved channel. It refuses an older version |
+| `--check` | Reports the newest release without installing it |
+| `-y`, `--yes` | On the standalone Session Host, stops the Session Host only when no agent runs are active, instead of asking |
+| `--json` | Prints one result in the [CLI response envelope](/docs/developer-workflow/hive-cli#json-output) with `"command":"update"`. On the standalone Session Host it implies `--yes` |
+
+`--channel` and `--version` cannot be used together.
+
+The standalone Session Host's update checks every release before it installs it. Today that check compares the tarball's SHA-256 with its line in the release's `SHA256SUMS.txt`, as `install.sh --server` does. A missing `SHA256SUMS.txt`, a missing line, or a different checksum stops the update, and nothing is installed. It downloads over HTTPS only and refuses a redirect to plain HTTP.
+
+| Status | On the standalone Session Host |
+| --- | --- |
+| `0` | Updated, already up to date, or `--check` finished |
+| `1` | The download or the checksum failed, or the new version did not start and the update moved back to the previous one |
+| `2` | A misused option, or `--version` is older than the installed version |
+| `5` | No standalone Session Host is installed, or the release does not exist or has no tarball for this machine |
+| `6` | You cancelled, agent runs were active with `--yes` or `--json`, or the desktop app runs this account's Session Host |
+| `7` | The Session Host had not stopped after 20 seconds |

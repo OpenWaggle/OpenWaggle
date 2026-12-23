@@ -111,6 +111,32 @@ To save an API key from a script without a terminal, pipe the key to `--api-key-
 printf '%s\n' "$API_KEY" | openwaggle providers login PROVIDER --api-key-stdin
 ```
 
+## Update the standalone Session Host
+
+The standalone Session Host never updates itself. To install the newest release on your update channel, run:
+
+```bash
+openwaggle update
+```
+
+The channel starts as the one your build came from, such as `beta` for a Beta release. `openwaggle update` takes the same `--check`, `--channel`, `--version` and `--json` options as on the desktop app, described in [Change the update channel](/docs/getting-started/installation#change-the-update-channel). Here is what it does:
+
+1. Downloads the new tarball and `SHA256SUMS.txt` over HTTPS into a private temporary folder, and checks the tarball's SHA-256 checksum. If the checksum is missing or does not match, it stops and installs nothing.
+2. Extracts the release into `~/.local/lib/openwaggle/host/VERSION`, beside the version you run now.
+3. Stops the Session Host the way `openwaggle host stop --update` does. When agent runs are still working, it asks whether to wait for them, stop them, or cancel. With `--yes` or `--json` it stops the Session Host only when no agent runs are active. If the Session Host keeps running, the update removes the new folder, leaves your version in place, and exits with status 6.
+4. Points `~/.local/lib/openwaggle/host/current` at the new version and restarts `openwaggle-host.service`. Without the service, it starts the new Session Host itself.
+5. Waits up to 60 seconds for `openwaggle status` to report the new version running.
+
+If the new Session Host does not answer in time, the update moves `current` back to the version you had, starts its Session Host again, deletes the new version, and exits with status 1.
+
+The update keeps the version it replaced, so you can go back to it, and deletes older versions. To check for a release without installing it, run:
+
+```bash
+openwaggle update --check
+```
+
+If the desktop app runs this account's Session Host, `openwaggle update` changes nothing and exits with status 6. Update the desktop app instead, from **Settings > General > About & Updates** or with `{{install-command}}`. See [update](/docs/developer-workflow/command-line#update) for every option and exit status.
+
 ## One Session Host per account
 
 The standalone Host and the Linux desktop app share one app data folder and run one Session Host per Linux account:
