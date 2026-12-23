@@ -12,7 +12,8 @@ import type { ParallelWaggleGroupRecord } from '../../ports/parallel-waggle-grou
 import type { ParallelWaggleGroupMaintenanceShape } from '../../ports/parallel-waggle-group-maintenance'
 import type { ParallelWaggleServiceShape } from '../../ports/parallel-waggle-service'
 import { type ParallelWaggleContext, refusal } from './parallel-waggle-context'
-import { addAttempt, createGroup } from './parallel-waggle-create'
+import { askOtherModels } from './parallel-waggle-ask'
+import { addAttempt, createGroup, replayCreate } from './parallel-waggle-create'
 import { maybeFuseAutomatically } from './parallel-waggle-auto-fusion'
 import { startFusion } from './parallel-waggle-fusion'
 import { makeGroupLocks } from './parallel-waggle-group-locks'
@@ -21,6 +22,7 @@ import { launchPlannedMembers } from './parallel-waggle-launch'
 import { publishGroup } from './parallel-waggle-publish'
 import { type HeldAttempts, restartReleasedAttempts, retryAttempt } from './parallel-waggle-restart'
 import { readGroup } from './parallel-waggle-summary'
+import { inspectGroup, readMemberReplies } from './parallel-waggle-inspection'
 
 /** How many groups a sweep or a recovery refreshes at once. */
 const REFRESH_CONCURRENCY = 2
@@ -42,6 +44,27 @@ function launchUnlaunchedGroups(
         }),
       )
     }
+  })
+}
+
+/** Retries the Attempt a Session is: the group it belongs to is found first, then locked. */
+function retryBySession(
+  ctx: ParallelWaggleContext,
+  lock: <A>(groupId: ParallelWaggleGroupId, effect: Effect.Effect<A>) => Effect.Effect<A>,
+  command: Parameters<ParallelWaggleServiceShape['retryAttempt']>[0],
+  heldAttempts: HeldAttempts,
+) {
+  return Effect.gen(function* () {
+    const member = yield* ctx.repository.findMemberBySession(command.sessionId)
+    if (member === null) return refusal('member-not-found', 'That Session is not in a group.')
+    return yield* lock(
+      member.groupId,
+      Effect.gen(function* () {
+        const group = yield* ctx.repository.getGroup(member.groupId)
+        if (group === null) return refusal('group-not-found', 'The group no longer exists.')
+        return yield* retryAttempt(ctx, group, command, heldAttempts).pipe(Effect.orDie)
+      }),
+    )
   })
 }
 
@@ -113,6 +136,13 @@ export function makeParallelWaggleGroupService(ctx: ParallelWaggleContext) {
         const group = yield* ctx.repository.getGroup(groupId)
         return group?.status === 'active' ? yield* read(group) : null
       }).pipe(Effect.orDie),
+    inspectGroup: (groupId) => inspectGroup(ctx, groupId).pipe(Effect.orDie),
+    readReplies: (group) => readMemberReplies(ctx, group).pipe(Effect.orDie),
+    askOtherModels: (command) =>
+      withCreateKey(
+        command.idempotencyKey,
+        askOtherModels(ctx, command, withGroup, (groupId) => replayCreate(ctx, groupId)),
+      ).pipe(Effect.orDie),
     createGroup: (command) =>
       withCreateKey(command.idempotencyKey, createGroup(ctx, command, withGroup)).pipe(
         Effect.orDie,
@@ -129,18 +159,7 @@ export function makeParallelWaggleGroupService(ctx: ParallelWaggleContext) {
     renameGroup: (command) =>
       withGroup(groupOf(command), renameGroup(ctx, command)).pipe(Effect.orDie),
     retryAttempt: (command) =>
-      Effect.gen(function* () {
-        const member = yield* ctx.repository.findMemberBySession(command.sessionId)
-        if (member === null) return refusal('member-not-found', 'That Session is not in a group.')
-        return yield* withGroup(
-          member.groupId,
-          Effect.gen(function* () {
-            const group = yield* ctx.repository.getGroup(member.groupId)
-            if (group === null) return refusal('group-not-found', 'The group no longer exists.')
-            return yield* retryAttempt(ctx, group, command, heldAttempts).pipe(Effect.orDie)
-          }),
-        )
-      }).pipe(Effect.orDie),
+      retryBySession(ctx, withGroup, command, heldAttempts).pipe(Effect.orDie),
   }
 
   const maintenance: ParallelWaggleGroupMaintenanceShape = {

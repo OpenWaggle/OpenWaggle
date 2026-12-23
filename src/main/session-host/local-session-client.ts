@@ -1,3 +1,4 @@
+import { PARALLEL_WAGGLE_DEFAULT_WAIT_MS } from '@shared/constants/parallel-waggle'
 import {
   isChatsSearchQuery,
   isFollowUpEditCommand,
@@ -166,6 +167,12 @@ export function supportedRevisionsForCommand(payload: LocalSessionCommandPayload
 }
 
 function requestedWaitTimeoutMs(payload: LocalSessionCommandPayload) {
+  if (payload.contract === 'parallel-waggle-v1') {
+    const { command } = payload.request
+    return command.operation === 'wait'
+      ? (command.timeoutMs ?? PARALLEL_WAGGLE_DEFAULT_WAIT_MS)
+      : undefined
+  }
   if (payload.contract !== 'session-query-v2') return undefined
   const query = payload.request.query
   if (query.operation === 'wait' || query.operation === 'exports-wait') return query.timeoutMs

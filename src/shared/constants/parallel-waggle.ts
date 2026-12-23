@@ -1,3 +1,5 @@
+import type { SessionHostRefusalCode } from '@shared/domain/session-host-refusals'
+
 /**
  * Parallel Waggle vocabulary and bounds (ADR 0100, docs/specs/parallel-waggle.md). A Parallel
  * Waggle sends one prompt to several models at once; each **Attempt** is a peer root Session, and
@@ -45,6 +47,10 @@ export const MIN_ATTEMPTS_PER_MODEL = 1
 export const MAX_ATTEMPTS_PER_MODEL = 4
 /** A Parallel Waggle needs at least two Attempts to compare. */
 export const MIN_ATTEMPTS_PER_GROUP = 2
+/** A Fusion needs at least this many finished Attempts to combine. */
+export const MIN_FUSION_SOURCES = 2
+/** The longest name or id `run --lineup` takes. */
+export const PARALLEL_WAGGLE_LINEUP_REFERENCE_MAX_LENGTH = 256
 /** Every Attempt is a Session, usually with a worktree, so the total stays bounded. */
 export const MAX_ATTEMPTS_PER_GROUP = 16
 /** Prompt variants (A, B, ...) share the group's Attempt cap. */
@@ -91,7 +97,45 @@ export const PARALLEL_WAGGLE_REFUSAL_CODES = [
   'workspace-unavailable',
   /** The group has no active member left, or was archived. */
   'group-not-active',
+  /** `run` named no models, no Lineup, and no default Lineup applies. */
+  'models-required',
+  /** `run` named a Lineup that is not visible in the project's scope. */
+  'lineup-not-found',
+  /** `run` named a Lineup by a name that more than one Lineup carries. */
+  'lineup-ambiguous',
+  /** `run` has no message to send: no prompt, and no Session to take one from. */
+  'prompt-required',
+  /** `run` names no project folder for the Attempts to work in. */
+  'project-required',
+  /** The Session to ask other models about is not a root Session free of any group and Run. */
+  'source-not-eligible',
+  /** The message to ask other models about is not a message of the person in the Session. */
+  'message-not-found',
+  /** The message carries attachments, which another Attempt cannot be sent again yet. */
+  'message-not-resendable',
+] as const satisfies readonly SessionHostRefusalCode[]
+
+/** What a caller other than the window may do with a Parallel Waggle (decision 3, v1.1). */
+export const PARALLEL_WAGGLE_OPERATIONS = [
+  'run',
+  'wait',
+  'read',
+  'fuse',
+  'keep',
+  'list',
+  'archive',
+  'rename',
+  'retry',
 ] as const
+
+export const PARALLEL_WAGGLE_OPERATIONS_CONTRACT_VERSION = 1 as const
+
+/** A wait that names no timeout stops after this long; one request waits at most the Host's maximum. */
+export const PARALLEL_WAGGLE_DEFAULT_WAIT_MS = 600_000
+/** The longest reply `read` and `wait` give for one member, cut so a long Run cannot flood a caller. */
+export const PARALLEL_WAGGLE_READ_REPLY_MAX_LENGTH = 20_000
+/** How often a `wait` looks at the group again. */
+export const PARALLEL_WAGGLE_WAIT_POLL_MS = 2000
 
 /**
  * What the Waggle Mode page's "Running and fusing" starts as: separate worktrees, and a Fusion

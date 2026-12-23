@@ -10,7 +10,8 @@ import {
 import { LocalSessionCommandAuthorizationError } from '../errors'
 import { isUnscopedSessionDiscovery } from './local-session-unscoped-discovery'
 
-type CapabilityAuthorizedPayload = Exclude<
+/** The payloads the capability check covers; the others authorize themselves or are the window's. */
+export type CapabilityAuthorizedPayload = Exclude<
   LocalSessionCommandPayload,
   {
     contract:
@@ -21,6 +22,7 @@ type CapabilityAuthorizedPayload = Exclude<
       | 'session-waggle-v1'
       | 'session-waggle-cancel-v1'
       | 'scheduled-tasks-v1'
+      | 'parallel-waggle-v1'
       | 'host-ui-v1'
       | 'desktop-service-v1'
       | 'local-update-v1'

@@ -30,6 +30,7 @@ import {
 import { makeParallelWaggleCaches, type ParallelWaggleContext } from '../parallel-waggle-context'
 import { makeParallelWaggleGroupService } from '../parallel-waggle-group-service'
 import { makeAdmission } from './parallel-waggle-admission.test-support'
+import { AskState, makeAskDoubles } from './parallel-waggle-ask.test-support'
 
 export const MODEL_A = 'anthropic/claude-sonnet-5-5'
 export const MODEL_B = 'openai/gpt-5.4'
@@ -61,6 +62,8 @@ export const DEFAULTS: ParallelWaggleDefaults = {
 export class World {
   launches: ParallelWaggleLaunchInput[] = []
   restarts: { sessionId: string; prompt: string; attachmentIds: readonly string[] }[] = []
+  /** What Ask other models reads, and the forks it makes. */
+  ask = new AskState()
   setupHeld = new Set<string>()
   setupReleased = new Set<string>()
   refuseRestarts = false
@@ -145,6 +148,7 @@ export function makeSessions(world: World, sql: SqlClient.SqlClient) {
           runId: `run-${sessionId}`,
         } as const
       }),
+    ...makeAskDoubles(world, sql),
     facts: (sessionId) =>
       Effect.sync(() => {
         world.factsReads += 1

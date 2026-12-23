@@ -4,6 +4,7 @@ import { hostUiV1ResultSchema } from './host-ui-protocol'
 import { localHostResponseSchema } from './local-host'
 import { localSessionProfileManagementResponseSchema } from './local-session-profile-management'
 import { localUpdateResponseSchema } from './local-update'
+import { parallelWaggleOperationResponseSchema } from './parallel-waggle-operations'
 import { scheduledTasksResponseSchema } from './scheduled-task-records'
 import { sessionControlMutationResponseSchema } from './session-control'
 import { sessionHostEventCursorSchema } from './session-host-event-cursor'
@@ -146,6 +147,12 @@ export const localScheduledTasksCommandResultSchema = commandResult(
   scheduledTasksResponseSchema,
 )
 
+/** The Host's answer to a Parallel Waggle operation. */
+export const localParallelWaggleCommandResultSchema = commandResult(
+  'parallel-waggle-v1',
+  parallelWaggleOperationResponseSchema,
+)
+
 /** Every contract's result: which contract answered, and its decoded response. */
 export const localSessionCommandResultSchema = Schema.Union([
   commandResult('desktop-service-v1', desktopServiceResponseSchema),
@@ -163,4 +170,5 @@ export const localSessionCommandResultSchema = Schema.Union([
   commandResult('session-waggle-v1', sessionWaggleResponseSchema),
   commandResult('session-waggle-cancel-v1', sessionWaggleCancellationResponseSchema),
   localScheduledTasksCommandResultSchema,
+  localParallelWaggleCommandResultSchema,
 ])

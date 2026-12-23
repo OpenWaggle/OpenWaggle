@@ -7,6 +7,7 @@ import type { ParallelWaggleGroupId } from '@shared/types/brand'
 import type {
   AddParallelWaggleAttemptCommand,
   ArchiveParallelWaggleGroupCommand,
+  AskOtherModelsCommand,
   CreateParallelWaggleGroupCommand,
   DetachParallelWaggleMemberCommand,
   KeepParallelWaggleMemberCommand,
@@ -17,7 +18,15 @@ import type {
   RetryParallelWaggleAttemptCommand,
   StartParallelWaggleFusionCommand,
 } from '@shared/types/parallel-waggle'
+import type { ParallelWaggleMemberReply } from '@shared/types/parallel-waggle-operations'
 import { Context, type Effect } from 'effect'
+
+/** A group as `wait` and `read` see it: its summary, and whether anything in it still runs. */
+export interface ParallelWaggleInspection {
+  readonly group: ParallelWaggleGroupSummary
+  /** No member is preparing or running, none is still to launch, and no automatic Fusion is due. */
+  readonly settled: boolean
+}
 
 export interface ParallelWaggleServiceShape {
   /** Every active group, newest first. */
@@ -28,6 +37,16 @@ export interface ParallelWaggleServiceShape {
   readonly createGroup: (
     command: CreateParallelWaggleGroupCommand,
   ) => Effect.Effect<ParallelWaggleOutcome>
+  /** The group's summary and whether it settled, from a read that writes and publishes nothing. */
+  readonly inspectGroup: (
+    groupId: ParallelWaggleGroupId,
+  ) => Effect.Effect<ParallelWaggleInspection | null>
+  /** Each member's latest reply, longer than the card's excerpt (`read` and `wait`). */
+  readonly readReplies: (
+    group: ParallelWaggleGroupSummary,
+  ) => Effect.Effect<readonly ParallelWaggleMemberReply[]>
+  /** Ask other models: a group that starts from an existing Session (v1.1). */
+  readonly askOtherModels: (command: AskOtherModelsCommand) => Effect.Effect<ParallelWaggleOutcome>
   readonly addAttempt: (
     command: AddParallelWaggleAttemptCommand,
   ) => Effect.Effect<ParallelWaggleOutcome>

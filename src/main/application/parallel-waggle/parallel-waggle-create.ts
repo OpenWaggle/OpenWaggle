@@ -71,7 +71,7 @@ export function replayEarlierCommand(
 }
 
 /** A replay of `create-group`: the first command's group, once more launched where it stopped. */
-function replayCreate(ctx: ParallelWaggleContext, groupId: ParallelWaggleGroupId) {
+export function replayCreate(ctx: ParallelWaggleContext, groupId: ParallelWaggleGroupId) {
   return Effect.gen(function* () {
     const group = yield* ctx.repository.getGroup(groupId)
     if (group === null) return refusal('group-not-found', 'The group no longer exists.')

@@ -7,6 +7,8 @@
 export const HIVE_TOOL_NAME = 'hive'
 export const HIVE_CLI_COMMAND = 'hive'
 export const HIVE_MCP_TOOL_NAME = 'openwaggle_hive'
+/** The MCP tool for Parallel Waggle (v1.1, ADR 0105), served next to `openwaggle_hive`. */
+export const WAGGLE_MCP_TOOL_NAME = 'openwaggle_waggle'
 
 /**
  * The text of the transcript row that marks a Hive wake: the Run the Host started on an idle

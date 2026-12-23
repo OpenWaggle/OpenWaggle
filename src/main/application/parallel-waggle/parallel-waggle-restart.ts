@@ -37,6 +37,8 @@ function restartMember(
     sessionId: facts.sessionId,
     prompt: member.launchPrompt ?? group.promptText,
     attachmentIds: member.launchAttachmentIds,
+    model: member.model,
+    thinkingLevel: member.thinkingLevel,
   })
 }
 

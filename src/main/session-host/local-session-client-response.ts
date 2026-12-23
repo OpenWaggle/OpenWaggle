@@ -10,6 +10,7 @@ import { decodeHostUiV1Result } from '@shared/schemas/host-ui-protocol'
 import { decodeLocalHostResponse } from '@shared/schemas/local-host'
 import { decodeLocalSessionProfileManagementResponse } from '@shared/schemas/local-session-profile-management'
 import { decodeLocalUpdateResponse } from '@shared/schemas/local-update'
+import { decodeParallelWaggleOperationResponse } from '@shared/schemas/parallel-waggle-operations'
 import { decodeScheduledTasksResponse } from '@shared/schemas/scheduled-task'
 import { decodeSessionControlMutationResponse } from '@shared/schemas/session-control'
 import { decodeSessionLifecycleResponse } from '@shared/schemas/session-lifecycle'
@@ -112,6 +113,10 @@ function decodeCommandPayload(payload: LocalSessionCommandResponsePayload) {
     .with('scheduled-tasks-v1', () => ({
       contract: 'scheduled-tasks-v1' as const,
       response: decodeScheduledTasksResponse(payload.response),
+    }))
+    .with('parallel-waggle-v1', () => ({
+      contract: 'parallel-waggle-v1' as const,
+      response: decodeParallelWaggleOperationResponse(payload.response),
     }))
     .otherwise(() => {
       throw new Error('Local Session Host returned an invalid command contract.')

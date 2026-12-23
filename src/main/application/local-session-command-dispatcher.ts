@@ -30,7 +30,10 @@ import {
 } from './local-ui-session-service'
 import { dispatchLocalAccessCommand } from './local-access-command'
 import { dispatchLocalUpdateCommand } from './local-update-command'
-import { executeScheduledTasksRequest } from './scheduled-task-commands'
+import {
+  executeOperationContract,
+  isOperationContractPayload,
+} from './local-session-operation-contracts'
 import {
   preserveOutcomeAfterAttachmentCleanup,
   withSessionAttachmentTransition,
@@ -179,12 +182,8 @@ function dispatchNonHostUiLocalSessionCommandImplementation(
     if (commandPayload.contract === 'local-ui-v1') {
       return yield* executeLocalUiSessionCommand({ caller, payload: commandPayload })
     }
-    if (commandPayload.contract === 'scheduled-tasks-v1') {
-      const response = yield* executeScheduledTasksRequest({
-        caller,
-        request: commandPayload.request,
-      })
-      return { contract: 'scheduled-tasks-v1', response } as const
+    if (isOperationContractPayload(commandPayload)) {
+      return yield* executeOperationContract({ caller, payload: commandPayload })
     }
     if (commandPayload.contract === 'session-query-v2') {
       return yield* dispatchObservedLocalSessionQuery({
