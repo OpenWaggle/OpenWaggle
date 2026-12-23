@@ -2,14 +2,16 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DISCORD_INVITE_URL, DISCORD_URL } from '../community'
 
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url)
+
 const SHORTCUT_PATH = new URL(DISCORD_URL).pathname
 
-function read(relative: string) {
-  return readFileSync(new URL(relative, import.meta.url), 'utf8')
+function read(file: string) {
+  return readFileSync(new URL(file, REPOSITORY_ROOT), 'utf8')
 }
 
 function redirectRules() {
-  return read('../../../public/_redirects')
+  return read('website/public/_redirects')
     .split(/\r?\n/u)
     .map((line) => line.trim())
     .filter((line) => line !== '' && !line.startsWith('#'))
@@ -26,10 +28,10 @@ describe('the openwaggle.ai/discord shortcut', () => {
 
   // They cannot read community.ts, so they must not drift from it.
   it.each([
-    '../../../../README.md',
-    '../../../../CONTRIBUTING.md',
-    '../../../../.github/ISSUE_TEMPLATE/config.yml',
-    '../../content/docs/developer-guide/contributing.md',
+    'README.md',
+    'CONTRIBUTING.md',
+    '.github/ISSUE_TEMPLATE/config.yml',
+    'website/src/content/docs/developer-guide/contributing.md',
   ])('is the address %s links to', (file) => {
     const text = read(file)
     expect(text).toContain(DISCORD_URL)
@@ -39,14 +41,14 @@ describe('the openwaggle.ai/discord shortcut', () => {
   // Pages Functions run before _redirects, and a page or asset at the path would answer first.
   it('has no page or asset that would answer before the redirect', () => {
     for (const asset of ['discord', 'discord.html']) {
-      expect(existsSync(new URL(`../../../public/${asset}`, import.meta.url))).toBe(false)
+      expect(existsSync(new URL(`website/public/${asset}`, REPOSITORY_ROOT))).toBe(false)
     }
-    const pages = readdirSync(new URL('../../pages/', import.meta.url), {
+    const pages = readdirSync(new URL('website/src/pages/', REPOSITORY_ROOT), {
       recursive: true,
       encoding: 'utf8',
     })
     expect(pages.filter((page) => page.startsWith('discord'))).toEqual([])
-    const functions = readdirSync(new URL('../../../../functions/', import.meta.url), {
+    const functions = readdirSync(new URL('functions/', REPOSITORY_ROOT), {
       encoding: 'utf8',
     })
     // `_lib` holds helpers, download.ts serves only /download and the install files only /install
@@ -54,6 +56,6 @@ describe('the openwaggle.ai/discord shortcut', () => {
     expect(functions.filter((entry) => entry !== '_lib').sort()).toEqual(
       ['api', 'download.ts', 'install.sh.ts', 'install.ts'].sort(),
     )
-    expect(read('../../../astro.config.ts')).not.toMatch(/['"]\/discord\/?['"]/u)
+    expect(read('website/astro.config.ts')).not.toMatch(/['"]\/discord\/?['"]/u)
   })
 })

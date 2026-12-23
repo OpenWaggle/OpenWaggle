@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { developerDocsNav, docsNav } from '../../data/docs-nav'
 import { docsPageFiles } from './docs-page-files'
 
+const DOCS_PAGES = {
+  published: 'website/src/content/docs',
+  pending: 'website/src/content/package-docs-next',
+}
+
 // ADR 0061 and .agents/skills/write-docs/SKILL.md: guides teach a task, reference pages list exact
 // facts, overviews explain the model; screenshots appear once, without captions or numbered callouts;
 // user docs use plain words in lowercase. A page that genuinely needs a banned word lists it in a
@@ -70,7 +75,7 @@ function splitPage(text: string) {
 }
 
 function pages() {
-  return docsPageFiles()
+  return docsPageFiles(DOCS_PAGES)
     .map(({ slug, text }) => {
       const { frontmatter, body, bodyLine } = splitPage(text)
       const allowed = new Set(

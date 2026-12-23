@@ -2,9 +2,11 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { validateExtensionManifest } from '@openwaggle/extension-sdk/validation'
 import { describe, expect, it } from 'vitest'
+import { PUBLISHED_SCHEMA_DIRECTORY } from '../published-json-schemas'
 import { EXTENSION_MANIFEST_SCHEMA_FILE } from '../published-json-schemas-extension-manifest'
 import { publishedSchemaErrors, REPOSITORY_ROOT } from './published-json-schemas.test-harness'
 
+const SCHEMA = 'website/public/schemas/openwaggle-extension-manifest-v1.schema.json'
 const SCHEMA_URL = `https://openwaggle.ai/schemas/${EXTENSION_MANIFEST_SCHEMA_FILE}`
 const FIXTURE_MANIFESTS = [
   'fixtures/extensions/openwaggle-github-issues-overview/openwaggle.extension.json',
@@ -102,15 +104,19 @@ const FIELD_SAMPLES = [
 ] as const
 
 describe('published extension manifest JSON Schema', () => {
+  it('is published where the website serves it', () => {
+    expect(path.posix.join(PUBLISHED_SCHEMA_DIRECTORY, EXTENSION_MANIFEST_SCHEMA_FILE)).toBe(SCHEMA)
+  })
+
   it.each(FIXTURE_MANIFESTS)('accepts the %s fixture, which OpenWaggle loads', async (file) => {
     const manifest = await readManifest(file)
     expect(validateExtensionManifest(manifest).success).toBe(true)
-    expect(await publishedSchemaErrors(EXTENSION_MANIFEST_SCHEMA_FILE, manifest)).toEqual([])
+    expect(await publishedSchemaErrors(SCHEMA, manifest)).toEqual([])
   })
 
   it('accepts a $schema key, which OpenWaggle ignores', async () => {
     expect(validateExtensionManifest(minimalManifest).success).toBe(true)
-    expect(await publishedSchemaErrors(EXTENSION_MANIFEST_SCHEMA_FILE, minimalManifest)).toEqual([])
+    expect(await publishedSchemaErrors(SCHEMA, minimalManifest)).toEqual([])
   })
 
   it('accepts an undeclared key, which OpenWaggle drops, as OpenWaggle does', async () => {
@@ -120,7 +126,7 @@ describe('published extension manifest JSON Schema', () => {
       install: { source: 'prebuilt', mirror: 'x' },
     }
     expect(validateExtensionManifest(manifest).success).toBe(true)
-    expect(await publishedSchemaErrors(EXTENSION_MANIFEST_SCHEMA_FILE, manifest)).toEqual([])
+    expect(await publishedSchemaErrors(SCHEMA, manifest)).toEqual([])
   })
 
   it.each([
@@ -133,7 +139,7 @@ describe('published extension manifest JSON Schema', () => {
     ['an over-long name', { ...minimalManifest, name: 'x'.repeat(121) }],
   ])('rejects %s, as OpenWaggle does', async (_case, manifest) => {
     expect(validateExtensionManifest(manifest).success).toBe(false)
-    expect(await publishedSchemaErrors(EXTENSION_MANIFEST_SCHEMA_FILE, manifest)).not.toEqual([])
+    expect(await publishedSchemaErrors(SCHEMA, manifest)).not.toEqual([])
   })
 
   // The string rules are filters in OpenWaggle and patterns in the JSON Schema; each sample must
@@ -141,7 +147,7 @@ describe('published extension manifest JSON Schema', () => {
   it.each(FIELD_SAMPLES)('gives %s the verdict OpenWaggle gives', async (_case, patch) => {
     const manifest = { ...minimalManifest, ...patch }
     const openWaggleAccepts = validateExtensionManifest(manifest).success
-    const schemaErrors = await publishedSchemaErrors(EXTENSION_MANIFEST_SCHEMA_FILE, manifest)
+    const schemaErrors = await publishedSchemaErrors(SCHEMA, manifest)
     expect(schemaErrors.length === 0).toBe(openWaggleAccepts)
   })
 
@@ -151,7 +157,7 @@ describe('published extension manifest JSON Schema', () => {
     async (origin) => {
       const manifest = { ...minimalManifest, network: { origins: [origin] } }
       expect(validateExtensionManifest(manifest).success).toBe(false)
-      expect(await publishedSchemaErrors(EXTENSION_MANIFEST_SCHEMA_FILE, manifest)).toEqual([])
+      expect(await publishedSchemaErrors(SCHEMA, manifest)).toEqual([])
     },
   )
 })

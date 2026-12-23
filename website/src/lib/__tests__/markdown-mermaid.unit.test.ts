@@ -5,6 +5,8 @@ import { unified } from '@astrojs/markdown-remark'
 import { describe, expect, it } from 'vitest'
 import { remarkMermaidDiagrams, renderMermaidFigure } from '../markdown-mermaid'
 
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url)
+
 const PAGE = [
   '# Diagram',
   '',
@@ -114,7 +116,7 @@ describe('mermaid diagrams', () => {
   })
 
   it('stays wired into the Astro Markdown pipeline', () => {
-    const config = readFileSync(new URL('../../../astro.config.ts', import.meta.url), 'utf8')
+    const config = readFileSync(new URL('website/astro.config.ts', REPOSITORY_ROOT), 'utf8')
     expect(config).toMatch(/remarkPlugins: \[[^\]]*\bremarkMermaidDiagrams\b[^\]]*\]/u)
   })
 
@@ -135,7 +137,7 @@ describe('mermaid diagrams', () => {
 
 // Every ```mermaid block in the docs, rendered as the site build renders it, so a diagram that does
 // not parse fails the unit tests on the pull request instead of the deploy.
-const DOCS_ROOT = fileURLToPath(new URL('../../content/docs/', import.meta.url))
+const DOCS_ROOT = fileURLToPath(new URL('website/src/content/docs/', REPOSITORY_ROOT))
 const FRONTMATTER = /^---\n[\s\S]*?\n---\n/u
 const MERMAID_FENCE = /^```mermaid\b/gmu
 const DOCS_WITH_DIAGRAMS = readdirSync(DOCS_ROOT, { recursive: true, encoding: 'utf8' })

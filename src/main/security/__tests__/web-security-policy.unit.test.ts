@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
   applyContentSecurityPolicyHeader,
@@ -103,8 +104,11 @@ function createSecurePreferences() {
   }
 }
 
+const REPOSITORY_ROOT = path.join(import.meta.dirname, '..', '..', '..', '..')
+const RENDERER_INDEX = 'src/renderer/index.html'
+
 function readRendererIndexHtml() {
-  return readFileSync(new URL('../../../renderer/index.html', import.meta.url), 'utf8')
+  return readFileSync(path.join(REPOSITORY_ROOT, RENDERER_INDEX), 'utf8')
 }
 
 describe('assertSecureWebPreferences', () => {

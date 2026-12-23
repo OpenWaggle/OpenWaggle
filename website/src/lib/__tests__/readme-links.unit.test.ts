@@ -2,7 +2,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { INSTALL_SCRIPT_URL } from '../install-command'
 
-const README_URL = new URL('../../../../README.md', import.meta.url)
+const REPOSITORY_ROOT = new URL('../../../../', import.meta.url)
+
+const README_URL = new URL('README.md', REPOSITORY_ROOT)
 const README = readFileSync(README_URL, 'utf8')
 const SITE_LINK = /https:\/\/openwaggle\.ai[^\s)"'<>]*/gu
 const LOCAL_SOURCE = /\b(?:src|href)="(?!https?:|#)([^"]+)"/gu
@@ -47,9 +49,9 @@ describe('README media', () => {
 
   it('exist in the repository, and the hero is a 2x PNG small enough to load at once', () => {
     for (const source of sources) {
-      expect(existsSync(new URL(`../../../../${source}`, import.meta.url)), source).toBe(true)
+      expect(existsSync(new URL(source, REPOSITORY_ROOT)), source).toBe(true)
     }
-    const hero = readFileSync(new URL(`../../../../${HERO_IMAGE}`, import.meta.url))
+    const hero = readFileSync(new URL(HERO_IMAGE, REPOSITORY_ROOT))
     expect(hero.subarray(PNG_SIGNATURE_START, PNG_SIGNATURE.length)).toEqual(PNG_SIGNATURE)
     expect(hero.readUInt32BE(PNG_WIDTH_OFFSET)).toBeGreaterThanOrEqual(MIN_HERO_WIDTH_PX)
     expect(hero.byteLength).toBeLessThan(MAX_HERO_BYTES)
