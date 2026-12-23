@@ -205,10 +205,14 @@ function scpKey(remote: string) {
  * - The scheme and user are dropped.
  * - The port is dropped when it is the scheme's default: 443 for `https`, 80 for `http`, 22 for
  *   the SSH schemes and 9418 for `git`. Any other port stays, `http://h:443` included.
- * - The host is written as the URL parser writes it: lowercase, every IPv4 form dotted.
- * - One lowercase `.git` at the end of the path is dropped, and no key is left when nothing of
- *   the last segment would remain. `.GIT` stays: on a case-sensitive server it may be another
- *   repository, and keeping it at worst misses a merge.
+ * - The host is written as the URL parser writes it: lowercase, every IPv4 form dotted, and an
+ *   IPv6 address compressed (`[2606:4700:0:0:0:0:0:7]` is `[2606:4700::7]`).
+ * - One lowercase `.git` at the end of the path is dropped, so `app` and `app.git` are one
+ *   repository. Git's own server side (`enter_repo`, over SSH and `git://`) answers `app` with
+ *   `app.git` when no `app` is there, and the hosts serve both names from one repository; a
+ *   server holding two repositories that differ only by that suffix is rare enough to merge. No
+ *   key is left when nothing of the last segment would remain. `.GIT` stays: on a case-sensitive
+ *   server it may be another repository, and keeping it at worst misses a merge.
  * - The path keeps its letter case, since a Git server may tell `Repo` from `repo`.
  * - An SSH path in a home folder keeps the home as `ssh:~login@host/path`, and an SCP-like path
  *   without a leading `/` is in the login's home. A home with no login named gives no key, since

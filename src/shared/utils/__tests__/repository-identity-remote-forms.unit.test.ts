@@ -46,6 +46,9 @@ describe('the remotes a Repository identity accepts', () => {
     { url: 'ssh://git@[2606:4700::1]/app.git', key: 'ssh:[2606:4700::1]/app' },
     { url: 'ssh://git@[2606:4700::1]:2222/app', key: 'ssh:[2606:4700::1]:2222/app' },
     { url: 'git@[2606:4700::1]:app.git', key: 'ssh:~git@[2606:4700::1]/app' },
+    { url: 'ssh://git@[2606:4700:0:0:0:0:0:7]/app', key: 'ssh:[2606:4700::7]/app' },
+    { url: 'git@[2606:4700:0000::0007]:/app', key: 'ssh:[2606:4700::7]/app' },
+    { url: 'https://[2606:4700::ABCD]/app', key: 'http:[2606:4700::abcd]/app' },
     { url: 'https://93.184.215.14/a/app', key: 'http:93.184.215.14/a/app' },
   ])('reads $url as $key', ({ url, key }) => {
     expect(identityOfOrigin(url)).toEqual({ kind: 'remote', remote: key })
