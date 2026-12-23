@@ -9,9 +9,10 @@ export function xdgBaseFolder(value: string | undefined) {
 }
 
 /**
- * The XDG base folders the desktop app reads through Electron on Linux: `XDG_CONFIG_HOME` gives
- * `appData` (and so `userData` and `logs`), `XDG_CACHE_HOME` gives `cache`, and the trash commands
- * Electron runs (`gio trash`, `kioclient`) read `XDG_DATA_HOME`.
+ * The XDG base folders the desktop app drops, for parity with the standalone Host shell and the
+ * server CLI, which read these through `xdgBaseFolder` and so ignore the same values. On Linux,
+ * Electron takes `appData` (and so `userData` and `logs`) from `XDG_CONFIG_HOME` and `cache` from
+ * `XDG_CACHE_HOME`.
  */
 const ELECTRON_XDG_BASE_FOLDERS = ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME'] as const
 
@@ -19,8 +20,8 @@ const ELECTRON_XDG_BASE_FOLDERS = ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACH
  * Removes each of those variables that `xdgBaseFolder` ignores from `environment`, on Linux only.
  * Chromium's `GetXDGDirectory` takes any non-empty value as it is, so a relative `XDG_CONFIG_HOME`
  * would put the desktop app's `userData` under its working directory while the standalone Host
- * uses `~/.config` (#712). The boot shim runs this before Electron resolves a path, and every
- * process the app starts inherits the result.
+ * uses `~/.config` (#712). The boot shim runs this as its first statement, before Electron
+ * resolves a path, and every process the app starts inherits the result.
  */
 export function dropIgnoredXdgBaseFolders(
   environment: NodeJS.ProcessEnv,
