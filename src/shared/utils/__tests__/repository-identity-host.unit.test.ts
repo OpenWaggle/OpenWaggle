@@ -83,6 +83,10 @@ describe('the host of a Repository identity', () => {
     '198.51.100.10',
     '203.0.113.7',
     '[2001:db8::7]',
+    // The deprecated 6to4 relay anycast range and the IPv6 discard-only prefix.
+    '192.88.99.1',
+    '[100::1]',
+    '[100::ffff:ffff:ffff:ffff]',
     // Wildcard DNS names that answer with the address they spell, loopback included.
     '127.0.0.1.nip.io',
     'app.sslip.io',

@@ -56,11 +56,12 @@ const IPV6_PART_BITS = 16
  *
  * - IPv4: this network (0/8), private (10/8, 172.16/12, 192.168/16), carrier NAT and Tailscale
  *   (100.64/10), loopback (127/8), link-local (169.254/16), IETF protocol assignments
- *   (192.0.0/24), documentation (192.0.2/24, 198.51.100/24, 203.0.113/24), benchmarking
- *   (198.18/15), multicast (224/4), and reserved (240/4, which holds the broadcast
- *   255.255.255.255).
+ *   (192.0.0/24), documentation (192.0.2/24, 198.51.100/24, 203.0.113/24), the deprecated 6to4
+ *   relay anycast (192.88.99/24), benchmarking (198.18/15), multicast (224/4), and reserved
+ *   (240/4, which holds the broadcast 255.255.255.255).
  * - IPv6: IPv4-compatible (::/96, which holds `::` and `::1`), IPv4-mapped (::ffff:0:0/96) and
- *   IPv4-translated (::ffff:0:0:0/96), NAT64 (64:ff9b::/32), Teredo (2001::/32), documentation
+ *   IPv4-translated (::ffff:0:0:0/96), NAT64 (64:ff9b::/32, which holds the local-use
+ *   64:ff9b:1::/48), discard-only (100::/64), Teredo (2001::/32), documentation
  *   (2001:db8::/32), 6to4 (2002::/16), unique-local (fc00::/7), link-local (fe80::/10),
  *   site-local (fec0::/10) and multicast (ff00::/8).
  */
@@ -73,6 +74,7 @@ const NON_GLOBAL_RANGES = [
   '172.16.0.0/12',
   '192.0.0.0/24',
   '192.0.2.0/24',
+  '192.88.99.0/24',
   '192.168.0.0/16',
   '198.18.0.0/15',
   '198.51.100.0/24',
@@ -83,6 +85,7 @@ const NON_GLOBAL_RANGES = [
   '::ffff:0:0/96',
   '::ffff:0:0:0/96',
   '64:ff9b::/32',
+  '100::/64',
   '2001::/32',
   '2001:db8::/32',
   '2002::/16',
