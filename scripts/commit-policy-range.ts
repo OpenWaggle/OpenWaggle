@@ -35,6 +35,8 @@ export async function resolveEffectiveFrom(input: {
  * judged again: one squash merge on main titled "Merge pull request #N" failed every such pull
  * request. The subjects are judged from where the branch left the base instead. The release-intent
  * rules keep the whole range, so a merge of an older base commit cannot narrow what they see.
+ * `from` must be the base branch's own history (CI passes the pull request's `base.sha`): the
+ * commits this skips are those `from` already holds.
  */
 export async function resolveSubjectFrom(input: {
   readonly baseline: string
