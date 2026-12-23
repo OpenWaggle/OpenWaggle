@@ -49,7 +49,8 @@ names no visible Lineup resolves to none, with no fall-back to the user's.
 - A write goes through a temporary file and a rename. When a `waggle.json` is a symbolic link (a dotfiles repository,
   say), the rename replaces its real file and leaves the link, and the file keeps its mode. A link that points at nothing yet is
   followed to the path it names (resolved from the link's folder), so the write creates that file and the link stays; a
-  chain of links that loops is refused.
+  chain of links that loops is refused. A `waggle.json` a write creates has mode 0600, as the Lineups
+  file had; an existing file keeps its mode.
 - A write is refused, and the file left as it is, when the file is not a JSON object or when `sequential` or `parallel`
   is present and not an object (`pi-waggle` for `sequential`, the app for `parallel`, and for the section a removal
   record goes in).

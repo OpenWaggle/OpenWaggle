@@ -15,6 +15,8 @@ import { dirname, resolve } from 'node:path'
 const JSON_INDENT_SPACES = 2
 /** The permission bits of a file's mode: what a rewrite keeps. */
 const PERMISSION_BITS = 0o7777
+/** A new settings file is the person's alone, as Pi's own files in these folders are. */
+const NEW_FILE_MODE = 0o600
 /** Links followed to a missing file before the chain counts as a loop, as the OS does. */
 const MAX_LINK_HOPS = 40
 
@@ -92,7 +94,7 @@ async function danglingLinkEnd(filePath: string) {
  * to its real file, so the rename replaces that file and leaves the link. A link that points at
  * nothing yet is followed to the path it names, resolved from the link's own folder, so the write
  * creates that file and the link is not replaced by a regular one. A file that is not there yet
- * keeps the default mode.
+ * has no mode, and is made with the new-file mode.
  */
 async function writeTarget(filePath: string) {
   try {
@@ -126,7 +128,8 @@ export function updatePiWaggleSettingsFields(
     await mkdir(dirname(target), { recursive: true })
     try {
       await writeFile(temporary, `${JSON.stringify(next, null, JSON_INDENT_SPACES)}\n`, 'utf-8')
-      if (mode !== undefined) await chmod(temporary, mode)
+      // The umask never widens an existing file's mode, and a new file starts private.
+      await chmod(temporary, mode ?? NEW_FILE_MODE)
       await rename(temporary, target)
     } catch (error) {
       await rm(temporary, { force: true })

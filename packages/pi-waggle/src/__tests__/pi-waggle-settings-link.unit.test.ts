@@ -22,7 +22,7 @@ vi.mock('node:os', async (importOriginal) => ({
   homedir: () => state.home,
 }))
 
-import { getPiWaggleUserSettingsPath } from '../preset-storage.js'
+import { getPiWaggleProjectSettingsPath, getPiWaggleUserSettingsPath } from '../preset-storage.js'
 import { savePiWagglePreset } from '../presets.js'
 import { customPreset } from './pi-waggle-command-harness.js'
 
@@ -65,6 +65,28 @@ describe('pi-waggle writes a waggle.json that is a symbolic link or has a mode',
     // The temporary file was made beside the real file and is gone, in both folders.
     expect(await readdir(dirname(real))).toEqual(['waggle.json'])
     expect(await readdir(dirname(link))).toEqual(['waggle.json'])
+  })
+
+  it('creates a new waggle.json private to the person, in the user and the project folder', async () => {
+    const project = join(root, 'project')
+    await mkdir(project, { recursive: true })
+
+    await savePiWagglePreset({ scope: 'user', preset: customPreset('mine', 'Mine') })
+    await savePiWagglePreset({ cwd: project, scope: 'project', preset: customPreset('p', 'P') })
+
+    expect((await stat(getPiWaggleUserSettingsPath())).mode & 0o777).toBe(0o600)
+    expect((await stat(getPiWaggleProjectSettingsPath(project))).mode & 0o777).toBe(0o600)
+  })
+
+  it('creates the file a dangling link names private too', async () => {
+    const link = getPiWaggleUserSettingsPath()
+    const real = join(root, 'dotfiles', 'waggle.json')
+    await mkdir(dirname(link), { recursive: true })
+    await symlink(real, link)
+
+    await savePiWagglePreset({ scope: 'user', preset: customPreset('mine', 'Mine') })
+
+    expect((await stat(real)).mode & 0o777).toBe(0o600)
   })
 
   it('keeps the mode of a plain file', async () => {
