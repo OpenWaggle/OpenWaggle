@@ -134,11 +134,17 @@ describe('Parallel Waggle outcomes', () => {
     const kept = {
       status: 'applied',
       keptSessionId: 'session-attempt-1',
-      worktrees: { removed: 1, kept: 1 },
+      worktrees: { removed: 1, kept: 1, keptReasons: ['It has changes.'] },
     }
     expect(accepts(parallelWaggleKeepOutcomeSchema, kept)).toBe(true)
     expect(
-      accepts(parallelWaggleKeepOutcomeSchema, { ...kept, worktrees: { removed: -1, kept: 0 } }),
+      accepts(parallelWaggleKeepOutcomeSchema, {
+        ...kept,
+        worktrees: { removed: -1, kept: 0, keptReasons: [] },
+      }),
+    ).toBe(false)
+    expect(
+      accepts(parallelWaggleKeepOutcomeSchema, { ...kept, worktrees: { removed: 1, kept: 1 } }),
     ).toBe(false)
   })
 })

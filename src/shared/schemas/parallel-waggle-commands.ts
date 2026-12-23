@@ -207,8 +207,10 @@ export const parallelWaggleKeepAppliedOutcomeSchema = Schema.Struct({
   worktrees: Schema.Struct({
     /** Removed: they had no changes, or the person asked to remove them after a snapshot. */
     removed: nonNegativeIntSchema,
-    /** Left in place because they have changes. */
+    /** Left in place: they have changes the person did not ask to remove, or removal was refused. */
     kept: nonNegativeIntSchema,
+    /** One sentence per kept worktree saying why it stayed, in the order they were settled. */
+    keptReasons: Schema.Array(Schema.String),
   }),
 })
 

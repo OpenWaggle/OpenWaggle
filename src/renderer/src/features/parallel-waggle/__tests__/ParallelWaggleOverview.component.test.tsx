@@ -1,6 +1,7 @@
 import { ParallelWaggleMemberId } from '@shared/types/brand'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUIStore } from '@/shell/ui-store'
 import {
   attempt,
   createGroup,
@@ -31,7 +32,10 @@ const attemptCards = () => [
   ...document.querySelectorAll<HTMLElement>('[data-qa="parallel-waggle-attempt-card"]'),
 ]
 
-beforeEach(resetOverviewEnvironment)
+beforeEach(() => {
+  resetOverviewEnvironment()
+  useUIStore.getState().clearToast()
+})
 
 describe('the Overview of a Parallel Waggle group', () => {
   it('shows the meta and a card per Attempt with its reply, changes, time and cost', async () => {
@@ -253,7 +257,7 @@ describe('keeping a member', () => {
     apiMocks.keepParallelWaggleMember.mockResolvedValue({
       status: 'applied',
       keptSessionId: 'session-a2',
-      worktrees: { removed: 0, kept: 2 },
+      worktrees: { removed: 0, kept: 2, keptReasons: [] },
     })
     const view = await renderOverview(createGroup(), 'a2')
 
@@ -276,7 +280,7 @@ describe('keeping a member', () => {
     apiMocks.keepParallelWaggleMember.mockResolvedValue({
       status: 'applied',
       keptSessionId: 'session-a1',
-      worktrees: { removed: 2, kept: 0 },
+      worktrees: { removed: 2, kept: 0, keptReasons: [] },
     })
     await renderOverview(createGroup(), 'a1')
 
@@ -291,6 +295,47 @@ describe('keeping a member', () => {
         removeOtherWorktrees: true,
       }),
     )
+  })
+
+  it('names why a worktree stayed when the person asked to remove them', async () => {
+    apiMocks.keepParallelWaggleMember.mockResolvedValue({
+      status: 'applied',
+      keptSessionId: 'session-a1',
+      worktrees: {
+        removed: 1,
+        kept: 1,
+        keptReasons: ['notes.txt is marked skip-worktree or assume-unchanged and has edits.'],
+      },
+    })
+    await renderOverview(createGroup(), 'a1')
+
+    const bar = screen.getByRole('region', { name: 'Keep confirmation' })
+    fireEvent.click(within(bar).getByRole('checkbox', { name: 'Also remove other worktrees' }))
+    fireEvent.click(within(bar).getByRole('button', { name: 'Keep' }))
+
+    await waitFor(() =>
+      expect(useUIStore.getState().toastData?.message).toBe(
+        '1 worktree was kept on disk. notes.txt is marked skip-worktree or assume-unchanged and has edits.',
+      ),
+    )
+  })
+
+  it('says nothing about worktrees that stay by default', async () => {
+    apiMocks.keepParallelWaggleMember.mockResolvedValue({
+      status: 'applied',
+      keptSessionId: 'session-a1',
+      worktrees: { removed: 0, kept: 2, keptReasons: ['It has changes.', 'It has changes.'] },
+    })
+    const view = await renderOverview(createGroup(), 'a1')
+
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Keep confirmation' })).getByRole('button', {
+        name: 'Keep',
+      }),
+    )
+
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/sessions/session-a1'))
+    expect(useUIStore.getState().toastData).toBeNull()
   })
 
   it('goes back to the idle bar on Cancel', async () => {

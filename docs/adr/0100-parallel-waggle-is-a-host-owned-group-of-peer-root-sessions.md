@@ -36,7 +36,9 @@ snapshotted to a hidden ref and then removed. The ref is
 Session's checkpoint namespace, so it is deleted along with the Session's turn checkpoints. A
 snapshot does not hold everything a worktree can: submodule work, nested repositories and files
 with skip-worktree or assume-unchanged edits are left out. A worktree with any of those is
-therefore kept even when the box is ticked, and the confirmation result says why.
+therefore kept even when the box is ticked. The Keep result lists one reason per kept worktree
+(`worktrees.keptReasons`), and the Overview shows a calm toast naming them when the person asked
+for removal and some worktrees stayed.
 
 ## Recovery
 

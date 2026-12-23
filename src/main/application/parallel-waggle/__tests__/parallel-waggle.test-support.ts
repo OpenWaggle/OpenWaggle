@@ -181,11 +181,13 @@ export function makeSessions(world: World, sql: SqlClient.SqlClient) {
   return shape
 }
 
+const NONE = { additions: 0, deletions: 0, files: 0 }
+
 export function makeWorkspaces(world: World) {
   const shape: ParallelWaggleWorkspacesShape = {
     resolveBase: () => Effect.succeed(world.base),
     diffStats: ({ workingPath }) =>
-      Effect.succeed(world.diffs.get(workingPath) ?? { additions: 0, deletions: 0, files: 0 }),
+      Effect.succeed(world.diffs.get(workingPath) ?? (world.diffs.has(workingPath) ? null : NONE)),
     snapshot: ({ workingPath, sessionId }) =>
       Effect.sync(() => {
         world.snapshots.push({ workingPath, sessionId })

@@ -47,7 +47,11 @@ describe('Parallel Waggle Keep (ADR 0100, ADR 0060)', () => {
     expect(outcome).toEqual({
       status: 'applied',
       keptSessionId: 'session-1',
-      worktrees: { removed: 1, kept: 1 },
+      worktrees: {
+        removed: 1,
+        kept: 1,
+        keptReasons: ['It has changes and was not asked to be removed.'],
+      },
     })
     expect(world.archived).toEqual(['session-2', 'session-3'])
     expect(world.removed).toEqual([{ worktreePath: '/worktrees/session-2', force: false }])
@@ -87,7 +91,33 @@ describe('Parallel Waggle Keep (ADR 0100, ADR 0060)', () => {
         removeOtherWorktrees: false,
       }),
     )
-    expect(outcome).toMatchObject({ worktrees: { removed: 0, kept: 2 } })
+    expect(outcome).toMatchObject({
+      worktrees: {
+        removed: 0,
+        kept: 2,
+        keptReasons: ['It is in use.', 'It could not be checked for changes.'],
+      },
+    })
+  })
+
+  it('says why a worktree stayed although it was asked to go', async () => {
+    const world = new World()
+    world.removalRefusal = 'notes.txt is marked skip-worktree and has edits.'
+    world.diffs.set('/worktrees/session-3', { additions: 4, deletions: 1, files: 2 })
+    const outcome = await setup(world, ({ groupId, memberIds, parts }) =>
+      parts.service.keep({
+        groupId,
+        memberId: memberIdAt(memberIds, 0),
+        removeOtherWorktrees: true,
+      }),
+    )
+    expect(outcome).toMatchObject({
+      worktrees: {
+        removed: 0,
+        kept: 2,
+        keptReasons: [world.removalRefusal, world.removalRefusal],
+      },
+    })
   })
 
   it('stops a member that is still running before it archives it', async () => {

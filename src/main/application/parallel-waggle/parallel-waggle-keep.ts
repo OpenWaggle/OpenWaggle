@@ -24,6 +24,18 @@ const logger = createLogger('parallel-waggle')
 interface WorktreeTally {
   removed: number
   kept: number
+  /** One sentence per kept worktree. */
+  keptReasons: string[]
+}
+
+const REASON_HAS_CHANGES = 'It has changes and was not asked to be removed.'
+const REASON_UNMEASURED = 'It could not be checked for changes.'
+const REASON_NO_SNAPSHOT = 'Its changes could not be saved before removal.'
+const REASON_UNSETTLED = 'It could not be removed.'
+
+function keepWorktree(tally: WorktreeTally, reason: string) {
+  tally.kept += 1
+  tally.keptReasons.push(reason)
 }
 
 function warn(message: string) {
@@ -70,7 +82,7 @@ function settleWorktree(
     // A worktree that cannot be measured is kept: it may hold work.
     const hasChanges = diff === null || diff.files > 0
     if (hasChanges && !removeChanged) {
-      tally.kept += 1
+      keepWorktree(tally, diff === null ? REASON_UNMEASURED : REASON_HAS_CHANGES)
       return
     }
     if (hasChanges) {
@@ -80,7 +92,7 @@ function settleWorktree(
         baseCommit: group.baseCommit,
       })
       if (snapshot === null) {
-        tally.kept += 1
+        keepWorktree(tally, REASON_NO_SNAPSHOT)
         return
       }
     }
@@ -97,11 +109,11 @@ function settleWorktree(
       memberId: member.id,
       reason: removal.reason,
     })
-    tally.kept += 1
+    keepWorktree(tally, removal.reason)
   }).pipe(
     Effect.catchCause((cause) =>
       Effect.sync(() => {
-        tally.kept += 1
+        keepWorktree(tally, REASON_UNSETTLED)
         logger.warn('Could not settle a Parallel Waggle worktree', { cause: String(cause) })
       }),
     ),
@@ -153,7 +165,7 @@ export function keepMember(ctx: ParallelWaggleContext, command: KeepParallelWagg
     }
     const others = members.filter((member) => member.id !== kept.id)
     const archived = yield* archiveMembers(ctx, others)
-    const tally: WorktreeTally = { removed: 0, kept: 0 }
+    const tally: WorktreeTally = { removed: 0, kept: 0, keptReasons: [] }
     for (const member of archived) {
       yield* settleWorktree(ctx, group, member, command.removeOtherWorktrees, tally)
     }
@@ -162,7 +174,7 @@ export function keepMember(ctx: ParallelWaggleContext, command: KeepParallelWagg
     return {
       status: 'applied',
       keptSessionId: kept.sessionId,
-      worktrees: { removed: tally.removed, kept: tally.kept },
+      worktrees: { removed: tally.removed, kept: tally.kept, keptReasons: tally.keptReasons },
     } as const
   })
 }

@@ -4,7 +4,9 @@ import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
+import { useUIStore } from '@/shell/ui-store'
 import { isFusion } from '../lib/parallel-waggle-groups'
+import { keptWorktreesNotice } from '../lib/kept-worktrees-notice'
 import type { useFuseFlow } from './useFuseFlow'
 import { useParallelWaggleCommands } from './useParallelWaggleCommands'
 import { useParallelWaggleNavigation } from './useParallelWaggleNavigation'
@@ -79,6 +81,9 @@ export function useOverviewActions(
     ) =>
       run('Could not keep it.', async () => {
         const kept = await commands.keepMember(memberId, removeOthers)
+        // Asked to remove them and some stayed: say why, calmly, as the Host's sentences.
+        const notice = removeOthers ? keptWorktreesNotice(kept.worktrees) : null
+        if (notice !== null) useUIStore.getState().showToast(notice)
         await navigation.openSession(String(kept.keptSessionId))
       }),
     detachMember: (memberId: ParallelWaggleMemberId) =>

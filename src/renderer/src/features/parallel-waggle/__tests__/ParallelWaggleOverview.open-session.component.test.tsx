@@ -81,7 +81,7 @@ describe('opening a Session from the Overview while a new-session draft is open'
     apiMocks.keepParallelWaggleMember.mockResolvedValue({
       status: 'applied',
       keptSessionId: 'session-a2',
-      worktrees: { removed: 0, kept: 2 },
+      worktrees: { removed: 0, kept: 2, keptReasons: [] },
     })
     const view = await renderOverview(createGroup(), 'a2')
 
