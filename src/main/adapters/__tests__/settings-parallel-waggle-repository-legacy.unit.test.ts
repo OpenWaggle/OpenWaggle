@@ -138,7 +138,11 @@ describe('SettingsParallelWaggleRepositoryLive: the legacy parallel-waggle.json 
       [legacyUserFile(), piUserFile()].map((f) => fs.readFile(f, 'utf8')),
     )
     expect(after).toEqual(before)
-    await expect(fs.readdir(agentDir())).resolves.toEqual(['parallel-waggle.json', 'waggle.json'])
+    // readdir order is the file system's: sort so the test holds on Linux as on macOS.
+    expect((await fs.readdir(agentDir())).toSorted()).toEqual([
+      'parallel-waggle.json',
+      'waggle.json',
+    ])
   })
 
   it('deletes a Lineup only the legacy file holds, with a record, and shows a newer one of that id', async () => {
