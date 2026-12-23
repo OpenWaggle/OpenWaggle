@@ -135,6 +135,56 @@ async function rollBack(
   )
 }
 
+function messageOf(error: unknown) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * Writes the marker and moves `current` to the new version. If either fails (a full disk, say),
+ * the Host has already stopped, so this puts `current` back if it moved, starts the installed
+ * version's Host again, and fails the update.
+ */
+async function switchCurrent(
+  input: InstallInput & { readonly mode: HostStartMode; readonly versionDirectory: string },
+) {
+  const { system, installed, release, host } = input
+  const { hostRoot } = linuxInstallPaths(system)
+  try {
+    // What no signal handler catches (SIGKILL, a crash, a power loss) the next update finds here.
+    await runPlatform(
+      writePendingUpdate(hostRoot, {
+        from: installed.name,
+        fromVersion: installed.version,
+        to: release.version,
+      }),
+    )
+    await runPlatform(pointCurrentAt(hostRoot, release.version))
+  } catch (error) {
+    host.writeStderr(
+      `Could not switch to OpenWaggle ${release.version} (${messageOf(error)}). Starting the Session Host of ${installed.version} again…\n`,
+    )
+    await runPlatform(pointCurrentAt(hostRoot, installed.name)).catch(() => undefined)
+    await runPlatform(clearPendingUpdate(hostRoot)).catch(() => undefined)
+    await removeDirectory(input.versionDirectory)
+    const restored = await startAndCheck({
+      system,
+      mode: input.mode,
+      launcher: system.join(hostRoot, installed.name, HOST_LAYOUT_FILES.launcher),
+      version: installed.version,
+      stoppedHostInstanceId: null,
+      clock: host,
+    })
+    const after = restored.healthy
+      ? ', whose Session Host is running again'
+      : `, but its Session Host did not answer (${describeUnhealthy(restored.observation, installed.version)}). Check openwaggle status`
+    throw new CliError(
+      'internal',
+      `Could not switch to OpenWaggle ${release.version} (${messageOf(error)}), so OpenWaggle stays on ${installed.version}${after}.`,
+      { cause: error },
+    )
+  }
+}
+
 /**
  * Installs the release and switches the Host to it. Returns how the new Host runs; throws, with
  * `current` back where it was, when the Host would not stop or the new version did not answer.
@@ -159,15 +209,7 @@ export async function installRelease(input: InstallInput) {
   // answered, so an interruption must not end the command.
   const hold = host.holdInterruptions()
   try {
-    // What no signal handler catches (SIGKILL, a crash, a power loss) the next update finds here.
-    await runPlatform(
-      writePendingUpdate(hostRoot, {
-        from: installed.name,
-        fromVersion: installed.version,
-        to: release.version,
-      }),
-    )
-    await runPlatform(pointCurrentAt(hostRoot, release.version))
+    await switchCurrent({ ...input, mode, versionDirectory })
     await progress(
       mode === 'service'
         ? `Restarting ${SYSTEMD_SERVICE_NAME} on OpenWaggle ${release.version}…`
@@ -197,9 +239,7 @@ export async function installRelease(input: InstallInput) {
   await runPlatform(
     pruneHostVersions(hostRoot, [release.version, installed.name, ...(running ? [running] : [])]),
   ).catch((error: unknown) => {
-    host.writeStderr(
-      `Could not remove older versions from ${hostRoot}: ${error instanceof Error ? error.message : String(error)}\n`,
-    )
+    host.writeStderr(`Could not remove older versions from ${hostRoot}: ${messageOf(error)}\n`)
   })
   return mode
 }

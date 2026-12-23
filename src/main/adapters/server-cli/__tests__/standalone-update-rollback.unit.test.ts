@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { runStandaloneUpdateCli } from '../standalone-update-cli'
@@ -120,5 +121,22 @@ describe('openwaggle update moving back from a version that does not start (ADR 
       'Could not stop the Session Host of OpenWaggle 1.1.0 (openwaggle host stop failed: Host did not exit). It may still be running.',
     )
     expect(await current()).toBe('1.0.0')
+  })
+
+  it('starts the installed version again when current cannot be moved after the Host stopped', async () => {
+    const { dependencies, output, hostRoot, host, current, versions } = await setUp()
+    // A folder where the marker goes makes its rename fail, as a full disk would.
+    await fs.mkdir(path.join(hostRoot, '.pending-update.json'))
+
+    expect(await runStandaloneUpdateCli(['--yes'], dependencies)).toBe(1)
+
+    expect(dependencies.stopHost).toHaveBeenCalled()
+    expect(await current()).toBe('1.0.0')
+    expect(host.running).toBe('1.0.0')
+    expect(await versions()).toEqual(['1.0.0'])
+    expect(output.stderr).toContain('Could not switch to OpenWaggle 1.1.0')
+    expect(output.stderr).toContain(
+      'so OpenWaggle stays on 1.0.0, whose Session Host is running again.',
+    )
   })
 })
