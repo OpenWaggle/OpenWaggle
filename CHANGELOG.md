@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **host:** update the standalone Linux Session Host with openwaggle update, rolling back a failed version ([#723](https://github.com/OpenWaggle/OpenWaggle/pull/723))
 - **extension-sdk:** let extensions open note links in other apps and choose a folder ([#731](https://github.com/OpenWaggle/OpenWaggle/pull/731))
 - **hive:** lock Session worktrees in Git and give agents safe worktree actions ([#726](https://github.com/OpenWaggle/OpenWaggle/pull/726))
 - **waggle:** keep Sequential pairs and Parallel Waggle Lineups in one waggle.json per scope ([#732](https://github.com/OpenWaggle/OpenWaggle/pull/732))
