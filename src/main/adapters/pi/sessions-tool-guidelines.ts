@@ -11,7 +11,7 @@ import {
 import { readStatusGuidelines } from './sessions-tool-read-guidelines'
 import { SELF_ARCHIVE_GUIDELINE } from './sessions-tool-self-archive-guideline'
 import { searchEssential, searchGuideline } from './sessions-tool-search-guidelines'
-import { sessionsToolWorktreeGuideline } from './sessions-tool-worktree-guideline'
+import { sessionsToolWorktreeGuideline } from './sessions-tool-worktree'
 
 type Permits = (action: string) => boolean
 

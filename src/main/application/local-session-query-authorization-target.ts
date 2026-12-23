@@ -5,7 +5,7 @@ import {
   projectAuthorizationTarget,
   sessionAuthorizationTarget,
 } from './local-session-derived-authority'
-import { resolveWorktreeActionProject } from './worktree-action-project'
+import { resolveWorktreeActionProject } from './worktree-action-scope'
 
 /** What a Session query reaches: a project, a Session, or a Delegation's Sessions. */
 export function resolveQueryAuthorizationTarget(

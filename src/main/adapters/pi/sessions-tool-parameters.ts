@@ -28,7 +28,7 @@ import { sessionsToolExportOperationParameters } from './sessions-tool-export-op
 import { sessionsToolReadParameters } from './sessions-tool-query-parameters'
 import { sessionsToolQueueParameters } from './sessions-tool-queue-parameters'
 import { sessionsToolScheduleParameters } from './sessions-tool-schedule-parameters'
-import { sessionsToolWorktreeParameters } from './sessions-tool-worktree-parameters'
+import { sessionsToolWorktreeParameters } from './sessions-tool-worktree'
 
 const sessionTitle = Type.String({
   minLength: SESSION_TITLE_MIN_LENGTH,

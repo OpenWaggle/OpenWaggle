@@ -16,23 +16,30 @@ import type {
 import type { WorktreeInventoryEntry } from '@shared/types/worktree-inventory'
 import { sessionWorktreeBranch } from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
 import * as FileSystem from 'effect/FileSystem'
-import { worktreeReasons } from '../domain/worktree-inventory/worktree-attention-reasons'
+import { worktreeReasons } from '../domain/worktree-inventory/worktree-classification'
 import { describeWorkspaceGenerationMismatch } from '../domain/workspace-generation'
 import { PlatformServicesLive, platformPath } from '../platform/platform-services'
 import { isPlatformFailure } from '../platform/platform-file-errors'
-import { GitWorktreeService } from '../ports/git-worktree-service'
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
 import { BOUNDED_TOOL_OUTPUT } from '../ports/session-repository'
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
-import type { SessionWorktreeRequest } from '../ports/session-worktree-actions'
+import {
+  SessionWorktreeActions,
+  type SessionWorktreeRequest,
+} from '../ports/session-worktree-actions'
 import { WorkspacePreparationService } from '../ports/workspace-preparation-service'
 import { createHostUiWorktree, removeHostUiWorktree } from './host-ui-worktree-operation'
 import { listWorktreeInventory } from './worktree-inventory'
 import { hostWorktreeInventoryCache } from './worktree-inventory-background'
-import { resolveWorktreeActionProject } from './worktree-action-project'
-import { namesProject, projectScopeOf } from './worktree-action-scope'
-import { createCanonicalizer } from './worktree-usage'
+import {
+  linkedWorktreesOf,
+  listedEntry,
+  namesProject,
+  projectScopeOf,
+  resolveWorktreeActionProject,
+} from './worktree-action-scope'
 
 type WorktreesListQuery = Extract<SessionQuery, { readonly operation: 'worktrees-list' }>
 
@@ -50,43 +57,6 @@ function respond(
     outcome,
   }
   return response
-}
-
-/** The canonical paths of the project's linked worktrees, as Git lists them. */
-function linkedWorktreesOf(projectPath: string) {
-  return Effect.gen(function* () {
-    const listed = yield* (yield* GitWorktreeService).list(projectPath)
-    const canonical = createCanonicalizer()
-    const linked = new Map<string, string>()
-    for (const worktree of listed.worktrees) {
-      if (worktree.isMain) continue
-      linked.set(yield* Effect.promise(() => canonical(worktree.path)), worktree.path)
-    }
-    return { linked, canonical }
-  })
-}
-
-function listedEntry(entry: WorktreeInventoryEntry) {
-  const listed: WorktreesListEntry = {
-    path: entry.path,
-    branch: entry.branch,
-    group: entry.group,
-    attention: entry.attention,
-    blockers: entry.blockers,
-    reasons: worktreeReasons(entry),
-    sessions: entry.sessions.map(({ sessionId, title, archived, running }) => ({
-      sessionId,
-      title,
-      archived,
-      running,
-    })),
-    uncommittedChangeCount: entry.uncommittedChangeCount,
-    unpublishedCommitCount: entry.unpublishedCommitCount,
-    ...(entry.reclaimableSpace
-      ? { reclaimableBytes: entry.reclaimableSpace.reclaimableBytes }
-      : {}),
-  }
-  return listed
 }
 
 /**
@@ -307,3 +277,21 @@ export function recreateSessionWorktree(request: SessionWorktreeRequest<'worktre
       : refuse('worktree_recreate_failed', result.message)
   })
 }
+
+type WorktreeActionServices =
+  | Effect.Services<ReturnType<typeof listProjectWorktrees>>
+  | Effect.Services<ReturnType<typeof removeProjectWorktree>>
+  | Effect.Services<ReturnType<typeof recreateSessionWorktree>>
+
+/** The Hive's worktree actions on the services of the runtime that builds this layer. */
+export const SessionWorktreeActionsLive = Layer.effect(
+  SessionWorktreeActions,
+  Effect.gen(function* () {
+    const context = yield* Effect.context<WorktreeActionServices>()
+    return SessionWorktreeActions.of({
+      list: (query) => listProjectWorktrees(query).pipe(Effect.provide(context)),
+      remove: (request) => removeProjectWorktree(request).pipe(Effect.provide(context)),
+      recreate: (request) => recreateSessionWorktree(request).pipe(Effect.provide(context)),
+    })
+  }),
+)

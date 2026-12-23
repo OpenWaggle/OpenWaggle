@@ -32,7 +32,7 @@ import {
   isSessionsToolScheduleAction,
 } from './sessions-tool-schedule-payload'
 import { buildSessionsToolWaitPayload } from './sessions-tool-wait-payload'
-import { sessionsToolOrganizePayload } from './sessions-tool-worktree-payload'
+import { sessionsToolOrganizePayload } from './sessions-tool-worktree'
 
 const randomUUID = () => globalThis.crypto.randomUUID()
 

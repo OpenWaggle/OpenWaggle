@@ -4,7 +4,7 @@ import * as Effect from 'effect/Effect'
 import { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
 import { projectAuthorizationTarget } from './local-session-derived-authority'
 import { resolveQueryAuthorizationTarget } from './local-session-query-authorization-target'
-import { resolveWorktreeActionProject } from './worktree-action-project'
+import { resolveWorktreeActionProject } from './worktree-action-scope'
 
 type TargetedLocalSessionCommandPayload = Extract<
   LocalSessionCommandPayload,
