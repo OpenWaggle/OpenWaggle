@@ -4,7 +4,7 @@
  * by npm package or repository removes only that source, so an extension published in both
  * places is blocked everywhere by its id.
  */
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import type { ListedCandidate } from './entry'
 import { parseJson } from './job'
 import { repositoryAddress, sameRepository } from './repository'

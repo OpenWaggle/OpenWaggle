@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { SourceControlAttention, SourceControlProviderId } from '@shared/types/git'
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import { CircleAlert, ExternalLink } from 'lucide-react'

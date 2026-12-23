@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 
 const CHARACTER_RANGE_END_OFFSET = 2
 const GLOBSTAR_DIRECTORY_END_OFFSET = 2

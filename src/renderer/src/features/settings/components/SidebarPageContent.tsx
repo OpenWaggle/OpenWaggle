@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { ScheduledTasksPage } from '@/features/scheduled-tasks/components'
 import { SkillsPanel } from '@/features/skills/components'
 import { UsageCostPageView } from '@/features/usage-cost/components'

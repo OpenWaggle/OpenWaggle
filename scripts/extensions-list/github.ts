@@ -3,7 +3,7 @@
  * each one's default branch (contents API), and the stars of a repository an npm package names.
  * Every request carries the workflow token, whose search allowance is 30 requests a minute.
  */
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { EXTENSIONS_DIRECTORY_LISTING_TAG } from '../../src/shared/extensions-directory/contract'
 import {
   directoryEntry,

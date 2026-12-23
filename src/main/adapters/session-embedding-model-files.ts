@@ -14,7 +14,7 @@
  * and a long outage costs a request every half hour. A copy bundled with the app (an older package, or a build that still ships it) is used
  * when present, without a download.
  */
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import * as FileSystem from 'effect/FileSystem'
 import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import {

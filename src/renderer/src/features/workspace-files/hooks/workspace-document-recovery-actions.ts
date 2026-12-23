@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { WorkspaceTextFileReadResult } from '@shared/types/workspace-files'
 import { queryKeys } from '@/queries/query-keys'
 import { api } from '@/shared/lib/ipc'

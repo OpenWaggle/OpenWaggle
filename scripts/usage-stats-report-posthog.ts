@@ -3,7 +3,7 @@
  * HogQL through PostHog's query API with a personal API key that has the Query Read permission,
  * in the EU region, where the statistics live (ADR 0045). It never writes to PostHog.
  */
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { configured } from './usage-stats-snapshot-endpoint'
 
 /** PostHog's EU app host, which serves the query API of the EU project. */

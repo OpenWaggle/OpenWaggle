@@ -1,4 +1,4 @@
-import { match, matchBy } from '@diegogbrisa/ts-match'
+import { match, matchBy } from '@openwaggle/ts-match'
 import { decodeUnknownResult, getParseIssuePaths, Schema, safeDecodeUnknown } from '@shared/schema'
 import { jsonObjectSchema } from '@shared/schemas/validation'
 import * as changeRequestTypes from '@shared/types/change-request'
@@ -88,7 +88,7 @@ const GITHUB_CHANGE_REQUESTS_PEERS: GithubChangeRequestsPeers = {
   'src/shared/types/source-control.ts': sourceControlTypes,
   'src/shared/utils/object-shape.ts': objectShape,
   'src/shared/utils/redact.ts': redact,
-  '@diegogbrisa/ts-match': { match, matchBy },
+  '@openwaggle/ts-match': { match, matchBy },
   'effect/Result': { isSuccess },
 }
 

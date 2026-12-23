@@ -1,6 +1,6 @@
 import { execFile as execFileCallback } from 'node:child_process'
 import { promisify } from 'node:util'
-import { assertMatching, P } from '@diegogbrisa/ts-match'
+import { assertMatching, P } from '@openwaggle/ts-match'
 
 const execFile = promisify(execFileCallback)
 

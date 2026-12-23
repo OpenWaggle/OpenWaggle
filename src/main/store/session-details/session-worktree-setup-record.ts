@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 
 export interface SessionWorktreeSetupRow {
   readonly worktree_path: string

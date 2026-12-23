@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { GitDiffSuccess, GitFileDiff } from '@shared/types/git'
 import { isSameWorkingTree } from '@shared/utils/worktree'
 import type { DiffScopeSelection } from '@/features/diff-panel/state/diff-scope-store'

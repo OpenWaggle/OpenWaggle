@@ -1,5 +1,5 @@
 import { Schema } from '@shared/schema'
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import {
   OPENWAGGLE_DOCS_TOOL_NAME,
   OPENWAGGLE_WEBSITE_ORIGIN,

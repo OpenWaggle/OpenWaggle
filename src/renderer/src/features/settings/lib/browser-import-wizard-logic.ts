@@ -1,4 +1,4 @@
-import { match, matchBy } from '@diegogbrisa/ts-match'
+import { match, matchBy } from '@openwaggle/ts-match'
 import type {
   BrowserImportFailureReason,
   BrowserImportSource,

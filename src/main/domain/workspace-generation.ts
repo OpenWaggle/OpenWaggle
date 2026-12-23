@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { WorktreePreparationVerdict } from '@shared/domain/worktree-preparation-messages'
 import type { WorkspacePreparationSnapshot } from '@shared/types/workspace-preparation'
 

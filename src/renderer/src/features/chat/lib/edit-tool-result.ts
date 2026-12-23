@@ -1,4 +1,4 @@
-import { match, P } from '@diegogbrisa/ts-match'
+import { match, P } from '@openwaggle/ts-match'
 import {
   getToolResultDetails,
   isTextContentBlock,

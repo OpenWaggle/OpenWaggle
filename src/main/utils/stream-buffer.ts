@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { MessagePart } from '@shared/types/agent'
 import type {
   ActiveRunInfo,

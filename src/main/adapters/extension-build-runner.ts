@@ -4,7 +4,7 @@ import { BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as ChildProcess from 'effect/process/ChildProcess'
-import { match } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { getSafeChildEnv } from '../env'
 import { ExtensionBuildRunnerError } from '../errors'
 import { PlatformServicesLive } from '../platform/platform-services'
@@ -27,19 +27,19 @@ function childEnv() {
 
 /** Why a build that did not exit with a code ended, when it printed nothing to say so. */
 function endDescription(end: BoundedCommandEnd, command: string) {
-  return match(end)
-    .with({ _tag: 'Exited' }, () => `Command failed: ${command}`)
-    .with({ _tag: 'Signaled' }, ({ signal }) => `The build command was stopped by ${signal}.`)
+  return matchBy(end, '_tag')
+    .with('Exited', () => `Command failed: ${command}`)
+    .with('Signaled', ({ signal }) => `The build command was stopped by ${signal}.`)
     .with(
-      { _tag: 'TimedOut' },
+      'TimedOut',
       () =>
         `The build command did not finish within ${String(OPENWAGGLE_EXTENSION.LIMITS.BUILD_COMMAND_TIMEOUT_MS)} ms.`,
     )
     .with(
-      { _tag: 'OutputExceeded' },
+      'OutputExceeded',
       () => `The build command printed more than ${String(BUILD_MAX_BUFFER)} bytes.`,
     )
-    .with({ _tag: 'Failed' }, ({ error }) => failureMessage(error))
+    .with('Failed', ({ error }) => failureMessage(error))
     .exhaustive()
 }
 

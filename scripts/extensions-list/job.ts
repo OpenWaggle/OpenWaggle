@@ -3,7 +3,7 @@
  * request has a timeout and every body a size limit, and a read that may succeed on the next
  * run (a network failure, a timeout, a 429 or a 5xx) throws {@link TransientReadError}.
  */
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 
 export type ListFetch = (url: string, init: RequestInit) => Promise<Response>
 

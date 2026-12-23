@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
@@ -42,9 +42,9 @@ async function execute(
   const scope = { workingPath: bound.workingPath, projectRoot }
   // Both actions load with the pull request tools' module; the main bundle holds the registration.
   const tools = await loadPullRequestTools()
-  return match(params)
-    .with({ action: 'status' }, () => tools.readSourceControlStatus(scope, backend))
-    .with({ action: 'configure' }, (change) =>
+  return matchBy(params, 'action')
+    .with('status', () => tools.readSourceControlStatus(scope, backend))
+    .with('configure', (change) =>
       tools.configureSessionSourceControl(change, scope, backend, ctx, signal),
     )
     .exhaustive()

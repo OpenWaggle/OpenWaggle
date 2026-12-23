@@ -19,6 +19,7 @@ import { noReactLegacyPatternsRule } from './rules/no-react-legacy-patterns.ts'
 import { noShoehornOutsideTestsRule } from './rules/no-shoehorn-outside-tests.ts'
 import { noUnneededReturnTypeRule } from './rules/no-unneeded-return-type.ts'
 import { noUncaughtVoidIpcRule } from './rules/no-uncaught-void-ipc.ts'
+import { preferMatchOverElseIfRule } from './rules/prefer-match-over-else-if.ts'
 import { rendererImportBoundariesRule } from './rules/renderer-import-boundaries-rule.ts'
 import { rendererDesignTokenGuardrailsRule } from './rules/renderer-design-token-guardrails.ts'
 import { testColocationRule } from './rules/test-colocation.ts'
@@ -48,6 +49,7 @@ const openwagglePlugin: Plugin = {
     'no-shoehorn-outside-tests': noShoehornOutsideTestsRule,
     'no-uncaught-void-ipc': noUncaughtVoidIpcRule,
     'no-unneeded-return-type': noUnneededReturnTypeRule,
+    'prefer-match-over-else-if': preferMatchOverElseIfRule,
     'renderer-import-boundaries': rendererImportBoundariesRule,
     'renderer-design-token-guardrails': rendererDesignTokenGuardrailsRule,
     'test-colocation': testColocationRule,

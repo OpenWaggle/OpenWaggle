@@ -1,4 +1,4 @@
-import { isMatching } from '@diegogbrisa/ts-match'
+import { isMatching } from '@openwaggle/ts-match'
 import type {
   LocalSessionCommandPayload,
   LocalSessionCommandResult,

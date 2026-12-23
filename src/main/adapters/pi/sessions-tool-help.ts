@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { propertiesOf, requiredOf } from './json-schema-object'
 import { type SessionsToolRuntimeVariant, variantActionName } from './sessions-tool-flat-schema'
 import { HIVE_HELP_ACTION, hiveActionSchema } from './sessions-tool-hot-schema'

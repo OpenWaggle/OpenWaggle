@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { startAppCliIfRequested } from './app-cli-entry'
 import { writeCliStdout, writeWritableChunk } from './cli-stdout'
 import { appLifecycle } from './desktop-shell/app-lifecycle'

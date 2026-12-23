@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import type { HostUiExtensionInstallChannel } from '@shared/types/host-ui-revision-39'
 import * as Effect from 'effect/Effect'

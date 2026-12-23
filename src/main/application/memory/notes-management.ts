@@ -7,7 +7,7 @@
  * person, and nothing changed, except a restore that stopped partway, which names the notes it
  * brought back.
  */
-import { match } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { NoteRecord } from '@shared/types/memory'
 import type {
   MemoryNotesCommand,
@@ -72,10 +72,10 @@ function limitTokens() {
 }
 
 function untilOf(note: Note, until: MemoryNoteUntilEdit, now: number) {
-  return match(until)
-    .with({ kind: 'keep' }, () => ({ ok: true, value: note.expiresAt }) as const)
-    .with({ kind: 'clear' }, () => ({ ok: true, value: undefined }) as const)
-    .with({ kind: 'set' }, ({ value }) => {
+  return matchBy(until, 'kind')
+    .with('keep', () => ({ ok: true, value: note.expiresAt }) as const)
+    .with('clear', () => ({ ok: true, value: undefined }) as const)
+    .with('set', ({ value }) => {
       const parsed = parseNoteUntil(value, now)
       return parsed.ok ? parsed : ({ ok: false, reason: NOTE_UNTIL_REFUSED_MESSAGE } as const)
     })
@@ -282,13 +282,13 @@ function moveToPersonal(
 }
 
 function run(context: ManageContext, command: MemoryNotesCommand) {
-  return match(command)
-    .with({ operation: 'edit' }, (edit) => editNote(context, edit))
-    .with({ operation: 'set-load' }, (setLoad) => setNoteLoad(context, setLoad))
-    .with({ operation: 'delete' }, (remove) => deleteNamedNotes(context, remove))
-    .with({ operation: 'restore' }, (restore) => restoreNotes(context, restore))
-    .with({ operation: 'delete-expired' }, ({ scope }) => deleteExpiredNotes(context, scope))
-    .with({ operation: 'move-to-personal' }, (move) => moveToPersonal(context, move))
+  return matchBy(command, 'operation')
+    .with('edit', (edit) => editNote(context, edit))
+    .with('set-load', (setLoad) => setNoteLoad(context, setLoad))
+    .with('delete', (remove) => deleteNamedNotes(context, remove))
+    .with('restore', (restore) => restoreNotes(context, restore))
+    .with('delete-expired', ({ scope }) => deleteExpiredNotes(context, scope))
+    .with('move-to-personal', (move) => moveToPersonal(context, move))
     .exhaustive()
 }
 
