@@ -47,6 +47,7 @@ import {
   homeDirectory,
   osPlatform,
   processCredentials,
+  temporaryDirectory,
 } from '../platform/platform-info'
 import { askSecretLine, openLinePrompt } from '../terminal-io/terminal-io'
 import type * as ServerCliApiModule from './server-cli-api'
@@ -68,6 +69,7 @@ const SERVER_CLI_PEERS: ServerCliPeers = {
     homeDirectory,
     osPlatform,
     processCredentials,
+    temporaryDirectory,
   },
   'src/main/adapters/terminal-io/terminal-io.ts': { askSecretLine, openLinePrompt },
   'src/main/application-cli-arguments.ts': { HOST_NODE_EXPOSE_GC_OPTION },

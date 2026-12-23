@@ -1,7 +1,8 @@
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
-import type * as Path from 'effect/Path'
+import * as Path from 'effect/Path'
 import { PlatformServicesLive } from '../../platform/platform-services'
+import { processCredentials, temporaryDirectory } from '../platform/platform-info'
 
 /** A folder only its owner can read, write or enter. */
 export const PRIVATE_DIRECTORY_MODE = 0o700
@@ -49,4 +50,38 @@ export function removeDirectory(directory: string) {
       yield* fs.remove(directory, { recursive: true, force: true })
     }),
   ).catch(() => undefined)
+}
+
+/** The prefix of the private folder each update downloads into. */
+export const DOWNLOAD_FOLDER_PREFIX = 'openwaggle-update-download-'
+/** Older than any download can run (15 minutes), so no live update's folder is this old. */
+const STALE_DOWNLOAD_FOLDER_MS = 60 * 60 * 1_000
+
+/**
+ * Removes download folders an update left in the temporary folder when Ctrl-C or SIGTERM ended
+ * it mid-download: this account's own `openwaggle-update-download-*` folders older than an hour.
+ * Returns their names.
+ */
+export function sweepStaleDownloadFolders(now: number, directory = temporaryDirectory()) {
+  return runPlatform(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const uid = processCredentials()?.uid
+      const names = yield* fs.readDirectory(directory).pipe(Effect.orElseSucceed(() => []))
+      const removed: string[] = []
+      for (const name of names.filter((entry) => entry.startsWith(DOWNLOAD_FOLDER_PREFIX))) {
+        const folder = path.join(directory, name)
+        // lstat: a link with this name is not a folder of ours.
+        const info = yield* fs.lstat(folder).pipe(Effect.orElseSucceed(() => undefined))
+        if (info?.type !== 'Directory') continue
+        if (uid !== undefined && info.uid._tag === 'Some' && info.uid.value !== uid) continue
+        const modified = info.mtime._tag === 'Some' ? info.mtime.value.getTime() : now
+        if (now - modified < STALE_DOWNLOAD_FOLDER_MS) continue
+        yield* fs.remove(folder, { recursive: true, force: true }).pipe(Effect.ignore)
+        removed.push(name)
+      }
+      return removed
+    }),
+  )
 }

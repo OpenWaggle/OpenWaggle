@@ -32,9 +32,11 @@ import {
   writePendingUpdate,
 } from './standalone-update-pending'
 import {
+  DOWNLOAD_FOLDER_PREFIX,
   makePrivateTemporaryDirectory,
   removeDirectory,
   runPlatform,
+  sweepStaleDownloadFolders,
 } from './standalone-update-platform'
 import type { InterruptionHold } from './standalone-update-guard'
 import type { InstalledHost } from './standalone-update-target'
@@ -78,7 +80,7 @@ async function downloadAndStage(input: InstallInput) {
   if (!asset) {
     throw new CliError('not_found', `Release ${release.tag} does not include ${assetName}.`)
   }
-  const workDirectory = await makePrivateTemporaryDirectory('openwaggle-update-')
+  const workDirectory = await makePrivateTemporaryDirectory(DOWNLOAD_FOLDER_PREFIX)
   try {
     await progress(`Downloading ${asset.name}…`)
     const artifact = await runPlatform(downloadReleaseAsset(source, asset, workDirectory))
@@ -196,6 +198,7 @@ export async function installRelease(input: InstallInput) {
   const { system, installed, release, progress, host } = input
   const { hostRoot } = linuxInstallPaths(system)
   await runPlatform(sweepInterruptedLeftovers(hostRoot))
+  await sweepStaleDownloadFolders(host.now()).catch(() => undefined)
   const versionDirectory = await downloadAndStage(input)
   const mode: HostStartMode = (await Effect.runPromise(serviceRunsHost(system)))
     ? 'service'
