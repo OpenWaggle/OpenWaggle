@@ -6,7 +6,7 @@ import type {
   VcsChangeRequest,
   VcsChangeRequestDetails,
 } from '@shared/types/git'
-import { queryOptions, useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { invalidateVcsStatus } from '@/features/git'
 import { refetchFailedReadOnFocus, retryFailedRead } from '@/queries/failed-read-retry'
@@ -22,6 +22,8 @@ interface ChangeRequestPanelControllerInput {
   readonly workingPath: WorkingPath | null
   readonly requestUrl: string | null
   readonly open: boolean
+  /** The Session links this URL as a plain link: no driver reads its host, so nothing is read. */
+  readonly plainLink?: boolean
 }
 
 function panelQueryOptions(input: ChangeRequestPanelControllerInput, bound: boolean) {
@@ -64,7 +66,9 @@ function mergeOutcomeMessage(response: MergeChangeRequestResult) {
 }
 
 function isPanelBound(input: ChangeRequestPanelControllerInput) {
-  return Boolean(input.open && input.sessionId && input.workingPath && input.requestUrl)
+  return Boolean(
+    input.open && input.sessionId && input.workingPath && input.requestUrl && !input.plainLink,
+  )
 }
 
 function effectiveMergeMethod(
@@ -110,6 +114,7 @@ export function useChangeRequestPanelController(input: ChangeRequestPanelControl
   const mergingRef = useRef(false)
   const bound = isPanelBound(input)
   const query = useQuery(panelQueryOptions(input, bound))
+  const queryClient = useQueryClient()
   const result = query.data
   const view = derivePanelView(result, method)
 
@@ -141,6 +146,16 @@ export function useChangeRequestPanelController(input: ChangeRequestPanelControl
     }
   }
 
+  /** Reads the tabs' checks and conversation again, where a tab shows them. */
+  async function refreshReads() {
+    const url = input.requestUrl
+    if (url === null) return
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.changeRequestChecks(url) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.changeRequestConversation(url) }),
+    ])
+  }
+
   /** Drops the Host's cached source-control answers, then reloads the inspector. */
   async function recheckSourceControl() {
     const workingPath = input.workingPath
@@ -152,13 +167,20 @@ export function useChangeRequestPanelController(input: ChangeRequestPanelControl
       logger.warn('Could not drop the source-control status cache', { error: String(error) })
     })
     // A fix made here also reaches the Session Summary and Diff panel showing this tree.
-    await Promise.all([query.refetch(), invalidateVcsStatus(workingPath)])
+    await Promise.all([query.refetch(), invalidateVcsStatus(workingPath), refreshReads()])
+  }
+
+  function refresh() {
+    if (!bound || query.isFetching) return
+    void query.refetch()
+    void refreshReads()
   }
 
   return {
     bound,
     ...view,
     recheckSourceControl,
+    refresh,
     /** Session web-link owner, so the provider page opens wherever the user's links open. */
     ownerKey: input.sessionId ?? '',
     requestUrl: input.requestUrl,

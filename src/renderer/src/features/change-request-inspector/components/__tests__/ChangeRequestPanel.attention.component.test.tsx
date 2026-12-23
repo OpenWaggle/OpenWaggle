@@ -7,6 +7,7 @@ import { usePreferencesStore } from '@/features/settings/state'
 import { useUIStore } from '@/shell/ui-store'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ChangeRequestPanel } from '../ChangeRequestPanel'
+import { resetInspectorApi } from './inspector-fixtures'
 
 const apiMocks = vi.hoisted(() => ({
   getPanel: vi.fn(),
@@ -24,8 +25,10 @@ vi.mock('@/features/git', async (importOriginal) => ({
   invalidateVcsStatus: apiMocks.invalidateVcsStatus,
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({
+vi.mock('@/shared/lib/ipc', async () => ({
   api: {
+    // The tabs' reads and the Host's change events, answered empty.
+    ...(await import('./inspector-fixtures')).inspectorApi,
     getChangeRequestPanel: apiMocks.getPanel,
     mergeChangeRequest: apiMocks.merge,
     openExternal: apiMocks.openExternal,
@@ -68,6 +71,7 @@ function details(overrides: Partial<VcsChangeRequestDetails> = {}) {
 
 describe('ChangeRequestPanel source-control attention', () => {
   beforeEach(() => {
+    resetInspectorApi()
     useUIStore.setState({ toastMessage: null, toastData: null })
     usePreferencesStore.setState({
       settings: { ...DEFAULT_SETTINGS, browserLinkTarget: 'system' },
@@ -234,6 +238,7 @@ function renderPanel() {
       onClose={vi.fn()}
       onSelectRequest={vi.fn()}
       onOpenDiff={vi.fn()}
+      markdown={String}
     />,
   )
 }

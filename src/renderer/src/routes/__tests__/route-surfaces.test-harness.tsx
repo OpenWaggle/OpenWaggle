@@ -129,22 +129,23 @@ vi.mock('@/features/hive-panel/components', () => ({
     }),
 }))
 
-// Change-request and resources panels are other features' surfaces; these expose their targets.
+// The change-request inspector loads lazily with its own tests; the stand-in exposes its target.
+vi.mock('@/features/change-request-inspector/components', () => ({
+  loadChangeRequestPanel: () =>
+    Promise.resolve({
+      default: (props: { readonly requestUrl: string | null; readonly onClose: () => void }) => (
+        <aside>
+          Change request panel: {props.requestUrl}
+          <Button variant="unstyled" type="button" onClick={props.onClose}>
+            Close change request
+          </Button>
+        </aside>
+      ),
+    }),
+}))
+
+// The resources panel is another feature's surface; this exposes its target.
 vi.mock('@/features/session-summary/components', () => ({
-  ChangeRequestPanel: ({
-    requestUrl,
-    onClose,
-  }: {
-    readonly requestUrl: string | null
-    readonly onClose: () => void
-  }) => (
-    <aside>
-      Change request panel: {requestUrl}
-      <Button variant="unstyled" type="button" onClick={onClose}>
-        Close change request
-      </Button>
-    </aside>
-  ),
   SessionResourcesPanel: ({
     target,
     onClose,

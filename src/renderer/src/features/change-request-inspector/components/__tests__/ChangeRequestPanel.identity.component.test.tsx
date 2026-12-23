@@ -5,14 +5,17 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ChangeRequestPanel } from '../ChangeRequestPanel'
+import { resetInspectorApi } from './inspector-fixtures'
 
 const apiMocks = vi.hoisted(() => ({
   getPanel: vi.fn(),
   merge: vi.fn(),
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({
+vi.mock('@/shared/lib/ipc', async () => ({
   api: {
+    // The tabs' reads and the Host's change events, answered empty.
+    ...(await import('./inspector-fixtures')).inspectorApi,
     getChangeRequestPanel: apiMocks.getPanel,
     mergeChangeRequest: apiMocks.merge,
   },
@@ -55,6 +58,7 @@ function panel(url: string) {
       onClose={vi.fn()}
       onSelectRequest={vi.fn()}
       onOpenDiff={vi.fn()}
+      markdown={String}
     />
   )
 }
@@ -75,6 +79,7 @@ function deferred<T>() {
 
 describe('ChangeRequestPanel identity', () => {
   beforeEach(() => {
+    resetInspectorApi()
     apiMocks.getPanel.mockReset().mockImplementation(async (_sessionId, _path, url: string) => ({
       ok: true,
       snapshot: {

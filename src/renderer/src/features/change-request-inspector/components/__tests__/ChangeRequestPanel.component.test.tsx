@@ -7,6 +7,7 @@ import { usePreferencesStore } from '@/features/settings/state'
 import { useUIStore } from '@/shell/ui-store'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ChangeRequestPanel } from '../ChangeRequestPanel'
+import { resetInspectorApi } from './inspector-fixtures'
 
 const apiMocks = vi.hoisted(() => ({
   getPanel: vi.fn(),
@@ -17,8 +18,10 @@ const apiMocks = vi.hoisted(() => ({
   watchSessionTerminalCommand: vi.fn(),
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({
+vi.mock('@/shared/lib/ipc', async () => ({
   api: {
+    // The tabs' reads and the Host's change events, answered empty.
+    ...(await import('./inspector-fixtures')).inspectorApi,
     getChangeRequestPanel: apiMocks.getPanel,
     mergeChangeRequest: apiMocks.merge,
     openExternal: apiMocks.openExternal,
@@ -60,6 +63,7 @@ function details(overrides: Partial<VcsChangeRequestDetails> = {}) {
 
 describe('ChangeRequestPanel', () => {
   beforeEach(() => {
+    resetInspectorApi()
     useUIStore.setState({ toastMessage: null, toastData: null })
     usePreferencesStore.setState({
       settings: { ...DEFAULT_SETTINGS, browserLinkTarget: 'system' },
@@ -98,6 +102,7 @@ describe('ChangeRequestPanel', () => {
         onClose={vi.fn()}
         onSelectRequest={vi.fn()}
         onOpenDiff={vi.fn()}
+        markdown={String}
       />,
     )
     expect(apiMocks.getPanel).not.toHaveBeenCalled()
@@ -115,12 +120,12 @@ describe('ChangeRequestPanel', () => {
         onClose={vi.fn()}
         onSelectRequest={onSelectRequest}
         onOpenDiff={onOpenDiff}
+        markdown={String}
       />,
     )
 
     expect(await screen.findByRole('heading', { name: 'Ship lifecycle panel' })).toBeInTheDocument()
     expect(screen.getByText('src/panel.tsx')).toBeInTheDocument()
-    expect(screen.getByText('Unit')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Refresh change request' }))
     await waitFor(() => expect(apiMocks.getPanel).toHaveBeenCalledTimes(2))
     fireEvent.change(screen.getByLabelText('Open requests'), {
@@ -128,7 +133,7 @@ describe('ChangeRequestPanel', () => {
     })
     expect(onSelectRequest).toHaveBeenCalledWith('https://github.com/o/r/pull/8')
 
-    fireEvent.click(screen.getByRole('button', { name: 'View branch diff' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open in Changes' }))
     expect(onOpenDiff).toHaveBeenCalledOnce()
     fireEvent.click(screen.getByRole('button', { name: 'Open on GitHub' }))
     await waitFor(() =>
@@ -146,7 +151,7 @@ describe('ChangeRequestPanel', () => {
     })
   })
 
-  it('explains why merge is disabled', async () => {
+  it('says what blocks the merge and disables it', async () => {
     apiMocks.getPanel.mockResolvedValue({
       ok: true,
       snapshot: {
@@ -172,9 +177,12 @@ describe('ChangeRequestPanel', () => {
         onClose={vi.fn()}
         onSelectRequest={vi.fn()}
         onOpenDiff={vi.fn()}
+        markdown={String}
       />,
     )
-    expect(await screen.findByText('Fix failing checks before merging.')).toBeInTheDocument()
+    // The host's list has no required flag, so its verdict decides that the failure blocks.
+    expect(await screen.findByText('The check “Unit” failed.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'What blocks a merge' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Merge' })).toBeDisabled()
   })
 
@@ -189,6 +197,7 @@ describe('ChangeRequestPanel', () => {
         onClose={vi.fn()}
         onSelectRequest={vi.fn()}
         onOpenDiff={vi.fn()}
+        markdown={String}
       />,
     )
 
@@ -214,6 +223,7 @@ describe('ChangeRequestPanel', () => {
         onClose={vi.fn()}
         onSelectRequest={vi.fn()}
         onOpenDiff={vi.fn()}
+        markdown={String}
       />,
     )
 
@@ -249,6 +259,7 @@ describe('ChangeRequestPanel', () => {
         onClose={vi.fn()}
         onSelectRequest={vi.fn()}
         onOpenDiff={vi.fn()}
+        markdown={String}
       />,
     )
 
