@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { executedSources, sourceMapSegments } from '../main-bundle-evaluated-sources'
-import { SERVER_CLI_ENTRY, serverCliEvaluationFailures } from '../main-bundle-server-cli-probe'
+import {
+  commandRunError,
+  SERVER_CLI_ENTRY,
+  serverCliEvaluationFailures,
+  standaloneCliSkipReason,
+} from '../main-bundle-server-cli-probe'
 
 /**
  * A two-line bundle: `a.ts` maps to offsets 0 and 3 (line 2, column 0), `b.ts` to offset 1.
@@ -104,5 +109,36 @@ describe('serverCliEvaluationFailures', () => {
     expect(serverCliEvaluationFailures([failed, route])).toEqual([
       '`index.js --version` could not be measured: TypeError: app.getPath is not a string',
     ])
+  })
+})
+
+describe('commandRunError', () => {
+  it('passes a run that exited with code 0', () => {
+    expect(commandRunError({ status: 0, signal: null, stderr: 'a warning\n' })).toBeNull()
+  })
+
+  it('reports a failed exit with what the run wrote to stderr', () => {
+    expect(commandRunError({ status: 1, signal: null, stderr: 'error: no Node\n' })).toBe(
+      'it exited with code 1: error: no Node',
+    )
+  })
+
+  it('reports a run that never ended or never started, with its stderr', () => {
+    expect(
+      commandRunError({
+        status: null,
+        signal: 'SIGTERM',
+        error: new Error('spawnSync node ETIMEDOUT'),
+        stderr: '',
+      }),
+    ).toBe('spawnSync node ETIMEDOUT, signal SIGTERM: no stderr')
+  })
+})
+
+describe('standaloneCliSkipReason', () => {
+  it('skips the real standalone run on Windows only', () => {
+    expect(standaloneCliSkipReason('win32')).toContain('skipped on Windows')
+    expect(standaloneCliSkipReason('linux')).toBeNull()
+    expect(standaloneCliSkipReason('darwin')).toBeNull()
   })
 })

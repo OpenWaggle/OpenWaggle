@@ -124,10 +124,11 @@ async function main() {
     )
   }
   // The server CLI commands are inlined, and only their import() keeps a start from running them.
-  const serverCliRuns = probeServerCliEvaluation(MAIN_OUT_DIRECTORY)
-  failures.push(...serverCliEvaluationFailures(serverCliRuns))
+  const serverCli = probeServerCliEvaluation(MAIN_OUT_DIRECTORY)
+  failures.push(...serverCliEvaluationFailures(serverCli.runs))
   lines.push(
-    ...serverCliRuns.map(
+    ...(serverCli.skipped === null ? [] : [serverCli.skipped]),
+    ...serverCli.runs.map(
       (run) =>
         `${run.label}: evaluates ${String(run.evaluated.length)} source modules, ` +
         `${String(run.evaluated.filter((source) => source.startsWith(SERVER_CLI_SOURCES)).length)} of the server CLI`,

@@ -7,14 +7,15 @@
  * not be measured:
  * - `cli-main.js`, the standalone build's commands, runs on Node to its end, as a server runs it
  *   through `cli-boot.js`: `--version` must evaluate `command-cli-entry.ts` and none of the server
- *   CLI, and `setup --help` must evaluate `server-cli-api.ts`;
+ *   CLI, and `setup --help` must evaluate `server-cli-api.ts`. It is skipped on Windows, where no
+ *   check has run it yet (standaloneCliSkipReason); Linux CI and macOS run the same bundle code;
  * - `index.js`, the desktop binary, needs a real Electron to start a window or run a command: under
  *   stubs, `app.getPath` answers with a stub and every such start throws. So this half sees the
  *   load only: `openwaggle --version` loaded under the startup probe's stubs
  *   (main-bundle-startup-externals.ts), and the macrotask after it, must evaluate
  *   `command-cli-entry.ts` and none of the server CLI.
  */
-import { execFileSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -45,13 +46,50 @@ export interface ServerCliProbeRun {
   readonly error: string | null
 }
 
-/** Runs `run` with a throwaway HOME and coverage folder, and returns what `bundle` evaluated. */
-function withCoverage(bundle: string, run: (home: string, coverage: string) => void) {
+/**
+ * Why the real standalone run is skipped on `platform`, or null. Its child gets a bare environment,
+ * and on Windows Node also needs `SystemRoot`, `TEMP` and the like; no check has run it there yet.
+ */
+export function standaloneCliSkipReason(platform: NodeJS.Platform) {
+  return platform === 'win32'
+    ? `${CLI_MAIN_FILE_NAME}'s real run is skipped on Windows, where it has never been checked; ` +
+        'Linux CI and macOS run the same bundle code.'
+    : null
+}
+
+/** Why a child run failed, with what it wrote to stderr, or null when it exited with code 0. */
+export function commandRunError(result: {
+  readonly status: number | null
+  readonly signal: NodeJS.Signals | null
+  readonly error?: Error
+  readonly stderr: string
+}) {
+  if (result.status === 0 && result.error === undefined) return null
+  const cause =
+    result.error === undefined
+      ? `it exited with code ${String(result.status)}`
+      : `${result.error.message}${result.signal === null ? '' : `, signal ${result.signal}`}`
+  return `${cause}: ${result.stderr.trim() || 'no stderr'}`
+}
+
+function errorMessage(thrown: unknown) {
+  return thrown instanceof Error ? thrown.message : String(thrown)
+}
+
+/**
+ * Runs `run` with a throwaway HOME and coverage folder, and returns what `bundle` evaluated, or
+ * why it could not tell: the run's own error, or a coverage file or source map it could not read.
+ */
+function withCoverage(bundle: string, run: (home: string, coverage: string) => string | null) {
   const home = mkdtempSync(path.join(tmpdir(), 'main-bundle-server-cli-'))
   try {
     const coverage = path.join(home, 'coverage')
-    run(home, coverage)
-    return bundleEvaluatedSources(bundle, coverage)
+    const error = run(home, coverage)
+    return error === null
+      ? { evaluated: bundleEvaluatedSources(bundle, coverage), error }
+      : { evaluated: [], error }
+  } catch (thrown) {
+    return { evaluated: [], error: errorMessage(thrown) }
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
@@ -59,26 +97,31 @@ function withCoverage(bundle: string, run: (home: string, coverage: string) => v
 
 /** `node cli-boot.js <argv>` to its end, as a server runs the standalone build's commands. */
 function runStandaloneCli(directory: string, argv: readonly string[], route: boolean) {
-  const evaluated = withCoverage(path.join(directory, CLI_MAIN_FILE_NAME), (home, coverage) => {
-    execFileSync(nodeRuntime().execPath, [path.join(directory, CLI_BOOT_FILE_NAME), ...argv], {
-      stdio: 'ignore',
-      timeout: RUN_TIMEOUT_MS,
-      env: {
-        PATH: scriptEnv().PATH ?? '',
-        HOME: home,
-        USERPROFILE: home,
-        TMPDIR: home,
-        OPENWAGGLE_USER_DATA_DIR: path.join(home, 'user-data'),
-        NODE_V8_COVERAGE: coverage,
-      },
-    })
-  })
+  const { evaluated, error } = withCoverage(
+    path.join(directory, CLI_MAIN_FILE_NAME),
+    (home, coverage) =>
+      commandRunError(
+        spawnSync(nodeRuntime().execPath, [path.join(directory, CLI_BOOT_FILE_NAME), ...argv], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'ignore', 'pipe'],
+          timeout: RUN_TIMEOUT_MS,
+          env: {
+            PATH: scriptEnv().PATH ?? '',
+            HOME: home,
+            USERPROFILE: home,
+            TMPDIR: home,
+            OPENWAGGLE_USER_DATA_DIR: path.join(home, 'user-data'),
+            NODE_V8_COVERAGE: coverage,
+          },
+        }),
+      ),
+  )
   const run: ServerCliProbeRun = {
     label: `${CLI_MAIN_FILE_NAME} ${argv.join(' ')}`,
     route,
     required: route ? [SERVER_CLI_ENTRY] : [COMMANDS_ENTRY],
     evaluated,
-    error: null,
+    error,
   }
   return run
 }
@@ -89,14 +132,13 @@ function runStandaloneCli(directory: string, argv: readonly string[], route: boo
  */
 function loadDesktopBundle(directory: string, argv: readonly string[]) {
   const bundle = path.join(directory, MAIN_ENTRY_CHUNK)
-  let error: string | null = null
-  const evaluated = withCoverage(bundle, (_home, coverage) => {
+  const { evaluated, error } = withCoverage(bundle, (_home, coverage) => {
     const [result] = probeStartupExternals(bundle, [argv], {
       environment: { NODE_V8_COVERAGE: coverage },
       settle: true,
       packagedArguments: true,
     })
-    error = result?.error ?? null
+    return result?.error ?? null
   })
   const run: ServerCliProbeRun = {
     label: `${MAIN_ENTRY_CHUNK} ${argv.join(' ')}`,
@@ -108,13 +150,22 @@ function loadDesktopBundle(directory: string, argv: readonly string[]) {
   return run
 }
 
-/** Every run of the probe over the built main bundle in `directory` (`out/main`). */
-export function probeServerCliEvaluation(directory: string) {
-  return [
-    runStandaloneCli(directory, ['--version'], false),
-    runStandaloneCli(directory, ['setup', '--help'], true),
+/** Every run of the probe over the built main bundle in `directory` (`out/main`), and its skips. */
+export function probeServerCliEvaluation(
+  directory: string,
+  platform: NodeJS.Platform = process.platform,
+) {
+  const skipped = standaloneCliSkipReason(platform)
+  const runs = [
+    ...(skipped === null
+      ? [
+          runStandaloneCli(directory, ['--version'], false),
+          runStandaloneCli(directory, ['setup', '--help'], true),
+        ]
+      : []),
     loadDesktopBundle(directory, ['--version']),
   ]
+  return { runs, skipped }
 }
 
 /** What a run's outcome breaks: a start that evaluated the server CLI, a probe that saw nothing. */
