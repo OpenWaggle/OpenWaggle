@@ -90,6 +90,9 @@ vi.mock('../session-host/gui-session-host-lifecycle', () => ({
 vi.mock('../gui-desktop-services', () => ({ startAppGuiDesktopServices }))
 vi.mock('../usage-statistics/usage-statistics-gui', () => ({ startGuiUsageStatistics: vi.fn() }))
 vi.mock('../store/settings', () => ({ hydrateSettingsStoreFromHost: vi.fn() }))
+// Startup schedules the voice model download, and the faked timers fire it: it would download
+// into this test's userData while teardown removes it, leaving `models/transformers` behind.
+vi.mock('../voice/voice-model', () => ({ scheduleVoiceModelDownload: vi.fn() }))
 
 const { clearGuiBackend, startGuiBackend } = await import('../gui-backend-startup')
 const { configureGuiMachineConnection } = await import('../session-host/gui-machine-client')
