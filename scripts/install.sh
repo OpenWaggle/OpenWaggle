@@ -650,6 +650,11 @@ take_host_update_lock() {
     printf 'The flock command (util-linux) is missing, so the installer cannot make sure no other install or update is changing %s. Install util-linux, then run the installer again.\n' "${host_dir}" >&2
     return 1
   fi
+  # exec 9>> follows a link, where openwaggle update opens with O_NOFOLLOW: refuse one.
+  if [ -L "${lock}" ]; then
+    printf '%s is a symbolic link, so the installer does not lock through it. Remove it, then run the installer again.\n' "${lock}" >&2
+    return 1
+  fi
   previous_umask="$(umask)"
   umask 077
   if ! { exec 9>>"${lock}"; } 2>/dev/null; then

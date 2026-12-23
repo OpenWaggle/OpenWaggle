@@ -123,6 +123,20 @@ describe('quick installer --server and openwaggle update state (ADR 0095)', () =
     expect(missing.stderr).not.toContain('Another OpenWaggle install')
   })
 
+  it('refuses a lock path that is a symbolic link, as openwaggle update does, and writes nothing through it', async () => {
+    const { hostRoot } = await hostRootWithTarball()
+    const target = path.join(path.dirname(hostRoot), 'elsewhere')
+    await fs.writeFile(target, 'kept')
+    await fs.symlink(target, path.join(hostRoot, '.update.lock'))
+
+    const result = await takeLock(hostRoot, await fakeFlock(0), 'echo went-on')
+
+    expect('code' in result ? result.code : 0).toBe(1)
+    expect(result.stderr).toContain(`${hostRoot}/.update.lock is a symbolic link`)
+    expect(result.stdout).not.toContain('went-on')
+    expect(await fs.readFile(target, 'utf8')).toBe('kept')
+  })
+
   it('runs a command without the lock descriptor, and lets go of it before setup', async () => {
     const { hostRoot } = await hostRootWithTarball()
     const probe = `sh -c 'test -e /dev/fd/9 && echo open || echo closed'`
