@@ -171,10 +171,12 @@ CLI, an MCP tool and the agent's `hive` tool). The maintainer's decisions, all f
 
     The app reads, in order, `~/.pi/agent/waggle.json`, `~/.openwaggle/waggle.json`,
     `<project>/.pi/waggle.json`, `<project>/.openwaggle/waggle.json`. For the same pair or Lineup,
-    the project beats the global file and `.openwaggle` beats `.pi` (ADR 0051's rule for MCP). The
-    app writes only `.openwaggle` files. The rule is symmetric: each side reads both folders, writes its
-    own, and its own file wins an id, so a pair saved in the app shows in `pi` and the other way
-    round. ADR 0103 has the reasons.
+    the project beats the global file (ADR 0051's rule for MCP), and inside one scope the entry with
+    the greater `updatedAt` wins, whichever of `.pi` and `.openwaggle` holds it; a tie goes to
+    `.openwaggle` in the app. The app writes only `.openwaggle` files. The rule is symmetric: each
+    side reads both folders, writes its own, and applies the same newer-wins rule (a tie goes to its
+    own file), so a pair saved or edited in the app shows in `pi` and the other way round. ADR 0103
+    has the reasons.
 11. **Pi and legacy files.** `@openwaggle/pi-waggle` inside the `pi` CLI writes
     `.pi/waggle.json`, the `sequential` section only, and never touches `parallel`. It also reads the
     `sequential` section of `~/.openwaggle/waggle.json` and `<project>/.openwaggle/waggle.json` below its

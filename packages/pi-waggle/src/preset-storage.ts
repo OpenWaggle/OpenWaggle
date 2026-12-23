@@ -2,7 +2,12 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { parseWagglePreset, type WagglePreset } from '@openwaggle/waggle-core'
-import { isPiWaggleRemoved, piWaggleRemovals, SEQUENTIAL_REMOVED_KEY } from './waggle-removals.js'
+import {
+  isPiWaggleRemoved,
+  piWaggleNewerWins,
+  piWaggleRemovals,
+  SEQUENTIAL_REMOVED_KEY,
+} from './waggle-removals.js'
 import {
   isRecord,
   readJsonValue,
@@ -13,6 +18,7 @@ import {
 
 export {
   isPiWaggleRemoved,
+  piWaggleNewerWins,
   piWaggleRemovals,
   SEQUENTIAL_REMOVED_KEY,
   type PiWaggleRemovable,
@@ -197,28 +203,35 @@ export function piWaggleScopeData(fields: PiWaggleSettingsFields, legacy: PiWagg
  * One scope's pairs as two lists (ADR 0103), the app's and Pi's side, from the three files that
  * can hold them. `pi` is the `.pi/waggle.json`'s keys and `legacy` the `waggle-presets.json`
  * beside it, read by the rule above; `openwaggle` is the app's `waggle.json`'s keys. Each side
- * reads both folders and writes its own, and its own wins an id, so the caller puts `piFiles`
- * over `openwaggleFile` in `pi-waggle` and the other way round in the app. The app's
- * `sequential.removed` records hide an entry of `piFiles` while it keeps the recorded
- * `updatedAt`, which is how a pair deleted in the app disappears in `pi`, unless `pi` saved a
- * newer one under that id since. `pi` never writes the app's file, and the app never writes Pi's.
+ * reads both folders and writes its own. For an id both lists hold, the entry with the greater
+ * `updatedAt` stays in its list and the other is dropped, and a tie stays in the list of `own`,
+ * the side that reads: so an edit on either side reaches the other whichever file held the pair
+ * first, and the lists can be combined in either order. The app's `sequential.removed` records
+ * hide an entry of `piFiles` while it keeps the recorded `updatedAt`, which is how a pair deleted
+ * in the app disappears in `pi`, unless `pi` saved a newer one under that id since. `pi` never
+ * writes the app's file, and the app never writes Pi's.
  */
 export function piWaggleScopeLayers(input: {
   readonly pi: PiWaggleSettingsFields
   readonly legacy: PiWagglePresetsFileData
   readonly openwaggle: PiWaggleSettingsFields
+  readonly own: 'pi' | 'openwaggle'
 }) {
   const removed = piWaggleRemovals(input.openwaggle[SEQUENTIAL_KEY], SEQUENTIAL_REMOVED_KEY)
   const piSide = piWaggleScopeData(input.pi, input.legacy)
+  const piShown = piSide.wagglePresets.filter((preset) => !isPiWaggleRemoved(removed, preset))
+  const openwaggleSide = piWaggleSequentialData(input.openwaggle)
+  const piOwn = input.own === 'pi'
+  const wins = piWaggleNewerWins(
+    piOwn ? piShown : openwaggleSide.wagglePresets,
+    piOwn ? openwaggleSide.wagglePresets : piShown,
+  )
   const layers: {
     readonly piFiles: PiWagglePresetsFileData
     readonly openwaggleFile: PiWagglePresetsFileData
   } = {
-    piFiles: {
-      ...piSide,
-      wagglePresets: piSide.wagglePresets.filter((preset) => !isPiWaggleRemoved(removed, preset)),
-    },
-    openwaggleFile: piWaggleSequentialData(input.openwaggle),
+    piFiles: { ...piSide, wagglePresets: piOwn ? wins.own : wins.other },
+    openwaggleFile: { ...openwaggleSide, wagglePresets: piOwn ? wins.other : wins.own },
   }
   return layers
 }

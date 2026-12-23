@@ -21,23 +21,30 @@ OpenWaggle stays the GUI for the Pi ecosystem without touching files that belong
 
 ## Where it is read
 
-The rule is the same on both sides: each side reads both folders of a scope, writes its own, and its own file wins
-an id. A pair saved in the app shows in `pi`, and a pair saved in `pi` shows in the app. Before this decision the app
-and `pi` shared `waggle-presets.json`, so this keeps that sharing without the `pi` CLI writing an `.openwaggle` file.
+The rule is the same on both sides: each side reads both folders of a scope and writes its own. For an id that both
+folders of a scope hold, the entry with the greater `updatedAt` wins, whichever file it is in, and a tie goes to the
+reading side's own file. A pair saved in the app shows in `pi`, and a pair saved in `pi` shows in the app, including an
+edit of a pair that first lived in the other side's file (an app edit of a `.pi` or legacy pair, a `pi` edit of an app
+pair): both sides stamp `updatedAt` when they save, so the edit is the newer entry. Before this decision the app and
+`pi` shared `waggle-presets.json`, so this keeps that sharing without the `pi` CLI writing an `.openwaggle` file. An
+"own file wins" rule would have made an edit reach the other side only when it was made in the file that side reads
+last.
 
 The app reads four files, lowest priority first: `~/.pi/agent/waggle.json`, `~/.openwaggle/waggle.json`,
 `<project>/.pi/waggle.json`, `<project>/.openwaggle/waggle.json`. For the same pair or Lineup the project beats the
-global file and `.openwaggle` beats `.pi`. `parallel-waggle.json` (`~/.pi/agent/` and `<project>/.pi/`: Lineups and, in the user's file, the **Running and fusing**
+global file. Inside one scope the newer entry (greater `updatedAt`) beats the other, and a tie goes to `.openwaggle`.
+Lineups follow the same rule. `parallel-waggle.json` (`~/.pi/agent/` and `<project>/.pi/`: Lineups and, in the user's file, the **Running and fusing**
 defaults, as top-level keys) may already be on someone's disk, so it is still read, below every `waggle.json` of its
 scope, for Lineups and for those defaults, and is never written. A project's file never sets defaults, and the file never
 had a default lineup. Like a legacy presets file, a Lineup in it can be deleted: the record in the scope's
 `.openwaggle/waggle.json` hides it (see below). There is no migration; the first Lineup or default the app saves goes to
-`.openwaggle/waggle.json`, which beats it.
+`.openwaggle/waggle.json`, which wins unless the legacy file holds a newer entry of the id.
 
-`@openwaggle/pi-waggle` inside the `pi` CLI reads the `sequential` section of the same files, in the opposite order
-inside a scope: `~/.openwaggle/waggle.json` below `~/.pi/agent/waggle.json`, and
-`<project>/.openwaggle/waggle.json` below `<project>/.pi/waggle.json`. A project pair still beats a user pair. So in
-`pi` a pair of its own `.pi` file wins over the app's pair of the same id, as the `.openwaggle` file wins in the app.
+`@openwaggle/pi-waggle` inside the `pi` CLI reads the `sequential` section of the same files. A project pair still
+beats a user pair. Inside a scope both sides take the entry with the greater `updatedAt`, and a tie goes to the
+reading side's own file: `.pi` in `pi` and `.openwaggle` in the app. Both apply it through
+`piWaggleScopeLayers` (with `own: 'pi' | 'openwaggle'`) and `piWaggleNewerWins`, which drop the losing entry from its
+list, so the layers can be combined in either order. The removal records below are applied first.
 The hidden built-in ids of the `sequential` section of every file hide in both. It never reads the `parallel` section.
 
 The shipped `waggle-presets.json` (user and project) is still read, so no one's pairs disappear, under one rule that

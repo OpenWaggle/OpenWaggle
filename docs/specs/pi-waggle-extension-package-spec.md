@@ -33,7 +33,7 @@ Implementation must stay faithful to:
 Preset storage is OpenWaggle-owned:
 
 - Built-in presets live in `src/main/adapters/settings-waggle-presets-repository.ts`.
-- Custom presets live in `waggle.json` files (ADR 0103), read from `~/.pi/agent/`, `~/.openwaggle/`, `<project>/.pi/` and `<project>/.openwaggle/`. The app writes only the `.openwaggle` ones and `pi-waggle` only the `.pi` ones; each side reads both, and its own wins.
+- Custom presets live in `waggle.json` files (ADR 0103), read from `~/.pi/agent/`, `~/.openwaggle/`, `<project>/.pi/` and `<project>/.openwaggle/`. The app writes only the `.openwaggle` ones and `pi-waggle` only the `.pi` ones; each side reads both, and for an id both hold the greater `updatedAt` wins (a tie goes to its own).
 - Pi settings live separately under `.openwaggle/settings.json#pi` and are bridged by `src/main/adapters/pi/openwaggle-pi-settings-storage.ts`.
 
 Runtime orchestration is split:

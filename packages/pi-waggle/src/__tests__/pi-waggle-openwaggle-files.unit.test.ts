@@ -18,6 +18,7 @@ import {
   getOpenWaggleUserSettingsPath,
   getPiWaggleProjectPresetsPath,
   getPiWaggleProjectSettingsPath,
+  getPiWaggleUserPresetsPath,
   getPiWaggleUserSettingsPath,
 } from '../preset-storage.js'
 import {
@@ -78,7 +79,7 @@ describe('pi-waggle reads the app’s waggle.json below its own files (ADR 0103)
     expect(resolvedPresetsForUi(layers).map((entry) => entry.preset.id)).not.toContain('debate')
   })
 
-  it('lets pi’s own entry win an id in its scope, and shows the app’s other entries', async () => {
+  it('shows the app’s edit of a pair that pi’s file holds too, and its other entries', async () => {
     await writeJson(getOpenWaggleUserSettingsPath(), {
       sequential: {
         presets: [at(customPreset('a', 'A'), 5, 'A by the app'), customPreset('b', 'B by the app')],
@@ -88,12 +89,53 @@ describe('pi-waggle reads the app’s waggle.json below its own files (ADR 0103)
       sequential: { presets: [at(customPreset('a', 'A'), 3, 'A by pi')] },
     })
 
-    expect(await userNameOf('a')).toBe('A by pi')
+    expect(await userNameOf('a')).toBe('A by the app')
     expect(await userNameOf('b')).toBe('B by the app')
     expect(ids((await loadPiWagglePresetLayers(project)).userPresets).toSorted()).toEqual([
       'a',
       'b',
     ])
+  })
+
+  it('shows the app’s edit of a pair that only the legacy file held, in both scopes', async () => {
+    await writeJson(getPiWaggleUserPresetsPath(), {
+      wagglePresets: [at(customPreset('a', 'A'), 3, 'A, legacy')],
+    })
+    await writeJson(getOpenWaggleUserSettingsPath(), {
+      sequential: { presets: [at(customPreset('a', 'A'), 8, 'A, edited in the app')] },
+    })
+    await writeJson(getPiWaggleProjectPresetsPath(project), {
+      wagglePresets: [at(customPreset('p', 'P'), 3, 'P, legacy')],
+    })
+    await writeJson(getOpenWaggleProjectSettingsPath(project), {
+      sequential: { presets: [at(customPreset('p', 'P'), 8, 'P, edited in the app')] },
+    })
+
+    expect(await userNameOf('a')).toBe('A, edited in the app')
+    expect(await projectNameOf('p')).toBe('P, edited in the app')
+  })
+
+  it('shows pi’s own newer edit of a pair that the app’s file holds too', async () => {
+    await writeJson(getOpenWaggleUserSettingsPath(), {
+      sequential: { presets: [at(customPreset('a', 'A'), 3, 'A by the app')] },
+    })
+    await writeJson(getPiWaggleUserSettingsPath(), {
+      sequential: { presets: [at(customPreset('a', 'A'), 5, 'A by pi')] },
+    })
+
+    expect(await userNameOf('a')).toBe('A by pi')
+  })
+
+  it('gives a tie to pi’s own file, and never lists an id twice', async () => {
+    await writeJson(getOpenWaggleUserSettingsPath(), {
+      sequential: { presets: [at(customPreset('a', 'A'), 4, 'A by the app')] },
+    })
+    await writeJson(getPiWaggleUserSettingsPath(), {
+      sequential: { presets: [at(customPreset('a', 'A'), 4, 'A by pi')] },
+    })
+
+    expect(await userNameOf('a')).toBe('A by pi')
+    expect(ids((await loadPiWagglePresetLayers(project)).userPresets)).toEqual(['a'])
   })
 
   it('keeps a project entry above a user one, whichever file holds each', async () => {

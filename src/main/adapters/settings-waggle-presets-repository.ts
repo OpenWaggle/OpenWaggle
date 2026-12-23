@@ -80,15 +80,16 @@ async function readLowerFiles(files: WaggleSettingsScopeFiles) {
 }
 
 /**
- * One scope's presets: the lower files, then OpenWaggle's `waggle.json`, which wins an id
- * (ADR 0103). `pi` reads the same files with its own `.pi` files on top.
+ * One scope's presets: the lower files and OpenWaggle's `waggle.json`. For an id both hold, the
+ * greater `updatedAt` wins and a tie goes to OpenWaggle's file (ADR 0103). `pi` reads the same
+ * files by the same rule, with a tie going to its own `.pi` files.
  */
 async function readScope(files: WaggleSettingsScopeFiles) {
   const [piFiles, fields] = await Promise.all([
     readPiFiles(files),
     readOrFallback(files.openwaggle, readPiWaggleSettingsFields, NO_FIELDS),
   ])
-  const layers = piWaggleScopeLayers({ ...piFiles, openwaggle: fields })
+  const layers = piWaggleScopeLayers({ ...piFiles, openwaggle: fields, own: 'openwaggle' })
   const combined = combinePiWagglePresetFiles([layers.piFiles, layers.openwaggleFile])
   return {
     presets: hydratePresets(combined.wagglePresets),
@@ -137,8 +138,9 @@ async function listWagglePresets(projectPath?: string | null) {
 
 /**
  * Saves into the `.openwaggle/waggle.json` of the scope, replacing a preset of the same id there.
- * A preset of that id in a Pi or legacy file stays where it is, and the saved one beats it. That
- * shows an id the scope had removed, because a file never hides its own presets.
+ * A preset of that id in a Pi or legacy file stays where it is, and the saved one beats it,
+ * because the save is newer. That shows an id the scope had removed, because a file never hides
+ * its own presets.
  */
 async function saveWagglePreset(preset: WagglePreset, projectPath?: string | null) {
   const saved = normalizeSavedPreset(preset)

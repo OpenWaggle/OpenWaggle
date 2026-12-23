@@ -1,6 +1,7 @@
 import {
   isPiWaggleRemoved,
   type PiWaggleSettingsFields,
+  piWaggleNewerWins,
   piWaggleRemovals,
   readPiWaggleSettingsFields,
 } from '@openwaggle/pi-waggle/preset-storage'
@@ -176,9 +177,17 @@ function shownLowerLineups(scope: ScopeSettings) {
   return lowerLineups(scope).filter((lineup) => !isPiWaggleRemoved(removed, lineup))
 }
 
+/**
+ * What one scope lists, lowest priority first: its lower files' Lineups and its OpenWaggle file's.
+ * For an id both hold, the greater `updatedAt` wins and a tie goes to the OpenWaggle file, so an
+ * edit that `pi` or the app made reaches the other (ADR 0103).
+ */
+function scopeLineups(scope: ScopeSettings) {
+  const wins = piWaggleNewerWins(decodeLineups(scope.openwaggle.entries), shownLowerLineups(scope))
+  return [wins.other, wins.own]
+}
+
 /** The Lineups the scopes list, lowest priority first: each scope's lower files, then its OpenWaggle file. */
 export function visibleLineups(scopes: readonly ScopeSettings[]) {
-  return overriddenBy(
-    scopes.flatMap((scope) => [shownLowerLineups(scope), decodeLineups(scope.openwaggle.entries)]),
-  )
+  return overriddenBy(scopes.flatMap(scopeLineups))
 }

@@ -218,7 +218,7 @@ export declare function parsePiWaggleModeState(value: unknown): PiWaggleModeStat
 ```ts
 import { type WagglePreset } from '@openwaggle/waggle-core';
 import { type PiWaggleSettingsFields } from './waggle-settings-file.js';
-export { isPiWaggleRemoved, piWaggleRemovals, SEQUENTIAL_REMOVED_KEY, type PiWaggleRemovable, } from './waggle-removals.js';
+export { isPiWaggleRemoved, piWaggleNewerWins, piWaggleRemovals, SEQUENTIAL_REMOVED_KEY, type PiWaggleRemovable, } from './waggle-removals.js';
 export { readPiWaggleSettingsFields, updatePiWaggleSettingsFields, type PiWaggleSettingsFields, type PiWaggleSettingsValue, } from './waggle-settings-file.js';
 export interface PiWagglePresetsFileData {
     readonly wagglePresets: readonly WagglePreset[];
@@ -261,16 +261,19 @@ export declare function piWaggleScopeData(fields: PiWaggleSettingsFields, legacy
  * One scope's pairs as two lists (ADR 0103), the app's and Pi's side, from the three files that
  * can hold them. `pi` is the `.pi/waggle.json`'s keys and `legacy` the `waggle-presets.json`
  * beside it, read by the rule above; `openwaggle` is the app's `waggle.json`'s keys. Each side
- * reads both folders and writes its own, and its own wins an id, so the caller puts `piFiles`
- * over `openwaggleFile` in `pi-waggle` and the other way round in the app. The app's
- * `sequential.removed` records hide an entry of `piFiles` while it keeps the recorded
- * `updatedAt`, which is how a pair deleted in the app disappears in `pi`, unless `pi` saved a
- * newer one under that id since. `pi` never writes the app's file, and the app never writes Pi's.
+ * reads both folders and writes its own. For an id both lists hold, the entry with the greater
+ * `updatedAt` stays in its list and the other is dropped, and a tie stays in the list of `own`,
+ * the side that reads: so an edit on either side reaches the other whichever file held the pair
+ * first, and the lists can be combined in either order. The app's `sequential.removed` records
+ * hide an entry of `piFiles` while it keeps the recorded `updatedAt`, which is how a pair deleted
+ * in the app disappears in `pi`, unless `pi` saved a newer one under that id since. `pi` never
+ * writes the app's file, and the app never writes Pi's.
  */
 export declare function piWaggleScopeLayers(input: {
     readonly pi: PiWaggleSettingsFields;
     readonly legacy: PiWagglePresetsFileData;
     readonly openwaggle: PiWaggleSettingsFields;
+    readonly own: 'pi' | 'openwaggle';
 }): {
     readonly piFiles: PiWagglePresetsFileData;
     readonly openwaggleFile: PiWagglePresetsFileData;
@@ -351,6 +354,16 @@ export declare function piWaggleRemovals(section: unknown, key: string): Map<str
  * with another `updatedAt` is a new or changed entry, and shows.
  */
 export declare function isPiWaggleRemoved(records: ReadonlyMap<string, number>, entry: PiWaggleRemovable): boolean;
+/**
+ * Two lists of entries of one scope, the caller's own file's and the other side's, with each id
+ * left in one of them (ADR 0103): the entry with the greater `updatedAt` stays, and a tie stays
+ * in `own`. Both sides apply the rule, so an edit in either app reaches the other whichever file
+ * held the pair first.
+ */
+export declare function piWaggleNewerWins<Entry extends PiWaggleRemovable>(own: readonly Entry[], other: readonly Entry[]): {
+    own: Entry[];
+    other: Entry[];
+};
 ```
 
 ### Declarations from `dist/presets.d.ts`
@@ -831,7 +844,7 @@ Types: `dist/preset-storage.d.ts`
 ```ts
 import { type WagglePreset } from '@openwaggle/waggle-core';
 import { type PiWaggleSettingsFields } from './waggle-settings-file.js';
-export { isPiWaggleRemoved, piWaggleRemovals, SEQUENTIAL_REMOVED_KEY, type PiWaggleRemovable, } from './waggle-removals.js';
+export { isPiWaggleRemoved, piWaggleNewerWins, piWaggleRemovals, SEQUENTIAL_REMOVED_KEY, type PiWaggleRemovable, } from './waggle-removals.js';
 export { readPiWaggleSettingsFields, updatePiWaggleSettingsFields, type PiWaggleSettingsFields, type PiWaggleSettingsValue, } from './waggle-settings-file.js';
 export interface PiWagglePresetsFileData {
     readonly wagglePresets: readonly WagglePreset[];
@@ -874,16 +887,19 @@ export declare function piWaggleScopeData(fields: PiWaggleSettingsFields, legacy
  * One scope's pairs as two lists (ADR 0103), the app's and Pi's side, from the three files that
  * can hold them. `pi` is the `.pi/waggle.json`'s keys and `legacy` the `waggle-presets.json`
  * beside it, read by the rule above; `openwaggle` is the app's `waggle.json`'s keys. Each side
- * reads both folders and writes its own, and its own wins an id, so the caller puts `piFiles`
- * over `openwaggleFile` in `pi-waggle` and the other way round in the app. The app's
- * `sequential.removed` records hide an entry of `piFiles` while it keeps the recorded
- * `updatedAt`, which is how a pair deleted in the app disappears in `pi`, unless `pi` saved a
- * newer one under that id since. `pi` never writes the app's file, and the app never writes Pi's.
+ * reads both folders and writes its own. For an id both lists hold, the entry with the greater
+ * `updatedAt` stays in its list and the other is dropped, and a tie stays in the list of `own`,
+ * the side that reads: so an edit on either side reaches the other whichever file held the pair
+ * first, and the lists can be combined in either order. The app's `sequential.removed` records
+ * hide an entry of `piFiles` while it keeps the recorded `updatedAt`, which is how a pair deleted
+ * in the app disappears in `pi`, unless `pi` saved a newer one under that id since. `pi` never
+ * writes the app's file, and the app never writes Pi's.
  */
 export declare function piWaggleScopeLayers(input: {
     readonly pi: PiWaggleSettingsFields;
     readonly legacy: PiWagglePresetsFileData;
     readonly openwaggle: PiWaggleSettingsFields;
+    readonly own: 'pi' | 'openwaggle';
 }): {
     readonly piFiles: PiWagglePresetsFileData;
     readonly openwaggleFile: PiWagglePresetsFileData;
@@ -964,6 +980,16 @@ export declare function piWaggleRemovals(section: unknown, key: string): Map<str
  * with another `updatedAt` is a new or changed entry, and shows.
  */
 export declare function isPiWaggleRemoved(records: ReadonlyMap<string, number>, entry: PiWaggleRemovable): boolean;
+/**
+ * Two lists of entries of one scope, the caller's own file's and the other side's, with each id
+ * left in one of them (ADR 0103): the entry with the greater `updatedAt` stays, and a tie stays
+ * in `own`. Both sides apply the rule, so an edit in either app reaches the other whichever file
+ * held the pair first.
+ */
+export declare function piWaggleNewerWins<Entry extends PiWaggleRemovable>(own: readonly Entry[], other: readonly Entry[]): {
+    own: Entry[];
+    other: Entry[];
+};
 ```
 
 ## Export `./presets`

@@ -105,14 +105,78 @@ describe('the app and the pi CLI share Sequential pairs, both ways (ADR 0103)', 
     expect(await appProjectNames()).toEqual(['Shared, saved in pi again'])
   })
 
-  it('lets each side’s own entry win an id: pi’s in pi, the app’s in the app', async () => {
+  it('shows in the app, and in pi, the newer of two entries that share an id', async () => {
+    await fs.mkdir(path.dirname(piProjectFile()), { recursive: true })
+    await fs.writeFile(
+      piProjectFile(),
+      JSON.stringify({
+        sequential: { presets: [createPreset({ id: 'dup', name: 'Dup from pi', updatedAt: 5 })] },
+      }),
+    )
+    // The app's save stamps the time, so it is newer than the pi entry above.
     await runWithRepository((repository) =>
       repository.save(createPreset({ id: 'dup', name: 'Dup from the app' }), project),
+    )
+
+    expect(await piProjectNames()).toEqual(['Dup from the app'])
+    expect(await appProjectNames()).toEqual(['Dup from the app'])
+
+    await savePiWagglePreset({
+      cwd: project,
+      scope: 'project',
+      preset: createPreset({
+        id: 'dup',
+        name: 'Dup, edited in pi',
+        updatedAt: Date.now() + 10_000,
+      }),
+    })
+
+    expect(await piProjectNames()).toEqual(['Dup, edited in pi'])
+    expect(await appProjectNames()).toEqual(['Dup, edited in pi'])
+  })
+
+  it('shows in pi an edit made in the app of a pair that lives in the pi file or the legacy file', async () => {
+    await fs.mkdir(path.dirname(piProjectFile()), { recursive: true })
+    await fs.writeFile(
+      path.join(project, '.pi', 'waggle-presets.json'),
+      JSON.stringify({ wagglePresets: [createPreset({ id: 'old', name: 'Old', updatedAt: 5 })] }),
+    )
+    await runWithRepository((repository) =>
+      repository.save(createPreset({ id: 'old', name: 'Old, edited in the app' }), project),
+    )
+    expect(await piProjectNames()).toEqual(['Old, edited in the app'])
+
+    await fs.writeFile(
+      piProjectFile(),
+      JSON.stringify({
+        sequential: { presets: [createPreset({ id: 'in-pi', name: 'In pi', updatedAt: 5 })] },
+      }),
+    )
+    await runWithRepository((repository) =>
+      repository.save(createPreset({ id: 'in-pi', name: 'In pi, edited in the app' }), project),
+    )
+
+    expect((await piProjectNames()).toSorted()).toEqual([
+      'In pi, edited in the app',
+      'Old, edited in the app',
+    ])
+  })
+
+  it('gives a tie to each side’s own file', async () => {
+    await runWithRepository((repository) =>
+      repository.save(createPreset({ id: 'dup', name: 'Dup from the app' }), project),
+    )
+    const saved = (await runWithRepository((repository) => repository.list(project))).find(
+      (preset) => preset.id === 'dup',
     )
     await savePiWagglePreset({
       cwd: project,
       scope: 'project',
-      preset: createPreset({ id: 'dup', name: 'Dup from pi' }),
+      preset: createPreset({
+        id: 'dup',
+        name: 'Dup from pi',
+        updatedAt: saved?.updatedAt ?? 0,
+      }),
     })
 
     expect(await piProjectNames()).toEqual(['Dup from pi'])

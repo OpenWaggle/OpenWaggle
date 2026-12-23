@@ -53,11 +53,12 @@ function readOrEmpty<A>(read: () => Promise<A>, empty: A) {
 }
 
 /**
- * One scope's presets, lowest priority first: the app's `.openwaggle/waggle.json`, then Pi's own
- * files, which win an id: the `sequential` section of `.pi/waggle.json` or, while the file has
- * none, the legacy `waggle-presets.json` beside it. Both writes of `pi-waggle` act on the `.pi`
- * section, and the first one copies the legacy presets into it. The app's file is never written,
- * and the removals it records hide Pi's unchanged entries (ADR 0103).
+ * One scope's presets: the app's `.openwaggle/waggle.json` and Pi's own files, the `sequential`
+ * section of `.pi/waggle.json` or, while the file has none, the legacy `waggle-presets.json`
+ * beside it. For an id both hold, the greater `updatedAt` wins and a tie goes to Pi's file, so an
+ * edit in the app reaches `pi` and the other way round. Both writes of `pi-waggle` act on the
+ * `.pi` section, and the first one copies the legacy presets into it. The app's file is never
+ * written, and the removals it records hide Pi's unchanged entries (ADR 0103).
  */
 async function readScopePresetData(files: {
   readonly settings: string
@@ -69,7 +70,7 @@ async function readScopePresetData(files: {
     readOrEmpty(() => readPiWaggleSettingsFields(files.settings), {}),
     readOrEmpty(() => readPiWaggleSettingsFields(files.openwaggle), {}),
   ])
-  const { piFiles, openwaggleFile } = piWaggleScopeLayers({ pi, legacy, openwaggle })
+  const { piFiles, openwaggleFile } = piWaggleScopeLayers({ pi, legacy, openwaggle, own: 'pi' })
   return combinePiWagglePresetFiles([openwaggleFile, piFiles])
 }
 

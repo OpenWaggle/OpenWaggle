@@ -33,3 +33,24 @@ export function piWaggleRemovals(section: unknown, key: string) {
 export function isPiWaggleRemoved(records: ReadonlyMap<string, number>, entry: PiWaggleRemovable) {
   return records.get(entry.id) === entry.updatedAt
 }
+
+/**
+ * Two lists of entries of one scope, the caller's own file's and the other side's, with each id
+ * left in one of them (ADR 0103): the entry with the greater `updatedAt` stays, and a tie stays
+ * in `own`. Both sides apply the rule, so an edit in either app reaches the other whichever file
+ * held the pair first.
+ */
+export function piWaggleNewerWins<Entry extends PiWaggleRemovable>(
+  own: readonly Entry[],
+  other: readonly Entry[],
+) {
+  const ownById = new Map(own.map((entry) => [entry.id, entry]))
+  const otherById = new Map(other.map((entry) => [entry.id, entry]))
+  const updatedAtOf = (entries: ReadonlyMap<string, Entry>, id: string) =>
+    entries.get(id)?.updatedAt ?? Number.NEGATIVE_INFINITY
+  const wins = {
+    own: own.filter((entry) => updatedAtOf(otherById, entry.id) <= entry.updatedAt),
+    other: other.filter((entry) => updatedAtOf(ownById, entry.id) < entry.updatedAt),
+  }
+  return wins
+}
