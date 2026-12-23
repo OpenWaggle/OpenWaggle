@@ -41,6 +41,15 @@ const NARROWER = {
   },
 } as const satisfies ParallelWaggleCommandCaller
 
+/** What `retry` asks of a caller: `sessions:message`, here on a single Session. */
+const MESSAGE_ONLY = {
+  authorizationCeiling: 'ask-for-approval',
+  authority: {
+    capabilities: ['sessions:message'],
+    scope: { sessionIds: ['session-1'] },
+  },
+} as const satisfies ParallelWaggleCommandCaller
+
 function fuseCommand(group: ParallelWaggleGroupSummary, key = 'fuse-1') {
   return {
     idempotencyKey: key,
@@ -124,6 +133,78 @@ describe('the authority a group’s Sessions are made with', () => {
       'sessions:create',
       'sessions:start',
     ])
+  })
+
+  it('narrows only the ceiling when a message-only caller retries an Attempt, so the group still launches', async () => {
+    const world = new World()
+    world.failLaunches = 1
+    const rows = await withGroupService(root, world, ({ parts, sql }) =>
+      Effect.gen(function* () {
+        const created = yield* parts.service.createGroup(createCommand())
+        if (created.status !== 'applied' || created.group === null) throw new Error('no group')
+        world.facts.set('session-1', { run: 'failed', hasMessages: false })
+        const retried = yield* parts.service.retryAttempt(
+          { sessionId: SessionId('session-1') },
+          MESSAGE_ONLY,
+        )
+        expect(retried).toMatchObject({ status: 'applied' })
+        // The retried Attempt ran and finished. Then the window's Fuse, and the sweep's relaunch
+        // of the member that never launched.
+        world.facts.set('session-1', {})
+        const launchedIds = created.group.members
+          .filter((member) => member.sessionId !== null)
+          .map((member) => ParallelWaggleMemberId(member.id))
+        const fused = yield* parts.service.startFusion({
+          ...fuseCommand(created.group),
+          memberIds: launchedIds,
+        })
+        expect(fused).toMatchObject({ status: 'applied' })
+        yield* parts.maintenance.sweep()
+        return yield* storedHold(sql)
+      }),
+    )
+    expect(rows[0]?.authorization_ceiling).toBe('ask-for-approval')
+    // A person's group takes no authority from a caller that only messages.
+    expect(rows[0]?.authority_json).toBeNull()
+    expect(world.restartInputs.map((restart) => restart.authority ?? null)).toEqual([null])
+    expect(world.restartInputs[0]?.authorizationCeiling).toBe('ask-for-approval')
+    const launchedAfter = world.launches.slice(2)
+    expect(launchedAfter.length).toBeGreaterThanOrEqual(2)
+    for (const launch of launchedAfter) {
+      expect(launch.authority ?? null).toBeNull()
+      expect(launch.authorizationCeiling).toBe('ask-for-approval')
+    }
+  })
+
+  it('keeps the authority of a group a profile started when a message-only caller retries in it', async () => {
+    const world = new World()
+    const rows = await withGroupService(root, world, ({ parts, sql }) =>
+      Effect.gen(function* () {
+        yield* parts.service.createGroup(createCommand(), PROJECT_SCOPED)
+        world.facts.set('session-1', { run: 'failed', hasMessages: false })
+        yield* parts.service.retryAttempt({ sessionId: SessionId('session-1') }, MESSAGE_ONLY)
+        return yield* storedHold(sql)
+      }),
+    )
+    expect(rows[0]?.authorization_ceiling).toBe('ask-for-approval')
+    expect(JSON.parse(rows[0]?.authority_json ?? 'null')).toEqual(PROJECT_SCOPED.authority)
+    expect(world.restartInputs[0]?.authority).toEqual(PROJECT_SCOPED.authority)
+  })
+
+  it('holds the group to a fuse caller only once the Fusion’s launch is not refused', async () => {
+    const world = new World()
+    const rows = await withGroupService(root, world, ({ parts, sql }) =>
+      Effect.gen(function* () {
+        const created = yield* parts.service.createGroup(createCommand(), PROJECT_SCOPED)
+        if (created.status !== 'applied' || created.group === null) throw new Error('no group')
+        world.refuseLaunches = true
+        const fused = yield* parts.service.startFusion(fuseCommand(created.group), NARROWER)
+        expect(fused).toMatchObject({ status: 'refused', code: 'model-unavailable' })
+        return yield* storedHold(sql)
+      }),
+    )
+    expect(rows[0]?.authorization_ceiling).toBe('yolo')
+    expect(JSON.parse(rows[0]?.authority_json ?? 'null')).toEqual(PROJECT_SCOPED.authority)
   })
 
   it('leaves the group as it was when the caller’s fuse or retry is refused', async () => {

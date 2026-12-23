@@ -149,30 +149,53 @@ export function narrowerAuthority(
 }
 
 /**
- * The group held to the caller's ceiling, capabilities and scope as well (ADR 0106). A caller
- * narrower than the group narrows it for good, so a launch the sweep repeats or an automatic
- * Fusion is never wider than what the narrowest caller who changed the group was allowed. The
- * caller of a command calls this once the command is accepted: a refused one changes nothing.
+ * The group as it is held once `caller`'s command is accepted (ADR 0106): nothing is written.
+ *
+ * A caller narrower than the group narrows it for good, so a launch the sweep repeats or an
+ * automatic Fusion is never wider than what the narrowest caller who changed the group was
+ * allowed. What a command narrows depends on what it does:
+ *
+ * - `message` (Retry) only sends a Session its prompt again. It narrows the ceiling, which clamps
+ *   that Run, and leaves the capabilities and scope alone: the caller holds `sessions:message`
+ *   and nothing else, so taking its authority would strip the create and start every later launch
+ *   of the group (a window Fuse, Add model, the sweep's relaunch) makes.
+ * - `create` (Fuse) makes a Session, so its caller reached the project and holds create and start.
+ *   It narrows the ceiling, the capabilities and the scope too.
+ *
+ * A person's group (no authority) never takes a caller's authority on a `message`, and an
+ * unlimited caller never narrows anything.
  */
-export function holdGroupTo(
-  ctx: ParallelWaggleContext,
+export function narrowedGroup(
   group: ParallelWaggleGroupRecord,
   caller: ParallelWaggleCommandCaller | undefined,
+  acting: 'message' | 'create',
+) {
+  const authorizationCeiling = narrowerCeiling(
+    group.authorizationCeiling,
+    caller?.authorizationCeiling,
+  )
+  const authority =
+    acting === 'create' ? narrowerAuthority(group.authority, caller?.authority) : group.authority
+  return { ...group, authorizationCeiling, authority } satisfies ParallelWaggleGroupRecord
+}
+
+/** Stores the hold `narrowed` has over the one `before` had, when it is narrower. */
+export function saveGroupHold(
+  ctx: ParallelWaggleContext,
+  before: ParallelWaggleGroupRecord,
+  narrowed: ParallelWaggleGroupRecord,
 ) {
   return Effect.gen(function* () {
-    const authorizationCeiling = narrowerCeiling(
-      group.authorizationCeiling,
-      caller?.authorizationCeiling,
-    )
-    const authority = narrowerAuthority(group.authority, caller?.authority)
     if (
-      authorizationCeiling === group.authorizationCeiling &&
-      JSON.stringify(authority) === JSON.stringify(group.authority)
+      narrowed.authorizationCeiling === before.authorizationCeiling &&
+      JSON.stringify(narrowed.authority) === JSON.stringify(before.authority)
     ) {
-      return group
+      return
     }
-    yield* ctx.repository.setGroupHold(group.id, { authorizationCeiling, authority })
-    return { ...group, authorizationCeiling, authority } satisfies ParallelWaggleGroupRecord
+    yield* ctx.repository.setGroupHold(before.id, {
+      authorizationCeiling: narrowed.authorizationCeiling,
+      authority: narrowed.authority,
+    })
   })
 }
 

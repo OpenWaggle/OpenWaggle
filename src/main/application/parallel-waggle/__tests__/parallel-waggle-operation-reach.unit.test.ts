@@ -232,6 +232,29 @@ describe('a group of which only some members are in the caller’s reach', () =>
   })
 })
 
+describe('fuse', () => {
+  const fuse = { operation: 'fuse', groupId: GROUP_ID, model: MODEL_A } as const
+
+  it('refuses a caller scoped to the members’ Session ids, which reaches no project to make the Fusion in', async () => {
+    const calls = groupIn(APP)
+    const byMembers = {
+      callerId: 'profile:ci',
+      profileAuthority: {
+        profileId: 'ci',
+        profileName: 'ci',
+        capabilities: LAUNCH,
+        scope: { sessionIds: ['session-0', 'session-1'] },
+        authorizationCeiling: 'yolo',
+      },
+    } as const satisfies LocalSessionCallerIdentity
+    const response = await runOperation(calls, fuse, byMembers)
+    expect(response.outcome).toMatchObject({ code: 'target_scope_denied', kind: 'authorization' })
+    expect(calls.fused).toEqual([])
+    await runOperation(calls, fuse, profileCaller(LAUNCH))
+    expect(calls.fused).toHaveLength(1)
+  })
+})
+
 describe('retry', () => {
   const retry = { operation: 'retry', sessionId: SessionId('session-0') } as const
 

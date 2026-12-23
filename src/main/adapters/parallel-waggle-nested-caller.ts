@@ -16,9 +16,10 @@ export type NestedCallerHold = ParallelWaggleCeilingInput
  * capabilities and a Run it starts is clamped the same. Nothing else narrows the Host's own call,
  * so the person's own group is not held.
  *
- * `acting: 'message'` adds `sessions:message`: the Host repeats a launch or sends the first
- * message to a Session its own group made, which a caller allowed to create and start Sessions
- * may do, but a plain message is a capability that caller may not hold.
+ * `acting: 'message'` adds `sessions:message`: a restart (Retry, the release of an Attempt its
+ * Workspace setup held, the first message of an Ask fork) sends a Session its own group made its
+ * prompt, which a caller allowed to create and start Sessions may do, but a plain message is a
+ * capability that caller may not hold. A launch, the sweep's relaunch included, adds nothing.
  */
 export function nestedCaller(
   workingDirectory: string,

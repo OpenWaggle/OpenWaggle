@@ -21,9 +21,10 @@ import {
 import {
   applied,
   groupHold,
-  holdGroupTo,
+  narrowedGroup,
   type ParallelWaggleContext,
   refusal,
+  saveGroupHold,
 } from './parallel-waggle-context'
 import type { ParallelWaggleCommandCaller } from '../../ports/parallel-waggle-service'
 import { publishGroup } from './parallel-waggle-publish'
@@ -75,10 +76,12 @@ export function retryAttempt(
         'Only an Attempt whose run failed before its prompt was sent can start again.',
       )
     }
-    // The command is accepted: the group is held to the caller's limits for what it makes from here.
-    const heldGroup = yield* holdGroupTo(ctx, group, caller)
+    // The send runs under the caller's ceiling (the group's authority stays, since a caller of
+    // Retry holds `sessions:message` only), and the group keeps that ceiling once it is accepted.
+    const heldGroup = narrowedGroup(group, caller, 'message')
     const outcome = yield* restartMember(ctx, heldGroup, member, facts)
     if (outcome.status === 'refused') return refusal('member-not-retryable', outcome.message)
+    yield* saveGroupHold(ctx, group, heldGroup)
     held.delete(member.id)
     // A retried Attempt gives a skipped automatic Fusion another chance once it finishes.
     if (group.autoFusionState === 'skipped') {

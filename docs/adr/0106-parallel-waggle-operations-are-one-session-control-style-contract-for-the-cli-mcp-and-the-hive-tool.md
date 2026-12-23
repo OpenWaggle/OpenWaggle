@@ -53,11 +53,23 @@ is made by the desktop caller held to them (`localUserWithinLimits`, the Schedul
 stores the scope and capabilities `hive launch` would give it. The first message of an Attempt, a retry and a relaunch
 add `sessions:message`, which a caller that may create and start Sessions does not necessarily hold. The caller's
 working directory is stored too, so the lifecycle moves the roots of an agent's scope to the new Session as it does for
-`hive launch`. A group only ever narrows: a later caller narrower than the group narrows it, by the ceiling, the
-capabilities both hold and the scope both name, once its command is accepted (a refused fuse or retry changes nothing),
-and a wider caller does not widen it. The automatic Fusion, the sweep and a relaunch use the stored hold. Two limits:
-the Attempt records `gui:local-user` as its origin caller, not the profile's id, and a Chat group is refused for any
-caller with a scope (only the person makes a Chat).
+`hive launch`.
+
+A group only ever narrows, and what a command narrows depends on what it does. A `retry` only sends an Attempt its
+prompt again and needs `sessions:message` and nothing else, so it narrows the ceiling alone: taking its capabilities and
+scope (a message-only caller scoped to one Session) would strip the `sessions:create`, `sessions:start` and project
+reach every later nested launch of the group makes (a window Fuse, **Add model**, the automatic Fusion, the sweep's
+relaunch), which the lifecycle would refuse, leaving a planned member `preparing` for good. A person's group, which has
+no authority, never takes one from a retry. A `fuse` makes a Session, so its caller must reach the group's project as
+well as every member (`hive launch` checks the project the same way: a caller scoped to the members' Session ids is
+refused up front), and it narrows the ceiling, the capabilities both hold and the scope both name; both hold create and
+start, so the launches that follow keep what they need. A wider caller never widens the group. The hold is written only
+once the nested send or launch is not refused, so a refused fuse or retry changes nothing (a launch the Host defers
+stays planned, so its hold is kept for the sweep that repeats it). The automatic Fusion, the sweep and a relaunch use the
+stored hold.
+
+Two limits: the Attempt records `gui:local-user` as its origin caller, not the profile's id, and a Chat group is refused for
+any caller with a scope (only the person makes a Chat).
 
 A `run` whose idempotency key an earlier group already holds is refused unless the caller reaches every member of that
 group, before the service replays it (a replay sends again what the first try left unsent). A brand-new group's members

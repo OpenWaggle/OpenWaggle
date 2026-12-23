@@ -37,6 +37,7 @@ import {
   commandCaller,
   hideUnreadableContent,
   refuseUnreachableGroup,
+  refuseUnreachableProject,
   refuseUnreachableSessions,
 } from './parallel-waggle-operation-authorization'
 import { changed, noGroup, rejection, rejectionOf } from './parallel-waggle-operation-outcomes'
@@ -119,8 +120,13 @@ function fuse(
   caller: LocalSessionCallerIdentity,
   group: ParallelWaggleGroupSummary,
   command: ParallelWaggleFuseCommand,
+  required: readonly SessionCapability[],
 ) {
   return Effect.gen(function* () {
+    // The Fusion is a new Session in the group's project, as `hive launch` makes one: reaching the
+    // members is not reaching the place it is made (a caller scoped to Session ids reaches the first).
+    const placeDenied = refuseUnreachableProject(caller, group.projectPath, required)
+    if (placeDenied !== null) return rejectionOf(placeDenied)
     const service = yield* ParallelWaggleService
     const settings = yield* ParallelWaggleSettingsRepository
     const chosen =
@@ -226,7 +232,9 @@ function operate(
       ),
     )
     .with('fuse', (command) =>
-      onReachableGroup(caller, command.groupId, required, (group) => fuse(caller, group, command)),
+      onReachableGroup(caller, command.groupId, required, (group) =>
+        fuse(caller, group, command, required),
+      ),
     )
     .with('keep', (command) =>
       onReachableGroup(caller, command.groupId, required, (group) => keep(group, command)),

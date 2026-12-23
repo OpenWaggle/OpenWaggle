@@ -33,7 +33,12 @@ import {
   FUSION_REPLY_CHARACTER_CAP,
   fusionDiffBudgetChars,
 } from '../parallel-waggle-fusion-prompt'
-import { holdGroupTo, refusal, type ParallelWaggleContext } from './parallel-waggle-context'
+import {
+  narrowedGroup,
+  refusal,
+  saveGroupHold,
+  type ParallelWaggleContext,
+} from './parallel-waggle-context'
 import { answerWithGroup, replayEarlierCommand } from './parallel-waggle-create'
 import { dropRefusedMembers, launchMembers } from './parallel-waggle-launch'
 import { refuseUnusableModels } from './parallel-waggle-plan'
@@ -231,14 +236,16 @@ export function beginFusion(
       createdAt: now,
       updatedAt: now,
     }
-    // Everything that can refuse the Fusion has answered: the group is held to the caller's limits.
-    const held = yield* holdGroupTo(ctx, group, input.caller)
+    // The launch runs under the caller's limits. The group keeps them only once the launch is
+    // not refused: a launch the Host defers stays planned, and the sweep repeats it under them.
+    const held = narrowedGroup(group, input.caller, 'create')
     yield* input.automatic === true
       ? ctx.repository.insertAutoFusionMember(member)
       : ctx.repository.insertMembers([member])
     const launched = yield* launchMembers(ctx, held, [member])
     const message = yield* dropRefusedMembers(ctx, launched)
     if (message !== null) return refusal('model-unavailable', message)
+    yield* saveGroupHold(ctx, group, held)
     return yield* answerWithGroup(ctx, group.id, [member.id])
   })
 }
