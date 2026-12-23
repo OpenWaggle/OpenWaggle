@@ -53,9 +53,9 @@ describe('readRepositoryIdentity', () => {
     const main = await repository(root, 'app')
     await git(main, ['config', 'extensions.worktreeConfig', 'true'])
     const worktree = await linkedWorktree(main, path.join(root, 'app-feature'))
-    await git(worktree, ['config', '--worktree', 'remote.origin.url', 'https://host.test/x/y'])
+    await git(worktree, ['config', '--worktree', 'remote.origin.url', 'https://example.com/x/y'])
 
-    expect(await git(worktree, ['remote', 'get-url', 'origin'])).toBe('https://host.test/x/y')
+    expect(await git(worktree, ['remote', 'get-url', 'origin'])).toBe('https://example.com/x/y')
     expect(await readRepositoryIdentity(worktree)).toEqual(await readRepositoryIdentity(main))
   })
 
@@ -104,11 +104,11 @@ describe('readRepositoryIdentity', () => {
       'lib',
     ])
     const submodule = path.join(main, 'lib')
-    await git(submodule, ['remote', 'set-url', 'origin', 'https://host.test/team/lib.git'])
+    await git(submodule, ['remote', 'set-url', 'origin', 'https://example.com/team/lib.git'])
 
     expect(await readRepositoryIdentity(submodule)).toEqual({
       kind: 'remote',
-      remote: 'host.test/team/lib',
+      remote: 'example.com/team/lib',
     })
     expect(await readRepositoryIdentity(main)).toEqual(APP)
   })

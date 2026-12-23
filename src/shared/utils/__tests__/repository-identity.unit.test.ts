@@ -47,25 +47,45 @@ describe('repositoryIdentityOf', () => {
     },
     {
       form: 'an escaped path',
-      url: 'https://host.test/team/my%20app',
-      key: 'host.test/team/my app',
+      url: 'https://git.example.org/team/my%20app',
+      key: 'git.example.org/team/my app',
     },
-    { form: 'a home path', url: 'ssh://host.test/~ana/app.git', key: '~ana@host.test/app' },
+    {
+      form: 'a home path',
+      url: 'ssh://git.example.org/~ana/app.git',
+      key: '~ana@git.example.org/app',
+    },
     { form: 'an IPv6 host', url: 'ssh://git@[2001:DB8::1]/app.git', key: '[2001:db8::1]/app' },
     {
       form: 'a bracketed SCP host',
       url: 'git@[2001:db8::1]:app.git',
       key: '~git@[2001:db8::1]/app',
     },
-    { form: 'an HTTPS port', url: 'https://host.test:8443/a/app', key: 'host.test:8443/a/app' },
-    { form: 'an SSH port', url: 'ssh://git@host.test:2222/a/app', key: 'host.test:2222/a/app' },
+    {
+      form: 'an HTTPS port',
+      url: 'https://git.example.org:8443/a/app',
+      key: 'git.example.org:8443/a/app',
+    },
+    {
+      form: 'an SSH port',
+      url: 'ssh://git@git.example.org:2222/a/app',
+      key: 'git.example.org:2222/a/app',
+    },
     {
       form: 'an IPv6 host and port',
       url: 'ssh://git@[2001:db8::1]:2222/app',
       key: '[2001:db8::1]:2222/app',
     },
-    { form: "git://'s default port", url: 'git://host.test:9418/a/app', key: 'host.test/a/app' },
-    { form: "HTTP on HTTPS's port", url: 'http://host.test:443/a/app', key: 'host.test:443/a/app' },
+    {
+      form: "git://'s default port",
+      url: 'git://git.example.org:9418/a/app',
+      key: 'git.example.org/a/app',
+    },
+    {
+      form: "HTTP on HTTPS's port",
+      url: 'http://git.example.org:443/a/app',
+      key: 'git.example.org:443/a/app',
+    },
     {
       form: 'a path in other case',
       url: 'https://github.com/OpenWaggle/App',
@@ -73,8 +93,8 @@ describe('repositoryIdentityOf', () => {
     },
     {
       form: 'a name ending in .git twice',
-      url: 'https://host.test/a/app.git.git',
-      key: 'host.test/a/app.git',
+      url: 'https://git.example.org/a/app.git.git',
+      key: 'git.example.org/a/app.git',
     },
   ])('keeps the repository path of $form', ({ url, key }) => {
     expect(identityOfOrigin(url)).toEqual({ kind: 'remote', remote: key })
@@ -86,11 +106,11 @@ describe('repositoryIdentityOf', () => {
     { form: 'a Windows drive path', url: 'C:/repositories/app.git' },
     { form: 'a Windows backslash path', url: 'C:\\repositories\\app' },
     { form: 'a file:// URL', url: 'file:///srv/git/app.git' },
-    { form: 'a remote helper', url: 'ext::ssh -i key host.test %S app' },
+    { form: 'a remote helper', url: 'ext::ssh -i key git.example.org %S app' },
     { form: 'a codecommit helper', url: 'codecommit::us-east-1://app' },
-    { form: 'an unknown scheme', url: 'svn://host.test/app' },
+    { form: 'an unknown scheme', url: 'svn://git.example.org/app' },
     { form: 'a host with no path', url: 'https://github.com/' },
-    { form: 'a path of only .git', url: 'git@host.test:.git' },
+    { form: 'a path of only .git', url: 'git@git.example.org:.git' },
     { form: 'an empty URL', url: '' },
   ])('gives no remote identity for $form', ({ url }) => {
     expect(identityOfOrigin(url)).toEqual({ kind: 'local', commonDirectory: COMMON })
@@ -98,14 +118,14 @@ describe('repositoryIdentityOf', () => {
 
   it('is known by origin, whatever other remotes it has', () => {
     const remotes: GitRemote[] = [
-      { name: 'a', url: 'https://host.test/a/app' },
-      { name: 'upstream', url: 'https://host.test/canonical/app' },
-      { name: 'origin', url: 'https://host.test/fork/app' },
+      { name: 'a', url: 'https://git.example.org/a/app' },
+      { name: 'upstream', url: 'https://git.example.org/canonical/app' },
+      { name: 'origin', url: 'https://git.example.org/fork/app' },
     ]
     for (const listed of [remotes, remotes.toReversed()]) {
       expect(repositoryIdentityOf(listed, COMMON)).toEqual({
         kind: 'remote',
-        remote: 'host.test/fork/app',
+        remote: 'git.example.org/fork/app',
       })
     }
   })
@@ -115,22 +135,22 @@ describe('repositoryIdentityOf', () => {
     {
       case: 'no origin',
       remotes: [
-        { name: 'upstream', url: 'https://host.test/template/app' },
-        { name: 'fork', url: 'https://host.test/fork/app' },
+        { name: 'upstream', url: 'https://git.example.org/template/app' },
+        { name: 'fork', url: 'https://git.example.org/fork/app' },
       ],
     },
     {
       case: 'an origin at a local path',
       remotes: [
         { name: 'origin', url: '/srv/git/app.git' },
-        { name: 'upstream', url: 'https://host.test/template/app' },
+        { name: 'upstream', url: 'https://git.example.org/template/app' },
       ],
     },
     {
       case: 'an origin on a per-machine host',
       remotes: [
         { name: 'origin', url: 'ssh://localhost/srv/app' },
-        { name: 'upstream', url: 'https://host.test/template/app' },
+        { name: 'upstream', url: 'https://git.example.org/template/app' },
       ],
     },
   ])('has no remote identity with $case', ({ remotes }) => {
@@ -211,18 +231,18 @@ describe('repositoryIdentityOf', () => {
   it.each([
     {
       ports: 'two HTTPS ports',
-      a: 'https://host.test:8443/a/app',
-      b: 'https://host.test:8080/a/app',
+      a: 'https://git.example.org:8443/a/app',
+      b: 'https://git.example.org:8080/a/app',
     },
     {
       ports: 'an SSH port and the default',
-      a: 'ssh://host.test:2222/a/app',
-      b: 'ssh://host.test/a/app',
+      a: 'ssh://git.example.org:2222/a/app',
+      b: 'ssh://git.example.org/a/app',
     },
     {
       ports: 'an HTTPS port and HTTPS',
-      a: 'https://host.test:8443/a/app',
-      b: 'https://host.test/a/app',
+      a: 'https://git.example.org:8443/a/app',
+      b: 'https://git.example.org/a/app',
     },
   ])('keeps remotes on $ports apart', ({ a, b }) => {
     expect(identityOfOrigin(a)).not.toEqual(identityOfOrigin(b))
@@ -234,8 +254,8 @@ describe('repositoryIdentityOf', () => {
 })
 
 describe('sameRepository', () => {
-  const APP: RepositoryIdentity = { kind: 'remote', remote: 'host.test/team/app' }
-  const OTHER: RepositoryIdentity = { kind: 'remote', remote: 'host.test/team/other' }
+  const APP: RepositoryIdentity = { kind: 'remote', remote: 'git.example.org/team/app' }
+  const OTHER: RepositoryIdentity = { kind: 'remote', remote: 'git.example.org/team/other' }
   const LOCAL: RepositoryIdentity = { kind: 'local', commonDirectory: '/srv/app/.git' }
   const ELSEWHERE: RepositoryIdentity = { kind: 'local', commonDirectory: '/srv/other/.git' }
 

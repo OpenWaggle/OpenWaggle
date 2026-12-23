@@ -21,8 +21,29 @@ const IPV6_HOST = /:/u
 const DOTTED_QUAD = /^\d+\.\d+\.\d+\.\d+$/u
 /** A domain name of two labels or more; one label (`gitserver`, `work`) names no one machine. */
 const DOMAIN = /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)+$/u
-/** Names that each network or computer gives its own machines. */
-const PER_NETWORK_SUFFIXES = ['localhost', 'local', 'internal', 'lan', 'localdomain', 'home.arpa']
+/**
+ * Names that each network or computer gives its own machines, or that name none: the special-use
+ * names of RFC 6761 (`test`, `invalid`, `example`, `localhost`) and mDNS (`local`), and names in
+ * private use that ICANN keeps out of the root for the collisions they cause (`internal`, `lan`,
+ * `localdomain`, `home.arpa`, `corp`, `home`, `intranet`, `private`, `mail`). `example.com`,
+ * `.org` and `.net` are ordinary names one level down, and stay shared.
+ */
+const PER_NETWORK_SUFFIXES = [
+  'localhost',
+  'local',
+  'test',
+  'invalid',
+  'example',
+  'internal',
+  'lan',
+  'localdomain',
+  'home.arpa',
+  'corp',
+  'home',
+  'intranet',
+  'private',
+  'mail',
+]
 /** 100.64.0.0/10, the shared address space carrier NAT and Tailscale give out per network. */
 const CARRIER_NAT_FIRST_OCTET = 100
 const CARRIER_NAT_SECOND_OCTET_FROM = 64
@@ -71,11 +92,11 @@ function canonicalHost(host: string) {
 /**
  * A remote's host as a key when it names the same machine from every Environment, else null.
  *
- * Only a domain name of two labels or more, outside the names a network gives its own machines
- * (`localhost`, `.local`, `.internal`, `.lan`, `.localdomain`, `.home.arpa`), and an IP address
- * outside loopback, private, link-local, unique-local and carrier NAT ranges are. A single label
- * (`gitserver`, an ssh_config alias such as `work`) or a loopback address names another machine,
- * or none, on each Environment. An IPv6 address keeps its brackets.
+ * Only a domain name of two labels or more outside `PER_NETWORK_SUFFIXES` (`.test`, `.local`,
+ * `.internal`, `.corp` and the rest), and an IP address outside loopback, private, link-local,
+ * unique-local and carrier NAT ranges are. A single label (`gitserver`, an ssh_config alias such
+ * as `work`) or a loopback address names another machine, or none, on each Environment. An IPv6
+ * address keeps its brackets.
  */
 export function sharedRemoteHost(host: string) {
   const canonical = canonicalHost(host)

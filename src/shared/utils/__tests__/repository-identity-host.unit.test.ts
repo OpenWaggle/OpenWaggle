@@ -50,6 +50,16 @@ describe('the host of a Repository identity', () => {
     'box.lan',
     'box.localdomain',
     'nas.home.arpa',
+    // RFC 6761 special-use names, and names in internal use that ICANN warns may collide.
+    'git.test',
+    'repo.invalid',
+    'git.example',
+    'box.corp',
+    'nas.home',
+    'git.intranet',
+    'git.private',
+    'git.mail',
+    'GIT.TEST.',
   ])('gives no remote identity on host %s', (host) => {
     for (const form of FORMS) {
       expect(identityOfOrigin(form(host))).toEqual({ kind: 'local', commonDirectory: COMMON })
@@ -58,11 +68,14 @@ describe('the host of a Repository identity', () => {
 
   it.each([
     { host: 'git.example.com', key: 'git.example.com' },
+    { host: 'example.org', key: 'example.org' },
+    { host: 'example.net', key: 'example.net' },
+    { host: 'test.example.com', key: 'test.example.com' },
     { host: '203.0.113.7', key: '203.0.113.7' },
     { host: '100.128.0.1', key: '100.128.0.1' },
     { host: '[2001:db8::7]', key: '[2001:db8::7]' },
     { host: '[::ffff:203.0.113.7]', key: '[::ffff:cb00:7107]' },
-    { host: 'bücher.example', key: 'xn--bcher-kva.example' },
+    { host: 'bücher.example.com', key: 'xn--bcher-kva.example.com' },
   ])('keeps a remote identity on host $host', ({ host, key }) => {
     const keys = FORMS.map((form) => identityOfOrigin(form(host)))
     expect(keys[0]).toEqual({ kind: 'remote', remote: `${key}/team/app` })
