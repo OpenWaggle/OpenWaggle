@@ -61,7 +61,7 @@ below).
 `bun run dev:debug` always sets `OPENWAGGLE_AUTOMATION=1`, and under it OpenWaggle runs no
 `trusted.main` module (`activateTrustedMainExtension` in
 `src/main/extensions/trusted-main-activation.ts` throws `TrustedMainAutomationDisabledError`
-before it loads the module). The one exception is `OPENWAGGLE_AUTOMATION_TRUSTED_MAIN` (ADR 0101):
+before it loads the module). The one exception is `OPENWAGGLE_AUTOMATION_TRUSTED_MAIN` (ADR 0102):
 a folder install from a folder it lists runs, in a development build only.
 
 1. Build the fixture into a folder:

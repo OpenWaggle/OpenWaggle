@@ -49,7 +49,7 @@ async function listedRealFolders(listedFolders: string, logger: Pick<Logger, 'wa
 }
 
 /**
- * The hidden QA exception to "automation never runs `trusted.main`" (ADR 0101): the folder in
+ * The hidden QA exception to "automation never runs `trusted.main`" (ADR 0102): the folder in
  * `OPENWAGGLE_AUTOMATION_TRUSTED_MAIN` that the package was installed from as a folder install
  * and runs from, compared by real path, or null when it may not run. A packaged build (the
  * desktop app, the standalone Host) ignores the variable. The caller checks automation itself.

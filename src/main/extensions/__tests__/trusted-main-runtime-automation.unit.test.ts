@@ -89,7 +89,7 @@ it('rejects trusted main activation before loading extension code during automat
   expect(loadModule).not.toHaveBeenCalled()
 })
 
-it('loads a folder install from a folder OPENWAGGLE_AUTOMATION_TRUSTED_MAIN lists (ADR 0101)', async () => {
+it('loads a folder install from a folder OPENWAGGLE_AUTOMATION_TRUSTED_MAIN lists (ADR 0102)', async () => {
   automationEnv.listedFolders = folder
   const loadModule = vi.fn<() => never>(() => {
     throw new Error('loaded')
