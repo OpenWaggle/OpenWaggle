@@ -1,8 +1,8 @@
 import {
-  AGENT_AUTHORIZATION_CAPABILITY_LABELS,
   authorizationScopeKeyId,
-  type ScopedAuthorizationGrant,
+  type ListedAuthorizationGrant,
 } from '@shared/types/agent-authorization-grants'
+import { authorizationCapabilityLabel } from '@shared/types/agent-authorization-labels'
 import { useEffect, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
@@ -13,11 +13,11 @@ const logger = createRendererLogger('agent-access-grants')
 /** A finished read of a project's grants, for the request it answered. */
 interface AuthorizationGrantsRead {
   readonly request: string
-  readonly grants: readonly ScopedAuthorizationGrant[]
+  readonly grants: readonly ListedAuthorizationGrant[]
   readonly error: boolean
 }
 
-const NO_GRANTS: readonly ScopedAuthorizationGrant[] = []
+const NO_GRANTS: readonly ListedAuthorizationGrant[] = []
 
 function useProjectAuthorizationGrants(projectPath: string | null) {
   const [read, setRead] = useState<AuthorizationGrantsRead | null>(null)
@@ -61,9 +61,14 @@ function useProjectAuthorizationGrants(projectPath: string | null) {
   }
 }
 
-function grantDescription(grant: ScopedAuthorizationGrant) {
-  const capability = AGENT_AUTHORIZATION_CAPABILITY_LABELS[grant.capability]
+function grantDescription(grant: ListedAuthorizationGrant) {
+  const capability = authorizationCapabilityLabel(grant)
   return grant.resource ? `${capability} · ${grant.resource}` : capability
+}
+
+/** Kept on this machine only, not in the project's settings file. */
+function onThisMachine(grant: ListedAuthorizationGrant) {
+  return grant.place === 'machine'
 }
 
 function AuthorizationGrantRow({
@@ -71,7 +76,7 @@ function AuthorizationGrantRow({
   projectPath,
   onRevoked,
 }: {
-  readonly grant: ScopedAuthorizationGrant
+  readonly grant: ListedAuthorizationGrant
   readonly projectPath: string
   readonly onRevoked: () => void
 }) {
@@ -106,7 +111,16 @@ function AuthorizationGrantRow({
     <div className="flex min-h-14 flex-col gap-1 border-b border-border px-5 py-3 last:border-b-0">
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-xs font-medium text-text-primary">{grant.requester}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-xs font-medium text-text-primary">
+              {grant.requester}
+            </span>
+            {onThisMachine(grant) ? (
+              <span className="shrink-0 rounded-md border border-border-light bg-bg px-1.5 text-xs text-text-tertiary">
+                This machine
+              </span>
+            ) : null}
+          </span>
           <span className="truncate text-xs text-text-tertiary">{grantDescription(grant)}</span>
         </div>
         <Button
@@ -165,7 +179,7 @@ export function AuthorizationGrantsCard({ projectPath }: { readonly projectPath:
           grants.map((grant) => (
             <AuthorizationGrantRow
               grant={grant}
-              key={authorizationScopeKeyId(grant)}
+              key={`${onThisMachine(grant) ? 'machine' : 'project'}:${authorizationScopeKeyId(grant)}`}
               onRevoked={reload}
               projectPath={projectPath}
             />

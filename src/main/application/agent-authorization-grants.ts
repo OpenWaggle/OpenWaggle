@@ -6,6 +6,12 @@ import {
 } from '@shared/types/agent-authorization-grants'
 import type { SessionId } from '@shared/types/brand'
 import {
+  PULL_REQUEST_REQUESTER_ID,
+  type PullRequestApprovalChoices,
+  pullRequestApprovalChoices,
+} from '@shared/types/pull-request-authorization'
+import { machineAuthorizationGrantStore } from '../adapters/machine-authorization-grant-store'
+import {
   grantProjectAuthorization,
   listProjectAuthorizationGrants,
   revokeProjectAuthorization,
@@ -56,11 +62,51 @@ export function clearSessionGrants(sessionId?: SessionId) {
   sessionGrants.delete(sessionId)
 }
 
-export type AuthorizationGrantSource = 'session' | 'project'
+export type AuthorizationGrantSource = 'session' | 'project' | 'machine'
 
 export interface MatchedAuthorizationGrant {
   readonly source: AuthorizationGrantSource
   readonly grant: ScopedAuthorizationGrant
+}
+
+function describeCause(cause: unknown) {
+  return cause instanceof Error ? cause.message : String(cause)
+}
+
+/**
+ * A pull request write is covered only by what its choices allow (ADR 0101): a session approval of
+ * the same key when a session approval is offered, or a standing approval kept on this machine for
+ * its action and repository. A grant in the project file never covers one, since teammates pull
+ * that file, and an approval or a request for changes has no standing grant to find, whatever a
+ * hand edit put in the machine's file.
+ */
+async function findPullRequestGrant(
+  sessionId: SessionId,
+  key: AgentAuthorizationScopeKey,
+  choices: PullRequestApprovalChoices,
+) {
+  const sessionMatch = choices.session
+    ? findMatchingGrant(listSessionGrants(sessionId), key)
+    : undefined
+  if (sessionMatch) {
+    return { source: 'session', grant: sessionMatch } satisfies MatchedAuthorizationGrant
+  }
+  if (choices.standing === null) return undefined
+  try {
+    const machineMatch = findMatchingGrant(
+      await machineAuthorizationGrantStore().list(),
+      choices.standing.key,
+    )
+    return (machineMatch ? { source: 'machine', grant: machineMatch } : undefined) satisfies
+      | MatchedAuthorizationGrant
+      | undefined
+  } catch (cause) {
+    // An unreadable file of this machine's approvals must not be read as "granted".
+    logger.warn("Failed to read this machine's authorization grants; treating as no grant", {
+      error: describeCause(cause),
+    })
+    return undefined
+  }
 }
 
 /**
@@ -75,6 +121,9 @@ export async function findGrantCovering(input: {
   readonly projectPath: string | null
   readonly key: AgentAuthorizationScopeKey
 }) {
+  const pullRequest = pullRequestApprovalChoices(input.key)
+  if (pullRequest) return findPullRequestGrant(input.sessionId, input.key, pullRequest)
+
   const sessionMatch = findMatchingGrant(listSessionGrants(input.sessionId), input.key)
   if (sessionMatch) {
     return { source: 'session', grant: sessionMatch } satisfies MatchedAuthorizationGrant
@@ -94,23 +143,49 @@ export async function findGrantCovering(input: {
     // An unreadable project config must not be read as "granted".
     logger.warn('Failed to read project authorization grants; treating as no grant', {
       projectPath: input.projectPath,
-      error: cause instanceof Error ? cause.message : String(cause),
+      error: describeCause(cause),
     })
     return undefined
   }
 }
 
-/** Persists a grant for the project, surviving restarts until revoked. */
+/**
+ * Persists a grant for the project, surviving restarts until revoked. A pull request write's grant
+ * is refused: its standing approvals are kept on this machine (`grantForMachine`), never in a file
+ * the project's teammates pull.
+ */
 export async function grantForProject(projectPath: string, key: AgentAuthorizationScopeKey) {
+  if (key.requesterId === PULL_REQUEST_REQUESTER_ID) {
+    throw new Error(
+      "A pull request approval is kept on this machine, not in the project's settings.",
+    )
+  }
   await grantProjectAuthorization(projectPath, key)
 }
 
-/** Removes a persisted project grant. Applies from the next request, never retroactively. */
+/**
+ * Removes a persisted grant. Applies from the next request, never retroactively. A pull request
+ * key is removed from this machine's approvals; when this machine kept none for it, from the
+ * project file, where a build before ADR 0101's machine approvals kept them.
+ */
 export async function revokeForProject(projectPath: string, key: AgentAuthorizationScopeKey) {
+  if (key.requesterId === PULL_REQUEST_REQUESTER_ID) {
+    if (await machineAuthorizationGrantStore().revoke(key)) return
+  }
   await revokeProjectAuthorization(projectPath, key)
 }
 
 /** Every persisted grant for a project, for the Settings list. */
 export async function listGrantsForProject(projectPath: string) {
   return listProjectAuthorizationGrants(projectPath)
+}
+
+/** Keeps a standing approval on this machine, until revoked in Settings. */
+export async function grantForMachine(key: AgentAuthorizationScopeKey) {
+  await machineAuthorizationGrantStore().grant(key)
+}
+
+/** Every approval kept on this machine, for the Settings list. */
+export async function listGrantsForMachine() {
+  return machineAuthorizationGrantStore().list()
 }

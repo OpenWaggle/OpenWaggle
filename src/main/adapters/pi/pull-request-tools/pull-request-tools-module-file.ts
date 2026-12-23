@@ -23,6 +23,7 @@ export const PULL_REQUEST_TOOLS_PEER_SOURCES = [
   'src/main/adapters/platform/hashing.ts',
   'src/shared/schema.ts',
   'src/shared/schemas/source-control.ts',
+  'src/shared/types/pull-request-authorization.ts',
   'src/shared/types/source-control.ts',
   'src/shared/utils/change-request-url.ts',
   'src/shared/utils/source-control-presentation.ts',

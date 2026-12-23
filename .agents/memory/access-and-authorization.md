@@ -27,6 +27,10 @@ or `access-cli*`.
 - Grants are keyed on requester, capability and resource, and are stored in project config, following
   Codex. Arguments are excluded, and an absent resource is never a wildcard: server-level matching
   would let a server widen its own permissions by shipping a new tool.
+- A grant whose capability this build does not know (a newer build's) is skipped, not fatal: the file
+  schema reads `capability` as a string (`storedAuthorizationGrantSchema`, rest keys kept),
+  `parseProjectConfig` drops it, and writes keep it. The published schema still lists the enum. The pull
+  request tools' standing grants live on the machine, not here (`source-control.md`).
 - An arriving request adds a surface above the composer and changes nothing about it. Do not disable
   the composer, move focus, or change the placeholder, and do not bind Enter to answering a request.
   T3 Code does seize the composer; we deliberately do not.

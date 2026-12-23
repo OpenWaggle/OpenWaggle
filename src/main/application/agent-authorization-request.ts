@@ -3,9 +3,18 @@ import type { AgentAuthorizationScopeKey } from '@shared/types/agent-authorizati
 import { modeConsultsGrants } from '@shared/types/agent-authorization-grants'
 import type { AgentLoopConfirmInteraction } from '@shared/types/agent-loop-interaction'
 import type { SessionId } from '@shared/types/brand'
+import {
+  type PullRequestApprovalChoices,
+  pullRequestApprovalChoices,
+} from '@shared/types/pull-request-authorization'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import { createLogger } from '../logger'
-import { findGrantCovering, grantForProject, grantForSession } from './agent-authorization-grants'
+import {
+  findGrantCovering,
+  grantForMachine,
+  grantForProject,
+  grantForSession,
+} from './agent-authorization-grants'
 import { requestAgentLoopInteraction } from './agent-loop-interaction-broker'
 
 const logger = createLogger('agent-authorization-request')
@@ -30,12 +39,57 @@ function mergedSignal(runSignal: AbortSignal, interactionSignal?: AbortSignal) {
   return AbortSignal.any([runSignal, interactionSignal])
 }
 
-async function persistDecision(input: {
+interface KeptDecision {
   readonly scope: 'session' | 'project'
   readonly sessionId: SessionId
   readonly projectPath: string | null
   readonly scopeKey: AgentAuthorizationScopeKey
-}) {
+}
+
+/**
+ * Keeps a pull request write's approval only as far as its choices reach (ADR 0101). The card offers
+ * no other choice, so a wider one comes from elsewhere, such as `openwaggle sessions answer --for`:
+ * it allows this write once and keeps nothing. "Always allow" keeps the action for the repository on
+ * this machine, never in the project file.
+ */
+async function persistPullRequestDecision(
+  input: KeptDecision,
+  choices: PullRequestApprovalChoices,
+) {
+  if (input.scope === 'session') {
+    if (choices.session) {
+      grantForSession(input.sessionId, input.scopeKey)
+      return
+    }
+    logger.warn('A pull request write offers no session approval; allowing it once only', {
+      sessionId: input.sessionId,
+    })
+    return
+  }
+  if (choices.standing === null) {
+    logger.warn('A pull request write offers no standing approval; allowing it once only', {
+      sessionId: input.sessionId,
+    })
+    return
+  }
+  try {
+    await grantForMachine(choices.standing.key)
+  } catch (cause) {
+    logger.warn('Failed to keep a pull request approval on this machine', {
+      error: cause instanceof Error ? cause.message : String(cause),
+    })
+    // Narrower than asked for, never wider: this request for the session, when that is offered.
+    if (choices.session) grantForSession(input.sessionId, input.scopeKey)
+  }
+}
+
+async function persistDecision(input: KeptDecision) {
+  const pullRequest = pullRequestApprovalChoices(input.scopeKey)
+  if (pullRequest) {
+    await persistPullRequestDecision(input, pullRequest)
+    return
+  }
+
   if (input.scope === 'session') {
     grantForSession(input.sessionId, input.scopeKey)
     return

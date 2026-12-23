@@ -2,8 +2,13 @@ import { safeDecodeUnknown } from '@shared/schema'
 import { authorizationScopeKeySchema } from '@shared/schemas/validation'
 import * as Effect from 'effect/Effect'
 import { validateProjectPath, validateRequiredProjectPath } from '../utils/project-path-validation'
+import type {
+  ListedAuthorizationGrant,
+  ScopedAuthorizationGrant,
+} from '@shared/types/agent-authorization-grants'
 import {
   grantForProject,
+  listGrantsForMachine,
   listGrantsForProject,
   revokeForProject,
 } from './agent-authorization-grants'
@@ -56,9 +61,14 @@ export function revokeProjectAuthorizationOperation(rawProjectPath: unknown, raw
   return editProjectAuthorizationOperation(rawProjectPath, rawKey, revokeForProject)
 }
 
+function listedAt(grant: ScopedAuthorizationGrant, place: ListedAuthorizationGrant['place']) {
+  const listed: ListedAuthorizationGrant = { ...grant, place }
+  return listed
+}
+
 /**
- * Every persistent grant a project records, for the Settings list. A missing or blank project
- * path lists none rather than failing, as the window's read always did.
+ * Every persistent grant a project records, then those this machine keeps, for the Settings list.
+ * A missing or blank project path lists none rather than failing, as the window's read always did.
  */
 export function listProjectAuthorizationGrantsOperation(rawProjectPath: unknown) {
   return Effect.gen(function* () {
@@ -66,10 +76,13 @@ export function listProjectAuthorizationGrantsOperation(rawProjectPath: unknown)
       typeof rawProjectPath === 'string' ? rawProjectPath : null,
     )
     if (!projectPath) return []
-    const grants = yield* Effect.tryPromise({
-      try: () => listGrantsForProject(projectPath),
+    const [project, machine] = yield* Effect.tryPromise({
+      try: () => Promise.all([listGrantsForProject(projectPath), listGrantsForMachine()]),
       catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
     })
-    return [...grants]
+    return [
+      ...project.map((grant) => listedAt(grant, 'project')),
+      ...machine.map((grant) => listedAt(grant, 'machine')),
+    ]
   })
 }

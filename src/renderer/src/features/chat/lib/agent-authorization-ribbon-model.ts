@@ -1,7 +1,6 @@
-import {
-  AGENT_AUTHORIZATION_CAPABILITY_LABELS,
-  type AgentAuthorizationScopeKey,
-} from '@shared/types/agent-authorization-grants'
+import type { AgentAuthorizationScopeKey } from '@shared/types/agent-authorization-grants'
+import { authorizationCapabilityLabel } from '@shared/types/agent-authorization-labels'
+import { pullRequestApprovalChoices } from '@shared/types/pull-request-authorization'
 import type {
   AgentLoopConfirmInteraction,
   AgentLoopInteraction,
@@ -51,7 +50,7 @@ export function isNoteApprovalRequest(
  * a kept approval would cover.
  */
 export function ribbonTargetLine(scopeKey: AgentAuthorizationScopeKey) {
-  const capability = AGENT_AUTHORIZATION_CAPABILITY_LABELS[scopeKey.capability]
+  const capability = authorizationCapabilityLabel(scopeKey)
   return [scopeKey.resource ?? scopeKey.requester, capability].join(' · ')
 }
 
@@ -73,19 +72,40 @@ export interface AllowScopeChoice {
   readonly label: string
 }
 
+const SESSION_CHOICE = {
+  scope: 'session',
+  label: 'Allow for this session',
+} as const satisfies AllowScopeChoice
+
+/**
+ * A pull request write offers what the Host would keep (`pull-request-authorization.ts`): an
+ * approval or a request for changes nothing, a merge this session only, and the others an "Always
+ * allow" for the action in the repository, kept on this machine whatever the project.
+ */
+function pullRequestScopeChoices(scopeKey: AgentAuthorizationScopeKey) {
+  const choices = pullRequestApprovalChoices(scopeKey)
+  if (choices === null) return null
+  const standing: AllowScopeChoice[] = choices.standing
+    ? [{ scope: 'project', label: choices.standing.label }]
+    : []
+  return choices.session ? [SESSION_CHOICE, ...standing] : standing
+}
+
 /**
  * `projectName` is null for a Session with no project, such as a Chat (ADR 0076): the Host keeps a
- * project approval there for the Session alone, so only the session choice is offered.
+ * project approval there for the Session alone, so only the session choice is offered. An empty
+ * list means "Allow once" is the only choice.
  */
 export function allowScopeChoices(
   scopeKey: AgentAuthorizationScopeKey,
   projectName: string | null,
 ) {
-  const session = { scope: 'session', label: 'Allow for this session' } satisfies AllowScopeChoice
-  if (projectName === null) return [session] satisfies readonly AllowScopeChoice[]
+  const pullRequest = pullRequestScopeChoices(scopeKey)
+  if (pullRequest) return pullRequest satisfies readonly AllowScopeChoice[]
+  if (projectName === null) return [SESSION_CHOICE] satisfies readonly AllowScopeChoice[]
   const target = scopeKey.resource ?? scopeKey.requester
   return [
-    session,
+    SESSION_CHOICE,
     {
       scope: 'project',
       // Names the exact requester, capability and destination, so a standing approval can never be

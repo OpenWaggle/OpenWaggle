@@ -1,4 +1,4 @@
-import type { ScopedAuthorizationGrant } from '@shared/types/agent-authorization-grants'
+import type { ListedAuthorizationGrant } from '@shared/types/agent-authorization-grants'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -38,19 +38,31 @@ import { PermissionsSection } from '../sections/PermissionsSection'
 
 const PROJECT = '/tmp/project'
 
-const listIssuesGrant: ScopedAuthorizationGrant = {
+const listIssuesGrant: ListedAuthorizationGrant = {
   requester: 'github-issues',
   requesterId: 'github-issues-id',
   capability: 'mcp.tool-call',
   resource: 'list_issues',
   grantedAt: 1,
+  place: 'project',
 }
 
-const samplingGrant: ScopedAuthorizationGrant = {
+const samplingGrant: ListedAuthorizationGrant = {
   requester: 'github-issues',
   requesterId: 'github-issues-id',
   capability: 'mcp.sampling',
   grantedAt: 2,
+  place: 'project',
+}
+
+/** The pull request tools' "Always allow", kept on this machine only. */
+const commentsGrant: ListedAuthorizationGrant = {
+  requester: 'Pull requests',
+  requesterId: 'openwaggle:pull-requests',
+  capability: 'actions.execute',
+  resource: 'comment:github.com/OpenWaggle/OpenWaggle',
+  grantedAt: 3,
+  place: 'machine',
 }
 
 function setProjectPath(projectPath: string | null) {
@@ -203,6 +215,33 @@ describe('AgentAccessSection', () => {
     })
     await waitFor(() => {
       expect(listAuthorizationGrantsMock).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  it('marks an approval kept on this machine, names a pull request change, and revokes it', async () => {
+    listAuthorizationGrantsMock
+      .mockResolvedValueOnce([listIssuesGrant, commentsGrant])
+      .mockResolvedValueOnce([listIssuesGrant])
+    render(<AgentAccessSection />)
+
+    const revoke = await screen.findByRole('button', {
+      name: 'Revoke Change a pull request · comment:github.com/OpenWaggle/OpenWaggle for Pull requests',
+    })
+    // Only the machine's approval carries the mark.
+    expect(screen.getAllByText('This machine')).toHaveLength(1)
+    expect(revoke.closest('div')?.parentElement).toHaveTextContent('This machine')
+    fireEvent.click(revoke)
+
+    await waitFor(() => {
+      expect(revokeAuthorizationMock).toHaveBeenCalledWith(PROJECT, {
+        requester: 'Pull requests',
+        requesterId: 'openwaggle:pull-requests',
+        capability: 'actions.execute',
+        resource: 'comment:github.com/OpenWaggle/OpenWaggle',
+      })
+    })
+    await waitFor(() => {
+      expect(screen.queryByText('This machine')).not.toBeInTheDocument()
     })
   })
 

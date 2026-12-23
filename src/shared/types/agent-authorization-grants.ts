@@ -20,6 +20,13 @@ export const AGENT_AUTHORIZATION_CAPABILITIES = [
 
 export type AgentAuthorizationCapability = (typeof AGENT_AUTHORIZATION_CAPABILITIES)[number]
 
+/** Whether a stored capability is one this build knows; a newer build's is not. */
+export function isAgentAuthorizationCapability(
+  value: string,
+): value is AgentAuthorizationCapability {
+  return AGENT_AUTHORIZATION_CAPABILITIES.some((capability) => capability === value)
+}
+
 /**
  * What a grant is bound to.
  *
@@ -49,10 +56,20 @@ export interface ScopedAuthorizationGrant extends AgentAuthorizationScopeKey {
 }
 
 /**
+ * A kept grant as Settings lists it: from the project's settings file, or kept on this machine only
+ * (the pull request tools' "Always allow"). Revoke takes the key alone; the Host finds the place.
+ */
+export interface ListedAuthorizationGrant extends ScopedAuthorizationGrant {
+  readonly place: 'project' | 'machine'
+}
+
+/**
  * How far an approval reaches.
  *
  * `once` leaves nothing behind. `session` lives only in memory for the current session. `project`
- * is written to the project config and survives restarts until revoked.
+ * is "Always allow": written to the project config and kept until revoked, except for the pull
+ * request tools, whose standing approvals the Host keeps on this machine only
+ * (`pull-request-authorization.ts`).
  */
 export const AGENT_AUTHORIZATION_DECISION_SCOPES = ['once', 'session', 'project'] as const
 
@@ -88,7 +105,10 @@ export function findMatchingGrant(
   return grants.find((grant) => authorizationScopeKeysMatch(grant, key))
 }
 
-/** Human-readable label for a capability, for prompts and the Settings list. */
+/**
+ * Human-readable label for a capability. Prompts and Settings name a grant with
+ * `authorizationCapabilityLabel`, which also reads the requester.
+ */
 export const AGENT_AUTHORIZATION_CAPABILITY_LABELS = {
   'actions.execute': 'Run project actions',
   'actions.stop': 'Stop project actions',
