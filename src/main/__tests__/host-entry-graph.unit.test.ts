@@ -21,6 +21,8 @@ const FORBIDDEN_MODULES: readonly { readonly label: string; readonly pattern: Re
   { label: 'the Electron adapters', pattern: /^src\/main\/adapters\/electron\//u },
   { label: 'the desktop shell bindings', pattern: /^src\/main\/desktop-shell\//u },
   { label: 'the desktop UI', pattern: /^src\/main\/desktop-ui\.ts$/u },
+  // `openwaggle setup`, `uninstall` and `providers` run in the CLI's own process, never a Host's.
+  { label: 'the server CLI commands', pattern: /^src\/main\/adapters\/server-cli\//u },
 ]
 
 describe('the Node Host composition root (ADR 0090)', () => {

@@ -40,6 +40,7 @@ describe("the standalone build's commands (ADR 0095)", () => {
       'sessions-cli-entry.ts',
       'access-cli-entry.ts',
       'mcp-cli-entry.ts',
+      'adapters/server-cli/server-cli-api.ts',
     ]) {
       expect(graph.has(path.join(MAIN_ROOT, entry)), entry).toBe(true)
     }
