@@ -4,12 +4,14 @@
  * (it holds nothing to lose), one with changes stays on disk, and only when the person ticks
  * "Also remove other worktrees" is it snapshotted to a hidden ref and then removed.
  */
+import type { SessionId } from '@shared/types/brand'
 import type {
   ArchiveParallelWaggleGroupCommand,
   DetachParallelWaggleMemberCommand,
   KeepParallelWaggleMemberCommand,
   RenameParallelWaggleGroupCommand,
 } from '@shared/types/parallel-waggle'
+import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
 import type {
@@ -32,6 +34,15 @@ const REASON_HAS_CHANGES = 'It has changes and was not asked to be removed.'
 const REASON_UNMEASURED = 'It could not be checked for changes.'
 const REASON_NO_SNAPSHOT = 'Its changes could not be saved before removal.'
 const REASON_UNSETTLED = 'It could not be removed.'
+const REASON_RUN_ACTIVE = 'Its Run was still stopping.'
+
+/**
+ * How long Keep waits for a stopped member's Run to clear before it touches the worktree. The
+ * Host's interrupt itself answers after at most 5 s even when the Run's teardown hangs
+ * (`RUN_INTERRUPTION_SETTLEMENT_WAIT_MS`), so the Run may still write when the interrupt returns.
+ */
+export const RUN_CLEAR_POLL_MS = 250
+export const RUN_CLEAR_WAIT_MS = 10_000
 
 function keepWorktree(tally: WorktreeTally, reason: string) {
   tally.kept += 1
@@ -53,6 +64,30 @@ export function stopMember(ctx: ParallelWaggleContext, member: ParallelWaggleMem
   }).pipe(Effect.catch(warn('Could not stop a Parallel Waggle member before archiving it')))
 }
 
+/** The member's facts once its Run has cleared, or as they stand after a bounded wait. */
+function factsAfterRunClears(ctx: ParallelWaggleContext, sessionId: SessionId) {
+  return Effect.gen(function* () {
+    let facts = yield* ctx.sessions.facts(sessionId)
+    for (
+      let waited = 0;
+      facts?.activeRunId && waited < RUN_CLEAR_WAIT_MS;
+      waited += RUN_CLEAR_POLL_MS
+    ) {
+      yield* Effect.sleep(Duration.millis(RUN_CLEAR_POLL_MS))
+      facts = yield* ctx.sessions.facts(sessionId)
+    }
+    return facts
+  })
+}
+
+/** The Session and project of a member that has a worktree of its own to settle, else null. */
+function worktreeOwner(group: ParallelWaggleGroupRecord, member: ParallelWaggleMemberRecord) {
+  if (member.sessionId === null || member.workspace !== 'worktree' || group.projectPath === null) {
+    return null
+  }
+  return { sessionId: member.sessionId, projectPath: group.projectPath }
+}
+
 /**
  * Settles one archived member's worktree. Without changes it is removed; with changes it is kept,
  * or, when `removeChanged`, saved under its hidden ref first and then removed.
@@ -65,16 +100,17 @@ function settleWorktree(
   tally: WorktreeTally,
 ) {
   return Effect.gen(function* () {
-    if (
-      member.sessionId === null ||
-      member.workspace !== 'worktree' ||
-      group.projectPath === null
-    ) {
-      return
-    }
-    const facts = yield* ctx.sessions.facts(member.sessionId)
+    const owner = worktreeOwner(group, member)
+    if (owner === null) return
+    const { sessionId, projectPath } = owner
+    const facts = yield* factsAfterRunClears(ctx, sessionId)
     const worktreePath = facts?.worktreePath ?? null
     if (worktreePath === null || group.baseCommit === null) return
+    // A Run that is still writing would make the diff, the snapshot and the removal disagree.
+    if (facts?.activeRunId) {
+      keepWorktree(tally, REASON_RUN_ACTIVE)
+      return
+    }
     const diff = yield* ctx.workspaces.diffStats({
       workingPath: worktreePath,
       baseCommit: group.baseCommit,
@@ -88,7 +124,7 @@ function settleWorktree(
     if (hasChanges) {
       const snapshot = yield* ctx.workspaces.snapshot({
         workingPath: worktreePath,
-        sessionId: member.sessionId,
+        sessionId,
         baseCommit: group.baseCommit,
       })
       if (snapshot === null) {
@@ -97,7 +133,7 @@ function settleWorktree(
       }
     }
     const removal = yield* ctx.workspaces.removeWorktree({
-      projectPath: group.projectPath,
+      projectPath,
       worktreePath,
       force: hasChanges,
     })

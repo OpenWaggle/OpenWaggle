@@ -1,6 +1,10 @@
 import type { ParallelWaggleGroupId, ParallelWaggleMemberId } from '@shared/types/brand'
+import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
+import * as Fiber from 'effect/Fiber'
+import * as TestClock from 'effect/testing/TestClock'
 import { describe, expect, it } from 'vitest'
+import { RUN_CLEAR_WAIT_MS } from '../parallel-waggle-keep'
 import {
   createCommand,
   memberIdAt,
@@ -221,6 +225,56 @@ describe('Parallel Waggle Keep (ADR 0100, ADR 0060)', () => {
     expect(world.events.at(-1)).toMatchObject({
       type: 'upserted',
       group: { title: 'Custom title' },
+    })
+  })
+
+  describe('a member whose Run is still stopping', () => {
+    const keepFirst = (world: World, removeOtherWorktrees: boolean) =>
+      setup(world, ({ groupId, memberIds, parts }) =>
+        Effect.gen(function* () {
+          const keep = yield* Effect.forkChild(
+            parts.service.keep({
+              groupId,
+              memberId: memberIdAt(memberIds, 0),
+              removeOtherWorktrees,
+            }),
+          )
+          // The member's reads run on real I/O, so the clock moves in steps between turns of the loop.
+          for (let step = 0; step < 50; step += 1) {
+            yield* TestClock.adjust(Duration.millis(RUN_CLEAR_WAIT_MS / 20))
+            yield* Effect.promise(() => new Promise((resolve) => setImmediate(resolve)))
+          }
+          return yield* Fiber.join(keep)
+        }).pipe(Effect.provide(TestClock.layer())),
+      )
+
+    it('waits for the Run to clear before it measures, snapshots and removes the worktree', async () => {
+      const world = new World()
+      world.diffs.set('/worktrees/session-3', { additions: 4, deletions: 1, files: 2 })
+      world.facts.set('session-3', { run: 'active', activeRunId: 'run-session-3' })
+      world.runClearsAfterReads.set('session-3', 3)
+      const outcome = await keepFirst(world, true)
+      expect(world.interrupted).toEqual(['session-3'])
+      expect(outcome).toMatchObject({ status: 'applied', worktrees: { removed: 2, kept: 0 } })
+      expect(world.snapshots).toEqual([
+        { workingPath: '/worktrees/session-3', sessionId: 'session-3' },
+      ])
+      // Three reads after the interrupt, each a poll that waited.
+      expect(world.runClearsAfterReads.get('session-3')).toBeLessThan(0)
+    })
+
+    it('keeps the worktree, untouched, when the Run is still active after the bounded wait', async () => {
+      const world = new World()
+      world.diffs.set('/worktrees/session-3', { additions: 4, deletions: 1, files: 2 })
+      world.facts.set('session-3', { run: 'active', activeRunId: 'run-session-3' })
+      world.stuckRuns.add('session-3')
+      const outcome = await keepFirst(world, true)
+      expect(outcome).toMatchObject({
+        status: 'applied',
+        worktrees: { removed: 1, kept: 1, keptReasons: ['Its Run was still stopping.'] },
+      })
+      expect(world.snapshots).toEqual([])
+      expect(world.removed).toEqual([{ worktreePath: '/worktrees/session-2', force: false }])
     })
   })
 })

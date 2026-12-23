@@ -16,7 +16,6 @@ import type * as SqlClient from 'effect/sql/SqlClient'
 import { afterEach, beforeEach } from 'vitest'
 import { makeSqliteParallelWaggleGroupRepository } from '../../../adapters/sqlite-parallel-waggle-group-repository'
 import type { ParallelWaggleSessionFacts } from '../../../domain/parallel-waggle/parallel-waggle-session-facts'
-import type { ParallelWaggleAdmissionShape } from '../../../ports/parallel-waggle-admission'
 import type {
   ParallelWaggleLaunchInput,
   ParallelWaggleSessionsShape,
@@ -30,6 +29,7 @@ import {
 } from '../../../services/__tests__/database-migrations.test-harness'
 import { makeParallelWaggleCaches, type ParallelWaggleContext } from '../parallel-waggle-context'
 import { makeParallelWaggleGroupService } from '../parallel-waggle-group-service'
+import { makeAdmission } from './parallel-waggle-admission.test-support'
 
 export const MODEL_A = 'anthropic/claude-sonnet-5-5'
 export const MODEL_B = 'openai/gpt-5.4'
@@ -73,6 +73,10 @@ export class World {
   snapshots: { workingPath: string; sessionId: string }[] = []
   events: ParallelWaggleGroupEvent[] = []
   facts = new Map<string, Partial<ParallelWaggleSessionFacts>>()
+  /** Facts reads that follow an interrupt before the Session's Run clears, for a slow teardown. */
+  runClearsAfterReads = new Map<string, number>()
+  /** Sessions whose Run an interrupt does not clear: a teardown that hangs. */
+  stuckRuns = new Set<string>()
   replies = new Map<string, string>()
   diffs = new Map<string, { additions: number; deletions: number; files: number } | null>()
   diffText = 'diff --git a/x b/x\n+changed\n'
@@ -114,6 +118,10 @@ function factsFor(world: World, sessionId: string) {
   return facts
 }
 
+function clearRun(world: World, sessionId: string) {
+  world.facts.set(sessionId, { ...world.facts.get(sessionId), run: 'completed', activeRunId: null })
+}
+
 export function makeSessions(world: World, sql: SqlClient.SqlClient) {
   const shape: ParallelWaggleSessionsShape = {
     launch: (input) =>
@@ -139,6 +147,11 @@ export function makeSessions(world: World, sql: SqlClient.SqlClient) {
     facts: (sessionId) =>
       Effect.sync(() => {
         world.factsReads += 1
+        const left = world.runClearsAfterReads.get(sessionId)
+        if (left !== undefined && world.interrupted.includes(sessionId)) {
+          world.runClearsAfterReads.set(sessionId, left - 1)
+          if (left <= 0) clearRun(world, sessionId)
+        }
         return factsFor(world, sessionId)
       }),
     setupState: (sessionId) =>
@@ -162,7 +175,13 @@ export function makeSessions(world: World, sql: SqlClient.SqlClient) {
       }),
     lastReply: ({ sessionId }) => Effect.succeed(world.replies.get(sessionId) ?? null),
     costUsd: () => Effect.succeed(0.25),
-    interrupt: ({ sessionId }) => Effect.sync(() => void world.interrupted.push(sessionId)),
+    interrupt: ({ sessionId }) =>
+      Effect.sync(() => {
+        world.interrupted.push(sessionId)
+        if (!world.stuckRuns.has(sessionId) && !world.runClearsAfterReads.has(sessionId)) {
+          clearRun(world, sessionId)
+        }
+      }),
     archive: (sessionId) =>
       Effect.sync(() => {
         world.archived.push(sessionId)
@@ -211,32 +230,6 @@ export function makeWorkspaces(world: World) {
         }
         world.removed.push({ worktreePath, force })
         return { removed: true } as const
-      }),
-  }
-  return shape
-}
-
-export function makeAdmission(world: World) {
-  const shape: ParallelWaggleAdmissionShape = {
-    projectAvailable: (projectPath) => Effect.succeed(projectPath.startsWith('/projects/')),
-    checkModel: ({ model }) =>
-      Effect.sync(() => {
-        if (model.startsWith('auto/')) {
-          return {
-            status: 'refused',
-            code: 'model-unavailable',
-            message: 'Auto is virtual.',
-          } as const
-        }
-        const provider = model.split('/')[0] ?? ''
-        if (world.restrictedProviders.has(provider)) {
-          return {
-            status: 'refused',
-            code: 'model-provider-restricted',
-            message: `Provider ${provider} is restricted.`,
-          } as const
-        }
-        return { status: 'ok', contextWindow: world.contextWindow } as const
       }),
   }
   return shape
