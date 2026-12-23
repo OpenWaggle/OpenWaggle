@@ -111,6 +111,7 @@ export function deliverChangeRequestWatchWake(wake: ChangeRequestWatchWake) {
       ceiling === 'ask-for-approval' || latest?.runAuthorizationOverride === 'ask-for-approval'
     const settings = yield* SettingsService
     const snapshot = yield* settings.get()
+    yield* repository.recordWakeCaller({ idempotencyKey: wake.idempotencyKey, callerId })
     const response = yield* executeSessionControlMutation({
       callerId,
       hostRunCeiling: snapshot.sessionHostRunCeiling,

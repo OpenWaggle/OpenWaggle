@@ -54,6 +54,7 @@ A watch stops by itself:
 
 - after its message about the merge or close,
 - once the checks finish, if it was watching the checks,
+- after 3 reads in a row of the same head commit find no checks, if it was watching the checks. Its last message says no checks ran on that commit,
 - when you archive or delete the session,
 - after 10 messages in a row that held only comments,
 - after 8 failed reads in a row. Its last message says why it stopped.
@@ -76,9 +77,9 @@ In a project session, the agent has its own pull request tools, so it reads and 
 | `pull_request_merge` | Merges, or turns auto-merge on or off |
 | `pull_request_watch` | Starts or stops a [watch](#watch-a-request) of a request for the session, or lists the session's watches |
 
-The agent names a request by its link, by its number, or not at all. With no request named, it works on the request for the session's branch. A number without a repository means the repository of the session's remote. A link to another host works only if **Settings > Connections > Source control** already lists that host as GitHub or GitLab.
+The agent names a request by its link, by its number, or not at all. With no request named, it works on the request for the session's branch. A number without a repository means the repository of the session's remote. A link to github.com, gitlab.com or a `*.ghe.com` host always works. A link to another host works only if OpenWaggle already knows that host's provider from your choice, a project choice you approved, a `gh` or `glab` sign-in or credential helper, or the host's request refs. A host name that contains `github` or `gitlab`, or a repository path deeper than *owner/repository*, is not enough. To use such a host, set it to GitHub or GitLab in **Settings > Connections > Source control**.
 
-Reading never asks you, and neither does starting or stopping a watch, because a watch changes nothing on the host. Every change follows the session's access mode. With **YOLO**, it goes ahead. With **Ask for approval**, OpenWaggle shows what the agent wants to do, such as the comment it will post, and waits for you. An approval covers one kind of change to one request. Allowing a comment on #12 does not allow a merge of #12 or a comment on #13. Merging, closing and approving each need their own approval. If a run has no window to ask in, the agent changes nothing unless the session is in **YOLO**.
+Reading never asks you, and neither does starting or stopping a watch, because a watch changes nothing on the host. Every change follows the session's access mode. With **YOLO**, it goes ahead. With **Ask for approval**, OpenWaggle shows what the agent wants to do, such as the comment it will post, and waits for you. An approval covers one kind of change to one request. Allowing a comment on #12 does not allow a merge of #12 or a comment on #13. Merging, closing and approving each need their own approval. An approval to merge, or to turn on auto-merge, covers only the head commit it names, so after a push the agent asks again. For a request on a host other than github.com, the approval names the host too. If a run has no window to ask in, the agent changes nothing unless the session is in **YOLO**.
 
 `pull_request_create` never pushes. The agent pushes the branch first, and the new request appears under the session's outputs. To merge, the agent passes the head commit it last read. If someone pushed since then, OpenWaggle refuses the merge and the agent reads the request again. The tool tells the agent to merge only when you asked for it.
 

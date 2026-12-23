@@ -112,6 +112,27 @@ describe('pull_request_read', () => {
     expect(driver.detail).not.toHaveBeenCalled()
   })
 
+  // Regression: an agent's URL reached any host whose name held "github" or "gitlab", or whose
+  // path nested an owner, because the resolver guesses those for a remote.
+  it.each(['host-name', 'repository-path'] as const)(
+    'never reaches a host whose provider is only a %s guess',
+    async (remoteSource) => {
+      const guessed = { ...GITHUB_REPOSITORY, host: 'github.evil.example' }
+      const { run, driver } = pullRequestToolsHarness({
+        resolveRemote: () => guessed,
+        remoteSource,
+      })
+
+      const result = await run('pull_request_read', {
+        url: 'https://github.evil.example/acme/app/pull/3',
+      })
+
+      expect(result.isError).toBe(true)
+      expect(result.text).toContain('does not know which provider runs github.evil.example')
+      expect(driver.detail).not.toHaveBeenCalled()
+    },
+  )
+
   it('reads a request on another host the settings know', async () => {
     const enterprise = { ...GITHUB_REPOSITORY, host: 'git.acme.io' }
     const { run, driver, backend } = pullRequestToolsHarness({ resolveRemote: () => enterprise })

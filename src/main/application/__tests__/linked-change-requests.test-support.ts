@@ -104,6 +104,23 @@ export function runLinks<A, E>(
   return state.runtime.runPromise(effect)
 }
 
+/** A Run of `session` started with this idempotency key, as `callerId`. */
+export function insertRun(
+  session: string,
+  runId: string,
+  idempotencyKey: string,
+  callerId: string,
+) {
+  return Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    yield* sql`
+      INSERT INTO session_runs (id, session_id, status, intent_json, created_at, updated_at)
+      VALUES (${runId}, ${session}, ${'active'},
+        ${JSON.stringify({ callerId, idempotencyKey })}, ${1}, ${1})
+    `
+  })
+}
+
 /** The URLs of a Session's links, oldest first. */
 export function linkedUrls(sessionId: string) {
   return runLinks(listSessionLinkedChangeRequests(SessionId(sessionId))).then((links) =>

@@ -2,7 +2,11 @@ import type {
   OpenChangeRequestPayload,
   SourceControlRepositoryIdentity,
 } from '@shared/types/change-request'
-import { authorizePullRequestWrite, type PullRequestWrite } from './pull-request-tool-authorize'
+import {
+  approvalRepository,
+  authorizePullRequestWrite,
+  type PullRequestWrite,
+} from './pull-request-tool-authorize'
 import { unsupportedWrite } from './pull-request-tool-capabilities'
 import type { PullRequestToolEnv } from './pull-request-tool-context'
 import { answered, failed } from './pull-request-tool-result'
@@ -52,7 +56,7 @@ function createWrite(payload: OpenChangeRequestPayload, target: SourceControlRep
   const write: PullRequestWrite = {
     grant: 'create',
     resource: `${target.host}/${name}`,
-    action: `open a ${payload.draft === true ? 'draft ' : ''}request in ${name} from ${payload.headRef}${into}, titled "${payload.title}"`,
+    action: `open a ${payload.draft === true ? 'draft ' : ''}request in ${approvalRepository(target)} from ${payload.headRef}${into}, titled "${payload.title}"`,
     ...(payload.body === undefined ? {} : { content: payload.body }),
   }
   return write

@@ -160,13 +160,19 @@ function makeRepository(sql: SqlClient.SqlClient) {
     listWorking: (now) =>
       sql`
         SELECT ${columns} FROM ${from}
-        WHERE session.archived = 1 OR watch.request_key IN (
+        LEFT JOIN (
           -- Every watch of a request with work, so one read serves all of them.
-          SELECT working.request_key FROM session_change_request_watches AS working
-          WHERE working.next_read_at <= ${now} OR working.pending_json IS NOT NULL
-            OR working.delivering_key IS NOT NULL OR working.ending IS NOT NULL
-        )
-        ORDER BY watch.request_key ASC, watch.session_id ASC
+          SELECT working.request_key,
+            MAX(working.pending_json IS NOT NULL OR working.delivering_key IS NOT NULL
+              OR working.ending IS NOT NULL) AS delivers,
+            MIN(working.next_read_at) AS due_at
+          FROM session_change_request_watches AS working
+          GROUP BY working.request_key
+        ) AS work ON work.request_key = watch.request_key
+        WHERE session.archived = 1 OR work.delivers = 1 OR work.due_at <= ${now}
+        -- What is due first, so the limit never leaves the same requests out on every pass.
+        ORDER BY session.archived DESC, work.delivers DESC, work.due_at ASC,
+          watch.request_key ASC, watch.session_id ASC
         LIMIT ${WORKING_LIMIT}
       `.pipe(
         Effect.flatMap(decodeRows),

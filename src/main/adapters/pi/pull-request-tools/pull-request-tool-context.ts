@@ -1,6 +1,7 @@
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
+import type { SourceControlProviderSource } from '@shared/types/source-control'
 import type {
   ChangeRequestFailure,
   ChangeRequestOutcome,
@@ -19,6 +20,12 @@ import type { PullRequestToolName } from './pull-request-tools-parameters'
  * side bundles the other): the Session, its Workspace, the source-control services and how to ask.
  */
 
+/** A URL's repository, and how its host's provider was decided. */
+export interface PullRequestRemoteRepository {
+  readonly repository: SourceControlRepositoryIdentity
+  readonly source: SourceControlProviderSource | null
+}
+
 /** The source-control services the tools read and change, injectable for tests. */
 export interface PullRequestToolBackend extends Pick<
   SourceControlToolBackend,
@@ -34,7 +41,7 @@ export interface PullRequestToolBackend extends Pick<
   readonly resolveRemoteRepository: (
     workingPath: string,
     remoteUrl: string,
-  ) => Promise<SourceControlRepositoryIdentity | null>
+  ) => Promise<PullRequestRemoteRepository | null>
   readonly linkCreated: typeof linkAgentCreatedChangeRequest
   /** The Session Host's Change request watches, or null in a process that runs none. */
   readonly watches: () => AgentChangeRequestWatches | null

@@ -4,10 +4,21 @@ import {
   detail,
   ok,
 } from '../../../../services/source-control/__tests__/change-request-service-fixtures'
-import { parsed, pullRequestToolsHarness } from './pull-request-tools.test-harness'
+import {
+  GITHUB_REPOSITORY,
+  parsed,
+  pullRequestToolsHarness,
+} from './pull-request-tools.test-harness'
 
 const HEAD = 'abc1234def5678'
 const withHead = { detail: async () => ok(detail({ headCommit: HEAD })) }
+
+/** What each request to the user said. */
+function messagesOf(authorize: { readonly mock: { readonly calls: readonly unknown[][] } }) {
+  return authorize.mock.calls.map(([request]) =>
+    isMatching({ message: P.string }, request) ? request.message : null,
+  )
+}
 
 /** The grant each request to the user named. */
 function scopeOf(authorize: { readonly mock: { readonly calls: readonly unknown[][] } }) {
@@ -43,7 +54,8 @@ describe('pull_request_merge', () => {
     expect(driver.runAction).not.toHaveBeenCalled()
   })
 
-  it('merges at the full head commit after the user allows this merge of this request', async () => {
+  // The resource names the full head: a lasting approval once let a merge at a later head pass.
+  it('merges at the full head commit after the user allows this merge of this head', async () => {
     const { run, authorize, driver } = pullRequestToolsHarness({ driver: withHead })
 
     const result = await run('pull_request_merge', { number: 7, expectedHeadCommit: 'abc1234' })
@@ -52,14 +64,73 @@ describe('pull_request_merge', () => {
     expect(scopeOf(authorize)).toEqual([
       expect.objectContaining({
         requesterId: 'openwaggle:pull-requests',
-        resource: 'merge:github.com/acme/app#7',
+        resource: `merge:github.com/acme/app#7@${HEAD}`,
       }),
+    ])
+    expect(messagesOf(authorize)).toEqual([
+      'The agent wants to merge acme/app#7 (squash) at abc1234.',
     ])
     expect(driver.runAction).toHaveBeenCalledWith(expect.anything(), {
       action: 'merge',
       method: 'squash',
       expectedHeadCommit: HEAD,
     })
+  })
+
+  // Regression: seven spaces passed the schema, trimmed to "" and matched any head.
+  it.each([
+    ['pull_request_merge', { number: 7, expectedHeadCommit: '       ' }],
+    [
+      'pull_request_merge',
+      { number: 7, action: 'enable-auto-merge', expectedHeadCommit: 'abc123z' },
+    ],
+    [
+      'pull_request_review',
+      {
+        number: 7,
+        verdict: 'comment',
+        expectedHeadCommit: '        ',
+        comments: [{ path: 'a.ts', line: 3, body: 'Typo' }],
+      },
+    ],
+  ])(
+    '%s refuses a head pin that is not 7 to 64 hex characters, before any read',
+    async (name, params) => {
+      const read = vi.fn(withHead.detail)
+      const { run, authorize, backend } = pullRequestToolsHarness({
+        driver: { detail: read },
+        capabilities: { reviewVerdicts: ['comment'], lineComments: true },
+      })
+
+      const result = await run(name, params)
+
+      expect(result.isError).toBe(true)
+      expect(result.details).toMatchObject({ code: 'invalid-target' })
+      expect(result.text).toContain('expectedHeadCommit must be 7 to 64 hex characters')
+      expect(backend.openWorkingTree).not.toHaveBeenCalled()
+      expect(read).not.toHaveBeenCalled()
+      expect(authorize).not.toHaveBeenCalled()
+    },
+  )
+
+  it('names the host of a request on another host when it asks', async () => {
+    const enterprise = { ...GITHUB_REPOSITORY, host: 'acme.ghe.com' }
+    const { run, authorize } = pullRequestToolsHarness({
+      driver: withHead,
+      resolveRemote: () => enterprise,
+    })
+
+    await run('pull_request_merge', {
+      url: 'https://acme.ghe.com/acme/app/pull/7',
+      expectedHeadCommit: HEAD,
+    })
+
+    expect(messagesOf(authorize)).toEqual([
+      'The agent wants to merge acme.ghe.com/acme/app#7 (squash) at abc1234.',
+    ])
+    expect(scopeOf(authorize).map((key) => key?.resource)).toEqual([
+      `merge:acme.ghe.com/acme/app#7@${HEAD}`,
+    ])
   })
 
   it('tells the agent to read again when the host says the head moved', async () => {
@@ -152,6 +223,34 @@ describe('pull_request_update', () => {
     expect(update).toHaveBeenCalledWith(expect.anything(), { title: 'Better' })
     expect(driver.runAction).toHaveBeenCalledWith(expect.anything(), { action: 'close' })
   })
+
+  // Regression: the approval named only the fields, so the person allowed values they never saw.
+  it('shows the person each new value it asks to set', async () => {
+    const { run, authorize } = pullRequestToolsHarness({
+      driver: {
+        update: vi.fn(async () => ok(null)),
+        setLabels: vi.fn(async () => ok(null)),
+        labelCandidates: vi.fn(async () => ok({ candidates: [], truncated: false })),
+      },
+      capabilities: { edit: true, labels: true },
+    })
+
+    const result = await run('pull_request_update', {
+      number: 7,
+      title: 'Better',
+      base: 'release',
+      body: `${'b'.repeat(700)}TAIL`,
+      addLabels: ['bug', 'p1'],
+    })
+
+    expect(result.isError).toBe(false)
+    const [message] = messagesOf(authorize)
+    expect(message).toContain(
+      'change acme/app#7: set the title to "Better", set the base to release, replace the body with the text below; add labels bug, p1:',
+    )
+    expect(message).toContain(`${'b'.repeat(600)}...`)
+    expect(message).not.toContain('TAIL')
+  })
 })
 
 describe('pull_request_respond and pull_request_review', () => {
@@ -174,6 +273,30 @@ describe('pull_request_respond and pull_request_review', () => {
       body: '',
       comments: [],
     })
+  })
+
+  // Regression: the approval said only how many line comments a review held.
+  it("shows each line comment's path, line and text, cut to one preview in total", async () => {
+    const { run, authorize } = pullRequestToolsHarness({
+      driver: { ...withHead, submitReview: vi.fn(async () => ok(null)) },
+      capabilities: { reviewVerdicts: ['comment'], lineComments: true },
+    })
+
+    await run('pull_request_review', {
+      number: 7,
+      verdict: 'comment',
+      body: 'Two notes.',
+      expectedHeadCommit: HEAD,
+      comments: [
+        { path: 'src/a.ts', line: 3, body: 'Typo here' },
+        { path: 'src/b.ts', startLine: 10, line: 12, body: `${'x'.repeat(600)}HIDDEN` },
+      ],
+    })
+
+    const [message] = messagesOf(authorize)
+    expect(message).toContain('review acme/app#7 with 2 line comments:')
+    expect(message).toContain('Two notes.\n\nsrc/a.ts:3: Typo here\n\nsrc/b.ts:10-12: xxx')
+    expect(message).not.toContain('HIDDEN')
   })
 
   it('needs the head commit for line comments', async () => {

@@ -59,6 +59,7 @@ export function loadRunExecutionProfile(
           FROM session_runs
           JOIN change_request_watch_wakes AS wakes
             ON wakes.idempotency_key = json_extract(session_runs.intent_json, '$.idempotencyKey')
+            AND wakes.caller_id = json_extract(session_runs.intent_json, '$.callerId')
             AND wakes.session_id = session_runs.session_id
           WHERE session_runs.id = ${durableSessionRunId(input.runId)}
             AND session_runs.session_id = sessions.id

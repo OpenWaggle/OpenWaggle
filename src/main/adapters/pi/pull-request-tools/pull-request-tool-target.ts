@@ -1,5 +1,6 @@
 import { match } from '@diegogbrisa/ts-match'
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
+import type { SourceControlProviderSource } from '@shared/types/source-control'
 import { answeredByGitHub, parseChangeRequestUrl } from '@shared/utils/change-request-url'
 import type { PullRequestToolEnv, ResolvedPullRequest } from './pull-request-tool-context'
 import { failed } from './pull-request-tool-result'
@@ -8,8 +9,10 @@ import { failed } from './pull-request-tool-result'
  * Which request, or which repository, a call names (issue #702, "Agent tools"): a `url`, a `number`
  * with an optional `repository` on the remote's host, or neither for the request of the Session's
  * branch. The repository defaults to the Session's remote, decided by the same resolver as the
- * Session Summary (ADR 0048). A request on another host is allowed when the person's settings know
- * that host; the provider of an unknown host is never guessed.
+ * Session Summary (ADR 0048), which may guess a provider from a host name holding "github" or
+ * "gitlab" or from a nested owner path. A URL the agent supplies reaches its host only when the
+ * host's provider was decided some other way: the person's choice, an approved project
+ * declaration, a public host, a CLI sign-in, a git credential helper or the remote's refs.
  */
 
 export interface PullRequestTargetParameters {
@@ -19,6 +22,12 @@ export interface PullRequestTargetParameters {
 }
 
 const PROVIDER_NAMES = { github: 'GitHub', gitlab: 'GitLab', 'tanstack-source': 'TanStack Source' }
+
+/** Decisions the resolver guesses from a URL's shape, which an agent's URL never gets. */
+const GUESSED_SOURCES: ReadonlySet<SourceControlProviderSource> = new Set([
+  'host-name',
+  'repository-path',
+])
 
 type Resolved<T> = { readonly ok: true; readonly value: T } | ReturnType<typeof failed>
 
@@ -104,16 +113,17 @@ async function fromUrl(env: PullRequestToolEnv, url: string) {
   if (parsed.provider === 'tanstack-source') {
     return failed('unsupported', 'OpenWaggle cannot read TanStack Source requests yet.')
   }
-  const repository = await env.call.backend.resolveRemoteRepository(
+  const resolved = await env.call.backend.resolveRemoteRepository(
     env.workingPath,
     `https://${parsed.host}/${parsed.owner}/${parsed.repository}.git`,
   )
-  if (!repository) {
+  if (!resolved || resolved.source === null || GUESSED_SOURCES.has(resolved.source)) {
     return failed(
       'invalid-target',
       `OpenWaggle does not know which provider runs ${parsed.host}. Ask the user to choose GitHub or GitLab for it in Settings > Connections > Source control, or to let you set it with source_control.`,
     )
   }
+  const { repository } = resolved
   if (repository.provider !== parsed.provider) {
     return failed(
       'invalid-target',

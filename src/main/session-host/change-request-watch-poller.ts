@@ -245,17 +245,21 @@ export function createChangeRequestWatchPoller<R>(deps: ChangeRequestWatchPoller
         idempotencyKey,
         text: wake.text,
       })
+      // A delivery that failed after its Run was committed still started it.
+      const started =
+        outcome === 'started' ||
+        (yield* repository.wakeStarted({ sessionId: watch.sessionId, idempotencyKey }))
       yield* repository.finishDelivery({
         sessionId: watch.sessionId,
         key: watch.key,
         idempotencyKey,
-        started: outcome === 'started',
+        started,
         commentOnlyWakes: wake.commentOnlyWakes,
         ends: wake.ends,
         now: deps.now(),
       })
-      if (outcome === 'started' && wake.ends) publishWatchChanged(watch.sessionId)
-      noteOutcome(watch, outcome)
+      if (started && wake.ends) publishWatchChanged(watch.sessionId)
+      noteOutcome(watch, started ? 'started' : outcome)
     })
 
   /** One pass: archived Sessions' watches end, due reads run, pending changes are delivered. */

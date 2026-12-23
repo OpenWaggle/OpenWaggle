@@ -1,6 +1,10 @@
 import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
 import { redactSourceControlText } from '../source-control-tool-redaction'
-import { authorizePullRequestWrite, requestWrite } from './pull-request-tool-authorize'
+import {
+  approvalLabel,
+  authorizePullRequestWrite,
+  requestWrite,
+} from './pull-request-tool-authorize'
 import { unsupportedWrite } from './pull-request-tool-capabilities'
 import type { PullRequestToolEnv } from './pull-request-tool-context'
 import {
@@ -92,7 +96,7 @@ async function rerun(
     requestWrite(
       { target, label },
       'rerun-checks',
-      `re-run ${String(ids.value.length)} checks of ${label}`,
+      `re-run ${String(ids.value.length)} checks of ${approvalLabel({ target })}`,
     ),
   )
   if (refused) return refused

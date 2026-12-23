@@ -1,5 +1,6 @@
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
+import { redactSourceControlText } from '../adapters/pi/source-control-tool-redaction'
 import { loadGithubChangeRequests } from '../adapters/source-control/github-change-requests/github-change-requests-module'
 import { SessionId } from '@shared/types/brand'
 import {
@@ -35,7 +36,7 @@ export const runChangeRequestWatchesBackground = Effect.gen(function* () {
   const poller = createChangeRequestWatchPoller({
     now: () => Date.now(),
     logic: () => loadGithubChangeRequests(),
-    reads: () => changeRequestService(),
+    reads: () => ({ ...changeRequestService(), redact: redactSourceControlText }),
     deliver: deliverChangeRequestWatchWake,
   })
   const run = Effect.runPromiseWith(context)

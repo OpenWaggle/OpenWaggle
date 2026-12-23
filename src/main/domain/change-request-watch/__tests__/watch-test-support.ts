@@ -7,6 +7,7 @@ import type {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import type { ChangeRequestWatchUntil } from '@shared/types/change-request-watch'
+import { redactSourceControlText } from '../../../adapters/pi/source-control-tool-redaction'
 import { prepareWatchWake } from '../watch-message'
 import { readWatchedChangeRequest, type WatchReads } from '../watch-observation'
 import { advanceWatch } from '../watch-progress'
@@ -162,6 +163,7 @@ export function fakeReads(request: FakeRequest) {
       note('viewer', target)
       return ok({ login: VIEWER })
     },
+    redact: redactSourceControlText,
   }
   return { reads, calls }
 }

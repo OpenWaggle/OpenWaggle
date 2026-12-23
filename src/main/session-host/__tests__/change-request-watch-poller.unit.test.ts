@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   changedSessions,
   forgetChangedSessions,
+  insertRun,
   runLinks,
   useLinkDatabase,
 } from '../../application/__tests__/linked-change-requests.test-support'
@@ -32,10 +33,18 @@ import {
 
 const LOGIC = { readWatchedChangeRequest, advanceWatch, prepareWatchWake }
 
+const DESKTOP_CALLER = 'gui:local-user'
+
+/**
+ * How the fake Host answers a wake: as Session Control would, or by committing the Run as the
+ * desktop user and then failing, as a delivery does when publishing its response throws.
+ */
+type FakeDelivery = ChangeRequestWatchDelivery | 'commits-then-fails'
+
 /** A poller over the test database, a fake host and a clock the test moves. */
 function pollerHarness(request: FakeRequest) {
   let offset = 0
-  let answer: ChangeRequestWatchDelivery = 'started'
+  let answer: FakeDelivery = 'started'
   const wakes: ChangeRequestWatchWake[] = []
   const { reads, calls } = fakeReads(request)
   let loads = 0
@@ -48,9 +57,16 @@ function pollerHarness(request: FakeRequest) {
       },
       reads: () => reads,
       deliver: (wake) =>
-        Effect.sync(() => {
-          if (answer === 'started') wakes.push(wake)
-          return answer
+        Effect.gen(function* () {
+          if (answer !== 'commits-then-fails') {
+            if (answer === 'started') wakes.push(wake)
+            return answer
+          }
+          const repository = yield* ChangeRequestWatchRepository
+          const { idempotencyKey } = wake
+          yield* repository.recordWakeCaller({ idempotencyKey, callerId: DESKTOP_CALLER })
+          yield* insertRun(wake.sessionId, 'run-committed', idempotencyKey, DESKTOP_CALLER)
+          return yield* Effect.fail(new Error('Publishing the response failed.'))
         }),
     })
   let poller = make()
@@ -60,7 +76,7 @@ function pollerHarness(request: FakeRequest) {
     advance: () => {
       offset += WATCH_POLL_MS
     },
-    answer: (next: ChangeRequestWatchDelivery) => {
+    answer: (next: FakeDelivery) => {
       answer = next
     },
     /** A new Host process over the same database. */
@@ -191,6 +207,33 @@ describe('Change request watches', () => {
     expect(harness.wakes[0]?.text).toContain('## Merged')
     // The merge ends the watch once its message is delivered.
     expect(await summaries('other')).toEqual([])
+  })
+
+  // Regression: the wake row was deleted and the same changes went out again, so the committed
+  // Run's message was recorded as the person's.
+  it('records a wake whose Run started before its delivery failed as started', async () => {
+    const request = fakeRequest()
+    const harness = pollerHarness(request)
+    await watchClosed('other')
+    await harness.tick()
+    request.comments.push(comment('reviewer', 'Please add a test'))
+    touch(request)
+    harness.answer('commits-then-fails')
+    harness.advance()
+    await harness.tick()
+
+    harness.answer('started')
+    await harness.tick()
+    expect(harness.wakes).toEqual([])
+    const kept = await runLinks(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        return yield* sql<{ readonly caller_id: string | null }>`
+          SELECT caller_id FROM change_request_watch_wakes
+        `
+      }),
+    )
+    expect(kept).toEqual([{ caller_id: DESKTOP_CALLER }])
   })
 
   it('stops a watch until checks once they finished', async () => {

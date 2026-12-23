@@ -10,7 +10,10 @@
  * between starting the Run and recording it reads it back from `session_runs` on its next tick.
  *
  * `change_request_watch_wakes` names the watch behind each wake's Session Control request, by its
- * idempotency key, so the Run's message is recorded as the Host's, not the person's.
+ * idempotency key, so the Run's message is recorded as the Host's, not the person's. Session
+ * Control scopes idempotency by caller, so a wake also keeps `caller_id`, the caller its start
+ * request is sent as, written before the request goes out: a Run matches the wake only when both
+ * agree, and a wake with no caller matches no Run.
  */
 export const SESSION_CHANGE_REQUEST_WATCH_SCHEMA_STATEMENTS = [
   `
@@ -43,6 +46,7 @@ export const SESSION_CHANGE_REQUEST_WATCH_SCHEMA_STATEMENTS = [
     idempotency_key TEXT PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
     origin_json TEXT NOT NULL,
+    caller_id TEXT,
     created_at INTEGER NOT NULL
   )
   `,

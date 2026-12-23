@@ -10,6 +10,8 @@ import { failed } from './pull-request-tool-result'
  */
 
 const SHORT_SHA = 7
+/** A commit named by 7 to 64 hex characters: a short SHA-1 up to a full SHA-256. */
+const COMMIT_PATTERN = /^[0-9a-f]{7,64}$/u
 
 export const READ_AGAIN = 'Read the request again with pull_request_read before you try again.'
 
@@ -22,12 +24,26 @@ export function withReadAgain<T extends { readonly code: string; readonly messag
     : failure
 }
 
+/**
+ * Why `expected` cannot pin a write, or null. Spaces or a prefix of none would match any head, so
+ * only 7 to 64 hex characters pass; the caller asks this before it reads anything.
+ */
+export function invalidHeadPin(expected: string) {
+  if (COMMIT_PATTERN.test(expected.trim().toLowerCase())) return null
+  return failed(
+    'invalid-target',
+    `expectedHeadCommit must be 7 to 64 hex characters of the summary.headCommit you last read. Nothing was written. ${READ_AGAIN}`,
+  )
+}
+
 /** The full head commit `expected` names, or why the write is refused. */
 export async function pinnedHead(
   env: PullRequestToolEnv,
   target: ChangeRequestTarget,
   expected: string,
 ) {
+  const invalid = invalidHeadPin(expected)
+  if (invalid) return invalid
   const detail = await env.service((service) => service.detail(target, { fresh: true }))
   if (!detail.ok) return detail
   const current = detail.value.headCommit

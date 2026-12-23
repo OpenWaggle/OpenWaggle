@@ -36,6 +36,8 @@ export interface WatchReads {
     input: { readonly checkIds: readonly string[]; readonly tailLines: number },
   ) => Outcome<readonly ChangeRequestCheckLog[]>
   readonly viewer: (target: ChangeRequestRepositoryTarget) => Outcome<ChangeRequestViewer>
+  /** Removes credentials from a CI log, as `pull_request_checks` does before the model reads it. */
+  readonly redact: (text: string) => string
 }
 
 export interface WatchCheck {
@@ -206,10 +208,12 @@ async function readLogs(
   const byId = new Map(answer.ok ? answer.value.map((entry) => [entry.checkId, entry]) : [])
   for (const check of checks) {
     const log = byId.get(check.id)
+    const text = log?.log ?? null
+    const detail = log?.detail ?? (answer.ok ? null : answer.message)
     logs.set(check.name, {
-      log: log?.log ?? null,
+      log: text === null ? null : reads.redact(text),
       truncated: log?.truncated ?? false,
-      detail: log?.detail ?? (answer.ok ? null : answer.message),
+      detail: detail === null ? null : reads.redact(detail),
     })
   }
   return logs

@@ -27,6 +27,8 @@ const WatchStateSchema = Schema.Struct({
   conflicted: Schema.Boolean,
   /** The provider's last update time; comments are read again only when it moves. */
   updatedAt: nullableString,
+  /** Reads in a row of `headCommit` that found no checks at all. */
+  checklessReads: Schema.Number,
 })
 export type WatchState = typeof WatchStateSchema.Type
 
@@ -46,6 +48,12 @@ const ChecksPassedSchema = Schema.Struct({
   kind: Schema.Literal('checks-passed'),
   headCommit: nullableString,
   names: Schema.Array(Schema.String),
+})
+
+/** Reads in a row of one head found no checks, so a watch until checks ends. */
+const NoChecksSchema = Schema.Struct({
+  kind: Schema.Literal('no-checks'),
+  headCommit: nullableString,
 })
 
 const CommentSchema = Schema.Struct({
@@ -77,6 +85,7 @@ const ReadsFailedSchema = Schema.Struct({
 const WatchChangeSchema = Schema.Union([
   CheckFailedSchema,
   ChecksPassedSchema,
+  NoChecksSchema,
   CommentSchema,
   EventSchema,
   ReadsFailedSchema,

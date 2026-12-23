@@ -1,5 +1,6 @@
 import type { CommentChange, WatchState } from './watch-model'
 import type { WatchComment } from './watch-observation'
+import { oneLineOrNull, oneLineUrl } from './watch-text'
 
 /*
  * Which comments and reviews a watch reports (glossary: Change request watch): those by anyone but
@@ -43,11 +44,11 @@ export function commentFindings(
             kind: 'comment',
             id: comment.id,
             commentKind: comment.kind,
-            author: comment.author,
+            author: oneLineOrNull(comment.author),
             body: comment.body,
-            path: comment.path,
+            path: oneLineOrNull(comment.path),
             line: comment.line,
-            url: comment.url,
+            url: oneLineUrl(comment.url),
             verdict: comment.verdict,
           }))
   const newest = sorted.at(-1)?.createdAt ?? after

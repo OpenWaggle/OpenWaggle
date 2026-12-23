@@ -8,10 +8,14 @@ import type {
   ChangeRequestTarget,
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestService } from '../../../services/source-control/change-request-service'
-import { authorizePullRequestWrite, requestWrite } from './pull-request-tool-authorize'
+import {
+  approvalLabel,
+  authorizePullRequestWrite,
+  requestWrite,
+} from './pull-request-tool-authorize'
 import { unsupportedWrite } from './pull-request-tool-capabilities'
 import type { PullRequestToolEnv } from './pull-request-tool-context'
-import { pinnedHead, withReadAgain } from './pull-request-tool-head'
+import { invalidHeadPin, pinnedHead, withReadAgain } from './pull-request-tool-head'
 import { answered, failed } from './pull-request-tool-result'
 import { resolvePullRequest } from './pull-request-tool-target'
 import type {
@@ -98,7 +102,12 @@ export async function respondOnPullRequest(
   if (missing) return missing
   const refused = await authorizePullRequestWrite(
     env.call,
-    requestWrite(request.value, 'comment', `${response.what} ${label}`, params.body),
+    requestWrite(
+      request.value,
+      'comment',
+      `${response.what} ${approvalLabel(request.value)}`,
+      params.body,
+    ),
   )
   if (refused) return refused
   const outcome = await env.service((service) => respond(service, target, params))
@@ -125,6 +134,16 @@ const REVIEW_VERBS = {
   comment: 'review',
 }
 
+/** What the person reads of a review: its body, then each line comment with path and line. */
+function reviewContent(params: PullRequestReviewParameters) {
+  const lines = (params.comments ?? []).map((comment) => {
+    const range = comment.startLine === undefined ? '' : `${String(comment.startLine)}-`
+    return `${comment.path}:${range}${String(comment.line)}: ${comment.body}`
+  })
+  const parts = [params.body ?? '', ...lines].filter((part) => part.trim() !== '')
+  return parts.length === 0 ? undefined : parts.join('\n\n')
+}
+
 /** The review to submit: line comments go with the full head commit they were written on. */
 function reviewInput(params: PullRequestReviewParameters, headCommit: string | undefined) {
   const [first, ...rest] = draftsOf(params.comments)
@@ -142,6 +161,16 @@ function reviewInput(params: PullRequestReviewParameters, headCommit: string | u
   return input
 }
 
+/** Why the review's head pin cannot stand, asked before anything is read; or null. */
+function invalidReviewPin(lineComments: number, expected: string | undefined) {
+  if (expected !== undefined) return invalidHeadPin(expected)
+  if (lineComments === 0) return null
+  return failed(
+    'invalid-target',
+    'Line comments need expectedHeadCommit: the summary.headCommit of the diff they were written on.',
+  )
+}
+
 /** `pull_request_review`: a verdict, with line comments pinned to the head they were written on. */
 export async function reviewPullRequest(
   env: PullRequestToolEnv,
@@ -149,12 +178,8 @@ export async function reviewPullRequest(
 ) {
   const lineComments = params.comments?.length ?? 0
   const expected = params.expectedHeadCommit
-  if (lineComments > 0 && expected === undefined) {
-    return failed(
-      'invalid-target',
-      'Line comments need expectedHeadCommit: the summary.headCommit of the diff they were written on.',
-    )
-  }
+  const invalid = invalidReviewPin(lineComments, expected)
+  if (invalid) return invalid
   const request = await resolvePullRequest(env, params)
   if (!request.ok) return request
   const { target, label } = request.value
@@ -175,7 +200,12 @@ export async function reviewPullRequest(
   const lines = lineComments === 0 ? '' : ` with ${String(lineComments)} line comments`
   const refused = await authorizePullRequestWrite(
     env.call,
-    requestWrite(request.value, verdict, `${REVIEW_VERBS[verdict]} ${label}${lines}`, params.body),
+    requestWrite(
+      request.value,
+      verdict,
+      `${REVIEW_VERBS[verdict]} ${approvalLabel(request.value)}${lines}`,
+      reviewContent(params),
+    ),
   )
   if (refused) return refused
   const input = reviewInput(params, pinned?.value.headCommit)

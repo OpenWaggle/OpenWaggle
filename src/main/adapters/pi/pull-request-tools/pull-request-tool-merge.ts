@@ -1,8 +1,13 @@
 import type { ChangeRequestMergeMethod } from '@shared/types/change-request'
-import { authorizePullRequestWrite, requestWrite } from './pull-request-tool-authorize'
+import {
+  approvalLabel,
+  atHead,
+  authorizePullRequestWrite,
+  requestWrite,
+} from './pull-request-tool-authorize'
 import { unsupportedWrite } from './pull-request-tool-capabilities'
 import type { PullRequestToolEnv, ResolvedPullRequest } from './pull-request-tool-context'
-import { pinnedHead, READ_AGAIN, withReadAgain } from './pull-request-tool-head'
+import { invalidHeadPin, pinnedHead, READ_AGAIN, withReadAgain } from './pull-request-tool-head'
 import { answered, failed } from './pull-request-tool-result'
 import { summaryRow } from './pull-request-tool-sections'
 import { resolvePullRequest } from './pull-request-tool-target'
@@ -22,7 +27,11 @@ async function disableAutoMerge(env: PullRequestToolEnv, request: ResolvedPullRe
   const { target, label } = request
   const refused = await authorizePullRequestWrite(
     env.call,
-    requestWrite(request, 'disable-auto-merge', `turn off auto-merge for ${label}`),
+    requestWrite(
+      request,
+      'disable-auto-merge',
+      `turn off auto-merge for ${approvalLabel(request)}`,
+    ),
   )
   if (refused) return refused
   const outcome = await env.service((service) =>
@@ -48,13 +57,16 @@ async function pinnedMerge(
   if (method === undefined) {
     return failed('rejected', detail.merge.reason ?? `${label} allows no merge method now.`)
   }
-  const at = `${label} (${method}) at ${headCommit.slice(0, SHORT_SHA)}`
+  const at = `${approvalLabel(request)} (${method}) at ${headCommit.slice(0, SHORT_SHA)}`
   const refused = await authorizePullRequestWrite(
     env.call,
-    requestWrite(
-      request,
-      action,
-      action === 'merge' ? `merge ${at}` : `turn on auto-merge for ${at}`,
+    atHead(
+      requestWrite(
+        request,
+        action,
+        action === 'merge' ? `merge ${at}` : `turn on auto-merge for ${at}`,
+      ),
+      headCommit,
     ),
   )
   if (refused) return refused
@@ -83,6 +95,8 @@ export async function mergePullRequest(
       `Not merged: ${action} needs expectedHeadCommit, the summary.headCommit you last read. ${READ_AGAIN} Merge only what the user asked you to merge.`,
     )
   }
+  const invalid = expected === undefined ? null : invalidHeadPin(expected)
+  if (invalid) return invalid
   const request = await resolvePullRequest(env, params)
   if (!request.ok) return request
   const { method } = params

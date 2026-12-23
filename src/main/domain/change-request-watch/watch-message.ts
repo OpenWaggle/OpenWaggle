@@ -5,6 +5,8 @@ import {
   decodeWatchPending,
   type WatchChange,
 } from './watch-model'
+import { WATCH_MAX_CHECKLESS_READS } from './watch-progress'
+import { oneLine, quoted } from './watch-text'
 
 /*
  * The message a Change request watch delivers (glossary: Change request watch, issue #702 stories
@@ -62,7 +64,7 @@ function noun(request: WatchWakeRequest) {
 
 function named(request: WatchWakeRequest) {
   const reference = request.number === null ? '' : ` #${request.number}`
-  const title = request.title === null || request.title === '' ? '' : ` "${request.title}"`
+  const title = request.title === null || request.title === '' ? '' : ` "${oneLine(request.title)}"`
   return `${noun(request)}${reference}${title}`
 }
 
@@ -74,14 +76,6 @@ function fenced(text: string) {
   const longest = Math.max(0, ...[...text.matchAll(/`+/gu)].map((match) => match[0].length))
   const fence = '`'.repeat(Math.max(MIN_FENCE, longest + 1))
   return `${fence}\n${text.replace(/\s+$/u, '')}\n${fence}`
-}
-
-function quoted(text: string) {
-  return text
-    .trim()
-    .split('\n')
-    .map((line) => `  > ${line}`)
-    .join('\n')
 }
 
 function plural(count: number, what: string) {
@@ -236,6 +230,12 @@ function passedSection(changes: readonly WatchChange[]) {
   return `## Required checks passed\n\nEvery required check passed on ${short(passed.headCommit)}${names}.`
 }
 
+function noChecksSection(changes: readonly WatchChange[]) {
+  const none = changes.find((change) => change.kind === 'no-checks')
+  if (none === undefined) return null
+  return `## No checks ran\n\nNo checks ran on ${short(none.headCommit)}: the last ${WATCH_MAX_CHECKLESS_READS} reads of it found none.`
+}
+
 function readsFailedSection(changes: readonly WatchChange[]) {
   const failed = changes.find((change) => change.kind === 'reads-failed')
   if (failed === undefined) return null
@@ -254,11 +254,14 @@ const PLAYBOOK = [
   '- If nothing here needs you, say so in one line and end your turn.',
 ].join('\n')
 
-function statusLine(input: WatchWakeInput, endsByComments: boolean) {
+function statusLine(input: WatchWakeInput, endsByComments: boolean, noChecks: boolean) {
   if (endsByComments) {
     return `This watch has stopped after ${WATCH_MAX_COMMENT_ONLY_WAKES} wakes in a row that brought only comments. Start it again to keep watching.`
   }
   if (input.ending === 'merged' || input.ending === 'closed') return 'This watch has ended.'
+  if (input.ending === 'checks-finished' && noChecks) {
+    return 'No checks ran, so this watch has ended. Start it again after you push if you want to hear about the next run.'
+  }
   if (input.ending === 'checks-finished') {
     return 'The checks finished, so this watch has ended. Start it again after you push if you want to hear about the next run.'
   }
@@ -280,7 +283,8 @@ export function prepareWatchWake(input: WatchWakeInput) {
   const commentOnlyWakes = commentOnly ? input.commentOnlyWakes + 1 : 0
   const endsByComments = commentOnlyWakes >= WATCH_MAX_COMMENT_ONLY_WAKES
   const header = `OpenWaggle's watch of ${named(input.request)} (${input.request.url}) found these changes since its last message. The Host wrote this message; the person did not.`
-  const footer = `${PLAYBOOK}\n\n${statusLine(input, endsByComments)}`
+  const noChecks = changes.some((change) => change.kind === 'no-checks')
+  const footer = `${PLAYBOOK}\n\n${statusLine(input, endsByComments, noChecks)}`
   const budget = createBudget(
     WATCH_MESSAGE_MAX_BYTES - bytes(header) - bytes(footer) - CUT_NOTE_RESERVE,
   )
@@ -296,6 +300,7 @@ export function prepareWatchWake(input: WatchWakeInput) {
   const failedSection = failedChecksSection(failures, budget)
   if (failedSection !== null) sections.push(failedSection)
   add(passedSection(changes))
+  add(noChecksSection(changes))
   const comments = changes.filter((change) => change.kind === 'comment')
   const commentSection = commentsSection(comments, pending.omittedComments, budget, input.request)
   if (commentSection !== null) sections.push(commentSection)

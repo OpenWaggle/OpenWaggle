@@ -96,6 +96,11 @@ export interface ChangeRequestWatchRepositoryShape {
     readonly originJson: string
     readonly now: number
   }) => Effect.Effect<void, SessionControlRepositoryError>
+  /** Records the caller a wake's start request is sent as, before it is sent. */
+  readonly recordWakeCaller: (input: {
+    readonly idempotencyKey: string
+    readonly callerId: string
+  }) => Effect.Effect<void, SessionControlRepositoryError>
   /**
    * Records how a wake went. A started one clears what it delivered and, when the watch ends with
    * it, removes the watch; one that did not start keeps the pending changes for the next try.
@@ -109,7 +114,10 @@ export interface ChangeRequestWatchRepositoryShape {
     readonly ends: boolean
     readonly now: number
   }) => Effect.Effect<void, SessionControlRepositoryError>
-  /** Whether a Run with this idempotency key exists in the Session: the wake was delivered. */
+  /**
+   * Whether a Run with this idempotency key, sent as the wake's recorded caller, exists in the
+   * Session: the wake was delivered.
+   */
   readonly wakeStarted: (input: {
     readonly sessionId: SessionId
     readonly idempotencyKey: string

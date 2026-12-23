@@ -5,7 +5,11 @@ import type {
   ChangeRequestTarget,
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestService } from '../../../services/source-control/change-request-service'
-import { authorizePullRequestWrite, requestWrite } from './pull-request-tool-authorize'
+import {
+  approvalLabel,
+  authorizePullRequestWrite,
+  requestWrite,
+} from './pull-request-tool-authorize'
 import { unsupportedWrite } from './pull-request-tool-capabilities'
 import type { PullRequestToolEnv, ResolvedPullRequest } from './pull-request-tool-context'
 import { answered, failed } from './pull-request-tool-result'
@@ -24,7 +28,10 @@ interface Change {
   readonly offered: (capabilities: ChangeRequestCapabilities) => boolean
   /** Completes "OpenWaggle cannot … on <host>". */
   readonly operation: string
+  /** What the person reads: each new value, so an approval shows what it allows. */
   readonly describe: string
+  /** A long new value (the body), shown below the action cut to a preview. */
+  readonly content?: string
   readonly run: (
     env: PullRequestToolEnv,
     target: ChangeRequestTarget,
@@ -61,25 +68,34 @@ async function reviewerIds(
   return { ok: true as const, value: reviewers }
 }
 
-function editChanges(params: PullRequestUpdateParameters) {
-  const changes: Change[] = []
+/** The title, body and base edits, shown with their new values; null when there are none. */
+function fieldsChange(params: PullRequestUpdateParameters) {
   const fields = {
     ...(params.title === undefined ? {} : { title: params.title }),
     ...(params.body === undefined ? {} : { body: params.body }),
     ...(params.base === undefined ? {} : { baseRef: params.base }),
   }
-  if (Object.keys(fields).length > 0) {
-    changes.push({
-      name: 'fields',
-      grant: 'edit',
-      offered: (capabilities) => capabilities.edit,
-      operation: 'edit change requests',
-      describe: Object.keys(fields)
-        .map((field) => (field === 'baseRef' ? 'base' : field))
-        .join(', '),
-      run: (env, target) => env.service((service) => service.update(target, fields)),
-    })
+  if (Object.keys(fields).length === 0) return null
+  const change: Change = {
+    name: 'fields',
+    grant: 'edit',
+    offered: (capabilities) => capabilities.edit,
+    operation: 'edit change requests',
+    describe: [
+      ...(params.title === undefined ? [] : [`set the title to "${params.title}"`]),
+      ...(params.base === undefined ? [] : [`set the base to ${params.base}`]),
+      ...(params.body === undefined ? [] : ['replace the body with the text below']),
+    ].join(', '),
+    ...(params.body === undefined ? {} : { content: params.body }),
+    run: (env, target) => env.service((service) => service.update(target, fields)),
   }
+  return change
+}
+
+function editChanges(params: PullRequestUpdateParameters) {
+  const changes: Change[] = []
+  const fields = fieldsChange(params)
+  if (fields) changes.push(fields)
   for (const [labels, applied] of [
     [params.addLabels, true],
     [params.removeLabels, false],
@@ -150,10 +166,15 @@ function lifecycleChanges(params: PullRequestUpdateParameters) {
 function writesFor(request: ResolvedPullRequest, changes: readonly Change[]) {
   const grants = [...new Set(changes.map((change) => change.grant))]
   return grants.map((grant) => {
-    const described = changes
-      .filter((change) => change.grant === grant)
-      .map((change) => change.describe)
-    return requestWrite(request, grant, `change ${request.label}: ${described.join('; ')}`)
+    const granted = changes.filter((change) => change.grant === grant)
+    const described = granted.map((change) => change.describe)
+    const content = granted.find((change) => change.content !== undefined)?.content
+    return requestWrite(
+      request,
+      grant,
+      `change ${approvalLabel(request)}: ${described.join('; ')}`,
+      content,
+    )
   })
 }
 

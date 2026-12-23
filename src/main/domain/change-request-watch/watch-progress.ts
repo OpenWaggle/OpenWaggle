@@ -9,6 +9,7 @@ import {
 } from './watch-model'
 import { commentFindings, commentMemory } from './watch-comments'
 import type { WatchCheck, WatchObservation, WatchReadResult } from './watch-observation'
+import { oneLine, oneLineUrl } from './watch-text'
 
 /*
  * What one read means for one watch (glossary: Change request watch): the changes it reports
@@ -26,6 +27,8 @@ export const WATCH_MAX_FAILED_READS = 8
 const MAX_PENDING_COMMENTS = 40
 /** A log tail kept for the message, in characters. */
 const MAX_STORED_LOG = 6000
+/** Reads in a row of one head that found no checks, after which a watch until checks ends. */
+export const WATCH_MAX_CHECKLESS_READS = 3
 
 /** Why a watch stops once its last message is delivered. */
 export type WatchEnding = 'merged' | 'closed' | 'checks-finished' | 'read-failures'
@@ -126,8 +129,8 @@ function failedCheckChange(check: WatchCheck, observation: WatchObservation) {
   const cut = text !== null && text.length > MAX_STORED_LOG
   const change: WatchChange = {
     kind: 'check-failed',
-    name: check.name,
-    url: check.url,
+    name: oneLine(check.name),
+    url: oneLineUrl(check.url),
     headCommit: observation.headCommit,
     log: text === null ? null : text.slice(-MAX_STORED_LOG),
     logTruncated: (log?.truncated ?? false) || cut,
@@ -174,16 +177,19 @@ function checkFindings(observation: WatchObservation, state: WatchState | null, 
     changes.push({
       kind: 'checks-passed',
       headCommit: head,
-      names: required.map((check) => check.name),
+      names: required.map((check) => oneLine(check.name)),
     })
   }
   const running = checks.some((check) => check.status === 'pending')
+  const none = observation.checks !== null && checks.length === 0 && !observation.checksTruncated
   return {
     changes,
     reportedFailures: [...reported.failures, ...fresh.map((check) => check.name)],
     passedHead: passed ? head : reported.passedHead,
     running,
     finished: observation.checks !== null && checks.length > 0 && !running,
+    // A changed head starts the count again.
+    checklessReads: none ? (state?.headCommit === head ? state.checklessReads : 0) + 1 : 0,
   }
 }
 
@@ -242,12 +248,23 @@ function nextState(read: {
     ...commentMemory(read.comments, state, observation.updatedAt),
     reportedFailures: read.checks.reportedFailures,
     passedHead: read.checks.passedHead,
+    checklessReads: read.checks.checklessReads,
     conflicted:
       observation.mergeability === 'unknown'
         ? (state?.conflicted ?? false)
         : observation.mergeability === 'conflicting',
   }
   return next
+}
+
+/** Whether a watch until checks gives up on a head that runs none: it would read for ever. */
+function noChecksRan(input: WatchProgressInput, checks: ReturnType<typeof checkFindings>) {
+  return input.until === 'checks' && checks.checklessReads >= WATCH_MAX_CHECKLESS_READS
+}
+
+function checksEnding(input: WatchProgressInput, done: boolean) {
+  const ending: WatchEnding | null = input.until === 'checks' && done ? 'checks-finished' : null
+  return ending
 }
 
 /**
@@ -265,8 +282,10 @@ export function advanceWatch(input: WatchProgressInput, result: WatchReadResult,
   const checks = checkFindings(observation, state, state === null && input.until === 'closed')
   const viewer = observation.viewer ?? state?.viewer ?? null
   const comments = readComments(observation, viewer, state)
+  const noChecks = noChecksRan(input, checks)
   const changes: WatchChange[] = [
     ...checks.changes,
+    ...(noChecks ? [{ kind: 'no-checks' as const, headCommit: observation.headCommit }] : []),
     ...conflictChanges(observation, state),
     ...(comments?.changes ?? []),
   ]
@@ -274,7 +293,7 @@ export function advanceWatch(input: WatchProgressInput, result: WatchReadResult,
   const progress: WatchProgress = {
     stateJson: JSON.stringify(nextState({ observation, state, viewer, checks, comments })),
     pendingJson: pendingJsonOf(pending),
-    ending: input.until === 'checks' && checks.finished ? 'checks-finished' : null,
+    ending: checksEnding(input, checks.finished || noChecks),
     checksRunning: checks.running,
     failedReads: 0,
     nextReadAt: now + WATCH_POLL_MS,

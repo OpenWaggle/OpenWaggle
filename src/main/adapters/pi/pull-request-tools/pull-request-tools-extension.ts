@@ -113,14 +113,14 @@ const PULL_REQUEST_RESULTS_DIRECTORY = 'pull-request-results'
 export const LIVE_PULL_REQUEST_TOOL_BACKEND: PullRequestToolBackend = {
   ...LIVE_SOURCE_CONTROL_TOOL_BACKEND,
   service: changeRequestService,
-  resolveRemoteRepository: async (workingPath, remoteUrl) =>
-    (
-      await resolveLiveRemoteUrlRepository(
-        workingPath,
-        remoteUrl,
-        LIVE_SOURCE_CONTROL_TOOL_BACKEND.access(),
-      )
-    )?.repository ?? null,
+  resolveRemoteRepository: async (workingPath, remoteUrl) => {
+    const resolved = await resolveLiveRemoteUrlRepository(
+      workingPath,
+      remoteUrl,
+      LIVE_SOURCE_CONTROL_TOOL_BACKEND.access(),
+    )
+    return resolved === null ? null : { repository: resolved.repository, source: resolved.source }
+  },
   linkCreated: linkAgentCreatedChangeRequest,
   watches: agentChangeRequestWatches,
   saveFullResult: (text, scratchDirectory, toolCallId) =>

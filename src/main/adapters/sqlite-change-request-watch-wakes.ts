@@ -5,8 +5,8 @@ import { repositoryError } from './sqlite-change-request-watch-rows'
 
 /*
  * A Change request watch's wakes (migration 103): the record of a wake being started, which names
- * its watch for the Run's transcript row (`change_request_watch_wakes`), how it went, and whether
- * its Session can take one now.
+ * its watch and the caller it is sent as for the Run's transcript row
+ * (`change_request_watch_wakes`), how it went, and whether its Session can take one now.
  */
 
 /** How long a wake's record of its watch is kept: its Run reads it when it starts. */
@@ -14,8 +14,20 @@ const WAKE_RECORD_KEEP_MS = 7 * 24 * 60 * 60_000
 
 type WakeStatements = Pick<
   ChangeRequestWatchRepositoryShape,
-  'beginDelivery' | 'finishDelivery' | 'wakeStarted' | 'sessionActivity'
+  'beginDelivery' | 'recordWakeCaller' | 'finishDelivery' | 'wakeStarted' | 'sessionActivity'
 >
+
+function recordWakeCaller(sql: SqlClient.SqlClient) {
+  const record: WakeStatements['recordWakeCaller'] = (input) =>
+    sql`
+      UPDATE change_request_watch_wakes SET caller_id = ${input.callerId}
+      WHERE idempotency_key = ${input.idempotencyKey}
+    `.pipe(
+      Effect.asVoid,
+      Effect.mapError(repositoryError('record-change-request-watch-wake-caller')),
+    )
+  return record
+}
 
 export function makeWatchWakeStatements(sql: SqlClient.SqlClient) {
   const statements: WakeStatements = {
@@ -41,6 +53,7 @@ export function makeWatchWakeStatements(sql: SqlClient.SqlClient) {
           }),
         )
         .pipe(Effect.mapError(repositoryError('begin-change-request-watch-wake'))),
+    recordWakeCaller: recordWakeCaller(sql),
     finishDelivery: (input) =>
       sql
         .withTransaction(
@@ -77,8 +90,11 @@ export function makeWatchWakeStatements(sql: SqlClient.SqlClient) {
       sql<{ readonly found: number }>`
         SELECT EXISTS (
           SELECT 1 FROM session_runs
-          WHERE session_id = ${input.sessionId}
-            AND json_extract(intent_json, '$.idempotencyKey') = ${input.idempotencyKey}
+          JOIN change_request_watch_wakes AS wakes
+            ON wakes.idempotency_key = ${input.idempotencyKey}
+            AND wakes.caller_id = json_extract(session_runs.intent_json, '$.callerId')
+          WHERE session_runs.session_id = ${input.sessionId}
+            AND json_extract(session_runs.intent_json, '$.idempotencyKey') = ${input.idempotencyKey}
         ) AS found
       `.pipe(
         Effect.map((rows) => rows[0]?.found === 1),

@@ -9,6 +9,7 @@ import type {
   SourceControlRepositoryIdentity,
 } from '@shared/types/change-request'
 import type { ChangeRequestCapabilities } from '@shared/types/change-request-driver'
+import type { SourceControlProviderSource } from '@shared/types/source-control'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
@@ -55,6 +56,8 @@ export interface HarnessOptions {
   readonly watches?: AgentChangeRequestWatches | null
   /** What deciding the provider of another URL's repository answers. */
   readonly resolveRemote?: (remoteUrl: string) => SourceControlRepositoryIdentity | null
+  /** How that provider was decided; the person's choice unless a test says otherwise. */
+  readonly remoteSource?: SourceControlProviderSource
 }
 
 function resolved() {
@@ -107,9 +110,12 @@ export function pullRequestToolsHarness(options: HarnessOptions = {}) {
       }),
     ),
     service: changeRequestService,
-    resolveRemoteRepository: vi.fn(async (_workingPath: string, remoteUrl: string) =>
-      options.resolveRemote ? options.resolveRemote(remoteUrl) : null,
-    ),
+    resolveRemoteRepository: vi.fn(async (_workingPath: string, remoteUrl: string) => {
+      const repository = options.resolveRemote?.(remoteUrl) ?? null
+      return repository === null
+        ? null
+        : { repository, source: options.remoteSource ?? 'user-choice' }
+    }),
     linkCreated: vi.fn<PullRequestToolBackend['linkCreated']>(async () => 'linked'),
     watches: () => options.watches ?? null,
     saveFullResult: vi.fn(async () => '/scratch/pull-request-results/call.json'),
