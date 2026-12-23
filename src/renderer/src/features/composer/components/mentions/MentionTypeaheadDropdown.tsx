@@ -1,15 +1,10 @@
 import type { FileSuggestion } from '@shared/types/composer'
 import { FileText, Folder } from 'lucide-react'
-import { useEffect, useRef } from 'react'
-import { createPortal } from 'react-dom'
-import { useKeepPanelInsideWindow } from '@/shared/hooks/useKeepPanelInsideWindow'
-import { usePressElsewhereCloses } from '@/shared/hooks/usePressElsewhereCloses'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import { MentionTypeaheadPanel } from './MentionTypeaheadPanel'
 
 const ICON_SIZE = 14
-const MAX_VISIBLE_ITEMS = 8
-const ITEM_HEIGHT_PX = 32
 
 interface MentionTypeaheadDropdownProps {
   items: FileSuggestion[]
@@ -26,42 +21,10 @@ export function MentionTypeaheadDropdown({
   onSelect,
   onClose,
 }: MentionTypeaheadDropdownProps) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  // The list hangs from the caret, so near a narrow window's right edge it moves left.
-  const noAnchorElement = useRef<Element>(null)
-  useKeepPanelInsideWindow({
-    enabled: items.length > 0,
-    panelRef: containerRef,
-    anchorRef: noAnchorElement,
-    anchorPoint: position,
-  })
-
-  useEffect(() => {
-    const highlighted = containerRef.current?.children[highlightIndex]
-    if (highlighted instanceof HTMLElement) {
-      highlighted.scrollIntoView({ block: 'nearest' })
-    }
-  }, [highlightIndex])
-
-  usePressElsewhereCloses(containerRef, onClose)
-
   if (items.length === 0) return null
 
-  const maxHeight = MAX_VISIBLE_ITEMS * ITEM_HEIGHT_PX
-
-  return createPortal(
-    <div
-      ref={containerRef}
-      className={cn(
-        'fixed z-50 min-w-70 max-w-100 rounded-lg border border-border-light bg-bg-secondary',
-        'shadow-lg overflow-y-auto py-1',
-      )}
-      style={{
-        bottom: window.innerHeight - position.top,
-        left: position.left,
-        maxHeight,
-      }}
-    >
+  return (
+    <MentionTypeaheadPanel position={position} highlightIndex={highlightIndex} onClose={onClose}>
       {items.map((item, index) => {
         const dirPart = item.path.includes('/')
           ? item.path.slice(0, item.path.lastIndexOf('/') + 1)
@@ -92,7 +55,6 @@ export function MentionTypeaheadDropdown({
           </Button>
         )
       })}
-    </div>,
-    document.body,
+    </MentionTypeaheadPanel>
   )
 }

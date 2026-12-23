@@ -13,7 +13,7 @@ import { useComposerStore } from '@/features/composer/state'
 import { LexicalComposerEditor } from '../LexicalComposerEditor'
 import { FileMentionNode } from '../nodes/FileMentionNode'
 import { SkillMentionNode } from '../nodes/SkillMentionNode'
-import { SymbolMentionNode } from '../nodes/SymbolMentionNode'
+import { ChangeRequestMentionNode } from '../nodes/ChangeRequestMentionNode'
 
 vi.mock('@/features/sessions/hooks', () => ({
   useProject: () => ({ projectPath: null }),
@@ -129,7 +129,9 @@ describe('LexicalComposerEditor', () => {
     const editor = requireEditor(editorRef)
 
     expect(editor._config.namespace).toBe('composer')
-    expect(editor.hasNodes([FileMentionNode, SkillMentionNode, SymbolMentionNode])).toBe(true)
+    expect(editor.hasNodes([FileMentionNode, SkillMentionNode, ChangeRequestMentionNode])).toBe(
+      true,
+    )
     const input = screen.getByRole('textbox', { name: 'Message input' })
     expect(input).toHaveClass('composer-lexical-root')
     expect(input.querySelector('p')).toHaveClass('composer-lexical-paragraph')

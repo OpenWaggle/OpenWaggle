@@ -1,6 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { lazy, Suspense, useCallback } from 'react'
+import { ChangeRequestLinkScope } from '@/features/change-request-links'
 import { ChatFileDropArea } from '@/features/composer/components'
 import { AskOtherModelsHost } from '@/features/parallel-waggle'
 import {
@@ -240,7 +241,13 @@ export function ChatPanelContent({
               </Suspense>
             </PanelErrorBoundary>
 
-            <ChatTranscriptArea sections={sections} />
+            <ChangeRequestLinkScope
+              sessionId={sections.transcript.activeSessionId}
+              projectPath={sections.transcript.projectPath}
+              openInInspector={onOpenChangeRequest}
+            >
+              <ChatTranscriptArea sections={sections} />
+            </ChangeRequestLinkScope>
             {sections.askOtherModels ? <AskOtherModelsHost {...sections.askOtherModels} /> : null}
 
             <ArchivedSessionNotice />

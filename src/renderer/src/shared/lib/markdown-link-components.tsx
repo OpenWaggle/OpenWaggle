@@ -2,13 +2,22 @@ import type { ComponentPropsWithoutRef } from 'react'
 import type { Components, ExtraProps } from 'react-markdown'
 import { isAllowedMarkdownUrl } from './markdown-safety'
 
+/** GitHub's and TanStack Source's `/pull/12`, GitLab's `/-/merge_requests/12`. */
+const CHANGE_REQUEST_LINK = /^https?:\/\/[^/]+\/.+\/(?:pull|-\/merge_requests)\/\d+(?:[/?#]|$)/u
+
 export function SafeMarkdownLink({ href, children }: ComponentPropsWithoutRef<'a'>) {
   if (!href || !isAllowedMarkdownUrl(href)) {
     return <span>{children}</span>
   }
 
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+      // Marks a pull or merge request: the transcript previews it (`ChangeRequestLinkScope`).
+      data-change-request-link={CHANGE_REQUEST_LINK.test(href) || undefined}
+    >
       {children}
     </a>
   )
