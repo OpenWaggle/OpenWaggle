@@ -13,6 +13,8 @@ This page lists every file OpenWaggle and Pi read configuration from, where it l
 | --- | --- | --- | --- |
 | `<project>/.openwaggle/settings.json` | Project settings: worker limits, the project's access mode, saved approvals, source control hosts, and Pi settings in a `pi` object. | You, and Settings | [`project-settings.schema.json`](https://openwaggle.ai/schemas/project-settings.schema.json) |
 | `<project>/.openwaggle/actions.json` | Shared project actions, setup profiles, and worktree setup and cleanup. | **Settings > Project actions**, when you share an action | [`project-actions-v1.schema.json`](https://openwaggle.ai/schemas/project-actions-v1.schema.json) |
+| `<project>/.openwaggle/waggle.json` | The project's Waggle pairs, Parallel Waggle lineups and default lineup. | The **Waggle Mode** page and the composer | [`waggle.schema.json`](https://openwaggle.ai/schemas/waggle.schema.json) |
+| `~/.openwaggle/waggle.json` | Your Waggle pairs, lineups, **Running and fusing** defaults and default lineup. | The **Waggle Mode** page and the composer | [`waggle.schema.json`](https://openwaggle.ai/schemas/waggle.schema.json) |
 | `<project>/.openwaggle/mcp.json` | The project's MCP servers. | You, and the **MCP** page | [`mcp.schema.json`](https://openwaggle.ai/schemas/mcp.schema.json) |
 | `~/.openwaggle/mcp.json` | Your MCP servers for every project. | You, and the **MCP** page | [`mcp.schema.json`](https://openwaggle.ai/schemas/mcp.schema.json) |
 | `<project>/.openwaggle/agents/*.md` | The project's agent definitions. | You | [`agent-definition-v1.schema.json`](https://openwaggle.ai/schemas/agent-definition-v1.schema.json), for the frontmatter |
@@ -36,10 +38,10 @@ Pi is the agent engine inside OpenWaggle, and it reads its own files too. Paths 
 | `~/.pi/agent/mcp.json` | Your MCP servers, shared with Pi. | You | None |
 | `<project>/.pi/mcp.json` | The project's MCP servers, shared with Pi. | You | None |
 | `<project>/.mcp.json` | The project's MCP servers, in the file other tools also read. | You | None |
-| `~/.pi/agent/waggle-presets.json` | Your Waggle presets for every project. | The **Waggle Mode** page | [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json) |
-| `<project>/.pi/waggle-presets.json` | The project's Waggle presets. | The **Waggle Mode** page | [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json) |
-| `~/.pi/agent/parallel-waggle.json` | Your Parallel Waggle lineups and **Running and fusing** defaults. | The **Waggle Mode** page and the composer | None |
-| `<project>/.pi/parallel-waggle.json` | The project's Parallel Waggle lineups. | The **Waggle Mode** page and the composer | None |
+| `~/.pi/agent/waggle.json` | Your Waggle pairs, in the `sequential` section. OpenWaggle also reads a `parallel` section here. | `/waggle` in `pi`, and you | [`waggle.schema.json`](https://openwaggle.ai/schemas/waggle.schema.json) |
+| `<project>/.pi/waggle.json` | The project's Waggle pairs, in the `sequential` section. OpenWaggle also reads a `parallel` section here. | `/waggle` in `pi`, and you | [`waggle.schema.json`](https://openwaggle.ai/schemas/waggle.schema.json) |
+| `~/.pi/agent/waggle-presets.json` | Your Waggle pairs, as earlier versions saved them. OpenWaggle and `pi` read it below `waggle.json` and never write it. | Earlier versions | [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json) |
+| `<project>/.pi/waggle-presets.json` | The project's pairs, as earlier versions saved them. Read the same way. | Earlier versions | [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json) |
 | `<project>/.pi/skills/`, `extensions/`, `prompts/`, `themes/` | Pi skills, extensions, prompts and themes. | You | None |
 | `<project>/.agents/skills/`, `extensions/`, `prompts/`, `themes/` | Skills, extensions, prompts and themes shared with other agent tools. | You | None |
 
@@ -53,9 +55,10 @@ New OpenWaggle sessions never take their thinking level from a project file. The
 | `mcp.json` in `~/.openwaggle/` or `.openwaggle/` | Allowed. OpenWaggle keeps it when it writes the file. |
 | Agent definition frontmatter | Allowed. See [Agent definitions](/docs/extending/agent-definitions#openwaggle-v1-format). |
 | `.openwaggle/actions.json` | Not allowed. OpenWaggle rejects any unknown key, `"$schema"` included. |
-| `waggle-presets.json` | Removed when the **Waggle Mode** page saves the file. |
+| `waggle.json` | Allowed. OpenWaggle and `pi` keep it when they write the file. |
+| `waggle-presets.json` | Not written by anything now. OpenWaggle and `pi` only read it. |
 
-For the two files that cannot keep the key, point your editor at the schema instead. See [Get completion in your editor](/docs/configuration/per-project-config#json-schemas-for-editors).
+For `actions.json`, point your editor at the schema instead. See [Get completion in your editor](/docs/configuration/per-project-config#json-schemas-for-editors).
 
 ## `.openwaggle/settings.json` keys
 

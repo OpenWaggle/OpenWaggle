@@ -4,9 +4,13 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { decodeUnknownOrThrow, safeDecodeUnknown, Schema } from '@shared/schema'
+import { lineupSchema, parallelWaggleDefaultsSchema } from '@shared/schemas/parallel-waggle'
 import { wagglePresetSchema } from '@shared/schemas/waggle'
 import JsonSchema from 'typebox/schema'
-import { readPiWagglePresetsFileData } from '../../packages/pi-waggle/src/preset-storage'
+import {
+  readPiWagglePresetsFileData,
+  readPiWaggleSettingsFileData,
+} from '../../packages/pi-waggle/src/preset-storage'
 import { readActionManifest } from '../../src/main/adapters/project-actions/action-manifest-file'
 import { loadProjectConfigStrict } from '../../src/main/config/project-config'
 import {
@@ -196,4 +200,54 @@ const objectSchemaDocument = Schema.Struct({ properties: Schema.ObjectKeyword })
 export async function publishedPropertyNames(schemaPath: string) {
   const document = decodeUnknownOrThrow(objectSchemaDocument, await readPublishedSchema(schemaPath))
   return Object.keys(document.properties)
+}
+
+/** The object at `value[section]`, empty when it is not there. */
+function sectionOf(value: unknown, section: string) {
+  const fields: unknown =
+    typeof value === 'object' && value !== null ? Reflect.get(value, section) : {}
+  const result: Record<string, unknown> =
+    typeof fields === 'object' && fields !== null ? Object.fromEntries(Object.entries(fields)) : {}
+  return result
+}
+
+/** The array at `value[section][key]`, empty when it is not there. */
+function rawEntries(value: unknown, section: string, key: string) {
+  const entries = sectionOf(value, section)[key]
+  const list: readonly unknown[] = Array.isArray(entries) ? entries : []
+  return list
+}
+
+/**
+ * What OpenWaggle keeps from `value` as a `waggle.json`: `@openwaggle/pi-waggle` reads the
+ * `sequential` section and skips presets it cannot parse, then the app skips any its own schema
+ * rejects; the app's reader skips Lineups its schema rejects and ignores defaults it rejects.
+ */
+export interface RuntimeWaggleFile {
+  readonly presets: readonly WagglePreset[]
+  readonly skippedPresets: number
+  readonly skippedLineups: number
+  /** Whether `parallel.defaults` decodes, or is not there. */
+  readonly defaultsAccepted: boolean
+}
+
+export async function readWaggleFileAtRuntime(value: unknown) {
+  const project = scratchDirectory('ow-waggle-file-schema-')
+  const filePath = path.join(project, '.pi', 'waggle.json')
+  writeJson(filePath, value)
+  const data = await readPiWaggleSettingsFileData(filePath)
+  const kept = data.wagglePresets.filter(
+    (preset) => safeDecodeUnknown(wagglePresetSchema, preset).success,
+  )
+  const lineups = rawEntries(value, 'parallel', 'lineups')
+  const keptLineups = lineups.filter((lineup) => safeDecodeUnknown(lineupSchema, lineup).success)
+  const defaults = sectionOf(value, 'parallel').defaults
+  const file: RuntimeWaggleFile = {
+    presets: kept,
+    skippedPresets: rawEntries(value, 'sequential', 'presets').length - kept.length,
+    skippedLineups: lineups.length - keptLineups.length,
+    defaultsAccepted:
+      defaults === undefined || safeDecodeUnknown(parallelWaggleDefaultsSchema, defaults).success,
+  }
+  return file
 }

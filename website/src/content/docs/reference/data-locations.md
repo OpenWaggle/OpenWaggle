@@ -94,7 +94,8 @@ Pi, the agent engine inside OpenWaggle, keeps its files in `~/.pi/agent/`, or in
 | `models.json` | Custom providers and models |
 | `settings.json` | Pi's settings |
 | `mcp.json` | Pi's MCP servers for all projects |
-| `waggle-presets.json` | Your Waggle presets |
+| `waggle.json` | Your Waggle pairs in the `sequential` section, which `pi` writes, and any `parallel` section you keep for Pi |
+| `waggle-presets.json` | Your Waggle pairs as earlier versions saved them. OpenWaggle and `pi` read it and never write it |
 | `sessions/` | Pi session files, one folder per working directory |
 | `web-search-cache/` | The pages [web search](/docs/using-openwaggle/web-search) read, so the agent can go back to a long page. It uses a page for an hour, and deletes older pages when a session starts or when it reads another page. Only your user account can read them |
 | `duckduckgo-cooldown.json` | The time until which web search leaves DuckDuckGo alone after a robot check. Only your user account can read it |
@@ -110,6 +111,7 @@ Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by t
 | Path | Contents |
 | --- | --- |
 | `mcp.json` | OpenWaggle's MCP servers for all projects |
+| `waggle.json` | Your Waggle pairs, Parallel Waggle lineups, **Running and fusing** defaults and default lineup. The **Waggle Mode** page writes it |
 | `mcp/` | The MCP Registry cache, backups of `mcp.json`, and `mcp.log` |
 | `agents/` | Your agent definitions |
 | `worktrees/` | Managed worktrees. See [Managed worktrees](#managed-worktrees) |
@@ -239,4 +241,4 @@ The install script saves an update channel in `install-update-channel`, in `~/Li
 
 ## Project folders
 
-A project can hold OpenWaggle and Pi files of its own, such as `.openwaggle/settings.json`, `.openwaggle/actions.json`, `.openwaggle/mcp.json`, `.openwaggle/agents/`, `.pi/mcp.json` and `.pi/waggle-presets.json`. [Configuration files](/docs/reference/configuration-files) lists each one.
+A project can hold OpenWaggle and Pi files of its own, such as `.openwaggle/settings.json`, `.openwaggle/actions.json`, `.openwaggle/mcp.json`, `.openwaggle/agents/`, `.openwaggle/waggle.json`, `.pi/mcp.json` and `.pi/waggle.json`. [Configuration files](/docs/reference/configuration-files) lists each one.

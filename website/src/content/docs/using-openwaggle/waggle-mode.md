@@ -143,58 +143,102 @@ The **Waggle Mode** page is where you manage what the message box offers. Open i
 
 ## Share pairs and lineups with your team
 
-The **Waggle Mode** page saves your pairs as JSON. The file calls a pair a preset. With a project open, they go to `.pi/waggle-presets.json` in the project, so you can commit them for your team. Without a project, they go to `~/.pi/agent/waggle-presets.json`.
+The **Waggle Mode** page saves your pairs, lineups and **Running and fusing** defaults as JSON, in one `waggle.json` file for each scope. With a project open, the page saves to `.openwaggle/waggle.json` in the project, so you can commit it for your team. Without a project, it saves to `~/.openwaggle/waggle.json`. The file calls a pair a preset. A `sequential` section holds the pairs, and a `parallel` section holds the lineups and the defaults.
 
-Lineups work the same way, in `.pi/parallel-waggle.json` in the project or `~/.pi/agent/parallel-waggle.json`. The **Running and fusing** defaults are always yours, in the second file.
+OpenWaggle reads four files, and a later one wins for the same `id`:
 
-The pair cards on the **Waggle Mode** page, the pair picker and the `/` menu combine the built-in presets, your user file and the project file. A preset with the same `id` as a built-in or user preset replaces it, and the project file wins.
+1. `~/.pi/agent/waggle.json`
+2. `~/.openwaggle/waggle.json`
+3. `<project>/.pi/waggle.json`
+4. `<project>/.openwaggle/waggle.json`
+
+The project files beat your user files, and an `.openwaggle` file beats the `.pi` file next to it. The pair cards on the **Waggle Mode** page, the pair picker and the `/` menu combine the built-in presets with all four files. The `pi` command's `/waggle` writes only the `sequential` section of the `.pi` files, and OpenWaggle only writes `.openwaggle` files. Each side keeps the keys it does not use.
+
+Earlier versions saved pairs to `waggle-presets.json` in the same `.pi` folders. OpenWaggle and `pi` still read it, below every `waggle.json`, and never write it. The page can only change the files it writes. To change or remove a pair or lineup that a `.pi` or `waggle-presets.json` file holds, edit that file. Saving a pair with the same `id` on the page overrides it.
+
+The **Running and fusing** defaults are always yours. They come from `~/.openwaggle/waggle.json`, then `~/.pi/agent/waggle.json`, and a project file never sets them.
 
 ```json
 {
-  "wagglePresets": [
-    {
-      "id": "api-review",
-      "name": "API review",
-      "description": "One agent proposes changes, the other checks them against callers and tests.",
-      "config": {
-        "mode": "sequential",
-        "agents": [
+  "$schema": "https://openwaggle.ai/schemas/waggle.schema.json",
+  "sequential": {
+    "presets": [
+      {
+        "id": "api-review",
+        "name": "API review",
+        "description": "One agent proposes changes, the other checks them against callers and tests.",
+        "config": {
+          "mode": "sequential",
+          "agents": [
+            {
+              "label": "Proposer",
+              "model": "$inherit",
+              "roleDescription": "Identify failure cases and propose concrete changes.",
+              "color": "blue"
+            },
+            {
+              "label": "Checker",
+              "model": "anthropic/claude-sonnet-4-5",
+              "roleDescription": "Check each proposal against the callers and tests. Reject what they do not support.",
+              "color": "amber"
+            }
+          ],
+          "stop": {
+            "stopEarlyOnAgreement": true,
+            "maxTurns": 8
+          }
+        },
+        "isBuiltIn": false,
+        "createdAt": 1767225600000,
+        "updatedAt": 1767225600000
+      }
+    ],
+    "hiddenBuiltInPresetIds": [
+      "debate"
+    ]
+  },
+  "parallel": {
+    "lineups": [
+      {
+        "id": "api-sweep",
+        "name": "API sweep",
+        "models": [
           {
-            "label": "Proposer",
-            "model": "$inherit",
-            "roleDescription": "Identify failure cases and propose concrete changes.",
-            "color": "blue"
+            "model": "anthropic/claude-sonnet-4-5",
+            "thinkingLevel": "high",
+            "attempts": 2
           },
           {
-            "label": "Checker",
-            "model": "anthropic/claude-sonnet-4-5",
-            "roleDescription": "Check each proposal against the callers and tests. Reject what they do not support.",
-            "color": "amber"
+            "model": "openai/gpt-5.4",
+            "thinkingLevel": "medium",
+            "attempts": 1
           }
         ],
-        "stop": {
-          "stopEarlyOnAgreement": true,
-          "maxTurns": 8
-        }
-      },
-      "isBuiltIn": false,
-      "createdAt": 1767225600000,
-      "updatedAt": 1767225600000
+        "createdAt": 1767225600000,
+        "updatedAt": 1767225600000
+      }
+    ],
+    "defaults": {
+      "workspace": "separate-worktrees",
+      "autoFuse": false,
+      "fusionModel": null,
+      "fusionThinkingLevel": "high"
     }
-  ],
-  "hiddenBuiltInPresetIds": ["debate"]
+  }
 }
 ```
 
-- `config.agents` holds Agent A and Agent B, in turn order. `model` is `$inherit` for the session's model, or a `provider/model` id. `color` is `blue`, `amber`, `emerald` or `violet`.
+- `sequential.presets` holds the pairs. `config.agents` holds Agent A and Agent B, in turn order. `model` is `$inherit` for the session's model, or a `provider/model` id. `color` is `blue`, `amber`, `emerald` or `violet`.
 - `stop.stopEarlyOnAgreement` is `true` to end the Waggle once both agents agree, or `false` to run every turn. `stop.maxTurns` is the turn limit, from 2 to 20. A file saved by an older version, with `stop.primary` (`consensus` or `user-stop`) and `stop.maxTurnsSafety`, still loads as `true` or `false` and a turn limit between 2 and 20.
 - `mode` is always `sequential`.
 - `isBuiltIn`, `createdAt` and `updatedAt` are required. Use `false` for `isBuiltIn`. `createdAt` and `updatedAt` are times in milliseconds since 1970, and OpenWaggle sets `updatedAt` each time it saves the preset.
-- `hiddenBuiltInPresetIds` hides built-in presets by id: `code-review`, `debate` or `red-team`.
+- `sequential.hiddenBuiltInPresetIds` hides built-in presets by id: `code-review`, `debate` or `red-team`.
+- `parallel.lineups` holds the lineups. Each has an `id`, a `name`, its `models` and the same two timestamps. A model has a `provider/model` id, a `thinkingLevel` and `attempts`, from 1 to 4. A lineup has at most 16 attempts in all.
+- `parallel.defaults` holds the **Running and fusing** settings: `workspace` (`separate-worktrees` or `shared-folder`), `autoFuse`, `fusionModel` (`null` until you choose one) and `fusionThinkingLevel`.
 
-The **Waggle Mode** page skips a preset that does not match this format, without an error. It also removes that preset from the file the next time it saves or deletes a preset in that file, because it writes back only the presets it could read. A JSON syntax error hides every preset in the file, and saving a pair to that file fails until you fix it. After you edit the file by hand, check the pair cards on the **Waggle Mode** page.
+The **Waggle Mode** page skips a pair or lineup that does not match this format, without an error. A pair it skipped is removed from the file the next time the page saves or deletes a pair in that file, because it writes back only the pairs it could read. It keeps a lineup it could not read. A JSON syntax error hides everything in that file, and saving to that file fails until you fix it. After you edit a file by hand, check the cards on the **Waggle Mode** page.
 
-The format has a JSON Schema, [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json). The **Waggle Mode** page rewrites the file without a `"$schema"` key, so associate the schema in your editor instead, as [Per-project configuration](/docs/configuration/per-project-config#json-schemas-for-editors) shows.
+The format has a JSON Schema, [`waggle.schema.json`](https://openwaggle.ai/schemas/waggle.schema.json). The page keeps a `"$schema"` key when it saves, so name the schema at the top of the file, as the example does. [Per-project configuration](/docs/configuration/per-project-config#json-schemas-for-editors) shows how to get completion in your editor.
 
 ## Hand a task to Waggle from an agent
 
