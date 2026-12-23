@@ -71,6 +71,8 @@ export interface ExtensionManifestSummary {
   readonly builtArtifactCount: number
   readonly capabilityCount: number
   readonly contributionCount: number
+  /** `contributions.memoryProviders`: registered by its `trusted.main`, never a registry entry. */
+  readonly memoryProviderCount: number
   readonly piResourceRootCount: number
   readonly trustedMain: boolean
   readonly trustedRenderer: boolean
