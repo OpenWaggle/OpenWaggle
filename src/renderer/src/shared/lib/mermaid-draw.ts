@@ -25,6 +25,28 @@ const FONT_IMPORT = /@import url\([^)]*\);\s*/gu
 const FONT_FAMILY = /font-family:\s*'Inter',\s*/gu
 const SVG_SIZE = /<svg [^>]*\bwidth="(?<width>[\d.]+)"[^>]*\bheight="(?<height>[\d.]+)"/u
 const UNSUPPORTED_HEADER_MESSAGE = 'Invalid mermaid header'
+const FRONTMATTER = /^---\n[\s\S]*?\n---\n/u
+/** Mermaid's own header forms that beautiful-mermaid refuses: no direction, `;`, a first statement. */
+const FLOWCHART_HEADER =
+  /^(?<keyword>graph|flowchart)(?:\s+(?<direction>TD|TB|LR|BT|RL))?\s*;?\s*(?<rest>.*)$/iu
+const DEFAULT_DIRECTION = 'TD'
+
+/** Rewrites what Mermaid accepts and beautiful-mermaid does not into the form it reads. */
+function normalizedSource(source: string) {
+  const lines = source.replace(FRONTMATTER, '').split('\n')
+  const headerIndex = lines.findIndex((line) => line.trim() && !line.trim().startsWith('%%'))
+  const header = FLOWCHART_HEADER.exec(lines[headerIndex]?.trim() ?? '')?.groups
+  if (header?.keyword) {
+    const rest = header.rest ? [header.rest] : []
+    lines.splice(
+      headerIndex,
+      1,
+      `${header.keyword} ${header.direction ?? DEFAULT_DIRECTION}`,
+      ...rest,
+    )
+  }
+  return lines.join('\n')
+}
 
 /** The current appearance's diagram colours, from the document's design tokens. */
 function currentPalette() {
@@ -66,7 +88,9 @@ function notDrawnReason(error: unknown) {
 /** Lays `source` out in the current appearance's colours, synchronously. */
 export function drawMermaidImage(source: string) {
   try {
-    return mermaidSvgImage(renderMermaidSVG(source, { ...currentPalette(), transparent: true }))
+    return mermaidSvgImage(
+      renderMermaidSVG(normalizedSource(source), { ...currentPalette(), transparent: true }),
+    )
   } catch (error) {
     return { kind: 'not-drawn', reason: notDrawnReason(error) } satisfies MermaidDrawing
   }

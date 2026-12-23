@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { drawMermaid } from '@/shared/lib/mermaid-diagram'
 import { StreamingText } from '../StreamingText'
 
@@ -73,9 +73,17 @@ describe('StreamingText Mermaid blocks', () => {
     await import('@/shared/lib/mermaid-draw')
   }, LIBRARY_LOAD_TIMEOUT_MS)
 
+  afterEach(() => {
+    document.documentElement.removeAttribute('data-theme')
+    document.documentElement.style.removeProperty('--color-text-primary')
+  })
+
   it.each([
     ['flowchart', FLOWCHART, 'Postgres'],
     ['erDiagram', ER_DIAGRAM, 'source_watch_entry'],
+    // Mermaid's own header forms beautiful-mermaid refuses: frontmatter, `;`, no direction.
+    ['flowchart', '---\ntitle: Plan\n---\nflowchart LR;\n  A["Plan start"] --> B', 'Plan start'],
+    ['graph', 'graph; A["Inline start"]-->B', 'Inline start'],
   ])('draws a settled %s block as an image', async (kind, source, label) => {
     await renderDrawn(source)
 
@@ -90,6 +98,23 @@ describe('StreamingText Mermaid blocks', () => {
     const sourceView = screen.getByRole('region', { name: 'mermaid source', hidden: true })
     expect(disclosure).toContainElement(sourceView)
     expect(sourceView).toHaveTextContent(kind)
+  })
+
+  it('keeps the drawn diagram on a theme switch until the new one is drawn', async () => {
+    const root = document.documentElement
+    root.style.setProperty('--color-text-primary', 'dark-appearance-ink')
+    await renderDrawn(FLOWCHART)
+    const dark = screen.getByRole('img').getAttribute('src')
+
+    root.style.setProperty('--color-text-primary', 'light-appearance-ink')
+    act(() => root.setAttribute('data-theme', 'light'))
+    expect(screen.getByRole('img')).toHaveAttribute('src', dark)
+
+    await act(async () => {
+      await drawMermaid(FLOWCHART, 'light')
+    })
+    const light = svgOf(screen.getByRole('img'))
+    expect(light).toContain('--fg:light-appearance-ink')
   })
 
   it('shows the source and the reason for a diagram type it cannot draw', async () => {

@@ -1,3 +1,5 @@
+import { currentAppearanceName } from './appearance'
+
 /**
  * Draws a fenced ```mermaid block as a picture. beautiful-mermaid (the same renderer as the docs
  * site, `website/src/lib/markdown-mermaid.ts`) lays the diagram out in pure JavaScript and returns
@@ -24,13 +26,22 @@ export type MermaidDrawing =
 const MAX_AUTO_DRAW_CHARS = 6_000
 const MAX_SOURCE_CHARS = 20_000
 const CACHE_LIMIT = 64
+/** A renderer chunk that failed to load is tried again by a block mounted after this. */
+const LOAD_RETRY_DELAY_MS = 30_000
+const FRONTMATTER_FENCE = '---'
 const drawings = new Map<string, ReturnType<typeof draw>>()
 
-/** The first word of the diagram's header line, after `%%` comments: `flowchart`, `erDiagram`. */
+/** The first word of the diagram's header line, after frontmatter and `%%` comments. */
 export function mermaidDiagramKind(source: string) {
-  for (const line of source.split('\n')) {
+  let inFrontmatter = false
+  for (const [index, line] of source.trim().split('\n').entries()) {
     const trimmed = line.trim()
-    if (trimmed && !trimmed.startsWith('%%')) return trimmed.split(/\s/u)[0] ?? ''
+    if (trimmed === FRONTMATTER_FENCE && (index === 0 || inFrontmatter)) {
+      inFrontmatter = !inFrontmatter
+      continue
+    }
+    if (inFrontmatter || !trimmed || trimmed.startsWith('%%')) continue
+    return trimmed.split(/[\s;]/u)[0] ?? ''
   }
   return ''
 }
@@ -42,19 +53,39 @@ export function mermaidDrawPolicy(source: string) {
   return length > MAX_AUTO_DRAW_CHARS ? 'on-request' : 'auto'
 }
 
-async function draw(source: string, key: string) {
+/** Draws run one at a time, each in a task of its own, so the window paints between them. */
+let previousDraw: Promise<unknown> = Promise.resolve()
+
+function nextTask() {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, 0)
+  })
+}
+
+async function drawNow(source: string, key: string, appearance: string) {
   const drawing = await import('./mermaid-draw').catch(() => {
-    // A chunk that failed to load is not this diagram's fault: the next mount tries again.
-    drawings.delete(key)
+    // A chunk that failed to load is not this diagram's fault. The entry stays for a while, so
+    // the mounted block shows why instead of suspending on a new promise each time it renders.
+    setTimeout(() => drawings.delete(key), LOAD_RETRY_DELAY_MS)
     return null
   })
-  return (
-    drawing?.drawMermaidImage(source) ??
-    ({
+  if (!drawing) {
+    return {
       kind: 'not-drawn',
       reason: 'The diagram renderer did not load.',
-    } satisfies MermaidDrawing)
-  )
+    } satisfies MermaidDrawing
+  }
+  await nextTask()
+  const image = drawing.drawMermaidImage(source)
+  // Colours are read when it is drawn; drawn in another appearance, it is not kept for this one.
+  if (currentAppearanceName() !== appearance) drawings.delete(key)
+  return image
+}
+
+function draw(source: string, key: string, appearance: string) {
+  const drawing = previousDraw.then(() => drawNow(source, key, appearance))
+  previousDraw = drawing
+  return drawing
 }
 
 /**
@@ -70,7 +101,7 @@ export function drawMermaid(source: string, appearance: string) {
     drawings.set(key, cached)
     return cached
   }
-  const drawing = draw(trimmed, key)
+  const drawing = draw(trimmed, key, appearance)
   drawings.set(key, drawing)
   if (drawings.size > CACHE_LIMIT) {
     const oldest = drawings.keys().next()
