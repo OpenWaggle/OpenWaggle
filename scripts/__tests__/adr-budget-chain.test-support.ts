@@ -39,3 +39,17 @@ export const CHANGES_AFTER_ADRS_AFTER_FINAL: readonly { name: string; from: numb
 export const ADRS_AFTER_CHANGES_AFTER_FINAL = [
   'docs/adr/0103-waggle-settings-live-in-one-waggle-json-per-scope.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
+/**
+ * Budget changes after the newest ADRs, in order: each starts from where those ADRs left it, and
+ * the last change is the budget's value now.
+ */
+export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; to: number }[] = [
+  // The Hive worktree actions (#726) took the main bundle's startup past both budgets; #733
+  // recorded what it measured: 5,299 modules and 10,094,442 bytes.
+  ...STARTUP_ENTRIES.map((entry) => ({
+    name: `main.startup.${entry}.bytes`,
+    from: 10_092_544,
+    to: 10_158_080,
+  })),
+  { name: 'main.startup.modules', from: 5_296, to: 5_312 },
+]
