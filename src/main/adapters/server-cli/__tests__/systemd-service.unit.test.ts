@@ -7,7 +7,6 @@ import {
   enableLinger,
   installAndStartSystemdService,
   isManagedCliShim,
-  linuxInstallPaths,
   readLingerState,
   renderDesktopHostServiceScript,
   renderStandaloneCliShim,
@@ -17,6 +16,7 @@ import {
   SYSTEMD_SERVICE_NAME,
   systemdExecQuote,
 } from '../systemd-service'
+import { linuxInstallPaths } from '../linux-install-paths'
 import { createFakeServerSystem } from './server-cli.test-support'
 
 describe('systemd user service and one-Host-per-account resolution (ADR 0095)', () => {

@@ -1,7 +1,7 @@
 import * as Effect from 'effect/Effect'
+import { linuxInstallPaths } from './linux-install-paths'
 import {
   buildServicePath,
-  DESKTOP_HOST_SERVICE_SCRIPT_NAME,
   renderDesktopHostServiceScript,
   renderSystemdUnit,
   SYSTEMD_SERVICE_NAME,
@@ -84,39 +84,6 @@ export interface ServerSystem {
     args: readonly string[],
   ) => Effect.Effect<number, Error>
   readonly join: (...parts: readonly string[]) => string
-}
-
-export interface LinuxInstallPaths {
-  readonly appDir: string
-  readonly appImagePath: string
-  readonly appImageVersionPath: string
-  readonly desktopEntryPath: string
-  readonly hostRoot: string
-  readonly standaloneCurrentLauncher: string
-  readonly desktopHostServiceScript: string
-  readonly cliShimPath: string
-  readonly systemdUnitDir: string
-  readonly systemdUnitPath: string
-}
-
-export function linuxInstallPaths(
-  system: Pick<ServerSystem, 'homeDir' | 'xdgConfigHome' | 'xdgDataHome' | 'join'>,
-) {
-  const appDir = system.join(system.homeDir, '.local', 'lib', 'openwaggle')
-  const hostRoot = system.join(appDir, 'host')
-  const systemdUnitDir = system.join(system.xdgConfigHome, 'systemd', 'user')
-  return {
-    appDir,
-    appImagePath: system.join(appDir, 'OpenWaggle.AppImage'),
-    appImageVersionPath: system.join(appDir, 'version'),
-    desktopEntryPath: system.join(system.xdgDataHome, 'applications', 'openwaggle.desktop'),
-    hostRoot,
-    standaloneCurrentLauncher: system.join(hostRoot, 'current', 'bin', 'openwaggle'),
-    desktopHostServiceScript: system.join(appDir, DESKTOP_HOST_SERVICE_SCRIPT_NAME),
-    cliShimPath: system.join(system.homeDir, '.local', 'bin', 'openwaggle'),
-    systemdUnitDir,
-    systemdUnitPath: system.join(systemdUnitDir, SYSTEMD_SERVICE_NAME),
-  } satisfies LinuxInstallPaths
 }
 
 /**

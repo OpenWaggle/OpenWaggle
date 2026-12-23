@@ -8,7 +8,7 @@ import { PlatformServicesLive } from '../../platform/platform-services'
 import { sessionsCliResponseText, writeSessionsCliError } from '../../sessions-cli-output'
 import { stopHostForUpdateState } from './host-stop'
 import { makeServerSystem } from './server-system'
-import { linuxInstallPaths } from './systemd-service'
+import { linuxInstallPaths } from './linux-install-paths'
 import {
   INSTALL_SERVER_COMMAND,
   type UninstallCliDependencies,

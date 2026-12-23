@@ -9,6 +9,7 @@ export interface FakeServerOptions {
   >
   readonly uid?: number
   readonly userDataDir?: string
+  readonly xdgDataHome?: string
   /** Symbolic links: each path and the real path it resolves to. */
   readonly links?: Readonly<Record<string, string>>
   readonly envPath?: string
@@ -34,7 +35,7 @@ export function createFakeServerSystem(options: FakeServerOptions = {}) {
     platform: options.platform ?? 'linux',
     homeDir: '/home/ada',
     xdgConfigHome: '/home/ada/.config',
-    xdgDataHome: '/home/ada/.local/share',
+    xdgDataHome: options.xdgDataHome ?? '/home/ada/.local/share',
     xdgCacheHome: '/home/ada/.cache',
     xdgStateHome: '/home/ada/.local/state',
     userDataDir: options.userDataDir ?? '/home/ada/.config/openwaggle',

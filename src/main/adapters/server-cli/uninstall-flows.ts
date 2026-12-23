@@ -5,12 +5,12 @@ import {
   detectSystemdUserManager,
   disableAndRemoveSystemdService,
   installAndStartSystemdService,
-  linuxInstallPaths,
   type ServerSystem,
   servicePointsToDesktopApp,
   SYSTEMD_SERVICE_NAME,
   writeSystemdServiceFiles,
 } from './systemd-service'
+import { linuxInstallPaths } from './linux-install-paths'
 import {
   askConfirm,
   askDesktopServiceHandoff,
@@ -255,7 +255,7 @@ export async function uninstallDesktopApp(input: {
     [
       paths.appImagePath,
       paths.appImageVersionPath,
-      paths.desktopEntryPath,
+      ...paths.desktopEntryPaths,
       paths.desktopHostServiceScript,
       // The AppImage Host's work folders, with what a killed launcher or service left in them,
       // such as a whole extracted image (scripts/appimage-session-host.sh, desktop-host-service.sh)

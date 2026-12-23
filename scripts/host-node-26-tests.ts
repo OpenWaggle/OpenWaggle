@@ -65,6 +65,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/adapters/server-cli/__tests__/setup-service.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/systemd-service.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/uninstall-cli.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/uninstall-desktop-entry.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/uninstall-purge.unit.test.ts',
   'src/main/application/__tests__/desktop-relay.unit.test.ts',
   'src/main/host-shell/__tests__/error-reporter-sdk.unit.test.ts',

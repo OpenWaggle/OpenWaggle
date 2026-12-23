@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { resolveXdgFolders } from '../../src/main/adapters/server-cli/server-system'
-import { linuxInstallPaths } from '../../src/main/adapters/server-cli/systemd-service'
+import { linuxInstallPaths } from '../../src/main/adapters/server-cli/linux-install-paths'
 import { runInstallerBlock } from '../test-support/installer-blocks'
 
 const HOME = '/home/ada'

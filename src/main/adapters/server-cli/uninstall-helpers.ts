@@ -3,11 +3,11 @@ import { type OpenedTerminal, openLinePrompt } from '../terminal-io/terminal-io'
 import { hostStopped } from './host-stop'
 import {
   isManagedCliShim,
-  linuxInstallPaths,
   renderStandaloneCliShim,
   type ServerSystem,
   SYSTEMD_SERVICE_NAME,
 } from './systemd-service'
+import { linuxInstallPaths } from './linux-install-paths'
 
 const SHIM_FILE_MODE = 0o755
 
