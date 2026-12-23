@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { desktopRelayAnswerSchema } from '@shared/schemas/desktop-relay'
 import { MACHINE_V1_DESKTOP_RELAY_CHANNELS } from '@shared/types/host-ui-machine-channels/desktop-relay'
 import * as Effect from 'effect/Effect'

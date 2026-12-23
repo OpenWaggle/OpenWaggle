@@ -12,7 +12,12 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({ app: { getVersion: () => '0.0.0-host' } }))
 
 import { grantProjectAuthorizationOperation } from '../project-authorization-grant-operation'
-import { dispatch, piAgentDirectory, realProject } from './host-ui-config-dispatch.test-support'
+import {
+  dispatch,
+  openwaggleHomeDirectory,
+  piAgentDirectory,
+  realProject,
+} from './host-ui-config-dispatch.test-support'
 
 function preset(id: string, name: string) {
   return {
@@ -25,7 +30,7 @@ function preset(id: string, name: string) {
         { label: 'Architect', model: 'anthropic/claude-test', roleDescription: 'A', color: 'blue' },
         { label: 'Reviewer', model: '$inherit', roleDescription: 'B', color: 'amber' },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: 8 },
+      stop: { stopEarlyOnAgreement: true, maxTurns: 8 },
     },
     isBuiltIn: false,
     createdAt: 1000,
@@ -40,9 +45,9 @@ describe('Waggle presets in the Session Host', () => {
     const saved = await dispatch('waggle-presets:save', [preset('team', 'Team'), projectPath])
     expect(saved).toMatchObject({ id: 'team', name: 'Team', isBuiltIn: false })
     const file = JSON.parse(
-      await fs.readFile(path.join(projectPath, '.pi', 'waggle-presets.json'), 'utf8'),
+      await fs.readFile(path.join(projectPath, '.openwaggle', 'waggle.json'), 'utf8'),
     )
-    expect(file.wagglePresets).toEqual([expect.objectContaining({ id: 'team' })])
+    expect(file.sequential.presets).toEqual([expect.objectContaining({ id: 'team' })])
 
     const listed = await dispatch('waggle-presets:list', [projectPath])
     expect(listed).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'team' })]))
@@ -61,9 +66,9 @@ describe('Waggle presets in the Session Host', () => {
       expect.arrayContaining([expect.objectContaining({ id: 'mine' })]),
     )
     const file = JSON.parse(
-      await fs.readFile(path.join(piAgentDirectory(), 'waggle-presets.json'), 'utf8'),
+      await fs.readFile(path.join(openwaggleHomeDirectory(), 'waggle.json'), 'utf8'),
     )
-    expect(file.wagglePresets).toEqual([expect.objectContaining({ id: 'mine' })])
+    expect(file.sequential.presets).toEqual([expect.objectContaining({ id: 'mine' })])
   })
 
   it.each([

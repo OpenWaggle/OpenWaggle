@@ -488,6 +488,8 @@ bun run extension:qa:install openwaggle-memory-notebook --out FOLDER
 
 ### Run the extension host tests
 
+These commands are for a person working on OpenWaggle itself. An agent in the OpenWaggle repository leaves them to the pre-push hook and CI.
+
 From an OpenWaggle checkout, run the service and Settings component tests for the extension host:
 
 ```bash

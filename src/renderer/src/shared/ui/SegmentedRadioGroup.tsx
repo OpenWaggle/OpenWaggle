@@ -34,12 +34,15 @@ export function SegmentedRadioGroup<Value extends string>({
   options,
   value,
   pending = false,
+  fullWidth = false,
   onSelect,
 }: {
   readonly label: string
   readonly options: readonly SegmentedRadioOption<Value>[]
   readonly value: Value | null
   readonly pending?: boolean
+  /** Stretch the group to its container, with the options sharing the width equally. */
+  readonly fullWidth?: boolean
   readonly onSelect: (value: Value) => void
 }) {
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -66,7 +69,10 @@ export function SegmentedRadioGroup<Value extends string>({
       role="radiogroup"
       aria-label={label}
       aria-busy={pending ? true : undefined}
-      className="flex shrink-0 rounded-md border border-border bg-bg-secondary p-0.5"
+      className={cn(
+        'flex rounded-md border border-border bg-bg-secondary p-0.5',
+        fullWidth ? 'w-full' : 'shrink-0',
+      )}
     >
       {options.map((option, index) => {
         const checked = option.value === value
@@ -85,6 +91,7 @@ export function SegmentedRadioGroup<Value extends string>({
             variant="ghost"
             className={cn(
               'h-7 px-2.5 text-xs aria-disabled:cursor-progress',
+              fullWidth && 'min-w-0 flex-1',
               checked && 'bg-bg-hover text-text-primary shadow-sm',
             )}
             onClick={() => select(index)}

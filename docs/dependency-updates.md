@@ -128,10 +128,13 @@ release-age exception with its reason and the date it can be removed. The date i
 remove the entry by hand once it passes. A vulnerable transitive dependency gets an override floor
 instead.
 
-Update everything else in batches, about once a month, and never during an RC freeze. Run
-`bun outdated --recursive`, move related packages together, such as all `@effect/*`, all `@tanstack/*` or
-all `@xterm/*`, and keep each batch small enough to review. A dependency nobody needs to update
-can stay where it is.
+Update everything else in weekly batches, and never during an RC freeze. The
+`dependency-bump` skill (`.agents/skills/dependency-bump/SKILL.md`) is the procedure, and
+the maintainer's weekly Launch schedule runs it: it moves every dependency to its newest allowed
+release, related packages together (all `@effect/*`, all `@tanstack/*`, all `@xterm/*`), drops
+the patches new releases make unneeded, and squash-merges the PR once review and CI converge.
+An upgrade with a major impact on the codebase goes to the maintainer instead. A release the
+seven-day age gate refuses waits for the next week.
 
 During an RC freeze, a `chore(deps):` change to app code blocks
 Stable promotion, unless it is the fix for a release blocker. See
@@ -153,4 +156,4 @@ rebuilt for. An update to any of them needs
 `bun run prepare:native:node`, `bun run prepare:native:electron`, and a packaged build with
 `bun run build:unpack` and `bun run packaged-app:smoke`, because native ABI problems only show up there.
 
-Run `bun install --frozen-lockfile`, `bun run check` and `bun run test` before opening the pull request.
+Run `bun install --frozen-lockfile` and `bun run check` before opening the pull request. A `bun.lock` change makes the pre-push hook run the whole unit tier, and CI runs every tier (ADR 0099).

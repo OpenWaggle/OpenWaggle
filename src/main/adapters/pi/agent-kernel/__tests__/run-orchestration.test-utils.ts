@@ -64,6 +64,7 @@ export interface FakePi {
   readonly on: (event: 'agent_end' | 'agent_settled', handler: AgentEndHandler) => void
   readonly sendMessage: (message: unknown, options: unknown) => void
   readonly setModel: (model: FakeModel) => Promise<boolean>
+  readonly registerTool: (tool: { readonly name: string }) => void
 }
 
 export interface FakePiHarness {
@@ -183,6 +184,7 @@ export function createFakePi(recordMessage: (message: unknown) => void = () => u
       }
     }),
     setModel: vi.fn(async () => true),
+    registerTool: vi.fn(),
   }
   const harness: FakePiHarness = {
     pi,
@@ -258,7 +260,7 @@ export function waggleConfig() {
         color: 'amber',
       },
     ],
-    stop: { primary: 'consensus', maxTurnsSafety: 4 },
+    stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
   }
   return config
 }

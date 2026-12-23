@@ -181,12 +181,9 @@ describe('createSessionListener user messages', () => {
       ),
     )
     const scheduledTask = { taskId: 'task-1', name: 'Morning triage', kind: 'heartbeat' as const }
-    enqueueUserInputProjection(
-      session,
-      { text: 'Check CI', attachments: [] },
-      undefined,
+    enqueueUserInputProjection(session, { text: 'Check CI', attachments: [] }, undefined, {
       scheduledTask,
-    )
+    })
 
     session.deliverMessage({ role: 'user', content: 'Check CI', timestamp: 1 })
 

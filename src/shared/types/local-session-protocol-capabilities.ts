@@ -197,6 +197,7 @@ export const LOCAL_SESSION_REVISION_39_CAPABILITIES = [
   ...LOCAL_SESSION_REVISION_38_CAPABILITIES,
   'extensions:install-v1',
   'sessions:report-wake-v1',
+  'host-ui:parallel-waggle-v1',
 ] as const
 
 export const LOCAL_SESSION_REVISION_40_CAPABILITIES = [

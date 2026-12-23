@@ -24,7 +24,7 @@ import {
   REPOSITORY_ROOT,
   readActionsFileAtRuntime,
   readSettingsFileAtRuntime,
-  readWagglePresetsFileAtRuntime,
+  readWaggleFileAtRuntime,
   record,
   removeScratchDirectories,
   scratchDirectory,
@@ -103,7 +103,9 @@ const actionsFile: ExampleKind = {
   name: '.openwaggle/actions.json',
   matches: (value) => isRecord(value) && 'actions' in record(value) && 'version' in record(value),
   check: async (value) => {
-    expect(await publishedSchemaErrors('project-actions-v1.schema.json', value)).toEqual([])
+    expect(
+      await publishedSchemaErrors('website/public/schemas/project-actions-v1.schema.json', value),
+    ).toEqual([])
     const catalog = await readActionsFileAtRuntime(value)
     expect(catalog.actions.length).toBeGreaterThan(0)
   },
@@ -122,7 +124,9 @@ const settingsFile: ExampleKind = {
     Object.keys(record(value)).every((key) => SETTINGS_KEYS.has(key)),
   check: async (value) => {
     expectSchemaKey(value, 'project-settings.schema.json')
-    expect(await publishedSchemaErrors('project-settings.schema.json', value)).toEqual([])
+    expect(
+      await publishedSchemaErrors('website/public/schemas/project-settings.schema.json', value),
+    ).toEqual([])
     const settings = Object.entries(record(value)).filter(([key]) => key !== '$schema')
     // Every value the example sets reaches the project config the app uses.
     expect(await readSettingsFileAtRuntime(value)).toEqual(Object.fromEntries(settings))
@@ -134,19 +138,25 @@ const mcpFile: ExampleKind = {
   matches: (value) => isRecord(value) && 'mcpServers' in record(value),
   check: async (value) => {
     expectSchemaKey(value, 'mcp.schema.json')
-    expect(await publishedSchemaErrors('mcp.schema.json', value)).toEqual([])
+    expect(await publishedSchemaErrors('website/public/schemas/mcp.schema.json', value)).toEqual([])
     expect(mcpFileErrorsAtRuntime(value)).toEqual([])
   },
 }
 
-const wagglePresetsFile: ExampleKind = {
-  name: 'waggle-presets.json',
-  matches: (value) => isRecord(value) && 'wagglePresets' in record(value),
+const waggleFile: ExampleKind = {
+  name: 'waggle.json',
+  matches: (value) =>
+    isRecord(value) && ('sequential' in record(value) || 'parallel' in record(value)),
   check: async (value) => {
-    expect(await publishedSchemaErrors('waggle-presets.schema.json', value)).toEqual([])
-    const read = await readWagglePresetsFileAtRuntime(value)
-    expect(read.skipped).toBe(0)
+    expectSchemaKey(value, 'waggle.schema.json')
+    expect(await publishedSchemaErrors('website/public/schemas/waggle.schema.json', value)).toEqual(
+      [],
+    )
+    const read = await readWaggleFileAtRuntime(value)
+    expect(read.skippedPresets).toBe(0)
     expect(read.presets.length).toBeGreaterThan(0)
+    expect(read.skippedLineups).toBe(0)
+    expect(read.defaultsAccepted).toBe(true)
   },
 }
 
@@ -229,7 +239,7 @@ const PAGES: Readonly<Record<string, readonly ExampleKind[]>> = {
   'configuration/per-project-config.md': [vscodeSchemaAssociation, settingsFile],
   'configuration/mcp.md': [mcpFile],
   'configuration/mcp-reference.md': [mcpFile],
-  'using-openwaggle/waggle-mode.md': [wagglePresetsFile],
+  'using-openwaggle/waggle-mode.md': [waggleFile],
   'providers/custom-providers.md': [piModelsFile],
   'using-openwaggle/scheduled-tasks-reference.md': [scheduledTasksExport],
 }

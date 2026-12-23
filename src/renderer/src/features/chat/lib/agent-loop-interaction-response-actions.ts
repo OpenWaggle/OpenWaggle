@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { safeDecodeUnknown } from '@shared/schema'
 import { agentLoopResponseSchema } from '@shared/schemas/agent-loop-interaction'
 import type {

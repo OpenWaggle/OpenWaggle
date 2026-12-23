@@ -12,6 +12,7 @@ import type { IpcIntegrationInvokeChannelMap } from './ipc-invoke-integrations'
 import type { IpcLinkedChangeRequestInvokeChannelMap } from './ipc-invoke-linked-change-requests'
 import type { IpcMcpInvokeChannelMap } from './ipc-invoke-mcp'
 import type { IpcMemoryInvokeChannelMap } from './ipc-invoke-memory'
+import type { IpcParallelWaggleInvokeChannelMap } from './ipc-invoke-parallel-waggle'
 import type { IpcPinnedSessionInvokeChannelMap } from './ipc-invoke-pins'
 import type { IpcProjectActionInvokeChannelMap } from './ipc-invoke-project-actions'
 import type { IpcProviderUsageInvokeChannelMap } from './ipc-invoke-provider-usage'
@@ -26,6 +27,7 @@ export type IpcInvokeChannelMap = IpcCoreInvokeChannelMap &
   IpcGitInvokeChannelMap &
   IpcMcpInvokeChannelMap &
   IpcMemoryInvokeChannelMap &
+  IpcParallelWaggleInvokeChannelMap &
   IpcPinnedSessionInvokeChannelMap &
   IpcProjectActionInvokeChannelMap &
   IpcProviderUsageInvokeChannelMap &

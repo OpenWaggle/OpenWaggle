@@ -8,6 +8,7 @@ import { useComposerModel } from '../hooks/useComposerModel'
 import { useComposerProjectPath } from '../hooks/useComposerProjectPath'
 import { useRoutedModelName } from '../hooks/useRoutedModelName'
 import { useSessionSettingsLock } from '../hooks/useSessionSettingsLock'
+import { useWaggleModeChoices } from '../hooks/useWaggleModeChoices'
 
 /**
  * A Session's model the picker does not offer, such as a continued `pi` CLI Session's model the
@@ -40,7 +41,11 @@ export function ComposerModelPicker() {
   // Also locked while a draft's first message creates its Session.
   const settingsLock = useSessionSettingsLock(activeSessionId)
 
+  const waggle = useWaggleModeChoices()
+
   function selectModel(model: SupportedModelId) {
+    // A model is a plain Session, so picking one leaves Waggle.
+    waggle.leaveWaggle()
     if (activeSessionId) {
       // A Session pick belongs to that Session and is stored through the Session Host, which
       // refuses it while a Run is starting, active, or finishing. The picker is locked for that
@@ -56,6 +61,11 @@ export function ComposerModelPicker() {
   const fallbackLabel = composerModel.isSessionModel
     ? catalogModelName(providerModels, composerModel.model)
     : undefined
+  const selectorExtras = {
+    ...waggle.selectorProps,
+    ...(fallbackLabel === undefined ? {} : { fallbackLabel }),
+    ...(settingsLock.reason === null ? {} : { title: settingsLock.reason }),
+  }
   return (
     <>
       <ModelSelector
@@ -65,8 +75,7 @@ export function ComposerModelPicker() {
         settings={settings}
         providerModels={providerModels}
         disabled={settingsLock.locked}
-        {...(fallbackLabel === undefined ? {} : { fallbackLabel })}
-        {...(settingsLock.reason === null ? {} : { title: settingsLock.reason })}
+        {...selectorExtras}
       />
       <RoutedModelLabel />
     </>

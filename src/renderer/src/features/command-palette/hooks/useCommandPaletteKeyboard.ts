@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { $getRoot, COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND, type LexicalEditor } from 'lexical'
 import { type RefObject, useEffectEvent, useLayoutEffect } from 'react'
 import { isGuiOnlyComposerCommand } from '@/features/composer/commands'

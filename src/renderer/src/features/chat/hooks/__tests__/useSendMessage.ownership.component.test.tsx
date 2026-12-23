@@ -37,7 +37,7 @@ const CONFIG = {
       color: 'amber',
     },
   ],
-  stop: { primary: 'consensus', maxTurnsSafety: 2 },
+  stop: { stopEarlyOnAgreement: true, maxTurns: 2 },
 } satisfies WaggleConfig
 
 function deferredFailure() {

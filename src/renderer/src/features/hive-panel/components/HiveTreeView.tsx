@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { useId, useState } from 'react'
 import type { HiveTreeItem } from '../lib/hive-tree-structure'
 import { HiveTreeItemRow } from './HiveTreeItem'

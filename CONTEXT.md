@@ -1721,6 +1721,52 @@ _Avoid_: memory plugin, memory backend, memory server, memory engine, provider (
 The built-in **Memory provider**, a folder of Markdown files in the Open Knowledge Format.
 _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory store
 
+### Waggle
+
+**Waggle**:
+OpenWaggle's multi-model collaboration capability, available in **Sequential Waggle** and **Parallel Waggle** modes.
+_Avoid_: multi-run, multi-agent chat, swarm
+
+**Sequential Waggle**:
+A **Waggle** mode in which two agents take turns inside one Session and one working directory, reading each other's replies until both agree (when stop early on agreement is on), the person stops it, or the max turns is reached.
+_Avoid_: classic Waggle, single-session multi-run
+
+**Pair**:
+A saved **Sequential Waggle** setup: two agents (name, model, color, instructions), max turns, and whether to stop early on agreement. Built-in pairs are read-only and can be duplicated.
+_Avoid_: Waggle preset (code name only), team, duo
+
+**Parallel Waggle**:
+A **Waggle** mode in which two or more peer root Sessions are launched together from one prompt to work independently side by side, each optionally in its own **Session worktree**, so the person can compare results, **Keep** one, or **Fuse** them.
+_Avoid_: parallel run, multi-run, comparison Hive
+
+**Lineup**:
+A saved, named set of models for **Parallel Waggle**, each with a thinking level and a number of **Attempts**. Choosing one in the composer only fills its models in; changing them there affects that message only. A Parallel Waggle in the composer always starts empty. A **Default lineup** is chosen elsewhere and does not pre-fill the composer.
+_Avoid_: Parallel preset, model group, fleet
+
+**Default lineup**:
+The one **Lineup** a person marks as their default for **Parallel Waggle**, used when a Parallel Waggle is started without naming models and pre-selected in **Ask other models**. A project may carry its own default, which wins inside that project. The composer still starts empty.
+_Avoid_: preferred lineup, auto lineup, default models
+
+**Ask other models**:
+The action on one of the person's messages in an existing Session that starts a **Parallel Waggle** from it: the Session joins as an **Attempt** and each added model answers that same message from the project as it was just before it.
+_Avoid_: Compare, rerun with other models, branch with models
+
+**Attempt**:
+One peer root Session working on the task inside a **Parallel Waggle**.
+_Avoid_: lane, sub-run, candidate Worker, branch
+
+**Fusion**:
+A Session inside a **Parallel Waggle** that combines selected finished **Attempts** into one **Fused result**, either synthesizing answers or building merged code in a fresh **Session worktree**.
+_Avoid_: merge run, summary turn, combined Worker
+
+**Fusion model**:
+The model (and thinking level) chosen to run a **Fusion** over selected **Attempts**.
+_Avoid_: arbiter, synthesizer, judge agent
+
+**Keep**:
+The action on a **Parallel Waggle** that promotes one **Attempt** or **Fusion** to an ordinary standalone Session by archiving every other active member of the group.
+_Avoid_: accept winner, merge group, promote Worker
+
 ## Relationships
 
 - An **Environment** is served by exactly one **Session Host**, and a client may be connected to several **Environments** at once.
@@ -2274,7 +2320,7 @@ _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory 
 - A **Docs discovery capability** returns local paths, titles, anchors, keywords, aliases, and source metadata inside **Agent-facing installed documentation** for known documentation topics.
 - A **Docs discovery capability** resolves closed first-party **Docs discovery topics** instead of arbitrary strings.
 - A **Docs discovery capability** exposes discovered **Extension package documentation** through a structured extension namespace without allowing extensions to override first-party **Docs discovery topics**.
-- **Extension package documentation** is discoverable whether the extension is on or off, with lifecycle, scope, package path, and content hash reported as provenance metadata. There is no Trust step (ADR 0096); the SDK's `trust` field remains for compatibility and reads `trusted` whenever the lifecycle store can be read.
+- **Extension package documentation** is discoverable whether the extension is on or off, with lifecycle, scope, package path, and content hash reported as provenance metadata. There is no Trust step (ADR 0100); the SDK's `trust` field remains for compatibility and reads `trusted` whenever the lifecycle store can be read.
 - A **Docs discovery capability** is available to extension code through the **Extension SDK surface** and to OpenWaggle's **Self-modifying agent context**.
 - An **OpenWaggle state read capability** exposes selected OpenWaggle state through the **Extension SDK surface**.
 - An **OpenWaggle action capability** exposes selected OpenWaggle behavior changes through the **Extension SDK surface**.
@@ -2426,6 +2472,10 @@ _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory 
 - **Notes** belong to one **Environment**; **Project notes** belong to the Environment that holds the project folder.
 - Deleting a Session keeps the **Notes** it produced unless the user also deletes them, and the agent can no longer find that Session by searching.
 - **Notes** rank below what the user says in the conversation. **Chat instructions** are written by the user in Settings; **Notes** are saved by the agent and the user can edit them.
+- A **Parallel Waggle** links two or more active peer root Sessions (**Attempts**) and zero or more **Fusions** under one Host-owned group, orthogonal to **Hive** (**Attempts** may each spawn their own **Worker Sessions**).
+- Once **Keep** (or archiving/detaching) leaves a **Parallel Waggle** with a single active member, that survivor is an ordinary standalone Session.
+- Where **Attempts** run (separate **Session worktrees** or a shared folder) and whether a **Fusion** starts automatically are page-wide **Parallel Waggle** defaults on the Waggle Mode page, not part of a **Lineup**; the composer can change them for one message.
+- A **Fusion** Session is an ordinary root Session from the moment it starts; **Keep** is optional cleanup.
 
 ## Example dialogue
 
@@ -2699,6 +2749,9 @@ _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory 
 > **Dev:** "Should **Memory** keep a summary of each conversation so the agent remembers what we did last week?"
 > **Domain expert:** "No. **Memory** holds **Notes** only. Last week's work is in last week's Sessions, and the agent finds it by searching them."
 
+> **Dev:** "Should a **Parallel Waggle** create a **Queen Session** with one **Worker Session** per model?"
+> **Domain expert:** "No. A **Hive** is agent-orchestrated delegation. A **Parallel Waggle** is a group of peer root Sessions (**Attempts**) owned by the person, so each **Attempt** can even spawn its own **Workers**, and **Keep** leaves the winner as an ordinary Session."
+
 ## Flagged ambiguities
 
 - "quota" was used by providers for all three of a **Provider rate limit**, a **Provider usage limit** and **Provider credits** (OpenAI's `insufficient_quota`), and Gemini's `RESOURCE_EXHAUSTED` covers a per-minute quota and a daily cap alike. Resolved: OpenWaggle names the three apart and never says quota; when a provider's wording does not say which, money words decide **Provider credits**, allowance wording or a limit Pi will not retry decides **Provider usage limit**, and any other 429 is a **Provider rate limit**.
@@ -2763,6 +2816,7 @@ _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory 
 - "chat" was used for the message box of any Session, in the **Add selection to chat** and **Add image to chat** labels. Resolved: a **Chat** is a Session that belongs to no project, and a Session in a project is a session; those two labels keep their wording as UI labels only.
 - "picture-in-picture" was the model for moving a Session's chat into a small window above other apps, as Arc and Zen do with video, but it already names the **Browser preview**'s separate window. Resolved: the Session's window is a **Session pop-out**, with **Pop out** and **Return to app** as its labels; picture-in-picture stays the **Browser preview**'s.
 - "memory" names three different things. Resolved: **Memory** is the feature that keeps **Notes**. The repository's `MEMORY.md` and `.agents/memory/` are contributor documentation for agents working on OpenWaggle and have nothing to do with it. **Chat instructions** keep "memory" as a word to avoid, because the user writes them and the agent never saves them.
+- "parallel run" / "multi-run" collided with **Run** (a single agent turn inside a Session) and split multi-model work from **Waggle**, while "lane" introduced unnecessary jargon. Resolved: **Waggle** covers both **Sequential Waggle** (taking turns in one Session) and **Parallel Waggle** (peer root Sessions working side by side); each parallel member is an **Attempt**, a combined result is a **Fusion** run by a **Fusion model**, and picking a winner is **Keep**.
 
 ### Terminals
 

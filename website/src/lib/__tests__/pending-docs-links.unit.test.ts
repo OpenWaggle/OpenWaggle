@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { docsPageFiles, PENDING_LINE } from './docs-page-files'
 
+const DOCS_PAGES = {
+  published: 'website/src/content/docs',
+  pending: 'website/src/content/package-docs-next',
+}
+
 /** Promotion writes `api-reference` into every new line, so a pending page may link to it before it exists. */
 const GENERATED_PAGES = ['api-reference']
 const RELATIVE_LINK = /\]\((\.{1,2}\/[^)\s#?]*)/gu
@@ -11,7 +16,7 @@ function pageUrl(slug: string) {
 }
 
 describe('pending package docs links', () => {
-  const pending = docsPageFiles().filter((file) => file.pending)
+  const pending = docsPageFiles(DOCS_PAGES).filter((file) => file.pending)
 
   it('resolve relative links to a page of the same pending line', () => {
     const broken = pending.flatMap((file) => {

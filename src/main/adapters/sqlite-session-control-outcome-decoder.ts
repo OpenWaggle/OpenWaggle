@@ -1,4 +1,4 @@
-import { match, P } from '@diegogbrisa/ts-match'
+import { match, P } from '@openwaggle/ts-match'
 import { parseJsonUnknown } from '@shared/schema'
 import { decodeSessionControlMutationOutcome } from '@shared/schemas/session-control'
 import { withStoredRefusalKind } from './sqlite-stored-refusal-kind'

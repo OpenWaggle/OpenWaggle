@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { MessageMetadata, MessagePart } from '@shared/types/agent'
 import type { UIMessage, UIMessageMetadata } from '@shared/types/chat-ui'
 import type { SessionDetail } from '@shared/types/session'
@@ -79,6 +79,7 @@ function hasUIMetadata(metadata: MessageMetadata) {
     !metadata.visualizationSessionId &&
     !metadata.error &&
     !metadata.scheduledTask &&
+    !metadata.changeRequestWatch &&
     !metadata.hiveWake &&
     !metadata.memory
   )
@@ -100,6 +101,7 @@ export function messageMetadataToUI(metadata: MessageMetadata | undefined) {
     ...(metadata.waggleInvocation ? { waggleInvocation: metadata.waggleInvocation } : {}),
     ...(metadata.error ? { error: metadata.error } : {}),
     ...(metadata.scheduledTask ? { scheduledTask: metadata.scheduledTask } : {}),
+    ...(metadata.changeRequestWatch ? { changeRequestWatch: metadata.changeRequestWatch } : {}),
     ...(metadata.hiveWake ? { hiveWake: true as const } : {}),
     ...(metadata.memory ? { memory: metadata.memory } : {}),
   }

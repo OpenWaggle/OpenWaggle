@@ -19,7 +19,7 @@ python3 .agents/skills/code-review/scripts/code_quality_checker.py --base origin
 ```
 
 4. Apply the repository standards before generic style preferences.
-5. Run or recommend the relevant verification commands.
+5. Run or recommend the static checks (`check:changed`, `typecheck`). You may also run, alone with `--maxWorkers=1`, the one test file a hook or CI reported failing. Do not run other test files, test tiers or `verify`: the pre-push hook runs the unit tests the change affects and CI runs every tier (ADR 0099).
 6. Report findings first, ordered by severity.
 
 ## Review Priorities
@@ -39,7 +39,7 @@ python3 .agents/skills/code-review/scripts/code_quality_checker.py --base origin
 - Renderer feature boundaries use public indexes for cross-feature imports.
 - Raw type assertions are forbidden except `as const`; tests may use Shoehorn only in test files.
 - Runtime inputs use Effect Schema or explicit guards.
-- Check whether manual multi-branch discriminant/shape logic, runtime guards, or boundary assertions should use `@diegogbrisa/ts-match`; load `.agents/skills/ts-match/SKILL.md` before recommending changes.
+- Check whether manual multi-branch discriminant/shape logic, runtime guards, or boundary assertions should use `@openwaggle/ts-match`; load `.agents/skills/ts-match/SKILL.md` before recommending changes.
 - No stale legacy instruction files or vendor-specific agent config are reintroduced.
 - UI/IPC changes have Electron QA coverage or a clearly stated gap.
 

@@ -1,0 +1,127 @@
+import { type DecodingSchema, decodeUnknownResult, Schema } from '@shared/schema'
+import { isSuccess } from 'effect/Result'
+
+/*
+ * What a Change request watch remembers between reads (glossary: Change request watch), as the
+ * Host stores it in `state_json` and `pending_json`. Only the watch's own code reads them, and it
+ * loads with the change-request module on first use, so these schemas use only the Schema members
+ * the main bundle hands that module (github-change-requests-module.ts).
+ */
+
+const nullableString = Schema.NullOr(Schema.String)
+
+/** What the watch has seen and reported of the request, so it never reports a change twice. */
+const WatchStateSchema = Schema.Struct({
+  /** The login the Session acts as: its own comments wake nothing. */
+  viewer: nullableString,
+  headCommit: nullableString,
+  /** Whether the comments were read once: those then are not news. */
+  commentsRead: Schema.Boolean,
+  /** The newest comment time seen, and the ids seen at exactly that time. */
+  commentsAfter: nullableString,
+  commentIdsAtCursor: Schema.Array(Schema.String),
+  /** Failed checks already reported on `headCommit`, by name. */
+  reportedFailures: Schema.Array(Schema.String),
+  /** The head whose required checks all passed, once reported. */
+  passedHead: nullableString,
+  conflicted: Schema.Boolean,
+  /** The provider's last update time; comments are read again only when it moves. */
+  updatedAt: nullableString,
+  /** Reads in a row of `headCommit` that found no checks at all. */
+  checklessReads: Schema.Number,
+})
+export type WatchState = typeof WatchStateSchema.Type
+
+const CheckFailedSchema = Schema.Struct({
+  kind: Schema.Literal('check-failed'),
+  name: Schema.String,
+  url: nullableString,
+  headCommit: nullableString,
+  /** The tail of the check's log, already bounded. */
+  log: nullableString,
+  logTruncated: Schema.Boolean,
+  /** Why there is no log, when there is none. */
+  logDetail: nullableString,
+})
+
+const ChecksPassedSchema = Schema.Struct({
+  kind: Schema.Literal('checks-passed'),
+  headCommit: nullableString,
+  names: Schema.Array(Schema.String),
+})
+
+/** Reads in a row of one head found no checks, so a watch until checks ends. */
+const NoChecksSchema = Schema.Struct({
+  kind: Schema.Literal('no-checks'),
+  headCommit: nullableString,
+})
+
+const CommentSchema = Schema.Struct({
+  kind: Schema.Literal('comment'),
+  id: Schema.String,
+  commentKind: Schema.String,
+  author: nullableString,
+  body: Schema.String,
+  path: nullableString,
+  line: Schema.NullOr(Schema.Number),
+  url: nullableString,
+  verdict: nullableString,
+})
+
+const EventSchema = Schema.Struct({
+  kind: Schema.Union([
+    Schema.Literal('conflicted'),
+    Schema.Literal('merged'),
+    Schema.Literal('closed'),
+  ]),
+})
+
+const ReadsFailedSchema = Schema.Struct({
+  kind: Schema.Literal('reads-failed'),
+  count: Schema.Number,
+  message: Schema.String,
+})
+
+const WatchChangeSchema = Schema.Union([
+  CheckFailedSchema,
+  ChecksPassedSchema,
+  NoChecksSchema,
+  CommentSchema,
+  EventSchema,
+  ReadsFailedSchema,
+])
+export type WatchChange = typeof WatchChangeSchema.Type
+export type CommentChange = typeof CommentSchema.Type
+export type CheckFailedChange = typeof CheckFailedSchema.Type
+
+/** The changes found since the last delivered wake, oldest first. */
+const WatchPendingSchema = Schema.Struct({
+  changes: Schema.Array(WatchChangeSchema),
+  /** Comments left out once the pending list held its most. */
+  omittedComments: Schema.Number,
+})
+export type WatchPending = typeof WatchPendingSchema.Type
+
+export const EMPTY_PENDING: WatchPending = { changes: [], omittedComments: 0 }
+
+function decodeJson<A>(schema: DecodingSchema<A>, json: string | null) {
+  if (json === null) return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(json)
+  } catch {
+    return null
+  }
+  const decoded = decodeUnknownResult(schema, parsed)
+  return isSuccess(decoded) ? decoded.success : null
+}
+
+/** A stored state, or null for none (the first read sets it) or one a later version wrote. */
+export function decodeWatchState(json: string | null) {
+  return decodeJson(WatchStateSchema, json)
+}
+
+/** Stored pending changes, or null when there are none or they cannot be read. */
+export function decodeWatchPending(json: string | null) {
+  return decodeJson(WatchPendingSchema, json)
+}

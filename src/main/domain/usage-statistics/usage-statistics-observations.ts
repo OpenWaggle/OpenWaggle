@@ -3,7 +3,7 @@
  * already reduced to published values: catalog identifiers or `custom`, enum values, buckets and
  * bounded counts. Nothing names a project, path, Session or person.
  */
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import {
   type USAGE_STATISTICS_ACCESS_MODES,
   type USAGE_STATISTICS_COMPACTION_MECHANISMS,

@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { BROWSER_IMPORT_FAILURE_COPY } from '@shared/types/browser-import'
 import { Check, ExternalLink, ShieldCheck } from 'lucide-react'
 import type { BrowserImportWizardController } from '@/features/settings/hooks/useBrowserImportWizard'

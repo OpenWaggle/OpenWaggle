@@ -11,6 +11,7 @@ import {
   toolCallIdSchema,
 } from '@shared/types/brand'
 import { memoryTranscriptMarkerSchema } from './memory'
+import { messageChangeRequestWatchOriginSchema } from './change-request-watch'
 import { messageScheduledTaskOriginSchema } from './message-scheduled-task-origin'
 import { nestedToolCallsSchema } from './nested-tool-calls'
 import { jsonValueSchema, preparedAttachmentSchema } from './validation'
@@ -110,6 +111,8 @@ export const messageMetadataSchema = Schema.Struct({
   error: Schema.optionalKey(Schema.String),
   /** A user message a Scheduled task run delivered, not one a person typed. */
   scheduledTask: Schema.optionalKey(messageScheduledTaskOriginSchema),
+  /** A message a Change request watch delivered: the Host wrote it, not a person. */
+  changeRequestWatch: Schema.optionalKey(messageChangeRequestWatchOriginSchema),
   /**
    * The notice of a Hive wake: the Host started this Run because Worker updates reached an idle
    * parent. Its row holds the Host's notice text, never anything the user wrote.

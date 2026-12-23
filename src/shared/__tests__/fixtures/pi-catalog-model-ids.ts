@@ -3,7 +3,7 @@
  * `pi-default-models.unit.test.ts` checks them against Pi's catalog, so a Pi upgrade that
  * renames a model fails there instead of leaving the renderer tests on made-up ids.
  */
-/** Pi 1.10.0's Anthropic catalog, whose default is claude-opus-5-5. */
+/** Pi 1.11.0's Anthropic catalog, whose default is claude-opus-5-5. */
 export const PI_ANTHROPIC_MODEL_IDS = [
   'claude-fable-5',
   'claude-fable-5-1',
@@ -18,10 +18,12 @@ export const PI_ANTHROPIC_MODEL_IDS = [
   'claude-opus-4-8',
   'claude-opus-5',
   'claude-opus-5-5',
+  'claude-opus-5-6',
   'claude-sonnet-4-6',
   'claude-sonnet-5',
   'claude-sonnet-5-5',
+  'claude-sonnet-5-6',
 ]
 
-/** Pi 1.10.0's xAI catalog: four models, so all of them start on. */
+/** Pi 1.11.0's xAI catalog: four models, so all of them start on. */
 export const PI_XAI_MODEL_IDS = ['grok-4.3', 'grok-4.5', 'grok-4.6', 'grok-4.7']

@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { FollowUpId } from '@shared/types/brand'

@@ -6,7 +6,7 @@ import { PERSONAL_NOTES } from '../../../domain/memory/note'
 import type { CoordinatedMemoryProvider } from '../../../ports/memory-providers'
 import { createMemoryProviderCoordinator } from '../memory-provider-coordinator'
 import { prepareRunMemory } from '../run-memory'
-import { inSessionProject, withSessionProject } from '../with-session-project'
+import { inSessionProject, withSessionProject } from '../run-memory-access'
 import { inMemoryProvider, testNote } from './memory-providers.test-support'
 
 const TEAM = 'ext:team/pages'

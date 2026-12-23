@@ -1,22 +1,11 @@
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/shared/ui/Button'
+import { MemoryImportDialog } from './MemoryImportDialog'
 import { useMemoryImport } from './use-memory-import'
 
-const MemoryImportDialog = lazy(() =>
-  import('./MemoryImportDialog').then((module) => ({ default: module.MemoryImportDialog })),
-)
-
-/**
- * The dialog's state and reads stay with the page, so the dialog's own chunk holds only its view
- * and reaches no query module of the startup graph.
- */
 function ImportDialogHost(props: { readonly onClose: () => void }) {
   const controls = useMemoryImport()
-  return (
-    <Suspense fallback={null}>
-      <MemoryImportDialog controls={controls} onClose={props.onClose} />
-    </Suspense>
-  )
+  return <MemoryImportDialog controls={controls} onClose={props.onClose} />
 }
 
 /**

@@ -1,6 +1,9 @@
 import { SessionId } from '@shared/types/brand'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
+import { linkAgentCreatedChangeRequest } from '../../services/source-control/found-change-request-listener'
+import { installLinkedChangeRequestSources } from '../../session-host/linked-change-request-sources'
 import { finishedShellCommand } from '../linked-change-request-shell-events'
 import {
   linkBranchChangeRequest,
@@ -153,5 +156,27 @@ describe('Linked change request sources', () => {
     expect(await runLinks(listSessionLinkedChangeRequests(SessionId('other')))).toMatchObject([
       { identity: { provider: 'github', host: 'code.acme.io' } },
     ])
+  })
+
+  it("links a request the agent's pull_request_create opened to that Session", async () => {
+    const status = await runLinks(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* installLinkedChangeRequestSources
+          return yield* Effect.promise(() =>
+            linkAgentCreatedChangeRequest({ sessionId: 'other', url: REQUEST_URL, title: 'Fix' }),
+          )
+        }),
+      ),
+    )
+
+    expect(status).toBe('linked')
+    expect(await runLinks(listSessionLinkedChangeRequests(SessionId('other')))).toMatchObject([
+      { source: 'agent-tool', snapshot: { title: 'Fix' }, identity: { url: REQUEST_URL } },
+    ])
+    // Once the Host's sources are released, nothing is linked and the tool still answers.
+    expect(
+      await linkAgentCreatedChangeRequest({ sessionId: 'other', url: REQUEST_URL, title: 'Fix' }),
+    ).toBeNull()
   })
 })

@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { LocalSessionProfileScope } from '@shared/types/local-session-profile'
 import type { SessionCapability } from '@shared/types/session-capability'

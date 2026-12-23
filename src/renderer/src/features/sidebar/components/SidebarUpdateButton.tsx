@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { ArrowDown, CircleArrowUp, Clock, Loader2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '@/shared/lib/ipc'
@@ -73,15 +73,15 @@ function DownloadRing({ percent }: { readonly percent: number | null }) {
 }
 
 function UpdateGlyph({ indicator }: { readonly indicator: UpdateIndicator }) {
-  return match(indicator)
-    .with({ kind: 'downloading' }, (downloading) => <DownloadRing percent={downloading.percent} />)
-    .with({ kind: 'ready' }, () => <CircleArrowUp aria-hidden="true" className="size-3.5" />)
-    .with({ kind: 'waiting' }, () => <Clock aria-hidden="true" className="size-3.5" />)
-    .with({ kind: 'failed' }, () => <TriangleAlert aria-hidden="true" className="size-3.5" />)
-    .with({ kind: 'installing' }, () => (
+  return matchBy(indicator, 'kind').cases({
+    downloading: (downloading) => <DownloadRing percent={downloading.percent} />,
+    ready: () => <CircleArrowUp aria-hidden="true" className="size-3.5" />,
+    waiting: () => <Clock aria-hidden="true" className="size-3.5" />,
+    failed: () => <TriangleAlert aria-hidden="true" className="size-3.5" />,
+    installing: () => (
       <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
-    ))
-    .exhaustive()
+    ),
+  })
 }
 
 function runInstall(install: 'install' | 'install-now') {

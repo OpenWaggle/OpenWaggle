@@ -92,7 +92,11 @@ describe('loadAgentRunPreflight usage-limit pause thinking level (#689)', () => 
             signal: controller.signal,
           }),
           {
-            toolRecord: createRunToolRecord({ sessionId: 'session-1', hiveWake: false }),
+            toolRecord: createRunToolRecord({
+              sessionId: 'session-1',
+              hiveWake: false,
+              changeRequestWatchWake: false,
+            }),
             onEvent: (event) => events.push(event),
           },
         ).pipe(Effect.provide(layer)),

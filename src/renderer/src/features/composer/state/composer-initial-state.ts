@@ -12,6 +12,7 @@ export function buildInitialComposerState() {
     attachments: [],
     attachmentError: null,
     selectedWagglePreset: null,
+    parallelWaggle: null,
     activeDraftContextKey: null,
     scopedDrafts: {},
     editedPendingDrafts: {},

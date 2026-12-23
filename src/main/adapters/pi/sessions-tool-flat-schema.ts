@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { type TProperties, type TSchema, Type } from 'typebox'
 import { Check, Value } from 'typebox/value'
 import { keywordsOf } from './json-schema-object'

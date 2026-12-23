@@ -1,4 +1,5 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
+import { changeRequestWatchUntilSchema } from '@shared/schemas/change-request-watch'
 import {
   linkedChangeRequestSummarySessionIdsSchema,
   linkedChangeRequestTargetSchema,
@@ -6,11 +7,13 @@ import {
 import { sessionResourceSessionIdSchema } from '@shared/schemas/session-resource'
 import { SessionId } from '@shared/types/brand'
 import {
+  HOST_UI_REVISION_40_CHANGE_REQUEST_WATCH_CHANNELS,
   HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS,
   type HostUiLinkedChangeRequestChannel,
 } from '@shared/types/host-ui-revision-40'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import * as Effect from 'effect/Effect'
+import { startChangeRequestWatch, stopChangeRequestWatch } from './change-request-watch'
 import { requireHostUiArgCount, TWO_ARGUMENTS } from './host-ui-operation-validation'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
 import {
@@ -20,12 +23,15 @@ import {
   unlinkChangeRequest,
 } from './linked-change-requests'
 
+const THREE_ARGUMENTS = 3
+
 export function isHostUiLinkedChangeRequestChannel(
   channel: HostBackedGuiChannel,
 ): channel is HostUiLinkedChangeRequestChannel {
-  return HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS.some(
-    (candidate) => candidate === channel,
-  )
+  return [
+    ...HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS,
+    ...HOST_UI_REVISION_40_CHANGE_REQUEST_WATCH_CHANNELS,
+  ].some((candidate) => candidate === channel)
 }
 
 function sessionIdArgument(raw: unknown) {
@@ -46,7 +52,10 @@ function sessionAndTarget(args: readonly unknown[]) {
   )
 }
 
-/** Linked change requests (glossary: Linked change request), served where the links live. */
+/**
+ * Linked change requests and their watches (glossary: Linked change request, Change request
+ * watch), served where the links live.
+ */
 export function dispatchHostUiLinkedChangeRequestOperation(
   channel: HostUiLinkedChangeRequestChannel,
   args: readonly unknown[],
@@ -76,6 +85,25 @@ export function dispatchHostUiLinkedChangeRequestOperation(
     .with('linked-change-requests:unlink', () =>
       sessionAndTarget(args).pipe(
         Effect.flatMap(({ sessionId, target }) => unlinkChangeRequest(sessionId, target)),
+      ),
+    )
+    .with('change-request-watch:start', () =>
+      requireHostUiArgCount(args, THREE_ARGUMENTS).pipe(
+        Effect.andThen(
+          Effect.all({
+            sessionId: sessionIdArgument(args[0]),
+            target: decodeSessionOperationArgument(linkedChangeRequestTargetSchema, args[1]),
+            until: decodeSessionOperationArgument(changeRequestWatchUntilSchema, args.at(-1)),
+          }),
+        ),
+        Effect.flatMap(({ sessionId, target, until }) =>
+          startChangeRequestWatch(sessionId, target, { until, startedBy: 'person' }),
+        ),
+      ),
+    )
+    .with('change-request-watch:stop', () =>
+      sessionAndTarget(args).pipe(
+        Effect.flatMap(({ sessionId, target }) => stopChangeRequestWatch(sessionId, target)),
       ),
     )
     .exhaustive()

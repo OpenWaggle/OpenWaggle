@@ -1,17 +1,18 @@
-import { SupportedModelId } from '@shared/types/brand'
+import type { SupportedModelId } from '@shared/types/brand'
 import type { ProviderInfo } from '@shared/types/llm'
 import type { Settings } from '@shared/types/settings'
-import type { ResolvedProviderRestriction } from '@shared/utils/provider-restriction'
 import { useRef, useState } from 'react'
 import { useClickOutside } from '@/shared/hooks/useClickOutside'
 import { useKeepPanelInsideWindow } from '@/shared/hooks/useKeepPanelInsideWindow'
 import { cn } from '@/shared/lib/cn'
-import { formatContextWindow } from '@/shared/lib/format-tokens'
+import { buildFlatModels } from '../../model/flat-models'
 import { resolveProjectProviderRestriction } from '../../state/project-model-selection'
 import { useProviderStore } from '../../state/provider-store'
 import { ModelSelectorDropdown } from './ModelSelectorDropdown'
+import type { ModelSelectorMode } from './ModelSelectorModeRows'
 import { ModelSelectorTrigger, NO_MODEL_LABEL } from './ModelSelectorTrigger'
 import type { FlatModel } from './types'
+import type { ModelSelectorInherit } from './ModelSelectorInheritRow'
 import { useListFocusReturn } from './useListFocusReturn'
 
 interface ModelSelectorProps {
@@ -23,81 +24,71 @@ interface ModelSelectorProps {
   disabled?: boolean
   fallbackLabel?: string
   title?: string
+  /**
+   * A first choice that is no model: the agent of a Waggle pair that runs on the Session's model.
+   * While `selected`, the trigger shows its `label` and no model is marked.
+   */
+  inherit?: ModelSelectorInherit
+  /**
+   * Waggle modes offered at the top of the list. While one is running, `activeMode` names it:
+   * the trigger shows its label and icon, and no model is marked.
+   */
+  modes?: readonly ModelSelectorMode[]
+  activeMode?: { readonly id: ModelSelectorMode['id']; readonly label: string }
 }
 
-/**
- * enabledModels contains canonical Pi refs: "provider/modelId".
- * The composer only shows curated models that Pi currently reports as runnable.
- */
-function toFlatModel(group: ProviderInfo, model: ProviderInfo['models'][number]) {
-  const modelRef = model.id.trim()
-  if (!modelRef || !model.available) return null
+/** The trigger's words: the chosen "Session model" choice or model, else the call to action. */
+function triggerLabel(
+  inherit: ModelSelectorInherit | undefined,
+  selectedModel: FlatModel | undefined,
+  fallbackLabel: string | undefined,
+  modeLabel: string | undefined,
+) {
+  const chosen = modeLabel ?? (inherit?.selected ? inherit.label : selectedModel?.name)
+  return chosen ?? fallbackLabel ?? NO_MODEL_LABEL
+}
 
+/** The model the list marks: none while the "Session model" choice or a Waggle mode stands in. */
+function markedModel(
+  models: readonly FlatModel[],
+  value: SupportedModelId | undefined,
+  inherit: ModelSelectorInherit | undefined,
+  activeMode: ModelSelectorProps['activeMode'],
+) {
+  if (inherit?.selected || activeMode !== undefined) return undefined
+  return models.find((model) => model.id === value)
+}
+
+/** A list of choices is a listbox; with none to offer the popup is a dialog saying why. */
+function popupRole(
+  models: readonly FlatModel[],
+  inherit: ModelSelectorInherit | undefined,
+  modes: readonly ModelSelectorMode[] | undefined,
+) {
+  return models.length > 0 || inherit || (modes?.length ?? 0) > 0 ? 'listbox' : 'dialog'
+}
+
+/** A Waggle mode, closing the list once it is taken like any model. */
+function modesThatClose(modes: readonly ModelSelectorMode[] | undefined, close: () => void) {
+  return modes?.map((mode) => ({
+    ...mode,
+    onSelect: () => {
+      mode.onSelect()
+      close()
+    },
+  }))
+}
+
+/** The "Session model" choice, closing the list once it is taken like any model. */
+function inheritThatCloses(inherit: ModelSelectorInherit | undefined, close: () => void) {
+  if (!inherit) return undefined
   return {
-    id: SupportedModelId(modelRef),
-    modelId: model.modelId,
-    name: model.name.trim() || model.modelId,
-    provider: group.provider,
-    providerName: group.displayName,
-    ...(model.contextWindow
-      ? { contextWindowLabel: formatContextWindow(model.contextWindow) }
-      : {}),
-  } satisfies FlatModel
-}
-
-function buildAvailableModelLookup(providerModels: readonly ProviderInfo[]) {
-  const modelLookup = new Map<string, FlatModel>()
-
-  for (const group of providerModels) {
-    for (const model of group.models) {
-      const flatModel = toFlatModel(group, model)
-      if (flatModel) modelLookup.set(flatModel.id, flatModel)
-    }
+    ...inherit,
+    onSelect: () => {
+      inherit.onSelect()
+      close()
+    },
   }
-
-  return modelLookup
-}
-
-function readEnabledModel(
-  modelKey: string,
-  modelLookup: ReadonlyMap<string, FlatModel>,
-  seen: Set<string>,
-) {
-  const modelRef = modelKey.trim()
-  if (seen.has(modelRef)) return null
-
-  seen.add(modelRef)
-  return modelLookup.get(modelRef) ?? null
-}
-
-function sortModelsByProvider(models: FlatModel[]) {
-  return models.slice().sort((a, b) => {
-    if (a.provider !== b.provider) return a.provider.localeCompare(b.provider)
-    return 0
-  })
-}
-
-function buildFlatModels(
-  providerModels: readonly ProviderInfo[],
-  settings: Settings,
-  providerRestriction: ResolvedProviderRestriction | null,
-) {
-  if (settings.enabledModels.length === 0) return []
-
-  const modelLookup = buildAvailableModelLookup(providerModels)
-  const models: FlatModel[] = []
-  const seen = new Set<string>()
-
-  for (const key of settings.enabledModels) {
-    const model = readEnabledModel(key, modelLookup, seen)
-    // A provider restriction only removes: the project offers its enabled models of allowed
-    // providers, and never edits the app-wide enabled list (CONTEXT.md, "Provider restriction").
-    if (model && (!providerRestriction || providerRestriction.allows(model.provider))) {
-      models.push(model)
-    }
-  }
-
-  return sortModelsByProvider(models)
 }
 
 /**
@@ -114,6 +105,9 @@ export function ModelSelector({
   disabled = false,
   fallbackLabel,
   title,
+  inherit,
+  modes,
+  activeMode,
 }: ModelSelectorProps) {
   const [isOpen, setIsOpen] = useState(false)
   // Disabling closes the list rather than hiding it, so it cannot reopen when re-enabled.
@@ -134,7 +128,7 @@ export function ModelSelector({
   const projectProviderOverride = useProviderStore((state) => state.projectProviderOverride)
   const providerRestriction = resolveProjectProviderRestriction(settings, projectProviderOverride)
   const flatModels = buildFlatModels(providerModels, settings, providerRestriction)
-  const selectedModel = flatModels.find((m) => m.id === value)
+  const selectedModel = markedModel(flatModels, value, inherit, activeMode)
 
   function closeList() {
     forgetListFocus()
@@ -180,9 +174,12 @@ export function ModelSelector({
         triggerRef={triggerRef}
         disabled={disabled}
         title={title}
-        popup={{ open: isOpen, role: flatModels.length > 0 ? 'listbox' : 'dialog' }}
-        label={selectedModel?.name ?? fallbackLabel ?? NO_MODEL_LABEL}
-        provider={selectedModel?.provider}
+        popup={{ open: isOpen, role: popupRole(flatModels, inherit, modes) }}
+        face={{
+          label: triggerLabel(inherit, selectedModel, fallbackLabel, activeMode?.label),
+          provider: selectedModel?.provider,
+          ...(activeMode ? { modeId: activeMode.id } : {}),
+        }}
         onToggle={() => {
           if (isOpen) closeList()
           else setIsOpen(true)
@@ -197,6 +194,8 @@ export function ModelSelector({
           selectedModel={selectedModel}
           onKeyDown={handleKeyDown}
           onSelectModel={selectModel}
+          inherit={inheritThatCloses(inherit, closeList)}
+          modes={modesThatClose(modes, closeList)}
           {...(providerRestriction && settings.enabledModels.length > 0
             ? {
                 restriction: {

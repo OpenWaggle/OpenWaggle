@@ -24,6 +24,9 @@ vi.mock('../application/session-export-recovery', () => ({
 vi.mock('../adapters/session-scratch-sweep-background', () => ({
   runSessionScratchSweepBackground: recorded('scratch sweep'),
 }))
+vi.mock('../session-host/parallel-waggle-background', () => ({
+  runParallelWaggleBackground: recorded('parallel waggle groups'),
+}))
 vi.mock('../session-host/scheduled-task-scheduler', () => ({
   runScheduledTaskSchedulerBackground: recorded('scheduled tasks'),
 }))
@@ -147,6 +150,8 @@ describe('Host background services', () => {
           expect(started).toContain('export recovery')
           // Fires due Scheduled tasks and holds the Host open while one is enabled (ADR 0057).
           expect(started).toContain('scheduled tasks')
+          // Finishes a Parallel Waggle fan-out a stopped Host left, and keeps its groups current.
+          expect(started).toContain('parallel waggle groups')
           // Lists `pi` CLI sessions created in OpenWaggle projects (ADR 0051).
           expect(started).toContain('pi session discovery')
           // Expired provider sign-ins are checked in the Host, not the window (ADR 0079).

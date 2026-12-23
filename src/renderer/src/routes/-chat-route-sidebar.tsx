@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { chatFolderOf } from '@shared/domain/chat-session'
 import { type ComponentProps, lazy, Suspense } from 'react'
 import { loadChatDiffPane } from '@/features/chat/components'

@@ -1,14 +1,19 @@
+import '../../install-node-platform-services'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { SupportedModelId, WagglePresetId } from '@shared/types/brand'
 import type { WagglePreset } from '@shared/types/waggle'
-import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
   homeDir: '',
   userDataDir: '',
+}))
+
+vi.mock(import('../platform/platform-info'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  homeDirectory: () => state.homeDir,
 }))
 
 vi.mock('electron', () => ({
@@ -17,61 +22,7 @@ vi.mock('electron', () => ({
   },
 }))
 
-vi.mock('node:os', () => ({
-  default: { homedir: () => state.homeDir, tmpdir: () => '/tmp' },
-  homedir: () => state.homeDir,
-  tmpdir: () => '/tmp',
-}))
-
-import {
-  WagglePresetsRepository,
-  type WagglePresetsRepositoryShape,
-} from '../../ports/waggle-presets-repository'
-import { SettingsWagglePresetsRepositoryLive } from '../settings-waggle-presets-repository'
-
-function createPreset(input: {
-  readonly id: string
-  readonly name: string
-  readonly updatedAt?: number
-}) {
-  return {
-    id: WagglePresetId(input.id),
-    name: input.name,
-    description: `${input.name} preset`,
-    config: {
-      mode: 'sequential',
-      agents: [
-        {
-          label: 'Architect',
-          model: SupportedModelId('openai/gpt-5.4'),
-          roleDescription: 'Plans the implementation',
-          color: 'blue',
-        },
-        {
-          label: 'Reviewer',
-          model: SupportedModelId('anthropic/claude-sonnet-4-5'),
-          roleDescription: 'Reviews the implementation',
-          color: 'amber',
-        },
-      ],
-      stop: { primary: 'consensus', maxTurnsSafety: 8 },
-    },
-    isBuiltIn: false,
-    createdAt: 100,
-    updatedAt: input.updatedAt ?? 100,
-  } satisfies WagglePreset
-}
-
-function runWithRepository<A>(
-  useRepository: (repository: WagglePresetsRepositoryShape) => Effect.Effect<A>,
-) {
-  return Effect.runPromise(
-    Effect.gen(function* () {
-      const repository = yield* WagglePresetsRepository
-      return yield* useRepository(repository)
-    }).pipe(Effect.provide(SettingsWagglePresetsRepositoryLive)),
-  )
-}
+import { createPreset, runWithRepository } from './settings-waggle-presets-repository.test-support'
 
 describe('SettingsWagglePresetsRepositoryLive', () => {
   let tmpRoot = ''
@@ -132,12 +83,48 @@ describe('SettingsWagglePresetsRepositoryLive', () => {
     )
   })
 
-  it('preserves hidden built-in preset state when saving and deleting user presets', async () => {
+  it('migrates a preset saved with the legacy stop condition on read', async () => {
+    const legacy = createPreset({ id: 'legacy-review', name: 'Legacy Review' })
     const userPresetPath = path.join(state.homeDir, '.pi', 'agent', 'waggle-presets.json')
     await fs.mkdir(path.dirname(userPresetPath), { recursive: true })
     await fs.writeFile(
       userPresetPath,
-      `${JSON.stringify({ wagglePresets: [], hiddenBuiltInPresetIds: ['code-review'] })}\n`,
+      `${JSON.stringify({
+        wagglePresets: [
+          {
+            ...legacy,
+            config: { ...legacy.config, stop: { primary: 'user-stop', maxTurnsSafety: 50 } },
+          },
+          {
+            ...legacy,
+            id: 'legacy-consensus',
+            config: { ...legacy.config, stop: { primary: 'consensus', maxTurnsSafety: 6 } },
+          },
+        ],
+      })}\n`,
+      'utf-8',
+    )
+
+    const presets = await runWithRepository((repository) => repository.list(null))
+
+    expect(presets.find((preset) => preset.id === legacy.id)?.config.stop).toEqual({
+      stopEarlyOnAgreement: false,
+      maxTurns: 20,
+    })
+    expect(
+      presets.find((preset) => preset.id === WagglePresetId('legacy-consensus'))?.config.stop,
+    ).toEqual({ stopEarlyOnAgreement: true, maxTurns: 6 })
+  })
+
+  it('preserves hidden built-in preset state when saving and deleting user presets', async () => {
+    const userPresetPath = path.join(state.homeDir, '.openwaggle', 'waggle.json')
+    await fs.mkdir(path.dirname(userPresetPath), { recursive: true })
+    await fs.writeFile(
+      userPresetPath,
+      `${JSON.stringify({
+        sequential: { presets: [], hiddenBuiltInPresetIds: ['code-review'] },
+        parallel: { lineups: [], defaultLineup: 'keep-me' },
+      })}\n`,
       'utf-8',
     )
     const globalPreset = createPreset({ id: 'custom-review', name: 'Global Review' })
@@ -146,14 +133,14 @@ describe('SettingsWagglePresetsRepositoryLive', () => {
     await runWithRepository((repository) => repository.delete(globalPreset.id))
 
     const raw = JSON.parse(await fs.readFile(userPresetPath, 'utf-8'))
-    expect(raw).toMatchObject({
-      wagglePresets: [],
-      hiddenBuiltInPresetIds: ['code-review'],
+    expect(raw).toEqual({
+      sequential: { presets: [], hiddenBuiltInPresetIds: ['code-review'] },
+      parallel: { lineups: [], defaultLineup: 'keep-me' },
     })
   })
 
   it('rejects invalid presets instead of writing disappearing preset state', async () => {
-    const userPresetPath = path.join(state.homeDir, '.pi', 'agent', 'waggle-presets.json')
+    const userPresetPath = path.join(state.homeDir, '.openwaggle', 'waggle.json')
     const invalidPreset: WagglePreset = {
       ...createPreset({ id: 'invalid-models', name: 'Invalid Models' }),
       config: {
@@ -183,15 +170,16 @@ describe('SettingsWagglePresetsRepositoryLive', () => {
     expect(presets.find((preset) => preset.id === globalPreset.id)?.name).toBe('Global Review')
   })
 
-  it('persists project presets in .pi/waggle-presets.json', async () => {
+  it('persists project presets in .openwaggle/waggle.json, in the sequential section', async () => {
     const projectPreset = createPreset({ id: 'project-review', name: 'Project Review' })
 
     await runWithRepository((repository) => repository.save(projectPreset, projectPath))
 
-    const raw = await fs.readFile(path.join(projectPath, '.pi', 'waggle-presets.json'), 'utf-8')
-    expect(JSON.parse(raw)).toMatchObject({
-      wagglePresets: [expect.objectContaining({ name: 'Project Review' })],
+    const raw = await fs.readFile(path.join(projectPath, '.openwaggle', 'waggle.json'), 'utf-8')
+    expect(JSON.parse(raw)).toEqual({
+      sequential: { presets: [expect.objectContaining({ name: 'Project Review' })] },
     })
+    await expect(fs.access(path.join(projectPath, '.pi'))).rejects.toThrow()
   })
 
   it('prefers project presets over global presets with the same id', async () => {

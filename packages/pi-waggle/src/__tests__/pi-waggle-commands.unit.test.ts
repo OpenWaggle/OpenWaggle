@@ -13,6 +13,7 @@ vi.mock('node:os', async (importOriginal) => ({
 
 import {
   getPiWaggleProjectPresetsPath,
+  getPiWaggleProjectSettingsPath,
   getPiWaggleUserPresetsPath,
   writePiWagglePresetsFile,
 } from '../preset-storage.js'
@@ -41,7 +42,14 @@ const MANAGE_EDIT_LABEL = 'Edit existing preset…'
 const INHERIT_ACTIVE_LABEL = 'Use standard-mode model — active'
 
 function configWizardSelectResponses(extra: readonly string[] = []) {
-  return [INHERIT_ACTIVE_LABEL, 'blue', INHERIT_ACTIVE_LABEL, 'amber', 'consensus', ...extra]
+  return [
+    INHERIT_ACTIVE_LABEL,
+    'blue',
+    INHERIT_ACTIVE_LABEL,
+    'amber',
+    'On: stop when both agents agree',
+    ...extra,
+  ]
 }
 
 function creationInputResponses(name: string, maxTurnsSafety = 4) {
@@ -155,9 +163,9 @@ describe('pi-waggle default commands', () => {
 
     await harness.waggleCommand.handler('', harness.ctx)
 
-    const raw = await readFile(getPiWaggleProjectPresetsPath(projectDir), 'utf-8')
-    expect(JSON.parse(raw)).toMatchObject({
-      wagglePresets: [
+    const raw = await readFile(getPiWaggleProjectSettingsPath(projectDir), 'utf-8')
+    expect(JSON.parse(raw).sequential).toMatchObject({
+      presets: [
         expect.objectContaining({
           id: 'my-review',
           name: 'My Review',
@@ -187,15 +195,15 @@ describe('pi-waggle default commands', () => {
 
     await harness.waggleCommand.handler('', harness.ctx)
 
-    const raw = await readFile(getPiWaggleProjectPresetsPath(projectDir), 'utf-8')
-    expect(JSON.parse(raw)).toMatchObject({
-      wagglePresets: [
+    const raw = await readFile(getPiWaggleProjectSettingsPath(projectDir), 'utf-8')
+    expect(JSON.parse(raw).sequential).toMatchObject({
+      presets: [
         expect.objectContaining({
           id: 'code-review',
           name: 'Code Review',
           isBuiltIn: false,
           config: expect.objectContaining({
-            stop: expect.objectContaining({ maxTurnsSafety: UPDATED_PRESET_MAX_TURNS_SAFETY }),
+            stop: expect.objectContaining({ maxTurns: UPDATED_PRESET_MAX_TURNS_SAFETY }),
           }),
         }),
       ],
@@ -217,7 +225,7 @@ describe('pi-waggle default commands', () => {
         data: expect.objectContaining({
           enabled: true,
           config: expect.objectContaining({
-            stop: expect.objectContaining({ maxTurnsSafety: EXPECTED_MAX_TURNS_SAFETY }),
+            stop: expect.objectContaining({ maxTurns: EXPECTED_MAX_TURNS_SAFETY }),
           }),
         }),
       },
@@ -250,7 +258,7 @@ describe('pi-waggle default commands', () => {
         data: expect.objectContaining({
           enabled: true,
           config: expect.objectContaining({
-            stop: expect.objectContaining({ maxTurnsSafety: EXPECTED_MAX_TURNS_SAFETY }),
+            stop: expect.objectContaining({ maxTurns: EXPECTED_MAX_TURNS_SAFETY }),
           }),
         }),
       },

@@ -26,6 +26,8 @@ const EVENT_CAPABILITY = {
   'worktree-inventory-changed': 'sessions:discover',
   // Names a provider's key, never a note.
   'memory-providers-changed': 'sessions:discover',
+  // A group summary quotes the start of each member's reply.
+  'parallel-waggle-group-changed': 'sessions:read',
 } as const satisfies Record<SessionHostEventPayload['kind'], SessionCapability>
 
 export function requiredCapabilityForSessionEvent(payload: SessionHostEventPayload) {

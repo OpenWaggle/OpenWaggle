@@ -16,6 +16,7 @@ import { Route as SkillsRouteImport } from './routes/skills'
 import { Route as UsageRouteImport } from './routes/usage'
 import { Route as ChatIndexRouteImport } from './routes/_chat.index'
 import { Route as PagesPageRouteImport } from './routes/pages.$page'
+import { Route as ParallelWaggleGroupIdRouteImport } from './routes/parallel-waggle.$groupId'
 import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
 import { Route as SettingsTabRouteImport } from './routes/settings.$tab'
 import { Route as ExtensionsExtensionIdSplatRouteImport } from './routes/extensions.$extensionId.$'
@@ -54,6 +55,11 @@ const PagesPageRoute = PagesPageRouteImport.update({
   path: '/pages/$page',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ParallelWaggleGroupIdRoute = ParallelWaggleGroupIdRouteImport.update({
+  id: '/parallel-waggle/$groupId',
+  path: '/parallel-waggle/$groupId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
   id: '/sessions/$sessionId',
   path: '/sessions/$sessionId',
@@ -78,6 +84,7 @@ export interface FileRoutesByFullPath {
   '/skills': typeof SkillsRoute
   '/usage': typeof UsageRoute
   '/pages/$page': typeof PagesPageRoute
+  '/parallel-waggle/$groupId': typeof ParallelWaggleGroupIdRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
   '/settings/$tab': typeof SettingsTabRoute
   '/extensions/$extensionId/$': typeof ExtensionsExtensionIdSplatRoute
@@ -88,6 +95,7 @@ export interface FileRoutesByTo {
   '/skills': typeof SkillsRoute
   '/usage': typeof UsageRoute
   '/pages/$page': typeof PagesPageRoute
+  '/parallel-waggle/$groupId': typeof ParallelWaggleGroupIdRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
   '/settings/$tab': typeof SettingsTabRoute
   '/': typeof ChatIndexRoute
@@ -101,6 +109,7 @@ export interface FileRoutesById {
   '/skills': typeof SkillsRoute
   '/usage': typeof UsageRoute
   '/pages/$page': typeof PagesPageRoute
+  '/parallel-waggle/$groupId': typeof ParallelWaggleGroupIdRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
   '/settings/$tab': typeof SettingsTabRoute
   '/_chat/': typeof ChatIndexRoute
@@ -115,6 +124,7 @@ export interface FileRouteTypes {
     | '/skills'
     | '/usage'
     | '/pages/$page'
+    | '/parallel-waggle/$groupId'
     | '/sessions/$sessionId'
     | '/settings/$tab'
     | '/extensions/$extensionId/$'
@@ -125,6 +135,7 @@ export interface FileRouteTypes {
     | '/skills'
     | '/usage'
     | '/pages/$page'
+    | '/parallel-waggle/$groupId'
     | '/sessions/$sessionId'
     | '/settings/$tab'
     | '/'
@@ -137,6 +148,7 @@ export interface FileRouteTypes {
     | '/skills'
     | '/usage'
     | '/pages/$page'
+    | '/parallel-waggle/$groupId'
     | '/sessions/$sessionId'
     | '/settings/$tab'
     | '/_chat/'
@@ -150,6 +162,7 @@ export interface RootRouteChildren {
   SkillsRoute: typeof SkillsRoute
   UsageRoute: typeof UsageRoute
   PagesPageRoute: typeof PagesPageRoute
+  ParallelWaggleGroupIdRoute: typeof ParallelWaggleGroupIdRoute
   SessionsSessionIdRoute: typeof SessionsSessionIdRoute
   ExtensionsExtensionIdSplatRoute: typeof ExtensionsExtensionIdSplatRoute
 }
@@ -205,6 +218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PagesPageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/parallel-waggle/$groupId': {
+      id: '/parallel-waggle/$groupId'
+      path: '/parallel-waggle/$groupId'
+      fullPath: '/parallel-waggle/$groupId'
+      preLoaderRoute: typeof ParallelWaggleGroupIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sessions/$sessionId': {
       id: '/sessions/$sessionId'
       path: '/sessions/$sessionId'
@@ -258,6 +278,7 @@ const rootRouteChildren: RootRouteChildren = {
   SkillsRoute: SkillsRoute,
   UsageRoute: UsageRoute,
   PagesPageRoute: PagesPageRoute,
+  ParallelWaggleGroupIdRoute: ParallelWaggleGroupIdRoute,
   SessionsSessionIdRoute: SessionsSessionIdRoute,
   ExtensionsExtensionIdSplatRoute: ExtensionsExtensionIdSplatRoute,
 }

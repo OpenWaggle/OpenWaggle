@@ -98,6 +98,7 @@ Zustand stores are feature-owned by default. Stores should be small, focused, an
 Rules:
 
 - Use narrow selectors at call sites.
+- A selector returns a value the store holds, or a primitive. One that builds an object or array, or calls a helper that does, hands React a new snapshot on every read and loops with "Maximum update depth exceeded". Select the stored value and derive from it in render.
 - Avoid `useStore()` without a selector.
 - Do not create global dumping-ground stores.
 - Do not mirror TanStack Query server/cache state into Zustand unless the renderer needs local interactive state.
@@ -187,4 +188,4 @@ Renderer architecture is enforced through linting and verification:
 - Type-aware `bun lint` (oxlint.config.mts) and oxfmt enforce TypeScript and style constraints.
 - React Doctor checks React Compiler compatibility and renderer anti-patterns.
 
-Run `bun run lint`, `bun run test:component`, and React Doctor for renderer changes according to `.agents/verification.md`.
+Run `bun run lint` and React Doctor for renderer changes according to `.agents/verification.md`; CI runs the component tier (ADR 0099).

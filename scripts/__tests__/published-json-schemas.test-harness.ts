@@ -4,9 +4,13 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { decodeUnknownOrThrow, safeDecodeUnknown, Schema } from '@shared/schema'
+import { lineupSchema, parallelWaggleDefaultsSchema } from '@shared/schemas/parallel-waggle'
 import { wagglePresetSchema } from '@shared/schemas/waggle'
 import JsonSchema from 'typebox/schema'
-import { readPiWagglePresetsFileData } from '../../packages/pi-waggle/src/preset-storage'
+import {
+  readPiWagglePresetsFileData,
+  readPiWaggleSettingsFileData,
+} from '../../packages/pi-waggle/src/preset-storage'
 import { readActionManifest } from '../../src/main/adapters/project-actions/action-manifest-file'
 import { loadProjectConfigStrict } from '../../src/main/config/project-config'
 import {
@@ -17,7 +21,6 @@ import {
   EMPTY_ACTION_MANIFEST,
   resolveActionCatalog,
 } from '../../src/main/domain/project-action-catalog'
-import { PUBLISHED_SCHEMA_DIRECTORY } from '../published-json-schemas'
 import type { WagglePreset } from '@openwaggle/waggle-core'
 
 export const REPOSITORY_ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -45,17 +48,20 @@ function writeJson(filePath: string, value: unknown) {
   writeFileSync(filePath, `${JSON.stringify(value, null, JSON_INDENT_SPACES)}\n`)
 }
 
-export async function readPublishedSchema(fileName: string) {
-  const parsed: unknown = JSON.parse(
-    await readFile(path.join(REPOSITORY_ROOT, PUBLISHED_SCHEMA_DIRECTORY, fileName), 'utf8'),
-  )
-  if (!JsonSchema.IsSchema(parsed)) throw new Error(`${fileName} is not a JSON Schema.`)
+/**
+ * The published schema at `schemaPath`, a repository path such as
+ * `website/public/schemas/mcp.schema.json`. A test names the schema it reads by that full path, so
+ * the pre-push hook runs it when the schema changes (ADR 0099).
+ */
+export async function readPublishedSchema(schemaPath: string) {
+  const parsed: unknown = JSON.parse(await readFile(path.join(REPOSITORY_ROOT, schemaPath), 'utf8'))
+  if (!JsonSchema.IsSchema(parsed)) throw new Error(`${schemaPath} is not a JSON Schema.`)
   return parsed
 }
 
 /** The published schema's errors for `value`, empty when it is valid. */
-export async function publishedSchemaErrors(fileName: string, value: unknown) {
-  const [, errors] = JsonSchema.Errors(await readPublishedSchema(fileName), value)
+export async function publishedSchemaErrors(schemaPath: string, value: unknown) {
+  const [, errors] = JsonSchema.Errors(await readPublishedSchema(schemaPath), value)
   return errors.map((error) => `${error.instancePath || '(root)'}: ${error.message}`)
 }
 
@@ -177,8 +183,8 @@ export function record(value: unknown) {
   return fields
 }
 
-export async function patternOf(fileName: string, pointer: readonly string[]) {
-  let node: unknown = await readPublishedSchema(fileName)
+export async function patternOf(schemaPath: string, pointer: readonly string[]) {
+  let node: unknown = await readPublishedSchema(schemaPath)
   for (const segment of pointer) {
     node = Array.isArray(node) ? node[Number(segment)] : record(node)[segment]
   }
@@ -191,7 +197,55 @@ const patternNodeSchema = Schema.Struct({ pattern: Schema.String })
 const objectSchemaDocument = Schema.Struct({ properties: Schema.ObjectKeyword })
 
 /** The property names a published object schema declares. */
-export async function publishedPropertyNames(fileName: string) {
-  const document = decodeUnknownOrThrow(objectSchemaDocument, await readPublishedSchema(fileName))
+export async function publishedPropertyNames(schemaPath: string) {
+  const document = decodeUnknownOrThrow(objectSchemaDocument, await readPublishedSchema(schemaPath))
   return Object.keys(document.properties)
+}
+
+/** The field `key` of `value`, when `value` is an object. */
+function fieldOf(value: unknown, key: string) {
+  const field: unknown =
+    typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined
+  return field
+}
+
+/** The array at `value[section][key]`, empty when it is not there. */
+function rawEntries(value: unknown, section: string, key: string) {
+  const entries = fieldOf(fieldOf(value, section), key)
+  const list: readonly unknown[] = Array.isArray(entries) ? entries : []
+  return list
+}
+
+/**
+ * What OpenWaggle keeps from `value` as a `waggle.json`: `@openwaggle/pi-waggle` reads the
+ * `sequential` section and skips presets it cannot parse, then the app skips any its own schema
+ * rejects; the app's reader skips Lineups its schema rejects and ignores defaults it rejects.
+ */
+export interface RuntimeWaggleFile {
+  readonly presets: readonly WagglePreset[]
+  readonly skippedPresets: number
+  readonly skippedLineups: number
+  /** Whether `parallel.defaults` decodes, or is not there. */
+  readonly defaultsAccepted: boolean
+}
+
+export async function readWaggleFileAtRuntime(value: unknown) {
+  const project = scratchDirectory('ow-waggle-file-schema-')
+  const filePath = path.join(project, '.pi', 'waggle.json')
+  writeJson(filePath, value)
+  const data = await readPiWaggleSettingsFileData(filePath)
+  const kept = data.wagglePresets.filter(
+    (preset) => safeDecodeUnknown(wagglePresetSchema, preset).success,
+  )
+  const lineups = rawEntries(value, 'parallel', 'lineups')
+  const keptLineups = lineups.filter((lineup) => safeDecodeUnknown(lineupSchema, lineup).success)
+  const defaults = fieldOf(fieldOf(value, 'parallel'), 'defaults')
+  const file: RuntimeWaggleFile = {
+    presets: kept,
+    skippedPresets: rawEntries(value, 'sequential', 'presets').length - kept.length,
+    skippedLineups: lineups.length - keptLineups.length,
+    defaultsAccepted:
+      defaults === undefined || safeDecodeUnknown(parallelWaggleDefaultsSchema, defaults).success,
+  }
+  return file
 }

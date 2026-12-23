@@ -85,6 +85,37 @@ function mergedObjectUnion(schema: JsonSchemaObject) {
   } satisfies JsonSchemaObject
 }
 
+/**
+ * Keywords that only narrow a value whose shape the declaration already gives: a non-blank or
+ * bounded string, distinct array items. The action's full contract still checks them before the
+ * call runs and names the one a value broke; declared, they took about 60 o200k tokens of every
+ * request. Item counts and number bounds stay, since a model plans a call around them.
+ */
+const CONTRACT_ONLY_KEYWORDS = new Set(['minLength', 'maxLength', 'pattern', 'uniqueItems'])
+const SCHEMA_LIST_KEYWORDS = new Set(['anyOf', 'oneOf', 'allOf'])
+
+function withoutContractOnlyKeywords(schema: unknown): unknown {
+  if (!isJsonSchemaObject(schema)) return schema
+  return Object.fromEntries(
+    Object.entries(schema)
+      .filter(([key]) => !CONTRACT_ONLY_KEYWORDS.has(key))
+      .map(([key, value]) => {
+        if (key === 'properties' && isJsonSchemaObject(value)) {
+          const properties = Object.entries(value).map(([name, property]) => [
+            name,
+            withoutContractOnlyKeywords(property),
+          ])
+          return [key, Object.fromEntries(properties)]
+        }
+        if (key === 'items') return [key, withoutContractOnlyKeywords(value)]
+        if (SCHEMA_LIST_KEYWORDS.has(key) && Array.isArray(value)) {
+          return [key, value.map(withoutContractOnlyKeywords)]
+        }
+        return [key, value]
+      }),
+  )
+}
+
 function plainSchema(schema: unknown) {
   // TypeBox keeps its markers non-enumerable; the provider payload is the JSON form.
   const plain: unknown = structuredClone(schema)
@@ -94,7 +125,8 @@ function plainSchema(schema: unknown) {
 
 /**
  * The hive tool's provider schema for the permitted actions: `action` lists every one of them
- * plus `help`, and only the hot actions' main properties are typed. A property shared with a
+ * plus `help`, and only the hot actions' main properties are typed, without the keywords only
+ * the full contract needs. A property shared with a
  * rarer action keeps the union of both, so declaring it never refuses the rarer action's value.
  */
 export function hiveToolSchema(variants: readonly SessionsToolRuntimeVariant[]) {
@@ -111,7 +143,9 @@ export function hiveToolSchema(variants: readonly SessionsToolRuntimeVariant[]) 
   const properties = Object.fromEntries(
     Object.entries(declaredProperties).map(([key, property]) => [
       key,
-      isJsonSchemaObject(property) ? mergedObjectUnion(property) : property,
+      withoutContractOnlyKeywords(
+        isJsonSchemaObject(property) ? mergedObjectUnion(property) : property,
+      ),
     ]),
   )
   return Type.Unsafe<SessionsToolParameters>(

@@ -1,4 +1,4 @@
-import { match, matchBy } from '@diegogbrisa/ts-match'
+import { match, matchBy } from '@openwaggle/ts-match'
 import { PROJECT_ACTION_LIMITS } from '@shared/types/project-actions'
 
 export type ProjectActionWhenNode =

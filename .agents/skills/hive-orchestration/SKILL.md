@@ -96,8 +96,11 @@ the maintainer's approval.
 ## After a Worker submits
 
 1. Read the result, then the diff. The summary is the Worker's account of the diff.
-2. Run `bun run check:changed` and the covering tests on the combined tree yourself. "Tests pass"
-   in a result is a claim, and pieces built apart have only been tested apart.
+2. Run `bun run check:changed` and `bun run typecheck` on the combined tree yourself. Pieces built
+   apart have only been checked apart. Do not run test tiers or `verify`: the pre-push hook runs
+   the unit tests the combined change affects and CI runs every tier (ADR 0099). Agents may run
+   alone, with `--maxWorkers=1`, the one test file they are writing, or the one a hook or CI
+   reported failing.
 3. Spawn `qa` when the change touches the renderer, the preload, IPC or interactive main-process
    behaviour. Its result must end with `app: stopped`.
 4. Leave full review rounds to the `ready` skill, which reviews the PR's exact head. Spawn a
@@ -119,9 +122,9 @@ Wait with `hive` `wait` (`timeoutMs` up to 270000, repeated). Do not poll transc
   `No hidden Electron QA port is free`.
 - Apps started from one checkout start one after another. The launcher waits for the other to
   become ready.
-- In one checkout, `bun run test:*` builds the native modules for Node, and `bun run dev:debug`
-  and `bun run build` build them for Electron. A test run and a hidden app that start together
-  rebuild them under each other. Run `qa` after the implementers in that checkout have finished.
+- In one checkout, the pre-push hook (`verify`'s `native-node` step) builds the native modules for
+  Node, and `bun run dev:debug` and `bun run build` build them for Electron. A push and a hidden
+  app that start together rebuild them under each other. Run `qa` after the implementers in that checkout have finished.
 - A second app that starts in a checkout rebuilds `out/` for a few seconds. An app already running
   there can fail to load a lazy module in that window. Treat one odd failure right then as a retry.
 - A `qa` Worker stops its own app. After one was interrupted or failed, stop its app with

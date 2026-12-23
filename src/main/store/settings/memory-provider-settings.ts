@@ -7,7 +7,7 @@
  * destination can be written to is the Memory host's check, since only it sees the providers.
  */
 import { COMB_MEMORY_PROVIDER_KEY } from '@shared/constants/memory'
-import { isMemoryProviderEnabled } from '@shared/domain/memory-providers'
+import { isMemoryProviderEnabled } from '@shared/domain/project-memory-settings'
 import { NOTE_LOAD_KINDS } from '@shared/constants/memory'
 import { safeDecodeUnknown, Schema } from '@shared/schema'
 import type { MemoryProviderPins, MemoryProvidersEnabled } from '@shared/types/memory'

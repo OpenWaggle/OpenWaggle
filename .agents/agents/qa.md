@@ -62,6 +62,10 @@ Follow the skill's checklist. Test what the task names first, then the behaviour
 the change could have broken. Check the console for errors. Save every screenshot in
 `$OPENWAGGLE_EVIDENCE_DIR`, so your parent can show it after your Session is archived.
 
+Do not run test tiers or `verify`: the pre-push hook runs the unit tests a change affects and CI
+runs every tier (ADR 0099). Agents may run alone, with `--maxWorkers=1`, the one test file they are
+writing, or the one a hook or CI reported failing. Your evidence is the app.
+
 A result you did not see is not a pass. When a step cannot run hidden, or a fixture is missing,
 mark the row "Not verified" and say why.
 

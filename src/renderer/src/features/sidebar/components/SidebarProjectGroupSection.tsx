@@ -10,6 +10,7 @@ import type {
 } from '../model'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionListItem } from './SessionListItem'
+import { SidebarParallelWaggleGroup } from './SidebarParallelWaggleGroup'
 import { SidebarBranchRows } from './SidebarBranchRows'
 import { SidebarDraftRow } from './SidebarDraftRow'
 import { SidebarProjectHeader } from './SidebarProjectHeader'
@@ -58,7 +59,7 @@ function ProjectSessionRows({
   const detailed = useSidebarViewStore((state) => state.detailedRows.projects)
   const showDraftSession = state.draftSessionProjectPath === group.projectPath
 
-  if (group.sessions.length === 0 && !showDraftSession) {
+  if (group.sessions.length === 0 && group.parallelWaggleGroups.length === 0 && !showDraftSession) {
     // A project can empty out because every session it has is pinned. Saying so beats
     // "No sessions", which would read as data loss right after pinning the last one.
     const label =
@@ -79,6 +80,14 @@ function ProjectSessionRows({
           onSelect={() => onNewSession(group.projectPath)}
         />
       ) : null}
+      {group.parallelWaggleGroups.map((parallelWaggleGroup) => (
+        <SidebarParallelWaggleGroup
+          key={parallelWaggleGroup.id}
+          group={parallelWaggleGroup}
+          activeSessionId={state.activeSessionId === null ? null : String(state.activeSessionId)}
+          onSelectSession={sessionActions.select}
+        />
+      ))}
       {group.sessions.map((session) => (
         <ProjectSessionRow
           key={String(session.id)}

@@ -1,18 +1,21 @@
 import type { AgentSession } from '@earendil-works/pi-coding-agent'
-import type { HydratedAgentSendPayload, MessageScheduledTaskOrigin } from '@shared/types/agent'
+import type { HydratedAgentSendPayload } from '@shared/types/agent'
 import type { PiModel } from '../pi-provider-catalog'
 import { buildPiPromptInput, PI_VISUALIZATION_CONTEXT_CUSTOM_TYPE } from '../pi-runtime-input'
-import { enqueueUserInputProjection } from './user-input-projection'
+import { enqueueUserInputProjection, type UserInputOrigin } from './user-input-projection'
 
 export async function promptPiSession(
   session: AgentSession,
   model: PiModel,
   payload: HydratedAgentSendPayload,
-  /** The Scheduled task whose run sent this prompt, recorded with its display projection. */
-  scheduledTask?: MessageScheduledTaskOrigin,
+  /**
+   * The Scheduled task or Change request watch whose wake sent this prompt, recorded with its
+   * display projection.
+   */
+  origin?: UserInputOrigin,
 ) {
   const promptInput = buildPiPromptInput(model, payload)
-  const cancelProjection = enqueueUserInputProjection(session, payload, undefined, scheduledTask)
+  const cancelProjection = enqueueUserInputProjection(session, payload, undefined, origin)
   try {
     if (promptInput.visualizationContext) {
       await session.sendCustomMessage(

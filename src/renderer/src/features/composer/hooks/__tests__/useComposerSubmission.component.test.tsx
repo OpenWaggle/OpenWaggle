@@ -42,6 +42,7 @@ function renderSubmission(
   const editorRef: RefObject<LexicalEditor | null> = { current: null }
   return renderHook(() =>
     useComposerSubmission({
+      openParallelWaggleGroup: undefined,
       onSend: options.onSend ?? vi.fn(),
       onEnqueue,
       ...(options.onToast === undefined ? {} : { onToast: options.onToast }),

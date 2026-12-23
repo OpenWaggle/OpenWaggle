@@ -1,7 +1,19 @@
+import type { AgentLoopConfirmInteraction } from '@shared/types/agent-loop-interaction'
+import { SessionId } from '@shared/types/brand'
 import type { JsonValue } from '@shared/types/json'
 import type { AgentTransportEvent } from '@shared/types/stream'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  clearAgentLoopInteractionBrokerForTests,
+  submitAgentLoopInteractionResponse,
+} from '../../agent-loop-interaction-broker'
+import { createAgentRunObservers } from '../../agent-run/run-observers'
+import { createNoteMutationApproval } from '../note-mutation-approval'
 import { createRunToolRecord } from '../run-tool-record'
+
+afterEach(() => {
+  clearAgentLoopInteractionBrokerForTests()
+})
 
 function toolStart(toolName: string, args: JsonValue) {
   const event: AgentTransportEvent = {
@@ -43,7 +55,11 @@ const QUOTING_SEARCH = {
 
 describe('the record of what a Run used (#622 decision 15)', () => {
   it('starts empty and keeps the first outside content', () => {
-    const record = createRunToolRecord({ sessionId: 'chat-1', hiveWake: false })
+    const record = createRunToolRecord({
+      sessionId: 'chat-1',
+      hiveWake: false,
+      changeRequestWatchWake: false,
+    })
     expect(record.outsideContent()).toBeNull()
     record.observe(toolStart('read', { path: 'a.md' }))
     expect(record.outsideContent()).toBeNull()
@@ -53,7 +69,11 @@ describe('the record of what a Run used (#622 decision 15)', () => {
   })
 
   it('counts a hive search by its result, not its start', () => {
-    const record = createRunToolRecord({ sessionId: 'chat-1', hiveWake: false })
+    const record = createRunToolRecord({
+      sessionId: 'chat-1',
+      hiveWake: false,
+      changeRequestWatchWake: false,
+    })
     const args = { action: 'search', query: 'Lisbon' }
     record.observe(toolStart('hive', args))
     expect(record.outsideContent()).toBeNull()
@@ -64,13 +84,80 @@ describe('the record of what a Run used (#622 decision 15)', () => {
   })
 
   it('counts delivered Worker results and a hive wake Run', () => {
-    const delivered = createRunToolRecord({ sessionId: 'chat-1', hiveWake: false })
+    const delivered = createRunToolRecord({
+      sessionId: 'chat-1',
+      hiveWake: false,
+      changeRequestWatchWake: false,
+    })
     delivered.resultsDelivered([])
     expect(delivered.outsideContent()).toBeNull()
     delivered.resultsDelivered(['report-1'])
     expect(delivered.outsideContent()).toEqual({ kind: 'worker-result' })
-    expect(createRunToolRecord({ sessionId: 'chat-1', hiveWake: true }).outsideContent()).toEqual({
-      kind: 'worker-result',
+    expect(
+      createRunToolRecord({
+        sessionId: 'chat-1',
+        hiveWake: true,
+        changeRequestWatchWake: false,
+      }).outsideContent(),
+    ).toEqual({ kind: 'worker-result' })
+  })
+
+  // Regression: a wake's message quotes strangers' comments and CI logs, yet the Run's first
+  // save_note went ahead without asking.
+  it.each([
+    ['a Change request watch woke asks before its first save', true, { kind: 'source-control' }],
+    ['the person started saves its first note without asking', false, null],
+  ] as const)('a Run %s', async (_label, watchWake, outside) => {
+    const sessionId = SessionId('project-1')
+    const cards: AgentLoopConfirmInteraction[] = []
+    const observers = createAgentRunObservers(
+      {
+        sessionId,
+        runId: 'run-1',
+        ...(watchWake
+          ? {
+              changeRequestWatch: {
+                url: 'https://github.com/acme/app/pull/7',
+                number: 7,
+                title: 'Fix',
+              },
+            }
+          : {}),
+        onEvent: (event) => {
+          if (event.type !== 'agent_interaction_request') return
+          if (event.interaction.kind === 'confirm') cards.push(event.interaction)
+        },
+      },
+      [],
+    )
+    const approval = createNoteMutationApproval({
+      sessionId,
+      runId: 'run-1',
+      outsideContent: observers.toolRecord.outsideContent,
+      askEverySave: false,
+      onEvent: observers.onEvent,
+      signal: new AbortController().signal,
     })
+
+    const decided = approval.decide({ kind: 'save', text: 'Merges with squash.' })
+    for (const card of cards) {
+      submitAgentLoopInteractionResponse(
+        {
+          sessionId,
+          runId: 'run-1',
+          interactionId: card.interactionId,
+          kind: 'confirm',
+          response: { kind: 'confirm', accepted: true },
+        },
+        { respondent: 'person' },
+      )
+    }
+
+    expect(observers.toolRecord.outsideContent()).toEqual(outside)
+    expect(cards.map((card) => card.note?.reason)).toEqual(
+      watchWake ? ['This turn read from source control, so a save needs your OK.'] : [],
+    )
+    await expect(decided).resolves.toEqual(watchWake ? { kind: 'approved' } : { kind: 'go-ahead' })
+    observers.dispose()
   })
 })

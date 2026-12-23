@@ -1,4 +1,4 @@
-import { match, matchBy } from '@diegogbrisa/ts-match'
+import { match, matchBy } from '@openwaggle/ts-match'
 import { TOOL_STATE_RANK } from '@shared/constants/tool-state'
 import type { UIMessagePart } from '@shared/types/chat-ui'
 import { mergeNestedToolCalls } from '@shared/utils/nested-tool-calls'

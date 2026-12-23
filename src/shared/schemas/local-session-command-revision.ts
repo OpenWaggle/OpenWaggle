@@ -33,6 +33,7 @@ import {
   type HostBackedGuiChannel,
   type HostUiV1Request,
 } from '@shared/types/host-ui-protocol'
+import { HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS } from '@shared/types/host-ui-revision-39'
 import {
   LOCAL_SESSION_ARCHIVED_ITEMS_REVISION,
   LOCAL_SESSION_AUTHORIZATION_GRANTS_REVISION,
@@ -52,6 +53,7 @@ import {
   LOCAL_SESSION_MEMORY_PROVIDERS_REVISION,
   LOCAL_SESSION_MEMORY_REVISION,
   LOCAL_SESSION_NATIVE_ACTIONS_REVISION,
+  LOCAL_SESSION_PARALLEL_WAGGLE_REVISION,
   LOCAL_SESSION_PENDING_REPORTS_REVISION,
   LOCAL_SESSION_PROJECT_CATALOG_REVISION,
   LOCAL_SESSION_REPORT_WAKE_REVISION,
@@ -116,15 +118,18 @@ function deletesSavedNotes(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
 }
 
 /**
- * Memory providers running together ship with revision 40, extension installs and report wake with 39, naming the
- * worktrees a Session deletion kept with 38, Memory and the first-run dialog with 37, pending
- * reports with 36, machine work with 35, Chats with 33, Desktop notifications with 31, Settings >
- * Worktrees across projects with 30, bounded Session reads with 29, the Archived items page with
- * 25, MCP configuration and more with 24.
+ * Memory providers running together ship with revision 40, extension installs, report wake and
+ * Parallel Waggle with 39, naming the worktrees a Session deletion kept with 38, Memory and the
+ * first-run dialog with 37, pending reports with 36, machine work with 35, Chats with 33, Desktop
+ * notifications with 31, Settings > Worktrees across projects with 30, bounded Session reads with
+ * 29, the Archived items page with 25, MCP configuration and more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
   if (includesChannel(HOST_UI_REVISION_40_REQUIRED_CHANNELS, request.channel)) {
     return LOCAL_SESSION_MEMORY_PROVIDERS_REVISION
+  }
+  if (includesChannel(HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS, request.channel)) {
+    return LOCAL_SESSION_PARALLEL_WAGGLE_REVISION
   }
   if (includesChannel(HOST_UI_REVISION_39_REQUIRED_CHANNELS, request.channel)) {
     return LOCAL_SESSION_EXTENSION_INSTALL_REVISION

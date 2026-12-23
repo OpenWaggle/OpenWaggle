@@ -59,12 +59,14 @@ interface LinkRow {
 }
 
 describe('Linked change request migration', () => {
-  it('keeps id 101 right after report wake, as the newest migration a Host supports', () => {
+  it('keeps id 101 right after report wake, within the range a Host supports', () => {
     expect(CHANGE_REQUEST_LINK_MIGRATION.id).toBe(101)
     expect(APP_MIGRATIONS.indexOf(CHANGE_REQUEST_LINK_MIGRATION)).toBe(
       APP_MIGRATIONS.indexOf(REPORT_WAKE_MIGRATION) + 1,
     )
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(CHANGE_REQUEST_LINK_MIGRATION.id)
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(
+      CHANGE_REQUEST_LINK_MIGRATION.id,
+    )
   })
 
   it('creates the table on a database at 100 that never had it, before the backfill', async () => {

@@ -1,6 +1,7 @@
 import type { PreparedAttachment } from '@shared/types/agent'
 import type { WagglePreset } from '@shared/types/waggle'
 import type { LexicalEditor } from 'lexical'
+import type { ParallelWaggleDraft } from '../lib/parallel-waggle-draft'
 
 export type MenuKind = 'thinking' | 'execution' | 'branch' | null
 export type SlashMenuFilter = 'all' | 'skills' | 'waggle'
@@ -29,8 +30,15 @@ export interface ComposerState {
   historyDown: () => string | null
   attachments: PreparedAttachment[]
   attachmentError: string | null
+  /**
+   * Sequential Waggle: the Pair this message runs, with the changes made in the composer (they
+   * apply to this message only and never reach the saved Pair).
+   */
   selectedWagglePreset: WagglePreset | null
   setSelectedWagglePreset: (preset: WagglePreset | null) => void
+  /** Parallel Waggle: the models this message goes to. Never set together with a Pair. */
+  parallelWaggle: ParallelWaggleDraft | null
+  setParallelWaggle: (draft: ParallelWaggleDraft | null) => void
   addAttachments: (files: PreparedAttachment[]) => void
   replaceAttachments: (files: readonly PreparedAttachment[]) => void
   removeAttachment: (id: string) => void
@@ -80,6 +88,7 @@ export interface InitialComposerState {
   attachments: PreparedAttachment[]
   attachmentError: string | null
   selectedWagglePreset: WagglePreset | null
+  parallelWaggle: ParallelWaggleDraft | null
   activeDraftContextKey: string | null
   scopedDrafts: Readonly<Record<string, ComposerScopedDraft>>
   editedPendingDrafts: Readonly<Record<string, true>>

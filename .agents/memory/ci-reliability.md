@@ -300,7 +300,8 @@ The maintainer's decisions:
   changed files as `related` instead of using `--changed`, so it can add every `scripts/` unit test
   when a file the graph cannot see changes (a workflow, a doc). For #631 that is 597 files: 312
   from the graph plus the 285 under `scripts/`. Finding them took Vitest 2 to 18 s in the runs
-  measured, and the whole `verify` took 49 s at load 9 to 14.
+  measured, and the whole `verify` took 49 s at load 9 to 14. Superseded by ADR 0099: the hook now
+  adds only the unit tests that name a changed file (below, "Only the tests a change names").
 - The SQLite and backfill tests above moved to the integration tier, which runs them on Bun and,
   under `src/main`, on Node in CI (testing.md has the rule: seconds of CPU means integration).
 - `bun run pr:ready` runs `check` and `build` and no longer the tests (`scripts/pr/gate.ts`), with
@@ -309,3 +310,37 @@ The maintainer's decisions:
 - No machine-wide queue for test runs: the maintainer does not want pushes waiting in line.
 
 Check `uptime` before reading a pre-push timeout as a regression.
+
+## Only the tests a change names (December 2026, ADR 0099)
+
+The every-`scripts/`-test rule above made a push of 3 files (`scripts/install.sh`, its test and
+a memory topic) run 338 test files and 3,701 tests in 12 minutes, at a load average that reached
+365 while other worktrees ran their own tests, and agents ran tests again on top of the hook. The
+maintainer's decisions (question 55, answer A, in the grilling for issue #622):
+
+- Every changed file goes to Vitest's module graph, and the hook also adds the unit test files
+  that name a changed file: their source holds its full repository path not followed by more of
+  a path (`README.mdx` and `install.sh.bak` do not count), or one of its ancestor directories of
+  two segments or more as a whole quoted literal (`'.github/workflows'`,
+  `'website/public/screenshots'`). This applies to TypeScript under `src/`
+  and `packages/` too. A path of two segments or more counts wherever it appears (`./x`,
+  `${ROOT}/x`, a URL), so `tools/scripts/release.sh` also names `scripts/release.sh`. A root file
+  such as `README.md` must also start a path (`../../README.md`, `${root}/README.md`, not
+  `fixtures/x/README.md`). The push of `scripts/install.sh`,
+  `scripts/__tests__/quick-installer-download-retry.unit.test.ts` and
+  `.agents/memory/release-and-ci.md` now selects 13 files (`affected-unit-tests.ts --list
+  <file>...` prints them).
+- The basename does not count: over 2,122 files outside the graph and 3,250 unit test files it
+  averaged 1.47 selected tests per file, with 91 for every `package.json` and 39 for every
+  `README.md`. Measured again over the 1,651 tracked files at `48a7e6927` left after removing
+  TypeScript under `src/` and `packages/`, files whose name marks a test (`*.test.ts`,
+  `*.test.tsx`, `*.spec.*`), and `bun.lock`, `bunfig.toml` and `patches/` (which run the whole
+  tier), the full path alone selects 0.31 per changed file and the directory literals bring it to
+  1.24. Root `README.md` now selects 37 files, down from 39.
+- A test that finds its files by a glob, by a one-segment directory (`'scripts'`) or by a path
+  built from pieces is missed locally and caught in CI, and so is a root file named inside a URL
+  (`.../blob/main/README.md`) or after a directory and `../` (`scripts/../README.md`). Tests name what they read by full path
+  (`.agents/standards.md`, Testing).
+- Agents run `check:changed` and `typecheck` only, and no tier or `verify` on top of the hook.
+  Agents may run alone, with `--maxWorkers=1`, the one test file they are writing, or the one a
+  hook or CI reported failing. Unpushed work reports "tests run on push and in CI".

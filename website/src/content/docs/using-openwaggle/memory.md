@@ -20,7 +20,7 @@ Your notes about yourself are your **Personal notes**. Where a session runs deci
 | A session in a project | When **Use my Personal notes in projects** is on | No |
 | A worker | When its parent does | No |
 | A run a scheduled task started, Heartbeats included | When the session does | No |
-| A [Waggle](/docs/using-openwaggle/waggle-mode) | When the session does | No |
+| A [Sequential Waggle](/docs/using-openwaggle/waggle-mode) | When the session does | No |
 
 Sessions in a project read your Personal notes but never save to them, so a workaround for one codebase cannot follow you into every chat. Notes about a project itself, kept apart from your Personal notes, come in a later version. Until then, asked to remember something in a project, the agent tells you it does not keep notes for that project.
 

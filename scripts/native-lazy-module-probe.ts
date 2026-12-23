@@ -6,8 +6,8 @@
  * file, a Run on an OpenAI, Google, Anthropic or Amazon Bedrock model that fails, highlighting
  * that never learns more than 21 languages, a syntax import, Session export, Office attachment,
  * MCP bundle install or Codex import that fails, Cargo and Hatch tasks that never show, file mentions that find no file, a
- * Session whose messages' images and links are never found, or a GitHub pull request that never
- * loads.
+ * Session whose messages' images and links are never found, a GitHub pull request that never
+ * loads, or an agent whose pull request tools fail on every call.
  */
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -35,21 +35,22 @@ import { TOML_MODULE_FILE_NAME } from '../src/main/adapters/toml/toml-module-fil
 import { FAST_GLOB_MODULE_FILE_NAME } from '../src/main/adapters/fast-glob/fast-glob-module-file'
 import { WS_MODULE_FILE_NAME } from '../src/main/adapters/ws/ws-module-file'
 import { GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME } from '../src/main/adapters/source-control/github-change-requests/github-change-requests-module-file'
+import { PULL_REQUEST_TOOLS_MODULE_FILE_NAME } from '../src/main/adapters/pi/pull-request-tools/pull-request-tools-module-file'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
 export const LAZY_MODULES_PROBE_TIMEOUT_MS = 30_000
 
 /**
- * Each lazy module file and the function its loader in the main bundle reads from it. The probe is
- * bundled to run in the packaged app, so it cannot read the build's list itself; a unit test keeps
- * the two equal.
+ * Each lazy module file and the function its loader in the main bundle reads from it, a dotted path
+ * for a function on an exported object (`core.highlight`). The probe is bundled to run in the
+ * packaged app, so it cannot read the build's list itself; a unit test keeps the two equal.
  */
 export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: WEB_ACCESS_MODULE_FILE_NAME, exportName: 'loadWebAccess' },
   { fileName: JITI_MODULE_FILE_NAME, exportName: 'createJiti' },
   { fileName: OPENAI_MODULE_FILE_NAME, exportName: 'default' },
   { fileName: GOOGLE_GENAI_MODULE_FILE_NAME, exportName: 'GoogleGenAI' },
-  { fileName: HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME, exportName: 'registerHighlightLanguages' },
+  { fileName: HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME, exportName: 'core.highlight' },
   { fileName: UNDICI_MODULE_FILE_NAME, exportName: 'Agent' },
   { fileName: MCP_SERVER_SDK_MODULE_FILE_NAME, exportName: 'McpServer' },
   { fileName: MCP_CLIENT_SDK_MODULE_FILE_NAME, exportName: 'parseJSONRPCMessage' },
@@ -72,6 +73,7 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
     fileName: GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME,
     exportName: 'loadGithubChangeRequests',
   },
+  { fileName: PULL_REQUEST_TOOLS_MODULE_FILE_NAME, exportName: 'loadPullRequestTools' },
 ] as const
 
 const requireFile = createRequire(import.meta.url)
@@ -95,12 +97,14 @@ function loadedModule(file: string) {
 export function assertMainLazyModulesLoad(mainDirectory: string) {
   for (const { fileName, exportName } of LAZY_MODULE_PROBE_EXPORTS) {
     const file = path.join(mainDirectory, fileName)
-    const loaded = loadedModule(file)
-    if (
-      typeof loaded !== 'object' ||
-      loaded === null ||
-      typeof Reflect.get(loaded, exportName) !== 'function'
-    ) {
+    const exported = exportName
+      .split('.')
+      .reduce<unknown>(
+        (value, key) =>
+          typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined,
+        loadedModule(file),
+      )
+    if (typeof exported !== 'function') {
       throw new Error(`Main lazy module ${file} has no ${exportName} function.`)
     }
   }

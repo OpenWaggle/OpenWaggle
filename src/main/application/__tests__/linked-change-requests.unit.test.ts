@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { LINKED_CHANGE_REQUEST_SUMMARY_MAX_SESSIONS } from '@shared/schemas/linked-change-request'
 import type { LinkedChangeRequestSnapshot } from '@shared/types/linked-change-request'
 import { parseChangeRequestUrl } from '@shared/utils/change-request-url'
+import type { ChangeRequestWatchRepository } from '../../ports/change-request-watch-repository'
 import type { LinkedChangeRequestRepository } from '../../ports/linked-change-request-repository'
 import { copySessionChangeRequestLinks } from '../../adapters/sqlite-session-change-request-link-copy'
 import { dispatchHostUiLinkedChangeRequestOperation } from '../host-ui-linked-change-request-dispatcher'
@@ -29,11 +30,14 @@ describe('Linked change requests', () => {
   useLinkDatabase()
 
   it('links a URL the person pasted once, and tells the windows once', async () => {
-    const linking: Effect.Effect<unknown, unknown, LinkedChangeRequestRepository> =
-      dispatchHostUiLinkedChangeRequestOperation('linked-change-requests:link', [
-        'other',
-        { url: `${REQUEST_URL}/files` },
-      ])
+    const linking: Effect.Effect<
+      unknown,
+      unknown,
+      LinkedChangeRequestRepository | ChangeRequestWatchRepository
+    > = dispatchHostUiLinkedChangeRequestOperation('linked-change-requests:link', [
+      'other',
+      { url: `${REQUEST_URL}/files` },
+    ])
     const first = await runLinks(linking)
     const again = await runLinks(
       linkChangeRequest(SessionId('other'), { url: REQUEST_URL }, 'agent-tool'),
@@ -103,6 +107,7 @@ describe('Linked change requests', () => {
         state: null,
         failedChecks: null,
         reviewDecision: null,
+        watch: null,
       },
     ])
   })
@@ -205,8 +210,14 @@ describe('Linked change requests', () => {
   it('refuses a supplied identity whose URL is not a web address, and keys one by its URL', async () => {
     const identity = { provider: 'github', host: 'github.com', owner: 'o', repository: 'r' }
     const link = (target: object) => {
-      const linking: Effect.Effect<unknown, unknown, LinkedChangeRequestRepository> =
-        dispatchHostUiLinkedChangeRequestOperation('linked-change-requests:link', ['other', target])
+      const linking: Effect.Effect<
+        unknown,
+        unknown,
+        LinkedChangeRequestRepository | ChangeRequestWatchRepository
+      > = dispatchHostUiLinkedChangeRequestOperation('linked-change-requests:link', [
+        'other',
+        target,
+      ])
       return runLinks(linking)
     }
 

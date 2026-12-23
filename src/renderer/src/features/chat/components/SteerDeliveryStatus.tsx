@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { UIMessageMetadata } from '@shared/types/chat-ui'
 import { Clock3 } from 'lucide-react'
 

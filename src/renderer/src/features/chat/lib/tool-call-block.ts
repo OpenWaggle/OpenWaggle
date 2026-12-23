@@ -1,4 +1,4 @@
-import { isMatching, match, P } from '@diegogbrisa/ts-match'
+import { isMatching, match, P } from '@openwaggle/ts-match'
 import type { JsonObject } from '@shared/types/json'
 import { normalizeToolResultPayload } from '@shared/utils/tool-result-state'
 import { isRecord } from '@shared/utils/validation'

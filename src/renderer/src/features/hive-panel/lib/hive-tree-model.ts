@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { SessionStatus } from '@shared/types/session-status'
 import type { HiveSession } from '@/queries/session-hive-contract'
 import {

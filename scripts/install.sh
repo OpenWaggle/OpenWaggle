@@ -58,13 +58,98 @@ exit_with_setup_status() {
 
 # BEGIN TESTABLE RELEASE RESOLUTION
 # GitHub's API and release-asset storage occasionally answer with a transient
-# 5xx. curl's --retry covers timeouts and HTTP 408/429/5xx with exponential
-# backoff (1s, 2s, 4s, 8s, 16s), so one bad response no longer aborts the
-# install. Permanent errors such as 404 still fail on the first response.
-CURL_RETRY_ATTEMPTS=5
+# 5xx, and a connection can time out or drop. curl_with_retry tries a request
+# again after HTTP 408/429/5xx, or after a timeout, a DNS or connection failure
+# or a dropped connection before a 2xx answer began (a redirect may come
+# first), with backoff (1s, 2s, 4s, 8s, 16s), up to 5 retries. Any other HTTP
+# error, such as 404, any other curl failure (a bad URL, a certificate error)
+# and a connection that drops once a 2xx body started fail at once with curl's
+# exit code, unless curl writes to a file (-o): a caller reading stdout already
+# holds part of the body, while a new attempt starts the file over. The retries are this loop
+# rather than curl's --retry: once --retry is set, the curl of macOS 27.3 exits
+# 0 for a failure it does not retry, such as HTTP 404 under --fail, which would
+# let a 404 pass as a download. A 429's Retry-After header is not read. When
+# an interrupt or termination reaches the loop's own shell (Ctrl-C reaches the
+# whole process group), the loop removes the header file and exits 130 or 143;
+# bash runs the trap once a running curl returns. The caller's traps come back
+# when the loop ends.
+CURL_RETRY_LIMIT=5
+
+curl_retryable_status() {
+  case "$1" in
+    408 | 429 | 5[0-9][0-9]) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Whether a curl failure is worth another attempt. The last status line in the
+# dumped headers names the response after any redirects; none means no
+# response came. A proxy's "200 Connection established" answer to CONNECT is
+# skipped, so a tunnel that drops counts as no response, while a proxy's
+# refusal such as 407 stays a status. 22 is an HTTP error under --fail. The
+# others are DNS (6), connection (7), timeout (28), TLS connect (35), empty
+# reply (52), send or receive failure (55, 56) and an HTTP/2 stream error
+# (92), retried unless a 2xx answer had begun. When curl writes to a file
+# (writes_file is true), a partial transfer (18) and these codes after a 2xx
+# are retried too, since a new attempt truncates the file. writes_file is set
+# for an -o, -oFILE or --output argument only; the installer passes no other
+# file-writing option.
+curl_retryable_failure() {
+  local exit_code="$1"
+  local headers="$2"
+  local writes_file="$3"
+  local status
+  status="$(sed -n -e '/^HTTP\/[0-9.]* 200 [Cc]onnection [Ee]stablished/d' \
+    -e 's/^HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p' "${headers}" | tail -n 1)"
+  case "${exit_code}" in
+    22) curl_retryable_status "${status}" ;;
+    18) [ "${writes_file}" = true ] ;;
+    6 | 7 | 28 | 35 | 52 | 55 | 56 | 92)
+      case "${status}" in
+        2[0-9][0-9]) [ "${writes_file}" = true ] ;;
+        *) return 0 ;;
+      esac
+      ;;
+    *) return 1 ;;
+  esac
+}
 
 curl_with_retry() {
-  curl --retry "${CURL_RETRY_ATTEMPTS}" "$@"
+  local retries=0
+  local delay=1
+  local headers
+  local exit_code
+  local previous_int_trap
+  local previous_term_trap
+  local temporary_root="${TMPDIR:-/tmp}"
+  local writes_file=false
+  local argument
+  for argument in "$@"; do
+    case "${argument}" in
+      -o | --output | -o?*) writes_file=true ;;
+    esac
+  done
+  headers="$(mktemp "${temporary_root%/}/openwaggle-curl-headers.XXXXXX")" || return 1
+  previous_int_trap="$(trap -p INT)"
+  previous_term_trap="$(trap -p TERM)"
+  trap 'rm -f "${headers}"; exit 130' INT
+  trap 'rm -f "${headers}"; exit 143' TERM
+  while true; do
+    exit_code=0
+    curl --dump-header "${headers}" "$@" || exit_code=$?
+    if [ "${exit_code}" -eq 0 ] || [ "${retries}" -ge "${CURL_RETRY_LIMIT}" ] ||
+      ! curl_retryable_failure "${exit_code}" "${headers}" "${writes_file}"; then
+      rm -f "${headers}"
+      trap - INT TERM
+      eval "${previous_int_trap}"
+      eval "${previous_term_trap}"
+      return "${exit_code}"
+    fi
+    printf '\033[1;33mwarning:\033[0m download failed (curl exit %s); retrying in %ss\n' "${exit_code}" "${delay}" >&2
+    sleep "${delay}"
+    retries=$((retries + 1))
+    delay=$((delay * 2))
+  done
 }
 
 # Refuses plain HTTP redirects on HTTPS URLs while keeping loopback test URLs working.

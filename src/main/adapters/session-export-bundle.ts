@@ -1,5 +1,5 @@
 import * as NodeStream from '@effect/platform-node/NodeStream'
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { canonicalJson } from '@shared/canonical-json'
 import {
   SESSION_EXPORT_BUNDLE_SCHEMA_VERSION,

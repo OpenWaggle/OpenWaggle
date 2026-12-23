@@ -1,6 +1,7 @@
 import type { MessageScheduledTaskOrigin } from '@shared/types/agent'
+import type { MessageChangeRequestWatchOrigin } from '@shared/types/change-request-watch'
 import type { UIMessage } from '@shared/types/chat-ui'
-import { CalendarClock, HeartPulse } from 'lucide-react'
+import { CalendarClock, Eye, HeartPulse, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 function timeLabel(createdAt: Date) {
@@ -8,25 +9,29 @@ function timeLabel(createdAt: Date) {
 }
 
 /**
- * The muted line above a user message a Scheduled task run delivered, so it never reads as the
- * user's own (CONTEXT.md: Scheduled task run). The Host recorded the origin with the message.
+ * The muted line above a user message the Host delivered, so it never reads as the user's own:
+ * a Scheduled task run's prompt (CONTEXT.md: Scheduled task run) or a Change request watch's
+ * message. The Host recorded the origin with the message.
  */
-function ScheduledMessageProvenance({
-  origin,
+function HostMessageProvenance({
+  icon: Icon,
+  label,
+  data,
   createdAt,
 }: {
-  readonly origin: MessageScheduledTaskOrigin
+  readonly icon: LucideIcon
+  readonly label: string
+  readonly data: Readonly<Record<`data-${string}`, string>>
   readonly createdAt: Date | undefined
 }) {
-  const Icon = origin.kind === 'heartbeat' ? HeartPulse : CalendarClock
   const valid = createdAt !== undefined && Number.isFinite(createdAt.getTime())
   return (
     <div
       className="flex min-w-0 max-w-full items-center gap-1 text-xs text-text-tertiary"
-      data-scheduled-task-provenance={origin.kind ?? 'unknown'}
+      {...data}
     >
       <Icon aria-hidden="true" className="size-3 shrink-0" />
-      <span className="truncate">Scheduled · {origin.name}</span>
+      <span className="truncate">{label}</span>
       {valid ? (
         <time
           className="shrink-0 text-text-muted"
@@ -40,7 +45,25 @@ function ScheduledMessageProvenance({
   )
 }
 
-/** A user message row, with its Scheduled task provenance above it when a task delivered it. */
+function scheduledProvenance(origin: MessageScheduledTaskOrigin) {
+  return {
+    icon: origin.kind === 'heartbeat' ? HeartPulse : CalendarClock,
+    label: `Scheduled · ${origin.name}`,
+    data: { 'data-scheduled-task-provenance': origin.kind ?? 'unknown' },
+  }
+}
+
+function watchProvenance(origin: MessageChangeRequestWatchOrigin) {
+  const reference = origin.number === null ? origin.url : `#${origin.number}`
+  const title = origin.title === null || origin.title === '' ? '' : ` ${origin.title}`
+  return {
+    icon: Eye,
+    label: `Watch · ${reference}${title}`,
+    data: { 'data-change-request-watch-provenance': origin.url },
+  }
+}
+
+/** A user message row, with the Host's provenance above it when the Host delivered it. */
 export function ScheduledMessageFrame({
   message,
   children,
@@ -48,11 +71,17 @@ export function ScheduledMessageFrame({
   readonly message: UIMessage
   readonly children: ReactNode
 }) {
-  const origin = message.metadata?.scheduledTask
-  if (!origin) return children
+  const scheduledTask = message.metadata?.scheduledTask
+  const watch = message.metadata?.changeRequestWatch
+  const provenance = scheduledTask
+    ? scheduledProvenance(scheduledTask)
+    : watch
+      ? watchProvenance(watch)
+      : null
+  if (!provenance) return children
   return (
     <div className="flex w-full flex-col items-end gap-1">
-      <ScheduledMessageProvenance origin={origin} createdAt={message.createdAt} />
+      <HostMessageProvenance {...provenance} createdAt={message.createdAt} />
       {children}
     </div>
   )

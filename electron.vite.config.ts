@@ -20,7 +20,7 @@ import {
 import { mainBootEntryPlugin } from './scripts/vite/main-boot-entry'
 import { mainHostEntryPlugin } from './scripts/vite/main-host-entry'
 import { mainWorkerEntriesPlugin } from './scripts/vite/main-worker-entries'
-import { MAIN_LAZY_MODULE_DEFINE } from './scripts/vite/main-lazy-module-define'
+import { HOST_BUNDLE_DEFINE, MAIN_LAZY_MODULE_DEFINE } from './scripts/vite/main-lazy-module-define'
 import { mainLazyModulesPlugin } from './scripts/vite/main-lazy-modules'
 import { nodeBuiltinsPlugin } from './scripts/vite/node-builtins'
 import { piInteractiveMainPlugin } from './scripts/vite/pi-interactive-main-plugin'
@@ -98,6 +98,7 @@ export default defineConfig({
       ...SENTRY_MAIN_BUNDLE_DEFINE,
       PI_BUNDLED_NODE: 'true',
       ...MAIN_LAZY_MODULE_DEFINE,
+      ...HOST_BUNDLE_DEFINE,
     },
     plugins: [
       nodeBuiltinsPlugin(),

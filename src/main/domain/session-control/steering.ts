@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { RunId } from '@shared/types/brand'
 import type { SessionControlRunState } from './message-aggregate'
 

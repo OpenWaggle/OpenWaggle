@@ -10,7 +10,6 @@ import { createRef, type RefObject } from 'react'
 import { beforeEach, expect, it } from 'vitest'
 import { useBranchSummaryStore } from '@/features/chat/state'
 import { useSessionStore } from '@/features/sessions/state'
-import { WaggleMentionNode } from '../../components/nodes/WaggleMentionNode'
 import { EditorRefPlugin } from '../../components/plugins/EditorRefPlugin'
 import { SyncPlugin } from '../../components/plugins/SyncPlugin'
 import { buildComposerDraftContextKey } from '../../lib/composer-draft-context'
@@ -42,7 +41,6 @@ const workspace: SessionWorkspace = {
 const PENDING_DRAFT_TEST_EXTENSION = defineExtension({
   name: '@openwaggle/test/pending-draft',
   namespace: 'pending-draft-test',
-  nodes: [WaggleMentionNode],
 })
 
 function ScopedEditor({

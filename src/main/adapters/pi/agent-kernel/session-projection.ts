@@ -1,7 +1,6 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { AgentSession, SessionEntry } from '@earendil-works/pi-coding-agent'
 import { parseJsonUnknown, Schema } from '@shared/schema'
-import type { MessageScheduledTaskOrigin } from '@shared/types/agent'
 import { isObjectValue } from '@shared/utils/object-shape'
 import { Option } from 'effect'
 import type { ProjectedSessionNodeInput } from '../../../ports/session-repository'
@@ -15,6 +14,7 @@ import { PI_ENTRY_PROJECTION_VERSION } from './entry-projection-version'
 import { projectionForPiEntry } from './entry-projections'
 import { type PiEntryNodeIds, piEntryNodeIdsWithPrefix } from './pi-entry-node-ids'
 import { previouslyOmittedEntryIds, retainedEntryCount } from './projection-base-entries'
+import { mergeMetadataJsonWithUserInputOrigin } from './user-input-origin-metadata'
 import { findUserInputProjection } from './user-input-projection'
 import {
   createWaggleTurnMetadataResolver,
@@ -53,16 +53,6 @@ function mergeMetadataJsonWithDurableText(rawMetadataJson: string, digest: strin
   const parsed = parseJsonUnknown(rawMetadataJson)
   const metadata = isObjectValue(parsed) ? parsed : {}
   return JSON.stringify({ ...metadata, durableTextSha256: digest })
-}
-
-/** The Scheduled task whose run sent a user message, as the Host recorded it with the message. */
-function mergeMetadataJsonWithScheduledTask(
-  rawMetadataJson: string,
-  scheduledTask: MessageScheduledTaskOrigin | null,
-) {
-  if (!scheduledTask) return rawMetadataJson
-  const parsed = parseJsonUnknown(rawMetadataJson)
-  return JSON.stringify({ ...(isObjectValue(parsed) ? parsed : {}), scheduledTask })
 }
 
 /** The Session's model selection when a response was made, which a virtual model routed. */
@@ -173,7 +163,7 @@ function projectPiEntry(input: PiEntryProjectionInput) {
     contentJson: projection.contentJson,
     metadataJson: mergeMetadataJsonWithRun(
       mergeMetadataJsonWithSelectedModel(
-        mergeMetadataJsonWithScheduledTask(
+        mergeMetadataJsonWithUserInputOrigin(
           mergeMetadataJsonWithDurableText(
             mergeMetadataJsonWithContextOmission(
               waggleMetadata
@@ -183,7 +173,7 @@ function projectPiEntry(input: PiEntryProjectionInput) {
             ),
             displayProjection?.durableTextSha256 ?? null,
           ),
-          displayProjection?.scheduledTask ?? null,
+          displayProjection ?? null,
         ),
         isAssistantEntry(input.entry) ? input.selectedModel : null,
       ),

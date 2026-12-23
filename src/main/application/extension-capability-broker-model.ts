@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import * as Result from 'effect/Result'
 import * as Option from 'effect/Option'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'

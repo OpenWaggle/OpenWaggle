@@ -45,7 +45,7 @@ function config(maxTurnsSafety = MAX_TURNS_SAFETY) {
         color: 'amber',
       },
     ],
-    stop: { primary: 'consensus', maxTurnsSafety },
+    stop: { stopEarlyOnAgreement: true, maxTurns: maxTurnsSafety },
   } satisfies WaggleConfig
 }
 

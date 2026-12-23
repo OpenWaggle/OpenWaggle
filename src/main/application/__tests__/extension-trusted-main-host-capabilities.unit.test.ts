@@ -6,7 +6,7 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { makeBetterSqliteExtensionSqliteHost } from '../../adapters/extensions/better-sqlite-extension-sqlite-host'
-import { makeInMemoryExtensionMemoryProviderRegistry } from '../../adapters/extensions/in-memory-extension-memory-provider-registry'
+import { makeInMemoryExtensionMemoryProviderRegistry } from '../../adapters/extensions/extension-host-capability-adapters'
 import type {
   TrustedMainExtensionContext,
   TrustedMainExtensionModuleLoader,
@@ -15,8 +15,8 @@ import { runPlatformEffect } from '../../platform/platform-services'
 import {
   type ExtensionMemoryProviderChangeEvent,
   ExtensionMemoryProviderRegistry,
-} from '../../ports/extension-memory-provider-registry'
-import { ExtensionSqliteHost } from '../../ports/extension-sqlite-host'
+} from '../../ports/extension-host-capabilities'
+import { ExtensionSqliteHost } from '../../ports/extension-host-capabilities'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
 import {
   activateTrustedMainExtensionsForProject,

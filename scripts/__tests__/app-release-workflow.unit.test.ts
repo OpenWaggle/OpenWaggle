@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { assertMatching, isMatching, P } from '@diegogbrisa/ts-match'
+import { assertMatching, isMatching, P } from '@openwaggle/ts-match'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
