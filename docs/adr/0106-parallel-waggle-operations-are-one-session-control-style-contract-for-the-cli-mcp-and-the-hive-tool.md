@@ -50,10 +50,11 @@ Host's own desktop caller, which would otherwise be a person with no limits, who
 and every capability. So the group stores the three (`parallel_waggle_groups.authorization_ceiling` and
 `authority_json`, migration 104; NULL is a person's group, held to nothing), and every nested launch, fork and message
 is made by the desktop caller held to them (`localUserWithinLimits`, the Scheduled task mechanism), so the Attempt
-stores the scope and capabilities `hive launch` would give it. The first message of an Attempt, a retry and a relaunch
-add `sessions:message`, which a caller that may create and start Sessions does not necessarily hold. The caller's
-working directory is stored too, so the lifecycle moves the roots of an agent's scope to the new Session as it does for
-`hive launch`.
+stores the scope and capabilities `hive launch` would give it. Only a `restart` (a retry, the release of an Attempt
+the Workspace setup held, and the first message of an Ask fork) adds `sessions:message`, which a caller that may create
+and start Sessions does not necessarily hold; a launch, including the sweep's relaunch of a planned member, adds
+nothing. The caller's working directory is stored too, so the lifecycle moves the roots of an agent's scope to the new
+Session as it does for `hive launch`.
 
 A group only ever narrows, and what a command narrows depends on what it does. A `retry` only sends an Attempt its
 prompt again and needs `sessions:message` and nothing else, so it narrows the ceiling alone: taking its capabilities and
