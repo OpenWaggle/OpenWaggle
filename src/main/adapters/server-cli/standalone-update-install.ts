@@ -25,7 +25,12 @@ import {
   stopHostBeforeSwap,
   stopStartedHost,
 } from './standalone-update-host'
-import { clearPendingUpdate, writePendingUpdate } from './standalone-update-pending'
+import {
+  clearPendingUpdate,
+  finishPendingUpdate,
+  type PendingUpdate,
+  writePendingUpdate,
+} from './standalone-update-pending'
 import {
   makePrivateTemporaryDirectory,
   removeDirectory,
@@ -145,19 +150,17 @@ function messageOf(error: unknown) {
  * version's Host again, and fails the update.
  */
 async function switchCurrent(
-  input: InstallInput & { readonly mode: HostStartMode; readonly versionDirectory: string },
+  input: InstallInput & {
+    readonly mode: HostStartMode
+    readonly versionDirectory: string
+    readonly pending: PendingUpdate
+  },
 ) {
   const { system, installed, release, host } = input
   const { hostRoot } = linuxInstallPaths(system)
   try {
     // What no signal handler catches (SIGKILL, a crash, a power loss) the next update finds here.
-    await runPlatform(
-      writePendingUpdate(hostRoot, {
-        from: installed.name,
-        fromVersion: installed.version,
-        to: release.version,
-      }),
-    )
+    await runPlatform(writePendingUpdate(hostRoot, input.pending))
     await runPlatform(pointCurrentAt(hostRoot, release.version))
   } catch (error) {
     host.writeStderr(
@@ -205,11 +208,16 @@ export async function installRelease(input: InstallInput) {
     await removeDirectory(versionDirectory)
     throw error
   }
+  const pending: PendingUpdate = {
+    from: installed.name,
+    fromVersion: installed.version,
+    to: release.version,
+  }
   // From here until the verdict or the rollback, `current` may name a version that has not
   // answered, so an interruption must not end the command.
   const hold = host.holdInterruptions()
   try {
-    await switchCurrent({ ...input, mode, versionDirectory })
+    await switchCurrent({ ...input, mode, versionDirectory, pending })
     await progress(
       mode === 'service'
         ? `Restarting ${SYSTEMD_SERVICE_NAME} on OpenWaggle ${release.version}…`
@@ -231,7 +239,7 @@ export async function installRelease(input: InstallInput) {
         reason: describeUnhealthy(health.observation, release.version),
       })
     }
-    await runPlatform(clearPendingUpdate(hostRoot))
+    await finishPendingUpdate(hostRoot, pending, host.writeStderr)
   } finally {
     hold.release()
   }

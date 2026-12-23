@@ -32,11 +32,16 @@ import type { ServerSystem } from './systemd-service'
 export const PENDING_UPDATE_FILE_NAME = '.pending-update.json'
 const PRIVATE_FILE_MODE = 0o600
 
-/** The update in progress: the folder `current` named before, and the version it moved to. */
+/**
+ * The update in progress: the folder `current` named before, the version it moved to, and once
+ * that version's Host has answered, `answered`, so a marker left by a failed removal or a kill
+ * right after the verdict never rolls a healthy version back.
+ */
 export interface PendingUpdate {
   readonly from: string
   readonly fromVersion: string
   readonly to: string
+  readonly answered?: true
 }
 
 function pendingPath(hostRoot: string) {
@@ -61,7 +66,8 @@ function decodePendingUpdate(text: string) {
   const to: unknown = Reflect.get(value, 'to')
   if (!isFolderName(from) || typeof fromVersion !== 'string') return undefined
   if (typeof to !== 'string' || !isReleaseVersion(to)) return undefined
-  const pending: PendingUpdate = { from, fromVersion, to }
+  const answered = Reflect.get(value, 'answered') === true
+  const pending: PendingUpdate = { from, fromVersion, to, ...(answered ? { answered } : {}) }
   return pending
 }
 
@@ -100,6 +106,28 @@ export function readPendingUpdate(hostRoot: string) {
   })
 }
 
+/**
+ * Ends the marker of an update whose new Host answered: records that it answered, then removes
+ * it. Neither failing fails the update; the warning says what the next update will do.
+ */
+export async function finishPendingUpdate(
+  hostRoot: string,
+  pending: PendingUpdate,
+  writeStderr: (text: string) => void,
+) {
+  const recorded = await runPlatform(writePendingUpdate(hostRoot, { ...pending, answered: true }))
+    .then(() => true)
+    .catch(() => false)
+  await runPlatform(clearPendingUpdate(hostRoot)).catch((error: unknown) => {
+    const detail = error instanceof Error ? error.message : String(error)
+    writeStderr(
+      recorded
+        ? `Could not remove ${PENDING_UPDATE_FILE_NAME} from ${hostRoot} (${detail}). It records that ${pending.to} answered, so the next update removes it.\n`
+        : `Could not record that ${pending.to} answered in ${PENDING_UPDATE_FILE_NAME} or remove it from ${hostRoot} (${detail}). Remove it before the next update, which would otherwise move back to ${pending.fromVersion}.\n`,
+    )
+  })
+}
+
 export interface RecoveryInput {
   readonly system: ServerSystem
   /** `--check` only reports, so it refuses instead of moving back. */
@@ -134,6 +162,19 @@ async function moveBack(input: RecoveryInput, pending: PendingUpdate, hostRoot: 
   }
 }
 
+/** Removes a marker that cannot be read, or one whose update finished: its new Host answered. */
+async function clearFinishedMarker(
+  input: RecoveryInput,
+  pending: PendingUpdate | 'invalid',
+  hostRoot: string,
+) {
+  if (input.checkOnly) return
+  if (pending === 'invalid') {
+    input.host.writeStderr(`Removed ${PENDING_UPDATE_FILE_NAME}, which could not be read.\n`)
+  }
+  await runPlatform(clearPendingUpdate(hostRoot))
+}
+
 /**
  * Finishes what an interrupted update left. When `current` still names the version it moved to,
  * this moves back and ends the command, so the user sees it. When `current` names anything else
@@ -145,10 +186,8 @@ export async function recoverInterruptedUpdate(input: RecoveryInput) {
   const { hostRoot } = linuxInstallPaths(system)
   const pending = await runPlatform(readPendingUpdate(hostRoot))
   if (pending === null) return
-  if (pending === 'invalid') {
-    if (input.checkOnly) return
-    host.writeStderr(`Removed ${PENDING_UPDATE_FILE_NAME}, which could not be read.\n`)
-    await runPlatform(clearPendingUpdate(hostRoot))
+  if (pending === 'invalid' || pending.answered) {
+    await clearFinishedMarker(input, pending, hostRoot)
     return
   }
   const [current, fromInstalled] = await Promise.all([

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { chmodSync, existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -111,5 +111,42 @@ describe('openwaggle update after an interrupted update (ADR 0095)', () => {
     expect(output.stderr).toContain(`Removed ${PENDING_UPDATE_FILE_NAME}`)
     expect(existsSync(outside)).toBe(true)
     expect(await current()).toBe('1.1.0')
+  })
+
+  it('treats a marker that records the new Host answered as finished, and keeps that version', async () => {
+    const { dependencies, hostRoot, current, versions } = await setUp()
+    await interruptedAt(hostRoot, '1.1.0')
+    await fs.writeFile(
+      path.join(hostRoot, PENDING_UPDATE_FILE_NAME),
+      JSON.stringify({ from: '1.0.0', fromVersion: '1.0.0', to: '1.1.0', answered: true }),
+    )
+
+    expect(await runStandaloneUpdateCli(['--check'], dependencies)).toBe(0)
+    expect(await runStandaloneUpdateCli(['--yes'], dependencies)).toBe(0)
+
+    expect(dependencies.stopHost).not.toHaveBeenCalled()
+    expect(await current()).toBe('1.1.0')
+    expect(await versions()).toEqual(['1.0.0', '1.1.0'])
+    expect(existsSync(path.join(hostRoot, PENDING_UPDATE_FILE_NAME))).toBe(false)
+  })
+
+  it('warns, and still succeeds, when the marker cannot be removed after the new Host answered', async () => {
+    let locked = ''
+    const { dependencies, output, hostRoot, current } = await setUp({
+      onRunning: (version, root) => {
+        if (version !== '1.1.0' || locked) return
+        locked = root
+        chmodSync(root, 0o555)
+      },
+    })
+
+    const exitCode = await runStandaloneUpdateCli(['--yes'], dependencies)
+    chmodSync(locked, 0o755)
+
+    expect(exitCode).toBe(0)
+    expect(await current()).toBe('1.1.0')
+    expect(output.stderr).toContain(
+      `Could not record that 1.1.0 answered in ${PENDING_UPDATE_FILE_NAME} or remove it from ${hostRoot}`,
+    )
   })
 })

@@ -31,6 +31,8 @@ export interface Scenario {
   readonly silent?: readonly string[]
   /** Whether `openwaggle host stop --wait --json` fails. */
   readonly stopFails?: boolean
+  /** Runs when a version's `status --json` first reports its Host running. */
+  readonly onRunning?: (version: string, hostRoot: string) => void
 }
 
 /**
@@ -102,6 +104,7 @@ export async function setUp(scenario: Scenario = {}) {
     }
     const state =
       host.running === null || host.silent ? { state: 'not-running' } : { state: 'running' }
+    if (state.state === 'running') scenario.onRunning?.(version, hostRoot)
     const result = { version, host: { ...state, hostInstanceId: `host-${String(host.instance)}` } }
     return ok(JSON.stringify({ result }))
   }
