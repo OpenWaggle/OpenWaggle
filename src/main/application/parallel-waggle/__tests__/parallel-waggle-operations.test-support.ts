@@ -17,6 +17,7 @@ import type { ParallelWaggleOperationCommand } from '@shared/types/parallel-wagg
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import {
+  type ParallelWaggleCommandCaller,
   ParallelWaggleService,
   type ParallelWaggleServiceShape,
 } from '../../../ports/parallel-waggle-service'
@@ -86,6 +87,8 @@ export class Calls {
   archived: unknown[] = []
   renamed: unknown[] = []
   retried: unknown[] = []
+  /** What each group command that starts or messages Sessions was told of its caller. */
+  commandCallers: { operation: string; caller: ParallelWaggleCommandCaller | undefined }[] = []
   /** The groups `inspectGroup` answers in turn; the last repeats. */
   inspections: { group: ParallelWaggleGroupSummary; settled: boolean }[] = []
   inspected = 0
@@ -122,20 +125,23 @@ export function operationLayers(calls: Calls) {
           truncated: false,
         })),
       ),
-    askOtherModels: (command) =>
+    askOtherModels: (command, caller) =>
       Effect.sync(() => {
         calls.asked.push(command)
+        calls.commandCallers.push({ operation: 'ask', caller })
         return applied(summary(), [1])
       }),
-    createGroup: (command) =>
+    createGroup: (command, caller) =>
       Effect.sync(() => {
         calls.created.push(command)
+        calls.commandCallers.push({ operation: 'create', caller })
         return applied(summary(), [0, 1])
       }),
     addAttempt: () => Effect.succeed(applied(summary())),
-    startFusion: (command) =>
+    startFusion: (command, caller) =>
       Effect.sync(() => {
         calls.fused.push(command)
+        calls.commandCallers.push({ operation: 'fuse', caller })
         return applied(summary(), [2])
       }),
     keep: (command) =>
@@ -153,9 +159,10 @@ export function operationLayers(calls: Calls) {
         return applied(null)
       }),
     detachMember: () => Effect.succeed(applied(summary())),
-    retryAttempt: (command) =>
+    retryAttempt: (command, caller) =>
       Effect.sync(() => {
         calls.retried.push(command)
+        calls.commandCallers.push({ operation: 'retry', caller })
         return applied(summary())
       }),
     renameGroup: (command) =>
@@ -210,6 +217,7 @@ export const PERSON: LocalSessionCallerIdentity = { callerId: 'gui:local-user' }
 export function profileCaller(
   capabilities: readonly SessionCapability[],
   projectPaths: readonly string[] = ['/projects/app'],
+  authorizationCeiling: 'yolo' | 'ask-for-approval' = 'yolo',
 ) {
   return {
     callerId: 'profile:ci',
@@ -218,7 +226,7 @@ export function profileCaller(
       profileName: 'ci',
       capabilities,
       scope: { projectPaths: [...projectPaths] },
-      authorizationCeiling: 'yolo',
+      authorizationCeiling,
     },
   } as const satisfies LocalSessionCallerIdentity
 }
