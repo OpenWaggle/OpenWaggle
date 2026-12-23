@@ -18,7 +18,14 @@ import {
   isUnstarted,
   type ParallelWaggleSessionFacts,
 } from '../../domain/parallel-waggle/parallel-waggle-session-facts'
-import { applied, groupHold, type ParallelWaggleContext, refusal } from './parallel-waggle-context'
+import {
+  applied,
+  groupHold,
+  holdGroupTo,
+  type ParallelWaggleContext,
+  refusal,
+} from './parallel-waggle-context'
+import type { ParallelWaggleCommandCaller } from '../../ports/parallel-waggle-service'
 import { publishGroup } from './parallel-waggle-publish'
 import type { ReadMember } from './parallel-waggle-summary'
 
@@ -51,6 +58,7 @@ export function retryAttempt(
   group: ParallelWaggleGroupRecord,
   command: RetryParallelWaggleAttemptCommand,
   held: HeldAttempts,
+  caller?: ParallelWaggleCommandCaller,
 ) {
   return Effect.gen(function* () {
     if (group.status !== 'active') {
@@ -67,7 +75,9 @@ export function retryAttempt(
         'Only an Attempt whose run failed before its prompt was sent can start again.',
       )
     }
-    const outcome = yield* restartMember(ctx, group, member, facts)
+    // The command is accepted: the group is held to the caller's limits for what it makes from here.
+    const heldGroup = yield* holdGroupTo(ctx, group, caller)
+    const outcome = yield* restartMember(ctx, heldGroup, member, facts)
     if (outcome.status === 'refused') return refusal('member-not-retryable', outcome.message)
     held.delete(member.id)
     // A retried Attempt gives a skipped automatic Fusion another chance once it finishes.
@@ -77,7 +87,7 @@ export function retryAttempt(
     let reading = yield* publishGroup(ctx, group.id)
     // Retrying one Attempt after answering Workspace setup can also unblock its sibling Attempts.
     if (reading?.kind === 'active' && reading.unstarted.length > 0) {
-      const restarted = yield* restartReleasedAttempts(ctx, group, reading.unstarted, held)
+      const restarted = yield* restartReleasedAttempts(ctx, heldGroup, reading.unstarted, held)
       if (restarted) reading = yield* publishGroup(ctx, group.id)
     }
     return applied(reading?.kind === 'active' ? reading.summary : null, [])

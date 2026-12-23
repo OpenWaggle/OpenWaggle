@@ -14,7 +14,7 @@ import type {
   ParallelWaggleCommandCaller,
   ParallelWaggleServiceShape,
 } from '../../ports/parallel-waggle-service'
-import { holdGroupTo, type ParallelWaggleContext, refusal } from './parallel-waggle-context'
+import { type ParallelWaggleContext, refusal } from './parallel-waggle-context'
 import { askOtherModels } from './parallel-waggle-ask'
 import { addAttempt, createGroup, replayCreate } from './parallel-waggle-create'
 import { maybeFuseAutomatically } from './parallel-waggle-auto-fusion'
@@ -66,8 +66,7 @@ function retryBySession(
       Effect.gen(function* () {
         const group = yield* ctx.repository.getGroup(member.groupId)
         if (group === null) return refusal('group-not-found', 'The group no longer exists.')
-        const held = group.status === 'active' ? yield* holdGroupTo(ctx, group, caller) : group
-        return yield* retryAttempt(ctx, held, command, heldAttempts).pipe(Effect.orDie)
+        return yield* retryAttempt(ctx, group, command, heldAttempts, caller).pipe(Effect.orDie)
       }),
     )
   })

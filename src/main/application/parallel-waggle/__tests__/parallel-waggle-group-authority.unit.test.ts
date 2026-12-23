@@ -2,7 +2,7 @@
  * The capabilities and scope of the caller a group runs for, with its ceiling, reach every Session
  * the Host makes or messages for it (ADR 0106).
  */
-import { ParallelWaggleMemberId, SupportedModelId } from '@shared/types/brand'
+import { ParallelWaggleMemberId, SessionId, SupportedModelId } from '@shared/types/brand'
 import type { ParallelWaggleGroupSummary } from '@shared/types/parallel-waggle'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
@@ -119,6 +119,31 @@ describe('the authority a group’s Sessions are made with', () => {
       'sessions:create',
       'sessions:start',
     ])
+  })
+
+  it('leaves the group as it was when the caller’s fuse or retry is refused', async () => {
+    const world = new World()
+    const result = await withGroupService(root, world, ({ parts, sql }) =>
+      Effect.gen(function* () {
+        const created = yield* parts.service.createGroup(createCommand(), PROJECT_SCOPED)
+        if (created.status !== 'applied' || created.group === null) throw new Error('no group')
+        const before = yield* storedHold(sql)
+        const fuse = yield* parts.service.startFusion(
+          { ...fuseCommand(created.group), memberIds: [ParallelWaggleMemberId('no-such-member')] },
+          NARROWER,
+        )
+        // Its run finished: there is nothing to send again.
+        const retry = yield* parts.service.retryAttempt(
+          { sessionId: SessionId('session-1') },
+          NARROWER,
+        )
+        return { before, fuse, retry, after: yield* storedHold(sql) }
+      }),
+    )
+    expect(result.fuse).toMatchObject({ status: 'refused', code: 'invalid-selection' })
+    expect(result.retry).toMatchObject({ status: 'refused', code: 'member-not-retryable' })
+    expect(result.before[0]?.authorization_ceiling).toBe('yolo')
+    expect(result.after).toEqual(result.before)
   })
 })
 

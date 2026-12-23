@@ -144,6 +144,8 @@ export function beginFusion(
     readonly commandKey: string
     /** The group's automatic Fusion: its member is recorded on the claim that planned it. */
     readonly automatic?: boolean
+    /** The caller of the command: the group is held to its limits once the Fusion is accepted. */
+    readonly caller?: ParallelWaggleCommandCaller
   },
 ) {
   return Effect.gen(function* () {
@@ -229,10 +231,12 @@ export function beginFusion(
       createdAt: now,
       updatedAt: now,
     }
+    // Everything that can refuse the Fusion has answered: the group is held to the caller's limits.
+    const held = yield* holdGroupTo(ctx, group, input.caller)
     yield* input.automatic === true
       ? ctx.repository.insertAutoFusionMember(member)
       : ctx.repository.insertMembers([member])
-    const launched = yield* launchMembers(ctx, group, [member])
+    const launched = yield* launchMembers(ctx, held, [member])
     const message = yield* dropRefusedMembers(ctx, launched)
     if (message !== null) return refusal('model-unavailable', message)
     return yield* answerWithGroup(ctx, group.id, [member.id])
@@ -246,12 +250,11 @@ export function startFusion(
   caller?: ParallelWaggleCommandCaller,
 ) {
   return Effect.gen(function* () {
-    const stored = yield* ctx.repository.getGroup(command.groupId)
-    if (stored === null) return refusal('group-not-found', 'The group no longer exists.')
-    if (stored.status !== 'active') {
+    const group = yield* ctx.repository.getGroup(command.groupId)
+    if (group === null) return refusal('group-not-found', 'The group no longer exists.')
+    if (group.status !== 'active') {
       return refusal('group-not-active', 'The group is no longer active.')
     }
-    const group = yield* holdGroupTo(ctx, stored, caller)
     const replay = yield* replayEarlierCommand(ctx, group, command.idempotencyKey)
     if (replay !== null) return replay
     const members = yield* ctx.repository.listMembers(group.id)
@@ -282,6 +285,7 @@ export function startFusion(
       model: command.model,
       thinkingLevel: command.thinkingLevel,
       commandKey: command.idempotencyKey,
+      ...(caller === undefined ? {} : { caller }),
     })
   })
 }

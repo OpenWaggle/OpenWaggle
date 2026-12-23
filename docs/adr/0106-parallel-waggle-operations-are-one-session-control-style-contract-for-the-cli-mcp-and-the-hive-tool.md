@@ -54,7 +54,8 @@ stores the scope and capabilities `hive launch` would give it. The first message
 add `sessions:message`, which a caller that may create and start Sessions does not necessarily hold. The caller's
 working directory is stored too, so the lifecycle moves the roots of an agent's scope to the new Session as it does for
 `hive launch`. A group only ever narrows: a later caller narrower than the group narrows it, by the ceiling, the
-capabilities both hold and the scope both name, and a wider caller does not widen it. The automatic Fusion, the sweep and a relaunch use the stored hold. Two limits:
+capabilities both hold and the scope both name, once its command is accepted (a refused fuse or retry changes nothing),
+and a wider caller does not widen it. The automatic Fusion, the sweep and a relaunch use the stored hold. Two limits:
 the Attempt records `gui:local-user` as its origin caller, not the profile's id, and a Chat group is refused for any
 caller with a scope (only the person makes a Chat).
 
