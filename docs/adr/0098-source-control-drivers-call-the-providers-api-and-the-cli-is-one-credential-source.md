@@ -30,7 +30,7 @@ One GitHub operation stays on the CLI for now: checking out a request's branch r
 
 **One change-request service in the Host**, with a read cache, serves the interface and the agent's tools alike, so a person and an agent see the same state.
 
-**The agent acts as the same account.** The credential chosen for a repository is passed to a Run's shell as the provider's token variable, unless the person set that variable themselves. The resolver ships first (`providerCredentialShellEnvironment` builds the variable); the Run's shell gets it with the agent tools, in the second pull request of #702. Until then `gh` in a Run's shell uses its own sign-in.
+**The agent acts as the same account.** The credential chosen for a repository is passed to a Run's shell as the provider's token variable, unless the person set that variable themselves. Each `bash` or PowerShell command of a Run in a project gets `GH_TOKEN` for a repository on github.com or a `*.ghe.com` host, resolved as a write for that command through the resolver's cache, so it is the remembered Provider account or nothing. The shell gets nothing when it already has `GH_TOKEN` or `GITHUB_TOKEN`, when its `GH_HOST` names another host (gh sends `GH_TOKEN` to that host), for GitHub Enterprise Server and GitLab, and in a Chat. A command's output shows `[redacted]` wherever it prints the value it got (`run-shell-provider-credential.ts`, `shell-provider-credential.ts`).
 
 **Kept from ADR 0048:** OpenWaggle never runs `gh auth switch`; a write is never retried as another account; signing in to a CLI stays the person's step in the terminal; provider detection never contacts a server the person has not confirmed. Git clone, fetch and push keep using Git's own credentials.
 

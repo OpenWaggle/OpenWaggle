@@ -71,6 +71,16 @@ To save a token, choose **Add token** on the host's row, paste it and choose **S
 
 With a saved token or a token variable, you do not need `gh` to create, read or merge pull requests. Checking out a request's branch still runs `gh`.
 
+The agent's shell commands use the same credential. When the project's remote is on github.com or a `*.ghe.com` host, each command the agent runs with its `bash` or `powershell` tool gets it as `GH_TOKEN`, so `gh` in the agent's shell acts as the same account as OpenWaggle. For your `gh` sign-in, that is the account you picked for the repository, never another one. If you picked none, it is the active account. OpenWaggle looks the credential up for each command, so a token you save or replace in Settings reaches the agent's next command. If a command prints the token, the agent sees `[redacted]` in its place.
+
+The agent's commands get no `GH_TOKEN` from OpenWaggle in these cases:
+
+- The agent's shell already has `GH_TOKEN` or `GITHUB_TOKEN`, from the environment OpenWaggle started with or the workspace setup. The agent's commands use that one.
+- The agent's shell has `GH_HOST` set to another host. `gh` would send the token there.
+- OpenWaggle finds no credential, or `gh` is not signed in to the account you picked.
+- The remote is on GitHub Enterprise Server or GitLab, or the folder has no GitHub remote.
+- The session is a chat.
+
 OpenWaggle's GitHub requests do not go through `HTTPS_PROXY`. On a network where GitHub answers only through a proxy, pull requests do not load, although `git` and `gh` in the terminal still work.
 
 ## How OpenWaggle recognizes a host

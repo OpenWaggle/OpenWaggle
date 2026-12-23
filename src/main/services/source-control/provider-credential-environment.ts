@@ -20,8 +20,14 @@ interface ProviderEnvironmentRules {
   readonly shellTokenVariables: readonly string[]
   /** What the environment lacked for `host`, for a failure's text. */
   readonly lack: (host: string, environment: ProviderCredentialEnvironment) => string
-  /** The variable a Run's shell gets for `host`, or null when none is safe to set. */
-  readonly shellVariable: (host: string) => string | null
+  /**
+   * The variable a Run's shell gets for `host`, or null when none is safe to set in a shell with
+   * `shellEnvironment`.
+   */
+  readonly shellVariable: (
+    host: string,
+    shellEnvironment: ProviderCredentialEnvironment,
+  ) => string | null
 }
 
 const GITHUB_DOT_COM_VARIABLES = ['GH_TOKEN', 'GITHUB_TOKEN']
@@ -54,7 +60,15 @@ const ENVIRONMENT_RULES: Readonly<
     shellTokenVariables: GITHUB_DOT_COM_VARIABLES,
     // An Enterprise Server token needs GH_HOST too, which would move every gh command in the
     // shell to that host, so only github.com and *.ghe.com tokens are handed to a shell.
-    shellVariable: (host) => (usesGithubDotComToken(host) ? 'GH_TOKEN' : null),
+    shellVariable: (host, shellEnvironment) => {
+      if (!usesGithubDotComToken(host)) return null
+      // gh sends GH_TOKEN to whichever github.com or *.ghe.com host a command targets (go-gh
+      // `pkg/auth/auth.go` `tokenForHost`), and GH_HOST names the host a command targets when
+      // it gives none (`gh help environment`). With GH_HOST naming another host, the token would
+      // go to that host, so the shell gets none.
+      const named = setValue(shellEnvironment, 'GH_HOST')
+      return named === null || sourceControlHostKey(named) === host ? 'GH_TOKEN' : null
+    },
   },
   gitlab: null,
 }
@@ -113,22 +127,35 @@ export function inapplicableProviderTokenVariables(
 }
 
 /**
+ * The token variable a Run's shell may get for a repository on `host`, or null when it gets none:
+ * when the shell already holds one of the provider's token variables, which the person set
+ * themselves, or when the host's token cannot be handed over without moving the CLI's host.
+ * Known before any credential is resolved.
+ */
+export function providerShellVariableName(
+  provider: SourceControlProviderId,
+  host: string,
+  shellEnvironment: ProviderCredentialEnvironment,
+) {
+  const rules = ENVIRONMENT_RULES[provider]
+  if (!rules) return null
+  if (rules.shellTokenVariables.some((variable) => setValue(shellEnvironment, variable) !== null)) {
+    return null
+  }
+  return rules.shellVariable(sourceControlHostKey(host), shellEnvironment)
+}
+
+/**
  * The variables a Run's shell should get so the provider's CLI there acts as the account of
- * `credential` (ADR 0098: the agent acts as the same account). Nothing when the shell already holds
- * one of the provider's token variables, which the person set themselves, or when the host's
- * token cannot be handed over without moving the CLI's host.
+ * `credential` (ADR 0098: the agent acts as the same account), as
+ * {@link providerShellVariableName} decides.
  */
 export function providerCredentialShellEnvironment(
   credential: ProviderCredential,
   shellEnvironment: ProviderCredentialEnvironment,
 ) {
   const variables: ProviderShellVariable[] = []
-  const rules = ENVIRONMENT_RULES[credential.provider]
-  const name = rules?.shellVariable(sourceControlHostKey(credential.host)) ?? null
-  if (!rules || name === null) return variables
-  if (rules.shellTokenVariables.some((variable) => setValue(shellEnvironment, variable) !== null)) {
-    return variables
-  }
-  variables.push({ name, value: credential.token })
+  const name = providerShellVariableName(credential.provider, credential.host, shellEnvironment)
+  if (name !== null) variables.push({ name, value: credential.token })
   return variables
 }
