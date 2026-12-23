@@ -178,8 +178,10 @@ export function updatePiWaggleSettingsFields(
   ) => PiWaggleSettingsFields | Promise<PiWaggleSettingsFields>,
 ) {
   const work = async () => {
-    const next = await update(await readPiWaggleSettingsFields(filePath))
-    const { target, mode } = await writeTarget(filePath)
+    const [next, { target, mode }] = await Promise.all([
+      readPiWaggleSettingsFields(filePath).then(update),
+      writeTarget(filePath),
+    ])
     const temporary = `${target}.${randomUUID()}.tmp`
     await mkdir(dirname(target), { recursive: true })
     try {

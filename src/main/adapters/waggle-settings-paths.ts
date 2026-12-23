@@ -58,7 +58,7 @@ export function readOrFallback<A>(file: string, read: (file: string) => Promise<
   })
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -74,16 +74,12 @@ interface RemovableEntry {
  * else in the list is ignored.
  */
 export function removals(section: unknown, key: string) {
-  const list: unknown = isObject(section) ? section[key] : []
+  const list: unknown = isObject(section) ? Reflect.get(section, key) : []
   const records = new Map<string, number>()
   for (const record of Array.isArray(list) ? list : []) {
-    if (
-      isObject(record) &&
-      typeof record.id === 'string' &&
-      typeof record.fingerprint === 'number'
-    ) {
-      records.set(record.id, record.fingerprint)
-    }
+    const id: unknown = isObject(record) ? Reflect.get(record, 'id') : undefined
+    const fingerprint: unknown = isObject(record) ? Reflect.get(record, 'fingerprint') : undefined
+    if (typeof id === 'string' && typeof fingerprint === 'number') records.set(id, fingerprint)
   }
   return records
 }
