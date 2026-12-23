@@ -25,8 +25,8 @@ export interface ParallelWaggleSettingsRepositoryShape {
   readonly getDefaultLineup: (projectPath?: string | null) => Effect.Effect<Lineup | null>
   /**
    * Chooses the scope's default Lineup, in the project's file when a project path is given;
-   * `null` clears it (a project then follows the user's). An id that names no Lineup the scope
-   * lists resolves to none in `getDefaultLineup`.
+   * `null` clears it (a project then follows the user's). A Lineup the scope cannot list is
+   * refused.
    */
   readonly setDefaultLineup: (
     id: LineupId | null,

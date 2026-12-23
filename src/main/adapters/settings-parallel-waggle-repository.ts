@@ -1,7 +1,7 @@
 import {
   type PiWaggleSettingsFields,
-  readPiWaggleFields,
-  updatePiWaggleFields,
+  readPiWaggleSettingsFields,
+  updatePiWaggleSettingsFields,
 } from '@openwaggle/pi-waggle/preset-storage'
 import {
   DEFAULT_PARALLEL_WAGGLE_DEFAULTS,
@@ -18,11 +18,11 @@ import * as Layer from 'effect/Layer'
 import { createLogger } from '../logger'
 import { ParallelWaggleSettingsRepository } from '../ports/parallel-waggle-settings-repository'
 import {
-  filesOf,
-  projectFiles,
-  readOr,
+  waggleFilesOf,
+  projectWaggleFiles,
+  readOrFallback,
   removedIds,
-  userFiles,
+  userWaggleFiles,
   withRemoved,
 } from './waggle-settings-paths'
 
@@ -65,7 +65,7 @@ function readEntries(file: string, fields: JsonObject) {
   for (const entry of raw) {
     const decoded = safeDecodeUnknown(lineupSchema, entry)
     if (!decoded.success) {
-      logger.warn('Skipped an unreadable Lineup', { file, issues: decoded.issues })
+      logger.warn('Skipped a Lineup that could not be read', { file, issues: decoded.issues })
     }
     entries.push(
       decoded.success ? { lineup: decoded.data, raw: null } : { lineup: null, raw: entry },
@@ -83,7 +83,7 @@ function readDefaults(file: string, fields: JsonObject) {
   if (entry === undefined) return null
   const decoded = safeDecodeUnknown(parallelWaggleDefaultsSchema, entry)
   if (decoded.success) return decoded.data
-  logger.warn('Ignored unreadable defaults', {
+  logger.warn('Ignored Parallel Waggle defaults that could not be read', {
     file,
     issues: decoded.issues,
   })
@@ -101,7 +101,7 @@ function parallelSettings(file: string, topLevel: PiWaggleSettingsFields) {
   if (section === undefined) return EMPTY_SETTINGS
   const decoded = safeDecodeUnknown(jsonObjectSchema, section)
   if (!decoded.success) {
-    throw new Error(`${file}: "${PARALLEL_KEY}" is not an object (left as it is).`)
+    throw new Error(`${file}: "${PARALLEL_KEY}" is not an object, so it was left as it is.`)
   }
   const fields: JsonObject = decoded.data
   return { fields, entries: readEntries(file, fields) }
@@ -112,11 +112,11 @@ function parallelSettings(file: string, topLevel: PiWaggleSettingsFields) {
  * level or `parallel` is not an object, fails the read: it is neither read nor overwritten.
  */
 async function readSettings(file: string) {
-  return parallelSettings(file, await readPiWaggleFields(file))
+  return parallelSettings(file, await readPiWaggleSettingsFields(file))
 }
 
-function readSafe(file: string) {
-  return readOr(file, readSettings, EMPTY_SETTINGS)
+function readTolerantly(file: string) {
+  return readOrFallback(file, readSettings, EMPTY_SETTINGS)
 }
 
 /**
@@ -124,8 +124,8 @@ function readSafe(file: string) {
  * in this process interleaves with, through a temporary file and a rename. `change` gets what the
  * section holds and answers its new content; every other key of the file goes back as it was.
  */
-function patch(file: string, change: (current: StoredSettings) => PiWaggleSettingsFields) {
-  return updatePiWaggleFields(file, (topLevel) => ({
+function updateSettings(file: string, change: (current: StoredSettings) => PiWaggleSettingsFields) {
+  return updatePiWaggleSettingsFields(file, (topLevel) => ({
     ...topLevel,
     [PARALLEL_KEY]: change(parallelSettings(file, topLevel)),
   }))
@@ -142,7 +142,7 @@ function withEntries(
   hide?: string,
 ) {
   if (LINEUPS_KEY in settings.fields && !Array.isArray(settings.fields[LINEUPS_KEY])) {
-    throw new Error(`${file}: "${LINEUPS_KEY}" is not a list (left as it is).`)
+    throw new Error(`${file}: "${LINEUPS_KEY}" is not a list, so it was left as it is.`)
   }
   return {
     ...(hide === undefined ? settings.fields : withRemoved(settings.fields, REMOVED_KEY, hide)),
@@ -154,11 +154,11 @@ function withEntries(
  * Each file of the user's scope and, with a project, the project's, lowest priority first (ADR
  * 0103): Pi's then OpenWaggle's, the user's then the project's.
  */
-async function readLayers(projectPath?: string | null) {
-  const user = userFiles()
-  const project = projectPath ? projectFiles(projectPath) : null
+async function readScopes(projectPath?: string | null) {
+  const user = userWaggleFiles()
+  const project = projectPath ? projectWaggleFiles(projectPath) : null
   const files = [user.pi, user.openwaggle, ...(project ? [project.pi, project.openwaggle] : [])]
-  const layers = await Promise.all(files.map(readSafe))
+  const layers = await Promise.all(files.map(readTolerantly))
   return { layers }
 }
 
@@ -167,7 +167,7 @@ async function readLayers(projectPath?: string | null) {
  * higher layer replaces one of the same id, and an OpenWaggle file's `removedLineups` hides its
  * Pi file's (ADR 0103).
  */
-function visible(layers: readonly StoredSettings[]) {
+function visibleLineups(layers: readonly StoredSettings[]) {
   const lineups = layers.map((layer, index) => {
     const removed =
       index % FILES_PER_SCOPE === 0
@@ -177,22 +177,22 @@ function visible(layers: readonly StoredSettings[]) {
   })
   return lineups.flatMap((layer, index) => {
     const overriding = new Set(
-      lineups.slice(index + 1).flatMap((higher) => higher.map((l) => l.id)),
+      lineups.slice(index + 1).flatMap((higher) => higher.map((lineup) => lineup.id)),
     )
     return layer.filter((lineup) => !overriding.has(lineup.id))
   })
 }
 
 async function listLineups(projectPath?: string | null) {
-  return visible((await readLayers(projectPath)).layers)
+  return visibleLineups((await readScopes(projectPath)).layers)
 }
 
 /** Saves into the `.openwaggle/waggle.json` of the scope, the one Lineups file the app writes. */
 async function saveLineup(input: LineupInput, projectPath?: string | null) {
-  const file = filesOf(projectPath).openwaggle
+  const file = waggleFilesOf(projectPath).openwaggle
   const id = input.id ?? LineupId(globalThis.crypto.randomUUID())
   const saved: Lineup[] = []
-  await patch(file, (current) => {
+  await updateSettings(file, (current) => {
     const isExisting = (entry: StoredEntry) => entry.lineup?.id === id
     const existing = current.entries.find(isExisting)?.lineup ?? null
     const now = Date.now()
@@ -224,11 +224,15 @@ async function saveLineup(input: LineupInput, projectPath?: string | null) {
  * listing it. `pi` ignores the record.
  */
 async function deleteLineup(id: LineupId, projectPath?: string | null) {
-  const files = filesOf(projectPath)
-  const [pi, current] = await Promise.all([readSafe(files.pi), readSettings(files.openwaggle)])
-  const holds = (settings: StoredSettings) => settings.entries.some((e) => e.lineup?.id === id)
+  const files = waggleFilesOf(projectPath)
+  const [pi, current] = await Promise.all([
+    readTolerantly(files.pi),
+    readSettings(files.openwaggle),
+  ])
+  const holds = (settings: StoredSettings) =>
+    settings.entries.some((entry) => entry.lineup?.id === id)
   if (!holds(pi) && !holds(current)) return
-  await patch(files.openwaggle, (latest) =>
+  await updateSettings(files.openwaggle, (latest) =>
     withEntries(
       latest,
       files.openwaggle,
@@ -240,9 +244,9 @@ async function deleteLineup(id: LineupId, projectPath?: string | null) {
 
 /** The page-wide defaults come from the user's files: OpenWaggle's, else Pi's, else the starting ones. */
 async function getDefaults() {
-  const user = userFiles()
+  const user = userWaggleFiles()
   for (const file of [user.openwaggle, user.pi]) {
-    const settings = await readSafe(file)
+    const settings = await readTolerantly(file)
     const defaults = readDefaults(file, settings.fields)
     if (defaults) return defaults
   }
@@ -250,8 +254,8 @@ async function getDefaults() {
 }
 
 function setDefaults(defaults: ParallelWaggleDefaults) {
-  const file = userFiles().openwaggle
-  return patch(file, (current) => ({ ...current.fields, [DEFAULTS_KEY]: defaults })).then(
+  const file = userWaggleFiles().openwaggle
+  return updateSettings(file, (current) => ({ ...current.fields, [DEFAULTS_KEY]: defaults })).then(
     () => defaults,
   )
 }
@@ -261,24 +265,27 @@ function setDefaults(defaults: ParallelWaggleDefaults) {
  * when it made one, else the user's, and then only when that id names a Lineup the scope can see.
  * A default that names none resolves to none; it does not fall back to the other scope's.
  */
-async function defaultLineup(projectPath?: string | null) {
-  const { layers } = await readLayers(projectPath)
+async function getDefaultLineup(projectPath?: string | null) {
+  const { layers } = await readScopes(projectPath)
   // The highest file that chose one: the project's before the user's, `.openwaggle` before `.pi`.
   const id = layers
     .toReversed()
     .map((layer) => readDefaultLineupId(layer.fields))
     .find((chosen) => chosen !== null)
-  return visible(layers).find((lineup) => lineup.id === id) ?? null
+  return visibleLineups(layers).find((lineup) => lineup.id === id) ?? null
 }
 
 /**
  * Makes `id` the default Lineup of the scope, in its `.openwaggle/waggle.json`, or, with `null`,
- * takes the scope's choice away (a project then follows the user's). An id that names no Lineup
- * the scope lists resolves to none (`getDefaultLineup`).
+ * takes the scope's choice away (a project then follows the user's). A Lineup the scope cannot see
+ * cannot be the default.
  */
-async function chooseLineup(id: LineupId | null, projectPath?: string | null) {
+async function setDefaultLineup(id: LineupId | null, projectPath?: string | null) {
+  if (id !== null && !(await listLineups(projectPath)).some((lineup) => lineup.id === id)) {
+    throw new Error('Choose a saved Lineup for the default.')
+  }
   // A null id clears the choice: the stored `undefined` is left out of the JSON.
-  await patch(filesOf(projectPath).openwaggle, (current) => ({
+  await updateSettings(waggleFilesOf(projectPath).openwaggle, (current) => ({
     ...current.fields,
     [DEFAULT_LINEUP_KEY]: id ?? undefined,
   }))
@@ -292,7 +299,7 @@ export const SettingsParallelWaggleRepositoryLive = Layer.succeed(
     deleteLineup: (id, projectPath) => Effect.promise(() => deleteLineup(id, projectPath)),
     getDefaults: () => Effect.promise(() => getDefaults()),
     setDefaults: (defaults) => Effect.promise(() => setDefaults(defaults)),
-    getDefaultLineup: (projectPath) => Effect.promise(() => defaultLineup(projectPath)),
-    setDefaultLineup: (id, projectPath) => Effect.promise(() => chooseLineup(id, projectPath)),
+    getDefaultLineup: (projectPath) => Effect.promise(() => getDefaultLineup(projectPath)),
+    setDefaultLineup: (id, projectPath) => Effect.promise(() => setDefaultLineup(id, projectPath)),
   }),
 )

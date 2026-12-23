@@ -220,14 +220,21 @@ describe('SettingsParallelWaggleRepositoryLive: the default Lineup', () => {
     await expect(run((repository) => repository.getDefaultLineup())).resolves.toBeNull()
   })
 
-  it('lets a project default to a Lineup of the user, and stores an id no Lineup has as none', async () => {
+  it('refuses a default that names no Lineup of the scope, and writes nothing', async () => {
     const mine = await saved('Mine')
     const project = await temporaryTestDirectory('parallel-waggle-default-refused-')
+    const before = await fs.readFile(userFile(), 'utf8')
 
+    await expect(
+      run((repository) => repository.setDefaultLineup(LineupId('missing'))),
+    ).rejects.toThrow(/saved Lineup/u)
+    await expect(
+      run((repository) => repository.setDefaultLineup(LineupId('missing'), project)),
+    ).rejects.toThrow(/saved Lineup/u)
+    // The user's Lineups are visible inside a project, so a project may default to one.
     await run((repository) => repository.setDefaultLineup(mine.id, project))
-    await expect(run((repository) => repository.getDefaultLineup(project))).resolves.toEqual(mine)
 
-    await run((repository) => repository.setDefaultLineup(LineupId('missing'), project))
-    await expect(run((repository) => repository.getDefaultLineup(project))).resolves.toBeNull()
+    await expect(fs.readFile(userFile(), 'utf8')).resolves.toBe(before)
+    await expect(run((repository) => repository.getDefaultLineup(project))).resolves.toEqual(mine)
   })
 })

@@ -53,6 +53,16 @@ and it is deleted again.
 unchanged. So a pair deleted in OpenWaggle is still in `/waggle` in `pi`. The alternative, writing the `.pi` file, was
 rejected for the reasons above.
 
+## Startup budget
+
+The settings layer adds code to the Host's startup graph: the legacy, Pi and OpenWaggle files per scope, the removal
+records and the shared write queue. `main.startup.host-node.bytes` measured 9,634,505 bytes against a stored
+9,633,792, so it rises from 9,633,792 to 9,699,328 (+1 × 65,536), the only budget that changes. The helpers the two
+repositories shared are already one (`readOrFallback`, `withRemoved`, `waggleFilesOf`), and loading the layer lazily
+saves nothing in a one-file bundle, so the raise is the cost of the feature. Trimming names, messages, the write
+queue's cleanup or the default Lineup check to fit the old figure was tried and rejected: it traded correctness and
+readability for 713 bytes.
+
 ## Considered Options
 
 - Keep two files, `waggle-presets.json` and `parallel-waggle.json`. Rejected: the default lineup would be a third

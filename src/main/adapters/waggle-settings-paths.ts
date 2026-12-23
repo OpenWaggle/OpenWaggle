@@ -19,35 +19,41 @@ export interface WaggleSettingsScopeFiles {
   readonly openwaggle: string
 }
 
-function scopeFiles(root: string, piFolder: readonly string[], openwaggleFolder: string) {
-  const { join } = platformPath()
+function scopeFiles(piDirectory: string, openwaggleDirectory: string) {
   const files: WaggleSettingsScopeFiles = {
-    legacy: join(root, ...piFolder, PRESETS_FILE),
-    pi: join(root, ...piFolder, SETTINGS_FILE),
-    openwaggle: join(root, openwaggleFolder, SETTINGS_FILE),
+    legacy: platformPath().join(piDirectory, PRESETS_FILE),
+    pi: platformPath().join(piDirectory, SETTINGS_FILE),
+    openwaggle: platformPath().join(openwaggleDirectory, SETTINGS_FILE),
   }
   return files
 }
 
 /** `~/.pi/agent/waggle-presets.json`, `~/.pi/agent/waggle.json` and `~/.openwaggle/waggle.json`. */
-export function userFiles() {
-  return scopeFiles(homeDirectory(), ['.pi', 'agent'], '.openwaggle')
+export function userWaggleFiles() {
+  const home = homeDirectory()
+  return scopeFiles(
+    platformPath().join(home, '.pi', 'agent'),
+    platformPath().join(home, '.openwaggle'),
+  )
 }
 
 /** `<project>/.pi/waggle-presets.json`, `<project>/.pi/waggle.json` and `<project>/.openwaggle/waggle.json`. */
-export function projectFiles(projectPath: string) {
-  return scopeFiles(projectPath, ['.pi'], '.openwaggle')
+export function projectWaggleFiles(projectPath: string) {
+  return scopeFiles(
+    platformPath().join(projectPath, '.pi'),
+    platformPath().join(projectPath, '.openwaggle'),
+  )
 }
 
 /** The user's files, or with a project path the project's. */
-export function filesOf(projectPath?: string | null) {
-  return projectPath ? projectFiles(projectPath) : userFiles()
+export function waggleFilesOf(projectPath?: string | null) {
+  return projectPath ? projectWaggleFiles(projectPath) : userWaggleFiles()
 }
 
 /** `read` of `file`, or `fallback` when it fails, with a warning: a bad file never blocks a list. */
-export function readOr<A>(file: string, read: (file: string) => Promise<A>, fallback: A) {
+export function readOrFallback<A>(file: string, read: (file: string) => Promise<A>, fallback: A) {
   return read(file).catch((error: unknown) => {
-    logger.warn('Unreadable Waggle file', { file, error: describeError(error) })
+    logger.warn('Failed to read a Waggle settings file', { file, error: describeError(error) })
     return fallback
   })
 }
