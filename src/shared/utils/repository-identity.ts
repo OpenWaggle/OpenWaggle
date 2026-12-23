@@ -20,16 +20,16 @@ export interface GitRemote {
   readonly url: string
 }
 
-/** The schemes Git reaches a remote over the network with. */
-const NETWORK_SCHEMES = new Set([
-  'ssh',
-  'git+ssh',
-  'ssh+git',
-  'git',
-  'http',
-  'https',
-  'ftp',
-  'ftps',
+/** The schemes Git reaches a remote over the network with, each with its default port. */
+const DEFAULT_PORTS = new Map([
+  ['ssh', '22'],
+  ['git+ssh', '22'],
+  ['ssh+git', '22'],
+  ['git', '9418'],
+  ['http', '80'],
+  ['https', '443'],
+  ['ftp', '21'],
+  ['ftps', '990'],
 ])
 /** `scheme://`, as Git tells a URL from a path or an SCP-like address. */
 const URL_SCHEME = /^([a-z][a-z0-9+.-]*):\/\//iu
@@ -38,6 +38,7 @@ const REMOTE_HELPER = /^[a-z][a-z0-9+.-]*::/iu
 /** `[user@]host:path` with no slash before the colon, which Git reads as SSH; `[::1]` in brackets. */
 const SCP_LIKE = /^(?:[^@/]*@)?(\[[^\]/]+\]|[^:/[\]]+):(.*)$/su
 const SURROUNDING_BRACKETS = /^\[|\]$/gu
+const IPV6_HOST = /:/u
 const TRAILING_DOT = /\.$/u
 const TRAILING_GIT = /\.git$/iu
 const SLASHES = /\/+/gu
@@ -54,10 +55,14 @@ function decodedPath(pathname: string) {
   }
 }
 
-/** A host as one key: lowercase, without brackets or a trailing dot; null when there is none. */
+/**
+ * A host as one key: lowercase, without a trailing dot, an IPv6 address in brackets so a port
+ * after it reads apart; null when there is none.
+ */
 function hostKey(host: string) {
-  const key = host.toLowerCase().replace(SURROUNDING_BRACKETS, '').replace(TRAILING_DOT, '')
-  return key === '' ? null : key
+  const name = host.toLowerCase().replace(SURROUNDING_BRACKETS, '').replace(TRAILING_DOT, '')
+  if (name === '') return null
+  return IPV6_HOST.test(name) ? `[${name}]` : name
 }
 
 /** A repository path as one key: single slashes, none at either end, no `.git` at the end. */
@@ -70,17 +75,22 @@ function pathKey(path: string) {
   return key === '' ? null : key
 }
 
-function joinKey(host: string, path: string) {
+/** `host/path`, with `:port` after the host when the remote names a port other than its default. */
+function joinKey(host: string, port: string, path: string) {
   const hostPart = hostKey(host)
   const pathPart = pathKey(path)
-  return hostPart === null || pathPart === null ? null : `${hostPart}/${pathPart}`
+  if (hostPart === null || pathPart === null) return null
+  return port === '' ? `${hostPart}/${pathPart}` : `${hostPart}:${port}/${pathPart}`
 }
 
 function urlKey(remoteUrl: string, scheme: string) {
-  if (!NETWORK_SCHEMES.has(scheme.toLowerCase())) return null
+  const defaultPort = DEFAULT_PORTS.get(scheme.toLowerCase())
+  if (defaultPort === undefined) return null
   try {
     const url = new URL(remoteUrl)
-    return joinKey(url.hostname, decodedPath(url.pathname))
+    // A server answers SSH and HTTPS on their default ports; another port may be another server.
+    const port = url.port === defaultPort ? '' : url.port
+    return joinKey(url.hostname, port, decodedPath(url.pathname))
   } catch {
     return null
   }
@@ -90,7 +100,7 @@ function scpKey(remoteUrl: string) {
   const [, host, path] = SCP_LIKE.exec(remoteUrl) ?? []
   // One letter before the colon is a Windows drive (`C:/repo`), which Git reads as a path.
   if (host === undefined || path === undefined || host.length === 1) return null
-  return joinKey(host, path)
+  return joinKey(host, '', path)
 }
 
 /**
@@ -98,7 +108,9 @@ function scpKey(remoteUrl: string) {
  * `git@GitHub.com:owner/repo.git`, `ssh://git@github.com:22/owner/repo` and
  * `https://user:token@github.com/owner/repo.git/` are all `github.com/owner/repo`.
  *
- * The scheme, user, password, port, query and fragment are dropped, the host is lowercased and
+ * The scheme, user, password, query and fragment are dropped, and so is the port when it is the
+ * scheme's default (22 for SSH, 443 for HTTPS); any other port stays as `host:port`, since it may
+ * reach another server on the same host. The host is lowercased and
  * the path is decoded, with its surrounding slashes and one `.git` at its end removed. The path
  * keeps its letter case, since a Git server may tell `Repo` from `repo`, and an SCP-like
  * address's path (relative to the login's home) reads the same as a URL's.

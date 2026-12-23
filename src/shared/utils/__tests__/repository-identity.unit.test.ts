@@ -46,8 +46,17 @@ describe('repositoryIdentityOf', () => {
       key: 'host.test/team/my app',
     },
     { form: 'a home path', url: 'ssh://host.test/~ana/app.git', key: 'host.test/~ana/app' },
-    { form: 'an IPv6 host', url: 'ssh://git@[2001:DB8::1]/app.git', key: '2001:db8::1/app' },
-    { form: 'a bracketed SCP host', url: 'git@[2001:db8::1]:app.git', key: '2001:db8::1/app' },
+    { form: 'an IPv6 host', url: 'ssh://git@[2001:DB8::1]/app.git', key: '[2001:db8::1]/app' },
+    { form: 'a bracketed SCP host', url: 'git@[2001:db8::1]:app.git', key: '[2001:db8::1]/app' },
+    { form: 'an HTTPS port', url: 'https://host.test:8443/a/app', key: 'host.test:8443/a/app' },
+    { form: 'an SSH port', url: 'ssh://git@host.test:2222/a/app', key: 'host.test:2222/a/app' },
+    {
+      form: 'an IPv6 host and port',
+      url: 'ssh://git@[2001:db8::1]:2222/app',
+      key: '[2001:db8::1]:2222/app',
+    },
+    { form: "git://'s default port", url: 'git://host.test:9418/a/app', key: 'host.test/a/app' },
+    { form: "HTTP on HTTPS's port", url: 'http://host.test:443/a/app', key: 'host.test:443/a/app' },
     {
       form: 'a path in other case',
       url: 'https://github.com/OpenWaggle/App',
@@ -111,6 +120,27 @@ describe('repositoryIdentityOf', () => {
       kind: 'remote',
       remote: key,
     })
+  })
+
+  // Two servers on one host, one per port, hold different repositories under the same path.
+  it.each([
+    {
+      ports: 'two HTTPS ports',
+      a: 'https://host.test:8443/a/app',
+      b: 'https://host.test:8080/a/app',
+    },
+    {
+      ports: 'an SSH port and the default',
+      a: 'ssh://host.test:2222/a/app',
+      b: 'ssh://host.test/a/app',
+    },
+    {
+      ports: 'an HTTPS port and HTTPS',
+      a: 'https://host.test:8443/a/app',
+      b: 'https://host.test/a/app',
+    },
+  ])('keeps remotes on $ports apart', ({ a, b }) => {
+    expect(identityOfOrigin(a)).not.toEqual(identityOfOrigin(b))
   })
 
   it('knows a repository with no remotes by its common git directory', () => {
