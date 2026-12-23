@@ -50,11 +50,24 @@ export const HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS = [
   'linked-change-requests:unlink',
 ] as const satisfies readonly IpcInvokeChannel[]
 
+/**
+ * Revision 40 also carries the person's Change request watches (issue #702), added before 40
+ * shipped: start a watch of a request, which links it first, or change its end condition, and stop
+ * it. A watch change reaches windows through `session-change-requests-changed`, since each link
+ * carries its watch. A revision-39 Host knows neither.
+ */
+export const HOST_UI_REVISION_40_CHANGE_REQUEST_WATCH_CHANNELS = [
+  'change-request-watch:start',
+  'change-request-watch:stop',
+] as const satisfies readonly IpcInvokeChannel[]
+
 export type HostUiLinkedChangeRequestChannel =
-  (typeof HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS)[number]
+  | (typeof HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS)[number]
+  | (typeof HOST_UI_REVISION_40_CHANGE_REQUEST_WATCH_CHANNELS)[number]
 
 export const HOST_UI_REVISION_40_REQUIRED_CHANNELS = [
   ...HOST_UI_REVISION_40_MEMORY_PROVIDER_CHANNELS,
   ...HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS,
   ...HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS,
+  ...HOST_UI_REVISION_40_CHANGE_REQUEST_WATCH_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]

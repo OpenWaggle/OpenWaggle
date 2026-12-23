@@ -4,6 +4,7 @@ import type {
   Message,
   MessageScheduledTaskOrigin,
 } from '@shared/types/agent'
+import type { MessageChangeRequestWatchOrigin } from '@shared/types/change-request-watch'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { WorktreeLaunchProgress } from '@shared/types/background-run'
 import type { SessionId } from '@shared/types/brand'
@@ -36,6 +37,8 @@ export interface AgentRunInput {
   readonly runIdentityContext?: string
   /** The Scheduled task whose run sent this Run's request, recorded with its prompt message. */
   readonly scheduledTask?: MessageScheduledTaskOrigin
+  /** The Change request watch whose wake sent this Run's request, recorded with its prompt message. */
+  readonly changeRequestWatch?: MessageChangeRequestWatchOrigin
   /** The Run's Session is a Worker: it has a parent Session. */
   readonly worker?: true
   /** The Session's Agent definition says `memory: false`: the Run gets no notes (#622). */

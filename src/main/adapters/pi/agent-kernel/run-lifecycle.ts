@@ -1,9 +1,11 @@
 import type { AgentSession } from '@earendil-works/pi-coding-agent'
+import { isChatSession } from '@shared/domain/chat-session'
 import type { Message } from '@shared/types/agent'
 import type { ThinkingLevel } from '@shared/types/settings'
 import { clampThinkingLevel } from '@shared/utils/thinking-levels'
 import { resolveEffectiveAuthorizationMode } from '../../../application/agent-authorization-mode'
 import type { AgentKernelRunInput, AgentKernelRunResult } from '../../../ports/agent-kernel-service'
+import { createRunShellCredential } from '../../../services/source-control/run-shell-provider-credential'
 import type { PiProjectionBase } from '../../../store/session-details/pi-projection-base'
 import { getPiModelAvailableThinkingLevels, type PiModel } from '../pi-provider-catalog'
 import { extractPiAssistantTerminalError, getPiAssistantStopReason } from '../pi-run-result'
@@ -126,6 +128,11 @@ export async function createPiRunSessionRuntime(input: CreatePiRunSessionRuntime
     signal: input.signal,
     onEvent: input.onEvent,
   }
+  // The Run's working path, a worktree's included, has the repository's remote.
+  const shellCredential = createRunShellCredential({
+    workingPath: input.projectPath,
+    chat: isChatSession(input.session),
+  })
 
   try {
     const thinkingLevel = resolvePiRuntimeThinkingLevel(
@@ -142,6 +149,7 @@ export async function createPiRunSessionRuntime(input: CreatePiRunSessionRuntime
       openWaggleUi,
       ...(input.preparedEnvironment ? { preparedEnvironment: input.preparedEnvironment } : {}),
       ...(input.scratchDirectory ? { scratchDirectory: input.scratchDirectory } : {}),
+      shellCredential,
     })
     installIdleCompaction(input.session.id, session)
 
@@ -167,6 +175,7 @@ export async function createPiRunSessionRuntime(input: CreatePiRunSessionRuntime
       openWaggleUi,
       ...(input.preparedEnvironment ? { preparedEnvironment: input.preparedEnvironment } : {}),
       ...(input.scratchDirectory ? { scratchDirectory: input.scratchDirectory } : {}),
+      shellCredential,
     })
 
     return exposePiRunControl(input, fallbackRuntime, session, openWaggleUi, rateLimits)

@@ -19,7 +19,7 @@ import { ANTHROPIC_LAZY_MODULE, AWS_SDK_LAZY_MODULE } from './anthropic-bedrock-
 import { WEB_ACCESS_LAZY_MODULE } from './web-access-lazy-module'
 import { WORKSPACE_HANDOFF_LAZY_MODULE } from './workspace-handoff-lazy-module'
 import { WS_LAZY_MODULE } from './ws-lazy-module'
-import { GITHUB_CHANGE_REQUESTS_LAZY_MODULE } from './github-change-requests-lazy-module'
+import { SOURCE_CONTROL_LAZY_MODULES } from './pull-request-tools-lazy-module'
 
 /**
  * A part of the main process's code the main build keeps out of the main bundle, in a CommonJS file
@@ -101,7 +101,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   ...FILE_FORMAT_LAZY_MODULES,
   FAST_GLOB_LAZY_MODULE,
   WS_LAZY_MODULE,
-  GITHUB_CHANGE_REQUESTS_LAZY_MODULE,
+  ...SOURCE_CONTROL_LAZY_MODULES,
 ]
 
 const PEER_MODULE_PREFIX = '\0openwaggle-lazy-module-peer:'

@@ -8,7 +8,12 @@ import { configureChangeRequestDrivers } from '../change-request-service-runtime
 import { clearForkParentLookupsForTests, findCurrentChangeRequest } from '../fork-change-requests'
 import type { SourceControlSettingsAccess } from '../source-control-settings-access'
 import { createSerialSourceControlSettingsAccess } from '../source-control-settings-patch'
-import { attentionForFailure, type WorkingTreeSourceControl } from '../working-tree-source-control'
+import {
+  attentionForFailure,
+  resolveRemoteUrlRepository,
+  type WorkingTreeSourceControl,
+} from '../working-tree-source-control'
+import { offlineResolutionDeps } from './source-control-test-deps'
 
 const ORIGIN = { provider: 'github', host: 'github.com', owner: 'jdoe', repository: 'app' } as const
 const PARENT = { provider: 'github', host: 'github.com', owner: 'acme', repository: 'app' } as const
@@ -253,6 +258,20 @@ describe('finding the current branch change request', () => {
 
     expect(found.result).toEqual(failure)
     expect(forkParent).not.toHaveBeenCalled()
+  })
+})
+
+describe('resolving another remote URL', () => {
+  // The agent's pull request tools refuse a URL whose provider was only guessed, so they need
+  // to know how it was decided.
+  it.each([
+    ['https://github.com/acme/app.git', 'public-host'],
+    ['https://gitlab.acme.io/acme/app.git', 'host-name'],
+    ['https://code.acme.io/group/sub/app.git', 'repository-path'],
+  ] as const)('says how the provider of %s was decided', async (url, source) => {
+    const resolved = await resolveRemoteUrlRepository('/repo', url, offlineResolutionDeps(), null)
+
+    expect(resolved?.source).toBe(source)
   })
 })
 

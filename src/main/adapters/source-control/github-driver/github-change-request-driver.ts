@@ -95,6 +95,7 @@ export function createGithubChangeRequestDriver(options: GithubChangeRequestDriv
     host: target.repository.host,
     repository: target.repository,
     preparesWrite: target.preparesWrite === true,
+    background: target.background === true,
   })
   /** A read of one repository or request. */
   const read =

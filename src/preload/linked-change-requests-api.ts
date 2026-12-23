@@ -6,4 +6,6 @@ export const linkedChangeRequestsApi = {
   listLinkedChangeRequestSummaries: invoke('linked-change-requests:summaries'),
   linkChangeRequest: invoke('linked-change-requests:link'),
   unlinkChangeRequest: invoke('linked-change-requests:unlink'),
+  startChangeRequestWatch: invoke('change-request-watch:start'),
+  stopChangeRequestWatch: invoke('change-request-watch:stop'),
 }

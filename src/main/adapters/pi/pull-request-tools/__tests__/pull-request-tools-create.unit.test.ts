@@ -1,0 +1,161 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  detail,
+  ok,
+} from '../../../../services/source-control/__tests__/change-request-service-fixtures'
+import {
+  GITHUB_REPOSITORY,
+  messagesOf,
+  parsed,
+  pullRequestToolsHarness,
+  scopeOf,
+} from './pull-request-tools.test-harness'
+
+const CREATES = { create: true, draftRequests: true }
+
+describe('pull_request_create', () => {
+  // A capability test that gave both flags could not tell which one the draft read.
+  it('refuses a draft where the provider creates requests but not drafts', async () => {
+    const create = vi.fn(async () => ok(detail()))
+    const { run, authorize } = pullRequestToolsHarness({
+      driver: { create },
+      capabilities: { create: true, draftRequests: false },
+    })
+
+    const draft = await run('pull_request_create', { title: 'Fix', draft: true })
+
+    expect(draft).toMatchObject({
+      isError: true,
+      text: 'OpenWaggle cannot create draft change requests on github.com: its provider does not support it here.',
+    })
+    expect(authorize).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
+
+    const ready = await run('pull_request_create', { title: 'Fix' })
+
+    expect(ready.isError).toBe(false)
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks under a grant keyed by the target repository', async () => {
+    const { run, authorize } = pullRequestToolsHarness({
+      driver: { create: vi.fn(async () => ok(detail())) },
+      capabilities: CREATES,
+    })
+
+    await run('pull_request_create', { title: 'Fix', base: 'release', body: 'Why' })
+
+    expect(scopeOf(authorize)).toEqual([
+      expect.objectContaining({
+        requesterId: 'openwaggle:pull-requests',
+        resource: 'create:github.com/acme/app',
+      }),
+    ])
+    expect(messagesOf(authorize)).toEqual([
+      'The agent wants to open a request in acme/app from fix into release, titled "Fix":\n\nWhy',
+    ])
+  })
+
+  it('needs head when the working tree is on no branch', async () => {
+    const create = vi.fn(async () => ok(detail()))
+    const { run, authorize } = pullRequestToolsHarness({
+      branch: null,
+      driver: { create },
+      capabilities: CREATES,
+    })
+
+    const refused = await run('pull_request_create', { title: 'Fix' })
+
+    expect(refused).toMatchObject({
+      isError: true,
+      text: "This Session's working tree is not on a branch: name the pushed branch with head.",
+    })
+    expect(authorize).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
+
+    await run('pull_request_create', { title: 'Fix', head: 'pushed' })
+
+    expect(create).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ headRef: 'pushed' }),
+    )
+  })
+})
+
+describe('pull_request_create into another repository', () => {
+  it("opens a fork's request in the parent with the remote's branch as head", async () => {
+    const create = vi.fn(async () => ok(detail()))
+    const { run, authorize } = pullRequestToolsHarness({
+      driver: { create },
+      capabilities: CREATES,
+    })
+
+    const result = await run('pull_request_create', { title: 'Fix', repository: 'upstream/app' })
+
+    expect(parsed(result)).toMatchObject({ created: { number: 7 }, linkedToSession: true })
+    expect(create).toHaveBeenCalledWith(
+      { repository: { ...GITHUB_REPOSITORY, owner: 'upstream' }, workingPath: expect.any(String) },
+      expect.objectContaining({
+        headRef: 'fix',
+        headOwner: 'acme',
+        headRepository: 'acme/app',
+        targetRepository: { ...GITHUB_REPOSITORY, owner: 'upstream' },
+      }),
+    )
+    expect(messagesOf(authorize)).toEqual([
+      'The agent wants to open a request in upstream/app from acme/app:fix, titled "Fix".',
+    ])
+    expect(scopeOf(authorize).map((key) => key?.resource)).toEqual([
+      'create:github.com/upstream/app',
+    ])
+  })
+
+  // Regression: GitHub names a head outside the target by owner alone, so the request looked for
+  // the branch in acme/other.
+  it('refuses a GitHub request between two repositories of one owner before asking', async () => {
+    const create = vi.fn(async () => ok(detail()))
+    const { run, authorize } = pullRequestToolsHarness({
+      driver: { create },
+      capabilities: CREATES,
+    })
+
+    const result = await run('pull_request_create', { title: 'Fix', repository: 'acme/other' })
+
+    expect(result).toMatchObject({
+      isError: true,
+      details: { code: 'unsupported' },
+      text: 'acme/app and acme/other have one owner, and OpenWaggle cannot open a request across two repositories of one owner from here. Nothing was created; the user can open it on github.com.',
+    })
+    // An owner's name reads the same in any case.
+    const otherCase = await run('pull_request_create', { title: 'Fix', repository: 'ACME/other' })
+    expect(otherCase).toMatchObject({ isError: true, details: { code: 'unsupported' } })
+    expect(authorize).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('opens a GitLab request from the remote project into another of its owner', async () => {
+    const gitlab = { ...GITHUB_REPOSITORY, provider: 'gitlab', host: 'gitlab.com' } as const
+    const create = vi.fn(async () => ok(detail()))
+    const { run, authorize } = pullRequestToolsHarness({
+      sessionRepository: gitlab,
+      driver: { id: 'gitlab', create },
+      capabilities: CREATES,
+    })
+
+    const result = await run('pull_request_create', { title: 'Fix', repository: 'acme/other' })
+
+    expect(result.isError).toBe(false)
+    expect(create).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        headRef: 'fix',
+        headOwner: 'acme',
+        headRepository: 'acme/app',
+        targetRepository: { ...gitlab, repository: 'other' },
+      }),
+    )
+    expect(messagesOf(authorize)).toEqual([
+      'The agent wants to open a request in gitlab.com/acme/other from acme/app:fix, titled "Fix".',
+    ])
+  })
+})
