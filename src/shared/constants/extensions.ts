@@ -40,6 +40,8 @@ const EXTENSION_DIAGNOSTIC_CODE = {
   LIFECYCLE_STATE_UNAVAILABLE: 'lifecycle-state-unavailable',
   PROJECT_OVERRIDE_UNAVAILABLE: 'project-override-unavailable',
   PANEL_ICON_INVALID: 'panel-icon-invalid',
+  /** A warning: an `openUrlSchemes` entry not on the SDK's allow list, or refused (Q66). */
+  OPEN_URL_SCHEME_IGNORED: 'open-url-scheme-ignored',
   FILESYSTEM_ERROR: 'filesystem-error',
 } as const
 

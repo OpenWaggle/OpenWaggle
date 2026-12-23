@@ -43,9 +43,12 @@ export const MANIFEST_JSON_SCHEMA = {
     pattern: String.raw`^https://(?:[a-z0-9_-]+(?:\.[a-z0-9_-]+)*|\[[0-9a-f:.]+\])(?::(?!443$)[0-9]{1,5})?$`,
     maxLength: LIMITS.NETWORK_ORIGIN_MAX_LENGTH,
   },
-  /** A lowercase URL scheme other than https, a refused one or one of OpenWaggle's own. */
+  /**
+   * A lowercase URL scheme name. Whether it opens is OpenWaggle's allow list, checked apart: a
+   * scheme off the list is dropped with a warning and leaves the manifest valid.
+   */
   OPEN_URL_SCHEME: {
-    pattern: String.raw`^(?!(?:${[OPEN_URL_SCHEME.WEB, ...OPEN_URL_SCHEME.REFUSED].join('|')})$)(?!${OPEN_URL_SCHEME.RESERVED_PREFIX})${OPEN_URL_SCHEME.PATTERN.source.slice(1)}`,
+    pattern: OPEN_URL_SCHEME.PATTERN.source,
     maxLength: OPEN_URL_SCHEME.MAX_LENGTH,
   },
 } as const

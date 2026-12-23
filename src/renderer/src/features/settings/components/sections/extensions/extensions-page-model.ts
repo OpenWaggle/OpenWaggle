@@ -270,9 +270,10 @@ function privilegeWords(privilege: ExtensionPrivilegeRequirementView) {
       { kind: REQUIREMENT_KIND.PRIVILEGED_NETWORK },
       (network) => `network ${network.origins.map(originHost).join(', ')}`,
     )
-    .with(
-      { kind: REQUIREMENT_KIND.PRIVILEGED_OPEN_URL_SCHEMES },
-      (links) => `links to ${links.schemes.map((scheme) => `${scheme}:`).join(', ')}`,
+    .with({ kind: REQUIREMENT_KIND.PRIVILEGED_OPEN_URL_SCHEMES }, (links) =>
+      links.schemes.length === 0
+        ? 'no links to other apps'
+        : `links to ${links.schemes.map((scheme) => `${scheme}:`).join(', ')}`,
     )
     .with({ kind: REQUIREMENT_KIND.PRIVILEGED_LOCAL_BUILD }, () => 'a local build')
     .with({ kind: REQUIREMENT_KIND.PRIVILEGED_TRUSTED_MAIN }, () => 'main-process code')

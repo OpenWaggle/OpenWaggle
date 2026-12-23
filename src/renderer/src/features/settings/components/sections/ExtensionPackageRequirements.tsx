@@ -59,10 +59,13 @@ function privilegeDetail(requirement: ExtensionPrivilegeRequirementView) {
       { kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_NETWORK },
       (value) => `Origins ${valueList(value.origins)}; access ${valueList(value.accessModes)}`,
     )
-    .with(
-      { kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_OPEN_URL_SCHEMES },
-      (value) =>
-        `Opens links in other apps: ${value.schemes.map((scheme) => `${scheme}:`).join(', ')}, each once you allow it`,
+    .with({ kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_OPEN_URL_SCHEMES }, (value) =>
+      [
+        value.schemes.length === 0
+          ? 'Opens no links in other apps'
+          : `Opens links in other apps: ${value.schemes.map((scheme) => `${scheme}:`).join(', ')}, each once you allow it`,
+        ...value.ignored.map((scheme) => `ignored: ${scheme}`),
+      ].join('; '),
     )
     .with(
       { kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_LOCAL_BUILD },

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { openUrlSchemeProblem } from '../internal/manifest-primitives.js'
+import {
+  OPEN_URL_SCHEME,
+  openUrlSchemeProblem,
+  partitionOpenUrlSchemes,
+} from '../internal/open-url-scheme.js'
 import { validateExtensionManifest } from '../validation'
 
 const MANIFEST = {
@@ -12,26 +16,58 @@ const MANIFEST = {
   builtArtifacts: ['dist/index.js'],
 }
 
+function validate(openUrlSchemes: unknown) {
+  return validateExtensionManifest({ ...MANIFEST, openUrlSchemes })
+}
+
 function issuesFor(openUrlSchemes: unknown) {
-  const result = validateExtensionManifest({ ...MANIFEST, openUrlSchemes })
+  const result = validate(openUrlSchemes)
   return result.success ? [] : result.issues
 }
 
-describe('openUrlSchemes: the schemes besides https a note link may open (Q53)', () => {
-  it.each(['obsidian', 'zotero', 'x-devonthink-item', 'org.example+app', 'logseq'])(
-    'lets an extension declare %s',
-    (scheme) => {
-      expect(openUrlSchemeProblem(scheme)).toBeNull()
-      expect(issuesFor([scheme])).toEqual([])
-    },
-  )
-
-  it('is optional, and its schemes come back as written', () => {
-    expect(validateExtensionManifest(MANIFEST).success).toBe(true)
-    expect(validateExtensionManifest({ ...MANIFEST, openUrlSchemes: ['obsidian'] })).toMatchObject({
+describe('openUrlSchemes: the schemes besides https a note link may open (Q53, Q66)', () => {
+  it.each(OPEN_URL_SCHEME.ALLOWED)('opens %s, which is on the allow list', (scheme) => {
+    expect(openUrlSchemeProblem(scheme)).toBeNull()
+    expect(validate([scheme])).toEqual({
       success: true,
-      value: { openUrlSchemes: ['obsidian'] },
+      value: { ...MANIFEST, openUrlSchemes: [scheme] },
     })
+  })
+
+  it('lists no scheme the refusals would refuse', () => {
+    for (const scheme of OPEN_URL_SCHEME.ALLOWED) {
+      expect(OPEN_URL_SCHEME.REFUSED).not.toContain(scheme)
+      expect(OPEN_URL_SCHEME.REFUSED_PREFIXES.some((prefix) => scheme.startsWith(prefix))).toBe(
+        false,
+      )
+    }
+  })
+
+  it('is optional', () => {
+    expect(validateExtensionManifest(MANIFEST)).toEqual({ success: true, value: MANIFEST })
+  })
+
+  it('keeps a manifest valid when a scheme is not on the list, and warns that it is ignored', () => {
+    const result = validate(['obsidian', 'org.example+app', 'craft'])
+
+    expect(result).toEqual({
+      success: true,
+      value: { ...MANIFEST, openUrlSchemes: ['obsidian', 'org.example+app', 'craft'] },
+      warnings: [
+        {
+          path: 'openUrlSchemes.1',
+          message:
+            "Ignored org.example+app: org.example+app: is not on OpenWaggle's list of apps note links may open.",
+        },
+        {
+          path: 'openUrlSchemes.2',
+          message: "Ignored craft: craft: is not on OpenWaggle's list of apps note links may open.",
+        },
+      ],
+    })
+    expect(partitionOpenUrlSchemes(['obsidian', 'org.example+app', 'craft']).opened).toEqual([
+      'obsidian',
+    ])
   })
 
   it.each([
@@ -42,39 +78,45 @@ describe('openUrlSchemes: the schemes besides https a note link may open (Q53)',
     'about',
     'blob',
     'filesystem',
-    'chrome',
-    'chrome-extension',
     'devtools',
     'view-source',
-    'ms-msdt',
     'search-ms',
     'http',
-  ])('refuses %s even when declared, with a clear reason', (scheme) => {
+    'chrome',
+    'chrome-extension',
+    'ms-msdt',
+    'ms-settings',
+    'x-apple-systempreferences',
+    'itms-apps',
+    'microsoft-edge',
+    'openwaggle',
+    'openwaggle-notebook',
+  ])('refuses %s with a warning, never an invalid manifest', (scheme) => {
     expect(openUrlSchemeProblem(scheme)).toBe(
       `OpenWaggle never opens ${scheme}: links for an extension.`,
     )
-    expect(issuesFor([scheme])).toEqual([
-      {
-        path: 'openUrlSchemes.0',
-        message: `OpenWaggle never opens ${scheme}: links for an extension.`,
-      },
-    ])
+    expect(validate([scheme])).toMatchObject({
+      success: true,
+      warnings: [
+        {
+          path: 'openUrlSchemes.0',
+          message: `Ignored ${scheme}: OpenWaggle never opens ${scheme}: links for an extension.`,
+        },
+      ],
+    })
   })
 
   it('needs no declaration for https, and says so', () => {
-    expect(issuesFor(['https'])).toEqual([
-      { path: 'openUrlSchemes.0', message: 'https links open without being declared.' },
-    ])
+    expect(validate(['https'])).toMatchObject({
+      success: true,
+      warnings: [
+        {
+          path: 'openUrlSchemes.0',
+          message: 'Ignored https: https links open without being declared.',
+        },
+      ],
+    })
   })
-
-  it.each(['openwaggle', 'openwaggle-extension', 'openwaggle-notebook'])(
-    'refuses %s, which belongs to OpenWaggle',
-    (scheme) => {
-      expect(issuesFor([scheme])).toEqual([
-        { path: 'openUrlSchemes.0', message: `${scheme}: belongs to OpenWaggle itself.` },
-      ])
-    },
-  )
 
   it.each([
     'Obsidian',
@@ -84,14 +126,21 @@ describe('openUrlSchemes: the schemes besides https a note link may open (Q53)',
     '',
     'my scheme',
     `a${'b'.repeat(32)}`,
-  ])('refuses %j, which is not a lowercase scheme without the colon', (scheme) => {
+  ])('fails %j, which is not a lowercase scheme without the colon', (scheme) => {
     expect(issuesFor([scheme])).toHaveLength(1)
     expect(issuesFor([scheme])[0]?.path).toBe('openUrlSchemes.0')
   })
 
-  it('refuses a scheme listed twice', () => {
+  it('fails a scheme listed twice', () => {
     expect(issuesFor(['obsidian', 'obsidian'])).toEqual([
       { path: 'openUrlSchemes', message: 'Must not list the same scheme more than once.' },
     ])
+  })
+
+  it(`fails more than ${OPEN_URL_SCHEME.MAX_ITEMS} schemes`, () => {
+    const schemes = Array.from({ length: OPEN_URL_SCHEME.MAX_ITEMS + 1 }, (_, i) => `app${i}`)
+
+    expect(issuesFor(schemes)).toHaveLength(1)
+    expect(issuesFor(schemes.slice(1))).toEqual([])
   })
 })

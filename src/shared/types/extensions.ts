@@ -140,12 +140,16 @@ export interface ExtensionNetworkRequirementView {
   readonly accessModes: readonly ExtensionNetworkAccessMode[]
 }
 
-/** The schemes besides https its Memory notes' links may open in other apps (Q53). */
+/**
+ * The schemes besides https its Memory notes' links may open in other apps (Q53): those on the
+ * SDK's allow list, and the declared ones OpenWaggle ignores (Q66).
+ */
 export interface ExtensionOpenUrlSchemesRequirementView {
   readonly kind: typeof OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_OPEN_URL_SCHEMES
   readonly id: typeof OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.OPEN_URL_SCHEMES
   readonly label: string
   readonly schemes: readonly string[]
+  readonly ignored: readonly string[]
 }
 
 export interface ExtensionLocalBuildRequirementView {

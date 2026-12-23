@@ -1,3 +1,4 @@
+import { partitionOpenUrlSchemes } from '@openwaggle/extension-sdk/internal/open-url-scheme'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type {
   ExtensionCapabilityRequirementView,
@@ -118,13 +119,15 @@ function networkRequirementToView(manifest: ExtensionManifest, origins: readonly
   } satisfies ExtensionNetworkRequirementView
 }
 
-function openUrlSchemesRequirementToView(schemes: readonly string[]) {
-  if (schemes.length === 0) return null
+function openUrlSchemesRequirementToView(declared: readonly string[]) {
+  if (declared.length === 0) return null
+  const { opened, ignored } = partitionOpenUrlSchemes(declared)
   return {
     kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_OPEN_URL_SCHEMES,
     id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.OPEN_URL_SCHEMES,
     label: 'Links to other apps',
-    schemes,
+    schemes: opened,
+    ignored: ignored.map((entry) => entry.scheme),
   } satisfies ExtensionOpenUrlSchemesRequirementView
 }
 

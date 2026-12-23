@@ -1,14 +1,29 @@
 /**
- * The schemes a manifest's `openUrlSchemes` may declare, so its Memory notes' links open in another
- * app, each after the person allows it once. `https` links open without a declaration. The refused
- * schemes run code, read local files, reach the browser's own pages or start a system tool, and
- * every scheme starting with `openwaggle` is OpenWaggle's own.
+ * Which schemes a manifest's `openUrlSchemes` may declare, so its Memory notes' links open in
+ * another app, each after the person allows it once (Q53, Q66 in ADR 0097). `https` links open
+ * without a declaration. A declared scheme opens only when it is on `ALLOWED`, a short list of note
+ * and knowledge apps whose links open a page, which OpenWaggle reviews and ships; adding one is a
+ * change to this list. `REFUSED` and `REFUSED_PREFIXES` stay as a second check whatever the list
+ * says: they run code, read local files, reach the browser's or the system's own pages, start a
+ * system tool or store, or belong to OpenWaggle. A declared scheme that does not open is dropped
+ * with a warning, never failing the manifest, so changing the list never stops an extension.
  */
 export const OPEN_URL_SCHEME = {
   MAX_LENGTH: 32,
+  MAX_ITEMS: 8,
   PATTERN: /^[a-z][a-z0-9+.-]*$/,
   WEB: 'https',
-  RESERVED_PREFIX: 'openwaggle',
+  ALLOWED: Object.freeze([
+    'obsidian',
+    'logseq',
+    'zotero',
+    'notion',
+    'bear',
+    // DEVONthink: the scheme only opens one record of a database by its id.
+    'x-devonthink-item',
+    // Joplin: its links only open a note, a notebook or a tag.
+    'joplin',
+  ] as const),
   REFUSED: Object.freeze([
     'http',
     'file',
@@ -18,12 +33,76 @@ export const OPEN_URL_SCHEME = {
     'about',
     'blob',
     'filesystem',
-    'chrome',
-    'chrome-extension',
-    'chrome-untrusted',
     'devtools',
     'view-source',
-    'ms-msdt',
     'search-ms',
   ] as const),
+  REFUSED_PREFIXES: Object.freeze([
+    'openwaggle',
+    'ms-',
+    'x-apple',
+    'itms',
+    'chrome',
+    'microsoft',
+  ] as const),
 } as const
+
+const ALLOWED: ReadonlySet<string> = new Set(OPEN_URL_SCHEME.ALLOWED)
+const REFUSED: ReadonlySet<string> = new Set(OPEN_URL_SCHEME.REFUSED)
+
+/** Why `value` is not a URL scheme name (lowercase, without the colon), or null when it is one. */
+export function openUrlSchemeNameProblem(value: string) {
+  if (value.length > OPEN_URL_SCHEME.MAX_LENGTH) {
+    return `Must be at most ${OPEN_URL_SCHEME.MAX_LENGTH} characters.`
+  }
+  if (!OPEN_URL_SCHEME.PATTERN.test(value)) {
+    return 'Must be a URL scheme without the colon: a lowercase letter, then lowercase letters, digits, "+", "-" or ".".'
+  }
+  return null
+}
+
+/**
+ * Why OpenWaggle never opens a note link with `scheme` (lowercase, without the colon) for an
+ * extension that declares it, or null when it opens once the person allows it. The Host and the
+ * window run the same rule before they open a link, so a manifest read before the list changed
+ * opens nothing the list no longer allows.
+ */
+export function openUrlSchemeProblem(scheme: string) {
+  const nameProblem = openUrlSchemeNameProblem(scheme)
+  if (nameProblem !== null) return nameProblem
+  if (scheme === OPEN_URL_SCHEME.WEB) return 'https links open without being declared.'
+  if (
+    REFUSED.has(scheme) ||
+    OPEN_URL_SCHEME.REFUSED_PREFIXES.some((prefix) => scheme.startsWith(prefix))
+  ) {
+    return `OpenWaggle never opens ${scheme}: links for an extension.`
+  }
+  if (!ALLOWED.has(scheme)) {
+    return `${scheme}: is not on OpenWaggle's list of apps note links may open.`
+  }
+  return null
+}
+
+/** A declared scheme OpenWaggle leaves out: its place in `openUrlSchemes`, and why. */
+export interface IgnoredOpenUrlScheme {
+  readonly index: number
+  readonly scheme: string
+  readonly reason: string
+}
+
+/** Splits a manifest's `openUrlSchemes` into the schemes that open and the ones left out. */
+export function partitionOpenUrlSchemes(declared: readonly string[]) {
+  const opened: string[] = []
+  const ignored: IgnoredOpenUrlScheme[] = []
+  for (const [index, scheme] of declared.entries()) {
+    const reason = openUrlSchemeProblem(scheme)
+    if (reason === null) opened.push(scheme)
+    else ignored.push({ index, scheme, reason })
+  }
+  return { opened, ignored }
+}
+
+/** The warning for a declared scheme OpenWaggle ignores, as the SDK and the Host word it. */
+export function ignoredOpenUrlSchemeMessage(ignored: IgnoredOpenUrlScheme) {
+  return `Ignored ${ignored.scheme}: ${ignored.reason}`
+}

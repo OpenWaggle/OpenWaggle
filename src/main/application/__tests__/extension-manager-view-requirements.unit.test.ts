@@ -95,7 +95,8 @@ describe('listExtensionPackagesView requirements', () => {
       network: {
         origins: ['https://api.github.com'],
       },
-      openUrlSchemes: ['obsidian'],
+      // craft is not on the SDK's allow list: ignored, and shown as ignored (Q66).
+      openUrlSchemes: ['obsidian', 'craft'],
       trusted: {
         main: 'dist/main.js',
         renderer: 'dist/renderer.js',
@@ -172,6 +173,7 @@ describe('listExtensionPackagesView requirements', () => {
         id: OPENWAGGLE_EXTENSION.PRIVILEGE_GRANT.OPEN_URL_SCHEMES,
         label: 'Links to other apps',
         schemes: ['obsidian'],
+        ignored: ['craft'],
       },
       {
         kind: OPENWAGGLE_EXTENSION.REQUIREMENT_KIND.PRIVILEGED_LOCAL_BUILD,

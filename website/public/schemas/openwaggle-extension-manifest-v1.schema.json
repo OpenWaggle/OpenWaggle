@@ -235,10 +235,11 @@
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^(?!(?:https|http|file|javascript|data|vbscript|about|blob|filesystem|chrome|chrome-extension|chrome-untrusted|devtools|view-source|ms-msdt|search-ms)$)(?!openwaggle)[a-z][a-z0-9+.-]*$",
+        "pattern": "^[a-z][a-z0-9+.-]*$",
         "maxLength": 32
       },
-      "uniqueItems": true
+      "uniqueItems": true,
+      "maxItems": 8
     },
     "capabilities": {
       "type": "array",

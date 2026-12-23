@@ -13,10 +13,11 @@ import {
   extensionSemverVersionSchema,
   isBuildCommand,
   isNetworkOrigin,
-  isOpenUrlScheme,
+  isOpenUrlSchemeName,
   isRuntimeRequirementBinary,
 } from './manifest-primitives.js'
 import { MANIFEST_JSON_SCHEMA } from './manifest-json-schema.js'
+import { OPEN_URL_SCHEME } from './open-url-scheme.js'
 
 export const extensionRuntimeRequirementTypeSchema = Schema.Literals(
   OPENWAGGLE_EXTENSION.RUNTIME_REQUIREMENT_TYPES,
@@ -87,12 +88,14 @@ export const extensionNetworkSchema = Schema.Struct({
 })
 /**
  * The schemes besides https the extension's Memory notes may link to, each opened in another app
- * once the person allows it (`obsidian` for `obsidian://open?vault=…`).
+ * once the person allows it (`obsidian` for `obsidian://open?vault=…`). Only the names are checked
+ * here: a scheme that is not on OpenWaggle's allow list, or is refused, is dropped with a warning
+ * (`partitionOpenUrlSchemes`), so a change to the list never makes a manifest invalid.
  */
 export const extensionOpenUrlSchemesSchema = Schema.Array(
   Schema.String.pipe(
     Schema.check(
-      Schema.makeFilter(isOpenUrlScheme, {
+      Schema.makeFilter(isOpenUrlSchemeName, {
         toJsonSchema: () => MANIFEST_JSON_SCHEMA.OPEN_URL_SCHEME,
       }),
     ),
@@ -105,6 +108,7 @@ export const extensionOpenUrlSchemesSchema = Schema.Array(
       { toJsonSchema: () => ({ uniqueItems: true }) },
     ),
   ),
+  Schema.check(SchemaCheck.maxItems(OPEN_URL_SCHEME.MAX_ITEMS)),
 )
 export const extensionDocsTopicDeclarationSchema = Schema.Struct({
   id: extensionContributionIdSchema,
