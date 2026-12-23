@@ -9,8 +9,8 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
 ## Where it lives (December 2026)
 
 - Domain, no Pi: `domain/memory/` (Note model and IDs, the Run rules in `memory-run-access.ts`,
-  the opening text, `always-loaded-limit.ts`, `notes-in-effect.ts`, `note-arguments.ts` for
-  `until` and `replaces`, `note-changes.ts` for what a Session was shown). Ports:
+  `always-loaded-limit.ts` with the opening text and `notesInEffect`, `note-arguments.ts` for
+  `until`, `replaces` and `restoredNote`, `note-changes.ts` for what a Session was shown). Ports:
   `ports/memory-provider.ts` (five operations), `ports/seen-notes-store.ts`,
   `ports/memory-activity-log.ts` (Settings' counts), `ports/replaced-notes-store.ts`,
   `ports/memory-store-folder.ts` (Comb's folder, not a provider operation) and
@@ -38,7 +38,7 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   `memorySaveDestination`. Read-only providers and `readOnly` notes are refused by save, replace,
   delete, edit and move; pinning a note of a provider without `setLoad`, read-only or not, writes a host pin (`memoryProviderPins`) and never round-trips the capped note through `save`; a note OpenWaggle cut when reading it has `shortened: true`, so Edit, Move and Restore refuse to save the capped copy back and a copy lists it in `shortened`. `settingsHostPins` writes one at a time, and only a non-empty full (`expiry: 'all'`) list where every note decoded prunes pins missing across two consecutive full listings.
 - `adapters/memory/extension-memory-provider.ts` wraps a registered provider: timeouts (list 3 s,
-  search 5 s, write 10 s, status 2 s) with an abort signal, every answer's container decoded (`extension-memory-results.ts`: a result
+  search 5 s, write 10 s, status 2 s) with an abort signal, every answer's container decoded (the answer schemas in `extension-memory-calls.ts`: a result
   that does not decode is `unavailable`, never a defect), note validation and caps, and
   `withReturnedNoteScrubbing`. `runtime-memory-services.ts` provides the extensions' registry
   (`InMemoryExtensionMemoryProviderRegistryLive`, the same layer object `ExtensionHostServicesLive`
@@ -60,7 +60,7 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   the window's own `memory:choose-import-file`. `memory:list-notes` carries each note's provider
   fields and `skippedProviders`.
 - `notifyChanged` and a provider registering or leaving reach the window as the desktop-only
-  sessionless Host event `memory-providers-changed` (`adapters/memory/memory-provider-change-events.ts`,
+  sessionless Host event `memory-providers-changed` (`publishMemoryProviderChanges` in `adapters/memory/memory-providers-live.ts`,
   subscribed in `memoryProvidersLayer`, coalesced 250 ms); `useRefreshOnMemoryProviderChanges`
   (MemorySection) invalidates the providers, notes and count queries with a 2 s trailing throttle. Open Sessions are not pushed to.
 - Renderer (`settings/components/sections/memory/`): `MemoryProvidersCard` holds a row per provider
@@ -68,8 +68,9 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   `SettingsContributionSlot`), "Save new notes to", and links that open the Extensions page through
   `extensions-page-request-store` (Browse on Memory, or one extension's details). Rows name the
   provider only while two or more are on; a read-only note only pins. `CopyNotesDialog` and
-  `MemoryImportDialog` are lazy views: their hooks (`useNotesCopy`, `useMemoryImport`) run in the
-  page, since a lazy chunk that imported the query hooks split two more startup chunks.
+  `MemoryImportDialog` are imported statically and take their state as `controls` from the hooks
+  (`useNotesCopy`, `useMemoryImport`) that `CopyDialogHost` and `ImportDialogHost` call: as lazy
+  chunks they cost the renderer two asset files and saved nothing at startup (PR #693).
 
 ## Rules per Run and Settings
 
@@ -304,7 +305,7 @@ rewrites a hand-edited note. Logs name kinds only.
   `removed` IDs and a revert's saves empty again (Undo of the correction brings the note back).
   Writes are recorded as the Session's own, so other Sessions get them as updates. Undo records
   activity `undone`; Restore forgets it. The window sends the change, so every record goes through
-  `restoredNote` (`domain/memory/restored-note.ts`, shared with Settings' Undo of a delete) and a
+  `restoredNote` (`domain/memory/note-arguments.ts`, shared with Settings' Undo of a delete) and a
   Restore's pinned note must fit the always-loaded limit; Undo is never limited. A write that
   fails partway (an Undo bringing back two or more notes) reports the notes that came back with
   the state read again, and records the notes it left in `StoppedUndosStore`
@@ -365,7 +366,7 @@ rewrites a hand-edited note. Logs name kinds only.
 - Every deletion path forgets the Session's seen-notes record: `commitVisualizationDeletion`
   (`session-visualization-deletion.ts`) calls `forgetSeenNotes`, which uses the optional
   `SeenNotesStore.remove`.
-- `noteSourcesOf(sessionIds)` (`application/memory/note-sources.ts`) maps each source Session ID to
+- `noteSourcesOf(sessionIds)` (`application/memory/notes-page.ts`) maps each source Session ID to
   `NoteSource`: `{kind: 'session', title, chat}` or `{kind: 'deleted-session'}`; the notes page
   reads it for "From a deleted Chat".
 - Renderer: `SessionDeleteDialog` (sidebar and Hive rows) and the Archived items page show

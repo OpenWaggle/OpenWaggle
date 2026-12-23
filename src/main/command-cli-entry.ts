@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { startAccessCliIfRequested } from './access-cli-entry'
 import { startAgentsCliIfRequested } from './agents-cli-entry'
 import { startBrowserCliIfRequested } from './browser-cli-entry'

@@ -1,4 +1,4 @@
-import { match, matchBy } from '@diegogbrisa/ts-match'
+import { match, matchBy } from '@openwaggle/ts-match'
 import { SESSION_HOST_REFUSAL_KINDS } from '@shared/domain/session-host-refusals'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { agentLoopResponseSchema } from '@shared/schemas/agent-loop-interaction'

@@ -2,7 +2,7 @@
 
 Decision record: [ADR 0100](../adr/0100-parallel-waggle-is-a-host-owned-group-of-peer-root-sessions.md).
 Vocabulary: `CONTEXT.md` → `### Waggle` (Waggle, Sequential Waggle, Pair, Parallel Waggle, Lineup,
-Attempt, Fusion, Fusion model, Keep). Use those words in code, UI copy and docs. Never use "lane",
+Attempt, Fusion, Fusion model, Keep, and for v1.1 Ask other models and Default lineup). Use those words in code, UI copy and docs. Never use "lane",
 "multi-run" or "parallel run".
 
 The approved interactive prototypes are in
@@ -118,8 +118,85 @@ In scope:
    `write-docs` skill and ADR 0061, write common nouns in lowercase, and update the Waggle
    memory/skill files that the change makes wrong.
 
-Deferred to v1.1: "Ask other models" on an existing session, the `openwaggle waggle …` CLI/MCP
-command, and a default lineup.
+## v1.1 scope
+
+v1 stays as written above. v1.1 adds three things: **Ask other models** on an existing Session, a
+**Default lineup**, and Parallel Waggle for callers other than the window (the `openwaggle waggle`
+CLI, an MCP tool and the agent's `hive` tool). The maintainer's decisions, all final:
+
+1. **Callers.** One Parallel Waggle operation set serves the CLI (`openwaggle waggle`), a new MCP
+   tool (`openwaggle_waggle`, next to `openwaggle_hive` in `openwaggle mcp serve`) and a Parallel
+   Waggle action on the agent `hive` tool. A caller needs `sessions:create` and `sessions:start`,
+   as for launching any Session, plus the existing per-operation capabilities to read, archive and
+   so on. These are not `gui-only` Host UI channels: they are a Session Control style contract.
+   New channels may join protocol revision 40 (unreleased; beta.57 negotiates 38).
+2. **Agent-started groups.** A group is the same whoever starts it: Attempts are peer root
+   Sessions exactly as ADR 0100 says. There is no "started by" link and no wake when the group
+   settles. Agents, the CLI and MCP poll with `wait` and `read`.
+3. **Operations.** `run`, `wait`, `read`, `fuse`, `keep`, `list`, `archive`, `rename`, `retry`.
+   `detach` and "add model" stay in the app. CLI `run` waits by default and prints the `read`
+   output (each Attempt's status, final reply, diff stats and Session id); `--no-wait` returns the
+   group id. MCP and the agent action return at once and use `wait`.
+4. **Ask other models: which message.** Any message of the person (message menu, next to Fork).
+   Each new Attempt forks just before that message (`fork --position before`), its worktree starts
+   from that turn's checkpoint (ADR 0011), and it sends that message again to its own model. New
+   Attempts always get their own worktree (a Chat: Chat folders). **Shared folder** is not offered,
+   because it cannot show the code as it was before the message.
+5. **Ask other models: the source Session joins.** The Session you start from always joins the
+   group as an Attempt, so Fuse and Keep cover it. Keep of another member archives it, and Archived
+   items recovers it. Its card shows its latest reply.
+6. **Ask other models: who can use it.** Root Sessions (Chats included) that are not already in a
+   Parallel Waggle group and have no Run in progress. It is hidden on Hive Workers, Attempts and
+   Fusions (they use the Overview's **Add model**). While a Run is in progress it is disabled with
+   the tooltip "Wait for the current run to finish".
+7. **Ask other models from the CLI, MCP and agent.** An option of `run`:
+   `run --from-session <id> [--message <node id>] --models …`. Without `--message` it uses the
+   latest user message of that Session. The eligibility of decision 6 applies. The result is a
+   normal group.
+8. **Default lineup.** One Lineup can be the default, chosen on the Waggle Mode page. `run` (CLI,
+   MCP, agent) uses it when no models are named. **Ask other models** pre-selects its models minus
+   the source Session's model. The composer band still starts empty (the glossary rule is
+   unchanged). With no default and no models, `run` fails with "Name models with --models or
+   --lineup, or set a default lineup".
+9. **Default lineup scope.** The person's own default, plus an optional project default committed
+   in the project's file. Inside that project the project default wins. A default that names a
+   Lineup not visible in the current scope resolves to none.
+10. **One settings file.** Sequential presets and Parallel settings live together in one
+    `waggle.json` per scope:
+
+    ```json
+    { "sequential": { "presets": [] },
+      "parallel": { "lineups": [], "defaults": {}, "defaultLineup": "…" } }
+    ```
+
+    The app reads, in order, `~/.pi/agent/waggle.json`, `~/.openwaggle/waggle.json`,
+    `<project>/.pi/waggle.json`, `<project>/.openwaggle/waggle.json`. For the same pair or Lineup,
+    the project beats the global file (ADR 0051's rule for MCP), and inside one scope the entry with
+    the greater `updatedAt` wins, whichever of `.pi` and `.openwaggle` holds it; a tie goes to
+    `.openwaggle` in the app. The app writes only `.openwaggle` files. The rule is symmetric: each
+    side reads both folders, writes its own, and applies the same newer-wins rule (a tie goes to its
+    own file), so a pair saved or edited in the app shows in `pi` and the other way round. ADR 0103
+    has the reasons.
+11. **Pi and legacy files.** `@openwaggle/pi-waggle` inside the `pi` CLI writes
+    `.pi/waggle.json`, the `sequential` section only, and never touches `parallel`. It also reads the
+    `sequential` section of `~/.openwaggle/waggle.json` and `<project>/.openwaggle/waggle.json` below its
+    own files, and honours their `sequential.removed` records (the fingerprint rule) for what its own
+    files hold. It never writes `.openwaggle`. The shipped
+    `waggle-presets.json` stays readable by both, and is never written, but only while the `waggle.json` in
+    the same folder has no `sequential` section: `pi-waggle`'s first write copies its presets and hidden
+    built-in ids into that section, so Delete and Restore in `pi` reach them.
+    `parallel-waggle.json` (Lineups and the user's **Running and fusing** defaults) may ship in a beta before
+    this change, so the app still reads it, below every `waggle.json` and for Lineups and those defaults
+    only, and never writes it. The file is not called "modes": "mode" already names access modes, Plan
+    mode and the two Waggle modes.
+
+### v1.1 delivery slices
+
+| # | Slice | Depends on |
+|---|---|---|
+| 1 | The decisions in docs, and the settings layer: `waggle.json` in the Host and in `pi-waggle`, the default Lineup's storage (decisions 9–11) | none |
+| 2 | The Parallel Waggle Session Control contract, the `openwaggle waggle` CLI, the `openwaggle_waggle` MCP tool and the agent `hive` action, including `run --from-session` (decisions 1–3, 7, 8) | 1 |
+| 3 | **Ask other models** in the app and the default Lineup on the Waggle Mode page (decisions 4–6, 8) | 1, 2 |
 
 ## Delivery slices
 

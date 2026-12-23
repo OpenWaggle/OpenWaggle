@@ -1,13 +1,29 @@
 /**
- * The note tools' `provider` parameter (ADR 0097): offered only when the Run can reach more than
- * one Memory provider, so a Run with Comb alone pays nothing for it in the prompt. `search_notes`
- * lists every provider that is on; `save_note` only those it can write to.
+ * The note tools' `provider` parameter (ADR 0097) and `save_note` argument decoding.
  */
+import { NOTE_LOAD_KINDS } from '@shared/constants/memory'
+import { safeDecodeUnknown, Schema } from '@shared/schema'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
-import type { NoteScope } from '../../domain/memory/note'
+import {
+  type AlwaysLoadedSaveCheck,
+  checkAlwaysLoadedSave,
+  notesInEffect,
+} from '../../domain/memory/always-loaded-limit'
+import {
+  type Note,
+  type NoteId,
+  type NoteScope,
+  normalizeNoteDetails,
+  normalizeNoteText,
+} from '../../domain/memory/note'
+import { normalizeReplacedNoteIds, parseNoteUntil } from '../../domain/memory/note-arguments'
 import { createLogger } from '../../logger'
-import type { AgentKernelMemoryTool } from '../../ports/agent-kernel-memory'
+import type {
+  AgentKernelMemoryTool,
+  AgentKernelMemoryToolResult,
+} from '../../ports/agent-kernel-memory'
+import type { MemoryProviderShape } from '../../ports/memory-provider'
 import { MemoryProviderDirectory } from '../../ports/memory-providers'
 
 const logger = createLogger('memory')
@@ -112,4 +128,87 @@ export function loadNoteToolProviders() {
       ),
     )
   })
+}
+
+const saveNoteArgumentsSchema = Schema.Struct({
+  text: Schema.optionalKey(Schema.String),
+  details: Schema.optionalKey(Schema.String),
+  load: Schema.optionalKey(Schema.Literals(NOTE_LOAD_KINDS)),
+  until: Schema.optionalKey(Schema.String),
+  replaces: Schema.optionalKey(Schema.Array(Schema.String)),
+  provider: Schema.optionalKey(Schema.String),
+})
+
+type SaveNoteArguments = typeof saveNoteArgumentsSchema.Type
+
+function decodeRemoval(data: SaveNoteArguments) {
+  const replaces = normalizeReplacedNoteIds(data.replaces ?? [])
+  if (!replaces.ok) return { ok: false, reason: replaces.reason } as const
+  if (replaces.value.length === 0) {
+    return { ok: false, reason: 'The note text is empty.' } as const
+  }
+  return { ok: true, kind: 'remove', replaces: replaces.value } as const
+}
+
+function decodeSave(data: SaveNoteArguments & { readonly text: string }, now: number) {
+  const text = normalizeNoteText(data.text)
+  if (!text.ok) return { ok: false, reason: text.reason } as const
+  const details = normalizeNoteDetails(data.details)
+  if (!details.ok) return { ok: false, reason: details.reason } as const
+  const until = data.until === undefined ? undefined : parseNoteUntil(data.until, now)
+  if (until?.ok === false) return { ok: false, reason: until.reason } as const
+  const replaces = normalizeReplacedNoteIds(data.replaces ?? [])
+  if (!replaces.ok) return { ok: false, reason: replaces.reason } as const
+  return {
+    ok: true,
+    kind: 'save',
+    ...(data.provider === undefined ? {} : { provider: data.provider }),
+    text: text.text,
+    ...(details.text === undefined ? {} : { details: details.text }),
+    load: data.load ?? 'always',
+    ...(until === undefined ? {} : { expiresAt: until.value }),
+    replaces: replaces.value,
+  } as const
+}
+
+export function decodeSaveNoteArguments(args: unknown, now: number) {
+  const decoded = safeDecodeUnknown(saveNoteArgumentsSchema, args)
+  if (!decoded.success) {
+    return { ok: false, reason: `Invalid arguments: ${decoded.issues.join('; ')}.` } as const
+  }
+  const { text } = decoded.data
+  return !text?.trim() ? decodeRemoval(decoded.data) : decodeSave({ ...decoded.data, text }, now)
+}
+
+function overLimit(check: Extract<AlwaysLoadedSaveCheck, { fits: false }>) {
+  const result: AgentKernelMemoryToolResult = {
+    text: `The note was not saved: always-loaded notes would take about ${check.neededTokens} tokens, over their limit of ${check.limitTokens} (they take ${check.currentTokens} now). Shorten the note, merge it into a note already saved, or save it with load "on-demand" so search_notes finds it when needed. No note was changed.`,
+    details: null,
+    isError: true,
+  }
+  return result
+}
+
+export function alwaysLoadedRefusal(
+  input: {
+    readonly provider: MemoryProviderShape
+    readonly scope: NoteScope
+    readonly alwaysLoadedLimit: number
+  },
+  note: Note,
+  replaces: readonly NoteId[],
+  now: number,
+) {
+  if (note.load !== 'always') return Effect.succeed(null)
+  return input.provider.list({ scope: input.scope, load: 'always' }).pipe(
+    Effect.map(({ notes }) => {
+      const check = checkAlwaysLoadedSave({
+        alwaysLoaded: notesInEffect(notes, now),
+        note,
+        replaces,
+        limitTokens: input.alwaysLoadedLimit,
+      })
+      return check.fits ? null : overLimit(check)
+    }),
+  )
 }

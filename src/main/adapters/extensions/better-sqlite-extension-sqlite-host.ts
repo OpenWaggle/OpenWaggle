@@ -9,7 +9,7 @@ import {
   ExtensionSqliteHost,
   type ExtensionSqliteHostShape,
   type ExtensionSqliteOwner,
-} from '../../ports/extension-sqlite-host'
+} from '../../ports/extension-host-capabilities'
 import { platformPath } from '../../platform/platform-services'
 import { privateDirectory } from '../../utils/private-directory'
 import {
@@ -17,11 +17,11 @@ import {
   extensionSqliteFolder,
   extensionSqliteOwnerKey,
   EXTENSION_SQLITE_DIRECTORY,
-} from './extension-sqlite-paths'
+} from './extension-sqlite-helpers'
 import {
   makeExtensionSqliteConnections,
   type OpenExtensionDatabase,
-} from './extension-sqlite-connections'
+} from './extension-sqlite-helpers'
 import {
   getRow,
   migrateDatabase,

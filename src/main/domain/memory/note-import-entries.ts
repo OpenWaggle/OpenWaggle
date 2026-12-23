@@ -1,16 +1,22 @@
 /**
- * Splitting another tool's memory file into entries, for the import into Personal notes (#622
- * decision 8, maintainer decision 2026-12-18 Q20). Deterministic, no model: Hermes Agent's files
- * split on `§`; any other Markdown file splits into its top-level bullets and paragraphs, each with
- * the nearest heading above it. Frontmatter and empty entries are dropped. Nothing here reads a
- * file: callers pass its text.
+ * Splitting another tool's memory file into entries and turning each entry into a draft note
+ * (#622 slice 16, decision 8): deterministic, no model. Hermes Agent's files split on `§`; any
+ * other Markdown file splits into top-level bullets and paragraphs under the nearest heading.
  */
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
+import { NOTE_DETAILS_MAX_LENGTH, NOTE_TEXT_MAX_LENGTH, noteTextAsOneLine } from './note'
 
 /** One entry of a memory file, as it was written, and the heading it sits under. */
 export interface ImportedEntry {
   readonly body: string
   readonly section?: string
+}
+
+export interface ImportedNoteDraft {
+  readonly text: string
+  readonly details?: string
+  /** The text is shorter than the entry; the details hold the whole entry. */
+  readonly shortened: boolean
 }
 
 const BYTE_ORDER_MARK = /^\uFEFF/u
@@ -20,11 +26,6 @@ function linesOf(raw: string) {
   return raw.replace(BYTE_ORDER_MARK, '').split(LINE_BREAK)
 }
 
-/**
- * Hermes writes entries joined by a line holding only `§` (`ENTRY_DELIMITER = "\n§\n"`), so a `§`
- * inside an entry stays. Its prompt block adds a ruled header with the store's usage; a file with
- * that header pasted back in is read without it.
- */
 const HERMES_DELIMITER_LINE = /^\s*§\s*$/u
 const HERMES_RULE_LINE = /^═+\s*$/u
 const HERMES_HEADER_LINE = /^(?:MEMORY \(your personal notes\)|USER PROFILE \(who the user is\))/u
@@ -63,14 +64,12 @@ const CODE_FENCE = /^ {0,3}(```|~~~)/u
 const INDENTED = /^(?: {2,}|\t)/u
 const BLANK = /^\s*$/u
 
-/** The text after a frontmatter block at the very top, or all of it when there is none. */
 function withoutFrontmatter(lines: readonly string[]) {
   if (!FRONTMATTER_FENCE.test(lines[0] ?? '')) return lines
   const end = lines.findIndex((line, index) => index > 0 && FRONTMATTER_FENCE.test(line))
   return end === -1 ? lines : lines.slice(end + 1)
 }
 
-/** Lines of a bullet's body without the indentation they share, so nested bullets read flat. */
 function dedented(lines: readonly string[]) {
   const indents = lines
     .filter((line) => !BLANK.test(line))
@@ -87,7 +86,6 @@ interface MarkdownSplit {
   kind: BlockKind | null
   first: string
   rest: string[]
-  /** Blank lines seen since the block's last line; a bullet keeps them if indented text follows. */
   blanks: number
   fence: string | null
 }
@@ -113,7 +111,6 @@ function startBlock(split: MarkdownSplit, kind: BlockKind, first: string) {
   split.first = first
 }
 
-/** A line inside a fenced code block: kept as written until the fence closes. */
 function continueFence(split: MarkdownSplit, line: string) {
   split.rest.push(line)
   if (split.fence !== null && line.trimStart().startsWith(split.fence)) {
@@ -122,7 +119,6 @@ function continueFence(split: MarkdownSplit, line: string) {
   }
 }
 
-/** Indented text under a bullet, after a blank line or not, belongs to it. */
 function continuesBullet(split: MarkdownSplit, line: string) {
   return split.kind === 'bullet' && (INDENTED.test(line) || split.blanks === 0)
 }
@@ -159,12 +155,6 @@ function readLine(split: MarkdownSplit, line: string) {
   startBlock(split, 'paragraph', line.trim())
 }
 
-/**
- * The entries of a Markdown memory file, such as OpenClaw's `MEMORY.md`: each top-level bullet
- * with the lines under it, and each paragraph, under the nearest heading above it. Headings,
- * frontmatter, HTML comments, rules and empty bullets are left out; a fenced code block is one
- * entry.
- */
 export function markdownNoteEntries(raw: string) {
   const split: MarkdownSplit = {
     entries: [],
@@ -179,4 +169,60 @@ export function markdownNoteEntries(raw: string) {
   for (const line of text.split('\n')) readLine(split, line)
   finishBlock(split)
   return split.entries
+}
+
+const ELLIPSIS = '…'
+const FIRST_SENTENCE = /^.+?[.!?](?=\s|$)/u
+const DETAILS_SEPARATOR = '\n\n'
+
+function shortLine(line: string) {
+  if (line.length <= NOTE_TEXT_MAX_LENGTH) return line
+  const sentence = FIRST_SENTENCE.exec(line)?.[0]
+  if (sentence !== undefined && sentence.length <= NOTE_TEXT_MAX_LENGTH) return sentence
+  const room = line.slice(0, NOTE_TEXT_MAX_LENGTH - ELLIPSIS.length)
+  const lastSpace = room.lastIndexOf(' ')
+  return `${(lastSpace > 0 ? room.slice(0, lastSpace) : room).trimEnd()}${ELLIPSIS}`
+}
+
+function sectionLine(entry: ImportedEntry) {
+  return entry.section === undefined ? undefined : `Section: ${entry.section}`
+}
+
+function fitted(text: string, room: number) {
+  return text.length <= room ? text : `${text.slice(0, room - ELLIPSIS.length)}${ELLIPSIS}`
+}
+
+function detailsOf(body: string, section: string | undefined) {
+  if (section === undefined) return fitted(body, NOTE_DETAILS_MAX_LENGTH)
+  const room = NOTE_DETAILS_MAX_LENGTH - section.length - DETAILS_SEPARATOR.length
+  return `${fitted(body, room)}${DETAILS_SEPARATOR}${section}`
+}
+
+/** `entry` as a note: its first line (shortened to fit) as the text. */
+export function importedNoteDraft(entry: ImportedEntry) {
+  const body = entry.body.trim()
+  const firstLine = noteTextAsOneLine(body.split('\n')[0] ?? '')
+  const text = shortLine(firstLine)
+  const shortened = text !== noteTextAsOneLine(body)
+  const section = sectionLine(entry)
+  const details = shortened ? detailsOf(body, section) : section
+  const draft: ImportedNoteDraft = {
+    text,
+    ...(details === undefined ? {} : { details }),
+    shortened,
+  }
+  return draft
+}
+
+const CURLY_SINGLE = /[‘’‚‛]/gu
+const CURLY_DOUBLE = /[“”„‟]/gu
+const CLOSING_PUNCTUATION = /[\s.!;:,]+$/u
+
+export function importedNoteKey(text: string) {
+  return noteTextAsOneLine(text)
+    .normalize('NFKC')
+    .replace(CURLY_SINGLE, "'")
+    .replace(CURLY_DOUBLE, '"')
+    .replace(CLOSING_PUNCTUATION, '')
+    .toLowerCase()
 }

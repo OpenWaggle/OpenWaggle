@@ -1,8 +1,8 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import {
   memoryImportPreviewRequestSchema,
   memoryNotesImportRequestSchema,
-} from '@shared/schemas/memory-note-import'
+} from '@shared/schemas/memory-notes-page'
 import {
   memoryNotesCommandSchema,
   memoryNotesCopyRequestSchema,

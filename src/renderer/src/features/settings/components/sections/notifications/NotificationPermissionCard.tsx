@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { DesktopNotificationPermissionStatus } from '@shared/types/desktop-notification'
 import { useEffect, useState } from 'react'
 import { api } from '@/shared/lib/ipc'

@@ -96,10 +96,14 @@ Pi, the agent engine inside OpenWaggle, keeps its files in `~/.pi/agent/`, or in
 | `models.json` | Custom providers and models |
 | `settings.json` | Pi's settings |
 | `mcp.json` | Pi's MCP servers for all projects |
-| `waggle-presets.json` | Your Waggle presets |
+| `waggle.json` | Your Waggle pairs in the `sequential` section, which `pi` writes (OpenWaggle reads it and never writes it), and any `parallel` section you keep for Pi |
+| `parallel-waggle.json` | Your Parallel Waggle lineups and **Running and fusing** defaults as an earlier beta saved them. OpenWaggle reads it below `waggle.json` and never writes it |
+| `waggle-presets.json` | Your Waggle pairs as earlier versions saved them. OpenWaggle and `pi` read it, only while `waggle.json` in the same folder has no `sequential` section, and never write it |
 | `sessions/` | Pi session files, one folder per working directory |
 | `web-search-cache/` | The pages [web search](/docs/using-openwaggle/web-search) read, so the agent can go back to a long page. It uses a page for an hour, and deletes older pages when a session starts or when it reads another page. Only your user account can read them |
 | `duckduckgo-cooldown.json` | The time until which web search leaves DuckDuckGo alone after a robot check. Only your user account can read it |
+
+The Waggle files here are shared with OpenWaggle only by `@openwaggle/pi-waggle` 0.3 and later. Version 0.2.x does not read `~/.openwaggle/waggle.json`, and after 0.3 has copied `waggle-presets.json` into `waggle.json`, a pair 0.2.x saves to `waggle-presets.json` is ignored.
 
 Without `PI_CODING_AGENT_DIR`, two things move the last two rows. If `XDG_CONFIG_HOME` is set in the Session Host's environment, they are in `$XDG_CONFIG_HOME/pi/`. Whichever folder that leaves, if it has no `web-search.json` for the `pi-web-access` package and `~/.pi/` has one, they are in `~/.pi/`. `PI_WEB_ACCESS_CACHE_ROOT` moves `web-search-cache/` alone, into the folder it names.
 
@@ -112,11 +116,14 @@ Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by t
 | Path | Contents |
 | --- | --- |
 | `mcp.json` | OpenWaggle's MCP servers for all projects |
+| `waggle.json` | Your Waggle pairs, Parallel Waggle lineups, **Running and fusing** defaults and default lineup. The **Waggle Mode** page writes it, and `pi` reads its `sequential` section without writing the file |
 | `mcp/` | The MCP Registry cache, backups of `mcp.json`, and `mcp.log` |
 | `agents/` | Your agent definitions |
 | `worktrees/` | Managed worktrees. See [Managed worktrees](#managed-worktrees) |
 | `chats/` | One folder for each chat. See [Chat folders](#chat-folders) |
 | `cache/tesseract/` | The text-recognition cache for image attachments |
+
+`pi` reads `waggle.json` here only from `@openwaggle/pi-waggle` 0.3 and later. Version 0.2.x ignores it.
 
 ## Standalone Linux Session Host
 
@@ -241,4 +248,4 @@ The install script saves an update channel in `install-update-channel`, in `~/Li
 
 ## Project folders
 
-A project can hold OpenWaggle and Pi files of its own, such as `.openwaggle/settings.json`, `.openwaggle/actions.json`, `.openwaggle/mcp.json`, `.openwaggle/agents/`, `.pi/mcp.json` and `.pi/waggle-presets.json`. [Configuration files](/docs/reference/configuration-files) lists each one.
+A project can hold OpenWaggle and Pi files of its own, such as `.openwaggle/settings.json`, `.openwaggle/actions.json`, `.openwaggle/mcp.json`, `.openwaggle/agents/`, `.openwaggle/waggle.json`, `.pi/mcp.json` and `.pi/waggle.json`. [Configuration files](/docs/reference/configuration-files) lists each one.

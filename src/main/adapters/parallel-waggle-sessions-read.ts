@@ -12,7 +12,13 @@ import { SessionDescendantRunRepository } from '../ports/session-descendant-run-
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
 import { BOUNDED_TOOL_OUTPUT } from '../ports/session-repository'
 import { UsageCostScannerService } from '../ports/usage-cost'
+import type { OrganizationWorkspaceRow } from './sqlite-session-organization-workspace'
 
+/**
+ * The query contract carries a Workspace's `lifecycleState` as a string, so the literal is typed
+ * against the Workspace table's states here: a state renamed there stops compiling.
+ */
+const WORKSPACE_READY: OrganizationWorkspaceRow['lifecycle_state'] = 'ready'
 const DESKTOP_CALLER = 'gui:local-user'
 /** The Host answers a member's reads from its own database; this bounds the Runs one read lists. */
 const TURNS_LIMIT = 200
@@ -89,6 +95,9 @@ export function readMemberFacts(sessionId: SessionId) {
       archived: read.session.archived,
       title: read.session.title,
       worktreePath: read.workspace.kind === 'managed-worktree' ? read.workspace.workingPath : null,
+      worktreeReady:
+        read.workspace.kind === 'managed-worktree' &&
+        read.workspace.lifecycleState === WORKSPACE_READY,
       run: runFact(read.runtime.activeRunId, runs[0]),
       activeRunId: read.runtime.activeRunId,
       hasMessages: (detail?.messages.length ?? 0) > 0,

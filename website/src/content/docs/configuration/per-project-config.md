@@ -145,13 +145,14 @@ your-project/
     settings.json
     actions.json
     mcp.json
+    waggle.json
     skills/
     extensions/
     prompts/
     themes/
   .pi/
     settings.json
-    waggle-presets.json
+    waggle.json
     skills/
     extensions/
     prompts/
@@ -182,9 +183,9 @@ OpenWaggle does not run shared setup or cleanup just because it finds it. You re
 
 OpenWaggle publishes a JSON Schema for each file whose format it owns. An editor that knows the schema completes keys and marks mistakes before OpenWaggle reads the file.
 
-In `.openwaggle/settings.json` and the `mcp.json` files in `~/.openwaggle/` and `.openwaggle/`, name the schema at the top, as in the example above. OpenWaggle keeps the `"$schema"` key when it writes those files.
+In `.openwaggle/settings.json`, the `mcp.json` files in `~/.openwaggle/` and `.openwaggle/`, and the `waggle.json` files, name the schema at the top, as in the example above. OpenWaggle keeps the `"$schema"` key when it writes those files.
 
-Two files cannot keep the key. OpenWaggle rejects any unknown key in `actions.json`, `"$schema"` included, and Settings rewrites the Waggle presets file without it. For those, tell your editor which schema to use. In VS Code, add this to the project's `.vscode/settings.json`:
+`actions.json` cannot keep the key. OpenWaggle rejects any unknown key in it, `"$schema"` included. For that file, tell your editor which schema to use. In VS Code, add this to the project's `.vscode/settings.json`:
 
 ```json
 {
@@ -192,10 +193,6 @@ Two files cannot keep the key. OpenWaggle rejects any unknown key in `actions.js
     {
       "fileMatch": ["**/.openwaggle/actions.json"],
       "url": "https://openwaggle.ai/schemas/project-actions-v1.schema.json"
-    },
-    {
-      "fileMatch": ["**/.pi/waggle-presets.json", "**/.pi/agent/waggle-presets.json"],
-      "url": "https://openwaggle.ai/schemas/waggle-presets.schema.json"
     }
   ]
 }

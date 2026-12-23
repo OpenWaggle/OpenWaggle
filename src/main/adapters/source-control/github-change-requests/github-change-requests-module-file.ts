@@ -37,7 +37,7 @@ export const GITHUB_CHANGE_REQUESTS_PEER_SOURCES = [
 
 /** The packages the driver imports, all of which the main bundle holds. */
 export const GITHUB_CHANGE_REQUESTS_PEER_PACKAGES = [
-  '@diegogbrisa/ts-match',
+  '@openwaggle/ts-match',
   'effect/Result',
 ] as const
 

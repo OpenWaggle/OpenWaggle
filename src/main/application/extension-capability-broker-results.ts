@@ -1,11 +1,20 @@
 import { OPENWAGGLE_EXTENSION_BROKER } from '@shared/constants/extension-broker'
 import type { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type { ExtensionInvokeInput } from '@shared/types/extension-broker'
+import type { ExtensionContributionRegistryEntry } from '@shared/types/extensions'
+import * as Effect from 'effect/Effect'
 import type { DiscoveredExtensionPackage, ExtensionPackageScope } from '../extensions/types'
 import { auditedFailure, auditedSuccess } from './extension-capability-broker-audit'
 import { routeDocsCapability } from './extension-capability-broker-docs'
-import { routeEmbeddingsCapability } from './extension-capability-broker-embeddings'
-import { hostContextPayloadIsValid } from './extension-capability-broker-model'
+import {
+  routeEmbeddingsCapability,
+  routeMemoryCapability,
+} from './extension-capability-broker-host-capabilities'
+import {
+  contributionEntryDeclaresCapability,
+  contributionEntryDeclaresMethod,
+  hostContextPayloadIsValid,
+} from './extension-capability-broker-model'
 import {
   routeActionCapability,
   routeSettingsCapability,
@@ -15,6 +24,11 @@ import { routeSessionResourceCapability } from './extension-capability-broker-re
 import { routeRuntimeContributionCapability } from './extension-capability-broker-runtime'
 import { routeSqliteCapability } from './extension-capability-broker-sqlite'
 import { routeStorageCapability } from './extension-capability-broker-storage-dispatch'
+import {
+  findManifestCapabilityDeclaration,
+  getDeclaredScopes,
+  methodIsDeclared,
+} from './extension-contribution-authorization-model'
 import {
   EXTENSION_PACKAGE_MUTATION_CAPABILITY_REJECTION,
   isExtensionPackageMutationCapability,
@@ -110,5 +124,63 @@ export function routeAuthorizedInvocation(input: {
       scope: input.invocation.scope,
       declaredScopes: input.declaredScopes,
     },
+  })
+}
+
+export function routeDeclaredInvocation(input: {
+  readonly invocation: ExtensionInvokeInput
+  readonly extensionPackage: DiscoveredExtensionPackage
+  readonly entry: ExtensionContributionRegistryEntry | null
+  readonly timestamp: number
+}) {
+  const { invocation, extensionPackage, entry, timestamp } = input
+  const { CAPABILITY, FAILURE_CODE } = OPENWAGGLE_EXTENSION_BROKER
+  return Effect.gen(function* () {
+    if (invocation.capability === CAPABILITY.MEMORY) {
+      return yield* routeMemoryCapability({ invocation, extensionPackage, timestamp })
+    }
+
+    const declaration = findManifestCapabilityDeclaration({
+      manifest: extensionPackage.manifest,
+      capability: invocation.capability,
+    })
+    if (!declaration || !contributionEntryDeclaresCapability({ entry, invocation })) {
+      return yield* auditedFailure({
+        invocation,
+        code: FAILURE_CODE.UNDECLARED_CAPABILITY,
+        message: `Capability "${invocation.capability}" is not declared for contribution "${invocation.contributionId}".`,
+        timestamp,
+      })
+    }
+
+    if (
+      !contributionEntryDeclaresMethod({ entry, invocation }) ||
+      !methodIsDeclared(declaration, invocation.method)
+    ) {
+      return yield* auditedFailure({
+        invocation,
+        code: FAILURE_CODE.UNDECLARED_METHOD,
+        message: `Method "${invocation.method}" is not declared for capability "${invocation.capability}".`,
+        timestamp,
+      })
+    }
+
+    const declaredScopes = getDeclaredScopes(declaration)
+    if (!declaredScopes.includes(invocation.scope.kind)) {
+      return yield* auditedFailure({
+        invocation,
+        code: FAILURE_CODE.UNDECLARED_SCOPE,
+        message: `Scope "${invocation.scope.kind}" is not declared for capability "${invocation.capability}".`,
+        timestamp,
+      })
+    }
+
+    return yield* routeAuthorizedInvocation({
+      invocation,
+      extensionPackage,
+      packageScope: extensionPackage.scope,
+      declaredScopes,
+      timestamp,
+    })
   })
 }

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://openwaggle.ai/schemas/waggle-presets.schema.json",
   "title": "OpenWaggle Waggle presets",
-  "description": "Waggle presets in <project>/.pi/waggle-presets.json or ~/.pi/agent/waggle-presets.json. The Waggle Mode page writes this file.",
+  "description": "The legacy Waggle presets file, <project>/.pi/waggle-presets.json or ~/.pi/agent/waggle-presets.json. OpenWaggle and pi-waggle still read it, and never write it, but only while the waggle.json in the same folder has no sequential section: pi-waggle’s first write copies its presets and hidden built-in ids into that section.",
   "type": "object",
   "properties": {
     "wagglePresets": {

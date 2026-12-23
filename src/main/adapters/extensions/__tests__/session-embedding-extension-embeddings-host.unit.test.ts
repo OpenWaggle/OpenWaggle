@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SessionEmbeddingModel } from '../../multilingual-e5-session-embedding-model'
 import type { SessionEmbeddingModelAvailability } from '../../session-embedding-model-files'
 import { SessionEmbeddingModelUnavailableError } from '../../session-embedding-model-files'
-import { makeSessionEmbeddingExtensionEmbeddingsHost } from '../session-embedding-extension-embeddings-host'
+import { makeSessionEmbeddingExtensionEmbeddingsHost } from '../extension-host-capability-adapters'
 
 const METADATA = { id: 'test/e5', revision: 'r1', dimensions: 3, dtype: 'q8' } as const
 

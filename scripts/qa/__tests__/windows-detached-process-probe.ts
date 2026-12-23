@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assertMatching, P } from '@diegogbrisa/ts-match'
+import { assertMatching, P } from '@openwaggle/ts-match'
 import { build } from 'vite'
 import { buildSafeElectronEnvironment } from '../../safe-electron-environment'
 import {

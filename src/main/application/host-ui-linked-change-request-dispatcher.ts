@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { changeRequestWatchUntilSchema } from '@shared/schemas/change-request-watch'
 import {
   linkedChangeRequestSummarySessionIdsSchema,

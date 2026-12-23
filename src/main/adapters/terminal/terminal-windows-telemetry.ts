@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import type * as NodePtyModule from 'node-pty'
 import type { ProcessProbeOptions, ProcessRow } from './terminal-process-probes'
 import { terminalBackendModule } from './terminal-pty-backend-fields'

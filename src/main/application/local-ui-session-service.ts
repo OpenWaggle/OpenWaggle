@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import {
   SESSION_ALREADY_DELETED_MESSAGE,
   SESSION_NOT_ARCHIVED_MESSAGE,

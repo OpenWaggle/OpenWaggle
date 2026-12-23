@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import type { SourceControlProviderSource } from '@shared/types/source-control'
 import { answeredByGitHub, parseChangeRequestUrl } from '@shared/utils/change-request-url'

@@ -21,7 +21,7 @@ import {
   normalizeInput,
   pickInvocationPackage,
 } from './extension-capability-broker-model'
-import { routeDeclaredInvocation } from './extension-capability-broker-declared'
+import { routeDeclaredInvocation } from './extension-capability-broker-results'
 import { listExtensionContributionRegistryView } from './extension-contribution-registry-service'
 import { invocationHasMountedSessionBinding } from './extension-invocation-binding'
 

@@ -8,8 +8,9 @@
  * beside the bundle (pi-main-bundle-web-access-smoke.ts), a prompt answered through the OpenAI
  * SDK and one through the Google GenAI SDK, each in another such file
  * (pi-main-bundle-provider-sdk-smoke.ts), an extension written in TypeScript from a file,
- * through jiti in another such file (pi-main-bundle-extension-file-smoke.ts), and highlight.js's
- * full language set from one more (pi-main-bundle-highlight-smoke.ts). Pi is imported
+ * through jiti in another such file (pi-main-bundle-extension-file-smoke.ts), and highlight.js
+ * from one more, first with Pi's 21 startup languages and then with all of them
+ * (pi-main-bundle-highlight-smoke.ts). Pi is imported
  * dynamically because the Pi SDK boundary rule confines static imports to `src/main/adapters/pi/`;
  * the literal specifier is still inlined into the one main chunk.
  */
@@ -478,7 +479,7 @@ async function main() {
       workDirectory,
       path.dirname(process.argv[1] ?? ''),
     )
-    // Last, so it also shows that nothing before it loaded highlight.js's full language set.
+    // Last, so it also shows that nothing before it loaded highlight.js.
     const highlightLanguages = await checkBundledHighlightLanguages(
       path.dirname(process.argv[1] ?? ''),
     )

@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type {
   GitBranchMutationFailure,
   GitBranchMutationResult,
@@ -35,18 +35,18 @@ export async function resolveGitCommitResult(
   resultPromise: Promise<GitCommitResult>,
   onSuccess: () => Promise<unknown>,
 ) {
-  const result = await match
-    .promise(resultPromise)
-    .with({ ok: true }, async (commitResult) => {
+  const result = await matchBy
+    .promise(resultPromise, 'ok')
+    .with(true, async (commitResult) => {
       await onSuccess()
       return commitResult
     })
-    .with({ ok: false }, (commitResult) => commitResult)
+    .with(false, (commitResult) => commitResult)
     .safeExhaustive()
 
-  return match(result)
-    .with({ ok: true }, ({ value }) => value)
-    .with({ ok: false }, ({ error }) => gitCommitFailureFromError(error))
+  return matchBy(result, 'ok')
+    .with(true, ({ value }) => value)
+    .with(false, ({ error }) => gitCommitFailureFromError(error))
     .exhaustive()
 }
 
@@ -54,17 +54,17 @@ export async function resolveGitBranchMutationResult(
   resultPromise: Promise<GitBranchMutationResult>,
   onSuccess: () => Promise<unknown>,
 ) {
-  const result = await match
-    .promise(resultPromise)
-    .with({ ok: true }, async (branchResult) => {
+  const result = await matchBy
+    .promise(resultPromise, 'ok')
+    .with(true, async (branchResult) => {
       await onSuccess()
       return branchResult
     })
-    .with({ ok: false }, (branchResult) => branchResult)
+    .with(false, (branchResult) => branchResult)
     .safeExhaustive()
 
-  return match(result)
-    .with({ ok: true }, ({ value }) => value)
-    .with({ ok: false }, ({ error }) => gitBranchFailureFromError(error))
+  return matchBy(result, 'ok')
+    .with(true, ({ value }) => value)
+    .with(false, ({ error }) => gitBranchFailureFromError(error))
     .exhaustive()
 }

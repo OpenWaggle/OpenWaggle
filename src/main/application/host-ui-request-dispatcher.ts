@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { toHostUiJsonValue } from '@shared/host-ui-json'
 import type { HostUiRevision35Channel } from '@shared/types/host-ui-machine-channels/revision-35'
 import type { HostBackedGuiChannel, HostUiV1Request } from '@shared/types/host-ui-protocol'

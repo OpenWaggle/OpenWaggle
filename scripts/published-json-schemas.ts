@@ -20,6 +20,8 @@ import {
 } from './published-json-schemas-settings'
 import {
   WAGGLE_PRESETS_SCHEMA_FILE,
+  WAGGLE_SCHEMA_FILE,
+  waggleJsonSchema,
   wagglePresetsJsonSchema,
 } from './published-json-schemas-waggle'
 
@@ -36,6 +38,7 @@ export const PUBLISHED_JSON_SCHEMAS: readonly PublishedJsonSchema[] = [
   { fileName: PROJECT_ACTIONS_SCHEMA_FILE, build: projectActionsJsonSchema },
   { fileName: PROJECT_SETTINGS_SCHEMA_FILE, build: projectSettingsJsonSchema },
   { fileName: MCP_SCHEMA_FILE, build: mcpConfigJsonSchema },
+  { fileName: WAGGLE_SCHEMA_FILE, build: waggleJsonSchema },
   { fileName: WAGGLE_PRESETS_SCHEMA_FILE, build: wagglePresetsJsonSchema },
   { fileName: EXTENSION_MANIFEST_SCHEMA_FILE, build: extensionManifestJsonSchema },
 ]

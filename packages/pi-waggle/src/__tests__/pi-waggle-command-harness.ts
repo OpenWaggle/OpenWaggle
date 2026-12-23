@@ -15,7 +15,7 @@ const testUserHomeDir = homedir().startsWith(TEST_HOME_PREFIX) ? homedir() : fal
 
 export const userHomeDir = testUserHomeDir
 export const projectDir = `${testUserHomeDir}-project`
-export const PROJECT_SCOPE_LABEL = 'Project (.pi/waggle-presets.json)'
+export const PROJECT_SCOPE_LABEL = 'Project (.pi/waggle.json)'
 export const PRIMARY_MODEL = 'openai/gpt-5.5'
 
 const FIRST_PROVIDER_CHARACTER_INDEX = 0

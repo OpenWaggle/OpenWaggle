@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
 import { actionDefinitionIdSchema } from '@shared/schemas/action-definitions'
 import type {
@@ -9,13 +9,13 @@ import type {
 } from '@shared/types/action-definitions'
 
 export function preparationExecutionKey(definition: PreparationDefinition) {
-  const invocation = match(definition.invocation)
-    .with({ type: 'command' }, ({ command, directory }) => ({
+  const invocation = matchBy(definition.invocation, 'type')
+    .with('command', ({ command, directory }) => ({
       type: 'command',
       command,
       directory,
     }))
-    .with({ type: 'task' }, ({ task }) => ({
+    .with('task', ({ task }) => ({
       type: 'task',
       provider: task.provider,
       source: task.source,

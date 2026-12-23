@@ -1,5 +1,5 @@
 import { sha256 } from '../platform/hashing'
-import { match } from '@diegogbrisa/ts-match'
+import { match, matchBy } from '@openwaggle/ts-match'
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { safeDecodeUnknown } from '@shared/schema'
 import { sourceControlConfigureRequestSchema } from '@shared/schemas/source-control'
@@ -44,27 +44,27 @@ async function sessionRequest(
   scope: SourceControlToolScope,
   backend: SourceControlToolBackend,
 ) {
-  return match(params)
-    .with({ change: 'set-host-provider' }, ({ host, provider }) => ({
+  return matchBy(params, 'change')
+    .with('set-host-provider', ({ host, provider }) => ({
       kind: 'set-host-provider' as const,
       host,
       provider,
     }))
-    .with({ change: 'declare-project-host' }, ({ host, provider }) => ({
+    .with('declare-project-host', ({ host, provider }) => ({
       kind: 'declare-project-host' as const,
       projectPath: scope.projectRoot,
       workingPath: scope.workingPath,
       host,
       provider,
     }))
-    .with({ change: 'set-open-destination' }, ({ scope: level, destination }) => ({
+    .with('set-open-destination', ({ scope: level, destination }) => ({
       kind: 'set-open-destination' as const,
       scope: level,
       destination,
       ...(level === 'user' ? {} : { projectPath: scope.projectRoot }),
       ...(level === 'project-shared' ? { workingPath: scope.workingPath } : {}),
     }))
-    .with({ change: 'set-repository-account' }, async ({ login }) => {
+    .with('set-repository-account', async ({ login }) => {
       const repository = await sessionRepositoryKey(scope, backend)
       if (!repository) {
         return "This Session's remote has no resolved repository. Run status first."
@@ -75,8 +75,8 @@ async function sessionRequest(
 }
 
 function describeChange(request: SourceControlConfigureRequest) {
-  return match(request)
-    .with({ kind: 'set-host-provider' }, ({ host, provider }) =>
+  return matchBy(request, 'kind')
+    .with('set-host-provider', ({ host, provider }) =>
       match(provider)
         .with(null, () => `Forget the provider chosen or detected for ${host}.`)
         .with(
@@ -86,22 +86,22 @@ function describeChange(request: SourceControlConfigureRequest) {
         .with('github', 'gitlab', (id) => `Use ${PROVIDER_NAMES[id]} for ${host} in every project.`)
         .exhaustive(),
     )
-    .with({ kind: 'declare-project-host' }, ({ host, provider }) =>
+    .with('declare-project-host', ({ host, provider }) =>
       provider
         ? `Declare in this project's shared .openwaggle/settings.json that ${host} runs ${PROVIDER_NAMES[provider]}, and approve it for this project.`
         : `Remove ${host} from this project's shared .openwaggle/settings.json.`,
     )
-    .with({ kind: 'set-open-destination' }, ({ scope, destination }) =>
+    .with('set-open-destination', ({ scope, destination }) =>
       destination
         ? `Open change requests in ${DESTINATION_NAMES[destination]} ${SCOPE_NAMES[scope]}.`
         : `Clear the change request open destination ${SCOPE_NAMES[scope]}.`,
     )
-    .with({ kind: 'set-repository-account' }, ({ repository, login }) =>
+    .with('set-repository-account', ({ repository, login }) =>
       login
         ? `Use the account "${login}" for ${repository}.`
         : `Choose the account for ${repository} automatically.`,
     )
-    .with({ kind: 'decide-project-declaration' }, ({ decision }) =>
+    .with('decide-project-declaration', ({ decision }) =>
       decision === 'approved'
         ? "Approve this project's declared source control hosts."
         : "Decline this project's declared source control hosts.",

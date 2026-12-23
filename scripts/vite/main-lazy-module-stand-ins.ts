@@ -3,8 +3,8 @@ import { comparablePath } from './comparable-path'
 
 /**
  * A file of the package a lazy module is built from that the main bundle keeps, and that the lazy
- * module must act on through the main bundle's copy rather than one of its own: highlight.js's
- * core, on which Pi registered its eager languages
+ * module must act on through the main bundle's copy rather than one of its own. No lazy module uses
+ * one today: highlight.js's core was the last, until the core moved into its languages module
  * (scripts/vite/highlight-languages-lazy-module.ts).
  */
 export interface MainLazyModuleStandIn {
@@ -16,10 +16,24 @@ export interface MainLazyModuleStandIn {
   readonly module: string
 }
 
+/** One group of package specifiers resolved to a single loader in the main build. */
+export interface MainLazyModuleReplacement {
+  readonly specifiers: readonly string[]
+  readonly loader: string
+}
+
 /** What the main build reads of a lazy module to resolve its loader's imports. */
 interface LoaderStandIns {
-  readonly replaces?: { readonly loader: string }
+  readonly replaces?: { readonly loader: string } | readonly { readonly loader: string }[]
   readonly standIns?: readonly MainLazyModuleStandIn[]
+}
+
+/** A lazy module's `replaces`, one group or several, as a list of groups. */
+export function replacementsOf<R extends { readonly loader: string }>(
+  replaces: R | readonly R[] | undefined,
+) {
+  if (replaces === undefined) return []
+  return 'loader' in replaces ? [replaces] : replaces
 }
 
 /**
@@ -55,8 +69,8 @@ export function loaderStandInFileOf(
   modules: readonly LoaderStandIns[],
 ) {
   if (importer === undefined) return null
-  const module = modules.find(
-    (candidate) => candidate.replaces !== undefined && isFile(importer, candidate.replaces.loader),
+  const module = modules.find((candidate) =>
+    replacementsOf(candidate.replaces).some(({ loader }) => isFile(importer, loader)),
   )
   return module?.standIns?.find((standIn) => standIn.specifier === source)?.file ?? null
 }

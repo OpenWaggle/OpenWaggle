@@ -103,30 +103,26 @@ describe('the main lazy modules check', () => {
 
   const HIGHLIGHT_JS = 'node_modules/.bun/highlight.js@10.7.3/node_modules/highlight.js'
 
-  // Pi registers these on highlight.js's core when its syntax highlighting loads.
-  it('passes a main chunk that holds the highlight.js files Pi imports at startup', () => {
-    const modules = [
-      'src/main/index.ts',
-      `${HIGHLIGHT_JS}/lib/core.js`,
-      `${HIGHLIGHT_JS}/lib/languages/bash.js`,
-      `${HIGHLIGHT_JS}/lib/languages/typescript.js`,
-    ]
+  // Every highlight.js file (core, eager languages, and full index) lives in the lazy module now,
+  // so no main chunk may hold any file from highlight.js.
+  it.each(['lib/core.js', 'lib/languages/bash.js', 'lib/languages/haskell.js', 'lib/index.js'])(
+    'fails a main chunk that holds highlight.js %s',
+    (file) => {
+      const modules = ['src/main/index.ts', `${HIGHLIGHT_JS}/${file}`]
 
-    expect(mainLazyModuleFailures(build({ modules }))).toEqual([])
-  })
+      expect(mainLazyModuleFailures(build({ modules }))).toEqual([
+        expect.stringContaining(
+          `holds ${HIGHLIGHT_JS}/${file}: highlight.js belongs in ${HIGHLIGHT_LANGUAGES_LAZY_MODULE.fileName}`,
+        ),
+      ])
+    },
+  )
 
   // The chunk manifest writes ids with forward slashes; an id that kept Windows's backslashes
-  // must read as the same package file, not as a file the main bundle may not hold.
+  // must still be recognized as belonging to highlight.js.
   it('reads the package file of a module id written with backslashes', () => {
     const windows = (id: string) => id.replaceAll('/', '\\')
 
-    expect(
-      mainLazyModuleFailures(
-        build({
-          modules: ['src\\main\\index.ts', windows(`C:/repo/${HIGHLIGHT_JS}/lib/core.js`)],
-        }),
-      ),
-    ).toEqual([])
     expect(
       mainLazyModuleFailures(
         build({ modules: [windows(`C:/repo/${HIGHLIGHT_JS}/lib/languages/haskell.js`)] }),
@@ -137,25 +133,6 @@ describe('the main lazy modules check', () => {
       ),
     ])
   })
-
-  // The regression this guards: Pi's import of lib/index.js resolved to the package again puts
-  // 170 languages (874 KiB) back into what every process reads at startup.
-  it.each(['lib/languages/haskell.js', 'lib/index.js'])(
-    'fails a main chunk that holds highlight.js %s, which Pi loads only for every language',
-    (file) => {
-      const modules = [
-        'src/main/index.ts',
-        `${HIGHLIGHT_JS}/lib/core.js`,
-        `${HIGHLIGHT_JS}/${file}`,
-      ]
-
-      expect(mainLazyModuleFailures(build({ modules }))).toEqual([
-        expect.stringContaining(
-          `holds ${HIGHLIGHT_JS}/${file}: highlight.js belongs in ${HIGHLIGHT_LANGUAGES_LAZY_MODULE.fileName}`,
-        ),
-      ])
-    },
-  )
 })
 
 describe('a main bundle start', () => {
@@ -237,8 +214,7 @@ describe('a package the main bundle loads from a lazy module', () => {
     'jiti/register',
     'typebox',
     '@openwaggle/web-access',
-    'highlight.js/lib/core.js',
-    'highlight.js/lib/languages/bash.js',
+    'highlight.js/lib/languages/haskell.js',
   ])('leaves %s to the resolver', (name) => {
     expect(mainBundleLoaderOf(name)).toBeNull()
   })

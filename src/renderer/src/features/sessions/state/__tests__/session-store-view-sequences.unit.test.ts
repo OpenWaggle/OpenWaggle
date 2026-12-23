@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { SessionId, SessionNodeId } from '@shared/types/brand'
 import type { SessionWorkspace, SessionWorkspaceSelection } from '@shared/types/session'
 import type { SessionWorkspaceRequest } from '@shared/types/session-transcript-window'

@@ -53,40 +53,58 @@ open **Settings > Memory**, turn on Notebook and Handbook, and choose Notebook a
 are saved.
 
 In a hidden QA app (`bun run dev:debug`), the Folder… button opens a native dialog, which
-automation refuses. Install through the preload API from the DevTools endpoint instead:
+automation refuses. Install through the preload API from the DevTools endpoint instead (see
+below).
 
-```js
-await window.api.installExtension({
-  source: '/absolute/path/to/memory-notebook',
-  scope: { kind: 'global' },
-})
-```
+## Hidden QA with the live providers
 
-## What hidden QA can and cannot check
-
-`bun run dev:debug` always sets `OPENWAGGLE_AUTOMATION=1`, and under it OpenWaggle never runs a
+`bun run dev:debug` always sets `OPENWAGGLE_AUTOMATION=1`, and under it OpenWaggle runs no
 `trusted.main` module (`activateTrustedMainExtension` in
 `src/main/extensions/trusted-main-activation.ts` throws `TrustedMainAutomationDisabledError`
-before it loads the module). No setting or variable turns that off:
-`OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS=1` only keeps OpenWaggle's own Pi extension
-factories (the `hive` tool and the like), and it does not apply to extension packages. So in a
-hidden app:
+before it loads the module). The one exception is `OPENWAGGLE_AUTOMATION_TRUSTED_MAIN` (ADR 0102):
+a folder install from a folder it lists runs, in a development build only.
 
-- The install, the package card and the manifest's two providers (as Settings > Memory lists them
-  from `contributions.memoryProviders`) can be checked. The providers show as not running.
-- The settings section can be checked: it opens the database through `sdk.sqlite` from the window,
-  so it shows `0 notes in the notebook.` and Reset notebook works.
-- Saving to and searching the notebook or the handbook cannot be checked, because neither provider
-  registers.
+1. Build the fixture into a folder:
 
-The live providers are covered by the integration tests
+   ```bash
+   bun run extension:qa:install openwaggle-memory-notebook --out "$TMPDIR/memory-notebook"
+   ```
+
+2. Start the hidden app with the folder listed. `OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS=1`
+   keeps OpenWaggle's own Pi extension tools, which automation otherwise hides from the model:
+
+   ```bash
+   OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS=1 \
+   OPENWAGGLE_AUTOMATION_TRUSTED_MAIN="$TMPDIR/memory-notebook" \
+     nohup bun run dev:debug > "$TMPDIR/qa-app.log" 2>&1 &
+   ```
+
+3. Install it from the DevTools endpoint the launcher printed:
+
+   ```js
+   await window.api.installExtension({
+     source: '/absolute/path/to/memory-notebook',
+     scope: { kind: 'global' },
+   })
+   ```
+
+The app's log then has a warning, `Hidden QA runs a trusted main extension from a listed folder`,
+naming `openwaggle-memory-notebook` and the folder, and the main module registers Notebook and
+Handbook, as in a headed app.
+
+Limits:
+
+- Only a folder install from a listed folder runs. The listed folder, the folder the install
+  record names and the folder the package runs from are compared by real path, so a symlink to the
+  folder works. A relative path or a folder that does not exist is ignored with a warning.
+- A packaged app ignores the variable.
+- Without the variable, hidden QA can check the install, the package card, the manifest's two
+  providers (shown as not running) and the settings section, which opens the database through
+  `sdk.sqlite` from the window (`0 notes in the notebook.`, and Reset notebook works). Saving to and
+  searching the notebook or the handbook need the variable.
+
+The live providers are also covered by the integration tests
 (`src/main/adapters/extensions/__tests__/memory-notebook-fixture.integration.test.ts`, which runs
 `runMemoryProviderContractTests` against both, and
 `src/main/adapters/pi/__tests__/memory-notebook-fixture.integration.test.ts`, which runs
 `save_note` and `search_notes` in a Pi Chat Run).
-
-To check them in the real app, use the visible debug app, `bun run dev:debug:headed`. It does not
-set `OPENWAGGLE_AUTOMATION`, so the main module runs, and DevTools answers on port 9222. Agents
-must not start it unless the maintainer approves that exact run. Point `OPENWAGGLE_USER_DATA_DIR`,
-`HOME` and `PI_CODING_AGENT_DIR` at scratch folders first, as the `electron-qa` skill says, so the
-run stays off the real profile. Then install the built folder as above.

@@ -32,10 +32,25 @@ function lineup(name: string, attempts = 2) {
   } satisfies LineupInput
 }
 
-const userFile = () => path.join(os.homedir(), '.pi', 'agent', 'parallel-waggle.json')
+const userFile = () => path.join(os.homedir(), '.openwaggle', 'waggle.json')
+const piUserFile = () => path.join(os.homedir(), '.pi', 'agent', 'waggle.json')
+const projectFile = (project: string) => path.join(project, '.openwaggle', 'waggle.json')
+
+async function writeJson(file: string, content: unknown) {
+  await fs.mkdir(path.dirname(file), { recursive: true })
+  await fs.writeFile(file, JSON.stringify(content))
+}
+
+async function readJson(file: string) {
+  const parsed: unknown = JSON.parse(await fs.readFile(file, 'utf8'))
+  return parsed
+}
 
 // The test file's home folder is shared by its tests, so each starts with no settings.
-beforeEach(() => fs.rm(path.dirname(userFile()), { recursive: true, force: true }))
+beforeEach(async () => {
+  await fs.rm(path.join(os.homedir(), '.openwaggle'), { recursive: true, force: true })
+  await fs.rm(path.join(os.homedir(), '.pi'), { recursive: true, force: true })
+})
 
 describe('SettingsParallelWaggleRepositoryLive: Lineups', () => {
   it('lists nothing before the first save, and creates no file by reading', async () => {
@@ -53,7 +68,7 @@ describe('SettingsParallelWaggleRepositoryLive: Lineups', () => {
       updatedAt: saved.createdAt,
     })
     const file = JSON.parse(await fs.readFile(userFile(), 'utf8'))
-    expect(file).toEqual({ lineups: [saved] })
+    expect(file).toEqual({ parallel: { lineups: [saved] } })
     await expect(run((repository) => repository.listLineups(null))).resolves.toEqual([saved])
   })
 
@@ -104,10 +119,9 @@ describe('SettingsParallelWaggleRepositoryLive: Lineups', () => {
       repository.saveLineup({ ...lineup('Project copy'), id: shared.id }, project),
     )
 
-    const projectFile = JSON.parse(
-      await fs.readFile(path.join(project, '.pi', 'parallel-waggle.json'), 'utf8'),
-    )
-    expect(projectFile).toEqual({ lineups: [overriding] })
+    await expect(readJson(projectFile(project))).resolves.toEqual({
+      parallel: { lineups: [overriding] },
+    })
     await expect(run((repository) => repository.listLineups())).resolves.toEqual([shared, mine])
     await expect(run((repository) => repository.listLineups(project))).resolves.toEqual([
       mine,
@@ -124,7 +138,7 @@ describe('SettingsParallelWaggleRepositoryLive: Lineups', () => {
   it('skips a stored Lineup it cannot read, and reads the others', async () => {
     const good = await run((repository) => repository.saveLineup(lineup('Good')))
     const file = JSON.parse(await fs.readFile(userFile(), 'utf8'))
-    file.lineups.push({ id: 'broken', name: '', models: [] }, 'not a lineup')
+    file.parallel.lineups.push({ id: 'broken', name: '', models: [] }, 'not a lineup')
     await fs.writeFile(userFile(), JSON.stringify(file))
 
     await expect(run((repository) => repository.listLineups())).resolves.toEqual([good])
@@ -142,7 +156,7 @@ describe('SettingsParallelWaggleRepositoryLive: Lineups', () => {
   it('leaves no temporary file behind', async () => {
     await run((repository) => repository.saveLineup(lineup('Tidy')))
 
-    await expect(fs.readdir(path.dirname(userFile()))).resolves.toEqual(['parallel-waggle.json'])
+    await expect(fs.readdir(path.dirname(userFile()))).resolves.toEqual(['waggle.json'])
   })
 })
 
@@ -168,8 +182,7 @@ describe('SettingsParallelWaggleRepositoryLive: defaults', () => {
     await expect(run((repository) => repository.listLineups())).resolves.toEqual([saved])
     const another = await run((repository) => repository.saveLineup(lineup('More')))
     expect(JSON.parse(await fs.readFile(userFile(), 'utf8'))).toEqual({
-      lineups: [saved, another],
-      defaults: chosen,
+      parallel: { lineups: [saved, another], defaults: chosen },
     })
   })
 
@@ -177,7 +190,7 @@ describe('SettingsParallelWaggleRepositoryLive: defaults', () => {
     await fs.mkdir(path.dirname(userFile()), { recursive: true })
     await fs.writeFile(
       userFile(),
-      JSON.stringify({ lineups: [], defaults: { workspace: 'cloud' } }),
+      JSON.stringify({ parallel: { lineups: [], defaults: { workspace: 'cloud' } } }),
     )
 
     await expect(run((repository) => repository.getDefaults())).resolves.toEqual(
@@ -187,20 +200,26 @@ describe('SettingsParallelWaggleRepositoryLive: defaults', () => {
 
   it('keeps the defaults of a project file as they are, and never reads them', async () => {
     const project = await temporaryTestDirectory('parallel-waggle-defaults-project-')
-    await fs.mkdir(path.join(project, '.pi'), { recursive: true })
-    await fs.writeFile(
-      path.join(project, '.pi', 'parallel-waggle.json'),
-      JSON.stringify({ lineups: [], defaults: chosen }),
-    )
+    await writeJson(projectFile(project), { parallel: { lineups: [], defaults: chosen } })
 
     const saved = await run((repository) => repository.saveLineup(lineup('Project one'), project))
 
-    const file = JSON.parse(
-      await fs.readFile(path.join(project, '.pi', 'parallel-waggle.json'), 'utf8'),
-    )
-    expect(file).toEqual({ lineups: [saved], defaults: chosen })
+    await expect(readJson(projectFile(project))).resolves.toEqual({
+      parallel: { lineups: [saved], defaults: chosen },
+    })
     await expect(run((repository) => repository.getDefaults())).resolves.toEqual(
       DEFAULT_PARALLEL_WAGGLE_DEFAULTS,
     )
+  })
+
+  it("reads Pi's file when OpenWaggle's has none, and OpenWaggle's over it", async () => {
+    const piChoice = { ...chosen, workspace: 'separate-worktrees', autoFuse: false } as const
+    await writeJson(piUserFile(), { parallel: { defaults: piChoice } })
+    await expect(run((repository) => repository.getDefaults())).resolves.toEqual(piChoice)
+
+    await run((repository) => repository.setDefaults(chosen))
+
+    await expect(run((repository) => repository.getDefaults())).resolves.toEqual(chosen)
+    await expect(readJson(piUserFile())).resolves.toEqual({ parallel: { defaults: piChoice } })
   })
 })

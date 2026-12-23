@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { memoryOpeningText } from '../memory-opening'
+import { memoryOpeningText } from '../always-loaded-limit'
 import { type Note, NoteId } from '../note'
 
 function note(id: string, text: string) {

@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { McpConfigFileKind, McpServerFileReference } from '@shared/types/mcp-configuration'
 import { cn } from '@/shared/lib/cn'
 import { tildifyPath } from '@/shared/lib/tildify-path'

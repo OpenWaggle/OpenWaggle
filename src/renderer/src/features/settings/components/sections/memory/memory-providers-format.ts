@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type {
   MemoryProvidersPage,
   MemoryProviderStatusView,
@@ -15,19 +15,19 @@ export type MemoryBadgeTone = 'neutral' | 'good' | 'warning' | 'error'
 
 /** The status badge, and the provider's own sentence when it has one. */
 export function providerStatusBadge(status: MemoryProviderStatusView) {
-  return match(status)
-    .with({ state: 'ready' }, () => ({ label: 'Ready', tone: 'good' as const }))
-    .with({ state: 'needs-setup' }, (value) => ({
+  return matchBy(status, 'state')
+    .with('ready', () => ({ label: 'Ready', tone: 'good' as const }))
+    .with('needs-setup', (value) => ({
       label: 'Needs setup',
       tone: 'warning' as const,
       message: value.message,
     }))
-    .with({ state: 'unavailable' }, (value) => ({
+    .with('unavailable', (value) => ({
       label: 'Unavailable',
       tone: 'error' as const,
       message: value.message,
     }))
-    .with({ state: 'not-running' }, () => ({
+    .with('not-running', () => ({
       label: 'Not running',
       tone: 'neutral' as const,
       message: 'Its extension is off or still starting.',

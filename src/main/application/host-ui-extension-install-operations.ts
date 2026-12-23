@@ -15,7 +15,7 @@ import {
   type HostUiExtensionInstallChannel,
 } from '@shared/types/host-ui-revision-39'
 import * as Effect from 'effect/Effect'
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { ExtensionPackageScope } from '../extensions/types'
 import {
   installExtension,
