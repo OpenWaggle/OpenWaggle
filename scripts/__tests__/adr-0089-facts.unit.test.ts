@@ -51,7 +51,6 @@ const ADRS_AFTER_CHANGES = [
   'docs/adr/0094-the-session-host-runs-a-headless-browser-it-downloads-once.md',
   'docs/adr/0096-extensions-are-installed-from-npm-git-a-zip-or-a-folder-and-trusted-by-installing.md',
   'docs/adr/0060-automatic-worktree-removal-counts-from-archive.md',
-  'docs/adr/0095-a-standalone-linux-host-installs-from-a-verified-tarball.md',
   'docs/adr/0097-memory-providers-register-through-the-extension-sdk-and-run-together.md',
   'docs/adr/0076-a-chat-is-a-session-with-no-project-and-no-sandbox.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
@@ -86,6 +85,7 @@ const CHANGES_AFTER_ADRS: readonly { name: string; from: number; to: number }[] 
  */
 const ADRS_AFTER_LATEST_CHANGES = [
   'docs/adr/0098-source-control-drivers-call-the-providers-api-and-the-cli-is-one-credential-source.md',
+  'docs/adr/0095-a-standalone-linux-host-installs-from-a-verified-tarball.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
