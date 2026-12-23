@@ -249,6 +249,8 @@ export function makeContext(world: World, sql: SqlClient.SqlClient) {
       deleteLineup: () => Effect.void,
       getDefaults: () => Effect.succeed(world.defaults),
       setDefaults: (defaults) => Effect.succeed(defaults),
+      getDefaultLineup: () => Effect.succeed(null),
+      setDefaultLineup: () => Effect.void,
     },
     now: () => world.clock,
     newId: () => world.nextId(),
