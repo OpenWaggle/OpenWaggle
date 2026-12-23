@@ -8,8 +8,9 @@ const SENTENCE_END = /(?<=[.!?])\s/u
 /** The start of the sentence a launch stops with while its setup waits for the person's check. */
 const SETUP_WAITING_SENTENCE = firstSentence(workspaceSetupBlockedMessage('review-required'))
 
-/** Nothing failed: the worktree's Workspace setup waits for the person's check, in the Session. */
-export const SETUP_WAITING_REASON = 'Worktree setup is waiting to be checked. Open it to check it.'
+/** Nothing failed: the Workspace setup waits for the person's check, in the Session. */
+export const SETUP_WAITING_REASON =
+  'Workspace setup is waiting to be checked. Open this attempt to review it.'
 
 function firstSentence(message: string) {
   return message.split('\n', 1)[0]?.split(SENTENCE_END, 1)[0]?.trim() ?? ''

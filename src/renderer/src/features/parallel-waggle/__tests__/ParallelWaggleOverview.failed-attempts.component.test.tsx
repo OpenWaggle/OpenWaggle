@@ -69,7 +69,9 @@ describe('the Overview card of an Attempt that failed before it started', () => 
     )
 
     expect(
-      within(cardOf('Opus 4')).getByText(/^Worktree setup is waiting to be checked/u),
+      within(cardOf('Opus 4')).getByText(
+        /^Workspace setup is waiting to be checked\. Open this attempt to review it\.$/u,
+      ),
     ).toBeInTheDocument()
     expect(
       within(cardOf('GPT-5')).getByText('Git could not check out the files.'),

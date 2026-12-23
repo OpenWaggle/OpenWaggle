@@ -107,7 +107,7 @@ The overview shows the group's title, the original prompt (with **Expand** when 
 
 **Add model** at the top adds one more attempt with the group's message. **Archive** archives the whole group.
 
-A card shows no changes until the attempt's worktree is ready. If an attempt fails before its message is sent, its card says why. When the worktree's project setup is waiting for your check, the card says so, and **Open** takes you to the session where you check it.
+A card shows no changes until the attempt's worktree is ready. If an attempt fails before its message is sent, its card can say why. When the attempt's **Workspace setup** is waiting for your check, the card says so, and **Open** takes you to the session where you check it.
 
 Inside an attempt's session, a strip under the header switches between the overview, the fusion and each attempt. It also has **Keep this**.
 
