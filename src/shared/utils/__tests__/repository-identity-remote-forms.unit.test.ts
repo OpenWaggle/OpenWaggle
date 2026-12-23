@@ -140,7 +140,8 @@ describe('the remotes a Repository identity refuses', () => {
     expect(identityOfOrigin(url)).toEqual(LOCAL)
   })
 
-  // Property: a character outside the grammar, put anywhere in an accepted remote, refuses it.
+  // Exhaustive over a fixed set, not random: every ASCII character outside the grammar, and four
+  // non-ASCII ones, put at every position of four accepted remotes, refuses each of them.
   it('refuses every accepted remote with a character outside the grammar in it', () => {
     const accepted = [
       'https://github.com/team/app.git',
@@ -168,7 +169,8 @@ describe('the remotes a Repository identity refuses', () => {
     expect(accepting).toEqual([])
   })
 
-  // Property: allowed characters in a shape the grammar refuses give no identity either.
+  // Hand-picked violations made of allowed characters, each put in every listed path, login or
+  // host form. The rule says only "no key", not why, so the assertion is that each one is local.
   it('refuses every structural violation at a path, login or host position', () => {
     const atPath = [
       (part: string) => `https://github.com/team${part}/app.git`,
