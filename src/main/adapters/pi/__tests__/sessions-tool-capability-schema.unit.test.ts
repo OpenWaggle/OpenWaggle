@@ -1,9 +1,15 @@
+import type { SessionCapability } from '@shared/types/session-capability'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
-import { sessionsToolSchemaForCapabilities } from '../sessions-tool-capability-schema'
+import {
+  assertSessionsToolActionPermitted,
+  sessionsToolActionPermission,
+  sessionsToolSchemaForCapabilities,
+  sessionsToolSchemaForGrant,
+} from '../sessions-tool-capability-schema'
 
 // The schema carries TypeBox symbols; serialize to a plain object to inspect its shape.
-function exposedActions(schema: ReturnType<typeof sessionsToolSchemaForCapabilities>) {
+function exposedActions(schema: unknown) {
   const plain = fromAny<{ properties?: { action?: { enum?: readonly unknown[] } } }, unknown>(
     structuredClone(schema),
   )
@@ -190,5 +196,90 @@ describe('Hive tool capability schema', () => {
     expect(startAndInterrupt).not.toContain('replace')
     expect(complete).toContain('replace')
     expect(complete).toContain('promote')
+  })
+})
+
+describe('Hive tool Parallel Waggle actions by capability', () => {
+  const WAGGLE_ACTIONS = [
+    'waggle_run',
+    'waggle_fuse',
+    'waggle_wait',
+    'waggle_read',
+    'waggle_list',
+    'waggle_keep',
+    'waggle_archive',
+    'waggle_rename',
+    'waggle_retry',
+  ] as const
+
+  function waggleActionsFor(capabilities: readonly SessionCapability[]) {
+    return exposedActions(
+      sessionsToolSchemaForCapabilities({ capabilities, modelMultiAgentEnabled: true }),
+    )
+      .filter((action) => action.startsWith('waggle_'))
+      .toSorted()
+  }
+
+  it('offers all of them to a Session without a derived grant', () => {
+    const everything = exposedActions(
+      sessionsToolSchemaForGrant({ capabilities: undefined, modelMultiAgentEnabled: true }),
+    )
+    expect(everything.filter((action) => action.startsWith('waggle_')).toSorted()).toEqual(
+      WAGGLE_ACTIONS.toSorted(),
+    )
+  })
+
+  it('offers a Worker’s grant only what its own capabilities allow', () => {
+    expect(waggleActionsFor(['sessions:discover', 'sessions:spawn', 'sessions:message'])).toEqual([
+      'waggle_list',
+      'waggle_retry',
+    ])
+    expect(waggleActionsFor(['sessions:spawn', 'sessions:steer'])).toEqual([])
+  })
+
+  it.each([
+    [
+      ['sessions:create', 'sessions:start'],
+      ['waggle_run', 'waggle_fuse'],
+    ],
+    [['sessions:create'], []],
+    [['sessions:start'], []],
+    [['sessions:read'], ['waggle_wait', 'waggle_read']],
+    [['sessions:discover'], ['waggle_list']],
+    [['sessions:organize'], ['waggle_keep', 'waggle_archive', 'waggle_rename']],
+    [['sessions:message'], ['waggle_retry']],
+  ] as const)('offers %j: %j', (capabilities, expected) => {
+    expect(waggleActionsFor(capabilities)).toEqual(expected.toSorted())
+  })
+
+  it('says what a denied launch lacks', () => {
+    expect(
+      sessionsToolActionPermission('waggle_run', {
+        capabilities: ['sessions:create'],
+        modelMultiAgentEnabled: true,
+      }),
+    ).toEqual({
+      permitted: false,
+      reason: 'capability-denied',
+      required: ['sessions:create', 'sessions:start'],
+      missing: ['sessions:start'],
+    })
+    expect(() =>
+      assertSessionsToolActionPermitted(
+        { action: 'waggle_read', groupId: 'g' },
+        { capabilities: ['sessions:discover'], modelMultiAgentEnabled: true },
+      ),
+    ).toThrow(
+      'capability_denied: the hive action waggle_read requires sessions:read; this Session has no sessions:read.',
+    )
+  })
+
+  it('does not hold the actions back when multi-agent work is off: they start no Worker', () => {
+    expect(
+      sessionsToolActionPermission('waggle_run', {
+        capabilities: ['sessions:create', 'sessions:start'],
+        modelMultiAgentEnabled: false,
+      }),
+    ).toEqual({ permitted: true })
   })
 })
