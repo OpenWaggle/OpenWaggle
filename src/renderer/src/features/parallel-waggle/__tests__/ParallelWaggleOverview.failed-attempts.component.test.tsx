@@ -122,7 +122,7 @@ describe('the Overview card of an Attempt that failed before it started', () => 
     )
 
     expect(
-      within(cardOf('Opus 4')).getByText(
+      await within(cardOf('Opus 4')).findByText(
         /^Workspace setup is waiting to be checked\. Open this attempt to review it\.$/u,
       ),
     ).toBeInTheDocument()

@@ -24,10 +24,11 @@ function firstSentence(message: string) {
  * launch, and the card says only that it failed.
  *
  * `setup`: where the Session's Workspace setup stands now (`workspaceSetupState`), as
- * `WorktreeLaunchRow` reads it. A launch that stopped at its setup is a reason only while the setup
- * still waits for the check: once it was checked, ran or was skipped, the launch's sentence is out
- * of date and the card says only that it failed. Null (not known, or a setup that failed) keeps
- * what the launch reported.
+ * `WorktreeLaunchRow` reads it. The "waiting to be checked" reason shows only while the setup is
+ * known to wait (`'waiting'`): once it was checked, ran or was skipped, or while the state is not
+ * known (loading, no project path, a failed query), the launch's sentence may be out of date and
+ * the card says only that it failed. Another sentence of the Host (a setup that failed, say) is
+ * kept when `setup` is null.
  */
 export function failureReasonOf(
   launch: WorktreeLaunchSnapshot | null | undefined,
@@ -38,7 +39,7 @@ export function failureReasonOf(
   if (atSetup && setup !== null && setup !== 'waiting') return null
   const sentence = firstSentence(launch.errorMessage ?? '')
   if (atSetup && sentence === SETUP_WAITING_SENTENCE) {
-    return SETUP_WAITING_REASON
+    return setup === 'waiting' ? SETUP_WAITING_REASON : null
   }
   if (sentence === '') return null
   return sentence.length <= REASON_MAX_LENGTH
