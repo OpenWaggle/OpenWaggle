@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_EXTENSION_THEME_TOKENS } from '../../packages/extension-sdk/src/theme-data.js'
+import { checkContrastGate } from '../check-contrast'
 import {
   PUBLIC_COLOR_ROLES,
-  checkContrastGate,
   contrastRatio,
   findContrastFailures,
   parseHexColor,
-} from '../check-contrast'
+} from '../check-contrast-colors'
 
 const GLOBALS_CSS_URL = new URL('../../src/renderer/src/styles/globals.css', import.meta.url)
 

@@ -202,3 +202,10 @@ Symptom: "Load more sessions" kept appearing and vanishing with nothing new to s
 
 - Zustand 5's `create` hook has no equality function: it hands `selector(state)` to `useSyncExternalStore` and React compares by identity. A selector that returns a fresh object loops ("The result of getSnapshot should be cached", then "Maximum update depth exceeded"). `catalogModel` spreads `{ ...found, providerName }`, so calling it inside `useProviderStore` crashed the Composer for every Session whose model was in the catalog. Select `state.providerModels` and call the helper in render; the React Compiler memoises it. The renderer has no `useShallow`.
 - A component test that mocks the store hides this. The tests that caught it render the real hooks over the real chat and provider stores (`useComposerSubmission.catalog-model.component.test.tsx`).
+
+## The light Appearance (ADR 0105, #727)
+
+- Nothing in Settings selects it yet. Flip it in hidden QA with `window.__openwaggleSetAppearance('light')`.
+- Tailwind writes a shadow's value into its utility, so a `--shadow-*` override on `:root` does nothing.
+- A fill is `bg-accent-fill text-on-accent`; `bg-accent text-bg` is right only in dark.
+- `bun run check:contrast` checks light text at 4.5:1 on all five surfaces. The selected row (`--color-bg-active`) is the binding one.
