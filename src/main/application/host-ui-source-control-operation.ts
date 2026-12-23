@@ -3,6 +3,7 @@ import { decodeUnknownOrThrow } from '@shared/schema'
 import { sourceControlSettingsPatchSchema } from '@shared/schemas/source-control'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import { HOST_UI_REVISION_23_REQUIRED_CHANNELS } from '@shared/types/host-ui-protocol'
+import type { HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS } from '@shared/types/host-ui-revision-40'
 import { LOCAL_SESSION_SOURCE_CONTROL_REVISION } from '@shared/types/local-session-protocol-revisions'
 import * as Effect from 'effect/Effect'
 import {
@@ -18,6 +19,10 @@ import {
 } from '../services/source-control/session-request-arguments'
 import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
 import {
+  dispatchHostUiSourceControlTokenOperation,
+  isHostUiSourceControlTokenChannel,
+} from './host-ui-git-dispatcher'
+import {
   invalidHostUiInput,
   requireHostUiArgCount,
   TWO_ARGUMENTS,
@@ -29,12 +34,17 @@ import {
 
 const THREE_ARGUMENTS = 3
 
-export type HostUiSourceControlChannel = (typeof HOST_UI_REVISION_23_REQUIRED_CHANNELS)[number]
+export type HostUiSourceControlChannel =
+  | (typeof HOST_UI_REVISION_23_REQUIRED_CHANNELS)[number]
+  | (typeof HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS)[number]
 
 export function isHostUiSourceControlChannel(
   channel: HostBackedGuiChannel,
 ): channel is HostUiSourceControlChannel {
-  return HOST_UI_REVISION_23_REQUIRED_CHANNELS.some((candidate) => candidate === channel)
+  return (
+    HOST_UI_REVISION_23_REQUIRED_CHANNELS.some((candidate) => candidate === channel) ||
+    isHostUiSourceControlTokenChannel(channel)
+  )
 }
 
 function threeArguments(args: readonly unknown[]) {
@@ -59,6 +69,10 @@ export function dispatchHostUiSourceControlOperation(
     return invalidHostUiInput(
       `Source control requires Local Session protocol revision ${LOCAL_SESSION_SOURCE_CONTROL_REVISION}.`,
     )
+  }
+  // Settings > Connections > Source control tokens load with the Git operations (ADR 0098).
+  if (isHostUiSourceControlTokenChannel(channel)) {
+    return dispatchHostUiSourceControlTokenOperation(channel, args)
   }
   return match(channel)
     .with('git:change-request:panel', () =>

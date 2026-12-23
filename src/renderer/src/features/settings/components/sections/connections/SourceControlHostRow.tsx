@@ -9,53 +9,20 @@ import { sessionTerminalShell } from '@/shared/lib/terminal-shell'
 import { Button } from '@/shared/ui/Button'
 import { CopyableCommand } from '@/shared/ui/CopyableCommand'
 import { Select } from '@/shared/ui/Select'
+import { SourceControlHostMeta } from './SourceControlHostMeta'
+import {
+  type HostTokenChange,
+  HostTokenButtons,
+  HostTokenRemoval,
+  type TokenFocusReturn,
+  useHostTokenChange,
+} from './SourceControlHostToken'
+import { SourceControlTokenForm } from './SourceControlTokenForm'
 import { SOURCE_CONTROL_HOST_CHOICES } from './source-control-providers'
 import { useSourceControlConfigure } from './use-source-control-configure'
 
-/** How the provider was decided, in the user's words. */
-function sourceLabel(entry: SourceControlHostEntry) {
-  if (entry.unsupported) return 'Not GitHub or GitLab'
-  if (entry.source === null) return 'Provider unknown'
-  return match(entry.source)
-    .with('user-choice', () => 'Chosen by you')
-    .with('project-declaration', () => 'Declared by the project')
-    .with('public-host', () => 'Public host')
-    .with('cli-sign-in', () => `From your ${entry.cli ?? 'CLI'} sign-in`)
-    .with('git-credential-helper', () => 'From a git credential helper')
-    .with('repository-path', () => 'From the repository path')
-    .with('host-name', () => 'From the host name')
-    .with('remote-refs', () => 'Detected from the remote')
-    .exhaustive()
-}
-
-function accountLabel(entry: SourceControlHostEntry) {
-  if (entry.cli === null) return null
-  if (!entry.cliInstalled) return `${entry.cli} not installed`
-  const [first] = entry.accounts
-  if (first === undefined) return 'Not signed in'
-  if (entry.accounts.length === 1) return `Signed in as @${first.login}`
-  return `${String(entry.accounts.length)} accounts`
-}
-
 function hostChoice(value: string) {
   return SOURCE_CONTROL_HOST_CHOICES.find((option) => option.id === value)?.id ?? null
-}
-
-function SourceControlHostSummary({ entry }: { readonly entry: SourceControlHostEntry }) {
-  const accounts = accountLabel(entry)
-  return (
-    <div className="min-w-0 flex-1">
-      <div className="truncate text-xs font-medium text-text-primary">{entry.host}</div>
-      <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-text-tertiary">
-        <span>{sourceLabel(entry)}</span>
-        {accounts === null ? null : (
-          <span title={entry.accounts.map((account) => `@${account.login}`).join(', ')}>
-            {accounts}
-          </span>
-        )}
-      </div>
-    </div>
-  )
 }
 
 type SourceControlConfigure = ReturnType<typeof useSourceControlConfigure>
@@ -74,6 +41,7 @@ function SourceControlProviderSelect({
   return (
     <Select
       selectSize="xs"
+      className="@max-2xl/hosts:ml-2"
       aria-label={`Provider for ${entry.host}`}
       value={choice}
       aria-disabled={pending ? true : undefined}
@@ -142,37 +110,115 @@ function SourceControlForgetButton({
   )
 }
 
+type RowPanel = 'token' | 'remove' | 'sign-in' | null
+
+/** What opens under the row's controls: the token field, the removal question, or the sign-in. */
+function SourceControlHostPanel({
+  entry,
+  panel,
+  change,
+  onClose,
+}: {
+  readonly entry: SourceControlHostEntry
+  readonly panel: RowPanel
+  readonly change: HostTokenChange
+  readonly onClose: (focusReturn: TokenFocusReturn) => void
+}) {
+  const provider = entry.provider
+  if (provider === null || panel === null) return null
+  return match(panel)
+    .with('token', () => (
+      <SourceControlTokenForm
+        target={{ host: entry.host, provider }}
+        replacing={(entry.credential?.savedTokenAt ?? null) !== null}
+        change={change}
+        onClose={() => onClose('edit')}
+      />
+    ))
+    .with('remove', () => (
+      <HostTokenRemoval
+        host={entry.host}
+        change={change}
+        // After a removal the row offers Add token, which takes focus in Remove token's place.
+        onClose={(removed) => onClose(removed ? 'edit' : 'remove')}
+      />
+    ))
+    .with('sign-in', () => (
+      <div className="mt-3 space-y-1.5">
+        <p className="text-xs leading-5 text-text-tertiary">
+          Run this in a terminal, then come back.
+        </p>
+        <CopyableCommand
+          command={sourceControlSignInCommand(provider, entry.host, sessionTerminalShell())}
+        />
+      </div>
+    ))
+    .exhaustive()
+}
+
 export function SourceControlHostRow({ entry }: { readonly entry: SourceControlHostEntry }) {
   const configure = useSourceControlConfigure()
-  const [showSignIn, setShowSignIn] = useState(false)
+  const [panel, setPanel] = useState<RowPanel>(null)
+  const [focusReturn, setFocusReturn] = useState<TokenFocusReturn>(null)
   const provider = entry.provider
+  const tokenTarget =
+    provider !== null && (entry.credential ?? null) !== null ? { host: entry.host, provider } : null
+  const change = useHostTokenChange(tokenTarget)
+  const tokenPanelOpen = panel === 'token' || panel === 'remove'
+  // A token panel left open when the host stops taking a token (its provider changed) is not
+  // drawn: its Save would have nothing to save to.
+  const shownPanel = tokenPanelOpen && tokenTarget === null ? null : panel
   return (
-    <li
-      aria-label={entry.host}
-      className="space-y-2 border-b border-border px-5 py-3 last:border-b-0"
-    >
-      <div className="flex items-center gap-3">
-        <SourceControlHostSummary entry={entry} />
-        <SourceControlProviderSelect entry={entry} configure={configure} />
-        {provider !== null && entry.cliInstalled ? (
-          <SourceControlSignInButton
-            entry={entry}
-            expanded={showSignIn}
-            onToggle={() => setShowSignIn((open) => !open)}
-          />
-        ) : null}
-        {isForgettable(entry) ? (
-          <SourceControlForgetButton host={entry.host} configure={configure} />
-        ) : null}
-      </div>
-      {showSignIn && provider !== null ? (
-        <div className="space-y-1">
-          <p className="text-xs text-text-tertiary">Run this in a terminal, then come back.</p>
-          <CopyableCommand
-            command={sourceControlSignInCommand(provider, entry.host, sessionTerminalShell())}
-          />
+    <li aria-label={entry.host} className="border-b border-border px-5 py-3 last:border-b-0">
+      {/* Narrow lists stack every row the same way; wider ones put the controls beside the name. */}
+      <div className="flex flex-col gap-2 @2xl/hosts:flex-row @2xl/hosts:flex-wrap @2xl/hosts:items-center @2xl/hosts:gap-x-4">
+        <div className="min-w-0 @2xl/hosts:flex-1 @2xl/hosts:basis-56">
+          <div className="truncate text-xs font-medium text-text-primary" title={entry.host}>
+            {entry.host}
+          </div>
+          <SourceControlHostMeta entry={entry} />
         </div>
-      ) : null}
+        {/*
+          Stacked, the group starts 8px left so a ghost button that wraps to the start of a line
+          lines its words up with the host name; the select, first, moves back in.
+        */}
+        <div className="flex flex-wrap items-center gap-2 @max-2xl/hosts:-ml-2">
+          <SourceControlProviderSelect entry={entry} configure={configure} />
+          {tokenTarget !== null && !tokenPanelOpen ? (
+            <HostTokenButtons
+              host={entry.host}
+              saved={(entry.credential?.savedTokenAt ?? null) !== null}
+              focusReturn={focusReturn}
+              onFocused={() => setFocusReturn(null)}
+              onOpen={setPanel}
+            />
+          ) : null}
+          {provider !== null && entry.cliInstalled ? (
+            <SourceControlSignInButton
+              entry={entry}
+              expanded={panel === 'sign-in'}
+              onToggle={() => setPanel((open) => (open === 'sign-in' ? null : 'sign-in'))}
+            />
+          ) : null}
+          {isForgettable(entry) ? (
+            <SourceControlForgetButton host={entry.host} configure={configure} />
+          ) : null}
+        </div>
+      </div>
+      <SourceControlHostPanel
+        entry={entry}
+        panel={shownPanel}
+        change={change}
+        onClose={(next) => {
+          setPanel(null)
+          setFocusReturn(next)
+        }}
+      />
+      {tokenTarget === null ? null : (
+        <p role="status" className="sr-only">
+          {change.announcement}
+        </p>
+      )}
     </li>
   )
 }

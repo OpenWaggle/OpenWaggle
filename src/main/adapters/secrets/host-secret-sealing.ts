@@ -18,7 +18,12 @@ const TAG_BYTES = 16
 const SEALED_PREFIX = Buffer.from('owhs1:', 'utf8')
 
 /** The stores whose values the Host seals (ADR 0090). */
-export type HostSealedStore = 'web-search-keys' | 'mcp-vault' | 'mcp-oauth' | 'profile-credential'
+export type HostSealedStore =
+  | 'web-search-keys'
+  | 'mcp-vault'
+  | 'mcp-oauth'
+  | 'profile-credential'
+  | 'source-control-tokens'
 
 /**
  * What a sealed value belongs to: its store and its name there (a web search service, an MCP
@@ -212,4 +217,5 @@ export const liveHostSecretSealing = {
   webSearchKeys: storeSealing(liveSealing, 'web-search-keys'),
   mcpVault: storeSealing(liveSealing, 'mcp-vault'),
   mcpOAuth: itemSealing(liveSealing, MCP_OAUTH_SEALED_ITEM),
+  sourceControlTokens: storeSealing(liveSealing, 'source-control-tokens'),
 }

@@ -46,6 +46,20 @@ function isFirstRunRequest(channel: string) {
 function unsupportedHostUiMessage(request: HostUiPayload['request']) {
   const revision = requiredHostUiRevision(request)
   if (revision === LOCAL_SESSION_MEMORY_PROVIDERS_REVISION) {
+    // Revision 40 also carries the Usage & Cost page's layouts.
+    if (request.channel === 'usage-cost:get-layout') {
+      return 'The connected Session Host does not support Usage layouts.'
+    }
+    // Revision 40 also carries Linked change requests and saved source-control tokens.
+    if (request.channel.startsWith('linked-change-requests:')) {
+      return 'The connected Session Host does not support linked change requests.'
+    }
+    if (
+      request.channel === 'source-control:save-host-token' ||
+      request.channel === 'source-control:remove-host-token'
+    ) {
+      return 'The connected Session Host does not support saving source control tokens.'
+    }
     return 'The connected Session Host does not support several Memory providers.'
   }
   if (revision === LOCAL_SESSION_EXTENSION_INSTALL_REVISION) {

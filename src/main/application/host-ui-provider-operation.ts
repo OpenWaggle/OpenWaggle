@@ -47,6 +47,8 @@ export function getHostUiProviderModels(
           provider: provider.id,
           available: model.available,
           availableThinkingLevels: model.availableThinkingLevels,
+          ...(model.input === undefined ? {} : { input: [...model.input] }),
+          ...(model.inputLimits === undefined ? {} : { inputLimits: model.inputLimits }),
           contextWindow: model.contextWindow,
           ...(model.virtual ? { virtual: true } : {}),
         })),

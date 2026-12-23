@@ -1,12 +1,14 @@
 import * as SqlClient from 'effect/sql/SqlClient'
 import { LIVE_RUN_STATUSES } from '@shared/domain/running-workers'
 import { parseJsonUnknown } from '@shared/schema'
+import type { SessionRunTerminalStatus } from '@shared/types/session-host-event'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { durableSessionRunId } from '../domain/session-control/root-session-project-reach'
 import {
   DesktopNotificationFacts,
   type DesktopNotificationFactsShape,
+  type DesktopNotificationSettledRun,
 } from '../ports/desktop-notification-facts'
 import { messageCallerBlockReason } from './session-follow-up-authorization'
 import { selectLatestRun, selectRunFacts } from './sqlite-desktop-notification-run-facts'
@@ -29,6 +31,25 @@ interface HiveActivityRow {
   readonly workers_running: number
   readonly run_started_while_workers_ran: number
   readonly waking_parent_ids: string
+}
+
+interface SettledRunRow {
+  readonly session_id: string
+  readonly id: string
+  readonly status: string
+  readonly hive_wake: number | null
+  readonly updated_at: number
+}
+
+const SETTLED_RUN_STATUSES: readonly SessionRunTerminalStatus[] = [
+  'completed',
+  'failed',
+  'interrupted',
+  'interrupted-by-interaction-timeout',
+]
+
+function decodeTerminalStatus(value: string) {
+  return SETTLED_RUN_STATUSES.find((status) => status === value) ?? null
 }
 
 function decodeSessionIds(value: string) {
@@ -210,6 +231,32 @@ function makeFacts(sql: SqlClient.SqlClient) {
       `.pipe(
         Effect.map((rows) => rows.map((row) => ({ sessionId: row.session_id, runId: row.id }))),
         Effect.mapError(factsError('host-loss-runs')),
+      ),
+    settledRunsSince: (since) =>
+      sql<SettledRunRow>`
+        SELECT session_id, id, status,
+          json_extract(intent_json, '$.hiveWake') AS hive_wake,
+          updated_at
+        FROM session_runs
+        WHERE status IN ${sql.in([...SETTLED_RUN_STATUSES])} AND updated_at >= ${since}
+        ORDER BY updated_at ASC, id ASC
+      `.pipe(
+        Effect.map((rows) => {
+          const settled: DesktopNotificationSettledRun[] = []
+          for (const row of rows) {
+            const terminalStatus = decodeTerminalStatus(row.status)
+            if (terminalStatus === null) continue
+            settled.push({
+              sessionId: row.session_id,
+              runId: row.id,
+              terminalStatus,
+              hiveWake: row.hive_wake === 1,
+              updatedAt: row.updated_at,
+            })
+          }
+          return settled
+        }),
+        Effect.mapError(factsError('settled-runs')),
       ),
   } satisfies DesktopNotificationFactsShape
 }

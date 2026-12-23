@@ -10,7 +10,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CUSTOM_INTERACTION_RESPONSE_ACTION_ID } from '@/features/extensions'
 import { COLD_IMPORT_TIMEOUT_MS } from '@/test-utils/cold-import'
-import { ChatComposerExtensionDialogs } from '../ChatComposerExtensionDialogs'
+import { CHAT_COMPOSER_EXTENSION_DIALOGS_HOST } from '../../lib/chat-composer-extension-dialogs-host'
+import {
+  ChatComposerExtensionDialogs,
+  installChatComposerExtensionDialogsHost,
+} from '../ChatComposerExtensionDialogs'
+
+installChatComposerExtensionDialogsHost(CHAT_COMPOSER_EXTENSION_DIALOGS_HOST)
 
 const PROJECT_PATH = '/test/project'
 const EXTENSION_FRAME_URL_PREFIX = 'openwaggle-extension-frame://frame/frames/'

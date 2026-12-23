@@ -7,13 +7,20 @@ import type {
   SourceControlFailure,
   VcsChangeRequestDetails,
 } from '@shared/types/git'
+import {
+  type ChangeRequestOutcome,
+  toSourceControlFailure,
+} from '@shared/types/change-request-driver'
+import type { ChangeRequestDetail } from '@shared/types/change-request-hosted'
 import * as Effect from 'effect/Effect'
 import { GIT_LOCAL_MUTATION_WAIT_LIMIT_MS } from '../git/git-mutation-bounds'
 import { refusedGitMutation, withGitMutationLock } from '../git/mutation-lock'
+import { changeRequestService } from './change-request-service-runtime'
 import {
   type BoundRequest,
   isFailure,
   SESSION_CHANGE_REQUEST_MISMATCH,
+  serviceDetails,
   sessionOwnedChangeRequestUrls,
   sessionRequestContext,
   verifiedDetails,
@@ -24,6 +31,10 @@ function invalidMerge(message: string) {
   return failure
 }
 
+/** What the person reads when the head moved after they reviewed it, before or during a merge. */
+const HEAD_MOVED_MESSAGE =
+  'The request head changed. Refresh and review the latest commit before merging.'
+
 function validateMergeCandidate(
   bound: BoundRequest,
   result: ChangeRequestDetailsResult,
@@ -32,9 +43,7 @@ function validateMergeCandidate(
   const verified = verifiedDetails(bound, result)
   if (!verified.ok) return verified
   if (verified.changeRequest.headCommit !== payload.expectedHeadCommit) {
-    return invalidMerge(
-      'The request head changed. Refresh and review the latest commit before merging.',
-    ) satisfies VcsChangeRequestDetails | SourceControlFailure
+    return invalidMerge(HEAD_MOVED_MESSAGE) satisfies VcsChangeRequestDetails | SourceControlFailure
   }
   if (!verified.changeRequest.merge.allowed) {
     return invalidMerge(
@@ -47,6 +56,45 @@ function validateMergeCandidate(
     ) satisfies VcsChangeRequestDetails | SourceControlFailure
   }
   return verified.changeRequest
+}
+
+/**
+ * The request as the person confirmed it, now merged: what a merge answers when the host applied
+ * it but the read after it failed. The merge happened, so the person must not read a failure.
+ */
+function mergedCandidate(candidate: VcsChangeRequestDetails) {
+  const merged: ChangeRequestDetailsResult = {
+    ok: true,
+    changeRequest: {
+      ...candidate,
+      state: 'merged',
+      merge: { allowed: false, reason: null, methods: [] },
+    },
+  }
+  return merged
+}
+
+/**
+ * A merge's answer in the CLI-era shape. A head that moved between the person's confirmation and
+ * the merge is refused as before it; an answer without the request reads it again.
+ */
+async function mergeResult(
+  bound: BoundRequest,
+  workingPath: string,
+  candidate: VcsChangeRequestDetails,
+  outcome: ChangeRequestOutcome<ChangeRequestDetail | null>,
+) {
+  if (!outcome.ok) {
+    if (outcome.code === 'head-moved') return invalidMerge(HEAD_MOVED_MESSAGE)
+    const failure: ChangeRequestDetailsResult = toSourceControlFailure(outcome)
+    return failure
+  }
+  if (outcome.value === null) {
+    const reread = (await serviceDetails(bound, workingPath)).result
+    return reread.ok ? reread : mergedCandidate(candidate)
+  }
+  const result: ChangeRequestDetailsResult = { ok: true, changeRequest: outcome.value }
+  return result
 }
 
 function isDetailsFailure(
@@ -73,14 +121,11 @@ function validatedMergeContext(
     )
     if (!ownership.urls.has(context.bound.identity.url)) return SESSION_CHANGE_REQUEST_MISMATCH
     const details = yield* Effect.promise(() =>
-      context.bound.binding.provider.getChangeRequestDetails(
-        workingPath,
-        context.bound.identity.reference,
-      ),
+      serviceDetails(context.bound, workingPath, { preparesWrite: true }),
     )
-    const candidate = validateMergeCandidate(context.bound, details, payload)
+    const candidate = validateMergeCandidate(context.bound, details.result, payload)
     if (isDetailsFailure(candidate)) return candidate
-    return { bound: context.bound, candidate }
+    return { bound: context.bound, candidate, account: details.account }
   })
 }
 
@@ -96,7 +141,7 @@ export function sessionChangeRequestMergeCandidate(
       ok: true,
       candidate: {
         provider: validated.bound.binding.info.id,
-        account: validated.bound.binding.provider.account(),
+        account: validated.account,
         title: validated.candidate.title,
         headRef: validated.candidate.headRef,
         baseRef: validated.candidate.baseRef,
@@ -121,13 +166,22 @@ export function mergeConfirmedSessionChangeRequest(
       const validated = yield* validatedMergeContext(sessionId, workingPath, payload)
       if ('ok' in validated) return validated
       const { bound } = validated
-      const merged = yield* Effect.promise(() =>
-        bound.binding.provider.mergeChangeRequest(
-          workingPath,
-          bound.identity.reference,
-          payload.method,
-          payload.expectedHeadCommit,
+      const outcome = yield* Effect.promise(() =>
+        changeRequestService().runAction(
+          {
+            repository: bound.binding.repository,
+            number: Number(bound.identity.reference),
+            workingPath,
+          },
+          {
+            action: 'merge',
+            method: payload.method,
+            expectedHeadCommit: payload.expectedHeadCommit,
+          },
         ),
+      )
+      const merged = yield* Effect.promise(() =>
+        mergeResult(bound, workingPath, validated.candidate, outcome),
       )
       const verified = verifiedDetails(bound, merged)
       return verified satisfies MergeChangeRequestResult

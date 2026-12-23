@@ -37,8 +37,10 @@ export class HostStateDesktopNotifications {
     return Effect.gen({ self: this }, function* () {
       const current = new Set(yield* this.dependencies.facts.stuckWorkerIds())
       const previous = this.stuckWorkers
-      this.stuckWorkers = current
-      if (previous === null) return
+      if (previous === null) {
+        this.stuckWorkers = current
+        return
+      }
       for (const sessionId of current) {
         if (!previous.has(sessionId)) yield* this.notifyStuck(sessionId)
       }
@@ -49,11 +51,10 @@ export class HostStateDesktopNotifications {
           yield* this.dependencies.ledger.withdraw(target)
         }
       }
+      this.stuckWorkers = current
     }).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning('Stuck Workers could not be checked for Desktop notifications', cause),
-      ),
-    ) satisfies Effect.Effect<void>
+      Effect.mapError((error) => (error instanceof Error ? error : new Error(String(error)))),
+    ) satisfies Effect.Effect<void, Error>
   }
 
   private notifyStuck(sessionId: string) {

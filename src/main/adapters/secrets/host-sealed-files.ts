@@ -19,4 +19,6 @@ export const HOST_SEALED_FILE_NAMES = {
   mcpVault: 'vault.host.json',
   mcpOAuthStates: 'oauth-states.host.json',
   profileCredentialExtension: '.host-credential',
+  /** Tokens saved in Settings > Connections > Source control (ADR 0098); never keychain-sealed. */
+  sourceControlTokens: 'source-control-tokens.host.json',
 } as const

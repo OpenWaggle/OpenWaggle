@@ -131,7 +131,7 @@ The rest of the section lists the worktrees of every project in three groups, **
 | --- | --- | --- | --- |
 | **API Key Providers** | A key per provider, with **Test**, **Save** and **Clear** | None | Saves a provider's API key through Pi. |
 | **OAuth Providers** | A switch per provider | Off | Signs in to a provider in your browser. |
-| **Source control** | Hosts, each with a provider and accounts | None | Which hosts use GitHub or GitLab, through the `gh` and `glab` CLIs. **Add host…** adds one. |
+| **Source control** | Hosts, each with a provider, accounts and, for GitHub, the credential in use | None | Which hosts use GitHub or GitLab. GitHub uses a saved token, a token variable or the `gh` sign-in, and GitLab uses `glab`. **Add host…** adds one. **Add token**, **Replace token** and **Remove token** manage a GitHub host's saved token. See [Choose the GitHub credential](/docs/developer-workflow/pull-requests#choose-the-github-credential). |
 | **Open pull and merge requests in** | **OpenWaggle**, **Provider website** | **OpenWaggle** | Where a click on a pull or merge request opens. Cmd or Ctrl-click opens the other one. |
 | **Available Models** | A checkbox per model | None | Which models appear in the model selector. |
 | **Default model** > **All projects** | Any enabled model | The model you picked before this setting existed, or **No default set** | The model a new session starts on when nothing else names one. |

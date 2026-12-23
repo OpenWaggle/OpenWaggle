@@ -26,43 +26,43 @@
       "quantum": 256
     },
     "main.startup.gui.bytes": {
-      "value": 9895936,
+      "value": 9961472,
       "quantum": 65536
     },
     "main.startup.session-host.bytes": {
-      "value": 9895936,
+      "value": 9961472,
       "quantum": 65536
     },
     "main.startup.host-node.bytes": {
-      "value": 9502720,
+      "value": 9568256,
       "quantum": 65536
     },
     "main.startup.cli-node.bytes": {
-      "value": 9240576,
+      "value": 9306112,
       "quantum": 65536
     },
     "main.startup.hive.bytes": {
-      "value": 9895936,
+      "value": 9961472,
       "quantum": 65536
     },
     "main.startup.run.bytes": {
-      "value": 9895936,
+      "value": 9961472,
       "quantum": 65536
     },
     "main.startup.mcp.bytes": {
-      "value": 9895936,
+      "value": 9961472,
       "quantum": 65536
     },
     "main.lazy-modules.bytes": {
-      "value": 11468800,
+      "value": 11599872,
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5232,
+      "value": 5280,
       "quantum": 16
     },
     "main.startup.package-modules": {
-      "value": 1936,
+      "value": 1920,
       "quantum": 16
     },
     "main.workers.bytes": {
@@ -70,7 +70,7 @@
       "quantum": 1024
     },
     "preload.bytes": {
-      "value": 27648,
+      "value": 28160,
       "quantum": 256
     },
     "renderer.initial.entry.bytes": {

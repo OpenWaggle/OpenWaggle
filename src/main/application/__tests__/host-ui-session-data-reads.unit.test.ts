@@ -7,7 +7,11 @@ import {
   SessionProjectionRepository,
   type SessionProjectionRepositoryShape,
 } from '../../ports/session-projection-repository'
-import { SessionRepository, type SessionRepositoryShape } from '../../ports/session-repository'
+import {
+  BOUNDED_TOOL_OUTPUT,
+  SessionRepository,
+  type SessionRepositoryShape,
+} from '../../ports/session-repository'
 
 vi.mock('../pi-session-projection-refresh', () => ({
   openedSessionId: (value: unknown) => Effect.succeed(SessionId(String(value))),
@@ -82,11 +86,13 @@ function run<A>(
 }
 
 describe('Host UI Session data reads (B5/D5)', () => {
-  it('returns a content-free tree', async () => {
+  it('returns a content-free tree using bounded tool output', async () => {
+    const getTree = vi.fn(() => Effect.succeed(workspace.tree))
     const tree = await run(dispatchHostBackedSessionGuiOperation('sessions:get-tree', [SESSION]), {
-      sessions: { getTree: () => Effect.succeed(workspace.tree) },
+      sessions: { getTree },
     })
 
+    expect(getTree).toHaveBeenCalledWith(SESSION, BOUNDED_TOOL_OUTPUT)
     expect(tree?.nodes.map((entry) => Object.keys(entry).includes('message'))).toEqual([
       false,
       false,

@@ -1,0 +1,12 @@
+import type { IpcInvokeMethod } from './ipc-api-methods'
+
+/**
+ * Linked change requests (glossary: Linked change request). Windows learn of a change through the
+ * Session Host event `session-change-requests-changed`.
+ */
+export interface OpenWaggleLinkedChangeRequestsApi {
+  listLinkedChangeRequests: IpcInvokeMethod<'linked-change-requests:list'>
+  listLinkedChangeRequestSummaries: IpcInvokeMethod<'linked-change-requests:summaries'>
+  linkChangeRequest: IpcInvokeMethod<'linked-change-requests:link'>
+  unlinkChangeRequest: IpcInvokeMethod<'linked-change-requests:unlink'>
+}

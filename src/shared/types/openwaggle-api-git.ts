@@ -33,6 +33,9 @@ export interface OpenWaggleGitApi extends OpenWaggleWorktreesApi {
   /** The effective Change request open destination for a project (or user-wide for null). */
   getChangeRequestOpenDestination: IpcInvokeMethod<'source-control:open-destination'>
   configureSourceControl: IpcInvokeMethod<'source-control:configure'>
+  /** Save or replace a host's token in the Session Host; the token is never read back. */
+  saveSourceControlHostToken: IpcInvokeMethod<'source-control:save-host-token'>
+  removeSourceControlHostToken: IpcInvokeMethod<'source-control:remove-host-token'>
   /** Forget cached VCS status for a working path, e.g. after a CLI sign-in finishes. */
   refreshSourceControlStatus: IpcInvokeMethod<'source-control:refresh-status'>
 }

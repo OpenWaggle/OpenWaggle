@@ -187,11 +187,31 @@ export class ReadyToReadAfterWorkers {
   }
 
   /**
+   * Re-checks every held root after missed Host events: drops roots that were archived or deleted,
+   * and shows any whose Hive is now settled.
+   */
+  reconcileHeld(occurredAt: number) {
+    return Effect.forEach(
+      [...this.held.keys()],
+      (rootSessionId) =>
+        Effect.gen({ self: this }, function* () {
+          const session = yield* this.dependencies.facts.session(rootSessionId)
+          if (!session || session.archived) {
+            this.drop(rootSessionId)
+            return
+          }
+          yield* this.settleRoot(rootSessionId, occurredAt, null)
+        }),
+      { discard: true },
+    )
+  }
+
+  /**
    * Shows the root's held Ready to read once nothing runs in its Hive and no Hive wake is coming,
    * once: it is forgotten as it is shown. It carries the time the Hive settled, so a visit while
    * Workers still ran does not count as having read it.
    */
-  settleRoot(rootSessionId: string, occurredAt: number, settledRunId: string) {
+  settleRoot(rootSessionId: string, occurredAt: number, settledRunId: string | null) {
     return Effect.gen({ self: this }, function* () {
       const held = this.held.get(rootSessionId)
       if (!held) return
@@ -201,7 +221,9 @@ export class ReadyToReadAfterWorkers {
       // Under observer lag a wake may have completed already; its own settlement event, still
       // queued, announces the request with the wake's reply and time.
       const latest = yield* facts.latestRun(rootSessionId)
-      const handled = [held.runId, settledRunId].map(durableSessionRunId)
+      const handled = (settledRunId ? [held.runId, settledRunId] : [held.runId]).map(
+        durableSessionRunId,
+      )
       if (latest?.hiveWake && latest.status === 'completed' && !handled.includes(latest.runId)) {
         return
       }

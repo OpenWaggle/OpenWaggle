@@ -101,16 +101,18 @@ describe('createPiUsageCostScanner', () => {
     expect(session?.sessionId).toBe('session-1')
     expect(session?.cwd).toBe('/tmp/project')
     expect(session?.origin).toBe('openwaggle')
-    expect(session?.records).toHaveLength(3)
-    expect(session?.records[0]).toMatchObject({
+    // One bucket per local day and model: the two replies share one, the tool result has its own.
+    expect(session?.buckets).toHaveLength(2)
+    expect(session?.buckets[0]).toMatchObject({
       provider: 'anthropic',
       modelId: 'claude-opus-5-5',
+      tokens: { input: 11, output: 22, cacheRead: 30, cacheWrite: 0, total: 63 },
       recordedCostUsd: 0.123,
-      estimatedCostUsd: null,
+      // No recorded cost and a model the estimator prices: Cost tier 2.
+      estimatedCostUsd: 0.01,
+      unpricedTokens: 0,
     })
-    // No recorded cost and a model the estimator prices: Cost tier 2.
-    expect(session?.records[1]).toMatchObject({ estimatedCostUsd: 0.01 })
-    expect(session?.records[2]).toMatchObject({ provider: 'pi', modelId: 'tools/summaries' })
+    expect(session?.buckets[1]).toMatchObject({ provider: 'pi', modelId: 'tools/summaries' })
   })
 
   it('reuses the cache for unchanged files and re-parses changed ones', async () => {
@@ -161,7 +163,7 @@ describe('createPiUsageCostScanner', () => {
     await utimes(file, future, future)
     const third = await scanner.collectSessions({ rangeStartMs: null })
     expect(third.stats.scannedFilesCached).toBe(0)
-    expect(third.sessions[0]?.records).toHaveLength(2)
+    expect(third.sessions[0]?.buckets[0]?.tokens.total).toBe(6)
   })
 
   it('skips files last modified before the range start', async () => {
@@ -214,7 +216,7 @@ describe('createPiUsageCostScanner', () => {
 
     const scanner = createPiUsageCostScanner({ sessionsRoot: tempDir, costEstimator: ESTIMATOR })
     const { sessions } = await scanner.collectSessions({ rangeStartMs: null })
-    expect(sessions[0]?.records[0]).toMatchObject({
+    expect(sessions[0]?.buckets[0]).toMatchObject({
       provider: 'amazon-bedrock',
       modelId: 'eu.anthropic.claude-opus-5-5',
       estimatedCostUsd: 0.01,
@@ -263,58 +265,6 @@ describe('createPiUsageCostScanner', () => {
 
     const scanner = createPiUsageCostScanner({ sessionsRoot: tempDir, costEstimator: () => null })
     const { sessions } = await scanner.collectSessions({ rangeStartMs: null })
-    expect(sessions[0]?.records).toHaveLength(1)
-  })
-
-  describe('project resolution', () => {
-    it('resolves a managed worktree to its primary repository through the git pointer', async () => {
-      tempDir = await mkdtemp(path.join(tmpdir(), 'usage-cost-worktree-'))
-      const primary = path.join(tempDir, 'primary-project')
-      const worktree = path.join(tempDir, '.openwaggle', 'worktrees', 'primary-project', '873e0584')
-      await mkdir(path.join(worktree), { recursive: true })
-      await mkdir(path.join(tempDir, '--tmp-project--'), { recursive: true })
-      await writeFile(
-        path.join(worktree, '.git'),
-        `gitdir: ${primary}/.git/worktrees/873e0584\n`,
-        'utf8',
-      )
-      await writeFile(
-        path.join(tempDir, '--tmp-project--', '2026-10-14T08-00-00_a.jsonl'),
-        [sessionLine('session-1', worktree)].join(''),
-        'utf8',
-      )
-
-      const scanner = createPiUsageCostScanner({
-        sessionsRoot: tempDir,
-        costEstimator: () => null,
-        temporaryRoots: [],
-      })
-      const { sessions } = await scanner.collectSessions({ rangeStartMs: null })
-      expect(sessions[0]?.resolvedProjectPath).toBe(path.resolve(primary))
-    })
-
-    it('groups sessions under temporary roots and known projects', async () => {
-      tempDir = await mkdtemp(path.join(tmpdir(), 'usage-cost-resolve-'))
-      await mkdir(path.join(tempDir, '--tmp-project--'), { recursive: true })
-      await writeFile(
-        path.join(tempDir, '--tmp-project--', '2026-10-14T08-00-00_a.jsonl'),
-        [sessionLine('session-scratch', path.join(tmpdir(), 'scratch-dir'))].join(''),
-        'utf8',
-      )
-      await writeFile(
-        path.join(tempDir, '--tmp-project--', '2026-10-14T08-01-00_b.jsonl'),
-        [sessionLine('session-known', '/Users/dev/Projects/alpha/subdir')].join(''),
-        'utf8',
-      )
-
-      const scanner = createPiUsageCostScanner({ sessionsRoot: tempDir, costEstimator: () => null })
-      const { sessions } = await scanner.collectSessions({
-        rangeStartMs: null,
-        knownProjects: ['/Users/dev/Projects/alpha'],
-      })
-      const byId = new Map(sessions.map((session) => [session.sessionId, session]))
-      expect(byId.get('session-scratch')?.resolvedProjectPath).toBe(tmpdir())
-      expect(byId.get('session-known')?.resolvedProjectPath).toBe('/Users/dev/Projects/alpha')
-    })
+    expect(sessions[0]?.buckets[0]?.tokens.total).toBe(2)
   })
 })

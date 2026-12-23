@@ -1,4 +1,6 @@
 import type { PreparedAttachment } from '@shared/types/agent'
+import { SupportedModelId } from '@shared/types/brand'
+import { catalogModel, useProviderStore } from '@/features/providers/state'
 import {
   type PreparingComposerAttachment,
   preparingAttachmentsIn,
@@ -6,6 +8,7 @@ import {
 } from '../state/composer-activity-store'
 import { useComposerStore } from '../state/composer-store'
 import { useAutoTextAttachment } from './useAutoTextAttachment'
+import { useComposerModel } from './useComposerModel'
 import { type UseFileAttachmentResult, useFileAttachment } from './useFileAttachment'
 
 interface UseComposerAttachmentsInput {
@@ -43,6 +46,10 @@ export function useComposerAttachments({
   const setAttachmentError = useComposerStore((s) => s.setAttachmentError)
   const addAttachments = useComposerStore((s) => s.addAttachments)
   const removeAttachment = useComposerStore((s) => s.removeAttachment)
+  const selectedModel = useComposerModel().model
+  const selectedModelCapabilities = useProviderStore((state) =>
+    selectedModel ? catalogModel(state.providerModels, SupportedModelId(selectedModel)) : undefined,
+  )
   const textAttachment = useAutoTextAttachment({
     ...(disabled === undefined ? {} : { disabled }),
     attachments,
@@ -59,6 +66,7 @@ export function useComposerAttachments({
     // Anything still being prepared, a long paste included, holds its slot from the start, so a
     // second pick cannot pass the limit.
     preparingPendingCount: preparingAttachments.length,
+    ...(selectedModelCapabilities === undefined ? {} : { selectedModelCapabilities }),
     addAttachments,
     setAttachmentError,
     ...(onToast === undefined ? {} : { onToast }),

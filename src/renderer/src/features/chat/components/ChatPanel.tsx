@@ -1,6 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { lazy, Suspense, useCallback } from 'react'
+import { ChatFileDropArea } from '@/features/composer/components'
 import {
   SessionMessageResourcesProvider,
   type SessionResourceBrowserTarget,
@@ -192,7 +193,7 @@ export function ChatPanelContent({
   return (
     <ChatSurfaceSizeContext value={surfaceSize}>
       <div className="flex size-full overflow-hidden">
-        <div
+        <ChatFileDropArea
           ref={panelRef}
           className={`relative flex min-w-0 flex-1 flex-col overflow-hidden bg-bg ${SESSION_SUMMARY_DOCKED_CHAT_CLASS}`}
           data-chat-panel-main="true"
@@ -253,7 +254,7 @@ export function ChatPanelContent({
               />
             </PanelErrorBoundary>
           </ChatDisplayPathProvider>
-        </div>
+        </ChatFileDropArea>
       </div>
     </ChatSurfaceSizeContext>
   )

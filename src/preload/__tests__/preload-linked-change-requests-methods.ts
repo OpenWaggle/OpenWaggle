@@ -1,0 +1,9 @@
+import type { OpenWaggleApi } from '@shared/types/openwaggle-api'
+
+/** The preload methods behind Linked change requests (issue #702). */
+export const PRELOAD_LINKED_CHANGE_REQUEST_METHODS = [
+  'listLinkedChangeRequests',
+  'listLinkedChangeRequestSummaries',
+  'linkChangeRequest',
+  'unlinkChangeRequest',
+] as const satisfies readonly (keyof OpenWaggleApi)[]

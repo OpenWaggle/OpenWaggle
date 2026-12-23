@@ -1,7 +1,9 @@
 import type { AgentSendPayload, PreparedAttachment } from '@shared/types/agent'
+import { SupportedModelId } from '@shared/types/brand'
 import type { WagglePreset } from '@shared/types/waggle'
 import type { LexicalEditor } from 'lexical'
 import type { RefObject } from 'react'
+import { catalogModel, useProviderStore } from '@/features/providers/state'
 import { GUI_COMMAND_REQUIRES_IDLE_MESSAGE, isGuiOnlyComposerCommand } from '../commands'
 import { clearEditor, setEditorDraft } from '../lib/lexical-utils'
 import { consumeSendResult, logExpectedSendRefusal, logShownSendFailure } from '../lib/send-result'
@@ -137,6 +139,9 @@ export function useComposerSubmission({
   const reset = useComposerStore((s) => s.reset)
   const pushHistory = useComposerStore((s) => s.pushHistory)
   const selectedModel = useComposerModel().model
+  const selectedModelCapabilities = useProviderStore((state) =>
+    selectedModel ? catalogModel(state.providerModels, SupportedModelId(selectedModel)) : undefined,
+  )
 
   function clearComposerInput(snapshot?: ComposerDraftSnapshot) {
     if (snapshot && !isCurrentComposerDraft(snapshot)) {
@@ -151,7 +156,13 @@ export function useComposerSubmission({
   }
 
   function dispatchPayload(payload: AgentSendPayload) {
-    const block = getSubmitBlock({ payload, disabled, requiresText, selectedModel })
+    const block = getSubmitBlock({
+      payload,
+      disabled,
+      requiresText,
+      selectedModel,
+      ...(selectedModelCapabilities === undefined ? {} : { selectedModelCapabilities }),
+    })
     if (block) {
       if (block.type === 'toast') onToast?.(block.message)
       return { type: 'blocked' } satisfies DispatchResult
@@ -243,57 +254,45 @@ export function useComposerSubmission({
     if (clearOnSubmit) clearComposerInput(draftSnapshot)
   }
 
-  function handleSubmit(text?: string) {
-    return submitPayload({
-      text: (text ?? input).trim(),
-      attachments,
-      ...(selectedWagglePreset
+  function buildSubmissionPayload(
+    text: string,
+    payloadAttachments: readonly PreparedAttachment[],
+    preset: WagglePreset | null,
+  ) {
+    return {
+      text,
+      attachments: payloadAttachments,
+      ...(preset
         ? {
             waggle: {
-              presetId: selectedWagglePreset.id,
-              presetName: selectedWagglePreset.name,
-              source: 'user',
-              config: selectedWagglePreset.config,
+              presetId: preset.id,
+              presetName: preset.name,
+              source: 'user' as const,
+              config: preset.config,
             },
           }
         : {}),
-    })
+    }
+  }
+
+  function handleSubmit(text?: string) {
+    return submitPayload(
+      buildSubmissionPayload((text ?? input).trim(), attachments, selectedWagglePreset),
+    )
   }
 
   function sendComposed(text: string) {
     const state = useComposerStore.getState()
-    return submitPayload({
-      text,
-      attachments: state.attachments,
-      ...(state.selectedWagglePreset
-        ? {
-            waggle: {
-              presetId: state.selectedWagglePreset.id,
-              presetName: state.selectedWagglePreset.name,
-              source: 'user',
-              config: state.selectedWagglePreset.config,
-            },
-          }
-        : {}),
-    })
+    return submitPayload(
+      buildSubmissionPayload(text, state.attachments, state.selectedWagglePreset),
+    )
   }
 
   function submitCurrentDraft() {
     const state = useComposerStore.getState()
-    void submitPayload({
-      text: state.input.trim(),
-      attachments: state.attachments,
-      ...(state.selectedWagglePreset
-        ? {
-            waggle: {
-              presetId: state.selectedWagglePreset.id,
-              presetName: state.selectedWagglePreset.name,
-              source: 'user',
-              config: state.selectedWagglePreset.config,
-            },
-          }
-        : {}),
-    })
+    void submitPayload(
+      buildSubmissionPayload(state.input.trim(), state.attachments, state.selectedWagglePreset),
+    )
   }
 
   return {

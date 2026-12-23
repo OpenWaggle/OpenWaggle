@@ -17,6 +17,7 @@ import { TerminalService } from '../ports/terminal-service'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
 import { withInlineVisualizationOwnerOperation } from './inline-visualization-owner-operation'
 import { forgetSeenNotes } from './memory/session-saved-notes'
+import { removeSessionAttachmentsDirectory } from '../utils/attachment-temp-directory'
 
 const logger = createLogger('session-visualization-deletion')
 
@@ -86,6 +87,18 @@ function commitVisualizationDeletion(
     ),
     // What the Session was shown of its notes goes with it, whatever happens to the notes (#622).
     Effect.andThen(forgetSeenNotes(String(sessionId))),
+    Effect.andThen(
+      Effect.tryPromise(() => removeSessionAttachmentsDirectory(String(sessionId))).pipe(
+        Effect.catch((error) =>
+          Effect.sync(() => {
+            logger.warn('Deferred session attachment folder cleanup after session deletion', {
+              sessionId: String(sessionId),
+              error: String(error),
+            })
+          }),
+        ),
+      ),
+    ),
     Effect.ensuring(Effect.sync(() => publishDeletion(sessionId, ancestors))),
   )
 }

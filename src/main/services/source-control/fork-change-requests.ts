@@ -2,6 +2,11 @@ import type {
   ChangeRequestResult,
   SourceControlRepositoryIdentity,
 } from '@shared/types/change-request'
+import {
+  type ChangeRequestOutcome,
+  toSourceControlFailure,
+} from '@shared/types/change-request-driver'
+import { type ChangeRequestSummary, vcsChangeRequestOf } from '@shared/types/change-request-hosted'
 import type {
   SourceControlAttention,
   SourceControlHostState,
@@ -13,10 +18,10 @@ import {
   sourceControlRepositoryReference,
 } from '@shared/types/source-control'
 import { runGit } from '../../adapters/git/run-git'
-import type { ForkParentLookup, SourceControlProvider } from '../../ports/source-control-provider'
+import type { ForkParentLookup } from '../../ports/source-control-provider'
+import { changeRequestService } from './change-request-service-runtime'
 import type { SourceControlSettingsAccess } from './source-control-settings-access'
 import {
-  providerForRepository,
   resolveLiveRemoteUrlRepository,
   type WorkingTreeSourceControl,
 } from './working-tree-source-control'
@@ -78,7 +83,13 @@ async function forkTargets(
   const targets: SourceControlRepositoryIdentity[] = []
   const rememberedTarget = remembered ? parseRepositoryKey(remembered, origin.provider) : null
   if (rememberedTarget) targets.push(rememberedTarget)
-  const parent = await forkParent(key, () => sourceControl.provider.forkParent(workingPath))
+  const parent = await forkParent(key, async () => {
+    const outcome = await changeRequestService().forkParent({ repository: origin, workingPath })
+    const lookup: ForkParentLookup = !outcome.ok
+      ? { ok: false }
+      : { ok: true, parent: outcome.value.found ? outcome.value.parent : null }
+    return lookup
+  })
   if (parent) targets.push(parent)
   const upstream = await resolveUpstream(workingPath)
   if (upstream && upstream.host === origin.host && upstream.provider === origin.provider) {
@@ -94,8 +105,8 @@ async function forkTargets(
 
 export interface CurrentChangeRequest {
   readonly result: ChangeRequestResult
-  /** The provider bound to the repository that holds the change request. */
-  readonly provider: SourceControlProvider
+  /** The Provider account the lookup that found the request acted as, when known. */
+  readonly account: string | null
   readonly repository: SourceControlRepositoryIdentity
   /**
    * The remote had no request and a repository it was forked from could not be asked (a timeout,
@@ -104,9 +115,18 @@ export interface CurrentChangeRequest {
   readonly forkLookupFailed: boolean
 }
 
+/** A service answer in the CLI-era result shape, with the account it acted as. */
+function lookupResult(outcome: ChangeRequestOutcome<ChangeRequestSummary>) {
+  const result: ChangeRequestResult = outcome.ok
+    ? { ok: true, changeRequest: vcsChangeRequestOf(outcome.value) }
+    : toSourceControlFailure(outcome)
+  return { result, account: outcome.ok ? (outcome.account ?? null) : null }
+}
+
 /**
- * The change request for the current branch: in the remote's own repository, otherwise in the
- * repository it was forked from or an `upstream` remote, matched by the fork's head.
+ * The change request for the current branch, through the change-request service: in the remote's
+ * own repository, otherwise in the repository it was forked from or an `upstream` remote, matched
+ * by the fork's head. Each repository is read as the Provider account remembered for it.
  */
 export async function findCurrentChangeRequest(
   sourceControl: WorkingTreeSourceControl,
@@ -114,34 +134,28 @@ export async function findCurrentChangeRequest(
   branch: string,
   access: SourceControlSettingsAccess,
   resolveUpstream: UpstreamRepositoryResolver = liveUpstreamRepository(access),
-  createProvider: typeof providerForRepository = providerForRepository,
 ) {
-  const own = await sourceControl.provider.resolveChangeRequestForRef(workingPath, branch)
-  const fallback = {
-    result: own,
-    provider: sourceControl.provider,
-    repository: sourceControl.repository,
+  const service = changeRequestService()
+  const origin = sourceControl.repository
+  const ownOutcome = await service.findForBranch({ repository: origin, workingPath }, branch)
+  const own = lookupResult(ownOutcome)
+  const fallback: CurrentChangeRequest = {
+    ...own,
+    repository: origin,
     forkLookupFailed: false,
   }
-  if (own.ok || own.code !== 'no-change-request') return fallback
-  const origin = sourceControl.repository
+  if (ownOutcome.ok || ownOutcome.code !== 'no-change-request') return fallback
   const settings = await access.read()
   let forkLookupFailed = false
   for (const target of await forkTargets(sourceControl, workingPath, access, resolveUpstream)) {
-    const targetKey = sourceControlRepositoryKey(target)
-    const provider = createProvider(
-      target,
-      access,
-      settings.sourceControlRepositoryAccounts[targetKey] ?? null,
+    const outcome = await service.findForForkHead(
+      { repository: target, workingPath },
+      { ref: branch, owner: origin.owner, repository: `${origin.owner}/${origin.repository}` },
     )
-    if (!provider) continue
-    const result = await provider.findChangeRequestForForkHead(workingPath, {
-      ref: branch,
-      owner: origin.owner,
-      repository: `${origin.owner}/${origin.repository}`,
-    })
+    const found = lookupResult(outcome)
+    const { result } = found
     if (!result.ok) {
-      forkLookupFailed ||= result.code === 'unknown'
+      forkLookupFailed ||= result.code === 'unknown' && result.attention === undefined
       continue
     }
     const originKey = sourceControlRepositoryKey(origin)
@@ -151,7 +165,7 @@ export async function findCurrentChangeRequest(
     }
     const request: CurrentChangeRequest = {
       result,
-      provider,
+      account: found.account,
       repository: target,
       forkLookupFailed: false,
     }
@@ -220,7 +234,7 @@ export function changeRequestLookupFor(
       state: {
         changeRequest: current.result.changeRequest,
         changeRequestAttention: null,
-        changeRequestAccount: current.provider.account(),
+        changeRequestAccount: current.account,
         ...probed,
       },
       origin,

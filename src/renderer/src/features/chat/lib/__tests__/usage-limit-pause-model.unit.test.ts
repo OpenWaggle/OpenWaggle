@@ -68,6 +68,12 @@ describe('the usage-limit pause rows (ADR 0092)', () => {
       accepted: true,
       label: 'Continued on anthropic/opus',
     })
+    expect(
+      usageLimitPauseOutcome(request, continueOnModel('anthropic/claude-opus-5-5', 'medium')),
+    ).toEqual({
+      accepted: true,
+      label: 'Continued on anthropic/claude-opus-5-5 · medium',
+    })
     expect(usageLimitPauseOutcome(request, WAIT_FOR_RESET)?.label).toBe('Waited for the reset')
     expect(usageLimitPauseOutcome(request, STOP_PAUSED_RUN)?.label).toBe('Stopped')
   })

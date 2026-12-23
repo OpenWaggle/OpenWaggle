@@ -48,6 +48,40 @@ function declarationSummary(hosts: Kind<'approve-declaration'>['hosts']) {
     .join(', ')
 }
 
+/** `A`, `A and B`, `A, B and C`. */
+function listedNames(names: readonly string[]) {
+  if (names.length <= 1) return names.join('')
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`
+}
+
+/**
+ * Where the sign-in comes from. GitHub (ADR 0098): a saved token, then the Session Host's token
+ * variables for the host, then gh, except checkout, which only gh does. GitLab: only glab's
+ * stored sign-in.
+ */
+function TokenSourcesNote({ attention }: { readonly attention: Kind<'not-signed-in'> }) {
+  const ignored = attention.ignoredTokenVariables
+  if (attention.provider === 'github') {
+    const unused =
+      ignored.length === 0
+        ? ''
+        : ` ${listedNames(ignored)} ${ignored.length === 1 ? 'does' : 'do'} not apply to ${attention.host}.`
+    return (
+      <p className="text-xs text-text-tertiary">
+        To read, create and merge pull requests, OpenWaggle uses a token saved in Settings, then the
+        Session Host's token variables, then {attention.cli}'s sign-in. Checking out a pull
+        request's branch needs {attention.cli}'s sign-in.{unused}
+      </p>
+    )
+  }
+  if (ignored.length === 0) return null
+  return (
+    <p className="text-xs text-text-tertiary">
+      OpenWaggle uses {attention.cli}'s stored sign-in, not {formatAlternatives(ignored)}.
+    </p>
+  )
+}
+
 function AttentionBody({
   attention,
   controls,
@@ -95,12 +129,7 @@ function AttentionBody({
     .with('not-signed-in', (current) => (
       <>
         <NoticeTitle>Not signed in to {current.host}</NoticeTitle>
-        {current.ignoredTokenVariables.length > 0 ? (
-          <p className="text-xs text-text-tertiary">
-            OpenWaggle uses {current.cli}'s stored sign-in, not{' '}
-            {formatAlternatives(current.ignoredTokenVariables)}.
-          </p>
-        ) : null}
+        <TokenSourcesNote attention={current} />
         <SignInAction
           label={`Sign in to ${current.host}`}
           attention={current}

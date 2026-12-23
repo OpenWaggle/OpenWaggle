@@ -29,8 +29,8 @@ export function ChangeRequestOpenDestinationSetting() {
   }
 
   return (
-    <div className="flex min-h-14 items-center justify-between gap-4 rounded-lg border border-border bg-bg px-5 py-3">
-      <div className="min-w-0">
+    <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border bg-bg px-5 py-3">
+      <div className="min-w-0 flex-1 basis-72">
         <div className="text-xs font-medium text-text-primary">Open pull and merge requests in</div>
         <div className="mt-0.5 text-xs text-text-tertiary">
           Cmd/Ctrl-click a request to use the other one.

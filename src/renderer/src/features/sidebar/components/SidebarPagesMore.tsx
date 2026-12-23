@@ -1,6 +1,7 @@
 import { ListOrdered, MoreHorizontal } from 'lucide-react'
 import { lazy, type RefObject, Suspense, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { usePrefetchUsageCostPage } from '@/features/usage-cost'
 import { cn } from '@/shared/lib/cn'
 import { SIDEBAR_PAGE_LABELS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
 import { SIDEBAR_PAGE_ICONS } from '@/shared/lib/sidebar-page-icons'
@@ -88,6 +89,8 @@ export function SidebarPagesMore({
     setMenuOpenState(open)
   }
   const holdsActive = activePage !== null && pages.includes(activePage)
+  // Pointing at Usage & Cost starts its scan, so the page opens on numbers.
+  const prefetchUsage = usePrefetchUsageCostPage()
 
   return (
     <>
@@ -141,6 +144,8 @@ export function SidebarPagesMore({
                 setMenuOpen(false)
                 onOpen(page)
               }}
+              onPointerEnter={page === 'usage' ? prefetchUsage : undefined}
+              onFocus={page === 'usage' ? prefetchUsage : undefined}
               className={cn(
                 'gap-2 px-3 text-xs',
                 PAGE_DRAG_CLASS,

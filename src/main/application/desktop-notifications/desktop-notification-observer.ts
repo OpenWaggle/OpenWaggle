@@ -20,6 +20,12 @@ import {
   type DesktopNotificationLedger,
   sessionNotificationTarget,
 } from './desktop-notification-ledger'
+import {
+  type DesktopNotificationReconcileInput,
+  NotifiedRunTracker,
+  reconcileDesktopNotifications,
+  type StateChangedPayload,
+} from './desktop-notification-reconcile'
 import { NeedsYouNotices } from './needs-you-notices'
 import {
   type CompletedRootRun,
@@ -28,9 +34,6 @@ import {
   ReadyToReadAfterWorkers,
 } from './ready-to-read-after-workers'
 
-/** Settled Runs remembered so a Run is never announced twice; old ones are forgotten. */
-const NOTIFIED_RUN_MEMORY = 512
-
 export interface DesktopNotificationObserverDependencies {
   readonly ledger: DesktopNotificationLedger
   readonly facts: DesktopNotificationFactsShape
@@ -38,7 +41,23 @@ export interface DesktopNotificationObserverDependencies {
   readonly pendingRequest: (sessionId: string) => HivePendingRequest | null
 }
 
-type StateChanged = Extract<SessionHostEventPayload, { readonly kind: 'session-state-changed' }>
+/**
+ * Whether a Host event can affect Desktop notifications. Kept beside `DesktopNotificationObserver`
+ * so the event hub subscription filter and observer stay in sync.
+ */
+export function observesDesktopNotificationEvent(payload: SessionHostEventPayload) {
+  return matchBy(payload, 'kind')
+    .with('session-state-changed', 'session-list-changed', () => true)
+    .with('session-transport', 'session-waggle-transport', ({ event }) =>
+      matchBy(event, 'type')
+        .with('agent_start', 'agent_interaction_request', 'agent_interaction_resolved', () => true)
+        .with('message_update', (update) => update.assistantMessageEvent.type === 'text_end')
+        .with('message_end', (end) => end.role === 'assistant' && Boolean(end.errorMessage))
+        .otherwise(() => false),
+    )
+    .otherwise(() => false)
+}
+
 type ListChanged = Extract<SessionHostEventPayload, { readonly kind: 'session-list-changed' }>
 
 /**
@@ -51,10 +70,9 @@ type ListChanged = Extract<SessionHostEventPayload, { readonly kind: 'session-li
 export class DesktopNotificationObserver {
   private readonly lastReply = new Map<string, string>()
   private readonly lastError = new Map<string, string>()
-  private readonly notifiedRuns = new Set<string>()
+  private readonly claimedRuns = new NotifiedRunTracker()
   private readonly readyToRead: ReadyToReadAfterWorkers
   private readonly needsYou: NeedsYouNotices
-
   private readonly dependencies: DesktopNotificationObserverDependencies
 
   constructor(dependencies: DesktopNotificationObserverDependencies) {
@@ -73,13 +91,25 @@ export class DesktopNotificationObserver {
 
   /** Whether this Run was already announced; marks it announced either way. */
   claimRun(runId: string) {
-    if (this.notifiedRuns.has(runId)) return false
-    this.notifiedRuns.add(runId)
-    if (this.notifiedRuns.size > NOTIFIED_RUN_MEMORY) {
-      const oldest = this.notifiedRuns.values().next()
-      if (!oldest.done) this.notifiedRuns.delete(oldest.value)
-    }
-    return true
+    return this.claimedRuns.claim(runId)
+  }
+
+  /** Reconciles standing notifications and missed Run settlements from canonical Host state. */
+  reconcile(input: DesktopNotificationReconcileInput) {
+    return reconcileDesktopNotifications(
+      {
+        ...this.dependencies,
+        needsYou: this.needsYou,
+        readyToRead: this.readyToRead,
+        claimedRuns: this.claimedRuns,
+        clearCachedPreviews: () => {
+          this.lastReply.clear()
+          this.lastError.clear()
+        },
+        replayStateChanged: (payload, at) => this.onStateChanged(payload, at),
+      },
+      input,
+    )
   }
 
   /** Workers' outcomes go to their parent; only a root Session's Run reaches the person. */
@@ -166,16 +196,19 @@ export class DesktopNotificationObserver {
     )
   }
 
-  private onStateChanged(payload: StateChanged, occurredAt: number) {
-    const { runId, terminalStatus, sessionId } = payload
-    if (payload.operation !== 'run-settled' && payload.operation !== 'follow-up-started') {
+  private onStateChanged(payload: StateChangedPayload, occurredAt: number) {
+    const { runId, terminalStatus, sessionId, operation } = payload
+    if (
+      (operation !== 'run-settled' && operation !== 'follow-up-started') ||
+      !runId ||
+      !terminalStatus
+    ) {
       return Effect.void
     }
-    if (!runId || !terminalStatus) return Effect.void
+    if (this.claimedRuns.has(runId)) return this.readyToRead.settle(sessionId, occurredAt, runId)
     const candidate = runSettlementCandidate(terminalStatus)
     // A Session that went straight on to a queued Follow-up is not ready to read yet.
-    const continuing =
-      payload.operation === 'follow-up-started' && candidate?.category === 'ready-to-read'
+    const continuing = operation === 'follow-up-started' && candidate?.category === 'ready-to-read'
     const ended =
       terminalStatus === 'completed'
         ? Effect.void
@@ -188,17 +221,18 @@ export class DesktopNotificationObserver {
   }
 
   private afterSettlement(
-    payload: StateChanged,
+    payload: StateChangedPayload,
     candidate: DesktopNotificationCandidate | null,
     continuing: boolean,
     occurredAt: number,
   ) {
     const { runId, sessionId } = payload
-    if (!runId) {
-      const effect: Effect.Effect<void, unknown> = Effect.void
-      return effect
+    if (!runId) return Effect.void
+    if (!candidate) {
+      this.claimRun(runId)
+      return this.readyToRead.settle(sessionId, occurredAt, runId)
     }
-    if (!candidate || continuing || !this.claimRun(runId)) {
+    if (continuing || !this.claimRun(runId)) {
       return this.readyToRead.settle(sessionId, occurredAt, runId)
     }
     const preview =
@@ -216,21 +250,16 @@ export class DesktopNotificationObserver {
         occurredAt,
       })
     }
-    const effect: Effect.Effect<void, unknown> = this.forRootRun(
-      sessionId,
-      runId,
-      candidate,
-      (session) =>
-        this.dependencies.ledger.show({
-          target: sessionNotificationTarget(sessionId),
-          candidate,
-          subject: { sessionId, projectPath: session.projectPath },
-          title: session,
-          preview,
-          occurredAt,
-        }),
+    return this.forRootRun(sessionId, runId, candidate, (session) =>
+      this.dependencies.ledger.show({
+        target: sessionNotificationTarget(sessionId),
+        candidate,
+        subject: { sessionId, projectPath: session.projectPath },
+        title: session,
+        preview,
+        occurredAt,
+      }),
     ).pipe(Effect.andThen(this.readyToRead.settle(sessionId, occurredAt, runId)))
-    return effect
   }
 
   /** A root Session's Run completed: Ready to read now, or once its Hive settles (ADR 0065). */

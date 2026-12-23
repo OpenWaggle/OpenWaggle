@@ -188,10 +188,28 @@ describe('Usage & Cost from Pi session files on the Host', () => {
     expect(sessions).toMatchObject({
       sessions: [expect.objectContaining({ sessionId: 'session-1' })],
     })
+    const projects = await dispatch('usage-cost:get-layout', [
+      { preset: '7d', origin: 'all', layout: 'projects' },
+    ])
+    expect(projects).toMatchObject({
+      layout: 'projects',
+      projects: [expect.objectContaining({ sessionCount: 1, recordedCostUsd: 0.25 })],
+    })
+    const hives = await dispatch('usage-cost:get-layout', [
+      { preset: '7d', origin: 'all', layout: 'hives' },
+    ])
+    expect(hives).toMatchObject({
+      layout: 'hives',
+      hives: [],
+      sessions: [expect.objectContaining({ sessionId: 'session-1' })],
+    })
   })
 
   it('refuses a query it cannot read', async () => {
     await expect(dispatch('usage-cost:get-view', [{ preset: 'forever' }])).rejects.toThrow()
+    await expect(
+      dispatch('usage-cost:get-layout', [{ preset: '7d', origin: 'all', layout: 'pie' }]),
+    ).rejects.toThrow()
   })
 })
 

@@ -179,4 +179,20 @@ describe('source-control operations the Session Host runs for the window', () =>
     expect(result).toMatchObject({ _tag: 'Failure' })
     expect(mocks.patch).not.toHaveBeenCalled()
   })
+
+  it('answers a host token change through the Git operations, never echoing the token', async () => {
+    const result = await run(
+      dispatchHostUiSourceControlOperation(
+        'source-control:save-host-token',
+        [{ provider: 'github', host: 'github.com;id', token: 'ghp_never_echoed' }],
+        40,
+      ),
+    )
+
+    expect(result).toMatchObject({
+      _tag: 'Success',
+      value: { ok: false, message: 'Choose a host name.' },
+    })
+    expect(JSON.stringify(result)).not.toContain('ghp_never_echoed')
+  })
 })

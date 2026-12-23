@@ -1,8 +1,9 @@
 import type { LexicalEditor } from 'lexical'
 import type { ReactNode, RefObject } from 'react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { cn } from '@/shared/lib/cn'
 import type { UseFileAttachmentResult } from '../hooks/useFileAttachment'
+import { useChatFileDropTarget } from './ChatFileDropArea'
 import { ComposerDropOverlay } from './ComposerDropOverlay'
 
 const COMPOSER_FOCUS_EXCLUSION_SELECTOR = [
@@ -43,6 +44,18 @@ export function ComposerDropZone({
   editorRef,
 }: ComposerDropZoneProps) {
   const surfaceRef = useRef<HTMLElement>(null)
+  const chatFileDropTarget = useChatFileDropTarget()
+  const handlesDropLocally = chatFileDropTarget === null
+
+  useLayoutEffect(() => {
+    if (!chatFileDropTarget) return
+    chatFileDropTarget.register({
+      disabled,
+      isAtCapacity: fileAttachment.isAtCapacity,
+      handleDropFiles: fileAttachment.handleDropFiles,
+    })
+    return () => chatFileDropTarget.register(null)
+  }, [chatFileDropTarget, disabled, fileAttachment.handleDropFiles, fileAttachment.isAtCapacity])
 
   useEffect(() => {
     const surface = surfaceRef.current
@@ -75,21 +88,27 @@ export function ComposerDropZone({
         disabled ? 'cursor-default' : 'cursor-text',
         'border-input-card-border',
         'focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/20',
-        fileAttachment.isDragOver &&
+        handlesDropLocally &&
+          fileAttachment.isDragOver &&
           !fileAttachment.isAtCapacity &&
           'border-accent ring-2 ring-accent/30',
-        fileAttachment.isDragOver &&
+        handlesDropLocally &&
+          fileAttachment.isDragOver &&
           fileAttachment.isAtCapacity &&
           'border-error/60 ring-2 ring-error/20',
       )}
-      onDragEnter={fileAttachment.handleDragEnter}
-      onDragLeave={fileAttachment.handleDragLeave}
-      onDragOver={fileAttachment.handleDragOver}
-      onDrop={(event) => {
-        void fileAttachment.handleDrop(event)
-      }}
+      {...(handlesDropLocally
+        ? {
+            onDragEnter: fileAttachment.handleDragEnter,
+            onDragLeave: fileAttachment.handleDragLeave,
+            onDragOver: fileAttachment.handleDragOver,
+            onDrop: (event: React.DragEvent) => {
+              void fileAttachment.handleDrop(event)
+            },
+          }
+        : {})}
     >
-      {fileAttachment.isDragOver ? (
+      {handlesDropLocally && fileAttachment.isDragOver ? (
         <ComposerDropOverlay isAtCapacity={fileAttachment.isAtCapacity} />
       ) : null}
       {children}

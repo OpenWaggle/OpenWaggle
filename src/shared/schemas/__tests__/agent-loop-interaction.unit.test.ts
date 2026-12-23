@@ -34,14 +34,32 @@ describe('agentLoopResponseInputSchema', () => {
     expect(decode({ ...envelope, response }).response).toEqual(response)
   })
 
-  // ADR 0092: the model the person picked, or Wait for reset, must reach the paused Run.
-  it.each([{ choice: 'continue', model: 'anthropic/claude-opus' }, { choice: 'wait-for-reset' }])(
-    'preserves a usage-limit pause answer: %o',
-    (usageLimit) => {
-      const response = { accepted: true, kind: 'confirm', usageLimit }
-      expect(decode({ ...envelope, response }).response).toEqual(response)
-    },
-  )
+  // ADR 0092 & #689: the model (and optional thinking level) or Wait for reset must reach the paused Run.
+  it.each([
+    { choice: 'continue', model: 'anthropic/claude-opus' },
+    { choice: 'continue', model: 'anthropic/claude-opus', thinkingLevel: 'high' },
+    { choice: 'wait-for-reset' },
+  ])('preserves a usage-limit pause answer: %o', (usageLimit) => {
+    const response = { accepted: true, kind: 'confirm', usageLimit }
+    expect(decode({ ...envelope, response }).response).toEqual(response)
+  })
+
+  it('rejects a usage-limit continue thinking level outside THINKING_LEVELS', () => {
+    expect(() =>
+      decode({
+        ...envelope,
+        response: {
+          accepted: true,
+          kind: 'confirm',
+          usageLimit: {
+            choice: 'continue',
+            model: 'anthropic/claude-opus',
+            thinkingLevel: 'ultra',
+          },
+        },
+      }),
+    ).toThrow()
+  })
 
   it('omits the scope when the decision carries none', () => {
     const decoded = decode({ ...envelope, response: { accepted: true, kind: 'confirm' } })

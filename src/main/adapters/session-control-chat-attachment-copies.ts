@@ -1,27 +1,79 @@
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { AttachmentKind } from '@shared/types/agent'
 import * as Effect from 'effect/Effect'
-import { fileHolds, writeChatFolderCopy } from '../utils/chat-folder-copy'
-import { platformPath } from '../platform/platform-services'
+import * as FileSystem from 'effect/FileSystem'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import {
+  ensureSessionAttachmentsDirectory,
+  stagedAttachmentPathForId,
+} from '../utils/attachment-temp-directory'
+import {
+  copyFileIntoFolder,
+  fileHolds,
+  fileMatchesFile,
+  matchingCopyCandidates,
+  writeChatFolderCopy,
+} from '../utils/chat-folder-copy'
 
 interface ChatFolderRow {
   readonly workspace_id: string
   readonly working_path: string
 }
 
-/** An attachment as it was prepared: its name and its immutable bytes. */
-interface ChatFolderAttachment {
+type CopySource =
+  | { readonly type: 'bytes'; readonly bytes: Buffer }
+  | { readonly type: 'staged-file'; readonly filePath: string }
+
+/** An attachment as it was prepared: its name and immutable source (bytes or staged disk file). */
+interface CopyableAttachment {
   readonly id: string
   readonly name: string
-  readonly bytes: Buffer
+  readonly source: CopySource
 }
 
 /** A prepared attachment as the Host stored it. */
-interface StoredChatAttachment {
+interface StoredAttachment {
   readonly id: string
   readonly kind: AttachmentKind
   readonly name: string
+  readonly size_bytes: number
   readonly source_base64: string
+}
+
+/** Remembered copy file names for project Session redeliveries within one Host process. */
+const deliveredProjectCopies = new Map<string, string>()
+
+function projectDeliveryKey(sessionId: string, attachmentId: string) {
+  return `${sessionId}\0${attachmentId}`
+}
+
+/** Evicts remembered copy paths for a deleted Session. */
+export function forgetDeliveredProjectAttachmentCopies(sessionId: string) {
+  const prefix = `${sessionId}\0`
+  for (const key of deliveredProjectCopies.keys()) {
+    if (key.startsWith(prefix)) deliveredProjectCopies.delete(key)
+  }
+}
+
+function copySourceForRow(row: StoredAttachment) {
+  if (row.kind === 'file' && row.source_base64 === '' && row.size_bytes > 0) {
+    const staged: CopySource = { type: 'staged-file', filePath: stagedAttachmentPathForId(row.id) }
+    return staged
+  }
+  const buffered: CopySource = { type: 'bytes', bytes: Buffer.from(row.source_base64, 'base64') }
+  return buffered
+}
+
+function copyMatchesSource(candidatePath: string, source: CopySource) {
+  return source.type === 'staged-file'
+    ? fileMatchesFile(candidatePath, source.filePath)
+    : fileHolds(candidatePath, source.bytes)
+}
+
+function writeSourceIntoFolder(folderPath: string, name: string, source: CopySource) {
+  return source.type === 'staged-file'
+    ? copyFileIntoFolder(folderPath, name, source.filePath)
+    : writeChatFolderCopy(folderPath, name, source.bytes)
 }
 
 /** The Chat folder `sessionId` works in now, or null for a Session in a project (ADR 0076). */
@@ -34,10 +86,10 @@ function sessionChatFolder(sql: SqlClient.SqlClient, sessionId: string) {
   `.pipe(Effect.map((rows) => rows[0] ?? null))
 }
 
-function copyAttachment(
+function copyAttachmentToChatFolder(
   sql: SqlClient.SqlClient,
   folder: ChatFolderRow,
-  attachment: ChatFolderAttachment,
+  attachment: CopyableAttachment,
 ) {
   const path = platformPath()
   return Effect.gen(function* () {
@@ -49,12 +101,12 @@ function copyAttachment(
     if (recordedName !== undefined) {
       const recordedPath = path.join(folder.working_path, recordedName)
       // A copy the agent has since changed is its work, not this attachment.
-      if (yield* Effect.promise(() => fileHolds(recordedPath, attachment.bytes))) {
+      if (yield* Effect.promise(() => copyMatchesSource(recordedPath, attachment.source))) {
         return [attachment.id, recordedPath] as const
       }
     }
     const fileName = yield* Effect.tryPromise({
-      try: () => writeChatFolderCopy(folder.working_path, attachment.name, attachment.bytes),
+      try: () => writeSourceIntoFolder(folder.working_path, attachment.name, attachment.source),
       catch: (cause) =>
         new Error(`Could not copy ${attachment.name} into the Chat folder.`, { cause }),
     })
@@ -68,6 +120,58 @@ function copyAttachment(
   })
 }
 
+async function findExistingMatchingCopy(folderPath: string, name: string, source: CopySource) {
+  const path = platformPath()
+  const entries = await runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.readDirectory(folderPath)).pipe(
+      Effect.orElseSucceed(() => {
+        const empty: readonly string[] = []
+        return empty
+      }),
+    ),
+  )
+  for (const candidate of matchingCopyCandidates(name, entries)) {
+    if (await copyMatchesSource(path.join(folderPath, candidate), source)) {
+      return candidate
+    }
+  }
+  return null
+}
+
+function copyAttachmentToSessionFolder(
+  sessionId: string,
+  folderPath: string,
+  attachment: CopyableAttachment,
+) {
+  const path = platformPath()
+  const key = projectDeliveryKey(sessionId, attachment.id)
+  return Effect.gen(function* () {
+    const rememberedName = deliveredProjectCopies.get(key)
+    if (rememberedName !== undefined) {
+      const rememberedPath = path.join(folderPath, rememberedName)
+      if (yield* Effect.promise(() => copyMatchesSource(rememberedPath, attachment.source))) {
+        return [attachment.id, rememberedPath] as const
+      }
+    }
+    const existingName = yield* Effect.promise(() =>
+      findExistingMatchingCopy(folderPath, attachment.name, attachment.source),
+    )
+    if (existingName !== null) {
+      deliveredProjectCopies.set(key, existingName)
+      return [attachment.id, path.join(folderPath, existingName)] as const
+    }
+    const fileName = yield* Effect.tryPromise({
+      try: () => writeSourceIntoFolder(folderPath, attachment.name, attachment.source),
+      catch: (cause) =>
+        new Error(`Could not copy ${attachment.name} into the Session attachment folder.`, {
+          cause,
+        }),
+    })
+    deliveredProjectCopies.set(key, fileName)
+    return [attachment.id, path.join(folderPath, fileName)] as const
+  })
+}
+
 /**
  * Copies each attachment delivered to a Chat into its Chat folder, one after another so numbered
  * names follow the message's order, and returns where each copy is. An attachment delivered again,
@@ -76,33 +180,59 @@ function copyAttachment(
 function copyIntoChatFolder(
   sql: SqlClient.SqlClient,
   folder: ChatFolderRow,
-  attachments: readonly ChatFolderAttachment[],
+  attachments: readonly CopyableAttachment[],
 ) {
-  return Effect.forEach(attachments, (attachment) => copyAttachment(sql, folder, attachment)).pipe(
-    Effect.map((copies) => new Map(copies)),
-  )
+  return Effect.forEach(attachments, (attachment) =>
+    copyAttachmentToChatFolder(sql, folder, attachment),
+  ).pipe(Effect.map((copies) => new Map(copies)))
 }
 
 /**
- * In a Chat every attachment also lands in the Chat folder, and the agent is told where (ADR
- * 0076). Only a Chat takes a `file`, which the reader refused and which reaches the agent only as
- * that copy.
+ * Copies copy-only `kind: 'file'` attachments delivered to a project Session into a Session-owned
+ * folder under `userData/session-attachments/<sessionId>/`, outside any git checkout.
+ */
+function copyIntoSessionFolder(sessionId: string, attachments: readonly CopyableAttachment[]) {
+  return Effect.gen(function* () {
+    const folderPath = yield* Effect.tryPromise({
+      try: () => ensureSessionAttachmentsDirectory(sessionId),
+      catch: (cause) => new Error('Could not create the Session attachment folder.', { cause }),
+    })
+    const copies = yield* Effect.forEach(attachments, (attachment) =>
+      copyAttachmentToSessionFolder(sessionId, folderPath, attachment),
+    )
+    return new Map(copies)
+  })
+}
+
+/**
+ * In a Chat every attachment also lands in the Chat folder; in a project Session every copy-only
+ * `file` attachment (videos, spreadsheets, archives, binary files) lands in the Session's own
+ * attachment folder under `userData` (ADR 0076 amendment). Each copied attachment receives
+ * `copiedPath` so the agent is told where the copy is without touching the original or git tree.
  */
 export function withChatFolderCopies<A extends { readonly id: string }>(
   sql: SqlClient.SqlClient,
   sessionId: string,
-  rows: readonly StoredChatAttachment[],
+  rows: readonly StoredAttachment[],
   hydrated: readonly A[],
 ) {
   return Effect.gen(function* () {
     const folder = yield* sessionChatFolder(sql, sessionId)
     if (folder === null) {
-      const unreadable = rows.find((row) => row.kind === 'file')
-      return unreadable
-        ? yield* Effect.fail(
-            new Error(`OpenWaggle cannot read ${unreadable.name}; only a chat accepts it.`),
-          )
-        : hydrated
+      const fileRows = rows.filter((row) => row.kind === 'file')
+      if (fileRows.length === 0) return hydrated
+      const copies = yield* copyIntoSessionFolder(
+        sessionId,
+        fileRows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          source: copySourceForRow(row),
+        })),
+      )
+      return hydrated.map((attachment) => {
+        const copiedPath = copies.get(attachment.id)
+        return copiedPath === undefined ? attachment : { ...attachment, copiedPath }
+      })
     }
     const copies = yield* copyIntoChatFolder(
       sql,
@@ -110,12 +240,12 @@ export function withChatFolderCopies<A extends { readonly id: string }>(
       rows.map((row) => ({
         id: row.id,
         name: row.name,
-        bytes: Buffer.from(row.source_base64, 'base64'),
+        source: copySourceForRow(row),
       })),
     )
     return hydrated.map((attachment) => {
-      const chatFolderCopyPath = copies.get(attachment.id)
-      return chatFolderCopyPath === undefined ? attachment : { ...attachment, chatFolderCopyPath }
+      const copiedPath = copies.get(attachment.id)
+      return copiedPath === undefined ? attachment : { ...attachment, copiedPath }
     })
   })
 }

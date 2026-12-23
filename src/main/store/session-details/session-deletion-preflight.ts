@@ -1,4 +1,5 @@
 import type * as SqlClient from 'effect/sql/SqlClient'
+import { SESSION_NOT_ARCHIVED_MESSAGE } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { EMPTY_INDEX } from './constants'
@@ -71,6 +72,20 @@ export function assertSessionWorktreeNotChanging(sql: SqlClient.SqlClient, id: S
         'Session deletion was refused because its worktree is being changed. Try again when that has finished.',
       )
     }
+  })
+}
+
+/**
+ * The delete from the Archived items page keeps a session restored since it was selected. This
+ * check runs in the transaction that journals the deletion, so a restore either commits before it
+ * (the session is kept) or is refused by the removal fence while the delete proceeds.
+ */
+export function assertSessionArchived(sql: SqlClient.SqlClient, id: SessionId) {
+  return Effect.gen(function* () {
+    const rows = yield* sql<{ readonly archived: number }>`
+      SELECT archived FROM sessions WHERE id = ${id} LIMIT 1
+    `
+    if (rows[EMPTY_INDEX]?.archived !== 1) throw new Error(SESSION_NOT_ARCHIVED_MESSAGE)
   })
 }
 

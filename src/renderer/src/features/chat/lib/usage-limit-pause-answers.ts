@@ -7,6 +7,7 @@ import type {
   AgentLoopInteraction,
 } from '@shared/types/agent-loop-interaction'
 import type { SessionId } from '@shared/types/brand'
+import type { ThinkingLevel } from '@shared/types/settings'
 import type { UsageLimitPauseRequest } from './usage-limit-pause-model'
 
 /**
@@ -37,12 +38,16 @@ export function pausesOnSameLimit(input: {
   return [input.current, ...others]
 }
 
-/** Continue on the model the person picked; there is no answer without a pick. */
-export function continueOnModel(model: string) {
+/** Continue on the model (and optional thinking level) the person picked; no answer without a pick. */
+export function continueOnModel(model: string, thinkingLevel?: ThinkingLevel) {
   return {
     kind: 'confirm',
     accepted: true,
-    usageLimit: { choice: 'continue', model },
+    usageLimit: {
+      choice: 'continue',
+      model,
+      ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
+    },
   } satisfies AgentLoopConfirmResponse
 }
 

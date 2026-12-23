@@ -1,25 +1,29 @@
 import type { PreparedAttachment } from '@shared/types/agent'
+import type { ModelAttachmentCapabilities } from '@shared/utils/attachment-limits'
 import { useRef, useState } from 'react'
 import { withFinally } from '@/shared/lib/async-outcome'
-import { registerAttachmentPreviewUrls } from '@/shared/lib/attachment-preview-urls'
-import { api } from '@/shared/lib/ipc'
-import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
-import { createRendererLogger } from '@/shared/lib/logger'
-import { DRAFT_CHANGED_MESSAGE } from '../lib/attachment-refusal-messages'
 import { captureComposerFocusReturn } from '../lib/composer-focus-return'
-import { trackAttachmentPreparation } from '../state/composer-activity-store'
-import { discardPreparedAttachments } from '../state/composer-attachment-lifecycle'
+import { FILE_ATTACHMENT_INTAKE_HOST } from '../lib/file-attachment-intake-host'
+import { isExternalFileDrag } from '../lib/queued-message-drag'
+import {
+  preparingAttachmentsIn,
+  trackAttachmentPreparation,
+  useComposerActivityStore,
+} from '../state/composer-activity-store'
+import { useComposerStore } from '../state/composer-store'
 import { useComposerInputGuard } from './useComposerInputGuard'
 
-const logger = createRendererLogger('file-attachment')
-
 const MAX_ATTACHMENTS = 5
+const PASTED_IMAGE_NAME = 'pasted-image.png'
+const CAPACITY_MESSAGE = `A message can include up to ${String(MAX_ATTACHMENTS)} attachments.`
+const ATTACHMENT_FAILED_MESSAGE = 'Failed to prepare attachments.'
 
 interface UseFileAttachmentParams {
   readonly disabled?: boolean
   readonly projectPath: string | null
   readonly attachments: readonly PreparedAttachment[]
   readonly preparingPendingCount: number
+  readonly selectedModelCapabilities?: ModelAttachmentCapabilities
   readonly addAttachments: (attachments: PreparedAttachment[]) => void
   readonly setAttachmentError: (error: string | null) => void
   readonly onToast?: (message: string) => void
@@ -32,6 +36,7 @@ export interface UseFileAttachmentResult {
   readonly handleDragLeave: (event: React.DragEvent) => void
   readonly handleDragOver: (event: React.DragEvent) => void
   readonly handleDrop: (event: React.DragEvent) => Promise<void>
+  readonly handleDropFiles: (files: readonly File[]) => Promise<void>
   /**
    * Takes a paste that carries files or a clipboard image, and answers whether it did. `false`
    * leaves the paste to the editor's text handling (ADR 0068).
@@ -39,9 +44,6 @@ export interface UseFileAttachmentResult {
   readonly handlePaste: (event: ClipboardEvent) => boolean
   readonly handleAttachFiles: (event: React.ChangeEvent<HTMLInputElement>) => Promise<void>
 }
-
-/** The name a pasted clipboard image is attached under; it carries no name of its own. */
-const PASTED_IMAGE_NAME = 'pasted-image.png'
 
 /**
  * The flavours that mean a paste carries text: the three the editor's own paste handler inserts,
@@ -61,251 +63,140 @@ function pastedFiles(event: ClipboardEvent) {
     .filter((file): file is File => file !== null)
 }
 
-const ATTACHMENT_FAILED_MESSAGE = 'Failed to prepare attachments.'
-const CAPACITY_MESSAGE = `A message can include up to ${String(MAX_ATTACHMENTS)} attachments.`
-const NOTHING_ATTACHABLE_MESSAGE =
-  'Nothing here could be attached: only files on disk and images can be.'
-
-/**
- * Tells the person why an attachment was refused: the Host's reason without Electron's transport
- * prefix, as a toast always and in the composer when the draft that took the paste is still the
- * one shown. A refusal is never dropped silently, even after the person moved to another draft.
- */
-function reportAttachmentError(
+function reportIntakeLoadError(
   err: unknown,
-  setAttachmentError: (error: string | null) => void,
-  onToast: ((message: string) => void) | undefined,
-  isCurrentDraft: () => boolean = () => true,
+  params: UseFileAttachmentParams,
+  isCurrentDraft: () => boolean,
 ) {
-  const message = ipcFailureMessage(err, ATTACHMENT_FAILED_MESSAGE)
-  logger.warn('Failed to prepare selected file attachments', { error: message })
-  if (isCurrentDraft()) setAttachmentError(message)
-  onToast?.(message)
+  const message = FILE_ATTACHMENT_INTAKE_HOST.ipcFailureMessage(err, ATTACHMENT_FAILED_MESSAGE)
+  FILE_ATTACHMENT_INTAKE_HOST.logger.warn('Failed to prepare selected file attachments', {
+    error: message,
+  })
+  if (!isCurrentDraft()) return
+  params.setAttachmentError(message)
+  params.onToast?.(message)
 }
 
-/** A refusal the composer decides itself, before anything is sent. */
-function reportRefusal(
-  message: string,
-  setAttachmentError: (error: string | null) => void,
-  onToast: ((message: string) => void) | undefined,
+function resolveLiveCapacity(params: UseFileAttachmentParams) {
+  const store = useComposerStore.getState()
+  const existingAttachments = store.attachments.length > 0 ? store.attachments : params.attachments
+  const preparingCount = Math.max(
+    params.preparingPendingCount,
+    preparingAttachmentsIn(
+      useComposerActivityStore.getState().preparing,
+      store.activeDraftContextKey,
+    ).length,
+  )
+  const usedSlots = existingAttachments.length + preparingCount
+  return {
+    existingAttachments,
+    usedSlots,
+    remainingSlots: Math.max(0, MAX_ATTACHMENTS - usedSlots),
+  }
+}
+
+async function startTrackedIntake(
+  params: UseFileAttachmentParams,
+  captureInputGuard: () => () => boolean,
+  files: readonly File[] | null,
 ) {
-  setAttachmentError(message)
-  onToast?.(message)
-}
-
-/** A composer with no project is a Chat's, which takes files of any type (ADR 0076). */
-function prepareSelectedFiles(projectPath: string | null, files: readonly File[]) {
-  return projectPath === null
-    ? api.prepareChatAttachments(files)
-    : api.prepareAttachments(projectPath, files)
-}
-
-/** What attached, and what was refused for its type or for the attachment limit. */
-function attachedMessage(attached: number, skipped: number, overCapacity: number) {
-  const parts = [`Attached ${String(attached)} file${attached === 1 ? '' : 's'}.`]
-  if (skipped > 0) {
-    parts.push(`${String(skipped)} could not be attached: only files on disk and images can be.`)
+  if (params.disabled || (files !== null && files.length === 0)) return
+  const isCurrentDraft = captureInputGuard()
+  const returnFocus = captureComposerFocusReturn()
+  const live = resolveLiveCapacity(params)
+  if (live.remainingSlots === 0) {
+    params.setAttachmentError(CAPACITY_MESSAGE)
+    params.onToast?.(CAPACITY_MESSAGE)
+    returnFocus()
+    return
   }
-  if (overCapacity > 0) parts.push(CAPACITY_MESSAGE)
-  return parts.join(' ')
+  const eligibleFiles = files ? files.slice(0, live.remainingSlots) : null
+  const names = eligibleFiles ? eligibleFiles.map((file) => file.name) : [PASTED_IMAGE_NAME]
+  const work = FILE_ATTACHMENT_INTAKE_HOST.loadIntake()
+    .then((intake) => {
+      if (!isCurrentDraft()) return
+      const shared = {
+        ...params,
+        existingAttachments: live.existingAttachments,
+        selectedModelCapabilities: params.selectedModelCapabilities,
+        onToast: params.onToast,
+        isCurrentDraft,
+        returnFocus,
+      }
+      return eligibleFiles && files
+        ? intake.validateAndAttachTrackedFiles(FILE_ATTACHMENT_INTAKE_HOST, {
+            ...shared,
+            files: eligibleFiles,
+            overCapacity: files.length - eligibleFiles.length,
+            usedSlotsBeforeBatch: live.usedSlots,
+          })
+        : intake.attachClipboardImageTracked(FILE_ATTACHMENT_INTAKE_HOST, shared)
+    })
+    .catch((err: unknown) => {
+      reportIntakeLoadError(err, params, isCurrentDraft)
+    })
+  await trackAttachmentPreparation(work, names)
 }
 
-interface PrepareAndAttachInput {
-  readonly projectPath: string | null
-  readonly files: readonly File[]
-  /** Files past the attachment limit, refused before anything was sent. */
-  readonly overCapacity: number
-  readonly addAttachments: (attachments: PreparedAttachment[]) => void
-  readonly setAttachmentError: (error: string | null) => void
-  readonly onToast: ((message: string) => void) | undefined
-  readonly isCurrentDraft: () => boolean
-  /** Puts the caret back in the composer once the files are in the draft. */
-  readonly returnFocus: () => void
-}
-
-async function prepareAndAttach(input: PrepareAndAttachInput) {
-  const { files, setAttachmentError, onToast, isCurrentDraft } = input
-  try {
-    setAttachmentError(null)
-    const prepared = await trackAttachmentPreparation(
-      prepareSelectedFiles(input.projectPath, files),
-      files.map((file) => file.name),
-    )
-    if (!isCurrentDraft()) {
-      // The draft that took them is gone: the Host's copies stop counting against its quota.
-      discardPreparedAttachments(prepared.map(({ attachment }) => attachment))
-      if (prepared.length > 0) onToast?.(DRAFT_CHANGED_MESSAGE)
-      return
-    }
-    if (prepared.length === 0) {
-      reportRefusal(NOTHING_ATTACHABLE_MESSAGE, setAttachmentError, onToast)
-      return
-    }
-    registerAttachmentPreviewUrls(prepared, files)
-    input.addAttachments(prepared.map(({ attachment }) => attachment))
-    input.returnFocus()
-    onToast?.(attachedMessage(prepared.length, files.length - prepared.length, input.overCapacity))
-  } catch (err) {
-    reportAttachmentError(err, setAttachmentError, onToast, isCurrentDraft)
-  }
-}
-
-/** The clipboard's image as a prepared attachment, or null when the clipboard holds none. */
-async function prepareClipboardImage() {
-  const image = await api.readClipboardImage()
-  if (!image) return null
-  return api.prepareImageAttachment(image.bytes, PASTED_IMAGE_NAME, image.mimeType)
-}
-
-/**
- * The clipboard read and the attachment it becomes, at module scope for the React Compiler.
- * `isCurrentDraft` and `returnFocus` are captured by the caller before the first await.
- */
-async function attachClipboardImageFromShell(input: {
-  readonly addAttachments: (attachments: PreparedAttachment[]) => void
-  readonly isCurrentDraft: () => boolean
-  readonly returnFocus: () => void
-  readonly onToast: ((message: string) => void) | undefined
-  readonly setAttachmentError: (error: string | null) => void
-}) {
-  try {
-    input.setAttachmentError(null)
-    const attachment = await trackAttachmentPreparation(prepareClipboardImage(), [
-      PASTED_IMAGE_NAME,
-    ])
-    if (!attachment) return
-    if (!input.isCurrentDraft()) {
-      discardPreparedAttachments([attachment])
-      input.onToast?.(DRAFT_CHANGED_MESSAGE)
-      return
-    }
-    input.addAttachments([attachment])
-    input.returnFocus()
-    input.onToast?.('Attached 1 file.')
-  } catch (err) {
-    reportAttachmentError(err, input.setAttachmentError, input.onToast, input.isCurrentDraft)
-  }
-}
-
-export function useFileAttachment({
-  disabled = false,
-  projectPath,
-  attachments,
-  preparingPendingCount,
-  addAttachments,
-  setAttachmentError,
-  onToast,
-}: UseFileAttachmentParams) {
+export function useFileAttachment(params: UseFileAttachmentParams) {
+  const { disabled = false, attachments, preparingPendingCount } = params
   const [isDragOver, setIsDragOver] = useState(false)
   const dragCounterRef = useRef(0)
   const captureInputGuard = useComposerInputGuard(disabled)
-
-  const usedSlots = attachments.length + preparingPendingCount
-  const remainingSlots = Math.max(0, MAX_ATTACHMENTS - usedSlots)
-  const isAtCapacity = remainingSlots === 0
+  const isAtCapacity = attachments.length + preparingPendingCount >= MAX_ATTACHMENTS
 
   function handleDragEnter(event: React.DragEvent) {
+    if (!isExternalFileDrag(event.dataTransfer)) return
     event.preventDefault()
     if (disabled) return
     dragCounterRef.current++
-    if (event.dataTransfer.types.includes('Files')) {
-      setIsDragOver(true)
-    }
+    setIsDragOver(true)
   }
 
   function handleDragLeave(event: React.DragEvent) {
+    if (dragCounterRef.current === 0 && !isExternalFileDrag(event.dataTransfer)) return
     event.preventDefault()
     dragCounterRef.current = Math.max(0, dragCounterRef.current - 1)
-    if (dragCounterRef.current === 0) {
-      setIsDragOver(false)
-    }
+    if (dragCounterRef.current === 0) setIsDragOver(false)
   }
 
   function handleDragOver(event: React.DragEvent) {
+    if (!isExternalFileDrag(event.dataTransfer)) return
     event.preventDefault()
-    if (disabled || isAtCapacity) {
-      event.dataTransfer.dropEffect = 'none'
-    }
+    if (disabled || isAtCapacity) event.dataTransfer.dropEffect = 'none'
   }
 
-  async function validateAndAttach(files: readonly File[]) {
-    if (disabled) return
-    if (files.length === 0) return
-    if (isAtCapacity) {
-      reportRefusal(CAPACITY_MESSAGE, setAttachmentError, onToast)
-      return
-    }
-    // The files past the remaining slots are refused, and the toast says so.
-    await prepareAndAttach({
-      projectPath,
-      files: files.slice(0, remainingSlots),
-      overCapacity: Math.max(0, files.length - remainingSlots),
-      addAttachments,
-      setAttachmentError,
-      onToast,
-      isCurrentDraft: captureInputGuard(),
-      returnFocus: captureComposerFocusReturn(),
-    })
+  async function handleDropFiles(files: readonly File[]) {
+    await startTrackedIntake(params, captureInputGuard, files)
   }
 
   async function handleDrop(event: React.DragEvent) {
+    if (!isExternalFileDrag(event.dataTransfer)) return
     event.preventDefault()
     dragCounterRef.current = 0
     setIsDragOver(false)
-
-    try {
-      await validateAndAttach(Array.from(event.dataTransfer.files))
-    } catch (err) {
-      reportAttachmentError(err, setAttachmentError, onToast)
-    }
+    await startTrackedIntake(params, captureInputGuard, Array.from(event.dataTransfer.files))
   }
 
-  /**
-   * A clipboard image has no file and no name, so the desktop shell reads the system clipboard and
-   * its bytes become the attachment (ADR 0068). Its own `try`/`catch` lives at module scope: value
-   * blocks inside one in the hook's scope leave the whole composer uncompiled.
-   */
-  function attachClipboardImage() {
-    if (disabled) return
-    if (isAtCapacity) {
-      reportRefusal(CAPACITY_MESSAGE, setAttachmentError, onToast)
-      return
-    }
-    void attachClipboardImageFromShell({
-      addAttachments,
-      isCurrentDraft: captureInputGuard(),
-      returnFocus: captureComposerFocusReturn(),
-      onToast,
-      setAttachmentError,
-    })
-  }
-
-  /**
-   * Files on the clipboard win, then an image with no accompanying text. Text pasted alongside an
-   * image is what the person meant, so that paste stays with the editor (ADR 0068).
-   */
   function handlePaste(event: ClipboardEvent) {
     if (disabled) return false
     const files = pastedFiles(event)
     if (files.length > 0) {
-      void validateAndAttach(files)
+      void startTrackedIntake(params, captureInputGuard, files)
       return true
     }
     const carriesText = PASTE_TEXT_TYPES.some(
       (type) => (event.clipboardData?.getData(type) ?? '').trim().length > 0,
     )
     if (carriesText) return false
-    attachClipboardImage()
+    void startTrackedIntake(params, captureInputGuard, null)
     return true
   }
 
   async function handleAttachFiles(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
     await withFinally(
-      () =>
-        validateAndAttach(files).catch((err: unknown) => {
-          reportAttachmentError(err, setAttachmentError, onToast)
-        }),
+      () => startTrackedIntake(params, captureInputGuard, files),
       () => {
         event.target.value = ''
       },
@@ -319,6 +210,7 @@ export function useFileAttachment({
     handleDragLeave,
     handleDragOver,
     handleDrop,
+    handleDropFiles,
     handlePaste,
     handleAttachFiles,
   }

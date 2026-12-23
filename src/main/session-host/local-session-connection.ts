@@ -91,7 +91,7 @@ export class LocalSessionConnection {
       caller: () => this.caller,
       negotiatedRevision: () => this.negotiatedRevision,
       closed: () => this.closed,
-      send: (frame) => this.outbound.send(frame),
+      send: (frame, options) => this.outbound.send(frame, options),
       connectionFailed: () => this.socket.destroy(),
     })
     this.serverAuthenticated = dependencies.authenticateServer === undefined

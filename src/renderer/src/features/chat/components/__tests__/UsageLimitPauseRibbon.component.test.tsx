@@ -1,5 +1,6 @@
 import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
 import { SessionId } from '@shared/types/brand'
+import type { ThinkingLevel } from '@shared/types/settings'
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { useAgentLoopEventStore } from '@/features/chat/state/agent-loop-event-store'
@@ -11,7 +12,13 @@ const CREATED_AT = Date.UTC(2026, 11, 18, 12, 0)
 
 function pause(
   sessionId: string,
-  options: { readonly resetsAt?: number; readonly createdAt?: number } = {},
+  options: {
+    readonly resetsAt?: number
+    readonly createdAt?: number
+    readonly choices?: readonly string[]
+    readonly thinkingLevel?: ThinkingLevel
+    readonly choiceThinkingLevels?: Readonly<Record<string, readonly ThinkingLevel[]>>
+  } = {},
 ) {
   return {
     interactionId: `pause-${sessionId}`,
@@ -29,7 +36,18 @@ function pause(
       provider: 'openai-codex',
       providerName: 'OpenAI',
       model: 'openai-codex/gpt-6',
-      choices: ['anthropic/opus', 'google/gemini'],
+      choices: [...(options.choices ?? ['anthropic/opus', 'google/gemini'])],
+      ...(options.thinkingLevel === undefined ? {} : { thinkingLevel: options.thinkingLevel }),
+      ...(options.choiceThinkingLevels === undefined
+        ? {}
+        : {
+            choiceThinkingLevels: Object.fromEntries(
+              Object.entries(options.choiceThinkingLevels).map(([model, levels]) => [
+                model,
+                [...levels],
+              ]),
+            ),
+          }),
       ...(options.resetsAt === undefined ? {} : { resetsAt: options.resetsAt }),
       providerMessage: 'You have hit your ChatGPT usage limit (plus plan).',
     },
@@ -82,6 +100,61 @@ describe('UsageLimitPauseRibbon (ADR 0092)', () => {
       kind: 'confirm',
       accepted: true,
       usageLimit: { choice: 'continue', model: 'google/gemini' },
+    })
+  })
+
+  it('offers supported thinking levels for the picked model, re-clamps on switch, and handles non-reasoning models (issue 689)', async () => {
+    const onRespond = await renderPause(
+      pause('root', {
+        choices: ['anthropic/opus', 'google/gemini', 'local/plain'],
+        thinkingLevel: 'xhigh',
+        choiceThinkingLevels: {
+          'anthropic/opus': ['off', 'medium', 'high', 'max'],
+          'google/gemini': ['off', 'low', 'medium', 'high'],
+          'local/plain': ['off'],
+        },
+      }),
+    )
+
+    const modelPicker = screen.getByLabelText('Model to continue on')
+    const thinkingPicker = screen.getByLabelText('Thinking level')
+
+    // Disabled with placeholder before any model is picked.
+    expect(thinkingPicker).toBeDisabled()
+    expect(thinkingPicker).toHaveValue('')
+
+    // Pick a reasoning model whose highest supported level is `high`: clamps `xhigh` -> `high`.
+    fireEvent.change(modelPicker, { target: { value: 'google/gemini' } })
+    expect(thinkingPicker).toBeEnabled()
+    expect(thinkingPicker).toHaveValue('high')
+    expect(
+      within(thinkingPicker)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Off', 'Low', 'Medium', 'High'])
+
+    // User changes level to `low`, then switches model -> re-clamps from Session's `xhigh` (`max`), not `low`.
+    fireEvent.change(thinkingPicker, { target: { value: 'low' } })
+    expect(thinkingPicker).toHaveValue('low')
+    fireEvent.change(modelPicker, { target: { value: 'anthropic/opus' } })
+    expect(thinkingPicker).toBeEnabled()
+    expect(thinkingPicker).toHaveValue('max')
+
+    // Non-reasoning model (`['off']`): disabled and displays `Off`.
+    fireEvent.change(modelPicker, { target: { value: 'local/plain' } })
+    expect(thinkingPicker).toBeDisabled()
+    expect(thinkingPicker).toHaveValue('off')
+    expect(within(thinkingPicker).getByRole('option')).toHaveTextContent('Off')
+
+    // Pick back a reasoning model, pick `medium`, and Continue.
+    fireEvent.change(modelPicker, { target: { value: 'google/gemini' } })
+    fireEvent.change(thinkingPicker, { target: { value: 'medium' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(onRespond).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'root' }), {
+      kind: 'confirm',
+      accepted: true,
+      usageLimit: { choice: 'continue', model: 'google/gemini', thinkingLevel: 'medium' },
     })
   })
 

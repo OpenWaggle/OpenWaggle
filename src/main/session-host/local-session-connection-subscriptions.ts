@@ -1,15 +1,11 @@
 import type { SessionHostEventCursor } from '@shared/types/session-host-event'
 import { acquireSubscriptionLiveness } from '../application/desktop-notifications/desktop-app-presence'
-import {
-  appendJsonProperty,
-  sessionHostEventJson,
-} from '../application/session-host-event-serialization'
 import type { LocalSessionAdmissionGate } from './local-session-admission-gate'
 import { localSessionErrorFrameCode } from './local-session-error-frame'
 import { createLocalSessionEventAdmissionFilter } from './local-session-event-admission'
 import type { LocalSessionEventCursorProjection } from './local-session-event-cursor-projection'
+import type { LocalSessionOutboundSendOptions } from './local-session-outbound-writer'
 import { subscriptionLimitReached } from './local-session-resource-policy'
-import { SerializedLocalSessionFrame } from './local-session-serialized-frame'
 import type {
   AuthenticatedLocalSessionCaller,
   LocalSessionServerDependencies,
@@ -19,7 +15,15 @@ import {
   type LocalSessionSubscriptionPumpFrame,
   localSessionEventIsDenied,
   pumpLocalSessionSubscription,
+  serializedSubscriptionEventFrame,
 } from './local-session-subscription-pump'
+
+/**
+ * Subscription frames are written bounded by this so normal events and control frames bypass the
+ * 72 MiB reservation and global encoder turn; larger frames discard their unreserved buffer and
+ * fall back to waiting for room under `encoderTurn`.
+ */
+const SUBSCRIPTION_FRAME_MAX_BYTES = 1024 * 1024
 
 interface LocalSessionConnectionSubscriptionsInput {
   readonly dependencies: LocalSessionServerDependencies
@@ -28,7 +32,7 @@ interface LocalSessionConnectionSubscriptionsInput {
   readonly caller: () => AuthenticatedLocalSessionCaller | null
   readonly negotiatedRevision: () => number | null
   readonly closed: () => boolean
-  readonly send: (frame: unknown) => Promise<void>
+  readonly send: (frame: unknown, options?: LocalSessionOutboundSendOptions) => Promise<void>
   readonly connectionFailed: () => void
 }
 
@@ -84,12 +88,7 @@ export class LocalSessionConnectionSubscriptions {
             ),
           }
       if (cursorResolution.status === 'resync-required') {
-        await this.input.send({
-          kind: 'resync-required',
-          requestId,
-          reason: cursorResolution.reason,
-          cursor: cursorResolution.cursor,
-        })
+        await this.sendResync(requestId, cursorResolution.reason, cursorResolution.cursor)
         return true
       }
       releaseBudget = this.input.dependencies.subscriptionBudget?.reserve()
@@ -107,12 +106,11 @@ export class LocalSessionConnectionSubscriptions {
         { advanceFilteredCursor: true },
       )
       if (result.status === 'resync-required') {
-        await this.input.send({
-          kind: 'resync-required',
+        await this.sendResync(
           requestId,
-          reason: result.reason,
-          cursor: this.input.cursorProjection.expose(caller, result.cursor),
-        })
+          result.reason,
+          this.input.cursorProjection.expose(caller, result.cursor),
+        )
         return true
       }
       provisionalSubscription = result.subscription
@@ -137,13 +135,15 @@ export class LocalSessionConnectionSubscriptions {
       releaseLiveness = undefined
       provisionalSubscription = undefined
       this.provisionals.delete(releaseProvisional)
-      await this.input.send({
+      const exposedCursor = this.input.cursorProjection.expose(caller, cursorResolution.cursor)
+      const subscribed = {
         kind: 'subscribed',
         requestId,
         subscriptionId,
-        cursor: this.input.cursorProjection.expose(caller, cursorResolution.cursor),
+        cursor: exposedCursor,
         ...(activeRuns ? { activeRuns } : {}),
-      })
+      }
+      await this.sendBounded(subscribed, 'subscription:subscribed')
       void this.pump(subscriptionId, active)
       return true
     } finally {
@@ -180,36 +180,54 @@ export class LocalSessionConnectionSubscriptions {
     return true
   }
 
+  private sendBounded(frame: unknown, label: string) {
+    return this.input.send(frame, { maxBytes: SUBSCRIPTION_FRAME_MAX_BYTES, label })
+  }
+
+  private sendResync(requestId: string, reason: string, cursor: SessionHostEventCursor) {
+    return this.sendBounded(
+      { kind: 'resync-required', requestId, reason, cursor },
+      'subscription:resync-required',
+    )
+  }
+
   private sendLimitReached(requestId: string) {
-    return this.input.send({
-      kind: 'error',
-      requestId,
-      ...localSessionErrorFrameCode('subscription_limit_exceeded'),
-      message: 'The Local Session subscription limit was reached.',
-      retryable: true,
-    })
+    const message = 'The Local Session subscription limit was reached.'
+    return this.sendBounded(
+      {
+        kind: 'error',
+        requestId,
+        ...localSessionErrorFrameCode('subscription_limit_exceeded'),
+        message,
+        retryable: true,
+      },
+      'subscription:error',
+    )
   }
 
   async unsubscribe(requestId: string, subscriptionId: string) {
     const active = this.subscriptions.get(subscriptionId)
     if (active) {
       this.subscriptions.delete(subscriptionId)
-      active.subscription.close()
-      active.releaseLiveness()
-      active.releaseBudget()
+      this.releaseActive(active)
     }
-    await this.input.send({ kind: 'unsubscribed', requestId, subscriptionId })
+    await this.sendBounded(
+      { kind: 'unsubscribed', requestId, subscriptionId },
+      'subscription:unsubscribed',
+    )
   }
 
   close() {
     for (const release of this.provisionals) release()
     this.provisionals.clear()
-    for (const active of this.subscriptions.values()) {
-      active.subscription.close()
-      active.releaseLiveness()
-      active.releaseBudget()
-    }
+    for (const active of this.subscriptions.values()) this.releaseActive(active)
     this.subscriptions.clear()
+  }
+
+  private releaseActive(active: ActiveLocalSessionSubscription) {
+    active.subscription.close()
+    active.releaseLiveness()
+    active.releaseBudget()
   }
 
   requireResync() {
@@ -220,73 +238,59 @@ export class LocalSessionConnectionSubscriptions {
 
   private async sendFrame(subscriptionId: string, frame: LocalSessionSubscriptionPumpFrame) {
     if (frame.kind === 'subscription-closed') {
-      const caller = this.input.caller()
-      if (!caller) return
-      return this.input.send({ ...frame, subscriptionId })
+      if (this.input.caller()) {
+        await this.sendBounded({ ...frame, subscriptionId }, 'subscription:closed')
+      }
+      return
     }
     if (frame.kind === 'resync-required') {
-      while (!this.input.closed()) {
-        await this.input.admission.waitUntilReady()
-        const releaseAdmissionReader = this.input.admission.acquireReader(this.input.closed())
-        if (!releaseAdmissionReader) continue
-        try {
-          const caller = this.input.caller()
-          if (!caller) return
-          return await this.input.send({
-            ...frame,
-            subscriptionId,
-            cursor: this.input.cursorProjection.expose(caller, frame.cursor),
-          })
-        } finally {
-          releaseAdmissionReader()
-        }
-      }
+      await this.sendLiveResync(subscriptionId, frame)
       return
     }
-    if (frame.kind === 'cursor-advanced') {
-      const releaseAdmissionReader = this.input.admission.acquireReader(this.input.closed())
-      if (!releaseAdmissionReader) return
-      try {
-        const caller = this.input.caller()
-        if (caller && !this.input.admission.isFenced()) {
-          await this.input.send({
-            kind: 'cursor-advanced',
-            subscriptionId,
-            cursor: this.input.cursorProjection.expose(caller, frame.cursor),
-          })
-        }
-      } finally {
-        releaseAdmissionReader()
-      }
-      return
-    }
-    const releaseAdmissionReader = this.input.admission.acquireReader(this.input.closed())
-    if (!releaseAdmissionReader) return
+    const release = this.input.admission.acquireReader(this.input.closed())
+    if (!release) return
     try {
       const caller = this.input.caller()
-      const denied =
-        this.input.admission.isFenced() ||
-        (await localSessionEventIsDenied(
-          caller,
-          this.input.dependencies.authorizeEvent,
-          frame.event,
-        ))
-      if (!denied && caller) {
-        // The payload's JSON is the hub's; only the frame around it and the cursor are new (D8).
-        const event = this.input.cursorProjection.exposeEvent(caller, frame.event)
-        await this.input.send(
-          new SerializedLocalSessionFrame(
-            frame.kind,
-            appendJsonProperty(
-              JSON.stringify({ kind: frame.kind, subscriptionId }),
-              'event',
-              sessionHostEventJson(event),
-            ),
-          ),
+      if (!caller || this.input.admission.isFenced()) return
+      if (frame.kind === 'cursor-advanced') {
+        const cursor = this.input.cursorProjection.expose(caller, frame.cursor)
+        await this.sendBounded(
+          { kind: 'cursor-advanced', subscriptionId, cursor },
+          'subscription:cursor-advanced',
         )
+        return
       }
+      const denied = await localSessionEventIsDenied(
+        caller,
+        this.input.dependencies.authorizeEvent,
+        frame.event,
+      )
+      if (denied) return
+      const event = this.input.cursorProjection.exposeEvent(caller, frame.event)
+      await this.sendBounded(
+        serializedSubscriptionEventFrame(subscriptionId, event),
+        `event:${frame.event.payload.kind}`,
+      )
     } finally {
-      releaseAdmissionReader()
+      release()
+    }
+  }
+
+  private async sendLiveResync(
+    subscriptionId: string,
+    frame: Extract<LocalSessionSubscriptionPumpFrame, { readonly kind: 'resync-required' }>,
+  ): Promise<void> {
+    if (this.input.closed()) return
+    await this.input.admission.waitUntilReady()
+    const release = this.input.admission.acquireReader(this.input.closed())
+    if (!release) return this.sendLiveResync(subscriptionId, frame)
+    try {
+      const caller = this.input.caller()
+      if (!caller) return
+      const cursor = this.input.cursorProjection.expose(caller, frame.cursor)
+      await this.sendBounded({ ...frame, subscriptionId, cursor }, 'subscription:resync-required')
+    } finally {
+      release()
     }
   }
 
@@ -305,9 +309,7 @@ export class LocalSessionConnectionSubscriptions {
       if (this.subscriptions.get(subscriptionId) === active) {
         this.subscriptions.delete(subscriptionId)
       }
-      active.subscription.close()
-      active.releaseLiveness()
-      active.releaseBudget()
+      this.releaseActive(active)
     }
   }
 }

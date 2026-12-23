@@ -146,6 +146,14 @@ const config: DoctorConfig = {
         rules: ['react-doctor/no-secrets-in-client-code'],
       },
       {
+        // The token-shaped literal is synthetic test INPUT for the GitHub API
+        // client: its tests assert that the token never reaches a failure message
+        // or a log line (`expect(text).not.toContain(TOKEN)`), and the redaction
+        // matches GitHub's token prefixes, so the fixture has to look like one.
+        files: ['src/main/adapters/source-control/github-api/__tests__/github-api-fake-server.ts'],
+        rules: ['react-doctor/no-secrets-in-client-code'],
+      },
+      {
         // These awaits are sequential interactive prompts (label -> role prompt ->
         // model -> colour) in the Waggle agent editor. The ordering IS the UX:
         // running them concurrently would render several prompts at once.
@@ -197,6 +205,14 @@ const config: DoctorConfig = {
         // otherwise share the link with the rest, and progress counts bytes in file order so a
         // retry resumes from the first file that is not yet verified.
         files: ['src/main/adapters/session-embedding-model-files.ts'],
+        rules: ['react-doctor/async-await-in-loop'],
+      },
+      {
+        // The Usage & Cost scan parses one changed session file at a time: files run to
+        // gigabytes, so one at a time bounds memory, and the scan shares the Host's event loop
+        // with every Run's stream through its slicer. pi-usage-cost-scan-event-loop.unit.test
+        // checks the yielding.
+        files: ['src/main/adapters/pi/usage-cost/pi-usage-cost-scanner.ts'],
         rules: ['react-doctor/async-await-in-loop'],
       },
       {

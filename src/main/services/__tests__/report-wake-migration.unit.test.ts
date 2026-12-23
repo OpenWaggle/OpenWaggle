@@ -1,14 +1,17 @@
 import Database from 'better-sqlite3'
 import { describe, expect, it } from 'vitest'
+import { CHANGE_REQUEST_LINK_MIGRATION } from '../change-request-link-migration'
 import { APP_MIGRATIONS } from '../database-migrations'
 import { REPORT_WAKE_MIGRATION } from '../report-wake-migration'
 import { SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID } from '../session-host-schema-identity'
 
 describe('report wake migration', () => {
-  it('is migration 100, the newest this binary supports', () => {
+  it('keeps id 100 and directly precedes the linked change requests', () => {
     expect(REPORT_WAKE_MIGRATION.id).toBe(100)
-    expect(APP_MIGRATIONS.at(-1)).toBe(REPORT_WAKE_MIGRATION)
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(REPORT_WAKE_MIGRATION.id)
+    expect(APP_MIGRATIONS.indexOf(CHANGE_REQUEST_LINK_MIGRATION)).toBe(
+      APP_MIGRATIONS.indexOf(REPORT_WAKE_MIGRATION) + 1,
+    )
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThan(REPORT_WAKE_MIGRATION.id)
   })
 
   // Reports written before migration 100 default to wake = 0 so old pending rows never wake on upgrade.

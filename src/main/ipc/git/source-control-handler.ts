@@ -6,4 +6,6 @@ export function registerSourceControlHandlers() {
   hostHandle('source-control:open-destination')
   hostHandle('source-control:refresh-status')
   hostHandle('source-control:configure')
+  hostHandle('source-control:save-host-token')
+  hostHandle('source-control:remove-host-token')
 }

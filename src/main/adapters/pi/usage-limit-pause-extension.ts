@@ -77,15 +77,18 @@ export function createUsageLimitPauseExtension(pause: AgentKernelUsageLimitPause
         pause.endRun(failed.errorMessage)
         return undefined
       }
-      if (
-        decision.kind === 'continue' &&
-        !(await selectModel(pi, ctx.modelRegistry, decision.model))
-      ) {
-        logger.warn('A usage-limit pause could not switch Pi to the picked model', {
-          model: decision.model,
-        })
-        pause.endRun(failed.errorMessage)
-        return undefined
+      if (decision.kind === 'continue') {
+        if (!(await selectModel(pi, ctx.modelRegistry, decision.model))) {
+          logger.warn('A usage-limit pause could not switch Pi to the picked model', {
+            model: decision.model,
+          })
+          pause.endRun(failed.errorMessage)
+          return undefined
+        }
+        // Apply after setModel: Pi's setModel resets thinking level via _getThinkingLevelForModelSwitch.
+        if (decision.thinkingLevel !== undefined) {
+          pi.setThinkingLevel(decision.thinkingLevel)
+        }
       }
       return {
         entries: [

@@ -14,7 +14,13 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { COLD_IMPORT_TIMEOUT_MS } from '@/test-utils/cold-import'
 import { AgentCustomInteractionComposerFallback } from '../AgentCustomInteractionComposerFallback'
 import { InteractionEventRow } from '../AgentLoopInteractionEventRow'
-import { ChatComposerExtensionDialogs } from '../ChatComposerExtensionDialogs'
+import { CHAT_COMPOSER_EXTENSION_DIALOGS_HOST } from '../../lib/chat-composer-extension-dialogs-host'
+import {
+  ChatComposerExtensionDialogs,
+  installChatComposerExtensionDialogsHost,
+} from '../ChatComposerExtensionDialogs'
+
+installChatComposerExtensionDialogsHost(CHAT_COMPOSER_EXTENSION_DIALOGS_HOST)
 
 const PROJECT_PATH = '/test/project'
 const EXTENSION_FRAME_URL_PREFIX = 'openwaggle-extension-frame://frame/frames/'

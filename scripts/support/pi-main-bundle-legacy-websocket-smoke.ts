@@ -1,10 +1,9 @@
 /**
  * A legacy WebSocket MCP connection inside a bundle built with OpenWaggle's main configuration. The
- * transport's `ws` is bundled into the main bundle and the parser of its messages is in the MCP
- * client SDK file beside it, so only a connection from a bundle shows the two work together: this
- * connects to a server on loopback, sends a request and reads the reply. The smoke's last step
- * shows the bundle's own `ws` carried it, not the installed package
- * (`expectNoBunReimplementedPackage`).
+ * transport loads `ws` from `ws-module.js` and its message parser from the MCP client SDK file
+ * beside it, so only a connection from a bundle shows both work together: this connects to a server
+ * on loopback, sends a request and reads the reply. The smoke's last step shows the bundle's own
+ * `ws` carried it, not the installed package (`expectNoBunReimplementedPackage`).
  */
 import type { JSONRPCMessage } from '@modelcontextprotocol/client'
 import { WebSocketServer } from 'ws'

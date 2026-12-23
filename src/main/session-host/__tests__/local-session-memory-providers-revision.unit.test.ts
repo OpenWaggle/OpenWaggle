@@ -66,6 +66,9 @@ describe('Local Session Memory providers revision (40)', () => {
     ['memory:import-sources', []],
     ['memory:import-preview', [{ kind: 'chosen', name: 'notes.md', text: '- a' }]],
     ['memory:import-notes', [{ origin: 'notes.md', notes: [{ text: 'a' }] }]],
+    // Source control host tokens (ADR 0098) were added to revision 40 before it shipped.
+    ['source-control:save-host-token', [{ provider: 'github', host: 'github.com', token: 't' }]],
+    ['source-control:remove-host-token', [{ provider: 'github', host: 'github.com' }]],
   ] as const)('sends %s only to a revision-40 Host', (channel, args) => {
     expect(HOST_UI_REVISION_40_REQUIRED_CHANNELS).toContain(channel)
     const command = hostUi(channel, args)
@@ -88,7 +91,12 @@ describe('Local Session Memory providers revision (40)', () => {
     expect(isReadOnlyHostUiInvocation('memory:import-notes', [])).toBe(false)
   })
 
-  it('names what a revision-39 Host lacks before sending a provider change', async () => {
+  it.each([
+    ['memory:list-providers', 'several Memory providers'],
+    ['linked-change-requests:list', 'linked change requests'],
+    ['source-control:save-host-token', 'saving source control tokens'],
+    ['source-control:remove-host-token', 'saving source control tokens'],
+  ] as const)('names what a revision-39 Host lacks before sending %s', async (channel, lacks) => {
     vi.mocked(openLocalSessionConnection).mockResolvedValue(
       fromPartial({
         socket: { destroy: vi.fn() },
@@ -106,12 +114,43 @@ describe('Local Session Memory providers revision (40)', () => {
     await expect(
       executeLocalSessionCommand({
         paths: resolveLocalSessionHostPaths({ userDataRoot: '/test-profile' }),
-        payload: hostUi('memory:list-providers'),
+        payload: hostUi(channel),
         clientKind: 'gui',
         clientVersion: 'test',
         supportedRevisions: [39],
       }),
-    ).rejects.toThrow('The connected Session Host does not support several Memory providers.')
+    ).rejects.toThrow(`The connected Session Host does not support ${lacks}.`)
+    expect(writeLocalSessionFrame).not.toHaveBeenCalled()
+  })
+
+  it('takes revision 40 for Usage layouts and names them to a revision-39 Host', async () => {
+    expect(requiredHostUiRevision({ channel: 'usage-cost:get-layout', args: [] })).toBe(40)
+    expect(requiredHostUiRevision({ channel: 'usage-cost:get-view', args: [] })).toBeLessThan(40)
+    vi.mocked(openLocalSessionConnection).mockResolvedValue(
+      fromPartial({
+        socket: { destroy: vi.fn() },
+        reader: { next: vi.fn() },
+        negotiation: fromAny({
+          accepted: true,
+          protocol: 'openwaggle-local-session',
+          revision: 39,
+          hostInstanceId: 'old-host',
+          capabilities: LOCAL_SESSION_REVISION_39_CAPABILITIES,
+        }),
+      }),
+    )
+
+    await expect(
+      executeLocalSessionCommand({
+        paths: resolveLocalSessionHostPaths({ userDataRoot: '/test-profile' }),
+        payload: hostUi('usage-cost:get-layout', [
+          { preset: '7d', origin: 'all', layout: 'projects' },
+        ]),
+        clientKind: 'gui',
+        clientVersion: 'test',
+        supportedRevisions: [39],
+      }),
+    ).rejects.toThrow('The connected Session Host does not support Usage layouts.')
     expect(writeLocalSessionFrame).not.toHaveBeenCalled()
   })
 

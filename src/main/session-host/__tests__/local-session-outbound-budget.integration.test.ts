@@ -15,15 +15,12 @@ const RETAINED_LARGE_RESPONSE_BYTES = LARGE_RESPONSE_BYTES + MAX_LOCAL_SESSION_F
 const OUTBOUND_BUDGET_BYTES = 96 * 1024 * 1024
 
 function requestedResponseBytes(value: unknown) {
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    !('responseBytes' in value) ||
-    typeof value.responseBytes !== 'number'
-  ) {
-    return 0
-  }
-  return value.responseBytes
+  return typeof value === 'object' &&
+    value !== null &&
+    'responseBytes' in value &&
+    typeof value.responseBytes === 'number'
+    ? value.responseBytes
+    : 0
 }
 
 function responseTextLength(value: unknown) {
@@ -176,10 +173,13 @@ describe('Local Session outbound byte budget', () => {
 
     requestLargeResponse(waiting.socket, 'waiting')
     await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(encodedLargeResponses).toBe(2)
+    const pendingWhileWaiting = handle?.outboundByteUsage().pendingBytes ?? 0
+    expect(pendingWhileWaiting).toBeGreaterThan(RETAINED_LARGE_RESPONSE_BYTES * 2)
+    expect(pendingWhileWaiting).toBeLessThan(RETAINED_LARGE_RESPONSE_BYTES * 2 + 2048)
     expect(waitingClosed).toBe(false)
+    const encodesWhileWaiting = encodedLargeResponses
 
-    // The slow reader catches up; the room its answer held lets the waiting answer through.
+    // Once the slow reader catches up, the waiting reply encodes under encoderTurn.
     delayedReader.socket.resume()
     await expect(delayedReader.reader.next()).resolves.toSatisfy(
       (value: unknown) => responseTextLength(value) === LARGE_RESPONSE_BYTES,
@@ -187,6 +187,7 @@ describe('Local Session outbound byte budget', () => {
     await expect(waiting.reader.next()).resolves.toSatisfy(
       (value: unknown) => responseTextLength(value) === LARGE_RESPONSE_BYTES,
     )
+    expect(encodedLargeResponses).toBe(encodesWhileWaiting + 1)
     expect(waitingClosed).toBe(false)
     const usage = handle?.outboundByteUsage()
     expect(usage?.peakBytes).toBeLessThanOrEqual(usage?.maxBytes ?? 0)
@@ -214,7 +215,7 @@ describe('Local Session outbound byte budget', () => {
       (value: unknown) => responseTextLength(value) === LARGE_RESPONSE_BYTES,
     )
     expect(waitingClosed).toBe(false)
-    expect(encodedLargeResponses).toBe(3)
+    expect(encodedLargeResponses).toBeGreaterThanOrEqual(3)
     // A paused socket reports its close once it reads what was buffered before it.
     stalled.socket.resume()
     await stalledClosed

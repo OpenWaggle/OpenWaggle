@@ -14,6 +14,12 @@ import type { SourceControlProvider } from '../../ports/source-control-provider'
 import { createLiveSourceControlResolutionDeps } from './live-resolution-deps'
 import { projectSettingsKey } from './project-root'
 import { parseRemoteLocation } from './remote-location'
+import { readEnvironmentVariables } from '../../env'
+import { resolvesProviderCredentials } from './provider-credential-cli'
+import {
+  inapplicableProviderTokenVariables,
+  PROVIDER_CREDENTIAL_ENVIRONMENT_VARIABLES,
+} from './provider-credential-environment'
 import { ignoredSourceControlTokenVariables } from './source-control-environment'
 import {
   resolveSourceControlRemote,
@@ -53,21 +59,28 @@ export function repositoryWebUrlFor(repository: SourceControlRepositoryIdentity)
   return `https://${repository.host}/${repository.owner}/${repository.repository}`
 }
 
+/** Remembers `login` as the repository's Provider account, unless it already is (ADR 0048). */
+export async function rememberRepositoryAccount(
+  access: SourceControlSettingsAccess,
+  repository: SourceControlRepositoryIdentity,
+  login: string,
+) {
+  const key = sourceControlRepositoryKey(repository)
+  const current = (await access.read()).sourceControlRepositoryAccounts
+  if (current[key] === login) return
+  await access.patch({ sourceControlRepositoryAccounts: { [key]: login } })
+}
+
 /** A provider for one repository that reads and remembers its Provider account. */
 export function providerForRepository(
   repository: SourceControlRepositoryIdentity,
   access: SourceControlSettingsAccess,
   preferredLogin: string | null,
 ) {
-  const key = sourceControlRepositoryKey(repository)
   return getSourceControlProvider(repository.provider, repository, {
     accountPreference: {
       preferredLogin,
-      remember: async (login) => {
-        const current = (await access.read()).sourceControlRepositoryAccounts
-        if (current[key] === login) return
-        await access.patch({ sourceControlRepositoryAccounts: { [key]: login } })
-      },
+      remember: (login) => rememberRepositoryAccount(access, repository, login),
     },
   })
 }
@@ -184,7 +197,15 @@ export function attentionForFailure(
     } satisfies SourceControlAttention
   }
   if (failure.code === 'not-authenticated') {
-    const ignoredTokenVariables = ignoredSourceControlTokenVariables(info.id)
+    // A provider whose credentials OpenWaggle resolves uses the Host's token variables that apply
+    // to the host (ADR 0098); only the others are ignored. Any other provider ignores them all.
+    const ignoredTokenVariables = resolvesProviderCredentials(info.id)
+      ? inapplicableProviderTokenVariables(
+          info.id,
+          info.host,
+          readEnvironmentVariables(PROVIDER_CREDENTIAL_ENVIRONMENT_VARIABLES),
+        )
+      : ignoredSourceControlTokenVariables(info.id)
     return {
       kind: 'not-signed-in',
       provider: info.id,

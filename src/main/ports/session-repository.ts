@@ -33,6 +33,14 @@ import type {
 import type { WaggleConfig } from '@shared/types/waggle'
 import { Context, type Effect } from 'effect'
 import type { SessionProjectionRepositoryError } from '../errors'
+import type { SessionContentRead, SessionWorkspaceReadOptions } from './session-content-read'
+
+export {
+  BOUNDED_TOOL_OUTPUT,
+  type SessionContentRead,
+  type SessionDetailRead,
+  type SessionWorkspaceReadOptions,
+} from './session-content-read'
 
 export interface ProjectedSessionNodeInput {
   readonly id: string
@@ -66,20 +74,6 @@ export interface PersistSessionSnapshotInput {
   /** Present when the nodes are a Pi projection; without it no recorded tail is reused. */
   readonly piProjection?: PiSnapshotProjection
 }
-
-/**
- * What a read takes of a Session's tool output. A Session's tool results hold every image and
- * file its tools read, which can be hundreds of megabytes against a few of everything else.
- * `bounded` leaves the output (result, details and nested calls) of each tool result larger than
- * `BOUNDED_TOOL_RESULT_CONTENT_BYTES` in the database and returns a one-line note as its result.
- * It suits a caller that reads the Session for its fields, its structure or its text.
- */
-export interface SessionContentRead {
-  readonly toolOutput: 'bounded'
-}
-
-/** The read of a caller that never shows or forwards a past tool's output. */
-export const BOUNDED_TOOL_OUTPUT: SessionContentRead = { toolOutput: 'bounded' }
 
 export interface UpdateSessionRuntimeInput {
   readonly sessionId: SessionId
@@ -227,6 +221,7 @@ export interface SessionRepositoryShape {
   readonly getWorkspace: (
     sessionId: SessionId,
     selection?: SessionWorkspaceSelection,
+    options?: SessionWorkspaceReadOptions,
   ) => Effect.Effect<SessionContentWorkspace | null, SessionProjectionRepositoryError>
   readonly persistSnapshot: (
     input: PersistSessionSnapshotInput,

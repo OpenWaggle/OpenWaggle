@@ -4,6 +4,7 @@ import type { SessionDetail } from '@shared/types/session'
 import * as Effect from 'effect/Effect'
 import * as Path from 'effect/Path'
 import { runPlatformEffect } from '../../../platform/platform-services'
+import { measureSyncSpan } from '../../../utils/sync-stall-attribution'
 import { pathExists as folderExists } from '../pi-file-info'
 import { isInsideProjectLocation, physicalPath, physicalPathOf } from '../pi-session-project-paths'
 import { REUSE_PARSED_PI_FILE } from './constants'
@@ -201,7 +202,9 @@ export function createSessionManagerForSession(
 }
 
 function openSessionManager(session: SessionDetail, file: string, projectPath: string) {
-  const sessionManager = SessionManager.open(file, undefined, projectPath, REUSE_PARSED_PI_FILE)
+  const sessionManager = measureSyncSpan('pi:open-session', () =>
+    SessionManager.open(file, undefined, projectPath, REUSE_PARSED_PI_FILE),
+  )
   resumeSelectedPosition(sessionManager, session)
   return sessionManager
 }
@@ -231,7 +234,9 @@ export async function createReadOnlySessionManagerForSession(
   // Pi reads the file when the manager is pointed at it; with persistence off it writes nothing,
   // not even the migration of an older format.
   const sessionManager = SessionManager.inMemory(projectPath)
-  sessionManager.setSessionFile(file, REUSE_PARSED_PI_FILE)
+  measureSyncSpan('pi:open-session', () =>
+    sessionManager.setSessionFile(file, REUSE_PARSED_PI_FILE),
+  )
   resumeSelectedPosition(sessionManager, session)
   return sessionManager
 }

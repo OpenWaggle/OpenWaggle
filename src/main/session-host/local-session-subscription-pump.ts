@@ -3,6 +3,11 @@ import type {
   SessionHostEventResyncReason,
 } from '@shared/types/session-host-event'
 import type { SessionHostEventSubscription } from '../application/session-host-event-hub'
+import {
+  appendJsonProperty,
+  sessionHostEventJson,
+} from '../application/session-host-event-serialization'
+import { SerializedLocalSessionFrame } from './local-session-serialized-frame'
 import type {
   AuthenticatedLocalSessionCaller,
   LocalSessionServerDependencies,
@@ -23,6 +28,21 @@ export type LocalSessionSubscriptionPumpFrame =
       readonly cursor: SessionHostEventEnvelope['cursor']
     }
   | { readonly kind: 'subscription-closed' }
+
+/** Wraps a pre-serialized event envelope in a subscription event frame without re-stringifying it (D8). */
+export function serializedSubscriptionEventFrame(
+  subscriptionId: string,
+  event: SessionHostEventEnvelope,
+) {
+  return new SerializedLocalSessionFrame(
+    'event',
+    appendJsonProperty(
+      JSON.stringify({ kind: 'event', subscriptionId }),
+      'event',
+      sessionHostEventJson(event),
+    ),
+  )
+}
 
 export async function localSessionEventIsDenied(
   caller: AuthenticatedLocalSessionCaller | null,

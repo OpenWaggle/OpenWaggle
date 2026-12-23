@@ -7,6 +7,7 @@ import {
   type ModelRuntime,
 } from '@earendil-works/pi-coding-agent'
 import { createModelRef } from '@shared/types/llm'
+import { normalizeModelInputLimits } from '@shared/utils/attachment-limits'
 import { withNpmCompatibleProcessEnv } from '../../env'
 import { createLogger } from '../../logger'
 import { LEGACY_PI_MCP_ADAPTER_PACKAGE_SOURCES } from '../../migrations/legacy-pi-mcp-adapter'
@@ -74,20 +75,24 @@ function listPiProviderModelsFromRuntime(modelRuntime: ModelRuntime) {
     modelRuntime.getAvailableSnapshot().map((model) => createModelRef(model.provider, model.id)),
   )
 
-  return modelRuntime.getModels().map((model) => ({
-    ref: createModelRef(model.provider, model.id),
-    provider: model.provider,
-    id: model.id,
-    name: model.name,
-    available: availableRefs.has(createModelRef(model.provider, model.id)),
-    reasoning: model.reasoning,
-    availableThinkingLevels: getPiModelAvailableThinkingLevels(model),
-    input: [...model.input],
-    contextWindow: model.contextWindow,
-    maxTokens: model.maxTokens,
-    api: model.api,
-    virtual: isPiVirtualModel(model),
-  }))
+  return modelRuntime.getModels().map((model) => {
+    const inputLimits = normalizeModelInputLimits(model.inputLimits)
+    return {
+      ref: createModelRef(model.provider, model.id),
+      provider: model.provider,
+      id: model.id,
+      name: model.name,
+      available: availableRefs.has(createModelRef(model.provider, model.id)),
+      reasoning: model.reasoning,
+      availableThinkingLevels: getPiModelAvailableThinkingLevels(model),
+      input: [...model.input],
+      ...(inputLimits === undefined ? {} : { inputLimits }),
+      contextWindow: model.contextWindow,
+      maxTokens: model.maxTokens,
+      api: model.api,
+      virtual: isPiVirtualModel(model),
+    }
+  })
 }
 
 function listPiProvidersFromModels(models: readonly ProviderModelRecord[]) {

@@ -1,4 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  fakeDriver,
+  ok,
+} from '../../services/source-control/__tests__/change-request-service-fixtures'
+import { configureChangeRequestDrivers } from '../../services/source-control/change-request-service-runtime'
 import {
   execFileMock,
   loadGitHandlers,
@@ -16,7 +21,12 @@ describe('stacked action change-request gates', () => {
     ;({ registerGitHandlers } = await loadGitHandlers())
   })
 
+  afterEach(() => configureChangeRequestDrivers(null))
+
   it('preflights the exact GitHub host and returns a browser fallback without changing git', async () => {
+    // The GitHub driver says who the host's credential signs in as; gh runs nothing (ADR 0098).
+    const viewer = vi.fn(async () => ok({ login: 'octocat' }))
+    configureChangeRequestDrivers([fakeDriver({ viewer })])
     const mutations: string[] = []
     execFileMock.mockImplementation(
       (command: string, args: string[], _options: unknown, callback: GitCallback) => {
@@ -67,11 +77,22 @@ describe('stacked action change-request gates', () => {
         'https://github.example.com/openwaggle/openwaggle/compare?expand=1&title=Session+summary&body=Ready+for+review.',
       plannedHeadRef: 'codex/session-summary',
     })
-    expect(execFileMock).toHaveBeenCalledWith(
+    expect(viewer).toHaveBeenCalledWith({
+      repository: {
+        provider: 'github',
+        host: 'github.example.com',
+        owner: 'openwaggle',
+        repository: 'openwaggle',
+      },
+      workingPath: '/tmp/repo',
+      // Asked with the credential the create will use (ADR 0048).
+      preparesWrite: true,
+    })
+    expect(execFileMock).not.toHaveBeenCalledWith(
       'gh',
-      ['auth', 'status', '--active', '--hostname', 'github.example.com'],
-      expect.objectContaining({ cwd: '/tmp/repo' }),
-      expect.any(Function),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
     )
     expect(mutations).toEqual([])
   })
@@ -212,7 +233,16 @@ describe('stacked action change-request gates', () => {
     expect(result).toMatchObject({ ok: false, phase: 'pr' })
   })
 
-  it('checks GitHub CLI authentication before mutating git for a change request', async () => {
+  it('checks the GitHub credential before mutating git for a change request', async () => {
+    configureChangeRequestDrivers([
+      fakeDriver({
+        viewer: async () => ({
+          ok: false,
+          code: 'not-authenticated',
+          message: 'No GitHub credential for github.com: no token is saved in Settings.',
+        }),
+      }),
+    ])
     const mutations: string[] = []
     execFileMock.mockImplementation(
       (command: string, args: string[], _options: unknown, callback: GitCallback) => {
@@ -266,16 +296,10 @@ describe('stacked action change-request gates', () => {
     expect(result).toMatchObject({
       ok: false,
       phase: 'pr',
-      message: expect.stringMatching(/GitHub CLI.*github\.com/i),
+      message: expect.stringMatching(/GitHub credential for github\.com/i),
       fallbackUrl: expect.stringContaining('https://github.com/example/repo/compare?'),
     })
     expect(result).not.toMatchObject({ fallbackUrl: expect.stringContaining('provider-preflight') })
     expect(mutations).toEqual([])
-    expect(execFileMock).toHaveBeenCalledWith(
-      'gh',
-      ['auth', 'status', '--active', '--hostname', 'github.com'],
-      expect.objectContaining({ cwd: '/tmp/repo' }),
-      expect.any(Function),
-    )
   })
 })

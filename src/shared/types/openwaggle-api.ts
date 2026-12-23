@@ -4,6 +4,7 @@ import type { OpenWaggleDesktopNotificationsApi } from './openwaggle-api-desktop
 import type { OpenWaggleWebSearchApi } from './openwaggle-api-web-search'
 import type { OpenWaggleFeedbackApi } from './openwaggle-api-feedback'
 import type { OpenWaggleGitApi } from './openwaggle-api-git'
+import type { OpenWaggleLinkedChangeRequestsApi } from './openwaggle-api-linked-change-requests'
 import type { OpenWaggleMemoryApi } from './openwaggle-api-memory'
 import type { OpenWaggleProjectConfigApi } from './openwaggle-api-project'
 import type { OpenWaggleScheduledTasksApi } from './openwaggle-api-scheduled-tasks'
@@ -36,6 +37,7 @@ export interface OpenWaggleApi
     OpenWaggleTerminalApi,
     OpenWaggleFeedbackApi,
     OpenWaggleGitApi,
+    OpenWaggleLinkedChangeRequestsApi,
     OpenWaggleProjectConfigApi,
     OpenWaggleScheduledTasksApi,
     OpenWaggleDesktopNotificationsApi,
@@ -92,6 +94,7 @@ export interface OpenWaggleApi
   resolveDocsTopic: IpcInvokeMethod<'docs:resolve-topic'>
   getUsageCostView: IpcInvokeMethod<'usage-cost:get-view'>
   getUsageCostSessions: IpcInvokeMethod<'usage-cost:get-sessions'>
+  getUsageCostLayout: IpcInvokeMethod<'usage-cost:get-layout'>
 
   // Providers
   getProviderModels: IpcInvokeMethod<'providers:get-models'>

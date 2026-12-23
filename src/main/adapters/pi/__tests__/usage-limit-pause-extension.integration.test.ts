@@ -57,11 +57,16 @@ async function createSession(input: {
   readonly limited: Parameters<ReturnType<typeof fauxProvider>['setResponses']>[0]
   readonly other: Parameters<ReturnType<typeof fauxProvider>['setResponses']>[0]
   readonly pause: AgentKernelUsageLimitPause
+  readonly otherReasoning?: boolean
+  readonly defaultThinkingLevel?: 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh'
 }) {
   const directory = mkdtempSync(path.join(tmpdir(), 'openwaggle-usage-limit-pause-'))
   cleanups.push(() => rmSync(directory, { recursive: true, force: true }))
   const limited = fauxProvider({ provider: 'limited', models: [{ id: 'small' }] })
-  const other = fauxProvider({ provider: 'other', models: [{ id: 'big' }] })
+  const other = fauxProvider({
+    provider: 'other',
+    models: [{ id: 'big', ...(input.otherReasoning ? { reasoning: true } : {}) }],
+  })
   const modelRuntime = await ModelRuntime.create({
     credentials: new InMemoryCredentialStore(),
     refreshOnCreate: false,
@@ -85,7 +90,12 @@ async function createSession(input: {
       },
     })
   }
-  const settingsManager = SettingsManager.inMemory({ retry: { enabled: false } })
+  const settingsManager = SettingsManager.inMemory({
+    retry: { enabled: false },
+    ...(input.defaultThinkingLevel === undefined
+      ? {}
+      : { defaultThinkingLevel: input.defaultThinkingLevel }),
+  })
   const resourceLoader = new DefaultResourceLoader({
     cwd: directory,
     agentDir: directory,
@@ -108,7 +118,7 @@ async function createSession(input: {
   })
   await session.bindExtensions({})
   cleanups.push(() => session.dispose())
-  return { session, toolRuns, limited, other }
+  return { session, settingsManager, toolRuns, limited, other }
 }
 
 function lastAssistant(session: Awaited<ReturnType<typeof createSession>>['session']) {
@@ -153,6 +163,39 @@ describe('usage-limit pause extension (ADR 0092)', () => {
       ),
     ).toBe(false)
     expect(pause.endRun).not.toHaveBeenCalled()
+  })
+
+  // #689: pi.setModel resets thinking level via _getThinkingLevelForModelSwitch, so setThinkingLevel
+  // must run after it to override Pi's global defaultThinkingLevel without modifying that default.
+  it('applies the chosen thinking level after setModel, overriding Pi defaultThinkingLevel', async () => {
+    const observedReasoning: (string | undefined)[] = []
+    const pause = pauseDeciding({
+      kind: 'continue',
+      model: SupportedModelId('other/big'),
+      thinkingLevel: 'high',
+    })
+    const { session, settingsManager } = await createSession({
+      limited: [failed(USAGE_LIMIT)],
+      other: [
+        (_context, options) => {
+          observedReasoning.push(options?.reasoning)
+          return fauxAssistantMessage('done on other at high')
+        },
+      ],
+      pause,
+      otherReasoning: true,
+      defaultThinkingLevel: 'low',
+    })
+
+    await session.prompt('Answer carefully')
+
+    expect(session.model?.provider).toBe('other')
+    expect(session.thinkingLevel).toBe('high')
+    expect(observedReasoning).toEqual(['high'])
+    expect(settingsManager.getDefaultThinkingLevel()).toBe('low')
+    expect(lastAssistant(session)?.content).toEqual([
+      expect.objectContaining({ text: 'done on other at high' }),
+    ])
   })
 
   it('retries the same step on the Run’s own model once the reset came', async () => {

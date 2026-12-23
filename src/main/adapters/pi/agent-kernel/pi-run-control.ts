@@ -17,7 +17,12 @@ interface PiSteeringSession {
   readonly isCompacting: AgentSession['isCompacting']
   readonly isStreaming: AgentSession['isStreaming']
   readonly model:
-    | { readonly input: readonly NonNullable<AgentSession['model']>['input'][number][] }
+    | {
+        readonly name?: string
+        readonly id?: string
+        readonly input: readonly NonNullable<AgentSession['model']>['input'][number][]
+        readonly inputLimits?: NonNullable<AgentSession['model']>['inputLimits']
+      }
     | undefined
   readonly prompt?: AgentSession['prompt']
   /** Pi's expanded-text steering contract: resolves to the exact queued text, or undefined when handled. */
@@ -98,7 +103,7 @@ export function createPiRunControl(
       if (!session.isStreaming) {
         throw new Error(NOT_READY_FOR_STEERING)
       }
-      const promptInput = buildPiPromptInput({ input: session.model?.input ?? ['text'] }, payload)
+      const promptInput = buildPiPromptInput(session.model ?? { input: ['text'] }, payload)
       const visualizationContext = promptInput.visualizationContext
       const transformExpandedText = visualizationContext
         ? (expandedText: string) =>

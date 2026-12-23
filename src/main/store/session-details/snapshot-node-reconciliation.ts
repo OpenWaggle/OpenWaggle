@@ -4,7 +4,7 @@ import type {
   PersistSessionSnapshotInput,
   ProjectedSessionNodeInput,
 } from '../../ports/session-repository'
-import { makeEventLoopSlicer } from '../../utils/event-loop-slice'
+import { makeAttributedEventLoopSlicer } from '../../utils/event-loop-slice'
 import { sessionNodeContentHash } from './node-content-hash'
 import { backfillContentHashes } from './snapshot-content-hash-backfill'
 import { nodeProjectionChanged, searchProjectionChanged } from './snapshot-transcript-term-changes'
@@ -236,37 +236,48 @@ export function reconcileSnapshotNodes(input: NodeReconciliationInput) {
     }
 
     // A Run's snapshot can write hundreds of nodes, each through the search triggers.
-    const slice = makeEventLoopSlicer()
-    const parkedIds = nodesToPark(input)
-    const parked = new Set(parkedIds)
-    yield* parkNodeOrders(input.sql, input.sessionId, parkedIds)
-    const digestBackfills: (readonly [nodeId: string, contentHash: string])[] = []
-    for (const node of input.nodes) {
-      const existing = existingById.get(node.id)
-      if (!existing) continue
-      if (yield* rewriteExistingNode(input, existing, node, parked.has(node.id), digestBackfills)) {
-        yield* slice
+    // Do not push onto `activeStack` across suspending SQL `yield*`s; sqlite-client already
+    // tracks active SQL statements synchronously while this records slow reconcile stretches.
+    const slicer = makeAttributedEventLoopSlicer('snapshot:reconcile', { trackActive: false })
+    try {
+      const parkedIds = nodesToPark(input)
+      const parked = new Set(parkedIds)
+      yield* parkNodeOrders(input.sql, input.sessionId, parkedIds)
+      const digestBackfills: (readonly [nodeId: string, contentHash: string])[] = []
+      for (const node of input.nodes) {
+        const existing = existingById.get(node.id)
+        if (!existing) continue
+        if (
+          yield* rewriteExistingNode(input, existing, node, parked.has(node.id), digestBackfills)
+        ) {
+          slicer.tick()
+          yield* slicer.yieldIfDue
+        }
       }
-    }
-    yield* backfillContentHashes(input.sql, input.sessionId, digestBackfills, slice)
-    for (const existing of input.existingNodes) {
-      if (!snapshotIds.has(existing.id)) {
-        yield* input.sql`
-          DELETE FROM session_nodes WHERE id = ${existing.id} AND session_id = ${input.sessionId}
-        `
-        yield* slice
+      yield* backfillContentHashes(input.sql, input.sessionId, digestBackfills, slicer.yieldIfDue)
+      for (const existing of input.existingNodes) {
+        if (!snapshotIds.has(existing.id)) {
+          yield* input.sql`
+            DELETE FROM session_nodes WHERE id = ${existing.id} AND session_id = ${input.sessionId}
+          `
+          slicer.tick()
+          yield* slicer.yieldIfDue
+        }
       }
-    }
-    for (const node of input.nodes) {
-      if (existingById.has(node.id)) continue
-      yield* insertSnapshotNode({
-        sql: input.sql,
-        sessionId: input.sessionId,
-        branchHintByNodeId: input.branchHintByNodeId,
-        contentHash: contentHashOf(input, node),
-        node,
-      })
-      yield* slice
+      for (const node of input.nodes) {
+        if (existingById.has(node.id)) continue
+        yield* insertSnapshotNode({
+          sql: input.sql,
+          sessionId: input.sessionId,
+          branchHintByNodeId: input.branchHintByNodeId,
+          contentHash: contentHashOf(input, node),
+          node,
+        })
+        slicer.tick()
+        yield* slicer.yieldIfDue
+      }
+    } finally {
+      slicer.finish()
     }
   })
 }

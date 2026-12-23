@@ -13,12 +13,12 @@ import {
   row,
 } from './sidebar-pages.test-utils'
 
-const { figures, navigateMock } = vi.hoisted(() => {
+const { figures, navigateMock, prefetchUsageMock } = vi.hoisted(() => {
   const initial: { todaySpend: string | null; needsAttention: boolean } = {
     todaySpend: null,
     needsAttention: false,
   }
-  return { figures: initial, navigateMock: vi.fn() }
+  return { figures: initial, navigateMock: vi.fn(), prefetchUsageMock: vi.fn() }
 })
 
 vi.mock('@tanstack/react-router', () => ({
@@ -28,7 +28,10 @@ vi.mock('@tanstack/react-router', () => ({
   }) => options.select({ location: { pathname: '/' } }),
 }))
 
-vi.mock('@/features/usage-cost', () => ({ useTodaySpend: () => figures.todaySpend }))
+vi.mock('@/features/usage-cost', () => ({
+  useTodaySpend: () => figures.todaySpend,
+  usePrefetchUsageCostPage: () => prefetchUsageMock,
+}))
 vi.mock('@/features/scheduled-tasks', () => ({
   useScheduledTasksNeedAttention: () => figures.needsAttention,
 }))
@@ -39,6 +42,7 @@ beforeEach(() => {
   figures.todaySpend = null
   figures.needsAttention = false
   navigateMock.mockReset()
+  prefetchUsageMock.mockReset()
   useSidebarViewStore.setState({ pageOrder: SIDEBAR_PAGE_IDS, pagesFolded: false })
 })
 
@@ -85,6 +89,23 @@ describe('page row figures (ADR 0093, decision 7)', () => {
     expect(
       within(scheduled ?? document.body).getByRole('img', { name: 'Needs attention' }),
     ).toBeTruthy()
+  })
+
+  it('starts loading Usage & Cost when its row or More item is pointed at or focused, and no other page', () => {
+    render(<SidebarPagesSection layout={LAYOUT} />)
+    fireEvent.pointerEnter(row('scheduled'))
+    expect(prefetchUsageMock).not.toHaveBeenCalled()
+    fireEvent.pointerEnter(row('usage'))
+    fireEvent.focus(row('usage'))
+    expect(prefetchUsageMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('starts loading Usage & Cost from its item behind More', () => {
+    useSidebarViewStore.setState({ pageOrder: orderWithLast(['usage']) })
+    render(<SidebarPagesSection layout={LAYOUT} />)
+    const menu = openMore()
+    fireEvent.pointerEnter(within(menu).getByRole('menuitem', { name: 'Usage & Cost' }))
+    expect(prefetchUsageMock).toHaveBeenCalledTimes(1)
   })
 })
 

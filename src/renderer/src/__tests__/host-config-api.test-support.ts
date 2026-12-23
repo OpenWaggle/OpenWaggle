@@ -23,6 +23,7 @@ const CONFIG_METHODS = {
   listAuthorizationGrants: 'authorization-grants:list',
   getUsageCostView: 'usage-cost:get-view',
   getUsageCostSessions: 'usage-cost:get-sessions',
+  getUsageCostLayout: 'usage-cost:get-layout',
 } as const satisfies Record<string, ConfigChannel>
 
 /** One renderer call as the Session Host received it. */
