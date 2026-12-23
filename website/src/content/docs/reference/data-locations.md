@@ -124,9 +124,9 @@ Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by t
 | `~/.local/lib/openwaggle/desktop-host-service.sh` | Runner script created when `openwaggle-host.service` runs the desktop AppImage's Session Host |
 | `~/.local/state/openwaggle/session-host-appimage/` | Without FUSE, the unpacked copy of the desktop AppImage that `openwaggle-host.service` runs, under `$XDG_STATE_HOME` when it is set to an absolute path. OpenWaggle removes the copy when the service stops. A service that was killed leaves its copy, which the next start of the service clears, and `openwaggle uninstall --desktop` removes the folder |
 | `~/.local/bin/openwaggle` | Managed command shim pointing at the active install |
-| `$XDG_CONFIG_HOME/systemd/user/openwaggle-host.service` | Systemd user unit (`~/.config/systemd/user/openwaggle-host.service` by default) |
+| `$XDG_CONFIG_HOME/systemd/user/openwaggle-host.service` | Systemd user unit, in `~/.config/systemd/user/` unless `XDG_CONFIG_HOME` is set to an absolute path |
 
-The standalone Session Host uses the same Linux app data folder (`~/.config/openwaggle/` by default) as the desktop app.
+The standalone Session Host uses the same Linux app data folder (`~/.config/openwaggle/` by default) as the desktop app. It, `openwaggle setup` and `openwaggle uninstall` use `$XDG_CONFIG_HOME/openwaggle/` only when `XDG_CONFIG_HOME` is set to an absolute path. See [Environment variables](/docs/reference/environment-variables#app-and-cli).
 
 ## Managed worktrees
 
@@ -146,7 +146,7 @@ Archiving a chat keeps its folder. Deleting the chat moves the folder to the Tra
 | --- | --- |
 | macOS | `~/Library/Application Support/openwaggle/memory/personal/` |
 | Windows | `%APPDATA%\openwaggle\memory\personal\` |
-| Linux | `~/.config/openwaggle/memory/personal/`, or `$XDG_CONFIG_HOME/openwaggle/memory/personal/` when `XDG_CONFIG_HOME` is set |
+| Linux | `memory/personal/` in the [app data folder](#app-data-folder), `~/.config/openwaggle/memory/personal/` by default |
 
 Notes about a project, which come in a later version, go in `memory/projects/<project>-<hash>/` beside it. `<project>` is the project folder's name in lowercase, with every run of other characters than a to z and digits turned into `-`, up to 40 characters. `<hash>` is the first 16 hexadecimal digits of the SHA-256 of the project's full path, so two projects with the same name never share notes.
 

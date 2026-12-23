@@ -49,6 +49,8 @@ Any one of these turns off usage statistics and error reports for the process. [
 | `LOCALAPPDATA`, `XDG_CACHE_HOME` | Where the startup cache goes on Windows and Linux | `~\AppData\Local`, `~/.cache` |
 | `XDG_CONFIG_HOME` | Where the app data folder goes on Linux | `~/.config` |
 
+On Linux, the standalone Session Host, `openwaggle setup`, `openwaggle uninstall` and the scripts that start the desktop AppImage's Session Host treat an empty or relative `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` or `XDG_STATE_HOME` as unset and use the default folder, as the [XDG Base Directory specification](https://specifications.freedesktop.org/basedir-spec/latest/) says.
+
 ## Session Host browser
 
 The Session Host reads these when it runs its own headless browser, with no desktop app open. See [When the desktop app is not open](/docs/developer-workflow/browser-preview#when-the-desktop-app-is-not-open).
