@@ -27,7 +27,7 @@ This page lists the fields of `openwaggle.extension.json`, what OpenWaggle check
 | `build.outputs` | paths | No | `builtArtifacts` | Files the build writes |
 | `docs.topics` | list | No | | Docs the package ships. See [Docs topics](#docs-topics) |
 | `network.origins` | list of origins | No | | External origins the package may reach, each an exact HTTPS origin with no path, such as `https://api.github.com` |
-| `openUrlSchemes` | list of schemes | No | | Kinds of link besides `https` that its Memory notes' `openUrl` may use, such as `obsidian`. See [Note links](#note-links) |
+| `openUrlSchemes` | list of up to 8 schemes | No | | Kinds of link besides `https` that its Memory notes' `openUrl` may use, such as `obsidian`. Only schemes on OpenWaggle's list open. See [Note links](#note-links) |
 | `capabilities` | list | No | | SDK capabilities, methods, and scopes. See [Capabilities](#capabilities) |
 | `contributions` | object | No | | Contributions by family. See [Contribution families](#contribution-families) |
 | `pi.resourceRoots` | paths | No | | Folders of Pi resources (skills, extensions, prompts, themes) the package adds, loaded ahead of `.pi` |
@@ -76,7 +76,7 @@ Each entry in `runtimeRequirements` names one program the package needs. OpenWag
 | `description`, row `value`, state `message` | 2,000 characters |
 | A relative path | 260 characters |
 | A network origin | 300 characters, `https` only, with no path, query, fragment or trailing slash |
-| An `openUrlSchemes` entry | 32 characters. A lowercase letter, then lowercase letters, digits, `+`, `-` and `.`, with no colon |
+| An `openUrlSchemes` entry | 32 characters. A lowercase letter, then lowercase letters, digits, `+`, `-` and `.`, with no colon. Up to 8 entries |
 | A runtime requirement `binary` | 120 characters |
 | `build.command` | 500 characters |
 | Build time | 10 minutes |
@@ -211,7 +211,7 @@ Two calls in a frame need no capability, because the frame's window handles them
 | `openWaggle.actions.openExternal(url)` | Opens an `http:` or `https:` link in the user's browser. Any other link does nothing |
 | `openWaggle.actions.chooseFolder({ title, defaultPath })` | Shows the folder dialog, where the user can also make a new folder. Returns `{ path }`, or `null` when the user cancels |
 
-`chooseFolder` takes an optional `title` of up to 200 characters and an optional `defaultPath` of up to 4,096. With other input it returns `null` and shows no dialog. A frame shows one folder dialog at a time, and a second call while one is open returns `null`. Under automation (`OPENWAGGLE_AUTOMATION=1`, which hidden QA sets) no dialog opens and the call returns `null`. In a `trusted.main` module, which has no window, both calls throw.
+`chooseFolder` takes an optional `title` of up to 200 characters and an optional `defaultPath` of up to 4,096. With other input it returns `null` and shows no dialog. The dialog's title starts with your extension's name, as in `Memory Notebook: Choose the vault`, or `Memory Notebook: Choose a folder` without a `title`. The app window shows one folder dialog at a time, whichever extension asked, and a call while one is open returns `null`. Under automation (`OPENWAGGLE_AUTOMATION=1`, which hidden QA sets) no dialog opens and the call returns `null`. In a `trusted.main` module, which has no window, both calls throw.
 
 ### Failure codes
 
@@ -326,18 +326,42 @@ A Memory provider's note can carry an `openUrl`, which **Open where it is kept**
 "openUrlSchemes": ["obsidian"]
 ```
 
-With that, a note whose `openUrl` is `obsidian://open?vault=Work&file=Plans` keeps its link. The first time the user opens a link of a declared kind, OpenWaggle asks whether the extension may open such links in other apps. The answer is kept for that extension and scheme, outside the extension, and the user can take it back in the extension's details. A link of a kind the manifest does not declare is dropped, and the note shows no button.
+With that, a note whose `openUrl` is `obsidian://open?vault=Work&file=Plans` keeps its link. The first time the user opens a link of a declared kind, OpenWaggle asks whether the extension may open any link of that kind in other apps. The answer is kept for that extension and scheme, outside the extension, and the user can take it back in the extension's details. Uninstalling the extension forgets it. A link of a kind the manifest does not declare is dropped, and the note shows no button.
 
-OpenWaggle refuses these schemes, and a manifest that declares one is invalid:
+Only these schemes open. OpenWaggle reviews each one: a note or knowledge app whose links open a page.
+
+| Scheme | App |
+| --- | --- |
+| `obsidian` | Obsidian |
+| `logseq` | Logseq |
+| `zotero` | Zotero |
+| `notion` | Notion |
+| `bear` | Bear |
+| `x-devonthink-item` | DEVONthink. The scheme only opens one record |
+| `joplin` | Joplin. Its links only open a note, a notebook or a tag |
+
+To ask for another app, open an issue or a pull request that adds it to the list in the SDK. A scheme that is not on the list is ignored: the manifest stays valid, OpenWaggle shows a warning that names the scheme, and the extension's details show `ignored: <scheme>`. `validateExtensionManifest` returns the same warning in `warnings`. Because of this, a change to the list never stops an installed extension from loading.
+
+OpenWaggle also refuses these schemes, whatever the list says, and ignores them the same way:
 
 | Scheme | Why |
 | --- | --- |
 | `https` | Opens without a declaration |
 | `http` | Note links use `https` |
 | `file`, `javascript`, `data`, `vbscript`, `blob`, `filesystem` | Read local files or run code |
-| `about`, `chrome`, `chrome-extension`, `chrome-untrusted`, `devtools`, `view-source` | The browser's own pages |
-| `ms-msdt`, `search-ms` | Start a Windows tool |
+| `about`, `devtools`, `view-source`, and any scheme starting with `chrome` | The browser's own pages |
+| `search-ms`, and any scheme starting with `ms-`, `microsoft`, `x-apple` or `itms` | Start a system tool, a setting or a store |
 | Any scheme starting with `openwaggle` | OpenWaggle's own |
+
+A link opens only in the form the URL standard gives it. `OBSIDIAN://open?vault=Work` opens as `obsidian://open?vault=Work`. OpenWaggle drops a link instead of repairing it when it holds a control character, a space, a tab or a line break anywhere, when it carries a user name or password (`https://user:pw@…`), or when it is longer than 4,096 characters.
+
+Each part of OpenWaggle checks what it can see:
+
+| Where | What it checks |
+| --- | --- |
+| Session Host, when it lists notes | The link's form, the refusals, the list, and the manifest's `openUrlSchemes`. A link that fails is dropped |
+| Session Host, when the user opens a note | All of the above again on the note's current link, then the user's answer. A question carries a one-time answer for that note, extension and scheme. If the note's link changed before the user answered, OpenWaggle saves nothing and asks again |
+| The app window, before it opens the link | The link's form, the refusals and the list. It never sees the manifest or the answers, so it relies on the Session Host for those |
 
 ## Docs topics
 
