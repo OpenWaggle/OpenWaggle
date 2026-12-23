@@ -115,6 +115,37 @@ describe('Local Session Memory providers revision (40)', () => {
     expect(writeLocalSessionFrame).not.toHaveBeenCalled()
   })
 
+  it('takes revision 40 for Usage layouts and names them to a revision-39 Host', async () => {
+    expect(requiredHostUiRevision({ channel: 'usage-cost:get-layout', args: [] })).toBe(40)
+    expect(requiredHostUiRevision({ channel: 'usage-cost:get-view', args: [] })).toBeLessThan(40)
+    vi.mocked(openLocalSessionConnection).mockResolvedValue(
+      fromPartial({
+        socket: { destroy: vi.fn() },
+        reader: { next: vi.fn() },
+        negotiation: fromAny({
+          accepted: true,
+          protocol: 'openwaggle-local-session',
+          revision: 39,
+          hostInstanceId: 'old-host',
+          capabilities: LOCAL_SESSION_REVISION_39_CAPABILITIES,
+        }),
+      }),
+    )
+
+    await expect(
+      executeLocalSessionCommand({
+        paths: resolveLocalSessionHostPaths({ userDataRoot: '/test-profile' }),
+        payload: hostUi('usage-cost:get-layout', [
+          { preset: '7d', origin: 'all', layout: 'projects' },
+        ]),
+        clientKind: 'gui',
+        clientVersion: 'test',
+        supportedRevisions: [39],
+      }),
+    ).rejects.toThrow('The connected Session Host does not support Usage layouts.')
+    expect(writeLocalSessionFrame).not.toHaveBeenCalled()
+  })
+
   it('refuses a revision-39 client at the handshake', () => {
     expect(
       negotiateLocalSessionProtocol(

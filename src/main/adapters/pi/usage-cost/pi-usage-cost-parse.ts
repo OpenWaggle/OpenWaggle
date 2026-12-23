@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Stream from 'effect/Stream'
 import {
+  summarizeUsageRecords,
   USAGE_COST_TOOLS_MODEL_ID,
   USAGE_COST_TOOLS_MODEL_PROVIDER,
   type UsageCostRecord,
@@ -29,6 +30,12 @@ const OPENWAGGLE_CUSTOM_TYPE_PREFIX = 'openwaggle-'
 /** Enough of a prompt to tell sessions apart in one row; the row truncates it further. */
 const MAX_TITLE_LENGTH = 120
 const WHITESPACE_RUN = /\s+/gu
+
+/**
+ * Bump whenever parsing changes what a session summary holds (records read, titles, origin, Cost
+ * tiers): kept summaries from another parser version are read again (pi-usage-cost-files).
+ */
+export const USAGE_COST_PARSER_VERSION = 1
 
 /** Returns a promise when the caller should let the event loop run before going on. */
 export type UsageCostScanPause = () => Promise<void> | undefined
@@ -81,7 +88,7 @@ export async function parseSessionFile(
     origin: state.origin,
     startedAtMs: state.startedAtMs,
     lastActivityMs: state.lastActivityMs,
-    records: records.map((record) => applyEstimate(record, estimateCost)),
+    buckets: summarizeUsageRecords(records.map((record) => applyEstimate(record, estimateCost))),
   }
   return session
 }

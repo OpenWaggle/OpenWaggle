@@ -1,251 +1,120 @@
-import type {
-  UsageCostBucket,
-  UsageCostQuery,
-  UsageCostSessionRow,
-  UsageCostView,
-} from '@shared/types/usage-cost'
-import { RotateCw } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { USAGE_COST_LAYOUTS, type UsageCostLayout } from '@shared/types/usage-cost'
+import { match } from '@diegogbrisa/ts-match'
+import { type KeyboardEvent, useEffect, useId } from 'react'
+import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
-import { type UsageCostDrillDown, useUsageCostView } from '../hooks/use-usage-cost-view'
+import { useUsageCostProjects } from '../hooks/use-usage-cost-projects'
 import { formatTimestampLabel } from '../lib/usage-cost-format'
-import { UsageCostBreakdownList } from './UsageCostBreakdownList'
-import { UsageCostDailyChart } from './UsageCostDailyChart'
-import { UsageCostFilterBar } from './UsageCostFilterBar'
-import { UsageCostSessionsPanel } from './UsageCostSessionsPanel'
-import { UsageCostSummaryCards } from './UsageCostSummaryCards'
+import { sumBuckets } from '../lib/usage-cost-projects'
+import { useUsageCostPageStore } from '../state/usage-cost-page-store'
+import { useUsageCostPreferencesStore } from '../state/usage-cost-preferences-store'
+import { UsageCostHeader } from './UsageCostHeader'
+import { UsageCostHivesTab } from './UsageCostHivesTab'
+import { UsageCostModelsTab } from './UsageCostModelsTab'
+import { UsageCostProjectsTab } from './UsageCostProjectsTab'
+import { UsageCostTotalsStrip } from './UsageCostTotalsStrip'
+import { formatTierSummary, originLabel } from './usage-cost-parts'
 
-export interface UsageCostPageState {
-  readonly query: UsageCostQuery
-  readonly drillDown: UsageCostDrillDown
-  readonly isLoading: boolean
-  readonly isError: boolean
-  readonly errorMessage: string | null
-  readonly sessionsLoading: boolean
-  readonly view: UsageCostView | null
-  readonly sessions: readonly UsageCostSessionRow[]
-  readonly refresh: () => void
-  readonly setRange: (preset: UsageCostQuery['preset']) => void
-  readonly setOrigin: (origin: UsageCostQuery['origin']) => void
-  readonly toggleDay: (day: string) => void
-  readonly toggleModel: (model: { provider: string; modelId: string }) => void
-  readonly toggleProject: (project: { projectPath: string | null; label: string }) => void
-  readonly clearDrillDown: () => void
-}
-
-interface UsageCostPageProps {
-  readonly state: UsageCostPageState
-}
-
-function hasActiveDrillDown(drillDown: UsageCostDrillDown) {
-  return (
-    drillDown.day !== undefined ||
-    drillDown.provider !== undefined ||
-    drillDown.projectPath !== undefined
-  )
-}
-
-function originLabel(origin: UsageCostQuery['origin']) {
-  if (origin === 'openwaggle') return 'OpenWaggle sessions'
-  if (origin === 'other-pi-clients') return 'pi CLI & other clients'
-  return 'all Pi sessions'
-}
-
-function formatTierSummary(totals: UsageCostBucket) {
-  const parts: string[] = []
-  if (totals.recordedCostUsd > 0) parts.push('costs recorded in session history')
-  if (totals.estimatedCostUsd > 0) parts.push('costs estimated from model rates')
-  if (totals.unpricedTokens > 0) parts.push('unpriced tokens excluded from cost')
-  return parts.length > 0 ? parts.join(', ') : 'no priced tokens yet'
-}
+const LAYOUT_LABELS = {
+  projects: 'Projects',
+  models: 'Models',
+  hives: 'Hives & sessions',
+} as const satisfies Record<UsageCostLayout, string>
 
 /**
- * The Usage & Cost page's body. It opens in the Sidebar page frame, which names it and holds the
- * window's drag region (ADR 0093).
+ * The Usage & Cost page's body (docs/specs/usage-cost-layouts.md). It opens in the Sidebar page
+ * frame, which names it and holds the window's drag region (ADR 0093). The frame renders at once;
+ * each Usage layout reads its own answer the first time its tab opens.
  */
-export function UsageCostPage({ state }: UsageCostPageProps) {
-  return (
-    <div className="size-full bg-bg">
-      <UsageCostBody state={state} />
-    </div>
-  )
-}
-
-/** The Usage & Cost page with its data: what the page route opens. */
 export function UsageCostPageView() {
-  const state = useUsageCostView()
-  return <UsageCostPage state={state} />
-}
-
-function CenteredMessage({ children }: { readonly children: ReactNode }) {
-  return <div className="flex size-full items-center justify-center bg-bg p-8">{children}</div>
-}
-
-function UsageCostBody({ state }: { readonly state: UsageCostPageState }) {
-  const { view } = state
-
-  if (state.isError) {
-    return (
-      <CenteredMessage>
-        <div className="max-w-sm text-center">
-          <h1 className="text-base font-semibold text-text-primary">Usage & Cost is unavailable</h1>
-          <p className="mt-2 text-sm text-text-tertiary">
-            {state.errorMessage ?? 'The scan could not be read.'}
-          </p>
-          <Button variant="secondary" size="sm" className="mt-4" onClick={state.refresh}>
-            Try again
-          </Button>
-        </div>
-      </CenteredMessage>
-    )
-  }
-
-  if (!view) {
-    return (
-      <CenteredMessage>
-        <output aria-live="polite" className="text-sm text-text-tertiary">
-          Scanning Pi sessions…
-        </output>
-      </CenteredMessage>
-    )
-  }
+  // Ticked projects, the pinned day and the origin last one visit.
+  useEffect(() => () => useUsageCostPageStore.getState().reset(), [])
 
   return (
     <div className="@container/usage size-full overflow-y-auto bg-bg">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
-        <UsageCostHeader state={state} view={view} />
-        <UsageCostFilterBar
-          query={state.query}
-          onRange={state.setRange}
-          onOrigin={state.setOrigin}
-        />
-        <UsageCostSummaryCards
-          totals={view.totals}
-          unpricedShare={view.unpricedShare}
-          sessionCount={view.sessionCount}
-        />
-        {view.totals.tokens.total === 0 ? (
-          <UsageCostEmptyState query={state.query} />
-        ) : (
-          <UsageCostContent state={state} view={view} />
-        )}
-        <footer className="pb-4 text-xs text-text-tertiary">
-          Updated {formatTimestampLabel(view.generatedAtMs)} · {formatTierSummary(view.totals)} ·
-          Origin: {originLabel(state.query.origin)}.
-        </footer>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 p-6">
+        <UsageCostHeader />
+        <UsageCostTotalsStrip />
+        <UsageCostLayoutTabs />
+        <UsageCostFooter />
       </div>
     </div>
   )
 }
 
-function UsageCostHeader({
-  state,
-  view,
-}: {
-  readonly state: UsageCostPageState
-  readonly view: UsageCostView
-}) {
-  return (
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 className="text-lg font-semibold text-text-primary">Usage & Cost</h1>
-        <p className="mt-1 max-w-xl text-sm text-text-tertiary">
-          Token spending from Pi sessions on this machine. Costs are estimates from model rates, not
-          your bill.
-        </p>
-      </div>
-      <div className="flex items-center gap-3">
-        {view.scannedFiles > 0 ? (
-          <span className="text-xs text-text-tertiary">
-            {view.scannedFiles - view.scannedFilesCached} scanned · {view.scannedFilesCached} cached
-            · {view.scanDurationMs} ms
-          </span>
-        ) : null}
-        <Button
-          variant="secondary"
-          size="icon-sm"
-          aria-label="Refresh usage"
-          onClick={state.refresh}
-        >
-          <RotateCw className="size-3.5" />
-        </Button>
-      </div>
-    </header>
-  )
+function moveBetweenTabs(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+  const step = match(event.key)
+    .with('ArrowRight', () => 1)
+    .with('ArrowLeft', () => -1)
+    .otherwise(() => null)
+  if (step === null) return
+  event.preventDefault()
+  const tabs = event.currentTarget.closest('[role="tablist"]')?.querySelectorAll('[role="tab"]')
+  const count = USAGE_COST_LAYOUTS.length
+  const next = tabs?.item((index + step + count) % count)
+  if (next instanceof HTMLButtonElement) {
+    next.focus()
+    next.click()
+  }
 }
 
-function UsageCostContent({
-  state,
-  view,
-}: {
-  readonly state: UsageCostPageState
-  readonly view: UsageCostView
-}) {
-  return (
-    <>
-      <section aria-label="Daily spending" className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-text-secondary">Daily spending</h2>
-        <UsageCostDailyChart
-          days={view.days}
-          totals={view.totals}
-          activeDay={state.drillDown.day}
-          onSelectDay={state.toggleDay}
-        />
-      </section>
+function UsageCostLayoutTabs() {
+  const layout = useUsageCostPreferencesStore((state) => state.layout)
+  const setLayout = useUsageCostPreferencesStore((state) => state.setLayout)
+  const idPrefix = useId()
+  const tabId = (shown: UsageCostLayout) => `${idPrefix}-tab-${shown}`
+  const panelId = `${idPrefix}-panel`
 
-      <div className="grid grid-cols-1 gap-6 @min-[900px]/usage:grid-cols-2">
-        <section aria-label="By model" className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-text-secondary">By model</h2>
-          <UsageCostBreakdownList
-            rows={view.models.map((model) => ({
-              key: `${model.provider}/${model.modelId}`,
-              label: model.modelId,
-              detail: model.provider,
-              bucket: model,
-              totals: view.totals,
-              isActive:
-                state.drillDown.provider === model.provider &&
-                state.drillDown.modelId === model.modelId,
-              onSelect: () => state.toggleModel(model),
-            }))}
-          />
-        </section>
-        <section aria-label="By project" className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-text-secondary">By project</h2>
-          <UsageCostBreakdownList
-            rows={view.projects.map((project) => ({
-              key: project.projectPath ?? 'unknown',
-              label: project.label,
-              detail: project.detail,
-              bucket: project,
-              totals: view.totals,
-              isActive: state.drillDown.projectPath === project.projectPath,
-              onSelect: () => state.toggleProject(project),
-            }))}
-          />
-        </section>
+  return (
+    <div className="flex flex-col gap-5">
+      <div role="tablist" aria-label="Usage layout" className="flex gap-1 border-b border-border">
+        {USAGE_COST_LAYOUTS.map((shown, index) => (
+          <Button
+            key={shown}
+            id={tabId(shown)}
+            variant="unstyled"
+            role="tab"
+            aria-selected={shown === layout}
+            aria-controls={panelId}
+            tabIndex={shown === layout ? 0 : -1}
+            onClick={() => setLayout(shown)}
+            onKeyDown={(event) => moveBetweenTabs(event, index)}
+            className={cn(
+              '-mb-px border-b-2 px-3 py-2 text-sm',
+              shown === layout
+                ? 'border-accent text-text-primary'
+                : 'border-transparent text-text-tertiary hover:text-text-secondary',
+            )}
+          >
+            {LAYOUT_LABELS[shown]}
+          </Button>
+        ))}
       </div>
-
-      <UsageCostSessionsPanel
-        sessions={state.sessions}
-        isLoading={state.sessionsLoading}
-        drillDown={state.drillDown}
-        hasActiveDrillDown={hasActiveDrillDown(state.drillDown)}
-        onClearDrillDown={state.clearDrillDown}
-      />
-    </>
-  )
-}
-
-function UsageCostEmptyState({ query }: { readonly query: UsageCostQuery }) {
-  return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-bg-secondary px-6 py-12 text-center">
-      <p className="text-sm font-medium text-text-primary">No spending in this window</p>
-      <p className="mt-2 max-w-md text-sm text-text-tertiary">
-        Usage &amp; Cost counts every Pi session on this machine — OpenWaggle windows and pi in a
-        terminal. Run an agent, then come back: the{' '}
-        {query.preset === 'all' ? 'all-time' : query.preset} window will fill in.
-      </p>
+      <div role="tabpanel" id={panelId} aria-labelledby={tabId(layout)}>
+        {match(layout)
+          .with('projects', () => <UsageCostProjectsTab />)
+          .with('models', () => <UsageCostModelsTab />)
+          .with('hives', () => <UsageCostHivesTab />)
+          .exhaustive()}
+      </div>
     </div>
+  )
+}
+
+function UsageCostFooter() {
+  const { layout, chosen } = useUsageCostProjects()
+  const origin = useUsageCostPageStore((state) => state.origin)
+  const data = layout.data
+  if (data === null) return null
+  const fresh = data.scannedFiles - data.scannedFilesCached
+
+  return (
+    <footer className="pb-4 text-xs text-text-tertiary">
+      Updated {formatTimestampLabel(data.generatedAtMs)} · {formatTierSummary(sumBuckets(chosen))} ·
+      Origin: {originLabel(origin)}.
+      {data.scannedFiles > 0
+        ? ` ${fresh} scanned · ${data.scannedFilesCached} cached · ${data.scanDurationMs} ms`
+        : null}
+    </footer>
   )
 }

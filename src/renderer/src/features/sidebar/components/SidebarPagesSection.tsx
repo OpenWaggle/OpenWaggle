@@ -2,7 +2,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { useScheduledTasksNeedAttention } from '@/features/scheduled-tasks'
-import { useTodaySpend } from '@/features/usage-cost'
+import { usePrefetchUsageCostPage, useTodaySpend } from '@/features/usage-cost'
 import { cn } from '@/shared/lib/cn'
 import {
   isSidebarPageId,
@@ -167,6 +167,9 @@ function SidebarPageRow({
   readonly onKeyboardMove: (index: number) => void
 }) {
   const Icon = SIDEBAR_PAGE_ICONS[page]
+  // Pointing at Usage & Cost starts its scan, so the page opens on numbers.
+  const prefetchUsage = usePrefetchUsageCostPage()
+  const prefetch = page === 'usage' ? prefetchUsage : undefined
 
   function onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
     if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
@@ -191,6 +194,8 @@ function SidebarPageRow({
         if (!drag.consumeClick(event)) onOpen()
       }}
       onKeyDown={onKeyDown}
+      onPointerEnter={prefetch}
+      onFocus={prefetch}
       className={cn(
         PAGE_ROW_CLASS,
         PAGE_DRAG_CLASS,

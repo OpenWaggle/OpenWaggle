@@ -46,6 +46,10 @@ function isFirstRunRequest(channel: string) {
 function unsupportedHostUiMessage(request: HostUiPayload['request']) {
   const revision = requiredHostUiRevision(request)
   if (revision === LOCAL_SESSION_MEMORY_PROVIDERS_REVISION) {
+    // Revision 40 also carries the Usage & Cost page's layouts.
+    if (request.channel === 'usage-cost:get-layout') {
+      return 'The connected Session Host does not support Usage layouts.'
+    }
     return 'The connected Session Host does not support several Memory providers.'
   }
   if (revision === LOCAL_SESSION_EXTENSION_INSTALL_REVISION) {

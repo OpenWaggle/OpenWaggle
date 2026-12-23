@@ -24,7 +24,11 @@ import {
 } from './project-standards-operation'
 import { listProjectSyntaxResourcesOperation } from './project-syntax-resources-operation'
 import { getSessionHostDiagnosticsOperation } from './session-host-diagnostics-operation'
-import { getUsageCostSessionsOperation, getUsageCostViewOperation } from './usage-cost-operations'
+import {
+  getUsageCostLayoutOperation,
+  getUsageCostSessionsOperation,
+  getUsageCostViewOperation,
+} from './usage-cost-operations'
 
 /** Pi and project configuration in the Session Host (ADR 0079, package G). */
 export const isHostUiConfigChannel = areaChannelGuard(HOST_UI_REVISION_35_CONFIG_CHANNELS)
@@ -81,6 +85,7 @@ export function dispatchHostUiConfigOperation(
     )
     .with('usage-cost:get-view', () => oneInput(args, getUsageCostViewOperation))
     .with('usage-cost:get-sessions', () => oneInput(args, getUsageCostSessionsOperation))
+    .with('usage-cost:get-layout', () => oneInput(args, getUsageCostLayoutOperation))
     .with('access-profiles:manage', () => oneInput(args, manageAccessProfilesOperation))
     .with('feedback:get-host-diagnostics', () => oneInput(args, getSessionHostDiagnosticsOperation))
     .with('syntax-themes:list-project', () => oneInput(args, listProjectSyntaxResourcesOperation))

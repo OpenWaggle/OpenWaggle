@@ -2971,8 +2971,12 @@ The Pi client a session was started from: **OpenWaggle** or **Other Pi clients**
 _Avoid_: source, launcher, provider (providers are models, not clients), app attribution
 
 **Owning project** (Usage & Cost view):
-The project a session is attributed to. A session's working directory is resolved through its git worktree pointer to the primary repository — never from a worktree or workspace folder name, which is an opaque ID. When the directory is not a worktree, it is attributed to a known OpenWaggle project that contains it; otherwise the directory stands alone.
-_Avoid_: project inference from names, workspace name, cwd label
+The project a session is attributed to. A session's working directory is resolved through its git worktree pointer to the primary repository — never from the worktree's own folder name, which is an opaque ID or a branch. A managed worktree whose folder, and with it the pointer, has been removed is resolved through its Workspace record, which names the project it was made for. When the directory is neither, it is attributed to a known OpenWaggle project that contains it. Failing that, and only as a last step, a removed worktree under a known worktree root whose layout names the repository folder (OpenWaggle, herdr, Codex) joins the only known project with that folder name; otherwise the directory stands alone.
+_Avoid_: project inference from arbitrary folder names, workspace name, cwd label
+
+**Usage layout**:
+One of the fixed ways the **Usage & Cost view** arranges the same usage: **Projects** (a day-by-day chart stacked by **Owning project**, with the project list under it), **Models**, or **Hives & sessions**. Projects is the first; the view remembers the last one used.
+_Avoid_: view (the whole surface is the **Usage & Cost view**), tab, dashboard, report
 
 **Display path**:
 The only form of a filesystem path the Usage & Cost view shows: abbreviated to `~/…` inside the home directory, or the leaf directory name otherwise. Raw absolute paths (which contain the username) are never rendered.
@@ -2986,6 +2990,8 @@ _Avoid_: cost source, price state, fallback cost
 - A session has exactly one **Session origin**. OpenWaggle recognizes its own sessions from OpenWaggle's own session entries; it never infers origin from paths, names, or timing.
 - Every token amount has exactly one **Cost tier**. **Estimated** numbers are labelled as estimates and never presented as **Recorded**.
 - Every path in the view is a **Display path** (`~/…` or a leaf name). Sessions are grouped by **Owning project**, so a project's worktrees and subdirectories roll up into one row instead of appearing as opaque-ID folders.
+- Every **Usage layout** shows the same range, **Session origin** and ticked projects; a layout never shows numbers the others would not add up to.
+- A **Hive** in the Hives & sessions layout counts its Queen and every Worker together and belongs to its Queen's **Owning project**, which decides whether ticking projects shows it; only Hives with at least one Worker are listed.
 
 ### Scheduled tasks
 

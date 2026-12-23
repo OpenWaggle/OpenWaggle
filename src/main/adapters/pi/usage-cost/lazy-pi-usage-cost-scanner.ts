@@ -11,7 +11,7 @@ export const LazyPiUsageCostScannerLive = Layer.sync(UsageCostScannerService, ()
   return {
     collectSessions: async (input) => {
       scanner ??= import('./pi-usage-cost-scanner').then((module) =>
-        module.createPiUsageCostScanner(),
+        module.createHostPiUsageCostScanner(),
       )
       return (await scanner).collectSessions(input)
     },

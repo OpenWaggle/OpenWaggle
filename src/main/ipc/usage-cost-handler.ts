@@ -4,4 +4,5 @@ import { hostHandle } from './typed-ipc'
 export function registerUsageCostHandlers() {
   hostHandle('usage-cost:get-view')
   hostHandle('usage-cost:get-sessions')
+  hostHandle('usage-cost:get-layout')
 }
