@@ -569,11 +569,28 @@ export interface ExtensionOpenWaggleSettingsSdk {
     readonly setProjectDisplayName: (scope: ExtensionInvokeScope, projectPath: string, value: string | null) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateSettingResult>>;
     readonly update: (scope: ExtensionInvokeScope, settings: ExtensionSettingsUpdatePayload) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateResult>>;
 }
+/** What the folder dialog of `openWaggle.actions.chooseFolder` shows. */
+export interface ExtensionChooseFolderInput {
+    /** The title, up to 200 characters, shown as `<Extension> (<id>): <title>`. */
+    readonly title?: string;
+    /** The folder the dialog opens in, up to 4,096 characters. */
+    readonly defaultPath?: string;
+}
+/** The folder the person chose. */
+export interface ExtensionChosenFolder {
+    readonly path: string;
+}
 export interface ExtensionOpenWaggleSdk {
     readonly state: ExtensionOpenWaggleStateSdk;
     readonly actions: {
         readonly selectProject: (scope: ExtensionInvokeScope, projectPath: string) => Promise<ExtensionInvokeResult<ExtensionActionSelectProjectResult>>;
         readonly openExternal: (url: string) => Promise<void>;
+        /**
+         * Opens the window's folder dialog, which can make a new folder. `null` on cancel, while another
+         * folder dialog is open, for input it cannot read, and under automation (no dialog opens). A
+         * frame only: a `trusted.main` module has no window and gets an error.
+         */
+        readonly chooseFolder: (input?: ExtensionChooseFolderInput) => Promise<ExtensionChosenFolder | null>;
     };
     readonly settings: ExtensionOpenWaggleSettingsSdk;
     readonly docs: {
@@ -633,6 +650,7 @@ export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
 }
 export interface CreateOpenWaggleSdkOptions {
     readonly openExternal?: (url: string) => Promise<void>;
+    readonly chooseFolder?: (input?: ExtensionChooseFolderInput) => Promise<ExtensionChosenFolder | null>;
 }
 export {};
 ```
@@ -733,8 +751,10 @@ export interface MemoryProviderReadNote {
     /** Optional provider folder or grouping label shown in the Memory page. */
     readonly folder?: string;
     /**
-     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
-     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     * Optional link that opens the source note: an `https:` link opens in the user's browser. A link
+     * with a scheme the manifest declares in `openUrlSchemes` (`obsidian://open?vault=…&file=…`)
+     * opens in the app that handles it, once the user allows that scheme for this extension. Any
+     * other scheme is dropped, and the note shows no link.
      */
     readonly openUrl?: string;
 }
@@ -1238,6 +1258,7 @@ export type OpenWaggleExtensionManifest = {
     readonly network?: {
         readonly origins: readonly string[];
     };
+    readonly openUrlSchemes?: readonly string[];
     readonly capabilities?: readonly ExtensionCapabilityDeclaration[];
     readonly contributions?: ExtensionContributions;
     readonly pi?: {
@@ -1903,10 +1924,15 @@ export interface ExtensionValidationIssue {
     readonly path: string;
     readonly message: string;
 }
-/** What a `validate*` helper returns: the valid value, or every issue it found. */
+/**
+ * What a `validate*` helper returns: the valid value, or every issue it found. A valid value may
+ * carry `warnings`, for parts OpenWaggle ignores without failing it, such as a manifest's
+ * `openUrlSchemes` entry that is not on OpenWaggle's allow list.
+ */
 export type ExtensionValidationResult<TValue> = {
     readonly success: true;
     readonly value: TValue;
+    readonly warnings?: readonly ExtensionValidationIssue[];
 } | {
     readonly success: false;
     readonly issues: readonly ExtensionValidationIssue[];
@@ -2846,11 +2872,28 @@ export interface ExtensionOpenWaggleSettingsSdk {
     readonly setProjectDisplayName: (scope: ExtensionInvokeScope, projectPath: string, value: string | null) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateSettingResult>>;
     readonly update: (scope: ExtensionInvokeScope, settings: ExtensionSettingsUpdatePayload) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateResult>>;
 }
+/** What the folder dialog of `openWaggle.actions.chooseFolder` shows. */
+export interface ExtensionChooseFolderInput {
+    /** The title, up to 200 characters, shown as `<Extension> (<id>): <title>`. */
+    readonly title?: string;
+    /** The folder the dialog opens in, up to 4,096 characters. */
+    readonly defaultPath?: string;
+}
+/** The folder the person chose. */
+export interface ExtensionChosenFolder {
+    readonly path: string;
+}
 export interface ExtensionOpenWaggleSdk {
     readonly state: ExtensionOpenWaggleStateSdk;
     readonly actions: {
         readonly selectProject: (scope: ExtensionInvokeScope, projectPath: string) => Promise<ExtensionInvokeResult<ExtensionActionSelectProjectResult>>;
         readonly openExternal: (url: string) => Promise<void>;
+        /**
+         * Opens the window's folder dialog, which can make a new folder. `null` on cancel, while another
+         * folder dialog is open, for input it cannot read, and under automation (no dialog opens). A
+         * frame only: a `trusted.main` module has no window and gets an error.
+         */
+        readonly chooseFolder: (input?: ExtensionChooseFolderInput) => Promise<ExtensionChosenFolder | null>;
     };
     readonly settings: ExtensionOpenWaggleSettingsSdk;
     readonly docs: {
@@ -2910,6 +2953,7 @@ export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
 }
 export interface CreateOpenWaggleSdkOptions {
     readonly openExternal?: (url: string) => Promise<void>;
+    readonly chooseFolder?: (input?: ExtensionChooseFolderInput) => Promise<ExtensionChosenFolder | null>;
 }
 export {};
 ```
@@ -3021,8 +3065,10 @@ export interface MemoryProviderReadNote {
     /** Optional provider folder or grouping label shown in the Memory page. */
     readonly folder?: string;
     /**
-     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
-     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     * Optional link that opens the source note: an `https:` link opens in the user's browser. A link
+     * with a scheme the manifest declares in `openUrlSchemes` (`obsidian://open?vault=…&file=…`)
+     * opens in the app that handles it, once the user allows that scheme for this extension. Any
+     * other scheme is dropped, and the note shows no link.
      */
     readonly openUrl?: string;
 }
@@ -3753,6 +3799,7 @@ export type OpenWaggleExtensionManifest = {
     readonly network?: {
         readonly origins: readonly string[];
     };
+    readonly openUrlSchemes?: readonly string[];
     readonly capabilities?: readonly ExtensionCapabilityDeclaration[];
     readonly contributions?: ExtensionContributions;
     readonly pi?: {
@@ -4484,10 +4531,15 @@ export interface ExtensionValidationIssue {
     readonly path: string;
     readonly message: string;
 }
-/** What a `validate*` helper returns: the valid value, or every issue it found. */
+/**
+ * What a `validate*` helper returns: the valid value, or every issue it found. A valid value may
+ * carry `warnings`, for parts OpenWaggle ignores without failing it, such as a manifest's
+ * `openUrlSchemes` entry that is not on OpenWaggle's allow list.
+ */
 export type ExtensionValidationResult<TValue> = {
     readonly success: true;
     readonly value: TValue;
+    readonly warnings?: readonly ExtensionValidationIssue[];
 } | {
     readonly success: false;
     readonly issues: readonly ExtensionValidationIssue[];
@@ -5278,6 +5330,7 @@ export type OpenWaggleExtensionManifest = {
     readonly network?: {
         readonly origins: readonly string[];
     };
+    readonly openUrlSchemes?: readonly string[];
     readonly capabilities?: readonly ExtensionCapabilityDeclaration[];
     readonly contributions?: ExtensionContributions;
     readonly pi?: {
@@ -5517,8 +5570,10 @@ export interface MemoryProviderReadNote {
     /** Optional provider folder or grouping label shown in the Memory page. */
     readonly folder?: string;
     /**
-     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
-     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     * Optional link that opens the source note: an `https:` link opens in the user's browser. A link
+     * with a scheme the manifest declares in `openUrlSchemes` (`obsidian://open?vault=…&file=…`)
+     * opens in the app that handles it, once the user allows that scheme for this extension. Any
+     * other scheme is dropped, and the note shows no link.
      */
     readonly openUrl?: string;
 }
@@ -5792,11 +5847,28 @@ export interface ExtensionOpenWaggleSettingsSdk {
     readonly setProjectDisplayName: (scope: ExtensionInvokeScope, projectPath: string, value: string | null) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateSettingResult>>;
     readonly update: (scope: ExtensionInvokeScope, settings: ExtensionSettingsUpdatePayload) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateResult>>;
 }
+/** What the folder dialog of `openWaggle.actions.chooseFolder` shows. */
+export interface ExtensionChooseFolderInput {
+    /** The title, up to 200 characters, shown as `<Extension> (<id>): <title>`. */
+    readonly title?: string;
+    /** The folder the dialog opens in, up to 4,096 characters. */
+    readonly defaultPath?: string;
+}
+/** The folder the person chose. */
+export interface ExtensionChosenFolder {
+    readonly path: string;
+}
 export interface ExtensionOpenWaggleSdk {
     readonly state: ExtensionOpenWaggleStateSdk;
     readonly actions: {
         readonly selectProject: (scope: ExtensionInvokeScope, projectPath: string) => Promise<ExtensionInvokeResult<ExtensionActionSelectProjectResult>>;
         readonly openExternal: (url: string) => Promise<void>;
+        /**
+         * Opens the window's folder dialog, which can make a new folder. `null` on cancel, while another
+         * folder dialog is open, for input it cannot read, and under automation (no dialog opens). A
+         * frame only: a `trusted.main` module has no window and gets an error.
+         */
+        readonly chooseFolder: (input?: ExtensionChooseFolderInput) => Promise<ExtensionChosenFolder | null>;
     };
     readonly settings: ExtensionOpenWaggleSettingsSdk;
     readonly docs: {
@@ -5856,6 +5928,7 @@ export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
 }
 export interface CreateOpenWaggleSdkOptions {
     readonly openExternal?: (url: string) => Promise<void>;
+    readonly chooseFolder?: (input?: ExtensionChooseFolderInput) => Promise<ExtensionChosenFolder | null>;
 }
 export {};
 ```
@@ -6442,6 +6515,7 @@ export type OpenWaggleExtensionManifest = {
     readonly network?: {
         readonly origins: readonly string[];
     };
+    readonly openUrlSchemes?: readonly string[];
     readonly capabilities?: readonly ExtensionCapabilityDeclaration[];
     readonly contributions?: ExtensionContributions;
     readonly pi?: {
@@ -7173,10 +7247,15 @@ export interface ExtensionValidationIssue {
     readonly path: string;
     readonly message: string;
 }
-/** What a `validate*` helper returns: the valid value, or every issue it found. */
+/**
+ * What a `validate*` helper returns: the valid value, or every issue it found. A valid value may
+ * carry `warnings`, for parts OpenWaggle ignores without failing it, such as a manifest's
+ * `openUrlSchemes` entry that is not on OpenWaggle's allow list.
+ */
 export type ExtensionValidationResult<TValue> = {
     readonly success: true;
     readonly value: TValue;
+    readonly warnings?: readonly ExtensionValidationIssue[];
 } | {
     readonly success: false;
     readonly issues: readonly ExtensionValidationIssue[];
@@ -8083,6 +8162,7 @@ export type OpenWaggleExtensionManifest = {
     readonly network?: {
         readonly origins: readonly string[];
     };
+    readonly openUrlSchemes?: readonly string[];
     readonly capabilities?: readonly ExtensionCapabilityDeclaration[];
     readonly contributions?: ExtensionContributions;
     readonly pi?: {
@@ -8846,11 +8926,28 @@ export interface ExtensionOpenWaggleSettingsSdk {
     readonly setProjectDisplayName: (scope: ExtensionInvokeScope, projectPath: string, value: string | null) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateSettingResult>>;
     readonly update: (scope: ExtensionInvokeScope, settings: ExtensionSettingsUpdatePayload) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateResult>>;
 }
+/** What the folder dialog of `openWaggle.actions.chooseFolder` shows. */
+export interface ExtensionChooseFolderInput {
+    /** The title, up to 200 characters, shown as `<Extension> (<id>): <title>`. */
+    readonly title?: string;
+    /** The folder the dialog opens in, up to 4,096 characters. */
+    readonly defaultPath?: string;
+}
+/** The folder the person chose. */
+export interface ExtensionChosenFolder {
+    readonly path: string;
+}
 export interface ExtensionOpenWaggleSdk {
     readonly state: ExtensionOpenWaggleStateSdk;
     readonly actions: {
         readonly selectProject: (scope: ExtensionInvokeScope, projectPath: string) => Promise<ExtensionInvokeResult<ExtensionActionSelectProjectResult>>;
         readonly openExternal: (url: string) => Promise<void>;
+        /**
+         * Opens the window's folder dialog, which can make a new folder. `null` on cancel, while another
+         * folder dialog is open, for input it cannot read, and under automation (no dialog opens). A
+         * frame only: a `trusted.main` module has no window and gets an error.
+         */
+        readonly chooseFolder: (input?: ExtensionChooseFolderInput) => Promise<ExtensionChosenFolder | null>;
     };
     readonly settings: ExtensionOpenWaggleSettingsSdk;
     readonly docs: {
@@ -8910,6 +9007,7 @@ export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
 }
 export interface CreateOpenWaggleSdkOptions {
     readonly openExternal?: (url: string) => Promise<void>;
+    readonly chooseFolder?: (input?: ExtensionChooseFolderInput) => Promise<ExtensionChosenFolder | null>;
 }
 export {};
 ```
@@ -8968,8 +9066,10 @@ export interface MemoryProviderReadNote {
     /** Optional provider folder or grouping label shown in the Memory page. */
     readonly folder?: string;
     /**
-     * Optional `https:` link that opens the source note in the user's browser. Any other scheme
-     * (`obsidian://`, `file:`) is dropped by OpenWaggle for now, and the note shows no link.
+     * Optional link that opens the source note: an `https:` link opens in the user's browser. A link
+     * with a scheme the manifest declares in `openUrlSchemes` (`obsidian://open?vault=…&file=…`)
+     * opens in the app that handles it, once the user allows that scheme for this extension. Any
+     * other scheme is dropped, and the note shows no link.
      */
     readonly openUrl?: string;
 }
@@ -9326,10 +9426,15 @@ export interface ExtensionValidationIssue {
     readonly path: string;
     readonly message: string;
 }
-/** What a `validate*` helper returns: the valid value, or every issue it found. */
+/**
+ * What a `validate*` helper returns: the valid value, or every issue it found. A valid value may
+ * carry `warnings`, for parts OpenWaggle ignores without failing it, such as a manifest's
+ * `openUrlSchemes` entry that is not on OpenWaggle's allow list.
+ */
 export type ExtensionValidationResult<TValue> = {
     readonly success: true;
     readonly value: TValue;
+    readonly warnings?: readonly ExtensionValidationIssue[];
 } | {
     readonly success: false;
     readonly issues: readonly ExtensionValidationIssue[];
@@ -9496,7 +9601,10 @@ import type { ExtensionCapabilityDeclaration, OpenWaggleExtensionManifest } from
 import type { OpenWaggleExtensionTheme } from './theme-types.js';
 import type { ExtensionValidationResult } from './validation-types.js';
 export type { ExtensionValidationIssue, ExtensionValidationResult } from './validation-types.js';
-/** Checks an `openwaggle.extension.json` manifest the way OpenWaggle does when it loads one. */
+/**
+ * Checks an `openwaggle.extension.json` manifest the way OpenWaggle does when it loads one. An
+ * `openUrlSchemes` entry OpenWaggle does not open leaves the manifest valid, with a warning.
+ */
 export declare const validateExtensionManifest: (value: unknown) => ExtensionValidationResult<OpenWaggleExtensionManifest>;
 /**
  * Checks one entry of a manifest's `capabilities`: its shape, and for a built-in broker capability
@@ -9722,6 +9830,7 @@ export type OpenWaggleExtensionManifest = {
     readonly network?: {
         readonly origins: readonly string[];
     };
+    readonly openUrlSchemes?: readonly string[];
     readonly capabilities?: readonly ExtensionCapabilityDeclaration[];
     readonly contributions?: ExtensionContributions;
     readonly pi?: {
@@ -9838,10 +9947,15 @@ export interface ExtensionValidationIssue {
     readonly path: string;
     readonly message: string;
 }
-/** What a `validate*` helper returns: the valid value, or every issue it found. */
+/**
+ * What a `validate*` helper returns: the valid value, or every issue it found. A valid value may
+ * carry `warnings`, for parts OpenWaggle ignores without failing it, such as a manifest's
+ * `openUrlSchemes` entry that is not on OpenWaggle's allow list.
+ */
 export type ExtensionValidationResult<TValue> = {
     readonly success: true;
     readonly value: TValue;
+    readonly warnings?: readonly ExtensionValidationIssue[];
 } | {
     readonly success: false;
     readonly issues: readonly ExtensionValidationIssue[];

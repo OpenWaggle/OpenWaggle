@@ -25,6 +25,7 @@ describe('extension frame results that fail their decode', () => {
     const pending: PendingFrameCalls = {
       invocations: new Map([['invoke-1', (result) => settled.push(result)]]),
       syntaxHighlights: new Map(),
+      folderChoices: new Map(),
     }
 
     deliver(pending, {
@@ -64,6 +65,7 @@ describe('extension frame results that fail their decode', () => {
           },
         ],
       ]),
+      folderChoices: new Map(),
     }
 
     deliver(pending, {
@@ -81,6 +83,59 @@ describe('extension frame results that fail their decode', () => {
     ])
     expect(removeAbortListener).toHaveBeenCalledOnce()
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('lines.0.0.content'))
+    warn.mockRestore()
+  })
+})
+
+describe('extension frame folder choices', () => {
+  function pendingChoice(settled: ({ readonly path: string } | null)[]) {
+    const pending: PendingFrameCalls = {
+      invocations: new Map(),
+      syntaxHighlights: new Map(),
+      folderChoices: new Map([['folder-1', (result) => settled.push(result)]]),
+    }
+    return pending
+  }
+
+  it('settles chooseFolder with the folder the window chose, then forgets the call', () => {
+    const settled: ({ readonly path: string } | null)[] = []
+    const pending = pendingChoice(settled)
+
+    deliver(pending, {
+      type: 'choose-folder-result',
+      requestId: 'folder-1',
+      result: { path: '/Users/me/Notes' },
+    })
+    deliver(pending, { type: 'choose-folder-result', requestId: 'folder-1', result: null })
+
+    expect(settled).toEqual([{ path: '/Users/me/Notes' }])
+    expect(pending.folderChoices.size).toBe(0)
+  })
+
+  it('settles a cancelled choice with null', () => {
+    const settled: ({ readonly path: string } | null)[] = []
+
+    deliver(pendingChoice(settled), {
+      type: 'choose-folder-result',
+      requestId: 'folder-1',
+      result: null,
+    })
+
+    expect(settled).toEqual([null])
+  })
+
+  it('settles a choice the frame cannot decode as cancelled', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const settled: ({ readonly path: string } | null)[] = []
+
+    deliver(pendingChoice(settled), {
+      type: 'choose-folder-result',
+      requestId: 'folder-1',
+      result: { path: 42 },
+    })
+
+    expect(settled).toEqual([null])
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"requestId":"folder-1"'))
     warn.mockRestore()
   })
 })

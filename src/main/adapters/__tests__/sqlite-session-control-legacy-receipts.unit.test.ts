@@ -5,7 +5,7 @@ import * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import {
   SESSION_CONTROL_CONTRACT_VERSION,
-  type SessionControlMutationRequest,
+  type SessionTargetedControlMutationRequest,
 } from '@shared/types/session-control'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -23,7 +23,7 @@ describe('durable historical steering receipts', () => {
     'replays historical %s without rewriting or repeating its side effect',
     async (operation) => {
       directory = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-legacy-receipt-'))
-      const request: SessionControlMutationRequest = {
+      const request: SessionTargetedControlMutationRequest = {
         contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
         requestId: 'replay',
         idempotencyKey: 'old-operation',

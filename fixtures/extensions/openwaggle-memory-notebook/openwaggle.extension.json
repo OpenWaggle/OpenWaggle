@@ -23,6 +23,7 @@
   "install": {
     "source": "prebuilt"
   },
+  "openUrlSchemes": ["obsidian"],
   "trusted": {
     "main": "dist/main.mjs"
   },

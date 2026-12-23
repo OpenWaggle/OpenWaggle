@@ -22,10 +22,6 @@ import {
   buildSessionsToolLifecyclePayload,
   isSessionsToolLifecycleAction,
 } from './sessions-tool-lifecycle-payload'
-import {
-  buildSessionsToolOrganizationPayload,
-  isSessionsToolOrganization,
-} from './sessions-tool-organization-payload'
 import type { SessionsToolParameters } from './sessions-tool-parameters'
 import {
   buildSessionsToolQueuePayload,
@@ -36,6 +32,7 @@ import {
   isSessionsToolScheduleAction,
 } from './sessions-tool-schedule-payload'
 import { buildSessionsToolWaitPayload } from './sessions-tool-wait-payload'
+import { sessionsToolOrganizePayload } from './sessions-tool-worktree'
 
 const randomUUID = () => globalThis.crypto.randomUUID()
 
@@ -301,7 +298,8 @@ export function buildSessionsToolPayload(
   if (isSessionsToolExportOperation(input)) {
     return buildSessionsToolExportOperationPayload(input, source)
   }
-  if (isSessionsToolOrganization(input)) return buildSessionsToolOrganizationPayload(input)
+  const organized = sessionsToolOrganizePayload(input, source)
+  if (organized) return organized
   if (isDelegationQueryAction(input)) {
     return delegationQueryPayload(input, source)
   }

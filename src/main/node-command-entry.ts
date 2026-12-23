@@ -29,16 +29,16 @@ function writeAndExit(write: () => Promise<void> | void, exitCode: number) {
 }
 
 /**
- * `openwaggle update` of the standalone build (ADR 0095), from the server CLI module: the desktop
- * app's updater is not in this build.
+ * `openwaggle update` of the standalone build (ADR 0095), loaded with `import()` like the other
+ * server CLI commands: the desktop app's updater is not in this build.
  */
 function startStandaloneUpdate(argv: readonly string[]) {
   const exit = (code: number) => commandProcess.exit(code)
   void commandProcess
     .ready()
     .then(async () => {
-      const { loadServerCli } = await import('./adapters/server-cli/server-cli-module')
-      return (await loadServerCli()).runStandaloneUpdateCli(argv)
+      const { runStandaloneUpdateCli } = await import('./adapters/server-cli/server-cli-api')
+      return runStandaloneUpdateCli(argv)
     })
     .then((exitCode) => exitAfterOutput(exitCode, exit))
     .catch(async (error: unknown) => {

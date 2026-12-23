@@ -14,8 +14,8 @@ import {
 } from './extension-frame-host'
 import { handleFrameInvoke } from './extension-frame-invocation'
 import { createExtensionFrameSyntaxRequests } from './extension-frame-syntax-requests'
+import { createFrameFolderChooser, openFrameExternalUrl } from './extension-frame-window-actions'
 
-const EXTERNAL_LINK_PROTOCOLS = new Set(['http:', 'https:'])
 const logger = createRendererLogger('extension-frame')
 
 export type MountStatus =
@@ -110,28 +110,6 @@ function absoluteRendererUrl(url: string) {
   return new URL(url, window.location.href).toString()
 }
 
-function normalizedExternalUrl(url: string) {
-  try {
-    const parsedUrl = new URL(url)
-    return EXTERNAL_LINK_PROTOCOLS.has(parsedUrl.protocol) ? parsedUrl.toString() : null
-  } catch {
-    return null
-  }
-}
-
-async function openFrameExternalUrl(url: string) {
-  const externalUrl = normalizedExternalUrl(url)
-  if (externalUrl === null) {
-    return
-  }
-
-  try {
-    await api.openExternal(externalUrl)
-  } catch (error) {
-    logger.warn('Failed to open extension external URL', { error: String(error) })
-  }
-}
-
 function unregisterExtensionFrameLogged(frameId: string, registrationId: string) {
   void api
     .unregisterExtensionFrame({ frameId, registrationId })
@@ -195,6 +173,7 @@ interface FrameMountRuntime {
   configured: boolean
   reportedHeight: number | null
   readonly syntaxRequests: ReturnType<typeof createExtensionFrameSyntaxRequests>
+  readonly chooseFolder: ReturnType<typeof createFrameFolderChooser>
 }
 
 function createFrameMessageHandler(
@@ -234,6 +213,16 @@ function createFrameMessageHandler(
       })
       .with('open-external', (message) => {
         void openFrameExternalUrl(message.url)
+      })
+      .with('choose-folder', (message) => {
+        void runtime.chooseFolder(message.input).then((result) => {
+          if (!runtime.active) return
+          postFrameMessage(currentFrameWindow, input.frameId, {
+            type: 'choose-folder-result',
+            requestId: message.requestId,
+            result,
+          })
+        })
       })
       .with('resize', (message) => reportFrameHeight(message.height))
       .with('surface-action', (message) => {
@@ -279,6 +268,7 @@ export function mountExtensionFrame(input: MountExtensionFrameInput) {
     configured: false,
     reportedHeight: null,
     syntaxRequests: createExtensionFrameSyntaxRequests(),
+    chooseFolder: createFrameFolderChooser(input.entry),
   }
   const frame = input.frame
   const resolvedModuleUrl = input.moduleUrl

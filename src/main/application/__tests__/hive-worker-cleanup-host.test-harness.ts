@@ -5,7 +5,7 @@ import type * as SqlClient from 'effect/sql/SqlClient'
 import { FollowUpId, ReportCorrelationId, ReportId, RunId, SessionId } from '@shared/types/brand'
 import {
   SESSION_CONTROL_CONTRACT_VERSION,
-  type SessionControlMutationRequest,
+  type SessionTargetedControlMutationRequest,
 } from '@shared/types/session-control'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -123,7 +123,7 @@ export function delegationCommand(
 export function controlCommandAs(
   callerId: string,
   key: string,
-  command: SessionControlMutationRequest['command'],
+  command: SessionTargetedControlMutationRequest['command'],
 ) {
   return executeSessionControlMutation({
     callerId,

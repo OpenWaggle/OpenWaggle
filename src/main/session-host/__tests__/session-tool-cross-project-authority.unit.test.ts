@@ -108,6 +108,7 @@ const crossProjectPayloads = {
     workspace: { mode: 'new-worktree' },
   }),
   create: lifecyclePayload({ operation: 'create', projectPath: OPENWAGGLE }),
+  worktreesList: queryPayload({ operation: 'worktrees-list', projectPath: OPENWAGGLE }),
   followUp: controlPayload({
     operation: 'follow-up',
     sessionId: 'openwaggle-root',

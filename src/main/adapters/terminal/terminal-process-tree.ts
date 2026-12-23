@@ -64,25 +64,30 @@ function isProcessAbsent(pid: number) {
   }
 }
 
-function closedTtyHasNoKnownProcesses(
+/**
+ * The refresh a closed tty proves without a process table: every known process is gone. `null`
+ * when the proof does not hold. It starts no process and waits for nothing, so a caller whose
+ * snapshot budget is spent can still use it.
+ */
+export function closedTtyAbsenceRefresh(
   rootPid: number,
   cachedPids: readonly number[],
   cachedIdentities: readonly TerminalProcessIdentity[],
   ttyClosed: boolean,
 ) {
-  if (process.platform === 'win32' || !ttyClosed) return false
+  if (process.platform === 'win32' || !ttyClosed) return null
   const identitiesByPid = new Map(cachedIdentities.map((identity) => [identity.pid, identity]))
   for (const identity of identitiesByPid.values()) {
     const current = readTerminalKernelProcessInfo(identity.pid)
     if (current.status === 'unavailable') {
       if (isProcessAbsent(identity.pid)) continue
-      return false
+      return null
     }
-    if (current.status === 'found' && current.info.startedAt === identity.startedAt) return false
+    if (current.status === 'found' && current.info.startedAt === identity.startedAt) return null
   }
   const knownPids = new Set([rootPid, ...cachedPids])
   for (const identity of cachedIdentities) knownPids.delete(identity.pid)
-  return [...knownPids].every(isProcessAbsent)
+  return [...knownPids].every(isProcessAbsent) ? emptyReliableRefresh() : null
 }
 
 function emptyReliableRefresh() {
@@ -219,9 +224,8 @@ export async function refreshTerminalProcessPids(
   // authorizes a signal: a live or recycled PID falls through to the
   // birth-identity process-table probe. It also avoids making successful
   // shutdown depend on launching `ps` while the host is under output load.
-  if (closedTtyHasNoKnownProcesses(rootPid, cachedPids, cachedIdentities, ttyClosed)) {
-    return emptyReliableRefresh()
-  }
+  const absent = closedTtyAbsenceRefresh(rootPid, cachedPids, cachedIdentities, ttyClosed)
+  if (absent !== null) return absent
   let timeout: NodeJS.Timeout | null = null
   const abort = new AbortController()
   const timedOut = new Promise<null>((resolve) => {

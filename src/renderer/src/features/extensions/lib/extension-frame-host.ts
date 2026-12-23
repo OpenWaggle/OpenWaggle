@@ -51,6 +51,14 @@ const extensionFrameOpenExternalMessageSchema = Schema.Struct({
   type: Schema.Literal('open-external'),
   url: Schema.String,
 })
+const extensionFrameChooseFolderMessageSchema = Schema.Struct({
+  channel: Schema.Literal(EXTENSION_FRAME_MESSAGE_CHANNEL),
+  frameId: Schema.String,
+  type: Schema.Literal('choose-folder'),
+  requestId: Schema.String,
+  // Decoded by the folder chooser, which answers an unreadable request with null.
+  input: unknownField,
+})
 const extensionFrameResizeMessageSchema = Schema.Struct({
   channel: Schema.Literal(EXTENSION_FRAME_MESSAGE_CHANNEL),
   frameId: Schema.String,
@@ -90,6 +98,7 @@ const extensionFrameMessageSchema = Schema.Union([
   extensionFrameErrorMessageSchema,
   extensionFrameInvokeMessageSchema,
   extensionFrameOpenExternalMessageSchema,
+  extensionFrameChooseFolderMessageSchema,
   extensionFrameResizeMessageSchema,
   extensionFrameSurfaceActionMessageSchema,
   extensionFrameSyntaxHighlightMessageSchema,
@@ -193,6 +202,11 @@ export function postFrameMessage(
         readonly type: 'syntax-highlight-result'
         readonly requestId: string
         readonly result: OpenWaggleExtensionSyntaxHighlightResult
+      }
+    | {
+        readonly type: 'choose-folder-result'
+        readonly requestId: string
+        readonly result: { readonly path: string } | null
       },
 ) {
   if (message.type === 'configure') {

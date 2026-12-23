@@ -7,6 +7,7 @@ import { ExtensionPackageRepository } from '../ports/extension-package-repositor
 import { clearCachedPackageContributionRegistrations } from './extension-contribution-registry-cache'
 import { findPackage } from './extension-lifecycle-model'
 import { listExtensionPackagesView } from './extension-manager-view-service'
+import { forgetExtensionNoteLinkAllows } from './memory/note-links'
 import {
   EXTENSION_PACKAGE_WORKFLOW,
   type ExtensionPackageRemoveProposalInput,
@@ -234,6 +235,8 @@ export function removeExtensionPackage(input: ExtensionPackageRemoveWorkflowInpu
       scope: input.scope,
     })
     yield* deleteLifecycleState(input)
+    // Like an uninstall: a package written again under this ID and scope asks again (Q53).
+    yield* forgetExtensionNoteLinkAllows(input.extensionId, input.scope)
 
     return yield* listExtensionPackagesView({ projectPaths: getWorkflowViewProjectPaths(input) })
   })

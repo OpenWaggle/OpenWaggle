@@ -11,7 +11,10 @@ only the public `@openwaggle/extension-sdk`.
     Search is FTS5. When `sdk.embeddings.info()` reports the local model ready, the matches are
     re-ranked by embedding similarity; otherwise the lexical order stands.
   - `handbook`, read-only, Personal notes only. It serves three seeded notes with `folder` and
-    `openUrl` and has no `setLoad`, so pinning one of its notes uses OpenWaggle's host pins.
+    `openUrl` and has no `setLoad`, so pinning one of its notes uses OpenWaggle's host pins. Two
+    links are `https:` pages; the Team note's is an `obsidian://open?vault=Handbook&file=…` link,
+    which the manifest declares in `openUrlSchemes`, so opening it asks once whether Memory
+    Notebook may open `obsidian:` links (Q53).
 - `settings/notebook-settings.ts` is the notebook's settings section (`notebook.settings`, the
   provider's `settingsSectionId`). It shows the note count and has a **Reset notebook** button.
 - `shared/notebook-database.ts` holds the schema both of them open, and the provider ID Reset notebook notifies.

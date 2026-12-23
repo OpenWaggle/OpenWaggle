@@ -71,6 +71,10 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       partial.memorySaveDestination,
     ),
     memoryProviderPins: nextSetting(current.memoryProviderPins, partial.memoryProviderPins),
+    extensionOpenUrlSchemesAllowed: nextSetting(
+      current.extensionOpenUrlSchemesAllowed,
+      partial.extensionOpenUrlSchemesAllowed,
+    ),
     recentProjects: nextSetting(current.recentProjects, partial.recentProjects),
     skillTogglesByProject: nextSetting(
       current.skillTogglesByProject,

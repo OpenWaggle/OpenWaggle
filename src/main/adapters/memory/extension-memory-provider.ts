@@ -178,6 +178,9 @@ export function createExtensionMemoryProvider(options: ExtensionMemoryProviderOp
     key: registered.key,
     name: registered.definition.name,
     definition: registered.definition,
+    ...(registered.openUrlSchemes === undefined
+      ? {}
+      : { openUrlSchemes: registered.openUrlSchemes }),
     ...(options.hostPins === undefined ? {} : { hostPins: options.hostPins }),
     pinMisses: new Map(),
     timeouts: { ...EXTENSION_MEMORY_TIMEOUTS, ...options.timeouts },
@@ -200,6 +203,9 @@ export function createExtensionMemoryProvider(options: ExtensionMemoryProviderOp
       : { description: registered.definition.description }),
     extensionId: registered.extensionId,
     extensionName: registered.extensionName,
+    ...(registered.openUrlSchemes === undefined
+      ? {}
+      : { openUrlSchemes: registered.openUrlSchemes }),
     readOnly: registered.definition.readOnly === true,
     storageKind: registered.definition.storageKind,
     scopes: registered.definition.scopes,

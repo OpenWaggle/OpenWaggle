@@ -1,5 +1,6 @@
 export const LOCAL_SESSION_CURRENT_REVISION = 40 as const
 export const LOCAL_SESSION_MEMORY_PROVIDERS_REVISION = 40 as const
+export const LOCAL_SESSION_WORKTREE_TOOLS_REVISION = 40 as const
 export const LOCAL_SESSION_EXTENSION_INSTALL_REVISION = 39 as const
 export const LOCAL_SESSION_REPORT_WAKE_REVISION = 39 as const
 export const LOCAL_SESSION_PARALLEL_WAGGLE_REVISION = 39 as const
@@ -226,6 +227,10 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * adds optional `thinkingLevel`, which `session-control-v2` `request-respond` exact-decodes.
  * Revision 40 also carries the Usage & Cost page's Usage layouts, added before 40 shipped:
  * `usage-cost:get-layout` answers one layout (Projects, Models, or Hives & sessions) for a range.
+ * Revision 40 also carries the Hive's worktree actions, added before 40 shipped: the
+ * `session-control-v2` `worktree-remove` and `worktree-recreate` commands, whose outcomes clients
+ * decode exactly, and the `session-query-v2` `worktrees-list` query, which a revision-39 Host
+ * decodes exactly and would reject.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

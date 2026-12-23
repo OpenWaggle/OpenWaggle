@@ -104,6 +104,21 @@ describe('extension frame host helpers', () => {
     expect(decodeExtensionFrameMessage(message, 'frame-1')).toBeNull()
   })
 
+  it('decodes a folder dialog request and leaves its input to the folder chooser', () => {
+    const message = {
+      channel: EXTENSION_FRAME_MESSAGE_CHANNEL,
+      frameId: 'frame-1',
+      type: 'choose-folder',
+      requestId: 'folder-1',
+      input: { title: 42 },
+    }
+
+    expect(decodeExtensionFrameMessage(message, 'frame-1')).toEqual(message)
+    expect(decodeExtensionFrameMessage(message, 'frame-2')).toBeNull()
+    const { requestId: _requestId, ...withoutRequest } = message
+    expect(decodeExtensionFrameMessage(withoutRequest, 'frame-1')).toBeNull()
+  })
+
   it('decodes request-scoped syntax cancellation for the mounted frame only', () => {
     const message = {
       channel: EXTENSION_FRAME_MESSAGE_CHANNEL,

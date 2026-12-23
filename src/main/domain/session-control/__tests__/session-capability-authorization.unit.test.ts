@@ -71,6 +71,22 @@ describe('Session capability authorization', () => {
     ).toMatchObject({ authorized: false, missing: ['sessions:authorization'] })
   })
 
+  it('maps the worktree actions to discover and organize', () => {
+    expect(
+      requiredSessionControlCapabilities({
+        operation: 'worktree-remove',
+        path: '/worktrees/stale',
+        projectPath: '/project',
+      }),
+    ).toEqual(['sessions:organize'])
+    expect(
+      requiredSessionControlCapabilities({ operation: 'worktree-recreate', sessionId: 'session' }),
+    ).toEqual(['sessions:organize'])
+    expect(
+      requiredSessionQueryCapabilities({ operation: 'worktrees-list', projectPath: '/project' }),
+    ).toEqual(['sessions:discover'])
+  })
+
   it('keeps atomic lifecycle requirements distinct', () => {
     const launch: SessionLifecycleRequest['command'] = {
       operation: 'launch',

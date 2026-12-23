@@ -6,7 +6,7 @@
  */
 import type { MemoryProviderWriteNote } from '@openwaggle/extension-sdk'
 import { safeDecodeUnknown, Schema } from '@shared/schema'
-import { NOTE_LOAD_KINDS, NOTE_OPEN_URL_MAX_LENGTH } from '@shared/constants/memory'
+import { NOTE_LOAD_KINDS } from '@shared/constants/memory'
 import type { NoteLoadKind } from '@shared/types/memory'
 import {
   NOTE_DETAILS_MAX_LENGTH,
@@ -14,6 +14,7 @@ import {
   type Note,
   noteTextAsOneLine,
 } from '../../domain/memory/note'
+import { noteLinkVerdict } from '../../domain/memory/note-link'
 import { noteProviderOf, qualifiedNoteId } from '../../domain/memory/note-provider-ids'
 import { type NoteSecretKind, scrubSecrets } from '../../domain/memory/note-secrets'
 import { createLogger } from '../../logger'
@@ -53,6 +54,8 @@ export interface ExtensionNoteSource {
   readonly key: string
   /** The provider is read-only, so every note is. */
   readonly readOnly: boolean
+  /** The schemes besides https its extension's manifest declares in `openUrlSchemes` (Q53). */
+  readonly openUrlSchemes?: readonly string[]
 }
 
 function capped(text: string, max: number) {
@@ -68,16 +71,18 @@ function wasShortened(text: string, details: string | undefined) {
 }
 
 /**
- * The note's link when it is one a person can be sent to: `https:` only, for now (ADR 0097).
- * Another scheme (`obsidian://`, `file:`, `javascript:`) is dropped and logged by provider key, so
- * the note's "Open where it is kept" button never leads to a refusal.
+ * The note's link, normalised, when it is one a person can be sent to (Q53, Q66): an `https:` link,
+ * or one with a scheme on the SDK's allow list that its extension declares in `openUrlSchemes`. Any
+ * other link (`file:`, `javascript:`, an undeclared `obsidian://`, one with a space or a password)
+ * is dropped and logged by provider key, so "Open where it is kept" never leads to a refusal.
  */
 function openableUrl(source: ExtensionNoteSource, url: string) {
-  const parsed = URL.canParse(url) ? new URL(url) : null
-  if (parsed?.protocol === 'https:' && url.length <= NOTE_OPEN_URL_MAX_LENGTH) return url
-  logger.warn('A Memory provider gave a note a link that is not an https link; it is left out', {
+  const verdict = noteLinkVerdict(url, source.openUrlSchemes ?? [])
+  if (verdict.kind !== 'refused') return verdict.href
+  logger.warn('A Memory provider gave a note a link OpenWaggle does not open; it is left out', {
     providerKey: source.key,
-    protocol: parsed?.protocol ?? 'not a URL',
+    scheme: verdict.scheme ?? 'not a URL',
+    reason: verdict.reason,
   })
   return undefined
 }

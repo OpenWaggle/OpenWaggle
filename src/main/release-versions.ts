@@ -3,8 +3,7 @@ import type { UpdateChannel } from '@shared/types/update-channel'
 /*
  * OpenWaggle's release versions and which update channel receives each one (ADR 0032, ADR 0040),
  * shared by the desktop app's updater (`update-feed.ts`) and the standalone Host's
- * `openwaggle update` (ADR 0095). Pure and dependency-free, so the server CLI module takes it from
- * the main bundle as a peer.
+ * `openwaggle update` (ADR 0095). Pure and dependency-free.
  */
 
 const RELEASE_TAG_PATTERN = /^v?(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$/u

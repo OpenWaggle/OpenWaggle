@@ -2,7 +2,7 @@ import { SessionId } from '@shared/types/brand'
 import {
   SESSION_CONTROL_CONTRACT_VERSION,
   type SessionControlDelegationMutationRequest,
-  type SessionControlMutationRequest,
+  type SessionTargetedControlMutationRequest,
   type SessionControlMutationResponse,
 } from '@shared/types/session-control'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -51,7 +51,7 @@ function capture<A, E>(effect: Effect.Effect<A, E, HiveWorkerCleanup>) {
 }
 
 const conversation = (operation: 'message' | 'start' | 'follow-up' | 'replace' | 'steer') =>
-  fromPartial<SessionControlMutationRequest['command']>({ operation, sessionId: 'worker' })
+  fromPartial<SessionTargetedControlMutationRequest['command']>({ operation, sessionId: 'worker' })
 
 describe('restoreHiveWorkerAfterCommand', () => {
   it.each([
@@ -87,7 +87,7 @@ describe('restoreHiveWorkerAfterCommand', () => {
         restoreHiveWorkerAfterCommand({
           callerId: AGENT,
           request: envelope(
-            fromPartial<SessionControlMutationRequest['command']>({
+            fromPartial<SessionTargetedControlMutationRequest['command']>({
               operation: 'interrupt',
               sessionId: 'worker',
             }),

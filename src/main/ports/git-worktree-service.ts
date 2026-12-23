@@ -47,6 +47,14 @@ export interface GitWorktreeServiceShape {
    * counts above show.
    */
   readonly checkSubmoduleRemoval: (worktreePath: string) => Effect.Effect<string | null>
+  /**
+   * Puts OpenWaggle's Session lock on a worktree that is there and has no lock (ADR 0104), so a
+   * plain `git worktree remove` refuses it. A person's lock and a missing folder are left alone.
+   */
+  readonly ensureSessionWorktreeLocked: (
+    projectPath: string,
+    worktreePath: string,
+  ) => Effect.Effect<void>
   /** The checkout the running app was started from (a development build), or null. */
   readonly applicationCheckout: () => Effect.Effect<string | null>
 }

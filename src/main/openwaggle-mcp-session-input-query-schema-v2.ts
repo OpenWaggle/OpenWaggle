@@ -192,6 +192,7 @@ export const mcpSessionQueryLifecycleOperationSchemasV2 = [
     ...newWorktreeFields,
     ...idempotency,
   }),
+  operationSchema('worktrees-list', { projectPath: optional(mcpSessionPathSchemaV2) }),
   operationSchema('wait', {
     sessionIds: optional(boundedArray(mcpSessionIdSchemaV2, SESSION_QUERY_WAIT_TARGET_LIMIT)),
     sessionId: optional(mcpSessionIdSchemaV2),

@@ -9,7 +9,6 @@ import type {
   SessionControlInterruptDescendantsMutationRequest,
   SessionControlInterruptMutationRequest,
   SessionControlMessageMutationRequest,
-  SessionControlMutationRequest,
   SessionControlMutationResponse,
   SessionControlPromoteMutationRequest,
   SessionControlQueueAdoptMutationRequest,
@@ -19,6 +18,7 @@ import type {
   SessionControlStartMutationRequest,
   SessionControlSteerMutationRequest,
   SessionInteractionResponseMutationRequest,
+  SessionTargetedControlMutationRequest,
 } from '@shared/types/session-control'
 import type * as Effect from 'effect/Effect'
 import { setSessionAuthorization } from './session-authorization-service'
@@ -44,7 +44,7 @@ import { respondToSessionInteraction } from './session-interaction-service'
 interface ExecuteCommandInput {
   readonly callerId: string
   readonly caller?: LocalSessionCallerIdentity
-  readonly request: SessionControlMutationRequest
+  readonly request: SessionTargetedControlMutationRequest
   readonly authority?: LocalSessionProfileAuthority
   readonly hostRunCeiling?: number
   /** False while the Host drains: queue changes apply but do not start the next Follow-up. */
@@ -57,7 +57,7 @@ interface ExecuteCommandInput {
 
 export type { SessionControlCommandDependencies }
 
-type Command = SessionControlMutationRequest['command']
+type Command = SessionTargetedControlMutationRequest['command']
 type Commands<Operation extends Command['operation']> = Extract<
   Command,
   { readonly operation: Operation }
@@ -259,6 +259,7 @@ export function executeUnserializedSessionControlCommand(input: ExecuteCommandIn
       'archive',
       'unarchive',
       'handoff',
+      'worktree-recreate',
       'delegation-submit',
       'delegation-claim',
       'delegation-conflict-acknowledge',

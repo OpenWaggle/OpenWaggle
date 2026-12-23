@@ -352,6 +352,44 @@ rewrites a hand-edited note. Logs name kinds only.
   deleting a Session's notes, `edited` from the page. "Confirmed by you" reads
   `confirmedByUserAt`, which `NoteRecord` carries so Undo and Restore keep it.
 
+## Note links that open in other apps (Q53, Q66, ADR 0097)
+
+- A manifest declares extra schemes in `openUrlSchemes` (`["obsidian"]`, at most 8). Only names
+  are validated; the policy is the SDK's allow list plus hard refusals (`OPEN_URL_SCHEME`,
+  `openUrlSchemeProblem`, `partitionOpenUrlSchemes` in `internal/open-url-scheme.ts`). A scheme
+  off the list or refused is dropped with a warning (`validateExtensionManifest().warnings`, the
+  loader's `open-url-scheme-ignored` diagnostic, `ignored` in the requirements view), never an
+  invalid manifest. `trusted-main-activation.ts` passes only the listed schemes to the registry.
+- `domain/memory/note-link.ts` reads every link through `new URL` and hands on its `href`; it
+  refuses `hasUnsafeNoteUrlCharacter` (C0, space, DEL; `shared/domain/note-link.ts`),
+  credentials and >4,096 characters before or after normalising; an over-long link's scheme is
+  read from its first characters (`noteLinkScheme`), never parsed whole. `noteLinkVerdict` (Host, with the declaration) and
+  `openableNoteLinkHref` (window: form, refusals, list only).
+- The renderer never sends a URL. **Open where it is kept** calls the window's
+  `memory:open-note-link` (`ipc/memory-note-link.ts`), which asks the Host's
+  `memory:resolve-note-link` (`application/memory/note-links.ts`, not read-only). `needs-approval`
+  carries `extensionId` and a one-time `approvalToken` (`note-link-approvals.ts`: per note,
+  package and scheme, 5 minutes, at most 32 open with the oldest dropped, expired ones pruned on
+  mint, in memory, spent on any use). Allow resends the token; the Host
+  saves only when the note's current link still has that scheme and package, else asks again with
+  a new token; a relink to the same scheme and package opens (the Allow covers the scheme).
+- Only the Host writes `extensionOpenUrlSchemesAllowed`: it is in `settingsSchema` but not
+  `settingsWireFields`, so `settings:update` drops it. Keys are packages, `noteLinkAllowKey`
+  (`global:<id>`, `project:<projectPath>:<id>`): a project package may share a global one's ID.
+  Take back is `memory:revoke-note-link-scheme` with ID and scope, called from
+  `ExtensionAllowedLinks` (not the store, to keep it out of the first screen);
+  `uninstallExtension` and the workflow's `removeExtensionPackage` call
+  `forgetExtensionNoteLinkAllows(id, scope)` (via `serviceOption`, failure logged). Every write
+  goes through one module semaphore (`updateAllowed`), which re-reads the map inside the permit.
+- Trust boundary: the token proves the Host asked and the note's link still has that scheme and
+  package; it does not prove a person clicked. Only the app's own renderer document has `window.api` (preload in the main frame
+  only; extension frames are opaque-origin, visualizations and MCP Apps are on their own
+  custom-protocol origins and navigation-locked). Review round 2 kept this, with no native
+  confirmation.
+- When the Host says it saved an Allow, the window calls `announceSettingsChanged` before it opens
+  (the open can fail, always under hidden QA), and `use-note-link.ts` re-reads Settings after any
+  Allow. Before this, Links you allowed stayed empty until a reload after a blocked open.
+
 ## Deleting a Session and its notes (slice 11)
 
 - `sessions:list-saved-notes` (Host UI revision 37, read-only, admitted while draining) returns

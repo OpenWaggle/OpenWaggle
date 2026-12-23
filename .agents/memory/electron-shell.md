@@ -138,3 +138,7 @@ The stall monitors (`event-loop-stall-monitor.ts`) measure timer lateness with `
 ## Notification sounds bypass the native notification guard (December 2026)
 
 The bundled Notification sounds (pop, chime, low-tone…) are synthesized by the renderer with WebAudio after `desktop-notifications:play-sound`, so they never reach macOS Notification Center and the automation guard in `electron-system-notifications.ts` did not cover them. A hidden `dev:debug` or screenshot-capture app whose seeded Runs finish played a burst of audible sounds with nothing on screen, on any day an agent ran one. `sendNotificationSoundToWindow` in `desktop-ui.ts` now skips them under `OPENWAGGLE_AUTOMATION=1`, and `installAutomationDesktopUiBlockers` mutes every web contents when it is created (its `setAudioMuted` is replaced), which also silences Settings' sound preview and Browser preview pages. To tell such sounds from real notifications, `log show --predicate 'process == "usernoted"'` lists every notification macOS presented, by bundle id; app sounds do not appear there.
+
+## A relative XDG base folder crashed the Linux desktop app (#712, December 2026)
+
+On Linux, Electron 45 takes any non-empty `XDG_CONFIG_HOME` as is for appData/userData (Chromium `GetXDGDirectory`); a relative one made `configureAppStoragePaths` throw "Path must be absolute", so `boot.ts` drops the XDG base folders `xdgBaseFolder` ignores before the first `getPath` (#712).

@@ -91,6 +91,21 @@ export function canonicalizeNamedProfileProjectPayload(
       ),
     )
   }
+  if (payload.contract === 'session-control-v2') {
+    const command = payload.request.command
+    if (command.operation !== 'worktree-remove' || !command.projectPath) {
+      return Effect.succeed(payload)
+    }
+    return validateRequiredProjectPath(command.projectPath).pipe(
+      Effect.map(
+        (projectPath) =>
+          ({
+            ...payload,
+            request: { ...payload.request, command: { ...command, projectPath } },
+          }) satisfies LocalSessionCommandPayload,
+      ),
+    )
+  }
   if (payload.contract !== 'session-query-v2') return Effect.succeed(payload)
   const query = payload.request.query
   if (!('projectPath' in query) || !query.projectPath) return Effect.succeed(payload)

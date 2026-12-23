@@ -60,6 +60,8 @@ export interface ExtensionMemoryContext {
   readonly key: string
   readonly name: string
   readonly definition: MemoryProviderDefinition
+  /** The schemes besides https its extension's manifest lets its note links use (Q53). */
+  readonly openUrlSchemes?: readonly string[]
   readonly hostPins?: MemoryHostPinsShape
   /** Consecutive clean full listings each pinned raw note ID was missing from, by provider and scope. */
   readonly pinMisses: Map<string, Map<string, number>>

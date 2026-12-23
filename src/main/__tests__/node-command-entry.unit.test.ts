@@ -17,8 +17,8 @@ vi.mock('../command-cli-entry', () => ({
   startCommandCliIfRequested: mocks.delegate,
   startTopLevelCommand: mocks.command,
 }))
-vi.mock('../adapters/server-cli/server-cli-module', () => ({
-  loadServerCli: async () => ({ runStandaloneUpdateCli: mocks.update }),
+vi.mock('../adapters/server-cli/server-cli-api', () => ({
+  runStandaloneUpdateCli: mocks.update,
 }))
 
 const { NO_DESKTOP_APP_MESSAGE, startNodeCommand } = await import('../node-command-entry')
