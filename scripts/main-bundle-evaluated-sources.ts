@@ -107,7 +107,7 @@ function innermostCounts(ranges: readonly CoverageRange[]) {
   }
 }
 
-/** A source map's source as a repository path: `../../src/main/x.ts` is `src/main/x.ts`. */
+/** A source map's source as a repository path: `../../src/main/index.ts` is `src/main/index.ts`. */
 function repositoryPath(source: string) {
   return source.replaceAll('\\', '/').replace(/^(?:\.\.\/)+/u, '')
 }

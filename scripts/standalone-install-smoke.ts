@@ -114,8 +114,19 @@ function isolatedEnv(root: string, releaseApiUrl: string) {
   return env
 }
 
-function assertProvidersEnvelope(stdout: string) {
-  const parsed: unknown = JSON.parse(stdout)
+/** A command's `--json` stdout, parsed; a failure names the command and shows what it printed. */
+function parseCommandJson(command: string, stdout: string) {
+  try {
+    const parsed: unknown = JSON.parse(stdout)
+    return parsed
+  } catch {
+    throw new Error(`openwaggle ${command} --json printed no JSON: ${stdout}`)
+  }
+}
+
+/** Whether `openwaggle providers list --json` answered with its envelope and some providers. */
+export function assertProvidersEnvelope(stdout: string) {
+  const parsed = parseCommandJson('providers list', stdout)
   if (
     typeof parsed !== 'object' ||
     parsed === null ||
@@ -143,12 +154,7 @@ export function assertSetupProbedSystemd(stdout: string, systemctlCalls: string)
       `openwaggle setup never ran systemctl ${SYSTEMCTL_PROBE_ARGUMENTS}; it logged: ${systemctlCalls || 'nothing'}`,
     )
   }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(stdout)
-  } catch {
-    throw new Error(`openwaggle setup --json printed no JSON: ${stdout}`)
-  }
+  const parsed = parseCommandJson('setup', stdout)
   const result: unknown =
     typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'result') : null
   const service: unknown =

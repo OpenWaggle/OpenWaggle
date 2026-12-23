@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { assertSetupProbedSystemd, parseTarballName } from '../standalone-install-smoke'
+import {
+  assertProvidersEnvelope,
+  assertSetupProbedSystemd,
+  parseTarballName,
+} from '../standalone-install-smoke'
 
 describe('standalone-install-smoke tarball name parsing', () => {
   it('extracts version and architecture for Linux x64 and arm64 Host tarballs', () => {
@@ -50,5 +54,19 @@ describe('standalone-install-smoke setup service probe', () => {
     ],
   ])('fails when %s', (_name, stdout, calls, message) => {
     expect(() => assertSetupProbedSystemd(stdout, calls)).toThrow(message)
+  })
+})
+
+describe('standalone-install-smoke providers list output', () => {
+  it('passes a providers list envelope with providers', () => {
+    const stdout = JSON.stringify({ command: 'providers list', result: { providers: [{}] } })
+
+    expect(() => assertProvidersEnvelope(stdout)).not.toThrow()
+  })
+
+  it('fails with the stdout when providers list printed something other than JSON', () => {
+    expect(() => assertProvidersEnvelope('Error: no providers\n')).toThrow(
+      'openwaggle providers list --json printed no JSON: Error: no providers',
+    )
   })
 })
