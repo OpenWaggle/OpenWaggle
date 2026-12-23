@@ -221,12 +221,51 @@ export interface PiWagglePresetsFileData {
     readonly wagglePresets: readonly WagglePreset[];
     readonly hiddenBuiltInPresetIds: readonly string[];
 }
+/** The legacy `waggle-presets.json` of the user. It is read, and no longer written. */
 export declare function getPiWaggleUserPresetsPath(agentDir?: string): string;
+/** The legacy `waggle-presets.json` of a project. It is read, and no longer written. */
 export declare function getPiWaggleProjectPresetsPath(projectPath: string): string;
 export declare function readPiWagglePresetsFileData(filePath: string): Promise<PiWagglePresetsFileData>;
 export declare function readPiWagglePresetsFile(filePath: string): Promise<readonly WagglePreset[]>;
 export declare function writePiWagglePresetsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
 export declare function writePiWagglePresetsFile(filePath: string, presets: readonly WagglePreset[]): Promise<void>;
+/** The user's `waggle.json`: Pi's own folder, which `pi-waggle` reads and writes. */
+export declare function getPiWaggleUserSettingsPath(agentDir?: string): string;
+/** A project's `.pi/waggle.json`, which `pi-waggle` reads and writes. */
+export declare function getPiWaggleProjectSettingsPath(projectPath: string): string;
+/** A `waggle.json` as stored: its top-level keys, each still unchecked. */
+export type PiWaggleSettingsFields = Readonly<Record<string, unknown>>;
+/**
+ * The file's top-level keys, empty when it is not there. A file that is not JSON, or whose top
+ * level is not an object, fails the read, so a write never overwrites it.
+ */
+export declare function readPiWaggleSettingsFields(filePath: string): Promise<Readonly<Record<string, unknown>>>;
+/**
+ * Reads the file, applies `update` to its top-level keys and writes the result through a
+ * temporary file and a rename, so a reader never sees half a file. A key the update leaves alone
+ * goes back as it was read. `waggle.json` has one writer per scope but two sections, so every
+ * writer goes through here and keeps the section it does not own.
+ */
+export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields): Promise<void>;
+/**
+ * The presets of a `waggle.json`'s `sequential` section: the legacy `waggle-presets.json`'s
+ * `wagglePresets` and `hiddenBuiltInPresetIds` under the names `presets` and
+ * `hiddenBuiltInPresetIds`. Nothing else in the file is read.
+ */
+export declare function readPiWaggleSettingsFileData(filePath: string): Promise<PiWagglePresetsFileData>;
+/**
+ * Changes the `presets` and `hiddenBuiltInPresetIds` of the file's `sequential` section in one
+ * read-change-write. Every other key of the file, `parallel` first among them, and every other
+ * key of the section goes back as it was.
+ */
+export declare function updatePiWaggleSettingsFileData(filePath: string, update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData): Promise<void>;
+/** Replaces the `sequential` section's presets and hidden built-ins; see the update above. */
+export declare function writePiWaggleSettingsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
+/**
+ * Several files' presets as one, lowest priority first: a preset of a later file replaces one of
+ * an earlier file with the same id, and every file's hidden built-ins hide.
+ */
+export declare function combinePiWagglePresetFiles(files: readonly PiWagglePresetsFileData[]): PiWagglePresetsFileData;
 ```
 
 ### Declarations from `dist/presets.d.ts`
@@ -254,7 +293,7 @@ export declare function loadPiWagglePresetLayers(cwd?: string): Promise<PiWaggle
 export declare function mergePiWagglePresetLayers(layers: PiWagglePresetLayers): readonly PiWaggleResolvedPreset[];
 export declare function resolvedPresetsForUi(layers: PiWagglePresetLayers): PiWaggleResolvedPreset[];
 export declare function hiddenBuiltInPresetsForUi(layers: PiWagglePresetLayers): PiWaggleHiddenBuiltInPreset[];
-export declare function presetScopeLabel(scope: PiWaggleEditablePresetScope): "Project (.pi/waggle-presets.json)" | "User (~/.pi/agent/waggle-presets.json)";
+export declare function presetScopeLabel(scope: PiWaggleEditablePresetScope): "Project (.pi/waggle.json)" | "User (~/.pi/agent/waggle.json)";
 export declare function savePiWagglePreset(input: {
     readonly cwd?: string;
     readonly scope: PiWaggleEditablePresetScope;
@@ -710,12 +749,51 @@ export interface PiWagglePresetsFileData {
     readonly wagglePresets: readonly WagglePreset[];
     readonly hiddenBuiltInPresetIds: readonly string[];
 }
+/** The legacy `waggle-presets.json` of the user. It is read, and no longer written. */
 export declare function getPiWaggleUserPresetsPath(agentDir?: string): string;
+/** The legacy `waggle-presets.json` of a project. It is read, and no longer written. */
 export declare function getPiWaggleProjectPresetsPath(projectPath: string): string;
 export declare function readPiWagglePresetsFileData(filePath: string): Promise<PiWagglePresetsFileData>;
 export declare function readPiWagglePresetsFile(filePath: string): Promise<readonly WagglePreset[]>;
 export declare function writePiWagglePresetsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
 export declare function writePiWagglePresetsFile(filePath: string, presets: readonly WagglePreset[]): Promise<void>;
+/** The user's `waggle.json`: Pi's own folder, which `pi-waggle` reads and writes. */
+export declare function getPiWaggleUserSettingsPath(agentDir?: string): string;
+/** A project's `.pi/waggle.json`, which `pi-waggle` reads and writes. */
+export declare function getPiWaggleProjectSettingsPath(projectPath: string): string;
+/** A `waggle.json` as stored: its top-level keys, each still unchecked. */
+export type PiWaggleSettingsFields = Readonly<Record<string, unknown>>;
+/**
+ * The file's top-level keys, empty when it is not there. A file that is not JSON, or whose top
+ * level is not an object, fails the read, so a write never overwrites it.
+ */
+export declare function readPiWaggleSettingsFields(filePath: string): Promise<Readonly<Record<string, unknown>>>;
+/**
+ * Reads the file, applies `update` to its top-level keys and writes the result through a
+ * temporary file and a rename, so a reader never sees half a file. A key the update leaves alone
+ * goes back as it was read. `waggle.json` has one writer per scope but two sections, so every
+ * writer goes through here and keeps the section it does not own.
+ */
+export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields): Promise<void>;
+/**
+ * The presets of a `waggle.json`'s `sequential` section: the legacy `waggle-presets.json`'s
+ * `wagglePresets` and `hiddenBuiltInPresetIds` under the names `presets` and
+ * `hiddenBuiltInPresetIds`. Nothing else in the file is read.
+ */
+export declare function readPiWaggleSettingsFileData(filePath: string): Promise<PiWagglePresetsFileData>;
+/**
+ * Changes the `presets` and `hiddenBuiltInPresetIds` of the file's `sequential` section in one
+ * read-change-write. Every other key of the file, `parallel` first among them, and every other
+ * key of the section goes back as it was.
+ */
+export declare function updatePiWaggleSettingsFileData(filePath: string, update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData): Promise<void>;
+/** Replaces the `sequential` section's presets and hidden built-ins; see the update above. */
+export declare function writePiWaggleSettingsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
+/**
+ * Several files' presets as one, lowest priority first: a preset of a later file replaces one of
+ * an earlier file with the same id, and every file's hidden built-ins hide.
+ */
+export declare function combinePiWagglePresetFiles(files: readonly PiWagglePresetsFileData[]): PiWagglePresetsFileData;
 ```
 
 ## Export `./presets`
@@ -747,7 +825,7 @@ export declare function loadPiWagglePresetLayers(cwd?: string): Promise<PiWaggle
 export declare function mergePiWagglePresetLayers(layers: PiWagglePresetLayers): readonly PiWaggleResolvedPreset[];
 export declare function resolvedPresetsForUi(layers: PiWagglePresetLayers): PiWaggleResolvedPreset[];
 export declare function hiddenBuiltInPresetsForUi(layers: PiWagglePresetLayers): PiWaggleHiddenBuiltInPreset[];
-export declare function presetScopeLabel(scope: PiWaggleEditablePresetScope): "Project (.pi/waggle-presets.json)" | "User (~/.pi/agent/waggle-presets.json)";
+export declare function presetScopeLabel(scope: PiWaggleEditablePresetScope): "Project (.pi/waggle.json)" | "User (~/.pi/agent/waggle.json)";
 export declare function savePiWagglePreset(input: {
     readonly cwd?: string;
     readonly scope: PiWaggleEditablePresetScope;

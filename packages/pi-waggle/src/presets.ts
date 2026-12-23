@@ -5,11 +5,15 @@ import {
   type WaggleConfig,
 } from '@openwaggle/waggle-core'
 import {
+  combinePiWagglePresetFiles,
   getPiWaggleProjectPresetsPath,
+  getPiWaggleProjectSettingsPath,
   getPiWaggleUserPresetsPath,
+  getPiWaggleUserSettingsPath,
   type PiWagglePresetsFileData,
   readPiWagglePresetsFileData,
-  writePiWagglePresetsFileData,
+  readPiWaggleSettingsFileData,
+  updatePiWaggleSettingsFileData,
 } from './preset-storage.js'
 
 const FIRST_DUPLICATE_PRESET_SUFFIX = 2
@@ -40,16 +44,27 @@ function emptyFileData() {
   return data
 }
 
-function readPresetFileDataOrEmpty(filePath: string) {
-  const promise: Promise<PiWagglePresetsFileData> =
-    readPiWagglePresetsFileData(filePath).catch(emptyFileData)
+function readOrEmpty(read: () => Promise<PiWagglePresetsFileData>) {
+  const promise: Promise<PiWagglePresetsFileData> = read().catch(emptyFileData)
   return promise
 }
 
+/** One scope's presets: the legacy `waggle-presets.json` below the scope's `waggle.json`. */
+async function readScopePresetData(settingsPath: string, legacyPath: string) {
+  const [legacy, settings] = await Promise.all([
+    readOrEmpty(() => readPiWagglePresetsFileData(legacyPath)),
+    readOrEmpty(() => readPiWaggleSettingsFileData(settingsPath)),
+  ])
+  return combinePiWagglePresetFiles([legacy, settings])
+}
+
 export async function loadPiWagglePresetLayers(cwd?: string) {
-  const userDataPromise = readPresetFileDataOrEmpty(getPiWaggleUserPresetsPath())
+  const userDataPromise = readScopePresetData(
+    getPiWaggleUserSettingsPath(),
+    getPiWaggleUserPresetsPath(),
+  )
   const projectDataPromise = cwd
-    ? readPresetFileDataOrEmpty(getPiWaggleProjectPresetsPath(cwd))
+    ? readScopePresetData(getPiWaggleProjectSettingsPath(cwd), getPiWaggleProjectPresetsPath(cwd))
     : Promise.resolve(emptyFileData())
   const [userData, projectData] = await Promise.all([userDataPromise, projectDataPromise])
 
@@ -148,19 +163,19 @@ function nextUniquePresetId(baseId: string, existingIds: ReadonlySet<string>) {
 
 function persistPathForScope(scope: PiWaggleEditablePresetScope, cwd?: string) {
   if (scope === 'user') {
-    return getPiWaggleUserPresetsPath()
+    return getPiWaggleUserSettingsPath()
   }
   if (!cwd) {
     throw new Error('Project preset scope requires an active working directory')
   }
-  return getPiWaggleProjectPresetsPath(cwd)
+  return getPiWaggleProjectSettingsPath(cwd)
 }
 
 export function presetScopeLabel(scope: PiWaggleEditablePresetScope) {
-  const result: 'Project (.pi/waggle-presets.json)' | 'User (~/.pi/agent/waggle-presets.json)' =
+  const result: 'Project (.pi/waggle.json)' | 'User (~/.pi/agent/waggle.json)' =
     scope === 'project'
-      ? ('Project (.pi/waggle-presets.json)' as const)
-      : ('User (~/.pi/agent/waggle-presets.json)' as const)
+      ? ('Project (.pi/waggle.json)' as const)
+      : ('User (~/.pi/agent/waggle.json)' as const)
   return result
 }
 
@@ -169,8 +184,7 @@ async function updatePresetFile(
   update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData,
 ) {
   const filePath = persistPathForScope(input.scope, input.cwd)
-  const current = await readPiWagglePresetsFileData(filePath)
-  await writePiWagglePresetsFileData(filePath, update(current))
+  await updatePiWaggleSettingsFileData(filePath, update)
 }
 
 export async function savePiWagglePreset(input: {

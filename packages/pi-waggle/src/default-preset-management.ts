@@ -12,8 +12,8 @@ import {
   suppressPiWaggleBuiltInPreset,
 } from './presets.js'
 
-const PROJECT_SCOPE_LABEL = 'Project (.pi/waggle-presets.json)'
-const USER_SCOPE_LABEL = 'User (~/.pi/agent/waggle-presets.json)'
+const PROJECT_SCOPE_LABEL = 'Project (.pi/waggle.json)'
+const USER_SCOPE_LABEL = 'User (~/.pi/agent/waggle.json)'
 const MANAGE_EDIT_LABEL = 'Edit existing preset…'
 const MANAGE_DELETE_LABEL = 'Delete preset…'
 const MANAGE_RESTORE_LABEL = 'Restore hidden presets…'
