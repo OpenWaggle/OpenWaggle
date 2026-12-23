@@ -246,8 +246,9 @@ export declare function readPiWaggleSettingsFields(filePath: string): Promise<Re
 /**
  * Reads the file, applies `update` to its top-level keys and writes the result through a
  * temporary file and a rename, so a reader never sees half a file. A key the update leaves alone
- * goes back as it was read. `waggle.json` has one writer per scope but two sections, so every
- * writer goes through here and keeps the section it does not own.
+ * goes back as it was read, and the file keeps its mode and, if it is a symbolic link, its link.
+ * `waggle.json` has one writer per scope but two sections, so every writer goes through here and
+ * keeps the section it does not own.
  */
 export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields | Promise<PiWaggleSettingsFields>): Promise<void>;
 /** The presets and hidden built-in ids of the `sequential` section of a file's keys. */
@@ -794,8 +795,9 @@ export declare function readPiWaggleSettingsFields(filePath: string): Promise<Re
 /**
  * Reads the file, applies `update` to its top-level keys and writes the result through a
  * temporary file and a rename, so a reader never sees half a file. A key the update leaves alone
- * goes back as it was read. `waggle.json` has one writer per scope but two sections, so every
- * writer goes through here and keeps the section it does not own.
+ * goes back as it was read, and the file keeps its mode and, if it is a symbolic link, its link.
+ * `waggle.json` has one writer per scope but two sections, so every writer goes through here and
+ * keeps the section it does not own.
  */
 export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields | Promise<PiWaggleSettingsFields>): Promise<void>;
 /** The presets and hidden built-in ids of the `sequential` section of a file's keys. */

@@ -1,10 +1,12 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { parseWagglePreset, type WagglePreset } from '@openwaggle/waggle-core'
 
 const JSON_INDENT_SPACES = 2
+/** The permission bits of a file's mode: what a rewrite keeps. */
+const PERMISSION_BITS = 0o7777
 const PI_CONFIG_DIR = '.pi'
 const PI_AGENT_DIR = 'agent'
 /** The shipped presets file: still read, never written (ADR 0103). */
@@ -126,7 +128,7 @@ export async function readPiWaggleSettingsFields(filePath: string) {
   try {
     raw = await readFile(filePath, 'utf-8')
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+    if (isMissing(error)) {
       const empty: PiWaggleSettingsFields = {}
       return empty
     }
@@ -143,11 +145,31 @@ export async function readPiWaggleSettingsFields(filePath: string) {
 /** One read-change-write at a time per file in this process, so two saves in a row both land. */
 const settingsQueues = new Map<string, Promise<unknown>>()
 
+function isMissing(error: unknown) {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT'
+}
+
+/**
+ * Where a write of `filePath` lands, and the permission bits it keeps. A symbolic link is followed
+ * to its real file, so the rename replaces that file and leaves the link; a file that is not there
+ * yet keeps the default mode.
+ */
+async function writeTarget(filePath: string) {
+  try {
+    const target = await realpath(filePath)
+    return { target, mode: (await stat(target)).mode & PERMISSION_BITS }
+  } catch (error) {
+    if (isMissing(error)) return { target: filePath, mode: undefined }
+    throw error
+  }
+}
+
 /**
  * Reads the file, applies `update` to its top-level keys and writes the result through a
  * temporary file and a rename, so a reader never sees half a file. A key the update leaves alone
- * goes back as it was read. `waggle.json` has one writer per scope but two sections, so every
- * writer goes through here and keeps the section it does not own.
+ * goes back as it was read, and the file keeps its mode and, if it is a symbolic link, its link.
+ * `waggle.json` has one writer per scope but two sections, so every writer goes through here and
+ * keeps the section it does not own.
  */
 export function updatePiWaggleSettingsFields(
   filePath: string,
@@ -157,11 +179,13 @@ export function updatePiWaggleSettingsFields(
 ) {
   const work = async () => {
     const next = await update(await readPiWaggleSettingsFields(filePath))
-    const temporary = `${filePath}.${randomUUID()}.tmp`
-    await mkdir(dirname(filePath), { recursive: true })
+    const { target, mode } = await writeTarget(filePath)
+    const temporary = `${target}.${randomUUID()}.tmp`
+    await mkdir(dirname(target), { recursive: true })
     try {
       await writeFile(temporary, `${JSON.stringify(next, null, JSON_INDENT_SPACES)}\n`, 'utf-8')
-      await rename(temporary, filePath)
+      if (mode !== undefined) await chmod(temporary, mode)
+      await rename(temporary, target)
     } catch (error) {
       await rm(temporary, { force: true })
       throw error

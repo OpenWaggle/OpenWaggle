@@ -44,6 +44,8 @@ names no visible Lineup resolves to none, with no fall-back to the user's.
   presets and hidden built-in ids into the new section, applies the change, and writes. From then on Delete and Restore
   act on the section. A legacy file that cannot be read fails that write, so nothing is left behind unread. The scope's
   user file and project file migrate separately, each on its own first write.
+- A write goes through a temporary file and a rename. When a `waggle.json` is a symbolic link (a dotfiles repository,
+  say), the rename replaces its real file and leaves the link, and the file keeps its mode.
 - Each writer keeps keys it does not know, so a newer or older release does not lose the other's data.
 
 Because each file has one writer, no lock is needed between Pi and OpenWaggle.
