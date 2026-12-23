@@ -8,7 +8,12 @@ import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import type { ParallelWaggleCommandCaller } from '../../../ports/parallel-waggle-service'
 import { insertSession } from '../../../services/__tests__/database-migrations.test-harness'
-import { ASK_SOURCE, askCommand, askSource } from './parallel-waggle-ask-fixtures.test-support'
+import {
+  ASK_CHECKPOINT,
+  ASK_SOURCE,
+  askCommand,
+  askSource,
+} from './parallel-waggle-ask-fixtures.test-support'
 import {
   createCommand,
   FUSION_MODEL,
@@ -185,5 +190,25 @@ describe('the group an idempotency key already made', () => {
       }),
     )
     expect(found).toEqual({ id: found.id, active: found.id, unknown: null, ended: null })
+  })
+})
+
+describe('a group started from a Session that is deleted afterwards', () => {
+  it('still reads the diffs of the Attempts it forked, from the base commit the group kept', async () => {
+    const world = new World()
+    world.ask.sources.set(ASK_SOURCE, askSource())
+    world.diffs.set('/worktrees/session-1', { additions: 4, deletions: 1, files: 2 })
+    const group = await withGroupService(root, world, ({ sql, parts }) =>
+      Effect.gen(function* () {
+        yield* insertSession(sql, ASK_SOURCE)
+        const asked = yield* parts.service.askOtherModels(askCommand())
+        if (asked.status !== 'applied' || asked.group === null) throw new Error('no group')
+        yield* sql`DELETE FROM sessions WHERE id = ${ASK_SOURCE}`
+        return yield* parts.service.getGroup(asked.group.id)
+      }),
+    )
+    expect(group?.baseCommit).toBe(ASK_CHECKPOINT)
+    expect(group?.members.map((member) => member.sessionId)).toEqual(['session-1', 'session-2'])
+    expect(group?.members[0]?.diff).toEqual({ additions: 4, deletions: 1, files: 2 })
   })
 })
