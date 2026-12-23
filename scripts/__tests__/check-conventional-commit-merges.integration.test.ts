@@ -98,6 +98,58 @@ describe('Conventional Commit merge attribution', () => {
     }
   })
 
+  it('judges only the branch’s own commits once the base has moved past where it left', async () => {
+    const { baseline, cwd } = await createRepository()
+    try {
+      // A squash merge on the base that kept GitHub's merge subject, as main has.
+      const baseSquash = await writeAndCommit(
+        cwd,
+        'src/base.ts',
+        'export {}\n',
+        'Merge pull request #714 from refs/pull/714/head',
+      )
+      await git(cwd, ['checkout', '-b', 'feature'])
+      const own = await writeAndCommit(cwd, 'src/feature.ts', 'export {}\n', 'fix(app): a fix')
+      await git(cwd, ['checkout', 'main'])
+      const advancedBaseRef = await writeAndCommit(cwd, 'docs/notes.md', 'notes\n', 'docs: notes')
+
+      const result = await validateConventionalCommits({
+        baseline,
+        cwd,
+        from: advancedBaseRef,
+        to: own,
+      })
+
+      expect(result.violations).toEqual([])
+      expect(result.subjectFrom).toBe(baseSquash)
+    } finally {
+      await fs.rm(cwd, { force: true, recursive: true })
+    }
+  })
+
+  it('still judges a moved base’s branch commit that breaks the policy', async () => {
+    const { baseline, cwd } = await createRepository()
+    try {
+      await git(cwd, ['checkout', '-b', 'feature'])
+      const own = await writeAndCommit(cwd, 'src/feature.ts', 'export {}\n', 'add a feature')
+      await git(cwd, ['checkout', 'main'])
+      const advancedBaseRef = await writeAndCommit(cwd, 'docs/notes.md', 'notes\n', 'docs: notes')
+
+      const result = await validateConventionalCommits({
+        baseline,
+        cwd,
+        from: advancedBaseRef,
+        to: own,
+      })
+
+      expect(result.violations).toEqual([
+        `${own}: "add a feature" is not an allowed Conventional Commit subject.`,
+      ])
+    } finally {
+      await fs.rm(cwd, { force: true, recursive: true })
+    }
+  })
+
   it('still rejects a merge that brings package changes not yet on the base', async () => {
     const { baseline, cwd } = await createRepository()
     try {
