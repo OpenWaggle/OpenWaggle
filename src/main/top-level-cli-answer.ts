@@ -1,4 +1,4 @@
-import { CLI_EXIT } from './cli-error'
+import { CLI_EXIT } from './cli-exit'
 import { SESSIONS_CLI_OUTPUT_SCHEMA_VERSION } from './cli-output-schema'
 import type { TopLevelCliRoute } from './top-level-cli-route'
 import { topLevelCliUsage } from './top-level-cli-usage'

@@ -14,15 +14,17 @@ An app opened from the Dock, the Start menu or a desktop launcher does not see v
 | Group | Variables | When the app takes them |
 | --- | --- | --- |
 | Path | `PATH` | On every platform, merged with the app's own. On Windows it comes from PowerShell with and without your profile, plus common tool folders |
-| Sockets and folders | `SSH_AUTH_SOCK`, `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_RUNTIME_DIR` | macOS and Linux, when the app has none |
+| Sockets and folders | `SSH_AUTH_SOCK`, `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_RUNTIME_DIR` | macOS and Linux, when the app has none. On Linux, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` only when they are absolute paths |
 | Homebrew | `HOMEBREW_PREFIX`, `HOMEBREW_CELLAR`, `HOMEBREW_REPOSITORY` | macOS and Linux, when the app has none |
 | Desktop session | `DBUS_SESSION_BUS_ADDRESS`, `XDG_CURRENT_DESKTOP`, `XDG_SESSION_DESKTOP`, `XDG_SESSION_TYPE` | macOS and Linux |
 | Locale | `LANG`, `LC_ALL`, `LC_CTYPE` | macOS, when the app has none of them. With none set anywhere, the app uses `LC_CTYPE=en_US.UTF-8` |
 | fnm | `FNM_DIR`, `FNM_MULTISHELL_PATH` | Windows, when the app has none |
 
+On Linux, the app data folder comes from the `XDG_CONFIG_HOME` the desktop app was launched with. A value that only your login shell sets reaches the terminals and tools the app runs, but it does not move the app data folder.
+
 Any other variable, such as `DO_NOT_TRACK` or a provider API key, reaches the desktop app only if it was in the app's own environment when it started. Values in MCP server files written as `${NAME}` are an exception. OpenWaggle reads them from your login shell. See [MCP](/docs/configuration/mcp).
 
-The Session Host that the desktop app starts keeps the app's environment. A Session Host that an `openwaggle` command starts keeps that command's environment. A Session Host that is already running keeps its own.
+The Session Host that the desktop app starts keeps the app's environment. A Session Host that an `openwaggle` command starts keeps that command's environment. On Linux, the `openwaggle` command that comes with the desktop app is an exception. Like the app, it removes an empty or relative `XDG_CONFIG_HOME`, `XDG_DATA_HOME` or `XDG_CACHE_HOME` as it starts, so the Session Host it starts does not get one. A Session Host that is already running keeps its own.
 
 ## Usage statistics
 
@@ -49,7 +51,7 @@ Any one of these turns off usage statistics and error reports for the process. [
 | `LOCALAPPDATA`, `XDG_CACHE_HOME` | Where the startup cache goes on Windows and Linux | `~\AppData\Local`, `~/.cache` |
 | `XDG_CONFIG_HOME` | Where the app data folder goes on Linux | `~/.config` |
 
-On Linux, the standalone Session Host, `openwaggle setup`, `openwaggle uninstall`, the install script and the scripts that start the desktop AppImage's Session Host treat an empty or relative `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` or `XDG_STATE_HOME` as unset and use the default folder, as the [XDG Base Directory specification](https://specifications.freedesktop.org/basedir-spec/latest/) says.
+On Linux, the standalone Session Host, `openwaggle setup`, `openwaggle uninstall`, the install script and the scripts that start the desktop AppImage's Session Host treat an empty or relative `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` or `XDG_STATE_HOME` as unset and use the default folder, as the [XDG Base Directory specification](https://specifications.freedesktop.org/basedir-spec/latest/) says. The desktop app does the same for `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME`. It removes such a value as it starts, so the Session Host, terminals and tools it starts do not get it either.
 
 ## Session Host browser
 
