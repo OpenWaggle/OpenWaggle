@@ -1381,7 +1381,7 @@ A persisted snapshot of a bound Workspace's file state captured per Pi agent tur
 _Avoid_: Pi session snapshot (that is conversation state), autosave
 
 **Session worktree**:
-A managed git worktree backing one Workspace resource. One or more sessions may bind to it, and its path and branch derive from the stable Workspace identity rather than any member session. A branch changed underneath it — by an agent or terminal — is not inferred as new birth provenance.
+A managed git worktree backing one Workspace resource. One or more sessions may bind to it, and its path and branch derive from the stable Workspace identity rather than any member session. A branch changed underneath it — by an agent or terminal — is not inferred as new birth provenance. OpenWaggle keeps it locked in Git while it exists, so only OpenWaggle removes it.
 _Avoid_: branch (ambiguous here), session branch, checkout
 
 **Workspace resource**:

@@ -1,7 +1,7 @@
 import type { AgentSendPayload, AgentSendReport } from '@shared/types/agent'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { ParallelWaggleOutcome } from '@shared/types/parallel-waggle'
-import type { SessionControlMutationRequest } from '@shared/types/session-control'
+import type { SessionTargetedControlMutationRequest } from '@shared/types/session-control'
 import type { WaggleConfig } from '@shared/types/waggle'
 import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -41,7 +41,7 @@ const { apiMock } = vi.hoisted(() => ({
     retryParallelWaggleAttempt: vi.fn<
       (command: { sessionId: SessionId }) => Promise<ParallelWaggleOutcome>
     >(async () => ({ status: 'applied', group: null, createdMemberIds: [] })),
-    mutateSessionControl: vi.fn(async (request: SessionControlMutationRequest) => ({
+    mutateSessionControl: vi.fn(async (request: SessionTargetedControlMutationRequest) => ({
       contractVersion: 2 as const,
       requestId: request.requestId,
       idempotencyKey: request.idempotencyKey,

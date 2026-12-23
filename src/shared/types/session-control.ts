@@ -64,6 +64,8 @@ export const SESSION_CONTROL_MUTATION_OPERATIONS = [
   'archive',
   'unarchive',
   'handoff',
+  'worktree-remove',
+  'worktree-recreate',
   'promote',
   'queue-adopt',
   'queue-edit-begin',
@@ -82,5 +84,19 @@ export const SESSION_CONTROL_MUTATION_OPERATIONS = [
 export type SessionControlMutationCommand = SchemaType<typeof sessionControlMutationCommandSchema>
 
 export type SessionControlMutationRequest = SchemaType<typeof sessionControlMutationRequestSchema>
+
+/**
+ * A command that targets one Session. Only `worktree-remove` targets none: it names a worktree of a
+ * project, and the Host runs it apart from every Session's command serialization and journal.
+ */
+export type SessionTargetedControlCommand = Exclude<
+  SessionControlMutationCommand,
+  { readonly operation: 'worktree-remove' }
+>
+
+export type SessionTargetedControlMutationRequest = Omit<
+  SessionControlMutationRequest,
+  'command'
+> & { readonly command: SessionTargetedControlCommand }
 
 export type SessionControlMutationOutcome = SchemaType<typeof sessionControlMutationOutcomeSchema>

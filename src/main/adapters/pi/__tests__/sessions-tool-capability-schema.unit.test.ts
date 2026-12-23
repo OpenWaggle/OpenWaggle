@@ -51,6 +51,28 @@ describe('Hive tool capability schema', () => {
     expect(actions).not.toContain('exports_wait')
   })
 
+  it('exposes the worktree actions by discover and organize', () => {
+    const discover = exposedActions(
+      sessionsToolSchemaForCapabilities({
+        capabilities: ['sessions:discover'],
+        modelMultiAgentEnabled: true,
+      }),
+    )
+    expect(discover).toContain('worktrees_list')
+    expect(discover).not.toContain('worktree_remove')
+    expect(discover).not.toContain('worktree_recreate')
+
+    const organize = exposedActions(
+      sessionsToolSchemaForCapabilities({
+        capabilities: ['sessions:organize'],
+        modelMultiAgentEnabled: true,
+      }),
+    )
+    expect(organize).toContain('worktree_remove')
+    expect(organize).toContain('worktree_recreate')
+    expect(organize).not.toContain('worktrees_list')
+  })
+
   it('exposes export only with both export and transcript read capabilities', () => {
     const actions = exposedActions(
       sessionsToolSchemaForCapabilities({

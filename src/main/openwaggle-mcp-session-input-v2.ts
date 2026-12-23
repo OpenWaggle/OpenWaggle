@@ -104,7 +104,18 @@ function validateWorkspaceFields(input: SessionToolInputV2) {
   }
 }
 
+/** The server's working directory is not an MCP caller's project, so these name theirs. */
+function validateWorktreeFields(input: SessionToolInputV2) {
+  if (
+    (input.operation === 'worktrees-list' || input.operation === 'worktree-remove') &&
+    input.projectPath === undefined
+  ) {
+    throw new Error(`projectPath is required for ${input.operation}.`)
+  }
+}
+
 function validateParsedInput(input: SessionToolInputV2, parsed: ReturnType<typeof parsedInput>) {
+  validateWorktreeFields(input)
   validateResourceFields(input)
   validateExportBranchFields(input)
   validateWorkspaceFields(input)

@@ -5,6 +5,7 @@ import { resolveWorkspaceWorktreePath } from '../../../services/git/session-work
 import type { BoundWorkspaceResource } from '../../../store/session-details'
 import { runGit } from '../../git/run-git'
 import { createGitWorktree } from '../../git/worktree'
+import { ensureSessionWorktreeLocked } from '../../git/worktree-session-lock'
 import { loadWorkspaceHandoff } from '../../git/workspace-handoff-module'
 import { pathExists } from '../pi-file-info'
 
@@ -46,7 +47,21 @@ export function folderIsThere(folder: string) {
 
 /** Whether `candidatePath` is there and is a worktree of the repository at `repositoryPath`. */
 export async function isLiveWorktreeOf(repositoryPath: string, candidatePath: string) {
-  return (await folderIsThere(candidatePath)) && (await isWorktreeOf(repositoryPath, candidatePath))
+  return (
+    (await folderIsThere(candidatePath)) &&
+    (await keepsSessionWorktree(repositoryPath, candidatePath))
+  )
+}
+
+/**
+ * Whether the path is a worktree of the repository a Session can run in. One that is gets
+ * OpenWaggle's Session lock when it has none, so a worktree made before OpenWaggle locked them is
+ * locked on its next Run.
+ */
+export async function keepsSessionWorktree(repositoryPath: string, candidatePath: string) {
+  if (!(await isWorktreeOf(repositoryPath, candidatePath))) return false
+  await ensureSessionWorktreeLocked(repositoryPath, candidatePath)
+  return true
 }
 
 export async function isWorktreeOf(repositoryPath: string, candidatePath: string) {

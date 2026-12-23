@@ -275,6 +275,7 @@ Each operation is the [`openwaggle hive`](/docs/developer-workflow/hive-cli) sub
 | Reports and delegations | `report`, `delegation-submit`, `delegation-state`, `delegation-claim`, `delegation-conflict-acknowledge`, `delegation-dependency`, `delegation-propose-amendment`, `delegation-amend`, `delegation-request-revision`, `delegation-accept`, `delegation-reopen`, `delegation-cancel`, `delegation-verify`, `delegations-list`, `delegations-read`, `delegations-conflicts` |
 | Exports | `export`, `export-create`, `export-cancel`, `exports-list`, `exports-read`, `exports-wait` |
 | Agent definitions | `agent-definitions-list`, `agent-definitions-search` |
+| Worktrees | `worktrees-list`, `worktree-remove`, `worktree-recreate` |
 
 MCP does not offer scheduled tasks, because a server's grants last only as long as its process, and a scheduled task needs a creator that lasts. Use [`openwaggle schedules`](/docs/using-openwaggle/scheduled-tasks) or the agent's `hive` tool. MCP also does not offer the app's pin order, a separate worktree planning step, or a `clone` operation.
 
@@ -288,6 +289,7 @@ MCP does not offer scheduled tasks, because a server's grants last only as long 
 - `read` and `status` results carry the session's `model` and `thinkingLevel`, when it has them.
 - `message` and `start` accept `model`, `thinking`, and `yolo: true` or `runAuthorizationOverride`, only when they start a run on an idle session. `model` and `thinking` become the session's model and level, and the override applies to that one run. A `model` the project's provider restrictions refuse fails with `model_provider_restricted`, and one the project's model list does not include fails with `model_not_found`. A `runAuthorizationOverride: "ask-for-approval"` also applies to the runs OpenWaggle starts after it for worker updates, as the [Hive reference](/docs/reference/hive#when-a-worker-reports-to-an-idle-parent) describes. Queued behind an active run, they fail with `model_requires_idle_session`, `thinking_level_requires_idle_session` or `run_authorization_override_requires_idle_session`.
 - `follow-up` and `replace` do not accept `model`, `thinking` or an authorization override.
+- `worktrees-list` and `worktree-remove` need `projectPath`, because the server's folder is not the caller's project. Both also need a `--workspace` grant that holds that project. The [Hive reference](/docs/reference/hive#manage-worktrees) lists what each one does.
 - A YOLO override needs a server started with `--authorization-ceiling yolo`, or a profile whose ceiling is YOLO, and the operation's grants.
 - `steer` and `promote` also need the YOLO ceiling, because they add work to an active run. `steer` adds input to the active run without replacing it. Use `replace` to interrupt and start different work.
 - `promote` needs `sessionId`, `followUpId` and `expectedRunId`. When that run ID is out of date, it fails instead of steering a different run.

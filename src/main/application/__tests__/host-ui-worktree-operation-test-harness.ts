@@ -87,6 +87,7 @@ export function operationLayer(
         countUnpublishedCommits: () => Effect.succeed(null),
         countUncommittedChanges: () => Effect.succeed(null),
         checkSubmoduleRemoval: () => Effect.succeed(null),
+        ensureSessionWorktreeLocked: () => Effect.void,
         applicationCheckout: () => Effect.succeed(null),
       }),
     ),

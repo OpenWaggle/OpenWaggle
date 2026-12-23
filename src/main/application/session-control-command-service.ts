@@ -7,6 +7,7 @@ import type {
 import type {
   SessionControlMutationRequest,
   SessionControlMutationResponse,
+  SessionTargetedControlMutationRequest,
 } from '@shared/types/session-control'
 import * as Effect from 'effect/Effect'
 import type { SessionControlIdentityService } from '../ports/session-control-identity-service'
@@ -76,6 +77,8 @@ export function dispatchAcceptedSessionControlRun(
       'session-archive-deferred',
       'session-unarchived',
       'session-handed-off',
+      'worktree-removed',
+      'worktree-recreated',
       'rejected',
       () => null,
     )
@@ -197,7 +200,7 @@ export function executeSessionControlMutation(input: {
   readonly caller?: LocalSessionCallerIdentity
   readonly authority?: LocalSessionProfileAuthority
   readonly hostRunCeiling?: number
-  readonly request: SessionControlMutationRequest
+  readonly request: SessionTargetedControlMutationRequest
   /** A `start` the Host sends to wake an idle parent (`hive-parent-wake.ts`). */
   readonly hiveWake?: true
   /** A `start` the desktop user triggered to read pending reports (`sessions:wake-for-pending-reports`). */

@@ -8,6 +8,8 @@ Date: 2026-10-29
 
 Amends: [ADR 0010](0010-adopt-worktree-per-session-environment-mode.md), its **Death** bullet ("removed on session archive/delete").
 
+Amended 2026-12-23: OpenWaggle keeps every Session worktree locked in Git and takes its own lock off only in this removal path; a person's lock keeps the meaning below, and agents may remove only Safe to remove worktrees through the hive tool ([ADR 0104](0104-openwaggle-locks-session-worktrees-and-agents-remove-only-safe-ones.md)).
+
 Settings > Worktrees listed one project's worktrees with every path, branch and removal option spelled out, and it could not remove the worktree of an archived Session at all: archiving keeps the Session's Workspace binding, and removal was admitted only for a worktree with no binding. Worktrees piled up under `~/.openwaggle/worktrees` with nothing showing how many there were or what they held. The decision, made with the maintainer, is a page that covers every managed worktree across projects, removes an archived Session's worktree on request, and offers **Automatic worktree removal** as an opt-in rule.
 
 ## Decisions

@@ -93,6 +93,20 @@ Before an agent stops a run that looks stuck, it should check the run's progress
 
 For an agent that archives its own session, see [When an agent archives its own session](#when-an-agent-archives-its-own-session).
 
+## Manage worktrees
+
+OpenWaggle locks each session worktree in Git, so `git worktree remove` refuses it. An agent cleans up worktrees with these actions instead, which ask the same checks as Settings > Worktrees. See [Clean up worktrees](/docs/configuration/app-settings#clean-up-worktrees).
+
+| Action | Capability | What it does |
+| --- | --- | --- |
+| `worktrees_list` | `sessions:discover` | Lists one project's worktrees with their group (`safe`, `decide` or `in-use`), the reasons, and the sessions in each. |
+| `worktree_remove` | `sessions:organize` | Removes a worktree only when it is **Safe to remove**, never with force. The branch stays. |
+| `worktree_recreate` | `sessions:organize` | Makes a session's worktree again at its path and on its branch, when its folder is gone. |
+
+- `worktrees_list` and `worktree_remove` take `projectPath`, the current project by default. The capability must reach that project, as for `list`.
+- `worktree_remove` takes the worktree's absolute `path`. OpenWaggle reads its group again when you call it. A worktree **In use** or that **Needs a decision** is kept, and the refusal says why. Removing it deletes ignored files such as `.env` and `node_modules`.
+- `worktree_recreate` takes `sessionId`. When anything is at the path, a folder put back by hand included, it changes nothing and says what to do. Use `handoff` to move the session to a new worktree instead.
+
 ## Manage the follow-up queue
 
 | Action | Capability | What it does |

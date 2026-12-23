@@ -43,6 +43,7 @@ const gitLayer = Layer.succeed(
     countUnpublishedCommits: () => Effect.die('not used'),
     countUncommittedChanges: () => Effect.die('not used'),
     checkSubmoduleRemoval: () => Effect.die('not used'),
+    ensureSessionWorktreeLocked: () => Effect.void,
     applicationCheckout: () => Effect.die('not used'),
     inspectLinkedWorktree: () => Effect.die('not used'),
   }),

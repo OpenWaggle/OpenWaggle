@@ -78,6 +78,48 @@ describe('mcp serve grants (#350)', () => {
     )
   })
 
+  it('keeps the worktree operations in step with the Session Host requirements', () => {
+    const list = buildMcpSessionPayloadV2({ operation: 'worktrees-list', projectPath: '/repo' })
+    const remove = buildMcpSessionPayloadV2({
+      operation: 'worktree-remove',
+      path: '/worktrees/stale',
+      projectPath: '/repo',
+    })
+    const recreate = buildMcpSessionPayloadV2({
+      operation: 'worktree-recreate',
+      sessionId: 'session-1',
+    })
+    if (
+      list.contract !== 'session-query-v2' ||
+      remove.contract !== 'session-control-v2' ||
+      recreate.contract !== 'session-control-v2'
+    ) {
+      throw new Error('Unexpected payload contracts.')
+    }
+
+    expect(requiredSessionQueryCapabilities(list.request.query)).toEqual(
+      MCP_SESSION_OPERATION_BASE_CAPABILITIES_V2['worktrees-list'],
+    )
+    expect(requiredSessionControlCapabilities(remove.request.command)).toEqual(
+      MCP_SESSION_OPERATION_BASE_CAPABILITIES_V2['worktree-remove'],
+    )
+    expect(requiredSessionControlCapabilities(recreate.request.command)).toEqual(
+      MCP_SESSION_OPERATION_BASE_CAPABILITIES_V2['worktree-recreate'],
+    )
+    const organize = advertisedSessionInputSchemaV2(new Set(['sessions:organize']))
+    expect(acceptsInput(organize, { operation: 'worktree-remove' })).toBe(true)
+    expect(acceptsInput(organize, { operation: 'worktrees-list' })).toBe(false)
+  })
+
+  it('makes an MCP worktree list or removal name its project, not the server directory', () => {
+    expect(() => buildMcpSessionPayloadV2({ operation: 'worktrees-list' })).toThrow(
+      'projectPath is required for worktrees-list.',
+    )
+    expect(() =>
+      buildMcpSessionPayloadV2({ operation: 'worktree-remove', path: '/worktrees/stale' }),
+    ).toThrow('projectPath is required for worktree-remove.')
+  })
+
   it('authenticates an owner server with transient authority only', () => {
     expect(
       mcpSessionHostIdentity(

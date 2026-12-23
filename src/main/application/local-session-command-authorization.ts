@@ -18,11 +18,10 @@ import {
   authorizeTargetForCaller,
   derivedAuthorityForTarget,
   type LocalSessionAuthorizationTarget,
-  projectAuthorizationTarget,
 } from './local-session-derived-authority'
 import { authorizeInterruptDescendantTargets } from './local-session-descendant-authorization'
 import { authorizeRunInputReach } from './local-session-run-input-reach'
-import { resolveQueryAuthorizationTarget } from './local-session-query-authorization-target'
+import { resolveAuthorizationTarget } from './local-session-authorization-target'
 import { isUnscopedSessionDiscovery } from './local-session-unscoped-discovery'
 
 export {
@@ -95,6 +94,8 @@ function requestedRunAuthorizationOverride(payload: AuthorizedLocalSessionComman
       'archive',
       'unarchive',
       'handoff',
+      'worktree-remove',
+      'worktree-recreate',
       () => undefined,
     )
     .exhaustive()
@@ -190,27 +191,6 @@ function authorizeChatCreation(
     !makesChatForThePerson(caller)
     ? Effect.fail(new LocalSessionCommandAuthorizationError({ code: 'target_scope_denied' }))
     : Effect.void
-}
-
-function resolveAuthorizationTarget(payload: AuthorizedLocalSessionCommandPayload) {
-  if (payload.contract === 'local-access-v1') return Effect.succeed({})
-  if (payload.contract === 'session-query-v2') return resolveQueryAuthorizationTarget(payload)
-  return Effect.gen(function* () {
-    const repository = yield* SessionAuthorizationTargetRepository
-    if (payload.contract === 'session-control-v2') {
-      return yield* repository.resolve(payload.request.command.sessionId)
-    }
-    if (payload.request.command.operation === 'fork') {
-      return yield* repository.resolve(payload.request.command.sourceSessionId)
-    }
-    if (payload.request.command.operation === 'spawn') {
-      return yield* repository.resolve(payload.request.command.parentSessionId)
-    }
-    const command = payload.request.command
-    return projectAuthorizationTarget(
-      isChatLifecycleCommand(command) ? undefined : command.projectPath,
-    )
-  })
 }
 
 function authorizeWaitTargets(

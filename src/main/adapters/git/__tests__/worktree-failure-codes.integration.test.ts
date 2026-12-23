@@ -221,6 +221,8 @@ describe.each([
       'answers unknown for a locked worktree and for the main checkout',
       async () => {
         await expect(create('w', 'feat')).resolves.toMatchObject({ ok: true })
+        // A person's lock in place of the one OpenWaggle puts on every worktree it makes.
+        await git(repository, ['worktree', 'unlock', beside('w')])
         await git(repository, ['worktree', 'lock', beside('w')])
 
         await expect(removeGitWorktree(repository, { path: beside('w') })).resolves.toMatchObject({
