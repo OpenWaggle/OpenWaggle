@@ -29,6 +29,7 @@ const HTTP_NOT_FOUND = 404
 const SHA256_HEX_LENGTH = 64
 const EXPECTED_ARGS_INDEX = 2
 const EXIT_FAILURE = 1
+const JSON_INDENT = 2
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$/u
 /** The Session Host's boot file; without it a version's Host cannot start. */
 const HOST_BOOT_FILE = path.join('app', 'out', 'main', 'host-boot.js')
@@ -93,7 +94,7 @@ function expectExit(result: CommandResult, exitCode: number, step: string) {
 async function editJson(file: string, version: string) {
   const parsed: unknown = JSON.parse(await fs.readFile(file, 'utf8'))
   if (typeof parsed !== 'object' || parsed === null) throw new Error(`${file} holds no object.`)
-  await fs.writeFile(file, `${JSON.stringify({ ...parsed, version }, null, 2)}\n`)
+  await fs.writeFile(file, `${JSON.stringify({ ...parsed, version }, null, JSON_INDENT)}\n`)
 }
 
 /**
@@ -186,10 +187,11 @@ async function readStatus(launcher: string, env: NodeJS.ProcessEnv) {
     typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'result') : null
   const host: unknown =
     typeof result === 'object' && result !== null ? Reflect.get(result, 'host') : null
-  return {
-    version: typeof result === 'object' && result !== null ? Reflect.get(result, 'version') : null,
-    state: typeof host === 'object' && host !== null ? Reflect.get(host, 'state') : null,
-  }
+  const version: unknown =
+    typeof result === 'object' && result !== null ? Reflect.get(result, 'version') : null
+  const state: unknown =
+    typeof host === 'object' && host !== null ? Reflect.get(host, 'state') : null
+  return { version, state }
 }
 
 async function expectRunning(hostRoot: string, version: string, env: NodeJS.ProcessEnv) {
@@ -298,8 +300,9 @@ export async function smokeStandaloneUpdate(tarballPath: string) {
 
 runWhenInvokedDirectly(import.meta.url, async () => {
   const tarballPath = process.argv[EXPECTED_ARGS_INDEX]
-  if (!tarballPath)
+  if (!tarballPath) {
     throw new Error('Usage: bun scripts/standalone-update-smoke.ts <tarball.tar.gz>')
+  }
   await smokeStandaloneUpdate(tarballPath)
   process.stdout.write(`standalone-update-smoke: passed (${path.basename(tarballPath)})\n`)
 })
