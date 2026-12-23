@@ -59,6 +59,10 @@ and a wider caller does not widen it. The automatic Fusion, the sweep and a rela
 the Attempt records `gui:local-user` as its origin caller, not the profile's id, and a Chat group is refused for any
 caller with a scope (only the person makes a Chat).
 
+A `run` whose idempotency key an earlier group already holds is refused unless the caller reaches every member of that
+group, before the service replays it (a replay sends again what the first try left unsent). A brand-new group's members
+are Sessions in the project the caller reaches, or the source it reads, which `run` checks before it makes anything.
+
 A Session can ask other models while no member row holds it. Any row holds it, so a Session that stays in a group's
 history (after Keep, a detach or an archived group) is refused with `source-not-eligible` and told to fork it first: the
 unique index on `session_id` stays as ADR 0100 has it, and history stays history. The insert re-checks inside its own

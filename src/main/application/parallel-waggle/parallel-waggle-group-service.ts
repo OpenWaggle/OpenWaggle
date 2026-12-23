@@ -50,6 +50,18 @@ function launchUnlaunchedGroups(
   })
 }
 
+/** The active group an earlier command with this key made, read as `read` reads a group. */
+function activeGroupForKey<A>(
+  ctx: ParallelWaggleContext,
+  idempotencyKey: string,
+  read: (group: ParallelWaggleGroupRecord) => Effect.Effect<A>,
+) {
+  return Effect.gen(function* () {
+    const earlier = yield* ctx.repository.findGroupByKey(idempotencyKey)
+    return earlier?.status === 'active' ? yield* read(earlier) : null
+  })
+}
+
 /** Retries the Attempt a Session is: the group it belongs to is found first, then locked. */
 function retryBySession(
   ctx: ParallelWaggleContext,
@@ -140,6 +152,8 @@ export function makeParallelWaggleGroupService(ctx: ParallelWaggleContext) {
         const group = yield* ctx.repository.getGroup(groupId)
         return group?.status === 'active' ? yield* read(group) : null
       }).pipe(Effect.orDie),
+    groupForKey: (idempotencyKey) =>
+      activeGroupForKey(ctx, idempotencyKey, read).pipe(Effect.orDie),
     inspectGroup: (groupId) => inspectGroup(ctx, groupId).pipe(Effect.orDie),
     readReplies: (group) => readMemberReplies(ctx, group).pipe(Effect.orDie),
     askOtherModels: (command, caller) =>

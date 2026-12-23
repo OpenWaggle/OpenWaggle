@@ -60,6 +60,11 @@ export interface ParallelWaggleServiceShape {
   readonly readReplies: (
     group: ParallelWaggleGroupSummary,
   ) => Effect.Effect<readonly ParallelWaggleMemberReply[]>
+  /**
+   * The active group an earlier command with this key made, without running anything. The
+   * operations check the caller reaches it before they replay the command.
+   */
+  readonly groupForKey: (idempotencyKey: string) => Effect.Effect<ParallelWaggleGroupSummary | null>
   /** Ask other models: a group that starts from an existing Session (v1.1). */
   readonly askOtherModels: (
     command: AskOtherModelsCommand,

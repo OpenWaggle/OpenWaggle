@@ -116,6 +116,50 @@ describe('run --from-session', () => {
   })
 })
 
+describe('a key an earlier group already holds', () => {
+  const run = {
+    operation: 'run',
+    prompt: 'Fix the bug',
+    projectPath: APP,
+    models: MODELS,
+    idempotencyKey: 'key-1',
+  } as const satisfies ParallelWaggleOperationCommand
+
+  it.each([
+    ['run', run],
+    ['run --from-session', { ...fromSession, idempotencyKey: 'key-1' }],
+  ] as const)(
+    'refuses a %s whose earlier group the caller does not reach, before the service replays it',
+    async (_name, command) => {
+      // The earlier group has a member in another project the caller's scope does not name.
+      const calls = groupIn(APP, OTHER)
+      calls.sessions.set(SOURCE, APP)
+      calls.groupsByKey.set('key-1', summary())
+      const response = await runOperation(
+        calls,
+        command,
+        profileCaller([...LAUNCH, 'sessions:read'], [APP]),
+      )
+      expect(response.outcome).toMatchObject({
+        effect: 'rejected',
+        code: 'target_scope_denied',
+        kind: 'authorization',
+      })
+      // The service replays a command that finds its group (it sends again what was left unsent).
+      expect(calls.created).toEqual([])
+      expect(calls.asked).toEqual([])
+    },
+  )
+
+  it('replays a key whose earlier group the caller reaches', async () => {
+    const calls = groupIn(APP)
+    calls.groupsByKey.set('key-1', summary())
+    const response = await runOperation(calls, run, profileCaller(LAUNCH))
+    expect(response.outcome.effect).toBe('started')
+    expect(calls.created).toHaveLength(1)
+  })
+})
+
 describe('a group of which only some members are in the caller’s reach', () => {
   const READ = ['sessions:read'] as const
   const COMMANDS: readonly (readonly [

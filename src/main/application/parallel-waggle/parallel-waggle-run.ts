@@ -35,6 +35,24 @@ function startedWithinReach(
   })
 }
 
+/**
+ * Refuses a `run` whose key an earlier group already holds, unless every member of that group is
+ * within the caller's reach. The service replays such a command (it sends again what the first try
+ * left unsent), so the reach is checked before that, not after.
+ */
+function refuseUnreachableEarlierGroup(
+  caller: LocalSessionCallerIdentity,
+  idempotencyKey: string | undefined,
+  required: readonly SessionCapability[],
+) {
+  return Effect.gen(function* () {
+    if (idempotencyKey === undefined) return null
+    const service = yield* ParallelWaggleService
+    const earlier = yield* service.groupForKey(idempotencyKey)
+    return earlier === null ? null : yield* refuseUnreachableGroup(caller, earlier, required)
+  })
+}
+
 export function runFromSession(
   caller: LocalSessionCallerIdentity,
   command: ParallelWaggleRunCommand,
@@ -68,6 +86,12 @@ export function runFromSession(
     // purpose: the group is new Sessions it holds no grant on (ADR 0106).
     const placeDenied = refuseUnreachableProject(caller, projectPath, required)
     if (placeDenied !== null) return rejectionOf(placeDenied)
+    const replayDenied = yield* refuseUnreachableEarlierGroup(
+      caller,
+      command.idempotencyKey,
+      required,
+    )
+    if (replayDenied !== null) return rejectionOf(replayDenied)
     const models = yield* resolveRunModels(command, projectPath)
     if ('status' in models) return rejection(models.code, models.message)
     const service = yield* ParallelWaggleService
@@ -103,6 +127,12 @@ export function runNewGroup(
     if (projectPath === undefined) return rejection('project-required', 'Name the project folder.')
     const unreachable = refuseUnreachableProject(caller, projectPath, required)
     if (unreachable !== null) return rejectionOf(unreachable)
+    const replayDenied = yield* refuseUnreachableEarlierGroup(
+      caller,
+      command.idempotencyKey,
+      required,
+    )
+    if (replayDenied !== null) return rejectionOf(replayDenied)
     const models = yield* resolveRunModels(command, projectPath)
     if ('status' in models) return rejection(models.code, models.message)
     const service = yield* ParallelWaggleService
@@ -118,6 +148,8 @@ export function runNewGroup(
       },
       commandCaller(caller),
     )
+    // The new group's members are Sessions in the project the caller reached above, so they are in
+    // reach by construction; the check stays for a key an earlier group of another project holds.
     return yield* startedWithinReach(caller, required, outcome)
   })
 }

@@ -168,3 +168,22 @@ describe('Ask other models when no new Attempt could be sent the message', () =>
     expect(result.second.status).toBe('applied')
   })
 })
+
+describe('the group an idempotency key already made', () => {
+  it('is found while the group is active, and not once it ended or for an unknown key', async () => {
+    const world = new World()
+    const found = await withGroupService(root, world, ({ parts, sql }) =>
+      Effect.gen(function* () {
+        const command = createCommand()
+        const created = yield* parts.service.createGroup(command)
+        if (created.status !== 'applied' || created.group === null) throw new Error('no group')
+        const active = yield* parts.service.groupForKey(command.idempotencyKey)
+        const unknown = yield* parts.service.groupForKey('no-such-key')
+        yield* sql`UPDATE parallel_waggle_groups SET status = 'archived'`
+        const ended = yield* parts.service.groupForKey(command.idempotencyKey)
+        return { id: created.group.id, active: active?.id, unknown, ended }
+      }),
+    )
+    expect(found).toEqual({ id: found.id, active: found.id, unknown: null, ended: null })
+  })
+})

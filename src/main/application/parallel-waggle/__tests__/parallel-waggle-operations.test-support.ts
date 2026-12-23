@@ -95,6 +95,8 @@ export class Calls {
   lineups: readonly Lineup[] = []
   defaultLineup: Lineup | null = null
   fusionModel: SupportedModelId | null = null
+  /** The groups earlier commands made, by the idempotency key `groupForKey` finds them under. */
+  groupsByKey = new Map<string, ParallelWaggleGroupSummary>()
   /** The Sessions the authorization repository knows, with the project each belongs to. */
   sessions = new Map<string, string | undefined>()
 }
@@ -111,6 +113,7 @@ export function operationLayers(calls: Calls) {
   const service: ParallelWaggleServiceShape = {
     listGroups: () => Effect.succeed([summary()]),
     getGroup: (groupId) => Effect.succeed(groupId === GROUP_ID ? summary() : null),
+    groupForKey: (key) => Effect.sync(() => calls.groupsByKey.get(key) ?? null),
     inspectGroup: () =>
       Effect.sync(() => {
         const next = calls.inspections[Math.min(calls.inspected, calls.inspections.length - 1)]
