@@ -4,6 +4,7 @@ import * as Path from 'effect/Path'
 import { CliError } from '../../cli-error'
 import { compareReleaseVersions, isReleaseVersion } from '../../release-versions'
 import { standaloneHostRootName } from './standalone-host-names'
+import { checkTarballEntries } from './standalone-tarball-entries'
 import { PRIVATE_DIRECTORY_MODE } from './standalone-update-platform'
 import type { ServerSystem } from './systemd-service'
 
@@ -182,11 +183,17 @@ export function stageHostVersion(input: {
     }
     yield* fs.makeDirectory(input.hostRoot, { recursive: true })
     const staging = yield* fs.makeTempDirectory({ directory: input.hostRoot, prefix: '.update-' })
+    const rootName = standaloneHostRootName(input.version, input.arch)
     return yield* Effect.gen(function* () {
       yield* fs.chmod(staging, PRIVATE_DIRECTORY_MODE)
+      yield* checkTarballEntries(input.system, {
+        tarballPath: input.tarballPath,
+        tarballName: path.basename(input.tarballPath),
+        root: rootName,
+      })
       const extracted = yield* input.system.exec(
         'tar',
-        ['-xzf', input.tarballPath, '-C', staging, '--no-same-owner'],
+        ['-xzf', input.tarballPath, '-C', staging, '--no-same-owner', '--no-same-permissions'],
         { timeoutMs: EXTRACT_TIMEOUT_MS },
       )
       if (extracted.exitCode !== 0) {
@@ -197,7 +204,7 @@ export function stageHostVersion(input: {
           ),
         )
       }
-      const root = path.join(staging, standaloneHostRootName(input.version, input.arch))
+      const root = path.join(staging, rootName)
       yield* checkHostLayout(root, input.version, input.arch)
       const destination = path.join(input.hostRoot, input.version)
       yield* fs.remove(destination, { recursive: true, force: true })

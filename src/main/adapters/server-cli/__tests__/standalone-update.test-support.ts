@@ -47,7 +47,10 @@ export async function liveServerSystem(input: {
         : live.exists(filePath),
     exec: (command, args, options) => {
       calls.push({ command, args })
-      if (command === 'tar') return live.exec(command, args, options)
+      // Real `tar`, also as `env LC_ALL=C tar …` for listing.
+      if (command === 'tar' || (command === 'env' && args[1] === 'tar')) {
+        return live.exec(command, args, options)
+      }
       const outcome = input.onExec?.(command, args) ?? {
         exitCode: NOT_FAKED_EXIT_CODE,
         stdout: '',
