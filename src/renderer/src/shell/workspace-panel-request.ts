@@ -4,7 +4,7 @@ import { useWorkspacePanelStore, type WorkspacePanelSurface } from './workspace-
 /** Surfaces that need no Terminal tab or Browser tab to be shown. */
 const ALWAYS_AVAILABLE_SURFACES: ReadonlySet<NonNullable<WorkspacePanelSurface>['kind']> = new Set<
   NonNullable<WorkspacePanelSurface>['kind']
->(['action', 'project-actions', 'scheduled-tasks', 'all-panels'])
+>(['action', 'project-actions', 'scheduled-tasks', 'all-panels', 'linked-items'])
 
 function hasOpenTerminalGroup(
   group: { readonly panelOpen: boolean; readonly tabs: readonly unknown[] } | undefined,

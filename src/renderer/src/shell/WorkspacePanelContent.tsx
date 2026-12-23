@@ -1,5 +1,7 @@
 import { lazy, Suspense } from 'react'
+import type { SessionDetail } from '@shared/types/session'
 import type { TerminalOwnerContext } from '@/features/terminal'
+import { showChangeRequestInspector } from '@/shared/lib/right-panel-surfaces'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { useUIStore } from './ui-store'
 import {
@@ -25,6 +27,12 @@ const LazyWorkspaceScheduledTasksSurface = lazy(() =>
     default: module.WorkspaceScheduledTasksSurface,
   })),
 )
+const LazyLinkedItemsPanel = lazy(() =>
+  // The Session Summary's own lazy entry, so Linked items adds no entry that splits shared chunks.
+  import('@/features/session-summary/components').then((module) => ({
+    default: module.LinkedItemsPanel,
+  })),
+)
 const LazyActionRunPanel = lazy(() =>
   import('@/features/project-actions/components').then((module) => ({
     default: module.ActionRunPanel,
@@ -47,6 +55,8 @@ interface WorkspacePanelContentProps {
   readonly onCloseBrowser: (previewId: string) => void
   readonly onReturnToDrawer: () => void
   readonly owner: TerminalOwnerContext
+  /** The open Session, whose links Linked items lists; null for a new chat. */
+  readonly session: Pick<SessionDetail, 'id' | 'projectPath'> | null
   readonly sidePanelKey: string
 }
 
@@ -82,6 +92,18 @@ export function WorkspacePanelContent(props: WorkspacePanelContentProps) {
       <PanelErrorBoundary name="Scheduled tasks" className={FILLED_SURFACE_CLASS}>
         <Suspense fallback={null}>
           <LazyWorkspaceScheduledTasksSurface />
+        </Suspense>
+      </PanelErrorBoundary>
+    )
+  }
+  if (props.activeSurface?.kind === 'linked-items') {
+    return (
+      <PanelErrorBoundary name="Linked items" className={FILLED_SURFACE_CLASS}>
+        <Suspense fallback={null}>
+          <LazyLinkedItemsPanel
+            session={props.session}
+            openInInspector={showChangeRequestInspector}
+          />
         </Suspense>
       </PanelErrorBoundary>
     )

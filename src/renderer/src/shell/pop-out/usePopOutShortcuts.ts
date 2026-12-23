@@ -56,6 +56,7 @@ function popOutShortcutHandlers(actions: PopOutShortcutActions) {
     'rightPanel.files': nothingHere,
     'rightPanel.resources': nothingHere,
     'rightPanel.hive': nothingHere,
+    'rightPanel.linkedItems': nothingHere,
     'sidebar.toggle': nothingHere,
     'diff.toggle': nothingHere,
     'preview.toggle': nothingHere,

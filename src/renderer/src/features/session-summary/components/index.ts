@@ -3,6 +3,7 @@ export { ChangeRequestComposer } from './ChangeRequestComposer'
 // inspector was: Rolldown names a shared chunk after the module it runs last, and the chat surface
 // lists that chunk by name, so a longer name costs renderer.chat-surface.bytes.
 export { SourceControlAttentionNotice } from './SourceControlAttentionNotice'
+export { LinkedItemsPanel } from './LinkedItemsPanel'
 export type { SessionSummaryExtensionSidePanelTarget } from './ExtensionSessionSummarySections'
 export { openChangeRequestAtDestination } from './open-change-request'
 export { SessionResourcesPanel } from './SessionResourcesPanel'

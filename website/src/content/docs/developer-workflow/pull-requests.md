@@ -18,7 +18,7 @@ OpenWaggle can open a GitHub pull request or a GitLab merge request for a sessio
 
 Before it creates a branch, commits or pushes anything, OpenWaggle checks that it can reach the remote's host with your credential. If it cannot, the panel says why and turns those actions off.
 
-If you leave the description empty, OpenWaggle writes a short summary, with the changed-file totals when local changes will be committed. Once the request exists, the row reads **View PR** or **View MR**, and the request appears under the session's outputs.
+If you leave the description empty, OpenWaggle writes a short summary, with the changed-file totals when local changes will be committed. Once the request exists, it appears under **Pull requests** (**Merge requests**) in the [Session Summary](/docs/using-openwaggle/session-summary#follow-the-sessions-pull-requests) and under the session's outputs.
 
 **Open PR in browser** (**Open MR in browser**) is there when the remote supports it, as a way around the CLI. It opens the provider's new-request page with the branch, target, title and description filled in. It does not commit, push or create anything in OpenWaggle.
 
@@ -26,7 +26,7 @@ If the provider creates the request but OpenWaggle cannot add it to the session'
 
 ## Check and merge a request
 
-**View PR** opens the request inspector in the right sidebar. Above its tabs it shows the title, whether the request is open, draft, merged or closed, its number, and its head and base branches. If the session created several requests, you can switch between them there. The inspector has three tabs. Use the Left and Right arrow keys, `Home` and `End` to move between them. Each request keeps the tab you chose while the sidebar stays open.
+Click the request's row under **Pull requests** in the Summary, or in the **Linked items** panel, to open the request inspector in the right sidebar. Above its tabs it shows the title, whether the request is open, draft, merged or closed, its number, and its head and base branches. If the session has several requests, you can switch between them there. The inspector has three tabs. Use the Left and Right arrow keys, `Home` and `End` to move between them. Each request keeps the tab you chose while the sidebar stays open.
 
 - **Overview** says what blocks a merge, one sentence each: conflicts, a required check that failed or is still running, a missing approval or a request for changes, and draft status. A check that fails but is not required does not block the merge, and the Overview says so. Below are the merge controls, the author, the review state and the head commit, and the changed files with **Open in Changes**, which shows the branch diff in the Changes panel when the session has that branch checked out.
 - **Checks** lists every check on the head commit, grouped as failed, running, passed and skipped, with failed checks first and their summary in full. Each check says whether it is required and how long it took, and its icon opens it on the provider's site. The tab's label counts the failed checks.
@@ -94,9 +94,9 @@ A long answer, such as a large diff or many review threads, is cut at 32 KB. The
 
 ## Choose where requests open
 
-By default, **View PR** opens the inspector. The icon at the end of the row opens the request on the provider's site instead, and so does `Cmd`-click on macOS or `Ctrl`-click on Windows and Linux.
+By default, clicking a request's row opens the inspector. **Open on GitHub** or **Open on GitLab** in the row's **…** menu opens the request on the provider's site instead, and so does `Cmd`-click on macOS or `Ctrl`-click on Windows and Linux.
 
-To open requests on the provider's site by default, go to **Settings > Connections > Source control** and set **Open pull and merge requests in** to **Provider website**. The row then swaps the two. A click opens the site, and the icon or a modified click opens the inspector. The site opens wherever **Open web links in** sends web links.
+To open requests on the provider's site by default, go to **Settings > Connections > Source control** and set **Open pull and merge requests in** to **Provider website**. The row then swaps the two. A click opens the site, and **Open in OpenWaggle** in the menu or a modified click opens the inspector. The site opens wherever **Open web links in** sends web links.
 
 A project can set its own default in its settings file, shown [below](#share-host-settings-with-a-project). Your choice in Settings wins over the project's. You can also ask the agent to change either one.
 

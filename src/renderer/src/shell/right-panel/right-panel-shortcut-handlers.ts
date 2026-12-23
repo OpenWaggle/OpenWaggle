@@ -60,6 +60,7 @@ export function rightPanelShortcutHandlers(input: {
     'rightPanel.files': () => toggleOnChatPage('files', input.showToast),
     'rightPanel.resources': () => toggleOnChatPage('resources', input.showToast),
     'rightPanel.hive': () => toggleOnChatPage('hive', input.showToast),
+    'rightPanel.linkedItems': () => toggleOnChatPage('linked-items', input.showToast),
   }
 }
 

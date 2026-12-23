@@ -138,9 +138,9 @@ export function toggleWorkspaceRightPanel(ownerKey: string) {
     .with('terminal', () => store.showTerminal(ownerKey))
     .with('action', ({ projectPath, runId }) => store.showAction(ownerKey, projectPath, runId))
     .with('browser', ({ previewId }) => store.showBrowser(ownerKey, previewId))
-    .with('project-actions', () => store.showIndexSurface(ownerKey, 'project-actions'))
-    .with('scheduled-tasks', () => store.showIndexSurface(ownerKey, 'scheduled-tasks'))
-    .with('all-panels', () => store.showIndexSurface(ownerKey, 'all-panels'))
+    .with('project-actions', 'scheduled-tasks', 'all-panels', 'linked-items', ({ kind }) =>
+      store.showIndexSurface(ownerKey, kind),
+    )
     .exhaustive()
   return true
 }

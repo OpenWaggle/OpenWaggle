@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   toggleTerminal: vi.fn(),
   listSessionResources: vi.fn<OpenWaggleApi['listSessionResources']>(),
   listArchivedSessions: vi.fn(),
+  listLinkedChangeRequests: vi.fn<OpenWaggleApi['listLinkedChangeRequests']>(),
   useStackedGitActions: vi.fn<typeof useStackedGitActionsHook>(),
   useCombinedVcsStatus: vi.fn<typeof useCombinedVcsStatusHook>(),
   useGit: vi.fn<typeof useGitHook>(),
@@ -46,6 +47,7 @@ export const useCombinedVcsStatus: Mock<typeof useCombinedVcsStatusHook> =
   mocks.useCombinedVcsStatus
 export const useGit: Mock<typeof useGitHook> = mocks.useGit
 export const commitOrPushDialog = mocks.commitOrPushDialog
+export const listLinkedChangeRequests = mocks.listLinkedChangeRequests
 export const toggleSessionTerminal: Mock<() => void> = mocks.toggleTerminal
 export const openExternal: Mock<OpenWaggleApi['openExternal']> = mocks.openExternal
 export const openPath: Mock<OpenWaggleApi['openPath']> = mocks.openPath
@@ -78,6 +80,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
       await import('@/features/session-summary/hooks/__tests__/session-resource-catalog.fake')
     ).sessionResourceCatalogOver(mocks.listSessionResources),
     listArchivedSessions: mocks.listArchivedSessions,
+    listLinkedChangeRequests: mocks.listLinkedChangeRequests,
     getSessionHiveRelations: vi
       .fn()
       .mockResolvedValue({ current: null, parent: null, workers: [] }),
@@ -267,6 +270,7 @@ export function setupSessionSummaryHubHarness() {
     backfillComplete: true,
   })
   mocks.listArchivedSessions.mockReset().mockResolvedValue([])
+  mocks.listLinkedChangeRequests.mockReset().mockResolvedValue([])
   mocks.openExternal.mockReset().mockResolvedValue(undefined)
   mocks.openPath.mockReset().mockResolvedValue(undefined)
   mocks.getChangeRequestOpenDestination

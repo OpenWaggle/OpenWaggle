@@ -8,22 +8,19 @@ import { HiveSummarySection } from './HiveSummarySection'
 import { ScheduledSummarySection } from './ScheduledSummarySection'
 import { SessionResourcesCatalogFailure } from './SessionResourcesCatalogFailure'
 import type { SessionSummaryPanelSection } from './SessionSummaryExpandedPanel'
-import {
-  WorkspaceSummarySection,
-  ResourceSummarySection,
-  SessionChangeRequestsSection,
-} from './SessionSummarySections'
+import { LinkedChangeRequestsSection } from './LinkedChangeRequestsSection'
+import { WorkspaceSummarySection, ResourceSummarySection } from './SessionSummarySections'
 import type { SessionSummaryHubInput } from './session-summary-hub-types'
 import { UsageSummarySection } from './UsageSummarySection'
 import type { SessionSummaryHubController } from './use-session-summary-hub-controller'
 
 const SESSION_SUMMARY_SECTION_IDENTITIES = [
   { id: 'workspace', label: 'Workspace' },
+  { id: 'change-requests', label: 'Change requests' },
   { id: 'actions', label: 'Actions' },
   { id: 'scheduled', label: 'Scheduled' },
   { id: 'usage', label: 'Usage' },
   { id: 'preparation', label: 'Workspace setup' },
-  { id: 'change-requests', label: 'Change requests' },
   { id: 'extensions-context', label: 'Extension context' },
   { id: 'hive', label: 'Hive' },
   { id: 'extensions-coordination', label: 'Extension coordination' },
@@ -102,9 +99,9 @@ export function createSessionSummaryPanelSections(context: SessionSummarySection
       />
     ),
     'change-requests': (
-      <SessionChangeRequestsSection
-        resources={resources.changeRequests}
-        currentUrl={git.workspace.vcsStatus?.changeRequest?.url ?? null}
+      <LinkedChangeRequestsSection
+        sessionId={session.id}
+        branchRequestUrl={git.workspace.vcsStatus?.changeRequest?.url ?? null}
         remote={git.workspace.vcsStatus?.sourceControlProvider ?? null}
         expanded={disclosures.changeRequests.expanded}
         onExpandedChange={disclosures.changeRequests.setExpanded}

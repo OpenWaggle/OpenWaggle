@@ -33,6 +33,8 @@ import { useScheduledTasksPanelScope } from './scheduled-tasks-panel-scope'
 import { useSessionHiveMembership } from './session-in-hive'
 
 const NEEDS_PROJECT = 'Open a project first'
+/** Surfaces that show one Session's own records, so a new chat has nothing for them. */
+const NEEDS_A_SESSION: ReadonlySet<string> = new Set(['session-tree', 'resources', 'linked-items'])
 
 /**
  * Whether anything in the active Session's Hive needs you (ADR 0059): a parked approval or
@@ -140,7 +142,7 @@ function builtInDisabledReason(id: RightPanelSurfaceId, context: BuiltInSurfaceC
   if (id === 'all-panels') return context.ownerKey.length > 0 ? null : context.needsFolder
   // A Session has a tree from its first message; the panel shows its own loading state until
   // the routed Session's arrives, so the rail never reads a tree another Session left behind.
-  if (id === 'session-tree' || id === 'resources') {
+  if (NEEDS_A_SESSION.has(id)) {
     return context.sessionId ? null : RIGHT_PANEL_NEEDS_FIRST_MESSAGE
   }
   if (id === 'hive') return context.sessionInHive ? null : RIGHT_PANEL_NEEDS_A_HIVE

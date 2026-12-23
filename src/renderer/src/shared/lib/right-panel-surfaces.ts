@@ -20,6 +20,7 @@ export const BUILT_IN_RIGHT_PANEL_SURFACE_IDS = [
   'files',
   'session-tree',
   'resources',
+  'linked-items',
   'hive',
 ] as const
 
@@ -61,6 +62,11 @@ export interface RightPanelController {
    * own (`useTerminalCommands`).
    */
   readonly toggleTerminal?: () => void
+  /**
+   * Shows the Change request inspector on a request of the routed Session; false when the route
+   * has no Session to show it in. The pop-out leaves it out.
+   */
+  readonly showChangeRequest?: (url: string) => boolean
 }
 
 let controller: RightPanelController | null = null
@@ -96,6 +102,11 @@ export function toggleRightPanel() {
 
 export function closeRightPanel() {
   controller?.closePanel()
+}
+
+/** Opens the request in the inspector; false when no Right panel here can show it. */
+export function showChangeRequestInspector(url: string) {
+  return controller?.showChangeRequest?.(url) ?? false
 }
 
 /** Hands the Terminal toggle to a window with no Terminal of its own; false when this one has. */

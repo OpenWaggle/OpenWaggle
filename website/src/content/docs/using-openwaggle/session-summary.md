@@ -35,12 +35,12 @@ Sections appear only when they have something to show, in this order. **Sources*
 
 | Section | What it shows |
 | --- | --- |
-| **Workspace** | The working directory, branch and changes, **Commit or push**, and the pull or merge request for the current branch. |
+| **Workspace** | The working directory, branch and changes, **Commit or push**, and **Create PR** or **Create MR** while the branch has no request. |
+| **Pull requests** or **Merge requests** | Every request linked to this session, with its checks, review and unresolved comments, and **Link a pull request** to add another. |
 | **Actions** | Running and recent [project actions](/docs/configuration/project-actions), such as a development server. |
 | **Scheduled** | The Heartbeats that run in this session, or the Launch schedule that started it. |
 | **Usage** | How much of the usage allowance of the session's model provider is used, for OpenAI Codex, Anthropic and OpenRouter. |
 | **Workspace setup** | The setup command for the session's workspace, its progress and output, with retry and review controls. |
-| **Pull requests** or **Merge requests** | Other requests this session created. The title starts with **Other** when the current branch's request is already in **Workspace**. |
 | Extension sections | Sections that [OpenWaggle extensions](/docs/extending/openwaggle-extensions) add, before and after **Hive** and at the end. |
 | **Hive** | The session's place in its Hive, and how many of its direct workers need you. |
 | **Outputs** | Files, images, sites, commits and requests the session recorded as its results. |
@@ -79,9 +79,20 @@ Committing here never opens a pull request. That is a separate action, described
 
 ## Open a pull or merge request
 
-When the session's remote is on GitHub or GitLab, **Workspace** has a **Create PR** or **Create MR** row. Choose it, check the branches, title and description, then choose **Create PR** or **Create draft PR** (**MR** on GitLab). Once the request exists, the row reads **View PR** or **View MR** and opens the request inspector, where you can see checks and reviews and merge.
+When the session's remote is on GitHub or GitLab, **Workspace** has a **Create PR** or **Create MR** row. Choose it, check the branches, title and description, then choose **Create PR** or **Create draft PR** (**MR** on GitLab). Once the request exists, it moves to **Pull requests**, described next.
 
 OpenWaggle creates GitHub requests through GitHub's API, with a saved token, a token variable or your `gh` sign-in, and GitLab requests through the `glab` command-line tool. If the row says something is missing, such as a credential or a sign-in, it offers the fix. [Pull and merge requests](/docs/developer-workflow/pull-requests) covers creating, inspecting and merging requests, where they open, and how OpenWaggle recognizes GitHub and GitLab hosts and accounts.
+
+## Follow the session's pull requests
+
+**Pull requests** (**Merge requests** on GitLab) lists every request linked to the session: the request of its branch, the ones it created, and the ones you or the agent linked. Each row shows the request's state, title and number, how many checks passed, failed or are still running, the review decision, and unresolved comments. Hover the failed count to see which checks failed.
+
+- Click a row to open the request in the inspector or on its website, wherever your requests open. Cmd-click on macOS or Ctrl-click elsewhere opens it in the other place.
+- Click the eye to watch the request until its checks finish. The agent hears when they fail or pass. Click it again to stop. If OpenWaggle can't watch it, for example because it already merged, the reason shows beside the eye.
+- Choose **Link a pull request**, paste the request's address and press Enter. If OpenWaggle refuses it, the reason shows under the field. A session holds at most 50 linked requests.
+- Open a row's **…** menu to choose **Copy link** or **Unlink from session**, which reads **Unlink and stop watching** while you watch the request. A request you unlink stays unlinked, even when the branch still has it. Link it again by its address.
+
+A request on a host OpenWaggle can't read shows as a plain link, with no checks and no eye. The **Linked items** panel in the [right panel](/docs/using-openwaggle/right-panel) shows the same list with more room.
 
 ## Follow project actions and setup
 

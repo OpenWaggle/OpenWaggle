@@ -84,6 +84,7 @@ describe('The Right panel in a Chat (ADR 0076)', () => {
       'scheduled-tasks': null,
       'session-tree': null,
       resources: null,
+      'linked-items': null,
     })
   })
 
@@ -104,6 +105,7 @@ describe('The Right panel in a Chat (ADR 0076)', () => {
       'scheduled-tasks': 'Available after the first message',
       'session-tree': 'Available after the first message',
       resources: 'Available after the first message',
+      'linked-items': 'Available after the first message',
     })
   })
 
@@ -151,6 +153,9 @@ describe('The Right panel in a Chat (ADR 0076)', () => {
     expect(model.chat).toBe(false)
     expect(model.projectPath).toBe('/repo/previous')
     expect(model.surfaces.map((surface) => surface.id)).toContain('changes')
+    // A draft has a folder but no Session yet, so nothing is linked to it.
+    const linkedItems = model.surfaces.find((surface) => surface.id === 'linked-items')
+    expect(linkedItems?.disabledReason).toBe('Available after the first message')
   })
 
   it('keeps every panel in a project Session', () => {
