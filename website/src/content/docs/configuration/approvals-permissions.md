@@ -75,7 +75,7 @@ A run that a watched pull request starts uses the same saved approvals. It still
 2. Find the approval under **Saved approvals**.
 3. Click **Revoke**, and check that it disappears without an error.
 
-An approval saved on your computer is marked **This machine** and is listed with every project's approvals. Revoking stops the approval from being used again. It does not undo edits, take back data already sent, or reverse commands that already ran. If saved approvals fail to load, the empty list does not mean there are none, because the old approvals may still be in effect. Click **Retry loading approvals**.
+An approval saved on your computer is marked **This machine** and is listed with every project's approvals, and on its own when no project is open. Revoking stops the approval from being used again. It does not undo edits, take back data already sent, or reverse commands that already ran. If saved approvals fail to load, the empty list does not mean there are none, because the old approvals may still be in effect. Click **Retry loading approvals**.
 
 ## Project actions and worktree setup
 

@@ -1,8 +1,14 @@
 import { match, matchBy } from '@openwaggle/ts-match'
-import { safeDecodeUnknown } from '@shared/schema'
+import { parseJsonUnknown, safeDecodeUnknown } from '@shared/schema'
 import { sourceControlConfigureRequestSchema } from '@shared/schemas/source-control'
+import { jsonObjectSchema, storedAuthorizationGrantSchema } from '@shared/schemas/validation'
+import {
+  authorizationScopeKeysMatch,
+  findMatchingGrant,
+  isAgentAuthorizationCapability,
+  PULL_REQUEST_REQUESTER_ID,
+} from '@shared/types/agent-authorization-grants'
 import { SessionId } from '@shared/types/brand'
-import * as pullRequestAuthorization from '@shared/types/pull-request-authorization'
 import * as sourceControlTypes from '@shared/types/source-control'
 import * as changeRequestUrl from '@shared/utils/change-request-url'
 import { isObjectValue } from '@shared/utils/object-shape'
@@ -11,13 +17,15 @@ import * as utf8ByteLength from '@shared/utils/utf8-byte-length'
 import * as Effect from 'effect/Effect'
 import type { TSchema } from 'typebox'
 import { Check, Errors } from 'typebox/value'
-import { platformPath } from '../../../platform/platform-services'
+import { createLogger } from '../../../logger'
+import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
 import type { SessionWorkspaceResourceRepositoryShape } from '../../../ports/session-workspace-resource-repository'
 import { changeRequestService } from '../../../services/source-control/change-request-service-runtime'
 import {
   agentChangeRequestWatches,
   linkAgentCreatedChangeRequest,
 } from '../../../services/source-control/found-change-request-listener'
+import { settingsGitHubHostTest } from '../../../services/source-control/source-control-settings-access'
 import { resolveLiveRemoteUrlRepository } from '../../../services/source-control/working-tree-source-control'
 import { lazyModule } from '../../../utils/lazy-module'
 import {
@@ -26,6 +34,7 @@ import {
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
 import * as hashing from '../../platform/hashing'
+import { fileTextIfPresent, writeFileAtomically } from '../../platform-file-access'
 import * as authorizeChannel from '../agent-kernel/openwaggle-authorize-channel'
 import { onDemandToolRegistration } from '../openwaggle-on-demand-tools'
 import { LIVE_SOURCE_CONTROL_TOOL_BACKEND } from '../source-control-tool-backend'
@@ -64,10 +73,20 @@ const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
   'src/main/adapters/pi/agent-kernel/openwaggle-authorize-channel.ts': authorizeChannel,
   'src/main/adapters/pi/pull-request-tools/pull-request-tools-parameters.ts': parameters,
   'src/main/adapters/pi/source-control-tool-redaction.ts': redaction,
+  'src/main/adapters/platform-file-access.ts': { fileTextIfPresent, writeFileAtomically },
   'src/main/adapters/platform/hashing.ts': hashing,
-  'src/shared/schema.ts': { safeDecodeUnknown },
+  'src/main/logger.ts': { createLogger },
+  'src/main/platform/platform-services.ts': { platformPath, runPlatformEffect },
+  'src/main/services/source-control/source-control-settings-access.ts': { settingsGitHubHostTest },
+  'src/shared/schema.ts': { parseJsonUnknown, safeDecodeUnknown },
   'src/shared/schemas/source-control.ts': { sourceControlConfigureRequestSchema },
-  'src/shared/types/pull-request-authorization.ts': pullRequestAuthorization,
+  'src/shared/schemas/validation.ts': { jsonObjectSchema, storedAuthorizationGrantSchema },
+  'src/shared/types/agent-authorization-grants.ts': {
+    authorizationScopeKeysMatch,
+    findMatchingGrant,
+    isAgentAuthorizationCapability,
+    PULL_REQUEST_REQUESTER_ID,
+  },
   'src/shared/types/source-control.ts': sourceControlTypes,
   'src/shared/utils/change-request-url.ts': changeRequestUrl,
   'src/shared/utils/source-control-presentation.ts': sourceControlPresentation,

@@ -11,7 +11,12 @@ import { describe, expect, it, vi } from 'vitest'
 // The Session Host reads its own version from Electron's app for a feedback report.
 vi.mock('electron', () => ({ app: { getVersion: () => '0.0.0-host' } }))
 
-import { grantProjectAuthorizationOperation } from '../project-authorization-grant-operation'
+import { pullRequestScopeKey } from '@shared/types/pull-request-authorization'
+import { grantForMachine } from '../agent-authorization-grants'
+import {
+  grantProjectAuthorizationOperation,
+  revokeProjectAuthorizationOperation,
+} from '../project-authorization-grant-operation'
 import {
   dispatch,
   openwaggleHomeDirectory,
@@ -127,24 +132,34 @@ describe('AGENTS.md in the Session Host', () => {
   })
 })
 
+const MCP_KEY = {
+  requester: 'mcp',
+  requesterId: 'server-a',
+  capability: 'mcp.tool-call',
+  resource: 'write',
+}
+
 describe('Authorization grants listed by the Session Host', () => {
   it('lists the grant the Host recorded in the project config', async () => {
     const projectPath = await realProject('host-config-grants-')
-    const key = {
-      requester: 'mcp',
-      requesterId: 'server-a',
-      capability: 'mcp.tool-call',
-      resource: 'write',
-    }
-    await Effect.runPromise(grantProjectAuthorizationOperation(projectPath, key))
+    await Effect.runPromise(grantProjectAuthorizationOperation(projectPath, MCP_KEY))
 
     await expect(dispatch('authorization-grants:list', [projectPath])).resolves.toEqual([
       expect.objectContaining({ requesterId: 'server-a', capability: 'mcp.tool-call' }),
     ])
   })
 
-  it('lists nothing for a blank project path, as the window always did', async () => {
+  it("lists and revokes this machine's approvals alone with no project open", async () => {
+    const projectPath = await realProject('host-config-machine-grants-')
+    await Effect.runPromise(grantProjectAuthorizationOperation(projectPath, MCP_KEY))
+    const machineKey = pullRequestScopeKey('comment', 'github.com/acme/app')
+    await grantForMachine(machineKey)
+    const listed = expect.objectContaining({ resource: machineKey.resource, place: 'machine' })
+    await expect(dispatch('authorization-grants:list', [''])).resolves.toEqual([listed])
+
+    await Effect.runPromise(revokeProjectAuthorizationOperation('', machineKey))
     await expect(dispatch('authorization-grants:list', [''])).resolves.toEqual([])
+    await expect(dispatch('authorization-grants:list', [projectPath])).resolves.toHaveLength(1)
   })
 })
 

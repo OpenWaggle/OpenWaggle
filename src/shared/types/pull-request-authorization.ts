@@ -1,4 +1,7 @@
-import type { AgentAuthorizationScopeKey } from './agent-authorization-grants'
+import {
+  type AgentAuthorizationScopeKey,
+  PULL_REQUEST_REQUESTER_ID,
+} from '@shared/types/agent-authorization-grants'
 
 /*
  * What a person can approve for the agent's pull request writes (ADR 0101, issue #702 PR 3). The
@@ -12,7 +15,7 @@ import type { AgentAuthorizationScopeKey } from './agent-authorization-grants'
  * which teammates pull), and is offered only for the writes that can be undone or are cheap.
  */
 
-export const PULL_REQUEST_REQUESTER_ID = 'openwaggle:pull-requests'
+export { PULL_REQUEST_REQUESTER_ID }
 const PULL_REQUEST_REQUESTER = 'Pull requests'
 /** The capability every pull request write is asked under, kept so stored grants still match. */
 const PULL_REQUEST_CAPABILITY = 'actions.execute'

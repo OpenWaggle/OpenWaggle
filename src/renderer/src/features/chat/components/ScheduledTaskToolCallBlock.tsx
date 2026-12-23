@@ -140,7 +140,9 @@ function ScheduledTaskRowControls({ task }: { readonly task: ScheduledTask }) {
 }
 
 function DeleteScheduledTaskControl({ task }: { readonly task: ScheduledTask }) {
-  const [confirming, setConfirming] = useState(false)
+  // Null until asked; false once cancelled, which puts the keyboard back on the delete button
+  // that asked (docs/agents/design.md).
+  const [confirming, setConfirming] = useState<boolean | null>(null)
   const remove = useDeleteScheduledTask()
   if (!confirming) {
     return (
@@ -148,6 +150,7 @@ function DeleteScheduledTaskControl({ task }: { readonly task: ScheduledTask }) 
         variant="ghost"
         size="icon-sm"
         aria-label={`Delete scheduled task: ${task.name}`}
+        autoFocus={confirming === false}
         title="Delete"
         onClick={() => setConfirming(true)}
       >
@@ -166,7 +169,7 @@ function DeleteScheduledTaskControl({ task }: { readonly task: ScheduledTask }) 
       >
         Delete
       </Button>
-      <Button variant="ghost" size="xs" onClick={() => setConfirming(false)}>
+      <Button variant="ghost" size="xs" autoFocus onClick={() => setConfirming(false)}>
         Cancel
       </Button>
       {remove.error ? (

@@ -55,6 +55,7 @@ export function RibbonIdentity({
   const requester = useChatDisplayText(scopeKey.requester)
   const title = useChatDisplayText(interaction.title)
   const targetLine = useChatDisplayText(ribbonTargetLine(scopeKey))
+  const target = <p className="mt-0.5 text-xs break-words text-text-muted">{targetLine}</p>
   const titleProps = {
     [DOCKED_CARD_TITLE_ATTRIBUTE]: '',
     id: `authorization-${interaction.interactionId}`,
@@ -85,23 +86,22 @@ export function RibbonIdentity({
           {pinQuestion ? question : null}
         </DockedCardHeader>
         {pinQuestion ? null : question}
-        <p className="mt-0.5 text-xs text-text-muted wrap-anywhere">{targetLine}</p>
+        {target}
       </>
     )
   }
   return (
-    // At least 10rem, so where the row is narrow the decisions wrap under it rather than squeeze it
-    // (beside a docked Session Summary).
-    <div className="flex min-w-40 flex-1 items-center gap-2">
+    // At least 16rem, so where the row is narrow the decisions wrap under it rather than squeeze
+    // what is asked into a column (beside a docked Session Summary).
+    <div className="flex min-w-64 flex-1 items-center gap-2">
       <LockKeyhole className="size-3.5 shrink-0 text-accent" />
       <div className="min-w-0">
         <RibbonKind queuedCount={queuedCount} requester={requester} />
-        <p {...titleProps} className="mt-0.5 truncate text-xs font-medium text-text-primary">
+        {/* Both wrap: what the person approves is read in full, never cut. */}
+        <p {...titleProps} className="mt-0.5 text-xs font-medium break-words text-text-primary">
           {title}
         </p>
-        <p className="mt-0.5 truncate text-xs text-text-muted" title={targetLine}>
-          {targetLine}
-        </p>
+        {target}
       </div>
     </div>
   )

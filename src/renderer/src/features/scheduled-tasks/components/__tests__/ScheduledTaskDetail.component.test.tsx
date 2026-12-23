@@ -108,4 +108,16 @@ describe('Scheduled task detail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await vi.waitFor(() => expect(onDeleted).toHaveBeenCalled())
   })
+  it('starts its delete confirmation on Cancel, which hands focus back to Delete', async () => {
+    renderDetail()
+
+    fireEvent.click(await screen.findByRole('button', { name: `Delete ${TASK.name}` }))
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: `Delete ${TASK.name}` })).toHaveFocus()
+    expect(mocks.execute).not.toHaveBeenCalledWith(
+      expect.objectContaining({ operation: 'delete' }),
+      undefined,
+    )
+  })
 })

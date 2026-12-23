@@ -7,8 +7,8 @@ import type { AgentTransportEvent } from '@shared/types/stream'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  createMachineAuthorizationGrantStore,
   MACHINE_AUTHORIZATION_GRANTS_FILE,
-  machineAuthorizationGrantStore,
 } from '../../adapters/machine-authorization-grant-store'
 import {
   atHead,
@@ -19,7 +19,12 @@ import { sessionHostStateRoot } from '../../boot/session-host-layout'
 import { grantProjectAuthorization } from '../../config/project-config'
 import { appPaths } from '../../host-shell/app-paths'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
-import { clearSessionGrants } from '../agent-authorization-grants'
+import {
+  clearSessionGrants,
+  grantForMachine,
+  listGrantsForMachine,
+  revokeForProject,
+} from '../agent-authorization-grants'
 import { requestAuthorization } from '../agent-authorization-request'
 import {
   clearAgentLoopInteractionBrokerForTests,
@@ -95,6 +100,11 @@ async function approve(
   await expect(pending).resolves.toBe(true)
 }
 
+/** This machine's file as another process (a CLI call, the next Host) opens it. */
+function anotherProcessStore() {
+  return createMachineAuthorizationGrantStore(sessionHostStateRoot(appPaths.userData()))
+}
+
 function onRequest(write: Parameters<typeof pullRequestScopeKey>[0], target: string) {
   return pullRequestScopeKey(write, target)
 }
@@ -129,7 +139,7 @@ describe('approving the pull request tools', () => {
     await expect(
       covered(onRequest('merge', `${REPOSITORY}#12@${HEAD}`), projectPath),
     ).resolves.toBe(false)
-    await expect(machineAuthorizationGrantStore().list()).resolves.toEqual([
+    await expect(listGrantsForMachine()).resolves.toEqual([
       expect.objectContaining({ resource: `comment:${REPOSITORY}` }),
     ])
   })
@@ -169,14 +179,27 @@ describe('approving the pull request tools', () => {
   it('never lets an approval of a request through on a kept grant, even one written by hand', async () => {
     const projectPath = await temporaryTestDirectory('pull-request-project-')
     const approval = onRequest('approve', `${REPOSITORY}#12`)
-    await machineAuthorizationGrantStore().grant(approval)
-    await machineAuthorizationGrantStore().grant(onRequest('approve', REPOSITORY))
+    await grantForMachine(approval)
+    await grantForMachine(onRequest('approve', REPOSITORY))
 
     await expect(covered(approval, projectPath)).resolves.toBe(false)
     // A session or standing answer, from a client that offered one anyway, allows it once only.
     await approve(approval, projectPath, 'session')
     await approve(approval, projectPath, 'project')
     await expect(covered(approval, projectPath)).resolves.toBe(false)
-    await expect(machineAuthorizationGrantStore().list()).resolves.toHaveLength(2)
+    await expect(listGrantsForMachine()).resolves.toHaveLength(2)
+  })
+
+  it('reads the file on every ask, so another process sees a grant kept or revoked', async () => {
+    const projectPath = await temporaryTestDirectory('pull-request-project-')
+    const comment = onRequest('comment', `${REPOSITORY}#12`)
+    await expect(covered(comment, projectPath)).resolves.toBe(false)
+
+    await anotherProcessStore().grant(onRequest('comment', REPOSITORY))
+    await expect(covered(comment, projectPath)).resolves.toBe(true)
+
+    await revokeForProject(projectPath, onRequest('comment', REPOSITORY))
+    await expect(anotherProcessStore().list()).resolves.toEqual([])
+    await expect(covered(comment, projectPath)).resolves.toBe(false)
   })
 })

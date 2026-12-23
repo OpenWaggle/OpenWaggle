@@ -19,15 +19,13 @@ interface AuthorizationGrantsRead {
 
 const NO_GRANTS: readonly ListedAuthorizationGrant[] = []
 
-function useProjectAuthorizationGrants(projectPath: string | null) {
+/** With no project open the Host lists only this machine's approvals, which belong to none. */
+function useProjectAuthorizationGrants(projectPath: string) {
   const [read, setRead] = useState<AuthorizationGrantsRead | null>(null)
   const [retryRevision, setRetryRevision] = useState(0)
-  const readable = projectPath !== null && projectPath !== ''
-  const request = readable ? `${projectPath}\u0000${String(retryRevision)}` : null
+  const request = `${projectPath}\u0000${String(retryRevision)}`
 
   useEffect(() => {
-    if (request === null || !projectPath) return
-
     // Cancellation matters more here than on a normal read: every row offers Revoke bound to the
     // *current* project, so painting a slower response for a previous project would invite revoking
     // a grant that is listed but belongs somewhere else.
@@ -52,10 +50,10 @@ function useProjectAuthorizationGrants(projectPath: string | null) {
   }, [projectPath, request, retryRevision])
 
   // Only the read for the project and attempt on screen counts; until it arrives it is loading.
-  const current = request !== null && read?.request === request ? read : null
+  const current = read?.request === request ? read : null
   return {
     grants: current?.grants ?? NO_GRANTS,
-    loading: request !== null && current === null,
+    loading: current === null,
     error: current?.error ?? false,
     reload: () => setRetryRevision((revision) => revision + 1),
   }
@@ -142,8 +140,16 @@ function AuthorizationGrantRow({
   )
 }
 
+function emptyMessage(projectOpen: boolean) {
+  return projectOpen
+    ? 'This project has no saved approvals. Approvals you keep will appear here.'
+    : 'This machine keeps no approvals. Open a project to see what it has approved.'
+}
+
 export function AuthorizationGrantsCard({ projectPath }: { readonly projectPath: string | null }) {
-  const { grants, loading, error, reload } = useProjectAuthorizationGrants(projectPath)
+  // Revoke and the list both take '' for "no project": this machine's approvals only.
+  const listedFor = projectPath ?? ''
+  const { grants, loading, error, reload } = useProjectAuthorizationGrants(listedFor)
 
   return (
     <div className="space-y-2">
@@ -155,11 +161,7 @@ export function AuthorizationGrantsCard({ projectPath }: { readonly projectPath:
       </div>
 
       <div className="overflow-hidden rounded-lg border border-border bg-bg">
-        {!projectPath ? (
-          <p className="px-5 py-3 text-xs text-text-tertiary">
-            Open a project to see what it has approved.
-          </p>
-        ) : error ? (
+        {error ? (
           <div
             role="alert"
             className="flex items-center justify-between gap-3 px-5 py-3 text-xs text-error-text"
@@ -172,20 +174,21 @@ export function AuthorizationGrantsCard({ projectPath }: { readonly projectPath:
         ) : loading ? (
           <p className="px-5 py-3 text-xs text-text-tertiary">Loading saved approvals…</p>
         ) : grants.length === 0 ? (
-          <p className="px-5 py-3 text-xs text-text-tertiary">
-            This project has no saved approvals. Approvals you keep will appear here.
-          </p>
+          <p className="px-5 py-3 text-xs text-text-tertiary">{emptyMessage(listedFor !== '')}</p>
         ) : (
           grants.map((grant) => (
             <AuthorizationGrantRow
               grant={grant}
               key={`${onThisMachine(grant) ? 'machine' : 'project'}:${authorizationScopeKeyId(grant)}`}
               onRevoked={reload}
-              projectPath={projectPath}
+              projectPath={listedFor}
             />
           ))
         )}
       </div>
+      {listedFor === '' && grants.length > 0 ? (
+        <p className="text-xs text-text-tertiary">Open a project to see its own approvals.</p>
+      ) : null}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
 import { SessionId } from '@shared/types/brand'
+import { pullRequestScopeKey } from '@shared/types/pull-request-authorization'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { AgentInteractionComposerPrompt } from '../AgentInteractionComposerPrompt'
@@ -132,5 +133,22 @@ describe('authorization decisions', () => {
     renderPrompt(questionRequest())
 
     expect(screen.queryByRole('button', { name: /Allow…/ })).not.toBeInTheDocument()
+  })
+
+  it('reads a pull request merge in full and offers it for this session only', () => {
+    const target = `github.com/OpenWaggle/OpenWaggle#12@${'a'.repeat(40)}`
+    renderPrompt({
+      ...authorizationRequest(),
+      title: 'Allow a pull request change?',
+      scopeKey: pullRequestScopeKey('merge', target),
+    })
+
+    expect(screen.getByText('Pull requests')).toBeInTheDocument()
+    // What the person approves wraps; a cut line would hide the head commit it is pinned to.
+    expect(screen.getByText('Allow a pull request change?')).not.toHaveClass('truncate')
+    expect(screen.getByText(`merge:${target} · Change a pull request`)).not.toHaveClass('truncate')
+    fireEvent.click(screen.getByRole('button', { name: /Allow…/ }))
+    expect(screen.getByRole('button', { name: 'Allow for this session' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Always allow/ })).not.toBeInTheDocument()
   })
 })

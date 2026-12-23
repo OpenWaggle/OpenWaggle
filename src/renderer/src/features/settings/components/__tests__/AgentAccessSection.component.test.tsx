@@ -245,12 +245,27 @@ describe('AgentAccessSection', () => {
     })
   })
 
-  it('tells the user to open a project when none is open', () => {
+  it("lists this machine's approvals with no project open, and revokes one there", async () => {
     setProjectPath(null)
+    listAuthorizationGrantsMock.mockResolvedValueOnce([commentsGrant]).mockResolvedValueOnce([])
     render(<AgentAccessSection />)
 
-    expect(screen.getByText('Open a project to see what it has approved.')).toBeInTheDocument()
-    expect(listAuthorizationGrantsMock).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: /^Revoke Change a pull request/ }))
+    expect(screen.getByText('Open a project to see its own approvals.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(revokeAuthorizationMock).toHaveBeenCalledWith(
+        '',
+        expect.objectContaining({
+          resource: 'comment:github.com/OpenWaggle/OpenWaggle',
+        }),
+      )
+    })
+    expect(
+      await screen.findByText(
+        'This machine keeps no approvals. Open a project to see what it has approved.',
+      ),
+    ).toBeInTheDocument()
+    expect(listAuthorizationGrantsMock).toHaveBeenCalledWith('')
   })
 
   it('reports an empty project rather than an empty card', async () => {

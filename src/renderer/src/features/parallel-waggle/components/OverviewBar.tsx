@@ -135,7 +135,8 @@ function KeepBar({ keep, busy }: { readonly keep: KeepConfirmation; readonly bus
         onChange={(event) => keep.onRemoveOtherWorktreesChange(event.target.checked)}
       />
       <span className="ml-auto flex flex-none items-center gap-1.5">
-        <Button variant="ghost" size="sm" disabled={busy} onClick={keep.onCancel}>
+        {/* Keep archives the other members, so the bar opens on Cancel (docs/agents/design.md). */}
+        <Button variant="ghost" size="sm" disabled={busy} autoFocus onClick={keep.onCancel}>
           Cancel
         </Button>
         <Button variant="primary" size="sm" disabled={busy} onClick={keep.onConfirm}>

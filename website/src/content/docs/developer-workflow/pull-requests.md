@@ -26,9 +26,15 @@ If the provider creates the request but OpenWaggle cannot add it to the session'
 
 ## Check and merge a request
 
-**View PR** opens the request inspector in the right sidebar. It shows the title, a link to the provider, the base and head branches, whether the request is open, draft or merged, the changed-file totals, and a link to the branch diff. When the provider reports them, it also shows checks, reviews, whether the request can merge, and comment counts. It does not refresh by itself, so refresh it when you want the latest state. If the session created several requests, you can switch between them here.
+**View PR** opens the request inspector in the right sidebar. Above its tabs it shows the title, whether the request is open, draft, merged or closed, its number, and its head and base branches. If the session created several requests, you can switch between them there. The inspector has three tabs. Use the Left and Right arrow keys, `Home` and `End` to move between them. Each request keeps the tab you chose while the sidebar stays open.
 
-**Open on GitHub** or **Open on GitLab** opens the request on the provider's site. When the provider says the request can merge, the inspector offers merge, squash or rebase. OpenWaggle asks you to confirm, checks the request and its head commit again, and then sends the merge to the provider. A disabled merge says what blocks it, such as failing checks, missing reviews, conflicts, draft status or a provider rule.
+- **Overview** says what blocks a merge, one sentence each: conflicts, a required check that failed or is still running, a missing approval or a request for changes, and draft status. A check that fails but is not required does not block the merge, and the Overview says so. Below are the merge controls, the author, the review state and the head commit, and the changed files with **Open in Changes**, which shows the branch diff in the Changes panel when the session has that branch checked out.
+- **Checks** lists every check on the head commit, grouped as failed, running, passed and skipped, with failed checks first and their summary in full. Each check says whether it is required and how long it took, and its icon opens it on the provider's site. The tab's label counts the failed checks.
+- **Conversation** lists comments, reviews and review threads, oldest first, with their Markdown text. Resolved threads start folded. Each entry opens on the provider's site. The tab's label counts the unresolved threads.
+
+The checks and the conversation update when OpenWaggle learns the request changed. The rest of the inspector does not refresh by itself, so refresh it when you want the latest state.
+
+**Open on GitHub** or **Open on GitLab** opens the request on the provider's site. When the provider says the request can merge, the **Overview** offers merge, squash or rebase. OpenWaggle asks you to confirm, checks the request and its head commit again, and then sends the merge to the provider. When the merge is off, the **Overview** says what blocks it, such as a provider rule that the checks and reviews do not explain.
 
 The inspector names the account that read the request, for example **via @jdoe_acme**.
 
@@ -119,7 +125,7 @@ For a GitHub host, OpenWaggle uses the first of these that exists:
 2. A token variable in the environment OpenWaggle started with. `GH_TOKEN` and `GITHUB_TOKEN` apply to github.com and GitHub Enterprise Cloud hosts (`*.ghe.com`). `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` apply only to the host that `GH_HOST` names.
 3. Your `gh` sign-in for the host. OpenWaggle asks `gh` for the token of the account it remembered for the repository, then of the active account.
 
-A saved token and a token variable apply to every repository on the host, so they come before the account you picked for a repository. Each GitHub host row in Settings names the credential in use under the host name, for example **Signed in as @jdoe** for the `gh` sign-in or **Token for @jdoe · saved 20 Dec** for a saved token. The row names a token's account once OpenWaggle has checked or used the token, which saving it does.
+A saved token and a token variable apply to every repository on the host, so they come before the account you picked for a repository. Each GitHub host row in Settings names the credential in use under the host name, for example **Signed in as @jdoe** for the `gh` sign-in or **Token for @jdoe · saved 20 Dec** for a saved token. OpenWaggle asks GitHub for a token's account once, the first time **Settings > Connections** shows the host after OpenWaggle starts, unless saving or using the token already named it.
 
 To save a token, choose **Add token** on the host's row, paste it and choose **Save**. The field says what the token needs and links to the page where GitHub creates one. OpenWaggle checks the token with GitHub first and does not save one GitHub refuses. It sends a token only to a host this list shows as GitHub. For any other host, add it as a GitHub host first. The token is stored encrypted on this computer and is never shown again. **Replace token** saves a new one. **Remove token** asks first, then deletes it.
 

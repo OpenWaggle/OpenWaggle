@@ -21,7 +21,9 @@ function DeleteTaskControl({
   readonly task: ScheduledTask
   readonly onDeleted?: () => void
 }) {
-  const [confirming, setConfirming] = useState(false)
+  // Null until asked; false once cancelled, which puts the keyboard back on the delete button
+  // that asked (docs/agents/design.md).
+  const [confirming, setConfirming] = useState<boolean | null>(null)
   const remove = useDeleteScheduledTask()
   if (!confirming) {
     return (
@@ -29,6 +31,7 @@ function DeleteTaskControl({
         variant="ghost"
         size="icon-sm"
         aria-label={`Delete ${task.name}`}
+        autoFocus={confirming === false}
         title="Delete"
         onClick={() => setConfirming(true)}
       >
@@ -47,7 +50,7 @@ function DeleteTaskControl({
       >
         Delete
       </Button>
-      <Button variant="ghost" size="xs" onClick={() => setConfirming(false)}>
+      <Button variant="ghost" size="xs" autoFocus onClick={() => setConfirming(false)}>
         Cancel
       </Button>
       {remove.error ? (

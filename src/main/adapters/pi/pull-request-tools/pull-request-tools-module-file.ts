@@ -5,7 +5,9 @@
  * them out of the main bundle, which every process reads and compiles at startup, and emits them
  * to this file beside it (scripts/vite/pull-request-tools-lazy-module.ts); the main bundle holds
  * only the tools' names, descriptions and schemas (pull-request-tools-parameters.ts). The
- * `source_control` tool's status and configure actions load here too, on its first call.
+ * `source_control` tool's status and configure actions load here too, on its first call, and so do
+ * the rules of the pull request writes' approvals with this machine's file of them
+ * (pull-request-tool-grants.ts), when the Host first needs them.
  *
  * The build scripts import this module, so it imports nothing.
  */
@@ -20,10 +22,15 @@ export const PULL_REQUEST_TOOLS_PEER_SOURCES = [
   'src/main/adapters/pi/agent-kernel/openwaggle-authorize-channel.ts',
   'src/main/adapters/pi/pull-request-tools/pull-request-tools-parameters.ts',
   'src/main/adapters/pi/source-control-tool-redaction.ts',
+  'src/main/adapters/platform-file-access.ts',
   'src/main/adapters/platform/hashing.ts',
+  'src/main/logger.ts',
+  'src/main/platform/platform-services.ts',
+  'src/main/services/source-control/source-control-settings-access.ts',
   'src/shared/schema.ts',
   'src/shared/schemas/source-control.ts',
-  'src/shared/types/pull-request-authorization.ts',
+  'src/shared/schemas/validation.ts',
+  'src/shared/types/agent-authorization-grants.ts',
   'src/shared/types/source-control.ts',
   'src/shared/utils/change-request-url.ts',
   'src/shared/utils/source-control-presentation.ts',

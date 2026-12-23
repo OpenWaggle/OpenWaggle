@@ -146,7 +146,6 @@ export function McpRemoveServer({
         <Button
           variant="danger"
           size="xs"
-          autoFocus
           disabled={actions.pending}
           onClick={() => {
             void actions.removeServer(server.name).then((removed) => {
@@ -159,6 +158,8 @@ export function McpRemoveServer({
         <Button
           variant="ghost"
           size="xs"
+          // A confirmation starts on Cancel, so Enter never removes.
+          autoFocus
           onClick={() => {
             setConfirming(false)
             setCancelled(true)

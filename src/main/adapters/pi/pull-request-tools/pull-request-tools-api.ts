@@ -121,3 +121,12 @@ export async function runPullRequestTool(call: PullRequestToolCall) {
  */
 export { configureSessionSourceControl } from '../source-control-tool-configure'
 export { readSourceControlStatus } from '../source-control-tool-status'
+
+/*
+ * The Host's rules for the pull request writes' approvals and this machine's file of them load
+ * here too, the first time a write asks, an approval is kept, or Settings lists or revokes one.
+ */
+export { pullRequestGrants } from './pull-request-tool-grants'
+
+/** A window's reads of one change request by its URL, for the Host's `change-request:read`. */
+export { readChangeRequestSectionByUrl } from '../../../services/source-control/change-request-url-reads'

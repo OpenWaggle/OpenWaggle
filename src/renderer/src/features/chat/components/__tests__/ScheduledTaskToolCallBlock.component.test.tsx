@@ -136,8 +136,12 @@ describe('Scheduled task hive-tool rows', () => {
     )
     expect(deleteTask).not.toHaveBeenCalled()
     expect(screen.getByText('Delete this task?')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByText('Delete this task?')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Delete scheduled task: Morning triage' }),
+    ).toHaveFocus()
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete scheduled task: Morning triage' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))

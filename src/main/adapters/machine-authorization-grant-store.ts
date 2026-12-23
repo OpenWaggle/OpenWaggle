@@ -7,12 +7,9 @@ import {
   type ScopedAuthorizationGrant,
 } from '@shared/types/agent-authorization-grants'
 import type { JsonObject, JsonValue } from '@shared/types/json'
-import { sessionHostStateRoot } from '../boot/session-host-layout'
-import { appPaths } from '../host-shell/app-paths'
 import { createLogger } from '../logger'
-import { isNotFound } from '../platform/platform-file-errors'
 import { platformPath, runPlatformEffect } from '../platform/platform-services'
-import { readFileText, writeFileAtomically } from './platform-file-access'
+import { fileTextIfPresent, writeFileAtomically } from './platform-file-access'
 
 /*
  * Approvals kept on this machine (ADR 0101, issue #702 PR 3): today the pull request tools'
@@ -25,6 +22,10 @@ import { readFileText, writeFileAtomically } from './platform-file-access'
  * grant this build cannot read (a newer build's capability, say) is skipped and kept as written,
  * and so is every top-level key it does not know. A file that is not a JSON object fails every
  * read and is never overwritten: the caller treats that as no grant.
+ *
+ * The Host loads this file with the pull request tools' module (pull-request-tools-module-file.ts),
+ * the first time a pull request write asks, a grant is kept, or Settings lists or revokes one. Every
+ * call reads the file again, so a grant another process kept counts on the next ask.
  */
 
 const logger = createLogger('machine-authorization-grants')
@@ -68,13 +69,8 @@ function decodeEntry(raw: JsonValue) {
 }
 
 async function readStored(file: string) {
-  let text: string
-  try {
-    text = await readFileText(file)
-  } catch (error) {
-    if (isNotFound(error)) return EMPTY
-    throw error
-  }
+  const text = await runPlatformEffect(fileTextIfPresent(file))
+  if (text === undefined) return EMPTY
   const decoded = safeDecodeUnknown(
     jsonObjectSchema,
     text.trim().length > 0 ? parseJsonUnknown(text) : {},
@@ -161,9 +157,4 @@ export function createMachineAuthorizationGrantStore(directory: string) {
         return true
       }),
   }
-}
-
-/** The approvals this machine's Session Host keeps, in its state folder. */
-export function machineAuthorizationGrantStore() {
-  return createMachineAuthorizationGrantStore(sessionHostStateRoot(appPaths.userData()))
 }

@@ -13,18 +13,28 @@ import type {
 } from '@shared/types/linked-change-request'
 import type { SourceControlAttention } from '@shared/types/source-control'
 import { parseChangeRequestUrl } from '@shared/utils/change-request-url'
+import type { PullRequestToolBackend } from '../../adapters/pi/pull-request-tools/pull-request-tool-context'
 import { createLogger } from '../../logger'
-import { changeRequestService } from './change-request-service-runtime'
-import { sourceControlSettingsAccess } from './source-control-runtime'
-import { settingsGitHubHostTest } from './source-control-settings-access'
+import type { ChangeRequestService } from './change-request-service'
+import {
+  type SourceControlSettingsAccess,
+  settingsGitHubHostTest,
+} from './source-control-settings-access'
 
 /*
  * A window's reads of one change request named by its URL: its checks and its conversation, for
  * the Change request inspector and the Session Summary (issue #702). They go through the one
  * change-request service, so they share its cache and the host's rate-limit budget with the
  * agent's tools and the watches. A request's host is GitHub's only when the person's Settings say
- * so, as for a link the person makes.
+ * so, as for a link the person makes. It loads with the pull request tools' module
+ * (pull-request-tools-module-file.ts) on the first read; the Host passes its live services in.
  */
+
+/** The Host's change-request service and source-control Settings, as the tools have them. */
+export interface ChangeRequestUrlReadBackend {
+  readonly service: PullRequestToolBackend['service']
+  readonly access: () => SourceControlSettingsAccess
+}
 
 const logger = createLogger('change-request-url-reads')
 
@@ -51,8 +61,11 @@ function namedRequest(identity: LinkedChangeRequestIdentity | null) {
 }
 
 /** The request a URL names on a host OpenWaggle has a driver for, or why it cannot be read. */
-async function requestTarget(target: LinkedChangeRequestTarget) {
-  const isGitHubHost = settingsGitHubHostTest(await sourceControlSettingsAccess().read())
+async function requestTarget(
+  target: LinkedChangeRequestTarget,
+  access: ChangeRequestUrlReadBackend['access'],
+) {
+  const isGitHubHost = settingsGitHubHostTest(await access().read())
   const named = namedRequest(parseChangeRequestUrl(target.url, isGitHubHost))
   if (named === null) {
     return failure('invalid-target', 'This is not the web address of a pull or merge request.')
@@ -78,12 +91,18 @@ async function requestTarget(target: LinkedChangeRequestTarget) {
 /** Runs one service read of the request a URL names; nothing it does throws to the window. */
 async function readByUrl<T>(
   target: LinkedChangeRequestTarget,
-  read: (request: ChangeRequestTarget) => Promise<ChangeRequestOutcome<T>>,
+  backend: ChangeRequestUrlReadBackend,
+  read: (
+    service: ChangeRequestService,
+    request: ChangeRequestTarget,
+  ) => Promise<ChangeRequestOutcome<T>>,
 ) {
   try {
-    const request = await requestTarget(target)
+    const request = await requestTarget(target, backend.access)
     if ('ok' in request) return request
-    const outcome: ChangeRequestOutcome<T> = await read(request)
+    const outcome: ChangeRequestOutcome<T> = await backend
+      .service()
+      .use((service) => read(service, request))
     return outcome
   } catch (error) {
     logger.warn('Could not read a change request for the window', { cause: String(error) })
@@ -99,20 +118,20 @@ async function readByUrl<T>(
 export async function readChangeRequestSectionByUrl(
   target: LinkedChangeRequestTarget,
   section: ChangeRequestSectionName,
+  backend: ChangeRequestUrlReadBackend,
 ) {
-  const service = () => changeRequestService()
   return match(section)
     .with('checks', async (name) => {
       const read: ChangeRequestSectionRead = {
         section: name,
-        outcome: await readByUrl(target, (request) => service().checks(request)),
+        outcome: await readByUrl(target, backend, (service, request) => service.checks(request)),
       }
       return read
     })
     .with('conversation', async (name) => {
       const read: ChangeRequestSectionRead = {
         section: name,
-        outcome: await readByUrl(target, (request) => service().activity(request)),
+        outcome: await readByUrl(target, backend, (service, request) => service.activity(request)),
       }
       return read
     })

@@ -50,6 +50,13 @@ export interface AgentAuthorizationScopeKey {
   readonly resource?: string
 }
 
+/**
+ * The requester every pull request write asks under. Its rules live in
+ * `pull-request-authorization.ts`, which the Host loads with the pull request tools, so the Host
+ * tells a pull request key apart by this id alone.
+ */
+export const PULL_REQUEST_REQUESTER_ID = 'openwaggle:pull-requests'
+
 /** A persisted grant, with the moment it was given so Settings can show it. */
 export interface ScopedAuthorizationGrant extends AgentAuthorizationScopeKey {
   readonly grantedAt: number

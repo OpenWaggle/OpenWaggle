@@ -10,6 +10,7 @@ import {
   grantForProject,
   listGrantsForMachine,
   listGrantsForProject,
+  revokeForMachine,
   revokeForProject,
 } from './agent-authorization-grants'
 
@@ -57,7 +58,18 @@ export function grantProjectAuthorizationOperation(rawProjectPath: unknown, rawK
   return editProjectAuthorizationOperation(rawProjectPath, rawKey, grantForProject)
 }
 
+/**
+ * Revokes from the project's file or this machine's, or, with no project (Settings with none
+ * open lists only this machine's approvals), from this machine's alone.
+ */
 export function revokeProjectAuthorizationOperation(rawProjectPath: unknown, rawKey: unknown) {
+  if (typeof rawProjectPath === 'string' && rawProjectPath.trim() === '') {
+    return Effect.gen(function* () {
+      const key = yield* validateAuthorizationScopeKey(rawKey)
+      // One already gone is not in effect either, so it counts as revoked.
+      yield* Effect.promise(() => revokeForMachine(key))
+    })
+  }
   return editProjectAuthorizationOperation(rawProjectPath, rawKey, revokeForProject)
 }
 
@@ -68,16 +80,16 @@ function listedAt(grant: ScopedAuthorizationGrant, place: ListedAuthorizationGra
 
 /**
  * Every persistent grant a project records, then those this machine keeps, for the Settings list.
- * A missing or blank project path lists none rather than failing, as the window's read always did.
+ * A missing or blank project path lists only this machine's, which belong to no project.
  */
 export function listProjectAuthorizationGrantsOperation(rawProjectPath: unknown) {
   return Effect.gen(function* () {
     const projectPath = yield* validateProjectPath(
       typeof rawProjectPath === 'string' ? rawProjectPath : null,
     )
-    if (!projectPath) return []
     const [project, machine] = yield* Effect.tryPromise({
-      try: () => Promise.all([listGrantsForProject(projectPath), listGrantsForMachine()]),
+      try: () =>
+        Promise.all([projectPath ? listGrantsForProject(projectPath) : [], listGrantsForMachine()]),
       catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
     })
     return [

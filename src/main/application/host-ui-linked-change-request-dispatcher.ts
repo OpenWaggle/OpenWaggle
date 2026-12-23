@@ -14,8 +14,17 @@ import {
   type HostUiLinkedChangeRequestChannel,
 } from '@shared/types/host-ui-revision-40'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
+import type {
+  ChangeRequestSectionName,
+  ChangeRequestSectionRead,
+  LinkedChangeRequestTarget,
+} from '@shared/types/linked-change-request'
 import * as Effect from 'effect/Effect'
-import { readChangeRequestSectionByUrl } from '../services/source-control/change-request-url-reads'
+import {
+  LIVE_PULL_REQUEST_TOOL_BACKEND,
+  loadPullRequestTools,
+} from '../adapters/pi/pull-request-tools/pull-request-tools-extension'
+import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../adapters/source-control/github-change-requests/github-change-requests-module'
 import { startChangeRequestWatch, stopChangeRequestWatch } from './change-request-watch'
 import { requireHostUiArgCount, TWO_ARGUMENTS } from './host-ui-operation-validation'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
@@ -27,6 +36,28 @@ import {
 } from './linked-change-requests'
 
 const THREE_ARGUMENTS = 3
+
+/**
+ * A window's read of one request's section by its URL (change-request-url-reads.ts), which loads
+ * with the pull request tools' module and reads through the service the tools use. It never
+ * throws to the window: a module that cannot load answers as the service does then.
+ */
+async function readChangeRequestSection(
+  target: LinkedChangeRequestTarget,
+  section: ChangeRequestSectionName,
+) {
+  try {
+    return await (
+      await loadPullRequestTools()
+    ).readChangeRequestSectionByUrl(target, section, LIVE_PULL_REQUEST_TOOL_BACKEND)
+  } catch {
+    const read: ChangeRequestSectionRead = {
+      section,
+      outcome: { ok: false, code: 'unknown', message: GITHUB_CHANGE_REQUESTS_UNAVAILABLE },
+    }
+    return read
+  }
+}
 
 export function isHostUiLinkedChangeRequestChannel(
   channel: HostBackedGuiChannel,
@@ -119,7 +150,7 @@ export function dispatchHostUiLinkedChangeRequestOperation(
           }),
         ),
         Effect.flatMap(({ target, section }) =>
-          Effect.promise(() => readChangeRequestSectionByUrl(target, section)),
+          Effect.promise(() => readChangeRequestSection(target, section)),
         ),
       ),
     )

@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clearTokenLoginsForTests, type ProviderTokenLogin } from '../provider-token-login'
+import {
+  clearTokenLoginsForTests,
+  type ProviderTokenLogin,
+  tokenLoginFor,
+} from '../provider-token-login'
 import {
   checkedTokenRefusal,
   isDecidedGithubHost,
@@ -103,36 +107,42 @@ describe('the Source control hosts list', () => {
 
   afterEach(() => clearTokenLoginsForTests())
 
-  it('names the account of a token the Host heard named, and asks the host nothing on a list', async () => {
+  it('names each token account once and keeps it, through the shared login cache', async () => {
     const { access } = memoryAccess({ sourceControlHostProviders: { 'code.acme.io': 'github' } })
     const tokens = memoryTokenStore([
       { provider: 'github', host: 'code.acme.io', token: 'ghp_saved', savedAt: SAVED_AT },
     ])
+    const tokenLogin = vi.fn<ProviderTokenLogin>(async (host) =>
+      host === 'code.acme.io' ? { ok: true, login: 'acme-bot' } : { ok: false, message: 'no' },
+    )
     const list = () =>
       listSourceControlHosts(
         access,
         { readCliHosts: async () => CLI_HOSTS, isCliInstalled: async () => true },
         { tokens: async () => tokens, environment: () => ({ GH_TOKEN: 'ghp_env' }) },
-        true,
+        (host, token) => tokenLoginFor(host, token, tokenLogin),
       )
     const inUse = (overview: Awaited<ReturnType<typeof list>>, host: string) =>
       overview.hosts.find((entry) => entry.host === host)?.credential?.inUse
 
-    const unnamed = await list()
-    expect(inUse(unnamed, 'code.acme.io')).toEqual({ source: 'settings', account: null })
-
-    // What the check on Save, or a pull request read with the token, leaves behind.
-    const tokenLogin = vi.fn<ProviderTokenLogin>(async () => ({ ok: true, login: 'acme-bot' }))
-    await checkedTokenRefusal(tokenLogin, async () => true)('github', 'code.acme.io', 'ghp_saved')
     const named = await list()
-
     expect(inUse(named, 'code.acme.io')).toEqual({ source: 'settings', account: 'acme-bot' })
+    // A refused token is listed without an account, and not asked about again for a while.
     expect(inUse(named, 'github.com')).toEqual({
       source: 'environment',
       variable: 'GH_TOKEN',
       account: null,
     })
-    expect(tokenLogin).toHaveBeenCalledOnce()
+    await list()
+    expect(tokenLogin).toHaveBeenCalledTimes(2)
+    // Without `tokenAccount` (the agent's tool), nothing is named and nothing asked.
+    const unnamed = await listSourceControlHosts(
+      access,
+      { readCliHosts: async () => CLI_HOSTS, isCliInstalled: async () => true },
+      { tokens: async () => tokens, environment: () => ({ GH_TOKEN: 'ghp_env' }) },
+    )
+    expect(inUse(unnamed, 'code.acme.io')).toEqual({ source: 'settings', account: null })
+    expect(tokenLogin).toHaveBeenCalledTimes(2)
   })
 
   it('refuses a token the host rejects without repeating it, and remembers an accepted one', async () => {

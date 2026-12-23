@@ -54,7 +54,7 @@ export function rememberTokenLogin(host: string, token: string, login: string) {
  * What is known of a token's account without asking: the login, null when the host refused or
  * did not answer a few minutes ago, or undefined when nobody asked yet (or that was long ago).
  */
-export function knownTokenLogin(host: string, token: string, now: number = Date.now()) {
+function knownTokenLogin(host: string, token: string, now: number = Date.now()) {
   const entry = known.get(keyOf(host, token))
   if (entry === undefined || (entry.login === null && entry.retryAt <= now)) return undefined
   return entry.login
