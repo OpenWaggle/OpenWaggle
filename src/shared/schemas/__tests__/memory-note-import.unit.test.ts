@@ -3,7 +3,7 @@ import { safeDecodeUnknown } from '../../schema'
 import {
   memoryImportPreviewRequestSchema,
   memoryNotesImportRequestSchema,
-} from '../memory-note-import'
+} from '../memory-notes-page'
 import { memoryNotesCopyRequestSchema } from '../memory-notes-page'
 
 function accepts(schema: Parameters<typeof safeDecodeUnknown>[0], value: unknown) {

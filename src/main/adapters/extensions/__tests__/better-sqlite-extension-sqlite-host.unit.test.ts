@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
-import type { ExtensionSqliteOwner } from '../../../ports/extension-sqlite-host'
+import type { ExtensionSqliteOwner } from '../../../ports/extension-host-capabilities'
 import { MAX_OPEN_EXTENSION_DATABASES } from '../better-sqlite-extension-sqlite-host'
 import { makeHost, notes, opened, other } from './extension-sqlite-test-support'
 

@@ -7,8 +7,9 @@
  * the main build emits beside the bundle, streams an answer from a local server through Pi's
  * OpenAI and Google APIs, each SDK in another such file, loads an extension written in
  * TypeScript from a file through jiti, which the main build emits beside the bundle too, and has
- * Pi load highlight.js's full language set from one more such file and highlight a language
- * outside its startup set. It also loads `@openwaggle/pi-waggle` from the same bundle: the source
+ * Pi highlight one of its 21 startup languages through highlight.js in one more such file, still
+ * knowing only those 21, then load the full language set and highlight a language outside them.
+ * It also loads `@openwaggle/pi-waggle` from the same bundle: the source
  * module its declared Pi extension entry is built from, and the desktop Waggle loop.
  * Last, it sends a request through the MCP secure fetch to a server on loopback, through undici in
  * one more such file, which the web search fork is handed too, and shows that Node's fetch kept its

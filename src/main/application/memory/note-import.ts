@@ -33,7 +33,7 @@ import {
   noteTextAsOneLine,
   PERSONAL_NOTES,
 } from '../../domain/memory/note'
-import { importedNoteDraft, importedNoteKey } from '../../domain/memory/note-import-drafts'
+import { importedNoteDraft, importedNoteKey } from '../../domain/memory/note-import-entries'
 import type { ImportedEntry } from '../../domain/memory/note-import-entries'
 import { markdownNoteEntries } from '../../domain/memory/note-import-entries'
 import {

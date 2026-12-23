@@ -28,7 +28,7 @@ import {
   noteChangeWrites,
   noteChangeWrittenIds,
 } from '../../domain/memory/note-change-reversal'
-import { notesInEffect } from '../../domain/memory/notes-in-effect'
+import { notesInEffect } from '../../domain/memory/always-loaded-limit'
 import { createLogger } from '../../logger'
 import type { MemoryProviderShape } from '../../ports/memory-provider'
 import type { ReplacedNotesStoreShape } from '../../ports/replaced-notes-store'

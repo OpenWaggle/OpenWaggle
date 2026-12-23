@@ -1,20 +1,22 @@
-import { invoke } from './electron-transport'
+import { scopedInvoke } from './electron-transport'
+
+const memory = scopedInvoke('memory:')
 
 /**
  * The Memory page (#622, ADR 0097): the notes page, the providers, copy and import the Session Host
  * serves, and the window's folder and import file dialogs.
  */
 export const memoryApi = {
-  listMemoryNotes: invoke('memory:list-notes'),
-  manageMemoryNotes: invoke('memory:manage-notes'),
-  getMemoryActivityCounts: invoke('memory:activity-counts'),
-  selectMemoryFolder: invoke('memory:select-folder'),
-  listMemoryProviders: invoke('memory:list-providers'),
-  updateMemoryProviders: invoke('memory:update-providers'),
-  countMemoryProviderNotes: invoke('memory:provider-notes-count'),
-  copyMemoryNotes: invoke('memory:copy-notes'),
-  listMemoryImportSources: invoke('memory:import-sources'),
-  previewMemoryImport: invoke('memory:import-preview'),
-  importMemoryNotes: invoke('memory:import-notes'),
-  chooseMemoryImportFile: invoke('memory:choose-import-file'),
+  listMemoryNotes: memory('list-notes'),
+  manageMemoryNotes: memory('manage-notes'),
+  getMemoryActivityCounts: memory('activity-counts'),
+  selectMemoryFolder: memory('select-folder'),
+  listMemoryProviders: memory('list-providers'),
+  updateMemoryProviders: memory('update-providers'),
+  countMemoryProviderNotes: memory('provider-notes-count'),
+  copyMemoryNotes: memory('copy-notes'),
+  listMemoryImportSources: memory('import-sources'),
+  previewMemoryImport: memory('import-preview'),
+  importMemoryNotes: memory('import-notes'),
+  chooseMemoryImportFile: memory('choose-import-file'),
 }

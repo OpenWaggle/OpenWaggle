@@ -5,7 +5,7 @@ import * as Layer from 'effect/Layer'
 import { describe, expect, it } from 'vitest'
 import { appPaths } from '../../../host-shell/app-paths'
 import { PlatformServicesLive } from '../../../platform/platform-services'
-import { ExtensionSqliteHost } from '../../../ports/extension-sqlite-host'
+import { ExtensionSqliteHost } from '../../../ports/extension-host-capabilities'
 import { BetterSqliteExtensionSqliteHostLive } from '../better-sqlite-extension-sqlite-host'
 
 const owner = { extensionId: 'live-ext', packageScope: { kind: 'global' } } as const

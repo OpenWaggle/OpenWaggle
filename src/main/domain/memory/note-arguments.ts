@@ -2,6 +2,8 @@
  * The two ways a save changes notes besides adding one (#622 decision 23): an expiry the agent
  * gives with `until`, and the notes a save replaces or removes with `replaces`.
  */
+import type { NoteRecord } from '@shared/types/memory'
+import { type Note, NoteId, normalizeNoteDetails, normalizeNoteText } from './note'
 import { isNoteReference } from './note-provider-ids'
 
 type Checked<T> =
@@ -77,4 +79,27 @@ export function normalizeReplacedNoteIds(raw: readonly string[]) {
     )
   }
   return accepted(ids.filter(isNoteReference))
+}
+
+/** The note to save again, or null when the record is not one that could have been saved. */
+export function restoredNote(record: NoteRecord) {
+  // A shortened copy lost the rest of the provider's note and must never be written back (ADR 0097).
+  if (record.shortened === true) return null
+  if (!isNoteReference(record.id)) return null
+  const text = normalizeNoteText(record.text)
+  const details = normalizeNoteDetails(record.details)
+  if (!text.ok || !details.ok) return null
+  const { details: _details, ...rest } = record
+  const note: Note = {
+    ...rest,
+    id: NoteId(record.id),
+    text: text.text,
+    ...(details.text === undefined ? {} : { details: details.text }),
+  }
+  return note
+}
+
+export function alreadyRestored(current: ReadonlyMap<string, Note>, note: Note) {
+  const held = current.get(note.id)
+  return held !== undefined && held.text === note.text && held.details === note.details
 }

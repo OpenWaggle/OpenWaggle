@@ -35,14 +35,14 @@ import type { AgentKernelMemoryTool } from '../../ports/agent-kernel-memory'
 import type { EnvironmentIdentityShape } from '../../ports/environment-identity'
 import type { MemoryProviderShape } from '../../ports/memory-provider'
 import { findReplacedNotes } from './note-corrections'
-import { decodeSaveNoteArguments } from './save-note-arguments'
+import { decodeSaveNoteArguments } from './note-tool-providers'
 import {
   chosenNoteToolProvider,
   type NoteToolProvider,
   withProviderParameter,
   writableProviders,
 } from './note-tool-providers'
-import { alwaysLoadedRefusal } from './save-note-limit'
+import { alwaysLoadedRefusal } from './note-tool-providers'
 import type { NoteMutationApproval } from './note-mutation-approval'
 import {
   answeredSave,
