@@ -78,4 +78,14 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'main.startup.host-node.bytes', from: 9_699_328, to: 9_764_864 },
   { name: 'main.startup.modules', from: 5_328, to: 5_360 },
   { name: 'main.boot.bytes', from: 26_624, to: 26_880 },
+  // The Session side of the pull request work (#702 PR 3, noted in ADR 0101). The whole renderer
+  // build grows by the new lazy screens (the change request inspector's tabs, the linked change
+  // request surfaces), while the first load gets smaller: every linked change request surface
+  // loads with the Session Summary's chunk, 20 small first-load modules share one chunk, and the
+  // Lineups and Pairs menus' bodies load on their own.
+  { name: 'renderer.assets.bytes', from: 20_119_552, to: 20_250_624 },
+  { name: 'renderer.chat-surface.bytes', from: 880_640, to: 876_544 },
+  { name: 'renderer.assets.files', from: 584, to: 564 },
+  { name: 'renderer.chat-ready.requests', from: 144, to: 121 },
+  { name: 'renderer.chat-ready.chunks', from: 138, to: 115 },
 ]
