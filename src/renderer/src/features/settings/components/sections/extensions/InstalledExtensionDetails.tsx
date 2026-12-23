@@ -1,3 +1,4 @@
+import type { ExtensionInstallScope } from '@shared/types/extension-install'
 import type {
   ExtensionContributionRegistryView,
   ExtensionPackageSummary,
@@ -28,6 +29,18 @@ function displayedPath(extensionPackage: ExtensionPackageSummary) {
     : tildifyPath(extensionPackage.packagePath)
 }
 
+/** The package's scope as the Host keys its note link Allows; null for a project with no path. */
+function installScopeOf(extensionPackage: ExtensionPackageSummary) {
+  const { scope } = extensionPackage
+  if (scope.kind !== 'project') {
+    const global: ExtensionInstallScope = { kind: 'global' }
+    return global
+  }
+  if (scope.projectPath === undefined) return null
+  const project: ExtensionInstallScope = { kind: 'project', projectPath: scope.projectPath }
+  return project
+}
+
 /**
  * Everything about one installed extension (issue #671): where it is and where it came from, its
  * state, what it contributes and declares, its build and diagnostics, which projects use it, and
@@ -47,6 +60,7 @@ export function InstalledExtensionDetails({
   readonly onSetProjectDisabled: (projectPath: string, disabled: boolean) => void
 }) {
   const displayRoots = displayRootsOf(extensionPackage)
+  const allowScope = installScopeOf(extensionPackage)
   const packageRegistry = registryForPackage(registry, extensionPackage)
   const entries = packageRegistry?.entries ?? []
   const source = extensionPackage.installSource
@@ -82,10 +96,13 @@ export function InstalledExtensionDetails({
         requirements={extensionPackage.requirements}
         displayRoots={displayRoots}
       />
-      <ExtensionAllowedLinks
-        extensionId={extensionPackage.id}
-        extensionName={extensionPackage.manifest?.name ?? extensionPackage.id}
-      />
+      {allowScope === null ? null : (
+        <ExtensionAllowedLinks
+          extensionId={extensionPackage.id}
+          extensionName={extensionPackage.manifest?.name ?? extensionPackage.id}
+          scope={allowScope}
+        />
+      )}
       <ManifestBadges extensionPackage={extensionPackage} />
       <div className="flex flex-wrap gap-2">
         <ProjectOverrideActions

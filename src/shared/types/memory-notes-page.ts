@@ -3,6 +3,7 @@
  * sends the page for one set of notes, the changes the page asks for, and the local counts of the
  * last 30 days.
  */
+import type { ExtensionInstallScope } from './extension-install'
 import type { AlwaysLoadedLimit, NoteLoadKind, NoteRecord, NoteSource } from './memory'
 
 /** Which set of notes the page shows: Personal notes, or one project's notes. */
@@ -150,9 +151,10 @@ export type MemoryNoteLinkDecision =
     }
   | { readonly kind: 'refused'; readonly message: string }
 
-/** Take back the person's Allow of one scheme for one extension (Settings > Extensions). */
+/** Take back the person's Allow of one scheme for one package, by ID and scope (Settings > Extensions). */
 export interface MemoryNoteLinkRevokeRequest {
   readonly extensionId: string
+  readonly scope: ExtensionInstallScope
   readonly scheme: string
 }
 

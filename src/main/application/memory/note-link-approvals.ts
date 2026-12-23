@@ -8,11 +8,12 @@
  */
 export const NOTE_LINK_APPROVAL_TTL_MS = 5 * 60_000
 /** More open questions than a person answers at once; the oldest is dropped past it. */
-const MAX_PENDING_APPROVALS = 32
+export const MAX_PENDING_APPROVALS = 32
 
 export interface NoteLinkApprovalSubject {
   readonly noteId: string
-  readonly extensionId: string
+  /** The package the link belongs to, by scope and ID (`noteLinkAllowKey`). */
+  readonly allowKey: string
   readonly scheme: string
 }
 
@@ -28,6 +29,8 @@ export interface NoteLinkApprovals {
    * second Allow with it, or one after a mismatch, is asked again.
    */
   readonly redeem: (token: string, subject: NoteLinkApprovalSubject, now: number) => boolean
+  /** How many questions are still open; a mint drops the expired ones first. */
+  readonly openCount: () => number
 }
 
 export function createNoteLinkApprovals() {
@@ -53,10 +56,11 @@ export function createNoteLinkApprovals() {
         approval !== undefined &&
         approval.expiresAt > now &&
         approval.noteId === subject.noteId &&
-        approval.extensionId === subject.extensionId &&
+        approval.allowKey === subject.allowKey &&
         approval.scheme === subject.scheme
       )
     },
+    openCount: () => pending.size,
   }
   return approvals
 }

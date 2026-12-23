@@ -199,7 +199,7 @@ export function uninstallExtension(input: {
             )
           }
           yield* deleteLifecycle(input.scope, input.extensionId)
-          yield* forgetExtensionNoteLinkAllows(input.extensionId)
+          yield* forgetExtensionNoteLinkAllows(input.extensionId, input.scope)
           const result: ExtensionUninstallResult = {
             id: input.extensionId,
             scope: input.scope,

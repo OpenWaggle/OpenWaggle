@@ -6,6 +6,7 @@
 import { NOTE_LOAD_KINDS, NOTE_OPEN_URL_MAX_LENGTH } from '@shared/constants/memory'
 import { Schema, SchemaCheck } from '@shared/schema'
 import { hasUnsafeNoteUrlCharacter } from '@shared/utils/note-open-url'
+import { extensionInstallScopeSchema } from './extension-install'
 
 const MAX_PATH_LENGTH = 4096
 /** An extension provider's qualified note ID can carry a vault path (ADR 0097). */
@@ -167,6 +168,7 @@ const linkMessageSchema = Schema.String.pipe(Schema.check(SchemaCheck.maxLength(
 /** Settings > Extensions takes back one Allow; only the Host writes the setting (Q53). */
 export const memoryNoteLinkRevokeRequestSchema = Schema.Struct({
   extensionId: idSchema,
+  scope: extensionInstallScopeSchema,
   scheme: linkMessageSchema,
 })
 

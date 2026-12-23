@@ -1,118 +1,18 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import type { MemoryNoteLinkRequest } from '@shared/types/memory-notes-page'
-import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
-import * as Effect from 'effect/Effect'
-import * as Layer from 'effect/Layer'
 import { describe, expect, it } from 'vitest'
-import { testNote } from '../../../adapters/memory/__tests__/comb-test-support'
-import type { Note } from '../../../domain/memory/note'
-import { NoteId } from '../../../domain/memory/note'
-import { MemoryProvider, type ListNotesRequest } from '../../../ports/memory-provider'
-import {
-  type CoordinatedMemoryProvider,
-  MemoryProviderDirectory,
-} from '../../../ports/memory-providers'
-import { SettingsService } from '../../../services/settings-service'
-import { createNoteLinkApprovals } from '../note-link-approvals'
 import {
   forgetExtensionNoteLinkAllows,
   NO_NOTE_LINK_MESSAGE,
   NOTE_LINK_REFUSED_MESSAGE,
-  resolveMemoryNoteLink,
   revokeMemoryNoteLinkScheme,
 } from '../note-links'
-
-const PROVIDER_KEY = 'ext:memory-notebook/handbook'
-const EXTENSION_ID = 'memory-notebook'
-const OBSIDIAN_URL = 'obsidian://open?vault=Handbook&file=Team'
-
-function extensionNote(rawId: string, openUrl?: string) {
-  return testNote({
-    id: NoteId(`${PROVIDER_KEY}:${rawId}`),
-    providerKey: PROVIDER_KEY,
-    ...(openUrl === undefined ? {} : { openUrl }),
-  })
-}
-
-/**
- * The Host's Memory with one extension provider holding `notes`, whose manifest declares
- * `schemes`, and Settings kept in memory so a saved Allow is read back.
- */
-function harness(options: {
-  notes: readonly Note[]
-  readonly schemes?: readonly string[]
-  readonly allowed?: Settings['extensionOpenUrlSchemesAllowed']
-  readonly failSave?: true
-}) {
-  let settings: Settings = {
-    ...DEFAULT_SETTINGS,
-    extensionOpenUrlSchemesAllowed: options.allowed ?? {},
-  }
-  const listed: ListNotesRequest[] = []
-  const provider: CoordinatedMemoryProvider = fromPartial({
-    key: PROVIDER_KEY,
-    name: 'Handbook',
-    extensionId: EXTENSION_ID,
-    extensionName: 'Memory Notebook',
-    ...(options.schemes === undefined ? {} : { openUrlSchemes: options.schemes }),
-  })
-  const layer = Layer.mergeAll(
-    Layer.succeed(
-      MemoryProvider,
-      fromPartial({
-        list: (request: ListNotesRequest) => {
-          listed.push(request)
-          return Effect.succeed({ notes: options.notes })
-        },
-      }),
-    ),
-    Layer.succeed(
-      MemoryProviderDirectory,
-      fromPartial({ registered: () => Effect.succeed([provider]) }),
-    ),
-    Layer.succeed(
-      SettingsService,
-      fromPartial({
-        get: () => Effect.succeed(settings),
-        update: (partial: Partial<Settings>) =>
-          options.failSave
-            ? Effect.fail(new Error('disk full'))
-            : Effect.sync(() => {
-                settings = { ...settings, ...partial }
-              }),
-      }),
-    ),
-  )
-  const approvals = createNoteLinkApprovals()
-  return {
-    listed,
-    allowed: () => settings.extensionOpenUrlSchemesAllowed,
-    /** The provider gives the note another link from now on. */
-    relink: (notes: readonly Note[]) => {
-      options.notes = notes
-    },
-    resolve: (request: Omit<MemoryNoteLinkRequest, 'scope'>) =>
-      Effect.runPromise(
-        Effect.provide(
-          resolveMemoryNoteLink({ scope: { kind: 'personal' }, ...request }, approvals),
-          layer,
-        ),
-      ),
-    /** Asks, then answers Allow with the question's token. */
-    allow: async (noteId: string) => {
-      const asked = await Effect.runPromise(
-        Effect.provide(
-          resolveMemoryNoteLink({ scope: { kind: 'personal' }, noteId }, approvals),
-          layer,
-        ),
-      )
-      if (asked.kind !== 'needs-approval') throw new Error(`expected a question, got ${asked.kind}`)
-      return asked.approvalToken
-    },
-    run: <A, E>(effect: Effect.Effect<A, E, SettingsService>) =>
-      Effect.runPromise(Effect.provide(effect, layer)),
-  }
-}
+import {
+  EXTENSION_ID,
+  extensionNote,
+  GLOBAL_KEY,
+  harness,
+  OBSIDIAN_URL,
+  PROVIDER_KEY,
+} from './note-links.test-support'
 
 describe('the Host decides whether a note’s link opens (Q53)', () => {
   it('opens an https link without asking, reading the note from its own provider', async () => {
@@ -142,9 +42,13 @@ describe('the Host decides whether a note’s link opens (Q53)', () => {
     expect(host.allowed()).toEqual({})
   })
 
-  it('saves Allow by extension and scheme, then opens without asking again', async () => {
+  it('saves Allow by package (scope and ID) and scheme, then opens without asking again', async () => {
     const note = extensionNote('team', OBSIDIAN_URL)
-    const host = harness({ notes: [note], schemes: ['obsidian'], allowed: { other: ['zotero'] } })
+    const host = harness({
+      notes: [note],
+      schemes: ['obsidian'],
+      allowed: { 'global:other': ['zotero'] },
+    })
     const approvalToken = await host.allow(note.id)
 
     await expect(host.resolve({ noteId: note.id, approvalToken })).resolves.toEqual({
@@ -152,7 +56,7 @@ describe('the Host decides whether a note’s link opens (Q53)', () => {
       url: OBSIDIAN_URL,
       allowed: true,
     })
-    expect(host.allowed()).toEqual({ other: ['zotero'], [EXTENSION_ID]: ['obsidian'] })
+    expect(host.allowed()).toEqual({ 'global:other': ['zotero'], [GLOBAL_KEY]: ['obsidian'] })
     await expect(host.resolve({ noteId: note.id })).resolves.toEqual({
       kind: 'open',
       url: OBSIDIAN_URL,
@@ -222,30 +126,42 @@ describe('the Host decides whether a note’s link opens (Q53)', () => {
   it('takes back one scheme of one extension, and forgets an uninstalled one', async () => {
     const host = harness({
       notes: [],
-      allowed: { [EXTENSION_ID]: ['obsidian', 'zotero'], other: ['logseq'] },
+      allowed: { [GLOBAL_KEY]: ['obsidian', 'zotero'], 'global:other': ['logseq'] },
     })
 
     await expect(
-      host.run(revokeMemoryNoteLinkScheme({ extensionId: EXTENSION_ID, scheme: 'obsidian' })),
+      host.run(
+        revokeMemoryNoteLinkScheme({
+          extensionId: EXTENSION_ID,
+          scope: { kind: 'global' },
+          scheme: 'obsidian',
+        }),
+      ),
     ).resolves.toEqual({ kind: 'revoked' })
-    expect(host.allowed()).toEqual({ [EXTENSION_ID]: ['zotero'], other: ['logseq'] })
+    expect(host.allowed()).toEqual({ [GLOBAL_KEY]: ['zotero'], 'global:other': ['logseq'] })
     await expect(
-      host.run(revokeMemoryNoteLinkScheme({ extensionId: EXTENSION_ID, scheme: 'obsidian' })),
+      host.run(
+        revokeMemoryNoteLinkScheme({
+          extensionId: EXTENSION_ID,
+          scope: { kind: 'global' },
+          scheme: 'obsidian',
+        }),
+      ),
     ).resolves.toEqual({ kind: 'unchanged' })
 
-    await host.run(forgetExtensionNoteLinkAllows(EXTENSION_ID))
-    expect(host.allowed()).toEqual({ other: ['logseq'] })
+    await host.run(forgetExtensionNoteLinkAllows(EXTENSION_ID, { kind: 'global' }))
+    expect(host.allowed()).toEqual({ 'global:other': ['logseq'] })
   })
 
   it('refuses a scheme the manifest no longer declares, even one the person allowed before', async () => {
     const note = extensionNote('team', OBSIDIAN_URL)
-    const host = harness({ notes: [note], schemes: [], allowed: { [EXTENSION_ID]: ['obsidian'] } })
+    const host = harness({ notes: [note], schemes: [], allowed: { [GLOBAL_KEY]: ['obsidian'] } })
 
     await expect(host.resolve({ noteId: note.id, approvalToken: 'any' })).resolves.toEqual({
       kind: 'refused',
       message: NOTE_LINK_REFUSED_MESSAGE,
     })
-    expect(host.allowed()).toEqual({ [EXTENSION_ID]: ['obsidian'] })
+    expect(host.allowed()).toEqual({ [GLOBAL_KEY]: ['obsidian'] })
   })
 
   it.each([
@@ -261,7 +177,7 @@ describe('the Host decides whether a note’s link opens (Q53)', () => {
     const host = harness({
       notes: [note],
       schemes: [scheme],
-      allowed: { [EXTENSION_ID]: [scheme] },
+      allowed: { [GLOBAL_KEY]: [scheme] },
     })
 
     await expect(host.resolve({ noteId: note.id, approvalToken: 'any' })).resolves.toEqual({

@@ -1,3 +1,5 @@
+import { noteLinkAllowKey } from '@shared/domain/note-link-allow-key'
+import type { ExtensionInstallScope } from '@shared/types/extension-install'
 import { useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
 import { applyChangedSettings } from '@/features/settings/state/settings-change-sync'
@@ -14,9 +16,12 @@ const NONE: readonly string[] = []
 export function ExtensionAllowedLinks(props: {
   readonly extensionId: string
   readonly extensionName: string
+  /** The package's scope: a project's package and a global one of the same ID have their own. */
+  readonly scope: ExtensionInstallScope
 }) {
+  const allowKey = noteLinkAllowKey(props.extensionId, props.scope)
   const allowed = usePreferencesStore(
-    (state) => state.settings.extensionOpenUrlSchemesAllowed[props.extensionId] ?? NONE,
+    (state) => state.settings.extensionOpenUrlSchemesAllowed[allowKey] ?? NONE,
   )
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -28,7 +33,11 @@ export function ExtensionAllowedLinks(props: {
     try {
       // Only the Session Host writes the Allows, so this asks it, then reads what it kept. The
       // call lives here, in the lazy Settings page, not in the store the first screen loads.
-      await api.revokeMemoryNoteLinkScheme({ extensionId: props.extensionId, scheme })
+      await api.revokeMemoryNoteLinkScheme({
+        extensionId: props.extensionId,
+        scope: props.scope,
+        scheme,
+      })
       await applyChangedSettings()
     } catch (cause) {
       setMessage(ipcFailureMessage(cause, 'Your answer could not be taken back.'))

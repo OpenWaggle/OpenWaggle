@@ -60,8 +60,9 @@ function resolvePins(raw: unknown) {
 const schemesAllowedSchema = Schema.Record(Schema.String, Schema.Array(Schema.String))
 
 /**
- * The note link schemes the person allowed, by extension ID, or none when they were written in a
- * shape OpenWaggle never writes. Each list keeps one entry per scheme.
+ * The note link schemes the person allowed, by package (`noteLinkAllowKey`: scope and extension
+ * ID), or none when they were written in a shape OpenWaggle never writes. Each list keeps one entry
+ * per scheme.
  */
 function resolveSchemesAllowed(raw: unknown) {
   const decoded = safeDecodeUnknown(schemesAllowedSchema, raw)

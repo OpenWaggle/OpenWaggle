@@ -9,7 +9,14 @@
  * link's normalised form itself, after checking it again.
  *
  * Only this module writes `extensionOpenUrlSchemesAllowed`: an Allow, Take back of one scheme, and
- * forgetting an uninstalled extension. A settings update from the renderer cannot.
+ * forgetting a removed package. A settings update from the renderer cannot. Allows are kept per
+ * package, by scope and ID (`noteLinkAllowKey`).
+ *
+ * Trust boundary: the token proves the Host asked about this note, extension and scheme, and that
+ * the link still has them; it does not prove a person clicked Allow. Code running in the app's own
+ * renderer document holds all of `window.api` and is trusted like the app. Extension frames
+ * (opaque origin), inline visualizations and MCP Apps (their own custom-protocol origins) never
+ * reach `window.api`, so they cannot ask or answer.
  */
 import type {
   MemoryNoteLinkDecision,
@@ -21,6 +28,9 @@ import type { Settings } from '@shared/types/settings'
 import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
+import * as Semaphore from 'effect/Semaphore'
+import { noteLinkAllowKey } from '@shared/domain/note-link-allow-key'
+import type { ExtensionInstallScope } from '@shared/types/extension-install'
 import { noteLinkVerdict } from '../../domain/memory/note-link'
 import { COMB_PROVIDER_KEY, noteProviderOf } from '../../domain/memory/note-provider-ids'
 import { createLogger } from '../../logger'
@@ -42,6 +52,26 @@ type AllowedSchemes = Settings['extensionOpenUrlSchemesAllowed']
 
 /** The Host's open questions; one per process, so a restart asks again. */
 const hostApprovals = createNoteLinkApprovals()
+
+/**
+ * One writer of `extensionOpenUrlSchemesAllowed` at a time. An Allow, a Take back and the forget of
+ * a removed package each read the whole map, change one key and write the map back, so two at once
+ * would lose one of them; each reads the map again once it holds the permit.
+ */
+const allowsWriter = Semaphore.makeUnsafe(1)
+
+/** Applies `change` to the saved Allows; null leaves them as they are. True when it wrote. */
+function updateAllowed(change: (allowed: AllowedSchemes) => AllowedSchemes | null) {
+  return allowsWriter.withPermits(1)(
+    Effect.gen(function* () {
+      const settings = yield* SettingsService
+      const next = change((yield* settings.get()).extensionOpenUrlSchemesAllowed)
+      if (next === null) return false
+      yield* settings.update({ extensionOpenUrlSchemesAllowed: next })
+      return true
+    }),
+  )
+}
 
 function refused(message: string) {
   return { kind: 'refused', message } satisfies MemoryNoteLinkDecision
@@ -69,6 +99,13 @@ function currentLink(scope: MemoryNotesScope, noteId: string, providerKey: strin
   })
 }
 
+/** The scope of the package that registered a provider: a project's when it names one. */
+function scopeOf(projectPath: string | undefined) {
+  const scope: ExtensionInstallScope =
+    projectPath === undefined ? { kind: 'global' } : { kind: 'project', projectPath }
+  return scope
+}
+
 /** The extension that registered the provider, with the schemes its manifest declares. */
 function extensionOf(providerKey: string) {
   return Effect.gen(function* () {
@@ -80,19 +117,17 @@ function extensionOf(providerKey: string) {
     return {
       id: provider.extensionId,
       name: provider.extensionName ?? provider.extensionId,
+      allowKey: noteLinkAllowKey(provider.extensionId, scopeOf(provider.projectPath)),
       schemes: provider.openUrlSchemes ?? [],
     }
   })
 }
 
-/** Saves the person's Allow of `scheme` for the extension, keeping every other one. */
-function saveAllowed(allowed: AllowedSchemes, extensionId: string, scheme: string) {
-  return Effect.gen(function* () {
-    const current = allowed[extensionId] ?? []
-    if (current.includes(scheme)) return
-    yield* (yield* SettingsService).update({
-      extensionOpenUrlSchemesAllowed: { ...allowed, [extensionId]: [...current, scheme] },
-    })
+/** Saves the person's Allow of `scheme` for the package, keeping every other one. */
+function saveAllowed(allowKey: string, scheme: string) {
+  return updateAllowed((allowed) => {
+    const current = allowed[allowKey] ?? []
+    return current.includes(scheme) ? null : { ...allowed, [allowKey]: [...current, scheme] }
   })
 }
 
@@ -100,14 +135,14 @@ interface DeclaredLink {
   readonly noteId: string
   readonly href: string
   readonly scheme: string
-  readonly extension: { readonly id: string; readonly name: string }
+  readonly extension: { readonly id: string; readonly name: string; readonly allowKey: string }
 }
 
 /** The question for a declared scheme the person has not allowed, with a fresh one-time token. */
 function askForApproval(link: DeclaredLink, approvals: NoteLinkApprovals) {
   return Effect.map(Clock.currentTimeMillis, (now) => {
     const approvalToken = approvals.mint(
-      { noteId: link.noteId, extensionId: link.extension.id, scheme: link.scheme },
+      { noteId: link.noteId, allowKey: link.extension.allowKey, scheme: link.scheme },
       now,
     )
     return {
@@ -133,12 +168,12 @@ function declaredLinkDecision(
   return Effect.gen(function* () {
     const settings = yield* SettingsService
     const allowed = (yield* settings.get()).extensionOpenUrlSchemesAllowed
-    if (allowed[link.extension.id]?.includes(link.scheme) === true) {
+    if (allowed[link.extension.allowKey]?.includes(link.scheme) === true) {
       return { kind: 'open', url: link.href } satisfies MemoryNoteLinkDecision
     }
     if (approvalToken === undefined) return yield* askForApproval(link, approvals)
     const now = yield* Clock.currentTimeMillis
-    const subject = { noteId: link.noteId, extensionId: link.extension.id, scheme: link.scheme }
+    const subject = { noteId: link.noteId, allowKey: link.extension.allowKey, scheme: link.scheme }
     if (!approvals.redeem(approvalToken, subject, now)) {
       logger.warn('An Allow did not match the question it answered; nothing was saved', {
         extensionId: link.extension.id,
@@ -146,7 +181,7 @@ function declaredLinkDecision(
       })
       return yield* askForApproval(link, approvals)
     }
-    const saved = yield* saveAllowed(allowed, link.extension.id, link.scheme).pipe(Effect.result)
+    const saved = yield* saveAllowed(link.extension.allowKey, link.scheme).pipe(Effect.result)
     if (saved._tag === 'Failure') {
       logger.warn('The Allow of a note link scheme could not be saved', {
         extensionId: link.extension.id,
@@ -194,35 +229,32 @@ export function resolveMemoryNoteLink(
   })
 }
 
-/** The allowed schemes without `extensionId`'s `scheme`, or without the extension at all. */
-function withoutAllowed(allowed: AllowedSchemes, extensionId: string, scheme: string | null) {
-  const kept = scheme === null ? [] : (allowed[extensionId] ?? []).filter((s) => s !== scheme)
-  const { [extensionId]: _removed, ...others } = allowed
-  const next: AllowedSchemes = kept.length === 0 ? others : { ...others, [extensionId]: kept }
+/** The allowed schemes without the package's `scheme`, or without the package at all. */
+function withoutAllowed(allowed: AllowedSchemes, allowKey: string, scheme: string | null) {
+  const kept = scheme === null ? [] : (allowed[allowKey] ?? []).filter((s) => s !== scheme)
+  const { [allowKey]: _removed, ...others } = allowed
+  const next: AllowedSchemes = kept.length === 0 ? others : { ...others, [allowKey]: kept }
   return next
 }
 
-/** Removes `scheme` (or every scheme) from the extension's Allows, when it has any. */
-function forgetAllowed(extensionId: string, scheme: string | null) {
-  return Effect.gen(function* () {
-    const settings = yield* SettingsService
-    const allowed = (yield* settings.get()).extensionOpenUrlSchemesAllowed
-    const current = allowed[extensionId]
-    if (current === undefined || (scheme !== null && !current.includes(scheme))) return false
-    yield* settings.update({
-      extensionOpenUrlSchemesAllowed: withoutAllowed(allowed, extensionId, scheme),
-    })
-    return true
+/** Removes `scheme` (or every scheme) from the package's Allows, when it has any. */
+function forgetAllowed(allowKey: string, scheme: string | null) {
+  return updateAllowed((allowed) => {
+    const current = allowed[allowKey]
+    if (current === undefined || (scheme !== null && !current.includes(scheme))) return null
+    return withoutAllowed(allowed, allowKey, scheme)
   })
 }
 
-/** Take back in Settings > Extensions: the next link of that scheme from that extension asks again. */
+/** Take back in Settings > Extensions: the next link of that scheme from that package asks again. */
 export function revokeMemoryNoteLinkScheme(request: MemoryNoteLinkRevokeRequest) {
   return Effect.gen(function* () {
-    const removed = yield* forgetAllowed(request.extensionId, request.scheme)
+    const allowKey = noteLinkAllowKey(request.extensionId, request.scope)
+    const removed = yield* forgetAllowed(allowKey, request.scheme)
     if (removed) {
       logger.info('A note link scheme was taken back', {
         extensionId: request.extensionId,
+        scope: request.scope.kind,
         scheme: request.scheme,
       })
     }
@@ -231,21 +263,22 @@ export function revokeMemoryNoteLinkScheme(request: MemoryNoteLinkRevokeRequest)
 }
 
 /**
- * Uninstalling an extension forgets its Allows, so a reinstall asks again. Allows are kept by
- * extension ID, so a copy of the extension still installed in another scope asks again too. A
- * failure is logged and never fails the uninstall; a Host with no Settings has nothing to forget.
+ * Uninstalling or removing a package forgets its Allows, so a reinstall asks again. A package of
+ * the same ID in the other scope keeps its own. A failure is logged and never fails the removal; a
+ * Host with no Settings has nothing to forget.
  */
-export function forgetExtensionNoteLinkAllows(extensionId: string) {
+export function forgetExtensionNoteLinkAllows(extensionId: string, scope: ExtensionInstallScope) {
   return Effect.gen(function* () {
     const settings = yield* Effect.serviceOption(SettingsService)
     if (Option.isNone(settings)) return
-    const forgotten = yield* forgetAllowed(extensionId, null).pipe(
+    const forgotten = yield* forgetAllowed(noteLinkAllowKey(extensionId, scope), null).pipe(
       Effect.provideService(SettingsService, settings.value),
       Effect.result,
     )
     if (forgotten._tag === 'Failure') {
-      logger.warn('The note link Allows of an uninstalled extension could not be removed', {
+      logger.warn('The note link Allows of a removed extension could not be forgotten', {
         extensionId,
+        scope: scope.kind,
         error: forgotten.failure.message,
       })
     }

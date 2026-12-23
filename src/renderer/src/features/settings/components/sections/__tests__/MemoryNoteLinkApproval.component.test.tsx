@@ -5,6 +5,7 @@ import type {
   MemoryNotesPage,
   MemoryNoteView,
 } from '@shared/types/memory-notes-page'
+import { noteLinkAllowKey } from '@shared/domain/note-link-allow-key'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -16,6 +17,9 @@ import { combProvider, extensionProvider, providersPage } from './memory-provide
 const NOW = Date.now()
 const HANDBOOK_KEY = 'ext:memory-notebook/handbook'
 const EXTENSION_ID = 'memory-notebook'
+/** Where the Host keeps a global package's Allows (`noteLinkAllowKey`). */
+const ALLOW_KEY = `global:${EXTENSION_ID}`
+const PROJECT_ALLOW_KEY = `project:/work:${EXTENSION_ID}`
 
 const holder = vi.hoisted(() => {
   const value: { api: object } = { api: {} }
@@ -93,11 +97,9 @@ function createApi() {
     }),
     revokeMemoryNoteLinkScheme: vi.fn((request: MemoryNoteLinkRevokeRequest) => {
       const allowed = settings.extensionOpenUrlSchemesAllowed
-      const kept = (allowed[request.extensionId] ?? []).filter((s) => s !== request.scheme)
-      settings = {
-        ...settings,
-        extensionOpenUrlSchemesAllowed: { ...allowed, [request.extensionId]: kept },
-      }
+      const key = noteLinkAllowKey(request.extensionId, request.scope)
+      const kept = (allowed[key] ?? []).filter((s) => s !== request.scheme)
+      settings = { ...settings, extensionOpenUrlSchemesAllowed: { ...allowed, [key]: kept } }
       return Promise.resolve({ kind: 'revoked' as const })
     }),
     setSettings: (next: Settings) => {
@@ -155,7 +157,7 @@ it('Allow asks the Host to save the answer and open the link, then reads Setting
     .mockResolvedValueOnce({ kind: 'opened', allowed: true })
   api.setSettings({
     ...DEFAULT_SETTINGS,
-    extensionOpenUrlSchemesAllowed: { [EXTENSION_ID]: ['obsidian'] },
+    extensionOpenUrlSchemesAllowed: { [ALLOW_KEY]: ['obsidian'] },
   })
   renderWithQueryClient(<MemorySection />)
   await openTeamNote(user)
@@ -171,7 +173,7 @@ it('Allow asks the Host to save the answer and open the link, then reads Setting
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   await waitFor(() =>
     expect(usePreferencesStore.getState().settings.extensionOpenUrlSchemesAllowed).toEqual({
-      [EXTENSION_ID]: ['obsidian'],
+      [ALLOW_KEY]: ['obsidian'],
     }),
   )
 })
@@ -185,7 +187,7 @@ it('reads Settings again after an Allow even when the link did not open', async 
     .mockRejectedValueOnce(new Error('Automation blocked shell.openExternal'))
   api.setSettings({
     ...DEFAULT_SETTINGS,
-    extensionOpenUrlSchemesAllowed: { [EXTENSION_ID]: ['obsidian'] },
+    extensionOpenUrlSchemesAllowed: { [ALLOW_KEY]: ['obsidian'] },
   })
   renderWithQueryClient(<MemorySection />)
   await openTeamNote(user)
@@ -194,10 +196,16 @@ it('reads Settings again after an Allow even when the link did not open', async 
 
   await waitFor(() =>
     expect(usePreferencesStore.getState().settings.extensionOpenUrlSchemesAllowed).toEqual({
-      [EXTENSION_ID]: ['obsidian'],
+      [ALLOW_KEY]: ['obsidian'],
     }),
   )
-  render(<ExtensionAllowedLinks extensionId={EXTENSION_ID} extensionName="Memory Notebook" />)
+  render(
+    <ExtensionAllowedLinks
+      extensionId={EXTENSION_ID}
+      extensionName="Memory Notebook"
+      scope={{ kind: 'global' }}
+    />,
+  )
   expect(
     within(screen.getByRole('region', { name: 'Links Memory Notebook may open' })).getByText(
       'obsidian:',
@@ -223,12 +231,21 @@ it('shows why a link stays closed', async () => {
 
 it('lists the schemes the person allowed an extension, and takes one back', async () => {
   const user = userEvent.setup()
-  const allowed = { [EXTENSION_ID]: ['obsidian', 'zotero'], other: ['logseq'] }
+  const allowed = {
+    [ALLOW_KEY]: ['obsidian', 'zotero'],
+    [PROJECT_ALLOW_KEY]: ['logseq'],
+  }
   usePreferencesStore.setState({
     settings: { ...DEFAULT_SETTINGS, extensionOpenUrlSchemesAllowed: allowed },
   })
   api.setSettings({ ...DEFAULT_SETTINGS, extensionOpenUrlSchemesAllowed: allowed })
-  render(<ExtensionAllowedLinks extensionId={EXTENSION_ID} extensionName="Memory Notebook" />)
+  render(
+    <ExtensionAllowedLinks
+      extensionId={EXTENSION_ID}
+      extensionName="Memory Notebook"
+      scope={{ kind: 'global' }}
+    />,
+  )
 
   const section = screen.getByRole('region', { name: 'Links Memory Notebook may open' })
   expect(within(section).getByText('obsidian:')).toBeVisible()
@@ -236,6 +253,7 @@ it('lists the schemes the person allowed an extension, and takes one back', asyn
 
   expect(api.revokeMemoryNoteLinkScheme).toHaveBeenCalledWith({
     extensionId: EXTENSION_ID,
+    scope: { kind: 'global' },
     scheme: 'obsidian',
   })
   expect(api.updateSettings).not.toHaveBeenCalled()
