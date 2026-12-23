@@ -12,19 +12,19 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import { describe, expect, it, vi } from 'vitest'
 import { makeBetterSqliteExtensionSqliteHost } from '../../adapters/extensions/better-sqlite-extension-sqlite-host'
-import { makeSessionEmbeddingExtensionEmbeddingsHost } from '../../adapters/extensions/session-embedding-extension-embeddings-host'
+import { makeSessionEmbeddingExtensionEmbeddingsHost } from '../../adapters/extensions/extension-host-capability-adapters'
 import type { SessionEmbeddingModel } from '../../adapters/multilingual-e5-session-embedding-model'
 import type { SessionEmbeddingModelAvailability } from '../../adapters/session-embedding-model-files'
 import { runPlatformEffect } from '../../platform/platform-services'
-import { ExtensionEmbeddingsHost } from '../../ports/extension-embeddings-host'
-import { ExtensionSqliteHost } from '../../ports/extension-sqlite-host'
+import { ExtensionEmbeddingsHost } from '../../ports/extension-host-capabilities'
+import { ExtensionSqliteHost } from '../../ports/extension-host-capabilities'
 import { AppLogger } from '../../services/logger-service'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
 import {
   EXTENSION_EMBEDDINGS_MAX_TEXT_LENGTH,
   EXTENSION_EMBEDDINGS_MAX_TEXTS_PER_CALL,
   routeEmbeddingsCapability,
-} from '../extension-capability-broker-embeddings'
+} from '../extension-capability-broker-host-capabilities'
 import { routeSqliteCapability } from '../extension-capability-broker-sqlite'
 
 const LoggerLayer = Layer.succeed(AppLogger, {

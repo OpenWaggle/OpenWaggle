@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NOTE_DETAILS_MAX_LENGTH, NOTE_TEXT_MAX_LENGTH } from '../note'
-import { importedNoteDraft, importedNoteKey } from '../note-import-drafts'
+import { importedNoteDraft, importedNoteKey } from '../note-import-entries'
 
 describe('importedNoteDraft', () => {
   it('keeps a one-line entry as the text, with no details', () => {

@@ -1,4 +1,4 @@
-import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
+import { OPENWAGGLE_EXTENSION } from '@openwaggle/extension-sdk'
 
 export function isNetworkOrigin(value: string) {
   const trimmed = value.trim()

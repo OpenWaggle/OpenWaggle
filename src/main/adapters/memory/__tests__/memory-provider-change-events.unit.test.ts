@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
-import { makeInMemoryExtensionMemoryProviderRegistry } from '../../extensions/in-memory-extension-memory-provider-registry'
+import { makeInMemoryExtensionMemoryProviderRegistry } from '../../extensions/extension-host-capability-adapters'
 import { installSessionHostEventPublisher } from '../../../session-host/session-host-events'
-import { publishMemoryProviderChanges } from '../memory-provider-change-events'
+import { publishMemoryProviderChanges } from '../memory-providers-live'
 
 const VAULT = {
   key: 'ext:obsidian/vault',

@@ -14,7 +14,7 @@ import {
   listAnswerSchema,
   searchAnswerSchema,
   sourceSessionAnswerSchema,
-} from './extension-memory-results'
+} from './extension-memory-calls'
 import { noteOf, notesOf, rawIdOf, searchResultOf, withPins } from './extension-memory-notes'
 
 type Context = ExtensionMemoryContext

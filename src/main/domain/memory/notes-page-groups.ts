@@ -11,7 +11,7 @@ import {
   selectAlwaysLoaded,
 } from './always-loaded-limit'
 import { isNoteExpired, type Note } from './note'
-import { notesInEffect } from './notes-in-effect'
+import { notesInEffect } from './always-loaded-limit'
 
 export interface NotesPageGroups {
   readonly alwaysLoaded: readonly Note[]

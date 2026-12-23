@@ -41,16 +41,16 @@ import { PULL_REQUEST_TOOLS_MODULE_FILE_NAME } from '../src/main/adapters/pi/pul
 export const LAZY_MODULES_PROBE_TIMEOUT_MS = 30_000
 
 /**
- * Each lazy module file and the function its loader in the main bundle reads from it. The probe is
- * bundled to run in the packaged app, so it cannot read the build's list itself; a unit test keeps
- * the two equal.
+ * Each lazy module file and the function its loader in the main bundle reads from it, a dotted path
+ * for a function on an exported object (`core.highlight`). The probe is bundled to run in the
+ * packaged app, so it cannot read the build's list itself; a unit test keeps the two equal.
  */
 export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: WEB_ACCESS_MODULE_FILE_NAME, exportName: 'loadWebAccess' },
   { fileName: JITI_MODULE_FILE_NAME, exportName: 'createJiti' },
   { fileName: OPENAI_MODULE_FILE_NAME, exportName: 'default' },
   { fileName: GOOGLE_GENAI_MODULE_FILE_NAME, exportName: 'GoogleGenAI' },
-  { fileName: HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME, exportName: 'registerHighlightLanguages' },
+  { fileName: HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME, exportName: 'core.highlight' },
   { fileName: UNDICI_MODULE_FILE_NAME, exportName: 'Agent' },
   { fileName: MCP_SERVER_SDK_MODULE_FILE_NAME, exportName: 'McpServer' },
   { fileName: MCP_CLIENT_SDK_MODULE_FILE_NAME, exportName: 'parseJSONRPCMessage' },
@@ -97,12 +97,14 @@ function loadedModule(file: string) {
 export function assertMainLazyModulesLoad(mainDirectory: string) {
   for (const { fileName, exportName } of LAZY_MODULE_PROBE_EXPORTS) {
     const file = path.join(mainDirectory, fileName)
-    const loaded = loadedModule(file)
-    if (
-      typeof loaded !== 'object' ||
-      loaded === null ||
-      typeof Reflect.get(loaded, exportName) !== 'function'
-    ) {
+    const exported = exportName
+      .split('.')
+      .reduce<unknown>(
+        (value, key) =>
+          typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined,
+        loadedModule(file),
+      )
+    if (typeof exported !== 'function') {
       throw new Error(`Main lazy module ${file} has no ${exportName} function.`)
     }
   }

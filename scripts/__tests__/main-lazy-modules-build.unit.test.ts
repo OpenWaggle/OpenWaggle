@@ -201,8 +201,8 @@ describe('the main build', () => {
     ])
   })
 
-  // highlight.js is Pi's dependency, not the app's: the loader's import of the core would not
-  // resolve, and must be the module the main bundle already holds, not a second copy.
+  // A stand-in's package can be Pi's dependency, not the app's, as highlight.js once was: the
+  // loader's import of its file would not resolve, and must be the main bundle's copy, not a second.
   it("resolves a loader's import of a file the main bundle keeps to that file", () => {
     const plugin = mainLazyModulesPlugin([WITH_STAND_INS])
     const resolve = (source: string, importer: string) =>
@@ -221,6 +221,34 @@ describe('the main build', () => {
     // Every other import is the resolver's.
     expect(resolve('./registry-module', '/repo/src/registry-all-languages.ts')).toBeNull()
     expect(resolve('registry/lib/core.js', '/repo/node_modules/pi/highlight.js')).toBeNull()
+  })
+
+  it('resolves the import of every loader of a module that replaces several groups', () => {
+    const plugin = mainLazyModulesPlugin([
+      {
+        ...WITH_STAND_INS,
+        replaces: [
+          { specifiers: ['registry/lib/index.js'], loader: '/repo/src/registry-all-languages.ts' },
+          { specifiers: ['registry/lib/extra.js'], loader: '/repo/src/registry-extra.ts' },
+        ],
+      },
+    ])
+    const resolve = (source: string, importer: string) =>
+      plugin.resolveId.handler.call(fromPartial({}), source, importer)
+
+    for (const loader of ['/repo/src/registry-all-languages.ts', '/repo/src/registry-extra.ts']) {
+      expect(resolve('registry/lib/core.js', loader)).toBe(
+        '/repo/node_modules/registry/lib/core.js',
+      )
+    }
+    expect(resolve('registry/lib/core.js', '/repo/src/registry-other.ts')).toBeNull()
+    // Each group's own specifiers resolve to that group's loader.
+    expect(resolve('registry/lib/index.js', '/repo/src/registry-other.ts')).toBe(
+      '/repo/src/registry-all-languages.ts',
+    )
+    expect(resolve('registry/lib/extra.js', '/repo/src/registry-other.ts')).toBe(
+      '/repo/src/registry-extra.ts',
+    )
   })
 
   it("resolves a loader's import on Windows, where the importer's id has forward slashes", () => {
