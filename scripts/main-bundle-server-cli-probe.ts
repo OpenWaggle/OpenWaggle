@@ -72,6 +72,14 @@ export function commandRunError(result: {
   return `${cause}: ${result.stderr.trim() || 'no stderr'}`
 }
 
+/**
+ * What a measured run adds to its environment: where V8 writes its coverage, and no compile cache,
+ * whose functions V8's coverage reports imprecisely.
+ */
+export function coverageEnvironment(coverage: string) {
+  return { NODE_V8_COVERAGE: coverage, NODE_DISABLE_COMPILE_CACHE: '1' }
+}
+
 function errorMessage(thrown: unknown) {
   return thrown instanceof Error ? thrown.message : String(thrown)
 }
@@ -111,7 +119,7 @@ function runStandaloneCli(directory: string, argv: readonly string[], route: boo
             USERPROFILE: home,
             TMPDIR: home,
             OPENWAGGLE_USER_DATA_DIR: path.join(home, 'user-data'),
-            NODE_V8_COVERAGE: coverage,
+            ...coverageEnvironment(coverage),
           },
         }),
       ),
@@ -134,7 +142,7 @@ function loadDesktopBundle(directory: string, argv: readonly string[]) {
   const bundle = path.join(directory, MAIN_ENTRY_CHUNK)
   const { evaluated, error } = withCoverage(bundle, (_home, coverage) => {
     const [result] = probeStartupExternals(bundle, [argv], {
-      environment: { NODE_V8_COVERAGE: coverage },
+      environment: coverageEnvironment(coverage),
       settle: true,
       packagedArguments: true,
     })

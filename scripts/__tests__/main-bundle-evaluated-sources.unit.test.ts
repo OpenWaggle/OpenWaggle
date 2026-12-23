@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { executedSources, sourceMapSegments } from '../main-bundle-evaluated-sources'
 import {
   commandRunError,
+  coverageEnvironment,
   SERVER_CLI_ENTRY,
   serverCliEvaluationFailures,
   standaloneCliSkipReason,
@@ -140,5 +141,15 @@ describe('standaloneCliSkipReason', () => {
     expect(standaloneCliSkipReason('win32')).toContain('skipped on Windows')
     expect(standaloneCliSkipReason('linux')).toBeNull()
     expect(standaloneCliSkipReason('darwin')).toBeNull()
+  })
+})
+
+describe('coverageEnvironment', () => {
+  // V8 reports a function compiled from Node's code cache imprecisely, so a run must compile anew.
+  it('writes coverage to the folder and turns off the compile cache', () => {
+    expect(coverageEnvironment('/tmp/coverage')).toEqual({
+      NODE_V8_COVERAGE: '/tmp/coverage',
+      NODE_DISABLE_COMPILE_CACHE: '1',
+    })
   })
 })
