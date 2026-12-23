@@ -98,6 +98,7 @@ Zustand stores are feature-owned by default. Stores should be small, focused, an
 Rules:
 
 - Use narrow selectors at call sites.
+- A selector returns a value the store holds, or a primitive. One that builds an object or array, or calls a helper that does, hands React a new snapshot on every read and loops with "Maximum update depth exceeded". Select the stored value and derive from it in render.
 - Avoid `useStore()` without a selector.
 - Do not create global dumping-ground stores.
 - Do not mirror TanStack Query server/cache state into Zustand unless the renderer needs local interactive state.
