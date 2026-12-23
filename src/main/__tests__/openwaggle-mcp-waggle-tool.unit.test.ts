@@ -72,7 +72,7 @@ const rejectedResponse = {
   },
 } as const
 
-describe('openwaggle_waggle (v1.1, ADR 0105)', () => {
+describe('openwaggle_waggle (v1.1, ADR 0106)', () => {
   it('is offered only with the grants of launching a Session, and advertises what the grants allow', () => {
     const execute = vi.fn()
     expect(register(['sessions:discover'], execute).registered).toBe(false)

@@ -2,7 +2,7 @@ import type { AppMigration } from './database-migrations'
 import { PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION_ID } from './session-host-schema-identity'
 
 /**
- * The Authorization ceiling a Parallel Waggle group's Sessions are held to (ADR 0105). A group
+ * The Authorization ceiling a Parallel Waggle group's Sessions are held to (ADR 0106). A group
  * started by a caller whose ceiling is `ask-for-approval` (an MCP owner, a CLI profile, an agent)
  * records it, so every Session the Host makes or messages for the group later, a launch the sweep
  * repeats, an automatic Fusion, a retry, runs under it too. `NULL` is a group the person started:

@@ -2,7 +2,7 @@ import { PARALLEL_WAGGLE_TOOL_MAX_WAIT_MS } from '@shared/constants/parallel-wag
 
 /**
  * The Parallel Waggle rules of the full Hive rules (`help`), for a grant that can start a group
- * (v1.1, ADR 0105). The system prompt does not carry them: only the action names do.
+ * (v1.1, ADR 0106). The system prompt does not carry them: only the action names do.
  */
 export const PARALLEL_WAGGLE_GUIDELINES = [
   'waggle_run sends one message to several models at once, each in a Session of its own: name models ([{ model: "provider/model", attempts? }]) or a lineup, else the default lineup is used, and it fails when there is none. Use it only when the user asks to compare models; 2 to 16 Attempts in all.',

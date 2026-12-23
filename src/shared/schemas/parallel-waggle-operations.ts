@@ -1,5 +1,5 @@
 /**
- * The Parallel Waggle operations a caller other than the window runs (v1.1, ADR 0100, ADR 0105):
+ * The Parallel Waggle operations a caller other than the window runs (v1.1, ADR 0100, ADR 0106):
  * the `openwaggle waggle` CLI, the `openwaggle_waggle` MCP tool and the `hive` tool's Parallel
  * Waggle action send one of these to the Session Host as the `parallel-waggle-v1` contract. It is
  * a Session Control style contract, authorized as launching a Session is, not a Host UI channel of

@@ -1,6 +1,6 @@
 /**
  * What the Host's Parallel Waggle Sessions hand the dispatcher as the caller of a nested launch, fork
- * or message (ADR 0105): the person, or the person held to an `ask-for-approval` ceiling. And how
+ * or message (ADR 0106): the person, or the person held to an `ask-for-approval` ceiling. And how
  * a message the Host refuses for its model comes back: as a refusal, not a defect.
  */
 import { SessionId, SupportedModelId } from '@shared/types/brand'

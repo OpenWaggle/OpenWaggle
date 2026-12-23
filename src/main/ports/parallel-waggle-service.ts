@@ -31,7 +31,7 @@ export interface ParallelWaggleInspection {
 
 /**
  * What a command that starts or messages Sessions knows of the caller it runs for. The window's
- * commands carry none: the person is held to nothing. The operations of other callers (ADR 0105)
+ * commands carry none: the person is held to nothing. The operations of other callers (ADR 0106)
  * carry the caller's Authorization ceiling, which the group then holds its Sessions to.
  */
 export interface ParallelWaggleCommandCaller {

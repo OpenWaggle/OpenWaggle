@@ -37,7 +37,7 @@ function titleOfFork(command: Parameters<typeof forkedChatTitle>[1]) {
   )
 }
 
-describe('a fork of a Chat (ADR 0105)', () => {
+describe('a fork of a Chat (ADR 0106)', () => {
   it('is a Chat, named from its source', async () => {
     await expect(titleOfFork({ operation: 'fork', sourceSessionId: 'chat-1' })).resolves.toBe(
       'Split the rent',

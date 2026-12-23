@@ -10,7 +10,7 @@ import { validateSessionsCliOptions } from '../sessions-cli-option-contract'
  * The tool actions without a `hive` subcommand or MCP operation of the same name (ADR 0053,
  * amendment of October 2026): Scheduled tasks keep their own `openwaggle schedules` command,
  * and an MCP server holds no lasting creator for them; Parallel Waggle keeps its own `openwaggle
- * waggle` command and `openwaggle_waggle` MCP tool (ADR 0105).
+ * waggle` command and `openwaggle_waggle` MCP tool (ADR 0106).
  */
 const PARALLEL_WAGGLE_ACTIONS = [
   'waggle_archive',

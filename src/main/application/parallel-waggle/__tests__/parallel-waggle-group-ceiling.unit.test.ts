@@ -1,6 +1,6 @@
 /**
  * The Authorization ceiling of the caller a group runs for reaches every Session the Host makes or
- * messages for it (ADR 0105): the launches of a create, the forks and message of Ask other models,
+ * messages for it (ADR 0106): the launches of a create, the forks and message of Ask other models,
  * a launch the sweep repeats, the automatic Fusion, a Fusion and a retry another caller asks for.
  */
 import { SessionId, SupportedModelId } from '@shared/types/brand'

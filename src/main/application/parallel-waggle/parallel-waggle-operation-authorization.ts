@@ -1,5 +1,5 @@
 /**
- * Who may run a Parallel Waggle operation (v1.1, ADR 0105). It is authorized like launching a
+ * Who may run a Parallel Waggle operation (v1.1, ADR 0106). It is authorized like launching a
  * Session: `sessions:create` and `sessions:start`, plus the capability each operation needs on
  * what it touches, checked on the Sessions it reaches (a project for a new group, every member of
  * an existing one). The contract authorizes itself, as Scheduled tasks do, because one operation

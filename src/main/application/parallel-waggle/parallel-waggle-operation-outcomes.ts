@@ -1,4 +1,4 @@
-/** The outcomes of the Parallel Waggle operations (v1.1, ADR 0105): a refusal, or a group command's answer. */
+/** The outcomes of the Parallel Waggle operations (v1.1, ADR 0106): a refusal, or a group command's answer. */
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import type { SessionId } from '@shared/types/brand'
 import type {

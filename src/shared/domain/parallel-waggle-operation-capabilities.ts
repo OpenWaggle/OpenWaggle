@@ -1,5 +1,5 @@
 /**
- * The Session capabilities each Parallel Waggle operation needs (v1.1, ADR 0105). Starting work
+ * The Session capabilities each Parallel Waggle operation needs (v1.1, ADR 0106). Starting work
  * asks what launching a Session asks (`sessions:create` and `sessions:start`); the rest ask what
  * the same act on a Session asks. The Host checks them on every Session an operation reaches, and
  * an `openwaggle mcp serve` process advertises only the operations its grants allow.

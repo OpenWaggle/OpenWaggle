@@ -240,7 +240,7 @@ const forkChatRequest = {
   },
 }
 
-describe('Session lifecycle preparation: a fork of a Chat (ADR 0105)', () => {
+describe('Session lifecycle preparation: a fork of a Chat (ADR 0106)', () => {
   let home = ''
 
   beforeEach(async () => {

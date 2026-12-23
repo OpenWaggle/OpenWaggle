@@ -1,5 +1,5 @@
 /**
- * The Parallel Waggle operations of callers other than the window (v1.1, ADR 0105): `run`, `wait`,
+ * The Parallel Waggle operations of callers other than the window (v1.1, ADR 0106): `run`, `wait`,
  * `read`, `fuse`, `keep`, `list`, `archive`, `rename` and `retry`. One service answers the CLI,
  * the MCP tool and the `hive` tool's action. It adds what those callers need and the window does
  * not (choosing models, waiting, reading whole replies, naming Sessions instead of members) and
@@ -255,7 +255,7 @@ function operate(
     .exhaustive()
 }
 
-/** Executes one `parallel-waggle-v1` request for an authenticated caller (ADR 0105). */
+/** Executes one `parallel-waggle-v1` request for an authenticated caller (ADR 0106). */
 export function executeParallelWaggleOperation(
   input: {
     readonly caller: LocalSessionCallerIdentity

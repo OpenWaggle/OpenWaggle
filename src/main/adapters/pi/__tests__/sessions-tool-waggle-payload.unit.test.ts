@@ -1,5 +1,5 @@
 /**
- * The Parallel Waggle actions of the hive tool (ADR 0105) as the `parallel-waggle-v1` request they
+ * The Parallel Waggle actions of the hive tool (ADR 0106) as the `parallel-waggle-v1` request they
  * send: the field mapping, the idempotency key of a retried tool call, the project a call defaults
  * to (never one for a Chat), Session links, and the thinking levels a model may name.
  */

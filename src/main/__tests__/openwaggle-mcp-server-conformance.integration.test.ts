@@ -58,7 +58,7 @@ describe('OpenWaggle as an MCP server: protocol conformance (#350)', () => {
     expect(tool.description).toContain('sessions:discover')
   })
 
-  it('adds openwaggle_waggle only to a caller that may launch a Session (v1.1, ADR 0105)', async () => {
+  it('adds openwaggle_waggle only to a caller that may launch a Session (v1.1, ADR 0106)', async () => {
     const client = await host.connect(
       host.serveOptions({
         grants: new Set<SessionCapability>(['sessions:create', 'sessions:start', 'sessions:read']),

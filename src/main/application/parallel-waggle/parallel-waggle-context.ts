@@ -130,7 +130,7 @@ export function narrowerCeiling(
 }
 
 /**
- * The group held to the caller's ceiling as well (ADR 0105). A caller whose ceiling is narrower
+ * The group held to the caller's ceiling as well (ADR 0106). A caller whose ceiling is narrower
  * than the group's narrows the group for good, so a launch the sweep repeats or an automatic
  * Fusion is never wider than what the narrowest caller who touched the group was allowed.
  */

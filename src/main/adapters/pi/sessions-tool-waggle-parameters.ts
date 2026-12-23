@@ -44,7 +44,7 @@ const fusion = Type.Object(
 )
 
 /**
- * The Parallel Waggle actions of the hive tool (v1.1, ADR 0105), one per operation of the shared
+ * The Parallel Waggle actions of the hive tool (v1.1, ADR 0106), one per operation of the shared
  * contract. They return at once and start no Run of this Session's: Attempts are peer root
  * Sessions, nothing links them to the caller and nothing wakes it when they settle, so it polls
  * `waggle_read` or bounds a `waggle_wait`.

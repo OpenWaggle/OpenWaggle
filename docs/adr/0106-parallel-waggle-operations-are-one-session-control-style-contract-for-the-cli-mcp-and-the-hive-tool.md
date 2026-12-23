@@ -95,14 +95,36 @@ A Worker of a Chat still cannot be forked.
 
 ## Bundle impact
 
-- The main bundle's budgets change against origin/main (809c3cf31, after #726 and #733), each by whole quanta: `main.startup.host-node.bytes` from 9,699,328 to 9,764,864 (+1 × 65,536), `main.startup.cli-node.bytes` from 9,371,648 to 9,437,184 (+1 × 65,536), `main.startup.modules` from 5,296 to 5,328 (+2 × 16) and `main.boot.bytes` from 26,624 to 26,880 (+1 × 256), for the contract's schemas, the operation service, the `waggle` CLI, the MCP tool and the hive actions. Measured without rounding (`OPENWAGGLE_DEV_SLUG=perf-budgets bun run build`) the Host's Node entry loads 9,716,264 bytes (16,936 over the old budget, 48,600 under the new one), the CLI's Node entry 9,393,211 (21,563 over, 43,973 under), startup loads 5,321 modules (9 over) and `boot.js` is 26,686 bytes (62 over). The modules budget starts from 5,296 because #733's step to 5,312 (recorded in `CHANGES_AFTER_NEWEST_ADRS` before this change) is the first of the two steps. The window and the other startup entries load 10,138,017 bytes, 20,063 under the budget #733 set, so those budgets do not change. Own-source lazy modules (`main-bundle.md`) were tried, and measured where building one was not worth it:
+Measured on origin/main `33f61d596` (after #719, #724, #720, #729 and #731) and on this branch rebased onto it, each with
+`OPENWAGGLE_DEV_SLUG=perf-budgets bun run build` and not rounded:
 
-- The `waggle` CLI (`waggle-cli*.ts`, 22 KB of source) is folded into the server CLI lazy module (`server-cli-module.js`, now 62.8 KB), which already holds the other command CLIs: it adds 9 peers (`cli-agent-refusals`, `session-cli-exit-status`, `local-session-client`, five shared modules (the Parallel Waggle constants, brand, settings, session-wait and session-link) and ts-match) and no file. It took 11,333 bytes from the window's and the CLI's entry (10,149,350 to 10,138,017; 9,404,545 to 9,393,211), and nothing from the Host's, which holds no command CLI. It is why the window's budgets do not move.
-- The MCP tool (`openwaggle-mcp-waggle-tool.ts`) is not folded in. With it stubbed out the window's entry loses 2,767 bytes, the CLI's 2,766, the Host's none and 1 module, and a lazy file needs the nine operation schemas, `effect`'s `Schema` and four refusal helpers handed over as peers.
-- The operations service (`executeParallelWaggleOperation`, the authorization, outcomes, inspection and run modules) is the Host's own code that the dispatcher reaches. With the dispatcher's import stubbed out, so that a lazy module would cost nothing, the Host entry loses 10,712 bytes, the CLI's 10,232 and startup 5 modules. That is under the 16,936 and 21,563 the entries are over, and a lazy module would give back its loader, its file name module and its peers (the ports, the authorization functions and the shared schemas it imports). It is not built.
-- With the operations service, the Ask forks (`askOtherModels` in the group service) and the hive tool's `waggle_*` payload all stubbed out, the Host entry would reach 9,695,182 (4,146 under the old budget), the CLI's 9,380,135 (8,487 over) and startup 5,312 modules. Three lazy boundaries cannot fit in 4,146 bytes, and the CLI's budget would still rise, so none of the four raises goes away.
+| Budget | main | This change | Budget before | Budget now |
+| --- | --- | --- | --- | --- |
+| `main.startup.<entry>.bytes` (window, Session Host, hive, run, mcp) | 10,151,023 | 10,205,936 | 10,158,080 | 10,223,616 (+1 × 65,536) |
+| `main.startup.host-node.bytes` | 9,689,494 | 9,727,834 | 9,699,328 | 9,764,864 (+1 × 65,536) |
+| `main.startup.cli-node.bytes` | 9,411,124 | 9,451,402 | 9,437,184 | 9,502,720 (+1 × 65,536) |
+| `main.startup.modules` | 5,320 | 5,346 | 5,328 | 5,360 (+2 × 16) |
+| `main.boot.bytes` | 26,602 | 26,696 | 26,624 | 26,880 (+1 × 256) |
 
-Each growth was re-measured and not trimmed (`scripts/__tests__/adr-0089-facts.unit.test.ts`, `ADRS_AFTER_CHANGES_AFTER_FINAL`).
+`main.lazy-modules.bytes` (11,636,555) and the other budgets do not change. The growth is the contract's schemas, the operation
+service, the Ask forks, the `waggle` CLI, the MCP tool and the hive actions. The chain of budget changes in
+`scripts/__tests__/adr-budget-chain.test-support.ts` records each step from #719's values.
+
+Own-source lazy modules (`main-bundle.md`) were tried, as far as measuring what they could save. #719 took the server CLI
+commands out of their lazy module because a 49 KB file is not what one is for, so the `waggle` CLI (22 KB of source) is no
+fold-in candidate any more: a lazy module of its own would cost a loader, a file name module, a peer slot and a peer list
+for about 11 KB. The measurement, with the code stubbed out so that a lazy module would cost nothing:
+
+| Stubbed out | Window | Session Host | CLI |
+| --- | --- | --- | --- |
+| `waggle` CLI, MCP tool, operations service, Ask forks and hive `waggle_*` payload, all at once | 10,169,507 | 9,706,752 | 9,422,512 |
+| Budget before | 10,158,080 | 9,699,328 | 9,437,184 |
+
+Even free, five lazy boundaries leave the window 11,427 bytes, the Session Host 7,424 bytes and the module count 3 over
+the budgets #719 left. Only the CLI would fit (14,672 under), and only if all five existed. Measured one at a time on the
+tree before #719 the largest was the operations service (the Host entry -10.7 KB, the CLI's -10.2 KB), the MCP tool was
+-2.8 KB and the Ask forks and hive payload together -10.4 KB on the Host. None was built, and no raise is dropped.
+Each growth was re-measured and not trimmed.
 
 ## Considered Options
 

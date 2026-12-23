@@ -52,7 +52,7 @@ export interface ParallelWaggleGroupRecord {
   readonly autoFusionMemberId: ParallelWaggleMemberId | null
   /**
    * The Authorization ceiling every Session the Host makes or messages for the group is held to:
-   * the narrowest ceiling of the callers that started or changed it (ADR 0105). Null is a group the
+   * the narrowest ceiling of the callers that started or changed it (ADR 0106). Null is a group the
    * person started, which nothing narrows.
    */
   readonly authorizationCeiling: AgentAuthorizationMode | null

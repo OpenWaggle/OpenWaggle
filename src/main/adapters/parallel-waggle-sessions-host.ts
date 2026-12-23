@@ -70,7 +70,7 @@ function forkRequest(input: ParallelWaggleForkInput) {
     position: 'before',
     ...(input.title === undefined ? {} : { title: input.title }),
   } as const
-  // A fork of a Chat is a Chat in a Chat folder of its own; the Host makes it (ADR 0105).
+  // A fork of a Chat is a Chat in a Chat folder of its own; the Host makes it (ADR 0106).
   if (input.projectPath === null) return common
   return {
     ...common,

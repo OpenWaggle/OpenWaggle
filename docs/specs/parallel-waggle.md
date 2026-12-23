@@ -190,7 +190,7 @@ CLI, an MCP tool and the agent's `hive` tool). The maintainer's decisions, all f
     only, and never writes it. The file is not called "modes": "mode" already names access modes, Plan
     mode and the two Waggle modes.
 
-### Slice 2 as built (ADR 0105)
+### Slice 2 as built (ADR 0106)
 
 - **Contract.** `parallel-waggle-v1` of protocol revision 40, one application service
   (`executeParallelWaggleOperation`) and the group commands the window uses. It is authorized per

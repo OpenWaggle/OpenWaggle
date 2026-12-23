@@ -13,7 +13,7 @@ import { Context, type Effect } from 'effect'
 
 /**
  * The Authorization ceiling a call is held to: the narrowest ceiling of the caller the group runs
- * for (ADR 0105). The Session lifecycle and Session Control clamp the new Session and the Run by it,
+ * for (ADR 0106). The Session lifecycle and Session Control clamp the new Session and the Run by it,
  * as they do for the same caller on `hive launch`. Null or absent is the person, held to nothing.
  */
 export interface ParallelWaggleCeilingInput {

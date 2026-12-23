@@ -69,7 +69,7 @@ const REQUIRED_CAPABILITIES = new Map<string, readonly SessionCapability[]>([
   ['exports_wait', ['sessions:export', 'sessions:read']],
   ['wait', ['sessions:read']],
   // Parallel Waggle: launching a Session's capabilities offer the actions; the Host checks each
-  // operation's own capability on every Session it reaches (ADR 0105).
+  // operation's own capability on every Session it reaches (ADR 0106).
   ['waggle_run', ['sessions:create', 'sessions:start']],
   ['waggle_fuse', ['sessions:create', 'sessions:start']],
   ['waggle_wait', ['sessions:read']],

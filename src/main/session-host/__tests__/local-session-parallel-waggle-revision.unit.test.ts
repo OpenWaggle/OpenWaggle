@@ -14,7 +14,7 @@ const listCommand = {
   request: { contractVersion: 1, requestId: 'request-1', command: { operation: 'list' } },
 }
 
-describe('Parallel Waggle operations protocol revision (ADR 0105)', () => {
+describe('Parallel Waggle operations protocol revision (ADR 0106)', () => {
   it('sends the operations only to a revision-40 Host', () => {
     const command = decodeLocalSessionCommandPayload(listCommand)
     expect(supportedRevisionsForCommand(command)).toEqual([40])

@@ -103,7 +103,7 @@ export const localScheduledTasksCommandPayloadSchema = Schema.Struct({
   request: scheduledTasksRequestSchema,
 })
 
-/** A Parallel Waggle operation of a caller other than the window (v1.1, ADR 0105). */
+/** A Parallel Waggle operation of a caller other than the window (v1.1, ADR 0106). */
 export const localParallelWaggleCommandPayloadSchema = Schema.Struct({
   contract: Schema.Literal('parallel-waggle-v1'),
   request: parallelWaggleOperationRequestSchema,

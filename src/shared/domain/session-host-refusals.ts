@@ -246,7 +246,7 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   heartbeat_only: 'conflict',
   wake_check_changed: 'conflict',
   run_not_scheduled: 'conflict',
-  // Parallel Waggle operations (ADR 0105): the group commands' refusals, as `openwaggle waggle`, the
+  // Parallel Waggle operations (ADR 0106): the group commands' refusals, as `openwaggle waggle`, the
   // MCP tool and the hive tool report them. The window's own channels use the same codes.
   'not-implemented': 'internal',
   'group-not-found': 'not_found',

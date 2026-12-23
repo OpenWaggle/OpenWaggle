@@ -1,6 +1,6 @@
 /**
  * Callers whose reach comes from a Hive's derived grants, and the Authorization ceiling the group
- * service is told to hold every nested Session to (ADR 0105).
+ * service is told to hold every nested Session to (ADR 0106).
  */
 import { SessionId } from '@shared/types/brand'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'

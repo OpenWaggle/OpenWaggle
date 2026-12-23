@@ -37,7 +37,7 @@ function insertGroup(
         ${ceiling}, 1, 1)`
 }
 
-describe('Parallel Waggle group ceiling migration (ADR 0105)', () => {
+describe('Parallel Waggle group ceiling migration (ADR 0106)', () => {
   it('keeps id 104 right after the change request watches, as the newest a Host supports', () => {
     expect(PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION.id).toBe(104)
     expect(APP_MIGRATIONS.indexOf(PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION)).toBe(

@@ -88,7 +88,7 @@ async function scopedCommand(
 }
 
 /**
- * Registers `openwaggle_waggle` (v1.1, ADR 0105): the Parallel Waggle operations as one MCP tool.
+ * Registers `openwaggle_waggle` (v1.1, ADR 0106): the Parallel Waggle operations as one MCP tool.
  * It returns at once. `run` starts the group and answers with its id; a client polls `read` or
  * bounds its wait with `wait`. A server without the grants of launching a
  * Session (`sessions:create`, `sessions:start`) offers no tool, and one with them offers the operations

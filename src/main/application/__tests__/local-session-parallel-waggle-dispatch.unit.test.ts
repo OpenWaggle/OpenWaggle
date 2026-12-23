@@ -1,5 +1,5 @@
 /**
- * `parallel-waggle-v1` through the Local Session dispatcher (ADR 0105): the generic capability check
+ * `parallel-waggle-v1` through the Local Session dispatcher (ADR 0106): the generic capability check
  * classifies it `gui-only` and refuses it for every caller, because the contract authorizes each of
  * its operations itself; the dispatcher routes it to the operation service, a refusal comes back as
  * an outcome, and the connection's abort signal reaches a wait.

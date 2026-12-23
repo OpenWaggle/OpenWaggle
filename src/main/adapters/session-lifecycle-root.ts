@@ -19,7 +19,7 @@ function mayMakeChat(input: PrepareSessionLifecycleInput) {
 }
 
 /**
- * Where the new Session is rooted. A Chat, and a fork of one (ADR 0105), makes a Chat folder of its
+ * Where the new Session is rooted. A Chat, and a fork of one (ADR 0106), makes a Chat folder of its
  * own, named from its first message or its source's title; any other command roots at its project,
  * or for a Worker of a Chat at the Chat folder it shares (ADR 0076). `ownsChatFolder` says which.
  */

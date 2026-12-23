@@ -1,5 +1,5 @@
 /**
- * Who may run each Parallel Waggle operation on what (ADR 0105): the capabilities of the operation
+ * Who may run each Parallel Waggle operation on what (ADR 0106): the capabilities of the operation
  * on every Session it reaches, the scope of the project or source it starts from, a group of which
  * only some members are in reach (refused whole), `list` filtering, callers whose reach is derived
  * from a Hive's grants, and the Authorization ceiling the group service is told to hold to.
