@@ -121,15 +121,17 @@ openwaggle update
 
 The channel starts as the one your build came from, such as `beta` for a Beta release. `openwaggle update` takes the same `--check`, `--channel`, `--version` and `--json` options as on the desktop app, described in [Change the update channel](/docs/getting-started/installation#change-the-update-channel). As on the desktop app, `--channel` saves the new channel before it looks for a release, so the channel stays saved even when the update then fails. Here is what it does:
 
-1. Downloads the new tarball and `SHA256SUMS.txt` over HTTPS into a private temporary folder, and checks the tarball's SHA-256 checksum. If the checksum is missing or does not match, it stops and installs nothing.
-2. Extracts the release into `~/.local/lib/openwaggle/host/VERSION`, beside the version you run now.
+1. Downloads the new tarball over HTTPS into a private temporary folder. It reads the release's `SHA256SUMS.txt` over HTTPS too, without saving it, and checks the tarball's SHA-256 checksum. If the checksum is missing or does not match, it stops and installs nothing.
+2. Checks that every file in the tarball stays inside its release folder, then extracts the release into `~/.local/lib/openwaggle/host/VERSION`, beside the version you run now.
 3. Stops the Session Host the way `openwaggle host stop --update` does. When agent runs are still working, it asks whether to wait for them, stop them, or cancel. With `--yes` or `--json` it stops the Session Host only when no agent runs are active. If the Session Host keeps running, the update removes the new folder, leaves your version in place, and exits with status 6.
 4. Points `~/.local/lib/openwaggle/host/current` at the new version and restarts `openwaggle-host.service`. Without the service, it starts the new Session Host itself.
 5. Waits up to 60 seconds for `openwaggle status` to report the new version running.
 
 If the new Session Host does not answer in time, the update moves `current` back to the version you had, starts its Session Host again, deletes the new version, and exits with status 1.
 
-The update keeps the version it replaced, so you can go back to it, and deletes older versions. To check for a release without installing it, run:
+From step 4 until the new Session Host answers or the update has moved back, Ctrl-C, a closed SSH session and `SIGTERM` do not stop the command. It says it is finishing first. If the update is killed anyway, for example by `SIGKILL` or a power loss, the next `openwaggle update` moves back to the version you had and exits with status 1, and `openwaggle update --check` exits with status 6 until then.
+
+The update keeps the version it replaced, so that a failed update can move back to it, and deletes older versions. No command switches back to the kept version by hand. To check for a release without installing it, run:
 
 ```bash
 openwaggle update --check

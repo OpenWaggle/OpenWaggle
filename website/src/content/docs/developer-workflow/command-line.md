@@ -463,8 +463,13 @@ The standalone Session Host's update checks every release before it installs it.
 | Status | On the standalone Session Host |
 | --- | --- |
 | `0` | Updated, already up to date, or `--check` finished |
-| `1` | The release server could not be reached, the download or the checksum failed, or the new version did not start and the update moved back to the previous one |
+| `1` | The release server could not be reached, the release or its tarball was refused, the checksum failed, or the new version did not start and the update moved back to the previous one |
 | `2` | A misused option, or `--version` is older than the installed version |
+| `3` | The access profile's credential could not be read while reading the saved channel |
+| `4` | An OpenWaggle agent ran the command. Agents cannot check for or install updates |
 | `5` | No standalone Session Host is installed, or the release does not exist or has no tarball for this machine |
-| `6` | You cancelled, agent runs were active with `--yes` or `--json`, or the desktop app runs this account's Session Host |
+| `6` | You cancelled, agent runs were active with `--yes` or `--json`, the desktop app is open or runs this account's Session Host, another OpenWaggle process keeps starting a new Session Host, or `--check` found an interrupted update |
 | `7` | Reading a release took over 30 seconds, its download took over 15 minutes, or the Session Host had not stopped after 20 seconds |
+| `8` | The Session Host did not answer when the command read or saved the update channel |
+
+The command reads the saved channel from the Session Host unless you pass `--version` without `--json`. Statuses 3 and 8 come from that step.
