@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest'
+import { executedSources, sourceMapSegments } from '../main-bundle-evaluated-sources'
+import { SERVER_CLI_ENTRY, serverCliEvaluationFailures } from '../main-bundle-server-cli-probe'
+
+/**
+ * A two-line bundle: `a.ts` maps to offsets 0 and 3 (line 2, column 0), `b.ts` to offset 1.
+ * "AAAA" is column 0 of source 0; "CCAA" adds one column and one source; ";" starts line 2;
+ * "ADAA" goes back one source, to `a.ts`.
+ */
+const CODE = 'AB\nCD'
+const MAP = { sources: ['../../src/a.ts', '../../src/b.ts'], mappings: 'AAAA,CCAA;ADAA' }
+
+describe('sourceMapSegments', () => {
+  it('decodes each segment with a source to its line, column and source index', () => {
+    expect(sourceMapSegments(MAP.mappings)).toEqual([
+      { line: 0, column: 0, source: 0 },
+      { line: 0, column: 1, source: 1 },
+      { line: 1, column: 0, source: 0 },
+    ])
+  })
+
+  it('reads multi-digit values and skips a segment that names no source', () => {
+    // "gB" is +16 columns in two digits; "C" alone is a column with no source.
+    expect(sourceMapSegments('C,gBCAA')).toEqual([{ line: 0, column: 17, source: 1 }])
+  })
+
+  it('fails on a character outside base64', () => {
+    expect(() => sourceMapSegments('A!AA')).toThrow('The source map has a bad character at 1.')
+  })
+})
+
+describe('executedSources', () => {
+  it('counts a source whose code sits in a range V8 ran, as a repository path', () => {
+    const functions = [{ ranges: [{ startOffset: 0, endOffset: 5, count: 1 }] }]
+
+    expect(executedSources({ code: CODE, map: MAP, functions })).toEqual(['src/a.ts', 'src/b.ts'])
+  })
+
+  it('reads the innermost range: a function never called inside one that ran', () => {
+    const functions = [
+      { ranges: [{ startOffset: 0, endOffset: 5, count: 1 }] },
+      { ranges: [{ startOffset: 1, endOffset: 2, count: 0 }] },
+    ]
+
+    expect(executedSources({ code: CODE, map: MAP, functions })).toEqual(['src/a.ts'])
+  })
+
+  it('counts nothing outside every range, and nothing in a range that never ran', () => {
+    const functions = [
+      { ranges: [{ startOffset: 1, endOffset: 2, count: 0 }] },
+      { ranges: [{ startOffset: 4, endOffset: 5, count: 1 }] },
+    ]
+
+    expect(executedSources({ code: CODE, map: MAP, functions })).toEqual([])
+  })
+})
+
+describe('serverCliEvaluationFailures', () => {
+  const route = { label: 'cli-main.js setup --help', route: true, evaluated: [SERVER_CLI_ENTRY] }
+
+  it('passes starts that evaluate no server CLI module when its route evaluates its entry', () => {
+    const start = { label: 'index.js --version', route: false, evaluated: ['src/main/index.ts'] }
+
+    expect(serverCliEvaluationFailures([start, route])).toEqual([])
+  })
+
+  it('fails a start that evaluates a server CLI module', () => {
+    const start = {
+      label: 'cli-main.js --version',
+      route: false,
+      evaluated: ['src/main/adapters/server-cli/setup-cli.ts', 'src/main/cli-main.ts'],
+    }
+
+    expect(serverCliEvaluationFailures([start, route])).toEqual([
+      expect.stringContaining(
+        '`cli-main.js --version` evaluates src/main/adapters/server-cli/setup-cli.ts;',
+      ),
+    ])
+  })
+
+  it('fails a route that evaluates no server CLI entry, since the probe then sees nothing', () => {
+    expect(
+      serverCliEvaluationFailures([{ ...route, evaluated: ['src/main/cli-main.ts'] }]),
+    ).toEqual([
+      expect.stringContaining(`\`cli-main.js setup --help\` evaluated no ${SERVER_CLI_ENTRY}`),
+    ])
+  })
+})

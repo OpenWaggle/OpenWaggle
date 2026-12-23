@@ -46,6 +46,20 @@ describe("the standalone build's commands (ADR 0095)", () => {
     }
   })
 
+  // `cli-main.ts` loads `node-command-entry.ts` with `import()` once its shell is bound, so that
+  // entry's static closure is what every command evaluates when it starts. `setup`, `uninstall`
+  // and `providers` must load their modules only on their own route, with `import()`: the graph
+  // above follows `import()` and so cannot tell the two apart.
+  it('load the server CLI commands only through import()', () => {
+    const started = staticImportGraph(['node-command-entry.ts'])
+    const reached = [...started.keys()].filter((file) =>
+      displayName(file).startsWith('src/main/adapters/server-cli/'),
+    )
+
+    expect(started.has(path.join(MAIN_ROOT, 'command-cli-entry.ts'))).toBe(true)
+    expect(reached.map((file) => importChain(started, file))).toEqual([])
+  })
+
   it('install the platform services, the temp folder and Pi before anything else', () => {
     const source = readFileSync(path.join(MAIN_ROOT, 'cli-main.ts'), 'utf8')
     const specifiers = [...source.matchAll(IMPORT_SPECIFIER)].map((found) => found[1])

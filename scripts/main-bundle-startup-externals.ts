@@ -104,10 +104,14 @@ const startupProbeOutputSchema = Schema.Struct({
 const strings = (values: readonly unknown[]) =>
   values.filter((entry): entry is string => typeof entry === 'string')
 
-/** Evaluates `bundlePath` once per argument vector, in a throwaway HOME, and reports its loads. */
+/**
+ * Evaluates `bundlePath` once per argument vector, in a throwaway HOME, and reports its loads.
+ * `environment` adds variables to the probe's, such as `NODE_V8_COVERAGE`.
+ */
 export function probeStartupExternals(
   bundlePath: string,
   argumentVectors: readonly (readonly string[])[] = STARTUP_PROBE_ARGUMENTS,
+  environment: Readonly<Record<string, string>> = {},
 ) {
   const home = mkdtempSync(path.join(tmpdir(), 'main-bundle-startup-'))
   try {
@@ -117,7 +121,13 @@ export function probeStartupExternals(
         [PROBE_PATH, path.resolve(bundlePath), JSON.stringify(ELECTRON_EXPORTS), ...argv],
         {
           encoding: 'utf8',
-          env: { PATH: scriptEnv().PATH ?? '', HOME: home, USERPROFILE: home, TMPDIR: home },
+          env: {
+            ...environment,
+            PATH: scriptEnv().PATH ?? '',
+            HOME: home,
+            USERPROFILE: home,
+            TMPDIR: home,
+          },
           timeout: PROBE_TIMEOUT_MS,
           maxBuffer: PROBE_MAX_BUFFER_BYTES,
         },

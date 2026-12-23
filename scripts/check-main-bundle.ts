@@ -17,6 +17,11 @@ import {
 import { MAIN_WORKER_FILES, mainWorkerEntryFailures } from './main-bundle-worker-entries'
 import { MAIN_PROCESSES, parseMainChunkManifest, processStartupChunks } from './main-bundle-graph'
 import { disallowedTopLevelRequires } from './main-bundle-requires'
+import {
+  probeServerCliEvaluation,
+  SERVER_CLI_SOURCES,
+  serverCliEvaluationFailures,
+} from './main-bundle-server-cli-probe'
 import { wideCharacterFailures } from './main-bundle-source-width'
 import { probeStartupExternals, startupExternalFailures } from './main-bundle-startup-externals'
 import { MAIN_CHUNK_MANIFEST_PATH } from './vite/main-chunk-manifest'
@@ -118,6 +123,16 @@ async function main() {
       ),
     )
   }
+  // The server CLI commands are inlined, and only their import() keeps a start from running them.
+  const serverCliRuns = probeServerCliEvaluation(MAIN_OUT_DIRECTORY)
+  failures.push(...serverCliEvaluationFailures(serverCliRuns))
+  lines.push(
+    ...serverCliRuns.map(
+      (run) =>
+        `${run.label}: evaluates ${String(run.evaluated.length)} source modules, ` +
+        `${String(run.evaluated.filter((source) => source.startsWith(SERVER_CLI_SOURCES)).length)} of the server CLI`,
+    ),
+  )
   for (const startup of MAIN_PROCESSES) {
     const chunks = processStartupChunks(manifest, startup.startupModules)
     const sizes = await Promise.all(chunks.map(fileBytes))
