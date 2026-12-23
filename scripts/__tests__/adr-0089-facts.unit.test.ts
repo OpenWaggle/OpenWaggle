@@ -87,6 +87,14 @@ const ADRS_AFTER_LATEST_CHANGES = [
   'docs/adr/0098-source-control-drivers-call-the-providers-api-and-the-cli-is-one-credential-source.md',
   'docs/adr/0095-a-standalone-linux-host-installs-from-a-verified-tarball.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
+/**
+ * Budget changes after those ADRs that no ADR states, in order: each starts from where the ADRs
+ * left it, and the last change is the budget's value now.
+ */
+const CHANGES_AFTER_LATEST_ADRS: readonly { name: string; from: number; to: number }[] = [
+  // The boot shim drops an ignored XDG base folder before Electron resolves a path (#712).
+  { name: 'main.boot.bytes', from: 26_624, to: 27_136 },
+]
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
 function syncHookFunctions() {
@@ -155,7 +163,29 @@ function valueAfterLatestChanges(name: string, index = -1) {
   const [next] = ADRS_AFTER_LATEST_CHANGES.slice(index + 1)
     .flatMap((adr) => budgetGrowths(adr).growths)
     .filter((growth) => growth.name === name)
-  return next === undefined ? budget(name) : { value: next.from, quantum: next.quantum }
+  if (next !== undefined) return { value: next.from, quantum: next.quantum }
+  const now = budget(name)
+  const change = CHANGES_AFTER_LATEST_ADRS.find((candidate) => candidate.name === name)
+  return change === undefined || now === null ? now : { value: change.from, quantum: now.quantum }
+}
+
+/**
+ * Each budget `changes` moves starts where the change before left it, moves in whole quanta and
+ * ends at its value `now`.
+ */
+function expectChangesLeadTo(
+  changes: readonly { name: string; from: number; to: number }[],
+  now: (name: string) => { value: unknown; quantum: unknown } | null,
+) {
+  for (const name of new Set(changes.map((change) => change.name))) {
+    const value = now(name)
+    const moves = changes.filter((change) => change.name === name)
+    moves.forEach(({ from, to }, index) => {
+      expect(from, name).toBe(moves[index - 1]?.to ?? from)
+      expect(Math.abs(to - from) % Number(value?.quantum), name).toBe(0)
+    })
+    expect(value?.value, name).toBe(moves.at(-1)?.to)
+  }
 }
 
 /**
@@ -251,15 +281,7 @@ describe('ADR 0089', () => {
   })
 
   it('leads each budget a change after those ADRs moves, in whole quanta, to where the next ADR starts', () => {
-    for (const name of new Set(CHANGES_AFTER_ADRS.map((change) => change.name))) {
-      const now = valueAfterLatestChanges(name)
-      const changes = CHANGES_AFTER_ADRS.filter((change) => change.name === name)
-      changes.forEach(({ from, to }, index) => {
-        expect(from, name).toBe(changes[index - 1]?.to ?? from)
-        expect(Math.abs(to - from) % Number(now?.quantum), name).toBe(0)
-      })
-      expect(now?.value, name).toBe(changes.at(-1)?.to)
-    }
+    expectChangesLeadTo(CHANGES_AFTER_ADRS, (name) => valueAfterLatestChanges(name))
   })
 
   it('leads each budget an ADR after those changes changes again to the next one, or to its value now', () => {
@@ -271,5 +293,9 @@ describe('ADR 0089', () => {
         expect(from + count * quantum, name).toBe(to)
       }
     }
+  })
+
+  it('leads each budget a change after the latest ADRs moves, in whole quanta, to its value now', () => {
+    expectChangesLeadTo(CHANGES_AFTER_LATEST_ADRS, budget)
   })
 })

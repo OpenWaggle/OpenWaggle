@@ -14,7 +14,7 @@
       "quantum": 262144
     },
     "main.boot.bytes": {
-      "value": 26624,
+      "value": 27136,
       "quantum": 256
     },
     "main.host-boot.bytes": {
