@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { drawMermaid } from '@/shared/lib/mermaid-diagram'
 import { StreamingText } from '../StreamingText'
@@ -37,6 +37,15 @@ const ER_DIAGRAM = [
 ].join('\n')
 const GANTT = ['gantt', '  title Plan', '  Build :a1, 2026-01-01, 30d'].join('\n')
 
+/** A flowchart of `nodes` labelled nodes in a chain, about 50 characters a node. */
+function longFlowchart(nodes: number) {
+  const lines = ['flowchart TD']
+  for (let node = 1; node < nodes; node += 1) {
+    lines.push(`  N${node}["Step ${node} of the long pipeline"] --> N${node + 1}`)
+  }
+  return lines.join('\n')
+}
+
 function fenced(language: string, source: string) {
   return ['Before.', '', `\`\`\`${language}`, source, '```', '', 'After.'].join('\n')
 }
@@ -56,12 +65,12 @@ function svgOf(image: HTMLElement) {
   return decodeURIComponent(src.slice(src.indexOf(',') + 1))
 }
 
-// The diagram library and its layout engine are a large lazy chunk; load them once up front.
+// The drawing code, the library and its layout engine are a large lazy chunk; load it once.
 const LIBRARY_LOAD_TIMEOUT_MS = 30_000
 
 describe('StreamingText Mermaid blocks', () => {
   beforeAll(async () => {
-    await import('beautiful-mermaid')
+    await import('@/shared/lib/mermaid-draw')
   }, LIBRARY_LOAD_TIMEOUT_MS)
 
   it.each([
@@ -91,11 +100,34 @@ describe('StreamingText Mermaid blocks', () => {
     expect(screen.getByRole('region', { name: 'mermaid source' })).toHaveTextContent('Build :a1')
   })
 
+  // ELK lays out on the renderer thread: 25,000 characters froze the window for seconds.
+  it('waits for a press before drawing a long diagram', async () => {
+    const source = longFlowchart(140)
+    render(<StreamingText text={fenced('mermaid', source)} />)
+
+    expect(screen.getByText(/This diagram is large/u)).toBeInTheDocument()
+    expect(screen.queryByRole('img')).toBeNull()
+
+    const draw = screen.getByRole('button', { name: 'Draw diagram' })
+    await act(async () => {
+      fireEvent.click(draw)
+      await drawMermaid(source, 'dark')
+    })
+
+    expect(screen.getByRole('img', { name: 'Mermaid flowchart diagram' })).toBeInTheDocument()
+  })
+
+  it('never draws a diagram past the length limit', () => {
+    render(<StreamingText text={fenced('mermaid', longFlowchart(500))} />)
+
+    expect(screen.getByText('The diagram is too long to draw.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Draw diagram' })).toBeNull()
+  })
+
   it('keeps a Mermaid block that is still streaming as text', () => {
     render(<StreamingText text={['```mermaid', FLOWCHART].join('\n')} isStreaming />)
 
     expect(screen.queryByRole('img')).toBeNull()
-    expect(screen.queryByText('Drawing diagram…')).toBeNull()
     expect(screen.getByText(/flowchart TB/u)).toBeInTheDocument()
   })
 })
