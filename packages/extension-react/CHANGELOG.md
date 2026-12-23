@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.5](https://github.com/OpenWaggle/OpenWaggle/compare/extension-react-v0.2.4...extension-react-v0.2.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** move Pi to 1.11.0 and every dependency old enough to latest ([#710](https://github.com/OpenWaggle/OpenWaggle/issues/710)) ([74f05a2](https://github.com/OpenWaggle/OpenWaggle/commit/74f05a28ccc5f4d35f71f8f19acc82b72c5fbd04))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @openwaggle/extension-sdk bumped to 0.4.0
+
 ## [0.2.4](https://github.com/OpenWaggle/OpenWaggle/compare/extension-react-v0.2.3...extension-react-v0.2.4) (2026-12-18)
 
 

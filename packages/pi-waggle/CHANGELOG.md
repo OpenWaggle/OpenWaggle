@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0](https://github.com/OpenWaggle/OpenWaggle/compare/pi-waggle-v0.2.4...pi-waggle-v0.3.0) (2026-12-23)
+
+
+### Features
+
+* **waggle:** add Parallel Waggle, Fusion, and redesigned Waggle Mode page ([#687](https://github.com/OpenWaggle/OpenWaggle/issues/687)) ([97e43df](https://github.com/OpenWaggle/OpenWaggle/commit/97e43df6ddbb6d9efae98f15e1b7ed90877f9536))
+* **waggle:** keep Sequential pairs and Parallel Waggle Lineups in one waggle.json per scope ([#732](https://github.com/OpenWaggle/OpenWaggle/issues/732)) ([8c439fd](https://github.com/OpenWaggle/OpenWaggle/commit/8c439fde57da119c411f47c417362fe435af857e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @openwaggle/waggle-core bumped to 0.3.0
+
 ## [0.2.4](https://github.com/OpenWaggle/OpenWaggle/compare/pi-waggle-v0.2.3...pi-waggle-v0.2.4) (2026-12-18)
 
 

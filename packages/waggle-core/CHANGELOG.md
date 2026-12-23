@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/OpenWaggle/OpenWaggle/compare/waggle-core-v0.2.2...waggle-core-v0.3.0) (2026-12-23)
+
+
+### Features
+
+* **waggle:** add Parallel Waggle, Fusion, and redesigned Waggle Mode page ([#687](https://github.com/OpenWaggle/OpenWaggle/issues/687)) ([97e43df](https://github.com/OpenWaggle/OpenWaggle/commit/97e43df6ddbb6d9efae98f15e1b7ed90877f9536))
+
 ## [0.2.2](https://github.com/OpenWaggle/OpenWaggle/compare/waggle-core-v0.2.1...waggle-core-v0.2.2) (2026-11-16)
 
 
