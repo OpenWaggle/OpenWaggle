@@ -6,6 +6,7 @@
  */
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
+import type { ParallelWaggleOperationCommand } from '@shared/types/parallel-waggle-operations'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
@@ -25,11 +26,11 @@ import {
   restrictedCaller,
 } from './local-session-command-dispatcher.test-support'
 
-function payload(command: { readonly operation: string } & Record<string, unknown>) {
-  return fromAny<LocalSessionCommandPayload, object>({
+function payload(command: ParallelWaggleOperationCommand) {
+  return {
     contract: 'parallel-waggle-v1',
     request: { contractVersion: 1, requestId: 'request-1', command },
-  })
+  } satisfies LocalSessionCommandPayload
 }
 
 const agent = (capabilities: readonly string[]) =>
@@ -48,7 +49,7 @@ const agent = (capabilities: readonly string[]) =>
 function dispatch(
   calls: Calls,
   caller: LocalSessionCallerIdentity,
-  command: { readonly operation: string } & Record<string, unknown>,
+  command: ParallelWaggleOperationCommand,
   signal?: AbortSignal,
 ) {
   const effect = dispatchLocalSessionCommand({
