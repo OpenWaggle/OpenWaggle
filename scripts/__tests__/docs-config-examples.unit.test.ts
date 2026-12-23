@@ -24,7 +24,7 @@ import {
   REPOSITORY_ROOT,
   readActionsFileAtRuntime,
   readSettingsFileAtRuntime,
-  readWagglePresetsFileAtRuntime,
+  readWaggleFileAtRuntime,
   record,
   removeScratchDirectories,
   scratchDirectory,
@@ -143,16 +143,20 @@ const mcpFile: ExampleKind = {
   },
 }
 
-const wagglePresetsFile: ExampleKind = {
-  name: 'waggle-presets.json',
-  matches: (value) => isRecord(value) && 'wagglePresets' in record(value),
+const waggleFile: ExampleKind = {
+  name: 'waggle.json',
+  matches: (value) =>
+    isRecord(value) && ('sequential' in record(value) || 'parallel' in record(value)),
   check: async (value) => {
-    expect(
-      await publishedSchemaErrors('website/public/schemas/waggle-presets.schema.json', value),
-    ).toEqual([])
-    const read = await readWagglePresetsFileAtRuntime(value)
-    expect(read.skipped).toBe(0)
+    expectSchemaKey(value, 'waggle.schema.json')
+    expect(await publishedSchemaErrors('website/public/schemas/waggle.schema.json', value)).toEqual(
+      [],
+    )
+    const read = await readWaggleFileAtRuntime(value)
+    expect(read.skippedPresets).toBe(0)
     expect(read.presets.length).toBeGreaterThan(0)
+    expect(read.skippedLineups).toBe(0)
+    expect(read.defaultsAccepted).toBe(true)
   },
 }
 
@@ -235,7 +239,7 @@ const PAGES: Readonly<Record<string, readonly ExampleKind[]>> = {
   'configuration/per-project-config.md': [vscodeSchemaAssociation, settingsFile],
   'configuration/mcp.md': [mcpFile],
   'configuration/mcp-reference.md': [mcpFile],
-  'using-openwaggle/waggle-mode.md': [wagglePresetsFile],
+  'using-openwaggle/waggle-mode.md': [waggleFile],
   'providers/custom-providers.md': [piModelsFile],
   'using-openwaggle/scheduled-tasks-reference.md': [scheduledTasksExport],
 }

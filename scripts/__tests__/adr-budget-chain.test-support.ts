@@ -1,0 +1,41 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+
+/** The budget chain of the newest ADRs of `adr-0089-facts`: its ADRs and the changes between them. */
+const ROOT = path.resolve(import.meta.dirname, '..', '..')
+export const STARTUP_ENTRIES = ['gui', 'session-host', 'hive', 'run', 'mcp']
+
+/** ADRs that change the budgets after the changes above: a budget one changes starts from there. */
+export const FINAL_ADRS = [
+  'docs/adr/0100-parallel-waggle-is-a-host-owned-group-of-peer-root-sessions.md',
+].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
+/** ADRs that change the budgets after the final ones: a budget one changes starts from there. */
+export const ADRS_AFTER_FINAL = [
+  'docs/adr/0101-a-change-request-watch-wakes-an-idle-session-and-the-agents-pull-request-tools-write-under-its-access-mode.md',
+].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
+/**
+ * Budget changes after those ADRs, in order: each starts from where the ADRs left it, and the
+ * last change is the budget's value now. A later note in ADR 0097 restates the #693 main bundle
+ * changes in prose, which no test parses; these entries are their checked record.
+ */
+export const CHANGES_AFTER_ADRS_AFTER_FINAL: readonly { name: string; from: number; to: number }[] =
+  [
+    // highlight.js's core and Pi's 21 eager languages move into the lazy languages module, and 26
+    // small Memory and extension Host modules fold into their neighbours (#693, noted in ADR 0097).
+    ...STARTUP_ENTRIES.map((entry) => ({
+      name: `main.startup.${entry}.bytes`,
+      from: 10_158_080,
+      to: 10_092_544,
+    })),
+    { name: 'main.startup.host-node.bytes', from: 9_764_864, to: 9_633_792 },
+    { name: 'main.startup.cli-node.bytes', from: 9_437_184, to: 9_371_648 },
+    { name: 'main.startup.modules', from: 5_328, to: 5_296 },
+    { name: 'main.startup.package-modules', from: 1_920, to: 1_904 },
+  ]
+/**
+ * ADRs that change the budgets after those changes: a budget one changes starts from the value the
+ * changes left it at, and the last change is the budget's value now.
+ */
+export const ADRS_AFTER_CHANGES_AFTER_FINAL = [
+  'docs/adr/0103-waggle-settings-live-in-one-waggle-json-per-scope.md',
+].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))

@@ -13,6 +13,7 @@ vi.mock('node:os', async (importOriginal) => ({
 
 import {
   getPiWaggleProjectPresetsPath,
+  getPiWaggleProjectSettingsPath,
   getPiWaggleUserPresetsPath,
   writePiWagglePresetsFile,
 } from '../preset-storage.js'
@@ -162,9 +163,9 @@ describe('pi-waggle default commands', () => {
 
     await harness.waggleCommand.handler('', harness.ctx)
 
-    const raw = await readFile(getPiWaggleProjectPresetsPath(projectDir), 'utf-8')
-    expect(JSON.parse(raw)).toMatchObject({
-      wagglePresets: [
+    const raw = await readFile(getPiWaggleProjectSettingsPath(projectDir), 'utf-8')
+    expect(JSON.parse(raw).sequential).toMatchObject({
+      presets: [
         expect.objectContaining({
           id: 'my-review',
           name: 'My Review',
@@ -194,9 +195,9 @@ describe('pi-waggle default commands', () => {
 
     await harness.waggleCommand.handler('', harness.ctx)
 
-    const raw = await readFile(getPiWaggleProjectPresetsPath(projectDir), 'utf-8')
-    expect(JSON.parse(raw)).toMatchObject({
-      wagglePresets: [
+    const raw = await readFile(getPiWaggleProjectSettingsPath(projectDir), 'utf-8')
+    expect(JSON.parse(raw).sequential).toMatchObject({
+      presets: [
         expect.objectContaining({
           id: 'code-review',
           name: 'Code Review',

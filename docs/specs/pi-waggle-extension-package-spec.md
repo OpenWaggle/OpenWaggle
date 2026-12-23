@@ -33,8 +33,7 @@ Implementation must stay faithful to:
 Preset storage is OpenWaggle-owned:
 
 - Built-in presets live in `src/main/adapters/settings-waggle-presets-repository.ts`.
-- Global custom presets live in Electron user data as `waggle-presets.json`.
-- Project custom presets live at top-level `.openwaggle/settings.json#wagglePresets`.
+- Custom presets live in `waggle.json` files (ADR 0103), read from `~/.pi/agent/`, `~/.openwaggle/`, `<project>/.pi/` and `<project>/.openwaggle/`. The app writes only the `.openwaggle` ones and `pi-waggle` only the `.pi` ones; each side reads both, and for an id both hold the greater `updatedAt` wins (a tie goes to its own).
 - Pi settings live separately under `.openwaggle/settings.json#pi` and are bridged by `src/main/adapters/pi/openwaggle-pi-settings-storage.ts`.
 
 Runtime orchestration is split:
@@ -152,11 +151,11 @@ export interface WaggleStopConfig {
 
 Presets should become Pi-compatible, not OpenWaggle-only.
 
-Canonical future storage:
+Storage (ADR 0103): the `sequential` section of one `waggle.json` per scope. `pi-waggle` writes only `.pi` files and never touches the `parallel` section. It also reads the `sequential` section of the app's `.openwaggle/waggle.json` files, below its own `.pi` files, and honours their `sequential.removed` records. The earlier `waggle-presets.json` files are still read, only while the `waggle.json` in the same folder has no `sequential` section, and never written; the first `pi-waggle` write to that `waggle.json` copies their presets and hidden built-in ids into the section.
 
 ```txt
-~/.pi/agent/waggle-presets.json
-<project>/.pi/waggle-presets.json
+~/.pi/agent/waggle.json
+<project>/.pi/waggle.json
 ```
 
 Built-ins live in the package.
@@ -167,7 +166,7 @@ Merge order:
 project presets > user presets > package built-ins
 ```
 
-OpenWaggle can keep a polished settings UI, but it should read/write the Pi-compatible preset files. The active runtime config should be resolved before starting the run and passed to the extension.
+OpenWaggle keeps a polished settings UI. It reads the Pi-compatible files too, and writes only its own `.openwaggle/waggle.json` files. The active runtime config should be resolved before starting the run and passed to the extension.
 
 ## Session State
 
@@ -255,7 +254,7 @@ Completion behavior:
 
 - Stock Pi command completions are context-free, so `/waggle` completions should include context-free actions (`off`, `turns`, `config`, `new`, `edit`), built-in presets, and user presets. Advanced shortcut completions must be labelled clearly as shortcuts/advanced actions so they do not appear to be the primary UX.
 - Do not patch Pi just to pass command context into completions. Project presets are available from the `/waggle` menu because command handlers already receive `ctx.cwd`.
-- If a future Pi release passes `ExtensionCommandContext` into completion callbacks, `@openwaggle/pi-waggle` may include active-project presets from `ctx.cwd/.pi/waggle-presets.json`.
+- If a future Pi release passes `ExtensionCommandContext` into completion callbacks, `@openwaggle/pi-waggle` may include active-project presets from `ctx.cwd/.pi/waggle.json`.
 - When `ctx` is absent, `@openwaggle/pi-waggle` must not guess project context from `process.cwd()` or cached session state.
 
 OpenWaggle may expose richer UI around the same commands/config, but must preserve the same underlying state semantics.
