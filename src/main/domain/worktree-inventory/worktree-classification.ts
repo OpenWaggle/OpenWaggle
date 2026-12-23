@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type {
   WorktreeAttention,
   WorktreeInventoryGroup,
@@ -103,35 +103,35 @@ function counted(count: number, one: string, many: string) {
 
 /** Why a worktree needs a decision before it can go, as a sentence an agent or person reads. */
 export function worktreeAttentionReason(attention: WorktreeAttention) {
-  return match(attention)
-    .with({ kind: 'open-sessions' }, ({ count }) =>
+  return matchBy(attention, 'kind')
+    .with('open-sessions', ({ count }) =>
       count === 1
         ? 'A Session that is not archived works in it.'
         : `${String(count)} Sessions that are not archived work in it.`,
     )
     .with(
-      { kind: 'uncommitted-changes' },
+      'uncommitted-changes',
       ({ count }) =>
         `It has ${counted(count, 'uncommitted change', 'uncommitted changes')}, which removal would lose.`,
     )
     .with(
-      { kind: 'unpublished-commits' },
+      'unpublished-commits',
       ({ count }) =>
         `${counted(count, 'commit on its branch is', 'commits on its branch are')} on no remote.`,
     )
-    .with({ kind: 'submodule-work' }, ({ message }) => message)
+    .with('submodule-work', ({ message }) => message)
     .with(
-      { kind: 'cleanup-failed' },
+      'cleanup-failed',
       () => 'Its Workspace cleanup failed; recover it in Settings > Worktrees.',
     )
-    .with({ kind: 'locked' }, () => 'A person locked it with git worktree lock.')
-    .with({ kind: 'unknown-state' }, () => 'Git could not report its changes or commits.')
+    .with('locked', () => 'A person locked it with git worktree lock.')
+    .with('unknown-state', () => 'Git could not report its changes or commits.')
     .with(
-      { kind: 'unmanaged' },
+      'unmanaged',
       () => 'OpenWaggle did not create it, so nothing records what its ignored files are for.',
     )
     .with(
-      { kind: 'unrecorded' },
+      'unrecorded',
       () =>
         "It is in OpenWaggle's worktree folder, but this profile has no record of it: another profile may use it.",
     )
