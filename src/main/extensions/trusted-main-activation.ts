@@ -67,7 +67,7 @@ export async function activateTrustedMainExtension(input: {
   readonly memoryRegistry?: ExtensionMemoryProviderRegistryShape
 }) {
   // Automation runs no main-process extension code, except a folder install from a folder hidden
-  // QA names in a development build (ADR 0100).
+  // QA names in a development build (ADR 0101).
   if (
     env.OPENWAGGLE_AUTOMATION === '1' &&
     (await trustedMainAutomationFolder({

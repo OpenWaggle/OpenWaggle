@@ -72,7 +72,7 @@ const FORWARDED_FLAGS = [
 ] as const
 
 // QA fixture Pi extensions (a fake provider or a router), a local extension list for Browse in
-// place of openwaggle.ai's (#671), and the folders whose `trusted.main` may run (ADR 0100).
+// place of openwaggle.ai's (#671), and the folders whose `trusted.main` may run (ADR 0101).
 const FORWARDED_VALUES = [
   'OPENWAGGLE_AUTOMATION_PI_EXTENSIONS',
   'OPENWAGGLE_AUTOMATION_EXTENSIONS_DIRECTORY',
@@ -103,7 +103,7 @@ function forwardedCallerVariables(caller: ReturnType<typeof scriptEnv>) {
  * model at startup; `OPENWAGGLE_AUTOMATION_VOICE_MODEL=1` downloads it as a first launch does.
  * No extension's `trusted.main` runs; `OPENWAGGLE_AUTOMATION_TRUSTED_MAIN=<folder>[,<folder>…]`
  * runs folder installs from exactly those absolute folders, in the app and its Session Host; a
- * packaged build ignores it (ADR 0100). Flags pass on as `1`, values as the caller gave them.
+ * packaged build ignores it (ADR 0101). Flags pass on as `1`, values as the caller gave them.
  */
 export function electronEnvironment(
   lease: Pick<QaLease, 'automationIdentity' | 'metadata'>,

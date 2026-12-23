@@ -59,7 +59,7 @@ async function decide(input: {
   return { folder, warnings: logger.warn.mock.calls }
 }
 
-describe('trustedMainAutomationFolder (ADR 0100)', () => {
+describe('trustedMainAutomationFolder (ADR 0101)', () => {
   it('allows a folder install from a listed folder, and says so at warn level', async () => {
     const { folder, warnings } = await decide({ listed: (f) => `${f.other}, ${f.installed}` })
     expect(folder).toBe(realInstalled)
