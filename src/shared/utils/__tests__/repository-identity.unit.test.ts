@@ -71,21 +71,15 @@ describe('repositoryIdentityOf', () => {
 
   // On a self-hosted server an HTTPS path is a route and an SSH path a folder on its disk.
   it.each([
-    { a: 'https://git.example.com/foo/bar', b: 'ssh://git@git.example.com/foo/bar' },
-    { a: 'https://git.example.com/foo/bar', b: 'git@git.example.com:/foo/bar' },
-    { a: 'https://git.example.com/foo/bar', b: 'git://git.example.com/foo/bar' },
-    { a: 'git://git.example.com/foo/bar', b: 'ssh://git@git.example.com/foo/bar' },
-  ])('keeps $a and $b apart', ({ a, b }) => {
-    expect(identityOfOrigin(a)).not.toEqual(identityOfOrigin(b))
-  })
-
-  it.each([
-    { a: 'https://git.example.com/foo/bar', b: 'http://git.example.com/foo/bar' },
-    { a: 'ssh://git@git.example.com/foo/bar', b: 'git@git.example.com:/foo/bar' },
-    { a: 'git+ssh://git@git.example.com/foo/bar', b: 'ssh+git://git@git.example.com/foo/bar' },
-  ])('reads $a and $b, one transport family, as one repository', ({ a, b }) => {
-    expect(identityOfOrigin(a)).toEqual(identityOfOrigin(b))
-    expect(identityOfOrigin(a).kind).toBe('remote')
+    { url: 'https://git.example.com/foo/bar', key: 'http:git.example.com/foo/bar' },
+    { url: 'http://git.example.com/foo/bar', key: 'http:git.example.com/foo/bar' },
+    { url: 'ssh://git@git.example.com/foo/bar', key: 'ssh:git.example.com/foo/bar' },
+    { url: 'git@git.example.com:/foo/bar', key: 'ssh:git.example.com/foo/bar' },
+    { url: 'git+ssh://git@git.example.com/foo/bar', key: 'ssh:git.example.com/foo/bar' },
+    { url: 'ssh+git://git@git.example.com/foo/bar', key: 'ssh:git.example.com/foo/bar' },
+    { url: 'git://git.example.com/foo/bar', key: 'git:git.example.com/foo/bar' },
+  ])('keys $url by its transport family as $key', ({ url, key }) => {
+    expect(identityOfOrigin(url)).toEqual({ kind: 'remote', remote: key })
   })
 
   // On any other host `host:team/app` is in the login's home folder, `ssh://host/team/app` is not.
