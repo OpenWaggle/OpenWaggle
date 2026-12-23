@@ -17,6 +17,8 @@ The app data folder holds the session database, app settings, logs and the other
 | Windows | `%APPDATA%\openwaggle\` |
 | Linux | `$XDG_CONFIG_HOME/openwaggle/` when `XDG_CONFIG_HOME` is an absolute path, and `~/.config/openwaggle/` otherwise |
 
+On Linux, the desktop app reads `XDG_CONFIG_HOME` from the environment it was launched with. A value that only your login shell sets reaches the terminals and tools the app runs, but it does not move this folder. See [Where the desktop app gets its environment](/docs/reference/environment-variables#where-the-desktop-app-gets-its-environment).
+
 Every released channel, Stable, Beta, RC and Alpha, uses the same folder. A Dev build, such as one you run from a source checkout, uses its own folder beside it, named `OpenWaggle Dev (<branch>)`, so it never reads or changes your installed app's sessions, settings or credentials.
 
 Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Session Host and the `openwaggle` command all read it. See [Environment variables](/docs/reference/environment-variables#app-and-cli).

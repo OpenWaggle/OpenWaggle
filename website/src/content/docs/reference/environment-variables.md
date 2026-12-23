@@ -20,6 +20,8 @@ An app opened from the Dock, the Start menu or a desktop launcher does not see v
 | Locale | `LANG`, `LC_ALL`, `LC_CTYPE` | macOS, when the app has none of them. With none set anywhere, the app uses `LC_CTYPE=en_US.UTF-8` |
 | fnm | `FNM_DIR`, `FNM_MULTISHELL_PATH` | Windows, when the app has none |
 
+On Linux, the app data folder comes from the `XDG_CONFIG_HOME` the desktop app was launched with. A value that only your login shell sets reaches the terminals and tools the app runs, but it does not move the app data folder.
+
 Any other variable, such as `DO_NOT_TRACK` or a provider API key, reaches the desktop app only if it was in the app's own environment when it started. Values in MCP server files written as `${NAME}` are an exception. OpenWaggle reads them from your login shell. See [MCP](/docs/configuration/mcp).
 
 The Session Host that the desktop app starts keeps the app's environment. A Session Host that an `openwaggle` command starts keeps that command's environment. A Session Host that is already running keeps its own.
