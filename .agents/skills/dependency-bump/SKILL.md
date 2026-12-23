@@ -18,10 +18,11 @@ check in an update. This skill does not restate it. Read it first, then `DEPENDE
 
 The maintainer approved this flow on 2026-12-23, in the Session that wrote this skill (PR #718).
 It applies only to the Session running this skill, and only to the PR it opens from its own
-`ow/deps-YYYY-MM-DD` branch in that Session; the one reach beyond it is the `follow_up` below,
-which asks an earlier Session to finish that Session's own PR. A Session that only runs `ready` or
-`babysit` gets none of it. The Host still decides which `hive` actions a Session holds
-(`sessions:discover`, `sessions:message`, `sessions:organize`); this approval grants none. Running this skill approves:
+`ow/deps-YYYY-MM-DD` branch in that Session. Its reaches beyond that PR are reading earlier
+Sessions of this schedule in step 2, and the `follow_up` below, which asks an earlier Session to
+finish that Session's own PR. A Session that only runs `ready` or `babysit` gets none of it. The
+Host still decides which `hive` actions a Session holds (`sessions:discover`, `sessions:read`,
+`sessions:message`, `sessions:organize`); this approval grants none. Running this skill approves:
 
 - upgrading, adding an override for, or removing dependencies and patches, under
   `docs/dependency-updates.md`;
@@ -69,7 +70,7 @@ The gates still hold:
 - **Tests.** `AGENTS.md` and ADR 0099 decide which tests run locally, over every doc this skill
   follows, `docs/pi-runtime-upgrades.md` step 7 included: the pre-push hook runs the affected
   unit tests (all of them when `bun.lock` or `patches/` changes), and CI runs every tier.
-- **RC freeze.** List the app releases: `gh release list --exclude-drafts --limit 30`, keeping
+- **RC freeze.** List the app releases: `gh release list --exclude-drafts --limit 200`, keeping
   only tags that match `^v\d+\.\d+\.\d+`, since package releases (`pi-waggle-v…`) share the list.
   When the newest is a `-rc.N`, app code is frozen
   (`docs/release-and-versioning.md#rc-freeze-and-promotion-guard`). Every package move changes
@@ -100,9 +101,10 @@ as its own PR.
 
 ## Workflow
 
-1. **Start.** `git fetch origin`. When `git ls-remote --exit-code --heads origin
-   ow/deps-YYYY-MM-DD` finds today's branch, a run already happened today: go to step 13.
-   Otherwise `git switch -c ow/deps-YYYY-MM-DD origin/main`, and run
+1. **Start.** `git fetch origin`, then `git ls-remote --exit-code --heads origin
+   ow/deps-YYYY-MM-DD`. Exit 0, or a local branch of that name, means a run already happened
+   today: go to step 13. Any exit but 0 or 2 is a failure: stop and report it. On exit 2,
+   `git switch -c ow/deps-YYYY-MM-DD origin/main`, and run
    `bun install --frozen-lockfile` when `node_modules` is missing.
 2. **Skip what is already open.** `gh pr list --state open --search "head:ow/deps-"` lists earlier
    batches. Earlier grills are the unarchived Sessions of this schedule, which titles each Session
@@ -152,8 +154,8 @@ as its own PR.
 12. **Ready and merge.** Run the `ready` skill; its step 9 runs `babysit`. When `babysit`
    converges, go to [Merge](#merge). A step in those skills that asks the maintainer is a grill:
    stop there.
-13. **End.** Report the PR and merge commit, or "nothing to bump", or "RC freeze", with what stays
-   held. When nothing waits for the maintainer, archive this Session with `hive` `archive` as the
+13. **End.** Report the PR and merge commit, or "nothing to bump", "RC freeze" or "already run
+   today", with what stays held. When nothing waits for the maintainer, archive this Session with `hive` `archive` as the
    last action. A Session a person started by hand stays as it is.
 
 ## Performance budgets
@@ -196,12 +198,14 @@ Merge only when all of these hold on the same head SHA:
 - `babysit` reports `converged`;
 - every check on that head passed, the advisory Performance Gate included (green, or green through
   the label above);
-- no review thread is open. Resolve a thread only after a fix or evidence closed it. A thread that
-  needs the maintainer stays open, and that is a grill;
+- no review thread is open. Resolve a thread only after a fix or evidence closed it, or after a
+  bot's polish finding got the one-line reply `babysit` gives it. A thread that needs the
+  maintainer, or one from a person, stays open, and that is a grill;
 - no person has asked to hold or change it: `gh pr view <n> --json reviewDecision,reviews,comments`
   shows no `CHANGES_REQUESTED`, and no comment or review from a person (not a bot) that a fix has
   not answered. A `CHANGES_REQUESTED` clears only when that person approves or dismisses it, so
-  after the fix ask them in chat: it is a grill, as is a request to hold or decide.
+  after the fix stop and ask the maintainer in chat: it is a grill, as is a request to hold or
+  decide.
 
 `babysit` does not resolve threads, so list the open ones (`isResolved: false`) and resolve each
 that is closed. While `hasNextPage` is true, run the query again with `-f after=<endCursor>`:
