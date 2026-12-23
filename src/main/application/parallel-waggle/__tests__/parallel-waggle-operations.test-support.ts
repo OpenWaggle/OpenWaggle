@@ -53,6 +53,7 @@ export function summary(states: readonly ('running' | 'done' | 'failed')[] = ['d
     id: GROUP_ID,
     title: 'Fix the bug',
     promptExcerpt: 'Fix the bug',
+    promptText: 'Fix the bug in the login form',
     projectPath: '/projects/app',
     baseRef: 'main',
     baseCommit: 'b'.repeat(40),

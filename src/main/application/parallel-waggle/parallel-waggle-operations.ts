@@ -35,6 +35,7 @@ import { ParallelWaggleService } from '../../ports/parallel-waggle-service'
 import { ParallelWaggleSettingsRepository } from '../../ports/parallel-waggle-settings-repository'
 import {
   commandCaller,
+  hideUnreadableContent,
   refuseUnreachableGroup,
   refuseUnreachableSessions,
 } from './parallel-waggle-operation-authorization'
@@ -239,6 +240,7 @@ export function executeParallelWaggleOperation(input: {
       outcome,
     })
     const required = parallelWaggleOperationCapabilities(request.command)
-    return respond(yield* operate(input.caller, request.command, required))
+    const outcome = yield* operate(input.caller, request.command, required)
+    return respond(yield* hideUnreadableContent(input.caller, outcome))
   })
 }

@@ -7,6 +7,7 @@
  */
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { ParallelWaggleGroupSummary } from '@shared/types/parallel-waggle'
+import type { ParallelWaggleOperationOutcome } from '@shared/types/parallel-waggle-operations'
 import type { SessionCapability } from '@shared/types/session-capability'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import * as Effect from 'effect/Effect'
@@ -110,4 +111,44 @@ export function commandCaller(caller: LocalSessionCallerIdentity) {
       ? { authorizationCeiling: 'ask-for-approval' }
       : {}
   return held
+}
+
+/** The group without what only `sessions:read` shows: its prompt and each member's reply. */
+function withoutContent(group: ParallelWaggleGroupSummary) {
+  const { promptText: _prompt, variants: _variants, ...rest } = group
+  const hidden: ParallelWaggleGroupSummary = {
+    ...rest,
+    promptExcerpt: '',
+    members: group.members.map((member) => ({ ...member, replyExcerpt: null })),
+  }
+  return hidden
+}
+
+function hideUnreadable(caller: LocalSessionCallerIdentity, group: ParallelWaggleGroupSummary) {
+  return Effect.map(refuseUnreachableGroup(caller, group, ['sessions:read']), (refused) =>
+    refused === null ? group : withoutContent(group),
+  )
+}
+
+/**
+ * The outcome with every group summary the caller may not read left without its content. `list`
+ * needs only `sessions:discover`, and a mutation only what it changes (organize, message, create
+ * and start), but the prompt and the start of a reply are what `sessions:read` shows in Session
+ * Control, so they reach a caller that holds it for every member of the group, and no other.
+ */
+export function hideUnreadableContent(
+  caller: LocalSessionCallerIdentity,
+  outcome: ParallelWaggleOperationOutcome,
+) {
+  return Effect.gen(function* () {
+    if (outcome.effect === 'listed') {
+      const groups = yield* Effect.forEach(outcome.groups, (group) => hideUnreadable(caller, group))
+      return { ...outcome, groups } satisfies ParallelWaggleOperationOutcome
+    }
+    if ((outcome.effect === 'started' || outcome.effect === 'changed') && outcome.group !== null) {
+      const group = yield* hideUnreadable(caller, outcome.group)
+      return { ...outcome, group } satisfies ParallelWaggleOperationOutcome
+    }
+    return outcome
+  })
 }
