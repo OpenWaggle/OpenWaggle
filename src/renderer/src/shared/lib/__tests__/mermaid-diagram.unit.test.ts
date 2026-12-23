@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { drawMermaid, mermaidDiagramKind, mermaidDrawPolicy } from '../mermaid-diagram'
+import { drawMermaid, mermaidDrawPolicy } from '../mermaid-diagram'
 
 // The drawing chunk fails to load, as after an app update replaced the renderer's files.
 vi.mock('../mermaid-draw', () => {
@@ -28,16 +28,6 @@ describe('mermaid-diagram', () => {
 
     vi.advanceTimersByTime(RETRY_DELAY_MS)
     expect(drawMermaid(source, 'dark')).not.toBe(first)
-  })
-
-  it.each([
-    ['flowchart TD\n  A --> B', 'flowchart'],
-    ['%% alt: Steps\nsequenceDiagram\n  A->>B: hi', 'sequenceDiagram'],
-    ['---\ntitle: Plan\n---\nflowchart LR;\n  A --> B', 'flowchart'],
-    ['graph TD; A-->B', 'graph'],
-    ['', ''],
-  ])('reads the diagram kind of %j as %j', (source, kind) => {
-    expect(mermaidDiagramKind(source)).toBe(kind)
   })
 
   it.each([

@@ -12,6 +12,8 @@ import { currentAppearanceName } from './appearance'
 export type MermaidDrawing =
   | {
       readonly kind: 'diagram'
+      /** The image's accessible name, from the diagram's type. */
+      readonly alt: string
       readonly src: string
       readonly width: number
       readonly height: number
@@ -28,23 +30,7 @@ const MAX_SOURCE_CHARS = 20_000
 const CACHE_LIMIT = 64
 /** A failed chunk load, or colours of another appearance, are dropped after this. */
 const TEMPORARY_ENTRY_MS = 30_000
-const FRONTMATTER_FENCE = '---'
 const drawings = new Map<string, Promise<MermaidDrawing>>()
-
-/** The first word of the diagram's header line, after frontmatter and `%%` comments. */
-export function mermaidDiagramKind(source: string) {
-  let inFrontmatter = false
-  for (const [index, line] of source.trim().split('\n').entries()) {
-    const trimmed = line.trim()
-    if (trimmed === FRONTMATTER_FENCE && (index === 0 || inFrontmatter)) {
-      inFrontmatter = !inFrontmatter
-      continue
-    }
-    if (inFrontmatter || !trimmed || trimmed.startsWith('%%')) continue
-    return trimmed.split(/[\s;]/u)[0] ?? ''
-  }
-  return ''
-}
 
 /** Whether a block draws by itself, on a press, or not at all. */
 export function mermaidDrawPolicy(source: string) {

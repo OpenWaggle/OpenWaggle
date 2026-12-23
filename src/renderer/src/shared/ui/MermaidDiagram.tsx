@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Suspense, use, useDeferredValue, useState } from 'react'
 import { useAppearanceName } from '@/shared/hooks/useAppearanceName'
-import { drawMermaid, mermaidDiagramKind, mermaidDrawPolicy } from '@/shared/lib/mermaid-diagram'
+import { drawMermaid, mermaidDrawPolicy } from '@/shared/lib/mermaid-diagram'
 import { Button } from './Button'
 
 /** A diagram may shrink to the column down to this share of its size, then it scrolls. */
@@ -43,7 +43,6 @@ function DrawnDiagram({
   if (drawing.kind === 'not-drawn') {
     return <NotDrawn reason={drawing.reason} sourceView={sourceView} />
   }
-  const kind = mermaidDiagramKind(source)
   return (
     <>
       <div className="overflow-x-auto p-3">
@@ -51,7 +50,7 @@ function DrawnDiagram({
           src={drawing.src}
           width={drawing.width}
           height={drawing.height}
-          alt={kind ? `Mermaid ${kind} diagram` : 'Mermaid diagram'}
+          alt={drawing.alt}
           draggable={false}
           className="mx-auto block h-auto max-w-full"
           style={{ minWidth: Math.round(drawing.width * MIN_DIAGRAM_SCALE) }}

@@ -30,6 +30,7 @@ const FRONTMATTER = /^---\r?\n(?:[\s\S]*?\r?\n)?---\r?\n/u
 const FLOWCHART_HEADER =
   /^(?<keyword>graph|flowchart)(?=[\s;]|$)(?:\s+(?<direction>TD|TB|LR|BT|RL|[<>^v])(?=[\s;]|$))?\s*;?\s*(?<rest>.*)$/iu
 const DEFAULT_DIRECTION = 'TD'
+const FRONTMATTER_FENCE = '---'
 /** Mermaid's arrow directions. */
 const ARROW_DIRECTIONS: Readonly<Record<string, string>> = {
   v: 'TD',
@@ -55,6 +56,21 @@ function normalizedSource(source: string) {
   return lines.join('\n')
 }
 
+/** The first word of the diagram's header line, after frontmatter and `%%` comments. */
+export function mermaidDiagramKind(source: string) {
+  let inFrontmatter = false
+  for (const [index, line] of source.trim().split('\n').entries()) {
+    const trimmed = line.trim()
+    if (trimmed === FRONTMATTER_FENCE && (index === 0 || inFrontmatter)) {
+      inFrontmatter = !inFrontmatter
+      continue
+    }
+    if (inFrontmatter || !trimmed || trimmed.startsWith('%%')) continue
+    return trimmed.split(/[\s;]/u)[0] ?? ''
+  }
+  return ''
+}
+
 /** The current appearance's diagram colours, from the document's design tokens. */
 function currentPalette() {
   const styles = getComputedStyle(document.documentElement)
@@ -68,7 +84,7 @@ function currentPalette() {
 }
 
 /** SVG text from beautiful-mermaid → an image the page can show. */
-function mermaidSvgImage(svg: string) {
+function mermaidSvgImage(svg: string, alt: string) {
   const size = SVG_SIZE.exec(svg)?.groups
   const width = Number(size?.width)
   const height = Number(size?.height)
@@ -78,6 +94,7 @@ function mermaidSvgImage(svg: string) {
   const image = svg.replace(FONT_IMPORT, '').replace(FONT_FAMILY, 'font-family: ')
   return {
     kind: 'diagram',
+    alt,
     src: `${IMAGE_MIME_PREFIX}${encodeURIComponent(image)}`,
     width: Math.ceil(width),
     height: Math.ceil(height),
@@ -95,8 +112,10 @@ function notDrawnReason(error: unknown) {
 /** Lays `source` out in the current appearance's colours, synchronously. */
 export function drawMermaidImage(source: string) {
   try {
+    const type = mermaidDiagramKind(source)
     return mermaidSvgImage(
       renderMermaidSVG(normalizedSource(source), { ...currentPalette(), transparent: true }),
+      type ? `Mermaid ${type} diagram` : 'Mermaid diagram',
     )
   } catch (error) {
     return { kind: 'not-drawn', reason: notDrawnReason(error) } satisfies MermaidDrawing

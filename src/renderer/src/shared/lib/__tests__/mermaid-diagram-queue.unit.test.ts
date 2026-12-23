@@ -10,7 +10,7 @@ vi.mock('../mermaid-draw', () => ({
   drawMermaidImage: (source: string) => {
     if (source === draws.throwFor) throw new Error('layout crashed')
     draws.sources.push(source)
-    return { kind: 'diagram', src: `data:${source}`, width: 1, height: 1 }
+    return { kind: 'diagram', alt: 'Mermaid diagram', src: `data:${source}`, width: 1, height: 1 }
   },
 }))
 
