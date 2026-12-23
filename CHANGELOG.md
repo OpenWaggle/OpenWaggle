@@ -234,6 +234,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **deps:** move Pi to 1.11.0 and every dependency old enough to latest ([#710](https://github.com/OpenWaggle/OpenWaggle/pull/710))
 - **installer:** retry downloads in a loop, because macOS 27.3's curl hides HTTP errors under --retry ([#699](https://github.com/OpenWaggle/OpenWaggle/pull/699))
 - **session-host:** add stall attribution, bound outbound sends, and bound UI reads ([#705](https://github.com/OpenWaggle/OpenWaggle/pull/705))
 - **session-host:** filter and resynchronize background Host event subscribers ([#703](https://github.com/OpenWaggle/OpenWaggle/pull/703))
