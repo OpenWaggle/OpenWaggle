@@ -18,7 +18,7 @@ const TOP_LEVEL_CLI_GROUPS = [
 type TopLevelCliGroup = (typeof TOP_LEVEL_CLI_GROUPS)[number]
 
 /** Commands implemented by the top-level CLI itself. */
-const TOP_LEVEL_CLI_COMMANDS = ['run', 'status', 'host'] as const
+const TOP_LEVEL_CLI_COMMANDS = ['run', 'status', 'host', 'setup', 'uninstall', 'providers'] as const
 
 export type TopLevelCliCommand = (typeof TOP_LEVEL_CLI_COMMANDS)[number]
 

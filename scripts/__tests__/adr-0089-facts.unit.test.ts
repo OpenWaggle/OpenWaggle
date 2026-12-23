@@ -85,6 +85,7 @@ const CHANGES_AFTER_ADRS: readonly { name: string; from: number; to: number }[] 
  */
 const ADRS_AFTER_LATEST_CHANGES = [
   'docs/adr/0098-source-control-drivers-call-the-providers-api-and-the-cli-is-one-credential-source.md',
+  'docs/adr/0095-a-standalone-linux-host-installs-from-a-verified-tarball.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 

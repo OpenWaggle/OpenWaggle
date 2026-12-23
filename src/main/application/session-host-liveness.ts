@@ -264,6 +264,7 @@ export class SessionHostLiveness {
       this.activeDrainReason = reason
       this.cancelIdleTimer()
     }
+    if (reason === 'stop') this.activeDrainReason = 'stop'
     if (options.deadlineMs !== undefined) this.armDrainDeadline(options.deadlineMs)
     this.observe({
       step: 'requested',

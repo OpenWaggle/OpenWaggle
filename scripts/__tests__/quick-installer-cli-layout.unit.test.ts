@@ -63,13 +63,14 @@ describe('quick installer CLI layout', () => {
 
     expect(source).not.toContain('ln -sf "${APP_EXECUTABLE}" "${INSTALL_DIR}/openwaggle"')
     expect(source.match(/Managed by OpenWaggle/g)).toHaveLength(2)
-    expect(source.match(/printf '%s\\n' "\$\{CLI_SHIM_MARKER\}"/g)).toHaveLength(2)
+    // macOS desktop, Linux desktop, and Linux standalone server each install a managed CLI shim.
+    expect(source.match(/printf '%s\\n' "\$\{CLI_SHIM_MARKER\}"/g)).toHaveLength(3)
     expect(source).toContain('bs=512 count=1')
     expect(source).toContain("printf 'exec '\\''%s'\\'' \"$@\"\\n' \"${ESCAPED_APP_EXECUTABLE}\"")
     expect(source).toContain('OPENWAGGLE_CLI_OUTPUT_FD=3')
     expect(source).toContain('install_executable_atomically "${DOWNLOAD_PATH}" "${APPIMAGE_PATH}"')
     expect(source).not.toContain('cp "${DOWNLOAD_PATH}" "${APPIMAGE_PATH}"')
-    expect(source.match(/install_cli_shim_atomically "\$\{SHIM_TEMP_PATH\}"/g)).toHaveLength(2)
+    expect(source.match(/install_cli_shim_atomically "\$\{SHIM_TEMP_PATH\}"/g)).toHaveLength(3)
     expect(source).toContain('APPLICATIONS_DIR="${OPENWAGGLE_APPLICATIONS_DIR:-/Applications}"')
     expect(source).toContain('APP_EXECUTABLE="${APPLICATIONS_DIR}/$(basename "${APP_PATH}")')
   })

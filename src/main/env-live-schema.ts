@@ -19,6 +19,8 @@ export const liveEnvSchema = Schema.Struct({
   /** Where Electron keeps userData on Linux, and the freedesktop trash (ADR 0090). */
   XDG_CONFIG_HOME: variable,
   XDG_DATA_HOME: variable,
+  /** Where the desktop Host service extracts a FUSE-less AppImage on Linux (ADR 0095). */
+  XDG_STATE_HOME: variable,
   APPIMAGE: variable,
   OPENWAGGLE_HOST_TMPDIR: variable,
   OPENWAGGLE_LOG_LEVEL: variable,

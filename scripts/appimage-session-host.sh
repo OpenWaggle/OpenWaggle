@@ -16,11 +16,29 @@
 #   mounter's whole group (wrappers such as AppImageLauncher run the runtime as a child).
 # - APPIMAGE tells the Host it runs from an AppImage, and Node's compile cache stays off: it is
 #   keyed by path, and the mount moves on every start.
+# - The folders live on disk, since an extraction unpacks the whole image, in a place only this
+#   account can write: the Host's user data, which the app always passes, else
+#   XDG_STATE_HOME/openwaggle (~/.local/state/openwaggle, also when XDG_STATE_HOME is relative,
+#   which the XDG Base Directory spec says to ignore), as the desktop Host service script
+#   does. Without either, and without HOME, it is a fresh mktemp -d folder, never a fixed name in
+#   the shared TMPDIR that another account could create first.
 # - A launcher that was killed leaves its folder, its mounter and the mount: the next launch
 #   unmounts and stops them, and removes the folder, once that launcher's Host has exited too.
+#   A mktemp -d folder has a new name on every launch, so no later launch finds what a killed
+#   launcher left there; it stays until the system clears TMPDIR.
 app=$1 exe=$2 entry=$3 gc=$4
 unset APPIMAGE_EXTRACT_AND_RUN
-parent="${OPENWAGGLE_USER_DATA_DIR:-${TMPDIR:-/tmp}}/session-host-appimage"
+own_parent=
+state_home=${XDG_STATE_HOME:-}
+case "$state_home" in /*) ;; *) state_home= ;; esac
+if [ -n "${OPENWAGGLE_USER_DATA_DIR:-}" ]; then
+  parent="$OPENWAGGLE_USER_DATA_DIR/session-host-appimage"
+elif [ -n "$state_home" ] || [ -n "${HOME:-}" ]; then
+  parent="${state_home:-$HOME/.local/state}/openwaggle/session-host-appimage"
+else
+  parent=$(mktemp -d "${TMPDIR:-/tmp}/openwaggle-appimage.XXXXXX") || exit 1
+  own_parent=1
+fi
 mkdir -p "$parent" && chmod 700 "$parent" || exit 1
 # Unmounts the image at $2 lazily and stops the mounter's group $1.
 stop_mounter() {
@@ -48,9 +66,10 @@ is_mounted() {
   OPENWAGGLE_MOUNT=$(printf '%s' "$resolved" | sed 's/\\/\\134/g; s/ /\\040/g; s/	/\\011/g') \
     awk '$5 == ENVIRON["OPENWAGGLE_MOUNT"] { found = 1 } END { exit !found }' "$mountinfo"
 }
-for old in "$parent"/run.*; do
+# The desktop Host service script (desktop-host-service.sh) names its folders service.<pid>.
+for old in "$parent"/run.* "$parent"/service.*; do
   [ -d "$old" ] || continue
-  kill -0 "${old##*/run.}" 2>/dev/null && continue
+  kill -0 "${old##*.}" 2>/dev/null && continue
   old_host=$(cat "$old/host" 2>/dev/null)
   [ -n "$old_host" ] && kill -0 "$old_host" 2>/dev/null && continue
   old_mounter=$(cat "$old/mounter" 2>/dev/null)
@@ -72,6 +91,7 @@ cleanup() {
   trap '' INT TERM HUP
   [ -z "$mounter" ] || stop_mounter "$mounter" "$mount"
   rm -rf "$work"
+  [ -z "$own_parent" ] || rmdir "$parent" 2>/dev/null
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP

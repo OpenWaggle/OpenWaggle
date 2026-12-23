@@ -233,4 +233,20 @@ describe('Session Host liveness', () => {
       releaseExistingRun()
     }
   })
+
+  it('lets an explicit stop drain override an in-flight recovery or upgrade drain reason', () => {
+    const liveness = new SessionHostLiveness({
+      idleGracePeriodMs: 60_000,
+      requestShutdown: vi.fn(),
+    })
+    const releaseRun = liveness.acquire('run')
+    try {
+      liveness.requestDrain('upgrade')
+      expect(liveness.drainReason()).toBe('upgrade')
+      liveness.requestDrain('stop')
+      expect(liveness.drainReason()).toBe('stop')
+    } finally {
+      releaseRun()
+    }
+  })
 })

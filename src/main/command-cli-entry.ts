@@ -31,12 +31,27 @@ export function startCommandCliIfRequested(argv: readonly string[]) {
   )
 }
 
-/** `openwaggle run`, `status` and `host`, in whichever process runs the command. */
+/** `openwaggle run`, `status`, `host`, `setup`, `uninstall`, and `providers`. */
 function runTopLevelCommand(command: TopLevelCliCommand, argv: readonly string[]) {
   return match(command)
     .with('run', async () => (await import('./run-cli')).runRunCli(argv))
     .with('status', async () => (await import('./status-cli')).runStatusCli(argv))
     .with('host', async () => (await import('./host-cli')).runHostCli(argv))
+    .with('setup', async () =>
+      (await (await import('./adapters/server-cli/server-cli-module')).loadServerCli()).runSetupCli(
+        argv,
+      ),
+    )
+    .with('uninstall', async () =>
+      (
+        await (await import('./adapters/server-cli/server-cli-module')).loadServerCli()
+      ).runUninstallCli(argv),
+    )
+    .with('providers', async () =>
+      (
+        await (await import('./adapters/server-cli/server-cli-module')).loadServerCli()
+      ).runProvidersCli(argv),
+    )
     .exhaustive()
 }
 
