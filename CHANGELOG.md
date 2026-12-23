@@ -212,10 +212,11 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
-## [1.0.0-beta.58] - 2026-12-22
+## [1.0.0-beta.58] - 2026-12-23
 
 ### Features
 
+- **source-control:** read and write GitHub pull requests through GitHub's API ([#711](https://github.com/OpenWaggle/OpenWaggle/pull/711))
 - **attachments:** allow copy-only files in project Sessions, enforce model limits, extract video keyframes, and add whole-chat drop zone ([#706](https://github.com/OpenWaggle/OpenWaggle/pull/706))
 - **chat:** let people pick a thinking level when continuing from a usage-limit pause ([#698](https://github.com/OpenWaggle/OpenWaggle/pull/698))
 - **sidebar:** replace the State strip with Done pips and stop Worker read notifications ([#696](https://github.com/OpenWaggle/OpenWaggle/pull/696))
