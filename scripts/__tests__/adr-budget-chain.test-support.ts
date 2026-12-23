@@ -52,4 +52,11 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
     to: 10_158_080,
   })),
   { name: 'main.startup.modules', from: 5_296, to: 5_312 },
+  // The server CLI commands leave their lazy module (server-cli-module.js, 49,052 bytes) for the
+  // entries that route them, behind import() (#719, ADR 0095). Against main 8720a34e8, cli-main.js
+  // holds their 41,152 bytes and measures 9,411,124, and index.js their 13 modules for its 2 gone:
+  // 5,320 startup modules, where main measures 5,309. index.js still fits at 10,151,023 bytes.
+  { name: 'main.lazy-modules.bytes', from: 11_730_944, to: 11_665_408 },
+  { name: 'main.startup.cli-node.bytes', from: 9_371_648, to: 9_437_184 },
+  { name: 'main.startup.modules', from: 5_312, to: 5_328 },
 ]

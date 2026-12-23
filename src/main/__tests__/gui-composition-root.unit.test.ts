@@ -53,6 +53,9 @@ const FORBIDDEN_MODULES: readonly { readonly label: string; readonly pattern: Re
     label: 'the Host attachment and workspace file operations',
     pattern: /^src\/main\/application\/host-(?:attachment|image-attachment|workspace-file)-/u,
   },
+  // `openwaggle setup`, `uninstall` and `providers`: the desktop binary routes them through
+  // `index.ts`, so `index.js` holds them, but only their own route loads them, with `import()`.
+  { label: 'the server CLI commands', pattern: /^src\/main\/adapters\/server-cli\//u },
 ]
 
 describe('the desktop window composition root (A-F5)', () => {

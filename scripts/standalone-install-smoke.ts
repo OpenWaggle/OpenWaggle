@@ -3,7 +3,8 @@
  * built tarball and its SHA256SUMS.txt over loopback HTTP, proves `scripts/install.sh --server`
  * fails closed on a bad checksum without installing anything, installs cleanly into an isolated
  * HOME/XDG with `--yes --no-service`, exercises `openwaggle --version`, `providers list --json`,
- * `host start` / `host stop --wait`, and `uninstall --yes --json`.
+ * `host start` / `host stop --wait`, `setup` with its systemd probe answered by a stub
+ * `systemctl`, and `uninstall --yes --json`.
  *
  * Usage: bun scripts/standalone-install-smoke.ts <path-to-openwaggle-host-tarball.tar.gz>
  */
@@ -29,6 +30,16 @@ const SHA256_HEX_LENGTH = 64
 const TARBALL_NAME_PATTERN = /^openwaggle-host-(.+)-linux-(x64|arm64)\.tar\.gz$/u
 const TAMPERED_SHA256 = '0'.repeat(SHA256_HEX_LENGTH)
 const EXPECTED_ARGS_INDEX = 2
+const EXECUTABLE_MODE = 0o755
+const SYSTEMD_RUNTIME_DIRECTORY = '/run/systemd/system'
+const SYSTEMCTL_PROBE_ARGUMENTS = '--user show-environment'
+const SYSTEMCTL_LOG_VARIABLE = 'OPENWAGGLE_SMOKE_SYSTEMCTL_LOG'
+/** Records its arguments and answers as `systemctl --user` does without a user bus. */
+const SYSTEMCTL_STUB = `#!/bin/sh
+printf '%s\\n' "$*" >> "$${SYSTEMCTL_LOG_VARIABLE}"
+echo 'Failed to connect to bus: No medium found' >&2
+exit 1
+`
 
 export interface ParsedTarballName {
   readonly fileName: string
@@ -103,8 +114,19 @@ function isolatedEnv(root: string, releaseApiUrl: string) {
   return env
 }
 
-function assertProvidersEnvelope(stdout: string) {
-  const parsed: unknown = JSON.parse(stdout)
+/** A command's `--json` stdout, parsed; a failure names the command and shows what it printed. */
+function parseCommandJson(command: string, stdout: string) {
+  try {
+    const parsed: unknown = JSON.parse(stdout)
+    return parsed
+  } catch {
+    throw new Error(`openwaggle ${command} --json printed no JSON: ${stdout}`)
+  }
+}
+
+/** Whether `openwaggle providers list --json` answered with its envelope and some providers. */
+export function assertProvidersEnvelope(stdout: string) {
+  const parsed = parseCommandJson('providers list', stdout)
   if (
     typeof parsed !== 'object' ||
     parsed === null ||
@@ -118,6 +140,58 @@ function assertProvidersEnvelope(stdout: string) {
   if (!Array.isArray(providers) || providers.length === 0) {
     throw new Error(`providers list --json returned no providers: ${stdout}`)
   }
+}
+
+/**
+ * Whether `openwaggle setup --json` ran its systemd probe through the built bundle's process runner
+ * (`ServerSystem.exec`): the stub `systemctl` logged the probe's arguments, and setup reported the
+ * user manager unavailable from its failing answer. A missing Effect function once broke every
+ * such call only in the built output (#719).
+ */
+export function assertSetupProbedSystemd(stdout: string, systemctlCalls: string) {
+  if (!systemctlCalls.includes(SYSTEMCTL_PROBE_ARGUMENTS)) {
+    throw new Error(
+      `openwaggle setup never ran systemctl ${SYSTEMCTL_PROBE_ARGUMENTS}; it logged: ${systemctlCalls || 'nothing'}`,
+    )
+  }
+  const parsed = parseCommandJson('setup', stdout)
+  const result: unknown =
+    typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'result') : null
+  const service: unknown =
+    typeof result === 'object' && result !== null ? Reflect.get(result, 'service') : null
+  if (service !== 'unavailable') {
+    throw new Error(`Expected openwaggle setup to report service 'unavailable': ${stdout}`)
+  }
+}
+
+/** Runs `openwaggle setup` with a service, its `systemctl` a stub that has no user bus. */
+async function smokeSetupServiceProbe(cliShim: string, scratch: string, env: NodeJS.ProcessEnv) {
+  if (!(await pathExists(SYSTEMD_RUNTIME_DIRECTORY))) {
+    throw new Error(
+      `The setup step needs a machine booted with systemd (${SYSTEMD_RUNTIME_DIRECTORY}), where setup probes the user manager.`,
+    )
+  }
+  const stubDirectory = path.join(scratch, 'systemctl-stub')
+  await fs.mkdir(stubDirectory, { recursive: true })
+  await fs.writeFile(path.join(stubDirectory, 'systemctl'), SYSTEMCTL_STUB, {
+    mode: EXECUTABLE_MODE,
+  })
+  const systemctlLog = path.join(scratch, 'systemctl.log')
+  const setupEnv: NodeJS.ProcessEnv = {
+    ...env,
+    PATH: `${stubDirectory}:${env.PATH ?? ''}`,
+    [SYSTEMCTL_LOG_VARIABLE]: systemctlLog,
+  }
+  const setup = await runChecked(
+    cliShim,
+    ['setup', '--yes', '--skip-providers', '--json'],
+    setupEnv,
+    true,
+  )
+  const calls = await fs.readFile(systemctlLog, 'utf8').catch(() => '')
+  assertSetupProbedSystemd(setup.stdout, calls)
+  // Setup starts a Host when it installs no service.
+  await runChecked(cliShim, ['host', 'stop', '--wait', '--json'], env, true)
 }
 
 export async function smokeStandaloneInstall(tarballPath: string) {
@@ -200,6 +274,7 @@ export async function smokeStandaloneInstall(tarballPath: string) {
 
     await runChecked(cliShim, ['host', 'start', '--json'], env, true)
     await runChecked(cliShim, ['host', 'stop', '--wait', '--json'], env, true)
+    await smokeSetupServiceProbe(cliShim, scratch, env)
 
     // 4. Uninstall cleanly and verify layout and managed shim are gone.
     await runChecked(cliShim, ['uninstall', '--yes', '--json'], env, true)

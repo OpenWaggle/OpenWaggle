@@ -1,9 +1,13 @@
 /**
  * The process `probeStartupExternals` (main-bundle-startup-externals.ts) starts once per argument
- * vector: `node main-bundle-startup-probe.ts <bundle> <electron exports JSON> ...argv`. It replaces
- * every external package with a stub that records its name, records the files beside the bundle it
- * requires by path (its lazy modules), requires the bundle with `argv` as its arguments, and prints
- * `{ loaded, files, error }` as its last line.
+ * vector: `node main-bundle-startup-probe.ts <bundle> <electron exports JSON> <options JSON> ...argv`.
+ * It replaces every external package with a stub that records its name, records the files beside
+ * the bundle it requires by path (its lazy modules), requires the bundle with `argv` as its
+ * arguments, and prints `{ loaded, files, error }` as its last line. The options:
+ * - `settle`: wait one macrotask after the load before it prints, so the work the load queued
+ *   (a promise, an `await import()`, a timer of no delay) runs too, and record what that throws;
+ * - `packagedArguments`: hand the bundle `argv` as a packaged app's binary gets it, with no script
+ *   path before it. The stubbed `app.isPackaged` is truthy, so the bundle reads it that way.
  *
  * Node runs this file by path with its types stripped, so it imports only Node built-ins.
  */
@@ -23,12 +27,19 @@ function isStringArray(value: unknown): value is readonly string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string')
 }
 
-const [bundle, electronExports, ...argv] = process.argv.slice(FIRST_ARGUMENT_INDEX)
-if (bundle === undefined || electronExports === undefined) {
-  throw new Error('Usage: main-bundle-startup-probe.mts <bundle> <electron exports JSON> ...argv')
+function isFlagSet(options: unknown, name: string) {
+  return typeof options === 'object' && options !== null && Reflect.get(options, name) === true
+}
+
+const [bundle, electronExports, probeOptions, ...argv] = process.argv.slice(FIRST_ARGUMENT_INDEX)
+if (bundle === undefined || electronExports === undefined || probeOptions === undefined) {
+  throw new Error(
+    'Usage: main-bundle-startup-probe.mts <bundle> <electron exports JSON> <options JSON> ...argv',
+  )
 }
 const electronKeys: unknown = JSON.parse(electronExports)
 if (!isStringArray(electronKeys)) throw new Error('The Electron exports are not a string array.')
+const options: unknown = JSON.parse(probeOptions)
 
 const loaded: string[] = []
 const files: string[] = []
@@ -88,13 +99,32 @@ Reflect.set(Module, '_load', function loadOrStub(this: unknown, request: string,
 } satisfies Loader)
 
 Reflect.set(process, 'resourcesPath', path.dirname(bundle))
-process.argv = [process.argv[0] ?? process.execPath, bundle, ...argv]
+const runtime = process.argv[0] ?? process.execPath
+process.argv = isFlagSet(options, 'packagedArguments')
+  ? [runtime, ...argv]
+  : [runtime, bundle, ...argv]
 let error: string | null = null
+/** Keeps the first error: a later one is usually its consequence. */
+function recordError(thrown: unknown) {
+  const stack = thrown instanceof Error ? thrown.stack : undefined
+  error ??= (stack === undefined || stack === '' ? String(thrown) : stack).slice(
+    0,
+    ERROR_TEXT_LIMIT,
+  )
+}
+function finish() {
+  process.stdout.write(`${JSON.stringify({ loaded, files, error })}\n`)
+  process.exit(0)
+}
 try {
   createRequire(import.meta.url)(bundle)
 } catch (thrown) {
-  const stack = thrown instanceof Error ? thrown.stack : undefined
-  error = (stack === undefined || stack === '' ? String(thrown) : stack).slice(0, ERROR_TEXT_LIMIT)
+  recordError(thrown)
 }
-process.stdout.write(`${JSON.stringify({ loaded, files, error })}\n`)
-process.exit(0)
+if (isFlagSet(options, 'settle')) {
+  process.on('uncaughtException', recordError)
+  process.on('unhandledRejection', recordError)
+  setTimeout(finish, 0)
+} else {
+  finish()
+}
