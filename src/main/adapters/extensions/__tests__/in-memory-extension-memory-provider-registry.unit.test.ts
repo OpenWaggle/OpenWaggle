@@ -3,8 +3,8 @@ import {
   type ExtensionMemoryProviderChangeEvent,
   extensionMemoryProviderKey,
   type RegisteredExtensionMemoryProvider,
-} from '../../../ports/extension-memory-provider-registry'
-import { makeInMemoryExtensionMemoryProviderRegistry } from '../in-memory-extension-memory-provider-registry'
+} from '../../../ports/extension-host-capabilities'
+import { makeInMemoryExtensionMemoryProviderRegistry } from '../extension-host-capability-adapters'
 
 function provider(
   extensionId: string,

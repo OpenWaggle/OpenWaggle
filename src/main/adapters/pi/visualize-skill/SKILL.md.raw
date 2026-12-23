@@ -17,8 +17,10 @@ description: "Create visualizations and interactive tools directly in conversati
 - Use a normal Markdown table when the user asks for a table; return it directly
   and do not create a visualization file.
 - Use Mermaid when labeled nodes and edges fully explain a static structure;
-  return a normal fenced Mermaid block and no visualization file. Use HTML for
-  dynamics, spatial motion, adjustable inputs, and other visuals.
+  return a normal fenced Mermaid block and no visualization file. The chat draws
+  flowchart, sequence, class, ER, state and xychart diagrams and shows other
+  Mermaid types as source. Use HTML for dynamics, spatial motion, adjustable
+  inputs, and other visuals.
 - Work silently unless blocked or the user explicitly asks for progress. Never
   send commentary or progress updates while reading this skill or writing or
   updating the file; the final response must be your first user-facing message.

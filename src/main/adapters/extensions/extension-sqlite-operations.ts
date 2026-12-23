@@ -5,8 +5,8 @@ import type {
   ExtensionSqliteStatement,
 } from '@openwaggle/extension-sdk'
 import type Database from 'better-sqlite3'
-import { refusedExtensionSqliteSql } from './extension-sqlite-sql-guard'
-import { bindArguments, rowFromDatabase, runResultFromDatabase } from './extension-sqlite-values'
+import { refusedExtensionSqliteSql } from './extension-sqlite-helpers'
+import { bindArguments, rowFromDatabase, runResultFromDatabase } from './extension-sqlite-helpers'
 
 type BetterSqliteDatabase = Database.Database
 

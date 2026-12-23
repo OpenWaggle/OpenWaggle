@@ -3,7 +3,7 @@
  * provider the person turned on, that keeps the set asked for, and, for a cloud provider, that
  * slice 20's consent allows. A provider the consent holds back is skipped with a diagnostic.
  */
-import { isMemoryProviderEnabled } from '@shared/domain/memory-providers'
+import { isMemoryProviderEnabled } from '@shared/domain/project-memory-settings'
 import type { Settings } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import type { NoteScope } from '../../domain/memory/note'

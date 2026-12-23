@@ -1,4 +1,4 @@
-import { useWorkspacePreparation, workspaceSetupState } from '@/features/project-actions'
+import { useSessionSetupState } from '@/features/project-actions'
 import { useChatStore } from '../state'
 
 /**
@@ -12,6 +12,5 @@ export function useLaunchSetupState(sessionId: string) {
       ? state.activeSession.projectPath
       : null,
   )
-  const preparation = useWorkspacePreparation(projectPath ? { projectPath, sessionId } : null)
-  return workspaceSetupState(preparation.data)
+  return useSessionSetupState(sessionId, projectPath)
 }

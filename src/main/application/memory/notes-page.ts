@@ -3,6 +3,9 @@
  * on demand and expired, each note with its estimated tokens and the Session it came from, and
  * Comb's folder for the set. A store that cannot be read is a page that says so, never a failure.
  */
+import { isChatSession } from '@shared/domain/chat-session'
+import { SessionId } from '@shared/types/brand'
+import type { NoteSource } from '@shared/types/memory'
 import type {
   MemoryNoteSource,
   MemoryNoteView,
@@ -16,13 +19,33 @@ import { groupNotesForPage, noteOpeningTokens } from '../../domain/memory/notes-
 import { createLogger } from '../../logger'
 import { MemoryProvider } from '../../ports/memory-provider'
 import { MemoryStoreFolders } from '../../ports/memory-store-folder'
+import { SessionRepository } from '../../ports/session-repository'
 import { SettingsService } from '../../services/settings-service'
-import { noteSourcesOf } from './note-sources'
 
 const logger = createLogger('memory')
 
 /** Shown when the runtime has no Memory provider, which the Session Host always provides. */
 const NO_PROVIDER = 'Memory is not available here.'
+
+export function noteSourcesOf(sessionIds: readonly string[]) {
+  return Effect.gen(function* () {
+    const unique = [...new Set(sessionIds)]
+    const sources = new Map<string, NoteSource>()
+    if (unique.length === 0) return sources
+    const sessions = yield* (yield* SessionRepository).listByIds(unique.map(SessionId))
+    const found = new Map(sessions.map((session) => [String(session.id), session]))
+    for (const sessionId of unique) {
+      const session = found.get(sessionId)
+      sources.set(
+        sessionId,
+        session
+          ? { kind: 'session', sessionId, title: session.title, chat: isChatSession(session) }
+          : { kind: 'deleted-session', sessionId },
+      )
+    }
+    return sources
+  })
+}
 
 /** Comb's folder for the set, or null when the provider keeps notes in no folder. */
 function folderView(scope: NoteScope) {

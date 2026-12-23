@@ -106,7 +106,14 @@ function memberDiff(
 ) {
   const { record, facts, state } = read
   const worktreePath = facts?.worktreePath ?? null
-  if (record.workspace !== 'worktree' || group.baseCommit === null || worktreePath === null) {
+  // No diff yet while the worktree is still being made: its folder is planned before Git checks
+  // it out, and a half-checked-out tree measures as every file deleted.
+  if (
+    record.workspace !== 'worktree' ||
+    group.baseCommit === null ||
+    worktreePath === null ||
+    facts?.worktreeReady !== true
+  ) {
     return Effect.succeed<ParallelWaggleDiffStats | null>(null)
   }
   const baseCommit = group.baseCommit

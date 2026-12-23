@@ -9,7 +9,7 @@
 import type { NoteChange, NoteChangeState, NoteRecord } from '@shared/types/memory'
 import type { Note } from './note'
 import { isNoteReference } from './note-provider-ids'
-import { restoredNote } from './restored-note'
+import { restoredNote } from './note-arguments'
 
 /** The notes a change wrote and the ones it took away, by what the row recorded of them. */
 function sidesOf(change: NoteChange) {

@@ -9,12 +9,12 @@ import type { Settings } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import { selectAlwaysLoaded } from '../../domain/memory/always-loaded-limit'
-import { memoryOpeningText } from '../../domain/memory/memory-opening'
+import { memoryOpeningText } from '../../domain/memory/always-loaded-limit'
 import type { MemoryRunAccess } from '../../domain/memory/memory-run-access'
 import type { NoteScope } from '../../domain/memory/note'
 import type { ScopedNote } from '../../domain/memory/note-changes'
 import { isExtensionProviderNote } from '../../domain/memory/note-provider-ids'
-import { notesInEffect } from '../../domain/memory/notes-in-effect'
+import { notesInEffect } from '../../domain/memory/always-loaded-limit'
 import { createLogger } from '../../logger'
 import type {
   AgentKernelMemoryOpening,
@@ -37,7 +37,7 @@ import { createSaveNoteTool } from './save-note-tool'
 import { loadNoteToolProviders, type NoteToolProvider } from './note-tool-providers'
 import { runMemoryAccess } from './run-memory-access'
 import { createSearchNotesTool } from './search-notes-tool'
-import { inSessionProject, withSessionProject } from './with-session-project'
+import { inSessionProject, withSessionProject } from './run-memory-access'
 
 const logger = createLogger('memory')
 

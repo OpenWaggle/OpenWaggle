@@ -18,24 +18,24 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { extensionQaFixtureSourcePath } from '../../../../../scripts/extension-qa-fixtures'
-import { routeMemoryCapability } from '../../../application/extension-capability-broker-memory'
+import { routeMemoryCapability } from '../../../application/extension-capability-broker-host-capabilities'
 import { routeSqliteCapability } from '../../../application/extension-capability-broker-sqlite'
-import { createTrustedMainMemorySdk } from '../../../extensions/trusted-main-memory-sdk'
+import { createTrustedMainMemorySdk } from '../../../extensions/trusted-main-activation'
 import type { DiscoveredExtensionPackage } from '../../../extensions/types'
 import { runPlatformEffect } from '../../../platform/platform-services'
 import {
   type ExtensionMemoryProviderChangeEvent,
   ExtensionMemoryProviderRegistry,
   extensionMemoryProviderKey,
-} from '../../../ports/extension-memory-provider-registry'
+} from '../../../ports/extension-host-capabilities'
 import {
   ExtensionSqliteHost,
   type ExtensionSqliteHostShape,
-} from '../../../ports/extension-sqlite-host'
+} from '../../../ports/extension-host-capabilities'
 import { AppLogger, type AppLoggerService } from '../../../services/logger-service'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { makeBetterSqliteExtensionSqliteHost } from '../better-sqlite-extension-sqlite-host'
-import { makeInMemoryExtensionMemoryProviderRegistry } from '../in-memory-extension-memory-provider-registry'
+import { makeInMemoryExtensionMemoryProviderRegistry } from '../extension-host-capability-adapters'
 
 const SIGNAL = new AbortController().signal
 

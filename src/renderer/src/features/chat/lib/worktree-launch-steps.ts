@@ -1,6 +1,6 @@
-import { isWorkspaceSetupBlockedMessage } from '@shared/domain/workspace-setup-messages'
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import type { WorkspaceSetupState } from '@/features/project-actions'
+import { SETUP_STAGE } from './launch-stopped-at-setup'
 import { LAUNCH_SETUP_VIEW } from './worktree-launch-setup'
 
 /** `waiting`: the launch stopped at a step that waits for the person, such as setup to check. */
@@ -13,25 +13,6 @@ export interface LaunchStepView {
 }
 
 const FINAL_STEP_LABEL = 'Starting task'
-const SETUP_STAGE = 'running-setup'
-
-/**
- * Whether a launch stopped because the worktree's Workspace setup blocked it, so the setup's own
- * state can say where it stands. A launch that failed at the same stage for another reason, such
- * as a worktree that no longer matches its saved preparation, keeps the Host's own sentence.
- */
-export function launchStoppedAtSetup(launch: WorktreeLaunchSnapshot) {
-  return (
-    launch.status === 'failed' &&
-    !isLocalLaunch(launch) &&
-    (launch.stage === 'worktree-created' || launch.stage === SETUP_STAGE) &&
-    isWorkspaceSetupBlockedMessage(launch.errorMessage ?? '')
-  )
-}
-
-export function isLocalLaunch(launch: WorktreeLaunchSnapshot) {
-  return launch.environment === 'local'
-}
 
 function openStepState(launch: WorktreeLaunchSnapshot) {
   if (launch.status === 'complete') return 'complete' as const

@@ -28,3 +28,14 @@ export {
   extensionStorageScopeSelectorSchema,
   extensionStorageSetPayloadSchema,
 } from '@openwaggle/extension-sdk/internal/broker-schemas-storage'
+export {
+  extensionSqliteClosePayloadSchema,
+  extensionSqliteGetPayloadSchema,
+  extensionSqliteMigratePayloadSchema,
+  extensionSqliteOpenPayloadSchema,
+  extensionSqliteQueryPayloadSchema,
+  extensionSqliteRunPayloadSchema,
+  extensionSqliteTransactionPayloadSchema,
+} from '@openwaggle/extension-sdk/internal/broker-schemas-sqlite'
+export { extensionMemoryNotifyChangedPayloadSchema } from '@openwaggle/extension-sdk/internal/broker-schemas-memory'
+export { extensionEmbeddingsEmbedPayloadSchema } from '@openwaggle/extension-sdk/internal/broker-schemas-embeddings'

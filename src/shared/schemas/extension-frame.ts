@@ -1,8 +1,8 @@
+import { jsonValueSchema } from '@openwaggle/extension-sdk/internal/json-schemas'
 import { Schema } from '@shared/schema'
 import type { ExtensionFrameMountContext } from '@shared/types/extension-frame'
 import { isNetworkOrigin } from './extension-network-origin'
 import { extensionThemeSchema } from './extension-theme'
-import { jsonValueSchema } from './validation'
 
 const extensionNetworkOriginSchema = Schema.String.pipe(
   Schema.check(Schema.makeFilter(isNetworkOrigin)),

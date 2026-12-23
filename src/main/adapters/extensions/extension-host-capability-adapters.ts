@@ -9,7 +9,12 @@ import * as Layer from 'effect/Layer'
 import {
   ExtensionEmbeddingsHost,
   type ExtensionEmbeddingsHostShape,
-} from '../../ports/extension-embeddings-host'
+  ExtensionMemoryProviderRegistry,
+  type ExtensionMemoryProviderChangeEvent,
+  type ExtensionMemoryProviderRegistryShape,
+  extensionMemoryProviderKey,
+  type RegisteredExtensionMemoryProvider,
+} from '../../ports/extension-host-capabilities'
 import type { SessionEmbeddingModel } from '../multilingual-e5-session-embedding-model'
 import {
   type SessionEmbeddingModelAvailability,
@@ -19,11 +24,110 @@ import {
 const BYTES_PER_MB = 1_000_000
 const PERCENT = 100
 
+function belongsTo(
+  provider: RegisteredExtensionMemoryProvider,
+  extensionId: string,
+  packageScope: string | undefined,
+  projectPath: string | undefined,
+) {
+  return (
+    provider.extensionId === extensionId &&
+    (packageScope === undefined || provider.packageScope === packageScope) &&
+    (projectPath === undefined || provider.projectPath === projectPath)
+  )
+}
+
+function samePackageScope(
+  a: RegisteredExtensionMemoryProvider,
+  b: RegisteredExtensionMemoryProvider,
+) {
+  return (
+    a.extensionId === b.extensionId &&
+    a.packageScope === b.packageScope &&
+    a.projectPath === b.projectPath
+  )
+}
+
+function scopeLabel(provider: RegisteredExtensionMemoryProvider) {
+  return provider.packageScope === 'project' && provider.projectPath !== undefined
+    ? `project "${provider.projectPath}"`
+    : 'global scope'
+}
+
+/**
+ * The Memory providers of the running `trusted.main` extensions (ADR 0097), in registration order.
+ * A package registers again under the same key after a reload: the new one replaces the old.
+ */
+export function makeInMemoryExtensionMemoryProviderRegistry() {
+  const providers = new Map<string, RegisteredExtensionMemoryProvider>()
+  const listeners = new Set<(event: ExtensionMemoryProviderChangeEvent) => void>()
+
+  const emit = (event: ExtensionMemoryProviderChangeEvent) => {
+    for (const listener of [...listeners]) {
+      try {
+        listener(event)
+      } catch {
+        // The listener owns its error handling; the registry only isolates it.
+      }
+    }
+  }
+
+  const remove = (provider: RegisteredExtensionMemoryProvider) => {
+    if (providers.get(provider.key) !== provider) return
+    providers.delete(provider.key)
+    emit({ kind: 'unregistered', key: provider.key, extensionId: provider.extensionId })
+  }
+
+  const registry: ExtensionMemoryProviderRegistryShape = {
+    register: (provider) => {
+      const existing = providers.get(provider.key)
+      if (existing !== undefined) {
+        if (!samePackageScope(existing, provider)) {
+          throw new Error(
+            `Memory provider "${provider.key}" is already registered from ${scopeLabel(existing)} and cannot be replaced from ${scopeLabel(provider)}.`,
+          )
+        }
+        providers.delete(existing.key)
+        emit({ kind: 'unregistered', key: existing.key, extensionId: existing.extensionId })
+      }
+      providers.set(provider.key, provider)
+      emit({ kind: 'registered', key: provider.key, extensionId: provider.extensionId })
+      return () => remove(provider)
+    },
+    unregisterForExtension: (extensionId, packageScope, projectPath) => {
+      for (const provider of [...providers.values()]) {
+        if (belongsTo(provider, extensionId, packageScope, projectPath)) remove(provider)
+      }
+    },
+    notifyChanged: (extensionId, providerId) => {
+      const keys =
+        providerId === undefined
+          ? [...providers.values()]
+              .filter((provider) => provider.extensionId === extensionId)
+              .map((provider) => provider.key)
+          : [extensionMemoryProviderKey(extensionId, providerId)].filter((key) =>
+              providers.has(key),
+            )
+      for (const key of keys) emit({ kind: 'notes-changed', key, extensionId })
+    },
+    get: (key) => providers.get(key) ?? null,
+    listRegistered: () => [...providers.values()],
+    subscribe: (listener) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  }
+  return registry
+}
+
+export const InMemoryExtensionMemoryProviderRegistryLive = Layer.sync(
+  ExtensionMemoryProviderRegistry,
+  () => ExtensionMemoryProviderRegistry.of(makeInMemoryExtensionMemoryProviderRegistry()),
+)
+
 export interface SessionEmbeddingExtensionEmbeddingsHostOptions {
-  /**
-   * The model, loaded on first use so a Host whose extensions never embed never imports it. The
-   * default is the Session discovery model: one download and one model process for both.
-   */
   readonly loadModel?: () => Promise<SessionEmbeddingModel>
 }
 
@@ -103,7 +207,6 @@ export function makeSessionEmbeddingExtensionEmbeddingsHost(
     const model = await loadModel()
     const notReady = await ready(model)
     if (notReady !== null) return notReady
-    // Nothing to embed: the answer is known, and the model is not run for it.
     const vectors =
       request.texts.length === 0
         ? []
@@ -118,7 +221,6 @@ export function makeSessionEmbeddingExtensionEmbeddingsHost(
     } satisfies ExtensionEmbeddingsAvailableResult
   }
 
-  /** A model that throws is an answer too: `failed` with the reason. */
   const answer = <T>(attempt: () => Promise<T>) =>
     Effect.tryPromise({ try: attempt, catch: failed }).pipe(
       Effect.catch((unavailableAnswer) => Effect.succeed(unavailableAnswer)),

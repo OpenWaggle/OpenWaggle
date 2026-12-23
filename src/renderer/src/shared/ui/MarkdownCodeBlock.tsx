@@ -1,6 +1,6 @@
 import { Check, Copy } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { api } from '@/shared/lib/ipc'
 import { isReactElementWithProps } from '@/shared/lib/react-element-guard'
@@ -9,6 +9,24 @@ import { PlainTextBlock } from './PlainTextBlock'
 import { SyntaxBlock } from './SyntaxBlock'
 
 const COPY_FEEDBACK_MS = 2_000
+const MERMAID_LANGUAGE = 'mermaid'
+
+/** A failed load of the diagram code leaves every Mermaid block as its source. */
+function MermaidSource({
+  sourceView,
+}: {
+  readonly source: string
+  readonly sourceView: ReactNode
+}) {
+  return <>{sourceView}</>
+}
+
+// The diagram code loads with the first settled Mermaid block, not with the chat surface.
+const LazyMermaidDiagram = lazy(() =>
+  import('./MermaidDiagram')
+    .then(({ MermaidDiagram }) => ({ default: MermaidDiagram }))
+    .catch(() => ({ default: MermaidSource })),
+)
 
 function textContent(node: ReactNode): string {
   if (typeof node === 'string') return node
@@ -49,6 +67,25 @@ export function MarkdownCodeBlock({
     window.setTimeout(() => setCopied(false), COPY_FEEDBACK_MS)
   }
 
+  const sourceView = highlight ? (
+    <SyntaxBlock
+      key="complete"
+      source={source}
+      language={language ?? 'text'}
+      {...(theme === undefined ? {} : { theme })}
+      ariaLabel={`${language ?? 'Plain text'} source`}
+      className="bg-transparent text-sm leading-relaxed"
+    />
+  ) : (
+    <PlainTextBlock
+      reason="performance"
+      ariaLabel={`${language ?? 'Plain text'} streaming source`}
+      className="syntax-typography rounded-none bg-transparent p-3 text-sm leading-relaxed"
+    >
+      {source}
+    </PlainTextBlock>
+  )
+
   return (
     <div
       className={cn(
@@ -74,23 +111,13 @@ export function MarkdownCodeBlock({
           {copied ? 'Copied' : 'Copy'}
         </Button>
       </div>
-      {highlight ? (
-        <SyntaxBlock
-          key="complete"
-          source={source}
-          language={language ?? 'text'}
-          {...(theme === undefined ? {} : { theme })}
-          ariaLabel={`${language ?? 'Plain text'} source`}
-          className="bg-transparent text-sm leading-relaxed"
-        />
+      {/* A Mermaid block is drawn once it is complete; while it streams it stays text. */}
+      {highlight && language?.toLowerCase() === MERMAID_LANGUAGE ? (
+        <Suspense fallback={sourceView}>
+          <LazyMermaidDiagram source={source} sourceView={sourceView} />
+        </Suspense>
       ) : (
-        <PlainTextBlock
-          reason="performance"
-          ariaLabel={`${language ?? 'Plain text'} streaming source`}
-          className="syntax-typography rounded-none bg-transparent p-3 text-sm leading-relaxed"
-        >
-          {source}
-        </PlainTextBlock>
+        sourceView
       )}
     </div>
   )
