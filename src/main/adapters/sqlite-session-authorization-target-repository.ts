@@ -10,6 +10,7 @@ import {
 import { isPathInsideDirectory } from '../utils/project-path-validation'
 import { runInputWidensReach } from './session-agent-run-input-reach'
 import { listLiveScopedDerivedAuthorities } from './sqlite-session-derived-authority'
+import { projectOfWorkingPath } from './sqlite-session-query-current-project'
 import { authorizedSessionScope } from './sqlite-session-query-support'
 import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { realPathAsStored } from './filesystem/real-path-as-stored'
@@ -247,6 +248,16 @@ export const SqliteSessionAuthorizationTargetRepositoryLive = Layer.effect(
           ),
         ),
       resolve: (sessionId) => mapTargetError(resolveSessionTarget(sql, sessionId)),
+      resolveWorkingPathProject: (workingPath) =>
+        projectOfWorkingPath(sql, workingPath).pipe(
+          Effect.mapError(
+            (cause) =>
+              new SessionAuthorizationTargetRepositoryError({
+                operation: 'resolve-working-path-project',
+                cause,
+              }),
+          ),
+        ),
       resolveDelegation: (delegationId) =>
         Effect.gen(function* () {
           const rows = yield* sql<{ readonly child_session_id: string }>`

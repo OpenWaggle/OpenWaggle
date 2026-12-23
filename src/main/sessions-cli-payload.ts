@@ -23,6 +23,7 @@ import {
   buildDelegationQueryCliPayload,
   isDelegationQueryCliCommand,
 } from './sessions-cli-delegations-payload'
+import { worktreeCliPayloadBuilders } from './sessions-cli-worktree-payload'
 import {
   buildSessionsCliExportOperationPayload,
   isSessionExportOperationCliCommand,
@@ -269,6 +270,7 @@ function directSessionsCliPayload(
     launch: () => rootLifecyclePayload('launch', arguments_, workingDirectory),
     fork: () => forkLifecyclePayload(arguments_),
     spawn: () => spawnLifecyclePayload(arguments_),
+    ...worktreeCliPayloadBuilders(arguments_, workingDirectory),
   }
   return builders[command]?.()
 }

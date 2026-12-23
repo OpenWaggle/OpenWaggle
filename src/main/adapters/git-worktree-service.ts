@@ -11,6 +11,7 @@ import {
 } from './git/worktree'
 import { loadWorkspaceHandoff, WORKTREE_CHECKS_UNAVAILABLE } from './git/workspace-handoff-module'
 import { inspectLinkedWorktree } from './git/worktree-membership'
+import { ensureSessionWorktreeLocked } from './git/worktree-session-lock'
 import {
   checkoutTopLevel,
   countUncommittedChanges,
@@ -42,6 +43,8 @@ export const GitWorktreeServiceLive = Layer.succeed(
           () => WORKTREE_CHECKS_UNAVAILABLE,
         ),
       ),
+    ensureSessionWorktreeLocked: (projectPath, worktreePath) =>
+      Effect.promise(() => ensureSessionWorktreeLocked(projectPath, worktreePath)),
     // A packaged app runs from its bundle, which is no checkout, so this is null there.
     applicationCheckout: () =>
       Effect.promise(() =>

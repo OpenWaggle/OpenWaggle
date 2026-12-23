@@ -163,6 +163,7 @@ async function invokeRemove(payload: unknown) {
           countUnpublishedCommits: () => EffectModule.succeed(null),
           countUncommittedChanges: () => EffectModule.succeed(null),
           checkSubmoduleRemoval: () => EffectModule.succeed(null),
+          ensureSessionWorktreeLocked: () => EffectModule.void,
           applicationCheckout: () => EffectModule.succeed(null),
         }),
         Layer.succeed(

@@ -26,6 +26,7 @@ import {
 } from './session-export-operation'
 import { sessionHostEventCursorSchema } from './session-host-event-cursor'
 import { sessionInputIdSchema, sessionInputJsonWithinLimit } from './session-input'
+import { namesItsProject } from './session-worktree-control'
 
 const discoveryLimit = Schema.Number.pipe(
   Schema.check(SchemaCheck.int()),
@@ -195,6 +196,16 @@ export const delegationsConflictsQuerySchema = Schema.Struct({
   ),
 })
 
+/**
+ * One project's worktrees from the Settings > Worktrees inventory (revision 40). Without
+ * `projectPath`, the project `workingPath` stands for: the caller's current project.
+ */
+export const worktreesListQuerySchema = Schema.Struct({
+  operation: Schema.Literal('worktrees-list'),
+  projectPath: Schema.optionalKey(pathValue),
+  workingPath: Schema.optionalKey(pathValue),
+}).pipe(Schema.check(Schema.makeFilter(namesItsProject)))
+
 export const sessionWaitTargetSchema = Schema.Union([
   Schema.Struct({ sessionId: sessionInputIdSchema, condition: Schema.Literal('idle') }),
   Schema.Struct({
@@ -250,6 +261,7 @@ export const sessionQuerySchema = Schema.Union([
   delegationsListQuerySchema,
   delegationsReadQuerySchema,
   delegationsConflictsQuerySchema,
+  worktreesListQuerySchema,
   sessionWaitQuerySchema,
 ])
 

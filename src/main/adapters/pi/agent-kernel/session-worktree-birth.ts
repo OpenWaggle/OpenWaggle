@@ -23,7 +23,7 @@ import {
   folderIsThere,
   requireBirthableWorkspace,
   isLiveWorktreeOf,
-  isWorktreeOf,
+  keepsSessionWorktree,
   releaseAppliedHandoffSeed,
 } from './session-worktree-birth-support'
 import {
@@ -131,7 +131,7 @@ async function adoptDeterministicWorktree(input: {
   readonly options: SessionWorktreeBirthOptions
 }) {
   if (!(await folderIsThere(input.worktreePath))) return undefined
-  if (await isWorktreeOf(input.primaryPath, input.worktreePath)) {
+  if (await keepsSessionWorktree(input.primaryPath, input.worktreePath)) {
     input.options.onProgress?.({
       stage: 'preparing-workspace',
       label: 'Recovering the session worktree',

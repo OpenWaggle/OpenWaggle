@@ -1,6 +1,6 @@
 import type {
   SessionControlMutationOutcome,
-  SessionControlMutationRequest,
+  SessionTargetedControlMutationRequest,
 } from '@shared/types/session-control'
 import { Context, type Effect } from 'effect'
 import type { SessionControlSessionState } from '../domain/session-control/message-aggregate'
@@ -18,7 +18,7 @@ export type SessionControlExternalMutationDecision =
 
 export interface ClaimSessionControlOperationInput {
   readonly callerId: string
-  readonly request: SessionControlMutationRequest
+  readonly request: SessionTargetedControlMutationRequest
   readonly decide: (state: SessionControlSessionState) => SessionControlExternalMutationDecision
 }
 
@@ -33,7 +33,7 @@ export type ClaimSessionControlOperationResult =
 
 export interface CompleteSessionControlOperationInput {
   readonly callerId: string
-  readonly request: SessionControlMutationRequest
+  readonly request: SessionTargetedControlMutationRequest
   readonly outcome: SessionControlMutationOutcome
   readonly finalizeState?: (state: SessionControlSessionState) => SessionControlSessionState
   /**

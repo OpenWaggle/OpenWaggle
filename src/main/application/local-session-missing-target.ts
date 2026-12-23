@@ -50,6 +50,7 @@ export function missingTargetResult(payload: LocalSessionCommandPayload, code: M
     return result
   }
   if (payload.contract === 'session-control-v2') {
+    const command = payload.request.command
     const result: LocalSessionCommandResult = {
       contract: 'session-control-v2',
       response: {
@@ -57,12 +58,21 @@ export function missingTargetResult(payload: LocalSessionCommandPayload, code: M
         requestId: payload.request.requestId,
         idempotencyKey: payload.request.idempotencyKey,
         replayed: false,
-        outcome: {
-          operation: payload.request.command.operation,
-          effect: 'rejected',
-          sessionId: payload.request.command.sessionId,
-          ...sessionHostRefusal(code),
-        },
+        outcome:
+          command.operation === 'worktree-remove'
+            ? {
+                operation: command.operation,
+                effect: 'rejected',
+                path: command.path,
+                ...sessionHostRefusal(code),
+                message: MISSING_TARGET_MESSAGE[code],
+              }
+            : {
+                operation: command.operation,
+                effect: 'rejected',
+                sessionId: command.sessionId,
+                ...sessionHostRefusal(code),
+              },
       },
     }
     return result

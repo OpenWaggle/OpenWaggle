@@ -2,6 +2,7 @@ import { SessionId } from '@shared/types/brand'
 import type {
   SessionControlDelegationMutationRequest,
   SessionControlMutationRequest,
+  SessionTargetedControlMutationRequest,
   SessionControlMutationResponse,
 } from '@shared/types/session-control'
 import * as Effect from 'effect/Effect'
@@ -49,7 +50,7 @@ function restoreHiveWorker(input: {
  */
 export function restoreHiveWorkerAfterCommand(input: {
   readonly callerId: string
-  readonly request: SessionControlMutationRequest
+  readonly request: SessionTargetedControlMutationRequest
   readonly response: SessionControlMutationResponse
 }) {
   const { command } = input.request

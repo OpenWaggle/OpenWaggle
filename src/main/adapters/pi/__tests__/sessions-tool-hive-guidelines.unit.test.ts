@@ -290,3 +290,23 @@ describe('Hive tool guidance for new work after acceptance', () => {
     expect(text).not.toMatch(/After delegation_accept/)
   })
 })
+
+describe('Hive tool worktree guidance', () => {
+  it('points the agent at the worktree actions instead of git worktree remove or rm', async () => {
+    const registerTool = vi.fn()
+    createSessionsToolExtension({
+      sessionId: 'session-independent',
+      runId: 'run-current',
+      workingDirectory: '/project',
+    })(fromPartial<ExtensionAPI>({ registerTool }))
+
+    const guidelines = (await hiveHelpText(registerTool.mock.calls[0]?.[0])).split('\n')
+    expect(guidelines).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(
+          /worktrees_list, worktree_remove, and worktree_recreate, never git worktree remove, git worktree prune or rm/,
+        ),
+      ]),
+    )
+  })
+})

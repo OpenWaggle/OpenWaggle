@@ -289,6 +289,18 @@ describe('Hive CLI option contract', () => {
     expect(validate(['request-respond', 's', 'r', 'i', '--choice', 'Ship it'])).not.toThrow()
     expect(validate(['authorization-set', 'session', 'inherit'])).not.toThrow()
     expect(validate(['exports-watch', 'session', 'operation'])).not.toThrow()
+    expect(validate(['worktrees-list', '--project', '/repo'])).not.toThrow()
+    expect(
+      validate(['worktree-remove', '/repo-worktrees/stale', '--project', '/repo']),
+    ).not.toThrow()
+    expect(validate(['worktree-recreate', 'session'])).not.toThrow()
+    expect(validate(['worktree-remove'])).toThrow()
+    expect(validate(['worktree-remove', '/a', '--force'])).toThrow(
+      'Unknown option for OpenWaggle Hive: --force',
+    )
+    expect(validate(['worktree-recreate', 'session', '--project', '/repo'])).toThrow(
+      'Unsupported option for hive worktree-recreate: --project',
+    )
     expect(validate(['agent-definitions-search', 'code', 'review', '--json'])).not.toThrow()
     // The group-level client options apply to discovery too (#351).
     expect(validate(['agent-definitions-list', '--profile', 'helper'])).not.toThrow()

@@ -5,7 +5,7 @@ import type {
 } from '@shared/types/local-session-profile'
 import type {
   SessionControlDelegationMutationRequest,
-  SessionControlMutationRequest,
+  SessionTargetedControlMutationRequest,
   SessionControlReportMutationRequest,
   SessionExportCancelMutationRequest,
   SessionExportCreateMutationRequest,
@@ -14,10 +14,11 @@ import { executeSessionDelegationMutation } from './session-delegation-service'
 import { cancelSessionExport } from './session-export-cancellation'
 import { createSessionExport } from './session-export-creation'
 import { organizeSession } from './session-organization-service'
+import { withSessionWorktreeActions } from './session-worktree-action-access'
 import { submitSessionReport } from './session-report-service'
 
 type ResourceCommand = Extract<
-  SessionControlMutationRequest['command'],
+  SessionTargetedControlMutationRequest['command'],
   {
     readonly operation:
       | 'report'
@@ -27,6 +28,7 @@ type ResourceCommand = Extract<
       | 'archive'
       | 'unarchive'
       | 'handoff'
+      | 'worktree-recreate'
       | 'delegation-submit'
       | 'delegation-claim'
       | 'delegation-conflict-acknowledge'
@@ -44,7 +46,7 @@ type ResourceCommand = Extract<
 
 function executeDelegationCommand(
   input: { readonly callerId: string; readonly caller?: LocalSessionCallerIdentity },
-  request: SessionControlMutationRequest,
+  request: SessionTargetedControlMutationRequest,
   command: SessionControlDelegationMutationRequest['command'],
 ) {
   return executeSessionDelegationMutation({
@@ -58,7 +60,7 @@ export function executeResourceSessionControlCommand(
   input: {
     readonly callerId: string
     readonly caller?: LocalSessionCallerIdentity
-    readonly request: SessionControlMutationRequest
+    readonly request: SessionTargetedControlMutationRequest
     readonly authority?: LocalSessionProfileAuthority
   },
   command: ResourceCommand,
@@ -86,6 +88,9 @@ export function executeResourceSessionControlCommand(
     )
     .with('rename', 'archive', 'unarchive', 'handoff', (command) =>
       organizeSession({ callerId, request: { ...request, command } }),
+    )
+    .with('worktree-recreate', (command) =>
+      withSessionWorktreeActions((actions) => actions.recreate({ ...request, command })),
     )
     .with(
       'delegation-submit',

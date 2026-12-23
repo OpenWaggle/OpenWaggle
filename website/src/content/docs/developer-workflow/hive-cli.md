@@ -52,6 +52,16 @@ In these tables, `<session>` is a session ID or a session link copied from the d
 | `handoff` | `hive handoff <session> --workspace local\|existing\|new-worktree [--workspace-id <id>]` | Moves a session to another workspace. |
 | `authorization-set` | `hive authorization-set <session> inherit\|ask-for-approval\|yolo` | Changes a session's access mode. `inherit` goes back to the project's or app's mode. |
 
+### Manage worktrees
+
+| Command | Syntax | What it does |
+| --- | --- | --- |
+| `worktrees-list` | `hive worktrees-list [--project <path>]` | Lists the project's worktrees with their Settings > Worktrees group and the reasons. |
+| `worktree-remove` | `hive worktree-remove <path> [--project <path>]` | Removes a worktree only when it is Safe to remove, never with force. |
+| `worktree-recreate` | `hive worktree-recreate <session>` | Makes a session's worktree again when its folder is gone. It refuses when anything is at the path. |
+
+The rules are in the [Hive reference](/docs/reference/hive#manage-worktrees).
+
 ### Queue and requests
 
 | Command | Syntax | What it does |
