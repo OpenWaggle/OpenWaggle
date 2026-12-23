@@ -65,6 +65,23 @@ describe('pi-waggle reads a legacy waggle-presets.json that is not a JSON object
     expect(warn).toHaveBeenCalledWith(expect.stringContaining(legacy))
   })
 
+  it('warns once per file in this process, however often the folder is listed', async () => {
+    const legacy = getPiWaggleProjectPresetsPath(project)
+    await writeText(legacy, '[]')
+    const other = join(root, 'other', '.pi', 'waggle-presets.json')
+    await writeText(other, '"text"')
+
+    await loadPiWagglePresetLayers(project)
+    await loadPiWagglePresetLayers(project)
+    await loadPiWagglePresetLayers(project)
+    await readPiWagglePresetsFileData(other)
+    await readPiWagglePresetsFileData(other)
+
+    const messages: string[] = warn.mock.calls.map((call: readonly unknown[]) => String(call[0]))
+    expect(messages.filter((message) => message.includes(legacy))).toHaveLength(1)
+    expect(messages.filter((message) => message.includes(other))).toHaveLength(1)
+  })
+
   it('seeds the first write from an empty file instead of failing it, and leaves the file alone', async () => {
     const legacy = getPiWaggleProjectPresetsPath(project)
     await writeText(legacy, '[]')

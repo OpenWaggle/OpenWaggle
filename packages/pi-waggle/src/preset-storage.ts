@@ -93,11 +93,14 @@ function warnToConsole(message: string, file: string) {
   console.warn(`${message} (${file})`)
 }
 
+/** The legacy files already warned about in this process, so a file that stays wrong warns once. */
+const warnedLegacyFiles = new Set<string>()
+
 /**
  * The legacy `waggle-presets.json`'s presets; a file that is not there holds none. As before
  * ADR 0103, a file whose top level is not an object (a list, a string) holds none either, and
- * `warn` names it, so reading and the migration's seeding go on without it. A file that is not
- * JSON still fails the read.
+ * `warn` names it, once per file in this process, so reading and the migration's seeding go on
+ * without it. A file that is not JSON still fails the read.
  */
 export async function readPiWagglePresetsFileData(
   filePath: string,
@@ -105,7 +108,10 @@ export async function readPiWagglePresetsFileData(
 ) {
   const parsed = await readJsonValue(filePath)
   if (!isRecord(parsed)) {
-    warn('Ignored a legacy Waggle presets file that does not hold a JSON object', filePath)
+    if (!warnedLegacyFiles.has(filePath)) {
+      warnedLegacyFiles.add(filePath)
+      warn('Ignored a legacy Waggle presets file that does not hold a JSON object', filePath)
+    }
     return presetData(undefined, undefined)
   }
   return presetData(parsed.wagglePresets, parsed.hiddenBuiltInPresetIds)

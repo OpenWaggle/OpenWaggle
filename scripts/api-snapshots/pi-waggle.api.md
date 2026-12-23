@@ -233,8 +233,8 @@ export type PiWaggleWarn = (message: string, file: string) => void;
 /**
  * The legacy `waggle-presets.json`'s presets; a file that is not there holds none. As before
  * ADR 0103, a file whose top level is not an object (a list, a string) holds none either, and
- * `warn` names it, so reading and the migration's seeding go on without it. A file that is not
- * JSON still fails the read.
+ * `warn` names it, once per file in this process, so reading and the migration's seeding go on
+ * without it. A file that is not JSON still fails the read.
  */
 export declare function readPiWagglePresetsFileData(filePath: string, warn?: PiWaggleWarn): Promise<PiWagglePresetsFileData>;
 export declare function readPiWagglePresetsFile(filePath: string): Promise<readonly WagglePreset[]>;
@@ -859,8 +859,8 @@ export type PiWaggleWarn = (message: string, file: string) => void;
 /**
  * The legacy `waggle-presets.json`'s presets; a file that is not there holds none. As before
  * ADR 0103, a file whose top level is not an object (a list, a string) holds none either, and
- * `warn` names it, so reading and the migration's seeding go on without it. A file that is not
- * JSON still fails the read.
+ * `warn` names it, once per file in this process, so reading and the migration's seeding go on
+ * without it. A file that is not JSON still fails the read.
  */
 export declare function readPiWagglePresetsFileData(filePath: string, warn?: PiWaggleWarn): Promise<PiWagglePresetsFileData>;
 export declare function readPiWagglePresetsFile(filePath: string): Promise<readonly WagglePreset[]>;
