@@ -126,10 +126,11 @@ describe.runIf(hasRealFlock())('the standalone update lock with a real flock (AD
   it('refuses a second openwaggle update while the first holds the lock', async () => {
     const root = await hostRoot()
     const first = await holdTypeScriptLock(root)
-
-    expect(await typeScriptTakes(root)).toBe(false)
-
-    await first.release()
+    try {
+      expect(await typeScriptTakes(root)).toBe(false)
+    } finally {
+      await first.release()
+    }
     expect(await typeScriptTakes(root)).toBe(true)
   })
 
@@ -144,8 +145,11 @@ describe.runIf(hasRealFlock())('the standalone update lock with a real flock (AD
     expect(await typeScriptTakes(root)).toBe(true)
 
     const update = await holdTypeScriptLock(root)
-    expect(await updateLockBusy(lockOf(root), tryFlock)).toBe(true)
-    await update.release()
+    try {
+      expect(await updateLockBusy(lockOf(root), tryFlock)).toBe(true)
+    } finally {
+      await update.release()
+    }
     expect(await updateLockBusy(lockOf(root), tryFlock)).toBe(false)
   })
 
@@ -153,14 +157,15 @@ describe.runIf(hasRealFlock())('the standalone update lock with a real flock (AD
     const { dependencies, output, hostRoot: root, current } = await setUp()
     const withRealFlock = { ...dependencies, tryFlock }
     const installer = await holdTypeScriptLock(root)
-
-    expect(await runStandaloneUpdateCli(['--yes'], withRealFlock)).toBe(6)
-    expect(await runStandaloneUpdateCli(['--check'], withRealFlock)).toBe(6)
-    expect(output.stderr).toContain(`Another OpenWaggle install or update is changing ${root}`)
-    expect(dependencies.stopHost).not.toHaveBeenCalled()
-    expect(await current()).toBe('1.0.0')
-
-    await installer.release()
+    try {
+      expect(await runStandaloneUpdateCli(['--yes'], withRealFlock)).toBe(6)
+      expect(await runStandaloneUpdateCli(['--check'], withRealFlock)).toBe(6)
+      expect(output.stderr).toContain(`Another OpenWaggle install or update is changing ${root}`)
+      expect(dependencies.stopHost).not.toHaveBeenCalled()
+      expect(await current()).toBe('1.0.0')
+    } finally {
+      await installer.release()
+    }
     expect(await runStandaloneUpdateCli(['--yes'], withRealFlock)).toBe(0)
     expect(await current()).toBe('1.1.0')
     expect(await typeScriptTakes(root)).toBe(true)
@@ -169,14 +174,18 @@ describe.runIf(hasRealFlock())('the standalone update lock with a real flock (AD
   it('refuses install.sh while openwaggle update holds the lock', async () => {
     const root = await hostRoot()
     const update = await holdTypeScriptLock(root)
+    try {
+      const installer = await runInstallerBlock(['SERVER INSTALL'], 'take_host_update_lock "$1"', [
+        root,
+      ])
 
-    const installer = await runInstallerBlock(['SERVER INSTALL'], 'take_host_update_lock "$1"', [
-      root,
-    ])
-
-    expect('code' in installer ? installer.code : 0).toBe(2)
-    expect(installer.stderr).toContain(`Another OpenWaggle install or update is changing ${root}.`)
-    await update.release()
+      expect('code' in installer ? installer.code : 0).toBe(2)
+      expect(installer.stderr).toContain(
+        `Another OpenWaggle install or update is changing ${root}.`,
+      )
+    } finally {
+      await update.release()
+    }
   })
 
   it('refuses openwaggle update while install.sh holds the lock, and takes it at once after a SIGKILL', async () => {
