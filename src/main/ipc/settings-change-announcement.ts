@@ -58,7 +58,9 @@ export const SETTINGS_WRITING_CHANNELS: ReadonlyMap<
   // `memory:open-note-link` announces its Allow itself, since the open after it can still fail.
   ['memory:revoke-note-link-scheme', (result) => isMatching({ kind: 'revoked' }, result)],
   // Uninstalling a package, or removing it through the package workflow, forgets its note link
-  // Allows. Either throws when it fails, so an answer means it went through.
+  // Allows. Either throws when it fails, so an answer means it went through. No preload method
+  // calls `extensions:apply-package-remove` today, but its window handler is registered, so a
+  // call through it announces the write like an uninstall.
   ['extensions:uninstall', succeeded],
   ['extensions:apply-package-remove', succeeded],
 ])

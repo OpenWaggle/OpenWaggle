@@ -381,8 +381,8 @@ rewrites a hand-edited note. Logs name kinds only.
   `uninstallExtension` and the workflow's `removeExtensionPackage` call
   `forgetExtensionNoteLinkAllows(id, scope)` (via `serviceOption`, failure logged). Every write
   goes through one module semaphore (`updateAllowed`), which re-reads the map inside the permit.
-- Trust boundary: the token proves the Host asked and the link did not change; it does not prove a
-  person clicked. Only the app's own renderer document has `window.api` (preload in the main frame
+- Trust boundary: the token proves the Host asked and the note's link still has that scheme and
+  package; it does not prove a person clicked. Only the app's own renderer document has `window.api` (preload in the main frame
   only; extension frames are opaque-origin, visualizations and MCP Apps are on their own
   custom-protocol origins and navigation-locked). Review round 2 kept this, with no native
   confirmation.
