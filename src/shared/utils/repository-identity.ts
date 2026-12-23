@@ -8,8 +8,9 @@ import { sharedRemoteHost } from './repository-identity-host'
  * none.
  *
  * - `remote`: the key of the repository's `origin` remote (`identityRemote`), read by a grammar
- *   that fails closed (`normalizeRemoteUrl`). Clones of the same remote on any Environment share
- *   it.
+ *   that fails closed (`normalizeRemoteUrl` states the grammar, the key and its known limit: a
+ *   private DNS name or a dotted ssh_config alias still gets one). Clones of the same remote on
+ *   any Environment share it.
  * - `local`: a repository whose `origin` is missing or gives no key, known by its common git
  *   directory (the real path). Its linked worktrees share it with the main checkout, but it means
  *   something only on the Environment that holds it.
@@ -22,7 +23,7 @@ export type RepositoryIdentity =
   | { readonly kind: 'remote'; readonly remote: string }
   | { readonly kind: 'local'; readonly commonDirectory: string }
 
-/** A remote as `git remote -v` lists it: its name and the URL Git fetches from. */
+/** A remote: its name and the URL Git fetches from, `insteadOf` applied. */
 export interface GitRemote {
   readonly name: string
   readonly url: string
@@ -182,28 +183,42 @@ function scpKey(remote: string) {
  * remote exactly as Git does, before any URL parser rewrites it, and accepts only:
  *
  * - `<scheme>://[<user>@]<host>[:<port>]/<path>`, the scheme lowercase and one of `https`,
- *   `http`, `ssh`, `git+ssh`, `ssh+git` and `git`, the user of letters, digits, `.`, `_` and
- *   `-`, the port digits;
- * - `<login>@<host>:<path>` (SCP-like), the login as the user above.
+ *   `http`, `ssh`, `git+ssh`, `ssh+git` and `git`, the port digits;
+ * - `<login>@<host>:<path>` (SCP-like), split at its first colon as Git splits it.
  *
- * The host is a name or a bracketed IPv6 address that names one machine from every Environment
- * (`sharedRemoteHost`). The path is one or more segments of letters, digits, `.`, `_` and `-`
- * joined by single slashes, none `.` or `..`, with one trailing slash allowed. An SCP-like path
- * may start with `/`. Over SSH its first segment may be `~` or `~<login>`, a home folder. No `%`,
- * `?`, `#`, `\`, space, control character or other character is accepted anywhere.
+ * A user, login or path segment is letters, digits, `.`, `_` and `-`, and never starts with `-`,
+ * which ssh would read as an option. The host is a name of letters, digits, `.` and `-`, not
+ * starting with `-`, or an IPv6 address in brackets (with a colon), and must name one machine
+ * from every Environment (`sharedRemoteHost`). The path is one or more segments joined by single
+ * slashes, none `.` or `..`, with one trailing slash allowed. An SCP-like path may start with
+ * `/`. Over SSH the first segment may be `~` or `~<login>`, a home folder, but never after a
+ * leading `/`. No `%`, `?`, `#`, `\`, `+`, space, control character or other character is
+ * accepted anywhere.
  *
- * The key is `<family>:host/path`, where the family is the transport's (`URL_SCHEMES`):
- * `http` for `http` and `https`, `ssh` for `ssh`, `git+ssh`, `ssh+git` and SCP-like remotes,
- * and `git` for `git`. On a self-hosted server an HTTP path is a route and an SSH path a folder,
- * so the same path in two families stays two repositories. On github.com, gitlab.com,
- * bitbucket.org and codeberg.org, where they are one, the key has no family (`host/path`), and
- * no family key can start with one of those host names. The scheme and user are dropped, the port
- * too when it is the scheme's default (22 for SSH, 443 for HTTPS), the host is written as the URL
- * parser writes it (lowercase, every IPv4 form dotted), and one `.git` at the end of the path
- * goes. The path keeps its letter case, since a Git server may tell `Repo` from `repo`. An SSH
- * path in a home folder keeps the home as `ssh:~login@host/path`, and an SCP-like path without a
- * leading `/` is in the login's home, except on the hosted providers, where
- * `git@github.com:owner/repo` is `github.com/owner/repo`.
+ * The key is `<family>:host[:port]/path`. The family is the transport's (`URL_SCHEMES`): `http`
+ * for `http` and `https`, `ssh` for `ssh`, `git+ssh`, `ssh+git` and SCP-like remotes, and `git`
+ * for `git`. On a self-hosted server an HTTP path is a route and an SSH path a folder, so the
+ * same path in two families stays two repositories. On github.com, gitlab.com, bitbucket.org and
+ * codeberg.org, where they are one, the key is `host/path` with no family; it starts with the host
+ * name and a family key with `http:`, `ssh:` or `git:`, so the two never meet.
+ *
+ * - The scheme and user are dropped.
+ * - The port is dropped when it is the scheme's default: 443 for `https`, 80 for `http`, 22 for
+ *   the SSH schemes and 9418 for `git`. Any other port stays, `http://h:443` included.
+ * - The host is written as the URL parser writes it: lowercase, every IPv4 form dotted.
+ * - One lowercase `.git` at the end of the path is dropped, and no key is left when nothing of
+ *   the last segment would remain. `.GIT` stays: on a case-sensitive server it may be another
+ *   repository, and keeping it at worst misses a merge.
+ * - The path keeps its letter case, since a Git server may tell `Repo` from `repo`.
+ * - An SSH path in a home folder keeps the home as `ssh:~login@host/path`, and an SCP-like path
+ *   without a leading `/` is in the login's home. A home with no login named gives no key, since
+ *   the login then comes from each computer's user name or ssh_config. The hosted providers have
+ *   no home folders: `git@github.com:owner/repo` is `github.com/owner/repo`, and a `~` there gives
+ *   no key.
+ *
+ * Known limit: a host is judged by its name alone. A private DNS name (`code.intra`) or a dotted
+ * ssh_config alias (`github.com-work`) that names different machines on different Environments
+ * still gets an identity, and two unrelated repositories behind it can share a key.
  */
 function normalizeRemoteUrl(remote: string) {
   return remote.includes('://') ? urlKey(remote) : scpKey(remote)
