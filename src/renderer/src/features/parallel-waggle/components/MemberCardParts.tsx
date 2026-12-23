@@ -2,6 +2,8 @@ import type { ParallelWaggleMember } from '@shared/types/parallel-waggle'
 import { Clock } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useBackgroundRunStore } from '@/features/chat/state'
+import { launchStoppedAtSetup } from '@/features/chat/lib'
+import { useSessionSetupState } from '@/features/project-actions'
 import { ProviderModelIcon } from '@/features/providers/components'
 import { formatDuration, formatElapsed, formatUsd } from '@/shared/lib/format'
 import { DiffCounts } from '@/shared/ui/DiffCounts'
@@ -49,17 +51,30 @@ const WAITING_COPY: Partial<Record<ParallelWaggleMember['state'], string>> = {
   stopped: 'Its run was stopped.',
 }
 
-/** Why a failed member did not start, from the launch the window holds for its Session. */
-function useFailureReason(member: ParallelWaggleMember) {
+/**
+ * Why a failed member did not start, from the launch the window holds for its Session. A launch
+ * that stopped at Workspace setup is read against where that setup stands now, from the same
+ * state `WorktreeLaunchRow` uses; the Session's setup is read only for that launch.
+ */
+function useFailureReason(member: ParallelWaggleMember, projectPath: string | null) {
   const launch = useBackgroundRunStore((state) =>
     member.state === 'failed' ? state.worktreeLaunchBySessionId.get(member.sessionId) : undefined,
   )
-  return failureReasonOf(launch)
+  const stoppedAtSetup = launch !== undefined && launchStoppedAtSetup(launch)
+  const setup = useSessionSetupState(String(member.sessionId), stoppedAtSetup ? projectPath : null)
+  return failureReasonOf(launch, setup)
 }
 
 /** The start of the member's latest reply, or a line that says why there is none yet. */
-export function MemberCardCopy({ member }: { readonly member: ParallelWaggleMember }) {
-  const failureReason = useFailureReason(member)
+export function MemberCardCopy({
+  member,
+  projectPath,
+}: {
+  readonly member: ParallelWaggleMember
+  /** The group's project folder; null for a group of Chats. */
+  readonly projectPath: string | null
+}) {
+  const failureReason = useFailureReason(member, projectPath)
   const excerpt = member.replyExcerpt?.trim() ?? ''
   const text = excerpt || (failureReason ?? WAITING_COPY[member.state] ?? 'No reply.')
   return (

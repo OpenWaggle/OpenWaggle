@@ -15,6 +15,8 @@ export interface MemberCardActions {
   readonly onDiff: (member: ParallelWaggleMember) => void
   readonly onDetach: (member: ParallelWaggleMember) => void
   readonly onArchive: (member: ParallelWaggleMember) => void
+  /** The group's project folder, where a failed card reads its Session's setup. */
+  readonly projectPath: string | null
 }
 
 /** Selection mode of the Attempt cards: each toggles, and one that has not finished cannot. */
@@ -87,7 +89,7 @@ export function FusedResultCard({
       className={cn(CARD_CLASS, 'border-accent/40 bg-bg-secondary')}
     >
       <MemberCardHead member={member} name={name} />
-      <MemberCardCopy member={member} />
+      <MemberCardCopy member={member} projectPath={actions.projectPath} />
       <MemberCardStats member={member} now={now} />
       {hideActions ? null : (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -153,7 +155,7 @@ export function AttemptCard({
           showVariantBadge={showVariantBadge}
           trailing={<SelectionBox checked={selection.checked} />}
         />
-        <MemberCardCopy member={member} />
+        <MemberCardCopy member={member} projectPath={actions.projectPath} />
         <MemberCardStats member={member} now={now} />
       </Button>
     )
@@ -164,7 +166,7 @@ export function AttemptCard({
       className={cn(CARD_CLASS, 'border-border-light bg-bg-secondary')}
     >
       <MemberCardHead member={member} name={name} showVariantBadge={showVariantBadge} />
-      <MemberCardCopy member={member} />
+      <MemberCardCopy member={member} projectPath={actions.projectPath} />
       <MemberCardStats member={member} now={now} />
       <div className="mt-auto flex flex-wrap items-center gap-1.5">
         <PrimaryActions member={member} actions={actions} openLabel="Open" />

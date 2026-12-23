@@ -1,10 +1,15 @@
-import { SessionId } from '@shared/types/brand'
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
+import { SessionId } from '@shared/types/brand'
+import type {
+  PreparationExecution,
+  WorkspacePreparation,
+} from '@shared/types/workspace-preparation'
 import { workspaceSetupBlockedMessage } from '@shared/domain/workspace-setup-messages'
 import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useBackgroundRunStore } from '@/features/chat/state'
 import { attempt, createGroup, GEMINI, GPT, OPUS } from './parallel-waggle-groups.test-support'
+import { apiMocks } from './parallel-waggle-overview.api-mocks'
 import { renderOverview, resetOverviewEnvironment } from './parallel-waggle-overview.test-support'
 
 vi.mock('@/shared/lib/ipc', async () => ({
@@ -33,11 +38,59 @@ function cardOf(sessionName: string) {
   return found
 }
 
+function execution(status: PreparationExecution['status']) {
+  return {
+    status,
+    attemptId: null,
+    startedAt: null,
+    finishedAt: null,
+    exitCode: null,
+    error: null,
+    output: '',
+    truncated: false,
+  } satisfies PreparationExecution
+}
+
+/** The member Session's Workspace setup: one command, still to check or already checked. */
+function preparation(review: 'required' | 'enabled') {
+  return {
+    workspaceId: 'workspace',
+    revision: 1,
+    snapshot: {
+      profile: { id: 'default', name: 'Default' },
+      capturedAt: 1,
+      definitions: [
+        {
+          source: 'local',
+          review,
+          definition: {
+            id: 'setup',
+            profileId: 'default',
+            phase: 'setup',
+            invocation: { type: 'command', command: 'bun install', directory: '.' },
+          },
+        },
+      ],
+    },
+    setup: execution(review === 'required' ? 'review-required' : 'idle'),
+    cleanup: execution('idle'),
+    updateAvailable: false,
+  } satisfies WorkspacePreparation
+}
+
+function serveSetup(review: 'required' | 'enabled') {
+  apiMocks.manageProjectActions.mockResolvedValue({
+    type: 'preparation',
+    preparation: preparation(review),
+  })
+}
+
 const failed = { state: 'failed', replyExcerpt: null, diff: null, costUsd: null } as const
 
 beforeEach(() => {
   resetOverviewEnvironment()
   useBackgroundRunStore.setState(useBackgroundRunStore.getInitialState())
+  serveSetup('required')
 })
 
 describe('the Overview card of an Attempt that failed before it started', () => {
@@ -103,5 +156,33 @@ describe('the Overview card of an Attempt that failed before it started', () => 
 
     expect(within(cardOf('Opus 4')).getByText('Workspace setup failed.')).toBeInTheDocument()
     expect(within(cardOf('GPT-5')).getByText('Half way there.')).toBeInTheDocument()
+  })
+
+  it('says only that it failed once the setup was checked, and the waiting reason before', async () => {
+    const stoppedAtSetup = failedLaunch({
+      stage: 'worktree-created',
+      errorMessage: workspaceSetupBlockedMessage('review-required'),
+    })
+    useBackgroundRunStore
+      .getState()
+      .worktreeLaunchBySessionId.set(SessionId('session-a1'), stoppedAtSetup)
+    const group = createGroup({
+      status: 'failed',
+      members: [attempt('a1', OPUS, 0, failed), attempt('a2', GPT, 1)],
+    })
+
+    serveSetup('required')
+    const waiting = await renderOverview(group)
+    expect(
+      await within(cardOf('Opus 4')).findByText(/^Workspace setup is waiting to be checked\./u),
+    ).toBeInTheDocument()
+    waiting.unmount()
+
+    serveSetup('enabled')
+    await renderOverview(group)
+    expect(
+      await within(cardOf('Opus 4')).findByText('Its run failed. Open it to see why.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Workspace setup is waiting/u)).not.toBeInTheDocument()
   })
 })
