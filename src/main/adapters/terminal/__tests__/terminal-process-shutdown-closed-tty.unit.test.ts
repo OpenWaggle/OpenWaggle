@@ -11,10 +11,12 @@ import {
   LATE_CHILD_PID,
   makeLiveProcess,
   makeRecord,
+  makeRetainedProcess,
   missingProcessError,
   ROOT_PID,
   row,
   setupTerminalProcessShutdownTest,
+  shutdownDetachedTerminal,
   shutdownLiveTerminal,
   TERMINAL_FORCE_SHUTDOWN_MS,
   TERMINAL_GRACEFUL_SHUTDOWN_MS,
@@ -24,11 +26,15 @@ import {
 
 const probes = getTerminalProcessShutdownProbes()
 const CLOSED_TTY = 'openwaggle-definitely-closed-test-tty'
+/** A tty whose device node is always there, so shutdown never sees it closed. */
+const OPEN_TTY = 'null'
+const EVERY_DEADLINE_MS = TERMINAL_GRACEFUL_SHUTDOWN_MS + TERMINAL_FORCE_SHUTDOWN_MS
 
 /** A terminal whose tty is gone; its shell exits when shutdown closes the descriptor. */
 function closedTtyTerminal(
   processPids: readonly number[],
   processIdentities: ReturnType<typeof identities>,
+  tty = CLOSED_TTY,
 ) {
   const fake = makeLiveProcess()
   const record = makeRecord(fake.live)
@@ -38,7 +44,7 @@ function closedTtyTerminal(
     ports: [],
     processPids: [...processPids],
     processIdentities,
-    tty: CLOSED_TTY,
+    tty,
     processReliable: true,
     reliable: true,
   }
@@ -56,6 +62,27 @@ function firstTableThenStall(stalledMs: number) {
   }
 }
 
+/** Only the pids in `alive` answer `kill(pid, 0)`; every other signal is accepted. */
+function killFinding(...alive: readonly number[]) {
+  return vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+    if (signal === 0 && !alive.includes(pid)) throw missingProcessError()
+    return true
+  })
+}
+
+/**
+ * The first table read moves the clock past the graceful deadline, spending its snapshot budget;
+ * the forced pass's read moves it past every deadline and finds no table.
+ */
+function stallPastGracefulThenEveryDeadline() {
+  probes.readProcessTable
+    .mockImplementationOnce(firstTableThenStall(TERMINAL_GRACEFUL_SHUTDOWN_MS))
+    .mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + TERMINAL_FORCE_SHUTDOWN_MS)
+      return null
+    })
+}
+
 function epermError() {
   return Object.assign(new Error('operation not permitted'), { code: 'EPERM' })
 }
@@ -69,18 +96,12 @@ describe('terminal shutdown of a closed tty under load', () => {
 
   it.each([
     { stall: 'no stall', stalledMs: 0 },
-    {
-      stall: 'a stall past every shutdown deadline',
-      stalledMs: TERMINAL_GRACEFUL_SHUTDOWN_MS + TERMINAL_FORCE_SHUTDOWN_MS,
-    },
+    { stall: 'a stall past every shutdown deadline', stalledMs: EVERY_DEADLINE_MS },
   ])(
     'confirms a closed tty from exact pid absence without a second table process, after $stall',
     async ({ stalledMs }) => {
       const { record } = closedTtyTerminal([ROOT_PID], identities(ROOT_PID))
-      vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
-        if (pid === ROOT_PID && signal === 0) throw missingProcessError()
-        return true
-      })
+      killFinding()
       probes.readProcessTable
         .mockImplementationOnce(firstTableThenStall(stalledMs))
         .mockResolvedValue(new Map())
@@ -92,54 +113,98 @@ describe('terminal shutdown of a closed tty under load', () => {
     },
   )
 
+  it('confirms it through the detached caller after a stall past every shutdown deadline', async () => {
+    const fake = makeLiveProcess()
+    fake.live.tty = CLOSED_TTY
+    killFinding()
+    probes.readProcessTable
+      .mockImplementationOnce(firstTableThenStall(EVERY_DEADLINE_MS))
+      .mockResolvedValue(new Map())
+
+    await expect(shutdownDetachedTerminal(makeRetainedProcess(fake.live))).resolves.toBe(true)
+
+    expect(probes.readProcessTable).toHaveBeenCalledOnce()
+  })
+
+  it('confirms it after a spent budget when a known pid now belongs to another process', async () => {
+    const { record } = closedTtyTerminal(
+      [ROOT_PID, EARLY_CHILD_PID],
+      identities(ROOT_PID, EARLY_CHILD_PID),
+    )
+    probes.readTerminalKernelProcessInfo.mockImplementation((pid) =>
+      pid === EARLY_CHILD_PID
+        ? { status: 'found', info: { ...row(EARLY_CHILD_PID, 1, 'other'), startedAt: 'later' } }
+        : { status: 'unavailable' },
+    )
+    killFinding(EARLY_CHILD_PID)
+    probes.readProcessTable
+      .mockImplementationOnce(firstTableThenStall(EVERY_DEADLINE_MS))
+      .mockResolvedValue(new Map())
+
+    await expect(shutdownLiveTerminal(record, vi.fn())).resolves.toBe(true)
+
+    expect(probes.signalTerminalProcessIdentity).not.toHaveBeenCalled()
+  })
+
+  it('leaves the absence proof off after a spent budget while the tty is open', async () => {
+    const { live, record } = closedTtyTerminal([ROOT_PID], identities(ROOT_PID), OPEN_TTY)
+    killFinding()
+    probes.readProcessTable
+      .mockImplementationOnce(firstTableThenStall(EVERY_DEADLINE_MS))
+      .mockResolvedValue(new Map())
+
+    await expect(shutdownLiveTerminal(record, vi.fn())).resolves.toBe(false)
+
+    expect(probes.readProcessTable).toHaveBeenCalledOnce()
+    expect(record.live).toBe(live)
+  })
+
   // The stall spends the graceful pass's snapshot budget, so its confirmation can only come from
   // the absence proof, and leaves the forced pass time to act. A process the proof finds alive
-  // keeps the exit unconfirmed and the forced pass kills the validated tree.
+  // keeps the exit unconfirmed.
+  it('keeps a closed tty unconfirmed after a spent budget while a child with an unchanged identity lives, and kills it', async () => {
+    const { live, record } = closedTtyTerminal(
+      [ROOT_PID, EARLY_CHILD_PID],
+      identities(ROOT_PID, EARLY_CHILD_PID),
+    )
+    probes.readTerminalKernelProcessInfo.mockImplementation((pid) =>
+      pid === EARLY_CHILD_PID
+        ? { status: 'found', info: row(EARLY_CHILD_PID, ROOT_PID, 'worker') }
+        : { status: 'absent' },
+    )
+    killFinding()
+    stallPastGracefulThenEveryDeadline()
+
+    await expect(shutdownLiveTerminal(record, vi.fn())).resolves.toBe(false)
+
+    // The forced pass escalates on the validated tree as it did before the proof ran here.
+    expect(probes.signalTerminalProcessIdentity).toHaveBeenCalledWith(
+      { pid: EARLY_CHILD_PID, startedAt: `start-${String(EARLY_CHILD_PID)}` },
+      'SIGKILL',
+    )
+    expect(record.live).toBe(live)
+  })
+
   it.each([
-    { alive: 'a child with an unchanged identity', uncachedPids: [], uncachedAnswer: 'none' },
-    {
-      alive: 'a pid with no cached identity that kill(pid, 0) finds',
-      uncachedPids: [LATE_CHILD_PID],
-      uncachedAnswer: 'alive',
-    },
-    {
-      alive: 'a pid with no cached identity that kill(pid, 0) answers with EPERM',
-      uncachedPids: [LATE_CHILD_PID],
-      uncachedAnswer: 'EPERM',
-    },
-  ] as const)(
-    'keeps a closed tty unconfirmed after a spent budget while $alive lives',
-    async ({ uncachedPids, uncachedAnswer }) => {
-      const { live, record } = closedTtyTerminal(
-        [ROOT_PID, EARLY_CHILD_PID, ...uncachedPids],
-        identities(ROOT_PID, EARLY_CHILD_PID),
-      )
-      const childIdentityUnchanged = uncachedAnswer === 'none'
-      probes.readTerminalKernelProcessInfo.mockImplementation((pid) =>
-        pid === EARLY_CHILD_PID && childIdentityUnchanged
-          ? { status: 'found', info: row(EARLY_CHILD_PID, ROOT_PID, 'worker') }
-          : { status: 'absent' },
-      )
-      vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+    { answer: 'finds it', eperm: false },
+    { answer: 'answers with EPERM', eperm: true },
+  ])(
+    'keeps a closed tty unconfirmed after a spent budget while kill(pid, 0) $answer for a pid with no cached identity',
+    async ({ eperm }) => {
+      const { live, record } = closedTtyTerminal([ROOT_PID, LATE_CHILD_PID], identities(ROOT_PID))
+      const processKill = vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
         if (signal !== 0) return true
         if (pid !== LATE_CHILD_PID) throw missingProcessError()
-        if (uncachedAnswer === 'EPERM') throw epermError()
+        if (eperm) throw epermError()
         return true
       })
-      probes.readProcessTable
-        .mockImplementationOnce(firstTableThenStall(TERMINAL_GRACEFUL_SHUTDOWN_MS))
-        .mockImplementation(async () => {
-          // The forced pass's table read stalls past every deadline and finds no table.
-          vi.setSystemTime(Date.now() + TERMINAL_FORCE_SHUTDOWN_MS)
-          return null
-        })
+      stallPastGracefulThenEveryDeadline()
 
       await expect(shutdownLiveTerminal(record, vi.fn())).resolves.toBe(false)
 
-      expect(probes.signalTerminalProcessIdentity).toHaveBeenCalledWith(
-        { pid: EARLY_CHILD_PID, startedAt: `start-${String(EARLY_CHILD_PID)}` },
-        'SIGKILL',
-      )
+      // With no identity to check, the pid is never signalled: it only keeps the exit unconfirmed.
+      expect(probes.signalTerminalProcessIdentity).not.toHaveBeenCalled()
+      expect(processKill.mock.calls.filter(([, signal]) => signal !== 0)).toEqual([])
       expect(record.live).toBe(live)
     },
   )
