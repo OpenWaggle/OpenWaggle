@@ -50,6 +50,7 @@ const SAMPLE_PACKAGE: ExtensionPackageSummary = {
     builtArtifactCount: 1,
     capabilityCount: 1,
     contributionCount: 2,
+    memoryProviderCount: 0,
     piResourceRootCount: 0,
     trustedMain: false,
     trustedRenderer: false,

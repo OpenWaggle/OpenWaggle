@@ -1,3 +1,4 @@
+import { dropIgnoredXdgBaseFolders } from './adapters/platform/xdg-base-folder'
 import type {
   ResolvedShellEnvironment,
   ShellEnvironmentCacheKey,
@@ -209,6 +210,8 @@ async function applyPosixEnvironment(
       options.env[name] = shellEnvironment[name]
     }
   }
+  // Not a relative XDG folder from the login shell either: the boot shim dropped the launch's (#712).
+  dropIgnoredXdgBaseFolders(options.env, options.platform)
   for (const name of REPLACED_ENV_NAMES) {
     if (source === 'cache' && trimNonEmpty(base[name])) continue
     if (shellEnvironment[name]) options.env[name] = shellEnvironment[name]

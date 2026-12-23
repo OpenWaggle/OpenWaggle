@@ -1,5 +1,6 @@
 import type { OpenWaggleExtensionSurfaceContext } from '@shared/extension-context'
 import type { SchemaType } from '@shared/schema'
+import type { extensionFolderDialogWindowRequestSchema } from '@shared/schemas/extension-folder-dialog-window'
 import type {
   extensionFrameConfigSchema,
   extensionFrameRegisterInputSchema,
@@ -18,3 +19,7 @@ export type ExtensionFrameUnregisterInput = SchemaType<typeof extensionFrameUnre
 export type ExtensionFrameMountContext = OpenWaggleExtensionSurfaceContext
 
 export type ExtensionFrameConfig = SchemaType<typeof extensionFrameConfigSchema>
+
+export type ExtensionFolderDialogWindowRequest = SchemaType<
+  typeof extensionFolderDialogWindowRequestSchema
+>

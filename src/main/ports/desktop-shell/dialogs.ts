@@ -25,10 +25,18 @@ export interface FileFilter {
 
 export interface OpenDialogRequest {
   readonly title?: string
+  /** Text above the dialog's file list on macOS, where a sheet may not show `title`. */
+  readonly message?: string
   readonly defaultPath?: string
   readonly buttonLabel?: string
   readonly filters?: readonly FileFilter[]
-  readonly properties?: readonly ('openFile' | 'openDirectory' | 'multiSelections')[]
+  /** `createDirectory` adds a New Folder button on macOS; other systems always offer one. */
+  readonly properties?: readonly (
+    | 'openFile'
+    | 'openDirectory'
+    | 'multiSelections'
+    | 'createDirectory'
+  )[]
 }
 
 export interface OpenDialogResult {

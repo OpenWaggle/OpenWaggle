@@ -1,11 +1,13 @@
-import { invoke } from './electron-transport'
+import { scopedInvoke } from './electron-transport'
+
+const agentDefinitions = scopedInvoke('agent-definitions:')
 
 /** Agent definitions: their sources, display, previews, and enablement. */
 export const agentDefinitionsApi = {
-  selectAgentDefinitionSource: invoke('agent-definitions:select-source'),
-  manageAgentDefinitions: invoke('agent-definitions:manage'),
-  discoverAgentDefinitionImports: invoke('agent-definitions:discover-imports'),
-  listAgentDefinitionDisplay: invoke('agent-definitions:list-display'),
-  getAgentDefinitionPreview: invoke('agent-definitions:get-preview'),
-  setAgentDefinitionEnabled: invoke('agent-definitions:set-enabled'),
+  selectAgentDefinitionSource: agentDefinitions('select-source'),
+  manageAgentDefinitions: agentDefinitions('manage'),
+  discoverAgentDefinitionImports: agentDefinitions('discover-imports'),
+  listAgentDefinitionDisplay: agentDefinitions('list-display'),
+  getAgentDefinitionPreview: agentDefinitions('get-preview'),
+  setAgentDefinitionEnabled: agentDefinitions('set-enabled'),
 }

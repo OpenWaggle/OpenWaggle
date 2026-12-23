@@ -4,6 +4,8 @@ import {
   memoryNotesImportRequestSchema,
 } from '@shared/schemas/memory-notes-page'
 import {
+  memoryNoteLinkRequestSchema,
+  memoryNoteLinkRevokeRequestSchema,
   memoryNotesCommandSchema,
   memoryNotesCopyRequestSchema,
   memoryNotesScopeSchema,
@@ -20,6 +22,7 @@ import {
   listMemoryImportSources,
   previewMemoryImport,
 } from './memory/note-import'
+import { resolveMemoryNoteLink, revokeMemoryNoteLinkScheme } from './memory/note-links'
 import { manageMemoryNotes } from './memory/notes-management'
 import { listMemoryNotesPage } from './memory/notes-page'
 import { copyMemoryNotes, countProviderNotes } from './memory/provider-switch-copy'
@@ -55,6 +58,14 @@ export function dispatchHostUiMemoryOperation(channel: MemoryChannel, args: read
     )
     .with('memory:manage-notes', () =>
       withArgument(args, memoryNotesCommandSchema, (command) => manageMemoryNotes(command)),
+    )
+    .with('memory:resolve-note-link', () =>
+      withArgument(args, memoryNoteLinkRequestSchema, (request) => resolveMemoryNoteLink(request)),
+    )
+    .with('memory:revoke-note-link-scheme', () =>
+      withArgument(args, memoryNoteLinkRevokeRequestSchema, (request) =>
+        revokeMemoryNoteLinkScheme(request),
+      ),
     )
     .with('memory:activity-counts', () =>
       requireHostUiArgCount(args, 0).pipe(Effect.andThen(memoryActivityCounts())),

@@ -140,6 +140,7 @@ export const DEFAULT_SETTINGS: Settings = {
   memoryProvidersEnabled: {},
   memorySaveDestination: COMB_MEMORY_PROVIDER_KEY,
   memoryProviderPins: {},
+  extensionOpenUrlSchemesAllowed: {},
   appearancePreferences: DEFAULT_APPEARANCE_PREFERENCES,
   changeRequestOpenDestination: null,
   changeRequestOpenDestinationByProject: {},

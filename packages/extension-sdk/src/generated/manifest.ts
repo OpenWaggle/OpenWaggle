@@ -237,6 +237,7 @@ export type OpenWaggleExtensionManifest = {
   readonly build?: { readonly command: string; readonly outputs?: readonly string[] }
   readonly docs?: { readonly topics?: readonly ExtensionDocsTopicDeclaration[] }
   readonly network?: { readonly origins: readonly string[] }
+  readonly openUrlSchemes?: readonly string[]
   readonly capabilities?: readonly ExtensionCapabilityDeclaration[]
   readonly contributions?: ExtensionContributions
   readonly pi?: { readonly resourceRoots?: readonly string[] }

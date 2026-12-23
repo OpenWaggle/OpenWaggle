@@ -30,7 +30,8 @@ describe('createFrameExtensionSdk', () => {
       language: 'text',
       lines: [[{ content: input.source }]],
     }))
-    const sdk = createFrameExtensionSdk({ invokeBroker, highlightSyntax, post })
+    const chooseFolder = vi.fn(async () => ({ path: '/Users/me/Notes' }))
+    const sdk = createFrameExtensionSdk({ invokeBroker, highlightSyntax, post, chooseFolder })
 
     expect(sdk).toMatchObject({
       invoke: expect.any(Function),
@@ -57,6 +58,7 @@ describe('createFrameExtensionSdk', () => {
         actions: {
           openExternal: expect.any(Function),
           selectProject: expect.any(Function),
+          chooseFolder: expect.any(Function),
         },
         settings: {
           get: expect.any(Function),
@@ -82,6 +84,9 @@ describe('createFrameExtensionSdk', () => {
     await sdk.storage.packageState.project.list(PROJECT_SCOPE)
     await sdk.openWaggle.docs.discover(PROJECT_SCOPE, { includeExtensions: false })
     await sdk.openWaggle.actions.openExternal('https://example.com/issues/113')
+    await expect(
+      sdk.openWaggle.actions.chooseFolder({ title: 'Choose the vault' }),
+    ).resolves.toEqual({ path: '/Users/me/Notes' })
     await sdk.surface.respondInteraction({ accepted: true })
     await sdk.surface.syntax.highlight({ source: 'const value = 1', language: 'typescript' })
 
@@ -110,6 +115,8 @@ describe('createFrameExtensionSdk', () => {
       type: 'open-external',
       url: 'https://example.com/issues/113',
     })
+    expect(chooseFolder).toHaveBeenCalledWith({ title: 'Choose the vault' })
+    expect(invokeBroker).toHaveBeenCalledTimes(3)
     expect(highlightSyntax).toHaveBeenCalledWith({
       source: 'const value = 1',
       language: 'typescript',

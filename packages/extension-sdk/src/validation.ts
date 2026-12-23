@@ -6,6 +6,7 @@
  */
 import { extensionCapabilityDeclarationSchema } from './internal/manifest-contributions.js'
 import { openWaggleExtensionManifestSchema } from './internal/manifest-schemas.js'
+import { ignoredOpenUrlSchemeMessage, partitionOpenUrlSchemes } from './internal/open-url-scheme.js'
 import { validateWithSchema } from './internal/schema.js'
 import { extensionThemeSchema } from './internal/theme-schemas.js'
 import type {
@@ -20,11 +21,25 @@ export type { ExtensionValidationIssue, ExtensionValidationResult } from './vali
 // Each helper is typed as a value so the published declarations name the public type it returns
 // instead of spelling out the schema's.
 
-/** Checks an `openwaggle.extension.json` manifest the way OpenWaggle does when it loads one. */
+/**
+ * Checks an `openwaggle.extension.json` manifest the way OpenWaggle does when it loads one. An
+ * `openUrlSchemes` entry OpenWaggle does not open leaves the manifest valid, with a warning.
+ */
 export const validateExtensionManifest: (
   value: unknown,
-) => ExtensionValidationResult<OpenWaggleExtensionManifest> = (value) =>
-  validateWithSchema(openWaggleExtensionManifestSchema, value)
+) => ExtensionValidationResult<OpenWaggleExtensionManifest> = (value) => {
+  const result = validateWithSchema(openWaggleExtensionManifestSchema, value)
+  if (!result.success) return result
+  const { ignored } = partitionOpenUrlSchemes(result.value.openUrlSchemes ?? [])
+  if (ignored.length === 0) return result
+  return {
+    ...result,
+    warnings: ignored.map((entry) => ({
+      path: `openUrlSchemes.${entry.index}`,
+      message: ignoredOpenUrlSchemeMessage(entry),
+    })),
+  }
+}
 
 /**
  * Checks one entry of a manifest's `capabilities`: its shape, and for a built-in broker capability

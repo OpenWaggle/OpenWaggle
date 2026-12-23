@@ -29,6 +29,8 @@ describe('scoped preload channels', () => {
     ['searchWorkspaceContent', 'workspace-files:search-content'],
     ['getMcpConfiguration', 'mcp:get-configuration'],
     ['listMemoryNotes', 'memory:list-notes'],
+    ['listAgentDefinitionDisplay', 'agent-definitions:list-display'],
+    ['chooseExtensionFolder', 'extensions:choose-folder'],
   ] as const)(
     '%s invokes the full channel %s its scoped prefix builds',
     async (method, channel) => {

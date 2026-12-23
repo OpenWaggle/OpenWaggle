@@ -56,6 +56,10 @@ const unsupportedOpenExternal = async () => {
   throw new Error('OpenWaggle external URL action is not available in this extension host context.')
 }
 
+const unsupportedChooseFolder = async () => {
+  throw new Error('OpenWaggle folder dialog is not available in this extension host context.')
+}
+
 function createOpenWaggleStateSdk(invoke: ExtensionSdkInvoke) {
   const sdk: ExtensionOpenWaggleStateSdk = {
     get: async (scope) =>
@@ -215,6 +219,7 @@ export function createOpenWaggleSdk(
     state: createOpenWaggleStateSdk(invoke),
     actions: {
       openExternal: options.openExternal ?? unsupportedOpenExternal,
+      chooseFolder: options.chooseFolder ?? unsupportedChooseFolder,
       selectProject: async (scope, projectPath) =>
         toDecodedOperationResult(
           await invoke({

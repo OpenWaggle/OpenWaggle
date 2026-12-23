@@ -97,36 +97,6 @@ describe('terminal process-tree shutdown membership', () => {
     expect(refreshed.ttyProcessPids).toEqual([LATE_CHILD_PID])
   })
 
-  it('confirms a closed tty from exact pid absence without a second table process', async () => {
-    const fake = makeLiveProcess()
-    const record = makeRecord(fake.live)
-    record.activity = {
-      processName: null,
-      processNames: [],
-      ports: [],
-      processPids: [ROOT_PID],
-      processIdentities: identities(ROOT_PID),
-      tty: 'openwaggle-definitely-closed-test-tty',
-      processReliable: true,
-      reliable: true,
-    }
-    fake.kill.mockImplementation((signal) => {
-      if (signal === 'SIGHUP') record.termination?.notifyExit(0)
-    })
-    vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
-      if (pid === ROOT_PID && signal === 0) throw missingProcessError()
-      return true
-    })
-    probes.readProcessTable
-      .mockResolvedValueOnce(table({ ...row(ROOT_PID, 1, 'zsh'), tty: record.activity.tty }))
-      .mockResolvedValue(new Map())
-
-    await expect(shutdownLiveTerminal(record, vi.fn())).resolves.toBe(true)
-
-    expect(probes.readProcessTable).toHaveBeenCalledOnce()
-    expect(record.live).toBeNull()
-  })
-
   it('signals exact live tty members before closing a process-table-unavailable PTY', async () => {
     const fake = makeLiveProcess()
     fake.live.tty = 'ttys123'

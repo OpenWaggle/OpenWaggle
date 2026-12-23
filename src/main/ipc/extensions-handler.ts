@@ -1,6 +1,7 @@
 import * as Effect from 'effect/Effect'
 import { browserWindowFromWebContents, showOpenDialog } from '../desktop-ui'
 import type { OpenDialogRequest } from '../ports/desktop-shell/dialogs'
+import { chooseExtensionFolder } from './extension-folder-dialog'
 import { hostHandle, typedHandle } from './typed-ipc'
 
 const INSTALL_SOURCE_DIALOGS = {
@@ -47,5 +48,12 @@ export function registerExtensionsHandlers() {
       const result = yield* Effect.promise(() => showOpenDialog(owner, request))
       return result.canceled ? null : (result.filePaths[0] ?? null)
     }),
+  )
+
+  // An extension frame's openWaggle.actions.chooseFolder, through its parent window.
+  typedHandle('extensions:choose-folder', (event, request) =>
+    Effect.promise(() =>
+      chooseExtensionFolder(browserWindowFromWebContents(event.sender), request, showOpenDialog),
+    ),
   )
 }
