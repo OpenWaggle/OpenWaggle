@@ -603,6 +603,22 @@ extract_standalone_host_tarball() {
 }
 # END TESTABLE SERVER INSTALL
 
+# BEGIN TESTABLE XDG CONFIG HOME
+# XDG_CONFIG_HOME when it is an absolute path, else ~/.config. An empty or relative value counts
+# as unset, as the XDG Base Directory spec says and as `openwaggle setup` reads it.
+xdg_config_home() {
+  case "${XDG_CONFIG_HOME:-}" in
+    /*) printf '%s\n' "${XDG_CONFIG_HOME}" ;;
+    *) printf '%s\n' "${HOME}/.config" ;;
+  esac
+}
+
+# Where `openwaggle setup` writes the Session Host's systemd user unit.
+host_systemd_unit_path() {
+  printf '%s/systemd/user/openwaggle-host.service\n' "$(xdg_config_home)"
+}
+# END TESTABLE XDG CONFIG HOME
+
 # BEGIN TESTABLE UPDATE CHANNEL PREFERENCE
 update_channel_intent_path() {
   local config_root
@@ -1476,7 +1492,7 @@ elif [ "${PLATFORM}" = "linux" ]; then
 
   write_linux_desktop_entry "${DESKTOP_DIR}" "${APPIMAGE_PATH}"
 
-  SYSTEMD_UNIT_PATH="${XDG_CONFIG_HOME:-${HOME}/.config}/systemd/user/openwaggle-host.service"
+  SYSTEMD_UNIT_PATH="$(host_systemd_unit_path)"
   if [ -f "${SYSTEMD_UNIT_PATH}" ]; then
     info "Updating openwaggle-host.service to run the desktop app's Session Host (one Host per account)…"
     if run_installed_cli "linux" "${APPIMAGE_PATH}" setup --yes --skip-providers >/dev/null 2>&1; then
