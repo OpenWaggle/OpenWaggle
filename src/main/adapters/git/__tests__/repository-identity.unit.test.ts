@@ -25,6 +25,28 @@ async function gitAnswering(origin: object) {
   return folder
 }
 
+// The C locale keeps Git's messages English, so the "No such remote" match reads under a
+// translated Git; `--git-dir` reads origin as the main checkout sees it.
+describe('readRepositoryIdentity asking Git', () => {
+  it('runs both reads in the C locale, the origin read through the common directory', async () => {
+    const folder = await gitAnswering({
+      stdout: 'https://github.com/team/app\n',
+      stderr: '',
+      code: 0,
+    })
+    const options = { timeoutMs: 10_000, env: { LC_ALL: 'C' } }
+
+    await expect(readRepositoryIdentity(folder)).resolves.toEqual({
+      kind: 'remote',
+      remote: 'github.com/team/app',
+    })
+    expect(git.runGit.mock.calls).toEqual([
+      [folder, ['rev-parse', '--path-format=absolute', '--git-common-dir'], options],
+      [folder, ['--git-dir', folder, 'remote', 'get-url', 'origin'], options],
+    ])
+  })
+})
+
 // A Git that did not answer says nothing about the folder, so the read must not guess.
 describe('readRepositoryIdentity when Git does not answer', () => {
   it.each([
