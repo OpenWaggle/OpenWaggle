@@ -294,18 +294,9 @@ describe('commands a draining Session Host still accepts', () => {
       ),
     ).toBe(false)
     // Channels whose arguments decide whether they only read.
-    const reads: ActionManagementRequest['operation'][] = [
-      { type: 'catalog' },
-      { type: 'discover' },
-      { type: 'runs' },
-      { type: 'preparation' },
-      { type: 'retained-preparation' },
-    ]
-    for (const operation of reads) {
-      expect([operation.type, isAdmittedWhileDraining(action(operation))]).toEqual([
-        operation.type,
-        true,
-      ])
+    const reads = ['catalog', 'discover', 'runs', 'preparation', 'retained-preparation'] as const
+    for (const type of reads) {
+      expect([type, isAdmittedWhileDraining(action({ type }))]).toEqual([type, true])
     }
   })
 })
