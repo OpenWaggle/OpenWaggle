@@ -245,6 +245,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Performance
 
+- lower the main startup and preload budgets with a lazy highlight.js core and fewer modules ([#693](https://github.com/OpenWaggle/OpenWaggle/pull/693))
 - **check:** run only the unit tests a changed file names, and leave the rest to CI ([#708](https://github.com/OpenWaggle/OpenWaggle/pull/708))
 - reclaim main and renderer budgets raised by #706, #703, and #705 ([#713](https://github.com/OpenWaggle/OpenWaggle/pull/713))
 
