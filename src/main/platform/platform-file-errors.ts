@@ -75,9 +75,10 @@ export function isMissingPath(error: unknown) {
 }
 
 /**
- * A file's modification time in milliseconds, or 0 where the system records none. Effect reads it
- * from the nanosecond stat as a `Date`, so it is whole milliseconds where Node's `mtimeMs` keeps a
- * fraction: compare it only with values read the same way.
+ * A file's modification time in milliseconds, or 0 where the system records none. Effect stats with
+ * `bigint: true`, so the `Date` holds the nanoseconds truncated to a whole millisecond on Node and
+ * Bun. `Math.floor(stats.mtimeMs)` is not the same value: the float cannot hold nanoseconds, so a
+ * time just below a millisecond rounds up to the next one. Compare it only with values read here.
  */
 export function fileModifiedMs(info: FileSystem.File.Info) {
   return Option.match(info.mtime, { onNone: () => 0, onSome: (date) => date.getTime() })

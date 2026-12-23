@@ -107,6 +107,27 @@ describe('desktop shell environment inference', () => {
     expect(env).toHaveProperty('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/501/bus')
   })
 
+  // #712: the processes the desktop app starts must not get back the relative XDG folder its boot
+  // shim dropped.
+  it('fills no relative XDG base folder from the Linux login shell', async () => {
+    const env: Record<string, string | undefined> = { PATH: '/usr/bin' }
+    const runCommand = vi.fn(async (input: ShellEnvironmentCommand) =>
+      input.probe === 'login-shell'
+        ? captured('XDG_CONFIG_HOME', 'config') + captured('XDG_DATA_HOME', '/srv/ada/data')
+        : '',
+    )
+
+    await installDesktopShellEnvironment({
+      env,
+      platform: 'linux',
+      userShell: '/bin/sh',
+      runCommand,
+    })
+
+    expect(env).not.toHaveProperty('XDG_CONFIG_HOME')
+    expect(env).toHaveProperty('XDG_DATA_HOME', '/srv/ada/data')
+  })
+
   it('merges PowerShell profile and system paths without case-insensitive duplicates', async () => {
     const env: Record<string, string | undefined> = {
       PATH: 'C:\\Windows\\System32;C:\\Existing',

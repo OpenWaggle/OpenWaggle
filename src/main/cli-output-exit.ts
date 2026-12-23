@@ -1,4 +1,4 @@
-import { CLI_EXIT } from './cli-error'
+import { CLI_EXIT } from './cli-exit'
 import { flushCliOutput } from './cli-output-flush'
 
 /**
