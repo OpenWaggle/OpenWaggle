@@ -95,8 +95,8 @@ const ADRS_AFTER_LATEST_CHANGES = [
   'docs/adr/0095-a-standalone-linux-host-installs-from-a-verified-tarball.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 /**
- * Budget changes after those ADRs, which `budgetGrowths` does not read from an ADR's budgets line,
- * in order: each starts from where the ADRs left it, and the last change is the budget's value now.
+ * Budget changes after those ADRs that no ADR states, in order: each starts from where the ADRs
+ * left it, and the last change is the budget's value now.
  */
 const CHANGES_AFTER_LATEST_ADRS: readonly { name: string; from: number; to: number }[] = [
   // The December 2026 dependency batch: almost all of it Pi 1.11.0's own code in the main bundle.
@@ -107,8 +107,6 @@ const CHANGES_AFTER_LATEST_ADRS: readonly { name: string; from: number; to: numb
   })),
   { name: 'main.startup.host-node.bytes', from: 9_568_256, to: 9_633_792 },
   { name: 'main.startup.cli-node.bytes', from: 9_306_112, to: 9_437_184 },
-  // The boot shim drops an ignored XDG base folder before Electron resolves a path (#712).
-  { name: 'main.boot.bytes', from: 26_624, to: 27_136 },
 ]
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 

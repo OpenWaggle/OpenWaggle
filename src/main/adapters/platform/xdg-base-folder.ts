@@ -28,10 +28,8 @@ export function dropIgnoredXdgBaseFolders(
   platform: NodeJS.Platform,
 ) {
   if (platform !== 'linux') return
+  // Deleting a variable that is not set changes nothing, so an unset one needs no check.
   for (const name of ELECTRON_XDG_BASE_FOLDERS) {
-    const value = environment[name]
-    if (value !== undefined && xdgBaseFolder(value) === undefined) {
-      Reflect.deleteProperty(environment, name)
-    }
+    if (xdgBaseFolder(environment[name]) === undefined) Reflect.deleteProperty(environment, name)
   }
 }
