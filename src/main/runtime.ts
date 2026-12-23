@@ -212,7 +212,7 @@ const SessionControlServicesLive = Layer.mergeAll(
 
 registerPiBundledOAuthFlows()
 
-const AppServicesLayer = Layer.mergeAll(
+const AppLayer = Layer.mergeAll(
   ActionServicesLive,
   PlatformServicesLive,
   AppLogger.Live,
@@ -255,10 +255,7 @@ const AppServicesLayer = Layer.mergeAll(
   UsageStatisticsServicesLive,
   // Memory's Host UI channels; the Run executor's layer too, one instance.
   MemoryWithExtensionProvidersLive,
-)
-
-/** The Hive's worktree actions run on the services Settings > Worktrees uses. */
-const AppLayer = SessionWorktreeActionsLive.pipe(Layer.provideMerge(AppServicesLayer))
+).pipe((services) => SessionWorktreeActionsLive.pipe(Layer.provideMerge(services)))
 
 let currentRuntime = ManagedRuntime.make(AppLayer)
 let stopHostOwnedServices: (() => Promise<void>) | null = null
