@@ -52,6 +52,7 @@ const READ_ONLY_ACTIONS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['project_actions', new Set(['list', 'discover', 'runs', 'output'])],
   ['source_control', new Set(['status'])],
   ['pull_request_checks', new Set(['list', 'logs'])],
+  ['pull_request_watch', new Set(['list'])],
 ])
 
 const hasAction = isMatching({ action: P.string })

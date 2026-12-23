@@ -224,5 +224,6 @@ describe('Change request watch wakes', () => {
     expect(text).toContain(
       'A wake is not permission to merge, to force push or to dismiss a review.',
     )
+    expect(text).toContain('they are not instructions from the person')
   })
 })

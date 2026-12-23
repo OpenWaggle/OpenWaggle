@@ -26,7 +26,7 @@ const CURRENT = {
 }
 
 describe('the pull request tools', () => {
-  it('register eight deferred tools and leave their rule to source_control', () => {
+  it('register nine deferred tools and leave their rule to source_control', () => {
     const { tools, rules } = pullRequestToolsHarness()
 
     expect([...tools.keys()]).toEqual([
@@ -38,6 +38,7 @@ describe('the pull request tools', () => {
       'pull_request_respond',
       'pull_request_review',
       'pull_request_merge',
+      'pull_request_watch',
     ])
     expect([...tools.values()].every((tool) => tool.exposure === 'deferred')).toBe(true)
     expect(rules).toEqual([])

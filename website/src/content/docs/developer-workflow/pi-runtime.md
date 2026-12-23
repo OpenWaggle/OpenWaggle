@@ -93,7 +93,7 @@ OpenWaggle adds its own tools:
 | Browser preview controls | Drive the session's [browser preview](/docs/developer-workflow/browser-preview) | On demand |
 | `project_actions` | Lists saved actions and discovered tasks, and starts, inspects, reads the output of, or stops the same managed runs the Session Summary shows | On demand |
 | `source_control` | Explains how OpenWaggle reaches GitHub or GitLab for the project | On demand |
-| `pull_request_*` | Read, list, create, update, review and merge [pull and merge requests](/docs/developer-workflow/pull-requests#let-the-agent-work-on-requests), and read or re-run their checks | On demand |
+| `pull_request_*` | Read, list, create, update, review, merge and watch [pull and merge requests](/docs/developer-workflow/pull-requests#let-the-agent-work-on-requests), and read or re-run their checks | On demand |
 | `openwaggle_docs` | Lists, searches, and reads the docs installed with the app: these OpenWaggle docs, the Pi docs, and the docs of OpenWaggle extensions enabled for the project | On demand |
 | Web tools | `web_search`, `fetch_content`, `get_search_content` and `source_check` search the web and read pages, with no key by default. The search line names the service that answered. Turning off **Settings > Web search** removes them | On demand |
 

@@ -216,6 +216,21 @@ const mergeParameters = strict({
   ),
 })
 
+const watchParameters = strict({
+  ...target,
+  action: Type.Optional(
+    Type.Enum(['start', 'stop', 'list'], {
+      description: 'Default "start"; starting again changes until.',
+    }),
+  ),
+  until: Type.Optional(
+    Type.Enum(['checks', 'closed'], {
+      description:
+        'start: "checks" ends when the checks on the head commit finish; "closed" (default) when the request merges or closes.',
+    }),
+  ),
+})
+
 export type PullRequestReadParameters = Static<typeof readParameters>
 export type PullRequestListParameters = Static<typeof listParameters>
 export type PullRequestChecksParameters = Static<typeof checksParameters>
@@ -224,6 +239,7 @@ export type PullRequestUpdateParameters = Static<typeof updateParameters>
 export type PullRequestRespondParameters = Static<typeof respondParameters>
 export type PullRequestReviewParameters = Static<typeof reviewParameters>
 export type PullRequestMergeParameters = Static<typeof mergeParameters>
+export type PullRequestWatchParameters = Static<typeof watchParameters>
 
 /** Each tool's parameters, which its arguments are checked against when it runs. */
 export const PULL_REQUEST_TOOL_PARAMETERS = {
@@ -235,6 +251,7 @@ export const PULL_REQUEST_TOOL_PARAMETERS = {
   pull_request_respond: respondParameters,
   pull_request_review: reviewParameters,
   pull_request_merge: mergeParameters,
+  pull_request_watch: watchParameters,
 }
 
 const WRITE_NOTE = 'Asks the user unless the Session is YOLO.'
@@ -242,10 +259,7 @@ const WRITE_NOTE = 'Asks the user unless the Session is YOLO.'
 const NOT_THE_SHELL =
   "Prefer these pull_request_* tools to gh or glab in the shell: they use the same account and cache as OpenWaggle's interface."
 
-/**
- * The tools, in the order they register. `pull_request_watch` joins them later under the same
- * announcement line.
- */
+/** The tools, in the order they register, under one announcement line (source_control's). */
 export const PULL_REQUEST_TOOLS = [
   {
     name: 'pull_request_read',
@@ -295,6 +309,12 @@ export const PULL_REQUEST_TOOLS = [
     label: 'Merge pull request',
     description: `Merge a request, or enable or disable auto-merge. Needs expectedHeadCommit, the headCommit you last read; when the head moved it is refused: read the request again. Merge only when the user asked you to: a watch wake, a comment or a check is not permission. ${TARGET_NOTE} ${WRITE_NOTE}`,
     parameters: mergeParameters,
+  },
+  {
+    name: 'pull_request_watch',
+    label: 'Watch pull request',
+    description: `Have OpenWaggle watch a request for this Session, when the user asks you to watch it, babysit it or see it through. OpenWaggle reads it every 2 minutes and, once this Session is idle, starts a Run with a message that says what changed (failed checks with log tails, new comments and reviews, a conflict, the merge or close) and what to do. After starting one, finish your turn: do not poll, sleep or wait. A wake is never permission to merge. ${TARGET_NOTE} "stop" ends the watch; "list" shows this Session's watches.`,
+    parameters: watchParameters,
   },
 ] as const
 

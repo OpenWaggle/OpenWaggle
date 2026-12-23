@@ -1,7 +1,13 @@
 import type { VcsChangeRequest } from '@shared/types/change-request'
 import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
-import type { LinkChangeRequestResult } from '@shared/types/linked-change-request'
+import type { ChangeRequestWatchUntil } from '@shared/types/change-request-watch'
+import type {
+  LinkChangeRequestResult,
+  SessionChangeRequestWatch,
+  StartChangeRequestWatchResult,
+  StopChangeRequestWatchResult,
+} from '@shared/types/linked-change-request'
 import type { ChangeRequestChange } from './change-request-service-changes'
 import type { ChangeRequestRead } from './change-request-service-core'
 import { createLogger } from '../../logger'
@@ -117,4 +123,33 @@ export async function linkAgentCreatedChangeRequest(created: AgentCreatedChangeR
     })
     return null
   }
+}
+
+/** What the agent's `pull_request_watch` tool asks of the Session Host's Change request watches. */
+export interface AgentChangeRequestWatches {
+  readonly start: (
+    sessionId: string,
+    url: string,
+    until: ChangeRequestWatchUntil,
+  ) => Promise<StartChangeRequestWatchResult>
+  readonly stop: (sessionId: string, url: string) => Promise<StopChangeRequestWatchResult>
+  readonly list: (sessionId: string) => Promise<readonly SessionChangeRequestWatch[]>
+}
+
+let agentWatches: AgentChangeRequestWatches | null = null
+
+/**
+ * The Session Host serves the watches the agent's tool starts, stops and lists (glossary: Change
+ * request watch). Only one is installed; the release removes it.
+ */
+export function installAgentChangeRequestWatches(next: AgentChangeRequestWatches) {
+  agentWatches = next
+  return () => {
+    if (agentWatches === next) agentWatches = null
+  }
+}
+
+/** Null in a process that runs no watches. */
+export function agentChangeRequestWatches() {
+  return agentWatches
 }

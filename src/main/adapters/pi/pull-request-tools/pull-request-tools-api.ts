@@ -14,6 +14,7 @@ import { readPullRequest } from './pull-request-tool-read'
 import { respondOnPullRequest, reviewPullRequest } from './pull-request-tool-respond'
 import { failed, toolOutput } from './pull-request-tool-result'
 import { updatePullRequest } from './pull-request-tool-update'
+import { watchPullRequest } from './pull-request-tool-watch'
 import { PULL_REQUEST_TOOL_PARAMETERS as SCHEMAS } from './pull-request-tools-parameters'
 
 /*
@@ -74,6 +75,9 @@ function handle(env: PullRequestToolEnv, params: unknown) {
     )
     .with('pull_request_merge', () =>
       checked(name, SCHEMAS.pull_request_merge, params, (args) => mergePullRequest(env, args)),
+    )
+    .with('pull_request_watch', () =>
+      checked(name, SCHEMAS.pull_request_watch, params, (args) => watchPullRequest(env, args)),
     )
     .exhaustive()
 }

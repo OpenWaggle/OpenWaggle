@@ -69,6 +69,9 @@ describe('openWaggleToolLabel', () => {
     expect(
       labelOf('pull_request_merge', { url: 'https://github.com/acme/app/pull/7' }).running,
     ).toBe('Merging pull request · #7...')
+    expect(labelOf('pull_request_watch', { number: 12 }).done).toBe(
+      'Started pull request watch · #12',
+    )
     expect(labelOf('pull_request_checks', { action: 'rerun' }).done).toBe('Re-ran checks')
     expect(labelOf('pull_request_review', { verdict: 'approve', number: 3 }).done).toBe(
       'Approved pull request · #3',

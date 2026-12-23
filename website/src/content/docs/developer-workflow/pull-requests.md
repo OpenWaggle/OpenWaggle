@@ -34,7 +34,7 @@ The inspector names the account that read the request, for example **via @jdoe_a
 
 ## Watch a request
 
-A watch keeps an eye on one request for one session and tells the session when something needs it. The agent in the session can start one, for example when you ask it to watch its pull request. A watch runs until the checks on the request's head commit finish, or until the request merges or closes. Starting it again with the other choice changes when it ends. A session has one watch per request.
+A watch keeps an eye on one request for one session and tells the session when something needs it. To start one, ask the agent in the session, for example "watch this pull request until it merges". It uses its [`pull_request_watch` tool](#let-the-agent-work-on-requests), and you can ask it to stop the watch the same way. A watch runs until the request merges or closes, or, if you ask for only the checks, until the checks on the request's head commit finish. Starting it again with the other choice changes when it ends. A session has one watch per request.
 
 OpenWaggle reads the request every 2 minutes. It sends the session a message when, since its last message:
 
@@ -74,10 +74,11 @@ In a project session, the agent has its own pull request tools, so it reads and 
 | `pull_request_respond` | Comments, replies in a review thread, or resolves a thread |
 | `pull_request_review` | Approves, requests changes or comments, with line comments |
 | `pull_request_merge` | Merges, or turns auto-merge on or off |
+| `pull_request_watch` | Starts or stops a [watch](#watch-a-request) of a request for the session, or lists the session's watches |
 
 The agent names a request by its link, by its number, or not at all. With no request named, it works on the request for the session's branch. A number without a repository means the repository of the session's remote. A link to another host works only if **Settings > Connections > Source control** already lists that host as GitHub or GitLab.
 
-Reading never asks you. Every change follows the session's access mode. With **YOLO**, it goes ahead. With **Ask for approval**, OpenWaggle shows what the agent wants to do, such as the comment it will post, and waits for you. An approval covers one kind of change to one request. Allowing a comment on #12 does not allow a merge of #12 or a comment on #13. Merging, closing and approving each need their own approval. If a run has no window to ask in, the agent changes nothing unless the session is in **YOLO**.
+Reading never asks you, and neither does starting or stopping a watch, because a watch changes nothing on the host. Every change follows the session's access mode. With **YOLO**, it goes ahead. With **Ask for approval**, OpenWaggle shows what the agent wants to do, such as the comment it will post, and waits for you. An approval covers one kind of change to one request. Allowing a comment on #12 does not allow a merge of #12 or a comment on #13. Merging, closing and approving each need their own approval. If a run has no window to ask in, the agent changes nothing unless the session is in **YOLO**.
 
 `pull_request_create` never pushes. The agent pushes the branch first, and the new request appears under the session's outputs. To merge, the agent passes the head commit it last read. If someone pushed since then, OpenWaggle refuses the merge and the agent reads the request again. The tool tells the agent to merge only when you asked for it.
 

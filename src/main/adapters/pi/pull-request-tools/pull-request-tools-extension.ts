@@ -9,7 +9,10 @@ import { Check, Errors } from 'typebox/value'
 import { platformPath } from '../../../platform/platform-services'
 import type { SessionWorkspaceResourceRepositoryShape } from '../../../ports/session-workspace-resource-repository'
 import { changeRequestService } from '../../../services/source-control/change-request-service-runtime'
-import { linkAgentCreatedChangeRequest } from '../../../services/source-control/found-change-request-listener'
+import {
+  agentChangeRequestWatches,
+  linkAgentCreatedChangeRequest,
+} from '../../../services/source-control/found-change-request-listener'
 import { resolveLiveRemoteUrlRepository } from '../../../services/source-control/working-tree-source-control'
 import { lazyModule } from '../../../utils/lazy-module'
 import {
@@ -36,7 +39,7 @@ import {
 import * as parameters from './pull-request-tools-parameters'
 
 /*
- * The agent's pull request tools (issue #702, stories 55 to 59): eight deferred tools behind one
+ * The agent's pull request tools (issue #702, stories 55 to 59): nine deferred tools behind one
  * announcement line, served by the Session Host's change-request service. The main bundle holds
  * their registration; the rest loads on the first call from a file beside it
  * (pull-request-tools-module-file.ts).
@@ -108,6 +111,7 @@ export const LIVE_PULL_REQUEST_TOOL_BACKEND: PullRequestToolBackend = {
       )
     )?.repository ?? null,
   linkCreated: linkAgentCreatedChangeRequest,
+  watches: agentChangeRequestWatches,
   saveFullResult: (text, scratchDirectory, toolCallId) =>
     savedFullResult(text, scratchDirectory, toolCallId, PULL_REQUEST_RESULTS_DIRECTORY),
 }

@@ -38,6 +38,11 @@ const MERGE_VERBS: Readonly<Record<string, Verbs>> = {
   'enable-auto-merge': verbs('Turning on auto-merge', 'Turned on auto-merge'),
   'disable-auto-merge': verbs('Turning off auto-merge', 'Turned off auto-merge'),
 }
+const WATCH_VERBS: Readonly<Record<string, Verbs>> = {
+  start: verbs('Starting pull request watch', 'Started pull request watch'),
+  stop: verbs('Stopping pull request watch', 'Stopped pull request watch'),
+  list: verbs('Listing pull request watches', 'Listed pull request watches'),
+}
 
 function byArgument(
   key: string,
@@ -96,5 +101,6 @@ export function pullRequestLabels() {
     ['pull_request_respond', byArgument('action', RESPOND_VERBS, 'comment', 'pull request reply')],
     ['pull_request_review', byArgument('verdict', REVIEW_VERBS, 'comment', 'pull request review')],
     ['pull_request_merge', byArgument('action', MERGE_VERBS, 'merge', 'pull request merge')],
+    ['pull_request_watch', byArgument('action', WATCH_VERBS, 'start', 'pull request watch')],
   ] satisfies [string, (args: JsonObject) => ToolLabel][]
 }

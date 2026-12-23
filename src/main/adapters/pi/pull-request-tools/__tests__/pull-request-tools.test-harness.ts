@@ -20,6 +20,7 @@ import {
   changeRequestService,
   configureChangeRequestDrivers,
 } from '../../../../services/source-control/change-request-service-runtime'
+import type { AgentChangeRequestWatches } from '../../../../services/source-control/found-change-request-listener'
 import type { SourceControlRemoteResolution } from '../../../../services/source-control/source-control-remote-resolution'
 import type { SourceControlSettingsAccess } from '../../../../services/source-control/source-control-settings-access'
 import { OPENWAGGLE_AUTHORIZE_KEY } from '../../agent-kernel/openwaggle-authorize-channel'
@@ -50,6 +51,8 @@ export interface HarnessOptions {
   readonly branch?: string | null
   /** What the lookup of the Session branch's request answers. */
   readonly current?: ChangeRequestResult
+  /** The Session Host's watches; none where the process runs no watches. */
+  readonly watches?: AgentChangeRequestWatches | null
   /** What deciding the provider of another URL's repository answers. */
   readonly resolveRemote?: (remoteUrl: string) => SourceControlRepositoryIdentity | null
 }
@@ -108,6 +111,7 @@ export function pullRequestToolsHarness(options: HarnessOptions = {}) {
       options.resolveRemote ? options.resolveRemote(remoteUrl) : null,
     ),
     linkCreated: vi.fn<PullRequestToolBackend['linkCreated']>(async () => 'linked'),
+    watches: () => options.watches ?? null,
     saveFullResult: vi.fn(async () => '/scratch/pull-request-results/call.json'),
   } satisfies PullRequestToolBackend
   const authorize = vi.fn(async () => options.approved ?? true)

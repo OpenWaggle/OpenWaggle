@@ -7,7 +7,10 @@ import type {
   ChangeRequestTarget,
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestService } from '../../../services/source-control/change-request-service'
-import type { linkAgentCreatedChangeRequest } from '../../../services/source-control/found-change-request-listener'
+import type {
+  AgentChangeRequestWatches,
+  linkAgentCreatedChangeRequest,
+} from '../../../services/source-control/found-change-request-listener'
 import type { SourceControlToolBackend } from '../source-control-tool-backend'
 import type { PullRequestToolName } from './pull-request-tools-parameters'
 
@@ -33,6 +36,8 @@ export interface PullRequestToolBackend extends Pick<
     remoteUrl: string,
   ) => Promise<SourceControlRepositoryIdentity | null>
   readonly linkCreated: typeof linkAgentCreatedChangeRequest
+  /** The Session Host's Change request watches, or null in a process that runs none. */
+  readonly watches: () => AgentChangeRequestWatches | null
   /** Saves a result too large for the model whole and answers its path. */
   readonly saveFullResult: (
     text: string,
