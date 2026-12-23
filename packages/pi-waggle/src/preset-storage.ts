@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
@@ -61,7 +61,7 @@ export function getPiWaggleProjectPresetsPath(projectPath: string) {
 
 /** The legacy `waggle-presets.json`'s presets; a file that is not there holds none. */
 export async function readPiWagglePresetsFileData(filePath: string) {
-  const fields = await readPiWaggleSettingsFields(filePath)
+  const fields = await readPiWaggleFields(filePath)
   return presetData(fields.wagglePresets, fields.hiddenBuiltInPresetIds)
 }
 
@@ -121,7 +121,7 @@ function isRecord(value: unknown): value is PiWaggleSettingsFields {
  * The file's top-level keys, empty when it is not there. A file that is not JSON, or whose top
  * level is not an object, fails the read, so a write never overwrites it.
  */
-export async function readPiWaggleSettingsFields(filePath: string) {
+export async function readPiWaggleFields(filePath: string) {
   let raw: string
   try {
     raw = await readFile(filePath, 'utf-8')
@@ -134,13 +134,16 @@ export async function readPiWaggleSettingsFields(filePath: string) {
   }
   const parsed: unknown = raw.trim().length > 0 ? JSON.parse(raw) : {}
   if (!isRecord(parsed)) {
-    throw new Error(`${filePath} does not hold a JSON object, so it was left as it is.`)
+    throw new Error(`${filePath} does not hold a JSON object (left as it is).`)
   }
   const fields: PiWaggleSettingsFields = parsed
   return fields
 }
 
-/** One read-change-write at a time per file in this process, so two saves in a row both land. */
+/**
+ * One read-change-write at a time per file in this process, so two saves in a row both land. The
+ * map keeps one settled promise per file the process wrote, a handful at most.
+ */
 const settingsQueues = new Map<string, Promise<unknown>>()
 
 /**
@@ -149,27 +152,20 @@ const settingsQueues = new Map<string, Promise<unknown>>()
  * goes back as it was read. `waggle.json` has one writer per scope but two sections, so every
  * writer goes through here and keeps the section it does not own.
  */
-export function updatePiWaggleSettingsFields(
+export function updatePiWaggleFields(
   filePath: string,
   update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields,
 ) {
   const work = async () => {
-    const next = update(await readPiWaggleSettingsFields(filePath))
+    const next = update(await readPiWaggleFields(filePath))
     const temporary = `${filePath}.${randomUUID()}.tmp`
     await mkdir(dirname(filePath), { recursive: true })
-    try {
-      await writeFile(temporary, `${JSON.stringify(next, null, JSON_INDENT_SPACES)}\n`, 'utf-8')
-      await rename(temporary, filePath)
-    } catch (error) {
-      await rm(temporary, { force: true })
-      throw error
-    }
+    await writeFile(temporary, `${JSON.stringify(next, null, JSON_INDENT_SPACES)}\n`, 'utf-8')
+    await rename(temporary, filePath)
   }
   const run = (settingsQueues.get(filePath) ?? Promise.resolve()).then(work, work)
   settingsQueues.set(filePath, run)
-  return run.finally(() => {
-    if (settingsQueues.get(filePath) === run) settingsQueues.delete(filePath)
-  })
+  return run
 }
 
 function sequentialSection(fields: PiWaggleSettingsFields) {
@@ -178,7 +174,8 @@ function sequentialSection(fields: PiWaggleSettingsFields) {
   return result
 }
 
-function sequentialFileData(fields: PiWaggleSettingsFields) {
+/** The presets and hidden built-in ids of the `sequential` section of a file's keys. */
+export function piWaggleSequentialData(fields: PiWaggleSettingsFields) {
   const section = sequentialSection(fields)
   return presetData(section[PRESETS_KEY], section[HIDDEN_BUILT_INS_KEY])
 }
@@ -189,7 +186,7 @@ function sequentialFileData(fields: PiWaggleSettingsFields) {
  * `hiddenBuiltInPresetIds`. Nothing else in the file is read.
  */
 export async function readPiWaggleSettingsFileData(filePath: string) {
-  return sequentialFileData(await readPiWaggleSettingsFields(filePath))
+  return piWaggleSequentialData(await readPiWaggleFields(filePath))
 }
 
 /**
@@ -201,8 +198,8 @@ export function updatePiWaggleSettingsFileData(
   filePath: string,
   update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData,
 ) {
-  return updatePiWaggleSettingsFields(filePath, (fields) => {
-    const data = update(sequentialFileData(fields))
+  return updatePiWaggleFields(filePath, (fields) => {
+    const data = update(piWaggleSequentialData(fields))
     const hidden = uniqueStrings(data.hiddenBuiltInPresetIds)
     // An undefined value is left out of the JSON, so no hidden ids writes no key.
     return {

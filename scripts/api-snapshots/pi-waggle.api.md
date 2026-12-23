@@ -242,14 +242,16 @@ export type PiWaggleSettingsFields = Readonly<Record<string, PiWaggleSettingsVal
  * The file's top-level keys, empty when it is not there. A file that is not JSON, or whose top
  * level is not an object, fails the read, so a write never overwrites it.
  */
-export declare function readPiWaggleSettingsFields(filePath: string): Promise<Readonly<Record<string, PiWaggleSettingsValue>>>;
+export declare function readPiWaggleFields(filePath: string): Promise<Readonly<Record<string, PiWaggleSettingsValue>>>;
 /**
  * Reads the file, applies `update` to its top-level keys and writes the result through a
  * temporary file and a rename, so a reader never sees half a file. A key the update leaves alone
  * goes back as it was read. `waggle.json` has one writer per scope but two sections, so every
  * writer goes through here and keeps the section it does not own.
  */
-export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields): Promise<void>;
+export declare function updatePiWaggleFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields): Promise<void>;
+/** The presets and hidden built-in ids of the `sequential` section of a file's keys. */
+export declare function piWaggleSequentialData(fields: PiWaggleSettingsFields): PiWagglePresetsFileData;
 /**
  * The presets of a `waggle.json`'s `sequential` section: the legacy `waggle-presets.json`'s
  * `wagglePresets` and `hiddenBuiltInPresetIds` under the names `presets` and
@@ -773,14 +775,16 @@ export type PiWaggleSettingsFields = Readonly<Record<string, PiWaggleSettingsVal
  * The file's top-level keys, empty when it is not there. A file that is not JSON, or whose top
  * level is not an object, fails the read, so a write never overwrites it.
  */
-export declare function readPiWaggleSettingsFields(filePath: string): Promise<Readonly<Record<string, PiWaggleSettingsValue>>>;
+export declare function readPiWaggleFields(filePath: string): Promise<Readonly<Record<string, PiWaggleSettingsValue>>>;
 /**
  * Reads the file, applies `update` to its top-level keys and writes the result through a
  * temporary file and a rename, so a reader never sees half a file. A key the update leaves alone
  * goes back as it was read. `waggle.json` has one writer per scope but two sections, so every
  * writer goes through here and keeps the section it does not own.
  */
-export declare function updatePiWaggleSettingsFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields): Promise<void>;
+export declare function updatePiWaggleFields(filePath: string, update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields): Promise<void>;
+/** The presets and hidden built-in ids of the `sequential` section of a file's keys. */
+export declare function piWaggleSequentialData(fields: PiWaggleSettingsFields): PiWagglePresetsFileData;
 /**
  * The presets of a `waggle.json`'s `sequential` section: the legacy `waggle-presets.json`'s
  * `wagglePresets` and `hiddenBuiltInPresetIds` under the names `presets` and

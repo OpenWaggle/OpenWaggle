@@ -221,6 +221,14 @@
             "minLength": 1
           },
           "description": "Ids of built-in presets to hide."
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Ids of pairs the app removed from this scope. They hide a pair of the same id in the same scope’s .pi/waggle.json or waggle-presets.json. Saving the pair again shows it, because a file never hides its own pairs. pi ignores this list, so /waggle in pi still shows those pairs."
         }
       },
       "additionalProperties": false,
@@ -364,6 +372,14 @@
           "type": "string",
           "minLength": 1,
           "description": "The id of the default Lineup. A project file’s choice beats the user’s inside that project. An id that names no Lineup visible there means no default."
+        },
+        "removedLineups": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Ids of Lineups the app removed from this scope. They hide a Lineup of the same id in the same scope’s .pi/waggle.json. Saving the Lineup again shows it, because a file never hides its own Lineups."
         }
       },
       "additionalProperties": false,

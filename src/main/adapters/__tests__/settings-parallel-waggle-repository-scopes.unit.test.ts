@@ -119,17 +119,15 @@ describe('SettingsParallelWaggleRepositoryLive: the four files', () => {
     ])
   })
 
-  it("saves over a Pi file's Lineup in the OpenWaggle file, and deleting does not remove the Pi one", async () => {
+  it("saves over a Pi file's Lineup in the OpenWaggle file and leaves the Pi file alone", async () => {
     const fromPi = { ...lineup('From Pi'), id: 'pi-one', createdAt: 1, updatedAt: 1 }
     await writeJson(piUserFile(), { parallel: { lineups: [fromPi] } })
 
     const saved = await run((repository) =>
       repository.saveLineup({ ...lineup('Edited'), id: LineupId('pi-one') }),
     )
-    await expect(run((repository) => repository.listLineups())).resolves.toEqual([saved])
 
-    await run((repository) => repository.deleteLineup(saved.id))
-    await expect(run((repository) => repository.listLineups())).resolves.toEqual([fromPi])
+    await expect(run((repository) => repository.listLineups())).resolves.toEqual([saved])
     await expect(readJson(piUserFile())).resolves.toEqual({ parallel: { lineups: [fromPi] } })
   })
 })
@@ -222,18 +220,14 @@ describe('SettingsParallelWaggleRepositoryLive: the default Lineup', () => {
     await expect(run((repository) => repository.getDefaultLineup())).resolves.toBeNull()
   })
 
-  it('refuses a default that names no Lineup of the scope, and writes nothing', async () => {
+  it('lets a project default to a Lineup of the user, and stores an id no Lineup has as none', async () => {
     const mine = await saved('Mine')
     const project = await temporaryTestDirectory('parallel-waggle-default-refused-')
-    const before = await fs.readFile(userFile(), 'utf8')
 
-    await expect(
-      run((repository) => repository.setDefaultLineup(LineupId('missing'))),
-    ).rejects.toThrow(/saved Lineup/u)
-    // The user's Lineups are visible inside a project, so a project may default to one.
     await run((repository) => repository.setDefaultLineup(mine.id, project))
-
-    await expect(fs.readFile(userFile(), 'utf8')).resolves.toBe(before)
     await expect(run((repository) => repository.getDefaultLineup(project))).resolves.toEqual(mine)
+
+    await run((repository) => repository.setDefaultLineup(LineupId('missing'), project))
+    await expect(run((repository) => repository.getDefaultLineup(project))).resolves.toBeNull()
   })
 })

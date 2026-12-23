@@ -63,6 +63,7 @@ describe('the waggle.json schema agrees with the runtime readers', () => {
       'a Lineup, defaults and a default Lineup',
       { parallel: { lineups: [lineup], defaults, defaultLineup: 'sweep' } },
     ],
+    ['removal records', { sequential: { removed: ['a'] }, parallel: { removedLineups: ['b'] } }],
     ['both sections', { sequential: { presets: [preset] }, parallel: { lineups: [lineup] } }],
   ])('accepts %s', async (_name, file) => {
     expect(await publishedSchemaErrors(WAGGLE_FILE, file)).toEqual([])

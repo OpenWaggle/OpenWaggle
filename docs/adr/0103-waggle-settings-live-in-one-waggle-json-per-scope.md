@@ -36,9 +36,22 @@ names no visible Lineup resolves to none, with no fall-back to the user's.
   keeps every other key as it found it and never touches `parallel`.
 - Each writer keeps keys it does not know, so a newer or older release does not lose the other's data.
 
-Because each file has one writer, no lock is needed between Pi and OpenWaggle. A consequence is that the app cannot
-remove a pair or Lineup that only a `.pi` or legacy file holds. Saving the same id in `.openwaggle` overrides it,
-and removing it means editing that file.
+Because each file has one writer, no lock is needed between Pi and OpenWaggle.
+
+## Removing what only a Pi or legacy file holds
+
+The app never writes those files, so Delete cannot remove a pair or Lineup they hold. Before this decision Delete
+worked on every pair the app showed, and we keep that. The `.openwaggle/waggle.json` of the same scope records the id
+in `sequential.removed` (pairs) or `parallel.removedLineups` (Lineups). An id on the list hides the same id from the
+lower files of that scope: the legacy file and `.pi/waggle.json` for pairs, `.pi/waggle.json` for Lineups. A delete in a
+project hides only inside that project, and a user delete hides the user's entry everywhere the user's files apply. A
+file never hides its own entries, so saving the id again shows it, and the app records an id only when a lower file
+holds it, so deleting its own pair leaves no trace. A stale id stays on the list until that file holds the pair again
+and it is deleted again.
+
+`pi` ignores the lists: it keeps every key it does not know, as it does `parallel`, and its own view of its `.pi` files is
+unchanged. So a pair deleted in OpenWaggle is still in `/waggle` in `pi`. The alternative, writing the `.pi` file, was
+rejected for the reasons above.
 
 ## Considered Options
 

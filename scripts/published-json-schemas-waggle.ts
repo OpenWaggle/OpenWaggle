@@ -125,6 +125,9 @@ function waggleFileSchema() {
         hiddenBuiltInPresetIds: Schema.optionalKey(
           Schema.Array(Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))),
         ),
+        removed: Schema.optionalKey(
+          Schema.Array(Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))),
+        ),
       }),
     ),
     parallel: Schema.optionalKey(
@@ -133,6 +136,9 @@ function waggleFileSchema() {
         defaults: Schema.optionalKey(parallelWaggleDefaultsSchema),
         defaultLineup: Schema.optionalKey(
           Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
+        ),
+        removedLineups: Schema.optionalKey(
+          Schema.Array(Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))),
         ),
       }),
     ),
@@ -196,6 +202,14 @@ const WAGGLE_FILE_OVERLAY: JsonSchemaOverlay = {
     description: 'The Fusion model, or null until one is chosen. Automatic Fusion needs one.',
   },
   [`${DEFAULTS}/properties/fusionThinkingLevel`]: { description: 'Thinking level of the Fusion.' },
+  [`${SEQUENTIAL}/properties/removed`]: {
+    description:
+      'Ids of pairs the app removed from this scope. They hide a pair of the same id in the same scope’s .pi/waggle.json or waggle-presets.json. Saving the pair again shows it, because a file never hides its own pairs. pi ignores this list, so /waggle in pi still shows those pairs.',
+  },
+  [`${PARALLEL}/properties/removedLineups`]: {
+    description:
+      'Ids of Lineups the app removed from this scope. They hide a Lineup of the same id in the same scope’s .pi/waggle.json. Saving the Lineup again shows it, because a file never hides its own Lineups.',
+  },
   [`${PARALLEL}/properties/defaultLineup`]: {
     description:
       'The id of the default Lineup. A project file’s choice beats the user’s inside that project. An id that names no Lineup visible there means no default.',

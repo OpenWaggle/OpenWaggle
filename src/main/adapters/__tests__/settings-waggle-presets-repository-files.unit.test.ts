@@ -2,7 +2,6 @@ import '../../install-node-platform-services'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { WagglePresetId } from '@shared/types/brand'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({ homeDir: '' }))
@@ -154,18 +153,6 @@ describe('SettingsWagglePresetsRepositoryLive: waggle.json files', () => {
     expect(await nameOf('old', null)).toBe('Old, edited')
     expect(JSON.parse(await fs.readFile(at.user, 'utf-8')).sequential.presets).toHaveLength(2)
     expect(JSON.parse(await fs.readFile(at.project, 'utf-8')).sequential.presets).toHaveLength(1)
-  })
-
-  it('deletes from the OpenWaggle file only, so a preset a legacy file holds shows again', async () => {
-    const at = files()
-    await seed(at.legacyUser, { wagglePresets: [createPreset({ id: 'old', name: 'Old' })] })
-    await runWithRepository((repository) =>
-      repository.save(createPreset({ id: 'old', name: 'Old, edited' })),
-    )
-
-    await runWithRepository((repository) => repository.delete(WagglePresetId('old')))
-
-    expect(await nameOf('old', null)).toBe('Old')
   })
 
   it('still lists the other files when one of them is not JSON', async () => {

@@ -154,7 +154,7 @@ OpenWaggle reads four files, and a later one wins for the same `id`:
 
 The project files beat your user files, and an `.openwaggle` file beats the `.pi` file next to it. The pair cards on the **Waggle Mode** page, the pair picker and the `/` menu combine the built-in presets with all four files. The `pi` command's `/waggle` writes only the `sequential` section of the `.pi` files, and OpenWaggle only writes `.openwaggle` files. Each side keeps the keys it does not use.
 
-Earlier versions saved pairs to `waggle-presets.json` in the same `.pi` folders. OpenWaggle and `pi` still read it, below every `waggle.json`, and never write it. The page can only change the files it writes. To change or remove a pair or lineup that a `.pi` or `waggle-presets.json` file holds, edit that file. Saving a pair with the same `id` on the page overrides it.
+Earlier versions saved pairs to `waggle-presets.json` in the same `.pi` folders. OpenWaggle and `pi` still read it, below every `waggle.json`, and never write it. The page never writes those files. **Delete** on a pair or lineup that a `.pi` or `waggle-presets.json` file of the same scope holds records its `id` in `sequential.removed` or `parallel.removedLineups` in the `.openwaggle/waggle.json` of that scope, and OpenWaggle stops listing it. A delete in a project hides it in that project only. Saving the pair or lineup again shows it, because a file never hides its own entries. The `pi` command ignores these lists, so `/waggle` in `pi` still shows what its own files hold.
 
 The **Running and fusing** defaults are always yours. They come from `~/.openwaggle/waggle.json`, then `~/.pi/agent/waggle.json`, and a project file never sets them.
 
@@ -233,6 +233,7 @@ The **Running and fusing** defaults are always yours. They come from `~/.openwag
 - `mode` is always `sequential`.
 - `isBuiltIn`, `createdAt` and `updatedAt` are required. Use `false` for `isBuiltIn`. `createdAt` and `updatedAt` are times in milliseconds since 1970, and OpenWaggle sets `updatedAt` each time it saves the preset.
 - `sequential.hiddenBuiltInPresetIds` hides built-in presets by id: `code-review`, `debate` or `red-team`.
+- `sequential.removed` and `parallel.removedLineups` list the ids that **Delete** hid from the `.pi` and `waggle-presets.json` files of the same scope. OpenWaggle writes them, and you rarely edit them.
 - `parallel.lineups` holds the lineups. Each has an `id`, a `name`, its `models` and the same two timestamps. A model has a `provider/model` id, a `thinkingLevel` and `attempts`, from 1 to 4. A lineup has at most 16 attempts in all.
 - `parallel.defaults` holds the **Running and fusing** settings: `workspace` (`separate-worktrees` or `shared-folder`), `autoFuse`, `fusionModel` (`null` until you choose one) and `fusionThinkingLevel`.
 
