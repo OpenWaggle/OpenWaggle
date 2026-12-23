@@ -1,7 +1,7 @@
 import * as Effect from 'effect/Effect'
 import { LOCAL_UPDATE_CONTRACT_VERSION } from '@shared/types/local-update'
 import type { UpdateChannel } from '@shared/types/update-channel'
-import { CLI_EXIT, cliExitCodeForKind } from '../../cli-error'
+import { CLI_EXIT, CliError, cliExitCodeForKind } from '../../cli-error'
 import { writeCliStdout } from '../../cli-stdout'
 import { CommandCliUsageError, validateCommandCliOptions } from '../../command-cli-option-contract'
 import { readLiveEnv } from '../../env'
@@ -19,6 +19,7 @@ import { PlatformServicesLive } from '../../platform/platform-services'
 import { executeLocalSessionCommand } from '../../session-host/local-session-client'
 import { sessionsCliResponseText, writeSessionsCliError } from '../../sessions-cli-output'
 import { stopHostForUpdateState } from './host-stop'
+import { linuxInstallPaths } from './linux-install-paths'
 import { makeServerSystem } from './server-system'
 import { probeHostOnce } from './setup-cli'
 import { type ReleaseFetch, standaloneReleaseSource } from './standalone-release-source'
@@ -32,7 +33,7 @@ import {
   resolveExactTarget,
   type StandaloneUpdateResult,
 } from './standalone-update-target'
-import type { ServerSystem } from './systemd-service'
+import { servicePointsToDesktopApp, type ServerSystem } from './systemd-service'
 
 /*
  * `openwaggle update` in the standalone Linux Session Host (ADR 0095): checks the update channel's
@@ -43,6 +44,7 @@ import type { ServerSystem } from './systemd-service'
 
 const UPDATE_AGENT_REFUSAL =
   'OpenWaggle agents cannot check for or install OpenWaggle updates. Ask the user to run openwaggle update.'
+const UPDATE_DESKTOP_COMMAND = 'curl -fsSL https://openwaggle.ai/install | bash'
 const UPDATE_OPTIONS = ['channel', 'version', 'check', 'yes', 'y', 'json', 'help', 'h'] as const
 const UPDATE_BOOLEAN_OPTIONS = new Set(['check', 'yes', 'y', 'json', 'help', 'h'])
 const NO_POSITIONALS = 0
@@ -136,12 +138,29 @@ Options:
   -h, --help           Show this help`
 }
 
+/**
+ * One Session Host per account (ADR 0095): when the desktop app is installed, or the boot service
+ * runs its Host, the desktop app's updater keeps that Host current, so this command changes
+ * nothing.
+ */
+async function refuseDesktopHost(system: ServerSystem) {
+  const paths = linuxInstallPaths(system)
+  const appInstalled = await Effect.runPromise(system.isExecutable(paths.appImagePath))
+  const unit = await Effect.runPromise(system.readFile(paths.systemdUnitPath))
+  if (!appInstalled && !servicePointsToDesktopApp(unit)) return
+  throw new CliError(
+    'conflict',
+    `The OpenWaggle desktop app${appInstalled ? ` (${paths.appImagePath})` : ''} runs this account's Session Host, so openwaggle update changed nothing. Update the desktop app instead: in the app, Settings > General > About & Updates, or run ${UPDATE_DESKTOP_COMMAND}.`,
+  )
+}
+
 async function runUpdate(parsed: ParsedArguments, dependencies: StandaloneUpdateDependencies) {
   const json = hasFlag(parsed, 'json')
   const progress = (line: string) =>
     json ? Promise.resolve() : dependencies.writeStdout(`${line}\n`)
   dependencies.assertMayUpdate()
   const system = await Effect.runPromise(dependencies.system)
+  await refuseDesktopHost(system)
   const installed = await readInstalledHost(system, dependencies.arch)
   const source = standaloneReleaseSource({ fetch: dependencies.fetch, ...dependencies.env })
   // As in the desktop app, --json reads the saved channel first so every result reports it.

@@ -223,6 +223,31 @@ describe('openwaggle update in the standalone build (ADR 0095)', () => {
     )
   })
 
+  it.each([
+    ['the desktop app is installed', { appImage: true }],
+    ['the boot service runs the desktop app', { service: true }],
+  ])('updates nothing and points to the desktop app when %s', async (_case, scenario) => {
+    const { dependencies, output, current, hostRoot } = await setUp(scenario)
+    if ('service' in scenario) {
+      const unitPath = path.join(hostRoot, '../../../../.config/systemd/user', SERVICE)
+      await fs.writeFile(
+        unitPath,
+        renderSystemdUnit({
+          kind: 'desktop-app',
+          appImagePath: '/opt/OpenWaggle.AppImage',
+          serviceScriptPath: '/opt/desktop-host-service.sh',
+        }),
+      )
+    }
+
+    expect(await runStandaloneUpdateCli([], dependencies)).toBe(6)
+
+    expect(output.stderr).toContain('Update the desktop app instead')
+    expect(dependencies.fetch).not.toHaveBeenCalled()
+    expect(dependencies.stopHost).not.toHaveBeenCalled()
+    expect(await current()).toBe('1.0.0')
+  })
+
   it('checks a requested channel without saving it or installing', async () => {
     const { dependencies, output, current } = await setUp()
 
