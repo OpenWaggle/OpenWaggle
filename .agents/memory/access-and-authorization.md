@@ -31,6 +31,17 @@ or `access-cli*`.
   schema reads `capability` as a string (`storedAuthorizationGrantSchema`, rest keys kept),
   `parseProjectConfig` drops it, and writes keep it. The published schema still lists the enum. The pull
   request tools' standing grants live on the machine, not here (`source-control.md`).
+- Any Pi extension can reach the authorize channel (`interaction-ui-context.ts`,
+  `openwaggle-authorize-channel.ts`) and pick its own `requesterId`, so one can ask as
+  `openwaggle:pull-requests` and be answered by a standing pull request grant, or put a misleading
+  card in front of the person. That is accepted because extensions already run in the Host process,
+  so the channel is not a boundary today. It becomes a boundary only with a Host-held token per Run that the
+  pull request tools pass with each request (ADR 0101).
+- Settings' list reads the project's grants and this machine's apart
+  (`project-authorization-grant-operation.ts`): a machine file that is not JSON, or a pull request
+  module that does not load, is logged and answered as `machineUnreadable`, and the project's grants
+  still list. A revoke of a pull request key whose machine side fails tries the project file, where
+  an older build kept them. Neither reads the unreadable file as granted or writes over it.
 - An arriving request adds a surface above the composer and changes nothing about it. Do not disable
   the composer, move focus, or change the placeholder, and do not bind Enter to answering a request.
   T3 Code does seize the composer; we deliberately do not.

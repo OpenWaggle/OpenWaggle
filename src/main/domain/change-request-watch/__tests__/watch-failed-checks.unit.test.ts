@@ -1,19 +1,37 @@
 import { describe, expect, it } from 'vitest'
 import { comment, type FakeRequest, fakeRequest, touch, watchHarness } from './watch-test-support'
 
-type WakeKind = 'failed' | 'passed' | 'comment'
+type WakeKind = 'failed' | 'passed' | 'comment' | 'mixed'
 
 const FIX = 'Fix what this branch broke'
 
-/** What each wake brings: a push whose check failed or passed, or a reviewer's comment. */
-function bring(request: FakeRequest, kind: WakeKind, index: number) {
+/**
+ * What each wake brings: a push whose required check failed or passed, a reviewer's comment, or
+ * (`mixed`) a push whose required check passed and whose optional check failed on a later read,
+ * both in one wake.
+ */
+async function bring(
+  request: FakeRequest,
+  kind: WakeKind,
+  index: number,
+  poll: () => Promise<unknown>,
+) {
   if (kind === 'comment') {
     request.comments.push(comment('reviewer', `Remark ${index}`))
     touch(request)
     return
   }
   request.headCommit = `head${index}`
-  request.checks[0] = { id: 'ci', name: 'CI', status: kind }
+  if (kind !== 'mixed') {
+    request.checks = [{ id: 'ci', name: 'CI', status: kind, required: true }]
+    return
+  }
+  request.checks = [
+    { id: 'ci', name: 'CI', status: 'passed', required: true },
+    { id: 'lint', name: 'Optional lint', status: 'pending' },
+  ]
+  await poll()
+  request.checks[1] = { id: 'lint', name: 'Optional lint', status: 'failed' }
 }
 
 function times(count: number, kind: WakeKind) {
@@ -23,7 +41,7 @@ function times(count: number, kind: WakeKind) {
 /** Drives one wake per entry, and answers which wakes ended the watch, counted from 1. */
 async function endingWakes(kinds: readonly WakeKind[]) {
   const request = fakeRequest({
-    checks: [{ id: 'ci', name: 'CI', status: 'pending' }],
+    checks: [{ id: 'ci', name: 'CI', status: 'pending', required: true }],
     logs: { ci: 'expected 2, got 3' },
   })
   const harness = watchHarness('closed', request)
@@ -31,7 +49,7 @@ async function endingWakes(kinds: readonly WakeKind[]) {
   const ends: number[] = []
   let last = ''
   for (const [index, kind] of kinds.entries()) {
-    bring(request, kind, index)
+    await bring(request, kind, index, harness.poll)
     await harness.poll()
     const wake = harness.wake()
     if (wake?.ends === true) ends.push(index + 1)
@@ -75,6 +93,12 @@ describe('a watch whose checks keep failing', () => {
       kinds: [...times(9, 'failed'), 'passed' as const, ...times(10, 'failed')],
       ends: [20],
     },
+    {
+      case: 'a pass and a failed optional check in one wake, which counts as a failure',
+      kinds: [...times(9, 'failed'), 'mixed' as const],
+      ends: [10],
+    },
+    { case: 'only such wakes', kinds: times(10, 'mixed'), ends: [10] },
   ])('stops at the tenth wake in a row that brings a failed check: $case', async (row) => {
     const { ends } = await endingWakes(row.kinds)
     expect(ends).toEqual(row.ends)
@@ -84,7 +108,7 @@ describe('a watch whose checks keep failing', () => {
     const { last } = await endingWakes(times(10, 'failed'))
     expect(last).toContain('expected 2, got 3')
     expect(last).toContain(
-      'The last 10 messages of this watch each brought a failed check, with no passing run between them, so the watch has stopped.',
+      'The last 10 messages of this watch about its checks each brought a failed check, so the watch has stopped.',
     )
     expect(last).toContain('no more messages will come from it')
     expect(last).toContain('start a new watch with pull_request_watch')
@@ -94,7 +118,7 @@ describe('a watch whose checks keep failing', () => {
 
   it('says only that the request merged when its tenth failed check comes with the merge', async () => {
     const { harness, request } = await endingWakes(times(9, 'failed'))
-    bring(request, 'failed', 10)
+    await bring(request, 'failed', 10, harness.poll)
     await harness.poll()
     request.state = 'merged'
     await harness.poll()
@@ -115,7 +139,7 @@ describe('a watch whose checks keep failing', () => {
     delete older.failedCheckWakes
     harness.watch.stateJson = JSON.stringify(older)
 
-    bring(request, 'failed', 1)
+    await bring(request, 'failed', 1, harness.poll)
     await harness.poll()
     expect(harness.wake()?.text).toContain('## Checks that failed')
   })

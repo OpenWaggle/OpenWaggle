@@ -3,9 +3,11 @@ import { decodeWatchState, type WatchChange } from './watch-model'
 /*
  * The cap on a watch whose checks keep failing (issue #702, decided after pull request 2). An
  * agent that cannot fix a check would otherwise be woken for every failed run for ever. The watch
- * counts its wakes that brought a failed check in its stored state: a wake that brought the
- * required checks passing starts the count again, and a wake with neither (comments, a conflict)
- * leaves it as it is. At the cap the wake is the watch's last, and it says why.
+ * counts its wakes that brought a failed check in its stored state: a wake that brought a failed
+ * check adds one, even when the required checks passed in it too (an optional check that keeps
+ * failing would otherwise never reach the cap); a wake that brought the required checks passing
+ * and no failed check starts the count again; a wake with neither (comments, a conflict) leaves it
+ * as it is. At the cap the wake is the watch's last, and it says why.
  */
 
 /** Wakes in a row that each brought a failed check, with no pass between, after which it stops. */
@@ -17,8 +19,8 @@ const STOPPED =
 /** The count of wakes in a row that brought a failed check once this wake is delivered. */
 function countAfter(previous: number, changes: readonly WatchChange[]) {
   const has = (kind: WatchChange['kind']) => changes.some((change) => change.kind === kind)
-  if (has('checks-passed')) return 0
-  return has('check-failed') ? previous + 1 : previous
+  if (has('check-failed')) return previous + 1
+  return has('checks-passed') ? 0 : previous
 }
 
 /**
@@ -43,7 +45,7 @@ export function failedChecksCap(
     stops,
     changes: shown,
     section: stops
-      ? `## The checks keep failing\n\nThe last ${count} messages of this watch each brought a failed check, with no passing run between them, so the watch has stopped.`
+      ? `## The checks keep failing\n\nThe last ${count} messages of this watch about its checks each brought a failed check, so the watch has stopped.`
       : null,
     status: stops ? STOPPED : null,
     stateJson:

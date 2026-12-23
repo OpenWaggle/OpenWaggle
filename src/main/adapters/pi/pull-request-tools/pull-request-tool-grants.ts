@@ -109,8 +109,6 @@ export function pullRequestGrants(directory: string) {
     ) => keepPullRequestApproval(directory, scope, sessionId, key, keepForSession),
     /** Every approval kept on this machine. Throws when the file cannot be read. */
     list: store.list,
-    /** Keeps `key` as it is, replacing an approval for the same key. */
-    grant: store.grant,
     /** Removes the approval kept on this machine for `key`; true when there was one. */
     revoke: store.revoke,
   }

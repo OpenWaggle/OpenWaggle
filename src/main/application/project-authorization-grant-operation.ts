@@ -1,8 +1,10 @@
 import { safeDecodeUnknown } from '@shared/schema'
 import { authorizationScopeKeySchema } from '@shared/schemas/validation'
 import * as Effect from 'effect/Effect'
+import { createLogger } from '../logger'
 import { validateProjectPath, validateRequiredProjectPath } from '../utils/project-path-validation'
 import type {
+  AuthorizationGrantList,
   ListedAuthorizationGrant,
   ScopedAuthorizationGrant,
 } from '@shared/types/agent-authorization-grants'
@@ -13,6 +15,8 @@ import {
   revokeForMachine,
   revokeForProject,
 } from './agent-authorization-grants'
+
+const logger = createLogger('agent-authorization-grants')
 
 function validateAuthorizationScopeKey(key: unknown) {
   const result = safeDecodeUnknown(authorizationScopeKeySchema, key)
@@ -79,6 +83,22 @@ function listedAt(grant: ScopedAuthorizationGrant, place: ListedAuthorizationGra
 }
 
 /**
+ * This machine's approvals, or null when they cannot be read. A file that is not JSON, or a module
+ * that does not load, must not hide the project's grants, which Settings is the place to revoke.
+ * Nothing here is read as granted: the Host's own checks read the file again and fail closed.
+ */
+async function machineGrantsIfReadable() {
+  try {
+    return await listGrantsForMachine()
+  } catch (cause) {
+    logger.warn("Failed to list this machine's authorization grants; listing the project's alone", {
+      error: cause instanceof Error ? cause.message : String(cause),
+    })
+    return null
+  }
+}
+
+/**
  * Every persistent grant a project records, then those this machine keeps, for the Settings list.
  * A missing or blank project path lists only this machine's, which belong to no project.
  */
@@ -89,12 +109,19 @@ export function listProjectAuthorizationGrantsOperation(rawProjectPath: unknown)
     )
     const [project, machine] = yield* Effect.tryPromise({
       try: () =>
-        Promise.all([projectPath ? listGrantsForProject(projectPath) : [], listGrantsForMachine()]),
+        Promise.all([
+          projectPath ? listGrantsForProject(projectPath) : [],
+          machineGrantsIfReadable(),
+        ]),
       catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
     })
-    return [
-      ...project.map((grant) => listedAt(grant, 'project')),
-      ...machine.map((grant) => listedAt(grant, 'machine')),
-    ]
+    const list: AuthorizationGrantList = {
+      grants: [
+        ...project.map((grant) => listedAt(grant, 'project')),
+        ...(machine ?? []).map((grant) => listedAt(grant, 'machine')),
+      ],
+      ...(machine === null ? { machineUnreadable: true } : {}),
+    }
+    return list
   })
 }

@@ -25,6 +25,7 @@ import {
   loadPullRequestTools,
 } from '../adapters/pi/pull-request-tools/pull-request-tools-extension'
 import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../adapters/source-control/github-change-requests/github-change-requests-module'
+import { createLogger } from '../logger'
 import { startChangeRequestWatch, stopChangeRequestWatch } from './change-request-watch'
 import { requireHostUiArgCount, TWO_ARGUMENTS } from './host-ui-operation-validation'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
@@ -37,10 +38,13 @@ import {
 
 const THREE_ARGUMENTS = 3
 
+const logger = createLogger('linked-change-requests')
+
 /**
  * A window's read of one request's section by its URL (change-request-url-reads.ts), which loads
  * with the pull request tools' module and reads through the service the tools use. It never
- * throws to the window: a module that cannot load answers as the service does then.
+ * throws to the window: a module that cannot load is logged with its cause and answers as the
+ * service does then.
  */
 async function readChangeRequestSection(
   target: LinkedChangeRequestTarget,
@@ -50,7 +54,12 @@ async function readChangeRequestSection(
     return await (
       await loadPullRequestTools()
     ).readChangeRequestSectionByUrl(target, section, LIVE_PULL_REQUEST_TOOL_BACKEND)
-  } catch {
+  } catch (cause) {
+    logger.warn("Failed to read a change request's section for a window", {
+      url: target.url,
+      section,
+      error: cause instanceof Error ? cause.message : String(cause),
+    })
     const read: ChangeRequestSectionRead = {
       section,
       outcome: { ok: false, code: 'unknown', message: GITHUB_CHANGE_REQUESTS_UNAVAILABLE },

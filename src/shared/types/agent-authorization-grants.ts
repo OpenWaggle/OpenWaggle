@@ -71,6 +71,16 @@ export interface ListedAuthorizationGrant extends ScopedAuthorizationGrant {
 }
 
 /**
+ * The Settings list: the project's grants, then this machine's. `machineUnreadable` is set when the
+ * Host could not read this machine's approvals (a hand-edited file, a module that did not load):
+ * the project's are listed all the same, and none of this machine's applies until they can be read.
+ */
+export interface AuthorizationGrantList {
+  readonly grants: readonly ListedAuthorizationGrant[]
+  readonly machineUnreadable?: true
+}
+
+/**
  * How far an approval reaches.
  *
  * `once` leaves nothing behind. `session` lives only in memory for the current session. `project`

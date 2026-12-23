@@ -6,17 +6,18 @@
  */
 import type {
   AgentAuthorizationScopeKey,
-  ListedAuthorizationGrant,
+  AuthorizationGrantList,
 } from './agent-authorization-grants'
 
 export interface IpcAuthorizationGrantInvokeChannelMap {
   /**
    * Every persistent grant recorded for a project, then those kept on this machine, for the
-   * Settings list. A Host before the machine's approvals sends no `place`: read that as `project`.
+   * Settings list. Its object shape came with revision 40, before 40 shipped; a revision-39 Host
+   * is refused at negotiation, so no window reads the earlier bare list.
    */
   'authorization-grants:list': {
     args: [projectPath: string]
-    return: ListedAuthorizationGrant[]
+    return: AuthorizationGrantList
   }
   /** Records a persistent grant, replacing any existing grant for the same key. */
   'authorization-grants:grant': {

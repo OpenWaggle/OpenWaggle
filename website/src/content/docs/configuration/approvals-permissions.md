@@ -77,6 +77,8 @@ A run that a watched pull request starts uses the same saved approvals. It still
 
 An approval saved on your computer is marked **This machine** and is listed with every project's approvals, and on its own when no project is open. Revoking stops the approval from being used again. It does not undo edits, take back data already sent, or reverse commands that already ran. If saved approvals fail to load, the empty list does not mean there are none, because the old approvals may still be in effect. Click **Retry loading approvals**.
 
+If OpenWaggle cannot read the approvals saved on your computer, the list still shows the project's approvals and says so below them. None of the computer's approvals applies until OpenWaggle can read them again. OpenWaggle never overwrites that file, `session-host/authorization-grants.json` in the [app data folder](/docs/reference/data-locations#app-data-folder), so fix or delete it yourself.
+
 ## Project actions and worktree setup
 
 Saving a [project action](/docs/configuration/project-actions) does not give the agent permission to run it. When the agent asks to start, restart or stop an action, the normal approval checks apply. Listing actions, reading their output and reopening one that is already running start no new process.

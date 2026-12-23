@@ -240,6 +240,9 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * added before 40 shipped: the Host UI channels `HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS`, for
  * the desktop app alone, where the person starts a group from a message of an existing Session and
  * chooses the default Lineup of their own scope or the project's.
+ * Revision 40 also carries saved approvals listed as an object, added before 40 shipped:
+ * `authorization-grants:list` answers `{ grants, machineUnreadable? }` rather than a bare list, so
+ * Settings can say when this machine's approvals could not be read.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

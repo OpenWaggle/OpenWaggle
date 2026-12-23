@@ -5,100 +5,23 @@ import { describe, expect, it } from 'vitest'
 import {
   changedSessions,
   forgetChangedSessions,
-  insertRun,
   runLinks,
   useLinkDatabase,
 } from '../../application/__tests__/linked-change-requests.test-support'
-import {
-  listSessionChangeRequestWatches,
-  startChangeRequestWatch,
-} from '../../application/change-request-watch'
+import { startChangeRequestWatch } from '../../application/change-request-watch'
 import {
   comment,
-  type FakeRequest,
-  fakeReads,
   fakeRequest,
   REQUEST_URL,
   touch,
 } from '../../domain/change-request-watch/__tests__/watch-test-support'
-import { prepareWatchWake } from '../../domain/change-request-watch/watch-message'
-import { readWatchedChangeRequest } from '../../domain/change-request-watch/watch-observation'
-import { advanceWatch, WATCH_POLL_MS } from '../../domain/change-request-watch/watch-progress'
 import { ChangeRequestWatchRepository } from '../../ports/change-request-watch-repository'
 import {
-  type ChangeRequestWatchDelivery,
-  type ChangeRequestWatchWake,
-  createChangeRequestWatchPoller,
-} from '../change-request-watch-poller'
-
-const LOGIC = { readWatchedChangeRequest, advanceWatch, prepareWatchWake }
-
-const DESKTOP_CALLER = 'gui:local-user'
-
-/**
- * How the fake Host answers a wake: as Session Control would, or by committing the Run as the
- * desktop user and then failing, as a delivery does when publishing its response throws.
- */
-type FakeDelivery = ChangeRequestWatchDelivery | 'commits-then-fails'
-
-/** A poller over the test database, a fake host and a clock the test moves. */
-function pollerHarness(request: FakeRequest) {
-  let offset = 0
-  let answer: FakeDelivery = 'started'
-  const wakes: ChangeRequestWatchWake[] = []
-  const { reads, calls } = fakeReads(request)
-  let loads = 0
-  const make = () =>
-    createChangeRequestWatchPoller({
-      now: () => Date.now() + offset,
-      logic: async () => {
-        loads += 1
-        return LOGIC
-      },
-      reads: () => reads,
-      deliver: (wake) =>
-        Effect.gen(function* () {
-          if (answer !== 'commits-then-fails') {
-            if (answer === 'started') wakes.push(wake)
-            return answer
-          }
-          const repository = yield* ChangeRequestWatchRepository
-          const { idempotencyKey } = wake
-          yield* repository.recordWakeCaller({ idempotencyKey, callerId: DESKTOP_CALLER })
-          yield* insertRun(wake.sessionId, 'run-committed', idempotencyKey, DESKTOP_CALLER)
-          return yield* Effect.fail(new Error('Publishing the response failed.'))
-        }),
-    })
-  let poller = make()
-  return {
-    tick: () => runLinks(poller.tick),
-    /** The next poll is due. */
-    advance: () => {
-      offset += WATCH_POLL_MS
-    },
-    answer: (next: FakeDelivery) => {
-      answer = next
-    },
-    /** A new Host process over the same database. */
-    restart: () => {
-      poller = make()
-    },
-    wakes,
-    calls,
-    loads: () => loads,
-  }
-}
-
-const watchClosed = (session: string) =>
-  runLinks(
-    startChangeRequestWatch(
-      SessionId(session),
-      { url: REQUEST_URL },
-      { until: 'closed', startedBy: 'agent-tool' },
-    ),
-  )
-
-const summaries = (session: string) => runLinks(listSessionChangeRequestWatches(SessionId(session)))
+  DESKTOP_CALLER,
+  pollerHarness,
+  summaries,
+  watchClosed,
+} from './change-request-watch-poller.test-support'
 
 describe('Change request watches', () => {
   useLinkDatabase()
@@ -255,23 +178,6 @@ describe('Change request watches', () => {
     expect(harness.wakes).toHaveLength(1)
     expect(await summaries('other')).toEqual([])
     expect(changedSessions()).toContain('other')
-  })
-
-  it('stops a watch after its tenth wake in a row that brought a failed check', async () => {
-    const request = fakeRequest({ checks: [{ id: 'ci', name: 'CI', status: 'pending' }] })
-    const harness = pollerHarness(request)
-    await watchClosed('other')
-    await harness.tick()
-    for (let push = 1; push <= 10; push += 1) {
-      expect(await summaries('other')).toHaveLength(1)
-      request.headCommit = `head${push}`
-      request.checks[0] = { id: 'ci', name: 'CI', status: 'failed' }
-      harness.advance()
-      await harness.tick()
-      expect(harness.wakes).toHaveLength(push)
-    }
-    expect(harness.wakes.at(-1)?.text).toContain('## The checks keep failing')
-    expect(await summaries('other')).toEqual([])
   })
 
   it("ends an archived Session's watch without reading", async () => {

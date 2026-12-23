@@ -14,6 +14,7 @@ const logger = createRendererLogger('agent-access-grants')
 interface AuthorizationGrantsRead {
   readonly request: string
   readonly grants: readonly ListedAuthorizationGrant[]
+  readonly machineUnreadable: boolean
   readonly error: boolean
 }
 
@@ -32,8 +33,14 @@ function useProjectAuthorizationGrants(projectPath: string) {
     let cancelled = false
     api
       .listAuthorizationGrants(projectPath)
-      .then((grants) => {
-        if (!cancelled) setRead({ request, grants, error: false })
+      .then((list) => {
+        if (cancelled) return
+        setRead({
+          request,
+          grants: list.grants,
+          machineUnreadable: list.machineUnreadable === true,
+          error: false,
+        })
       })
       .catch((err: unknown) => {
         if (cancelled) return
@@ -41,7 +48,7 @@ function useProjectAuthorizationGrants(projectPath: string) {
           error: String(err),
           attempt: retryRevision + 1,
         })
-        setRead({ request, grants: NO_GRANTS, error: true })
+        setRead({ request, grants: NO_GRANTS, machineUnreadable: false, error: true })
       })
 
     return () => {
@@ -53,6 +60,7 @@ function useProjectAuthorizationGrants(projectPath: string) {
   const current = read?.request === request ? read : null
   return {
     grants: current?.grants ?? NO_GRANTS,
+    machineUnreadable: current?.machineUnreadable ?? false,
     loading: current === null,
     error: current?.error ?? false,
     reload: () => setRetryRevision((revision) => revision + 1),
@@ -146,10 +154,48 @@ function emptyMessage(projectOpen: boolean) {
     : 'This machine keeps no approvals. Open a project to see what it has approved.'
 }
 
+/** The list once read: the rows, or why there are none, and this machine's approvals' state. */
+function AuthorizationGrantRows({
+  grants,
+  machineUnreadable,
+  listedFor,
+  onRevoked,
+}: {
+  readonly grants: readonly ListedAuthorizationGrant[]
+  readonly machineUnreadable: boolean
+  readonly listedFor: string
+  readonly onRevoked: () => void
+}) {
+  // With no project open, this machine's approvals are all the list holds, so the notice says it.
+  const empty = grants.length === 0 && (listedFor !== '' || !machineUnreadable)
+  return (
+    <>
+      {empty ? (
+        <p className="px-5 py-3 text-xs text-text-tertiary">{emptyMessage(listedFor !== '')}</p>
+      ) : null}
+      {grants.map((grant) => (
+        <AuthorizationGrantRow
+          grant={grant}
+          key={`${onThisMachine(grant) ? 'machine' : 'project'}:${authorizationScopeKeyId(grant)}`}
+          onRevoked={onRevoked}
+          projectPath={listedFor}
+        />
+      ))}
+      {machineUnreadable ? (
+        <p className="px-5 py-3 text-xs text-error-text" role="alert">
+          The approvals kept on this machine could not be read, so they are not listed and none of
+          them applies.
+        </p>
+      ) : null}
+    </>
+  )
+}
+
 export function AuthorizationGrantsCard({ projectPath }: { readonly projectPath: string | null }) {
   // Revoke and the list both take '' for "no project": this machine's approvals only.
   const listedFor = projectPath ?? ''
-  const { grants, loading, error, reload } = useProjectAuthorizationGrants(listedFor)
+  const { grants, machineUnreadable, loading, error, reload } =
+    useProjectAuthorizationGrants(listedFor)
 
   return (
     <div className="space-y-2">
@@ -173,17 +219,13 @@ export function AuthorizationGrantsCard({ projectPath }: { readonly projectPath:
           </div>
         ) : loading ? (
           <p className="px-5 py-3 text-xs text-text-tertiary">Loading saved approvals…</p>
-        ) : grants.length === 0 ? (
-          <p className="px-5 py-3 text-xs text-text-tertiary">{emptyMessage(listedFor !== '')}</p>
         ) : (
-          grants.map((grant) => (
-            <AuthorizationGrantRow
-              grant={grant}
-              key={`${onThisMachine(grant) ? 'machine' : 'project'}:${authorizationScopeKeyId(grant)}`}
-              onRevoked={reload}
-              projectPath={listedFor}
-            />
-          ))
+          <AuthorizationGrantRows
+            grants={grants}
+            listedFor={listedFor}
+            machineUnreadable={machineUnreadable}
+            onRevoked={reload}
+          />
         )}
       </div>
       {listedFor === '' && grants.length > 0 ? (

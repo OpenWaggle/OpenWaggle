@@ -21,7 +21,6 @@ import { appPaths } from '../../host-shell/app-paths'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
 import {
   clearSessionGrants,
-  grantForMachine,
   listGrantsForMachine,
   revokeForProject,
 } from '../agent-authorization-grants'
@@ -179,8 +178,8 @@ describe('approving the pull request tools', () => {
   it('never lets an approval of a request through on a kept grant, even one written by hand', async () => {
     const projectPath = await temporaryTestDirectory('pull-request-project-')
     const approval = onRequest('approve', `${REPOSITORY}#12`)
-    await grantForMachine(approval)
-    await grantForMachine(onRequest('approve', REPOSITORY))
+    await anotherProcessStore().grant(approval)
+    await anotherProcessStore().grant(onRequest('approve', REPOSITORY))
 
     await expect(covered(approval, projectPath)).resolves.toBe(false)
     // A session or standing answer, from a client that offered one anyway, allows it once only.
