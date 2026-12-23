@@ -63,9 +63,11 @@ export async function startServer(failures: number, failureStatus: number) {
       return
     }
     if (url === DROP_PATH || (url === DROP_ONCE_PATH && count === 1)) {
-      response.writeHead(200, { 'content-length': String(ASSET_BODY.length * 10) })
+      // More bytes than the asset, so a retry that did not start the file over would leave them.
+      const partial = url === DROP_ONCE_PATH ? 'x'.repeat(100) : ASSET_BODY.slice(0, 3)
+      response.writeHead(200, { 'content-length': String(partial.length * 10) })
       // Drop only once the start of the body is on the wire, so curl sees a cut transfer (18).
-      response.write(ASSET_BODY.slice(0, 3), () => response.socket?.destroy())
+      response.write(partial, () => response.socket?.destroy())
       return
     }
     if (url === ASSET_PATH && count <= failures) {

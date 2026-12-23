@@ -82,12 +82,16 @@ describe('quick installer download retry', () => {
   })
 
   // A new attempt starts the file over, so the DMG download survives a dropped connection.
-  it('retries a file download that drops once the body started', async () => {
+  it.each([
+    ['-o', (asset: string) => ['--progress-bar', '-o', asset]],
+    ['-oFILE', (asset: string) => [`-o${asset}`]],
+    ['--output', (asset: string) => ['--output', asset]],
+  ])('retries a %s file download that drops once the body started', async (_form, curlArgs) => {
     server = await startServer(0, 500)
     const asset = path.join(tmpdir, 'asset')
 
     await downloadWithInstallerRetry(`${server.origin}${DROP_ONCE_PATH}`, tmpdir, {
-      curlArgs: ['--progress-bar', '-o', asset],
+      curlArgs: curlArgs(asset),
     })
 
     expect(await fs.readFile(asset, 'utf8')).toBe(ASSET_BODY)

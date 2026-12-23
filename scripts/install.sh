@@ -68,7 +68,11 @@ curl_retryable_status() {
 # refusal such as 407 stays a status. 22 is an HTTP error under --fail. The
 # others are DNS (6), connection (7), timeout (28), TLS connect (35), empty
 # reply (52), send or receive failure (55, 56) and an HTTP/2 stream error
-# (92), retried unless a 2xx answer had begun.
+# (92), retried unless a 2xx answer had begun. When curl writes to a file
+# (writes_file is true), a partial transfer (18) and these codes after a 2xx
+# are retried too, since a new attempt truncates the file. writes_file is set
+# for an -o, -oFILE or --output argument only; the installer passes no other
+# file-writing option.
 curl_retryable_failure() {
   local exit_code="$1"
   local headers="$2"
@@ -101,7 +105,7 @@ curl_with_retry() {
   local argument
   for argument in "$@"; do
     case "${argument}" in
-      -o | --output | -o?* | --output=*) writes_file=true ;;
+      -o | --output | -o?*) writes_file=true ;;
     esac
   done
   headers="$(mktemp "${temporary_root%/}/openwaggle-curl-headers.XXXXXX")" || return 1
