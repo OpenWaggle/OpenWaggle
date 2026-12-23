@@ -19,8 +19,11 @@ import { openExistingLockFile, openLockFile } from '../protected-files/lock-file
 
 export const UPDATE_LOCK_FILE_NAME = '.update.lock'
 const LOCK_FILE_MODE = 0o600
-/** What `flock -n` exits with when another open file holds the lock. */
-const FLOCK_BUSY_EXIT = 1
+/**
+ * What `flock -n -E` exits with when another open file holds the lock, as in install.sh:
+ * EX_TEMPFAIL, apart from flock's own failures (1 and the sysexits codes).
+ */
+export const FLOCK_BUSY_EXIT = 75
 
 /** `held`: this open file holds the lock. `busy`: another one does. Otherwise why it failed. */
 export type FlockOutcome = 'held' | 'busy' | { readonly failure: string }
@@ -28,7 +31,8 @@ export type FlockOutcome = 'held' | 'busy' | { readonly failure: string }
 /** Tries `flock -n` on the open file `fd`, without waiting. */
 export type TryFlock = (fd: number) => Promise<FlockOutcome>
 
-function flockExit(code: number) {
+/** What a `flock -n -E 75` exit status says. */
+export function flockOutcome(code: number) {
   if (code === 0) return 'held' satisfies FlockOutcome
   if (code === FLOCK_BUSY_EXIT) return 'busy' satisfies FlockOutcome
   return { failure: `flock -n exited with status ${String(code)}` } satisfies FlockOutcome
@@ -45,21 +49,21 @@ function spawnFailure(error: unknown) {
   return { failure } satisfies FlockOutcome
 }
 
-/** Runs `flock -n 9` with the open file `fd` as the child's descriptor 9, and nothing else. */
+/** Runs `flock -n -E 75 9` with the open file `fd` as the child's descriptor 9, and nothing else. */
 export const tryFlock: TryFlock = (fd) =>
   Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
         const spawner = yield* ChildProcessSpawner
         const handle = yield* spawner.spawn(
-          ChildProcess.make('flock', ['-n', '9'], {
+          ChildProcess.make('flock', ['-n', '-E', String(FLOCK_BUSY_EXIT), '9'], {
             stdin: 'ignore',
             stdout: 'ignore',
             stderr: 'ignore',
             additionalFds: { fd9: fd },
           }),
         )
-        return flockExit(Number(yield* handle.exitCode))
+        return flockOutcome(Number(yield* handle.exitCode))
       }),
     ).pipe(
       Effect.catch((error) => Effect.succeed(spawnFailure(error))),

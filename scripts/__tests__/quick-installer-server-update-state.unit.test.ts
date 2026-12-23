@@ -59,13 +59,20 @@ describe('quick installer --server and openwaggle update state (ADR 0095)', () =
     expect(existsSync(marker)).toBe(false)
   })
 
-  /** A `flock` on the PATH that exits with `status` (macOS has none), and the PATH that finds it. */
+  /**
+   * A `flock` on the PATH (macOS has none) that exits with `status` when called as install.sh
+   * calls it, and 99 otherwise, and the PATH that finds it.
+   */
   async function fakeFlock(status: number) {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-fake-flock-'))
     cleanups.push(() => fs.rm(directory, { recursive: true, force: true }))
-    await fs.writeFile(path.join(directory, 'flock'), `#!/bin/sh\nexit ${String(status)}\n`, {
-      mode: 0o755,
-    })
+    await fs.writeFile(
+      path.join(directory, 'flock'),
+      `#!/bin/sh\n[ "$*" = "-n -E 75 9" ] || exit 99\nexit ${String(status)}\n`,
+      {
+        mode: 0o755,
+      },
+    )
     return `${directory}:${process.env.PATH ?? ''}`
   }
 
@@ -90,7 +97,7 @@ describe('quick installer --server and openwaggle update state (ADR 0095)', () =
   it('refuses while another run holds the lock, and says so', async () => {
     const { hostRoot } = await hostRootWithTarball()
 
-    const refused = await takeLock(hostRoot, await fakeFlock(1), 'echo went-on')
+    const refused = await takeLock(hostRoot, await fakeFlock(75), 'echo went-on')
 
     expect('code' in refused ? refused.code : 0).toBe(2)
     expect(refused.stderr).toContain(
@@ -102,11 +109,13 @@ describe('quick installer --server and openwaggle update state (ADR 0095)', () =
   it('says why when flock fails, or is missing, instead of blaming another run', async () => {
     const { hostRoot } = await hostRootWithTarball()
 
-    const failed = await takeLock(hostRoot, await fakeFlock(64))
-    expect('code' in failed ? failed.code : 0).toBe(1)
-    expect(failed.stderr).toContain(
-      `Could not lock ${hostRoot}/.update.lock: flock exited with status 64.`,
-    )
+    for (const status of [1, 64]) {
+      const failed = await takeLock(hostRoot, await fakeFlock(status))
+      expect('code' in failed ? failed.code : 0).toBe(1)
+      expect(failed.stderr).toContain(
+        `Could not lock ${hostRoot}/.update.lock: flock exited with status ${String(status)}.`,
+      )
+    }
 
     const missing = await takeLock(hostRoot, path.dirname(hostRoot))
     expect('code' in missing ? missing.code : 0).toBe(1)

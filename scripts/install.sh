@@ -658,10 +658,11 @@ take_host_update_lock() {
     return 1
   fi
   umask "${previous_umask}"
-  flock -n 9 || status=$?
+  # 75 (EX_TEMPFAIL), as in openwaggle update, tells a held lock from flock's own failures (1).
+  flock -n -E 75 9 || status=$?
   [ "${status}" -eq 0 ] && return 0
   exec 9>&-
-  if [ "${status}" -eq 1 ]; then
+  if [ "${status}" -eq 75 ]; then
     printf 'Another OpenWaggle install or update is changing %s. Run the installer again once it finishes.\n' "${host_dir}" >&2
     return 2
   fi

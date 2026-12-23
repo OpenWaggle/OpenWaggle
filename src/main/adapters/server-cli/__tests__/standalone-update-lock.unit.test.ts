@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runStandaloneUpdateCli } from '../standalone-update-cli'
-import { UPDATE_LOCK_FILE_NAME } from '../standalone-update-lock'
+import { flockOutcome, UPDATE_LOCK_FILE_NAME } from '../standalone-update-lock'
 import { PENDING_UPDATE_FILE_NAME } from '../standalone-update-pending'
 import { setUp } from './standalone-update-cli.test-support'
 import { removeTemporaryDirectories } from './standalone-update.test-support'
@@ -146,5 +146,12 @@ describe('the standalone update lock (ADR 0095)', () => {
     closeSync(updater)
     expect(await runStandaloneUpdateCli(['--check'], dependencies)).toBe(6)
     expect(output.stderr).toContain('stopped before its Session Host answered')
+  })
+
+  it('reads only flock -E 75 as busy, and flock failing on its own (1) as a failure', () => {
+    expect(flockOutcome(0)).toBe('held')
+    expect(flockOutcome(75)).toBe('busy')
+    expect(flockOutcome(1)).toEqual({ failure: 'flock -n exited with status 1' })
+    expect(flockOutcome(64)).toEqual({ failure: 'flock -n exited with status 64' })
   })
 })
