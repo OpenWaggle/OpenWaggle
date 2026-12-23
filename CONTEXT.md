@@ -1740,8 +1740,16 @@ A **Waggle** mode in which two or more peer root Sessions are launched together 
 _Avoid_: parallel run, multi-run, comparison Hive
 
 **Lineup**:
-A saved, named set of models for **Parallel Waggle**, each with a thinking level and a number of **Attempts**. Choosing one in the composer only fills its models in; changing them there affects that message only. A Parallel Waggle in the composer always starts empty.
+A saved, named set of models for **Parallel Waggle**, each with a thinking level and a number of **Attempts**. Choosing one in the composer only fills its models in; changing them there affects that message only. A Parallel Waggle in the composer always starts empty. A **Default lineup** is chosen elsewhere and does not pre-fill the composer.
 _Avoid_: Parallel preset, model group, fleet
+
+**Default lineup**:
+The one **Lineup** a person marks as their default for **Parallel Waggle**, used when a Parallel Waggle is started without naming models and pre-selected in **Ask other models**. A project may carry its own default, which wins inside that project. The composer still starts empty.
+_Avoid_: preferred lineup, auto lineup, default models
+
+**Ask other models**:
+The action on one of the person's messages in an existing Session that starts a **Parallel Waggle** from it: the Session joins as an **Attempt** and each added model answers that same message from the project as it was just before it.
+_Avoid_: Compare, rerun with other models, branch with models
 
 **Attempt**:
 One peer root Session working on the task inside a **Parallel Waggle**.
