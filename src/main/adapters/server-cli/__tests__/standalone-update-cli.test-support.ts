@@ -16,6 +16,15 @@ import {
 } from './standalone-update.test-support'
 
 export const SERVICE = 'openwaggle-host.service'
+
+/** What `current` names, or `(not a link)` when a test put something else there. */
+function currentName(hostRoot: string) {
+  try {
+    return readlinkSync(path.join(hostRoot, 'current'))
+  } catch {
+    return '(not a link)'
+  }
+}
 /** The boot ID of the simulated `/proc`. */
 export const BOOT_ID = 'boot-1'
 
@@ -180,11 +189,11 @@ export async function setUp(scenario: Scenario = {}) {
       procRoot,
     },
     holdInterruptions: () => {
-      hold.log.push(`hold at ${readlinkSync(path.join(hostRoot, 'current'))}`)
+      hold.log.push(`hold at ${currentName(hostRoot)}`)
       hold.active = true
       return {
         release: () => {
-          hold.log.push(`release at ${readlinkSync(path.join(hostRoot, 'current'))}`)
+          hold.log.push(`release at ${currentName(hostRoot)}`)
           hold.active = false
         },
       }

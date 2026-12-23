@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -138,5 +139,30 @@ describe('openwaggle update moving back from a version that does not start (ADR 
     expect(output.stderr).toContain(
       'so OpenWaggle stays on 1.0.0, whose Session Host is running again.',
     )
+  })
+
+  it('starts the installed version again when current cannot be moved after the marker is written', async () => {
+    const { dependencies, output, hostRoot, host, versions } = await setUp()
+    const link = path.join(hostRoot, 'current')
+
+    const exitCode = await runStandaloneUpdateCli(['--yes'], {
+      ...dependencies,
+      stopHost: async (options) => {
+        const state = await dependencies.stopHost(options)
+        // A folder where the link goes, with something in it, makes every rename over it fail.
+        await fs.rm(link)
+        await fs.mkdir(path.join(link, 'stray'), { recursive: true })
+        return state
+      },
+    })
+
+    expect(exitCode).toBe(1)
+    expect(output.stderr).toContain('Could not switch to OpenWaggle 1.1.0')
+    expect(output.stderr).toContain(
+      'so OpenWaggle stays on 1.0.0, whose Session Host is running again.',
+    )
+    expect(host.running).toBe('1.0.0')
+    expect(await versions()).toEqual(['1.0.0'])
+    expect(existsSync(path.join(hostRoot, '.pending-update.json'))).toBe(false)
   })
 })
