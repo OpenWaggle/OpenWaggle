@@ -40,6 +40,7 @@ import { sessionControlMutationOutcomeSchema } from './session-control-outcomes'
 import { exportCancelCommandSchema, exportCreateCommandSchema } from './session-export-operation'
 import { sessionInputIdSchema } from './session-input'
 import { sessionOrganizationCommandSchemas } from './session-organization'
+import { sessionWorktreeCommandSchemas } from './session-worktree-control'
 
 export { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 
@@ -65,6 +66,7 @@ export const sessionControlMutationCommandSchema = Schema.Union([
   interactionResponseCommandSchema,
   messageCommandSchema,
   ...sessionOrganizationCommandSchemas,
+  ...sessionWorktreeCommandSchemas,
   promoteCommandSchema,
   queueAdoptCommandSchema,
   queueEditBeginCommandSchema,

@@ -49,6 +49,8 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   delegation_dependency_not_found: 'not_found',
   // A Chat is moved to a project OpenWaggle does not know (ADR 0076).
   project_not_found: 'not_found',
+  // `worktree-remove` names a path that is no worktree of the project in the worktree inventory.
+  worktree_not_found: 'not_found',
 
   // Authorization: the caller may not do this.
   capability_denied: 'authorization',
@@ -215,6 +217,14 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   nothing_to_compact: 'conflict',
   already_compacted: 'conflict',
   session_worktree_missing: 'conflict',
+  // `worktree-remove` removes only what the worktree inventory finds Safe to remove, and
+  // `worktree-recreate` only a Session's managed worktree whose path holds nothing.
+  worktree_in_use: 'conflict',
+  worktree_needs_decision: 'conflict',
+  worktree_removal_failed: 'conflict',
+  worktree_path_occupied: 'conflict',
+  worktree_recreate_failed: 'conflict',
+  session_not_in_managed_worktree: 'conflict',
   // Terminals a stopped Host or an older desktop app left may still run there (ADR 0079).
   terminals_in_doubt: 'conflict',
   profile_name_exists: 'conflict',

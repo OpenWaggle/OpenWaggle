@@ -10,6 +10,7 @@ import {
   submoduleFolder,
 } from './workspace-handoff-submodule-state'
 import { uncommittedWorkRefusal, worktreeFailure } from './worktree-failures'
+import { hasPersonLock } from './worktree-session-lock'
 import {
   type CheckedOutSubmodule,
   checkedOutSubmoduleRefusal,
@@ -253,16 +254,9 @@ export async function keptWorkRefusal(worktreePath: string) {
   )
 }
 
-/** Whether Git has locked the worktree (`git worktree lock`), which it records in its Git directory. */
+/** Whether a person has locked the worktree; OpenWaggle's own Session lock is not one. */
 function isLocked(worktreePath: string) {
-  return checkoutGitDir(worktreePath).then(
-    (gitDir) =>
-      withFileSystem((fs) => fs.lstat(platformPath().join(gitDir, 'locked'))).then(
-        () => true,
-        () => false,
-      ),
-    () => false,
-  )
+  return checkoutGitDir(worktreePath).then(hasPersonLock, () => false)
 }
 
 /**

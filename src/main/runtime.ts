@@ -65,6 +65,7 @@ import {
   MemoryWithExtensionProvidersLive,
 } from './runtime-memory-services'
 import { HiveWorkerCleanupServicesLive } from './runtime-hive-cleanup-services'
+import { SessionWorktreeActionsLive } from './application/session-worktree-actions'
 import {
   type HostServiceOptions,
   startHostBackgroundServices,
@@ -254,7 +255,7 @@ const AppLayer = Layer.mergeAll(
   UsageStatisticsServicesLive,
   // Memory's Host UI channels; the Run executor's layer too, one instance.
   MemoryWithExtensionProvidersLive,
-)
+).pipe((services) => SessionWorktreeActionsLive.pipe(Layer.provideMerge(services)))
 
 let currentRuntime = ManagedRuntime.make(AppLayer)
 let stopHostOwnedServices: (() => Promise<void>) | null = null

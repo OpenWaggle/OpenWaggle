@@ -14,6 +14,7 @@ import {
 } from './session-collaboration-outcomes'
 import { exportCancelOutcomeSchema, exportCreateOutcomeSchema } from './session-export-operation'
 import { sessionOrganizationOutcomeSchemas } from './session-organization'
+import { sessionWorktreeOutcomeSchemas } from './session-worktree-control'
 
 export const stateRevisionSchema = Schema.Number.pipe(
   Schema.check(SchemaCheck.int()),
@@ -258,6 +259,7 @@ export const sessionControlMutationOutcomeSchema = Schema.Union([
   messageStartedRunOutcomeSchema,
   messageQueuedFollowUpOutcomeSchema,
   ...sessionOrganizationOutcomeSchemas,
+  ...sessionWorktreeOutcomeSchemas,
   startStartedRunOutcomeSchema,
   steeredRunOutcomeSchema,
   interruptionRequestedOutcomeSchema,

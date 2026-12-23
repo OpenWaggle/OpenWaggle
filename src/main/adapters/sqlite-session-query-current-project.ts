@@ -21,7 +21,7 @@ function isCatalogQuery(query: SessionQueryRequest['query']): query is CatalogQu
  * (`projectOfWorkspacePath` with `insideManagedWorktrees`): a Session's managed worktree, or a
  * directory inside one, is that Session's project; any other path is the project at that path.
  */
-function projectOfWorkingPath(sql: SqlClient.SqlClient, workingPath: string) {
+export function projectOfWorkingPath(sql: SqlClient.SqlClient, workingPath: string) {
   return sql<{ readonly project_path: string }>`
     SELECT sessions.project_path FROM workspace_resources
     JOIN session_workspace_bindings

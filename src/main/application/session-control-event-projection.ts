@@ -31,7 +31,8 @@ function publishOrganizationChange(outcome: SessionControlMutationResponse['outc
     outcome.effect !== 'session-renamed' &&
     outcome.effect !== 'session-archived' &&
     outcome.effect !== 'session-unarchived' &&
-    outcome.effect !== 'session-handed-off'
+    outcome.effect !== 'session-handed-off' &&
+    outcome.effect !== 'worktree-recreated'
   ) {
     return false
   }

@@ -27,6 +27,7 @@ export const WORKSPACE_HANDOFF_PEER_SOURCES = [
   'src/main/adapters/git/workspace-handoff-lfs-downloads.ts',
   'src/main/adapters/git/worktree-failures.ts',
   'src/main/adapters/git/worktree-git.ts',
+  'src/main/adapters/git/worktree-session-lock.ts',
   'src/main/adapters/platform/hashing.ts',
   'src/main/adapters/platform/platform-info.ts',
   'src/main/logger.ts',

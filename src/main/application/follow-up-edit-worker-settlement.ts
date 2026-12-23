@@ -1,6 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import type {
   SessionControlMutationRequest,
+  SessionTargetedControlMutationRequest,
   SessionControlMutationResponse,
 } from '@shared/types/session-control'
 import * as Cause from 'effect/Cause'
@@ -39,7 +40,7 @@ const QUEUE_CHANGES = new Set<SessionControlMutationRequest['command']['operatio
  * Worker's serialization itself, which is not reentrant).
  */
 export function settleDeferredWorkerDelegationAfterQueueChange(
-  request: SessionControlMutationRequest,
+  request: SessionTargetedControlMutationRequest,
   response: SessionControlMutationResponse,
 ) {
   if (
