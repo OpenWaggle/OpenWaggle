@@ -4,7 +4,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { sessionsCliResponseText } from '../../src/main/sessions-cli-output'
+import { CliError } from '../../src/main/cli-error'
+import { UPDATE_IN_PROGRESS_MESSAGE } from '../../src/main/adapters/server-cli/standalone-update-lock'
+import { sessionsCliResponseText, writeSessionsCliError } from '../../src/main/sessions-cli-output'
 import { writeUpdateCheckError } from '../../src/main/update-cli-check-output'
 import { scriptEnv } from '../support/env'
 
@@ -81,7 +83,7 @@ async function channelReadScript(timeoutSeconds?: number) {
   }).join('\n')
   return `set -euo pipefail
 info() { :; }
-error() { exit 1; }
+error() { printf 'error: %s\n' "$*" >&2; exit 1; }
 ${sections}
 ${timeoutSeconds === undefined ? '' : `INSTALLED_CHANNEL_READ_TIMEOUT_SECONDS=${timeoutSeconds}`}
 installed_update_channel "$@"
@@ -207,6 +209,27 @@ describe('quick installer installed update channel', () => {
 
     const unknown = await fakeCli(checkResponse('nightly'))
     await expect(installedChannel('mac', unknown, CHANNEL_CHECK_VERSION)).resolves.toBe('')
+  })
+
+  it('stops, saying so, when the installed CLI reports an install or update running', async () => {
+    let envelope = ''
+    writeSessionsCliError(new CliError('conflict', UPDATE_IN_PROGRESS_MESSAGE), true, (value) => {
+      envelope = value
+    })
+    const busy = await fakeCli('', { exitCode: 6, errorOutput: envelope })
+
+    const refused = installedChannel('linux', busy, CHANNEL_CHECK_VERSION)
+
+    await expect(refused).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining(
+        'error: Another OpenWaggle install or update is changing the Session Host right now. Run the installer again once it finishes.',
+      ),
+    })
+    const leftovers = (await fs.readdir(directory)).filter((name) =>
+      name.startsWith('openwaggle-channel.'),
+    )
+    expect(leftovers).toEqual([])
   })
 
   it('has nothing to read on a first install', async () => {

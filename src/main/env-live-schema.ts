@@ -28,6 +28,9 @@ export const liveEnvSchema = Schema.Struct({
   OPENWAGGLE_CLI_OUTPUT_FD: variable,
   OPENWAGGLE_DISABLE_COMPILE_CACHE: variable,
   OPENWAGGLE_COMPILE_CACHE_DIR: variable,
+  /** The release API the standalone build's `openwaggle update` reads, as `install.sh` does. */
+  OPENWAGGLE_RELEASES_API_URL: variable,
+  OPENWAGGLE_RELEASE_API_URL: variable,
   HOME: variable,
   SHELL: variable,
   TERM: variable,

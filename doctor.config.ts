@@ -201,6 +201,13 @@ const config: DoctorConfig = {
         rules: ['react-doctor/no-json-parse-stringify-clone'],
       },
       {
+        // The standalone Host's release checks run in their list's order, as install.sh's do:
+        // a later check, such as an attestation, must never run on a tarball an earlier one
+        // refused, and the first failure is the one the user sees.
+        files: ['src/main/adapters/server-cli/standalone-release-checks.ts'],
+        rules: ['react-doctor/async-await-in-loop'],
+      },
+      {
         // The Session embedding model downloads one file at a time: the 118 MB weights would
         // otherwise share the link with the rest, and progress counts bytes in file order so a
         // retry resumes from the first file that is not yet verified.

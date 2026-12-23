@@ -1,7 +1,7 @@
 import { topLevelCliUsage } from './top-level-cli-usage'
 
-/** The desktop app's routes and its updater, which the standalone build does not have. */
-const DESKTOP_ONLY_LINE = /Open the desktop app|^ {2}update /u
+/** The desktop app's routes, which the standalone build does not have. */
+const DESKTOP_ONLY_LINE = /Open the desktop app/u
 const DESKTOP_COMMAND_ROUTE = 'Run a command without opening the desktop app'
 /** The desktop help's way to turn usage statistics off: its first line, and the paragraph's end. */
 const DESKTOP_STATISTICS_OFF = "Turn them off with the switch in the desktop app's Settings."
@@ -16,8 +16,8 @@ its service's environment.`
 
 /**
  * The help of the standalone Session Host for Linux servers (ADR 0095): the desktop app's, without
- * the window routes it cannot open and the updater it does not have yet, and with usage
- * statistics turned off by the environment, not the desktop app's Settings. Kept out of
+ * the window routes it cannot open, and with usage statistics turned off by the environment, not
+ * the desktop app's Settings. Kept out of
  * `top-level-cli-usage.ts`, which the desktop app's boot shim compiles on every launch.
  */
 export function standaloneCliUsage(version: string) {
