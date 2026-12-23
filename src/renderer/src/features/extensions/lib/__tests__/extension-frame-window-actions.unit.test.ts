@@ -1,4 +1,5 @@
 import { EXTENSION_FRAME_FOLDER_DIALOG } from '@shared/constants/extension-frame'
+import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const apiMock = vi.hoisted(() => ({
@@ -38,6 +39,23 @@ describe('an extension frame folder chooser', () => {
 
     expect(apiMock.chooseExtensionFolder).toHaveBeenCalledWith({
       title: `Memory Notebook (memory-notebook): ${EXTENSION_FRAME_FOLDER_DIALOG.DEFAULT_TITLE}`,
+    })
+  })
+
+  // Review round 3: a name, an ID and a title at their limits fit what the main process accepts.
+  it('asks for the longest title within the window limit', async () => {
+    apiMock.chooseExtensionFolder.mockResolvedValue(null)
+    const choose = createFrameFolderChooser({
+      extensionId: 'i'.repeat(OPENWAGGLE_EXTENSION.LIMITS.ID_MAX_LENGTH),
+      extensionName: 'N'.repeat(OPENWAGGLE_EXTENSION.LIMITS.NAME_MAX_LENGTH),
+    })
+
+    await choose({ title: 't'.repeat(EXTENSION_FRAME_FOLDER_DIALOG.TITLE_MAX_LENGTH) })
+
+    expect(apiMock.chooseExtensionFolder).toHaveBeenCalledWith({
+      title: expect.stringMatching(
+        new RegExp(`^.{${EXTENSION_FRAME_FOLDER_DIALOG.WINDOW_TITLE_MAX_LENGTH}}$`, 'u'),
+      ),
     })
   })
 

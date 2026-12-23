@@ -1,4 +1,5 @@
 import { EXTENSION_FRAME_FOLDER_DIALOG } from '@shared/constants/extension-frame'
+import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { describe, expect, it, vi } from 'vitest'
 import { AutomationDesktopUiError } from '../../desktop-automation-policy'
 import type { DesktopDialogsShape } from '../../ports/desktop-shell/dialogs'
@@ -41,6 +42,23 @@ describe('an extension frame folder dialog', () => {
       message: TITLE,
       properties: ['openDirectory', 'createDirectory'],
     })
+  })
+
+  // Review round 3: the longest title the window can build must not be refused.
+  it('shows the longest title a window builds: a name, an ID and a title at their limits', async () => {
+    const showOpenDialog = dialogAnswering({ canceled: false, filePaths: ['/Users/me/Vault'] })
+    const name = 'N'.repeat(OPENWAGGLE_EXTENSION.LIMITS.NAME_MAX_LENGTH)
+    const id = 'i'.repeat(OPENWAGGLE_EXTENSION.LIMITS.ID_MAX_LENGTH)
+    const frameTitle = 't'.repeat(EXTENSION_FRAME_FOLDER_DIALOG.TITLE_MAX_LENGTH)
+    const title = `${name} (${id}): ${frameTitle}`
+
+    expect(title).toHaveLength(EXTENSION_FRAME_FOLDER_DIALOG.WINDOW_TITLE_MAX_LENGTH)
+    await expect(chooseExtensionFolder(null, { title }, showOpenDialog)).resolves.toBe(
+      '/Users/me/Vault',
+    )
+    await expect(
+      chooseExtensionFolder(null, { title: `${title}x` }, showOpenDialog),
+    ).rejects.toThrow(INVALID_FOLDER_REQUEST_MESSAGE)
   })
 
   it('answers null when the person cancels', async () => {
