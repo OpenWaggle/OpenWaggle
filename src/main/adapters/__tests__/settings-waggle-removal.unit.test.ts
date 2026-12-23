@@ -220,6 +220,20 @@ describe('removing what only a Pi or legacy file holds (ADR 0103)', () => {
     })
   })
 
+  it('refuses to record a removal in a sequential section that is not an object', async () => {
+    await seed(at().piUser, {
+      sequential: { presets: [createPreset({ id: 'pi', name: 'Pi pair' })] },
+    })
+    await seed(at().user, { sequential: [1] })
+    const before = await fs.readFile(at().user, 'utf-8')
+
+    await expect(
+      runWithRepository((repository) => repository.delete(WagglePresetId('pi'))),
+    ).rejects.toThrow(/not an object/u)
+
+    expect(await fs.readFile(at().user, 'utf-8')).toBe(before)
+  })
+
   it('shows a Lineup re-created in the Pi file under the id of a deleted one', async () => {
     await seed(at().piUser, { parallel: { lineups: [lineup('pi-one', 'From Pi')] } })
     await runLineups((repository) => repository.deleteLineup(LineupId('pi-one')))

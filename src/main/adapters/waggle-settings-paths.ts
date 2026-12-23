@@ -98,8 +98,13 @@ export function isRemoved(records: ReadonlyMap<string, number>, entry: Removable
 
 /**
  * `section` with a record of `entry` in its `key` list, replacing an earlier record of the same id.
+ * A section that is present and not an object is refused, so it is never overwritten; `label`
+ * names it in the message.
  */
-export function withRemoved(section: unknown, key: string, entry: RemovableEntry) {
+export function withRemoved(section: unknown, key: string, entry: RemovableEntry, label: string) {
+  if (section !== undefined && !isObject(section)) {
+    throw new Error(`${label} is not an object, so it was left as it is.`)
+  }
   const records = removals(section, key).set(entry.id, entry.updatedAt)
   return {
     ...(isObject(section) ? section : {}),

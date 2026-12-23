@@ -203,16 +203,25 @@ function hasSequentialSection(fields: PiWaggleSettingsFields) {
   return isRecord(fields[SEQUENTIAL_KEY])
 }
 
-function sequentialSection(fields: PiWaggleSettingsFields) {
+/** The `sequential` section a write changes: none yet, or an object. Anything else is refused. */
+function writableSequentialSection(filePath: string, fields: PiWaggleSettingsFields) {
   const section = fields[SEQUENTIAL_KEY]
-  const result: PiWaggleSettingsFields = isRecord(section) ? section : {}
-  return result
+  if (section === undefined) {
+    const empty: PiWaggleSettingsFields = {}
+    return empty
+  }
+  if (!isRecord(section)) {
+    throw new Error(`${filePath}: "${SEQUENTIAL_KEY}" is not an object, so it was left as it is.`)
+  }
+  return section
 }
 
 /** The presets and hidden built-in ids of the `sequential` section of a file's keys. */
 export function piWaggleSequentialData(fields: PiWaggleSettingsFields) {
-  const section = sequentialSection(fields)
-  return presetData(section[PRESETS_KEY], section[HIDDEN_BUILT_INS_KEY])
+  const section = fields[SEQUENTIAL_KEY]
+  return isRecord(section)
+    ? presetData(section[PRESETS_KEY], section[HIDDEN_BUILT_INS_KEY])
+    : presetData(undefined, undefined)
 }
 
 /**
@@ -245,7 +254,7 @@ function updateSequentialData(
   seedFromLegacy: boolean,
 ) {
   return updatePiWaggleSettingsFields(filePath, async (fields) => {
-    const section = sequentialSection(fields)
+    const section = writableSequentialSection(filePath, fields)
     const current =
       seedFromLegacy && !hasSequentialSection(fields)
         ? await readPiWagglePresetsFileData(legacyPresetsBeside(filePath))
@@ -267,7 +276,7 @@ function updateSequentialData(
 /**
  * Changes the `presets` and `hiddenBuiltInPresetIds` of the file's `sequential` section in one
  * read-change-write. Every other key of the file, `parallel` first among them, and every other
- * key of the section goes back as it was.
+ * key of the section goes back as it was. A `sequential` that is not an object is refused.
  */
 export function updatePiWaggleSettingsFileData(
   filePath: string,

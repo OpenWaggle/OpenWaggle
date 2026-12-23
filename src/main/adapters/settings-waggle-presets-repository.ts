@@ -165,7 +165,12 @@ async function deleteWagglePreset(id: WagglePresetId, projectPath?: string | nul
   if (lower) {
     await updatePiWaggleSettingsFields(scope.openwaggle, (fields) => ({
       ...fields,
-      sequential: withRemoved(fields.sequential, REMOVED_KEY, lower),
+      sequential: withRemoved(
+        fields.sequential,
+        REMOVED_KEY,
+        lower,
+        `${scope.openwaggle}: "sequential"`,
+      ),
     }))
   }
 }

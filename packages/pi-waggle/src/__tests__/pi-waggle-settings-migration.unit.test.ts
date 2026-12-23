@@ -224,6 +224,23 @@ describe('pi-waggle migrates the legacy waggle-presets.json on its first write (
     expect(await readFile(legacy, 'utf-8')).toBe('{ nope')
   })
 
+  it('refuses a write while sequential is present and not an object', async () => {
+    const settings = getPiWaggleProjectSettingsPath(project)
+    for (const sequential of [[1], 'text', 7, null, true]) {
+      await writeJson(settings, { sequential, parallel: { lineups: [] } })
+      const before = await readFile(settings, 'utf-8')
+
+      await expect(
+        savePiWagglePreset({ cwd: project, scope: 'project', preset: customPreset('a', 'A') }),
+      ).rejects.toThrow(/"sequential" is not an object/u)
+      await expect(
+        deletePiWaggleCustomPreset({ cwd: project, scope: 'project', presetId: 'a' }),
+      ).rejects.toThrow(/not an object/u)
+
+      expect(await readFile(settings, 'utf-8')).toBe(before)
+    }
+  })
+
   it('picks the section, else the legacy presets', () => {
     const legacy = { wagglePresets: [customPreset('l', 'L')], hiddenBuiltInPresetIds: ['debate'] }
 

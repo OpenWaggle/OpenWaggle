@@ -269,7 +269,7 @@ export declare function readPiWaggleSettingsFileData(filePath: string): Promise<
 /**
  * Changes the `presets` and `hiddenBuiltInPresetIds` of the file's `sequential` section in one
  * read-change-write. Every other key of the file, `parallel` first among them, and every other
- * key of the section goes back as it was.
+ * key of the section goes back as it was. A `sequential` that is not an object is refused.
  */
 export declare function updatePiWaggleSettingsFileData(filePath: string, update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData): Promise<void>;
 /**
@@ -818,7 +818,7 @@ export declare function readPiWaggleSettingsFileData(filePath: string): Promise<
 /**
  * Changes the `presets` and `hiddenBuiltInPresetIds` of the file's `sequential` section in one
  * read-change-write. Every other key of the file, `parallel` first among them, and every other
- * key of the section goes back as it was.
+ * key of the section goes back as it was. A `sequential` that is not an object is refused.
  */
 export declare function updatePiWaggleSettingsFileData(filePath: string, update: (data: PiWagglePresetsFileData) => PiWagglePresetsFileData): Promise<void>;
 /**

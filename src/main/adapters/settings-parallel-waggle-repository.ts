@@ -146,7 +146,9 @@ function withEntries(
     throw new Error(`${file}: "${LINEUPS_KEY}" is not a list, so it was left as it is.`)
   }
   return {
-    ...(hide === undefined ? settings.fields : withRemoved(settings.fields, REMOVED_KEY, hide)),
+    ...(hide === undefined
+      ? settings.fields
+      : withRemoved(settings.fields, REMOVED_KEY, hide, `${file}: "${PARALLEL_KEY}"`)),
     [LINEUPS_KEY]: entries.map((entry) => entry.lineup ?? entry.raw),
   }
 }
