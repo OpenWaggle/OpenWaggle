@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
+import { applyChangedSettings } from '@/features/settings/state/settings-change-sync'
+import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 
@@ -16,7 +18,6 @@ export function ExtensionAllowedLinks(props: {
   const allowed = usePreferencesStore(
     (state) => state.settings.extensionOpenUrlSchemesAllowed[props.extensionId] ?? NONE,
   )
-  const revoke = usePreferencesStore((state) => state.revokeExtensionOpenUrlScheme)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   if (allowed.length === 0) return null
@@ -25,7 +26,10 @@ export function ExtensionAllowedLinks(props: {
     setBusy(true)
     setMessage(null)
     try {
-      await revoke(props.extensionId, scheme)
+      // Only the Session Host writes the Allows, so this asks it, then reads what it kept. The
+      // call lives here, in the lazy Settings page, not in the store the first screen loads.
+      await api.revokeMemoryNoteLinkScheme({ extensionId: props.extensionId, scheme })
+      await applyChangedSettings()
     } catch (cause) {
       setMessage(ipcFailureMessage(cause, 'Your answer could not be taken back.'))
     } finally {

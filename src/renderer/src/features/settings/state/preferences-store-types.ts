@@ -109,8 +109,6 @@ export interface PreferencesState {
   setProjectMemory: (projectPath: string, patch: ProjectMemorySettings) => Promise<void>
   /** Comb's folder for a set of notes, or null for the default; notes are not moved. */
   setMemoryCombFolder: (scope: MemoryNotesScope, folder: string | null) => Promise<void>
-  /** Takes back the Allow of an extension's note links with one scheme (Q53). */
-  revokeExtensionOpenUrlScheme: (extensionId: string, scheme: string) => Promise<void>
   setAppearanceTypography: (typography: Partial<AppearanceTypographyPreferences>) => Promise<void>
   setAppearanceTerminalPalette: (
     palette: Partial<AppearanceTerminalPalettePreferences>,

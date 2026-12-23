@@ -55,7 +55,7 @@ export const extensionFrameConfigSchema = Schema.Struct({
   context: extensionFrameMountContextSchema,
 })
 
-const folderDialogDefaultPathSchema = Schema.String.pipe(
+export const folderDialogDefaultPathSchema = Schema.String.pipe(
   Schema.check(SchemaCheck.maxLength(EXTENSION_FRAME_FOLDER_DIALOG.DEFAULT_PATH_MAX_LENGTH)),
 )
 
@@ -68,18 +68,6 @@ export const extensionFolderDialogRequestSchema = Schema.Struct({
     Schema.String.pipe(
       Schema.check(SchemaCheck.maxLength(EXTENSION_FRAME_FOLDER_DIALOG.TITLE_MAX_LENGTH)),
     ),
-  ),
-  defaultPath: Schema.optionalKey(folderDialogDefaultPathSchema),
-})
-
-/**
- * What the renderer asks the main process to show for a frame: the title already starts with the
- * extension's name, so the person sees which extension asks.
- */
-export const extensionFolderDialogWindowRequestSchema = Schema.Struct({
-  title: Schema.String.pipe(
-    Schema.check(SchemaCheck.minLength(1)),
-    Schema.check(SchemaCheck.maxLength(EXTENSION_FRAME_FOLDER_DIALOG.WINDOW_TITLE_MAX_LENGTH)),
   ),
   defaultPath: Schema.optionalKey(folderDialogDefaultPathSchema),
 })

@@ -7,7 +7,7 @@
  * does, so an extension under automation sees no error.
  */
 import { safeDecodeUnknown } from '@shared/schema'
-import { extensionFolderDialogWindowRequestSchema } from '@shared/schemas/extension-frame'
+import { extensionFolderDialogWindowRequestSchema } from '@shared/schemas/extension-folder-dialog-window'
 import { AutomationDesktopUiError } from '../desktop-automation-policy'
 import { createLogger } from '../logger'
 import type { DesktopDialogsShape, OpenDialogRequest } from '../ports/desktop-shell/dialogs'

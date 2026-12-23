@@ -57,20 +57,6 @@ function setMemoryCombFolder(
   return persist({ memoryCombFolders: { ...current, projects } }, set)
 }
 
-/**
- * Takes back the person's Allow of note links with `scheme` from one extension (Q53). Only the
- * Session Host writes the Allows, so this asks it, then reads what it kept.
- */
-async function revokeExtensionOpenUrlScheme(
-  extensionId: string,
-  scheme: string,
-  set: PreferencesSet,
-) {
-  await api.revokeMemoryNoteLinkScheme({ extensionId, scheme })
-  const { extensionOpenUrlSchemesAllowed } = await api.getSettings()
-  set((state) => ({ settings: { ...state.settings, extensionOpenUrlSchemesAllowed } }))
-}
-
 /** The Memory page's switches, limit and folders (#622 decision 20). */
 export function createMemoryPreferencesActions(set: PreferencesSet, get: PreferencesGet) {
   return {
@@ -81,8 +67,6 @@ export function createMemoryPreferencesActions(set: PreferencesSet, get: Prefere
     setMemoryAlwaysLoadedLimit: (limit) => setMemorySetting('memoryAlwaysLoadedLimit', limit, set),
     setProjectMemory: (projectPath, patch) => setProjectMemory(projectPath, patch, set, get),
     setMemoryCombFolder: (scope, folder) => setMemoryCombFolder(scope, folder, set, get),
-    revokeExtensionOpenUrlScheme: (extensionId, scheme) =>
-      revokeExtensionOpenUrlScheme(extensionId, scheme, set),
   } satisfies Pick<
     PreferencesActions,
     | 'setMemoryInChats'
@@ -91,6 +75,5 @@ export function createMemoryPreferencesActions(set: PreferencesSet, get: Prefere
     | 'setMemoryAlwaysLoadedLimit'
     | 'setProjectMemory'
     | 'setMemoryCombFolder'
-    | 'revokeExtensionOpenUrlScheme'
   >
 }

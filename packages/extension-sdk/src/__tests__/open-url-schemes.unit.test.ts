@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   OPEN_URL_SCHEME,
+  OPEN_URL_SCHEME_POLICY,
   openUrlSchemeProblem,
   partitionOpenUrlSchemes,
 } from '../internal/open-url-scheme.js'
@@ -26,7 +27,7 @@ function issuesFor(openUrlSchemes: unknown) {
 }
 
 describe('openUrlSchemes: the schemes besides https a note link may open (Q53, Q66)', () => {
-  it.each(OPEN_URL_SCHEME.ALLOWED)('opens %s, which is on the allow list', (scheme) => {
+  it.each(OPEN_URL_SCHEME_POLICY.ALLOWED)('opens %s, which is on the allow list', (scheme) => {
     expect(openUrlSchemeProblem(scheme)).toBeNull()
     expect(validate([scheme])).toEqual({
       success: true,
@@ -35,11 +36,11 @@ describe('openUrlSchemes: the schemes besides https a note link may open (Q53, Q
   })
 
   it('lists no scheme the refusals would refuse', () => {
-    for (const scheme of OPEN_URL_SCHEME.ALLOWED) {
-      expect(OPEN_URL_SCHEME.REFUSED).not.toContain(scheme)
-      expect(OPEN_URL_SCHEME.REFUSED_PREFIXES.some((prefix) => scheme.startsWith(prefix))).toBe(
-        false,
-      )
+    for (const scheme of OPEN_URL_SCHEME_POLICY.ALLOWED) {
+      expect(OPEN_URL_SCHEME_POLICY.REFUSED).not.toContain(scheme)
+      expect(
+        OPEN_URL_SCHEME_POLICY.REFUSED_PREFIXES.some((prefix) => scheme.startsWith(prefix)),
+      ).toBe(false)
     }
   })
 

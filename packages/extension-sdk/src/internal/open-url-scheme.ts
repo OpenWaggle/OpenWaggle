@@ -1,19 +1,28 @@
 /**
  * Which schemes a manifest's `openUrlSchemes` may declare, so its Memory notes' links open in
  * another app, each after the person allows it once (Q53, Q66 in ADR 0097). `https` links open
- * without a declaration. A declared scheme opens only when it is on `ALLOWED`, a short list of note
- * and knowledge apps whose links open a page, which OpenWaggle reviews and ships; adding one is a
- * change to this list. `REFUSED` and `REFUSED_PREFIXES` stay as a second check whatever the list
- * says: they run code, read local files, reach the browser's or the system's own pages, start a
- * system tool or store, or belong to OpenWaggle. A declared scheme that does not open is dropped
- * with a warning, never failing the manifest, so changing the list never stops an extension.
+ * without a declaration. A declared scheme opens only when it is on
+ * `OPEN_URL_SCHEME_POLICY.ALLOWED`, a short list of note and knowledge apps whose links open a page,
+ * which OpenWaggle reviews and ships; adding one is a change to that list. `REFUSED` and
+ * `REFUSED_PREFIXES` stay as a second check whatever the list says: they run code, read local
+ * files, reach the browser's or the system's own pages, start a system tool or store, or belong to
+ * OpenWaggle. A declared scheme that does not open is dropped with a warning, never failing the
+ * manifest, so changing the list never stops an extension.
  */
 export const OPEN_URL_SCHEME = {
   MAX_LENGTH: 32,
   MAX_ITEMS: 8,
   PATTERN: /^[a-z][a-z0-9+.-]*$/,
   WEB: 'https',
-  ALLOWED: Object.freeze([
+} as const
+
+/**
+ * Which declared schemes open. Kept apart from `OPEN_URL_SCHEME`, and as plain lists rather than
+ * frozen ones or Sets, so a bundle that reads only the name rule (the renderer's manifest schema)
+ * leaves them out.
+ */
+export const OPEN_URL_SCHEME_POLICY = {
+  ALLOWED: [
     'obsidian',
     'logseq',
     'zotero',
@@ -23,8 +32,8 @@ export const OPEN_URL_SCHEME = {
     'x-devonthink-item',
     // Joplin: its links only open a note, a notebook or a tag.
     'joplin',
-  ] as const),
-  REFUSED: Object.freeze([
+  ],
+  REFUSED: [
     'http',
     'file',
     'javascript',
@@ -36,19 +45,13 @@ export const OPEN_URL_SCHEME = {
     'devtools',
     'view-source',
     'search-ms',
-  ] as const),
-  REFUSED_PREFIXES: Object.freeze([
-    'openwaggle',
-    'ms-',
-    'x-apple',
-    'itms',
-    'chrome',
-    'microsoft',
-  ] as const),
-} as const
+  ],
+  REFUSED_PREFIXES: ['openwaggle', 'ms-', 'x-apple', 'itms', 'chrome', 'microsoft'],
+} as const satisfies Record<string, readonly string[]>
 
-const ALLOWED: ReadonlySet<string> = new Set(OPEN_URL_SCHEME.ALLOWED)
-const REFUSED: ReadonlySet<string> = new Set(OPEN_URL_SCHEME.REFUSED)
+function listed(list: readonly string[], scheme: string) {
+  return list.includes(scheme)
+}
 
 /** Why `value` is not a URL scheme name (lowercase, without the colon), or null when it is one. */
 export function openUrlSchemeNameProblem(value: string) {
@@ -72,12 +75,12 @@ export function openUrlSchemeProblem(scheme: string) {
   if (nameProblem !== null) return nameProblem
   if (scheme === OPEN_URL_SCHEME.WEB) return 'https links open without being declared.'
   if (
-    REFUSED.has(scheme) ||
-    OPEN_URL_SCHEME.REFUSED_PREFIXES.some((prefix) => scheme.startsWith(prefix))
+    listed(OPEN_URL_SCHEME_POLICY.REFUSED, scheme) ||
+    OPEN_URL_SCHEME_POLICY.REFUSED_PREFIXES.some((prefix) => scheme.startsWith(prefix))
   ) {
     return `OpenWaggle never opens ${scheme}: links for an extension.`
   }
-  if (!ALLOWED.has(scheme)) {
+  if (!listed(OPEN_URL_SCHEME_POLICY.ALLOWED, scheme)) {
     return `${scheme}: is not on OpenWaggle's list of apps note links may open.`
   }
   return null

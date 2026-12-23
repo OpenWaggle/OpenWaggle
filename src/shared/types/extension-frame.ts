@@ -1,7 +1,7 @@
 import type { OpenWaggleExtensionSurfaceContext } from '@shared/extension-context'
 import type { SchemaType } from '@shared/schema'
+import type { extensionFolderDialogWindowRequestSchema } from '@shared/schemas/extension-folder-dialog-window'
 import type {
-  extensionFolderDialogWindowRequestSchema,
   extensionFrameConfigSchema,
   extensionFrameRegisterInputSchema,
   extensionFrameUnregisterInputSchema,
