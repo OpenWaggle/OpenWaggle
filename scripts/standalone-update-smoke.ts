@@ -18,6 +18,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { parseTarballName } from './standalone-install-smoke.ts'
+import { smokeUpdateLock } from './standalone-update-smoke-lock.ts'
 import { runWhenInvokedDirectly } from './support/direct-invocation.ts'
 
 const execFile = promisify(execFileCallback)
@@ -30,7 +31,6 @@ const HTTP_NOT_FOUND = 404
 const SHA256_HEX_LENGTH = 64
 const EXPECTED_ARGS_INDEX = 2
 const EXIT_FAILURE = 1
-const EXIT_CONFLICT = 6
 const JSON_INDENT = 2
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$/u
 /** The Session Host's boot file; without it a version's Host cannot start. */
@@ -280,14 +280,14 @@ export async function smokeStandaloneUpdate(tarballPath: string) {
     }
 
     // 4. The Host it started holds no lock; an update refuses one another process holds.
-    const lockFile = path.join(hostRoot, '.update.lock')
-    expectExit(await run('flock', ['-n', lockFile, 'true'], env), 0, 'flock after the update')
-    const lockedArgs = ['-n', lockFile, launcher, 'update', '--yes']
-    const locked = await run('flock', lockedArgs, releaseEnv('failing'))
-    expectExit(locked, EXIT_CONFLICT, 'openwaggle update while another process holds the lock')
-    if (!locked.stderr.includes('Another OpenWaggle install or update is changing')) {
-      throw new Error(`Expected the update to refuse a held lock, got: ${locked.stderr}`)
-    }
+    await smokeUpdateLock({
+      lockFile: path.join(hostRoot, '.update.lock'),
+      launcher,
+      env,
+      updateEnv: releaseEnv('failing'),
+      run,
+      log: (line) => process.stdout.write(line),
+    })
 
     // 5. A version whose Host cannot start moves current back to the working one.
     const rolledBack = await run(launcher, ['update', '--yes'], releaseEnv('failing'))
