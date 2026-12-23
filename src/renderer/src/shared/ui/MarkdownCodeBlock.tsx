@@ -5,10 +5,12 @@ import { cn } from '@/shared/lib/cn'
 import { api } from '@/shared/lib/ipc'
 import { isReactElementWithProps } from '@/shared/lib/react-element-guard'
 import { Button } from './Button'
+import { MermaidDiagram } from './MermaidDiagram'
 import { PlainTextBlock } from './PlainTextBlock'
 import { SyntaxBlock } from './SyntaxBlock'
 
 const COPY_FEEDBACK_MS = 2_000
+const MERMAID_LANGUAGE = 'mermaid'
 
 function textContent(node: ReactNode): string {
   if (typeof node === 'string') return node
@@ -49,6 +51,25 @@ export function MarkdownCodeBlock({
     window.setTimeout(() => setCopied(false), COPY_FEEDBACK_MS)
   }
 
+  const sourceView = highlight ? (
+    <SyntaxBlock
+      key="complete"
+      source={source}
+      language={language ?? 'text'}
+      {...(theme === undefined ? {} : { theme })}
+      ariaLabel={`${language ?? 'Plain text'} source`}
+      className="bg-transparent text-sm leading-relaxed"
+    />
+  ) : (
+    <PlainTextBlock
+      reason="performance"
+      ariaLabel={`${language ?? 'Plain text'} streaming source`}
+      className="syntax-typography rounded-none bg-transparent p-3 text-sm leading-relaxed"
+    >
+      {source}
+    </PlainTextBlock>
+  )
+
   return (
     <div
       className={cn(
@@ -74,23 +95,11 @@ export function MarkdownCodeBlock({
           {copied ? 'Copied' : 'Copy'}
         </Button>
       </div>
-      {highlight ? (
-        <SyntaxBlock
-          key="complete"
-          source={source}
-          language={language ?? 'text'}
-          {...(theme === undefined ? {} : { theme })}
-          ariaLabel={`${language ?? 'Plain text'} source`}
-          className="bg-transparent text-sm leading-relaxed"
-        />
+      {/* A Mermaid block is drawn once it is complete; while it streams it stays text. */}
+      {highlight && language?.toLowerCase() === MERMAID_LANGUAGE ? (
+        <MermaidDiagram source={source} sourceView={sourceView} />
       ) : (
-        <PlainTextBlock
-          reason="performance"
-          ariaLabel={`${language ?? 'Plain text'} streaming source`}
-          className="syntax-typography rounded-none bg-transparent p-3 text-sm leading-relaxed"
-        >
-          {source}
-        </PlainTextBlock>
+        sourceView
       )}
     </div>
   )
