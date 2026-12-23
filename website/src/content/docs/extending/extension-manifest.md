@@ -211,7 +211,7 @@ Two calls in a frame need no capability, because the frame's window handles them
 | `openWaggle.actions.openExternal(url)` | Opens an `http:` or `https:` link in the user's browser. Any other link does nothing |
 | `openWaggle.actions.chooseFolder({ title, defaultPath })` | Shows the folder dialog, where the user can also make a new folder. Returns `{ path }`, or `null` when the user cancels |
 
-`chooseFolder` takes an optional `title` of up to 200 characters and an optional `defaultPath` of up to 4,096. With other input it returns `null` and shows no dialog. The dialog's title starts with your extension's name, as in `Memory Notebook: Choose the vault`, or `Memory Notebook: Choose a folder` without a `title`. The app window shows one folder dialog at a time, whichever extension asked, and a call while one is open returns `null`. Under automation (`OPENWAGGLE_AUTOMATION=1`, which hidden QA sets) no dialog opens and the call returns `null`. In a `trusted.main` module, which has no window, both calls throw.
+`chooseFolder` takes an optional `title` of up to 200 characters and an optional `defaultPath` of up to 4,096. With other input it returns `null` and shows no dialog. The dialog's title starts with your extension's name and ID, as in `Memory Notebook (memory-notebook): Choose the vault`, or `Memory Notebook (memory-notebook): Choose a folder` without a `title`. OpenWaggle shows it on one line: a line break, tab or other control character becomes a space. On macOS, where the dialog can hide its title, the same line is shown above the folder list. The app window shows one folder dialog at a time, whichever extension asked, and a call while one is open returns `null`. Under automation (`OPENWAGGLE_AUTOMATION=1`, which hidden QA sets) no dialog opens and the call returns `null`. In a `trusted.main` module, which has no window, both calls throw.
 
 ### Failure codes
 
@@ -326,9 +326,9 @@ A Memory provider's note can carry an `openUrl`, which **Open where it is kept**
 "openUrlSchemes": ["obsidian"]
 ```
 
-With that, a note whose `openUrl` is `obsidian://open?vault=Work&file=Plans` keeps its link. The first time the user opens a link of a declared kind, OpenWaggle asks whether the extension may open any link of that kind in other apps. The answer is kept for that extension and scheme, outside the extension, and the user can take it back in the extension's details. Uninstalling the extension forgets it. A link of a kind the manifest does not declare is dropped, and the note shows no button.
+With that, a note whose `openUrl` is `obsidian://open?vault=Work&file=Plans` keeps its link. The first time the user opens a link of a declared kind, OpenWaggle asks whether the extension may open any link of that kind in other apps. The answer is kept for that extension package and scheme, outside the extension, and the user can take it back in the extension's details. A project's package and a global package with the same `id` each get their own answer. Uninstalling or removing the package forgets its answers. A link of a kind the manifest does not declare is dropped, and the note shows no button.
 
-Only these schemes open. OpenWaggle reviews each one: a note or knowledge app whose links open a page.
+Only these schemes open. OpenWaggle reviews each one: a note or knowledge app whose links open or change a note. Some of these links change a note rather than only open it, such as Obsidian's `new` or Bear's `add-text` and `trash`. That is why the user allows each kind once, for any link of that kind from that extension.
 
 | Scheme | App |
 | --- | --- |
@@ -362,6 +362,8 @@ Each part of OpenWaggle checks what it can see:
 | Session Host, when it lists notes | The link's form, the refusals, the list, and the manifest's `openUrlSchemes`. A link that fails is dropped |
 | Session Host, when the user opens a note | All of the above again on the note's current link, then the user's answer. A question carries a one-time answer for that note, extension and scheme. If the note's link changed before the user answered, OpenWaggle saves nothing and asks again |
 | The app window, before it opens the link | The link's form, the refusals and the list. It never sees the manifest or the answers, so it relies on the Session Host for those |
+
+The one-time answer proves that the Session Host asked about that note, extension and scheme, and that the note's link had not changed when the user answered. It does not prove that a person clicked **Allow**. Code running in OpenWaggle's own app page can call every action the app itself can, so it is trusted like the app, as is a `trusted.main` module, which runs inside OpenWaggle. Extension frames, inline visualizations and MCP Apps load in frames with their own origins and cannot reach those actions. They can neither ask the question nor answer it.
 
 ## Docs topics
 

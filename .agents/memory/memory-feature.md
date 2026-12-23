@@ -361,20 +361,30 @@ rewrites a hand-edited note. Logs name kinds only.
   loader's `open-url-scheme-ignored` diagnostic, `ignored` in the requirements view), never an
   invalid manifest. `trusted-main-activation.ts` passes only the listed schemes to the registry.
 - `domain/memory/note-link.ts` reads every link through `new URL` and hands on its `href`; it
-  refuses `NOTE_OPEN_URL_UNSAFE_CHARACTER` (C0, space, DEL), credentials and >4,096 characters
-  before or after normalising. `noteLinkVerdict` (Host, with the declaration) and
+  refuses `hasUnsafeNoteUrlCharacter` (C0, space, DEL; `shared/utils/note-open-url.ts`),
+  credentials and >4,096 characters before or after normalising; an over-long link's scheme is
+  read from its first characters (`noteLinkScheme`), never parsed whole. `noteLinkVerdict` (Host, with the declaration) and
   `openableNoteLinkHref` (window: form, refusals, list only).
 - The renderer never sends a URL. **Open where it is kept** calls the window's
   `memory:open-note-link` (`ipc/memory-note-link.ts`), which asks the Host's
   `memory:resolve-note-link` (`application/memory/note-links.ts`, not read-only). `needs-approval`
   carries `extensionId` and a one-time `approvalToken` (`note-link-approvals.ts`: per note,
-  extension and scheme, 5 minutes, in memory, spent on any use). Allow resends the token; the Host
+  package and scheme, 5 minutes, at most 32 open with the oldest dropped, expired ones pruned on
+  mint, in memory, spent on any use). Allow resends the token; the Host
   saves only when it matches the note's current link, else asks again with a new token.
 - Only the Host writes `extensionOpenUrlSchemesAllowed`: it is in `settingsSchema` but not
-  `settingsWireFields`, so `settings:update` drops it. Take back is
-  `memory:revoke-note-link-scheme`, called from `ExtensionAllowedLinks` (not the store, to keep it
-  out of the first screen); `uninstallExtension` calls `forgetExtensionNoteLinkAllows`
-  (via `serviceOption`, failure logged).
+  `settingsWireFields`, so `settings:update` drops it. Keys are packages, `noteLinkAllowKey`
+  (`global:<id>`, `project:<projectPath>:<id>`): a project package may share a global one's ID.
+  Take back is `memory:revoke-note-link-scheme` with ID and scope, called from
+  `ExtensionAllowedLinks` (not the store, to keep it out of the first screen);
+  `uninstallExtension` and the workflow's `removeExtensionPackage` call
+  `forgetExtensionNoteLinkAllows(id, scope)` (via `serviceOption`, failure logged). Every write
+  goes through one module semaphore (`updateAllowed`), which re-reads the map inside the permit.
+- Trust boundary: the token proves the Host asked and the link did not change; it does not prove a
+  person clicked. Only the app's own renderer document has `window.api` (preload in the main frame
+  only; extension frames are opaque-origin, visualizations and MCP Apps are on their own
+  custom-protocol origins and navigation-locked). Review round 2 kept this, with no native
+  confirmation.
 - When the Host says it saved an Allow, the window calls `announceSettingsChanged` before it opens
   (the open can fail, always under hidden QA), and `use-note-link.ts` re-reads Settings after any
   Allow. Before this, Links you allowed stayed empty until a reload after a blocked open.
