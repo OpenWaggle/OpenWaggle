@@ -19,40 +19,8 @@ export interface PiWagglePresetsFileData {
   readonly hiddenBuiltInPresetIds: readonly string[]
 }
 
-/** The presets file's fields, each still unchecked. */
-interface UncheckedPresetsFile {
-  readonly wagglePresets?: unknown
-  readonly hiddenBuiltInPresetIds?: unknown
-}
-
-function presetsFileFields(value: unknown) {
-  const file: UncheckedPresetsFile =
-    typeof value === 'object' && value !== null && !Array.isArray(value) ? value : {}
-  return file
-}
-
 function uniqueStrings(values: readonly string[]) {
   return [...new Set(values)].sort((left, right) => left.localeCompare(right))
-}
-
-function rawPresetValues(value: unknown) {
-  const { wagglePresets } = presetsFileFields(value)
-  const result: readonly unknown[] = Array.isArray(wagglePresets) ? wagglePresets : []
-  return result
-}
-
-function rawHiddenBuiltInIds(value: unknown) {
-  const { hiddenBuiltInPresetIds } = presetsFileFields(value)
-  if (!Array.isArray(hiddenBuiltInPresetIds)) {
-    const result: readonly string[] = []
-    return result
-  }
-
-  const ids: string[] = []
-  for (const id of hiddenBuiltInPresetIds) {
-    if (typeof id === 'string' && id.trim().length > 0) ids.push(id)
-  }
-  return ids
 }
 
 function parsePresetValues(rawPresets: readonly unknown[]) {
@@ -64,6 +32,19 @@ function parsePresetValues(rawPresets: readonly unknown[]) {
     }
   }
   return presets
+}
+
+/** The presets and hidden built-in ids a file holds, each list still unchecked. */
+function presetData(presets: unknown, hidden: unknown) {
+  const ids: string[] = []
+  for (const id of Array.isArray(hidden) ? hidden : []) {
+    if (typeof id === 'string' && id.trim().length > 0) ids.push(id)
+  }
+  const data: PiWagglePresetsFileData = {
+    wagglePresets: Array.isArray(presets) ? parsePresetValues(presets) : [],
+    hiddenBuiltInPresetIds: uniqueStrings(ids),
+  }
+  return data
 }
 
 /** The legacy `waggle-presets.json` of the user. It is read, and no longer written. */
@@ -78,22 +59,10 @@ export function getPiWaggleProjectPresetsPath(projectPath: string) {
   return join(projectPath, PI_CONFIG_DIR, WAGGLE_PRESETS_FILE)
 }
 
+/** The legacy `waggle-presets.json`'s presets; a file that is not there holds none. */
 export async function readPiWagglePresetsFileData(filePath: string) {
-  try {
-    const raw = await readFile(filePath, 'utf-8')
-    const parsed: unknown = raw.trim().length > 0 ? JSON.parse(raw) : {}
-    const data: PiWagglePresetsFileData = {
-      wagglePresets: parsePresetValues(rawPresetValues(parsed)),
-      hiddenBuiltInPresetIds: uniqueStrings(rawHiddenBuiltInIds(parsed)),
-    }
-    return data
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-      const data: PiWagglePresetsFileData = { wagglePresets: [], hiddenBuiltInPresetIds: [] }
-      return data
-    }
-    throw error
-  }
+  const fields = await readPiWaggleSettingsFields(filePath)
+  return presetData(fields.wagglePresets, fields.hiddenBuiltInPresetIds)
 }
 
 export async function readPiWagglePresetsFile(filePath: string) {
@@ -139,7 +108,7 @@ export function getPiWaggleProjectSettingsPath(projectPath: string) {
 }
 
 /** One value of a `waggle.json`, as stored: JSON that this package has not checked. */
-export type PiWaggleSettingsValue = string | number | boolean | null | object
+export type PiWaggleSettingsValue = string | number | boolean | null | object | undefined
 
 /** A `waggle.json` as stored: its top-level keys. */
 export type PiWaggleSettingsFields = Readonly<Record<string, PiWaggleSettingsValue>>
@@ -148,46 +117,31 @@ function isRecord(value: unknown): value is PiWaggleSettingsFields {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function toFields(value: unknown, filePath: string) {
-  if (!isRecord(value)) {
-    throw new Error(`${filePath} does not hold a JSON object, so it was left as it is.`)
-  }
-  const fields: PiWaggleSettingsFields = { ...value }
-  return fields
-}
-
-function isNotFound(error: unknown) {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT'
-}
-
 /**
  * The file's top-level keys, empty when it is not there. A file that is not JSON, or whose top
  * level is not an object, fails the read, so a write never overwrites it.
  */
 export async function readPiWaggleSettingsFields(filePath: string) {
+  let raw: string
   try {
-    const raw = await readFile(filePath, 'utf-8')
-    return toFields(raw.trim().length > 0 ? JSON.parse(raw) : {}, filePath)
+    raw = await readFile(filePath, 'utf-8')
   } catch (error) {
-    if (isNotFound(error)) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       const empty: PiWaggleSettingsFields = {}
       return empty
     }
     throw error
   }
+  const parsed: unknown = raw.trim().length > 0 ? JSON.parse(raw) : {}
+  if (!isRecord(parsed)) {
+    throw new Error(`${filePath} does not hold a JSON object, so it was left as it is.`)
+  }
+  const fields: PiWaggleSettingsFields = parsed
+  return fields
 }
 
 /** One read-change-write at a time per file in this process, so two saves in a row both land. */
 const settingsQueues = new Map<string, Promise<unknown>>()
-
-function inSettingsQueue<A>(filePath: string, work: () => Promise<A>) {
-  const previous = settingsQueues.get(filePath) ?? Promise.resolve()
-  const run = previous.then(work, work)
-  settingsQueues.set(filePath, run)
-  return run.finally(() => {
-    if (settingsQueues.get(filePath) === run) settingsQueues.delete(filePath)
-  })
-}
 
 /**
  * Reads the file, applies `update` to its top-level keys and writes the result through a
@@ -199,7 +153,7 @@ export function updatePiWaggleSettingsFields(
   filePath: string,
   update: (fields: PiWaggleSettingsFields) => PiWaggleSettingsFields,
 ) {
-  return inSettingsQueue(filePath, async () => {
+  const work = async () => {
     const next = update(await readPiWaggleSettingsFields(filePath))
     const temporary = `${filePath}.${randomUUID()}.tmp`
     await mkdir(dirname(filePath), { recursive: true })
@@ -210,6 +164,11 @@ export function updatePiWaggleSettingsFields(
       await rm(temporary, { force: true })
       throw error
     }
+  }
+  const run = (settingsQueues.get(filePath) ?? Promise.resolve()).then(work, work)
+  settingsQueues.set(filePath, run)
+  return run.finally(() => {
+    if (settingsQueues.get(filePath) === run) settingsQueues.delete(filePath)
   })
 }
 
@@ -221,13 +180,7 @@ function sequentialSection(fields: PiWaggleSettingsFields) {
 
 function sequentialFileData(fields: PiWaggleSettingsFields) {
   const section = sequentialSection(fields)
-  const data: PiWagglePresetsFileData = {
-    wagglePresets: parsePresetValues(rawPresetValues({ wagglePresets: section[PRESETS_KEY] })),
-    hiddenBuiltInPresetIds: uniqueStrings(
-      rawHiddenBuiltInIds({ hiddenBuiltInPresetIds: section[HIDDEN_BUILT_INS_KEY] }),
-    ),
-  }
-  return data
+  return presetData(section[PRESETS_KEY], section[HIDDEN_BUILT_INS_KEY])
 }
 
 /**
@@ -251,15 +204,13 @@ export function updatePiWaggleSettingsFileData(
   return updatePiWaggleSettingsFields(filePath, (fields) => {
     const data = update(sequentialFileData(fields))
     const hidden = uniqueStrings(data.hiddenBuiltInPresetIds)
-    const otherKeys = Object.fromEntries(
-      Object.entries(sequentialSection(fields)).filter(([key]) => key !== HIDDEN_BUILT_INS_KEY),
-    )
+    // An undefined value is left out of the JSON, so no hidden ids writes no key.
     return {
       ...fields,
       [SEQUENTIAL_KEY]: {
-        ...otherKeys,
+        ...sequentialSection(fields),
         [PRESETS_KEY]: data.wagglePresets,
-        ...(hidden.length > 0 ? { [HIDDEN_BUILT_INS_KEY]: hidden } : {}),
+        [HIDDEN_BUILT_INS_KEY]: hidden.length > 0 ? hidden : undefined,
       },
     }
   })
@@ -271,16 +222,12 @@ export function writePiWaggleSettingsFileData(filePath: string, data: PiWagglePr
 }
 
 /**
- * Several files' presets as one, lowest priority first: a preset of a later file replaces one of
- * an earlier file with the same id, and every file's hidden built-ins hide.
+ * Several files' presets as one, lowest priority first. `mergePiWagglePresetLayers` lets a later
+ * preset replace an earlier one of the same id, and every file's hidden built-ins hide.
  */
 export function combinePiWagglePresetFiles(files: readonly PiWagglePresetsFileData[]) {
-  const byId = new Map<string, WagglePreset>()
-  for (const file of files) {
-    for (const preset of file.wagglePresets) byId.set(preset.id, preset)
-  }
   const data: PiWagglePresetsFileData = {
-    wagglePresets: [...byId.values()],
+    wagglePresets: files.flatMap((file) => file.wagglePresets),
     hiddenBuiltInPresetIds: uniqueStrings(files.flatMap((file) => file.hiddenBuiltInPresetIds)),
   }
   return data

@@ -189,13 +189,20 @@ describe('pi-waggle waggle.json', () => {
     expect(names.get('shared')).toBe('Legacy project over user')
   })
 
-  it('combines files lowest first, with the later preset winning and every hidden id kept', () => {
+  it('combines files lowest first, so the later preset wins in the merge, and keeps every hidden id', () => {
     const combined = combinePiWagglePresetFiles([
       { wagglePresets: [customPreset('a', 'First')], hiddenBuiltInPresetIds: ['debate'] },
       { wagglePresets: [customPreset('a', 'Second')], hiddenBuiltInPresetIds: ['red-team'] },
     ])
 
-    expect(combined.wagglePresets.map((preset) => preset.name)).toEqual(['Second'])
+    const merged = mergePiWagglePresetLayers({
+      builtIns: [],
+      userPresets: combined.wagglePresets,
+      projectPresets: [],
+      userHiddenBuiltInPresetIds: [],
+      projectHiddenBuiltInPresetIds: [],
+    })
+    expect(merged.map((entry) => entry.preset.name)).toEqual(['Second'])
     expect(combined.hiddenBuiltInPresetIds).toEqual(['debate', 'red-team'])
   })
 })

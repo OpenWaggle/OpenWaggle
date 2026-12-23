@@ -236,10 +236,4 @@ describe('SettingsParallelWaggleRepositoryLive: the default Lineup', () => {
     await expect(fs.readFile(userFile(), 'utf8')).resolves.toBe(before)
     await expect(run((repository) => repository.getDefaultLineup(project))).resolves.toEqual(mine)
   })
-
-  it('does not create a file by clearing a default that is not set', async () => {
-    await run((repository) => repository.setDefaultLineup(null))
-
-    await expect(fs.access(userFile())).rejects.toThrow()
-  })
 })

@@ -225,6 +225,7 @@ export interface PiWagglePresetsFileData {
 export declare function getPiWaggleUserPresetsPath(agentDir?: string): string;
 /** The legacy `waggle-presets.json` of a project. It is read, and no longer written. */
 export declare function getPiWaggleProjectPresetsPath(projectPath: string): string;
+/** The legacy `waggle-presets.json`'s presets; a file that is not there holds none. */
 export declare function readPiWagglePresetsFileData(filePath: string): Promise<PiWagglePresetsFileData>;
 export declare function readPiWagglePresetsFile(filePath: string): Promise<readonly WagglePreset[]>;
 export declare function writePiWagglePresetsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
@@ -234,7 +235,7 @@ export declare function getPiWaggleUserSettingsPath(agentDir?: string): string;
 /** A project's `.pi/waggle.json`, which `pi-waggle` reads and writes. */
 export declare function getPiWaggleProjectSettingsPath(projectPath: string): string;
 /** One value of a `waggle.json`, as stored: JSON that this package has not checked. */
-export type PiWaggleSettingsValue = string | number | boolean | null | object;
+export type PiWaggleSettingsValue = string | number | boolean | null | object | undefined;
 /** A `waggle.json` as stored: its top-level keys. */
 export type PiWaggleSettingsFields = Readonly<Record<string, PiWaggleSettingsValue>>;
 /**
@@ -264,8 +265,8 @@ export declare function updatePiWaggleSettingsFileData(filePath: string, update:
 /** Replaces the `sequential` section's presets and hidden built-ins; see the update above. */
 export declare function writePiWaggleSettingsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
 /**
- * Several files' presets as one, lowest priority first: a preset of a later file replaces one of
- * an earlier file with the same id, and every file's hidden built-ins hide.
+ * Several files' presets as one, lowest priority first. `mergePiWagglePresetLayers` lets a later
+ * preset replace an earlier one of the same id, and every file's hidden built-ins hide.
  */
 export declare function combinePiWagglePresetFiles(files: readonly PiWagglePresetsFileData[]): PiWagglePresetsFileData;
 ```
@@ -755,6 +756,7 @@ export interface PiWagglePresetsFileData {
 export declare function getPiWaggleUserPresetsPath(agentDir?: string): string;
 /** The legacy `waggle-presets.json` of a project. It is read, and no longer written. */
 export declare function getPiWaggleProjectPresetsPath(projectPath: string): string;
+/** The legacy `waggle-presets.json`'s presets; a file that is not there holds none. */
 export declare function readPiWagglePresetsFileData(filePath: string): Promise<PiWagglePresetsFileData>;
 export declare function readPiWagglePresetsFile(filePath: string): Promise<readonly WagglePreset[]>;
 export declare function writePiWagglePresetsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
@@ -764,7 +766,7 @@ export declare function getPiWaggleUserSettingsPath(agentDir?: string): string;
 /** A project's `.pi/waggle.json`, which `pi-waggle` reads and writes. */
 export declare function getPiWaggleProjectSettingsPath(projectPath: string): string;
 /** One value of a `waggle.json`, as stored: JSON that this package has not checked. */
-export type PiWaggleSettingsValue = string | number | boolean | null | object;
+export type PiWaggleSettingsValue = string | number | boolean | null | object | undefined;
 /** A `waggle.json` as stored: its top-level keys. */
 export type PiWaggleSettingsFields = Readonly<Record<string, PiWaggleSettingsValue>>;
 /**
@@ -794,8 +796,8 @@ export declare function updatePiWaggleSettingsFileData(filePath: string, update:
 /** Replaces the `sequential` section's presets and hidden built-ins; see the update above. */
 export declare function writePiWaggleSettingsFileData(filePath: string, data: PiWagglePresetsFileData): Promise<void>;
 /**
- * Several files' presets as one, lowest priority first: a preset of a later file replaces one of
- * an earlier file with the same id, and every file's hidden built-ins hide.
+ * Several files' presets as one, lowest priority first. `mergePiWagglePresetLayers` lets a later
+ * preset replace an earlier one of the same id, and every file's hidden built-ins hide.
  */
 export declare function combinePiWagglePresetFiles(files: readonly PiWagglePresetsFileData[]): PiWagglePresetsFileData;
 ```

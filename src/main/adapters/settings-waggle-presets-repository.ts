@@ -16,8 +16,8 @@ import { describeError } from '../utils/describe-error'
 import { WagglePresetsRepository } from '../ports/waggle-presets-repository'
 import { BUILT_IN_WAGGLE_PRESETS } from './settings-waggle-presets-built-ins'
 import {
-  projectWaggleSettingsFiles,
-  userWaggleSettingsFiles,
+  projectWaggleFiles,
+  userWaggleFiles,
   type WaggleSettingsScopeFiles,
 } from './waggle-settings-paths'
 
@@ -30,66 +30,47 @@ function hydratePreset(raw: unknown) {
   }
 
   const preset = result.data
+  const [first, second] = preset.config.agents
   const value: WagglePreset = {
     ...preset,
     id: WagglePresetId(preset.id),
     config: {
       ...preset.config,
       agents: [
-        {
-          ...preset.config.agents[0],
-          model: createWaggleModelBinding(preset.config.agents[0].model),
-        },
-        {
-          ...preset.config.agents[1],
-          model: createWaggleModelBinding(preset.config.agents[1].model),
-        },
+        { ...first, model: createWaggleModelBinding(first.model) },
+        { ...second, model: createWaggleModelBinding(second.model) },
       ],
     },
   }
   return value
 }
 
-function hydratePresets(rawPresets: readonly unknown[] | undefined) {
-  if (!rawPresets) {
-    return [] satisfies WagglePreset[]
-  }
-
-  const presets: WagglePreset[] = []
-  for (const rawPreset of rawPresets) {
-    const preset = hydratePreset(rawPreset)
-    if (preset) {
-      presets.push(preset)
-    }
-  }
-  return presets
+/** The presets of `raw` that decode, hydrated; the rest are skipped. */
+function hydratePresets(raw: readonly unknown[]) {
+  return raw.flatMap((entry) => {
+    const preset = hydratePreset(entry)
+    return preset ? [preset] : []
+  })
 }
 
-function isWagglePreset(value: WagglePreset | null): value is WagglePreset {
-  return value !== null
-}
+const NO_PRESETS: PiWagglePresetsFileData = { wagglePresets: [], hiddenBuiltInPresetIds: [] }
 
-function emptyPresetState() {
-  return { presets: [] satisfies WagglePreset[], hiddenBuiltInPresetIds: [] satisfies string[] }
+function readOrNone(filePath: string, read: typeof readPiWaggleSettingsFileData) {
+  return read(filePath).catch((error: unknown) => {
+    logger.warn('Failed to read Waggle presets', { filePath, error: describeError(error) })
+    return NO_PRESETS
+  })
 }
 
 /** One scope's presets: the legacy file, then Pi's `waggle.json`, then OpenWaggle's (ADR 0103). */
 async function readScopePresetState(files: WaggleSettingsScopeFiles) {
-  const read = (label: string, filePath: string, readFile: typeof readPiWaggleSettingsFileData) =>
-    readFile(filePath).catch((error: unknown) => {
-      logger.warn(`Failed to read ${label} Waggle presets`, {
-        filePath,
-        error: describeError(error),
-      })
-      const empty: PiWagglePresetsFileData = { wagglePresets: [], hiddenBuiltInPresetIds: [] }
-      return empty
-    })
-  const [legacy, pi, openwaggle] = await Promise.all([
-    read('legacy', files.legacy, readPiWagglePresetsFileData),
-    read('Pi', files.pi, readPiWaggleSettingsFileData),
-    read('OpenWaggle', files.openwaggle, readPiWaggleSettingsFileData),
-  ])
-  const combined = combinePiWagglePresetFiles([legacy, pi, openwaggle])
+  const combined = combinePiWagglePresetFiles(
+    await Promise.all([
+      readOrNone(files.legacy, readPiWagglePresetsFileData),
+      readOrNone(files.pi, readPiWaggleSettingsFileData),
+      readOrNone(files.openwaggle, readPiWaggleSettingsFileData),
+    ]),
+  )
   return {
     presets: hydratePresets(combined.wagglePresets),
     hiddenBuiltInPresetIds: combined.hiddenBuiltInPresetIds,
@@ -98,8 +79,7 @@ async function readScopePresetState(files: WaggleSettingsScopeFiles) {
 
 /** The one file the app writes for a scope: OpenWaggle's own `waggle.json`. */
 function writeTarget(projectPath?: string | null) {
-  return (projectPath ? projectWaggleSettingsFiles(projectPath) : userWaggleSettingsFiles())
-    .openwaggle
+  return (projectPath ? projectWaggleFiles(projectPath) : userWaggleFiles()).openwaggle
 }
 
 function validatePresetForSave(preset: WagglePreset) {
@@ -126,10 +106,10 @@ function normalizeSavedPreset(preset: WagglePreset) {
 
 async function listWagglePresets(projectPath?: string | null) {
   const [userState, projectState] = await Promise.all([
-    readScopePresetState(userWaggleSettingsFiles()),
+    readScopePresetState(userWaggleFiles()),
     projectPath
-      ? readScopePresetState(projectWaggleSettingsFiles(projectPath))
-      : emptyPresetState(),
+      ? readScopePresetState(projectWaggleFiles(projectPath))
+      : { presets: [], hiddenBuiltInPresetIds: [] },
   ])
 
   return mergePiWagglePresetLayers({
@@ -138,10 +118,7 @@ async function listWagglePresets(projectPath?: string | null) {
     projectPresets: projectState.presets,
     userHiddenBuiltInPresetIds: userState.hiddenBuiltInPresetIds,
     projectHiddenBuiltInPresetIds: projectState.hiddenBuiltInPresetIds,
-  }).flatMap((entry) => {
-    const preset = hydratePreset(entry.preset)
-    return isWagglePreset(preset) ? [preset] : []
-  })
+  }).flatMap((entry) => hydratePresets([entry.preset]))
 }
 
 /**
