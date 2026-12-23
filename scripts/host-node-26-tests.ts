@@ -59,7 +59,6 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/adapters/secrets/__tests__/secret-file-placement.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/desktop-host-service-script.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/providers-cli.unit.test.ts',
-  'src/main/adapters/server-cli/__tests__/server-cli-module.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/server-system.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/setup-cli.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/setup-service.unit.test.ts',

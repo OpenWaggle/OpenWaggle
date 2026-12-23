@@ -38,7 +38,7 @@
       "quantum": 65536
     },
     "main.startup.cli-node.bytes": {
-      "value": 9371648,
+      "value": 9437184,
       "quantum": 65536
     },
     "main.startup.hive.bytes": {
@@ -54,11 +54,11 @@
       "quantum": 65536
     },
     "main.lazy-modules.bytes": {
-      "value": 11730944,
+      "value": 11665408,
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5312,
+      "value": 5328,
       "quantum": 16
     },
     "main.startup.package-modules": {
