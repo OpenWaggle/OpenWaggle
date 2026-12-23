@@ -66,6 +66,9 @@ describe('Local Session Memory providers revision (40)', () => {
     ['memory:import-sources', []],
     ['memory:import-preview', [{ kind: 'chosen', name: 'notes.md', text: '- a' }]],
     ['memory:import-notes', [{ origin: 'notes.md', notes: [{ text: 'a' }] }]],
+    // Source control host tokens (ADR 0098) were added to revision 40 before it shipped.
+    ['source-control:save-host-token', [{ provider: 'github', host: 'github.com', token: 't' }]],
+    ['source-control:remove-host-token', [{ provider: 'github', host: 'github.com' }]],
   ] as const)('sends %s only to a revision-40 Host', (channel, args) => {
     expect(HOST_UI_REVISION_40_REQUIRED_CHANNELS).toContain(channel)
     const command = hostUi(channel, args)
@@ -88,7 +91,12 @@ describe('Local Session Memory providers revision (40)', () => {
     expect(isReadOnlyHostUiInvocation('memory:import-notes', [])).toBe(false)
   })
 
-  it('names what a revision-39 Host lacks before sending a provider change', async () => {
+  it.each([
+    ['memory:list-providers', 'several Memory providers'],
+    ['linked-change-requests:list', 'linked change requests'],
+    ['source-control:save-host-token', 'saving source control tokens'],
+    ['source-control:remove-host-token', 'saving source control tokens'],
+  ] as const)('names what a revision-39 Host lacks before sending %s', async (channel, lacks) => {
     vi.mocked(openLocalSessionConnection).mockResolvedValue(
       fromPartial({
         socket: { destroy: vi.fn() },
@@ -106,12 +114,12 @@ describe('Local Session Memory providers revision (40)', () => {
     await expect(
       executeLocalSessionCommand({
         paths: resolveLocalSessionHostPaths({ userDataRoot: '/test-profile' }),
-        payload: hostUi('memory:list-providers'),
+        payload: hostUi(channel),
         clientKind: 'gui',
         clientVersion: 'test',
         supportedRevisions: [39],
       }),
-    ).rejects.toThrow('The connected Session Host does not support several Memory providers.')
+    ).rejects.toThrow(`The connected Session Host does not support ${lacks}.`)
     expect(writeLocalSessionFrame).not.toHaveBeenCalled()
   })
 

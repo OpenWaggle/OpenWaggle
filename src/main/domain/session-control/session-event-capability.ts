@@ -9,6 +9,8 @@ const EVENT_CAPABILITY = {
   'session-export-changed': 'sessions:export',
   'session-state-changed': 'sessions:discover',
   'session-list-changed': 'sessions:discover',
+  // Names the Session only: its links are read through a Host UI channel.
+  'session-change-requests-changed': 'sessions:discover',
   'semantic-discovery-readiness-changed': 'sessions:discover',
   'default-thinking-level-changed': 'sessions:discover',
   'session-title-model-refused': 'sessions:discover',

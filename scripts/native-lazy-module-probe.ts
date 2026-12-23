@@ -5,8 +5,9 @@
  * there would otherwise show only as a Session with no web search, no extension loaded from a
  * file, a Run on an OpenAI, Google, Anthropic or Amazon Bedrock model that fails, highlighting
  * that never learns more than 21 languages, a syntax import, Session export, Office attachment,
- * MCP bundle install or Codex import that fails, Cargo and Hatch tasks that never show, file mentions that find no file, or a
- * Session whose messages' images and links are never found.
+ * MCP bundle install or Codex import that fails, Cargo and Hatch tasks that never show, file mentions that find no file, a
+ * Session whose messages' images and links are never found, or a GitHub pull request that never
+ * loads.
  */
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -32,6 +33,7 @@ import { YAUZL_MODULE_FILE_NAME } from '../src/main/adapters/yauzl/yauzl-module-
 import { TOML_MODULE_FILE_NAME } from '../src/main/adapters/toml/toml-module-file'
 import { FAST_GLOB_MODULE_FILE_NAME } from '../src/main/adapters/fast-glob/fast-glob-module-file'
 import { WS_MODULE_FILE_NAME } from '../src/main/adapters/ws/ws-module-file'
+import { GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME } from '../src/main/adapters/source-control/github-change-requests/github-change-requests-module-file'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
 export const LAZY_MODULES_PROBE_TIMEOUT_MS = 30_000
@@ -64,6 +66,10 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: TOML_MODULE_FILE_NAME, exportName: 'parse' },
   { fileName: FAST_GLOB_MODULE_FILE_NAME, exportName: 'loadFastGlob' },
   { fileName: WS_MODULE_FILE_NAME, exportName: 'WebSocket' },
+  {
+    fileName: GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME,
+    exportName: 'loadGithubChangeRequests',
+  },
 ] as const
 
 const requireFile = createRequire(import.meta.url)

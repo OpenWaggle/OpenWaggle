@@ -1,10 +1,16 @@
 import type { SessionId } from '@shared/types/brand'
 import type { RecordSessionChangeRequestInput } from '@shared/types/session-resource'
 import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
+import { createLogger } from '../logger'
+import { LinkedChangeRequestRepository } from '../ports/linked-change-request-repository'
 import { SessionRepository } from '../ports/session-repository'
 import { SessionResourceRepository } from '../ports/session-resource-repository'
 import { withSessionResourceInvalidation } from './session-resource-invalidation'
 import { sha256 } from '../adapters/platform/hashing'
+import { linkChangeRequest } from './linked-change-requests'
+
+const logger = createLogger('session-resource-recording')
 
 const SHORT_COMMIT_HASH_LENGTH = 12
 
@@ -40,7 +46,44 @@ function stableChangeRequestOccurrenceId(sessionId: SessionId, url: string) {
   return `created:change-request:${sessionId}:${digest}`
 }
 
+/**
+ * A created change request is also a Linked change request with the `composer` source. Only the
+ * Session Host holds the links; elsewhere (a process without the repository) the Output alone is
+ * recorded. A link that cannot be written never fails the Output, which is what the person sees.
+ */
+function linkCreatedChangeRequest(sessionId: SessionId, input: RecordSessionChangeRequestInput) {
+  return Effect.gen(function* () {
+    const links = yield* Effect.serviceOption(LinkedChangeRequestRepository)
+    if (Option.isNone(links)) return
+    const result = yield* linkChangeRequest(sessionId, { url: input.url }, 'composer', {
+      title: input.title,
+    }).pipe(Effect.provideService(LinkedChangeRequestRepository, links.value), Effect.result)
+    if (result._tag === 'Failure') {
+      logger.warn('Could not link a created change request to its Session', {
+        sessionId,
+        error: String(result.failure),
+      })
+      return
+    }
+    if (result.success.status !== 'refused') return
+    logger.info('Did not link a created change request to its Session', {
+      sessionId,
+      reason: result.success.reason,
+    })
+  })
+}
+
 export function recordSessionChangeRequest(
+  sessionId: SessionId,
+  input: RecordSessionChangeRequestInput,
+  occurrenceContext?: SessionOutputOccurrenceContext,
+) {
+  return recordChangeRequestOutput(sessionId, input, occurrenceContext).pipe(
+    Effect.tap(() => linkCreatedChangeRequest(sessionId, input)),
+  )
+}
+
+function recordChangeRequestOutput(
   sessionId: SessionId,
   input: RecordSessionChangeRequestInput,
   occurrenceContext?: SessionOutputOccurrenceContext,

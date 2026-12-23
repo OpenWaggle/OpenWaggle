@@ -85,6 +85,9 @@
     // The entry the build makes fast-glob-module.js from (scripts/vite/fast-glob-lazy-module.ts).
     // Only that entry imports the peers slot, so it is unused from the main bundle's graph too.
     "src/main/adapters/fast-glob/fast-glob-module-entry.ts",
+    // The entry the build makes github-change-requests-module.js from
+    // (scripts/vite/github-change-requests-lazy-module.ts); it imports the peers slot.
+    "src/main/adapters/source-control/github-change-requests/github-change-requests-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
@@ -400,6 +403,11 @@
     { "file": "src/main/adapters/http-server/http-server-module-peers.ts", "exports": ["httpServerPeer"] },
     // The same for the fast-glob module (`slotExport`, scripts/vite/fast-glob-lazy-module.ts).
     { "file": "src/main/adapters/fast-glob/fast-glob-module-peers.ts", "exports": ["fastGlobPeer"] },
+    // The same for the GitHub change-request module (scripts/vite/github-change-requests-lazy-module.ts).
+    {
+      "file": "src/main/adapters/source-control/github-change-requests/github-change-requests-module-peers.ts",
+      "exports": ["githubChangeRequestsPeer"]
+    },
     { "file": "scripts/package-release-promotion.ts", "exports": ["verifyPromotionBundle"] },
     {
       "file": "scripts/package-release-artifact-contract.ts",

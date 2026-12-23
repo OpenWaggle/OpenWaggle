@@ -1,0 +1,247 @@
+import type {
+  ChangeRequestCheckoutSuccess,
+  OpenChangeRequestPayload,
+  SourceControlRepositoryIdentity,
+} from '@shared/types/change-request'
+import type {
+  ChangeRequestActivity,
+  ChangeRequestCommentUpdate,
+  ChangeRequestLabelCandidates,
+  ChangeRequestLabelsInput,
+  ChangeRequestReactionInput,
+  ChangeRequestReviewerCandidates,
+  ChangeRequestReviewersInput,
+  ChangeRequestReviewInput,
+  ChangeRequestThreadReply,
+  ChangeRequestThreadResolution,
+} from '@shared/types/change-request-conversation'
+import type {
+  ChangeRequestActionInput,
+  ChangeRequestCapabilities,
+  ChangeRequestHostTarget,
+  ChangeRequestOutcome,
+  ChangeRequestRepositoryTarget,
+  ChangeRequestTarget,
+  ChangeRequestUpdateInput,
+} from '@shared/types/change-request-driver'
+import type {
+  ChangeRequestCheckLog,
+  ChangeRequestCheckRerun,
+  ChangeRequestChecks,
+  ChangeRequestDetail,
+  ChangeRequestDiffFiles,
+  ChangeRequestFileContents,
+  ChangeRequestFilePatch,
+  ChangeRequestInvolvement,
+  ChangeRequestListState,
+  ChangeRequestPage,
+  ChangeRequestSummary,
+  ChangeRequestViewedFile,
+  ChangeRequestViewedFiles,
+  ChangeRequestViewer,
+  ChangeRequestViewerPermissions,
+} from '@shared/types/change-request-hosted'
+import type { ForkChangeRequestHead } from './source-control-provider'
+
+/*
+ * Change-request driver port (ADR 0098). One driver per Source control provider implements it,
+ * over whatever transport suits that provider. A driver gets its Provider credential elsewhere;
+ * nothing here names a token. Every method answers a ChangeRequestOutcome and never throws.
+ *
+ * Only `viewer`, `list`, `summary` and `detail` are required. Each optional method belongs to a
+ * capability flag; the change-request service turns a flag off when its method is missing and
+ * answers `unsupported` for it, so a driver omits what its host cannot do.
+ */
+
+type Outcome<T> = Promise<ChangeRequestOutcome<T>>
+
+export interface ChangeRequestListInput {
+  readonly target: ChangeRequestRepositoryTarget
+  readonly state: ChangeRequestListState
+  readonly limit: number
+  readonly cursor?: string
+}
+
+export interface ChangeRequestHostListInput {
+  readonly target: ChangeRequestHostTarget
+  readonly involvement: ChangeRequestInvolvement
+  readonly state: ChangeRequestListState
+  readonly limit: number
+  readonly cursor?: string
+}
+
+export interface ChangeRequestCheckSelection {
+  /** Ids from a checks read of the same request. */
+  readonly checkIds: readonly string[]
+}
+
+export interface ChangeRequestCheckLogInput extends ChangeRequestCheckSelection {
+  /** How many of the log's last lines to return. */
+  readonly tailLines: number
+}
+
+export interface ChangeRequestFileInput {
+  readonly path: string
+  readonly previousPath?: string
+}
+
+/** A change request opened from a fork, or the repository a fork came from. */
+export type ChangeRequestForkParent =
+  | { readonly found: true; readonly parent: SourceControlRepositoryIdentity }
+  | { readonly found: false }
+
+/** A checkout result; the checkout ran in the target's working path. */
+export type ChangeRequestCheckout = Pick<ChangeRequestCheckoutSuccess, 'reference'>
+
+export interface ChangeRequestDriver {
+  /** The Source control provider this driver serves; the service's registry key. */
+  readonly id: string
+  readonly capabilities: ChangeRequestCapabilities
+  /**
+   * False when every read must go out to the host: the service then neither caches nor shares a
+   * read, as the CLI drivers behaved before the service. Cached when absent.
+   */
+  readonly cachesReads?: boolean
+
+  readonly viewer: (target: ChangeRequestRepositoryTarget) => Outcome<ChangeRequestViewer>
+  readonly list: (input: ChangeRequestListInput) => Outcome<ChangeRequestPage>
+  readonly summary: (target: ChangeRequestTarget) => Outcome<ChangeRequestSummary>
+  readonly detail: (target: ChangeRequestTarget) => Outcome<ChangeRequestDetail>
+
+  /** `hostWideList`: requests that involve the viewer anywhere on the host. */
+  readonly listInvolvingViewer?: (input: ChangeRequestHostListInput) => Outcome<ChangeRequestPage>
+
+  /** `activity` */
+  readonly activity?: (target: ChangeRequestTarget) => Outcome<ChangeRequestActivity>
+
+  /** `checks` */
+  readonly checks?: (target: ChangeRequestTarget) => Outcome<ChangeRequestChecks>
+  /** `checkLogs` */
+  readonly checkLogs?: (
+    target: ChangeRequestTarget,
+    input: ChangeRequestCheckLogInput,
+  ) => Outcome<readonly ChangeRequestCheckLog[]>
+  /** `rerunChecks` */
+  readonly rerunChecks?: (
+    target: ChangeRequestTarget,
+    input: ChangeRequestCheckSelection,
+  ) => Outcome<readonly ChangeRequestCheckRerun[]>
+
+  /** `diff` */
+  readonly diffFiles?: (
+    target: ChangeRequestTarget,
+    cursor: string | null,
+  ) => Outcome<ChangeRequestDiffFiles>
+  /** `diff` */
+  readonly filePatch?: (
+    target: ChangeRequestTarget,
+    input: ChangeRequestFileInput,
+  ) => Outcome<ChangeRequestFilePatch>
+  /** `fileContents` */
+  readonly fileContents?: (
+    target: ChangeRequestTarget,
+    input: ChangeRequestFileInput,
+  ) => Outcome<ChangeRequestFileContents>
+
+  /** `viewedFilesOnHost` */
+  readonly viewedFiles?: (target: ChangeRequestTarget) => Outcome<ChangeRequestViewedFiles>
+  /** `viewedFilesOnHost` */
+  readonly setViewedFiles?: (
+    target: ChangeRequestTarget,
+    files: readonly ChangeRequestViewedFile[],
+  ) => Outcome<null>
+
+  /** `viewerPermissions` */
+  readonly permissions?: (target: ChangeRequestTarget) => Outcome<ChangeRequestViewerPermissions>
+
+  /**
+   * `actions`, `mergeMethods`, `updateBranchMethods`. Answers the request as the host left it,
+   * or null when the reply did not include it.
+   */
+  readonly runAction?: (
+    target: ChangeRequestTarget,
+    input: ChangeRequestActionInput,
+  ) => Outcome<ChangeRequestDetail | null>
+
+  /** `edit` */
+  readonly update?: (target: ChangeRequestTarget, input: ChangeRequestUpdateInput) => Outcome<null>
+
+  /** `comment` */
+  readonly comment?: (target: ChangeRequestTarget, body: string) => Outcome<null>
+  /** `editComment` */
+  readonly updateComment?: (
+    target: ChangeRequestTarget,
+    input: ChangeRequestCommentUpdate,
+  ) => Outcome<null>
+  /** `threadReplies` */
+  readonly replyToThread?: (
+    target: ChangeRequestTarget,
+    input: ChangeRequestThreadReply,
+  ) => Outcome<null>
+  /** `resolveThreads` */
+  readonly setThreadResolved?: (
+    target: ChangeRequestTarget,
+    input: ChangeRequestThreadResolution,
+  ) => Outcome<null>
+  /** `reactions` */
+  readonly setReaction?: (
+    target: ChangeRequestTarget,
+    input: ChangeRequestReactionInput,
+  ) => Outcome<null>
+  /** `reviewVerdicts`, `lineComments` */
+  readonly submitReview?: (
+    target: ChangeRequestTarget,
+    input: ChangeRequestReviewInput,
+  ) => Outcome<null>
+
+  /** `reviewers` */
+  readonly reviewerCandidates?: (
+    target: ChangeRequestTarget,
+    query: string | null,
+  ) => Outcome<ChangeRequestReviewerCandidates>
+  /** `reviewers` */
+  readonly setReviewers?: (
+    target: ChangeRequestTarget,
+    input: ChangeRequestReviewersInput,
+  ) => Outcome<null>
+  /** `labels` */
+  readonly labelCandidates?: (target: ChangeRequestTarget) => Outcome<ChangeRequestLabelCandidates>
+  /** `labels` */
+  readonly setLabels?: (
+    target: ChangeRequestTarget,
+    input: ChangeRequestLabelsInput,
+  ) => Outcome<null>
+
+  /** `create`; `draftRequests` when `payload.draft` is honoured. */
+  readonly create?: (
+    target: ChangeRequestRepositoryTarget,
+    payload: OpenChangeRequestPayload,
+  ) => Outcome<ChangeRequestSummary>
+  /** `checkout`: checks the request out into `target.workingPath`. */
+  readonly checkout?: (target: ChangeRequestTarget) => Outcome<ChangeRequestCheckout>
+  /** `defaultBranch` */
+  readonly defaultBranch?: (target: ChangeRequestRepositoryTarget) => Outcome<string>
+
+  /**
+   * `branchLookup`: the request whose head is `ref` in this same repository, as a Session's branch
+   * badge shows it: the open one, otherwise the most recent of any state, or `no-change-request`.
+   */
+  readonly findForBranch?: (
+    target: ChangeRequestRepositoryTarget,
+    ref: string,
+  ) => Outcome<ChangeRequestSummary>
+
+  /** `forkLookups` */
+  readonly forkParent?: (target: ChangeRequestRepositoryTarget) => Outcome<ChangeRequestForkParent>
+  /** `forkLookups`: the open request in this repository whose head is the fork's branch. */
+  readonly findForForkHead?: (
+    target: ChangeRequestRepositoryTarget,
+    head: ForkChangeRequestHead,
+  ) => Outcome<ChangeRequestSummary>
+
+  /**
+   * `liveEvents`: calls `onChange` whenever the host says the request may have changed. Returns
+   * the function that stops listening.
+   */
+  readonly subscribeEvents?: (target: ChangeRequestTarget, onChange: () => void) => () => void
+}

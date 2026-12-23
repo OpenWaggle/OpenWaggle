@@ -151,6 +151,7 @@ const eventPayloadSchema = Schema.Union([
     stateRevision: Schema.Number,
     operation: Schema.String,
   }),
+  sessionEvent('session-change-requests-changed', {}),
   sessionEvent('session-list-changed', {
     change: Schema.Literals(['created', 'updated', 'archived', 'unarchived', 'deleted']),
   }),

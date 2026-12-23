@@ -1,6 +1,6 @@
 # Source-Control Provider CLI Adapters And Stacked-Action Workflow
 
-Status: accepted
+Status: accepted. ADR 0098 supersedes the CLI-only transport and the "no OpenWaggle-managed provider tokens" non-goal; the provider port and the stacked-action workflow stand.
 
 OpenWaggle will support a full remote git lifecycle (push, pull, open/resolve change requests) for GitHub and GitLab through their official CLIs behind a port, and orchestrating multi-step git intents in a main-process workflow service. This records the CLI-vs-API and multi-provider trade-offs.
 

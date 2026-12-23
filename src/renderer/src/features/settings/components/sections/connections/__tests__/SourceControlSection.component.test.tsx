@@ -29,6 +29,7 @@ const OVERVIEW: SourceControlHostsOverview = {
         { login: 'me', active: true },
         { login: 'me-enterprise', active: false },
       ],
+      credential: null,
     },
     {
       host: 'git.corp.example',
@@ -38,6 +39,7 @@ const OVERVIEW: SourceControlHostsOverview = {
       unsupported: false,
       cliInstalled: false,
       accounts: [],
+      credential: null,
     },
     {
       host: 'ghe.corp.example',
@@ -47,6 +49,7 @@ const OVERVIEW: SourceControlHostsOverview = {
       unsupported: false,
       cliInstalled: true,
       accounts: [{ login: 'dev', active: true }],
+      credential: null,
     },
     {
       host: 'code.corp.example',
@@ -56,6 +59,7 @@ const OVERVIEW: SourceControlHostsOverview = {
       unsupported: false,
       cliInstalled: true,
       accounts: [],
+      credential: null,
     },
     {
       host: 'svn.corp.example',
@@ -65,8 +69,15 @@ const OVERVIEW: SourceControlHostsOverview = {
       cli: null,
       cliInstalled: false,
       accounts: [],
+      credential: null,
     },
   ],
+}
+
+/** One part of a row's second line; a login inside it sits in its own element. */
+function metaPart(text: string) {
+  return (_content: string, element: Element | null) =>
+    element?.parentElement?.tagName === 'P' && element.textContent === text
 }
 
 function hostRow(host: string) {
@@ -89,13 +100,13 @@ describe('SourceControlSection', () => {
 
     const github = await screen.findByRole('listitem', { name: 'github.com' })
     expect(within(github).getByText('Public host')).toBeInTheDocument()
-    expect(within(github).getByText('2 accounts')).toBeInTheDocument()
+    expect(within(github).getByText('2 accounts')).toHaveAttribute('title', '@me, @me-enterprise')
     const corp = hostRow('git.corp.example')
     expect(within(corp).getByText('Chosen by you')).toBeInTheDocument()
     expect(within(corp).getByText('glab not installed')).toBeInTheDocument()
     const enterprise = hostRow('ghe.corp.example')
     expect(within(enterprise).getByText('From your gh sign-in')).toBeInTheDocument()
-    expect(within(enterprise).getByText('Signed in as @dev')).toBeInTheDocument()
+    expect(within(enterprise).getByText(metaPart('Signed in as @dev'))).toBeInTheDocument()
     const named = hostRow('code.corp.example')
     expect(within(named).getByText('From the host name')).toBeInTheDocument()
     expect(within(named).getByText('Not signed in')).toBeInTheDocument()

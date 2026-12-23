@@ -102,9 +102,7 @@ export function sourceControlToolHarness(options: HarnessOptions = {}) {
         code: 'no-change-request',
         message: 'No change request.',
       },
-      provider: fromPartial<SourceControlProvider>({
-        account: () => options.providerAccount ?? null,
-      }),
+      account: options.providerAccount ?? null,
       repository: GITLAB_REPOSITORY,
       forkLookupFailed: options.forkLookupFailed ?? false,
     })),

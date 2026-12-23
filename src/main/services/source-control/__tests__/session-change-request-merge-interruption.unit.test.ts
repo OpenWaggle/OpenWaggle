@@ -5,6 +5,8 @@ import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
 import { raceHostUiRequestWithSignal } from '../../../application/host-ui-request-cancellation'
 import { runWithGitMutationLock } from '../../git/mutation-lock'
+import { configureChangeRequestDrivers } from '../change-request-service-runtime'
+import { detail, fakeDriver } from './change-request-service-fixtures'
 
 /** As a local mutation waits for another OpenWaggle process. */
 const LOCK_WAIT = { waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS }
@@ -16,10 +18,12 @@ const { merge, verifiedDetailsMock } = vi.hoisted(() => ({
   verifiedDetailsMock: vi.fn((_bound: unknown, result: unknown) => result),
 }))
 
-const changeRequest = {
-  headCommit: 'abc123',
-  merge: { allowed: true, methods: ['squash'], reason: null },
-}
+const { changeRequest } = vi.hoisted(() => ({
+  changeRequest: {
+    headCommit: 'abc123',
+    merge: { allowed: true, methods: ['squash'], reason: null },
+  },
+}))
 
 vi.mock('../session-change-requests', async (importOriginal) => {
   const original = await importOriginal<typeof import('../session-change-requests')>()
@@ -27,18 +31,13 @@ vi.mock('../session-change-requests', async (importOriginal) => {
     identity: { url: URL, reference: '7' },
     binding: {
       info: { id: 'github' },
-      provider: {
-        getChangeRequestDetails: async () => ({ ok: true, changeRequest }),
-        mergeChangeRequest: () => {
-          merge.started.resolve()
-          return merge.answer.promise
-        },
-      },
+      repository: { provider: 'github', host: 'github.com', owner: 'example', repository: 'repo' },
     },
   }
   return {
     ...original,
     sessionRequestContext: () => Effect.succeed({ bound, resolved: {}, bindings: [] }),
+    serviceDetails: async () => ({ result: { ok: true, changeRequest }, account: null }),
     sessionOwnedChangeRequestUrls: () => Effect.succeed({ urls: new Set([URL]) }),
     verifiedDetails: (boundRequest: unknown, result: unknown) => {
       const value: unknown = verifiedDetailsMock(boundRequest, result)
@@ -56,6 +55,15 @@ const { mergeConfirmedSessionChangeRequest } = await import('../session-change-r
  */
 describe('a confirmed change request merge when the desktop app goes away', () => {
   it('holds the repository lock until the provider answered, then verifies the answer', async () => {
+    // The merge goes through the change-request service's driver (ADR 0098).
+    configureChangeRequestDrivers([
+      fakeDriver({
+        runAction: () => {
+          merge.started.resolve()
+          return fromAny(merge.answer.promise)
+        },
+      }),
+    ])
     const connection = new AbortController()
     const request = raceHostUiRequestWithSignal(
       mergeConfirmedSessionChangeRequest(SessionId('session-1'), '/tmp/repo-merge', {
@@ -83,14 +91,16 @@ describe('a confirmed change request merge when the desktop app goes away', () =
     )
     await new Promise((resolve) => setTimeout(resolve, 20))
     order.push('merge answered')
-    merge.answer.resolve({ ok: true, changeRequest })
+    const merged = detail({ url: URL, state: 'merged' })
+    merge.answer.resolve({ ok: true, value: merged })
     await next
+    configureChangeRequestDrivers(null)
 
     await expect(sent).resolves.toBe('aborted')
     expect(order).toEqual(['merge answered', 'next mutation'])
     expect(verifiedDetailsMock).toHaveBeenLastCalledWith(expect.anything(), {
       ok: true,
-      changeRequest,
+      changeRequest: merged,
     })
   })
 })

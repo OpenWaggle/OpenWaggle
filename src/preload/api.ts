@@ -4,6 +4,7 @@ import { attachmentApi } from './attachment-api'
 import { browserPreviewApi } from './browser-preview-api'
 import { desktopNotificationsApi } from './desktop-notifications-api'
 import { invoke, on, send } from './electron-transport'
+import { linkedChangeRequestsApi } from './linked-change-requests-api'
 import { onboardingApi } from './onboarding-api'
 import { providersApi } from './providers-api'
 import { scheduledTasksApi } from './scheduled-tasks-api'
@@ -11,6 +12,7 @@ import { sessionCreationApi } from './session-creation-api'
 import { sessionDataApi } from './session-data-api'
 import { sessionPopOutApi } from './session-pop-out-api'
 import { settingsApi } from './settings-api'
+import { sourceControlApi } from './source-control-api'
 import { startupApi } from './startup-api'
 import { worktreesApi } from './worktrees-api'
 
@@ -210,6 +212,7 @@ export const api: OpenWaggleApi = {
   createGitBranch: invoke('git:branches:create'),
   validateGitBranchName: invoke('git:branches:validate-name'),
   ...worktreesApi,
+  ...linkedChangeRequestsApi,
   getLocalVcsStatus: invoke('git:vcs-status:local'),
   getRemoteVcsStatus: invoke('git:vcs-status:remote'),
   runStackedGitAction: invoke('git:stacked-action:run'),
@@ -219,10 +222,7 @@ export const api: OpenWaggleApi = {
   checkoutChangeRequest: invoke('git:change-request:checkout'),
   getChangeRequestPanel: invoke('git:change-request:panel'),
   mergeChangeRequest: invoke('git:change-request:merge'),
-  getSourceControlHosts: invoke('source-control:hosts'),
-  getChangeRequestOpenDestination: invoke('source-control:open-destination'),
-  configureSourceControl: invoke('source-control:configure'),
-  refreshSourceControlStatus: invoke('source-control:refresh-status'),
+  ...sourceControlApi,
 
   // Attachments and voice
   ...attachmentApi,

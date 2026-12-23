@@ -1,0 +1,9 @@
+import { hostHandle } from './typed-ipc'
+
+/** Linked change requests are Session Host state; the window relays each request to it. */
+export function registerLinkedChangeRequestHandlers() {
+  hostHandle('linked-change-requests:list')
+  hostHandle('linked-change-requests:summaries')
+  hostHandle('linked-change-requests:link')
+  hostHandle('linked-change-requests:unlink')
+}

@@ -1,0 +1,133 @@
+import type {
+  ChangeRequestCapabilities,
+  ChangeRequestFailure,
+} from '@shared/types/change-request-driver'
+import type { ChangeRequestDriver } from '../../ports/change-request-driver'
+
+/*
+ * The drivers the change-request service knows, by provider id. A driver's declared capabilities
+ * are trusted only as far as its methods go: a flag whose method is missing is turned off here,
+ * so the window never offers what the driver would refuse.
+ */
+
+export type ChangeRequestCapabilityFlag = {
+  [K in keyof ChangeRequestCapabilities]: ChangeRequestCapabilities[K] extends boolean ? K : never
+}[keyof ChangeRequestCapabilities]
+
+type OptionalMethod = Exclude<
+  keyof ChangeRequestDriver,
+  'id' | 'capabilities' | 'viewer' | 'list' | 'summary' | 'detail'
+>
+
+const FLAG_METHODS: readonly (readonly [ChangeRequestCapabilityFlag, readonly OptionalMethod[]])[] =
+  [
+    ['hostWideList', ['listInvolvingViewer']],
+    ['activity', ['activity']],
+    ['checks', ['checks']],
+    ['checkLogs', ['checkLogs']],
+    ['rerunChecks', ['rerunChecks']],
+    ['diff', ['diffFiles', 'filePatch']],
+    ['fileContents', ['fileContents']],
+    ['viewedFilesOnHost', ['viewedFiles', 'setViewedFiles']],
+    ['viewerPermissions', ['permissions']],
+    ['edit', ['update']],
+    ['comment', ['comment']],
+    ['editComment', ['updateComment']],
+    ['threadReplies', ['replyToThread']],
+    ['resolveThreads', ['setThreadResolved']],
+    ['reactions', ['setReaction']],
+    ['lineComments', ['submitReview']],
+    ['reviewers', ['reviewerCandidates', 'setReviewers']],
+    ['labels', ['labelCandidates', 'setLabels']],
+    ['create', ['create']],
+    ['draftRequests', ['create']],
+    ['checkout', ['checkout']],
+    ['defaultBranch', ['defaultBranch']],
+    ['branchLookup', ['findForBranch']],
+    ['forkLookups', ['forkParent', 'findForForkHead']],
+    ['liveEvents', ['subscribeEvents']],
+  ]
+
+/** What a driver really offers: its declared flags, less those whose methods it lacks. */
+export function effectiveCapabilities(driver: ChangeRequestDriver) {
+  const declared = driver.capabilities
+  const effective: {
+    -readonly [K in keyof ChangeRequestCapabilities]: ChangeRequestCapabilities[K]
+  } = { ...declared }
+  for (const [flag, methods] of FLAG_METHODS) {
+    effective[flag] = declared[flag] && methods.every((method) => driver[method] !== undefined)
+  }
+  const acts = driver.runAction !== undefined
+  effective.actions = acts ? declared.actions : []
+  const merges = effective.actions.some(
+    (action) => action === 'merge' || action === 'enable-auto-merge',
+  )
+  effective.mergeMethods = merges ? declared.mergeMethods : []
+  effective.updateBranchMethods = effective.actions.includes('update-branch')
+    ? declared.updateBranchMethods
+    : []
+  effective.reviewVerdicts = driver.submitReview ? declared.reviewVerdicts : []
+  effective.lineComments = effective.lineComments && effective.reviewVerdicts.length > 0
+  effective.draftRequests = effective.draftRequests && effective.create
+  const value: ChangeRequestCapabilities = effective
+  return value
+}
+
+/** Flags a driver declares on that its methods cannot honour; empty for a consistent driver. */
+export function capabilityGaps(driver: ChangeRequestDriver) {
+  const effective = effectiveCapabilities(driver)
+  const declared = driver.capabilities
+  const gaps: string[] = []
+  for (const [flag] of FLAG_METHODS) {
+    if (declared[flag] && !effective[flag]) gaps.push(flag)
+  }
+  if (declared.actions.length > effective.actions.length) gaps.push('actions')
+  if (declared.mergeMethods.length > effective.mergeMethods.length) gaps.push('mergeMethods')
+  if (declared.updateBranchMethods.length > effective.updateBranchMethods.length) {
+    gaps.push('updateBranchMethods')
+  }
+  if (declared.reviewVerdicts.length > effective.reviewVerdicts.length) gaps.push('reviewVerdicts')
+  return gaps
+}
+
+export interface RegisteredChangeRequestDriver {
+  readonly driver: ChangeRequestDriver
+  readonly capabilities: ChangeRequestCapabilities
+}
+
+export function noDriverFailure(provider: string) {
+  const failure: ChangeRequestFailure = {
+    ok: false,
+    code: 'unsupported',
+    message: `OpenWaggle has no source-control driver for "${provider}".`,
+  }
+  return failure
+}
+
+export function unsupportedFailure(host: string, operation: string) {
+  const failure: ChangeRequestFailure = {
+    ok: false,
+    code: 'unsupported',
+    message: `OpenWaggle cannot ${operation} on ${host}.`,
+  }
+  return failure
+}
+
+export function invalidTargetFailure(message: string) {
+  const failure: ChangeRequestFailure = { ok: false, code: 'invalid-target', message }
+  return failure
+}
+
+/** Drivers by provider id. A later driver with the same id replaces the earlier one. */
+export function createChangeRequestDriverRegistry(drivers: readonly ChangeRequestDriver[]) {
+  const registered = new Map<string, RegisteredChangeRequestDriver>()
+  for (const driver of drivers) {
+    registered.set(driver.id, { driver, capabilities: effectiveCapabilities(driver) })
+  }
+  return {
+    get: (provider: string) => registered.get(provider) ?? null,
+    providers: () => [...registered.keys()],
+  }
+}
+
+export type ChangeRequestDriverRegistry = ReturnType<typeof createChangeRequestDriverRegistry>

@@ -9,6 +9,7 @@ import {
   NO_OPEN_CHANGE_REQUEST,
   type OpenChangeRequestState,
 } from '../source-control/fork-change-requests'
+import { reportFoundChangeRequest } from '../source-control/found-change-request-listener'
 import { sourceControlSettingsAccess } from '../source-control/source-control-runtime'
 import {
   attentionForFailure,
@@ -214,6 +215,14 @@ export function settleChangeRequest(scope: ChangeRequestLookupScope, lookup: Cha
         origin: sourceControlRepositoryKey(lookup.origin),
         holder: sourceControlRepositoryKey(lookup.holder),
       })
+      const { changeRequest } = lookup.state
+      if (changeRequest) {
+        reportFoundChangeRequest({
+          workingPath: scope.workingPath,
+          refName: scope.refName,
+          changeRequest,
+        })
+      }
     }
     return lookup.state
   }

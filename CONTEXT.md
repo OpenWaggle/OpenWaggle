@@ -1311,8 +1311,12 @@ One hostname recognised as an instance of a **Source control provider**, whether
 _Avoid_: enterprise account (an account signs in to a host), forge instance, server
 
 **Provider account**:
-One identity signed in to a **Source control host** through that provider's CLI; a host may hold several, and the one able to see a repository is remembered privately for that repository across all its checkouts and Sessions.
+One identity OpenWaggle can act as on a **Source control host**; a host may hold several, and the one able to see a repository is remembered privately for that repository across all its checkouts and Sessions.
 _Avoid_: enterprise account, CLI user, token
+
+**Provider credential**:
+The secret OpenWaggle presents to a **Source control host** to act as one **Provider account**. It comes from a token saved in Settings, a token in the **Session Host**'s environment, or the provider CLI's stored sign-in, tried in that order.
+_Avoid_: login, API key (that names a model provider's key)
 
 The Session Summary's Workspace section uses provider-specific language and exposes separate change, Workspace kind, branch, Git-action, and Change request rows while delegating mutations to the existing guarded Git workflows.
 
@@ -1321,8 +1325,20 @@ The compact Workspace-section popover that prepares a GitHub pull request or Git
 _Avoid_: full review dialog, immediate unreviewable change-request creation
 
 **Change request inspector**:
-The Session-bound right-sidebar view for an existing GitHub pull request or GitLab merge request. It shows bounded provider lifecycle detail and only the current-branch request or additional requests recorded as Outputs by that Session. Browser opening remains explicit. A merge is confirmed and then revalidated against the Session working path, repository/request identity, provider availability, merge state, and exact head commit before the provider CLI runs.
+The Session-bound right-sidebar view for an existing GitHub pull request or GitLab merge request. It shows the request's lifecycle detail, conversation, checks and actions, and only the current-branch request or additional requests recorded as Outputs by that Session. It shares its detail view with the **Change requests page**, drawn narrow, and sends code reading to the Changes panel. Browser opening remains explicit. A merge is confirmed and then revalidated against the Session working path, repository/request identity, provider availability, merge state, and exact head commit before the merge is sent to the provider.
 _Avoid_: browser-only request row, repository-wide request feed
+
+**Change requests page**:
+The **Sidebar page**, labelled "Pull requests", that lists the change requests that involve the person on every connected **Source control host**, whether or not their repository is a project or a Session works on them, and shows one in the wide detail view with its code review. Where a provider cannot list across a host, it lists the repositories of the person's projects. Its own name never changes with the provider; everything inside it uses the host's word for a request. A request there can start a Session on its branch.
+_Avoid_: PR dashboard, request feed, Merge requests page
+
+**Linked change request**:
+A change request the Host records as belonging to a Session's work: the request of the Session's branch, one the Session created through the composer, the agent's tools or a shell command, or one the person linked by hand. A Session may hold several and a request may be linked to several Sessions. The link is a pointer and grants no access. It is what puts the request on the Session's sidebar row, in its Session Summary and in its **Change request inspector**, and what a **Change request watch** delivers through.
+_Avoid_: attached PR, tracked PR, Session Output (an Output is how a link the Session created is recorded, not the link itself)
+
+**Change request watch**:
+The Host's standing follow of one change request on behalf of one Session. When checks fail, required checks pass, someone else comments or reviews, a conflict appears, or the request merges or closes, the Host delivers a message into the Session that says what changed and what to do about it. A person or the Session's agent starts it, for as long as checks run or until the request merges, and it ends by itself when the request merges or closes. It needs no skill or project instruction.
+_Avoid_: babysit (the name of one project's skill), Heartbeat (that fires on a schedule with a saved prompt), monitor, subscription
 
 **Change request open destination**:
 The choice of where activating a Change request row in the Session Summary goes: the **Change request inspector** (default) or the provider's own web page, opened wherever web links open. It is set user-wide and may be overridden per project, never per Session. The other destination always stays one explicit action away on the same row.

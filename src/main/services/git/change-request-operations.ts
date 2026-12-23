@@ -1,7 +1,12 @@
+import { toSourceControlFailure } from '@shared/types/change-request-driver'
+import { vcsChangeRequestOf } from '@shared/types/change-request-hosted'
 import type {
   ChangeRequestCheckoutResult,
+  ChangeRequestListResult,
   ChangeRequestPreflightPayload,
   ChangeRequestPreflightResult,
+  SourceControlFailure,
+  SourceControlProviderId,
 } from '@shared/types/git'
 import type { ChangeRequestAdoption } from '@shared/types/ipc-invoke-git'
 import { resolveAutoFeatureBranchName } from '@shared/utils/git-stacked-action'
@@ -11,8 +16,10 @@ import { resolveRepositoryChangeRequestIdentity } from '../../adapters/source-co
 import { invalidateGitStatusCache } from '../git-status-cache'
 import {
   buildChangeRequestFallbackUrl,
+  changeRequestReadiness,
   resolveSourceControlProvider,
 } from '../source-control/change-request-provider'
+import { changeRequestService } from '../source-control/change-request-service-runtime'
 import { listGitBranches } from './branch-list'
 import { planChangeRequestFetch } from './change-request-refs'
 import {
@@ -29,6 +36,23 @@ const NO_PROVIDER = {
   code: 'unknown',
   message: 'No supported source control provider.',
 } as const
+
+/**
+ * A checkout's failure. GitHub's checkout is the one operation still run by `gh`, so a token saved
+ * in Settings or a token variable does not count for it: a sign-in failure says so.
+ */
+export function checkoutFailure(
+  provider: SourceControlProviderId,
+  host: string,
+  failure: SourceControlFailure,
+) {
+  if (provider !== 'github' || failure.code !== 'not-authenticated') return failure
+  const explained: SourceControlFailure = {
+    ...failure,
+    message: `Checking out a pull request's branch needs the gh sign-in for ${host}; a token saved in Settings or a token variable is not used for it. ${failure.message}`,
+  }
+  return explained
+}
 
 /** Longer than a ref advertisement, because this transfers objects. */
 const CHANGE_REQUEST_FETCH_TIMEOUT_MS = 30_000
@@ -116,7 +140,7 @@ export function preflightChangeRequest(
     }
     const [readiness, browserUrl] = yield* Effect.promise(() =>
       Promise.all([
-        sourceControl.provider.authStatus(projectPath),
+        changeRequestReadiness(sourceControl, projectPath),
         buildChangeRequestFallbackUrl(projectPath, plannedPayload, false, sourceControl),
       ]),
     )
@@ -129,11 +153,25 @@ export function preflightChangeRequest(
   })
 }
 
+/** The open requests the list asks for, as many as the CLI listed before. */
+const CHANGE_REQUEST_LIST_LIMIT = 50
+
+/** The repository's open change requests, through the change-request service. */
 export function listChangeRequests(projectPath: string) {
   return Effect.gen(function* () {
     const sourceControl = yield* Effect.promise(() => resolveSourceControlProvider(projectPath))
     if (!sourceControl) return NO_PROVIDER
-    return yield* Effect.promise(() => sourceControl.provider.listChangeRequests(projectPath))
+    const outcome = yield* Effect.promise(() =>
+      changeRequestService().list({
+        target: { repository: sourceControl.repository, workingPath: projectPath },
+        state: 'open',
+        limit: CHANGE_REQUEST_LIST_LIMIT,
+      }),
+    )
+    const result: ChangeRequestListResult = outcome.ok
+      ? { ok: true, changeRequests: outcome.value.items.map(vcsChangeRequestOf) }
+      : toSourceControlFailure(outcome)
+    return result
   })
 }
 
@@ -173,8 +211,9 @@ export function checkoutChangeRequest(
       if (checkout.ok) {
         invalidateGitStatusCache(repositoryPath)
         invalidateVcsStatus(repositoryPath)
+        return checkout
       }
-      return checkout
+      return checkoutFailure(sourceControl.repository.provider, sourceControl.info.host, checkout)
     }),
     { refused: refusedGitMutation, waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS },
   ).pipe(Effect.uninterruptible)
