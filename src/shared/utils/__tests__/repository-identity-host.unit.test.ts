@@ -60,6 +60,24 @@ describe('the host of a Repository identity', () => {
     'git.private',
     'git.mail',
     'GIT.TEST.',
+    // Benchmarking, IETF protocol, multicast and reserved IPv4 ranges.
+    '198.18.0.1',
+    '198.19.255.255',
+    '192.0.0.8',
+    '224.0.0.1',
+    '239.1.1.1',
+    '240.0.0.1',
+    '255.255.255.255',
+    // Site-local and multicast IPv6, and every prefix that holds an IPv4 address.
+    '[fec0::1]',
+    '[ff02::1]',
+    '[::cb00:7107]',
+    '[::ffff:203.0.113.7]',
+    '[::ffff:0:cb00:7107]',
+    '[64:ff9b::cb00:7107]',
+    '[64:ff9b:1::cb00:7107]',
+    '[2001:0:cb00:7107::1]',
+    '[2002:cb00:7107::1]',
   ])('gives no remote identity on host %s', (host) => {
     for (const form of FORMS) {
       expect(identityOfOrigin(form(host))).toEqual({ kind: 'local', commonDirectory: COMMON })
@@ -74,7 +92,10 @@ describe('the host of a Repository identity', () => {
     { host: '203.0.113.7', key: '203.0.113.7' },
     { host: '100.128.0.1', key: '100.128.0.1' },
     { host: '[2001:db8::7]', key: '[2001:db8::7]' },
-    { host: '[::ffff:203.0.113.7]', key: '[::ffff:cb00:7107]' },
+    { host: '198.20.0.1', key: '198.20.0.1' },
+    { host: '192.0.1.1', key: '192.0.1.1' },
+    { host: '223.255.255.1', key: '223.255.255.1' },
+    { host: '[2003::1]', key: '[2003::1]' },
     { host: 'bücher.example.com', key: 'xn--bcher-kva.example.com' },
   ])('keeps a remote identity on host $host', ({ host, key }) => {
     const keys = FORMS.map((form) => identityOfOrigin(form(host)))

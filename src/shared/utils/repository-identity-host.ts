@@ -1,14 +1,10 @@
 import {
   type IpAddress,
   ipFromString,
+  ipFromStringUnsafe,
   ipv4ToOctets,
+  ipv6ToSegments,
   isIpv4Address,
-  isIpv4Mapped,
-  isLinkLocal,
-  isLoopback,
-  isPrivate,
-  isUniqueLocal,
-  isUnspecified,
 } from 'effect/net/NetAddress'
 import * as Result from 'effect/Result'
 
@@ -44,33 +40,77 @@ const PER_NETWORK_SUFFIXES = [
   'private',
   'mail',
 ]
-/** 100.64.0.0/10, the shared address space carrier NAT and Tailscale give out per network. */
-const CARRIER_NAT_FIRST_OCTET = 100
-const CARRIER_NAT_SECOND_OCTET_FROM = 64
-const CARRIER_NAT_SECOND_OCTET_BELOW = 128
+const IPV4_PART_BITS = 8
+const IPV6_PART_BITS = 16
 
-/** Whether an IPv4 address reaches the same machine from every network. */
-function isGlobalIpv4(octets: readonly number[]) {
-  const [first, second = 0] = octets
-  return (
-    first !== 0 &&
-    !(
-      first === CARRIER_NAT_FIRST_OCTET &&
-      second >= CARRIER_NAT_SECOND_OCTET_FROM &&
-      second < CARRIER_NAT_SECOND_OCTET_BELOW
-    )
-  )
+/**
+ * The address ranges that name a different machine, or none, from each network, or that hide an
+ * IPv4 address inside an IPv6 one:
+ *
+ * - IPv4: this network (0/8), private (10/8, 172.16/12, 192.168/16), carrier NAT and Tailscale
+ *   (100.64/10), loopback (127/8), link-local (169.254/16), IETF protocol assignments
+ *   (192.0.0/24), benchmarking (198.18/15), multicast (224/4), and reserved (240/4, which holds
+ *   the broadcast 255.255.255.255).
+ * - IPv6: IPv4-compatible (::/96, which holds `::` and `::1`), IPv4-mapped (::ffff:0:0/96) and
+ *   IPv4-translated (::ffff:0:0:0/96), NAT64 (64:ff9b::/32), Teredo (2001::/32), 6to4
+ *   (2002::/16), unique-local (fc00::/7), link-local (fe80::/10), site-local (fec0::/10) and
+ *   multicast (ff00::/8).
+ */
+const NON_GLOBAL_RANGES = [
+  '0.0.0.0/8',
+  '10.0.0.0/8',
+  '100.64.0.0/10',
+  '127.0.0.0/8',
+  '169.254.0.0/16',
+  '172.16.0.0/12',
+  '192.0.0.0/24',
+  '192.168.0.0/16',
+  '198.18.0.0/15',
+  '224.0.0.0/4',
+  '240.0.0.0/4',
+  '::/96',
+  '::ffff:0:0/96',
+  '::ffff:0:0:0/96',
+  '64:ff9b::/32',
+  '2001::/32',
+  '2002::/16',
+  'fc00::/7',
+  'fe80::/10',
+  'fec0::/10',
+  'ff00::/8',
+].map((range) => {
+  const [base = '', length = ''] = range.split('/')
+  const address = ipFromStringUnsafe(base)
+  const width = isIpv4Address(address) ? IPV4_PART_BITS : IPV6_PART_BITS
+  return { parts: addressParts(address), length: Number(length), width }
+})
+const BINARY = 2
+
+/** An address as its octets (IPv4) or 16-bit segments (IPv6). */
+function addressParts(address: IpAddress) {
+  const parts: readonly number[] = isIpv4Address(address)
+    ? ipv4ToOctets(address)
+    : ipv6ToSegments(address)
+  return parts
 }
 
 /**
- * Whether an address reaches the same machine from every computer: not loopback, unspecified,
- * link-local, private, unique-local or carrier NAT, an IPv4-mapped address judged as its IPv4.
+ * Whether an address's parts start with the first `length` bits of a range's, each part `width`
+ * bits wide. An address of the other family has another number of parts and is never in it.
  */
-function isGlobalAddress(address: IpAddress): boolean {
-  if (isLoopback(address) || isUnspecified(address) || isLinkLocal(address)) return false
-  if (isIpv4Address(address)) return !isPrivate(address) && isGlobalIpv4(ipv4ToOctets(address))
-  if (isIpv4Mapped(address)) return isGlobalAddressText(String(address).split(':').at(-1) ?? '')
-  return !isUniqueLocal(address)
+function inRange(parts: readonly number[], range: (typeof NON_GLOBAL_RANGES)[number]) {
+  if (parts.length !== range.parts.length) return false
+  return parts.every((part, index) => {
+    const compared = Math.min(Math.max(range.length - index * range.width, 0), range.width)
+    const unit = BINARY ** (range.width - compared)
+    return Math.floor(part / unit) === Math.floor((range.parts[index] ?? 0) / unit)
+  })
+}
+
+/** Whether an address reaches the same machine from every computer (`NON_GLOBAL_RANGES`). */
+function isGlobalAddress(address: IpAddress) {
+  const parts = addressParts(address)
+  return !NON_GLOBAL_RANGES.some((range) => inRange(parts, range))
 }
 
 function isGlobalAddressText(text: string) {
@@ -93,8 +133,8 @@ function canonicalHost(host: string) {
  * A remote's host as a key when it names the same machine from every Environment, else null.
  *
  * Only a domain name of two labels or more outside `PER_NETWORK_SUFFIXES` (`.test`, `.local`,
- * `.internal`, `.corp` and the rest), and an IP address outside loopback, private, link-local,
- * unique-local and carrier NAT ranges are. A single label (`gitserver`, an ssh_config alias such
+ * `.internal`, `.corp` and the rest), and an IP address outside `NON_GLOBAL_RANGES` (loopback,
+ * private, link-local, multicast, reserved, an IPv4 inside an IPv6) are. A single label (`gitserver`, an ssh_config alias such
  * as `work`) or a loopback address names another machine, or none, on each Environment. An IPv6
  * address keeps its brackets.
  */
