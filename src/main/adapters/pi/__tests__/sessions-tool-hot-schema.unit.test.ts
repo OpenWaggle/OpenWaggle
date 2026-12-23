@@ -90,6 +90,29 @@ describe('hive two-tier schema', () => {
     expect(target).not.toHaveProperty('anyOf')
   })
 
+  it('leaves string bounds and distinct items to the full contract check', async () => {
+    const tool = register()
+    const declared = JSON.stringify(schemaOf(tool))
+
+    for (const keyword of ['minLength', 'maxLength', 'pattern', 'uniqueItems']) {
+      expect(declared).not.toContain(`"${keyword}"`)
+    }
+    // Limits a model plans a call around stay declared.
+    expect(declared).toContain('"maxItems":8')
+    expect(declared).toContain('"maximum":1800000')
+    const blank = { action: 'spawn', objective: '' }
+    expect(piValidates(tool, blank)).toEqual(blank)
+    const result = await tool.execute(
+      'blank-objective',
+      blank,
+      undefined,
+      undefined,
+      fromPartial({}),
+    )
+    expect(result).toMatchObject({ isError: true })
+    expect(JSON.stringify(result.content)).toContain('Expected: non-empty string')
+  })
+
   it('lets Pi pass a rarer action with undeclared parameters on to the full contract check', async () => {
     const tool = register()
     const args = { action: 'rename', sessionId: 'session-a', title: 'Renamed' }

@@ -1,5 +1,5 @@
 diff --git a/dist/core/agent-session.d.ts b/dist/core/agent-session.d.ts
-index 3aac910d8fe66bbd109ceaa36f726129bc0a0a31..d9e302f0ecf1f9b17541ce00dbdf0bc0b51d751c 100644
+index 6811d6994ba66e760d3da5887d981ad70b653f21..bf0db665f23b0cc70311feec3fe065abc53022ec 100644
 --- a/dist/core/agent-session.d.ts
 +++ b/dist/core/agent-session.d.ts
 @@ -13,7 +13,7 @@
@@ -115,7 +115,7 @@ index 3aac910d8fe66bbd109ceaa36f726129bc0a0a31..d9e302f0ecf1f9b17541ce00dbdf0bc0
      /**
       * The model whose limits apply to `message`, or undefined when the message came from another
       * model. Under a virtual selection, that is the physical model that produced it.
-@@ -424,6 +472,20 @@ export declare class AgentSession {
+@@ -429,6 +477,20 @@ export declare class AgentSession {
      get state(): AgentState;
      /** Current cache-warming state and the policy inputs that produced it. */
      get cacheWarmingStatus(): CacheWarmingStatus | undefined;
@@ -136,7 +136,7 @@ index 3aac910d8fe66bbd109ceaa36f726129bc0a0a31..d9e302f0ecf1f9b17541ce00dbdf0bc0
      /** Persist the cache-warming mode and immediately reconcile active warming. */
      setCacheWarmingMode(mode: CacheWarmingMode): void;
      /** Current model (may be undefined if not yet selected) */
-@@ -577,6 +639,7 @@ export declare class AgentSession {
+@@ -584,6 +646,7 @@ export declare class AgentSession {
       * system patch first when the prompt changed.
       */
      private _prepareRun;
@@ -144,7 +144,7 @@ index 3aac910d8fe66bbd109ceaa36f726129bc0a0a31..d9e302f0ecf1f9b17541ce00dbdf0bc0
      private _handlePostAgentRun;
      private _runBeforeSettleBoundary;
      private _runInputHandlers;
-@@ -591,7 +654,8 @@ export declare class AgentSession {
+@@ -598,7 +661,8 @@ export declare class AgentSession {
       * @throws Error if streaming and no streamingBehavior specified
       * @throws Error if no model selected or no API key available (when not streaming)
       */
@@ -154,7 +154,7 @@ index 3aac910d8fe66bbd109ceaa36f726129bc0a0a31..d9e302f0ecf1f9b17541ce00dbdf0bc0
      /**
       * Run input hooks and expand skills and templates.
       * Returns the expanded prompt, or undefined when an input handler handled it.
-@@ -624,6 +688,11 @@ export declare class AgentSession {
+@@ -631,6 +695,11 @@ export declare class AgentSession {
      steer(text: string, images?: ImageContent[], options?: {
          source?: InputSource;
      }): Promise<QueuedInputDisposition>;
@@ -167,7 +167,7 @@ index 3aac910d8fe66bbd109ceaa36f726129bc0a0a31..d9e302f0ecf1f9b17541ce00dbdf0bc0
       * Queue a follow-up message to be processed after the agent finishes.
       * Delivered only when agent has no more tool calls or steering messages.
 diff --git a/dist/core/agent-session.js b/dist/core/agent-session.js
-index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47813817e7 100644
+index 71fa089c7be44a49308a6c1174fb0f601d43ef5d..06ea5d21645772d8246f64599276afaaf2f806fe 100644
 --- a/dist/core/agent-session.js
 +++ b/dist/core/agent-session.js
 @@ -15,7 +15,7 @@
@@ -487,7 +487,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
      /**
       * The model whose limits apply to `message`, or undefined when the message came from another
       * model. Under a virtual selection, that is the physical model that produced it.
-@@ -492,26 +688,28 @@ export class AgentSession {
+@@ -522,26 +718,28 @@ export class AgentSession {
              return false;
          return shouldCompact(estimateProjectedContextTokens(projection, this.sessionManager.getBranch()).tokens, model.contextWindow, this.settingsManager.getCompactionSettings(this.model));
      }
@@ -523,7 +523,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
                      // Messages declare the provider-visible loadout; context.tools keeps executable implementations.
                      tools: this.agent.state.tools.slice(),
                  };
-@@ -551,7 +749,7 @@ export class AgentSession {
+@@ -581,7 +779,7 @@ export class AgentSession {
              // the projection.
              if (this._exceedsCompactionThreshold(route.model, projection)) {
                  await this._runAutoCompaction("threshold", false);
@@ -532,7 +532,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
              }
              return { ...previous, context, model: route.model, thinkingLevel: route.thinkingLevel };
          };
-@@ -604,12 +802,18 @@ export class AgentSession {
+@@ -634,12 +832,18 @@ export class AgentSession {
          };
      }
      _installAgentNextTurnRefresh() {
@@ -552,7 +552,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
              const previousSnapshot = await previousPrepareNextTurnWithContext?.({ ...turn, context }, signal);
              const nextContext = previousSnapshot?.context ?? context;
              const runOptions = this._runSystemPromptOptions ?? this._baseSystemPromptOptions;
-@@ -635,12 +839,18 @@ export class AgentSession {
+@@ -665,12 +869,18 @@ export class AgentSession {
                  thinkingLevel: this.agent.state.thinkingLevel,
              };
          };
@@ -573,7 +573,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          for (const entry of projection.entries) {
              for (const message of entry.messages)
                  this._entryIdsByMessage.set(message, entry.sourceEntry.id);
-@@ -662,7 +872,7 @@ export class AgentSession {
+@@ -692,7 +902,7 @@ export class AgentSession {
                      entryId = manager.appendContextEdit(draft.targetId, draft.replacement);
                      break;
                  case "compaction": {
@@ -582,7 +582,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
                      entryId = manager.appendCompaction(draft.summary, draft.firstKeptEntryId, tokensBefore, draft.details, true, draft.usage);
                      break;
                  }
-@@ -685,7 +895,7 @@ export class AgentSession {
+@@ -715,7 +925,7 @@ export class AgentSession {
          return [...this.agent.peekQueuedMessages(), ...this._pendingCustomMessages];
      }
      _buildBoundaryContext(drafts, boundary) {
@@ -591,7 +591,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          const pendingMessages = this._getPendingBoundaryMessages();
          const llmMessages = convertToLlm(projection.messages);
          const finalRole = llmMessages[llmMessages.length - 1]?.role;
-@@ -898,7 +1108,7 @@ export class AgentSession {
+@@ -928,7 +1138,7 @@ export class AgentSession {
          const messageIndex = this.agent.state.messages.indexOf(message);
          if (messageIndex < 0)
              return undefined;
@@ -600,7 +600,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          let projectedIndex = 0;
          for (const entry of projection.entries) {
              for (let i = 0; i < entry.messages.length; i++) {
-@@ -1119,6 +1329,125 @@ export class AgentSession {
+@@ -1149,6 +1359,125 @@ export class AgentSession {
      get cacheWarmingStatus() {
          return this._cacheWarmer?.status;
      }
@@ -726,7 +726,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
      /** Persist the cache-warming mode and immediately reconcile active warming. */
      setCacheWarmingMode(mode) {
          this.settingsManager.setCacheWarmingMode(mode);
-@@ -1531,15 +1860,29 @@ export class AgentSession {
+@@ -1565,15 +1894,29 @@ export class AgentSession {
          this._isAgentRunActive = true;
          this._agentRunAbortRequested = false;
          let messages;
@@ -761,7 +761,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          }
          // Messages held while the run was starting go before its starting messages, as they would
          // have while idle. No run exists yet, so they cannot split a tool call from its result.
-@@ -1552,7 +1895,19 @@ export class AgentSession {
+@@ -1586,7 +1929,19 @@ export class AgentSession {
          // The run records the loadout in the transcript; restored tools that did not register by now
          // are dropped, so a tool that never registers does not stay pending.
          this._pendingToolNames.clear();
@@ -781,7 +781,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
              await this.agent.prompt(messages);
              while (!this._agentRunAbortRequested) {
                  if (await this._handlePostAgentRun()) {
-@@ -1569,6 +1924,8 @@ export class AgentSession {
+@@ -1603,6 +1958,8 @@ export class AgentSession {
              }
          }
          finally {
@@ -790,7 +790,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
              if (this._agentRunAbortRequested)
                  this._finishCancelledRetry();
              this._failedResponse = undefined;
-@@ -1579,18 +1936,12 @@ export class AgentSession {
+@@ -1613,18 +1970,12 @@ export class AgentSession {
          }
      }
      /**
@@ -811,7 +811,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          const selectedToolsBefore = this._baseSystemPromptOptions.selectedTools;
          const result = await this._extensionRunner.emitBeforeAgentStart(trigger, this._currentBaseSystemPromptOptions());
          // Handlers may edit event.systemPromptOptions.selectedTools or call setActiveTools(),
-@@ -1600,6 +1951,19 @@ export class AgentSession {
+@@ -1634,6 +1985,19 @@ export class AgentSession {
              result.systemPromptOptions.selectedTools.some((name, index) => name !== selectedToolsBefore[index]);
          if (!handlerEditedTools)
              result.systemPromptOptions.selectedTools = this.getActiveToolNames();
@@ -831,7 +831,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          const messages = [];
          if (trigger.messageType === "custom") {
              messages.push(trigger.message);
-@@ -1633,8 +1997,23 @@ export class AgentSession {
+@@ -1667,8 +2031,23 @@ export class AgentSession {
          this._runSystemPromptOptions = result.systemPromptOptions;
          if (updateMessage)
              messages.unshift(updateMessage);
@@ -855,7 +855,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
      async _handlePostAgentRun() {
          const message = this._lastAssistantMessage;
          this._lastAssistantMessage = undefined;
-@@ -1663,7 +2042,8 @@ export class AgentSession {
+@@ -1697,7 +2076,8 @@ export class AgentSession {
              });
              this._retryAttempt = 0;
          }
@@ -865,7 +865,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
              return !this._agentRunAbortRequested;
          }
          // The low-level loop drains both queues before agent_end. Messages queued by
-@@ -1675,6 +2055,7 @@ export class AgentSession {
+@@ -1709,6 +2089,7 @@ export class AgentSession {
              return this.agent.hasQueuedMessages();
          this._isBeforeSettle = true;
          this._abortDuringBeforeSettle = false;
@@ -873,7 +873,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          try {
              const result = await this._extensionRunner.emitBoundary({ type: "agent_before_settle", outcome: this._lastActivityOutcome }, (entries) => this._buildBoundaryContext(entries, "agent_before_settle"));
              this._commitBoundaryDrafts(result.entries);
-@@ -1692,6 +2073,7 @@ export class AgentSession {
+@@ -1726,6 +2107,7 @@ export class AgentSession {
          }
          finally {
              this._isBeforeSettle = false;
@@ -881,7 +881,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          }
      }
      async _runInputHandlers(text, images, source, streamingBehavior) {
-@@ -1741,21 +2123,7 @@ export class AgentSession {
+@@ -1775,21 +2157,7 @@ export class AgentSession {
              this._deferredSettledActions.push(async () => await this.prompt(text, options));
              return;
          }
@@ -903,7 +903,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          // Reserve the context through async input hooks and auth checks so tree navigation cannot
          // start meanwhile (#9154).
          this._promptPreflightCount++;
-@@ -1765,9 +2133,14 @@ export class AgentSession {
+@@ -1799,9 +2167,14 @@ export class AgentSession {
              if (!prepared)
                  return;
              // A prompt sent while a run streams is queued into it, without requiring a model and auth.
@@ -920,7 +920,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
              }
              await this._validateModelAndAuth();
          }
-@@ -1779,31 +2152,47 @@ export class AgentSession {
+@@ -1813,31 +2186,47 @@ export class AgentSession {
          // agent.prompt() after before_agent_start ran and nextTurn messages were consumed. No await
          // separates this check from _startRun marking the run active, so only one prompt can start.
          if (this.isStreaming) {
@@ -973,7 +973,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          return { text: expandedText, images: currentImages };
      }
      /** Throw when no model is selected or its provider has no usable auth. */
-@@ -1823,7 +2212,10 @@ export class AgentSession {
+@@ -1857,7 +2246,10 @@ export class AgentSession {
              throw new Error(formatNoApiKeyFoundMessage(this.model.provider));
          }
      }
@@ -985,7 +985,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
      async _queuePrompt(text, images, options) {
          if (!options?.streamingBehavior) {
              throw new Error("Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.");
-@@ -1835,6 +2227,7 @@ export class AgentSession {
+@@ -1869,6 +2261,7 @@ export class AgentSession {
              await this._queueSteer(text, images);
          }
          options.preflightResult?.("queued");
@@ -993,7 +993,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
      }
      /**
       * Try to execute an extension command. Returns true if command was found and executed.
-@@ -1893,22 +2286,24 @@ export class AgentSession {
+@@ -1927,22 +2320,24 @@ export class AgentSession {
              return text; // Return original on error
          }
      }
@@ -1021,7 +1021,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
      }
      /**
       * Queue a steering message while the agent is running.
-@@ -1920,7 +2315,13 @@ export class AgentSession {
+@@ -1954,7 +2349,13 @@ export class AgentSession {
       * @throws Error if text is an extension command
       */
      async steer(text, images, options) {
@@ -1036,7 +1036,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
      }
      /**
       * Queue a follow-up message to be processed after the agent finishes.
-@@ -1931,7 +2332,7 @@ export class AgentSession {
+@@ -1965,7 +2366,7 @@ export class AgentSession {
       * @throws Error if text is an extension command
       */
      async followUp(text, images, options) {
@@ -1045,7 +1045,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
      }
      /**
       * Internal: Queue a steering message (already expanded, no extension command check).
-@@ -2137,8 +2538,10 @@ export class AgentSession {
+@@ -2171,8 +2572,10 @@ export class AgentSession {
          this.abortRetry();
          this.abortCompaction();
          this.abortBranchSummary();
@@ -1057,7 +1057,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          this.agent.abort();
          await this.waitForIdle();
      }
-@@ -2167,14 +2570,29 @@ export class AgentSession {
+@@ -2201,14 +2604,29 @@ export class AgentSession {
       * Persists to global defaults only when options.persist is true.
       * @throws Error if no auth is configured for the model
       */
@@ -1089,7 +1089,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          if (options.persist) {
              this.settingsManager.setDefaultModelAndProvider(model.provider, model.id);
              this._addPersistedDefaultToNonEmptyScope(model);
-@@ -2183,7 +2601,7 @@ export class AgentSession {
+@@ -2217,7 +2635,7 @@ export class AgentSession {
          // Per-model thinking level overrides take priority over the global default.
          // Model persistence does not implicitly rewrite the global thinking default.
          this.setThinkingLevel(thinkingLevel);
@@ -1098,7 +1098,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
      }
      _addPersistedDefaultToNonEmptyScope(model) {
          if (this._scopedModels.length === 0)
-@@ -2220,10 +2638,13 @@ export class AgentSession {
+@@ -2254,10 +2672,13 @@ export class AgentSession {
          if (nextIndex === undefined)
              return undefined;
          const next = scopedModels[nextIndex];
@@ -1113,7 +1113,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          if (options.persist) {
              this.settingsManager.setDefaultModelAndProvider(next.model.provider, next.model.id);
              this._addPersistedDefaultToNonEmptyScope(next.model);
-@@ -2234,8 +2655,8 @@ export class AgentSession {
+@@ -2268,8 +2689,8 @@ export class AgentSession {
          // setThinkingLevel clamps to model capabilities.
          // Model persistence does not implicitly rewrite the global thinking default.
          this.setThinkingLevel(thinkingLevel);
@@ -1124,7 +1124,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
      }
      async _cycleAvailableModel(direction, options) {
          const availableModels = this._modelRuntime.getAvailableSnapshot();
-@@ -2245,9 +2666,12 @@ export class AgentSession {
+@@ -2279,9 +2700,12 @@ export class AgentSession {
          if (nextIndex === undefined)
              return undefined;
          const nextModel = availableModels[nextIndex];
@@ -1138,7 +1138,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          if (options.persist) {
              this.settingsManager.setDefaultModelAndProvider(nextModel.provider, nextModel.id);
              this._addPersistedDefaultToNonEmptyScope(nextModel);
-@@ -2255,8 +2679,8 @@ export class AgentSession {
+@@ -2289,8 +2713,8 @@ export class AgentSession {
          // Apply thinking level for the new model.
          // Model persistence does not implicitly rewrite the global thinking default.
          this.setThinkingLevel(thinkingLevel);
@@ -1149,7 +1149,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
      }
      // =========================================================================
      // Thinking Level Management
-@@ -2359,10 +2783,42 @@ export class AgentSession {
+@@ -2393,10 +2817,42 @@ export class AgentSession {
      // Compaction
      // =========================================================================
      /** Generate Pi's built-in compaction summary for manual and automatic compaction. */
@@ -1196,7 +1196,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
      }
      _clearManualCompactionState() {
          this._compactionAbortController = undefined;
-@@ -2394,9 +2850,26 @@ export class AgentSession {
+@@ -2428,9 +2884,26 @@ export class AgentSession {
              if (!model) {
                  throw new Error(formatNoModelSelectedMessage());
              }
@@ -1225,7 +1225,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
              if (!preparation) {
                  // Check why we can't compact
                  const lastEntry = pathEntries[pathEntries.length - 1];
-@@ -2440,7 +2913,7 @@ export class AgentSession {
+@@ -2474,7 +2947,7 @@ export class AgentSession {
              }
              else {
                  // Shared default summary generator, also used by automatic compaction.
@@ -1234,7 +1234,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
                  summary = result.summary;
                  firstKeptEntryId = result.firstKeptEntryId;
                  tokensBefore = result.tokensBefore;
-@@ -2450,12 +2923,11 @@ export class AgentSession {
+@@ -2484,12 +2957,11 @@ export class AgentSession {
              if (this._compactionAbortController.signal.aborted) {
                  throw new Error("Compaction cancelled");
              }
@@ -1251,7 +1251,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
              if (this._extensionRunner && savedCompactionEntry) {
                  await this._extensionRunner.emit({
                      type: "session_compact",
-@@ -2466,6 +2938,7 @@ export class AgentSession {
+@@ -2500,6 +2972,7 @@ export class AgentSession {
                  });
              }
              const compactionResult = {
@@ -1259,7 +1259,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
                  summary,
                  firstKeptEntryId,
                  tokensBefore,
-@@ -2544,7 +3017,7 @@ export class AgentSession {
+@@ -2578,7 +3051,7 @@ export class AgentSession {
       * @param skipAbortedCheck If false, include aborted messages (for pre-prompt check). Default: true
       * @returns Whether the post-run loop should call `agent.continue()` for overflow recovery or queued messages
       */
@@ -1268,7 +1268,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          const settings = this.settingsManager.getCompactionSettings(this.model);
          if (!settings.enabled)
              return false;
-@@ -2570,7 +3043,7 @@ export class AgentSession {
+@@ -2604,7 +3077,7 @@ export class AgentSession {
          // Automatic cases 1 and 2: context overflow.
          // A length stop is recoverable when output ended below the model's original desired limit,
          // independent of the configured context size or any context-clamped provider request limit.
@@ -1277,7 +1277,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          const assistantEntryId = this._findPersistedMessageEntryId(assistantMessage);
          const assistantIsProjected = assistantEntryId === undefined ||
              currentProjection.entries.some((entry) => entry.sourceEntry.id === assistantEntryId &&
-@@ -2596,7 +3069,10 @@ export class AgentSession {
+@@ -2630,7 +3103,10 @@ export class AgentSession {
              // Case 2: the response completed successfully. Compact, but do not retry because
              // agent.continue() cannot continue from a completed assistant response.
              if (!willRetry) {
@@ -1289,7 +1289,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
              }
              if (this._overflowRecoveryAttempted) {
                  const errorMessage = contextOverflow
-@@ -2621,8 +3097,9 @@ export class AgentSession {
+@@ -2655,8 +3131,9 @@ export class AgentSession {
              }
              // Persistently omit the selected final attempt before post-run recovery compaction.
              this._overflowRecoveryAttempted = true;
@@ -1300,7 +1300,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
              if (retry)
                  this._failedResponse = assistantMessage;
              return retry;
-@@ -2659,8 +3136,8 @@ export class AgentSession {
+@@ -2693,8 +3170,8 @@ export class AgentSession {
          else {
              contextTokens = directContextTokens;
          }
@@ -1311,7 +1311,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          }
          return false;
      }
-@@ -2674,27 +3151,42 @@ export class AgentSession {
+@@ -2708,27 +3185,42 @@ export class AgentSession {
       * @param willRetry Whether to continue the interrupted turn after overflow compaction
       * @returns Whether the post-run loop should call `agent.continue()`
       */
@@ -1362,7 +1362,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
              let extensionCompaction;
              if (this._extensionRunner.hasHandlers("session_before_compact")) {
                  const extensionResult = (await this._extensionRunner.emit({
-@@ -2731,7 +3223,7 @@ export class AgentSession {
+@@ -2765,7 +3257,7 @@ export class AgentSession {
              }
              else {
                  // Shared default summary generator, also used by manual compaction.
@@ -1371,7 +1371,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
                  summary = compactResult.summary;
                  firstKeptEntryId = compactResult.firstKeptEntryId;
                  tokensBefore = compactResult.tokensBefore;
-@@ -2739,12 +3231,12 @@ export class AgentSession {
+@@ -2773,12 +3265,12 @@ export class AgentSession {
                  details = compactResult.details;
              }
              abortController.signal.throwIfAborted();
@@ -1389,7 +1389,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
              if (this._extensionRunner && savedCompactionEntry) {
                  await this._extensionRunner.emit({
                      type: "session_compact",
-@@ -2755,6 +3247,7 @@ export class AgentSession {
+@@ -2789,6 +3281,7 @@ export class AgentSession {
                  });
              }
              const result = {
@@ -1397,7 +1397,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
                  summary,
                  firstKeptEntryId,
                  tokensBefore,
-@@ -2797,10 +3290,16 @@ export class AgentSession {
+@@ -2831,10 +3324,16 @@ export class AgentSession {
              return false;
          }
          finally {
@@ -1417,7 +1417,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
          }
      }
      /**
-@@ -2894,7 +3393,7 @@ export class AgentSession {
+@@ -2928,7 +3427,7 @@ export class AgentSession {
          if (!refreshedModel || refreshedModel === currentModel) {
              return;
          }
@@ -1426,7 +1426,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
      }
      _bindExtensionCore(runner) {
          const getCommands = () => {
-@@ -2976,7 +3475,9 @@ export class AgentSession {
+@@ -3010,7 +3509,9 @@ export class AgentSession {
              getScopedModels: () => this._scopedModels,
              isIdle: () => this.isIdle,
              isProjectTrusted: () => this.settingsManager.isProjectTrusted(),
@@ -1437,7 +1437,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
              abort: () => {
                  if (this._extensionAbortHandler) {
                      this._extensionAbortHandler();
-@@ -3501,7 +4002,7 @@ export class AgentSession {
+@@ -3535,7 +4036,7 @@ export class AgentSession {
                  const signal = abortController.signal;
                  const branchSummarySettings = this.settingsManager.getBranchSummarySettings();
                  const result = await generateBranchSummary(entriesToSummarize, {
@@ -1446,7 +1446,7 @@ index 38d008107175bdd3b508b9972bd4117fc0434f2d..e48a317e9f4b49ecf1a642eaa7cd9f47
                      signal,
                      customInstructions,
                      replaceInstructions,
-@@ -3663,7 +4164,7 @@ export class AgentSession {
+@@ -3697,7 +4198,7 @@ export class AgentSession {
          // After compaction, the last assistant usage reflects pre-compaction context size.
          // We can only trust usage from an assistant that responded after the latest compaction.
          // If no such assistant exists, context token count is unknown until the next LLM response.
@@ -1528,7 +1528,7 @@ index 89c954fc55f5822f629db164a509a3cf9df4efd9..d5594c43019ffa83b2849ffb3437f2ac
   * How pi's requests identify it to providers: a detailed `User-Agent` with pi's version, and attribution to pi as a
   * CLI agent.
 diff --git a/dist/core/client-identity.js b/dist/core/client-identity.js
-index 442b580ce288bfef0b073877dfc584cc8cc7655c..a8ed71dbed55027a71d12f4fb626560f4c276ace 100644
+index 05acfea8b7e8a1f03aa157d5e0f10e9361e96218..aea1c4f6d7ff0ae13c291e230fae06d46f6f26c1 100644
 --- a/dist/core/client-identity.js
 +++ b/dist/core/client-identity.js
 @@ -1,5 +1,14 @@
@@ -1546,7 +1546,7 @@ index 442b580ce288bfef0b073877dfc584cc8cc7655c..a8ed71dbed55027a71d12f4fb626560f
  /**
   * pi's Google `Desktop app` OAuth client for the Google AI Ultra plan, approved by Google for pi only. Forks and other
   * apps must register their own client. The secret is public by design: an installed app's secret cannot be kept
-@@ -15,10 +24,11 @@ export const PI_GOOGLE_AI_ULTRA_CLIENT = {
+@@ -15,11 +24,12 @@ export const PI_GOOGLE_AI_ULTRA_CLIENT = {
   * CLI agent.
   */
  export function getClientIdentity() {
@@ -1554,6 +1554,7 @@ index 442b580ce288bfef0b073877dfc584cc8cc7655c..a8ed71dbed55027a71d12f4fb626560f
 +    const identity = {
          userAgent: "detailed",
          version: VERSION,
+         client: "pi-coding-agent",
          attribution: PI_ATTRIBUTION,
      };
 +    return clientIdentityTransform ? clientIdentityTransform(identity) : identity;
@@ -2288,19 +2289,19 @@ index 5842cd4a08a59aec619b489f49f09a6651eaa9d2..f629aab254af9732ec0757852c242798
                      role: "user",
                      content: [
 diff --git a/dist/core/model-runtime.d.ts b/dist/core/model-runtime.d.ts
-index f0c364a70852ec25a5c44538e1c13d1dd67e4788..d5e2da5f122da94471f2ad5ecde0e1b99bd48ce2 100644
+index b89fe5d13b5c3a797ba8354ccd60066eb5862b95..088a578b79f71606e8aaea42a60030d78270b4e7 100644
 --- a/dist/core/model-runtime.d.ts
 +++ b/dist/core/model-runtime.d.ts
-@@ -52,6 +52,7 @@ export declare class ModelRuntime implements Models {
-     private readonly providerAvailabilitySeq;
-     private availabilityError;
+@@ -54,6 +54,7 @@ export declare class ModelRuntime implements Models {
      private readonly credentialOperations;
+     /** Aborted by dispose(), so a replaced runtime starts no new OAuth refresh. */
+     private readonly lifetime;
 +    private readonly preparedRequestAuth;
      private constructor();
      static create(options?: CreateModelRuntimeOptions): Promise<ModelRuntime>;
      private configureRadiusProviders;
-@@ -99,6 +100,10 @@ export declare class ModelRuntime implements Models {
-     settleCredentialWrites(): Promise<void>;
+@@ -118,6 +119,10 @@ export declare class ModelRuntime implements Models {
+     private withLifetime;
      listCredentials(options?: AuthOperationOptions): Promise<readonly CredentialInfo[]>;
      getProviderAuthStatus(providerId: string): AuthStatus;
 +    prepareModelRequest<TApi extends Api>(model: Model<TApi>, overrides?: ModelRuntimeAuthOverrides): Promise<{
@@ -2311,18 +2312,18 @@ index f0c364a70852ec25a5c44538e1c13d1dd67e4788..d5e2da5f122da94471f2ad5ecde0e1b9
      stream<TApi extends Api>(model: Model<TApi>, context: Context, options?: ModelsApiStreamOptions<TApi>): AssistantMessageEventStream;
      complete<TApi extends Api>(model: Model<TApi>, context: Context, options?: ModelsApiStreamOptions<TApi>): Promise<AssistantMessage>;
 diff --git a/dist/core/model-runtime.js b/dist/core/model-runtime.js
-index e10d046adfa26f0bfe696bebe409565a5fa3523a..7dee0df82e527c6631b2b9539c81329f33468a89 100644
+index 1afb9ede69bc0e62a7eb620c6c0cf4551db29998..4f5b834dd2c636c91ec8f308e7364d9e623c0e17 100644
 --- a/dist/core/model-runtime.js
 +++ b/dist/core/model-runtime.js
-@@ -66,6 +66,7 @@ export class ModelRuntime {
-     providerAvailabilitySeq = new Map();
-     availabilityError;
+@@ -68,6 +68,7 @@ export class ModelRuntime {
      credentialOperations = new Map();
+     /** Aborted by dispose(), so a replaced runtime starts no new OAuth refresh. */
+     lifetime = new AbortController();
 +    preparedRequestAuth = new WeakMap();
      constructor(credentials, config, modelsPath, modelsStore, providers, modelNetworkEnabled) {
          this.credentials = credentials;
          this.config = config;
-@@ -464,15 +465,30 @@ export class ModelRuntime {
+@@ -495,15 +496,30 @@ export class ModelRuntime {
          const check = this.snapshot.auth.get(providerId);
          return check ? { configured: true, source: "environment", label: check.source } : { configured: false };
      }
@@ -2359,10 +2360,10 @@ index e10d046adfa26f0bfe696bebe409565a5fa3523a..7dee0df82e527c6631b2b9539c81329f
              throw new ModelsError("auth", `Provider is not configured: ${model.provider}`);
          const { transformHeaders, ...rawProviderOptions } = options ?? {};
 diff --git a/dist/core/sdk.js b/dist/core/sdk.js
-index 0d86c876d5645f3972b50675d3148fb64274f399..f46540df84d141291af1f4dcd9c2c7ca64500970 100644
+index fcdcb45bbfc30d42838f18bd53209941b2be36cf..816045d6d2a7fb90887d2c611433543060d7db58 100644
 --- a/dist/core/sdk.js
 +++ b/dist/core/sdk.js
-@@ -13,7 +13,7 @@ import { convertToLlm } from "./messages.js";
+@@ -14,7 +14,7 @@ import { convertToLlm } from "./messages.js";
  import { findInitialModel } from "./model-resolver.js";
  import { ModelRuntime } from "./model-runtime.js";
  import { DefaultResourceLoader } from "./resource-loader.js";
@@ -2371,7 +2372,7 @@ index 0d86c876d5645f3972b50675d3148fb64274f399..f46540df84d141291af1f4dcd9c2c7ca
  import { applyToolModifiers, DEFAULT_TOOL_NAMES, getToolListError, isToolModifier, SettingsManager, } from "./settings-manager.js";
  import { time } from "./timings.js";
  import { createBashTool, createCodingTools, createEditTool, createFindTool, createGrepTool, createLsTool, createPowerShellTool, createReadOnlyTools, createReadTool, createWriteTool, withFileMutationQueue, } from "./tools/index.js";
-@@ -81,9 +81,11 @@ export async function createAgentSession(options = {}) {
+@@ -82,9 +82,11 @@ export async function createAgentSession(options = {}) {
          time("resourceLoader.reload");
      }
      // Check if session has existing data to restore
@@ -2386,7 +2387,7 @@ index 0d86c876d5645f3972b50675d3148fb64274f399..f46540df84d141291af1f4dcd9c2c7ca
      let model = options.model;
      let modelFallbackMessage;
      // Assistant messages name the physical model that answered, so a virtual selection is only in
-@@ -142,6 +144,40 @@ export async function createAgentSession(options = {}) {
+@@ -134,6 +136,40 @@ export async function createAgentSession(options = {}) {
      else {
          thinkingLevel = clampThinkingLevel(model, thinkingLevel);
      }
@@ -2427,7 +2428,7 @@ index 0d86c876d5645f3972b50675d3148fb64274f399..f46540df84d141291af1f4dcd9c2c7ca
      const toolListError = options.tools ? getToolListError(options.tools) : undefined;
      if (toolListError)
          throw new Error(`Invalid tools option: ${toolListError}`);
-@@ -190,7 +226,7 @@ export async function createAgentSession(options = {}) {
+@@ -182,7 +218,7 @@ export async function createAgentSession(options = {}) {
      };
      const extensionRunnerRef = {};
      const cacheWarmer = new CacheWarmer(modelRuntime, sessionManager, () => settingsManager.getCacheWarmingMode(), async (event) => extensionRunnerRef.current?.emitCacheWarmingDecision(event) ?? event.action);
@@ -2436,7 +2437,7 @@ index 0d86c876d5645f3972b50675d3148fb64274f399..f46540df84d141291af1f4dcd9c2c7ca
          const providerRetrySettings = settingsManager.getProviderRetrySettings();
          const httpIdleTimeoutMs = settingsManager.getHttpIdleTimeoutMs();
          const effectiveTimeoutMs = httpIdleTimeoutMs === 0 ? 2147483647 : httpIdleTimeoutMs;
-@@ -201,11 +237,21 @@ export async function createAgentSession(options = {}) {
+@@ -193,11 +229,21 @@ export async function createAgentSession(options = {}) {
              websocketConnectTimeoutMs: options.websocketConnectTimeoutMs ?? settingsManager.getWebSocketConnectTimeoutMs(),
              maxRetries: options.maxRetries ?? providerRetrySettings.maxRetries,
              maxRetryDelayMs: options.maxRetryDelayMs ?? providerRetrySettings.maxRetryDelayMs,
@@ -2461,7 +2462,7 @@ index 0d86c876d5645f3972b50675d3148fb64274f399..f46540df84d141291af1f4dcd9c2c7ca
          };
      };
      // Warm only requests for the selected model. Requests a virtual selection routed, or that an
-@@ -255,18 +301,18 @@ export async function createAgentSession(options = {}) {
+@@ -250,18 +296,18 @@ export async function createAgentSession(options = {}) {
              model,
              thinkingLevel,
              tools: [],
@@ -2483,7 +2484,7 @@ index 0d86c876d5645f3972b50675d3148fb64274f399..f46540df84d141291af1f4dcd9c2c7ca
              }
              return modelRuntime.streamSimple(model, context, requestOptions);
          },
-@@ -303,6 +349,8 @@ export async function createAgentSession(options = {}) {
+@@ -298,6 +344,8 @@ export async function createAgentSession(options = {}) {
      }
      const session = new AgentSession({
          agent,
@@ -2493,7 +2494,7 @@ index 0d86c876d5645f3972b50675d3148fb64274f399..f46540df84d141291af1f4dcd9c2c7ca
          settingsManager,
          cwd,
 diff --git a/dist/core/session-manager.d.ts b/dist/core/session-manager.d.ts
-index 36dd4d1f6dbf758f241c0a95d676c4418be7e9ab..c430a5c1b4664182382d8b0310996b0efd185433 100644
+index 055913c9a24d5c2d32179cc052016558c41e5c1a..ac65495b123ae7deacb0745f419ddc2c85cd5d6c 100644
 --- a/dist/core/session-manager.d.ts
 +++ b/dist/core/session-manager.d.ts
 @@ -1,5 +1,5 @@
@@ -2610,7 +2611,7 @@ index 36dd4d1f6dbf758f241c0a95d676c4418be7e9ab..c430a5c1b4664182382d8b0310996b0e
  export declare class SessionManager {
      private sessionId;
      private sessionFile;
-@@ -245,7 +302,7 @@ export declare class SessionManager {
+@@ -247,7 +304,7 @@ export declare class SessionManager {
       */
      private constructor();
      /** Switch to a different session file (used for resume and branching) */
@@ -2619,7 +2620,7 @@ index 36dd4d1f6dbf758f241c0a95d676c4418be7e9ab..c430a5c1b4664182382d8b0310996b0e
      private _setSessionFile;
      newSession(options?: NewSessionOptions): string | undefined;
      private _loadEntries;
-@@ -284,7 +341,7 @@ export declare class SessionManager {
+@@ -286,7 +343,7 @@ export declare class SessionManager {
      /** Append model-attributed usage that does not participate in LLM context. Returns the appended entry. */
      appendUsage(kind: string, provider: string, model: string, usage: Usage, note?: string): UsageEntry;
      /** Append a compaction summary as child of current leaf, then advance leaf. Returns entry id. */
@@ -2628,7 +2629,7 @@ index 36dd4d1f6dbf758f241c0a95d676c4418be7e9ab..c430a5c1b4664182382d8b0310996b0e
      /** Append a custom entry (for extensions) as child of current leaf, then advance leaf. Returns entry id. */
      appendCustomEntry(customType: string, data?: unknown): string;
      /** Append a session info entry (e.g., display name). Returns entry id. */
-@@ -329,13 +386,13 @@ export declare class SessionManager {
+@@ -331,13 +388,13 @@ export declare class SessionManager {
       * Build the active, compaction-aware entry list for context/rendering.
       * Uses tree traversal from current leaf.
       */
@@ -2645,7 +2646,7 @@ index 36dd4d1f6dbf758f241c0a95d676c4418be7e9ab..c430a5c1b4664182382d8b0310996b0e
      /**
       * Get session header.
       */
-@@ -392,7 +449,7 @@ export declare class SessionManager {
+@@ -394,7 +451,7 @@ export declare class SessionManager {
       *   session's cwd (~/.pi/agent/sessions/<encoded-cwd>/), wherever the file itself is.
       * @param cwdOverride Optional cwd override instead of the session header cwd.
       */
@@ -2655,7 +2656,7 @@ index 36dd4d1f6dbf758f241c0a95d676c4418be7e9ab..c430a5c1b4664182382d8b0310996b0e
       * Continue the most recent session, or create new if none.
       * @param cwd Working directory
 diff --git a/dist/core/session-manager.js b/dist/core/session-manager.js
-index af9485d5f5c231c3e685695e58bfbef852b8bb66..a5ac39cbcd26ee3559f86ad0d303bb713c15d202 100644
+index 0e6d5596840afbdb4eb4f848cb3406748346f50e..676c363a363d543a387e7cb26ef19ab3c6e922b5 100644
 --- a/dist/core/session-manager.js
 +++ b/dist/core/session-manager.js
 @@ -1,6 +1,6 @@
@@ -3375,7 +3376,7 @@ index af9485d5f5c231c3e685695e58bfbef852b8bb66..a5ac39cbcd26ee3559f86ad0d303bb71
  /**
   * Inspect a physical line while searching for the first parsed session entry.
   * Blank and malformed lines are skipped to match loadEntriesFromFile().
-@@ -681,8 +1284,10 @@ export class SessionManager {
+@@ -683,8 +1286,10 @@ export class SessionManager {
          }
      }
      /** Switch to a different session file (used for resume and branching) */
@@ -3388,7 +3389,7 @@ index af9485d5f5c231c3e685695e58bfbef852b8bb66..a5ac39cbcd26ee3559f86ad0d303bb71
      }
      _setSessionFile(sessionFile, preloadedFileEntries) {
          this.sessionFile = resolvePath(sessionFile);
-@@ -777,6 +1382,9 @@ export class SessionManager {
+@@ -779,6 +1384,9 @@ export class SessionManager {
          if (!this.persist || !this.sessionFile)
              return;
          mkdirSync(dirname(this.sessionFile), { recursive: true });
@@ -3398,7 +3399,7 @@ index af9485d5f5c231c3e685695e58bfbef852b8bb66..a5ac39cbcd26ee3559f86ad0d303bb71
          const fd = openSync(this.sessionFile, "w");
          try {
              for (const entry of this.fileEntries) {
-@@ -918,7 +1526,7 @@ export class SessionManager {
+@@ -922,7 +1530,7 @@ export class SessionManager {
          return entry;
      }
      /** Append a compaction summary as child of current leaf, then advance leaf. Returns entry id. */
@@ -3407,7 +3408,7 @@ index af9485d5f5c231c3e685695e58bfbef852b8bb66..a5ac39cbcd26ee3559f86ad0d303bb71
          const timestamp = new Date().toISOString();
          const systemMessage = getCurrentSystemMessage(this.buildSessionProjection().messages);
          const id = generateId(this.byId);
-@@ -933,6 +1541,7 @@ export class SessionManager {
+@@ -937,6 +1545,7 @@ export class SessionManager {
              details,
              usage,
              fromHook,
@@ -3415,7 +3416,7 @@ index af9485d5f5c231c3e685695e58bfbef852b8bb66..a5ac39cbcd26ee3559f86ad0d303bb71
              ...(systemMessage ? { systemMessage: { ...systemMessage, timestamp: new Date(timestamp).getTime() } } : {}),
          };
          this._appendEntry(entry);
-@@ -1115,19 +1724,37 @@ export class SessionManager {
+@@ -1126,19 +1735,37 @@ export class SessionManager {
       * Build the active, compaction-aware entry list for context/rendering.
       * Uses tree traversal from current leaf.
       */
@@ -3461,7 +3462,7 @@ index af9485d5f5c231c3e685695e58bfbef852b8bb66..a5ac39cbcd26ee3559f86ad0d303bb71
      }
      /**
       * Get session header.
-@@ -1267,13 +1894,13 @@ export class SessionManager {
+@@ -1278,13 +1905,13 @@ export class SessionManager {
              pendingLabelIds.length = 0;
              pathWithoutLabels.push(entry.type === "compaction"
                  ? {
@@ -3477,7 +3478,7 @@ index af9485d5f5c231c3e685695e58bfbef852b8bb66..a5ac39cbcd26ee3559f86ad0d303bb71
              pathParentId = entry.id;
          }
          const newSessionId = createSessionId();
-@@ -1364,11 +1991,16 @@ export class SessionManager {
+@@ -1375,11 +2002,16 @@ export class SessionManager {
       *   session's cwd (~/.pi/agent/sessions/<encoded-cwd>/), wherever the file itself is.
       * @param cwdOverride Optional cwd override instead of the session header cwd.
       */
@@ -3498,7 +3499,7 @@ index af9485d5f5c231c3e685695e58bfbef852b8bb66..a5ac39cbcd26ee3559f86ad0d303bb71
                  header = readSessionHeader(resolvedPath);
              }
 diff --git a/dist/core/settings-manager.d.ts b/dist/core/settings-manager.d.ts
-index 20f327c2c4a01dc05377dd535e3ba1bc67744d17..0712560d4ee821805a74aaf66cca69eace81e576 100644
+index 0d4821a72d65c4986c3bbdf2bbd2686b8953eb67..2ff76c15ac4f217f745a51299beb972a78adcbdb 100644
 --- a/dist/core/settings-manager.d.ts
 +++ b/dist/core/settings-manager.d.ts
 @@ -130,11 +130,16 @@ export declare class SettingsManager {
@@ -3519,7 +3520,7 @@ index 20f327c2c4a01dc05377dd535e3ba1bc67744d17..0712560d4ee821805a74aaf66cca69ea
      getBranchSummarySettings(): {
          reserveTokens: number;
 diff --git a/dist/core/settings-manager.js b/dist/core/settings-manager.js
-index bc8bc320179ad49ebfe6d973c892597994312141..a56bf03f6966f8599dcee8a410b6668ae9c7ced7 100644
+index 32920772ae85331cb0a37800a594f1bc97da0726..f46850d0199355443f9d23697a6ef800f6b1aef5 100644
 --- a/dist/core/settings-manager.js
 +++ b/dist/core/settings-manager.js
 @@ -695,12 +695,22 @@ export class SettingsManager {
@@ -3546,7 +3547,7 @@ index bc8bc320179ad49ebfe6d973c892597994312141..a56bf03f6966f8599dcee8a410b6668a
      }
      getBranchSummarySettings() {
 diff --git a/dist/core/settings-schema.d.ts b/dist/core/settings-schema.d.ts
-index 22984c2007c47d385665e2ec7f5dacee072c9d07..ed7451ac24490bdae4ecb1e7155c101819026f50 100644
+index 0c8414893842cedc8e476e3ca4435c38d2cb5ef8..a37cfdb18f8737afb18d57cad4c67783a8772db4 100644
 --- a/dist/core/settings-schema.d.ts
 +++ b/dist/core/settings-schema.d.ts
 @@ -7,6 +7,8 @@ declare const CompactionSettingsSchema: Type.TObject<{
@@ -3558,7 +3559,7 @@ index 22984c2007c47d385665e2ec7f5dacee072c9d07..ed7451ac24490bdae4ecb1e7155c1018
      modelOverrides: Type.TOptional<Type.TRecord<"^.*$", Type.TObject<{
          reserveTokens: Type.TOptional<Type.TInteger>;
          keepRecentTokens: Type.TOptional<Type.TInteger>;
-@@ -96,6 +98,8 @@ export declare const SettingsSchema: Type.TObject<{
+@@ -97,6 +99,8 @@ export declare const SettingsSchema: Type.TObject<{
          enabled: Type.TOptional<Type.TBoolean>;
          reserveTokens: Type.TOptional<Type.TInteger>;
          keepRecentTokens: Type.TOptional<Type.TInteger>;
@@ -3568,7 +3569,7 @@ index 22984c2007c47d385665e2ec7f5dacee072c9d07..ed7451ac24490bdae4ecb1e7155c1018
              reserveTokens: Type.TOptional<Type.TInteger>;
              keepRecentTokens: Type.TOptional<Type.TInteger>;
 diff --git a/dist/core/settings-schema.js b/dist/core/settings-schema.js
-index 6169ad0d01fa2da22cbe221237a25950a77c4630..92ed14034917941b5810c6d9718cbd368054a883 100644
+index e1889bd15b17c5a065aba0395ed9118777fb4456..b9427afd11c019d461351b3f5522362b7cbb83cc 100644
 --- a/dist/core/settings-schema.js
 +++ b/dist/core/settings-schema.js
 @@ -15,6 +15,10 @@ const CompactionSettingsSchema = Type.Object({
@@ -3583,7 +3584,7 @@ index 6169ad0d01fa2da22cbe221237a25950a77c4630..92ed14034917941b5810c6d9718cbd36
          description: 'Per-model overrides keyed by exact "provider/modelId" strings.',
      })),
 diff --git a/dist/core/tools/bash.js b/dist/core/tools/bash.js
-index 6534ca6341920e1ea7793dccddcb3174cd3c23c9..03d3bcabb9d5337720ad818b7379119f0c1c29cb 100644
+index 750c823eb603f3013a07c6f51dca9965fa956fc4..00506c0a8227360162f398c22353c9622d9a44c2 100644
 --- a/dist/core/tools/bash.js
 +++ b/dist/core/tools/bash.js
 @@ -12,6 +12,13 @@ import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize } from "./truncate.js"
