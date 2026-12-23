@@ -17,7 +17,7 @@ vi.mock('../command-cli-entry', () => ({
   startCommandCliIfRequested: mocks.delegate,
   startTopLevelCommand: mocks.command,
 }))
-vi.mock('../adapters/server-cli/server-cli-api', () => ({
+vi.mock('../adapters/server-cli/standalone-update-cli', () => ({
   runStandaloneUpdateCli: mocks.update,
 }))
 

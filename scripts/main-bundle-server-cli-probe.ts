@@ -1,13 +1,15 @@
 /**
  * `openwaggle setup`, `uninstall` and `providers` are inlined into `index.js` and `cli-main.js`
  * (PR #719), and only their `import()` in `command-cli-entry.ts` keeps their modules from running
- * when another command, a window or a Host starts. This probe runs the built bundles under V8
+ * when another command, a window or a Host starts; the standalone build's `openwaggle update` is
+ * inlined into `cli-main.js` only, behind an `import()` in `node-command-entry.ts` (PR #723). This probe runs the built bundles under V8
  * coverage and fails when a start evaluated a module of `src/main/adapters/server-cli/`, when a
  * run evaluated none of the modules it must (so the probe would see nothing), or when a run could
  * not be measured:
  * - `cli-main.js`, the standalone build's commands, runs on Node to its end, as a server runs it
  *   through `cli-boot.js`: `--version` must evaluate `command-cli-entry.ts` and none of the server
- *   CLI, and `setup --help` must evaluate `server-cli-api.ts`. It is skipped on Windows, where no
+ *   CLI, `setup --help` must evaluate `server-cli-api.ts`, and `update --help` must evaluate
+ *   `standalone-update-cli.ts`. It is skipped on Windows, where no
  *   check has run it yet (standaloneCliSkipReason); Linux CI and macOS run the same bundle code;
  * - `index.js`, the desktop binary, needs a real Electron to start a window or run a command: under
  *   stubs, `app.getPath` answers with a stub and every such start throws. So this half sees the
@@ -29,7 +31,12 @@ import { scriptEnv } from './support/env'
 export const SERVER_CLI_SOURCES = 'src/main/adapters/server-cli/'
 /** The module every server CLI command loads first: the probe must see it run on their route. */
 export const SERVER_CLI_ENTRY = `${SERVER_CLI_SOURCES}server-cli-api.ts`
-/** The only module that imports the server CLI, and it runs at every start: the probe must see it. */
+/** The module `update` loads first, on the standalone build's route only. */
+export const STANDALONE_UPDATE_ENTRY = `${SERVER_CLI_SOURCES}standalone-update-cli.ts`
+/**
+ * The module that imports the server CLI's other commands, and it runs at every start: the probe
+ * must see it.
+ */
 const COMMANDS_ENTRY = 'src/main/command-cli-entry.ts'
 
 const RUN_TIMEOUT_MS = 60_000
@@ -104,7 +111,7 @@ function withCoverage(bundle: string, run: (home: string, coverage: string) => s
 }
 
 /** `node cli-boot.js <argv>` to its end, as a server runs the standalone build's commands. */
-function runStandaloneCli(directory: string, argv: readonly string[], route: boolean) {
+function runStandaloneCli(directory: string, argv: readonly string[], routeEntry: string | null) {
   const { evaluated, error } = withCoverage(
     path.join(directory, CLI_MAIN_FILE_NAME),
     (home, coverage) =>
@@ -126,8 +133,8 @@ function runStandaloneCli(directory: string, argv: readonly string[], route: boo
   )
   const run: ServerCliProbeRun = {
     label: `${CLI_MAIN_FILE_NAME} ${argv.join(' ')}`,
-    route,
-    required: route ? [SERVER_CLI_ENTRY] : [COMMANDS_ENTRY],
+    route: routeEntry !== null,
+    required: [routeEntry ?? COMMANDS_ENTRY],
     evaluated,
     error,
   }
@@ -167,8 +174,9 @@ export function probeServerCliEvaluation(
   const runs = [
     ...(skipped === null
       ? [
-          runStandaloneCli(directory, ['--version'], false),
-          runStandaloneCli(directory, ['setup', '--help'], true),
+          runStandaloneCli(directory, ['--version'], null),
+          runStandaloneCli(directory, ['setup', '--help'], SERVER_CLI_ENTRY),
+          runStandaloneCli(directory, ['update', '--help'], STANDALONE_UPDATE_ENTRY),
         ]
       : []),
     loadDesktopBundle(directory, ['--version']),
@@ -192,8 +200,9 @@ function runFailures(run: ServerCliProbeRun) {
     ...(reached.length === 0
       ? []
       : [
-          `\`${run.label}\` evaluates ${reached.join(', ')}; command-cli-entry.ts must load the ` +
-            'server CLI commands with import() on their own route only.',
+          `\`${run.label}\` evaluates ${reached.join(', ')}; command-cli-entry.ts and ` +
+            'node-command-entry.ts must load the server CLI commands with import() on their own ' +
+            'route only.',
         ]),
   ]
 }
