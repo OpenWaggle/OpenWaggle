@@ -1,5 +1,5 @@
 import type { VcsChangeRequestDetails } from '@shared/types/git'
-import { CheckCircle2, CircleAlert, XCircle } from 'lucide-react'
+import { CheckCircle2, CircleAlert, CircleDashed, XCircle } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { useChangeRequestChecks } from '@/queries/change-request-reads'
 import { mergeVerdict } from '../model/change-request-merge-blockers'
@@ -37,6 +37,7 @@ function MergeBlockers({
     checks: outcome?.ok === true ? outcome.value.checks : details.checks,
     noun: requestNoun(context.provider),
   })
+  const waiting = new Set(verdict.kind === 'finished' ? [] : verdict.waiting)
   return (
     <section aria-labelledby={headingId} className="border-b border-border px-4 py-3">
       <h3 id={headingId} className="mb-2 text-xs font-semibold text-text-secondary">
@@ -60,7 +61,14 @@ function MergeBlockers({
           : verdict.blockers.map((blocker) => (
               <VerdictLine
                 key={blocker}
-                icon={<XCircle className="size-3.5 text-error" aria-hidden="true" />}
+                icon={
+                  // What waits (checks running, a review missing) looks as a running check does.
+                  waiting.has(blocker) ? (
+                    <CircleDashed className="size-3.5 text-warning" aria-hidden="true" />
+                  ) : (
+                    <XCircle className="size-3.5 text-error" aria-hidden="true" />
+                  )
+                }
               >
                 {blocker}
               </VerdictLine>

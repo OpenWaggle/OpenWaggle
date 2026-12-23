@@ -128,7 +128,7 @@ describe('ChangeRequestPanel', () => {
     expect(screen.getByText('src/panel.tsx')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Refresh change request' }))
     await waitFor(() => expect(apiMocks.getPanel).toHaveBeenCalledTimes(2))
-    fireEvent.change(screen.getByLabelText('Open requests'), {
+    fireEvent.change(screen.getByLabelText('This Session’s requests'), {
       target: { value: 'https://github.com/o/r/pull/8' },
     })
     expect(onSelectRequest).toHaveBeenCalledWith('https://github.com/o/r/pull/8')

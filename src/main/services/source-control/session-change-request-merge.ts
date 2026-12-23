@@ -115,8 +115,7 @@ function validatedMergeContext(
     const ownership = yield* sessionOwnedChangeRequestUrls(
       sessionId,
       workingPath,
-      context.resolved,
-      context.bindings,
+      context,
       context.bound.identity.url,
     )
     if (!ownership.urls.has(context.bound.identity.url)) return SESSION_CHANGE_REQUEST_MISMATCH

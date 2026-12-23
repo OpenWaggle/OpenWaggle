@@ -50,12 +50,18 @@ function panelQueryOptions(input: ChangeRequestPanelControllerInput, bound: bool
   })
 }
 
+/**
+ * The picker's requests in the Host's order (the Session's links, main first), the selected one
+ * where the Host put it, or first when the Host left it out.
+ */
 function uniqueRequests(
   selected: VcsChangeRequestDetails | null,
   requests: readonly VcsChangeRequest[],
 ) {
   if (!selected) return []
-  return [...new Map([selected, ...requests].map((item) => [item.url, item])).values()]
+  const listed = requests.some((item) => item.url === selected.url)
+  const all = listed ? requests : [selected, ...requests]
+  return [...new Map(all.map((item) => [item.url, item])).values()]
 }
 
 function mergeOutcomeMessage(response: MergeChangeRequestResult) {

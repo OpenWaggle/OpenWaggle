@@ -10,3 +10,5 @@ export { SessionResourcesPanel } from './SessionResourcesPanel'
 export { SessionResourceViewer } from './SessionResourceViewer'
 export { SessionSummaryHub } from './SessionSummaryHub'
 export { providerSiteLabel } from '../model/change-request-attention'
+// The Change request inspector's header mounts the same watch toggle as a Summary row.
+export { ChangeRequestWatchToggle } from './ChangeRequestWatchToggle'

@@ -27,6 +27,10 @@ import {
 import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../adapters/source-control/github-change-requests/github-change-requests-module'
 import { createLogger } from '../logger'
 import { startChangeRequestWatch, stopChangeRequestWatch } from './change-request-watch'
+import {
+  refreshListedLinkedChangeRequests,
+  refreshUnreadLinkedChangeRequests,
+} from './linked-change-request-refresh'
 import { requireHostUiArgCount, TWO_ARGUMENTS } from './host-ui-operation-validation'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
 import {
@@ -109,6 +113,8 @@ export function dispatchHostUiLinkedChangeRequestOperation(
       requireHostUiArgCount(args, 1).pipe(
         Effect.andThen(sessionIdArgument(args[0])),
         Effect.flatMap(listSessionLinkedChangeRequests),
+        // After the list answers, a link never read or gone stale is read in the background.
+        Effect.tap((links) => Effect.sync(() => refreshListedLinkedChangeRequests(links))),
       ),
     )
     .with('linked-change-requests:summaries', () =>
@@ -118,7 +124,12 @@ export function dispatchHostUiLinkedChangeRequestOperation(
             ? Effect.succeed(null)
             : decodeSessionOperationArgument(linkedChangeRequestSummarySessionIdsSchema, args[0]),
         ),
-        Effect.flatMap((ids) => listLinkedChangeRequestSummaries(ids?.map(SessionId) ?? null)),
+        Effect.flatMap((ids) =>
+          listLinkedChangeRequestSummaries(
+            ids?.map(SessionId) ?? null,
+            refreshUnreadLinkedChangeRequests,
+          ),
+        ),
       ),
     )
     .with('linked-change-requests:link', () =>

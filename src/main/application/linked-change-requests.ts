@@ -171,13 +171,17 @@ function glyphOf(link: LinkedChangeRequest) {
  * The links of many Sessions at once, compact, for the sidebar: one query whatever the number of
  * Sessions. No ids reads the most recently updated Sessions, at most
  * `LINKED_CHANGE_REQUEST_SUMMARY_MAX_SESSIONS`, and says when others were left out. A Session with
- * no links is left out.
+ * no links is left out. `afterRead` hears the links read, for the window's background refresh.
  */
-export function listLinkedChangeRequestSummaries(sessionIds: readonly SessionId[] | null) {
+export function listLinkedChangeRequestSummaries(
+  sessionIds: readonly SessionId[] | null,
+  afterRead?: (links: readonly LinkedChangeRequest[]) => void,
+) {
   return Effect.gen(function* () {
     if (sessionIds?.length === 0) return summariesOf([], false)
     const repository = yield* LinkedChangeRequestRepository
     const links = yield* repository.listForSessions(sessionIds)
+    afterRead?.(links)
     const bySession = new Map<SessionId, LinkedChangeRequest[]>()
     for (const link of links) {
       const sessionLinks = bySession.get(link.sessionId) ?? []

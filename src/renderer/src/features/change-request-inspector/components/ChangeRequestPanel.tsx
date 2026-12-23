@@ -1,10 +1,16 @@
 import { SessionId, type WorkingPath } from '@shared/types/brand'
+import {
+  linkedChangeRequestIdentityFromUrl,
+  linkedChangeRequestKey,
+} from '@shared/utils/change-request-url'
 import { GitPullRequest, RefreshCw, X } from 'lucide-react'
 import { useState } from 'react'
 import {
+  ChangeRequestWatchToggle,
   providerSiteLabel,
   SourceControlAttentionNotice,
 } from '@/features/session-summary/components'
+import type { LinkedChangeRequestView } from '@/queries/linked-change-request-view'
 import { useSessionLinkedChangeRequests } from '@/queries/linked-change-requests'
 import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
 import { Button } from '@/shared/ui/Button'
@@ -35,23 +41,29 @@ interface ChangeRequestPanelProps {
 }
 
 /**
- * Where the Change request watch toggle mounts (`ChangeRequestWatchToggle`, built separately for
- * #702 pull request 3). It takes the Session and the request's canonical URL.
+ * The eye that starts and stops a Change request watch, for a request the Session links on a host
+ * OpenWaggle has a driver for; nothing for any other.
  */
-function ChangeRequestWatchToggleSlot(_slot: {
+function ChangeRequestWatchToggleSlot({
+  sessionId,
+  linked,
+}: {
   readonly sessionId: string | null
-  readonly requestUrl: string | null
+  readonly linked: LinkedChangeRequestView | null
 }) {
-  return null
+  if (sessionId === null || linked?.provider == null) return null
+  return <ChangeRequestWatchToggle request={linked} sessionId={SessionId(sessionId)} />
 }
 
 function ChangeRequestPanelHeader({
   controller,
   sessionId,
+  linked,
   onClose,
 }: {
   readonly controller: ChangeRequestPanelController
   readonly sessionId: string | null
+  readonly linked: LinkedChangeRequestView | null
   readonly onClose: () => void
 }) {
   return (
@@ -60,7 +72,7 @@ function ChangeRequestPanelHeader({
       <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-text-primary">
         {controller.snapshot?.provider.id === 'gitlab' ? 'Merge request' : 'Pull request'}
       </h2>
-      <ChangeRequestWatchToggleSlot sessionId={sessionId} requestUrl={controller.requestUrl} />
+      <ChangeRequestWatchToggleSlot sessionId={sessionId} linked={linked} />
       <Button
         variant="ghost"
         size="icon-sm"
@@ -172,10 +184,17 @@ function ChangeRequestPanelBody({ controller, plainLink, ...content }: BodyProps
   return <ChangeRequestPanelContent controller={controller} {...content} />
 }
 
-/** Whether the Session links this URL as a plain link, which no driver can read. */
-function useIsPlainLink(sessionId: string | null, requestUrl: string | null) {
+/** The key a request URL has among a Session's links, whatever form the URL came in. */
+function linkKeyOf(url: string | null) {
+  const identity = url === null ? null : linkedChangeRequestIdentityFromUrl(url)
+  return identity === null ? null : linkedChangeRequestKey(identity)
+}
+
+/** The Session's link of this request, or null when the Session does not link it. */
+function useLinkedRequest(sessionId: string | null, requestUrl: string | null) {
   const { requests } = useSessionLinkedChangeRequests(sessionId ? SessionId(sessionId) : null)
-  return requests.some((request) => request.url === requestUrl && request.provider === null)
+  const key = linkKeyOf(requestUrl)
+  return requests.find((request) => request.url === requestUrl || request.key === key) ?? null
 }
 
 type BoundPanelProps = ChangeRequestPanelProps & {
@@ -184,7 +203,9 @@ type BoundPanelProps = ChangeRequestPanelProps & {
 }
 
 function BoundChangeRequestPanel({ onClose, ...props }: BoundPanelProps) {
-  const plainLink = useIsPlainLink(props.sessionId, props.requestUrl)
+  const linked = useLinkedRequest(props.sessionId, props.requestUrl)
+  // A plain link: no driver reads its host, so nothing is read.
+  const plainLink = linked?.provider === null
   const controller = useChangeRequestPanelController({
     sessionId: props.sessionId,
     workingPath: props.workingPath,
@@ -199,6 +220,7 @@ function BoundChangeRequestPanel({ onClose, ...props }: BoundPanelProps) {
       <ChangeRequestPanelHeader
         controller={controller}
         sessionId={props.sessionId}
+        linked={linked}
         onClose={onClose}
       />
       <div ref={bodyFocus} className="flex min-h-0 flex-1 flex-col">

@@ -26,6 +26,11 @@ export type MergeVerdict =
   | {
       readonly kind: 'blocked' | 'clear'
       readonly blockers: readonly string[]
+      /**
+       * The blockers that wait rather than failed: required checks still running, an approving
+       * review still missing. They clear on their own; the others need someone to act.
+       */
+      readonly waiting: readonly string[]
       readonly notes: readonly string[]
     }
 
@@ -70,16 +75,17 @@ function checkBlockers(input: MergeBlockerInput) {
   const knowsRequired = checks.some((check) => check.required !== undefined)
   if (!knowsRequired) {
     // Without the required flag only the host's own verdict says whether a failure blocks.
-    return details.merge.allowed ? [] : failureSentences('', checks)
+    return { failed: details.merge.allowed ? [] : failureSentences('', checks), running: [] }
   }
   const required = checks.filter((check) => check.required === true)
   const running = namesWhere(required, (check) => check.status === 'pending')
-  return [
-    ...failureSentences('required ', required),
-    ...(running.length > 0
-      ? [checkSentence('required ', running, ['is still running', 'are still running'])]
-      : []),
-  ]
+  return {
+    failed: failureSentences('required ', required),
+    running:
+      running.length > 0
+        ? [checkSentence('required ', running, ['is still running', 'are still running'])]
+        : [],
+  }
 }
 
 function optionalFailureNotes(checks: readonly BlockerCheck[]) {
@@ -87,9 +93,11 @@ function optionalFailureNotes(checks: readonly BlockerCheck[]) {
   return failureSentences('', optional, true)
 }
 
+const REVIEW_MISSING = 'It needs an approving review.'
+
 function reviewBlocker(details: VcsChangeRequestDetails) {
   if (details.reviewDecision === 'changes-requested') return ['A reviewer requested changes.']
-  if (details.reviewDecision === 'review-required') return ['It needs an approving review.']
+  if (details.reviewDecision === 'review-required') return [REVIEW_MISSING]
   return []
 }
 
@@ -102,6 +110,7 @@ export function mergeVerdict(input: MergeBlockerInput) {
     }
     return finished
   }
+  const checks = checkBlockers(input)
   const named = [
     ...(details.state === 'draft'
       ? [`This ${noun} is a draft. Mark it ready for review to merge it.`]
@@ -109,7 +118,8 @@ export function mergeVerdict(input: MergeBlockerInput) {
     ...(details.mergeability === 'conflicting'
       ? [`It has conflicts with ${details.baseRef}. Resolve them before merging.`]
       : []),
-    ...checkBlockers(input),
+    ...checks.failed,
+    ...checks.running,
     ...reviewBlocker(details),
   ]
   // The host's own sentence covers what the reads cannot name: an out-of-date branch, rules,
@@ -118,9 +128,11 @@ export function mergeVerdict(input: MergeBlockerInput) {
     named.length === 0 && !details.merge.allowed && details.merge.reason !== null
       ? [details.merge.reason]
       : named
+  const waits = new Set([...checks.running, REVIEW_MISSING])
   const verdict: MergeVerdict = {
     kind: blockers.length === 0 ? 'clear' : 'blocked',
     blockers,
+    waiting: blockers.filter((blocker) => waits.has(blocker)),
     notes: optionalFailureNotes(input.checks),
   }
   return verdict

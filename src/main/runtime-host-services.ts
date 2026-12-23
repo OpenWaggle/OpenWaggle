@@ -22,7 +22,10 @@ import { runSessionWorktreeLockBackground } from './application/session-worktree
 import { runWorktreeInventoryWarmBackground } from './application/worktree-inventory-background'
 import { activateTrustedMainExtensionsForActiveProjectSafely } from './application/extension-trusted-main-activation-service'
 import { runFollowUpEditHoldExpiryBackground } from './application/follow-up-edit-hold-expiry'
-import { installChangeRequestSnapshotFollower } from './application/change-request-snapshot-follower'
+import {
+  installChangeRequestSnapshotFollower,
+  installLinkedChangeRequestRefresh,
+} from './application/linked-change-request-refresh'
 import {
   type DiscoveredSessionCreator,
   runPiSessionDiscoveryBackground,
@@ -84,6 +87,8 @@ export function startHostBackgroundServices() {
     yield* installLinkedChangeRequestSources
     // Before any client: a read the first status makes updates linked snapshots.
     yield* installChangeRequestSnapshotFollower
+    // Before any client: a new link is read once, and a window's list reads its stale links.
+    yield* installLinkedChangeRequestRefresh
     // Before any client: its first readiness read can start the model download, which holds the
     // Host while it runs, long before the indexers' quiet start.
     yield* installSessionModelDownloadHold

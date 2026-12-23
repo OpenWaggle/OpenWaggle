@@ -45,6 +45,7 @@ describe('mergeVerdict', () => {
     expect(verdict).toEqual({
       kind: 'clear',
       blockers: [],
+      waiting: [],
       notes: [
         'The check “Lint” failed, but it is not required.',
         'The checks “Docs” and “Bench” were cancelled, but they are not required.',

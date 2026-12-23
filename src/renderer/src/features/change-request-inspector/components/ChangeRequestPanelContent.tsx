@@ -33,7 +33,7 @@ function RequestSelection({
   if (!controller.selected || controller.requests.length <= 1) return null
   return (
     <label className="mb-3 block text-xs text-text-tertiary" htmlFor="change-request-selection">
-      Open requests
+      This Session’s requests
       <Select
         id="change-request-selection"
         selectSize="xs"

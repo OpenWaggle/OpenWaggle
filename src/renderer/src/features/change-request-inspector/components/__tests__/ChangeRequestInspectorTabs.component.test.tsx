@@ -85,6 +85,17 @@ describe('the inspector tabs', () => {
     expect(sectionsRead()).toEqual(['checks'])
   })
 
+  it('draws what still waits as a running check, and what failed in red', async () => {
+    renderWithQueryClient(inspector())
+    /** The class of the icon beside a blocker's sentence. */
+    const iconOf = async (sentence: string) =>
+      (await screen.findByText(sentence)).closest('li')?.querySelector('svg')?.getAttribute('class')
+
+    expect(await iconOf('The required check “Build” is still running.')).toContain('text-warning')
+    expect(await iconOf('It needs an approving review.')).toContain('lucide-circle-dashed')
+    expect(await iconOf('The required check “Unit” failed.')).toContain('text-error')
+  })
+
   it('moves between tabs with the arrow, Home and End keys and reads each tab once shown', async () => {
     const user = userEvent.setup()
     renderWithQueryClient(inspector())
