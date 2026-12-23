@@ -11,6 +11,12 @@ import type { PullRequestListParameters } from './pull-request-tools-parameters'
 
 const DEFAULT_LIMIT = 30
 
+/** What to ask for when rows of the page were left out: a limit whose page fits. */
+function cutNote(omitted: number, kept: number, cursor: string | undefined) {
+  const sameCursor = cursor === undefined ? '' : ' and the same cursor'
+  return `${String(omitted)} requests of this page were left out to keep the answer under 32 KB. Ask again with limit ${String(kept)}${sameCursor}; that answer has a nextCursor for the rest.`
+}
+
 export async function listPullRequests(env: PullRequestToolEnv, params: PullRequestListParameters) {
   const repository = await resolveRepository(env, params.repository)
   if (!repository.ok) return repository
@@ -47,11 +53,9 @@ export async function listPullRequests(env: PullRequestToolEnv, params: PullRequ
       : { host: repository.value.host, involving }),
     state,
     requests: kept,
-    nextCursor: page.value.nextCursor,
+    // A cursor would page past the rows left out, so it comes only with the whole page.
     ...(omitted > 0
-      ? {
-          cut: `${String(omitted)} requests left out. Ask with a smaller limit and page with cursor.`,
-        }
-      : {}),
+      ? { cut: cutNote(omitted, kept.length, params.cursor) }
+      : { nextCursor: page.value.nextCursor }),
   })
 }

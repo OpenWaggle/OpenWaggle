@@ -157,7 +157,6 @@ const updateParameters = strict({
   removeLabels: Type.Optional(names('Label names.')),
   addReviewers: Type.Optional(names('Logins, or "org/team" for a team.')),
   removeReviewers: Type.Optional(names('Logins, or "org/team".')),
-  assignees: Type.Optional(names('Logins.')),
 })
 
 const respondParameters = strict({
@@ -289,7 +288,7 @@ export const PULL_REQUEST_TOOLS = [
   {
     name: 'pull_request_update',
     label: 'Update pull request',
-    description: `Change a request: title, body, base, draft or ready, labels, reviewers, assignees, close or reopen, as far as its host allows. ${TARGET_NOTE} ${WRITE_NOTE}`,
+    description: `Change a request: title, body, base, draft or ready, labels, reviewers, close or reopen, as far as its host allows. ${TARGET_NOTE} ${WRITE_NOTE}`,
     parameters: updateParameters,
   },
   {

@@ -182,12 +182,6 @@ export async function updatePullRequest(
   env: PullRequestToolEnv,
   params: PullRequestUpdateParameters,
 ) {
-  if (params.assignees !== undefined) {
-    return failed(
-      'unsupported',
-      'OpenWaggle cannot set assignees yet. Nothing was changed; ask again without assignees.',
-    )
-  }
   const changes = [...editChanges(params), ...lifecycleChanges(params)]
   if (changes.length === 0) {
     return failed('invalid-target', 'Nothing to change: give at least one of the fields to update.')

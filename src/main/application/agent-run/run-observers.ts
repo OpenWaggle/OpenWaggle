@@ -18,6 +18,7 @@ export function createAgentRunObservers(
     | 'sessionId'
     | 'runId'
     | 'hiveWake'
+    | 'changeRequestWatch'
     | 'onEvent'
     | 'onOrchestrationUpdatesDelivered'
     | 'onPeerAgentReportsDelivered'
@@ -27,6 +28,7 @@ export function createAgentRunObservers(
   const toolRecord = createRunToolRecord({
     sessionId: String(input.sessionId),
     hiveWake: input.hiveWake === true,
+    changeRequestWatchWake: input.changeRequestWatch !== undefined,
   })
   const activity = trackRunActivity(input.runId)
   const onEvent = (event: AgentTransportEvent) => {

@@ -1,4 +1,3 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
 import { describe, expect, it, vi } from 'vitest'
 import {
   detail,
@@ -6,28 +5,14 @@ import {
 } from '../../../../services/source-control/__tests__/change-request-service-fixtures'
 import {
   GITHUB_REPOSITORY,
+  messagesOf,
   parsed,
   pullRequestToolsHarness,
+  scopeOf,
 } from './pull-request-tools.test-harness'
 
 const HEAD = 'abc1234def5678'
 const withHead = { detail: async () => ok(detail({ headCommit: HEAD })) }
-
-/** What each request to the user said. */
-function messagesOf(authorize: { readonly mock: { readonly calls: readonly unknown[][] } }) {
-  return authorize.mock.calls.map(([request]) =>
-    isMatching({ message: P.string }, request) ? request.message : null,
-  )
-}
-
-/** The grant each request to the user named. */
-function scopeOf(authorize: { readonly mock: { readonly calls: readonly unknown[][] } }) {
-  return authorize.mock.calls.map(([request]) =>
-    isMatching({ scopeKey: { requesterId: P.string, resource: P.string } }, request)
-      ? request.scopeKey
-      : null,
-  )
-}
 
 describe('pull_request_merge', () => {
   it('refuses a merge without the head commit the agent read, and asks nothing', async () => {
@@ -297,6 +282,32 @@ describe('pull_request_respond and pull_request_review', () => {
     expect(message).toContain('review acme/app#7 with 2 line comments:')
     expect(message).toContain('Two notes.\n\nsrc/a.ts:3: Typo here\n\nsrc/b.ts:10-12: xxx')
     expect(message).not.toContain('HIDDEN')
+  })
+
+  // Regression: a provider sent null for a line comment's omitted side and startLine, and the
+  // schema refused the whole review.
+  it('accepts a line comment whose omitted fields arrive as null', async () => {
+    const submitReview = vi.fn(async () => ok(null))
+    const { run } = pullRequestToolsHarness({
+      driver: { ...withHead, submitReview },
+      capabilities: { reviewVerdicts: ['comment'], lineComments: true },
+    })
+
+    const result = await run('pull_request_review', {
+      number: 7,
+      verdict: 'comment',
+      body: null,
+      expectedHeadCommit: HEAD,
+      comments: [{ path: 'a.ts', line: 3, side: null, startLine: null, body: 'Typo' }],
+    })
+
+    expect(result.isError).toBe(false)
+    expect(submitReview).toHaveBeenCalledWith(expect.anything(), {
+      verdict: 'comment',
+      body: '',
+      comments: [{ path: 'a.ts', line: 3, side: 'right', body: 'Typo' }],
+      expectedHeadCommit: HEAD,
+    })
   })
 
   it('needs the head commit for line comments', async () => {

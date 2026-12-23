@@ -20,6 +20,11 @@ import type { PullRequestCreateParameters } from './pull-request-tools-parameter
  * Session's remote repository on the same host is a fork's request: its head is the remote's.
  */
 
+/** `owner/name`. */
+function nameOf(repository: SourceControlRepositoryIdentity) {
+  return `${repository.owner}/${repository.repository}`
+}
+
 function sameRepository(
   left: SourceControlRepositoryIdentity,
   right: SourceControlRepositoryIdentity,
@@ -27,6 +32,24 @@ function sameRepository(
   const key = (repository: SourceControlRepositoryIdentity) =>
     `${repository.host}/${repository.owner}/${repository.repository}`.toLowerCase()
   return key(left) === key(right)
+}
+
+/**
+ * Why the provider's driver cannot name the remote's branch as the head of a request into
+ * `target`, or null. GitHub names a head outside the target by its owner alone (`owner:branch`,
+ * github-driver-create.ts), so a request between two repositories of one owner would look for the
+ * branch in the target.
+ */
+function unreachableHead(
+  target: SourceControlRepositoryIdentity,
+  origin: SourceControlRepositoryIdentity,
+) {
+  if (sameRepository(target, origin) || target.provider !== 'github') return null
+  if (target.owner.toLowerCase() !== origin.owner.toLowerCase()) return null
+  return failed(
+    'unsupported',
+    `${nameOf(origin)} and ${nameOf(target)} have one owner, and OpenWaggle cannot open a request across two repositories of one owner from here. Nothing was created; the user can open it on ${target.host}.`,
+  )
 }
 
 /** The create the call asks for, from the Session's remote or, for another repository, its fork. */
@@ -45,18 +68,22 @@ function payloadFor(
     targetRepository: target,
     ...(sameRepository(target, origin)
       ? {}
-      : { headOwner: origin.owner, headRepository: `${origin.owner}/${origin.repository}` }),
+      : { headOwner: origin.owner, headRepository: nameOf(origin) }),
   }
   return payload
 }
 
 function createWrite(payload: OpenChangeRequestPayload, target: SourceControlRepositoryIdentity) {
-  const name = `${target.owner}/${target.repository}`
   const into = payload.baseRef === undefined ? '' : ` into ${payload.baseRef}`
+  // The head of a request from another repository is named with that repository.
+  const from =
+    payload.headRepository === undefined
+      ? payload.headRef
+      : `${payload.headRepository}:${payload.headRef}`
   const write: PullRequestWrite = {
     grant: 'create',
-    resource: `${target.host}/${name}`,
-    action: `open a ${payload.draft === true ? 'draft ' : ''}request in ${approvalRepository(target)} from ${payload.headRef}${into}, titled "${payload.title}"`,
+    resource: `${target.host}/${nameOf(target)}`,
+    action: `open a ${payload.draft === true ? 'draft ' : ''}request in ${approvalRepository(target)} from ${from}${into}, titled "${payload.title}"`,
     ...(payload.body === undefined ? {} : { content: payload.body }),
   }
   return write
@@ -72,6 +99,8 @@ async function createTarget(env: PullRequestToolEnv, params: PullRequestCreatePa
       ? { ok: true as const, value: origin }
       : namedRepository(origin, params.repository)
   if (!repository.ok) return repository
+  const unreachable = unreachableHead(repository.value, origin)
+  if (unreachable) return unreachable
   const head = params.head ?? (await env.call.backend.currentBranch(env.workingPath))
   if (!head) {
     return failed(

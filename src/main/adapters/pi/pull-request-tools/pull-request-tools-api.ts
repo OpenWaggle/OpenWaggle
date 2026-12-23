@@ -23,10 +23,19 @@ import { PULL_REQUEST_TOOL_PARAMETERS as SCHEMAS } from './pull-request-tools-pa
  * tool's handler over the change-request service.
  */
 
-/** Optional arguments some providers send as `null` mean "not given". */
-function withoutNulls(params: unknown) {
-  if (typeof params !== 'object' || params === null || Array.isArray(params)) return params
-  return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== null))
+/**
+ * Optional arguments some providers send as `null` mean "not given", at any depth: an object's
+ * `null` properties are dropped, inside arrays too. An array keeps every element, so a `null` in a
+ * list still fails the schema.
+ */
+function withoutNulls(params: unknown): unknown {
+  if (Array.isArray(params)) return params.map(withoutNulls)
+  if (typeof params !== 'object' || params === null) return params
+  return Object.fromEntries(
+    Object.entries(params).flatMap(([key, value]) =>
+      value === null ? [] : [[key, withoutNulls(value)]],
+    ),
+  )
 }
 
 function invalidArguments(name: string, schema: TSchema, params: unknown) {

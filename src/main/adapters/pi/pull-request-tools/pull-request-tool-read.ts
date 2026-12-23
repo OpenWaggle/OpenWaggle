@@ -57,21 +57,32 @@ function failureOf(failure: ChangeRequestFailure) {
   return { error: failure.message, code: failure.code }
 }
 
+/**
+ * What to ask for when rows of a files page were left out. The host's page size is fixed, so the
+ * only way to more room is reading files without other sections.
+ */
+function filesCutNote(omitted: number, cursor: string | null, alone: boolean) {
+  const left = `${String(omitted)} files of this page were left out to keep the answer under 32 KB.`
+  if (alone) return `${left} Open the request's url for the whole list.`
+  const sameCursor = cursor === null ? '' : ' with the same cursor'
+  return `${left} Read files alone${sameCursor} for more room; that answer has a nextCursor for the rest.`
+}
+
 async function filesSection(
   env: PullRequestToolEnv,
   target: ChangeRequestTarget,
   cursor: string | null,
-  budget: number,
+  budget: { readonly bytes: number; readonly alone: boolean },
 ) {
   const page = await env.service((service) => service.diffFiles(target, cursor))
   if (!page.ok) return page
-  const { kept, omitted } = fitted(page.value.files.map(fileRow), budget)
+  const { kept, omitted } = fitted(page.value.files.map(fileRow), budget.bytes)
   return shown({
     files: kept,
-    nextCursor: page.value.nextCursor,
+    // A cursor would page past the rows left out, so it comes only with the whole page.
     ...(omitted > 0
-      ? { cut: `${String(omitted)} files of this page left out. Read files alone for more room.` }
-      : {}),
+      ? { cut: filesCutNote(omitted, cursor, budget.alone) }
+      : { nextCursor: page.value.nextCursor }),
   })
 }
 
@@ -149,7 +160,10 @@ async function readSection(
     const checks = await env.service((service) => service.checks(target))
     return checks.ok ? shown(checksSection(checks.value, budget)) : checks
   }
-  if (section === 'files') return filesSection(env, target, params.cursor ?? null, budget)
+  if (section === 'files') {
+    const alone = new Set(params.sections).size === 1
+    return filesSection(env, target, params.cursor ?? null, { bytes: budget, alone })
+  }
   return diffSection(env, target, params, budget)
 }
 

@@ -30,8 +30,8 @@ export type OutsideContentKind =
 export interface OutsideContent {
   readonly kind: OutsideContentKind
   /**
-   * The tool that brought it in; absent for a Worker result delivered to the Run and for notes
-   * an extension's Memory provider supplied.
+   * The tool that brought it in; absent for a Worker result delivered to the Run, for the message
+   * of a Change request watch's wake and for notes an extension's Memory provider supplied.
    */
   readonly toolName?: string
 }

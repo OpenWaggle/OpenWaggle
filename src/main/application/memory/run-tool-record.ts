@@ -30,6 +30,7 @@ export interface RunToolRecord {
 
 const WORKER_RESULT: OutsideContent = { kind: 'worker-result' }
 const PROVIDER_NOTES: OutsideContent = { kind: 'memory-provider' }
+const SOURCE_CONTROL: OutsideContent = { kind: 'source-control' }
 
 function observedContent(event: AgentTransportEvent, ownSessionId: string) {
   if (event.type === 'tool_execution_start') {
@@ -46,13 +47,28 @@ function observedContent(event: AgentTransportEvent, ownSessionId: string) {
   return null
 }
 
+/** What the Host's own opening message brought in, for a Run a wake started. */
+function openingContent(input: {
+  readonly hiveWake: boolean
+  readonly changeRequestWatchWake: boolean
+}) {
+  if (input.hiveWake) return WORKER_RESULT
+  if (input.changeRequestWatchWake) return SOURCE_CONTROL
+  return null
+}
+
 export function createRunToolRecord(input: {
   /** The Run's Session: reading its own transcript is not outside. */
   readonly sessionId: string
   /** The Host started the Run because Worker results arrived; its prompt carries them. */
   readonly hiveWake: boolean
+  /**
+   * A Change request watch's wake started the Run; its prompt quotes the request's comments,
+   * reviews and CI logs, which strangers may have written (ADR 0100).
+   */
+  readonly changeRequestWatchWake: boolean
 }) {
-  let first: OutsideContent | null = input.hiveWake ? WORKER_RESULT : null
+  let first = openingContent(input)
   const record: RunToolRecord = {
     observe: (event) => {
       if (first !== null) return

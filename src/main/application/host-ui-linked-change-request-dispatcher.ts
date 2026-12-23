@@ -15,8 +15,6 @@ import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import * as Effect from 'effect/Effect'
 import { startChangeRequestWatch, stopChangeRequestWatch } from './change-request-watch'
 import { requireHostUiArgCount, TWO_ARGUMENTS } from './host-ui-operation-validation'
-
-const THREE_ARGUMENTS = 3
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
 import {
   linkChangeRequest,
@@ -24,6 +22,8 @@ import {
   listSessionLinkedChangeRequests,
   unlinkChangeRequest,
 } from './linked-change-requests'
+
+const THREE_ARGUMENTS = 3
 
 export function isHostUiLinkedChangeRequestChannel(
   channel: HostBackedGuiChannel,

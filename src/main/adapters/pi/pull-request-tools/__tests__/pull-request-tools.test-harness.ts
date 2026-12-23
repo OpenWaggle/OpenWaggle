@@ -1,3 +1,4 @@
+import { isMatching, P } from '@diegogbrisa/ts-match'
 import type {
   ExtensionAPI,
   ExtensionToolContext,
@@ -58,14 +59,17 @@ export interface HarnessOptions {
   readonly resolveRemote?: (remoteUrl: string) => SourceControlRepositoryIdentity | null
   /** How that provider was decided; the person's choice unless a test says otherwise. */
   readonly remoteSource?: SourceControlProviderSource
+  /** The repository of the Session's remote; acme/app on github.com unless a test says otherwise. */
+  readonly sessionRepository?: SourceControlRepositoryIdentity
 }
 
-function resolved() {
+function resolved(repository: SourceControlRepositoryIdentity) {
+  const { provider, host, owner } = repository
   const resolution: SourceControlRemoteResolution = {
     kind: 'resolved',
-    remote: { name: 'origin', url: 'git@github.com:acme/app.git' },
-    repository: GITHUB_REPOSITORY,
-    hostState: { host: 'github.com', provider: 'github', source: 'public-host' },
+    remote: { name: 'origin', url: `git@${host}:${owner}/${repository.repository}.git` },
+    repository,
+    hostState: { host, provider, source: 'public-host' },
     attention: null,
   }
   return {
@@ -74,9 +78,9 @@ function resolved() {
       remote: resolution.remote,
       repository: resolution.repository,
       hostState: resolution.hostState,
-      info: { id: 'github' as const, host: 'github.com' },
+      info: { id: provider, host },
       provider: fromPartial<SourceControlProvider>({}),
-      webUrl: 'https://github.com/acme/app',
+      webUrl: `https://${host}/${owner}/${repository.repository}`,
     },
   }
 }
@@ -94,7 +98,9 @@ export function pullRequestToolsHarness(options: HarnessOptions = {}) {
   }
   const backend = {
     access: () => access,
-    openWorkingTree: vi.fn<PullRequestToolBackend['openWorkingTree']>(async () => resolved()),
+    openWorkingTree: vi.fn<PullRequestToolBackend['openWorkingTree']>(async () =>
+      resolved(options.sessionRepository ?? GITHUB_REPOSITORY),
+    ),
     resolveProjectRoot: vi.fn(async () => PROJECT_ROOT),
     currentBranch: vi.fn(async () => (options.branch === undefined ? 'fix' : options.branch)),
     findCurrentChangeRequest: vi.fn<PullRequestToolBackend['findCurrentChangeRequest']>(
@@ -174,4 +180,24 @@ export function pullRequestToolsHarness(options: HarnessOptions = {}) {
 export function parsed(result: { readonly text: string }) {
   const value: unknown = JSON.parse(result.text)
   return value
+}
+
+interface AuthorizeMock {
+  readonly mock: { readonly calls: readonly unknown[][] }
+}
+
+/** What each request to the user said. */
+export function messagesOf(authorize: AuthorizeMock) {
+  return authorize.mock.calls.map(([request]) =>
+    isMatching({ message: P.string }, request) ? request.message : null,
+  )
+}
+
+/** The grant each request to the user named. */
+export function scopeOf(authorize: AuthorizeMock) {
+  return authorize.mock.calls.map(([request]) =>
+    isMatching({ scopeKey: { requesterId: P.string, resource: P.string } }, request)
+      ? request.scopeKey
+      : null,
+  )
 }
