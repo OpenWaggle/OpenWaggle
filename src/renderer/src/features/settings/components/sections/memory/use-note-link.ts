@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type {
   MemoryNoteLinkResult,
   MemoryNotesScope,
@@ -33,15 +33,15 @@ export function useNoteLink(scope: MemoryNotesScope, onMessage: (message: string
   const [opening, setOpening] = useState(false)
 
   function settle(note: MemoryNoteView, result: MemoryNoteLinkResult) {
-    match(result)
-      .with({ kind: 'needs-approval' }, ({ extensionId, extensionName, scheme, approvalToken }) =>
+    matchBy(result, 'kind')
+      .with('needs-approval', ({ extensionId, extensionName, scheme, approvalToken }) =>
         setQuestion({ note, extensionId, extensionName, scheme, approvalToken }),
       )
-      .with({ kind: 'refused' }, ({ message }) => {
+      .with('refused', ({ message }) => {
         setQuestion(null)
         onMessage(message)
       })
-      .with({ kind: 'opened' }, () => setQuestion(null))
+      .with('opened', () => setQuestion(null))
       .exhaustive()
   }
 
