@@ -124,7 +124,7 @@ function requiredChecks(checks: readonly WatchCheck[]) {
 
 /** A failed check as the message reports it, with its log tail bounded. */
 function failedCheckChange(check: WatchCheck, observation: WatchObservation) {
-  const log = observation.logs.get(check.name)
+  const log = observation.logs.get(check.id)
   const text = log?.log ?? null
   const cut = text !== null && text.length > MAX_STORED_LOG
   const change: WatchChange = {

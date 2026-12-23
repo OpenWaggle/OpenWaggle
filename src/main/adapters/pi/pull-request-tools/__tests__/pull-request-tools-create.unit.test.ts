@@ -126,6 +126,9 @@ describe('pull_request_create into another repository', () => {
       details: { code: 'unsupported' },
       text: 'acme/app and acme/other have one owner, and OpenWaggle cannot open a request across two repositories of one owner from here. Nothing was created; the user can open it on github.com.',
     })
+    // An owner's name reads the same in any case.
+    const otherCase = await run('pull_request_create', { title: 'Fix', repository: 'ACME/other' })
+    expect(otherCase).toMatchObject({ isError: true, details: { code: 'unsupported' } })
     expect(authorize).not.toHaveBeenCalled()
     expect(create).not.toHaveBeenCalled()
   })

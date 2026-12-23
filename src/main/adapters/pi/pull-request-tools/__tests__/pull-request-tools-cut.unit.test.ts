@@ -114,7 +114,7 @@ describe('pull_request_list over 32 KB', () => {
     expect(kept).toBeLessThan(100)
     expect(parsed(cut)).not.toHaveProperty('nextCursor')
     expect(parsed(cut)).toMatchObject({
-      cut: `${String(100 - kept)} requests of this page were left out to keep the answer under 32 KB. Ask again with limit ${String(kept)} and the same cursor; that answer has a nextCursor for the rest.`,
+      cut: `${String(100 - kept)} requests of this page were left out to keep the answer under 32 KB. Ask again with limit ${String(kept)} and the same cursor, and page on from that answer.`,
     })
 
     const fits = await run('pull_request_list', { limit: kept, cursor: 'page-2' })
@@ -150,7 +150,7 @@ describe('pull_request_read files over 32 KB', () => {
     expect(parsed(shared)).not.toHaveProperty('files.nextCursor')
     expect(parsed(shared)).toMatchObject({
       files: {
-        cut: `${String(120 - kept)} files of this page were left out to keep the answer under 32 KB. Read files alone with the same cursor for more room; that answer has a nextCursor for the rest.`,
+        cut: `${String(120 - kept)} files of this page were left out to keep the answer under 32 KB. Read files alone with the same cursor for more room.`,
       },
     })
 
@@ -161,7 +161,7 @@ describe('pull_request_read files over 32 KB', () => {
     expect(parsed(alone)).not.toHaveProperty('files.cut')
   })
 
-  it('sends a page too long even alone to the url, with no nextCursor', async () => {
+  it('sends a page too long even alone to the diff section or the url, with no nextCursor', async () => {
     const { run } = harness(400)
 
     const result = await run('pull_request_read', { number: 7, sections: ['files'] })
@@ -171,7 +171,7 @@ describe('pull_request_read files over 32 KB', () => {
     expect(parsed(result)).not.toHaveProperty('files.nextCursor')
     expect(parsed(result)).toMatchObject({
       files: {
-        cut: `${String(400 - kept)} files of this page were left out to keep the answer under 32 KB. Open the request's url for the whole list.`,
+        cut: `${String(400 - kept)} files of this page were left out to keep the answer under 32 KB. Read diff for the paths of this page and its nextCursor, or open the request's url.`,
       },
     })
   })

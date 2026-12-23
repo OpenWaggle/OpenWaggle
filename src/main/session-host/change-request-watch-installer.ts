@@ -49,11 +49,21 @@ export const runChangeRequestWatchesBackground = Effect.gen(function* () {
     list: (sessionId) => run(listSessionChangeRequestWatches(SessionId(sessionId))),
   })
   yield* Effect.addFinalizer(() => Effect.sync(releaseAgent))
+  // A watch started while a tick runs is remembered, so the next wait ends at once.
+  let started = false
   let wake: (() => void) | null = null
-  const release = onChangeRequestWatchStarted(() => wake?.())
+  const release = onChangeRequestWatchStarted(() => {
+    started = true
+    wake?.()
+  })
   yield* Effect.addFinalizer(() => Effect.sync(release))
   const waitForStart = Effect.callback<void>((resume) => {
-    wake = () => resume(Effect.void)
+    const go = () => {
+      started = false
+      resume(Effect.void)
+    }
+    if (started) go()
+    else wake = go
     return Effect.sync(() => {
       wake = null
     })

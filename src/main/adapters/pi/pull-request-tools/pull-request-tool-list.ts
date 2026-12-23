@@ -14,7 +14,7 @@ const DEFAULT_LIMIT = 30
 /** What to ask for when rows of the page were left out: a limit whose page fits. */
 function cutNote(omitted: number, kept: number, cursor: string | undefined) {
   const sameCursor = cursor === undefined ? '' : ' and the same cursor'
-  return `${String(omitted)} requests of this page were left out to keep the answer under 32 KB. Ask again with limit ${String(kept)}${sameCursor}; that answer has a nextCursor for the rest.`
+  return `${String(omitted)} requests of this page were left out to keep the answer under 32 KB. Ask again with limit ${String(kept)}${sameCursor}, and page on from that answer.`
 }
 
 export async function listPullRequests(env: PullRequestToolEnv, params: PullRequestListParameters) {

@@ -210,7 +210,7 @@ async function readLogs(
     const log = byId.get(check.id)
     const text = log?.log ?? null
     const detail = log?.detail ?? (answer.ok ? null : answer.message)
-    logs.set(check.name, {
+    logs.set(check.id, {
       log: text === null ? null : reads.redact(text),
       truncated: log?.truncated ?? false,
       detail: detail === null ? null : reads.redact(detail),

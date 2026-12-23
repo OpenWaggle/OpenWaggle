@@ -59,13 +59,16 @@ function failureOf(failure: ChangeRequestFailure) {
 
 /**
  * What to ask for when rows of a files page were left out. The host's page size is fixed, so the
- * only way to more room is reading files without other sections.
+ * only way to more room is reading files without other sections; past that, the diff section
+ * names the page's paths and pages on.
  */
 function filesCutNote(omitted: number, cursor: string | null, alone: boolean) {
   const left = `${String(omitted)} files of this page were left out to keep the answer under 32 KB.`
-  if (alone) return `${left} Open the request's url for the whole list.`
+  if (alone) {
+    return `${left} Read diff${cursor === null ? '' : ' with the same cursor'} for the paths of this page and its nextCursor, or open the request's url.`
+  }
   const sameCursor = cursor === null ? '' : ' with the same cursor'
-  return `${left} Read files alone${sameCursor} for more room; that answer has a nextCursor for the rest.`
+  return `${left} Read files alone${sameCursor} for more room.`
 }
 
 async function filesSection(
