@@ -1,0 +1,34 @@
+---
+status: accepted
+---
+
+# The light Appearance splits the accent, and new installs follow the system
+
+Date: 2026-12-23
+
+OpenWaggle had one Appearance, dark. ADR 0015 and ADR 0024 planned for a light one: the `[data-theme]` layer exists, and Syntax themes already keep a Light and a Dark pick. No light values existed, so no screen could be checked in light, and issue #702 requires that of every screen it adds. Issue #727 is the light Appearance. The maintainer approved a prototype of the Session screen in the palette below.
+
+## Decision
+
+- **The palette is OpenWaggle's own.** Neutral greys with amber as the accent. The sidebar and title bar are light grey (`--color-bg`), the main surface is white (`--color-bg-secondary`), and cards and bubbles are one step greyer than the main surface (`--color-bg-tertiary`). T3 Code's zinc greys with a blue accent were the alternative.
+- **Amber splits in two.** Bright amber `#f5a623` is 2:1 on white, so it cannot be text. In light, `--color-accent` is a dark amber, `#8f5200`, for text, links and outlines. Two tokens carry a filled accent in both Appearances: `--color-accent-fill` (bright amber in both) and `--color-on-accent` (the text on it). In dark they resolve to `--color-accent` and `--color-bg`, so dark renders as before. A fill written `bg-accent text-bg` is correct only in dark; a fill is `bg-accent-fill text-on-accent`.
+- **State colours get light values of the same hue.** Open and success are green, merged and review purple, closed and error red, following GitHub's light values and darkened where the floor below needs it.
+- **Light meets the floors dark meets.** Each of the 14 text roles is at least 4.5:1 on all five surfaces, and `danger` and `info` at least 3:1. The binding surface is the selected row, `--color-bg-active`. The prototype measured each role on the surface it was drawn on, so five roles here are darker than the prototype's: `--color-text-muted`, `--color-success`, `--color-warning`, `--color-info-text` and `--color-review`.
+- **The gate covers light.** `bun run check:contrast` fails a text role under its floor in light, unreadable text on a filled accent in either Appearance, and a colour that `@theme static` writes as a literal and the light block does not override. A new literal colour token therefore needs a light value in the same change.
+- **The light block sets `color-scheme: light`.** Inline visualizations read the scheme from it, and native controls follow it.
+- **Settings > Appearance offers System, Light and Dark.** An install that exists when the switch ships stays on Dark. A new install follows the operating system. Changing every current user whose system is light to a new Appearance on the day it ships was rejected.
+
+## Order
+
+1. The palette, with nothing in the app selecting it. Hidden QA reaches it through `window.__openwaggleSetAppearance('light')`.
+2. A pass over every screen in light: fills move to `bg-accent-fill text-on-accent`, and hard-coded colours, shadows, the terminal palette, diagrams and window chrome get light values.
+3. The switch, its default rule and the docs.
+
+Renderer pull requests of #702 check their own screens in light from step 1 on.
+
+## Consequences
+
+- Until step 2, a filled accent in light is dark amber with light text, because call sites still say `bg-accent text-bg`. It is readable (5.7:1) and not the approved look.
+- Tints written `bg-accent/10` derive from the dark amber in light and look browner than the prototype's. Step 2 moves the ones that should stay amber to `bg-accent-fill`.
+- The published extension contract keeps its 23 colours. `--color-accent-fill` and `--color-on-accent` are Host tokens. Extensions read the active Appearance's values at runtime, so extension UI follows light without a package change.
+- `DEFAULT_EXTENSION_THEME_TOKENS` stays the dark set.
