@@ -450,7 +450,7 @@ openwaggle update --check
 
 | Option | What it does |
 | --- | --- |
-| `--channel <channel>` | Updates from `stable`, `beta` or `alpha` and saves that channel. With `--check`, it only looks |
+| `--channel <channel>` | Saves `stable`, `beta` or `alpha` as the channel, then updates from it. The channel stays saved if the update fails. With `--check`, it only looks |
 | `--version <version>` | Installs this exact release without changing the saved channel. It refuses an older version |
 | `--check` | Reports the newest release without installing it |
 | `-y`, `--yes` | On the standalone Session Host, stops the Session Host only when no agent runs are active, instead of asking |

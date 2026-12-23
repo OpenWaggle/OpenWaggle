@@ -119,7 +119,7 @@ The standalone Session Host never updates itself. To install the newest release 
 openwaggle update
 ```
 
-The channel starts as the one your build came from, such as `beta` for a Beta release. `openwaggle update` takes the same `--check`, `--channel`, `--version` and `--json` options as on the desktop app, described in [Change the update channel](/docs/getting-started/installation#change-the-update-channel). Here is what it does:
+The channel starts as the one your build came from, such as `beta` for a Beta release. `openwaggle update` takes the same `--check`, `--channel`, `--version` and `--json` options as on the desktop app, described in [Change the update channel](/docs/getting-started/installation#change-the-update-channel). As on the desktop app, `--channel` saves the new channel before it looks for a release, so the channel stays saved even when the update then fails. Here is what it does:
 
 1. Downloads the new tarball and `SHA256SUMS.txt` over HTTPS into a private temporary folder, and checks the tarball's SHA-256 checksum. If the checksum is missing or does not match, it stops and installs nothing.
 2. Extracts the release into `~/.local/lib/openwaggle/host/VERSION`, beside the version you run now.
