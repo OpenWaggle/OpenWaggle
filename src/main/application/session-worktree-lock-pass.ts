@@ -30,7 +30,7 @@ function lockTargetOf(occupant: WorkspaceOccupant) {
 }
 
 /**
- * Locks the worktree of every open Session that has no lock yet (ADR 0103). Worktrees made
+ * Locks the worktree of every open Session that has no lock yet (ADR 0104). Worktrees made
  * before OpenWaggle locked them would otherwise wait for their Session's next Run, and an idle
  * Queen's worktree could still be removed with plain Git meanwhile. Archived Sessions' worktrees
  * are left as they are: they get the lock when a Run starts there again.

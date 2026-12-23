@@ -132,7 +132,7 @@ export function startHostServicesOnceListening<R = never>(options: HostServiceOp
     yield* runParallelWaggleBackground
     yield* runUsageStatisticsReporterBackground
     yield* runAutomaticWorktreeRemovalBackground
-    // Locks open Sessions' worktrees made before OpenWaggle locked them (ADR 0103).
+    // Locks open Sessions' worktrees made before OpenWaggle locked them (ADR 0104).
     yield* runSessionWorktreeLockBackground
     yield* runWorktreeInventoryWarmBackground
     // Expired provider sign-ins, checked only while a desktop app shows them (ADR 0079).
