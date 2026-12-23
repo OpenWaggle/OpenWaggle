@@ -223,7 +223,7 @@ Without `--message`, `run` uses your latest message in that session. `--message 
 | `--from-session <session>`, `--message <node id>` | Ask other models about a message of a session |
 | `--no-wait` | Returns once the group has started, without waiting for the attempts |
 | `--timeout-ms <ms>` | How long `run` and `wait` wait. Default 600000 for `run`. `run --no-wait` does not wait, so it ignores it |
-| `--idempotency-key <key>` | A repeated `run` or `fuse` with the same key returns the first answer |
+| `--idempotency-key <key>` | A repeated `run` or `fuse` with the same key returns the first answer. After a `run --from-session` that fails because no attempt could be sent the message, use a new key to try again: the same key reuses the attempts it forked, which are archived |
 | `--json` | Prints the response as a [JSON envelope](/docs/developer-workflow/hive-cli#json-output) |
 | `--profile <name>` | Runs as a named access profile |
 

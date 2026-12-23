@@ -374,6 +374,8 @@ The `hive` tool's `waggle_*` actions run a [Parallel Waggle](/docs/using-openwag
 
 The attempts are ordinary top-level sessions. They are not the calling session's workers, nothing links them to it, and nothing wakes the agent when they finish. The agent calls `waggle_read`, or `waggle_wait` with a `timeoutMs` of at most 270000, until `settled` is true.
 
+`waggle_run` with `fromSession` and an `idempotencyKey` that fails because no attempt could be sent the message needs a new key to try again. The same key reuses the attempts it forked, which are archived.
+
 ## Scheduled tasks
 
 The `hive` tool's `schedule_list`, `schedule_read` and `schedule_runs` need `schedules:read`. `schedule_create`, `schedule_update`, `schedule_delete` and `schedule_run_now` need `schedules:manage`. So does `schedule_outcome`, except in a Heartbeat run, where the agent can always report that run's outcome.

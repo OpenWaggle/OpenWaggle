@@ -90,7 +90,8 @@ history (after Keep, a detach or an archived group) is refused with `source-not-
 unique index on `session_id` stays as ADR 0100 has it, and history stays history. The insert re-checks inside its own
 transaction, so two concurrent asks end with one group and an archived set of forks for the other. An ask whose every
 new Attempt fails its first send ends the group and deletes it with its members, so the source Session is free for a
-later ask.
+later ask. The forks are made under keys derived from the command's idempotency key, so asking again with the same key
+reuses the archived forks: after this refusal the caller uses a new key.
 
 `list`, `run`, `fuse` and the other mutating outcomes carry the group's prompt and Attempt replies, so they leave out
 `promptText`, the variants and the excerpts unless the caller holds `sessions:read` for every member. `read` is bounded
