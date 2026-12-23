@@ -206,5 +206,7 @@ Symptom: "Load more sessions" kept appearing and vanishing with nothing new to s
 ## The light Appearance (ADR 0103, #727, December 2026)
 
 - `globals.css` has a `:root[data-theme="light"]` block and nothing in Settings selects it yet. Flip it in hidden QA with `window.__openwaggleSetAppearance('light')` (`shared/lib/appearance.ts`), and back with `'dark'`.
+- The main surface is `--color-bg` (`ChatPanel`) and the sidebar and panels are `--color-bg-secondary`: white and grey in light. A mock-up that had them the other way round put a white sidebar beside a grey transcript.
+- Tailwind writes a shadow's value into its utility, so a `--shadow-*` override on `:root` does nothing (`.shadow-composer-dock` in the built CSS holds the literal). An Appearance cannot change a shadow until the utility reads a variable at runtime.
 - In light, `--color-accent` is a dark amber for text. A fill is `bg-accent-fill text-on-accent`; `bg-accent text-bg` is right only in dark.
 - `bun run check:contrast` (`scripts/check-contrast-light.ts`) fails a colour literal in `@theme static` with no light value, and a text role under 4.5:1 on any of the five surfaces. The selected row (`--color-bg-active`) is the binding one: a grey that passes on the sidebar can fail there.

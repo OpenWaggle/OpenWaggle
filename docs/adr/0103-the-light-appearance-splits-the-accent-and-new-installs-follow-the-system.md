@@ -10,7 +10,7 @@ OpenWaggle had one Appearance, dark. ADR 0015 and ADR 0024 planned for a light o
 
 ## Decision
 
-- **The palette is OpenWaggle's own.** Neutral greys with amber as the accent. The sidebar and title bar are light grey (`--color-bg`), the main surface is white (`--color-bg-secondary`), and cards and bubbles are one step greyer than the main surface (`--color-bg-tertiary`). T3 Code's zinc greys with a blue accent were the alternative.
+- **The palette is OpenWaggle's own.** Neutral greys with amber as the accent. The main surface is white (`--color-bg`), the sidebar and panels are light grey (`--color-bg-secondary`), and cards and bubbles are one step greyer again (`--color-bg-tertiary`). T3 Code's zinc greys with a blue accent were the alternative.
 - **Amber splits in two.** Bright amber `#f5a623` is 2:1 on white, so it cannot be text. In light, `--color-accent` is a dark amber, `#8f5200`, for text, links and outlines. Two tokens carry a filled accent in both Appearances: `--color-accent-fill` (bright amber in both) and `--color-on-accent` (the text on it). In dark they resolve to `--color-accent` and `--color-bg`, so dark renders as before. A fill written `bg-accent text-bg` is correct only in dark; a fill is `bg-accent-fill text-on-accent`.
 - **State colours get light values of the same hue.** Open and success are green, merged and review purple, closed and error red, following GitHub's light values and darkened where the floor below needs it.
 - **Light meets the floors dark meets.** Each of the 14 text roles is at least 4.5:1 on all five surfaces, and `danger` and `info` at least 3:1. The binding surface is the selected row, `--color-bg-active`. The prototype measured each role on the surface it was drawn on, so five roles here are darker than the prototype's: `--color-text-muted`, `--color-success`, `--color-warning`, `--color-info-text` and `--color-review`.
@@ -28,7 +28,9 @@ Renderer pull requests of #702 check their own screens in light from step 1 on.
 
 ## Consequences
 
-- Until step 2, a filled accent in light is dark amber with light text, because call sites still say `bg-accent text-bg`. It is readable (5.7:1) and not the approved look.
+- Until step 2, a filled accent in light is dark amber with light text, because call sites still say `bg-accent text-bg`. It is readable (6.2:1) and not the approved look.
 - Tints written `bg-accent/10` derive from the dark amber in light and look browner than the prototype's. Step 2 moves the ones that should stay amber to `bg-accent-fill`.
+- Shadows do not follow an Appearance. Tailwind writes a shadow's value into its utility (`.shadow-md` holds the literal, with `--tw-shadow-color` as the only variable), so overriding `--shadow-*` on `:root` changes nothing, in light or in the debug Appearance. ADR 0024 lists shadows as themeable; in the built stylesheet they are not. The light block therefore sets no shadow, and the Composer's dock shadow, drawn for a dark ground, is too heavy in light until step 2 gives it a variable it reads at runtime.
+- The sidebar lockup is an image with white "Open" lettering, which disappears on the light sidebar. Step 2 gives it a light variant.
 - The published extension contract keeps its 23 colours. `--color-accent-fill` and `--color-on-accent` are Host tokens. Extensions read the active Appearance's values at runtime, so extension UI follows light without a package change.
 - `DEFAULT_EXTENSION_THEME_TOKENS` stays the dark set.
