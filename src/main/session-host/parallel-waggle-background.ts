@@ -6,6 +6,7 @@ import { createLogger } from '../logger'
 import { mayChangeHiveAncestors } from '../application/hive-ancestor-refresh'
 import { HiveAncestry } from '../ports/hive-ancestry'
 import { ParallelWaggleGroupMaintenance } from '../ports/parallel-waggle-group-maintenance'
+import { forkHostEventSubscriber } from './host-event-subscriber-loop'
 import { tryGetSessionHostEventRuntime } from './session-host-events'
 
 const logger = createLogger('parallel-waggle-background')
@@ -72,59 +73,36 @@ export const runParallelWaggleBackground = Effect.gen(function* () {
     ),
   )
   if (!eventRuntime) return
-  const subscribe = () => {
-    const result = eventRuntime.eventHub.subscribeAfter()
-    return result.status === 'ready' ? result.subscription : null
-  }
-  let subscription = subscribe()
-  yield* Effect.addFinalizer(() => Effect.sync(() => subscription?.close()))
-  yield* Effect.forkScoped(
-    Effect.gen(function* () {
-      const pending = new Set<string>()
-      while (true) {
-        if (subscription === null) {
-          logger.warn(
-            'Parallel Waggle could not subscribe to events; retrying after sweep interval',
-          )
-          yield* Effect.sleep(SWEEP_INTERVAL)
-          subscription = subscribe()
-          continue
-        }
-        const active = subscription
-        const delivery = yield* Effect.promise(() => active.next())
-        if (delivery.status === 'closed') return
-        if (delivery.status === 'resync-required') {
-          // A missed change shows at the next sweep.
-          active.close()
-          subscription = subscribe()
-          continue
-        }
-        if (delivery.status !== 'event') continue
-        const { payload } = delivery.event
-        if (!('sessionId' in payload) || !mayChangeParallelWaggleGroup(payload)) continue
-        if (pending.has(payload.sessionId)) continue
-        pending.add(payload.sessionId)
-        const { sessionId } = payload
-        yield* Effect.forkScoped(
-          Effect.sleep(COALESCE_WINDOW).pipe(
-            Effect.andThen(Effect.sync(() => pending.delete(sessionId))),
-            Effect.andThen(groupSessionOf(sessionId)),
-            Effect.catchCause((cause) =>
-              Effect.sync(() =>
-                logger.warn('Could not refresh a Parallel Waggle group', { cause: String(cause) }),
-              ),
+  const pending = new Set<string>()
+  // Streaming deltas and tool output never enter this subscriber's queue (`accepts`), and a missed
+  // change is caught by the sweep, which a canonical resync runs at once.
+  yield* forkHostEventSubscriber({
+    eventHub: eventRuntime.eventHub,
+    accepts: (event) => 'sessionId' in event.payload && mayChangeParallelWaggleGroup(event.payload),
+    hostStartedAt: Math.floor(performance.timeOrigin),
+    onEvent: ({ payload }) => {
+      if (!('sessionId' in payload) || pending.has(payload.sessionId)) return Effect.void
+      pending.add(payload.sessionId)
+      const { sessionId } = payload
+      return Effect.forkScoped(
+        Effect.sleep(COALESCE_WINDOW).pipe(
+          Effect.andThen(Effect.sync(() => pending.delete(sessionId))),
+          Effect.andThen(groupSessionOf(sessionId)),
+          Effect.catchCause((cause) =>
+            Effect.sync(() =>
+              logger.warn('Could not refresh a Parallel Waggle group', { cause: String(cause) }),
             ),
           ),
-        )
-      }
-    }).pipe(
-      Effect.catchCause((cause) =>
-        Effect.sync(() =>
-          logger.warn('Parallel Waggle event listener stopped unexpectedly', {
-            cause: String(cause),
-          }),
         ),
-      ),
-    ),
-  )
+      ).pipe(Effect.asVoid)
+    },
+    onCanonicalResync: () => maintenance.sweep().pipe(Effect.map(() => ({}))),
+    onRecovered: (recovery) => {
+      logger.warn('Parallel Waggle missed Host events', {
+        reason: recovery.reason,
+        consecutiveResyncs: recovery.consecutiveResyncs,
+        recoveredVia: recovery.recoveredVia,
+      })
+    },
+  })
 })

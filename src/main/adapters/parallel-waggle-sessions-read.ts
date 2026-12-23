@@ -141,10 +141,12 @@ export function readMemberCostUsd(input: {
   ).pipe(
     Effect.map(({ sessions }) => {
       const mine = sessions.filter((session) => session.sessionId === input.piSessionId)
+      // The scanner keeps each Session's spend per day, provider and model: a bucket's spend is
+      // its recorded cost plus its estimated cost, and a bucket with neither priced nothing.
       const costs = mine.flatMap((session) =>
-        session.records.flatMap((record) => {
-          const cost = record.recordedCostUsd ?? record.estimatedCostUsd
-          return cost === null ? [] : [cost]
+        session.buckets.flatMap((bucket) => {
+          const cost = bucket.recordedCostUsd + bucket.estimatedCostUsd
+          return cost > 0 ? [cost] : []
         }),
       )
       return costs.length === 0 ? null : costs.reduce((total, cost) => total + cost, 0)

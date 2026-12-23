@@ -32,7 +32,10 @@ const hub = vi.hoisted(() => {
 
 vi.mock('../session-host-events', () => ({
   tryGetSessionHostEventRuntime: () => ({
-    eventHub: { subscribeAfter: () => ({ status: 'ready', subscription: hub.subscription }) },
+    eventHub: {
+      cursor: () => ({ hostInstanceId: 'host', sequence: 0 }),
+      subscribeAfter: () => ({ status: 'ready', subscription: hub.subscription }),
+    },
   }),
 }))
 
@@ -45,7 +48,11 @@ const COALESCE_WAIT_MS = 700
 
 const transport = (sessionId: string, type: string) => ({
   status: 'event',
-  event: { payload: { kind: 'session-transport', sessionId, event: { type } } },
+  event: {
+    cursor: { hostInstanceId: 'host', sequence: 1 },
+    timestamp: Date.now(),
+    payload: { kind: 'session-transport', sessionId, event: { type } },
+  },
 })
 
 describe('the Parallel Waggle background upkeep', () => {
@@ -75,7 +82,13 @@ describe('the Parallel Waggle background upkeep', () => {
     }
     const layer = Layer.mergeAll(
       Layer.succeed(ParallelWaggleGroupMaintenance, ParallelWaggleGroupMaintenance.of(maintenance)),
-      Layer.succeed(HiveAncestry, HiveAncestry.of({ ancestorsOf: () => Effect.succeed([]) })),
+      Layer.succeed(
+        HiveAncestry,
+        HiveAncestry.of({
+          ancestorsOf: () => Effect.succeed([]),
+          ancestorsWithWorkerActivitySince: () => Effect.succeed([]),
+        }),
+      ),
     )
     await Effect.runPromise(
       Effect.scoped(
