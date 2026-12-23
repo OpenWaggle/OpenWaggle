@@ -27,6 +27,7 @@ import { holdProcessInterruptions } from './standalone-update-guard'
 import {
   type TryFlock,
   tryFlock,
+  UPDATE_IN_PROGRESS_MESSAGE,
   UPDATE_LOCK_FILE_NAME,
   updateLockBusy,
   withUpdateLock,
@@ -194,10 +195,7 @@ async function runUpdate(parsed: ParsedArguments, dependencies: StandaloneUpdate
 async function refuseWhileUpdating(system: ServerSystem, flock: TryFlock) {
   const lockFile = system.join(linuxInstallPaths(system).hostRoot, UPDATE_LOCK_FILE_NAME)
   if (!(await updateLockBusy(lockFile, flock))) return
-  throw new CliError(
-    'conflict',
-    'Another OpenWaggle install or update is changing the Session Host right now. Run openwaggle update --check again once it finishes.',
-  )
+  throw new CliError('conflict', UPDATE_IN_PROGRESS_MESSAGE)
 }
 
 async function updateSteps(

@@ -1224,6 +1224,12 @@ installed_update_channel() {
   [ -n "${finished}" ] || stop_channel_read "${pid}"
   wait "${pid}" 2>/dev/null || true
   trap - INT TERM
+  # Its --check refuses while an install or update holds the update lock: then this one would be
+  # refused too, after saying it saves the default channel, so it stops here.
+  if grep -q 'is changing the Session Host right now' "${output}" 2>/dev/null; then
+    rm -f "${output}"
+    error "Another OpenWaggle install or update is changing the Session Host right now. Run the installer again once it finishes."
+  fi
   INSTALLED_CHANNEL="$(sed -En 's/.*"savedChannel":[[:space:]]*"(stable|beta|alpha)".*/\1/p' \
     "${output}" | head -1)"
   rm -f "${output}"

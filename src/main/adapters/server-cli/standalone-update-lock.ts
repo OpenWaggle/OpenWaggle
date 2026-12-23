@@ -110,6 +110,13 @@ export async function withUpdateLock<A>(input: {
   }
 }
 
+/**
+ * What `--check` says while another run holds the lock. `install.sh` looks for it in the output of
+ * the `--check --json` it runs to read the saved channel, and stops.
+ */
+export const UPDATE_IN_PROGRESS_MESSAGE =
+  'Another OpenWaggle install or update is changing the Session Host right now. Run openwaggle update --check again once it finishes.'
+
 function cannotCheck(lockFile: string, reason: unknown) {
   const detail = reason instanceof Error ? reason.message : String(reason)
   return new CliError('internal', `Could not check the update lock ${lockFile}: ${detail}`)
