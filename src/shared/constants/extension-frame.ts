@@ -19,4 +19,8 @@ export const EXTENSION_FRAME_SURFACE_ACTION = {
 export const EXTENSION_FRAME_FOLDER_DIALOG = {
   TITLE_MAX_LENGTH: 200,
   DEFAULT_PATH_MAX_LENGTH: 4096,
+  /** The title when the frame gives none, after the extension's name. */
+  DEFAULT_TITLE: 'Choose a folder',
+  /** "<Extension>: <title>": a manifest name of up to 120 characters, then the frame's title. */
+  WINDOW_TITLE_MAX_LENGTH: 400,
 } as const

@@ -18,14 +18,24 @@ describe('an extension frame folder chooser', () => {
 
   it('asks the window for a folder with the frame title and start folder', async () => {
     apiMock.chooseExtensionFolder.mockResolvedValue('/Users/me/Vault')
-    const choose = createFrameFolderChooser()
+    const choose = createFrameFolderChooser('Memory Notebook')
 
     await expect(choose({ title: 'Choose the vault', defaultPath: '/Users/me' })).resolves.toEqual({
       path: '/Users/me/Vault',
     })
     expect(apiMock.chooseExtensionFolder).toHaveBeenCalledWith({
-      title: 'Choose the vault',
+      title: 'Memory Notebook: Choose the vault',
       defaultPath: '/Users/me',
+    })
+  })
+
+  it('names the extension in the dialog title even when the frame gives none', async () => {
+    apiMock.chooseExtensionFolder.mockResolvedValue(null)
+
+    await createFrameFolderChooser('Memory Notebook')({})
+
+    expect(apiMock.chooseExtensionFolder).toHaveBeenCalledWith({
+      title: `Memory Notebook: ${EXTENSION_FRAME_FOLDER_DIALOG.DEFAULT_TITLE}`,
     })
   })
 
@@ -33,12 +43,12 @@ describe('an extension frame folder chooser', () => {
     // The main process answers null for both: the frame cannot tell them apart.
     apiMock.chooseExtensionFolder.mockResolvedValue(null)
 
-    await expect(createFrameFolderChooser()({})).resolves.toBeNull()
+    await expect(createFrameFolderChooser('Memory Notebook')({})).resolves.toBeNull()
   })
 
   it('opens no dialog for a request it cannot read', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const choose = createFrameFolderChooser()
+    const choose = createFrameFolderChooser('Memory Notebook')
 
     await expect(choose({ title: 42 })).resolves.toBeNull()
     await expect(
@@ -50,7 +60,7 @@ describe('an extension frame folder chooser', () => {
     warn.mockRestore()
   })
 
-  it('keeps one dialog open per frame and answers a second request with null', async () => {
+  it('keeps one dialog open per window: another frame’s request answers null', async () => {
     let answer: (path: string | null) => void = () => undefined
     apiMock.chooseExtensionFolder.mockReturnValueOnce(
       new Promise((resolve) => {
@@ -58,14 +68,16 @@ describe('an extension frame folder chooser', () => {
       }),
     )
     apiMock.chooseExtensionFolder.mockResolvedValueOnce('/Users/me/Later')
-    const choose = createFrameFolderChooser()
+    const choose = createFrameFolderChooser('Memory Notebook')
+    const otherFrame = createFrameFolderChooser('Other Extension')
 
     const first = choose({})
     await expect(choose({})).resolves.toBeNull()
+    await expect(otherFrame({})).resolves.toBeNull()
     answer('/Users/me/First')
 
     await expect(first).resolves.toEqual({ path: '/Users/me/First' })
-    await expect(choose({})).resolves.toEqual({ path: '/Users/me/Later' })
+    await expect(otherFrame({})).resolves.toEqual({ path: '/Users/me/Later' })
     expect(apiMock.chooseExtensionFolder).toHaveBeenCalledTimes(2)
   })
 
@@ -73,7 +85,7 @@ describe('an extension frame folder chooser', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     apiMock.chooseExtensionFolder.mockRejectedValueOnce(new Error('No window'))
     apiMock.chooseExtensionFolder.mockResolvedValueOnce('/Users/me/Vault')
-    const choose = createFrameFolderChooser()
+    const choose = createFrameFolderChooser('Memory Notebook')
 
     await expect(choose({})).resolves.toBeNull()
     await expect(choose({})).resolves.toEqual({ path: '/Users/me/Vault' })

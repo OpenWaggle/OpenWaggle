@@ -55,9 +55,13 @@ export const extensionFrameConfigSchema = Schema.Struct({
   context: extensionFrameMountContextSchema,
 })
 
+const folderDialogDefaultPathSchema = Schema.String.pipe(
+  Schema.check(SchemaCheck.maxLength(EXTENSION_FRAME_FOLDER_DIALOG.DEFAULT_PATH_MAX_LENGTH)),
+)
+
 /**
- * What a frame's `openWaggle.actions.chooseFolder` asks of the window's folder dialog. The parent
- * window decodes it from the frame, and the main process again from the renderer.
+ * What a frame's `openWaggle.actions.chooseFolder` asks of the window's folder dialog, as the
+ * parent window decodes it from the frame.
  */
 export const extensionFolderDialogRequestSchema = Schema.Struct({
   title: Schema.optionalKey(
@@ -65,9 +69,17 @@ export const extensionFolderDialogRequestSchema = Schema.Struct({
       Schema.check(SchemaCheck.maxLength(EXTENSION_FRAME_FOLDER_DIALOG.TITLE_MAX_LENGTH)),
     ),
   ),
-  defaultPath: Schema.optionalKey(
-    Schema.String.pipe(
-      Schema.check(SchemaCheck.maxLength(EXTENSION_FRAME_FOLDER_DIALOG.DEFAULT_PATH_MAX_LENGTH)),
-    ),
+  defaultPath: Schema.optionalKey(folderDialogDefaultPathSchema),
+})
+
+/**
+ * What the renderer asks the main process to show for a frame: the title already starts with the
+ * extension's name, so the person sees which extension asks.
+ */
+export const extensionFolderDialogWindowRequestSchema = Schema.Struct({
+  title: Schema.String.pipe(
+    Schema.check(SchemaCheck.minLength(1)),
+    Schema.check(SchemaCheck.maxLength(EXTENSION_FRAME_FOLDER_DIALOG.WINDOW_TITLE_MAX_LENGTH)),
   ),
+  defaultPath: Schema.optionalKey(folderDialogDefaultPathSchema),
 })

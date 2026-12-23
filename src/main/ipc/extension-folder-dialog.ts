@@ -7,7 +7,7 @@
  * does, so an extension under automation sees no error.
  */
 import { safeDecodeUnknown } from '@shared/schema'
-import { extensionFolderDialogRequestSchema } from '@shared/schemas/extension-frame'
+import { extensionFolderDialogWindowRequestSchema } from '@shared/schemas/extension-frame'
 import { AutomationDesktopUiError } from '../desktop-automation-policy'
 import { createLogger } from '../logger'
 import type { DesktopDialogsShape, OpenDialogRequest } from '../ports/desktop-shell/dialogs'
@@ -15,7 +15,6 @@ import type { DesktopWindow } from '../ports/desktop-shell/desktop-windows'
 
 const logger = createLogger('extensions')
 
-export const DEFAULT_FOLDER_DIALOG_TITLE = 'Choose a folder'
 export const INVALID_FOLDER_REQUEST_MESSAGE = 'The folder dialog request is not valid.'
 
 /** The chosen folder's path, or null when the person cancelled or automation blocked the dialog. */
@@ -24,7 +23,7 @@ export async function chooseExtensionFolder(
   request: unknown,
   showOpenDialog: DesktopDialogsShape['showOpenDialog'],
 ) {
-  const decoded = safeDecodeUnknown(extensionFolderDialogRequestSchema, request)
+  const decoded = safeDecodeUnknown(extensionFolderDialogWindowRequestSchema, request)
   if (!decoded.success) {
     logger.warn('An extension asked for a folder dialog the window cannot read', {
       issues: decoded.issues,
@@ -32,7 +31,7 @@ export async function chooseExtensionFolder(
     throw new Error(INVALID_FOLDER_REQUEST_MESSAGE)
   }
   const dialog = {
-    title: decoded.data.title ?? DEFAULT_FOLDER_DIALOG_TITLE,
+    title: decoded.data.title,
     ...(decoded.data.defaultPath === undefined ? {} : { defaultPath: decoded.data.defaultPath }),
     properties: ['openDirectory', 'createDirectory'],
   } satisfies OpenDialogRequest

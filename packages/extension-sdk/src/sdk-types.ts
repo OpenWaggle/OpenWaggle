@@ -202,9 +202,9 @@ export interface ExtensionOpenWaggleSettingsSdk {
 
 /** What the folder dialog of `openWaggle.actions.chooseFolder` shows. */
 export interface ExtensionChooseFolderInput {
-  /** The dialog's title. */
+  /** The dialog's title, up to 200 characters, after the extension's name: `<Extension>: <title>`. */
   readonly title?: string
-  /** The folder the dialog opens in. */
+  /** The folder the dialog opens in, up to 4,096 characters. */
   readonly defaultPath?: string
 }
 
@@ -222,9 +222,9 @@ export interface ExtensionOpenWaggleSdk {
     ) => Promise<ExtensionInvokeResult<ExtensionActionSelectProjectResult>>
     readonly openExternal: (url: string) => Promise<void>
     /**
-     * Opens the window's folder dialog, where the person can also make a new folder. Resolves to
-     * `null` when they cancel, and always under automation, where no native dialog opens.
-     * Available in a frame; a `trusted.main` module has no window and gets an error.
+     * Opens the window's folder dialog, which can make a new folder. `null` on cancel, while another
+     * folder dialog is open, for input it cannot read, and under automation (no dialog opens). A
+     * frame only: a `trusted.main` module has no window and gets an error.
      */
     readonly chooseFolder: (
       input?: ExtensionChooseFolderInput,

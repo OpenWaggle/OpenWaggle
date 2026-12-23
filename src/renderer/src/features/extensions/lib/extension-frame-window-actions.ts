@@ -4,6 +4,7 @@
  * so neither needs a declared capability. The person sees each one happen, and the frame learns
  * only the link it gave or the folder the person chose.
  */
+import { EXTENSION_FRAME_FOLDER_DIALOG } from '@shared/constants/extension-frame'
 import { safeDecodeUnknown } from '@shared/schema'
 import { extensionFolderDialogRequestSchema } from '@shared/schemas/extension-frame'
 import { api } from '@/shared/lib/ipc'
@@ -38,13 +39,17 @@ export async function openFrameExternalUrl(url: string) {
 }
 
 /**
- * One frame's folder dialog. A frame has at most one open at a time: while it is open, another
- * request answers null at once, so a frame cannot stack dialogs on the window. A request the
- * window cannot read, and a dialog that fails, answer null too.
+ * Whether this window shows a frame's folder dialog now. One for the whole window, whichever frame
+ * asked: while it is open, any frame's request answers null at once, so frames cannot stack dialogs.
  */
-export function createFrameFolderChooser() {
-  let open = false
+let folderDialogOpen = false
 
+/**
+ * One frame's folder dialog, titled "<Extension>: <title>" so the person sees which extension asks.
+ * A request the window cannot read, one while a dialog is open, and a dialog that fails all answer
+ * null.
+ */
+export function createFrameFolderChooser(extensionName: string) {
   return async function chooseFrameFolder(request: unknown) {
     const decoded = safeDecodeUnknown(extensionFolderDialogRequestSchema, request)
     if (!decoded.success) {
@@ -53,17 +58,23 @@ export function createFrameFolderChooser() {
       })
       return null
     }
-    if (open) return null
-    open = true
+    if (folderDialogOpen) return null
+    folderDialogOpen = true
     try {
-      const chosen = await api.chooseExtensionFolder(decoded.data)
+      const title = decoded.data.title ?? EXTENSION_FRAME_FOLDER_DIALOG.DEFAULT_TITLE
+      const chosen = await api.chooseExtensionFolder({
+        title: `${extensionName}: ${title}`,
+        ...(decoded.data.defaultPath === undefined
+          ? {}
+          : { defaultPath: decoded.data.defaultPath }),
+      })
       const result: FrameChosenFolder = chosen === null ? null : { path: chosen }
       return result
     } catch (error) {
       logger.warn('The folder dialog for an extension frame failed', { error: String(error) })
       return null
     } finally {
-      open = false
+      folderDialogOpen = false
     }
   }
 }
