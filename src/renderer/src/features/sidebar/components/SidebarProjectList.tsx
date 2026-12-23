@@ -34,7 +34,7 @@ export function SidebarProjectList({
     <SidebarProjectGroupSection
       key={group.projectPath}
       group={group}
-      rollUp={projectRollUp(group.sessions)}
+      rollUp={projectRollUp([...group.sessions, ...group.parallelWaggleMemberSessions])}
       renderState={renderState}
       displayProjectName={displayProjectName}
       projectActions={projectActions}

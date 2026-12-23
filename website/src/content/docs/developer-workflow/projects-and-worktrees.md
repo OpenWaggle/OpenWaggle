@@ -72,7 +72,7 @@ A finished step gets a check mark, and the running one a spinner. Until the firs
 While Git creates the worktree, the conversation shows a **Creating a worktree** card with **More details**, **Work locally** and **Cancel**:
 
 - **Work locally** stops the setup, switches the session to your current checkout, and sends the same message there once. The agent can then change your existing files.
-- **Cancel** removes the message from the conversation and puts its text, attachments, skill and Waggle preset back in the message box.
+- **Cancel** removes the message from the conversation and puts its text, attachments, skill and Waggle pair back in the message box.
 
 If creating the worktree fails, the card keeps your message, adds **Retry**, and shows the Git command and its error under **More details**. Fix the problem, then retry.
 

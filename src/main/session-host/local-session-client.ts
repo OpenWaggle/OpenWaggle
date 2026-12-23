@@ -43,31 +43,41 @@ function isFirstRunRequest(channel: string) {
   )
 }
 
+/** What revision 39 carries beside extension install: report wake's channel and Parallel Waggle. */
+function extensionInstallRevisionMessage(channel: string) {
+  if (channel === 'sessions:wake-for-pending-reports') {
+    return 'The connected Session Host does not support waking a Session for pending reports.'
+  }
+  if (channel.startsWith('parallel-waggle:')) {
+    return 'The connected Session Host does not support Parallel Waggle.'
+  }
+  return 'The connected Session Host does not support installing extensions.'
+}
+
+/** What revision 40 carries beside Memory providers: Usage layouts, linked change requests, tokens. */
+function memoryProvidersRevisionMessage(channel: string) {
+  if (channel === 'usage-cost:get-layout') {
+    return 'The connected Session Host does not support Usage layouts.'
+  }
+  if (channel.startsWith('linked-change-requests:')) {
+    return 'The connected Session Host does not support linked change requests.'
+  }
+  if (
+    channel === 'source-control:save-host-token' ||
+    channel === 'source-control:remove-host-token'
+  ) {
+    return 'The connected Session Host does not support saving source control tokens.'
+  }
+  return 'The connected Session Host does not support several Memory providers.'
+}
+
 function unsupportedHostUiMessage(request: HostUiPayload['request']) {
   const revision = requiredHostUiRevision(request)
   if (revision === LOCAL_SESSION_MEMORY_PROVIDERS_REVISION) {
-    // Revision 40 also carries the Usage & Cost page's layouts.
-    if (request.channel === 'usage-cost:get-layout') {
-      return 'The connected Session Host does not support Usage layouts.'
-    }
-    // Revision 40 also carries Linked change requests and saved source-control tokens.
-    if (request.channel.startsWith('linked-change-requests:')) {
-      return 'The connected Session Host does not support linked change requests.'
-    }
-    if (
-      request.channel === 'source-control:save-host-token' ||
-      request.channel === 'source-control:remove-host-token'
-    ) {
-      return 'The connected Session Host does not support saving source control tokens.'
-    }
-    return 'The connected Session Host does not support several Memory providers.'
+    return memoryProvidersRevisionMessage(request.channel)
   }
   if (revision === LOCAL_SESSION_EXTENSION_INSTALL_REVISION) {
-    // Revision 39 also carries report wake's Hive-panel channel.
-    if (request.channel === 'sessions:wake-for-pending-reports') {
-      return 'The connected Session Host does not support waking a Session for pending reports.'
-    }
-    return 'The connected Session Host does not support installing extensions.'
+    return extensionInstallRevisionMessage(request.channel)
   }
   if (revision === LOCAL_SESSION_KEPT_WORKTREES_REVISION) {
     // Revision 38 also carries the Summary's Usage section and Restart now's stop.

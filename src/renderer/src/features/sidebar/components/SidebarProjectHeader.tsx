@@ -184,7 +184,8 @@ export function SidebarProjectHeader({
        * heading focused, one click hid it until focus moved somewhere else entirely.
        *
        * The plain session count does still yield to the actions: a count is not attention, and
-       * giving up its width keeps the actions from crowding a long project name.
+       * giving up its width keeps the actions from crowding a long project name. A Parallel Waggle
+       * group counts once, like the one row it is.
        */}
       <span className="flex flex-none items-center gap-1">
         {rollUp.length === 0 ? (
@@ -192,7 +193,7 @@ export function SidebarProjectHeader({
             data-qa="sidebar-project-count"
             className="flex-none text-xs text-text-muted group-focus-within:hidden group-hover:hidden"
           >
-            {group.sessions.length}
+            {group.sessions.length + group.parallelWaggleGroups.length}
           </span>
         ) : (
           <SidebarProjectStatusPips counts={rollUp} />

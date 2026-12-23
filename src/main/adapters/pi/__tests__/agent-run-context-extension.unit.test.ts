@@ -313,4 +313,23 @@ describe('Agent run context extension', () => {
     expect(extension.callTool('search_notes')).toBeUndefined()
     expect(extension.callTool('save_note')).toMatchObject({ block: true })
   })
+
+  it('lets extra Host-owned tools such as waggle_agree through a restricted allowlist', async () => {
+    const extension = installExtension(
+      {
+        sessionIdentityContext: '- Session ID: worker-1',
+        ...agentRunContextAllowlists({
+          toolAllowlist: ['read'],
+          extraToolNames: ['waggle_agree'],
+        }),
+      },
+      ['read', 'bash', 'waggle_agree'],
+    )
+
+    await extension.start()
+
+    expect(extension.setActiveTools).toHaveBeenCalledWith(['read', 'waggle_agree'])
+    expect(extension.callTool('waggle_agree')).toBeUndefined()
+    expect(extension.callTool('bash')).toMatchObject({ block: true })
+  })
 })

@@ -119,7 +119,7 @@ const preset = {
       { label: 'A', model: '$inherit', roleDescription: 'Propose.', color: 'blue' },
       { label: 'B', model: 'openai/gpt-5.4', roleDescription: 'Check.', color: 'amber' },
     ],
-    stop: { primary: 'consensus', maxTurnsSafety: 8 },
+    stop: { stopEarlyOnAgreement: true, maxTurns: 8 },
   },
   isBuiltIn: false,
   createdAt: 0,
@@ -134,6 +134,16 @@ describe('the Waggle presets schema agrees with the runtime reader', () => {
       { wagglePresets: [preset], hiddenBuiltInPresetIds: ['debate'] },
     ],
   ])('accepts %s', async (_name, file) => {
+    expect(await publishedSchemaErrors(WAGGLE, file)).toEqual([])
+    expect((await readWagglePresetsFileAtRuntime(file)).skipped).toBe(0)
+  })
+
+  it('still accepts a preset stored with the legacy stop condition', async () => {
+    const legacy = {
+      ...preset,
+      config: { ...preset.config, stop: { primary: 'user-stop', maxTurnsSafety: 50 } },
+    }
+    const file = { wagglePresets: [legacy] }
     expect(await publishedSchemaErrors(WAGGLE, file)).toEqual([])
     expect((await readWagglePresetsFileAtRuntime(file)).skipped).toBe(0)
   })
@@ -161,14 +171,28 @@ describe('the Waggle presets schema agrees with the runtime reader', () => {
       },
     ],
     [
-      'a turn limit of 0',
+      'a turn limit of 1',
+      {
+        ...preset,
+        config: { ...preset.config, stop: { stopEarlyOnAgreement: true, maxTurns: 1 } },
+      },
+    ],
+    [
+      'a turn limit above 20',
+      {
+        ...preset,
+        config: { ...preset.config, stop: { stopEarlyOnAgreement: true, maxTurns: 21 } },
+      },
+    ],
+    [
+      'a legacy turn limit of 0',
       {
         ...preset,
         config: { ...preset.config, stop: { primary: 'consensus', maxTurnsSafety: 0 } },
       },
     ],
     [
-      'an unknown stop condition',
+      'an unknown legacy stop condition',
       { ...preset, config: { ...preset.config, stop: { primary: 'timeout', maxTurnsSafety: 8 } } },
     ],
     ['a negative timestamp', { ...preset, createdAt: -1 }],

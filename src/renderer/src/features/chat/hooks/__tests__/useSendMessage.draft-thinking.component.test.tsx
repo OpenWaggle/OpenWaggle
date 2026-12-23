@@ -203,7 +203,7 @@ describe("a draft's thinking level on first send", () => {
     await send.handleSendWaggle(PAYLOAD, {
       mode: 'sequential',
       agents: [agent, { ...agent, label: 'Reviewer', color: 'amber' }],
-      stop: { primary: 'consensus', maxTurnsSafety: 2 },
+      stop: { stopEarlyOnAgreement: true, maxTurns: 2 },
     })
 
     expect(createSession).toHaveBeenCalledWith('/repo', undefined, 'medium')

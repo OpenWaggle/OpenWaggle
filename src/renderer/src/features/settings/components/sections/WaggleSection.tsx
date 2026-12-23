@@ -1,73 +1,33 @@
 import { usePreferences, useProviders } from '@/features/settings/hooks/useSettings'
-import { useWaggleForm } from '../../hooks/useWaggleForm'
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
-import { WaggleAgentSlotCard } from './WaggleAgentSlotCard'
-import { CollaborationSettingsCard } from './WaggleCollaborationSettingsCard'
-import { WagglePresetsPanel } from './WagglePresetsPanel'
+import { ParallelWaggleSection } from './waggle/ParallelWaggleSection'
+import { SequentialWaggleSection } from './waggle/SequentialWaggleSection'
 
+/**
+ * The Waggle Mode page: Sequential Waggle (Pairs, and the editor of the selected one) and
+ * Parallel Waggle (Lineups, and "Running and fusing") on one scrolling page. Changes save as they
+ * are made. The page is a Sidebar page (ADR 0093).
+ */
 export function WaggleSection() {
   const { settings } = usePreferences()
   const { providerModels } = useProviders()
-  const {
-    formState,
-    dispatchForm,
-    presets,
-    activePresetId,
-    isModified,
-    displayedError,
-    loadPreset,
-    handleSaveEdits,
-    handleNewCustom,
-    handleDeletePreset,
-  } = useWaggleForm()
-
-  const [agentA, agentB] = formState.agents
 
   return (
-    <SettingsSectionContainer className="space-y-6">
-      <h2 className="text-xl font-semibold text-text-primary">Waggle Mode</h2>
-      {displayedError && (
-        <p
-          role="alert"
-          className="rounded-lg border border-error/25 bg-error/6 px-3 py-2 text-sm text-error-text"
-        >
-          {displayedError}
-        </p>
-      )}
-      <WagglePresetsPanel
-        presets={presets}
-        activePresetId={activePresetId}
-        inheritedModel={settings.selectedModel}
-        isModified={isModified}
-        onLoadPreset={loadPreset}
-        onDeletePreset={handleDeletePreset}
-        onSaveEdits={handleSaveEdits}
-        onNewCustom={handleNewCustom}
-      />
-      <WaggleAgentSlotCard
-        index={0}
-        agent={agentA}
-        dispatchForm={dispatchForm}
-        dotLabel="A"
-        settings={settings}
-        providerModels={providerModels}
-      />
-      <WaggleAgentSlotCard
-        index={1}
-        agent={agentB}
-        dispatchForm={dispatchForm}
-        dotLabel="B"
-        settings={settings}
-        providerModels={providerModels}
-      />
-      <CollaborationSettingsCard
-        stopCondition={formState.stopCondition}
-        maxTurns={formState.maxTurns}
-        onStopConditionChange={(stopCondition) =>
-          dispatchForm({ type: 'set-stop-condition', stopCondition })
-        }
-        onMaxTurnsChange={(maxTurns) => dispatchForm({ type: 'set-max-turns', maxTurns })}
-      />
+    <SettingsSectionContainer>
+      <div className="mx-auto flex max-w-220 flex-col gap-9">
+        <div>
+          <h1 className="m-0 text-xl font-semibold tracking-tight text-text-primary">
+            Waggle Mode
+          </h1>
+          <p className="mt-1.5 max-w-xl text-sm text-text-tertiary">
+            Send one message to more than one model. Pick the mode from the model picker in the
+            composer.
+          </p>
+        </div>
+        <SequentialWaggleSection settings={settings} providerModels={providerModels} />
+        <div className="h-px bg-border" />
+        <ParallelWaggleSection settings={settings} providerModels={providerModels} />
+      </div>
     </SettingsSectionContainer>
   )
 }

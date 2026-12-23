@@ -73,6 +73,7 @@ describe('useComposerSubmission with the Session model in the catalog', () => {
     const editorRef: RefObject<LexicalEditor | null> = { current: null }
     const { result } = renderHook(() =>
       useComposerSubmission({
+        openParallelWaggleGroup: undefined,
         onSend,
         onEnqueue: vi.fn(async () => undefined),
         onToast,

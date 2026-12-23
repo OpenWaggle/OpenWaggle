@@ -5,6 +5,7 @@ import type {
   InputEvent,
 } from '@earendil-works/pi-coding-agent'
 import { buildWaggleTurnPrompt } from '@openwaggle/waggle-core'
+import type { StartDefaultPiWaggleRun } from './default-command-types.js'
 import { defaultWaggleCommandCompletions, handleDefaultWaggleCommand } from './default-commands.js'
 import {
   clearRunStatus,
@@ -16,6 +17,7 @@ import { onPiWaggleSettledAgentEnd } from './loop.js'
 import { latestPiWaggleModeStateFromBranch } from './mode-state.js'
 import { PI_WAGGLE_TURN_CUSTOM_TYPE, PI_WAGGLE_USER_REQUEST_CUSTOM_TYPE } from './protocol.js'
 import { registerPiWaggleRenderers } from './renderers.js'
+import { registerWaggleAgreeTool } from './waggle-agree-tool.js'
 import { registerWaggleInvokeTool } from './waggle-invoke-tool.js'
 
 function notify(ctx: ExtensionContext, message: string, type: 'info' | 'warning' | 'error') {
@@ -67,7 +69,17 @@ export default function defaultPiWaggleExtension(pi: ExtensionAPI) {
   const setActiveRun = (run: DefaultPiWaggleRunState | null) => {
     activeRun = run
   }
-  const startDefaultWaggleRun = createStartDefaultWaggleRun({ getActiveRun, setActiveRun })
+  const startRun = createStartDefaultWaggleRun({ getActiveRun, setActiveRun })
+  // Registered when a Waggle that wants it starts, not when the extension loads, so a Pi session
+  // that never runs a Waggle never lists it. It refuses a call made outside a Waggle.
+  let agreeToolRegistered = false
+  const startDefaultWaggleRun: StartDefaultPiWaggleRun = (runInput) => {
+    if (runInput.config.stop.stopEarlyOnAgreement && !agreeToolRegistered) {
+      registerWaggleAgreeTool(pi, { isActive: () => getActiveRun() !== null })
+      agreeToolRegistered = true
+    }
+    return startRun(runInput)
+  }
 
   registerPiWaggleRenderers(pi)
   registerWaggleInvokeTool(pi, { getActiveRun })

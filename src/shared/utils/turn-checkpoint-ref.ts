@@ -17,3 +17,16 @@ export function turnCheckpointSessionNamespace(sessionId: string) {
 export function turnCheckpointRef(sessionId: string, turnId: string) {
   return `${turnCheckpointSessionNamespace(sessionId)}/${turnId}`
 }
+
+/**
+ * The hidden ref that holds a Parallel Waggle member's worktree snapshot (ADR 0100): a Fusion's
+ * input, and what Keep's "Also remove other worktrees" leaves behind. It lives in the member
+ * Session's own checkpoint namespace on purpose, so deleting the Session deletes it with its turn
+ * checkpoint refs (`deleteSessionTurnCheckpointRefs`), and no second cleanup can fall out of step.
+ * The name is not a turn id: nothing reads this namespace by listing it.
+ */
+export const PARALLEL_WAGGLE_SNAPSHOT_REF_NAME = 'parallel-waggle-snapshot'
+
+export function parallelWaggleSnapshotRef(sessionId: string) {
+  return `${turnCheckpointSessionNamespace(sessionId)}/${PARALLEL_WAGGLE_SNAPSHOT_REF_NAME}`
+}

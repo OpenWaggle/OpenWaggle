@@ -1,4 +1,9 @@
-import { ComposerBranchRow, ComposerDock } from '@/features/composer/components'
+import {
+  ComposerBranchRow,
+  ComposerDock,
+  ParallelWorkspaceControl,
+} from '@/features/composer/components'
+import { useComposerStore } from '@/features/composer/state'
 import { SessionContextRow, type SessionContextRowState } from '@/features/git'
 import { WorktreePreparationChoice } from '@/features/project-actions'
 import { cn } from '@/shared/lib/cn'
@@ -10,8 +15,13 @@ interface ComposerSessionSetupDockProps {
   readonly strip: SessionContextRowState
 }
 
-/** The launch-only Workspace kind and ref controls docked into the top of the composer. */
+/**
+ * The launch-only Workspace kind and ref controls docked into the top of the composer. For a
+ * Parallel Waggle the Workspace kind is where its Attempts run.
+ */
 export function ComposerSessionSetupDock({ section, strip }: ComposerSessionSetupDockProps) {
+  // A Parallel Waggle message runs its Attempts where the person says, not in one checkout.
+  const parallel = useComposerStore((state) => state.parallelWaggle)
   const worktreeRecovery = strip.sendPlan.kind === 'worktree-missing'
   const visible = section.status === 'ready' && (section.isFirstMessage || worktreeRecovery)
 
@@ -46,7 +56,11 @@ export function ComposerSessionSetupDock({ section, strip }: ComposerSessionSetu
               <>
                 <span aria-hidden="true" className="h-4 w-px bg-border-light" />
                 <div className="min-w-0">
-                  <SessionContextRow strip={strip} />
+                  {parallel ? (
+                    <ParallelWorkspaceControl draft={parallel} />
+                  ) : (
+                    <SessionContextRow strip={strip} />
+                  )}
                 </div>
                 <span aria-hidden="true" className="h-4 w-px bg-border-light" />
                 <div className="min-w-0" data-testid="session-setup-branch">
@@ -56,6 +70,7 @@ export function ComposerSessionSetupDock({ section, strip }: ComposerSessionSetu
             ) : null}
           </div>
           {visible &&
+          !parallel &&
           strip.editable &&
           strip.workspaceKind === 'worktree' &&
           section.projectPath ? (

@@ -9,8 +9,9 @@ OpenWaggle is a **desktop coding workspace** built on Pi's agent runtime and mod
 The flagship feature. Configure two AI agents with different models and roles, then watch them collaborate:
 - **Sequential turns** — agents build on each other's work in structured rounds
 - **Structured turns** — both agents alternate over the same Pi-backed session projection
-- **Consensus detection** — auto-stops when agents converge
-- **Waggle presets** — save and reuse your favorite agent pairings
+- **Stop early on agreement** — the agents call `waggle_agree` and the Waggle stops once both have; max turns always applies
+- **Pairs** — save and reuse your favorite agent pairings
+- **Parallel Waggle** — send one message to several models, each in its own session, then compare, Keep one or Fuse them (ADR 0100)
 - **Conflict tracking** — warns when agents edit the same files
 
 ## Key Features

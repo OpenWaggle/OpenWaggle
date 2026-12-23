@@ -1,6 +1,7 @@
 import type { PreparedAttachment } from '@shared/types/agent'
 import type { WagglePreset } from '@shared/types/waggle'
 import type { LexicalEditor } from 'lexical'
+import type { ParallelWaggleDraft } from '../lib/parallel-waggle-draft'
 import { createScopedDraftActions, removeScopedDraft } from './composer-drafts'
 import { createHistoryActions } from './composer-history'
 import { INITIAL_COMPOSER_STATE } from './composer-initial-state'
@@ -16,11 +17,16 @@ export function createComposerStoreState(set: ComposerSet, get: ComposerGet) {
     setSelectedWagglePreset(preset: WagglePreset | null) {
       set((state) => ({
         selectedWagglePreset: preset,
+        // A Pair and a Parallel Waggle are two modes of one message.
+        ...(preset ? { parallelWaggle: null } : {}),
         editedPendingDrafts:
           state.selectedWagglePreset === preset
             ? state.editedPendingDrafts
             : markPendingDraftEdited(state),
       }))
+    },
+    setParallelWaggle(draft: ParallelWaggleDraft | null) {
+      set(draft ? { parallelWaggle: draft, selectedWagglePreset: null } : { parallelWaggle: null })
     },
     ...createScopedDraftActions(set, get),
     ...createMenuActions(set),
@@ -133,6 +139,7 @@ function resetComposerState(set: ComposerSet, get: ComposerGet) {
     attachments: [],
     attachmentError: null,
     selectedWagglePreset: null,
+    parallelWaggle: null,
     dismissedSlashToken: null,
     slashHighlightIndex: 0,
     activeSlashCommand: null,

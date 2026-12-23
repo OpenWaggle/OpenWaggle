@@ -20,6 +20,7 @@ import { registerMcpAppFrameHandlers } from './mcp-app-frame-handler'
 import { registerMcpHandlers } from './mcp-handler'
 import { registerLinkedChangeRequestHandlers } from './linked-change-requests-handler'
 import { registerMemoryHandlers } from './memory-handler'
+import { registerParallelWaggleHandlers } from './parallel-waggle-handler'
 import { registerProfileAccessHandlers } from './profile-access-handler'
 import { registerProjectActionHandlers } from './project-actions-handler'
 import { registerProjectHandlers } from './project-handler'
@@ -94,6 +95,7 @@ export function registerAllIpcHandlers() {
   registerDesktopNotificationsHandlers()
   registerMemoryHandlers()
   registerLinkedChangeRequestHandlers()
+  registerParallelWaggleHandlers()
   registerWebSearchHandlers()
   registerWorkspaceFileHandlers()
 }

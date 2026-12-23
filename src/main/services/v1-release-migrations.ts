@@ -6,6 +6,7 @@ import type { AppMigration } from './database-migrations'
 import { EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION } from './extension-lifecycle-no-trust-migration'
 import { HIVE_WAKE_CAUSE_MIGRATION } from './hive-wake-cause-migration'
 import { KEPT_WORKTREE_DELETION_MIGRATION } from './kept-worktree-deletion-migration'
+import { PARALLEL_WAGGLE_GROUP_MIGRATION } from './parallel-waggle-migration'
 import { ORCHESTRATION_UPDATE_HISTORY_MIGRATION } from './orchestration-update-history-migration'
 import { REPORT_DELIVERY_WAKE_MIGRATION } from './report-delivery-wake-migration'
 import { REPORT_WAKE_MIGRATION } from './report-wake-migration'
@@ -39,4 +40,5 @@ export const V1_RELEASE_MIGRATIONS: readonly AppMigration[] = [
   EXTENSION_LIFECYCLE_NO_TRUST_MIGRATION,
   REPORT_WAKE_MIGRATION,
   CHANGE_REQUEST_LINK_MIGRATION,
+  PARALLEL_WAGGLE_GROUP_MIGRATION,
 ]

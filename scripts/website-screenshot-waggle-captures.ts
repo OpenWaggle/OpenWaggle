@@ -48,14 +48,23 @@ async function enableWaggleModels(page: Page) {
   }, WAGGLE_MODELS)
 }
 
-/** How long a preset card has to show it is active before the click is retried. */
-const PRESET_SETTLE_MS = 2_000
+/** How long a pair card has to show it is selected before the click is retried. */
+const PAIR_SETTLE_MS = 2_000
+/** A pair has two agents, each with a model picker. */
+const AGENT_COUNT = 2
+/** Duplicating a built-in pair names the copy this way (`COPY_SUFFIX` in `waggle-pairs.ts`). */
+const WAGGLE_PAIR_NAME = `${WAGGLE_PRESET_NAME} copy`
 
-let wagglePresetSaved = false
 let waggleRunHeld = false
+let wagglePairReady = false
 
-/** Loads the Code Review preset and switches Agent B to another model, so it shows Edited. */
-async function editWagglePreset(page: Page) {
+/**
+ * Shows the Waggle Mode page with an editable copy of the Code Review pair selected and Agent B
+ * switched to another model. Built-in pairs are read-only, so the first visit duplicates one with
+ * Duplicate to edit. The page saves each change as it is made, so the Waggle Run captures use the
+ * copy as it stands.
+ */
+async function editWagglePair(page: Page) {
   // Leave the page first: the reload that picks up the enabled models keeps the current route.
   await backToApp(page)
   await enableWaggleModels(page)
@@ -65,45 +74,48 @@ async function editWagglePreset(page: Page) {
     .first()
     .waitFor({ timeout: UI_TIMEOUT_MS })
   await openSidebarPage(page, 'waggle')
-  const preset = page.getByRole('button', { name: new RegExp(`^${WAGGLE_PRESET_NAME} Sequential`) })
-  // The page loads the saved active preset after it draws, which can undo an early click.
-  await expect(async () => {
-    await preset.click()
-    await expect(preset).toHaveAttribute('aria-pressed', 'true', { timeout: PRESET_SETTLE_MS })
-  }).toPass({ timeout: UI_TIMEOUT_MS })
-  // The model pickers, not the preset cards, whose names hold the model names too.
-  const modelButtons = page.locator('button[aria-haspopup]').filter({ hasText: 'Claude Opus 4.6' })
-  await modelButtons.nth(1).click()
-  await page.getByRole('option', { name: /^Claude Sonnet 4\.6/ }).click()
-  await page.getByRole('button', { name: 'Save Changes' }).waitFor({ timeout: UI_TIMEOUT_MS })
-}
-
-async function saveWagglePreset(page: Page) {
-  const save = page.getByRole('button', { name: 'Save Changes' })
-  await save.click()
-  await save.waitFor({ state: 'hidden', timeout: UI_TIMEOUT_MS })
-  wagglePresetSaved = true
-  await backToApp(page)
+  const copy = page.getByRole('button', { name: new RegExp(`^${WAGGLE_PAIR_NAME}`) })
+  if ((await copy.count()) === 0) {
+    const builtIn = page.getByRole('button', {
+      name: new RegExp(`^${WAGGLE_PRESET_NAME}(?! copy)`),
+    })
+    // The page loads its pairs after it draws, which can undo an early click.
+    await expect(async () => {
+      await builtIn.click()
+      await expect(builtIn).toHaveAttribute('aria-pressed', 'true', { timeout: PAIR_SETTLE_MS })
+    }).toPass({ timeout: UI_TIMEOUT_MS })
+    await page.getByRole('button', { name: 'Duplicate to edit' }).click()
+  }
+  await expect(copy).toHaveAttribute('aria-pressed', 'true', { timeout: UI_TIMEOUT_MS })
+  // The two agents' model pickers still say "Session model" until one is changed.
+  const modelButtons = page.locator('button[aria-haspopup]').filter({ hasText: 'Session model' })
+  if ((await modelButtons.count()) === AGENT_COUNT) {
+    await modelButtons.nth(1).click()
+    await page.getByRole('option', { name: /^Claude Sonnet 4\.6/ }).click()
+  }
+  // Only Agent A is left on the session's model.
+  await expect(modelButtons).toHaveCount(AGENT_COUNT - 1, { timeout: UI_TIMEOUT_MS })
+  wagglePairReady = true
 }
 
 /**
- * The Waggle Mode page with the Code Review preset loaded and Agent B switched to another
- * model, so it shows Edited and Save Changes. The edit is then saved for the Waggle Run captures.
+ * The Waggle Mode page with the Code Review pair duplicated and Agent B switched to another
+ * model, from the pair cards down to the Turns panel.
  */
 export async function captureWagglePage(context: CaptureContext) {
   const { page } = context
-  await editWagglePreset(page)
+  await editWagglePair(page)
   await withWindowSize(context, WAGGLE_PAGE_WINDOW, async () => {
-    const collaboration = await regionOf(
-      page.getByRole('heading', { name: 'Collaboration' }).locator('xpath=../..'),
+    const turns = await regionOf(
+      page.getByRole('heading', { name: 'Turns' }).locator('xpath=../..'),
     )
     await shootPageContent(
       context,
       'waggle-mode-page.png',
-      collaboration.y + collaboration.height + TWICE * CROP_MARGIN_PX,
+      turns.y + turns.height + TWICE * CROP_MARGIN_PX,
     )
   })
-  await saveWagglePreset(page)
+  await backToApp(page)
 }
 
 const WAGGLE_PROMPT =
@@ -140,7 +152,7 @@ const WAGGLE_TURNS: Readonly<Record<number, string>> = {
 /** The turn the capture holds open, so the Waggle status bar shows a running turn. */
 const HELD_WAGGLE_TURN = 3
 const WAGGLE_INPUT_TOKENS = 126_400
-const TURN_PATTERN = /This is turn (\d+) of the collaboration/
+const TURN_PATTERN = /This is turn (\d+) of at most \d+ in the collaboration/
 
 /**
  * The Waggle Run's script for the shared model server. Each turn's instructions name its number,
@@ -166,7 +178,9 @@ async function startWaggleRun(page: Page) {
   const input = page.getByRole('textbox', { name: 'Message input' })
   await input.click()
   await page.keyboard.type('/')
-  await page.getByRole('menuitem', { name: new RegExp(`^${WAGGLE_PRESET_NAME}`) }).click()
+  // The slash menu sets the pair in the composer's Waggle band; there is no chip in the text.
+  await page.getByRole('menuitem', { name: new RegExp(`^${WAGGLE_PAIR_NAME}`) }).click()
+  await page.getByTestId('composer-waggle-band').waitFor({ timeout: UI_TIMEOUT_MS })
   await input.click()
   await page.keyboard.type(WAGGLE_PROMPT)
   await page.keyboard.press('Enter')
@@ -179,10 +193,7 @@ async function startWaggleRun(page: Page) {
 async function ensureHeldWaggleRun(context: CaptureContext) {
   const { page } = context
   if (waggleRunHeld) return
-  if (!wagglePresetSaved) {
-    await editWagglePreset(page)
-    await saveWagglePreset(page)
-  }
+  if (!wagglePairReady) await editWagglePair(page)
   await backToApp(page)
   await startWaggleRun(page)
   await page

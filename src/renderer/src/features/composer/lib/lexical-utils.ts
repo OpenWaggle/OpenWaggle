@@ -1,4 +1,3 @@
-import type { WagglePreset } from '@shared/types/waggle'
 import {
   $createParagraphNode,
   $createTextNode,
@@ -6,13 +5,12 @@ import {
   type LexicalEditor,
   SKIP_SCROLL_INTO_VIEW_TAG,
 } from 'lexical'
-import { $createWaggleMentionNode } from '../components/nodes/WaggleMentionNode'
 
 /**
  * Replace all editor content with the given text and move cursor to end.
  */
 export function setEditorText(editor: LexicalEditor, text: string) {
-  setEditorDraft(editor, text, null)
+  setEditorDraft(editor, text)
 }
 
 interface SetEditorDraftOptions {
@@ -28,7 +26,6 @@ interface SetEditorDraftOptions {
 export function setEditorDraft(
   editor: LexicalEditor,
   text: string,
-  wagglePreset: WagglePreset | null,
   { scrollIntoView = true }: SetEditorDraftOptions = {},
 ) {
   editor.update(
@@ -38,11 +35,6 @@ export function setEditorDraft(
       const paragraph = $createParagraphNode()
       if (text) {
         paragraph.append($createTextNode(text))
-      }
-      if (wagglePreset) {
-        if (text && !text.endsWith(' ')) paragraph.append($createTextNode(' '))
-        paragraph.append($createWaggleMentionNode(wagglePreset))
-        paragraph.append($createTextNode(' '))
       }
       root.append(paragraph)
       root.selectEnd()

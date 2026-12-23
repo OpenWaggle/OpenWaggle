@@ -217,7 +217,7 @@ describe('GUI Session Host command client', () => {
               { label: 'Architect', model: '$inherit', roleDescription: 'Plan', color: 'blue' },
               { label: 'Reviewer', model: '$inherit', roleDescription: 'Review', color: 'amber' },
             ],
-            stop: { primary: 'consensus', maxTurnsSafety: 4 },
+            stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
           },
         },
       },

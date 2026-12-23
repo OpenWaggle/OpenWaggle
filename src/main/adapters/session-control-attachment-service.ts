@@ -4,7 +4,7 @@ import * as Layer from 'effect/Layer'
 import { SessionControlAttachmentService } from '../ports/session-control-attachment-service'
 import { createSessionControlAttachmentService } from './session-control-attachment-storage'
 
-const UNBOUND_ATTACHMENT_TTL_MS = 24 * 60 * 60 * 1000
+export const UNBOUND_ATTACHMENT_TTL_MS = 24 * 60 * 60 * 1000
 const MAX_UNBOUND_ATTACHMENT_BYTES_PER_OWNER = 64 * 1024 * 1024
 const MAX_STORED_ATTACHMENT_BYTES_GLOBAL = 256 * 1024 * 1024
 const MAX_UNBOUND_STAGED_BYTES_PER_OWNER = 512 * 1024 * 1024
