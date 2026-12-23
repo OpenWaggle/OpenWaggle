@@ -233,7 +233,7 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * decode exactly, and the `session-query-v2` `worktrees-list` query, which a revision-39 Host
  * decodes exactly and would reject.
  * Revision 40 also carries the Parallel Waggle operations of callers other than the window (v1.1, ADR
- * 0105), added before 40 shipped: the `parallel-waggle-v1` contract (`sessions:parallel-waggle-v1`)
+ * 0106), added before 40 shipped: the `parallel-waggle-v1` contract (`sessions:parallel-waggle-v1`)
  * that `openwaggle waggle`, the `openwaggle_waggle` MCP tool and the `hive` tool's Parallel Waggle
  * action send. It is a Session Control style contract, authorized as launching a Session is.
  */

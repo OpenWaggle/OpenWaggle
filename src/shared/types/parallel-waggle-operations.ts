@@ -14,7 +14,7 @@ import type {
 
 /*
  * The Parallel Waggle operations of the `parallel-waggle-v1` Local Session contract (v1.1, ADR
- * 0105), inferred from `@shared/schemas/parallel-waggle-operations`.
+ * 0106), inferred from `@shared/schemas/parallel-waggle-operations`.
  */
 
 export type ParallelWaggleOperationCommand = SchemaType<typeof parallelWaggleOperationCommandSchema>
