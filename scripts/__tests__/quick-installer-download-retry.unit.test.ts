@@ -8,6 +8,7 @@ import {
   ASSET_PATH,
   REDIRECT_PATH,
   MISSING_REDIRECT_PATH,
+  DROP_ONCE_PATH,
   DROP_PATH,
   HTTP_ERROR_EXIT,
   CONNECTION_REFUSED_EXIT,
@@ -70,14 +71,27 @@ describe('quick installer download retry', () => {
     expect(server.requestCount(ASSET_PATH)).toBe(2)
   })
 
-  // The caller already holds the start of the body, which a second attempt would repeat.
-  it('does not retry a connection that drops once the body started', async () => {
+  // A caller reading stdout already holds the start of the body, which a second attempt would repeat.
+  it('does not retry a stdout download that drops once the body started', async () => {
     server = await startServer(0, 500)
 
     await expect(
       downloadWithInstallerRetry(`${server.origin}${DROP_PATH}`, tmpdir),
     ).rejects.toMatchObject({ code: PARTIAL_TRANSFER_EXIT })
     expect(server.requestCount(DROP_PATH)).toBe(1)
+  })
+
+  // A new attempt starts the file over, so the DMG download survives a dropped connection.
+  it('retries a file download that drops once the body started', async () => {
+    server = await startServer(0, 500)
+    const asset = path.join(tmpdir, 'asset')
+
+    await downloadWithInstallerRetry(`${server.origin}${DROP_ONCE_PATH}`, tmpdir, {
+      curlArgs: ['--progress-bar', '-o', asset],
+    })
+
+    expect(await fs.readFile(asset, 'utf8')).toBe(ASSET_BODY)
+    expect(server.requestCount(DROP_ONCE_PATH)).toBe(2)
   })
 
   it('writes the asset to the file the progress-bar download names', async () => {

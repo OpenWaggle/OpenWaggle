@@ -17,6 +17,7 @@ export const ASSET_PATH = '/openwaggle-arm64.dmg'
 export const REDIRECT_PATH = '/download'
 export const MISSING_REDIRECT_PATH = '/download-missing'
 export const DROP_PATH = '/drops'
+export const DROP_ONCE_PATH = '/drops-once'
 export const HTTP_ERROR_EXIT = 22
 export const CONNECTION_REFUSED_EXIT = 7
 export const PARTIAL_TRANSFER_EXIT = 18
@@ -37,7 +38,8 @@ export interface FlakyServer {
 /**
  * Answers `ASSET_PATH` with `failureStatus` for its first `failures` requests, then the asset.
  * `REDIRECT_PATH` redirects there, as github.com redirects a release asset to its storage, and
- * `DROP_PATH` promises a body and drops the connection after a few bytes of it.
+ * `DROP_PATH` promises a body and drops the connection after a few bytes of it; `DROP_ONCE_PATH`
+ * does that on its first request only, then serves the whole asset.
  */
 export async function startServer(failures: number, failureStatus: number) {
   const requests = new Map<string, number>()
@@ -60,7 +62,7 @@ export async function startServer(failures: number, failureStatus: number) {
       response.end('not found')
       return
     }
-    if (url === DROP_PATH) {
+    if (url === DROP_PATH || (url === DROP_ONCE_PATH && count === 1)) {
       response.writeHead(200, { 'content-length': String(ASSET_BODY.length * 10) })
       // Drop only once the start of the body is on the wire, so curl sees a cut transfer (18).
       response.write(ASSET_BODY.slice(0, 3), () => response.socket?.destroy())

@@ -42,8 +42,9 @@ error() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 # or a dropped connection before a 2xx answer began (a redirect may come
 # first), with backoff (1s, 2s, 4s, 8s, 16s), up to 5 retries. Any other HTTP
 # error, such as 404, any other curl failure (a bad URL, a certificate error)
-# and a connection that drops once a 2xx body started (a caller reading stdout
-# already holds part of it) fail at once with curl's exit code. The retries are this loop
+# and a connection that drops once a 2xx body started fail at once with curl's
+# exit code, unless curl writes to a file (-o): a caller reading stdout already
+# holds part of the body, while a new attempt starts the file over. The retries are this loop
 # rather than curl's --retry: once --retry is set, the curl of macOS 27.3 exits
 # 0 for a failure it does not retry, such as HTTP 404 under --fail, which would
 # let a 404 pass as a download. A 429's Retry-After header is not read. When
@@ -71,14 +72,16 @@ curl_retryable_status() {
 curl_retryable_failure() {
   local exit_code="$1"
   local headers="$2"
+  local writes_file="$3"
   local status
   status="$(sed -n -e '/^HTTP\/[0-9.]* 200 [Cc]onnection [Ee]stablished/d' \
     -e 's/^HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p' "${headers}" | tail -n 1)"
   case "${exit_code}" in
     22) curl_retryable_status "${status}" ;;
+    18) [ "${writes_file}" = true ] ;;
     6 | 7 | 28 | 35 | 52 | 55 | 56 | 92)
       case "${status}" in
-        2[0-9][0-9]) return 1 ;;
+        2[0-9][0-9]) [ "${writes_file}" = true ] ;;
         *) return 0 ;;
       esac
       ;;
@@ -94,6 +97,13 @@ curl_with_retry() {
   local previous_int_trap
   local previous_term_trap
   local temporary_root="${TMPDIR:-/tmp}"
+  local writes_file=false
+  local argument
+  for argument in "$@"; do
+    case "${argument}" in
+      -o | --output | -o?* | --output=*) writes_file=true ;;
+    esac
+  done
   headers="$(mktemp "${temporary_root%/}/openwaggle-curl-headers.XXXXXX")" || return 1
   previous_int_trap="$(trap -p INT)"
   previous_term_trap="$(trap -p TERM)"
@@ -103,7 +113,7 @@ curl_with_retry() {
     exit_code=0
     curl --dump-header "${headers}" "$@" || exit_code=$?
     if [ "${exit_code}" -eq 0 ] || [ "${retries}" -ge "${CURL_RETRY_LIMIT}" ] ||
-      ! curl_retryable_failure "${exit_code}" "${headers}"; then
+      ! curl_retryable_failure "${exit_code}" "${headers}" "${writes_file}"; then
       rm -f "${headers}"
       trap - INT TERM
       eval "${previous_int_trap}"
