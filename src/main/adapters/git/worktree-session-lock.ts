@@ -121,6 +121,7 @@ export async function lockSessionWorktree(projectPath: string, worktreePath: str
  * one Git call when the lock is there.
  */
 export async function ensureSessionWorktreeLocked(projectPath: string, worktreePath: string) {
+  if (await pathNotFound(worktreePath).catch(() => true)) return
   const gitDir = await runGit(worktreePath, ['rev-parse', '--absolute-git-dir'])
   if (gitDir.code !== 0) return
   const lockFile = platformPath().join(gitDir.stdout.trim(), LOCKED_FIELD)
