@@ -15,3 +15,10 @@ export const WAKE_CHECK_APPROVAL_AGENT_REFUSAL =
 /** What an agent Run is told when it runs `openwaggle status` with the user's authority. */
 export const STATUS_CLI_AGENT_REFUSAL =
   "OpenWaggle agents cannot run openwaggle status with the user's own access. Use the list and status actions of your hive tool for Sessions, and schedule_list for Scheduled tasks when it offers it, or pass --profile with an access profile."
+
+/**
+ * What an agent Run is told when it reaches for `openwaggle waggle` with the user's authority. Its
+ * hive tool has the Parallel Waggle action when its Session holds the capabilities.
+ */
+export const WAGGLE_CLI_AGENT_REFUSAL =
+  'OpenWaggle agents cannot run openwaggle waggle with the user\'s own access. Use the waggle action of your hive tool; if hive({ action: "help" }) lists none, its "Not available to this Session" section says why. Otherwise pass --profile with an access profile that has sessions:create and sessions:start.'
