@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **waggle:** keep Sequential pairs and Parallel Waggle Lineups in one waggle.json per scope ([#732](https://github.com/OpenWaggle/OpenWaggle/pull/732))
 - **chat:** draw Mermaid diagrams in agent replies ([#722](https://github.com/OpenWaggle/OpenWaggle/pull/722))
 - **extensions:** let hidden QA run trusted.main extensions from named folders ([#721](https://github.com/OpenWaggle/OpenWaggle/pull/721))
 - **source-control:** give the agent pull request tools, a Change request watch and the GitHub credential in its shell ([#717](https://github.com/OpenWaggle/OpenWaggle/pull/717))
