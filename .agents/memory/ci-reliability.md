@@ -77,6 +77,9 @@ only when it has jobs.
 Ordered by last sighting; each failed on a commit that passed on a rerun, on `main`, or on two
 unrelated branches.
 
+- `session-lines-atomic-write` `sessionFileState` (1 ms off, 21–23 December, local pre-push): the test floored a float mtime while the code truncates bigint nanoseconds; fixed by reading the bigint stat in the test.
+- `gui-startup-host-draining` (leftover `models/transformers`, 22 December, local pre-push): fake timers fired the voice model download after teardown; fixed by #714's voice-model mock.
+- `terminal-process-shutdown-tree` "confirms a closed tty from exact pid absence" (23 December, local pre-push at load 22): a production bug, the absence proof was skipped once the snapshot budget ran out under load; fixed in `terminal-process-control.ts`.
 - `use-chat-panel-controller.retry.component.test.tsx` (17 December, `main` run 49999710099, #636):
   `afterUserMessageId` was `null`, not `failed-user`. Fixed on 17 December, in the test: the
   controller loads the Session's messages in a passive effect, so its first render has none, and
