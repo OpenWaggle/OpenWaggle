@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseTarballName } from '../standalone-install-smoke'
+import { assertSetupProbedSystemd, parseTarballName } from '../standalone-install-smoke'
 
 describe('standalone-install-smoke tarball name parsing', () => {
   it('extracts version and architecture for Linux x64 and arm64 Host tarballs', () => {
@@ -19,5 +19,30 @@ describe('standalone-install-smoke tarball name parsing', () => {
     expect(() => parseTarballName('openwaggle-1.0.0-x86_64.AppImage')).toThrow(
       'Unexpected standalone Host tarball name',
     )
+  })
+})
+
+describe('standalone-install-smoke setup service probe', () => {
+  const unavailable = JSON.stringify({ command: 'setup', result: { service: 'unavailable' } })
+
+  it('passes when setup ran systemctl through its process runner and found no user manager', () => {
+    expect(() => assertSetupProbedSystemd(unavailable, '--user show-environment\n')).not.toThrow()
+  })
+
+  it.each([
+    [
+      'systemctl never ran',
+      unavailable,
+      '',
+      'openwaggle setup never ran systemctl --user show-environment',
+    ],
+    [
+      'setup reported another service outcome',
+      JSON.stringify({ command: 'setup', result: { service: 'skipped' } }),
+      '--user show-environment\n',
+      "Expected openwaggle setup to report service 'unavailable'",
+    ],
+  ])('fails when %s', (_name, stdout, calls, message) => {
+    expect(() => assertSetupProbedSystemd(stdout, calls)).toThrow(message)
   })
 })
