@@ -83,6 +83,8 @@ describe('the host of a Repository identity', () => {
     '198.51.100.10',
     '203.0.113.7',
     '[2001:db8::7]',
+    '[3fff::7]',
+    '[3fff:fff:ffff::1]',
     // The deprecated 6to4 relay anycast range and the IPv6 discard-only prefix.
     '192.88.99.1',
     '[100::1]',
@@ -112,6 +114,7 @@ describe('the host of a Repository identity', () => {
     { host: '192.0.1.1', key: '192.0.1.1' },
     { host: '223.255.255.1', key: '223.255.255.1' },
     { host: '[2003::1]', key: '[2003::1]' },
+    { host: '[3fff:1000::1]', key: '[3fff:1000::1]' },
     { host: 'xn--bcher-kva.example.com', key: 'xn--bcher-kva.example.com' },
     { host: 'GIT.Example.COM.', key: 'git.example.com' },
   ])('keeps a remote identity on host $host', ({ host, key }) => {
