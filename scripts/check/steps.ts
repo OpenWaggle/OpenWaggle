@@ -54,7 +54,11 @@ export const STEPS: readonly CheckStep[] = [
     id: 'contrast',
     summary: 'theme colors meet the contrast roles',
     commands: [bunScript('scripts/check-contrast.ts')],
-    inputs: ['src/renderer/src/styles/**', 'packages/extension-sdk/src/theme-data.ts'],
+    inputs: [
+      'src/renderer/src/styles/**',
+      'packages/extension-sdk/src/theme-data.ts',
+      'scripts/check-contrast*.ts',
+    ],
     findings: 'generic',
     hint: 'bun run check:contrast',
   },

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { contrastRatio, parseHexColor, parseThemeStaticVariables } from '../check-contrast'
+import { contrastRatio, parseHexColor } from '../check-contrast-colors'
+import { parseThemeStaticVariables } from '../check-contrast-css'
 
 /**
  * The prompt rail's markers are the only part of the control a reader sees at rest (ADR 0075), so
