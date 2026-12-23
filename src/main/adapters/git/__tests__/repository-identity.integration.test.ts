@@ -1,0 +1,125 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import {
+  git,
+  gitAsTester,
+  REAL_GIT_TEST_TIMEOUT_MS,
+} from '../../__tests__/workspace-handoff-git.test-support'
+import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
+import { readRepositoryIdentity } from '../repository-identity'
+
+const REAL_GIT = { timeout: REAL_GIT_TEST_TIMEOUT_MS }
+const APP = { kind: 'remote', remote: 'host.test/team/app' }
+
+/** A temporary folder by its real path, as Git prints it (macOS's is behind a link). */
+async function scratch() {
+  return fs.realpath(await temporaryTestDirectory('openwaggle-repository-identity-'))
+}
+
+/** A repository at `root/name` with one commit and, when given, an `origin`. */
+async function repository(root: string, name: string, origin?: string) {
+  const folder = path.join(root, name)
+  await fs.mkdir(path.join(folder, 'packages', 'core'), { recursive: true })
+  await git(root, ['init', '--quiet', '-b', 'main', folder])
+  await gitAsTester(folder, ['commit', '--quiet', '--allow-empty', '-m', 'first'])
+  if (origin !== undefined) await git(folder, ['remote', 'add', 'origin', origin])
+  return folder
+}
+
+async function linkedWorktree(main: string, folder: string) {
+  await git(main, ['worktree', 'add', '--quiet', '-b', path.basename(folder), folder, 'main'])
+  return folder
+}
+
+describe('readRepositoryIdentity', () => {
+  it(
+    'gives a main checkout, its subfolders and its linked worktrees one identity',
+    REAL_GIT,
+    async () => {
+      const root = await scratch()
+      const main = await repository(root, 'app', 'git@host.test:team/app.git')
+      const worktree = await linkedWorktree(main, path.join(root, 'app-feature'))
+
+      for (const folder of [main, path.join(main, 'packages', 'core'), worktree]) {
+        expect(await readRepositoryIdentity(folder)).toEqual(APP)
+      }
+    },
+  )
+
+  // `extensions.worktreeConfig` lets a linked worktree set remotes of its own.
+  it('reads a linked worktree by its main checkout remotes, not its own', REAL_GIT, async () => {
+    const root = await scratch()
+    const main = await repository(root, 'app')
+    await git(main, ['config', 'extensions.worktreeConfig', 'true'])
+    const worktree = await linkedWorktree(main, path.join(root, 'app-feature'))
+    await git(worktree, ['config', '--worktree', 'remote.origin.url', 'https://host.test/x/y'])
+
+    expect(await git(worktree, ['remote', 'get-url', 'origin'])).toBe('https://host.test/x/y')
+    expect(await readRepositoryIdentity(worktree)).toEqual(await readRepositoryIdentity(main))
+  })
+
+  it('matches clones whose remotes are written differently', REAL_GIT, async () => {
+    const root = await scratch()
+    const overSsh = await repository(root, 'laptop', 'ssh://git@HOST.test:22/team/app.git')
+    const overHttps = await repository(root, 'server', 'https://host.test/team/app')
+    const shortened = await repository(root, 'short', 'work:app')
+    await git(shortened, ['config', 'url.git@host.test:team/.insteadOf', 'work:'])
+
+    for (const folder of [overSsh, overHttps, shortened]) {
+      expect(await readRepositoryIdentity(folder)).toEqual(APP)
+    }
+  })
+
+  it(
+    'knows a repository with no network remote by its common git directory',
+    REAL_GIT,
+    async () => {
+      const root = await scratch()
+      const main = await repository(root, 'app')
+      const worktree = await linkedWorktree(main, path.join(root, 'app-feature'))
+      const other = await repository(root, 'other', path.join(root, 'app'))
+      const local = { kind: 'local', commonDirectory: path.join(main, '.git') }
+
+      expect(await readRepositoryIdentity(main)).toEqual(local)
+      expect(await readRepositoryIdentity(worktree)).toEqual(local)
+      expect(await readRepositoryIdentity(other)).toEqual({
+        kind: 'local',
+        commonDirectory: path.join(other, '.git'),
+      })
+    },
+  )
+
+  it('gives a submodule the identity of its own repository', REAL_GIT, async () => {
+    const root = await scratch()
+    const library = await repository(root, 'library')
+    const main = await repository(root, 'app', 'git@host.test:team/app.git')
+    await gitAsTester(main, [
+      '-c',
+      'protocol.file.allow=always',
+      'submodule',
+      'add',
+      '--quiet',
+      library,
+      'lib',
+    ])
+    const submodule = path.join(main, 'lib')
+    await git(submodule, ['remote', 'set-url', 'origin', 'https://host.test/team/lib.git'])
+
+    expect(await readRepositoryIdentity(submodule)).toEqual({
+      kind: 'remote',
+      remote: 'host.test/team/lib',
+    })
+    expect(await readRepositoryIdentity(main)).toEqual(APP)
+  })
+
+  it('has no identity for a folder outside Git, a missing folder or a file', REAL_GIT, async () => {
+    const root = await scratch()
+    const file = path.join(root, 'notes.txt')
+    await fs.writeFile(file, 'notes\n')
+
+    expect(await readRepositoryIdentity(root)).toBeNull()
+    expect(await readRepositoryIdentity(path.join(root, 'missing'))).toBeNull()
+    expect(await readRepositoryIdentity(file)).toBeNull()
+  })
+})

@@ -1,0 +1,149 @@
+/**
+ * Repository identity (CONTEXT.md, ADR 0080 "Projects first"): which Git repository a project
+ * folder is a clone of, so a client can show the folders of one repository on several Environments
+ * as one project. A folder name never decides it, and a folder that is not a Git repository has
+ * none.
+ *
+ * - `remote`: the repository's chosen remote (`pickIdentityRemote`), as `normalizeRemoteUrl` writes
+ *   it. Clones of the same remote on any Environment share it.
+ * - `local`: a repository with no network remote, known by its common git directory (the real
+ *   path). Its linked worktrees share it with the main checkout, but it means something only on
+ *   the Environment that holds it, so it never matches a folder on another Environment.
+ */
+export type RepositoryIdentity =
+  | { readonly kind: 'remote'; readonly remote: string }
+  | { readonly kind: 'local'; readonly commonDirectory: string }
+
+/** A remote as `git remote -v` lists it: its name and the URL Git fetches from. */
+export interface GitRemote {
+  readonly name: string
+  readonly url: string
+}
+
+/** The schemes Git reaches a remote over the network with. */
+const NETWORK_SCHEMES = new Set([
+  'ssh',
+  'git+ssh',
+  'ssh+git',
+  'git',
+  'http',
+  'https',
+  'ftp',
+  'ftps',
+])
+/** `scheme://`, as Git tells a URL from a path or an SCP-like address. */
+const URL_SCHEME = /^([a-z][a-z0-9+.-]*):\/\//iu
+/** `<transport>::<address>`, a remote helper such as `ext::` or `codecommit::`. */
+const REMOTE_HELPER = /^[a-z][a-z0-9+.-]*::/iu
+/** `[user@]host:path` with no slash before the colon, which Git reads as SSH; `[::1]` in brackets. */
+const SCP_LIKE = /^(?:[^@/]*@)?(\[[^\]/]+\]|[^:/[\]]+):(.*)$/su
+const SURROUNDING_BRACKETS = /^\[|\]$/gu
+const TRAILING_DOT = /\.$/u
+const TRAILING_GIT = /\.git$/iu
+const SLASHES = /\/+/gu
+const EDGE_SLASHES = /^\/|\/$/gu
+/** The remote a repository is known by when it has one: the name `git clone` gives it. */
+const CLONED_REMOTE = 'origin'
+
+/** A URL path with its escapes decoded; a malformed escape is kept as written. */
+function decodedPath(pathname: string) {
+  try {
+    return decodeURIComponent(pathname)
+  } catch {
+    return pathname
+  }
+}
+
+/** A host as one key: lowercase, without brackets or a trailing dot; null when there is none. */
+function hostKey(host: string) {
+  const key = host.toLowerCase().replace(SURROUNDING_BRACKETS, '').replace(TRAILING_DOT, '')
+  return key === '' ? null : key
+}
+
+/** A repository path as one key: single slashes, none at either end, no `.git` at the end. */
+function pathKey(path: string) {
+  const key = path
+    .replace(SLASHES, '/')
+    .replace(EDGE_SLASHES, '')
+    .replace(TRAILING_GIT, '')
+    .replace(EDGE_SLASHES, '')
+  return key === '' ? null : key
+}
+
+function joinKey(host: string, path: string) {
+  const hostPart = hostKey(host)
+  const pathPart = pathKey(path)
+  return hostPart === null || pathPart === null ? null : `${hostPart}/${pathPart}`
+}
+
+function urlKey(remoteUrl: string, scheme: string) {
+  if (!NETWORK_SCHEMES.has(scheme.toLowerCase())) return null
+  try {
+    const url = new URL(remoteUrl)
+    return joinKey(url.hostname, decodedPath(url.pathname))
+  } catch {
+    return null
+  }
+}
+
+function scpKey(remoteUrl: string) {
+  const [, host, path] = SCP_LIKE.exec(remoteUrl) ?? []
+  // One letter before the colon is a Windows drive (`C:/repo`), which Git reads as a path.
+  if (host === undefined || path === undefined || host.length === 1) return null
+  return joinKey(host, path)
+}
+
+/**
+ * One key for every way of writing a network remote: `host/path`, so that
+ * `git@GitHub.com:owner/repo.git`, `ssh://git@github.com:22/owner/repo` and
+ * `https://user:token@github.com/owner/repo.git/` are all `github.com/owner/repo`.
+ *
+ * The scheme, user, password, port, query and fragment are dropped, the host is lowercased and
+ * the path is decoded, with its surrounding slashes and one `.git` at its end removed. The path
+ * keeps its letter case, since a Git server may tell `Repo` from `repo`, and an SCP-like
+ * address's path (relative to the login's home) reads the same as a URL's.
+ *
+ * Null for what names no repository another computer could also clone: a local path, a
+ * `file://` URL, a remote helper (`ext::`, `codecommit::`) and anything Git would not read as a
+ * network address.
+ */
+function normalizeRemoteUrl(remoteUrl: string) {
+  const trimmed = remoteUrl.trim()
+  const scheme = URL_SCHEME.exec(trimmed)?.[1]
+  if (scheme !== undefined) return urlKey(trimmed, scheme)
+  if (REMOTE_HELPER.test(trimmed)) return null
+  return scpKey(trimmed)
+}
+
+/**
+ * The remote a repository is known by: `origin` when its URL is a network remote, else the first
+ * other remote by name (code point order) whose URL is one. Null when none is.
+ *
+ * `origin` comes first because it is the remote `git clone` names, the one the person cloned from
+ * on each computer. Another remote such as `upstream` is not preferred: two different projects
+ * made from one template both name it, and that must not merge them.
+ */
+function pickIdentityRemote(remotes: readonly GitRemote[]) {
+  const named = remotes.flatMap((remote) => {
+    const key = normalizeRemoteUrl(remote.url)
+    return key === null ? [] : [{ name: remote.name, key }]
+  })
+  const ordered = named.toSorted((a, b) => {
+    if (a.name === b.name) return 0
+    if (a.name === CLONED_REMOTE) return -1
+    if (b.name === CLONED_REMOTE) return 1
+    return a.name < b.name ? -1 : 1
+  })
+  return ordered[0] ?? null
+}
+
+/**
+ * The identity of a repository from its remotes and its common git directory: its chosen remote
+ * (`pickIdentityRemote`), or the common directory when it has no network remote.
+ */
+export function repositoryIdentityOf(remotes: readonly GitRemote[], commonDirectory: string) {
+  const remote = pickIdentityRemote(remotes)
+  const identity: RepositoryIdentity =
+    remote === null ? { kind: 'local', commonDirectory } : { kind: 'remote', remote: remote.key }
+  return identity
+}
