@@ -31,6 +31,8 @@ export function makeLifecyclePreparationLayer(
   defaultThinkingLevel: ThinkingLevel = 'medium',
   /** The models Pi reports available; a default outside them is skipped (ADR 0074). */
   availableModels: readonly string[] = [],
+  /** Collects what each fork asked the kernel to fork. */
+  forkInputs: ForkAgentKernelSessionInput[] = [],
 ) {
   const sqlite = SqliteClient.layer({ filename, prepareCacheSize: SQLITE_PREPARE_CACHE_SIZE })
   const schema = Layer.effectDiscard(
@@ -39,7 +41,7 @@ export function makeLifecyclePreparationLayer(
       yield* sql.unsafe(`
         CREATE TABLE sessions (
           id TEXT PRIMARY KEY,
-          project_path TEXT NOT NULL,
+          project_path TEXT,
           title TEXT NOT NULL DEFAULT 'Session',
           title_source TEXT NOT NULL DEFAULT 'manual', title_needs_refinement INTEGER NOT NULL DEFAULT 0,
           pi_session_id TEXT NOT NULL DEFAULT 'pi-source',
@@ -58,7 +60,7 @@ export function makeLifecyclePreparationLayer(
       yield* sql.unsafe(`
         CREATE TABLE workspace_resources (
           id TEXT PRIMARY KEY,
-          project_path TEXT NOT NULL,
+          project_path TEXT,
           kind TEXT NOT NULL,
           working_path TEXT NOT NULL
         )
@@ -66,6 +68,13 @@ export function makeLifecyclePreparationLayer(
       // A spawn or fork reads where its source works: a Chat's Workers share its Chat folder.
       yield* sql.unsafe(`
         CREATE TABLE session_workspace_bindings (
+          session_id TEXT PRIMARY KEY,
+          workspace_id TEXT NOT NULL
+        )
+      `)
+      // A fork reads whether its source is a Chat, which owns the Chat folder it works in.
+      yield* sql.unsafe(`
+        CREATE TABLE session_chat_folders (
           session_id TEXT PRIMARY KEY,
           workspace_id TEXT NOT NULL
         )
@@ -126,8 +135,9 @@ export function makeLifecyclePreparationLayer(
             createdProjects.push(projectPath)
             return { piSessionId: `pi-${createdProjects.length}` }
           }),
-        forkSession: (input: ForkAgentKernelSessionInput) =>
-          Effect.succeed({
+        forkSession: (input: ForkAgentKernelSessionInput) => {
+          forkInputs.push(input)
+          return Effect.succeed({
             cancelled: false,
             piSessionId: 'pi-forked',
             piSessionFile: '/tmp/pi-forked.jsonl',
@@ -149,7 +159,8 @@ export function makeLifecyclePreparationLayer(
               activeNodeId: 'fork-node',
             },
             editorText: input.position === 'before' ? 'Retry this' : undefined,
-          }),
+          })
+        },
       }),
     ),
     Layer.succeed(SettingsService, {

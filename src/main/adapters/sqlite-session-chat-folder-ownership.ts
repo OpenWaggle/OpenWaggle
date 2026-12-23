@@ -9,14 +9,19 @@ type ExecuteInput = Parameters<SessionLifecycleRepositoryShape['execute']>[0]
 /**
  * The Chat that creates a Chat folder owns it, apart from the binding that says where a Session
  * works now: a Chat moved to a project keeps its folder, and Workers sharing it own none (ADR 0076).
- * A Chat is made by a create, or by the launch a Launch schedule with no project sends.
+ * A Chat is made by a create, by the launch a Launch schedule with no project sends, or by a fork
+ * of a Chat (ADR 0105).
  */
 export function recordChatFolderOwnership(
   sql: SqlClient.SqlClient,
   input: ExecuteInput,
   workspace: LifecycleWorkspaceRow,
 ) {
-  if (workspace.kind !== 'chat-folder' || !isChatLifecycleCommand(input.request.command)) {
+  const command = input.request.command
+  if (
+    workspace.kind !== 'chat-folder' ||
+    (!isChatLifecycleCommand(command) && command.operation !== 'fork')
+  ) {
     return Effect.void
   }
   return sql`

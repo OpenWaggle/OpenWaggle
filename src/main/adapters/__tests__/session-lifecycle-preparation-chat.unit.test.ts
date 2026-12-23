@@ -5,7 +5,9 @@ import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId, WorkspaceId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ForkAgentKernelSessionInput } from '../../ports/agent-kernel-service'
 import { SessionLifecyclePreparationService } from '../../ports/session-lifecycle-preparation-service'
+import { describeLocalSessionServerError } from '../../session-host/local-session-server-frame'
 import { makeLifecyclePreparationLayer } from './session-lifecycle-preparation-test-support'
 
 const chatRequest = {
@@ -224,5 +226,97 @@ describe('Session lifecycle preparation recovery: Chat folders', () => {
     )
 
     expect(await exists(other)).toBe(true)
+  })
+})
+
+const forkChatRequest = {
+  contractVersion: 2 as const,
+  requestId: 'request-fork-chat',
+  idempotencyKey: 'fork-chat',
+  command: {
+    operation: 'fork' as const,
+    sourceSessionId: 'chat-source',
+    position: 'before' as const,
+  },
+}
+
+describe('Session lifecycle preparation: a fork of a Chat (ADR 0105)', () => {
+  let home = ''
+
+  beforeEach(async () => {
+    home = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-lifecycle-chat-fork-'))
+    vi.stubEnv('HOME', home)
+  })
+
+  afterEach(async () => {
+    vi.unstubAllEnvs()
+    await fs.rm(home, { recursive: true, force: true })
+  })
+
+  function prepareFork(callerId: string, forkInputs: ForkAgentKernelSessionInput[]) {
+    const layer = makeLifecyclePreparationLayer(
+      path.join(home, 'prepare.sqlite'),
+      [],
+      '/project',
+      {},
+      'medium',
+      [],
+      forkInputs,
+    )
+    return Effect.runPromise(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        yield* sql`
+          INSERT INTO sessions (id, project_path, title, last_active_node_id)
+          VALUES (${'chat-source'}, ${null}, ${'Split the rent'}, ${'chat-node'})
+        `
+        yield* sql`
+          INSERT INTO workspace_resources (id, project_path, kind, working_path)
+          VALUES (${'workspace-source'}, ${null}, ${'chat-folder'}, ${'/home/chats/source-folder'})
+        `
+        yield* sql`
+          INSERT INTO session_workspace_bindings (session_id, workspace_id)
+          VALUES (${'chat-source'}, ${'workspace-source'})
+        `
+        yield* sql`
+          INSERT INTO session_chat_folders (session_id, workspace_id)
+          VALUES (${'chat-source'}, ${'workspace-source'})
+        `
+        yield* sql`
+          INSERT INTO session_execution_profiles (
+            session_id, profile_json, resolved_agent_snapshot_json, authorization_ceiling
+          ) VALUES (${'chat-source'}, ${'{"modelId":"provider/parent","thinkingLevel":"high"}'}, ${null}, ${'yolo'})
+        `
+        const service = yield* SessionLifecyclePreparationService
+        return yield* service.prepare({
+          callerId,
+          identities,
+          request: forkChatRequest,
+        })
+      }).pipe(Effect.provide(layer)),
+    )
+  }
+
+  it('makes a Chat folder of its own and forks the Pi session from the source folder', async () => {
+    const forkInputs: ForkAgentKernelSessionInput[] = []
+    const prepared = await prepareFork('gui:local-user', forkInputs)
+
+    expect(prepared.workspacePlan).toMatchObject({
+      mode: 'provisioned',
+      workspace: {
+        projectPath: null,
+        kind: 'chat-folder',
+        workingPath: expect.stringContaining(path.join(home, '.openwaggle', 'chats')),
+      },
+    })
+    expect(forkInputs).toMatchObject([
+      { session: { projectPath: null, chatFolderPath: '/home/chats/source-folder' } },
+    ])
+  })
+
+  it('is refused to a caller that is not the person, like every Chat', async () => {
+    const failure = await prepareFork('session-agent:someone', []).catch((error: unknown) => error)
+
+    expect(describeLocalSessionServerError(failure)).toContain('fork-chat-not-permitted')
   })
 })
