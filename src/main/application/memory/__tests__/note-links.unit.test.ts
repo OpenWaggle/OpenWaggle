@@ -113,6 +113,22 @@ describe('the Host decides whether a note’s link opens (Q53)', () => {
     expect(host.allowed()).toEqual({})
   })
 
+  // Review round 3: the Allow covers the scheme, so a new link of the same kind still opens.
+  it('opens the note’s new link when the provider relinked it with the same scheme', async () => {
+    const note = extensionNote('team', OBSIDIAN_URL)
+    const host = harness({ notes: [note], schemes: ['obsidian'] })
+    const approvalToken = await host.allow(note.id)
+    const relinked = 'obsidian://open?vault=Handbook&file=Moved'
+    host.relink([extensionNote('team', relinked)])
+
+    await expect(host.resolve({ noteId: note.id, approvalToken })).resolves.toEqual({
+      kind: 'open',
+      url: relinked,
+      allowed: true,
+    })
+    expect(host.allowed()).toEqual({ [GLOBAL_KEY]: ['obsidian'] })
+  })
+
   it('opens the link as `new URL` normalises it', async () => {
     const note = extensionNote('web', 'HTTPS://Vault.Example/a')
     const host = harness({ notes: [note] })

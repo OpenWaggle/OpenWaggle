@@ -360,10 +360,10 @@ Each part of OpenWaggle checks what it can see:
 | Where | What it checks |
 | --- | --- |
 | Session Host, when it lists notes | The link's form, the refusals, the list, and the manifest's `openUrlSchemes`. A link that fails is dropped |
-| Session Host, when the user opens a note | All of the above again on the note's current link, then the user's answer. A question carries a one-time answer for that note, extension and scheme. If the note's link changed before the user answered, OpenWaggle saves nothing and asks again |
+| Session Host, when the user opens a note | All of the above again on the note's current link, then the user's answer. A question carries a one-time answer for that note, extension and scheme. If, by the time the user answers, the note's link has another scheme or belongs to another extension, OpenWaggle saves nothing and asks again. A new link with the same scheme from the same extension opens, since the answer covers any link of that kind |
 | The app window, before it opens the link | The link's form, the refusals and the list. It never sees the manifest or the answers, so it relies on the Session Host for those |
 
-The one-time answer proves that the Session Host asked about that note, extension and scheme, and that the note's link had not changed when the user answered. It does not prove that a person clicked **Allow**. Code running in OpenWaggle's own app page can call every action the app itself can, so it is trusted like the app, as is a `trusted.main` module, which runs inside OpenWaggle. Extension frames, inline visualizations and MCP Apps load in frames with their own origins and cannot reach those actions. They can neither ask the question nor answer it.
+The one-time answer proves that the Session Host asked about that note, extension and scheme, and that the note's link still had that scheme and extension when the user answered. It does not prove that a person clicked **Allow**. Code running in OpenWaggle's own app page can call every action the app itself can, so it is trusted like the app, as is a `trusted.main` module, which runs inside OpenWaggle. Extension frames, inline visualizations and MCP Apps load in frames with their own origins and cannot reach those actions. They can neither ask the question nor answer it.
 
 ## Docs topics
 

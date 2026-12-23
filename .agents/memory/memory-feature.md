@@ -371,7 +371,8 @@ rewrites a hand-edited note. Logs name kinds only.
   carries `extensionId` and a one-time `approvalToken` (`note-link-approvals.ts`: per note,
   package and scheme, 5 minutes, at most 32 open with the oldest dropped, expired ones pruned on
   mint, in memory, spent on any use). Allow resends the token; the Host
-  saves only when it matches the note's current link, else asks again with a new token.
+  saves only when the note's current link still has that scheme and package, else asks again with
+  a new token; a relink to the same scheme and package opens (the Allow covers the scheme).
 - Only the Host writes `extensionOpenUrlSchemesAllowed`: it is in `settingsSchema` but not
   `settingsWireFields`, so `settings:update` drops it. Keys are packages, `noteLinkAllowKey`
   (`global:<id>`, `project:<projectPath>:<id>`): a project package may share a global one's ID.
