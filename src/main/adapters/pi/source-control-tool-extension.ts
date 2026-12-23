@@ -49,8 +49,16 @@ async function execute(
     .exhaustive()
 }
 
+/**
+ * The one `<rules>` line for the whole source-control family, `source_control` and the
+ * `pull_request_*` tools (issue #702, story 59), so the pull request tools add nothing to the
+ * first-turn prefix. It is 9 o200k tokens shorter than source_control's own line was, because the
+ * Queen's budget had about 7 to spare. The pull request extension announces nothing.
+ * `projectToolExtensionFactories` (pi-agent-kernel-run.ts) registers both extensions together for
+ * a project Session and neither for a Chat, so the line never names tools the Run lacks.
+ */
 const SOURCE_CONTROL_RULE =
-  'How OpenWaggle reaches GitHub or GitLab for this remote, and why View PR/MR fails (source_control), loads with tool_search or runs from codemode.'
+  'Pull requests (pull_request_*), host setup and View PR/MR failures (source_control) load with tool_search or codemode.'
 
 export function createSourceControlToolExtension(input: SourceControlToolInput) {
   return ((pi) => {

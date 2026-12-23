@@ -149,11 +149,11 @@ function projectToolExtensionFactories(
       sessionId: input.sessionId,
       runId: input.runId,
     }),
+    // Keep these two together: source_control's one rule line announces both (story 59).
     createSourceControlToolExtension({
       sessionId: input.sessionId,
       workspaces: input.projectActions.workspaces,
     }),
-    // The Session, its access mode and its scratch directory.
     createPullRequestToolsExtension({ ...input, workspaces: input.projectActions.workspaces }),
   ]
 }

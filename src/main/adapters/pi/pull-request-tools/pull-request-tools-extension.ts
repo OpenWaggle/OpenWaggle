@@ -18,7 +18,7 @@ import {
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
 import * as authorizeChannel from '../agent-kernel/openwaggle-authorize-channel'
-import { announceOnDemandTools, onDemandToolRegistration } from '../openwaggle-on-demand-tools'
+import { onDemandToolRegistration } from '../openwaggle-on-demand-tools'
 import { LIVE_SOURCE_CONTROL_TOOL_BACKEND } from '../source-control-tool-backend'
 import * as redaction from '../source-control-tool-redaction'
 import { savedFullResult } from '../sessions-tool-result'
@@ -174,6 +174,6 @@ export function createPullRequestToolsExtension(input: PullRequestToolsInput) {
         },
       })
     }
-    announceOnDemandTools(pi, { rule: parameters.PULL_REQUEST_TOOLS_RULE })
+    // No rule of their own: source_control's one line announces both families (story 59).
   }) satisfies SynchronousExtensionFactory
 }

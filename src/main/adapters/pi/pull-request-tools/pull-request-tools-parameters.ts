@@ -238,6 +238,9 @@ export const PULL_REQUEST_TOOL_PARAMETERS = {
 }
 
 const WRITE_NOTE = 'Asks the user unless the Session is YOLO.'
+/** Said once, in the tools the agent would otherwise reach for `gh pr` or `glab mr` to do. */
+const NOT_THE_SHELL =
+  "Prefer these pull_request_* tools to gh or glab in the shell: they use the same account and cache as OpenWaggle's interface."
 
 /**
  * The tools, in the order they register. `pull_request_watch` joins them later under the same
@@ -247,7 +250,7 @@ export const PULL_REQUEST_TOOLS = [
   {
     name: 'pull_request_read',
     label: 'Read pull request',
-    description: `Read a pull request (GitHub) or merge request (GitLab) in one call; never use gh or glab for it. ${TARGET_NOTE} sections: summary (state, headCommit, merge readiness, description), conversation, threads (review threads with ids), checks, files (paged), diff (patches; path for one file). A cut section says how to ask for the rest.`,
+    description: `Read a pull request (GitHub) or merge request (GitLab) in one call. ${NOT_THE_SHELL} ${TARGET_NOTE} sections: summary (state, headCommit, merge readiness, description), conversation, threads (review threads with ids), checks, files (paged), diff (patches; path for one file). A cut section says how to ask for the rest.`,
     parameters: readParameters,
   },
   {
@@ -266,7 +269,7 @@ export const PULL_REQUEST_TOOLS = [
   {
     name: 'pull_request_create',
     label: 'Create pull request',
-    description: `Open a pull or merge request for a branch already pushed (it never pushes; push first) and link it to this Session. Default target: this Session's remote repository. ${WRITE_NOTE}`,
+    description: `Open a pull or merge request for a branch already pushed (it never pushes; push first) and link it to this Session. Default target: this Session's remote repository. Use it, not gh pr create, so the request appears in the Session. ${WRITE_NOTE}`,
     parameters: createParameters,
   },
   {
@@ -296,10 +299,3 @@ export const PULL_REQUEST_TOOLS = [
 ] as const
 
 export type PullRequestToolName = (typeof PULL_REQUEST_TOOLS)[number]['name']
-
-/**
- * The one line in `<rules>` that announces every pull request tool (story 59). It names the family,
- * not each tool, so a later `pull_request_*` tool costs the first-turn prefix nothing.
- */
-export const PULL_REQUEST_TOOLS_RULE =
-  'Pull and merge requests (pull_request_*) load with tool_search or run from codemode; not gh or glab.'

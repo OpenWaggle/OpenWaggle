@@ -1,4 +1,8 @@
+import type { ExtensionAPI } from '@earendil-works/pi-coding-agent'
+import * as Effect from 'effect/Effect'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
+import { createSourceControlToolExtension } from '../../source-control-tool-extension'
 import {
   detail,
   ok,
@@ -22,7 +26,7 @@ const CURRENT = {
 }
 
 describe('the pull request tools', () => {
-  it('register eight deferred tools behind one rule line', () => {
+  it('register eight deferred tools and leave their rule to source_control', () => {
     const { tools, rules } = pullRequestToolsHarness()
 
     expect([...tools.keys()]).toEqual([
@@ -36,8 +40,28 @@ describe('the pull request tools', () => {
       'pull_request_merge',
     ])
     expect([...tools.values()].every((tool) => tool.exposure === 'deferred')).toBe(true)
+    expect(rules).toEqual([])
+  })
+
+  it('are announced by the one source-control rule line', () => {
+    const rules: string[] = []
+    createSourceControlToolExtension({
+      sessionId: 'session-1',
+      workspaces: { getBound: () => Effect.succeed(null) },
+    })(
+      fromPartial<ExtensionAPI>({
+        registerTool: () => undefined,
+        on: (event: string, handler: (event: unknown) => unknown) => {
+          if (event === 'before_agent_start') {
+            handler({ systemPromptOptions: { promptGuidelines: rules, sections: {} } })
+          }
+        },
+      }),
+    )
+
     expect(rules).toHaveLength(1)
     expect(rules[0]).toContain('pull_request_*')
+    expect(rules[0]).toContain('source_control')
   })
 
   it('refuses arguments outside the schema, naming the field', async () => {
