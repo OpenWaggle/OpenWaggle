@@ -88,7 +88,8 @@ function resolveAuthorityOrigin(
  * Scheduled task acting for them, makes a Chat, and a client profile's scope names projects, so a
  * Session with no project never carries one (ADR 0076). A Chat a Scheduled task launches within
  * limits that reach every project has nothing to narrow; its ceiling and capabilities are stored
- * apart. A Worker of a Chat acting for the person keeps none either: the scope its parent's agent
+ * apart. A fork of a Chat is one too (it makes a Chat folder of its own, `mayMakeChat`), so it takes
+ * the same rule. A Worker of a Chat acting for the person keeps none either: the scope its parent's agent
  * was given is the Host's own, not the person's policy, and a Worker's reach comes from its Hive
  * whatever it stores. A Worker a client profile spawns in a Chat's Hive is refused, since its
  * stored scope would have no project to name.
@@ -104,7 +105,8 @@ function storedLifecycleAuthorityScope(
     const command = input.request.command
     const forThePerson =
       isLocalUserCallerId(authorityOriginCallerId) &&
-      (command.operation === 'spawn' || (isChatLifecycleCommand(command) && scope.all === true))
+      (command.operation === 'spawn' ||
+        ((isChatLifecycleCommand(command) || command.operation === 'fork') && scope.all === true))
     return forThePerson
       ? Effect.succeed(undefined)
       : Effect.fail(
