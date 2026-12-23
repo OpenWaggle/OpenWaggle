@@ -23,7 +23,7 @@ import {
   SessionPinButton,
   type SessionPinnedRowState,
 } from './SessionRowPinControls'
-import { SessionRowHoverActions } from './SessionRowSecondLine'
+import { SessionRowHoverActions } from './SessionRowHoverActions'
 
 /**
  * Left inset per variant, from the prototype: 24px under a project heading, 10px for a Pinned

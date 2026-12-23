@@ -1,12 +1,14 @@
 import { SessionId } from '@shared/types/brand'
-import { useId } from 'react'
+import { Suspense, useId } from 'react'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import { cn } from '@/shared/lib/cn'
 import { SIDEBAR_LAYOUT } from '../constants/sidebar-layout'
+import { useSidebarChangeRequestHost } from '../hooks/sidebar-change-request-open'
 import { useSessionGitIndicators } from '../hooks/useSessionGitIndicators'
 import { useSidebarController } from '../hooks/useSidebarController'
 import { useSidebarSearchNavigation } from '../hooks/useSidebarSearchNavigation'
 import { queenWorkerAttention } from '../lib/worker-attention'
+import { LazySidebarChangeRequestReader } from './SessionRowChangeRequest'
 import { SidebarPrimaryActions, SidebarSettingsButton } from './SidebarNavigation'
 import { SidebarSearchResults } from './SidebarSearchResults'
 import { SidebarSections } from './SidebarSections'
@@ -14,13 +16,15 @@ import { SidebarTitleBar } from './SidebarTitleBar'
 
 export function Sidebar() {
   const controller = useSidebarController()
-  // Each row shows its own working tree, so load status for every listed session's
-  // working path (de-duplicated: local-mode sessions in one project share a tree).
-  useSessionGitIndicators([
+  const listedSessions = [
     ...controller.sessionGroups.projects.flatMap((group) => group.sessions),
     ...controller.sessionGroups.chats,
     ...controller.pinnedRows.map((row) => row.session),
-  ])
+  ]
+  // Each row shows its own working tree, so load status for every listed session's
+  // working path (de-duplicated: local-mode sessions in one project share a tree).
+  useSessionGitIndicators(listedSessions)
+  const changeRequestHost = useSidebarChangeRequestHost()
   const markUnread = useSessionStatusStore((state) => state.markUnread)
   const sidebarHidden = !controller.sidebarOpen || controller.activeView === 'settings'
   // A Sidebar page fills the main area, so its row is the current one and no Session row is.
@@ -86,6 +90,10 @@ export function Sidebar() {
         </div>
         <SidebarSettingsButton onOpenSettings={controller.handleOpenSettings} />
       </nav>
+      {/* One read of every listed row's change request glyph, not one per row. */}
+      <Suspense fallback={null}>
+        <LazySidebarChangeRequestReader sessions={listedSessions} host={changeRequestHost} />
+      </Suspense>
     </div>
   )
 }
