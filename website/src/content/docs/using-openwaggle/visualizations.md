@@ -24,7 +24,7 @@ The visualization appears in the reply, where the agent put it. For that request
 The agent doesn't draw a visualization for everything:
 
 - A table you ask for comes back as an ordinary Markdown table.
-- A static structure that boxes and arrows fully explain, such as a dependency graph, comes back as a Mermaid diagram in the reply.
+- A static structure that boxes and arrows fully explain, such as a dependency graph, comes back as a Mermaid diagram in the reply. The chat draws flowcharts and sequence, class, entity-relationship, state and XY chart diagrams, with their source under **Diagram source**. Other Mermaid types show as code.
 - A request for a file, page or component in your project is project work, so the agent builds it in your project instead.
 
 ## What it can draw
