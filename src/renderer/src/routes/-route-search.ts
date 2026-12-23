@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import type { UncheckedFields } from '@shared/types/unchecked-fields'
 import type { SessionResourceBrowserTarget } from '@/features/session-summary'
 import { EXTENSION_SIDE_PANEL_ROUTE_PANEL, SETTINGS_TABS, type SettingsTab } from '@/shell/ui-store'

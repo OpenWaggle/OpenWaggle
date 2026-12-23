@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { ATTACHMENT, BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
 import { platformPath } from '../platform/platform-services'

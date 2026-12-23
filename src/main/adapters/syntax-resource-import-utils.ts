@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { decodeUnknownOrThrow, type SchemaType } from '@shared/schema'
 import type { JsonObject, JsonValue } from '@shared/types/json'
 import type { SyntaxAppearanceVariant } from '@shared/types/syntax'

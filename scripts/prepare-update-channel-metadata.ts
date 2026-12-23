@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import type { BuildChannel } from '../src/shared/types/build-identity'
 import { updaterFeedChannel, type UpdateChannel } from '../src/shared/types/update-channel'
 import { SUPPORTED_PLATFORM_FLOOR } from './supported-platform-floor'

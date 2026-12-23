@@ -7,7 +7,7 @@ export const ALWAYS_EXTERNAL = ['electron', 'bufferutil', 'utf-8-validate', 'nod
 export const BUNDLED_DEPS = [
   'effect',
   '@effect/platform-node',
-  '@diegogbrisa/ts-match',
+  '@openwaggle/ts-match',
   '@openwaggle/extension-sdk',
   '@openwaggle/pi-waggle',
   // OpenWaggle's web search fork ships TypeScript source and no build, so only a bundle runs it:

@@ -30,7 +30,7 @@ export const PULL_REQUEST_TOOLS_PEER_SOURCES = [
 ] as const
 
 /** The packages the tools import, all of which the main bundle holds. */
-export const PULL_REQUEST_TOOLS_PEER_PACKAGES = ['@diegogbrisa/ts-match', 'typebox/value'] as const
+export const PULL_REQUEST_TOOLS_PEER_PACKAGES = ['@openwaggle/ts-match', 'typebox/value'] as const
 
 export type PullRequestToolsPeer =
   | (typeof PULL_REQUEST_TOOLS_PEER_SOURCES)[number]

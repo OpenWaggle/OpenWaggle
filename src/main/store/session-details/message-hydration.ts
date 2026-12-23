@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { Schema, type SchemaType, safeDecodeUnknown, SchemaCheck } from '@shared/schema'
 import { messageChangeRequestWatchOriginSchema } from '@shared/schemas/change-request-watch'
 import { messageScheduledTaskOriginSchema } from '@shared/schemas/message-scheduled-task-origin'

@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { lenientStringRecordSchema } from '@shared/schemas/lenient'
 import type {

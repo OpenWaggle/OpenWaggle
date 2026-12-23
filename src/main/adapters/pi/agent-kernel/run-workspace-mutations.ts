@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import type { AgentSession, AgentSessionEvent } from '@earendil-works/pi-coding-agent'
 import { HIVE_TOOL_NAME } from '@shared/constants/hive'
 import { SAVE_NOTE_TOOL_NAME } from '@shared/constants/memory'

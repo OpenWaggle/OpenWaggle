@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { DesktopBrowserOperation } from '@shared/types/desktop-browser-service'
 import type { DesktopServiceCommand } from '@shared/types/desktop-service'
 

@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { decodeUnknownOrThrow, Schema, type SchemaType } from '@shared/schema'
 
 export type JsonSchemaObject = Readonly<Record<string, unknown>>

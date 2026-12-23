@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   execFileMock,

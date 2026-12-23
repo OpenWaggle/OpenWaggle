@@ -6,7 +6,7 @@
  * the signature again. It only accepts a statement whose subject is this exact tarball: its name,
  * version and sha512 digest.
  */
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { type ListJobOptions, readJson } from './job'
 import { repositoryAddress } from './repository'
 

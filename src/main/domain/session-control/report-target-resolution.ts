@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { normalizeSessionReportReference } from '@shared/session-report-reference'
 import type { SessionId } from '@shared/types/brand'
 

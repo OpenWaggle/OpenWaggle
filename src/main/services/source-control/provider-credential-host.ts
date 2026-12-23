@@ -1,4 +1,4 @@
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import {
   SOURCE_CONTROL_PROVIDER_IDS,
   type SourceControlProviderId,

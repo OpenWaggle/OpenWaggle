@@ -4,7 +4,7 @@
  * window relays each channel (`parallel-waggle-handler.ts`); this decodes its arguments and calls
  * the repository or the group service.
  */
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import {
   lineupIdSchema,
   lineupInputSchema,

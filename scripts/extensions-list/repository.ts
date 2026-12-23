@@ -2,7 +2,7 @@
  * Repository addresses as npm `package.json` `repository`, GitHub and npm provenance write them,
  * turned into one browsable https form, so the list links to it and the job can compare two.
  */
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 
 export interface RepositoryAddress {
   /** `https://<host>/<path>`, without `.git`, credentials, query or fragment. */

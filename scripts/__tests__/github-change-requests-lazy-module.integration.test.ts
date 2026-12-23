@@ -91,7 +91,7 @@ describe('the emitted GitHub change-request module', () => {
   // keeps only what the driver reads.
   it.each([
     ['effect/Result', 'effect/Result', []],
-    ['@diegogbrisa/ts-match', '@diegogbrisa/ts-match', []],
+    ['@openwaggle/ts-match', '@openwaggle/ts-match', []],
     ['@shared/schema', 'src/shared/schema.ts', ['Schema']],
     ['@shared/schemas/validation', 'src/shared/schemas/validation.ts', []],
   ] as const)('is handed every member it reads of %s', async (specifier, peer, namespaces) => {

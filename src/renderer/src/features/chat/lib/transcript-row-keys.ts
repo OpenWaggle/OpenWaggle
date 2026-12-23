@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { ChatRow } from './types-chat-row'
 
 function keyForRow(row: ChatRow) {

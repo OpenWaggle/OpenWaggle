@@ -32,7 +32,7 @@ The full set is `oxlint.config.mts`, which also records why each rule that is of
 
 ## ts-match
 
-Prefer `@diegogbrisa/ts-match` when pattern matching, exhaustive union handling, runtime guards or boundary assertions gain clarity or type safety from it; keep plain TypeScript for simple guard clauses or binary predicates (`4bd0325e2`, `ts-match/prefer-match-over-switch`, `ts-match/prefer-match-over-else-if`). Load `.agents/skills/ts-match/SKILL.md` before writing multi-branch discriminant or shape logic, runtime shape guards or boundary assertions.
+Prefer `@openwaggle/ts-match` when pattern matching, exhaustive union handling, runtime guards or boundary assertions gain clarity or type safety from it; keep plain TypeScript for simple guard clauses or binary predicates (`4bd0325e2`, `openwaggle/prefer-match-over-else-if`). The library's own rules from `@openwaggle/ts-match/eslint` run at `strict` (`ts-match/no-switch`, `ts-match/require-terminal`, `ts-match/prefer-match-by`, `ts-match/no-inline-cases-in-loop`). Load `.agents/skills/ts-match/SKILL.md` before writing multi-branch discriminant or shape logic, runtime shape guards or boundary assertions; it is the skill the package ships, installed with `bunx ts-match skill install --force` and pinned in `skills-lock.json`.
 
 ## Main process architecture
 
@@ -137,7 +137,7 @@ Load `.agents/skills/electron-runtime/SKILL.md` for child-process env, native AB
 
 - Direct dependencies and catalog entries are exact versions; `workspace:` and `catalog:` references pass, and so does a direct dependency pinned to one GitHub commit, `github:<owner>/<repo>#<40-character sha>` (`docs/dependency-updates.md`, `check:repository-standards`, check `dependency-pins`).
 - A pin that is not npm's `latest`, or that something holds where it is, and every GitHub commit pin, has a line in `DEPENDENCIES.md` (check `dependency-pins`).
-- A release-age exception in `bunfig.toml` names one exact `name@version` with its reason, and goes once that version is seven days old (`docs/dependency-updates.md`). This holds for `@diegogbrisa/ts-match` too. Pi packages are the exception: every `@earendil-works/pi-*` package the `pi-runtime` catalog pins or `bun.lock` resolves is always exempt, by its bare name (check `pi-runtime`).
+- A release-age exception in `bunfig.toml` names one exact `name@version` with its reason, and goes once that version is seven days old (`docs/dependency-updates.md`). This holds for `@openwaggle/ts-match` too. Pi packages are the exception: every `@earendil-works/pi-*` package the `pi-runtime` catalog pins or `bun.lock` resolves is always exempt, by its bare name (check `pi-runtime`).
 - A root `overrides` entry is written the way npm reads it: a transitive pin is the parent's object (`{"@huggingface/transformers": {"onnxruntime-node": "1.23.2"}}`), never pnpm's `pkg>dep` key. npm 11 refuses a `pkg>dep` key with `Override without name`, and `npx`/`npm exec` and `npm install` then die before they start, which is how an `npx`-launched MCP server stops starting. Bun resolves both forms, so `bun install` never showed it (`check:repository-standards`: `scripts/standards/overrides-compatibility.ts`, memory: tooling, mcp).
 
 ## Git

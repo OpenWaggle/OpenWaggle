@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { USAGE_STATISTICS_DOCS_URL } from '@shared/constants/usage-statistics'
 import type { UsageStatisticsEnvironmentBlock } from '@shared/usage-statistics/enablement'
 import { queryOptions, useQuery } from '@tanstack/react-query'

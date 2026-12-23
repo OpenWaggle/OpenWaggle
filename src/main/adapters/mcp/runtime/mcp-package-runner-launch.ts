@@ -1,5 +1,5 @@
 /** How a package runner launch (`npx pkg args…`) is read, and how its bin is found (D1.2). */
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { namedGroups } from '@shared/utils/regex-named-groups'
 import { platformPath, platformPathFor } from '../../../platform/platform-services'
 import { readFileText } from '../../platform-file-access'

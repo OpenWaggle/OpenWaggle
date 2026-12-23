@@ -50,7 +50,7 @@ describe('Pi release-age exemptions', () => {
     const input = alignedInput()
     const bunfig = input.bunfig.replace(
       'minimumReleaseAgeExcludes = [\n',
-      'minimumReleaseAgeExcludes = [\n  "@diegogbrisa/ts-match@1.6.2",\n  "hono@4.13.7",\n',
+      'minimumReleaseAgeExcludes = [\n  "@openwaggle/ts-match@1.6.2",\n  "hono@4.13.7",\n',
     )
 
     expect(collectPiRuntimeAlignmentProblems({ ...input, bunfig })).toEqual([])

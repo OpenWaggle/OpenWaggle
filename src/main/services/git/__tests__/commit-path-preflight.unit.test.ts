@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import * as Effect from 'effect/Effect'
 import type { PlatformError } from 'effect/PlatformError'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'

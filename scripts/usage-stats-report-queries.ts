@@ -4,7 +4,7 @@
  * the published daily, weekly and monthly app totals, the GitHub download snapshot, the website
  * beacons and the install script's fetches.
  */
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import { COUNT_FIELD } from '../functions/_lib/buffer-entry'
 import { MONTHLY_PREFIX, WEEKLY_PREFIX } from '../functions/_lib/flush-periods'
 import { INSTALL_SCRIPT_EVENT_NAME } from '../functions/_lib/install-script'

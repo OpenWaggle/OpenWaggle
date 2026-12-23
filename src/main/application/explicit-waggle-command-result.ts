@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import { getMessageText, type Message } from '@shared/types/agent'
 import type { WaggleSendReport } from '@shared/types/local-session-waggle'
 import type { SessionId } from '@shared/types/brand'

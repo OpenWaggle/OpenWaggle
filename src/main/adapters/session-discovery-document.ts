@@ -1,4 +1,4 @@
-import { match, P } from '@diegogbrisa/ts-match'
+import { match, P } from '@openwaggle/ts-match'
 
 const MAX_DISCOVERY_TEXT_LENGTH = 12_000
 

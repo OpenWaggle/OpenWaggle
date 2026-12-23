@@ -1,4 +1,4 @@
-import { match, P } from '@diegogbrisa/ts-match'
+import { match, P } from '@openwaggle/ts-match'
 import type { JsonObject } from '@shared/types/json'
 import { normalizeToolResultPayload } from '@shared/utils/tool-result-state'
 import type { UncheckedFields } from '@shared/types/unchecked-fields'

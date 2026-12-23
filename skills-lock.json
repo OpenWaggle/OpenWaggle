@@ -215,17 +215,13 @@
     "ts-match": {
       "upstream": [
         {
-          "repository": "https://github.com/DiegoGBrisa/ts-match",
-          "path": "",
-          "ref": "78859094ba4eeff092da24d422798c8db7982ec0",
-          "files": [
-            "SKILL.md"
-          ],
-          "hash": "sha256-a4e37e823c43de964479df1fe5e20245ab9fdf425e358bf212431d7d9bb9c22b"
+          "repository": "https://github.com/OpenWaggle/ts-match",
+          "path": "skills/ts-match",
+          "ref": "ecdaca4ae9aa5f4106e3dc099eca381857c1fc0a",
+          "hash": "sha256-169edcb9b1f61f938ce7e9b92fd7208e91831e3dfd05032e7b03bf2b95d92183"
         }
       ],
-      "hash": "sha256-c594ff60a94cdac9fa9a1b96815c6335817f3f8e31491c1a0771707b9b2507f2",
-      "localEdits": "metadata.json is local: the skill installer's record of the package version and skill hash it installed."
+      "hash": "sha256-169edcb9b1f61f938ce7e9b92fd7208e91831e3dfd05032e7b03bf2b95d92183"
     },
     "unslop": {
       "upstream": [

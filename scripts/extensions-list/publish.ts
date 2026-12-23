@@ -2,7 +2,7 @@
  * Publishes the list through openwaggle.ai: `PUT /api/v1/extensions` with the job's bearer
  * token, as the usage-statistics snapshot posts to its endpoint (ADR 0045).
  */
-import { isMatching, P } from '@diegogbrisa/ts-match'
+import { isMatching, P } from '@openwaggle/ts-match'
 import type { ExtensionDirectory } from '../../src/shared/extensions-directory/contract'
 import { listUrl } from './build'
 import { LIST_JOB_USER_AGENT, type ListJobOptions, parseJson, REQUEST_TIMEOUT_MS } from './job'

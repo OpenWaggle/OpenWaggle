@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
 import type { HivePendingRequest } from '@shared/types/hive-next-actor'
 import type {

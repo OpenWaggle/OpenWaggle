@@ -1,4 +1,4 @@
-import { matchBy } from '@diegogbrisa/ts-match'
+import { matchBy } from '@openwaggle/ts-match'
 import type { AuthEvent, AuthPrompt } from '@earendil-works/pi-ai'
 import type { ProviderAuthSource } from '@shared/types/llm'
 import { createLogger } from '../../logger'

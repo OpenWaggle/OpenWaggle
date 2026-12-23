@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigateBackToApp } from '@/features/chat/hooks'
 import { ProjectActionsSettings } from '@/features/project-actions/components'

@@ -245,8 +245,14 @@ const ESLINT_RULES: DummyRuleMap = {
   'openwaggle/jsx-max-props': ['error', { maximum: 8 }],
   'openwaggle/renderer-import-boundaries': 'error',
   'openwaggle/test-colocation': 'error',
-  'ts-match/prefer-match-over-switch': 'error',
-  'ts-match/prefer-match-over-else-if': 'error',
+  // The local ts-match/prefer-match-over-switch became the library's ts-match/no-switch
+  // (@openwaggle/ts-match/eslint, `strict` preset), and ts-match/prefer-match-over-else-if, which
+  // the library does not ship, moved to the openwaggle plugin.
+  'openwaggle/prefer-match-over-else-if': 'error',
+  'ts-match/no-inline-cases-in-loop': 'error',
+  'ts-match/no-switch': 'error',
+  'ts-match/prefer-match-by': 'error',
+  'ts-match/require-terminal': 'error',
   '@tanstack/query/exhaustive-deps': 'error',
   '@tanstack/query/no-rest-destructuring': 'error',
   '@tanstack/query/stable-query-client': 'error',
@@ -496,7 +502,7 @@ export default defineConfig({
   plugins: ['typescript', 'unicorn', 'oxc', 'react', 'jsx-a11y', 'node', 'jest', 'import'],
   jsPlugins: [
     { name: 'openwaggle', specifier: './scripts/oxlint/openwaggle-plugin.ts' },
-    { name: 'ts-match', specifier: './scripts/oxlint/ts-match-plugin.ts' },
+    { name: 'ts-match', specifier: '@openwaggle/ts-match/eslint' },
     { name: '@tanstack/query', specifier: '@tanstack/eslint-plugin-query' },
     { name: '@tanstack/router', specifier: '@tanstack/eslint-plugin-router' },
   ],

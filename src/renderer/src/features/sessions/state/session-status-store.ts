@@ -1,4 +1,4 @@
-import { match } from '@diegogbrisa/ts-match'
+import { match } from '@openwaggle/ts-match'
 import type { SessionId } from '@shared/types/brand'
 import type { AgentPhaseLabel } from '@shared/types/phase'
 import type { SessionSummary } from '@shared/types/session'
