@@ -51,13 +51,17 @@ Because each file has one writer, no lock is needed between Pi and OpenWaggle.
 ## Removing what only a Pi or legacy file holds
 
 The app never writes those files, so Delete cannot remove a pair or Lineup they hold. Before this decision Delete
-worked on every pair the app showed, and we keep that. The `.openwaggle/waggle.json` of the same scope records the id
-in `sequential.removed` (pairs) or `parallel.removedLineups` (Lineups). An id on the list hides the same id from the
-lower files of that scope: the legacy file and `.pi/waggle.json` for pairs, `.pi/waggle.json` for Lineups. A delete in a
-project hides only inside that project, and a user delete hides the user's entry everywhere the user's files apply. A
-file never hides its own entries, so saving the id again shows it, and the app records an id only when a lower file
-holds it, so deleting its own pair leaves no trace. A stale id stays on the list until that file holds the pair again
-and it is deleted again.
+worked on every pair the app showed, and we keep that. The `.openwaggle/waggle.json` of the same scope records the
+removal in `sequential.removed` (pairs) or `parallel.removedLineups` (Lineups). A record is `{ "id", "fingerprint" }`,
+where the fingerprint is the `updatedAt` the removed entry had (both a pair and a Lineup carry one, so no hash is
+needed). A record hides the entry of that id in the lower files of that scope (the legacy file or the `sequential`
+section of `.pi/waggle.json` for pairs, `.pi/waggle.json` for Lineups) only while that entry still has the recorded
+`updatedAt`. Pi ids are name slugs, so a pair created later in `pi` under the same name has the same id: it has a new
+`updatedAt` and shows, and an unchanged entry, including one `pi-waggle` only copied from the legacy file, stays
+hidden. A delete in a project hides only inside that project, and a user delete hides the user's entry everywhere the
+user's files apply. A file never hides its own entries, so saving the id again shows it, and the app records a removal
+only when a lower file holds the id, so deleting its own pair leaves no trace. A record whose entry is gone stays until
+that id is deleted again, which replaces it.
 
 `pi` ignores the lists: it keeps every key it does not know, as it does `parallel`, and its own view of its `.pi` files is
 unchanged. So a pair deleted in OpenWaggle is still in `/waggle` in `pi`. The alternative, writing the `.pi` file, was

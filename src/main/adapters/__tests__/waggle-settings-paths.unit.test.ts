@@ -1,0 +1,51 @@
+import '../../install-node-platform-services'
+import { describe, expect, it } from 'vitest'
+import { isRemoved, removals, withRemoved } from '../waggle-settings-paths'
+
+const KEY = 'removed'
+
+describe('waggle.json removal records (ADR 0103)', () => {
+  it('reads the records of a section and ignores anything else in the list', () => {
+    const records = removals(
+      {
+        [KEY]: [
+          { id: 'a', fingerprint: 1 },
+          'bare-id',
+          { id: 'b' },
+          { id: 3, fingerprint: 3 },
+          null,
+          { id: 'c', fingerprint: '4' },
+        ],
+      },
+      KEY,
+    )
+
+    expect([...records]).toEqual([['a', 1]])
+    expect(removals(undefined, KEY).size).toBe(0)
+    expect(removals([1], KEY).size).toBe(0)
+    expect(removals({ [KEY]: 'a' }, KEY).size).toBe(0)
+  })
+
+  it('hides an entry only while its updatedAt is the one that was removed', () => {
+    const records = removals(withRemoved({}, KEY, { id: 'a', updatedAt: 5 }), KEY)
+
+    expect(isRemoved(records, { id: 'a', updatedAt: 5 })).toBe(true)
+    expect(isRemoved(records, { id: 'a', updatedAt: 6 })).toBe(false)
+    expect(isRemoved(records, { id: 'b', updatedAt: 5 })).toBe(false)
+  })
+
+  it('adds a record, replaces the one of the same id and keeps the section’s other keys', () => {
+    const first = withRemoved({ presets: [], extra: 1 }, KEY, { id: 'a', updatedAt: 1 })
+    const second = withRemoved(first, KEY, { id: 'b', updatedAt: 2 })
+    const third = withRemoved(second, KEY, { id: 'a', updatedAt: 3 })
+
+    expect(third).toEqual({
+      presets: [],
+      extra: 1,
+      [KEY]: [
+        { id: 'a', fingerprint: 3 },
+        { id: 'b', fingerprint: 2 },
+      ],
+    })
+  })
+})

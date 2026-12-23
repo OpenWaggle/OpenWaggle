@@ -20,8 +20,9 @@ import { ParallelWaggleSettingsRepository } from '../ports/parallel-waggle-setti
 import {
   waggleFilesOf,
   projectWaggleFiles,
+  isRemoved,
   readOrFallback,
-  removedIds,
+  removals,
   userWaggleFiles,
   withRemoved,
 } from './waggle-settings-paths'
@@ -132,14 +133,14 @@ function updateSettings(file: string, change: (current: StoredSettings) => PiWag
 }
 
 /**
- * The section's fields with its `lineups` replaced by `entries` and, with `hide`, that id added to
- * `removedLineups`.
+ * The section's fields with its `lineups` replaced by `entries` and, with `hide`, a record of that
+ * Lineup added to `removedLineups`.
  */
 function withEntries(
   settings: StoredSettings,
   file: string,
   entries: readonly StoredEntry[],
-  hide?: string,
+  hide?: Lineup,
 ) {
   if (LINEUPS_KEY in settings.fields && !Array.isArray(settings.fields[LINEUPS_KEY])) {
     throw new Error(`${file}: "${LINEUPS_KEY}" is not a list, so it was left as it is.`)
@@ -171,9 +172,9 @@ function visibleLineups(layers: readonly StoredSettings[]) {
   const lineups = layers.map((layer, index) => {
     const removed =
       index % FILES_PER_SCOPE === 0
-        ? removedIds(layers[index + 1]?.fields, REMOVED_KEY)
-        : new Set<string>()
-    return decodeLineups(layer.entries).filter((lineup) => !removed.has(lineup.id))
+        ? removals(layers[index + 1]?.fields, REMOVED_KEY)
+        : new Map<string, number>()
+    return decodeLineups(layer.entries).filter((lineup) => !isRemoved(removed, lineup))
   })
   return lineups.flatMap((layer, index) => {
     const overriding = new Set(
@@ -220,8 +221,9 @@ async function saveLineup(input: LineupInput, projectPath?: string | null) {
 
 /**
  * Deletes from the `.openwaggle/waggle.json` of the scope. A Lineup that the scope's Pi file holds
- * is not the app's to remove, so the file records its id in `removedLineups` and the scope stops
- * listing it. `pi` ignores the record.
+ * is not the app's to remove, so the file records its id and `updatedAt` in `removedLineups` and
+ * the scope stops listing that Lineup. A Lineup of the same id that is saved later in the Pi file
+ * has another `updatedAt` and shows. `pi` ignores the record.
  */
 async function deleteLineup(id: LineupId, projectPath?: string | null) {
   const files = waggleFilesOf(projectPath)
@@ -231,13 +233,14 @@ async function deleteLineup(id: LineupId, projectPath?: string | null) {
   ])
   const holds = (settings: StoredSettings) =>
     settings.entries.some((entry) => entry.lineup?.id === id)
-  if (!holds(pi) && !holds(current)) return
+  const inPi = pi.entries.find((entry) => entry.lineup?.id === id)?.lineup
+  if (!inPi && !holds(current)) return
   await updateSettings(files.openwaggle, (latest) =>
     withEntries(
       latest,
       files.openwaggle,
       latest.entries.filter((entry) => entry.lineup?.id !== id),
-      holds(pi) ? id : undefined,
+      inPi ?? undefined,
     ),
   )
 }

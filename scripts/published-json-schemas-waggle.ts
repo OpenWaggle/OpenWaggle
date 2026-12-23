@@ -116,6 +116,14 @@ export function wagglePresetsJsonSchema() {
   )
 }
 
+/** A removal record: the id of what the app removed and the `updatedAt` it had (ADR 0103). */
+function removalRecordSchema() {
+  return Schema.Struct({
+    id: Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
+    fingerprint: Schema.Number,
+  })
+}
+
 /** `waggle.json`: the Sequential presets as `@openwaggle/pi-waggle` writes them, and Parallel Waggle's. */
 function waggleFileSchema() {
   return Schema.Struct({
@@ -125,9 +133,7 @@ function waggleFileSchema() {
         hiddenBuiltInPresetIds: Schema.optionalKey(
           Schema.Array(Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))),
         ),
-        removed: Schema.optionalKey(
-          Schema.Array(Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))),
-        ),
+        removed: Schema.optionalKey(Schema.Array(removalRecordSchema())),
       }),
     ),
     parallel: Schema.optionalKey(
@@ -137,9 +143,7 @@ function waggleFileSchema() {
         defaultLineup: Schema.optionalKey(
           Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
         ),
-        removedLineups: Schema.optionalKey(
-          Schema.Array(Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))),
-        ),
+        removedLineups: Schema.optionalKey(Schema.Array(removalRecordSchema())),
       }),
     ),
   })
@@ -204,11 +208,24 @@ const WAGGLE_FILE_OVERLAY: JsonSchemaOverlay = {
   [`${DEFAULTS}/properties/fusionThinkingLevel`]: { description: 'Thinking level of the Fusion.' },
   [`${SEQUENTIAL}/properties/removed`]: {
     description:
-      'Ids of pairs the app removed from this scope. They hide a pair of the same id in the same scope’s .pi/waggle.json, or in waggle-presets.json while .pi/waggle.json has no sequential section. Saving the pair again shows it, because a file never hides its own pairs. pi ignores this list, so /waggle in pi still shows those pairs.',
+      'Records of pairs the app removed from this scope. A record hides the pair of the same id in the same scope’s lower files (.pi/waggle.json, or waggle-presets.json while .pi/waggle.json has no sequential section), but only while that pair still has the updatedAt it had when it was removed. A pair of that id that is saved or edited later, in pi for example, shows again. Saving the pair in this file shows it too, because a file never hides its own pairs. pi ignores this list, so /waggle in pi still shows the removed pairs.',
+  },
+  [`${SEQUENTIAL}/properties/removed/items/properties/id`]: {
+    description: 'The id of the pair that was removed.',
+  },
+  [`${SEQUENTIAL}/properties/removed/items/properties/fingerprint`]: {
+    description: 'The updatedAt the removed pair had. A pair with another updatedAt is not hidden.',
   },
   [`${PARALLEL}/properties/removedLineups`]: {
     description:
-      'Ids of Lineups the app removed from this scope. They hide a Lineup of the same id in the same scope’s .pi/waggle.json. Saving the Lineup again shows it, because a file never hides its own Lineups.',
+      'Records of Lineups the app removed from this scope. A record hides the Lineup of the same id in the same scope’s .pi/waggle.json, but only while that Lineup still has the updatedAt it had when it was removed. A Lineup of that id that is saved or edited later shows again. Saving the Lineup in this file shows it too, because a file never hides its own Lineups.',
+  },
+  [`${PARALLEL}/properties/removedLineups/items/properties/id`]: {
+    description: 'The id of the Lineup that was removed.',
+  },
+  [`${PARALLEL}/properties/removedLineups/items/properties/fingerprint`]: {
+    description:
+      'The updatedAt the removed Lineup had. A Lineup with another updatedAt is not hidden.',
   },
   [`${PARALLEL}/properties/defaultLineup`]: {
     description:

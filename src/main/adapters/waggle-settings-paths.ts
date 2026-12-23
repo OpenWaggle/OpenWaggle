@@ -58,18 +58,51 @@ export function readOrFallback<A>(file: string, read: (file: string) => Promise<
   })
 }
 
-/** The ids (a set) a `removed` list of a `waggle.json` section holds (ADR 0103); anything else is ignored. */
-export function removedIds(section: unknown, key: string) {
-  const list: unknown =
-    typeof section === 'object' && section !== null ? Reflect.get(section, key) : []
-  const ids: string[] = Array.isArray(list) ? list.filter((id) => typeof id === 'string') : []
-  return new Set(ids)
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** `section` with `id` added to its `key` list. */
-export function withRemoved(section: unknown, key: string, id: string) {
+/** An entry a removal record can name: a pair or a Lineup, which both carry `updatedAt`. */
+interface RemovableEntry {
+  readonly id: string
+  readonly updatedAt: number
+}
+
+/**
+ * The removal records of a `waggle.json` section's `key` list (ADR 0103), by id. A record is
+ * `{ id, fingerprint }`, where the fingerprint is the `updatedAt` the removed entry had; anything
+ * else in the list is ignored.
+ */
+export function removals(section: unknown, key: string) {
+  const list: unknown = isObject(section) ? section[key] : []
+  const records = new Map<string, number>()
+  for (const record of Array.isArray(list) ? list : []) {
+    if (
+      isObject(record) &&
+      typeof record.id === 'string' &&
+      typeof record.fingerprint === 'number'
+    ) {
+      records.set(record.id, record.fingerprint)
+    }
+  }
+  return records
+}
+
+/**
+ * Whether a record hides `entry`: only while the entry is the one that was removed. The same id
+ * with another `updatedAt` is a new or changed entry, and shows.
+ */
+export function isRemoved(records: ReadonlyMap<string, number>, entry: RemovableEntry) {
+  return records.get(entry.id) === entry.updatedAt
+}
+
+/**
+ * `section` with a record of `entry` in its `key` list, replacing an earlier record of the same id.
+ */
+export function withRemoved(section: unknown, key: string, entry: RemovableEntry) {
+  const records = removals(section, key).set(entry.id, entry.updatedAt)
   return {
-    ...(typeof section === 'object' ? section : {}),
-    [key]: [...removedIds(section, key).add(id)],
+    ...(isObject(section) ? section : {}),
+    [key]: [...records].map(([id, fingerprint]) => ({ id, fingerprint })),
   }
 }

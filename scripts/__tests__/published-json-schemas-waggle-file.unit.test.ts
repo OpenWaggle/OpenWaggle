@@ -63,7 +63,13 @@ describe('the waggle.json schema agrees with the runtime readers', () => {
       'a Lineup, defaults and a default Lineup',
       { parallel: { lineups: [lineup], defaults, defaultLineup: 'sweep' } },
     ],
-    ['removal records', { sequential: { removed: ['a'] }, parallel: { removedLineups: ['b'] } }],
+    [
+      'removal records',
+      {
+        sequential: { removed: [{ id: 'a', fingerprint: 5 }] },
+        parallel: { removedLineups: [{ id: 'b', fingerprint: 6 }] },
+      },
+    ],
     ['both sections', { sequential: { presets: [preset] }, parallel: { lineups: [lineup] } }],
   ])('accepts %s', async (_name, file) => {
     expect(await publishedSchemaErrors(WAGGLE_FILE, file)).toEqual([])
@@ -71,6 +77,14 @@ describe('the waggle.json schema agrees with the runtime readers', () => {
     expect(read.skippedPresets).toBe(0)
     expect(read.skippedLineups).toBe(0)
     expect(read.defaultsAccepted).toBe(true)
+  })
+
+  it.each([
+    ['a bare id', { sequential: { removed: ['a'] } }],
+    ['a record with no fingerprint', { parallel: { removedLineups: [{ id: 'b' }] } }],
+    ['a record with no id', { sequential: { removed: [{ fingerprint: 1 }] } }],
+  ])('rejects a removal list holding %s', async (_name, file) => {
+    expect(await publishedSchemaErrors(WAGGLE_FILE, file)).not.toEqual([])
   })
 
   it('skips a preset the schema rejects', async () => {

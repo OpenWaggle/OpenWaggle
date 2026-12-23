@@ -20,8 +20,9 @@ import { BUILT_IN_WAGGLE_PRESETS } from './settings-waggle-presets-built-ins'
 import {
   waggleFilesOf,
   projectWaggleFiles,
+  isRemoved,
   readOrFallback,
-  removedIds,
+  removals,
   userWaggleFiles,
   withRemoved,
   type WaggleSettingsScopeFiles,
@@ -81,11 +82,11 @@ async function readScope(files: WaggleSettingsScopeFiles) {
     readLowerFiles(files),
     readOrFallback(files.openwaggle, readPiWaggleSettingsFields, NO_FIELDS),
   ])
-  const removed = removedIds(fields.sequential, REMOVED_KEY)
+  const removed = removals(fields.sequential, REMOVED_KEY)
   const combined = combinePiWagglePresetFiles([
     {
       ...lower,
-      wagglePresets: lower.wagglePresets.filter((preset) => !removed.has(preset.id)),
+      wagglePresets: lower.wagglePresets.filter((preset) => !isRemoved(removed, preset)),
     },
     piWaggleSequentialData(fields),
   ])
@@ -150,8 +151,9 @@ async function saveWagglePreset(preset: WagglePreset, projectPath?: string | nul
 
 /**
  * Deletes from the `.openwaggle/waggle.json` of the scope. A preset a Pi or legacy file of that
- * scope holds is not the app's to remove, so the file records its id as removed and the scope
- * stops listing it. `pi` ignores the record.
+ * scope holds is not the app's to remove, so the file records its id and `updatedAt` as removed
+ * and the scope stops listing that preset. A preset of the same id that is saved later in `pi`
+ * has another `updatedAt` and shows. `pi` ignores the record.
  */
 async function deleteWagglePreset(id: WagglePresetId, projectPath?: string | null) {
   const scope = waggleFilesOf(projectPath)
@@ -159,11 +161,11 @@ async function deleteWagglePreset(id: WagglePresetId, projectPath?: string | nul
     ...current,
     wagglePresets: current.wagglePresets.filter((preset) => preset.id !== id),
   }))
-  const lower = await readLowerFiles(scope)
-  if (lower.wagglePresets.some((preset) => preset.id === id)) {
+  const lower = (await readLowerFiles(scope)).wagglePresets.find((preset) => preset.id === id)
+  if (lower) {
     await updatePiWaggleSettingsFields(scope.openwaggle, (fields) => ({
       ...fields,
-      sequential: withRemoved(fields.sequential, REMOVED_KEY, id),
+      sequential: withRemoved(fields.sequential, REMOVED_KEY, lower),
     }))
   }
 }
