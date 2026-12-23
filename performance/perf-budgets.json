@@ -6,11 +6,11 @@
       "quantum": 1
     },
     "package.runtime.files": {
-      "value": 1560,
+      "value": 1568,
       "quantum": 8
     },
     "package.runtime.bytes": {
-      "value": 42205184,
+      "value": 42467328,
       "quantum": 262144
     },
     "main.boot.bytes": {
@@ -26,31 +26,31 @@
       "quantum": 256
     },
     "main.startup.gui.bytes": {
-      "value": 10092544,
+      "value": 10158080,
       "quantum": 65536
     },
     "main.startup.session-host.bytes": {
-      "value": 10092544,
+      "value": 10158080,
       "quantum": 65536
     },
     "main.startup.host-node.bytes": {
-      "value": 9633792,
+      "value": 9764864,
       "quantum": 65536
     },
     "main.startup.cli-node.bytes": {
-      "value": 9371648,
+      "value": 9437184,
       "quantum": 65536
     },
     "main.startup.hive.bytes": {
-      "value": 10092544,
+      "value": 10158080,
       "quantum": 65536
     },
     "main.startup.run.bytes": {
-      "value": 10092544,
+      "value": 10158080,
       "quantum": 65536
     },
     "main.startup.mcp.bytes": {
-      "value": 10092544,
+      "value": 10158080,
       "quantum": 65536
     },
     "main.lazy-modules.bytes": {

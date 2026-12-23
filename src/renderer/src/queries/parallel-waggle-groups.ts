@@ -23,16 +23,22 @@ function withGroup(
     : [group, ...list]
 }
 
-/** Applies what the Host published, or what a command answered, to the cached list. */
+/**
+ * Applies what the Host published, or what a command answered, to the cached list. A list read
+ * still in flight started before this event, so its answer may be older than the event: it is
+ * cancelled, and the list is read again once the event is in the cache.
+ */
 export function applyParallelWaggleGroupEvent(
   queryClient: QueryClient,
   event: ParallelWaggleGroupEvent,
 ) {
-  queryClient.setQueryData(
-    queryKeys.parallelWaggleGroups,
-    (groups: ParallelWaggleGroupSummary[] | undefined) =>
-      event.type === 'upserted'
-        ? withGroup(groups, event.group)
-        : (groups ?? []).filter((group) => group.id !== event.groupId),
+  const queryKey = queryKeys.parallelWaggleGroups
+  const refetching = queryClient.isFetching({ queryKey }) > 0
+  if (refetching) void queryClient.cancelQueries({ queryKey })
+  queryClient.setQueryData(queryKey, (groups: ParallelWaggleGroupSummary[] | undefined) =>
+    event.type === 'upserted'
+      ? withGroup(groups, event.group)
+      : (groups ?? []).filter((group) => group.id !== event.groupId),
   )
+  if (refetching) void queryClient.invalidateQueries({ queryKey })
 }
