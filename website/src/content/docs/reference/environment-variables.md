@@ -24,7 +24,7 @@ On Linux, the app data folder comes from the `XDG_CONFIG_HOME` the desktop app w
 
 Any other variable, such as `DO_NOT_TRACK` or a provider API key, reaches the desktop app only if it was in the app's own environment when it started. Values in MCP server files written as `${NAME}` are an exception. OpenWaggle reads them from your login shell. See [MCP](/docs/configuration/mcp).
 
-The Session Host that the desktop app starts keeps the app's environment. A Session Host that an `openwaggle` command starts keeps that command's environment. A Session Host that is already running keeps its own.
+The Session Host that the desktop app starts keeps the app's environment. A Session Host that an `openwaggle` command starts keeps that command's environment. On Linux, the `openwaggle` command that comes with the desktop app is an exception. Like the app, it removes an empty or relative `XDG_CONFIG_HOME`, `XDG_DATA_HOME` or `XDG_CACHE_HOME` as it starts, so the Session Host it starts does not get one. A Session Host that is already running keeps its own.
 
 ## Usage statistics
 
