@@ -146,6 +146,14 @@ describe('readRepositoryIdentity', () => {
     },
   )
 
+  it('keeps a git directory whose name ends in spaces', REAL_GIT, async () => {
+    const root = await scratch()
+    const bare = path.join(root, 'app.git  ')
+    await git(root, ['init', '--quiet', '--bare', bare])
+
+    expect(await readRepositoryIdentity(bare)).toEqual({ kind: 'local', commonDirectory: bare })
+  })
+
   // The identity is the URL Git fetches from, so one short name can be two repositories.
   it('tells apart remotes that insteadOf sends to different repositories', REAL_GIT, async () => {
     const root = await scratch()

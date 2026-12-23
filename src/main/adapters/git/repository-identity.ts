@@ -14,6 +14,8 @@ const NOT_A_REPOSITORY = /not a git repository \(or any (?:of the parent directo
 const DUBIOUS_OWNERSHIP = /detected dubious ownership/u
 /** A `.git` file that names a git directory that is not there, such as a removed worktree's. */
 const MISSING_GIT_DIRECTORY = /not a git repository: /u
+/** The newline Git ends its answer with; a folder name may end in spaces, so nothing else goes. */
+const FINAL_NEWLINE = /\r?\n$/u
 const COMMON_DIRECTORY = ['rev-parse', '--path-format=absolute', '--git-common-dir']
 /** A `git remote -v` line for the URL a remote fetches from (`insteadOf` applied). */
 const FETCH_URL = /^([^\t]+)\t(.*) \(fetch\)$/u
@@ -82,7 +84,7 @@ export async function readRepositoryIdentity(folder: string) {
     if (NOT_A_REPOSITORY.test(common.stderr)) return null
     throw new Error(refusal(common))
   }
-  const commonDirectory = await realPathOf(common.stdout.trim())
+  const commonDirectory = await realPathOf(common.stdout.replace(FINAL_NEWLINE, ''))
   const listed = await runGit(
     commonDirectory,
     ['--git-dir', commonDirectory, 'remote', '-v'],
