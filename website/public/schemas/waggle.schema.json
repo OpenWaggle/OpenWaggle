@@ -2,9 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://openwaggle.ai/schemas/waggle.schema.json",
   "title": "OpenWaggle Waggle settings",
-  "description": "Waggle settings in waggle.json: ~/.pi/agent/waggle.json, ~/.openwaggle/waggle.json, <project>/.pi/waggle.json and <project>/.openwaggle/waggle.json. Later files win for the same preset or Lineup; the Waggle Mode page writes the .openwaggle files.",
+  "description": "Waggle settings in waggle.json: ~/.pi/agent/waggle.json, ~/.openwaggle/waggle.json, <project>/.pi/waggle.json and <project>/.openwaggle/waggle.json. Later files win for the same preset or Lineup; the Waggle Mode page writes the .openwaggle files. Keys this schema does not name are allowed, at the top level and in both sections: every writer keeps them.",
   "type": "object",
-  "additionalProperties": false,
   "properties": {
     "$schema": {
       "type": "string",
@@ -246,7 +245,6 @@
           "description": "Records of pairs the app removed from this scope. A record hides the pair of the same id in the same scope’s lower files (.pi/waggle.json, or waggle-presets.json while .pi/waggle.json has no sequential section), but only while that pair still has the updatedAt it had when it was removed. A pair of that id that is saved or edited later, in pi for example, shows again. Saving the pair in this file shows it too, because a file never hides its own pairs. pi ignores this list, so /waggle in pi still shows the removed pairs."
         }
       },
-      "additionalProperties": false,
       "description": "Sequential Waggle: your pairs, which the file calls presets. pi-waggle in the pi CLI reads and writes this section of .pi/waggle.json and nothing else. While a folder’s waggle.json has no sequential section, the legacy waggle-presets.json beside it is read instead; pi-waggle’s first write copies its presets and hidden built-in ids into this section, and that file is not read after that."
     },
     "parallel": {
@@ -412,7 +410,6 @@
           "description": "Records of Lineups the app removed from this scope. A record hides the Lineup of the same id in the same scope’s .pi/waggle.json, but only while that Lineup still has the updatedAt it had when it was removed. A Lineup of that id that is saved or edited later shows again. Saving the Lineup in this file shows it too, because a file never hides its own Lineups."
         }
       },
-      "additionalProperties": false,
       "description": "Parallel Waggle: Lineups, the Running and fusing defaults and the default Lineup. OpenWaggle writes this section, only to .openwaggle/waggle.json. pi-waggle keeps it as it is."
     }
   }

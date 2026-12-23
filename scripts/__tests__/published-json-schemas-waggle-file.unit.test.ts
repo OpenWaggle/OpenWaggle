@@ -70,6 +70,14 @@ describe('the waggle.json schema agrees with the runtime readers', () => {
         parallel: { removedLineups: [{ id: 'b', fingerprint: 6 }] },
       },
     ],
+    [
+      'keys it does not name, at the top level and in both sections',
+      {
+        $comment: 'mine',
+        sequential: { presets: [], note: 1 },
+        parallel: { lineups: [], futureSetting: { a: true } },
+      },
+    ],
     ['both sections', { sequential: { presets: [preset] }, parallel: { lineups: [lineup] } }],
   ])('accepts %s', async (_name, file) => {
     expect(await publishedSchemaErrors(WAGGLE_FILE, file)).toEqual([])

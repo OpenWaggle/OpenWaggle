@@ -3,6 +3,7 @@ import { lineupSchema, parallelWaggleDefaultsSchema } from '@shared/schemas/para
 import { wagglePresetSchema } from '@shared/schemas/waggle'
 import { Schema } from 'effect'
 import {
+  type JsonSchemaNode,
   type JsonSchemaOverlay,
   jsonSchemaFromEffect,
   publishedSchemaRoot,
@@ -233,6 +234,35 @@ const WAGGLE_FILE_OVERLAY: JsonSchemaOverlay = {
   },
 }
 
+/**
+ * The file and its two sections accept keys the schema does not name: every writer keeps the keys
+ * it does not know, so a newer release's keys and a hand-added `$comment` stay valid. The Pi and
+ * OpenWaggle readers ignore them.
+ */
+function allowingUnknownKeys(schema: JsonSchemaNode) {
+  const { properties, ...root } = schema
+  if (typeof properties !== 'object' || properties === null || Array.isArray(properties)) {
+    throw new Error('Expected an object schema with properties.')
+  }
+  const open = (node: unknown) => {
+    if (typeof node !== 'object' || node === null || Array.isArray(node)) {
+      throw new Error('Expected an object schema for a waggle.json section.')
+    }
+    return Object.fromEntries(
+      Object.entries(node).filter(
+        ([key, value]) => key !== 'additionalProperties' || value !== false,
+      ),
+    )
+  }
+  const sections = Object.fromEntries(
+    Object.entries(properties).map(([name, node]) => [
+      name,
+      name === 'sequential' || name === 'parallel' ? open(node) : node,
+    ]),
+  )
+  return { ...open(root), properties: sections } satisfies JsonSchemaNode
+}
+
 export const WAGGLE_SCHEMA_FILE = 'waggle.schema.json'
 
 /** `waggle.json`, from the schemas the app keeps its presets, Lineups and defaults with. */
@@ -242,8 +272,10 @@ export function waggleJsonSchema() {
       fileName: WAGGLE_SCHEMA_FILE,
       title: 'OpenWaggle Waggle settings',
       description:
-        'Waggle settings in waggle.json: ~/.pi/agent/waggle.json, ~/.openwaggle/waggle.json, <project>/.pi/waggle.json and <project>/.openwaggle/waggle.json. Later files win for the same preset or Lineup; the Waggle Mode page writes the .openwaggle files.',
+        'Waggle settings in waggle.json: ~/.pi/agent/waggle.json, ~/.openwaggle/waggle.json, <project>/.pi/waggle.json and <project>/.openwaggle/waggle.json. Later files win for the same preset or Lineup; the Waggle Mode page writes the .openwaggle files. Keys this schema does not name are allowed, at the top level and in both sections: every writer keeps them.',
     },
-    withSchemaKeyProperty(jsonSchemaFromEffect(waggleFileSchema(), WAGGLE_FILE_OVERLAY)),
+    allowingUnknownKeys(
+      withSchemaKeyProperty(jsonSchemaFromEffect(waggleFileSchema(), WAGGLE_FILE_OVERLAY)),
+    ),
   )
 }

@@ -49,6 +49,8 @@ names no visible Lineup resolves to none, with no fall-back to the user's.
 - A write is refused, and the file left as it is, when the file is not a JSON object or when `sequential` or `parallel`
   is present and not an object (`pi-waggle` for `sequential`, the app for `parallel`, and for the section a removal
   record goes in).
+- The published JSON Schema (`waggle.schema.json`) accepts keys it does not name, at the top level and in both
+  sections, because every writer keeps them: a newer release's keys and a hand-added `$comment` stay valid.
 - Each writer keeps keys it does not know, so a newer or older release does not lose the other's data.
 
 Because each file has one writer, no lock is needed between Pi and OpenWaggle.
