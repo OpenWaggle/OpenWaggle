@@ -9,10 +9,31 @@ import { SessionAuthorizationTargetRepository } from '../../ports/session-author
 import { rejection, rejectionOf, started } from './parallel-waggle-operation-outcomes'
 import {
   commandCaller,
+  refuseUnreachableGroup,
   refuseUnreachableProject,
   refuseUnreachableSessions,
 } from './parallel-waggle-operation-authorization'
 import { resolveRunModels } from './parallel-waggle-run-models'
+
+/**
+ * The answer of a `run`, once every member of the group is checked against the caller's reach. A
+ * key the Host has seen before answers with the earlier group, and the request's own project or
+ * source says nothing about that one: a caller that picks a key must reach it as it would a
+ * group of its own.
+ */
+function startedWithinReach(
+  caller: LocalSessionCallerIdentity,
+  required: readonly SessionCapability[],
+  outcome: Parameters<typeof started>[0],
+  joined?: SessionId,
+) {
+  return Effect.gen(function* () {
+    const result = started(outcome, joined)
+    if (result.effect !== 'started' || result.group === null) return result
+    const unreachable = yield* refuseUnreachableGroup(caller, result.group, required)
+    return unreachable === null ? result : rejectionOf(unreachable)
+  })
+}
 
 export function runFromSession(
   caller: LocalSessionCallerIdentity,
@@ -57,7 +78,7 @@ export function runFromSession(
       },
       commandCaller(caller),
     )
-    return started(outcome, sessionId)
+    return yield* startedWithinReach(caller, required, outcome, sessionId)
   })
 }
 
@@ -93,6 +114,6 @@ export function runNewGroup(
       },
       commandCaller(caller),
     )
-    return started(outcome)
+    return yield* startedWithinReach(caller, required, outcome)
   })
 }

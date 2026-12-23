@@ -39,6 +39,8 @@ describe('Parallel Waggle operation authorization', () => {
   it('refuses a project outside the caller’s scope, and allows one inside it', async () => {
     const calls = new Calls()
     const capabilities = ['sessions:create', 'sessions:start'] as const
+    // The Sessions the group made work in the project, as the Host's catalog says.
+    for (const index of [0, 1]) calls.sessions.set(`session-${String(index)}`, PROJECT)
     const outside = await run(calls, profileCaller(capabilities, ['/projects/other']))
     expect(outside.outcome).toMatchObject({ code: 'target_scope_denied', kind: 'authorization' })
     const inside = await run(calls, profileCaller(capabilities))
