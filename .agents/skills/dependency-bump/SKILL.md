@@ -29,7 +29,8 @@ Host still decides which `hive` actions a Session holds (`sessions:discover`, `s
 - adding the exact `minimumReleaseAgeExcludes` entries that [Scope](#scope) allows;
 - creating the `ow/deps-YYYY-MM-DD` branch, committing and pushing on it, and lease-pushing a
   replay of it onto `main` (git-guardrails skill);
-- resolving a review thread on that PR after a fix or evidence closed it;
+- resolving a review thread on that PR after a fix or evidence closed it, or after `babysit`
+  gave a bot's polish finding its one-line reply;
 - adding, removing and re-adding the `perf-budget-increase` label, and re-running the
   Performance Gate, under [Performance budgets](#performance-budgets);
 - squash-merging that PR under [Merge](#merge);
@@ -70,7 +71,7 @@ The gates still hold:
 - **Tests.** `AGENTS.md` and ADR 0099 decide which tests run locally, over every doc this skill
   follows, `docs/pi-runtime-upgrades.md` step 7 included: the pre-push hook runs the affected
   unit tests (all of them when `bun.lock` or `patches/` changes), and CI runs every tier.
-- **RC freeze.** List the app releases: `gh release list --exclude-drafts --limit 200`, keeping
+- **RC freeze.** List the app releases: `gh release list --exclude-drafts --limit 1000`, keeping
   only tags that match `^v\d+\.\d+\.\d+`, since package releases (`pi-waggle-v…`) share the list.
   When the newest is a `-rc.N`, app code is frozen
   (`docs/release-and-versioning.md#rc-freeze-and-promotion-guard`). Every package move changes
@@ -102,14 +103,16 @@ as its own PR.
 ## Workflow
 
 1. **Start.** `git fetch origin`, then `git ls-remote --exit-code --heads origin
-   ow/deps-YYYY-MM-DD`. Exit 0, or a local branch of that name, means a run already happened
-   today: go to step 13. Any exit but 0 or 2 is a failure: stop and report it. On exit 2,
+   ow/deps-YYYY-MM-DD`. Any exit but 0 or 2 is a failure: stop and report it. Exit 0, or a PR
+   from that branch in `gh pr list --head ow/deps-YYYY-MM-DD --state all`, means a run already
+   happened today: go to step 13. A local branch of that name without a PR is an earlier run that
+   stopped before its push: stop and report it. Otherwise
    `git switch -c ow/deps-YYYY-MM-DD origin/main`, and run
    `bun install --frozen-lockfile` when `node_modules` is missing.
 2. **Skip what is already open.** `gh pr list --state open --search "head:ow/deps-"` lists earlier
    batches. Earlier grills are the unarchived Sessions of this schedule, which titles each Session
    with its name, "Weekly dependency bump", and the date: `hive` `list` (it leaves archived
-   Sessions out), other than this one, then `hive` `read` the last message of each for its
+   Sessions out), other than this one, then read the last message of each with `hive` `turns` for its
    `deps-grill:` line. Leave out each package an open PR moves or an open grill names, and say so
    in the PR body. An earlier batch PR belongs to the Session that opened it: when that Session
    is unarchived and not waiting for the maintainer, and this Session holds `sessions:message`,
