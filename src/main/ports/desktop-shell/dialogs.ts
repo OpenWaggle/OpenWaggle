@@ -28,7 +28,13 @@ export interface OpenDialogRequest {
   readonly defaultPath?: string
   readonly buttonLabel?: string
   readonly filters?: readonly FileFilter[]
-  readonly properties?: readonly ('openFile' | 'openDirectory' | 'multiSelections')[]
+  /** `createDirectory` adds a New Folder button on macOS; other systems always offer one. */
+  readonly properties?: readonly (
+    | 'openFile'
+    | 'openDirectory'
+    | 'multiSelections'
+    | 'createDirectory'
+  )[]
 }
 
 export interface OpenDialogResult {

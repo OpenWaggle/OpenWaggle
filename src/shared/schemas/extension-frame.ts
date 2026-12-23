@@ -1,5 +1,6 @@
 import { jsonValueSchema } from '@openwaggle/extension-sdk/internal/json-schemas'
-import { Schema } from '@shared/schema'
+import { EXTENSION_FRAME_FOLDER_DIALOG } from '@shared/constants/extension-frame'
+import { Schema, SchemaCheck } from '@shared/schema'
 import type { ExtensionFrameMountContext } from '@shared/types/extension-frame'
 import { isNetworkOrigin } from './extension-network-origin'
 import { extensionThemeSchema } from './extension-theme'
@@ -52,4 +53,21 @@ export const extensionFrameMountContextSchema: Schema.Codec<ExtensionFrameMountC
 export const extensionFrameConfigSchema = Schema.Struct({
   moduleUrl: Schema.String,
   context: extensionFrameMountContextSchema,
+})
+
+/**
+ * What a frame's `openWaggle.actions.chooseFolder` asks of the window's folder dialog. The parent
+ * window decodes it from the frame, and the main process again from the renderer.
+ */
+export const extensionFolderDialogRequestSchema = Schema.Struct({
+  title: Schema.optionalKey(
+    Schema.String.pipe(
+      Schema.check(SchemaCheck.maxLength(EXTENSION_FRAME_FOLDER_DIALOG.TITLE_MAX_LENGTH)),
+    ),
+  ),
+  defaultPath: Schema.optionalKey(
+    Schema.String.pipe(
+      Schema.check(SchemaCheck.maxLength(EXTENSION_FRAME_FOLDER_DIALOG.DEFAULT_PATH_MAX_LENGTH)),
+    ),
+  ),
 })

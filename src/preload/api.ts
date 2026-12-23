@@ -82,6 +82,7 @@ export const api: OpenWaggleApi = {
   uninstallExtension: extensions('uninstall'),
   getExtensionDirectory: extensions('directory'),
   selectExtensionInstallSource: extensions('select-install-source'),
+  chooseExtensionFolder: extensions('choose-folder'),
   discoverDocs: invoke('docs:discover'),
   resolveDocsTopic: invoke('docs:resolve-topic'),
 

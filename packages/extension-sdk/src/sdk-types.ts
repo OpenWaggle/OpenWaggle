@@ -200,6 +200,19 @@ export interface ExtensionOpenWaggleSettingsSdk {
   ) => Promise<ExtensionInvokeResult<ExtensionSettingsUpdateResult>>
 }
 
+/** What the folder dialog of `openWaggle.actions.chooseFolder` shows. */
+export interface ExtensionChooseFolderInput {
+  /** The dialog's title. */
+  readonly title?: string
+  /** The folder the dialog opens in. */
+  readonly defaultPath?: string
+}
+
+/** The folder the person chose. */
+export interface ExtensionChosenFolder {
+  readonly path: string
+}
+
 export interface ExtensionOpenWaggleSdk {
   readonly state: ExtensionOpenWaggleStateSdk
   readonly actions: {
@@ -208,6 +221,14 @@ export interface ExtensionOpenWaggleSdk {
       projectPath: string,
     ) => Promise<ExtensionInvokeResult<ExtensionActionSelectProjectResult>>
     readonly openExternal: (url: string) => Promise<void>
+    /**
+     * Opens the window's folder dialog, where the person can also make a new folder. Resolves to
+     * `null` when they cancel, and always under automation, where no native dialog opens.
+     * Available in a frame; a `trusted.main` module has no window and gets an error.
+     */
+    readonly chooseFolder: (
+      input?: ExtensionChooseFolderInput,
+    ) => Promise<ExtensionChosenFolder | null>
   }
   readonly settings: ExtensionOpenWaggleSettingsSdk
   readonly docs: {
@@ -294,4 +315,7 @@ export interface ExtensionMainBrokerSdk extends ExtensionBrokerSdkCapabilities {
 
 export interface CreateOpenWaggleSdkOptions {
   readonly openExternal?: (url: string) => Promise<void>
+  readonly chooseFolder?: (
+    input?: ExtensionChooseFolderInput,
+  ) => Promise<ExtensionChosenFolder | null>
 }

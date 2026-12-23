@@ -13,4 +13,5 @@ export interface OpenWaggleExtensionApi {
   uninstallExtension: IpcInvokeMethod<'extensions:uninstall'>
   getExtensionDirectory: IpcInvokeMethod<'extensions:directory'>
   selectExtensionInstallSource: IpcInvokeMethod<'extensions:select-install-source'>
+  chooseExtensionFolder: IpcInvokeMethod<'extensions:choose-folder'>
 }
