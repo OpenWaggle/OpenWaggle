@@ -45,6 +45,27 @@ describe('main bundle startup externals', () => {
     ])
   })
 
+  // A load that queues its work, as an `await import()` does, finishes it after the probe exits
+  // unless the probe waits; the server CLI probe waits one macrotask (main-bundle-server-cli-probe.ts).
+  it('sees what the bundle does in the macrotask after it loads only when asked to settle', () => {
+    const file = bundle('after-first-tick.cts')
+
+    expect(probeStartupExternals(file, [['--version']])).toEqual([
+      { argv: ['--version'], loaded: ['electron'], files: [], error: null },
+    ])
+    expect(
+      probeStartupExternals(file, [['--version']], { settle: true, packagedArguments: true }),
+    ).toEqual([{ argv: ['--version'], loaded: ['electron', 'sharp'], files: [], error: null }])
+  })
+
+  it('reports what the bundle throws after it loads, with the arguments a script run gets', () => {
+    const [result] = probeStartupExternals(bundle('after-first-tick.cts'), [['--version']], {
+      settle: true,
+    })
+
+    expect(result?.error).toContain('after-first-tick.cts --version')
+  })
+
   it('fails a start the stubs could not complete, since it may hide later loads', async () => {
     const file = bundle('throws.cts')
     const failures = startupExternalFailures(probeStartupExternals(file, [['run', 'probe']]))
