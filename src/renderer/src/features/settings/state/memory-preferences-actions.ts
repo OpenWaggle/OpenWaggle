@@ -58,24 +58,17 @@ function setMemoryCombFolder(
 }
 
 /**
- * Takes back the person's Allow of note links with `scheme` from one extension (Q53). Reads Settings
- * first: the Session Host saved the Allow, which this window may not have read yet.
+ * Takes back the person's Allow of note links with `scheme` from one extension (Q53). Only the
+ * Session Host writes the Allows, so this asks it, then reads what it kept.
  */
 async function revokeExtensionOpenUrlScheme(
   extensionId: string,
   scheme: string,
   set: PreferencesSet,
 ) {
-  const current = (await api.getSettings()).extensionOpenUrlSchemesAllowed
-  const next = Object.fromEntries(
-    Object.entries(current)
-      .map(
-        ([id, schemes]) =>
-          [id, id === extensionId ? schemes.filter((s) => s !== scheme) : schemes] as const,
-      )
-      .filter(([, schemes]) => schemes.length > 0),
-  )
-  await persist({ extensionOpenUrlSchemesAllowed: next }, set)
+  await api.revokeMemoryNoteLinkScheme({ extensionId, scheme })
+  const { extensionOpenUrlSchemesAllowed } = await api.getSettings()
+  set((state) => ({ settings: { ...state.settings, extensionOpenUrlSchemesAllowed } }))
 }
 
 /** The Memory page's switches, limit and folders (#622 decision 20). */

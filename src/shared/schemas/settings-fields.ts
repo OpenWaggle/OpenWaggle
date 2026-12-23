@@ -148,11 +148,6 @@ export const settingsWireFields = {
     Schema.String,
     Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Literals(NOTE_LOAD_KINDS))),
   ),
-  /**
-   * Note links (Q53): the schemes the person allowed each extension's Memory notes to open in
-   * another app, by extension ID. The manifest's `openUrlSchemes` must still declare each one.
-   */
-  extensionOpenUrlSchemesAllowed: Schema.Record(Schema.String, Schema.Array(Schema.String)),
   recentProjects: Schema.Array(Schema.String),
   skillTogglesByProject: togglesByProjectSchema,
   /** Named Agent definitions are enabled by default; false disables that name for one project. */

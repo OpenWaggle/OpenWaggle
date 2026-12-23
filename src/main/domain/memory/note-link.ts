@@ -1,13 +1,19 @@
 /**
- * Which note links OpenWaggle opens (Q53, ADR 0097). An `https:` link opens in the browser. A link
- * with another scheme opens in the app that handles it only when the note's extension declares the
- * scheme in its manifest's `openUrlSchemes`, the SDK's rule does not refuse it, and the person
- * allowed that scheme for that extension once. The Host keeps or drops a provider's link by the
- * first two, and checks all three again before the window opens one.
+ * Which note links OpenWaggle opens (Q53, Q66, ADR 0097). An `https:` link opens in the browser. A
+ * link with another scheme opens in the app that handles it only when the scheme is on the SDK's
+ * allow list and not refused, the note's extension declares it in its manifest's `openUrlSchemes`,
+ * and the person allowed that scheme for that extension once.
+ *
+ * Every check reads the link as `new URL` normalises it, and what opens is that normalised `href`,
+ * never the provider's text. A link with a control character, a space or DEL anywhere, a user name
+ * or password, or more than `NOTE_OPEN_URL_MAX_LENGTH` characters is refused rather than repaired.
  */
-import { openUrlSchemeProblem } from '@openwaggle/extension-sdk/internal/manifest-primitives'
-import { OPEN_URL_SCHEME } from '@openwaggle/extension-sdk/internal/open-url-scheme'
+import {
+  OPEN_URL_SCHEME,
+  openUrlSchemeProblem,
+} from '@openwaggle/extension-sdk/internal/open-url-scheme'
 import { NOTE_OPEN_URL_MAX_LENGTH } from '@shared/constants/memory'
+import { hasUnsafeNoteUrlCharacter } from '@shared/utils/note-open-url'
 
 const WEB_SCHEME = OPEN_URL_SCHEME.WEB
 
@@ -18,9 +24,9 @@ export function noteLinkScheme(url: string) {
 }
 
 export type NoteLinkVerdict =
-  | { readonly kind: 'web' }
+  | { readonly kind: 'web'; readonly href: string }
   /** A scheme the extension declares; it opens once the person allowed it. */
-  | { readonly kind: 'declared'; readonly scheme: string }
+  | { readonly kind: 'declared'; readonly scheme: string; readonly href: string }
   /** `scheme` is null when the link is not an absolute URL. */
   | { readonly kind: 'refused'; readonly scheme: string | null; readonly reason: string }
 
@@ -28,24 +34,55 @@ function refused(scheme: string | null, reason: string) {
   return { kind: 'refused', scheme, reason } satisfies NoteLinkVerdict
 }
 
-/** Whether a note's link may open, given the schemes its extension declares. */
-export function noteLinkVerdict(url: string, declaredSchemes: readonly string[]) {
-  const scheme = noteLinkScheme(url)
-  if (scheme === null) return refused(scheme, 'not a link')
-  if (url.length > NOTE_OPEN_URL_MAX_LENGTH) return refused(scheme, 'too long')
-  if (scheme === WEB_SCHEME) return { kind: 'web' } satisfies NoteLinkVerdict
-  const problem = openUrlSchemeProblem(scheme)
-  if (problem !== null) return refused(scheme, problem)
-  if (!declaredSchemes.includes(scheme)) return refused(scheme, 'not declared in the manifest')
-  return { kind: 'declared', scheme } satisfies NoteLinkVerdict
+type ParsedNoteLink =
+  | { readonly kind: 'parsed'; readonly scheme: string; readonly href: string }
+  | Extract<NoteLinkVerdict, { readonly kind: 'refused' }>
+
+/** Why the link is refused before any scheme rule, or null. */
+function linkProblem(url: string) {
+  if (url.length > NOTE_OPEN_URL_MAX_LENGTH) return refused(noteLinkScheme(url), 'too long')
+  if (hasUnsafeNoteUrlCharacter(url)) return refused(null, 'holds a control character or a space')
+  if (!URL.canParse(url)) return refused(null, 'not a link')
+  return null
 }
 
-/** Whether the window may open `url` at all: https, or a scheme the SDK's rule does not refuse. */
-export function isOpenableNoteLink(url: string) {
-  const scheme = noteLinkScheme(url)
-  return (
-    scheme !== null &&
-    url.length <= NOTE_OPEN_URL_MAX_LENGTH &&
-    (scheme === WEB_SCHEME || openUrlSchemeProblem(scheme) === null)
-  )
+/** The link as `new URL` normalises it, or why it is refused before any scheme rule. */
+function parsedNoteLink(url: string) {
+  const problem = linkProblem(url)
+  if (problem !== null) return problem
+  const parsed = new URL(url)
+  const scheme = parsed.protocol.replace(/:$/u, '')
+  const link: ParsedNoteLink =
+    parsed.username !== '' || parsed.password !== ''
+      ? refused(scheme, 'carries a user name or password')
+      : parsed.href.length > NOTE_OPEN_URL_MAX_LENGTH
+        ? refused(scheme, 'too long')
+        : { kind: 'parsed', scheme, href: parsed.href }
+  return link
+}
+
+/** Whether a note's link may open, given the schemes its extension declares. */
+export function noteLinkVerdict(url: string, declaredSchemes: readonly string[]) {
+  const link = parsedNoteLink(url)
+  if (link.kind === 'refused') return link
+  if (link.scheme === WEB_SCHEME) {
+    return { kind: 'web', href: link.href } satisfies NoteLinkVerdict
+  }
+  const problem = openUrlSchemeProblem(link.scheme)
+  if (problem !== null) return refused(link.scheme, problem)
+  if (!declaredSchemes.includes(link.scheme)) {
+    return refused(link.scheme, 'not declared in the manifest')
+  }
+  return { kind: 'declared', scheme: link.scheme, href: link.href } satisfies NoteLinkVerdict
+}
+
+/**
+ * The normalised link the window may open, or null. The window knows no manifest and no Allow, so
+ * it checks only what needs neither: the link itself, the refusals and the SDK's allow list. The
+ * Session Host checked the declaration, the Allow and the note's current link before it answered.
+ */
+export function openableNoteLinkHref(url: string) {
+  const link = parsedNoteLink(url)
+  if (link.kind === 'refused') return null
+  return link.scheme === WEB_SCHEME || openUrlSchemeProblem(link.scheme) === null ? link.href : null
 }

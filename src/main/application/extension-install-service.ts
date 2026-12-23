@@ -25,6 +25,7 @@ import {
   replacePackage,
 } from './extension-install-placement'
 import { withScopeLock } from './extension-install-scope-lock'
+import { forgetExtensionNoteLinkAllows } from './memory/note-links'
 import { activateTrustedMainExtensionsForActiveProjectSafely } from './extension-trusted-main-activation-service'
 
 /**
@@ -198,6 +199,7 @@ export function uninstallExtension(input: {
             )
           }
           yield* deleteLifecycle(input.scope, input.extensionId)
+          yield* forgetExtensionNoteLinkAllows(input.extensionId)
           const result: ExtensionUninstallResult = {
             id: input.extensionId,
             scope: input.scope,

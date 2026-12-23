@@ -1,17 +1,24 @@
 /**
  * "Open where it is kept" on the Memory page (Q53, ADR 0097): the Session Host reads the note and
  * decides whether its link opens. An `https:` link opens. A link with another scheme opens only
- * when the note's extension declares the scheme in `openUrlSchemes`, the SDK's rule does not
- * refuse it, and the person allowed that scheme for that extension once; until then the page asks.
- * The page names the note, never the link, so it can open nothing a provider did not give. The
- * window opens the link itself, after checking the scheme again.
+ * when the scheme is on the SDK's allow list, the note's extension declares it in
+ * `openUrlSchemes`, and the person allowed that scheme for that extension once; until then the
+ * page asks. The question carries a one-time token (`note-link-approvals.ts`), and an Allow saves
+ * only with it, for the same note, extension and scheme the note's link still has. The page names
+ * the note, never the link, so it can open nothing a provider did not give. The window opens the
+ * link's normalised form itself, after checking it again.
+ *
+ * Only this module writes `extensionOpenUrlSchemesAllowed`: an Allow, Take back of one scheme, and
+ * forgetting an uninstalled extension. A settings update from the renderer cannot.
  */
 import type {
   MemoryNoteLinkDecision,
   MemoryNoteLinkRequest,
+  MemoryNoteLinkRevokeRequest,
   MemoryNotesScope,
 } from '@shared/types/memory-notes-page'
 import type { Settings } from '@shared/types/settings'
+import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import { noteLinkVerdict } from '../../domain/memory/note-link'
@@ -20,6 +27,7 @@ import { createLogger } from '../../logger'
 import { MemoryProvider } from '../../ports/memory-provider'
 import { MemoryProviderDirectory } from '../../ports/memory-providers'
 import { SettingsService } from '../../services/settings-service'
+import { createNoteLinkApprovals, type NoteLinkApprovals } from './note-link-approvals'
 import { NOTE_GONE_MESSAGE } from './notes-management-messages'
 
 const logger = createLogger('memory')
@@ -31,6 +39,9 @@ const NOTES_UNREADABLE_MESSAGE = 'The note could not be read, so its link was no
 const ALLOW_NOT_SAVED_MESSAGE = 'Your answer could not be saved, so the link was not opened.'
 
 type AllowedSchemes = Settings['extensionOpenUrlSchemesAllowed']
+
+/** The Host's open questions; one per process, so a restart asks again. */
+const hostApprovals = createNoteLinkApprovals()
 
 function refused(message: string) {
   return { kind: 'refused', message } satisfies MemoryNoteLinkDecision
@@ -85,42 +96,78 @@ function saveAllowed(allowed: AllowedSchemes, extensionId: string, scheme: strin
   })
 }
 
-/** Whether a declared, not refused scheme opens: allowed before, allowed now, or to be asked. */
+interface DeclaredLink {
+  readonly noteId: string
+  readonly href: string
+  readonly scheme: string
+  readonly extension: { readonly id: string; readonly name: string }
+}
+
+/** The question for a declared scheme the person has not allowed, with a fresh one-time token. */
+function askForApproval(link: DeclaredLink, approvals: NoteLinkApprovals) {
+  return Effect.map(Clock.currentTimeMillis, (now) => {
+    const approvalToken = approvals.mint(
+      { noteId: link.noteId, extensionId: link.extension.id, scheme: link.scheme },
+      now,
+    )
+    return {
+      kind: 'needs-approval',
+      extensionId: link.extension.id,
+      extensionName: link.extension.name,
+      scheme: link.scheme,
+      approvalToken,
+    } satisfies MemoryNoteLinkDecision
+  })
+}
+
+/**
+ * Whether a declared scheme opens: allowed before, allowed now with the token of the question the
+ * person answered, or to be asked. A token for another note, extension or scheme, a spent or an
+ * expired one, saves nothing and asks again.
+ */
 function declaredLinkDecision(
-  request: MemoryNoteLinkRequest,
-  url: string,
-  scheme: string,
-  extension: { readonly id: string; readonly name: string },
+  approvalToken: string | undefined,
+  link: DeclaredLink,
+  approvals: NoteLinkApprovals,
 ) {
   return Effect.gen(function* () {
     const settings = yield* SettingsService
     const allowed = (yield* settings.get()).extensionOpenUrlSchemesAllowed
-    if (allowed[extension.id]?.includes(scheme) === true) {
-      return { kind: 'open', url } satisfies MemoryNoteLinkDecision
+    if (allowed[link.extension.id]?.includes(link.scheme) === true) {
+      return { kind: 'open', url: link.href } satisfies MemoryNoteLinkDecision
     }
-    if (request.allowScheme !== true) {
-      return {
-        kind: 'needs-approval',
-        extensionName: extension.name,
-        scheme,
-      } satisfies MemoryNoteLinkDecision
+    if (approvalToken === undefined) return yield* askForApproval(link, approvals)
+    const now = yield* Clock.currentTimeMillis
+    const subject = { noteId: link.noteId, extensionId: link.extension.id, scheme: link.scheme }
+    if (!approvals.redeem(approvalToken, subject, now)) {
+      logger.warn('An Allow did not match the question it answered; nothing was saved', {
+        extensionId: link.extension.id,
+        scheme: link.scheme,
+      })
+      return yield* askForApproval(link, approvals)
     }
-    const saved = yield* saveAllowed(allowed, extension.id, scheme).pipe(Effect.result)
+    const saved = yield* saveAllowed(allowed, link.extension.id, link.scheme).pipe(Effect.result)
     if (saved._tag === 'Failure') {
       logger.warn('The Allow of a note link scheme could not be saved', {
-        extensionId: extension.id,
-        scheme,
+        extensionId: link.extension.id,
+        scheme: link.scheme,
         error: saved.failure.message,
       })
       return refused(ALLOW_NOT_SAVED_MESSAGE)
     }
-    logger.info('A note link scheme was allowed', { extensionId: extension.id, scheme })
-    return { kind: 'open', url, allowed: true } satisfies MemoryNoteLinkDecision
+    logger.info('A note link scheme was allowed', {
+      extensionId: link.extension.id,
+      scheme: link.scheme,
+    })
+    return { kind: 'open', url: link.href, allowed: true } satisfies MemoryNoteLinkDecision
   })
 }
 
 /** The Host's decision on a note's link: open it, ask the person once, or say why not. */
-export function resolveMemoryNoteLink(request: MemoryNoteLinkRequest) {
+export function resolveMemoryNoteLink(
+  request: MemoryNoteLinkRequest,
+  approvals: NoteLinkApprovals = hostApprovals,
+) {
   return Effect.gen(function* () {
     const providerKey = noteProviderOf(request.noteId)?.providerKey
     if (providerKey === undefined) return refused(NO_NOTE_LINK_MESSAGE)
@@ -129,7 +176,7 @@ export function resolveMemoryNoteLink(request: MemoryNoteLinkRequest) {
     const extension = providerKey === COMB_PROVIDER_KEY ? null : yield* extensionOf(providerKey)
     const verdict = noteLinkVerdict(link.url, extension?.schemes ?? [])
     if (verdict.kind === 'web') {
-      return { kind: 'open', url: link.url } satisfies MemoryNoteLinkDecision
+      return { kind: 'open', url: verdict.href } satisfies MemoryNoteLinkDecision
     }
     if (verdict.kind === 'refused' || extension === null) {
       logger.warn('A note link was not opened', {
@@ -139,6 +186,68 @@ export function resolveMemoryNoteLink(request: MemoryNoteLinkRequest) {
       })
       return refused(NOTE_LINK_REFUSED_MESSAGE)
     }
-    return yield* declaredLinkDecision(request, link.url, verdict.scheme, extension)
+    return yield* declaredLinkDecision(
+      request.approvalToken,
+      { noteId: request.noteId, href: verdict.href, scheme: verdict.scheme, extension },
+      approvals,
+    )
+  })
+}
+
+/** The allowed schemes without `extensionId`'s `scheme`, or without the extension at all. */
+function withoutAllowed(allowed: AllowedSchemes, extensionId: string, scheme: string | null) {
+  const kept = scheme === null ? [] : (allowed[extensionId] ?? []).filter((s) => s !== scheme)
+  const { [extensionId]: _removed, ...others } = allowed
+  const next: AllowedSchemes = kept.length === 0 ? others : { ...others, [extensionId]: kept }
+  return next
+}
+
+/** Removes `scheme` (or every scheme) from the extension's Allows, when it has any. */
+function forgetAllowed(extensionId: string, scheme: string | null) {
+  return Effect.gen(function* () {
+    const settings = yield* SettingsService
+    const allowed = (yield* settings.get()).extensionOpenUrlSchemesAllowed
+    const current = allowed[extensionId]
+    if (current === undefined || (scheme !== null && !current.includes(scheme))) return false
+    yield* settings.update({
+      extensionOpenUrlSchemesAllowed: withoutAllowed(allowed, extensionId, scheme),
+    })
+    return true
+  })
+}
+
+/** Take back in Settings > Extensions: the next link of that scheme from that extension asks again. */
+export function revokeMemoryNoteLinkScheme(request: MemoryNoteLinkRevokeRequest) {
+  return Effect.gen(function* () {
+    const removed = yield* forgetAllowed(request.extensionId, request.scheme)
+    if (removed) {
+      logger.info('A note link scheme was taken back', {
+        extensionId: request.extensionId,
+        scheme: request.scheme,
+      })
+    }
+    return { kind: removed ? 'revoked' : 'unchanged' } as const
+  })
+}
+
+/**
+ * Uninstalling an extension forgets its Allows, so a reinstall asks again. Allows are kept by
+ * extension ID, so a copy of the extension still installed in another scope asks again too. A
+ * failure is logged and never fails the uninstall; a Host with no Settings has nothing to forget.
+ */
+export function forgetExtensionNoteLinkAllows(extensionId: string) {
+  return Effect.gen(function* () {
+    const settings = yield* Effect.serviceOption(SettingsService)
+    if (Option.isNone(settings)) return
+    const forgotten = yield* forgetAllowed(extensionId, null).pipe(
+      Effect.provideService(SettingsService, settings.value),
+      Effect.result,
+    )
+    if (forgotten._tag === 'Failure') {
+      logger.warn('The note link Allows of an uninstalled extension could not be removed', {
+        extensionId,
+        error: forgotten.failure.message,
+      })
+    }
   })
 }

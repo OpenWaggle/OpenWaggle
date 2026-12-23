@@ -126,17 +126,40 @@ export type MemoryNotesCommand =
 export interface MemoryNoteLinkRequest {
   readonly scope: MemoryNotesScope
   readonly noteId: string
-  /** The person answered Allow to the one-time question for this extension and scheme. */
-  readonly allowScheme?: true
+  /**
+   * The person answered Allow to the question a `needs-approval` answer asked: its one-time token,
+   * which the Host minted for that note, extension and scheme.
+   */
+  readonly approvalToken?: string
 }
 
 /** What the Session Host decided about a note's link. Only the window opens it. */
 export type MemoryNoteLinkDecision =
   /** `allowed`: the Host saved the person's Allow on the way. */
   | { readonly kind: 'open'; readonly url: string; readonly allowed?: true }
-  /** The extension declares the scheme, and the person has not allowed it for that extension. */
-  | { readonly kind: 'needs-approval'; readonly extensionName: string; readonly scheme: string }
+  /**
+   * The extension declares the scheme, and the person has not allowed it for that extension. An
+   * Allow sends `approvalToken` back; it is good once, for a short time, for this note only.
+   */
+  | {
+      readonly kind: 'needs-approval'
+      readonly extensionId: string
+      readonly extensionName: string
+      readonly scheme: string
+      readonly approvalToken: string
+    }
   | { readonly kind: 'refused'; readonly message: string }
+
+/** Take back the person's Allow of one scheme for one extension (Settings > Extensions). */
+export interface MemoryNoteLinkRevokeRequest {
+  readonly extensionId: string
+  readonly scheme: string
+}
+
+/** `unchanged`: the extension had no Allow of that scheme to take back. */
+export interface MemoryNoteLinkRevokeResult {
+  readonly kind: 'revoked' | 'unchanged'
+}
 
 /** What opening a note's link did, as the page shows it. */
 export type MemoryNoteLinkResult =

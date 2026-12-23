@@ -71,14 +71,14 @@ function wasShortened(text: string, details: string | undefined) {
 }
 
 /**
- * The note's link when it is one a person can be sent to (Q53): an `https:` link, or one with a
- * scheme its extension declares in `openUrlSchemes` that the SDK's rule does not refuse. Any other
- * link (`file:`, `javascript:`, an undeclared `obsidian://`) is dropped and logged by provider key,
- * so the note's "Open where it is kept" button never leads to a refusal.
+ * The note's link, normalised, when it is one a person can be sent to (Q53, Q66): an `https:` link,
+ * or one with a scheme on the SDK's allow list that its extension declares in `openUrlSchemes`. Any
+ * other link (`file:`, `javascript:`, an undeclared `obsidian://`, one with a space or a password)
+ * is dropped and logged by provider key, so "Open where it is kept" never leads to a refusal.
  */
 function openableUrl(source: ExtensionNoteSource, url: string) {
   const verdict = noteLinkVerdict(url, source.openUrlSchemes ?? [])
-  if (verdict.kind !== 'refused') return url
+  if (verdict.kind !== 'refused') return verdict.href
   logger.warn('A Memory provider gave a note a link OpenWaggle does not open; it is left out', {
     providerKey: source.key,
     scheme: verdict.scheme ?? 'not a URL',

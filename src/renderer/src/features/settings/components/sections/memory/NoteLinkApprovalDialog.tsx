@@ -8,8 +8,9 @@ const STARTS_WITH_VOWEL = /^[aeiou]/u
 
 /**
  * Asks once before a note's link opens in another app (Q53): "Memory Notebook wants to open an
- * obsidian: link." Allow is remembered for that extension and scheme; Cancel opens nothing and
- * remembers nothing.
+ * obsidian: link", with the extension's ID under its name, since two extensions can share a name.
+ * Allow covers any link of that scheme from that extension, and the text says so; Cancel opens
+ * nothing and remembers nothing.
  */
 export function NoteLinkApprovalDialog(props: {
   readonly question: NoteLinkQuestion
@@ -18,7 +19,7 @@ export function NoteLinkApprovalDialog(props: {
   readonly onCancel: () => void
 }) {
   const headingId = useId()
-  const { extensionName, scheme } = props.question
+  const { extensionId, extensionName, scheme } = props.question
   return (
     <ModalDialog
       labelledBy={headingId}
@@ -32,10 +33,11 @@ export function NoteLinkApprovalDialog(props: {
             {extensionName} wants to open {STARTS_WITH_VOWEL.test(scheme) ? 'an' : 'a'} {scheme}:
             link
           </h2>
+          <p className="font-mono text-xs break-all text-text-muted">{extensionId}</p>
           <p className="text-xs leading-5 text-text-secondary">
-            Allow links from {extensionName} to open in other apps ({scheme}:)? OpenWaggle remembers
-            your answer for {extensionName} and {scheme}: links. You can take it back in the
-            extension’s details in Settings &gt; Extensions.
+            Allow opens any {scheme}: link from {extensionName} in the app that handles it, now and
+            later, without asking again. You can take it back in the extension’s details in Settings
+            &gt; Extensions.
           </p>
         </div>
         <div className="mt-2 flex justify-end gap-2">

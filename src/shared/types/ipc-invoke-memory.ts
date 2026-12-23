@@ -11,6 +11,8 @@ import type {
   MemoryNoteLinkDecision,
   MemoryNoteLinkRequest,
   MemoryNoteLinkResult,
+  MemoryNoteLinkRevokeRequest,
+  MemoryNoteLinkRevokeResult,
   MemoryNotesCommand,
   MemoryNotesCommandResult,
   MemoryNotesCopyReport,
@@ -38,6 +40,14 @@ export interface IpcMemoryInvokeChannelMap {
   'memory:resolve-note-link': {
     args: [request: MemoryNoteLinkRequest]
     return: MemoryNoteLinkDecision
+  }
+  /**
+   * Take back the person's Allow of one note link scheme for one extension (Q53). The Host is the
+   * only writer of the Allows; `settings:update` cannot change them.
+   */
+  'memory:revoke-note-link-scheme': {
+    args: [request: MemoryNoteLinkRevokeRequest]
+    return: MemoryNoteLinkRevokeResult
   }
   /**
    * Opens a note's link where it is kept: the window asks the Host, checks the scheme again and

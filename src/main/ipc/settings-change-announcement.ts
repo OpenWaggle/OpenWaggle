@@ -55,8 +55,10 @@ export const SETTINGS_WRITING_CHANNELS: ReadonlyMap<
   ['browser-preview:guided-import-cookies', succeeded],
   ['source-control:configure', succeeded],
   ['extensions:invoke', extensionWroteSettings],
-  // The person's Allow of a note link scheme is saved on the way to opening the link (Q53).
-  ['memory:open-note-link', (result) => isMatching({ kind: 'opened', allowed: true }, result)],
+  // `memory:open-note-link` announces its Allow itself, since the open after it can still fail.
+  ['memory:revoke-note-link-scheme', (result) => isMatching({ kind: 'revoked' }, result)],
+  // Uninstalling forgets the extension's note link Allows.
+  ['extensions:uninstall', succeeded],
 ])
 
 /**
@@ -74,14 +76,29 @@ export function announceSettingsWrite(
   try {
     const wrote = SETTINGS_WRITING_CHANNELS.get(channel)
     if (wrote === undefined || !wrote(result)) return
-    const writerId = invocation.sender.id
-    for (const window of rendererWindows()) {
-      if (window.webContents.id !== writerId) window.webContents.send('settings:changed', null)
-    }
+    tellOtherWindows(invocation.sender)
   } catch (error) {
     logger.warn('Could not tell the other windows Settings changed', {
       channel,
       error: String(error),
     })
+  }
+}
+
+function tellOtherWindows(writer: RendererSurface) {
+  for (const window of rendererWindows()) {
+    if (window.webContents.id !== writer.id) window.webContents.send('settings:changed', null)
+  }
+}
+
+/**
+ * Tells every window but `writer` that Settings changed, for a handler that wrote them on the way
+ * and may still fail after (the Allow of a note link, saved before the window opens the link).
+ */
+export function announceSettingsChanged(writer: RendererSurface) {
+  try {
+    tellOtherWindows(writer)
+  } catch (error) {
+    logger.warn('Could not tell the other windows Settings changed', { error: String(error) })
   }
 }

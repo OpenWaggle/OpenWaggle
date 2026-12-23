@@ -5,6 +5,7 @@
  */
 import { NOTE_LOAD_KINDS, NOTE_OPEN_URL_MAX_LENGTH } from '@shared/constants/memory'
 import { Schema, SchemaCheck } from '@shared/schema'
+import { hasUnsafeNoteUrlCharacter } from '@shared/utils/note-open-url'
 
 const MAX_PATH_LENGTH = 4096
 /** An extension provider's qualified note ID can carry a vault path (ADR 0097). */
@@ -158,10 +159,16 @@ export const memoryNotesImportRequestSchema = Schema.Struct({
 export const memoryNoteLinkRequestSchema = Schema.Struct({
   scope: memoryNotesScopeSchema,
   noteId: idSchema,
-  allowScheme: Schema.optionalKey(Schema.Literal(true)),
+  approvalToken: Schema.optionalKey(idSchema),
 })
 
 const linkMessageSchema = Schema.String.pipe(Schema.check(SchemaCheck.maxLength(MAX_TEXT_LENGTH)))
+
+/** Settings > Extensions takes back one Allow; only the Host writes the setting (Q53). */
+export const memoryNoteLinkRevokeRequestSchema = Schema.Struct({
+  extensionId: idSchema,
+  scheme: linkMessageSchema,
+})
 
 /** What the Session Host decided about a note's link; the window decodes it before it opens. */
 export const memoryNoteLinkDecisionSchema = Schema.Union([
@@ -170,13 +177,21 @@ export const memoryNoteLinkDecisionSchema = Schema.Union([
     url: Schema.String.pipe(
       Schema.check(SchemaCheck.minLength(1)),
       Schema.check(SchemaCheck.maxLength(NOTE_OPEN_URL_MAX_LENGTH)),
+      Schema.check(
+        Schema.makeFilter(
+          (url) =>
+            !hasUnsafeNoteUrlCharacter(url) || 'Must hold no control character, space or DEL.',
+        ),
+      ),
     ),
     allowed: Schema.optionalKey(Schema.Literal(true)),
   }),
   Schema.Struct({
     kind: Schema.Literal('needs-approval'),
+    extensionId: idSchema,
     extensionName: linkMessageSchema,
     scheme: linkMessageSchema,
+    approvalToken: idSchema,
   }),
   Schema.Struct({ kind: Schema.Literal('refused'), message: linkMessageSchema }),
 ])

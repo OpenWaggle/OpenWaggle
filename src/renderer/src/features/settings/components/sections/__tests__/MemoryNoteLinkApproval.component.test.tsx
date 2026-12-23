@@ -1,6 +1,7 @@
 import type {
   MemoryNoteLinkRequest,
   MemoryNoteLinkResult,
+  MemoryNoteLinkRevokeRequest,
   MemoryNotesPage,
   MemoryNoteView,
 } from '@shared/types/memory-notes-page'
@@ -54,8 +55,10 @@ const PAGE: MemoryNotesPage = {
 
 const ASK: MemoryNoteLinkResult = {
   kind: 'needs-approval',
+  extensionId: EXTENSION_ID,
   extensionName: 'Memory Notebook',
   scheme: 'obsidian',
+  approvalToken: 'token-1',
 }
 
 function createApi() {
@@ -87,6 +90,15 @@ function createApi() {
     updateSettings: vi.fn((patch: Partial<Settings>) => {
       settings = { ...settings, ...patch }
       return Promise.resolve({ ok: true })
+    }),
+    revokeMemoryNoteLinkScheme: vi.fn((request: MemoryNoteLinkRevokeRequest) => {
+      const allowed = settings.extensionOpenUrlSchemesAllowed
+      const kept = (allowed[request.extensionId] ?? []).filter((s) => s !== request.scheme)
+      settings = {
+        ...settings,
+        extensionOpenUrlSchemesAllowed: { ...allowed, [request.extensionId]: kept },
+      }
+      return Promise.resolve({ kind: 'revoked' as const })
     }),
     setSettings: (next: Settings) => {
       settings = next
@@ -120,8 +132,9 @@ it('asks once before an obsidian: link opens, and Cancel opens and remembers not
   const dialog = await screen.findByRole('dialog', {
     name: 'Memory Notebook wants to open an obsidian: link',
   })
+  expect(dialog).toHaveTextContent(EXTENSION_ID)
   expect(dialog).toHaveTextContent(
-    'Allow links from Memory Notebook to open in other apps (obsidian:)?',
+    'Allow opens any obsidian: link from Memory Notebook in the app that handles it',
   )
   expect(api.openMemoryNoteLink).toHaveBeenCalledWith({
     scope: { kind: 'personal' },
@@ -153,7 +166,7 @@ it('Allow asks the Host to save the answer and open the link, then reads Setting
   expect(api.openMemoryNoteLink).toHaveBeenLastCalledWith({
     scope: { kind: 'personal' },
     noteId: TEAM.id,
-    allowScheme: true,
+    approvalToken: 'token-1',
   })
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   await waitFor(() =>
@@ -161,6 +174,35 @@ it('Allow asks the Host to save the answer and open the link, then reads Setting
       [EXTENSION_ID]: ['obsidian'],
     }),
   )
+})
+
+// Regression (hidden QA): under automation the window cannot open the link, so the call fails after
+// the Host saved the Allow, and the extension's details did not show it until a full reload.
+it('reads Settings again after an Allow even when the link did not open', async () => {
+  const user = userEvent.setup()
+  api.openMemoryNoteLink
+    .mockResolvedValueOnce(ASK)
+    .mockRejectedValueOnce(new Error('Automation blocked shell.openExternal'))
+  api.setSettings({
+    ...DEFAULT_SETTINGS,
+    extensionOpenUrlSchemesAllowed: { [EXTENSION_ID]: ['obsidian'] },
+  })
+  renderWithQueryClient(<MemorySection />)
+  await openTeamNote(user)
+
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Allow' }))
+
+  await waitFor(() =>
+    expect(usePreferencesStore.getState().settings.extensionOpenUrlSchemesAllowed).toEqual({
+      [EXTENSION_ID]: ['obsidian'],
+    }),
+  )
+  render(<ExtensionAllowedLinks extensionId={EXTENSION_ID} extensionName="Memory Notebook" />)
+  expect(
+    within(screen.getByRole('region', { name: 'Links Memory Notebook may open' })).getByText(
+      'obsidian:',
+    ),
+  ).toBeVisible()
 })
 
 it('shows why a link stays closed', async () => {
@@ -192,9 +234,11 @@ it('lists the schemes the person allowed an extension, and takes one back', asyn
   expect(within(section).getByText('obsidian:')).toBeVisible()
   await user.click(within(section).getByRole('button', { name: 'Take back obsidian: links' }))
 
-  expect(api.updateSettings).toHaveBeenCalledWith({
-    extensionOpenUrlSchemesAllowed: { [EXTENSION_ID]: ['zotero'], other: ['logseq'] },
+  expect(api.revokeMemoryNoteLinkScheme).toHaveBeenCalledWith({
+    extensionId: EXTENSION_ID,
+    scheme: 'obsidian',
   })
+  expect(api.updateSettings).not.toHaveBeenCalled()
   await waitFor(() => expect(within(section).queryByText('obsidian:')).toBeNull())
   expect(within(section).getByText('zotero:')).toBeVisible()
 })

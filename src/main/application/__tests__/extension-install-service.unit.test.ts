@@ -1,7 +1,11 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
+import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
+import { fromPartial } from '@total-typescript/shoehorn'
+import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
+import { SettingsService, type SettingsServiceShape } from '../../services/settings-service'
 import type { ExtensionPackageScope } from '../../extensions/types'
 import {
   installExtension,
@@ -242,5 +246,35 @@ describe('installing an extension from a folder', () => {
     ).toBe(
       `There is no folder at ${path.join(context.directory, 'my-extension')}. For an npm package, write npm:my-extension.`,
     )
+  })
+})
+
+// Review P2 (Q53): a reinstalled extension asks again before its note links open in other apps.
+describe('uninstalling an extension', () => {
+  it('forgets the note link schemes the person allowed it, and no other extension’s', async () => {
+    const context = await setupInstallTest()
+    const folder = path.join(context.directory, 'notebook')
+    await writeFiles(folder, packageFiles({ id: 'notebook-ext' }))
+    await runInstall(context, installExtension({ source: folder, scope: GLOBAL_SCOPE }))
+    let settings: Settings = {
+      ...DEFAULT_SETTINGS,
+      extensionOpenUrlSchemesAllowed: { 'notebook-ext': ['obsidian'], other: ['zotero'] },
+    }
+    const settingsService = fromPartial<SettingsServiceShape>({
+      get: () => Effect.sync(() => settings),
+      update: (partial: Partial<Settings>) =>
+        Effect.sync(() => {
+          settings = { ...settings, ...partial }
+        }),
+    })
+
+    await runInstall(
+      context,
+      uninstallExtension({ scope: GLOBAL_SCOPE, extensionId: 'notebook-ext' }).pipe(
+        Effect.provideService(SettingsService, settingsService),
+      ),
+    )
+
+    expect(settings.extensionOpenUrlSchemesAllowed).toEqual({ other: ['zotero'] })
   })
 })

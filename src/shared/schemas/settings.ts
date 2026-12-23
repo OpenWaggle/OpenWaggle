@@ -36,4 +36,11 @@ export const settingsSchema = Schema.Struct({
     codemodeEnabled: Schema.Boolean,
     cacheWarming: Schema.Boolean,
   }),
+  /**
+   * Note links (Q53): the schemes the person allowed each extension's Memory notes to open in
+   * another app, by extension ID. Read-only here: no settings update can write it. Only the Session
+   * Host does, through an Allow it asked for (`memory:resolve-note-link`) and Take back
+   * (`memory:revoke-note-link-scheme`), and it clears an extension's entry when it is uninstalled.
+   */
+  extensionOpenUrlSchemesAllowed: Schema.Record(Schema.String, Schema.Array(Schema.String)),
 })

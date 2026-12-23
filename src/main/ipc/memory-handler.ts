@@ -4,6 +4,7 @@ import { readChosenMemoryFile } from '../application/memory/note-import-sources'
 import { browserWindowFromWebContents, openExternal, showOpenDialog } from '../desktop-ui'
 import type { OpenDialogRequest } from '../ports/desktop-shell/dialogs'
 import { openMemoryNoteLink } from './memory-note-link'
+import { announceSettingsChanged } from './settings-change-announcement'
 import { hostHandle, typedHandle } from './typed-ipc'
 
 const FOLDER_DIALOG: OpenDialogRequest = {
@@ -37,13 +38,16 @@ export function registerMemoryHandlers() {
   hostHandle('memory:import-sources')
   hostHandle('memory:import-preview')
   hostHandle('memory:import-notes')
+  // Take back of a note link Allow (Q53); the Host is the only writer of the Allows.
+  hostHandle('memory:revoke-note-link-scheme')
   // The Host decides whether a note's link opens (Q53); only the window opens it.
-  typedHandle('memory:open-note-link', (_event, request) =>
+  typedHandle('memory:open-note-link', (event, request) =>
     Effect.tryPromise({
       try: () =>
         openMemoryNoteLink(request, {
           resolve: (decided) => invokeConfiguredHostUi('memory:resolve-note-link', [decided]),
           open: openExternal,
+          saved: () => announceSettingsChanged(event.sender),
         }),
       catch: toError,
     }),
