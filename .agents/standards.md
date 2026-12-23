@@ -32,7 +32,7 @@ The full set is `oxlint.config.mts`, which also records why each rule that is of
 
 ## ts-match
 
-Prefer `@openwaggle/ts-match` when pattern matching, exhaustive union handling, runtime guards or boundary assertions gain clarity or type safety from it; keep plain TypeScript for simple guard clauses or binary predicates (`4bd0325e2`, `ts-match/prefer-match-over-switch`, `ts-match/prefer-match-over-else-if`). Load `.agents/skills/ts-match/SKILL.md` before writing multi-branch discriminant or shape logic, runtime shape guards or boundary assertions.
+Prefer `@openwaggle/ts-match` when pattern matching, exhaustive union handling, runtime guards or boundary assertions gain clarity or type safety from it; keep plain TypeScript for simple guard clauses or binary predicates (`4bd0325e2`, `openwaggle/prefer-match-over-else-if`). The library's own rules from `@openwaggle/ts-match/eslint` run at `strict` (`ts-match/no-switch`, `ts-match/require-terminal`, `ts-match/prefer-match-by`, `ts-match/no-inline-cases-in-loop`). Load `.agents/skills/ts-match/SKILL.md` before writing multi-branch discriminant or shape logic, runtime shape guards or boundary assertions; it is the skill the package ships, installed with `bunx ts-match skill install --force` and pinned in `skills-lock.json`.
 
 ## Main process architecture
 
