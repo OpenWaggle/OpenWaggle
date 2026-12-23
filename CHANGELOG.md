@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **waggle:** add Parallel Waggle, Fusion, and redesigned Waggle Mode page ([#687](https://github.com/OpenWaggle/OpenWaggle/pull/687))
 - **host:** add standalone Linux server installer, setup, systemd service, and provider login ([#686](https://github.com/OpenWaggle/OpenWaggle/pull/686))
 - **source-control:** read and write GitHub pull requests through GitHub's API ([#711](https://github.com/OpenWaggle/OpenWaggle/pull/711))
 - **attachments:** allow copy-only files in project Sessions, enforce model limits, extract video keyframes, and add whole-chat drop zone ([#706](https://github.com/OpenWaggle/OpenWaggle/pull/706))
