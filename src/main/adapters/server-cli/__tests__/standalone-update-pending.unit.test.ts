@@ -78,6 +78,22 @@ describe('openwaggle update after an interrupted update (ADR 0095)', () => {
     expect(existsSync(path.join(hostRoot, PENDING_UPDATE_FILE_NAME))).toBe(false)
   })
 
+  it('never moves back from a newer version installed after the interrupted update', async () => {
+    const { dependencies, output, hostRoot, current, versions } = await setUp()
+    await interruptedAt(hostRoot, '1.1.0')
+    // install.sh --server, from before it cleared the marker, then installed 1.2.0.
+    await installHostVersion(hostRoot, '1.2.0')
+
+    expect(await runStandaloneUpdateCli(['--check'], dependencies)).toBe(0)
+    expect(await runStandaloneUpdateCli(['--yes'], dependencies)).toBe(0)
+
+    expect(dependencies.stopHost).not.toHaveBeenCalled()
+    expect(await current()).toBe('1.2.0')
+    expect(await versions()).toEqual(['1.0.0', '1.2.0'])
+    expect(existsSync(path.join(hostRoot, PENDING_UPDATE_FILE_NAME))).toBe(false)
+    expect(output.stdout).toContain('OpenWaggle is up to date on the stable channel.')
+  })
+
   it('removes a marker it cannot read without touching anything it names', async () => {
     const { dependencies, output, hostRoot, current } = await setUp()
     const outside = path.join(hostRoot, '..', 'keep')
@@ -88,9 +104,12 @@ describe('openwaggle update after an interrupted update (ADR 0095)', () => {
     )
 
     expect(await runStandaloneUpdateCli(['--check'], dependencies)).toBe(0)
+    expect(existsSync(path.join(hostRoot, PENDING_UPDATE_FILE_NAME))).toBe(true)
+
+    expect(await runStandaloneUpdateCli(['--yes'], dependencies)).toBe(0)
 
     expect(output.stderr).toContain(`Removed ${PENDING_UPDATE_FILE_NAME}`)
     expect(existsSync(outside)).toBe(true)
-    expect(await current()).toBe('1.0.0')
+    expect(await current()).toBe('1.1.0')
   })
 })

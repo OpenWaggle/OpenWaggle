@@ -133,8 +133,9 @@ async function moveBack(input: RecoveryInput, pending: PendingUpdate, hostRoot: 
 
 /**
  * Finishes what an interrupted update left. When `current` still names the version it moved to,
- * this moves back and ends the command, so the user sees it. When `current` already names the
- * version it came from, only the unchecked folder and the marker remain, and the update goes on.
+ * this moves back and ends the command, so the user sees it. When `current` names anything else
+ * (the version it came from, or one `install.sh --server` installed since), only the unchecked
+ * folder and the marker remain, and the update goes on.
  */
 export async function recoverInterruptedUpdate(input: RecoveryInput) {
   const { system, host } = input
@@ -142,6 +143,7 @@ export async function recoverInterruptedUpdate(input: RecoveryInput) {
   const pending = await runPlatform(readPendingUpdate(hostRoot))
   if (pending === null) return
   if (pending === 'invalid') {
+    if (input.checkOnly) return
     host.writeStderr(`Removed ${PENDING_UPDATE_FILE_NAME}, which could not be read.\n`)
     await runPlatform(clearPendingUpdate(hostRoot))
     return
@@ -152,8 +154,13 @@ export async function recoverInterruptedUpdate(input: RecoveryInput) {
       system.exists(system.join(hostRoot, pending.from, HOST_LAYOUT_FILES.launcher)),
     ),
   ])
-  const unchecked = current?.name !== pending.from && fromInstalled
-  if (unchecked && input.checkOnly) {
+  // Only the version the interrupted update moved to is unchecked; any other `current` was put
+  // there since, and moving back from it would downgrade it.
+  const onUnchecked = current?.name === pending.to && pending.to !== pending.from
+  const unchecked = onUnchecked && fromInstalled
+  if (input.checkOnly) {
+    // --check changes nothing: it only says what the next update will do.
+    if (!unchecked) return
     throw new CliError(
       'conflict',
       `An earlier openwaggle update to ${pending.to} stopped before its Session Host answered. Run openwaggle update to move back to ${pending.fromVersion}.`,

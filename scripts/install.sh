@@ -599,6 +599,9 @@ extract_standalone_host_tarball() {
   fi
   [ -z "${backup_dir}" ] || rm -rf "${backup_dir}"
   rm -rf "${extract_dir}"
+  # current now names this install, so an interrupted `openwaggle update`'s marker no longer
+  # describes it, and the next update must not move back from it.
+  rm -f "${host_dir}/.pending-update.json"
   return 0
 }
 # END TESTABLE SERVER INSTALL
