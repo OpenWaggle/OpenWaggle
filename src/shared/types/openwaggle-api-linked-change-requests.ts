@@ -9,4 +9,6 @@ export interface OpenWaggleLinkedChangeRequestsApi {
   listLinkedChangeRequestSummaries: IpcInvokeMethod<'linked-change-requests:summaries'>
   linkChangeRequest: IpcInvokeMethod<'linked-change-requests:link'>
   unlinkChangeRequest: IpcInvokeMethod<'linked-change-requests:unlink'>
+  startChangeRequestWatch: IpcInvokeMethod<'change-request-watch:start'>
+  stopChangeRequestWatch: IpcInvokeMethod<'change-request-watch:stop'>
 }

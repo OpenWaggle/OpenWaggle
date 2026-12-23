@@ -1,6 +1,8 @@
 import {
   type AgentSessionServices,
+  type BashOperations,
   createBashToolDefinition,
+  createLocalPowerShellOperations,
   createPowerShellToolDefinition,
   defineTool,
   type SessionManager,
@@ -19,6 +21,7 @@ import {
   SESSION_EVIDENCE_DIRECTORY_ENV,
 } from '../../../utils/session-evidence-directory'
 import { sessionScratchEnvironment } from '../../../utils/session-scratch-directory'
+import type { RunShellCredential } from '../../../services/source-control/run-shell-provider-credential'
 import type { PiModel } from '../pi-provider-catalog'
 import {
   createOpenWaggleAgentSessionFromServices,
@@ -28,6 +31,7 @@ import { piExtensionCommands } from './pi-extension-commands'
 import { recordedProcessGroupOperations } from './recorded-process-group-operations'
 import { offersPowerShellTool } from './powershell-availability'
 import { rememberRunExtensionCommands } from './run-extension-commands'
+import { withShellProviderCredential } from './shell-provider-credential'
 
 /**
  * Drop an evidence directory the Host inherited (for example a Host started from an agent shell),
@@ -40,6 +44,18 @@ function withoutInheritedEvidenceDirectory(
   if (evidenceDirectory) return environment
   const { [SESSION_EVIDENCE_DIRECTORY_ENV]: _inherited, ...rest } = environment
   return rest
+}
+
+/** Pi's own PowerShell execution, made on the first command: a Run that runs none never needs it. */
+function lazyLocalPowerShellOperations() {
+  let local: BashOperations | undefined
+  const operations: BashOperations = {
+    exec: (command, cwd, options) => {
+      local ??= createLocalPowerShellOperations()
+      return local.exec(command, cwd, options)
+    },
+  }
+  return operations
 }
 
 export async function createPiSessionForRun(input: {
@@ -58,6 +74,11 @@ export async function createPiSessionForRun(input: {
    */
   readonly thinkingLevel?: ThinkingLevel
   readonly openWaggleUi: OpenWaggleAgentSessionOptions['openWaggleUi']
+  /**
+   * The Provider credential each shell command gets (ADR 0098); none without it. Its value is
+   * replaced in the command's output.
+   */
+  readonly shellCredential?: RunShellCredential
 }) {
   // Pi's tools start from this process's environment: the user's login-shell PATH, SSH agent
   // and locale, which the Host hydrates after it listens.
@@ -94,19 +115,25 @@ export async function createPiSessionForRun(input: {
       OPENWAGGLE_AGENT_RUN: '1',
     },
   })
+  const shellCredential = input.shellCredential
+  const withCredential = (operations: BashOperations) =>
+    shellCredential ? withShellProviderCredential(operations, shellCredential) : operations
   // Pi 1.10 hands Git Bash on Windows its command in a variable itself (earendil-works/pi#12340,
   // OpenWaggle #583), so the command goes to Pi as the agent wrote it.
   const customTools: ToolDefinition[] = [
     defineTool(
       createBashToolDefinition(input.services.cwd, {
         spawnHook: markAgentRun,
-        operations: recordedProcessGroupOperations(),
+        operations: withCredential(recordedProcessGroupOperations()),
       }),
     ),
     ...(offersPowerShellTool(process.platform)
       ? [
           defineTool(
-            createPowerShellToolDefinition(input.services.cwd, { spawnHook: markAgentRun }),
+            createPowerShellToolDefinition(input.services.cwd, {
+              spawnHook: markAgentRun,
+              operations: withCredential(lazyLocalPowerShellOperations()),
+            }),
           ),
         ]
       : []),

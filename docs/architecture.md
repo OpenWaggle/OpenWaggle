@@ -126,6 +126,8 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/adr/0097-memory-providers-register-through-the-extension-sdk-and-run-together.md`
 - `docs/adr/0098-source-control-drivers-call-the-providers-api-and-the-cli-is-one-credential-source.md`
 - `docs/adr/0099-the-pre-push-hook-runs-the-tests-a-change-names-and-agents-run-none-on-top.md`
+- `docs/adr/0100-parallel-waggle-is-a-host-owned-group-of-peer-root-sessions.md`
+- `docs/adr/0101-a-change-request-watch-wakes-an-idle-session-and-the-agents-pull-request-tools-write-under-its-access-mode.md`
 
 ## Testing
 

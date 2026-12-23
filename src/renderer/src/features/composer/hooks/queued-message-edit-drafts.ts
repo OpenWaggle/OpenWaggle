@@ -25,7 +25,7 @@ function hostAttachment(descriptor: SessionFollowUpAttachmentDescriptor) {
   } satisfies PreparedAttachment
 }
 
-/** The queued Waggle invocation as the composer's Waggle chip. */
+/** The queued Waggle invocation as the composer's selected Pair. */
 function wagglePresetFromInvocation(waggle: WaggleInvocation) {
   return {
     id: WagglePresetId(waggle.presetId),
@@ -90,7 +90,7 @@ export function writeComposerDraft(contextKey: string, draft: ComposerScopedDraf
   state.replaceAttachments(draft.attachments)
   state.setSelectedWagglePreset(preset)
   state.setAttachmentError(null)
-  if (state.lexicalEditor) setEditorDraft(state.lexicalEditor, draft.input, preset)
+  if (state.lexicalEditor) setEditorDraft(state.lexicalEditor, draft.input)
 }
 
 /**

@@ -181,7 +181,7 @@ export function showIfVisible(contextKey: string, draft: ComposerScopedDraft) {
   state.replaceAttachments(draft.attachments)
   state.setSelectedWagglePreset(draft.wagglePreset ?? null)
   if (state.lexicalEditor) {
-    setEditorDraft(state.lexicalEditor, draft.input, draft.wagglePreset ?? null)
+    setEditorDraft(state.lexicalEditor, draft.input)
   }
 }
 
@@ -271,5 +271,5 @@ export function restoreSessionDrafts(
   if (activeKey === null) return
   const draft = useComposerStore.getState().switchScopedDraftContext(activeKey)
   const editor = useComposerStore.getState().lexicalEditor
-  if (editor) setEditorDraft(editor, draft.input, draft.wagglePreset ?? null)
+  if (editor) setEditorDraft(editor, draft.input)
 }

@@ -2,9 +2,11 @@ import { sha256 } from '../../platform/hashing'
 import type { AgentSession, SessionEntry } from '@earendil-works/pi-coding-agent'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { Schema, type SchemaType, safeDecodeUnknown, SchemaCheck } from '@shared/schema'
+import { messageChangeRequestWatchOriginSchema } from '@shared/schemas/change-request-watch'
 import { messageScheduledTaskOriginSchema } from '@shared/schemas/message-scheduled-task-origin'
 import { preparedAttachmentSchema } from '@shared/schemas/validation'
 import type { MessageScheduledTaskOrigin } from '@shared/types/agent'
+import type { MessageChangeRequestWatchOrigin } from '@shared/types/change-request-watch'
 import { boundedAttachmentText } from '@shared/utils/attachment-text'
 import {
   buildPersistedUserMessageParts,
@@ -36,7 +38,15 @@ const userInputProjectionSchema = Schema.Struct({
   ),
   /** The Scheduled task whose run sent this message, recorded by the Host (ADR 0057). */
   scheduledTask: Schema.optionalKey(messageScheduledTaskOriginSchema),
+  /** The Change request watch whose wake sent this message, recorded by the Host. */
+  changeRequestWatch: Schema.optionalKey(messageChangeRequestWatchOriginSchema),
 })
+
+/** Who sent a prompt the person did not type, as the Host's own records say. */
+export interface UserInputOrigin {
+  readonly scheduledTask?: MessageScheduledTaskOrigin
+  readonly changeRequestWatch?: MessageChangeRequestWatchOrigin
+}
 
 interface ProjectionSession {
   readonly sessionManager: Pick<AgentSession['sessionManager'], 'appendCustomEntry'>
@@ -45,7 +55,7 @@ interface ProjectionSession {
 type SessionEvent = Parameters<Parameters<AgentSession['subscribe']>[0]>[0]
 interface PendingProjection {
   readonly payload: PersistedUserMessagePartsPayload
-  readonly scheduledTask?: MessageScheduledTaskOrigin
+  readonly origin?: UserInputOrigin
   readonly signal?: AbortSignal
   cancel: () => void
 }
@@ -59,12 +69,13 @@ const projectionQueues = new WeakMap<object, ProjectionQueue>()
 export function buildUserInputProjection(
   payload: PersistedUserMessagePartsPayload,
   durableText?: string,
-  scheduledTask?: MessageScheduledTaskOrigin,
+  origin?: UserInputOrigin,
 ) {
   return {
     version: 1 as const,
     parts: buildPersistedUserMessageParts(payload),
-    ...(scheduledTask ? { scheduledTask } : {}),
+    ...(origin?.scheduledTask ? { scheduledTask: origin.scheduledTask } : {}),
+    ...(origin?.changeRequestWatch ? { changeRequestWatch: origin.changeRequestWatch } : {}),
     ...(durableText === undefined
       ? {}
       : {
@@ -101,7 +112,7 @@ function projectionQueue(session: ProjectionSession) {
     pending.signal?.removeEventListener('abort', pending.cancel)
     session.sessionManager.appendCustomEntry(
       OPENWAGGLE_USER_INPUT_CUSTOM_TYPE,
-      buildUserInputProjection(pending.payload, durableText, pending.scheduledTask),
+      buildUserInputProjection(pending.payload, durableText, pending.origin),
     )
     closeEmptyQueue(session, queue)
   })
@@ -116,12 +127,12 @@ export function enqueueUserInputProjection(
   session: ProjectionSession,
   payload: PersistedUserMessagePartsPayload,
   signal?: AbortSignal,
-  scheduledTask?: MessageScheduledTaskOrigin,
+  origin?: UserInputOrigin,
 ) {
   const queue = projectionQueue(session)
   const pending: PendingProjection = {
     payload,
-    ...(scheduledTask ? { scheduledTask } : {}),
+    ...(origin ? { origin } : {}),
     ...(signal ? { signal } : {}),
     cancel: () => {
       const index = queue.pending.indexOf(pending)
@@ -182,6 +193,7 @@ export function findUserInputProjection(
             parts: projection.parts,
             durableTextSha256: projection.durableTextSha256 ?? null,
             scheduledTask: projection.scheduledTask ?? null,
+            changeRequestWatch: projection.changeRequestWatch ?? null,
           }
         : null
     }

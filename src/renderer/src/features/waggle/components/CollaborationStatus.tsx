@@ -39,7 +39,7 @@ export function WaggleCollaborationStatus({ currentSessionId, onStop }: Collabor
   const owningSessionId = activeCollaborationId ?? configSessionId
   if (owningSessionId && owningSessionId !== currentSessionId) return null
   const currentAgent = config.agents[currentAgentIndex]
-  const maxTurns = config.stop.maxTurnsSafety
+  const maxTurns = config.stop.maxTurns
 
   function handleDismiss() {
     onStop()

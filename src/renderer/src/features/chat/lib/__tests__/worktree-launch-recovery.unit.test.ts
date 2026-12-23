@@ -1,5 +1,6 @@
 import type { AgentSendPayload, AgentSendReport } from '@shared/types/agent'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
+import type { ParallelWaggleOutcome } from '@shared/types/parallel-waggle'
 import type { SessionControlMutationRequest } from '@shared/types/session-control'
 import type { WaggleConfig } from '@shared/types/waggle'
 import { fromAny } from '@total-typescript/shoehorn'
@@ -37,6 +38,9 @@ const { apiMock } = vi.hoisted(() => ({
         _config: WaggleConfig,
       ) => ({ outcome: 'delivered' }),
     ),
+    retryParallelWaggleAttempt: vi.fn<
+      (command: { sessionId: SessionId }) => Promise<ParallelWaggleOutcome>
+    >(async () => ({ status: 'applied', group: null, createdMemberIds: [] })),
     mutateSessionControl: vi.fn(async (request: SessionControlMutationRequest) => ({
       contractVersion: 2 as const,
       requestId: request.requestId,
@@ -94,7 +98,7 @@ const WAGGLE_CONFIG: WaggleConfig = {
       color: 'amber',
     },
   ],
-  stop: { primary: 'consensus', maxTurnsSafety: 2 },
+  stop: { stopEarlyOnAgreement: true, maxTurns: 2 },
 }
 
 describe('worktree launch recovery', () => {
@@ -257,6 +261,53 @@ describe('worktree launch recovery', () => {
     expect(useComposerStore.getState().getScopedDraft(SESSION_DRAFT_KEY)).toMatchObject({
       input: PAYLOAD.text,
       attachments: PAYLOAD.attachments,
+    })
+  })
+
+  // ADR 0100: the Host launched a Parallel Waggle Attempt, so the window holds no prompt to resend.
+  describe('a launch the Host made, with no prompt held by the window', () => {
+    beforeEach(() => {
+      useBackgroundRunStore.getState().setFirstSendRecovery(SESSION_ID, null)
+    })
+
+    it('asks the Host to send the prompt again, and drops the stopped card', async () => {
+      await retryFirstSend(SESSION_ID)
+
+      expect(apiMock.retryParallelWaggleAttempt).toHaveBeenCalledWith({ sessionId: SESSION_ID })
+      expect(apiMock.sendMessage).not.toHaveBeenCalled()
+      expect(useBackgroundRunStore.getState().getWorktreeLaunch(SESSION_ID)).toBeNull()
+    })
+
+    it('keeps the card and says why when the Host will not start it again', async () => {
+      apiMock.retryParallelWaggleAttempt.mockResolvedValueOnce({
+        status: 'refused',
+        code: 'member-not-retryable',
+        message: 'Only an Attempt whose run failed before its prompt was sent can start again.',
+      })
+
+      await expect(retryFirstSend(SESSION_ID)).rejects.toThrow('failed before its prompt was sent')
+      expect(useBackgroundRunStore.getState().getWorktreeLaunch(SESSION_ID)).toMatchObject({
+        status: 'failed',
+      })
+    })
+
+    it('leaves a Session that is no Attempt as it was', async () => {
+      apiMock.retryParallelWaggleAttempt.mockResolvedValueOnce({
+        status: 'refused',
+        code: 'member-not-found',
+        message: 'That Session is not in a group.',
+      })
+
+      await expect(retryFirstSend(SESSION_ID)).resolves.toBeUndefined()
+      expect(useBackgroundRunStore.getState().getWorktreeLaunch(SESSION_ID)).toMatchObject({
+        status: 'failed',
+      })
+    })
+
+    it('does not ask the Host when the person chose to work locally', async () => {
+      await retryFirstSend(SESSION_ID, true)
+
+      expect(apiMock.retryParallelWaggleAttempt).not.toHaveBeenCalled()
     })
   })
 })

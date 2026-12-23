@@ -1,7 +1,9 @@
 const FIRST_AGENT_INDEX = 0
 const SECOND_AGENT_INDEX = 1
-export const MIN_WAGGLE_MAX_TURNS_SAFETY = 1
-export const MAX_WAGGLE_MAX_TURNS_SAFETY = 100
+export const MIN_WAGGLE_MAX_TURNS = 2
+export const MAX_WAGGLE_MAX_TURNS = 20
+export const DEFAULT_WAGGLE_MAX_TURNS = 8
+export const DEFAULT_WAGGLE_STOP_EARLY_ON_AGREEMENT = true
 const WAGGLE_AGENT_COUNT = 2
 const MIN_TIMESTAMP = 0
 const FIRST_PROVIDER_CHARACTER_INDEX = 0
@@ -14,8 +16,12 @@ export type WaggleCollaborationMode = (typeof WAGGLE_COLLABORATION_MODES)[number
 export const WAGGLE_AGENT_COLORS = ['blue', 'amber', 'emerald', 'violet'] as const
 export type WaggleAgentColor = (typeof WAGGLE_AGENT_COLORS)[number]
 
-export const WAGGLE_STOP_CONDITIONS = ['consensus', 'user-stop'] as const
-export type WaggleStopCondition = (typeof WAGGLE_STOP_CONDITIONS)[number]
+/**
+ * The stop condition older versions stored (`stop.primary`). It only decodes now: see
+ * `migrateLegacyWaggleStopConfig`.
+ */
+export const LEGACY_WAGGLE_STOP_CONDITIONS = ['consensus', 'user-stop'] as const
+export type LegacyWaggleStopCondition = (typeof LEGACY_WAGGLE_STOP_CONDITIONS)[number]
 
 export interface WaggleAgentSlot {
   readonly label: string
@@ -25,8 +31,13 @@ export interface WaggleAgentSlot {
 }
 
 export interface WaggleStopConfig {
-  readonly primary: WaggleStopCondition
-  readonly maxTurnsSafety: number
+  /**
+   * Stop before `maxTurns` once both agents have called `waggle_agree` (or, as a conservative
+   * fallback, their replies clearly agree). Off, the Waggle runs every turn.
+   */
+  readonly stopEarlyOnAgreement: boolean
+  /** The most turns the Waggle runs, always enforced. */
+  readonly maxTurns: number
 }
 
 export interface WaggleConfig {
@@ -159,37 +170,98 @@ function parseAgentSlot(value: unknown, path: string) {
   })
 }
 
-function parseMaxTurnsSafety(value: unknown) {
+function parseMaxTurns(value: unknown) {
   if (
     typeof value !== 'number' ||
     !Number.isInteger(value) ||
-    value < MIN_WAGGLE_MAX_TURNS_SAFETY ||
-    value > MAX_WAGGLE_MAX_TURNS_SAFETY
+    value < MIN_WAGGLE_MAX_TURNS ||
+    value > MAX_WAGGLE_MAX_TURNS
   ) {
     return invalid([
-      `stop.maxTurnsSafety must be an integer from ${String(MIN_WAGGLE_MAX_TURNS_SAFETY)} to ${String(MAX_WAGGLE_MAX_TURNS_SAFETY)}.`,
+      `stop.maxTurns must be an integer from ${String(MIN_WAGGLE_MAX_TURNS)} to ${String(MAX_WAGGLE_MAX_TURNS)}.`,
     ])
   }
 
   return valid(value)
 }
 
-function parseStopConfig(value: unknown) {
+export const MIN_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 1
+export const MAX_LEGACY_WAGGLE_MAX_TURNS_SAFETY = 100
+
+function legacyStopCondition(value: unknown) {
+  for (const condition of LEGACY_WAGGLE_STOP_CONDITIONS) {
+    if (value === condition) return condition
+  }
+  return undefined
+}
+
+function isLegacyMaxTurnsSafety(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= MIN_LEGACY_WAGGLE_MAX_TURNS_SAFETY &&
+    value <= MAX_LEGACY_WAGGLE_MAX_TURNS_SAFETY
+  )
+}
+
+function isLegacyWaggleStopConfig(value: unknown) {
+  return isObjectValue(value) && ('primary' in value || 'maxTurnsSafety' in value)
+}
+
+/** A legacy stop condition and turn limit as the current stop config. */
+export function waggleStopConfigFromLegacy(
+  primary: LegacyWaggleStopCondition,
+  maxTurnsSafety: number,
+) {
+  const migrated: WaggleStopConfig = {
+    stopEarlyOnAgreement: primary === 'consensus',
+    maxTurns: Math.min(MAX_WAGGLE_MAX_TURNS, Math.max(MIN_WAGGLE_MAX_TURNS, maxTurnsSafety)),
+  }
+  return migrated
+}
+
+/**
+ * Reads a stop config stored before `stopEarlyOnAgreement`: `{ primary, maxTurnsSafety }` becomes
+ * `{ stopEarlyOnAgreement, maxTurns }`, `consensus` turning the flag on and `user-stop` off, and
+ * the old 1 to 100 turn limit clamped into the 2 to 20 range. A value in the current shape, or a
+ * legacy value that was never valid (an unknown `primary`, a turn limit outside 1 to 100), comes
+ * back unchanged, so the caller's validation reports it.
+ */
+export function migrateLegacyWaggleStopConfig(value: unknown) {
+  if (!isObjectValue(value) || !isLegacyWaggleStopConfig(value)) return value
+  const fields: { readonly primary?: unknown; readonly maxTurnsSafety?: unknown } = value
+  const primary = legacyStopCondition(fields.primary)
+  if (primary === undefined || !isLegacyMaxTurnsSafety(fields.maxTurnsSafety)) return value
+
+  return waggleStopConfigFromLegacy(primary, fields.maxTurnsSafety)
+}
+
+function parseStopConfig(rawValue: unknown) {
+  const value = migrateLegacyWaggleStopConfig(rawValue)
   if (!isObjectValue(value)) {
     return invalid(['stop must be an object.'])
   }
 
+  if (isLegacyWaggleStopConfig(value)) {
+    return invalid([
+      `stop.primary must be one of: ${LEGACY_WAGGLE_STOP_CONDITIONS.join(', ')}, and stop.maxTurnsSafety an integer from ${String(MIN_LEGACY_WAGGLE_MAX_TURNS_SAFETY)} to ${String(MAX_LEGACY_WAGGLE_MAX_TURNS_SAFETY)}.`,
+    ])
+  }
+
   const fields: UncheckedFields<WaggleStopConfig> = value
-  const primary = literalValue(fields.primary, WAGGLE_STOP_CONDITIONS, 'stop.primary')
-  const maxTurnsSafety = parseMaxTurnsSafety(fields.maxTurnsSafety)
-  const issues = collectIssues([primary, maxTurnsSafety])
-  if (issues.length > 0 || !primary.success || !maxTurnsSafety.success) {
+  const stopEarlyOnAgreement = booleanValue(
+    fields.stopEarlyOnAgreement,
+    'stop.stopEarlyOnAgreement',
+  )
+  const maxTurns = parseMaxTurns(fields.maxTurns)
+  const issues = collectIssues([stopEarlyOnAgreement, maxTurns])
+  if (issues.length > 0 || !stopEarlyOnAgreement.success || !maxTurns.success) {
     return invalid(issues)
   }
 
   return valid({
-    primary: primary.value,
-    maxTurnsSafety: maxTurnsSafety.value,
+    stopEarlyOnAgreement: stopEarlyOnAgreement.value,
+    maxTurns: maxTurns.value,
   })
 }
 

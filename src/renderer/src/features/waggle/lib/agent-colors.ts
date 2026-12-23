@@ -14,16 +14,16 @@ export const AGENT_TEXT: Record<WaggleAgentColor, string> = {
   violet: 'text-review',
 }
 
-export const AGENT_BORDER: Record<WaggleAgentColor, string> = {
-  blue: 'border-info/40',
-  amber: 'border-accent/40',
-  emerald: 'border-success/40',
-  violet: 'border-review/40',
-}
-
 export const AGENT_BORDER_LEFT: Record<WaggleAgentColor, string> = {
   blue: 'border-l-info',
   amber: 'border-l-accent',
   emerald: 'border-l-success',
   violet: 'border-l-review',
+}
+
+export const AGENT_BORDER_TOP: Record<WaggleAgentColor, string> = {
+  blue: 'border-t-info',
+  amber: 'border-t-accent',
+  emerald: 'border-t-success',
+  violet: 'border-t-review',
 }

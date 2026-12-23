@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NODE_BUILTIN_OWNERS } from '../oxlint/rules/main-node-builtins.ts'
+import { budget, budgetGrowths } from './adr-budget-facts.test-support.ts'
 
 /** Facts ADR 0089 states about the code, checked against the code so they cannot drift. */
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
@@ -103,6 +104,14 @@ const CHANGES_AFTER_LATEST_ADRS: readonly { name: string; from: number; to: numb
   // The boot shim drops an ignored XDG base folder before Electron resolves a path (#712).
   { name: 'main.boot.bytes', from: 26_624, to: 27_136 },
 ]
+/** ADRs that change the budgets after the changes above: the last stage before a budget's value now. */
+const FINAL_ADRS = [
+  'docs/adr/0100-parallel-waggle-is-a-host-owned-group-of-peer-root-sessions.md',
+].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
+/** ADRs that change the budgets after the final ones, each leading to a budget's value now. */
+const ADRS_AFTER_FINAL = [
+  'docs/adr/0101-a-change-request-watch-wakes-an-idle-session-and-the-agents-pull-request-tools-write-under-its-access-mode.md',
+].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
 function syncHookFunctions() {
@@ -117,55 +126,27 @@ function adrEntry(owner: string) {
   return ADR.slice(start, next === -1 ? undefined : next)
 }
 
-const budgets: unknown = JSON.parse(
-  readFileSync(path.join(ROOT, 'performance/perf-budgets.json'), 'utf8'),
-)
-
-/** A budget's value and quantum, read without trusting the file's shape. */
-function budget(metric: string) {
-  if (typeof budgets !== 'object' || budgets === null || !('metrics' in budgets)) return null
-  const { metrics } = budgets
-  if (typeof metrics !== 'object' || metrics === null) return null
-  const entry: unknown = Reflect.get(metrics, metric)
-  if (typeof entry !== 'object' || entry === null) return null
-  return { value: Reflect.get(entry, 'value'), quantum: Reflect.get(entry, 'quantum') }
-}
-/** A budget change: `from … to … (+n × quantum)`, or `(−n × quantum)` for one that shrank. */
-const BUDGET_GROWTH =
-  /`(main\.[\w.<>-]+)`[^`]*? from ([\d,]+) to ([\d,]+) \(([+−])(\d+) × ([\d,]+)\)/gu
-
-function number(text: string) {
-  return Number(text.replaceAll(',', ''))
-}
-
-/** The budget growths an ADR's "The main bundle's budgets" line states, each per entry. */
-function budgetGrowths(adr: string) {
-  const line = adr.split('\n').find((text) => text.startsWith("- The main bundle's budgets"))
-  const growths = [...(line ?? '').matchAll(BUDGET_GROWTH)]
-  // The startup bytes line names its entries in parentheses: each has its own budget.
-  const entries = /\(([a-z-]+(?:, [a-z-]+)+)\)/u.exec(line ?? '')?.[1]?.split(', ') ?? []
-  return {
-    metrics: growths.map((growth) => growth[1]),
-    entries,
-    growths: growths.flatMap(
-      ([, metric = '', from = '', to = '', sign = '', count = '', quantum = '']) =>
-        (metric.includes('<entry>')
-          ? entries.map((entry) => metric.replace('<entry>', entry))
-          : [metric]
-        ).map((name) => ({
-          name,
-          from: number(from),
-          to: number(to),
-          count: sign === '−' ? -number(count) : number(count),
-          quantum: number(quantum),
-        })),
-    ),
-  }
-}
-
-/** The value a budget has after the latest ADRs: where a change after them moves it from, else now. */
-function valueAfterLatestAdrs(name: string) {
+/** The value a budget has after the final ADRs: where an ADR after them grows it from, else now. */
+function valueAfterFinalAdrs(name: string) {
   const now = budget(name)
+  const [next] = ADRS_AFTER_FINAL.flatMap((adr) => budgetGrowths(adr).growths).filter(
+    (growth) => growth.name === name,
+  )
+  return next === undefined || now === null ? now : { value: next.from, quantum: now.quantum }
+}
+
+/** The value a budget has before the final ADRs: where one of them grows it from, else after them. */
+function valueBeforeFinalAdrs(name: string) {
+  const now = valueAfterFinalAdrs(name)
+  const [next] = FINAL_ADRS.flatMap((adr) => budgetGrowths(adr).growths).filter(
+    (growth) => growth.name === name,
+  )
+  return next === undefined || now === null ? now : { value: next.from, quantum: now.quantum }
+}
+
+/** The value a budget has after the latest ADRs: where a change after them moves it from, else after those. */
+function valueAfterLatestAdrs(name: string) {
+  const now = valueBeforeFinalAdrs(name)
   const change = CHANGES_AFTER_LATEST_ADRS.find((candidate) => candidate.name === name)
   return change === undefined || now === null ? now : { value: change.from, quantum: now.quantum }
 }
@@ -297,15 +278,37 @@ describe('ADR 0089', () => {
       }
     }
   })
-  it('leads each budget a change after the latest ADRs moves, in whole quanta, to its value now', () => {
+  it('leads each budget a change after the latest ADRs moves, in whole quanta, to where the final ADR starts', () => {
     for (const name of new Set(CHANGES_AFTER_LATEST_ADRS.map((change) => change.name))) {
-      const now = budget(name)
+      const now = valueBeforeFinalAdrs(name)
       const changes = CHANGES_AFTER_LATEST_ADRS.filter((change) => change.name === name)
       changes.forEach(({ from, to }, index) => {
         expect(from, name).toBe(changes[index - 1]?.to ?? from)
         expect(Math.abs(to - from) % Number(now?.quantum), name).toBe(0)
       })
       expect(now?.value, name).toBe(changes.at(-1)?.to)
+    }
+  })
+
+  it('leads each budget a final ADR grows, in whole quanta, to the next ADR or to its value now', () => {
+    for (const adr of FINAL_ADRS) {
+      const { growths } = budgetGrowths(adr)
+      expect(growths.length).toBeGreaterThan(0)
+      for (const { name, from, to, count, quantum } of growths) {
+        expect(valueAfterFinalAdrs(name), name).toEqual({ value: to, quantum })
+        expect(from + count * quantum, name).toBe(to)
+      }
+    }
+  })
+
+  it('leads each budget an ADR after the final ones grows, in whole quanta, to its value now', () => {
+    for (const adr of ADRS_AFTER_FINAL) {
+      const { growths } = budgetGrowths(adr)
+      expect(growths.length).toBeGreaterThan(0)
+      for (const { name, from, to, count, quantum } of growths) {
+        expect(budget(name), name).toEqual({ value: to, quantum })
+        expect(from + count * quantum, name).toBe(to)
+      }
     }
   })
 })

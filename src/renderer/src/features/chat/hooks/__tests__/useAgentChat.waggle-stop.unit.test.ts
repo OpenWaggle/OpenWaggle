@@ -31,7 +31,7 @@ const waggleConfig: WaggleConfig = {
       color: 'violet',
     },
   ],
-  stop: { primary: 'consensus', maxTurnsSafety: 4 },
+  stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
 }
 
 function emitPartialAssistantOutput() {

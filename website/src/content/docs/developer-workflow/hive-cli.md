@@ -496,7 +496,7 @@ The current local session protocol revision is 40, and the Session Host accepts 
 | Revision | What it added |
 | --- | --- |
 | 40 | Several Memory providers at once: listing them, turning one on or off, choosing where new notes go, copying notes between providers, and importing notes from other tools |
-| 39 | Installing, updating, listing and removing extensions (`openwaggle extensions`), no extension Trust step, sender-declared `wake` on `report`, `report_wake_requires_ancestor`, and waking an idle session to read pending reports |
+| 39 | Installing, updating, listing and removing extensions (`openwaggle extensions`), no extension Trust step, sender-declared `wake` on `report`, `report_wake_requires_ancestor`, waking an idle session to read pending reports, and Parallel Waggle (lineups, defaults, and the group of sessions a message to several models starts) |
 | 38 | Naming the worktree folder a session deletion kept because its project folder is gone |
 | 37 | Memory: notes, their approval, and searching chats alone. The welcome dialog's Ollama, sample project and agent definition requests |
 | 36 | A sentence that says why in a rejected outcome, and reports a session has not read yet |
@@ -537,6 +537,8 @@ Revision 40 also added a thinking-level choice to a usage-limit pause's Continue
 Revision 39 added extension installs. The Session Host installs an extension from npm, a Git repository, a `.zip` file or a folder, updates it, lists what you installed and removes it, for the `openwaggle extensions` command. It also removed the extension Trust, Approve and build, Approve update and Reload requests, because an installed extension is on (ADR 0096). A revision 38 Session Host does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 38 client when it connects.
 
 Revision 39 also added sender-declared `wake` on `report`, `report_wake_requires_ancestor`, and `sessions:wake-for-pending-reports` for waking an idle session from the Hive panel's pending reports bar.
+
+Revision 39 also added Parallel Waggle, which sends one message to several models at once. Each attempt is its own session, and the Session Host keeps the group they belong to, so a fusion that starts by itself survives a closed window. The desktop app saves lineups and the defaults on the Session Host and reads the group's status from it. The Session Host sends the group's summary to the desktop app as a sessionless event, so `openwaggle hive watch` never shows it, because it names the project folder and quotes replies.
 
 Revision 38 added the worktree folder a session deletion kept. When you delete a session whose project folder no longer exists, Git cannot check its worktree, so the Session Host keeps the folder on disk and finishes the delete. The answer to the delete names the folder, and the desktop app shows it. A deletion the Session Host finishes after a restart is named to the first window that asks. A revision 37 desktop app reads these events strictly, so the Session Host refuses it when it connects. The desktop app waits for a revision 37 Session Host to finish its runs and hand over.
 

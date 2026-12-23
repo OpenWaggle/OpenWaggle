@@ -6,7 +6,7 @@ import { act, createRef, type RefObject } from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   insertSkillReferenceAtActiveSlash,
-  insertWagglePresetAtActiveSlash,
+  startSequentialWaggleAtActiveSlash,
   setEditorText,
 } from '@/features/composer/lib'
 import { useComposerStore } from '@/features/composer/state'
@@ -14,7 +14,6 @@ import { LexicalComposerEditor } from '../LexicalComposerEditor'
 import { FileMentionNode } from '../nodes/FileMentionNode'
 import { SkillMentionNode } from '../nodes/SkillMentionNode'
 import { SymbolMentionNode } from '../nodes/SymbolMentionNode'
-import { WaggleMentionNode } from '../nodes/WaggleMentionNode'
 
 vi.mock('@/features/sessions/hooks', () => ({
   useProject: () => ({ projectPath: null }),
@@ -46,7 +45,7 @@ function reviewPreset() {
           color: 'amber',
         },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: 4 },
+      stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
     },
     isBuiltIn: false,
     createdAt: 1,
@@ -130,9 +129,7 @@ describe('LexicalComposerEditor', () => {
     const editor = requireEditor(editorRef)
 
     expect(editor._config.namespace).toBe('composer')
-    expect(
-      editor.hasNodes([FileMentionNode, SkillMentionNode, SymbolMentionNode, WaggleMentionNode]),
-    ).toBe(true)
+    expect(editor.hasNodes([FileMentionNode, SkillMentionNode, SymbolMentionNode])).toBe(true)
     const input = screen.getByRole('textbox', { name: 'Message input' })
     expect(input).toHaveClass('composer-lexical-root')
     expect(input.querySelector('p')).toHaveClass('composer-lexical-paragraph')
@@ -151,7 +148,7 @@ describe('LexicalComposerEditor', () => {
     consoleError.mockRestore()
   })
 
-  it('preserves the prompt and renders a one-shot Waggle preset as a chip', async () => {
+  it('keeps the prompt and shows a Waggle Pair from the slash menu in the dock, not as a chip', async () => {
     const editorRef = createRef<LexicalEditor>()
     const onSubmit = vi.fn()
     render(
@@ -166,10 +163,10 @@ describe('LexicalComposerEditor', () => {
 
     act(() => setEditorText(requireEditor(editorRef), 'Keep this prompt /rev'))
     await waitFor(() => expect(useComposerStore.getState().input).toBe('Keep this prompt /rev'))
-    act(() => insertWagglePresetAtActiveSlash(reviewPreset()))
+    act(() => startSequentialWaggleAtActiveSlash(reviewPreset()))
 
     await waitFor(() => {
-      expect(screen.getByText('Review')).toBeInTheDocument()
+      expect(screen.queryByText('Review')).not.toBeInTheDocument()
       expect(useComposerStore.getState().input).toBe('Keep this prompt ')
       expect(useComposerStore.getState().selectedWagglePreset?.id).toBe(WagglePresetId('review'))
     })

@@ -16,12 +16,16 @@ export type StuckWorkerSendResult =
 
 /**
  * The text a Retry sends again: the last user message's text parts, joined as the chat's Retry
- * joins them (`retryableLastUserMessage`). A Hive wake row holds the Host's notice, not a request,
- * so it is never sent again.
+ * joins them (`retryableLastUserMessage`). A Hive wake row and a Change request watch's row hold
+ * the Host's message, not a request, so neither is sent again: a watch's message sent as the
+ * person's would start a Run that does not know it quotes strangers (ADR 0101).
  */
 export function lastUserMessageText(messages: readonly Message[]) {
   const last = [...messages].reverse().find((message) => message.role === 'user')
-  if (last === undefined || last.metadata?.hiveWake === true) return null
+  if (last === undefined) return null
+  if (last.metadata?.hiveWake === true || last.metadata?.changeRequestWatch !== undefined) {
+    return null
+  }
   const text = last.parts
     .filter(isTextPart)
     .map((part) => part.text)

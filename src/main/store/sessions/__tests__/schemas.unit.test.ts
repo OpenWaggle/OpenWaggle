@@ -18,7 +18,7 @@ const config = {
       color: 'amber',
     },
   ],
-  stop: { primary: 'consensus', maxTurnsSafety: 4 },
+  stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
 } as const
 
 describe('session-store waggleConfigSchema', () => {

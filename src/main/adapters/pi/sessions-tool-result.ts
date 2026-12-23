@@ -208,14 +208,20 @@ function firstPageThatFits(result: unknown, note: Record<string, unknown>) {
   return page ?? firstItemPreviewPage(paged, note)
 }
 
-async function savedFullResult(
+/**
+ * Saves a tool result too large for the model whole, under `directoryName` in the Session scratch
+ * directory, and answers its path; undefined without a scratch directory or when it cannot be
+ * written. The hive tool and the pull request tools use it.
+ */
+export async function savedFullResult(
   text: string,
   scratchDirectory: string | undefined,
   toolCallId: string,
+  directoryName: string = RESULTS_DIRECTORY,
 ) {
   if (!scratchDirectory) return undefined
   const path = platformPath()
-  const directory = path.join(scratchDirectory, RESULTS_DIRECTORY)
+  const directory = path.join(scratchDirectory, directoryName)
   // Some providers reuse tool-call ids (`call_0` on every turn), so a suffix keeps an earlier
   // result the transcript still points at from being overwritten.
   const suffix = globalThis.crypto.randomUUID().slice(0, RESULT_FILE_SUFFIX_LENGTH)

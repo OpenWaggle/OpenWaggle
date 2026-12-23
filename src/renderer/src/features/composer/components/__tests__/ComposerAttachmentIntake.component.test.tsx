@@ -100,7 +100,7 @@ describe('returning the caret to the composer after an attachment lands', () => 
     const editor = useComposerStore.getState().lexicalEditor
     if (editor === null) throw new Error('The composer registered no editor')
     act(() => {
-      setEditorDraft(editor, 'hello world', null)
+      setEditorDraft(editor, 'hello world')
       editor.update(() => $getRoot().selectStart(), { discrete: true })
     })
     expect(window.getSelection()?.anchorOffset).toBe(0)

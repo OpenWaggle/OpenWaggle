@@ -32,7 +32,7 @@ const CONFIG: WaggleConfig = {
     { label: 'Architect', model: MODEL, roleDescription: 'Designs', color: 'blue' },
     { label: 'Reviewer', model: MODEL, roleDescription: 'Reviews', color: 'amber' },
   ],
-  stop: { primary: 'consensus', maxTurnsSafety: 3 },
+  stop: { stopEarlyOnAgreement: true, maxTurns: 3 },
 }
 
 type Reply = (context: TranscriptContext) => AssistantMessage

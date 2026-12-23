@@ -1,0 +1,116 @@
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  PULL_REQUEST_TOOLS_PEER_PACKAGES,
+  PULL_REQUEST_TOOLS_PEER_SOURCES,
+  type PullRequestToolsPeers,
+} from '../../src/main/adapters/pi/pull-request-tools/pull-request-tools-module-file'
+import { loadPullRequestToolsModule } from '../../src/main/adapters/pi/pull-request-tools/pull-request-tools-extension'
+import { sharedModuleCopyFailures } from '../main-bundle-lazy-modules'
+import { packageMembersRead } from '../package-members-read'
+import { PULL_REQUEST_TOOLS_LAZY_MODULE } from '../vite/pull-request-tools-lazy-module'
+import { MAIN_LAZY_MODULE_DEFINE } from '../vite/main-lazy-module-define'
+import { buildMainLazyModule } from '../vite/main-lazy-modules'
+
+/**
+ * The pull request tools as the main build emits them beside the main bundle
+ * (scripts/vite/pull-request-tools-lazy-module.ts), loaded by their loader with the main bundle's
+ * own modules handed over.
+ */
+const FILE = PULL_REQUEST_TOOLS_LAZY_MODULE.fileName
+
+let outDir = ''
+let mapSources: readonly string[] = []
+let handedOver: PullRequestToolsPeers | null = null
+let api: Awaited<ReturnType<typeof loadPullRequestToolsModule>> | null = null
+
+const requireFile = createRequire(import.meta.url)
+
+/** Requires the built file as the app does, keeping the peers the loader hands it. */
+const RECORDING_RUNTIME = {
+  requireFile: (file: string) => {
+    const loaded: unknown = requireFile(file)
+    const load: unknown =
+      typeof loaded === 'object' && loaded !== null
+        ? Reflect.get(loaded, 'loadPullRequestTools')
+        : null
+    if (typeof load !== 'function') return loaded
+    return {
+      loadPullRequestTools: (peers: PullRequestToolsPeers) => {
+        handedOver = peers
+        const loadedApi: unknown = Reflect.apply(load, loaded, [peers])
+        return loadedApi
+      },
+    }
+  },
+  flushCompileCache: () => undefined,
+  defer: () => undefined,
+}
+
+beforeAll(async () => {
+  await mkdir(path.resolve('.tmp'), { recursive: true })
+  outDir = await mkdtemp(path.resolve('.tmp', 'pull-request-tools-lazy-module-'))
+  await buildMainLazyModule(PULL_REQUEST_TOOLS_LAZY_MODULE, outDir, {
+    define: MAIN_LAZY_MODULE_DEFINE,
+  })
+  const map: unknown = JSON.parse(await readFile(path.join(outDir, `${FILE}.map`), 'utf8'))
+  const sources: unknown =
+    typeof map === 'object' && map !== null ? Reflect.get(map, 'sources') : []
+  mapSources = (Array.isArray(sources) ? sources : [])
+    .filter((source): source is string => typeof source === 'string')
+    .map((source) => source.replace(/^(?:\.\.\/)+/u, ''))
+  api = await loadPullRequestToolsModule(path.join(outDir, FILE), RECORDING_RUNTIME)
+}, 120_000)
+
+afterAll(async () => {
+  await rm(outDir, { recursive: true, force: true })
+})
+
+describe('the emitted pull request tools module', () => {
+  it('holds none of its peers and no package: the main bundle hands each over', () => {
+    expect(mapSources.filter((source) => !source.startsWith('src/'))).toEqual([])
+    expect(
+      sharedModuleCopyFailures(
+        {
+          emitted: new Set([FILE]),
+          chunks: [{ file: 'index.js', modules: [...PULL_REQUEST_TOOLS_PEER_SOURCES] }],
+          read: () => JSON.stringify({ sources: mapSources }),
+        },
+        [PULL_REQUEST_TOOLS_LAZY_MODULE],
+      ),
+    ).toEqual([])
+  })
+
+  // Rolldown leaves a member the main bundle did not hand over undefined, which fails only the
+  // tool call that reads it.
+  it.each([
+    ['@diegogbrisa/ts-match', '@diegogbrisa/ts-match'],
+    ['typebox/value', 'typebox/value'],
+    ['@shared/schema', 'src/shared/schema.ts'],
+    ['@shared/schemas/source-control', 'src/shared/schemas/source-control.ts'],
+  ] as const)('is handed every member it reads of %s', async (specifier, peer) => {
+    const modules = await Promise.all(
+      mapSources
+        .filter((source) => source.startsWith('src/'))
+        .map(async (file) => ({ file, source: await readFile(path.resolve(file), 'utf8') })),
+    )
+    const read = packageMembersRead(modules, specifier, [])
+
+    expect(read.unlisted).toEqual([])
+    expect(Object.keys(handedOver?.[peer] ?? {}).toSorted()).toEqual(read.names)
+  })
+
+  it('lists every package peer the tools import', () => {
+    expect(Object.keys(handedOver ?? {}).filter((name) => !name.startsWith('src/'))).toEqual([
+      ...PULL_REQUEST_TOOLS_PEER_PACKAGES,
+    ])
+  })
+
+  it('exposes the entries the tools call', () => {
+    expect(typeof api?.runPullRequestTool).toBe('function')
+    expect(typeof api?.readSourceControlStatus).toBe('function')
+    expect(typeof api?.configureSessionSourceControl).toBe('function')
+  })
+})

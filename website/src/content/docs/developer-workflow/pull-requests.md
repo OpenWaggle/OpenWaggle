@@ -1,6 +1,6 @@
 ---
 title: "Pull and merge requests"
-description: "Open a pull or merge request from a session, check its status and merge it, and set up GitHub or GitLab hosts and accounts."
+description: "Open a pull or merge request from a session, check its status, watch it and merge it, and set up GitHub or GitLab hosts and accounts."
 order: 4
 section: "Using OpenWaggle"
 kind: "guide"
@@ -31,6 +31,59 @@ If the provider creates the request but OpenWaggle cannot add it to the session'
 **Open on GitHub** or **Open on GitLab** opens the request on the provider's site. When the provider says the request can merge, the inspector offers merge, squash or rebase. OpenWaggle asks you to confirm, checks the request and its head commit again, and then sends the merge to the provider. A disabled merge says what blocks it, such as failing checks, missing reviews, conflicts, draft status or a provider rule.
 
 The inspector names the account that read the request, for example **via @jdoe_acme**.
+
+## Watch a request
+
+A watch keeps an eye on one request for one session and tells the session when something needs it. To start one, ask the agent in the session, for example "watch this pull request until it merges". It uses its [`pull_request_watch` tool](#let-the-agent-work-on-requests), and you can ask it to stop the watch the same way. A watch runs until the request merges or closes, or, if you ask for only the checks, until the checks on the request's head commit finish. Starting it again with the other choice changes when it ends. A session has one watch per request.
+
+OpenWaggle reads the request every 2 minutes. It sends the session a message when, since its last message:
+
+- a check failed,
+- every required check passed,
+- someone other than the session's account commented or reviewed,
+- the request now conflicts with its base branch,
+- the request merged or closed.
+
+Your own comments and pushes, checks that are still running and changes it already reported send nothing.
+
+The message names each failed check with the last lines of its log, and quotes each comment and review with its author, file and line. It ends with what the agent should do: fix what the branch broke and answer the review comments. A message is never permission to merge, force push or dismiss a review, and the project's own rules come first. A message stays under 16 KB. When there is more, it says what it left out.
+
+In the transcript the message has a **Watch** line above it with the request's number and title, so you can tell it from one you typed. If the session is running, has a follow-up waiting, or you last used it from the pi CLI, OpenWaggle keeps the changes and sends them as one message once the session is idle. A watch is not a [scheduled task](/docs/using-openwaggle/scheduled-tasks) and does not appear among them.
+
+A watch stops by itself:
+
+- after its message about the merge or close,
+- once the checks finish, if it was watching the checks,
+- after 3 reads in a row of the same head commit find no checks, if it was watching the checks. Its last message says no checks ran on that commit,
+- when you archive or delete the session,
+- after 10 messages in a row that held only comments,
+- after 8 failed reads in a row. Its last message says why it stopped.
+
+When the host's rate limit stops a read, the watch waits until the host allows reads again, and that read does not count as failed. Watches are kept when the app restarts, and the next message holds only what changed since the last one.
+
+## Let the agent work on requests
+
+In a project session, the agent has its own pull request tools, so it reads and changes requests through OpenWaggle instead of running `gh` or `glab`. Ask it to "read the review comments on my PR" or "open a draft PR for this branch", and it uses the same host and credential as the Session Summary.
+
+| Tool | What the agent does with it |
+| --- | --- |
+| `pull_request_read` | Reads a request: summary, conversation, review threads, checks, changed files or the diff |
+| `pull_request_list` | Lists a repository's requests, or yours across the host |
+| `pull_request_checks` | Lists checks, reads the end of failed logs, or re-runs failed checks |
+| `pull_request_create` | Opens a request for a branch that is already pushed |
+| `pull_request_update` | Changes the title, description, base, draft state, labels or reviewers, or closes or reopens it |
+| `pull_request_respond` | Comments, replies in a review thread, or resolves a thread |
+| `pull_request_review` | Approves, requests changes or comments, with line comments |
+| `pull_request_merge` | Merges, or turns auto-merge on or off |
+| `pull_request_watch` | Starts or stops a [watch](#watch-a-request) of a request for the session, or lists the session's watches |
+
+The agent names a request by its link, by its number, or not at all. With no request named, it works on the request for the session's branch. A number without a repository means the repository of the session's remote. A link to github.com, gitlab.com or a `*.ghe.com` host always works. A link to another host works only if OpenWaggle already knows that host's provider from your choice, a project choice you approved, a `gh` or `glab` sign-in or credential helper, or the host's request refs. A host name that contains `github` or `gitlab`, or a repository path deeper than *owner/repository*, is not enough. To use such a host, set it to GitHub or GitLab in **Settings > Connections > Source control**.
+
+Reading never asks you, and neither does starting or stopping a watch, because a watch changes nothing on the host. Every change follows the session's access mode. With **YOLO**, it goes ahead. With **Ask for approval**, OpenWaggle shows what the agent wants to do, such as the comment it will post, and waits for you. An approval covers one kind of change to one request. Allowing a comment on #12 does not allow a merge of #12 or a comment on #13. Merging, closing and approving each need their own approval. An approval to merge, or to turn on auto-merge, covers only the head commit it names, so after a push the agent asks again. For a request on a host other than github.com, the approval names the host too. If a run has no window to ask in, the agent changes nothing unless the session is in **YOLO**.
+
+`pull_request_create` never pushes. The agent pushes the branch first, and the new request appears under the session's outputs. To merge, the agent passes the head commit it last read. If someone pushed since then, OpenWaggle refuses the merge and the agent reads the request again. The tool tells the agent to merge only when you asked for it.
+
+A long answer, such as a large diff or many review threads, is cut at 32 KB. The answer says which part was cut and how to ask for the rest, and the whole answer is saved in the session's scratch directory.
 
 ## Choose where requests open
 
@@ -70,6 +123,16 @@ A saved token and a token variable apply to every repository on the host, so the
 To save a token, choose **Add token** on the host's row, paste it and choose **Save**. The field says what the token needs and links to the page where GitHub creates one. OpenWaggle checks the token with GitHub first and does not save one GitHub refuses. It sends a token only to a host this list shows as GitHub. For any other host, add it as a GitHub host first. The token is stored encrypted on this computer and is never shown again. **Replace token** saves a new one. **Remove token** asks first, then deletes it.
 
 With a saved token or a token variable, you do not need `gh` to create, read or merge pull requests. Checking out a request's branch still runs `gh`.
+
+The agent's shell commands use the same credential. When the project's remote is on github.com or a `*.ghe.com` host, each command the agent runs with its `bash` or `powershell` tool gets it as `GH_TOKEN`, so `gh` in the agent's shell acts as the same account as OpenWaggle. For your `gh` sign-in, that is the account you picked for the repository, never another one. If you picked none, it is the active account. OpenWaggle looks the credential up for each command, so a token you save or replace in Settings reaches the agent's next command. If a command prints the token, the agent sees `[redacted]` in its place.
+
+The agent's commands get no `GH_TOKEN` from OpenWaggle in these cases:
+
+- The agent's shell already has `GH_TOKEN` or `GITHUB_TOKEN`, from the environment OpenWaggle started with or the workspace setup. The agent's commands use that one.
+- The agent's shell has `GH_HOST` set to another host. `gh` would send the token there.
+- OpenWaggle finds no credential, or `gh` is not signed in to the account you picked.
+- The remote is on GitHub Enterprise Server or GitLab, or the folder has no GitHub remote.
+- The session is a chat.
 
 OpenWaggle's GitHub requests do not go through `HTTPS_PROXY`. On a network where GitHub answers only through a proxy, pull requests do not load, although `git` and `gh` in the terminal still work.
 
@@ -118,7 +181,7 @@ The first time a project declares hosts, the Session Summary asks you to approve
 
 These settings belong to the project, not to one session. OpenWaggle stores them for the repository's main checkout, so they apply to every session of the project, new worktrees included. A host the agent declares from a worktree session applies to the whole project at once. A shared open setting written in a worktree takes effect once that change reaches the main checkout.
 
-You can also tell the agent, for example "our GitLab is git.acme.io and open merge requests on the website". Its `source_control` tool reads the current setup and changes it after you approve. Signing in is always your step.
+You can also tell the agent, for example "our GitLab is git.acme.io and open merge requests on the website". Its `source_control` tool reads the current setup and changes it after you approve. Signing in is always your step. The pull request tools never add a host. They use the hosts listed here.
 
 ## If you cannot create a request
 

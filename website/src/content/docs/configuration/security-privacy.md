@@ -83,6 +83,8 @@ After a full restart, OpenWaggle strips terminal queries, clipboard controls, in
 
 The agent's `bash` tool is not the built-in terminal. Pi runs it, so don't assume the terminal's shell, startup files or environment cleanup apply to the agent's commands.
 
+In a project whose remote is on github.com or a `*.ghe.com` host, the agent's commands also get the [GitHub credential](/docs/developer-workflow/pull-requests#choose-the-github-credential) OpenWaggle uses, as `GH_TOKEN`. The agent can do with it anything that account can do on GitHub. `gh` sends that token to whichever github.com or `*.ghe.com` host a command addresses, not only the project's. OpenWaggle replaces the token with `[redacted]` where a command prints it, but a command can still send it elsewhere or print it in another form.
+
 ### Links and selections in the terminal
 
 Cmd-click on macOS, or Ctrl-click on Windows and Linux, follows a terminal link. OpenWaggle opens HTTP and HTTPS links, safe `file:` links and file references it recognizes. It refuses other schemes.

@@ -54,7 +54,7 @@ function createPreset(input: {
           color: 'amber',
         },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: 8 },
+      stop: { stopEarlyOnAgreement: true, maxTurns: 8 },
     },
     isBuiltIn: false,
     createdAt: 100,
@@ -130,6 +130,39 @@ describe('SettingsWagglePresetsRepositoryLive', () => {
     expect(presets.find((preset) => preset.id === WagglePresetId('custom-code-review'))?.name).toBe(
       'Custom Override',
     )
+  })
+
+  it('migrates a preset saved with the legacy stop condition on read', async () => {
+    const legacy = createPreset({ id: 'legacy-review', name: 'Legacy Review' })
+    const userPresetPath = path.join(state.homeDir, '.pi', 'agent', 'waggle-presets.json')
+    await fs.mkdir(path.dirname(userPresetPath), { recursive: true })
+    await fs.writeFile(
+      userPresetPath,
+      `${JSON.stringify({
+        wagglePresets: [
+          {
+            ...legacy,
+            config: { ...legacy.config, stop: { primary: 'user-stop', maxTurnsSafety: 50 } },
+          },
+          {
+            ...legacy,
+            id: 'legacy-consensus',
+            config: { ...legacy.config, stop: { primary: 'consensus', maxTurnsSafety: 6 } },
+          },
+        ],
+      })}\n`,
+      'utf-8',
+    )
+
+    const presets = await runWithRepository((repository) => repository.list(null))
+
+    expect(presets.find((preset) => preset.id === legacy.id)?.config.stop).toEqual({
+      stopEarlyOnAgreement: false,
+      maxTurns: 20,
+    })
+    expect(
+      presets.find((preset) => preset.id === WagglePresetId('legacy-consensus'))?.config.stop,
+    ).toEqual({ stopEarlyOnAgreement: true, maxTurns: 6 })
   })
 
   it('preserves hidden built-in preset state when saving and deleting user presets', async () => {

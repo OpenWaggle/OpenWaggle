@@ -1,6 +1,13 @@
 import type { VcsChangeRequest } from '@shared/types/change-request'
 import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
+import type { ChangeRequestWatchUntil } from '@shared/types/change-request-watch'
+import type {
+  LinkChangeRequestResult,
+  SessionChangeRequestWatch,
+  StartChangeRequestWatchResult,
+  StopChangeRequestWatchResult,
+} from '@shared/types/linked-change-request'
 import type { ChangeRequestChange } from './change-request-service-changes'
 import type { ChangeRequestRead } from './change-request-service-core'
 import { createLogger } from '../../logger'
@@ -76,4 +83,73 @@ export function reportChangeRequestNotice(notice: ChangeRequestNotice) {
       error: error instanceof Error ? error.message : String(error),
     })
   }
+}
+
+/** A change request the agent's `pull_request_create` opened, for its Session. */
+export interface AgentCreatedChangeRequest {
+  readonly sessionId: string
+  readonly url: string
+  readonly title: string
+}
+
+/** Links it with the `agent-tool` source and answers how that went. */
+type AgentChangeRequestLinker = (
+  created: AgentCreatedChangeRequest,
+) => Promise<LinkChangeRequestResult['status']>
+
+let agentLinker: AgentChangeRequestLinker | null = null
+
+/**
+ * The Session Host links each request the agent's tool creates to the Session that created it
+ * (glossary: Linked change request). Only one linker is installed; the release removes it.
+ */
+export function installAgentChangeRequestLinker(next: AgentChangeRequestLinker) {
+  agentLinker = next
+  return () => {
+    if (agentLinker === next) agentLinker = null
+  }
+}
+
+/**
+ * Links a request the agent created. Null where no linker is installed (a process without the
+ * links) or the link could not be written; the request exists either way.
+ */
+export async function linkAgentCreatedChangeRequest(created: AgentCreatedChangeRequest) {
+  try {
+    return (await agentLinker?.(created)) ?? null
+  } catch (error) {
+    logger.warn('A change request the agent created could not be linked', {
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return null
+  }
+}
+
+/** What the agent's `pull_request_watch` tool asks of the Session Host's Change request watches. */
+export interface AgentChangeRequestWatches {
+  readonly start: (
+    sessionId: string,
+    url: string,
+    until: ChangeRequestWatchUntil,
+  ) => Promise<StartChangeRequestWatchResult>
+  readonly stop: (sessionId: string, url: string) => Promise<StopChangeRequestWatchResult>
+  readonly list: (sessionId: string) => Promise<readonly SessionChangeRequestWatch[]>
+}
+
+let agentWatches: AgentChangeRequestWatches | null = null
+
+/**
+ * The Session Host serves the watches the agent's tool starts, stops and lists (glossary: Change
+ * request watch). Only one is installed; the release removes it.
+ */
+export function installAgentChangeRequestWatches(next: AgentChangeRequestWatches) {
+  agentWatches = next
+  return () => {
+    if (agentWatches === next) agentWatches = null
+  }
+}
+
+/** Null in a process that runs no watches. */
+export function agentChangeRequestWatches() {
+  return agentWatches
 }

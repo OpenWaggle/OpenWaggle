@@ -1,5 +1,6 @@
 import { match, matchBy } from '@diegogbrisa/ts-match'
-import { decodeUnknownResult, getParseIssuePaths, Schema } from '@shared/schema'
+import { decodeUnknownResult, getParseIssuePaths, Schema, safeDecodeUnknown } from '@shared/schema'
+import { jsonObjectSchema } from '@shared/schemas/validation'
 import * as changeRequestTypes from '@shared/types/change-request'
 import type {
   ChangeRequestFailure,
@@ -8,7 +9,7 @@ import type {
 import * as changeRequestDriverTypes from '@shared/types/change-request-driver'
 import * as changeRequestHostedTypes from '@shared/types/change-request-hosted'
 import * as sourceControlTypes from '@shared/types/source-control'
-import { isObjectValue } from '@shared/utils/object-shape'
+import * as objectShape from '@shared/utils/object-shape'
 import * as redact from '@shared/utils/redact'
 import { isSuccess } from 'effect/Result'
 import * as logger from '../../../logger'
@@ -16,7 +17,9 @@ import * as platformServices from '../../../platform/platform-services'
 import type { ChangeRequestService } from '../../../services/source-control/change-request-service'
 import type { ChangeRequestChangeListener } from '../../../services/source-control/change-request-service-changes'
 import type { ChangeRequestReadListener } from '../../../services/source-control/change-request-service-core'
+import * as cliHostConfig from '../../../services/source-control/cli-host-config'
 import * as providerCredentialText from '../../../services/source-control/provider-credential-text'
+import * as sourceControlEnvironment from '../../../services/source-control/source-control-environment'
 import { lazyModule } from '../../../utils/lazy-module'
 import {
   type MainLazyModuleFileRuntime,
@@ -24,6 +27,7 @@ import {
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
 import * as hashing from '../../platform/hashing'
+import * as cliRunner from '../cli-runner'
 import * as repositoryContext from '../repository-context'
 import type * as GithubChangeRequestsApiModule from './github-change-requests-api'
 import {
@@ -54,12 +58,16 @@ interface GithubChangeRequestsModule {
  */
 const GITHUB_CHANGE_REQUESTS_PEERS: GithubChangeRequestsPeers = {
   'src/main/adapters/platform/hashing.ts': hashing,
+  'src/main/adapters/source-control/cli-runner.ts': cliRunner,
   'src/main/adapters/source-control/repository-context.ts': repositoryContext,
   'src/main/logger.ts': logger,
+  'src/main/services/source-control/cli-host-config.ts': cliHostConfig,
   'src/main/services/source-control/provider-credential-text.ts': providerCredentialText,
+  'src/main/services/source-control/source-control-environment.ts': sourceControlEnvironment,
   'src/shared/schema.ts': {
     decodeUnknownResult,
     getParseIssuePaths,
+    safeDecodeUnknown,
     Schema: {
       Array: Schema.Array,
       Boolean: Schema.Boolean,
@@ -73,10 +81,12 @@ const GITHUB_CHANGE_REQUESTS_PEERS: GithubChangeRequestsPeers = {
       Unknown: Schema.Unknown,
     },
   },
+  'src/shared/schemas/validation.ts': { jsonObjectSchema },
   'src/shared/types/change-request.ts': changeRequestTypes,
   'src/shared/types/change-request-driver.ts': changeRequestDriverTypes,
   'src/shared/types/change-request-hosted.ts': changeRequestHostedTypes,
   'src/shared/types/source-control.ts': sourceControlTypes,
+  'src/shared/utils/object-shape.ts': objectShape,
   'src/shared/utils/redact.ts': redact,
   '@diegogbrisa/ts-match': { match, matchBy },
   'effect/Result': { isSuccess },
@@ -84,7 +94,7 @@ const GITHUB_CHANGE_REQUESTS_PEERS: GithubChangeRequestsPeers = {
 
 function isGithubChangeRequestsModule(value: unknown): value is GithubChangeRequestsModule {
   return (
-    isObjectValue(value) &&
+    objectShape.isObjectValue(value) &&
     'loadGithubChangeRequests' in value &&
     typeof value.loadGithubChangeRequests === 'function'
   )
@@ -138,6 +148,9 @@ export type LazyChangeRequestService = Pick<
   | 'list'
   | 'summary'
   | 'detail'
+  | 'checks'
+  | 'activity'
+  | 'checkLogs'
   | 'viewer'
   | 'findForBranch'
   | 'findForForkHead'
@@ -150,6 +163,10 @@ export type LazyChangeRequestService = Pick<
 > & {
   /** Loads the module and builds the service, so a caller about to write learns it cannot. */
   readonly ready: () => Promise<ChangeRequestOutcome<null>>
+  /** Any call of the service, such as the agent's pull request tools make; loads it first. */
+  readonly use: <T>(
+    run: (service: ChangeRequestService) => Promise<ChangeRequestOutcome<T>>,
+  ) => Promise<ChangeRequestOutcome<T>>
 }
 
 /** Tells each listener; one that throws never stops the others or the read that fed them. */
@@ -202,6 +219,9 @@ export function lazyChangeRequestService(build: () => Promise<ChangeRequestServi
     list: (...args) => forward((service) => service.list(...args)),
     summary: (...args) => forward((service) => service.summary(...args)),
     detail: (...args) => forward((service) => service.detail(...args)),
+    checks: (...args) => forward((service) => service.checks(...args)),
+    activity: (...args) => forward((service) => service.activity(...args)),
+    checkLogs: (...args) => forward((service) => service.checkLogs(...args)),
     viewer: (...args) => forward((service) => service.viewer(...args)),
     findForBranch: (...args) => forward((service) => service.findForBranch(...args)),
     findForForkHead: (...args) => forward((service) => service.findForForkHead(...args)),
@@ -210,6 +230,7 @@ export function lazyChangeRequestService(build: () => Promise<ChangeRequestServi
     runAction: (...args) => forward((service) => service.runAction(...args)),
     invalidateAll: () => current?.invalidateAll(),
     ready: () => forward(async () => ({ ok: true, value: null })),
+    use: forward,
     onRead: (listener) => {
       readListeners.add(listener)
       return () => {

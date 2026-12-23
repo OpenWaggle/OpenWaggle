@@ -7,7 +7,6 @@ import type { LocalSessionCommandResult } from '@shared/types/local-session-prot
 import { LOCAL_SESSION_NATIVE_ACTIONS_REVISION } from '@shared/types/local-session-protocol-revisions'
 import * as Effect from 'effect/Effect'
 import { manageProjectActions } from './action-management'
-import { listOutstandingDesktopNotifications } from './desktop-notifications/desktop-notification-registry'
 import {
   dispatchHostUiAgentDefinitionOperation,
   isHostUiAgentDefinitionChannel,
@@ -18,7 +17,6 @@ import {
   listHostUiAgentExtensionCommands,
 } from './host-ui-agent-operation'
 import { discoverHostUiDocs } from './host-ui-docs-operation'
-import { dispatchHostUiMemoryOperation, isHostUiMemoryChannel } from './host-ui-memory-dispatcher'
 import {
   dispatchHostUiFirstRunOperation,
   type HostUiFirstRunChannel,
@@ -57,10 +55,7 @@ import {
   isHostUiSourceControlChannel,
 } from './host-ui-source-control-channels'
 import { createHostUiWorktree, removeHostUiWorktree } from './host-ui-worktree-operation'
-import {
-  dispatchHostUiWorktreesOperation,
-  isHostUiWorktreesChannel,
-} from './host-ui-worktrees-dispatcher'
+import { dispatchHostUiPageOperation, isHostUiPageChannel } from './host-ui-page-dispatcher'
 import {
   grantProjectAuthorizationOperation,
   revokeProjectAuthorizationOperation,
@@ -125,28 +120,6 @@ function isExtensionChannel(
   return channel.startsWith('extensions:')
 }
 
-type SettingsPageChannel = Extract<
-  HostBackedGuiChannel,
-  `worktrees:${string}` | `memory:${string}` | 'desktop-notifications:list'
->
-
-function isSettingsPageChannel(channel: HostBackedGuiChannel): channel is SettingsPageChannel {
-  return (
-    isHostUiWorktreesChannel(channel) ||
-    isHostUiMemoryChannel(channel) ||
-    channel === 'desktop-notifications:list'
-  )
-}
-
-/** Settings pages served by the Host: Worktrees, Memory, and Notifications' outstanding list. */
-function dispatchSettingsPageOperation(channel: SettingsPageChannel, args: readonly unknown[]) {
-  if (isHostUiWorktreesChannel(channel)) return dispatchHostUiWorktreesOperation(channel, args)
-  if (isHostUiMemoryChannel(channel)) return dispatchHostUiMemoryOperation(channel, args)
-  return requireHostUiArgCount(args, 0).pipe(
-    Effect.andThen(Effect.sync(() => listOutstandingDesktopNotifications())),
-  )
-}
-
 function dispatchHostUiChannel(
   channel: Exclude<HostBackedGuiChannel, HostUiRevision35Channel | HostUiFirstRunChannel>,
   args: readonly unknown[],
@@ -181,7 +154,7 @@ function dispatchHostUiChannel(
   if (isSkillsChannel(channel)) {
     return dispatchHostUiSkillsOperation(channel, args)
   }
-  if (isSettingsPageChannel(channel)) return dispatchSettingsPageOperation(channel, args)
+  if (isHostUiPageChannel(channel)) return dispatchHostUiPageOperation(channel, args)
   if (isHostUiAgentDefinitionChannel(channel)) {
     if (negotiatedRevision !== undefined && negotiatedRevision < HOST_UI_REVISION_11) {
       return invalidHostUiInput('Agent definitions require Local Session protocol revision 11.')

@@ -42,7 +42,7 @@ function settledTurnHarness() {
         { label: 'A', model: 'p/a', roleDescription: 'A', color: 'blue' },
         { label: 'B', model: 'p/b', roleDescription: 'B', color: 'amber' },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: 4 },
+      stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
     },
     createTurnMetadata: () => null,
     onTurnComplete,
@@ -53,6 +53,7 @@ function settledTurnHarness() {
       on: (event: string, handler: (event: unknown, ctx: unknown) => unknown) => {
         handlers.set(event, handler)
       },
+      registerTool: vi.fn(),
     }),
   )
   const ctx = { modelRegistry: { find: () => undefined } }
@@ -127,7 +128,7 @@ it('ends the loop when the host calls fail, so no later run is judged as a turn'
         { label: 'A', model: 'p/a', roleDescription: 'A', color: 'blue' },
         { label: 'B', model: 'p/b', roleDescription: 'B', color: 'amber' },
       ],
-      stop: { primary: 'consensus', maxTurnsSafety: 4 },
+      stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
     },
     createTurnMetadata: () => null,
     onTurnComplete,
@@ -138,6 +139,7 @@ it('ends the loop when the host calls fail, so no later run is judged as a turn'
       on: (event: string, handler: (event: unknown, ctx: unknown) => unknown) => {
         handlers.set(event, handler)
       },
+      registerTool: vi.fn(),
     }),
   )
   const failure = new Error('The host could not start the next turn.')

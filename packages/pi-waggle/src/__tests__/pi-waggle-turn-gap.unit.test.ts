@@ -22,7 +22,7 @@ it('ends the Waggle when it may not start the next turn, though no Pi run is lef
           { label: 'A', model: 'p/a', roleDescription: 'A', color: 'blue' },
           { label: 'B', model: 'p/b', roleDescription: 'B', color: 'amber' },
         ],
-        stop: { primary: 'consensus', maxTurnsSafety: 4 },
+        stop: { stopEarlyOnAgreement: true, maxTurns: 4 },
       },
       createTurnMetadata: () => null,
       // The Stop signal is aborted right after the turn settles, in the gap before the next one.
@@ -39,6 +39,7 @@ it('ends the Waggle when it may not start the next turn, though no Pi run is lef
           handlers.set(event, handler)
         },
         sendMessage,
+        registerTool: vi.fn(),
         setModel: async () => true,
       }),
     )
