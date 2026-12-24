@@ -1,0 +1,163 @@
+import { useId, useState } from 'react'
+import { listQuery, type PullRequestLists } from '../hooks/usePullRequestLists'
+import { pullRequestListContent } from '../lib/pull-request-list-content'
+import {
+  groupCountLabel,
+  type PullRequestGroup,
+  type PullRequestListTab,
+  PULL_REQUEST_TAB_LABELS,
+} from '../lib/pull-request-list-model'
+import {
+  type PullRequestFilters,
+  usePullRequestsViewStore,
+} from '../state/pull-requests-view-store'
+import { PullRequestHostFailureRow } from './PullRequestHostFailure'
+import { PullRequestHostMore } from './PullRequestHostPages'
+import { PullRequestRow } from './PullRequestRow'
+import {
+  ListReadError,
+  NoHostConnected,
+  NothingToList,
+  PullRequestRowSkeletons,
+} from './PullRequestsListStates'
+import { moveBetweenRows, type PullRequestRowsFocus, rowsFocus } from './pull-request-rows-focus'
+
+/** Rows the first read shows while it runs: about a screenful of a short window. */
+const FIRST_READ_SKELETON_ROWS = 6
+
+function hasFilters(filters: PullRequestFilters) {
+  return Object.values(filters).some((value) => value !== undefined)
+}
+
+function PullRequestGroupSection({
+  group,
+  headed,
+  filters,
+  focus,
+  onRetry,
+}: {
+  readonly group: PullRequestGroup
+  /** "All" heads each view's group; a tab of one view needs no heading. */
+  readonly headed: boolean
+  readonly filters: PullRequestFilters
+  readonly focus: PullRequestRowsFocus
+  readonly onRetry: () => void
+}) {
+  const headingId = useId()
+  const query = listQuery(group.view, filters)
+  return (
+    <section aria-labelledby={headed ? headingId : undefined} className="pb-2">
+      {headed ? (
+        <h3
+          id={headingId}
+          className="sticky top-0 z-10 flex items-center gap-2 bg-bg px-2.5 pt-3 pb-1 text-xs font-semibold tracking-wider text-text-tertiary uppercase"
+        >
+          {PULL_REQUEST_TAB_LABELS[group.view]}
+          <span className="font-normal tabular-nums">{groupCountLabel(group)}</span>
+        </h3>
+      ) : null}
+      {headed && group.rows.length === 0 && group.failures.length === 0 ? (
+        <p className="px-2.5 py-2 text-xs text-text-tertiary">Nothing here.</p>
+      ) : null}
+      <ul>
+        {group.rows.map((row) => (
+          <li key={row.url}>
+            <PullRequestRow row={row} {...focus.rowProps(row.url)} />
+          </li>
+        ))}
+      </ul>
+      {group.failures.map((failure) => (
+        <PullRequestHostFailureRow key={failure.host} entry={failure} onRetry={onRetry} />
+      ))}
+      {group.more.map((more) => (
+        <PullRequestHostMore
+          key={more.host}
+          query={query}
+          host={more.host}
+          cursor={more.cursor}
+          named={group.more.length > 1}
+          focus={focus}
+        />
+      ))}
+    </section>
+  )
+}
+
+/**
+ * The list under the tabs (stories 35 to 37): "All" groups what waits on the person's review and
+ * what is theirs, each tab of one view lists that view, and every host's part sits beside the
+ * others. The list scrolls on its own, so its position stays while the detail changes.
+ */
+export function PullRequestsList({
+  lists,
+  selected,
+  panelId,
+  tabId,
+  onOpen,
+}: {
+  readonly lists: PullRequestLists
+  readonly selected: string | null
+  readonly panelId: string
+  readonly tabId: string
+  readonly onOpen: (url: string) => void
+}) {
+  const tab: PullRequestListTab = usePullRequestsViewStore((state) => state.tab)
+  const setFilters = usePullRequestsViewStore((state) => state.setFilters)
+  const [focused, setFocused] = useState<string | null>(null)
+  const filtered = hasFilters(lists.filters)
+  const content = pullRequestListContent(
+    tab,
+    { 'review-requested': lists.review, mine: lists.mine },
+    filtered,
+  )
+  const urls =
+    content.kind === 'groups'
+      ? content.groups.flatMap((group) => group.rows.map((row) => row.url))
+      : []
+  const tabStop = [focused, selected].find((url) => url !== null && urls.includes(url)) ?? urls[0]
+  const focus = rowsFocus({
+    selected,
+    tabStop: tabStop ?? null,
+    onOpen,
+    onFocus: setFocused,
+  })
+
+  return (
+    <div
+      id={panelId}
+      role="tabpanel"
+      aria-labelledby={tabId}
+      aria-busy={content.kind === 'loading'}
+      onKeyDown={moveBetweenRows}
+      className="@container/pr-list min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3"
+    >
+      {content.kind === 'loading' ? (
+        <PullRequestRowSkeletons rows={FIRST_READ_SKELETON_ROWS} />
+      ) : null}
+      {content.kind === 'error' ? (
+        <ListReadError error={content.error} onRetry={lists.refresh} />
+      ) : null}
+      {content.kind === 'no-host' ? <NoHostConnected /> : null}
+      {content.kind === 'empty' || content.kind === 'groups'
+        ? content.shared.map((failure) => (
+            <PullRequestHostFailureRow key={failure.host} entry={failure} onRetry={lists.refresh} />
+          ))
+        : null}
+      {content.kind === 'empty' ? (
+        <NothingToList tab={tab} filtered={filtered} onClearFilters={() => setFilters({})} />
+      ) : null}
+      {content.kind === 'groups'
+        ? content.groups.map((group) => (
+            <PullRequestGroupSection
+              key={group.view}
+              group={group}
+              headed={tab === 'all'}
+              filters={lists.filters}
+              focus={focus}
+              onRetry={lists.refresh}
+            />
+          ))
+        : null}
+    </div>
+  )
+}

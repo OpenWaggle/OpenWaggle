@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { windowButtonsInset } from '@/shared/lib/window-buttons'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
+import { SidebarPageHeaderSlotContext } from '@/shared/ui/SidebarPageHeaderSlot'
 import { ShowSidebarButton } from './ShowSidebarButton'
 import { useUIStore } from './ui-store'
 import { useFullscreen } from './useFullscreen'
@@ -23,6 +24,7 @@ export function SidebarPageFrame({ title, children }: SidebarPageFrameProps) {
   const sidebarOpen = useUIStore((state) => state.sidebarOpen)
   const toggleSidebar = useUIStore((state) => state.toggleSidebar)
   const isFullscreen = useFullscreen()
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
 
   return (
     <div
@@ -37,6 +39,7 @@ export function SidebarPageFrame({ title, children }: SidebarPageFrameProps) {
       >
         {sidebarOpen ? null : <ShowSidebarButton onToggleSidebar={toggleSidebar} />}
         <h1 className="min-w-0 truncate text-sm font-medium text-text-primary">{title}</h1>
+        <div ref={setHeaderSlot} className="no-drag ml-auto flex shrink-0 items-center gap-1.5" />
       </header>
       <div className="@container/settings flex min-h-0 min-w-0 flex-1 overflow-hidden">
         <PanelErrorBoundary
@@ -44,7 +47,7 @@ export function SidebarPageFrame({ title, children }: SidebarPageFrameProps) {
           resetKey={title}
           className="flex min-w-0 flex-1 overflow-hidden"
         >
-          {children}
+          <SidebarPageHeaderSlotContext value={headerSlot}>{children}</SidebarPageHeaderSlotContext>
         </PanelErrorBoundary>
       </div>
     </div>

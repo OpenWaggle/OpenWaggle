@@ -1,0 +1,137 @@
+import { useNavigate } from '@tanstack/react-router'
+import { GitPullRequest, type LucideIcon, PlugZap, SearchX, TriangleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
+import { Button } from '@/shared/ui/Button'
+import type { PullRequestListTab } from '../lib/pull-request-list-model'
+
+/** Placeholders a first read shows: as tall as the rows that replace them, so nothing jumps. */
+export function PullRequestRowSkeletons({ rows }: { readonly rows: number }) {
+  return (
+    <ul aria-hidden="true" data-qa="pull-request-skeleton">
+      {Array.from({ length: rows }, (_, index) => (
+        <li key={index} className="flex gap-2.5 px-2.5 py-2">
+          <span className="mt-0.5 size-3.5 shrink-0 rounded-full bg-bg-hover" />
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="h-5 w-3/4 rounded bg-bg-hover" />
+            <span className="h-4 w-1/2 rounded bg-bg-tertiary" />
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ListMessage({
+  icon: Icon,
+  title,
+  children,
+  action,
+}: {
+  readonly icon: LucideIcon
+  readonly title: string
+  readonly children: ReactNode
+  readonly action?: ReactNode
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+      <Icon aria-hidden="true" className="size-6 text-text-tertiary" />
+      <p className="text-sm font-medium text-text-primary">{title}</p>
+      <p className="max-w-xs text-xs text-text-tertiary">{children}</p>
+      {action === undefined ? null : <div className="mt-2">{action}</div>}
+    </div>
+  )
+}
+
+/** No Source control host is connected: the way to connect one. */
+export function NoHostConnected() {
+  const navigate = useNavigate()
+  return (
+    <ListMessage
+      icon={PlugZap}
+      title="No source control host connected"
+      action={
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => void navigate({ to: '/settings/$tab', params: { tab: 'connections' } })}
+        >
+          Open Connections
+        </Button>
+      }
+    >
+      Sign in to GitHub with gh, or save a token in Settings &gt; Connections, and the pull requests
+      that involve you appear here.
+    </ListMessage>
+  )
+}
+
+const NOTHING: Readonly<Record<PullRequestListTab, { title: string; body: string }>> = {
+  all: {
+    title: 'Nothing open involves you',
+    body: 'Open requests you wrote, or that wait on your review, appear here.',
+  },
+  'review-requested': {
+    title: 'Nothing waits on your review',
+    body: 'Requests whose authors ask for your review appear here.',
+  },
+  mine: {
+    title: 'You have nothing open',
+    body: 'Open requests you wrote or are assigned to appear here.',
+  },
+}
+
+/** The hosts answered and the tab holds nothing: because of the filters, or because nothing is open. */
+export function NothingToList({
+  tab,
+  filtered,
+  onClearFilters,
+}: {
+  readonly tab: PullRequestListTab
+  readonly filtered: boolean
+  readonly onClearFilters: () => void
+}) {
+  if (filtered) {
+    return (
+      <ListMessage
+        icon={SearchX}
+        title="Nothing matches these filters"
+        action={
+          <Button variant="secondary" size="sm" onClick={onClearFilters}>
+            Clear filters
+          </Button>
+        }
+      >
+        Remove a filter to see more.
+      </ListMessage>
+    )
+  }
+  return (
+    <ListMessage icon={GitPullRequest} title={NOTHING[tab].title}>
+      {NOTHING[tab].body}
+    </ListMessage>
+  )
+}
+
+/** The Host could not be asked at all; one host failing is a row of its own instead. */
+export function ListReadError({
+  error,
+  onRetry,
+}: {
+  readonly error: unknown
+  readonly onRetry: () => void
+}) {
+  return (
+    <ListMessage
+      icon={TriangleAlert}
+      title="The list could not be read"
+      action={
+        <Button variant="secondary" size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      }
+    >
+      {ipcErrorMessage(error)}
+    </ListMessage>
+  )
+}

@@ -1,0 +1,117 @@
+import { GitPullRequest } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
+import { cn } from '@/shared/lib/cn'
+import { usePageLayout } from '../hooks/usePageLayout'
+import { usePullRequestLists } from '../hooks/usePullRequestLists'
+import { usePullRequestSelection } from '../hooks/usePullRequestSelection'
+import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
+import { ChangeRequestDetailSlot } from './ChangeRequestDetailSlot'
+import { PullRequestsHeaderControls } from './PullRequestsHeaderControls'
+import { PullRequestsList } from './PullRequestsList'
+import { PullRequestsViewTabs } from './PullRequestsViewTabs'
+import { PULL_REQUEST_ROW_SELECTOR } from './PullRequestRow'
+
+function NothingOpen() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+      <GitPullRequest aria-hidden="true" className="size-6 text-text-tertiary" />
+      <p className="max-w-xs text-xs text-text-tertiary">Choose a request to read it here.</p>
+    </div>
+  )
+}
+
+function focusRow(list: HTMLElement | null, url: string) {
+  const rows = list?.querySelectorAll<HTMLElement>(PULL_REQUEST_ROW_SELECTOR) ?? []
+  for (const row of rows) {
+    if (row.dataset.url === url) {
+      row.focus()
+      return
+    }
+  }
+}
+
+/**
+ * The Pull requests page (glossary: Change requests page; issue #702, stories 34 to 38 and 45):
+ * the list beside the open request's detail. On a narrow page one shows at a time: a request opens
+ * over the list, and Back or Escape returns to the list, on the row it came from. The open
+ * request lives in the page's link, so a link and Back reopen it. The list can be hidden beside a
+ * request to give the detail the width (story 38).
+ */
+export function PullRequestsPage() {
+  const lists = usePullRequestLists()
+  const { selected, open, close } = usePullRequestSelection()
+  const { ref, layout } = usePageLayout()
+  const [listHidden, setListHidden] = useState(false)
+  const tab = usePullRequestsViewStore((state) => state.tab)
+  const idPrefix = useId()
+  const listRef = useRef<HTMLElement>(null)
+  const detailRef = useRef<HTMLElement>(null)
+  const returnTo = useRef<string | null>(null)
+  const narrow = layout === 'narrow'
+  const showList = narrow ? selected === null : !listHidden || selected === null
+  const showDetail = !narrow || selected !== null
+
+  function closeDetail() {
+    returnTo.current = selected
+    close()
+  }
+
+  useEscapeHotkey(closeDetail, { enabled: narrow && selected !== null })
+
+  // Focus follows the switch on a narrow page: into the request, and back to its row on close.
+  useEffect(() => {
+    if (selected === null) {
+      if (returnTo.current !== null) focusRow(listRef.current, returnTo.current)
+      returnTo.current = null
+      return
+    }
+    if (narrow && !detailRef.current?.contains(document.activeElement)) detailRef.current?.focus()
+  }, [selected, narrow])
+
+  return (
+    <div ref={ref} data-layout={layout} className="flex min-h-0 min-w-0 flex-1 bg-bg">
+      <PullRequestsHeaderControls lists={lists} />
+      <section
+        ref={listRef}
+        aria-label="Pull requests"
+        hidden={!showList}
+        className={cn(
+          'flex min-h-0 min-w-0 flex-col',
+          narrow ? 'flex-1' : 'shrink-0 border-r border-border',
+          layout === 'beside' && 'w-80',
+          layout === 'wide' && 'w-96',
+        )}
+      >
+        <PullRequestsViewTabs lists={lists} idPrefix={idPrefix} />
+        <PullRequestsList
+          key={tab}
+          lists={lists}
+          selected={selected}
+          panelId={`${idPrefix}-panel`}
+          tabId={`${idPrefix}-tab-${tab}`}
+          onOpen={open}
+        />
+      </section>
+      <section
+        ref={detailRef}
+        aria-label="Request"
+        tabIndex={-1}
+        hidden={!showDetail}
+        className="flex min-h-0 min-w-0 flex-1 flex-col"
+      >
+        {selected === null ? (
+          <NothingOpen />
+        ) : (
+          <ChangeRequestDetailSlot
+            url={selected}
+            onClose={closeDetail}
+            listHidden={!showList}
+            // A narrow page shows the list instead of the request, so the list's control goes back.
+            onToggleList={narrow ? closeDetail : () => setListHidden(!listHidden)}
+          />
+        )}
+      </section>
+    </div>
+  )
+}

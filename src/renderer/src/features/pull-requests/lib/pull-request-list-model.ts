@@ -1,0 +1,131 @@
+import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
+import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
+import type { ChangeRequestPageList } from '@shared/types/change-request-page'
+import type { SourceControlProviderId } from '@shared/types/change-request'
+
+/*
+ * What the Pull requests list shows, from the Host's per-host parts (issue #702, stories 35 to 37).
+ * A host that answered gives rows; one that failed gives one quiet row of its own, beside the
+ * others. A list view is one of the Host's views, or "All": the two read together and grouped.
+ */
+
+/** The Host's list views the page reads. */
+export type PullRequestListView = 'review-requested' | 'mine'
+
+/** The tabs above the list: one view, or every request that involves the person. */
+export type PullRequestListTab = PullRequestListView | 'all'
+
+export const PULL_REQUEST_LIST_TABS = ['all', 'review-requested', 'mine'] as const
+
+export const PULL_REQUEST_TAB_LABELS: Readonly<Record<PullRequestListTab, string>> = {
+  all: 'All',
+  'review-requested': 'Needs my review',
+  mine: 'Mine',
+}
+
+/** A row as the list draws it: the Host's summary, and the project here when the Host says. */
+export type PullRequestRowData = ChangeRequestSummary & { readonly projectPath?: string | null }
+
+/** A host that could not be read, with the reason it answered. */
+export interface PullRequestHostFailure {
+  readonly provider: SourceControlProviderId
+  readonly host: string
+  readonly failure: ChangeRequestFailure
+}
+
+/** A host whose first page has more rows behind it. */
+export interface PullRequestHostCursor {
+  readonly host: string
+  readonly cursor: string
+}
+
+/** One view's part of the list: its rows newest first, the hosts with more, and the failed ones. */
+export interface PullRequestGroup {
+  readonly view: PullRequestListView
+  readonly rows: readonly PullRequestRowData[]
+  readonly more: readonly PullRequestHostCursor[]
+  readonly failures: readonly PullRequestHostFailure[]
+}
+
+function updatedAtMs(row: ChangeRequestSummary) {
+  const time = row.updatedAt === null ? Number.NaN : Date.parse(row.updatedAt)
+  return Number.isNaN(time) ? 0 : time
+}
+
+/** Newest-updated first across hosts; a request that has no time goes last. */
+export function newestFirst(rows: readonly PullRequestRowData[]) {
+  return [...rows].sort((left, right) => updatedAtMs(right) - updatedAtMs(left))
+}
+
+/** One view's rows, more and failures, from the Host's answer; `hide` drops rows shown elsewhere. */
+export function groupOf(
+  view: PullRequestListView,
+  list: ChangeRequestPageList,
+  hide: ReadonlySet<string> = new Set(),
+) {
+  const rows: PullRequestRowData[] = []
+  const more: PullRequestHostCursor[] = []
+  const failures: PullRequestHostFailure[] = []
+  for (const part of list.hosts) {
+    if (!part.outcome.ok) {
+      failures.push({ provider: part.provider, host: part.host, failure: part.outcome })
+      continue
+    }
+    rows.push(...part.outcome.value.items.filter((row) => !hide.has(row.url)))
+    if (part.outcome.value.nextCursor !== null) {
+      more.push({ host: part.host, cursor: part.outcome.value.nextCursor })
+    }
+  }
+  const group: PullRequestGroup = { view, rows: newestFirst(rows), more, failures }
+  return group
+}
+
+function sameFailure(left: PullRequestHostFailure, right: PullRequestHostFailure) {
+  return (
+    left.host === right.host &&
+    left.failure.code === right.failure.code &&
+    left.failure.message === right.failure.message
+  )
+}
+
+/**
+ * A host that failed alike in every group is said once, above them; one that failed in one view
+ * only (GitLab cannot say what waits on the person's review) stays in that view's group.
+ */
+export function splitSharedFailures(groups: readonly PullRequestGroup[]) {
+  const [first, ...others] = groups
+  if (first === undefined || others.length === 0) return { shared: [], groups }
+  const shared = first.failures.filter((failure) =>
+    others.every((group) => group.failures.some((other) => sameFailure(failure, other))),
+  )
+  const isShared = (failure: PullRequestHostFailure) =>
+    shared.some((entry) => sameFailure(entry, failure))
+  return {
+    shared,
+    groups: groups.map((group) => ({
+      ...group,
+      failures: group.failures.filter((failure) => !isShared(failure)),
+    })),
+  }
+}
+
+/** How many a tab holds: exact when every host read its last page, "n+" otherwise. */
+export function groupCountLabel(group: PullRequestGroup) {
+  const count = String(group.rows.length)
+  return group.more.length > 0 ? `${count}+` : count
+}
+
+/** Every host the page has heard of, for the host menu, in the order the Host answered. */
+export function knownHosts(
+  lists: readonly ({
+    readonly hosts: readonly { readonly host: string; readonly provider: SourceControlProviderId }[]
+  } | null)[],
+) {
+  const hosts = new Map<string, SourceControlProviderId>()
+  for (const list of lists) {
+    for (const part of list?.hosts ?? []) {
+      if (!hosts.has(part.host)) hosts.set(part.host, part.provider)
+    }
+  }
+  return [...hosts].map(([host, provider]) => ({ host, provider }))
+}
