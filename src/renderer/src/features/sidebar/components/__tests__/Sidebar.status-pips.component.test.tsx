@@ -167,8 +167,8 @@ describe('Sidebar project pips', () => {
   })
 
   /**
-   * With no State chips (ADR 0093, amended 2026-12-22), the Done pip is how a finished session in a
-   * collapsed project is found. It is muted: a neutral pip, so it never reads as attention.
+   * Muted Done pips let a collapsed project surface finished sessions without reading as attention
+   * (added in ADR 0093's 2026-12-22 amendment and kept alongside the restored State strip).
    */
   it('counts an unread Done session in a muted pip, and drops it once visited', () => {
     useSessionStatusStore.setState({

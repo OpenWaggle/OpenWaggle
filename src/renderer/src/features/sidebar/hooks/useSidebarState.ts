@@ -1,4 +1,5 @@
 import { SessionId } from '@shared/types/brand'
+import type { SessionSummary } from '@shared/types/session'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useChat } from '@/features/chat/hooks'
@@ -9,8 +10,8 @@ import { usePreferencesStore } from '@/features/settings/state'
 import { projectName } from '@/shared/lib/format'
 import { useUIStore } from '@/shell/ui-store'
 import { useFullscreen } from '@/shell/useFullscreen'
-import { buildPinnedSessionRows } from '../lib/pinned-sessions'
-import { buildSidebarProjectGroups } from '../lib/sidebar-project-groups'
+import { buildPinnedSessionRows, type PinnedSessionRow } from '../lib/pinned-sessions'
+import { buildSidebarProjectGroups, type SidebarProjectGroups } from '../lib/sidebar-project-groups'
 import { hiveHomeQueenId, workerAttentionByQueen } from '../lib/worker-attention'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { isProjectExpanded, useSidebarViewStore } from '../state/sidebar-view-store'
@@ -49,6 +50,28 @@ function resolveActiveSessionState(
     matchingActiveWorkspace?.activeBranchId ?? matchingActiveSessionTree?.session.lastActiveBranchId
 
   return { activeBranchId, activeSessionId, matchingActiveSessionTree, matchingActiveWorkspace }
+}
+
+/**
+ * Every Session the sidebar represents: unpinned project and Chat rows, Parallel Waggle member
+ * Sessions (matching `SidebarProjectList`'s roll-ups), and Pinned rows, deduplicated by id so a
+ * pinned Parallel Waggle member is never counted twice. Unpinned Workers are excluded (ADR 0051).
+ */
+function collectListedSessions(
+  sessionGroups: SidebarProjectGroups,
+  pinnedRows: readonly PinnedSessionRow[],
+) {
+  const byId = new Map<string, SessionSummary>()
+  for (const group of sessionGroups.projects) {
+    for (const session of group.sessions) byId.set(String(session.id), session)
+    for (const session of group.parallelWaggleMemberSessions) byId.set(String(session.id), session)
+  }
+  for (const session of sessionGroups.chats) byId.set(String(session.id), session)
+  for (const session of sessionGroups.chatParallelWaggleMemberSessions) {
+    byId.set(String(session.id), session)
+  }
+  for (const row of pinnedRows) byId.set(String(row.session.id), row.session)
+  return [...byId.values()]
 }
 
 export function useSidebarState() {
@@ -119,11 +142,7 @@ export function useSidebarState() {
     projectLabel: displayProjectName,
     parallelWaggleGroups,
   })
-  const listedSessions = [
-    ...sessionGroups.projects.flatMap((group) => group.sessions),
-    ...sessionGroups.chats,
-    ...pinnedRows.map((row) => row.session),
-  ]
+  const listedSessions = collectListedSessions(sessionGroups, pinnedRows)
   const chipCounts = rowStates.rollUpFor(listedSessions)
   const search = useSidebarSearch({
     loadedSessions: sessions.sessions,
