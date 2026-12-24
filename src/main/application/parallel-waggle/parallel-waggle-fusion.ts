@@ -15,6 +15,7 @@ import type {
 } from '@shared/types/parallel-waggle'
 import type { SupportedModelId } from '@shared/types/llm'
 import type { ThinkingLevel } from '@shared/types/settings'
+import type { ParallelWaggleCommandCaller } from '../../ports/parallel-waggle-service'
 import * as Effect from 'effect/Effect'
 import {
   fusionModeFor,
@@ -32,7 +33,12 @@ import {
   FUSION_REPLY_CHARACTER_CAP,
   fusionDiffBudgetChars,
 } from '../parallel-waggle-fusion-prompt'
-import { refusal, type ParallelWaggleContext } from './parallel-waggle-context'
+import {
+  narrowedGroup,
+  refusal,
+  saveGroupHold,
+  type ParallelWaggleContext,
+} from './parallel-waggle-context'
 import { answerWithGroup, replayEarlierCommand } from './parallel-waggle-create'
 import { dropRefusedMembers, launchMembers } from './parallel-waggle-launch'
 import { refuseUnusableModels } from './parallel-waggle-plan'
@@ -143,6 +149,8 @@ export function beginFusion(
     readonly commandKey: string
     /** The group's automatic Fusion: its member is recorded on the claim that planned it. */
     readonly automatic?: boolean
+    /** The caller of the command: the group is held to its limits once the Fusion is accepted. */
+    readonly caller?: ParallelWaggleCommandCaller
   },
 ) {
   return Effect.gen(function* () {
@@ -228,18 +236,26 @@ export function beginFusion(
       createdAt: now,
       updatedAt: now,
     }
+    // The launch runs under the caller's limits. The group keeps them only once the launch is
+    // not refused: a launch the Host defers stays planned, and the sweep repeats it under them.
+    const held = narrowedGroup(group, input.caller, 'create')
     yield* input.automatic === true
       ? ctx.repository.insertAutoFusionMember(member)
       : ctx.repository.insertMembers([member])
-    const launched = yield* launchMembers(ctx, group, [member])
+    const launched = yield* launchMembers(ctx, held, [member])
     const message = yield* dropRefusedMembers(ctx, launched)
     if (message !== null) return refusal('model-unavailable', message)
+    yield* saveGroupHold(ctx, group, held)
     return yield* answerWithGroup(ctx, group.id, [member.id])
   })
 }
 
 /** Validates the selection of a `start-fusion` command and starts the Fusion. */
-export function startFusion(ctx: ParallelWaggleContext, command: StartParallelWaggleFusionCommand) {
+export function startFusion(
+  ctx: ParallelWaggleContext,
+  command: StartParallelWaggleFusionCommand,
+  caller?: ParallelWaggleCommandCaller,
+) {
   return Effect.gen(function* () {
     const group = yield* ctx.repository.getGroup(command.groupId)
     if (group === null) return refusal('group-not-found', 'The group no longer exists.')
@@ -276,6 +292,7 @@ export function startFusion(ctx: ParallelWaggleContext, command: StartParallelWa
       model: command.model,
       thinkingLevel: command.thinkingLevel,
       commandKey: command.idempotencyKey,
+      ...(caller === undefined ? {} : { caller }),
     })
   })
 }

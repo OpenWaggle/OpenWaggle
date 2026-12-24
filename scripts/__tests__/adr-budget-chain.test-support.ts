@@ -65,4 +65,17 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // main's budgets, and so do the startup modules: 5,321 against main's 5,320, the one more being
   // release-versions.ts in index.js, split out of update-feed.ts so both updaters share it.
   { name: 'main.startup.cli-node.bytes', from: 9_437_184, to: 9_502_720 },
+  // Parallel Waggle's operations (ADR 0106): the contract, the operation service, the Ask forks, the
+  // waggle CLI, the MCP tool and the hive actions. Against main 8bb901846 the window's entry
+  // measures 10,208,912 bytes (main 10,151,240), the Host's 9,730,654 (9,689,555), 5,348 startup
+  // modules (5,321) and boot.js 26,696 bytes (26,602). The CLI's 9,493,131 bytes (main 9,452,069)
+  // fit under the budget #723 raised, so main.startup.cli-node.bytes does not change here.
+  ...STARTUP_ENTRIES.map((entry) => ({
+    name: `main.startup.${entry}.bytes`,
+    from: 10_158_080,
+    to: 10_223_616,
+  })),
+  { name: 'main.startup.host-node.bytes', from: 9_699_328, to: 9_764_864 },
+  { name: 'main.startup.modules', from: 5_328, to: 5_360 },
+  { name: 'main.boot.bytes', from: 26_624, to: 26_880 },
 ]

@@ -1,5 +1,4 @@
 import type * as SqlClient from 'effect/sql/SqlClient'
-import { type ChatLifecycleCommand, chatFirstMessage } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
@@ -36,12 +35,12 @@ function makeChatFoldersRoot() {
 
 /**
  * Makes the folder a new Chat works in (ADR 0076), named from the message it starts with, readable
- * by its owner alone. The name ends with the Session's id, so a folder that is already there is
+ * by its owner alone (a fork of a Chat names it from the source's title). The name ends with the Session's id, so a folder that is already there is
  * never adopted. The folder Chat folders are made in is made readable by its owner alone too when
  * it is not there yet; one that is there keeps the mode it has.
  */
 export function makeChatFolder(
-  command: ChatLifecycleCommand,
+  firstMessage: string,
   sessionId: string,
   onFolder: (folderPath: string) => void,
 ) {
@@ -50,7 +49,7 @@ export function makeChatFolder(
     chatFoldersRoot(),
     chatFolderName({
       createdAt: new Date(),
-      firstMessage: chatFirstMessage(command),
+      firstMessage,
       sessionId,
     }),
   )

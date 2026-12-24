@@ -18,9 +18,9 @@ import { makeSqliteParallelWaggleGroupRepository } from '../../../adapters/sqlit
 import type { ParallelWaggleSessionFacts } from '../../../domain/parallel-waggle/parallel-waggle-session-facts'
 import type {
   ParallelWaggleLaunchInput,
+  ParallelWaggleRestartInput,
   ParallelWaggleSessionsShape,
 } from '../../../ports/parallel-waggle-sessions'
-import type { ParallelWaggleWorkspacesShape } from '../../../ports/parallel-waggle-workspaces'
 import { runMigrations } from '../../../services/database-migration-runner'
 import { APP_MIGRATIONS } from '../../../services/database-migrations'
 import {
@@ -30,6 +30,8 @@ import {
 import { makeParallelWaggleCaches, type ParallelWaggleContext } from '../parallel-waggle-context'
 import { makeParallelWaggleGroupService } from '../parallel-waggle-group-service'
 import { makeAdmission } from './parallel-waggle-admission.test-support'
+import { makeWorkspaces } from './parallel-waggle-workspaces.test-support'
+import { AskState, makeAskDoubles } from './parallel-waggle-ask.test-support'
 
 export const MODEL_A = 'anthropic/claude-sonnet-5-5'
 export const MODEL_B = 'openai/gpt-5.4'
@@ -61,6 +63,10 @@ export const DEFAULTS: ParallelWaggleDefaults = {
 export class World {
   launches: ParallelWaggleLaunchInput[] = []
   restarts: { sessionId: string; prompt: string; attachmentIds: readonly string[] }[] = []
+  /** Every restart as the Host got it, with the model and the ceiling it was sent. */
+  restartInputs: ParallelWaggleRestartInput[] = []
+  /** What Ask other models reads, and the forks it makes. */
+  ask = new AskState()
   setupHeld = new Set<string>()
   setupReleased = new Set<string>()
   refuseRestarts = false
@@ -145,6 +151,7 @@ export function makeSessions(world: World, sql: SqlClient.SqlClient) {
           runId: `run-${sessionId}`,
         } as const
       }),
+    ...makeAskDoubles(world, sql),
     facts: (sessionId) =>
       Effect.sync(() => {
         world.factsReads += 1
@@ -161,10 +168,12 @@ export function makeSessions(world: World, sql: SqlClient.SqlClient) {
         if (!world.setupReleased.delete(sessionId)) return 'clear' as const
         return 'released' as const
       }),
-    restart: ({ sessionId, prompt, attachmentIds }) =>
+    restart: (input) =>
       Effect.sync(() => {
+        const { sessionId, prompt, attachmentIds } = input
         if (world.refuseRestarts) return { status: 'refused', message: 'No.' } as const
         world.restarts.push({ sessionId, prompt, attachmentIds })
+        world.restartInputs.push(input)
         // The Run starts: it is active until the test says it ended.
         world.facts.set(sessionId, {
           ...world.facts.get(sessionId),
@@ -197,41 +206,6 @@ export function makeSessions(world: World, sql: SqlClient.SqlClient) {
       }),
     discardAttachments: ({ attachmentIds }) =>
       Effect.sync(() => void world.discarded.push(...attachmentIds)),
-  }
-  return shape
-}
-
-const NONE = { additions: 0, deletions: 0, files: 0 }
-
-export function makeWorkspaces(world: World) {
-  const shape: ParallelWaggleWorkspacesShape = {
-    resolveBase: () => Effect.succeed(world.base),
-    diffStats: ({ workingPath }) =>
-      Effect.succeed(world.diffs.get(workingPath) ?? (world.diffs.has(workingPath) ? null : NONE)),
-    snapshot: ({ workingPath, sessionId }) =>
-      Effect.sync(() => {
-        world.snapshots.push({ workingPath, sessionId })
-        const changed = (world.diffs.get(workingPath)?.files ?? 0) > 0
-        return {
-          ref: `refs/openwaggle/turn-checkpoints/${sessionId}/parallel-waggle-snapshot`,
-          commit: `snap-${sessionId}`,
-          hasChanges: changed,
-        }
-      }),
-    readDiff: ({ maxChars }) =>
-      Effect.succeed(
-        world.diffText.length > maxChars
-          ? { status: 'too-large' as const }
-          : { status: 'read' as const, text: world.diffText },
-      ),
-    removeWorktree: ({ worktreePath, force }) =>
-      Effect.sync(() => {
-        if (world.removalRefusal !== null) {
-          return { removed: false, reason: world.removalRefusal } as const
-        }
-        world.removed.push({ worktreePath, force })
-        return { removed: true } as const
-      }),
   }
   return shape
 }

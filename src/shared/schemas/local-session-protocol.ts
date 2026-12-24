@@ -25,6 +25,7 @@ import { localSessionProfileAuthoritySchema } from './local-session-profile'
 import { localSessionProfileManagementRequestSchema } from './local-session-profile-management'
 import { localUiCommandSchema } from './local-ui-command'
 import { localUpdateRequestSchema } from './local-update'
+import { parallelWaggleOperationRequestSchema } from './parallel-waggle-operations'
 import { scheduledTasksRequestSchema } from './scheduled-task'
 import { sessionHostEventCursorSchema } from './session-host-event-cursor'
 import { sessionControlMutationRequestSchema } from './session-control'
@@ -100,6 +101,12 @@ export const localSessionClientFrameSchema = Schema.Union([
 export const localScheduledTasksCommandPayloadSchema = Schema.Struct({
   contract: Schema.Literal('scheduled-tasks-v1'),
   request: scheduledTasksRequestSchema,
+})
+
+/** A Parallel Waggle operation of a caller other than the window (v1.1, ADR 0106). */
+export const localParallelWaggleCommandPayloadSchema = Schema.Struct({
+  contract: Schema.Literal('parallel-waggle-v1'),
+  request: parallelWaggleOperationRequestSchema,
 })
 
 export const localSessionCommandPayloadSchema = Schema.Union([
@@ -223,6 +230,7 @@ export const localSessionCommandPayloadSchema = Schema.Union([
     }),
   }),
   localScheduledTasksCommandPayloadSchema,
+  localParallelWaggleCommandPayloadSchema,
 ])
 
 export function decodeLocalSessionClientHello(value: unknown) {

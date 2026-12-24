@@ -1,6 +1,7 @@
 export const LOCAL_SESSION_CURRENT_REVISION = 40 as const
 export const LOCAL_SESSION_MEMORY_PROVIDERS_REVISION = 40 as const
 export const LOCAL_SESSION_WORKTREE_TOOLS_REVISION = 40 as const
+export const LOCAL_SESSION_PARALLEL_WAGGLE_OPERATIONS_REVISION = 40 as const
 export const LOCAL_SESSION_EXTENSION_INSTALL_REVISION = 39 as const
 export const LOCAL_SESSION_REPORT_WAKE_REVISION = 39 as const
 export const LOCAL_SESSION_PARALLEL_WAGGLE_REVISION = 39 as const
@@ -231,6 +232,10 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * `session-control-v2` `worktree-remove` and `worktree-recreate` commands, whose outcomes clients
  * decode exactly, and the `session-query-v2` `worktrees-list` query, which a revision-39 Host
  * decodes exactly and would reject.
+ * Revision 40 also carries the Parallel Waggle operations of callers other than the window (v1.1, ADR
+ * 0106), added before 40 shipped: the `parallel-waggle-v1` contract (`sessions:parallel-waggle-v1`)
+ * that `openwaggle waggle`, the `openwaggle_waggle` MCP tool and the `hive` tool's Parallel Waggle
+ * action send. It is a Session Control style contract, authorized as launching a Session is.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

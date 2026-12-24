@@ -12,29 +12,33 @@ import * as Layer from 'effect/Layer'
 import * as SqlClient from 'effect/sql/SqlClient'
 import { type HostRunnerServices, runHostEffect } from '../application/host-effect-runner'
 import { archiveSessionWithHive } from '../application/host-ui-hive-removal-operations'
+import { describeLocalSessionServerError } from '../session-host/local-session-server-frame'
 import { dispatchNestedLocalSessionCommand } from '../application/local-session-nested-command'
 import {
   ParallelWaggleSessions,
+  type ParallelWaggleForkInput,
+  type ParallelWaggleForkOutcome,
   type ParallelWaggleLaunchInput,
   type ParallelWaggleLaunchOutcome,
   type ParallelWaggleRestartInput,
   type ParallelWaggleRestartOutcome,
   type ParallelWaggleSessionsShape,
 } from '../ports/parallel-waggle-sessions'
+import { SessionModelChangeRefusedError } from '../errors'
 import { SessionControlAttachmentService } from '../ports/session-control-attachment-service'
+import { DESKTOP_CALLER, nestedCaller } from './parallel-waggle-nested-caller'
 import {
   attachmentBytes,
   copyUnboundAttachments,
   RETAINED_ATTACHMENT_OWNER,
 } from './parallel-waggle-attachment-copies'
 import {
+  readAskSource,
   readMemberCostUsd,
   readMemberFacts,
   readMemberLastReply,
 } from './parallel-waggle-sessions-read'
 import { sessionSetupState, settleSessionSetup } from './parallel-waggle-setup-host'
-
-const DESKTOP_CALLER = 'gui:local-user'
 
 function failure(cause: unknown) {
   return cause instanceof Error ? cause : new Error(String(cause))
@@ -57,10 +61,30 @@ function launchRequest(input: ParallelWaggleLaunchInput) {
   return { ...common, projectPath: input.projectPath, workspace } as const
 }
 
+/** The fork stops before the message and works in a worktree of its own, from the turn's commit. */
+function forkRequest(input: ParallelWaggleForkInput) {
+  const common = {
+    operation: 'fork',
+    sourceSessionId: input.sourceSessionId,
+    targetNodeId: input.nodeId,
+    position: 'before',
+    ...(input.title === undefined ? {} : { title: input.title }),
+  } as const
+  // A fork of a Chat is a Chat in a Chat folder of its own; the Host makes it (ADR 0106).
+  if (input.projectPath === null) return common
+  return {
+    ...common,
+    workspace: {
+      mode: 'new-worktree',
+      ...(input.baseCommit === null ? {} : { baseRef: input.baseCommit }),
+    },
+  } as const
+}
+
 function launch(input: ParallelWaggleLaunchInput) {
   return Effect.gen(function* () {
     const result = yield* dispatchNestedLocalSessionCommand({
-      caller: { callerId: DESKTOP_CALLER, workingDirectory: input.projectPath ?? process.cwd() },
+      caller: nestedCaller(input.projectPath ?? process.cwd(), input),
       payload: {
         contract: 'session-lifecycle-v2',
         request: {
@@ -98,12 +122,49 @@ function launch(input: ParallelWaggleLaunchInput) {
   })
 }
 
+function forkBefore(input: ParallelWaggleForkInput) {
+  return Effect.gen(function* () {
+    const result = yield* dispatchNestedLocalSessionCommand({
+      caller: nestedCaller(input.projectPath ?? process.cwd(), input),
+      payload: {
+        contract: 'session-lifecycle-v2',
+        request: {
+          contractVersion: SESSION_LIFECYCLE_CONTRACT_VERSION,
+          requestId: globalThis.crypto.randomUUID(),
+          idempotencyKey: input.idempotencyKey,
+          command: forkRequest(input),
+        },
+      },
+    }).pipe(Effect.mapError((error) => new Error(describeLocalSessionServerError(error))))
+    if (result.contract !== 'session-lifecycle-v2') {
+      return yield* Effect.fail(new Error('The Host answered a fork wrongly.'))
+    }
+    const { outcome } = result.response
+    if (outcome.effect === 'forked-session') {
+      return {
+        status: 'forked',
+        sessionId: SessionId(outcome.sessionId),
+      } as const satisfies ParallelWaggleForkOutcome
+    }
+    if (outcome.effect === 'rejected') {
+      if (outcome.retryable) {
+        return yield* Effect.fail(new Error(`The Host could not fork a Session: ${outcome.code}.`))
+      }
+      return {
+        status: 'refused',
+        message: `The Host refused to fork the Session (${outcome.code}).`,
+      } as const satisfies ParallelWaggleForkOutcome
+    }
+    return yield* Effect.fail(new Error('The Host answered a fork with another effect.'))
+  })
+}
+
 function restart(input: ParallelWaggleRestartInput) {
   return Effect.gen(function* () {
     // Before the first Run, the Session's setup may hold an answer a sibling's setup was given.
     yield* settleSessionSetup(input.sessionId)
     const result = yield* dispatchNestedLocalSessionCommand({
-      caller: { callerId: DESKTOP_CALLER, workingDirectory: process.cwd() },
+      caller: nestedCaller(process.cwd(), input, 'message'),
       payload: {
         contract: 'session-control-v2',
         request: {
@@ -113,7 +174,12 @@ function restart(input: ParallelWaggleRestartInput) {
           command: {
             operation: 'message',
             sessionId: input.sessionId,
-            input: { text: input.prompt, attachmentIds: [...input.attachmentIds] },
+            input: {
+              text: input.prompt,
+              attachmentIds: [...input.attachmentIds],
+              ...(input.model === undefined ? {} : { modelId: input.model }),
+              ...(input.thinkingLevel === undefined ? {} : { thinkingLevel: input.thinkingLevel }),
+            },
           },
         },
       },
@@ -130,7 +196,17 @@ function restart(input: ParallelWaggleRestartInput) {
           ? (outcome.message ?? `The Host refused to start the Run (${outcome.code}).`)
           : 'The Host kept the prompt as a Follow-up instead of starting a Run.',
     } as const satisfies ParallelWaggleRestartOutcome
-  })
+  }).pipe(
+    // A model the Host will not run (unknown, or its provider restricted) is a refusal, not a defect.
+    Effect.catch((error) =>
+      error instanceof SessionModelChangeRefusedError
+        ? Effect.succeed({
+            status: 'refused',
+            message: error.message,
+          } as const satisfies ParallelWaggleRestartOutcome)
+        : Effect.fail(error),
+    ),
+  )
 }
 
 function interrupt(input: { readonly sessionId: SessionId; readonly runId: string }) {
@@ -161,6 +237,8 @@ export function makeHostParallelWaggleSessions(sql: SqlClient.SqlClient) {
     facts: (sessionId) => viaHost(readMemberFacts(sessionId)),
     setupState: (sessionId) => viaHost(sessionSetupState(sessionId)),
     restart: (input) => viaHost(restart(input)),
+    askSource: (input) => viaHost(readAskSource(sql, input)),
+    forkBefore: (input) => viaHost(forkBefore(input)),
     lastReply: (input) => viaHost(readMemberLastReply(input)),
     costUsd: (input) => viaHost(readMemberCostUsd(input)),
     interrupt: (input) => viaHost(interrupt(input)),

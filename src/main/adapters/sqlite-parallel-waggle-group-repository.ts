@@ -7,6 +7,7 @@ import {
   type ParallelWaggleMemberRecord,
 } from '../ports/parallel-waggle-group-repository'
 import {
+  encodeAuthority,
   GROUP_COLUMNS,
   groupFromRow,
   type GroupRow,
@@ -56,22 +57,37 @@ function readAndInsertMethods(sql: SqlClient.SqlClient) {
       sql
         .withTransaction(
           Effect.gen(function* () {
+            const sessionIds = members.flatMap((member) =>
+              member.sessionId === null ? [] : [member.sessionId],
+            )
+            if (sessionIds.length > 0) {
+              // Checked in the transaction that inserts, so two groups never both take a Session.
+              const taken = yield* sql<{
+                readonly id: string
+              }>`SELECT id FROM parallel_waggle_members
+                WHERE session_id IN ${sql.in(sessionIds)} LIMIT 1`
+              if (taken.length > 0) return false
+            }
+            const authorityJson = encodeAuthority(group.authority)
             const variantsJson =
               group.variants && group.variants.length > 0 ? JSON.stringify(group.variants) : null
             yield* sql`INSERT INTO parallel_waggle_groups (
                 id, idempotency_key, project_path, title, prompt_text, prompt_attachment_ids_json,
                 variants_json, base_ref, base_commit, workspace_mode, auto_fuse, fusion_model,
                 fusion_thinking_level, auto_fusion_state, auto_fusion_claimed_at,
-                auto_fusion_member_id, status, created_at, updated_at
+                auto_fusion_member_id, authorization_ceiling, authority_json, status, created_at,
+                updated_at
               ) VALUES (
                 ${group.id}, ${group.idempotencyKey}, ${group.projectPath}, ${group.title},
                 ${group.promptText}, ${JSON.stringify(group.promptAttachmentIds)}, ${variantsJson},
                 ${group.baseRef}, ${group.baseCommit}, ${group.workspace}, ${group.autoFuse ? 1 : 0},
                 ${group.fusionModel}, ${group.fusionThinkingLevel}, ${group.autoFusionState},
-                ${group.autoFusionClaimedAt}, ${group.autoFusionMemberId}, ${group.status},
+                ${group.autoFusionClaimedAt}, ${group.autoFusionMemberId}, ${group.authorizationCeiling},
+                ${authorityJson}, ${group.status},
                 ${group.createdAt}, ${group.updatedAt}
               )`
             for (const member of members) yield* insertMemberRow(sql, member)
+            return true
           }),
         )
         .pipe(Effect.orDie),
@@ -157,6 +173,17 @@ function updateMethods(sql: SqlClient.SqlClient) {
       sql`UPDATE parallel_waggle_groups SET status = ${status}, updated_at = ${Date.now()},
           closed_at = ${status === 'active' ? null : Date.now()}
         WHERE id = ${groupId}`.pipe(Effect.asVoid, Effect.orDie),
+    setGroupHold: (groupId, hold) => {
+      return sql`UPDATE parallel_waggle_groups
+        SET authorization_ceiling = ${hold.authorizationCeiling},
+          authority_json = ${encodeAuthority(hold.authority)}, updated_at = ${Date.now()}
+        WHERE id = ${groupId}`.pipe(Effect.asVoid, Effect.orDie)
+    },
+    deleteGroup: (groupId) =>
+      sql`DELETE FROM parallel_waggle_groups WHERE id = ${groupId}`.pipe(
+        Effect.asVoid,
+        Effect.orDie,
+      ),
     setGroupTitle: (groupId, title) =>
       sql`UPDATE parallel_waggle_groups SET title = ${title}, updated_at = ${Date.now()}
         WHERE id = ${groupId}`.pipe(Effect.asVoid, Effect.orDie),

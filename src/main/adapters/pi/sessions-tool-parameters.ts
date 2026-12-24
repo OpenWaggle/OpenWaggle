@@ -28,6 +28,7 @@ import { sessionsToolExportOperationParameters } from './sessions-tool-export-op
 import { sessionsToolReadParameters } from './sessions-tool-query-parameters'
 import { sessionsToolQueueParameters } from './sessions-tool-queue-parameters'
 import { sessionsToolScheduleParameters } from './sessions-tool-schedule-parameters'
+import { sessionsToolWaggleParameters } from './sessions-tool-waggle-parameters'
 import { sessionsToolWorktreeParameters } from './sessions-tool-worktree'
 
 const sessionTitle = Type.String({
@@ -277,6 +278,7 @@ export const sessionsToolParameters = Type.Union([
   ...sessionsToolQueueParameters,
   ...sessionsToolExportOperationParameters,
   ...sessionsToolScheduleParameters,
+  ...sessionsToolWaggleParameters,
   Type.Object({
     action: Type.Literal('wait'),
     sessionIds: Type.Array(Type.String(), {

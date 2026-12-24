@@ -30,6 +30,7 @@ export function sessionCliResultErrorKind(result: LocalSessionCommandResult) {
   }
   if (
     (result.contract === 'scheduled-tasks-v1' ||
+      result.contract === 'parallel-waggle-v1' ||
       result.contract === 'session-control-v2' ||
       result.contract === 'session-lifecycle-v2' ||
       result.contract === 'local-access-v1') &&

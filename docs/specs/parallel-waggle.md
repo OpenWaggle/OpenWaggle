@@ -135,8 +135,8 @@ CLI, an MCP tool and the agent's `hive` tool). The maintainer's decisions, all f
    settles. Agents, the CLI and MCP poll with `wait` and `read`.
 3. **Operations.** `run`, `wait`, `read`, `fuse`, `keep`, `list`, `archive`, `rename`, `retry`.
    `detach` and "add model" stay in the app. CLI `run` waits by default and prints the `read`
-   output (each Attempt's status, final reply, diff stats and Session id); `--no-wait` returns the
-   group id. MCP and the agent action return at once and use `wait`.
+   output (each Attempt's status, final reply, diff stats and Session id); `--no-wait` prints the
+   group as it started (no replies) and returns. MCP and the agent action return at once and use `wait`.
 4. **Ask other models: which message.** Any message of the person (message menu, next to Fork).
    Each new Attempt forks just before that message (`fork --position before`), its worktree starts
    from that turn's checkpoint (ADR 0011), and it sends that message again to its own model. New
@@ -189,6 +189,32 @@ CLI, an MCP tool and the agent's `hive` tool). The maintainer's decisions, all f
     this change, so the app still reads it, below every `waggle.json` and for Lineups and those defaults
     only, and never writes it. The file is not called "modes": "mode" already names access modes, Plan
     mode and the two Waggle modes.
+
+### Slice 2 as built (ADR 0106)
+
+- **Contract.** `parallel-waggle-v1` of protocol revision 40, one application service
+  (`executeParallelWaggleOperation`) and the group commands the window uses. It is authorized per
+  operation like the same act on a Session (`run`, `fuse`: `sessions:create` and `sessions:start`;
+  `wait`, `read`: `sessions:read`; `list`: `sessions:discover`; `keep`, `archive`, `rename`:
+  `sessions:organize`; `retry`: `sessions:message`), against every project and Session it reaches.
+- **CLI.** `openwaggle waggle run|wait|read|fuse|keep|list|archive|rename|retry`. `run` waits by
+  default (`--timeout-ms`, default 600000, exit 7 when it runs out), prints what `read` prints, and
+  `--no-wait` prints the group as it started and ignores `--timeout-ms`. `run` returns once no
+  Attempt is preparing or running, so an Attempt that waits for approval or an answer counts as
+  settled. `--json` prints the usual envelope.
+- **MCP and agent.** `openwaggle_waggle` is offered only with the grants of `run`, and the hive
+  tool's `waggle_*` actions to a Session that holds each action's own capability (the list above;
+  only `waggle_run` and `waggle_fuse` need `sessions:create` and `sessions:start`). MCP is the
+  stricter of the two on purpose: it is one tool, so it needs the grants of `run`. Both return at once.
+- **`run --from-session`.** Eligibility is decision 6, checked by the Host (a Hive Worker, an
+  archived Session, a Session in a group, a Run or a running Worker in progress, a message with
+  attachments and a message that is not the person's are refused with `source-not-eligible`,
+  `message-not-found` or `message-not-resendable`). Each new Attempt forks before the message into
+  a worktree from the nearest Turn checkpoint above the message that holds a snapshot (an older turn's
+  when the turn before it has none; the project's current commit, not the source Session's own
+  branch, when none does). The outcome does not say which base was used.
+  Forking a Chat makes a new Chat in a Chat folder of its own, for the person only.
+- **Not yet.** The window's **Ask other models** and the Default lineup control are slice 3.
 
 ### v1.1 delivery slices
 

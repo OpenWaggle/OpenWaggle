@@ -9,8 +9,20 @@ import { validateSessionsCliOptions } from '../sessions-cli-option-contract'
 /**
  * The tool actions without a `hive` subcommand or MCP operation of the same name (ADR 0053,
  * amendment of October 2026): Scheduled tasks keep their own `openwaggle schedules` command,
- * and an MCP server holds no lasting creator for them.
+ * and an MCP server holds no lasting creator for them; Parallel Waggle keeps its own `openwaggle
+ * waggle` command and `openwaggle_waggle` MCP tool (ADR 0106).
  */
+const PARALLEL_WAGGLE_ACTIONS = [
+  'waggle_archive',
+  'waggle_fuse',
+  'waggle_keep',
+  'waggle_list',
+  'waggle_read',
+  'waggle_rename',
+  'waggle_retry',
+  'waggle_run',
+  'waggle_wait',
+] as const
 const NOT_ON_THE_HIVE_CLI = [
   'schedule_create',
   'schedule_delete',
@@ -20,6 +32,7 @@ const NOT_ON_THE_HIVE_CLI = [
   'schedule_run_now',
   'schedule_runs',
   'schedule_update',
+  ...PARALLEL_WAGGLE_ACTIONS,
 ] as const
 const NOT_ON_MCP = NOT_ON_THE_HIVE_CLI
 

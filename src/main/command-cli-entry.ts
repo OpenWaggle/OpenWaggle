@@ -11,6 +11,7 @@ import { startRecoveryCliIfRequested } from './recovery-cli-entry'
 import { startSchedulesCliIfRequested } from './schedules-cli-entry'
 import { SESSION_CLI_EXIT } from './session-cli-exit-status'
 import { startHiveCliIfRequested } from './sessions-cli-entry'
+import { startWaggleCliIfRequested } from './waggle-cli-entry'
 import type { TopLevelCliCommand } from './top-level-cli-route'
 
 /**
@@ -23,6 +24,7 @@ export function startCommandCliIfRequested(argv: readonly string[]) {
     startAccessCliIfRequested(argv) ||
     startHiveCliIfRequested(argv) ||
     startSchedulesCliIfRequested(argv) ||
+    startWaggleCliIfRequested(argv) ||
     startAgentsCliIfRequested(argv) ||
     startRecoveryCliIfRequested(argv) ||
     startBrowserCliIfRequested(argv) ||

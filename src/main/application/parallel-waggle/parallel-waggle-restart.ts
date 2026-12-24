@@ -18,7 +18,15 @@ import {
   isUnstarted,
   type ParallelWaggleSessionFacts,
 } from '../../domain/parallel-waggle/parallel-waggle-session-facts'
-import { applied, type ParallelWaggleContext, refusal } from './parallel-waggle-context'
+import {
+  applied,
+  groupHold,
+  narrowedGroup,
+  type ParallelWaggleContext,
+  refusal,
+  saveGroupHold,
+} from './parallel-waggle-context'
+import type { ParallelWaggleCommandCaller } from '../../ports/parallel-waggle-service'
 import { publishGroup } from './parallel-waggle-publish'
 import type { ReadMember } from './parallel-waggle-summary'
 
@@ -27,6 +35,10 @@ const logger = createLogger('parallel-waggle')
 /** Attempts the Host saw held by their setup, so it starts them once the setup lets them. */
 export type HeldAttempts = Set<ParallelWaggleMemberId>
 
+/**
+ * Sends the Attempt's prompt again. It names no model: the Session still has the one it was
+ * launched with, and naming it would run the Host's model check on a start that never had one.
+ */
 function restartMember(
   ctx: ParallelWaggleContext,
   group: ParallelWaggleGroupRecord,
@@ -37,6 +49,7 @@ function restartMember(
     sessionId: facts.sessionId,
     prompt: member.launchPrompt ?? group.promptText,
     attachmentIds: member.launchAttachmentIds,
+    ...groupHold(group),
   })
 }
 
@@ -46,6 +59,7 @@ export function retryAttempt(
   group: ParallelWaggleGroupRecord,
   command: RetryParallelWaggleAttemptCommand,
   held: HeldAttempts,
+  caller?: ParallelWaggleCommandCaller,
 ) {
   return Effect.gen(function* () {
     if (group.status !== 'active') {
@@ -62,8 +76,12 @@ export function retryAttempt(
         'Only an Attempt whose run failed before its prompt was sent can start again.',
       )
     }
-    const outcome = yield* restartMember(ctx, group, member, facts)
+    // The send runs under the caller's ceiling (the group's authority stays, since a caller of
+    // Retry holds `sessions:message` only), and the group keeps that ceiling once it is accepted.
+    const heldGroup = narrowedGroup(group, caller, 'message')
+    const outcome = yield* restartMember(ctx, heldGroup, member, facts)
     if (outcome.status === 'refused') return refusal('member-not-retryable', outcome.message)
+    yield* saveGroupHold(ctx, group, heldGroup)
     held.delete(member.id)
     // A retried Attempt gives a skipped automatic Fusion another chance once it finishes.
     if (group.autoFusionState === 'skipped') {
@@ -72,7 +90,7 @@ export function retryAttempt(
     let reading = yield* publishGroup(ctx, group.id)
     // Retrying one Attempt after answering Workspace setup can also unblock its sibling Attempts.
     if (reading?.kind === 'active' && reading.unstarted.length > 0) {
-      const restarted = yield* restartReleasedAttempts(ctx, group, reading.unstarted, held)
+      const restarted = yield* restartReleasedAttempts(ctx, heldGroup, reading.unstarted, held)
       if (restarted) reading = yield* publishGroup(ctx, group.id)
     }
     return applied(reading?.kind === 'active' ? reading.summary : null, [])
