@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 
 /** From this width the list and the detail sit beside each other; narrower, one shows at a time. */
 const BESIDE_MIN_PX = 672
@@ -22,7 +22,10 @@ function layoutFor(width: number | null) {
 export function usePageLayout() {
   const [width, setWidth] = useState<number | null>(null)
 
-  function measure(node: HTMLElement | null) {
+  // A callback ref with a new identity is detached and attached again, so the observer is
+  // rebuilt on each render; React calls a stable one once per element (standards: identity an
+  // external API needs).
+  const measure = useCallback((node: HTMLElement | null) => {
     if (node === null) return undefined
     setWidth(node.getBoundingClientRect().width)
     const observer = new ResizeObserver((entries) => {
@@ -31,7 +34,7 @@ export function usePageLayout() {
     })
     observer.observe(node)
     return () => observer.disconnect()
-  }
+  }, [])
 
   return { ref: measure, layout: layoutFor(width) }
 }
