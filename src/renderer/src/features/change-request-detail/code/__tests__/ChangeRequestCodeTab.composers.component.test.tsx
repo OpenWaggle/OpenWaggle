@@ -1,0 +1,64 @@
+import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
+import { fireEvent, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { file, host, ok, patch, resetHost } from './code-tab-host'
+import { renderTab } from './code-tab.test-harness'
+import { draftChanges, resetWrites } from './code-tab-writes'
+
+/*
+ * The Code tab's line-comment composer and the keys it owns. Each test names the production line
+ * it was checked against: with that line broken, the test fails.
+ */
+
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
+    readChangeRequest: (await import('./code-tab-host')).readChangeRequest,
+    writeChangeRequest: (await import('./code-tab-writes')).writeChangeRequest,
+    changeRequestReviewDraft: (await import('./code-tab-writes')).changeRequestReviewDraft,
+    onSessionHostEvent: () => () => undefined,
+    onSessionHostResyncRequired: () => () => undefined,
+  }),
+}))
+
+vi.mock('@/features/diff-panel/components', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  DiffCodeView: (await import('./code-tab-host')).StubDiffCodeView,
+}))
+
+const APP = file('src/app.ts', 'modified', [2, 1])
+const WRITING = { ...NO_CHANGE_REQUEST_CAPABILITIES, diff: true, lineComments: true }
+/** What reaches the document: the page's Escape listens there. */
+const documentKeys = vi.fn()
+
+beforeEach(() => {
+  resetHost()
+  resetWrites()
+  host.pages.set(null, ok({ files: [APP], nextCursor: null }))
+  host.patches.set(APP.path, patch(APP.path, '@@ -1 +1,2 @@\n-old\n+new\n+more'))
+  documentKeys.mockClear()
+  document.addEventListener('keydown', documentKeys)
+})
+
+afterEach(() => document.removeEventListener('keydown', documentKeys))
+
+async function openComposer() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Select lines 1 to 2' }))
+  return screen.getByRole('textbox', { name: 'Comment on lines 1–2' })
+}
+
+describe('Code tab line-comment composer', () => {
+  // Checked against `event.stopPropagation()` in ChangeRequestDraftComment.tsx `DraftComposer`.
+  it('takes its own Escape: it closes and the page never sees the key', async () => {
+    renderTab({ capabilities: WRITING })
+    const field = await openComposer()
+    await userEvent.type(field, 'Half')
+    documentKeys.mockClear()
+
+    fireEvent.keyDown(field, { key: 'Escape' })
+
+    expect(screen.queryByRole('textbox', { name: /Comment on/u })).toBeNull()
+    expect(documentKeys).not.toHaveBeenCalled()
+    expect(draftChanges()).toEqual([])
+  })
+})

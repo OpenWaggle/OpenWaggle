@@ -1,5 +1,6 @@
 import { GitPullRequest } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { isTextEntryKeyEvent } from '@/shared/hooks/hotkey-input-policy'
 import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import { cn } from '@/shared/lib/cn'
 import { usePageLayout } from '../hooks/usePageLayout'
@@ -34,6 +35,25 @@ function focusRow(list: HTMLElement | null, url: string) {
   }
 }
 
+/** Focus is nowhere, or still in the detail that closed. */
+function focusLeftWith(detail: HTMLElement | null) {
+  const focused = document.activeElement
+  return focused === null || focused === document.body || Boolean(detail?.contains(focused))
+}
+
+/** Open menus, listboxes and popovers close on their own Escape; the request stays. */
+const OWN_ESCAPE = '[role="menu"], [role="listbox"], [role="dialog"]'
+
+/**
+ * Escape leaves the request only from outside a text field and an open menu: a field keeps its own
+ * Escape (a composer cancels, a filter clears) and what was typed in it, which leaving would lose.
+ */
+function leavesRequest(event: KeyboardEvent) {
+  if (isTextEntryKeyEvent(event)) return false
+  const target = event.target
+  return !(target instanceof Element && target.closest(OWN_ESCAPE) !== null)
+}
+
 /**
  * The Pull requests page (glossary: Change requests page; issue #702, stories 34 to 38 and 45):
  * the list beside the open request's detail. On a narrow page one shows at a time: a request opens
@@ -41,12 +61,6 @@ function focusRow(list: HTMLElement | null, url: string) {
  * request lives in the page's link, so a link and Back reopen it. The list can be hidden beside a
  * request to give the detail the width (story 38).
  */
-/** Focus is nowhere, or still in the detail that closed. */
-function focusLeftWith(detail: HTMLElement | null) {
-  const focused = document.activeElement
-  return focused === null || focused === document.body || Boolean(detail?.contains(focused))
-}
-
 export function PullRequestsPage() {
   const lists = usePullRequestLists()
   const { selected, open, close } = usePullRequestSelection()
@@ -71,7 +85,10 @@ export function PullRequestsPage() {
     close()
   }
 
-  useEscapeHotkey(closeDetail, { enabled: narrow && selected !== null })
+  useEscapeHotkey(closeDetail, {
+    enabled: narrow && selected !== null,
+    shouldHandle: leavesRequest,
+  })
 
   // Focus follows the switch on a narrow page: into the request, and back to its row on close,
   // however it closed (Back to the list, Escape, the browser's Back), unless the person moved it.

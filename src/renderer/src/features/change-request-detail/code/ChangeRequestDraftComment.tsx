@@ -44,7 +44,9 @@ function DraftComposer({
   const empty = editor.text.trim() === ''
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Escape') {
+      // The composer's own Escape: the page around it keeps the request open.
       event.preventDefault()
+      event.stopPropagation()
       drafts.cancel()
     }
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
