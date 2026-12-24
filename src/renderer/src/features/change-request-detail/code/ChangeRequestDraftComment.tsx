@@ -41,7 +41,8 @@ function DraftComposer({
   const { editor } = drafts.state
   if (editor === null) return null
   const { saving, error } = drafts.state
-  const empty = editor.text.trim() === ''
+  const moved = drafts.moved !== null
+  const empty = editor.text.trim() === '' || moved
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Escape') {
       // The composer's own Escape: the page around it keeps the request open.
@@ -67,9 +68,14 @@ function DraftComposer({
         onChange={(event) => drafts.write(event.target.value)}
         onKeyDown={onKeyDown}
       />
+      {moved ? (
+        <p className="text-xs text-text-secondary">
+          Its lines were on the previous commits. Select lines in the new ones to add it.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" onClick={drafts.cancel}>
-          Cancel
+          {moved ? 'Discard' : 'Cancel'}
         </Button>
         <Button
           variant="secondary"
@@ -131,6 +137,22 @@ export function DraftCommentCard({
   )
 }
 
+/**
+ * The new comment written before "Load new commits", above the files: it names where it was
+ * written, and goes back into the diff when lines of the new commits are selected.
+ */
+export function MovedDraftComment({ drafts }: { readonly drafts: ReviewDrafts }) {
+  const { moved } = drafts
+  if (moved === null) return null
+  const range = { line: moved.endLine ?? moved.line, startLine: moved.line }
+  const heading = `Comment on the previous commits, ${lineRangeText(range)} of ${moved.filePath}`
+  return (
+    <div className="@container shrink-0 border-b border-border">
+      <DraftComposer drafts={drafts} heading={heading} />
+    </div>
+  )
+}
+
 /** The Changes panel's sends to the agent; a review sends its comments on submit instead. */
 const sendNothing = () => undefined
 
@@ -144,7 +166,9 @@ export function draftReview(drafts: ReviewDrafts, path: string, lines: PatchLine
   )
   const { editor } = drafts.state
   const location =
-    editor?.mode === 'new' && editor.location.filePath === path ? editor.location : null
+    editor?.mode === 'new' && drafts.moved === null && editor.location.filePath === path
+      ? editor.location
+      : null
   const review: DiffCodeViewReview = {
     comments: placed.map(toReviewComment),
     activeCommentLocation: location,

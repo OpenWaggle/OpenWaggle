@@ -15,9 +15,17 @@ import { type CommentLocation, locationFields } from './draft-lines'
  * composer, so a refused save or a redrawn diff never loses it.
  */
 
-/** The comment being written: a new one on a range, or a saved one being edited. */
+/**
+ * The comment being written: a new one on a range of the patch read at `pin`, or a saved one
+ * being edited (it keeps the head it was written on).
+ */
 export type CommentEditor =
-  | { readonly mode: 'new'; readonly location: CommentLocation; readonly text: string }
+  | {
+      readonly mode: 'new'
+      readonly location: CommentLocation
+      readonly text: string
+      readonly pin: string | null
+    }
   | { readonly mode: 'edit'; readonly id: string; readonly text: string; readonly original: string }
 
 export interface EditorState {
@@ -35,7 +43,7 @@ function without<V>(map: ReadonlyMap<string, V>, key: string) {
 }
 
 /** A selection moves the composer, keeping its text; an edited comment keeps its edit. */
-function selected(state: EditorState, location: CommentLocation | null) {
+function selected(state: EditorState, location: CommentLocation | null, pin: string | null) {
   const { editor } = state
   if (location === null) {
     // Clearing the selection closes only an empty composer.
@@ -43,17 +51,30 @@ function selected(state: EditorState, location: CommentLocation | null) {
   }
   if (editor?.mode === 'edit' && editor.text !== editor.original) return state
   const next: EditorState = {
-    editor: { mode: 'new', location, text: editor?.mode === 'new' ? editor.text : '' },
+    editor: { mode: 'new', location, text: editor?.mode === 'new' ? editor.text : '', pin },
     saving: false,
     error: null,
   }
   return next
 }
 
+/**
+ * A new comment written on lines of the patch before "Load new commits": its line numbers name the
+ * old head, so it keeps its text but cannot be saved until a line of the new patch is picked.
+ * Empty, it simply closes.
+ */
+function withPin(state: EditorState, pin: string | null) {
+  const { editor } = state
+  if (editor?.mode !== 'new' || editor.pin === pin) return { state, moved: null }
+  if (editor.text.trim() === '') return { state: CLOSED, moved: null }
+  return { state, moved: editor.location }
+}
+
 export function useReviewDrafts(url: string, pin: string | null, read: boolean) {
   const draftRead = useChangeRequestReviewDraft(read ? url : null, pin)
   const actions = useChangeRequestReviewDraftActions(url, pin)
-  const [state, setState] = useState<EditorState>(CLOSED)
+  const [held, setState] = useState<EditorState>(CLOSED)
+  const { state, moved } = withPin(held, pin)
   const [deleting, setDeleting] = useState<ReadonlyMap<string, string | null>>(() => new Map())
   const comments = draftRead.draft?.comments ?? []
 
@@ -65,7 +86,7 @@ export function useReviewDrafts(url: string, pin: string | null, read: boolean) 
   const save = () => {
     const { editor } = state
     const body = editor?.text.trim() ?? ''
-    if (editor === null || body === '' || pin === null || state.saving) return
+    if (editor === null || body === '' || pin === null || state.saving || moved !== null) return
     const comment =
       editor.mode === 'edit' ? comments.find((entry) => entry.id === editor.id) : undefined
     if (editor.mode === 'edit' && comment === undefined) {
@@ -96,9 +117,11 @@ export function useReviewDrafts(url: string, pin: string | null, read: boolean) 
     loaded: draftRead.loaded,
     comments,
     state,
+    /** Where the new comment being written sat on the previous commits, or null. */
+    moved,
     /** The diff view's selection: opens or moves the composer. */
     select: (location: CommentLocation | null) =>
-      setState((current) => selected(current, location)),
+      setState((current) => selected(withPin(current, pin).state, location, pin)),
     edit: (comment: ChangeRequestReviewDraftComment) =>
       setState({
         editor: { mode: 'edit', id: comment.id, text: comment.body, original: comment.body },
@@ -106,9 +129,10 @@ export function useReviewDrafts(url: string, pin: string | null, read: boolean) 
         error: null,
       }),
     write: (text: string) =>
-      setState((current) =>
-        current.editor === null ? current : { ...current, editor: { ...current.editor, text } },
-      ),
+      setState((current) => {
+        const shown = withPin(current, pin).state
+        return shown.editor === null ? shown : { ...shown, editor: { ...shown.editor, text } }
+      }),
     cancel: () => setState(CLOSED),
     save,
     remove,

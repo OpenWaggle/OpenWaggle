@@ -1,5 +1,5 @@
 import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { file, host, ok, patch, resetHost } from './code-tab-host'
@@ -59,6 +59,63 @@ describe('Code tab line-comment composer', () => {
 
     expect(screen.queryByRole('textbox', { name: /Comment on/u })).toBeNull()
     expect(documentKeys).not.toHaveBeenCalled()
+    expect(draftChanges()).toEqual([])
+  })
+
+  // Checked against `moved !== null` in use-review-drafts.ts `save` and `drafts.moved === null` in
+  // ChangeRequestDraftComment.tsx `draftReview`.
+  it('keeps a comment written before Load new commits off the new lines until it is placed again', async () => {
+    const { rerenderTab, props } = renderTab({ capabilities: WRITING })
+    await userEvent.type(await openComposer(), 'Half')
+    rerenderTab({ headCommit: 'bbbbbbbbbb', capabilities: props.capabilities })
+    const [load] = screen.getAllByRole('button', { name: 'Load new commits' })
+    if (load === undefined) throw new Error('expected Load new commits')
+    await userEvent.click(load)
+    await waitFor(() => expect(screen.queryByText(/has new commits/u)).toBeNull())
+
+    const moved = await screen.findByRole('textbox', {
+      name: 'Comment on the previous commits, lines 1–2 of src/app.ts',
+    })
+    expect(moved).toHaveValue('Half')
+    expect(screen.queryByRole('textbox', { name: 'Comment on lines 1–2' })).toBeNull()
+    const add = screen.getByRole('button', { name: 'Add to review' })
+    expect(add).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(add)
+    fireEvent.keyDown(moved, { key: 'Enter', metaKey: true })
+    expect(draftChanges()).toEqual([])
+
+    // Placed again on the new commits, it keeps its text and saves on the new head.
+    const placed = await openComposer()
+    expect(placed).toHaveValue('Half')
+    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Add to review' }))
+    expect(draftChanges()).toEqual([
+      expect.objectContaining({
+        comment: expect.objectContaining({ line: 2, startLine: 1, headCommit: 'bbbbbbbbbb' }),
+      }),
+    ])
+  })
+
+  // Checked against `if (editor.text.trim() === '') return { state: CLOSED` in use-review-drafts.ts.
+  it('closes an empty composer on Load new commits, and Discard drops a written one', async () => {
+    const { rerenderTab, props } = renderTab({ capabilities: WRITING })
+    await openComposer()
+    rerenderTab({ headCommit: 'bbbbbbbbbb', capabilities: props.capabilities })
+    const [load] = screen.getAllByRole('button', { name: 'Load new commits' })
+    if (load === undefined) throw new Error('expected Load new commits')
+    await userEvent.click(load)
+
+    await waitFor(() => expect(screen.queryByText(/has new commits/u)).toBeNull())
+    expect(screen.queryByRole('textbox', { name: /Comment on/u })).toBeNull()
+
+    await userEvent.type(await openComposer(), 'Kept')
+    rerenderTab({ headCommit: 'cccccccccc', capabilities: props.capabilities })
+    const [again] = screen.getAllByRole('button', { name: 'Load new commits' })
+    if (again === undefined) throw new Error('expected Load new commits')
+    await userEvent.click(again)
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }))
+
+    expect(screen.queryByRole('textbox', { name: /Comment on/u })).toBeNull()
     expect(draftChanges()).toEqual([])
   })
 })

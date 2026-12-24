@@ -7,6 +7,7 @@ import { NewCommitsBanner } from './ChangeRequestCodeStates'
 import { ChangeRequestCodeToolbar } from './ChangeRequestCodeToolbar'
 import { type CodeTabWords, codeTabWords, cutShortText } from './code-tab-words'
 import { usePinnedCodeReads } from './use-pinned-code-reads'
+import { MovedDraftComment } from './ChangeRequestDraftComment'
 import { ChangeRequestReviewBar } from './ChangeRequestReviewBar'
 import { CodeReviewContext, useCodeReview } from './use-code-review'
 
@@ -128,6 +129,7 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
           words={words}
           onLoadNewCommits={loadNewCommits}
         />
+        <MovedDraftComment drafts={review.drafts} />
         <div
           id={ids.panes}
           tabIndex={-1}
