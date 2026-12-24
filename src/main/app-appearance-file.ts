@@ -14,9 +14,9 @@ import {
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
+import { legacySessionDatabasePath, sessionHostDatabasePath } from './boot/session-host-layout'
 import { createLogger } from './logger'
 import { platformPath, runPlatformEffect } from './platform/platform-services'
-import { DATABASE_FILE_NAME } from './services/database-constants'
 
 const logger = createLogger('app-appearance')
 
@@ -44,12 +44,25 @@ function processStartedAt() {
   return Date.now() - process.uptime() * TIME_UNIT.MILLISECONDS_PER_SECOND
 }
 
+/** Whether `file` exists and was made before `startedAtMs`; no creation time counts as before. */
+function madeBefore(fs: FileSystem.FileSystem, file: string, startedAtMs: number) {
+  return fs.stat(file).pipe(
+    Effect.map((info) =>
+      Option.match(info.birthtime, {
+        onNone: () => true,
+        onSome: (created) => created.getTime() < startedAtMs,
+      }),
+    ),
+    Effect.orElseSucceed(() => false),
+  )
+}
+
 /**
  * With no saved choice, the first start after the switch shipped of an install that existed
  * before it: that install was dark and keeps Dark (`initial-appearance.ts`), so its window opens
- * dark rather than in a light system's colours. Its settings database was made before this process
- * started; a new install's is made by the Host this start launched, or does not exist yet. A file
- * system that keeps no creation time reads as an existing install.
+ * dark rather than in a light system's colours. Its Session Host database, or the desktop store
+ * from before the Host (which the first Host start copies and moves aside), was made before this
+ * process started; a new install's is made by the Host this start launched, or does not exist yet.
  */
 export function existingInstallAppearance(
   userDataDirectory: string,
@@ -57,14 +70,18 @@ export function existingInstallAppearance(
 ) {
   const read = Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
-    const database = yield* fs.stat(platformPath().join(userDataDirectory, DATABASE_FILE_NAME))
-    const createdAtMs = Option.match(database.birthtime, {
-      onNone: () => 0,
-      onSome: (created) => created.getTime(),
-    })
-    return createdAtMs < processStartedAtMs ? LEGACY_APPEARANCE_CHOICE : null
+    const databases = [
+      sessionHostDatabasePath(userDataDirectory),
+      legacySessionDatabasePath(userDataDirectory),
+    ]
+    const made = yield* Effect.forEach(
+      databases,
+      (database) => madeBefore(fs, database, processStartedAtMs),
+      { concurrency: 'unbounded' },
+    )
+    return made.includes(true) ? LEGACY_APPEARANCE_CHOICE : null
   })
-  return runPlatformEffect(read.pipe(Effect.orElseSucceed(() => null)))
+  return runPlatformEffect(read)
 }
 
 /** The saved choice, or `null` when there is none to read. */

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { AppearanceChoice } from '@shared/types/appearance-preferences'
@@ -99,6 +99,13 @@ function savedFile() {
   return path.join(userData, 'appearance.json')
 }
 
+/** The Session Host's database, or the desktop store from before the Host. */
+async function makeDatabase(kind: 'session-host' | 'pre-host') {
+  if (kind === 'pre-host') return writeFile(path.join(userData, 'openwaggle.db'), '')
+  await mkdir(path.join(userData, 'session-host'))
+  return writeFile(path.join(userData, 'session-host', 'session-host.sqlite'), '')
+}
+
 beforeEach(async () => {
   userData = await mkdtemp(path.join(tmpdir(), 'app-appearance-'))
   shell.state.choice = 'system'
@@ -168,17 +175,25 @@ describe('the Appearance of the app windows', () => {
   })
 
   it.each([
-    ['an install from before the switch opens dark', 60_000, '#141719', 'dark'],
+    ['an install from before the switch opens dark', 'session-host', 60_000, '#141719', 'dark'],
     [
       'a new install, whose Host made the database this start, follows the system',
+      'session-host',
       -60_000,
       '#ffffff',
       'system',
     ],
+    [
+      'an install from before the Session Host, not yet moved, opens dark',
+      'pre-host',
+      60_000,
+      '#141719',
+      'dark',
+    ],
   ] as const)(
     'with no saved choice, %s',
-    async (_case, startedAfterDatabaseMs, openedOn, choice) => {
-      await writeFile(path.join(userData, 'openwaggle.db'), '')
+    async (_case, database, startedAfterDatabaseMs, openedOn, choice) => {
+      await makeDatabase(database)
       const processStartedAt = Date.now() + startedAfterDatabaseMs
       vi.spyOn(process, 'uptime').mockReturnValue((Date.now() - processStartedAt) / 1000)
 
