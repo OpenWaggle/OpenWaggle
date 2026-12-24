@@ -1,6 +1,6 @@
 {
   "name": "@openwaggle/waggle-core",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Runtime-neutral Waggle policy, prompts, state, presets, and turn orchestration primitives.",
   "type": "module",
   "license": "MIT",
@@ -12,7 +12,7 @@
     "url": "https://github.com/OpenWaggle/OpenWaggle.git",
     "directory": "packages/waggle-core"
   },
-  "homepage": "https://openwaggle.ai/docs/packages/waggle-core/0.2/",
+  "homepage": "https://openwaggle.ai/docs/packages/waggle-core/0.3/",
   "bugs": {
     "url": "https://github.com/OpenWaggle/OpenWaggle/issues"
   },

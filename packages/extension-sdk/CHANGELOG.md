@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0](https://github.com/OpenWaggle/OpenWaggle/compare/extension-sdk-v0.3.3...extension-sdk-v0.4.0) (2026-12-23)
+
+
+### Features
+
+* **extension-sdk:** let extensions add Memory providers that run alongside Comb ([#682](https://github.com/OpenWaggle/OpenWaggle/issues/682)) ([3c7c43c](https://github.com/OpenWaggle/OpenWaggle/commit/3c7c43c895db8435fc032d20d833a18a73a5f978))
+* **extension-sdk:** let extensions open note links in other apps and choose a folder ([#731](https://github.com/OpenWaggle/OpenWaggle/issues/731)) ([e48ad4f](https://github.com/OpenWaggle/OpenWaggle/commit/e48ad4fd19a1da3a8a7efd440400ba3a92d963db))
+* **extensions:** browse and install extensions from npm, git, a zip or a folder, with no Trust step ([#675](https://github.com/OpenWaggle/OpenWaggle/issues/675)) ([4c037e8](https://github.com/OpenWaggle/OpenWaggle/commit/4c037e8cca0827c9c6f95b03984124bd281bf665))
+
 ## [0.3.3](https://github.com/OpenWaggle/OpenWaggle/compare/extension-sdk-v0.3.2...extension-sdk-v0.3.3) (2026-12-18)
 
 

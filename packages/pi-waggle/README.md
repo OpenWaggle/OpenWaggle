@@ -3,11 +3,11 @@
 
 # @openwaggle/pi-waggle
 
-[![npm version](https://img.shields.io/npm/v/@openwaggle/pi-waggle?color=f5a623)](https://www.npmjs.com/package/@openwaggle/pi-waggle) [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.19-43853d)](https://openwaggle.ai/docs/packages/pi-waggle/0.2/) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/OpenWaggle/OpenWaggle/blob/main/packages/pi-waggle/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@openwaggle/pi-waggle?color=f5a623)](https://www.npmjs.com/package/@openwaggle/pi-waggle) [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.19-43853d)](https://openwaggle.ai/docs/packages/pi-waggle/0.3/) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/OpenWaggle/OpenWaggle/blob/main/packages/pi-waggle/LICENSE)
 
 Run two configurable Pi agents in alternating turns until they reach consensus or a safety limit.
 
-[Full documentation](https://openwaggle.ai/docs/packages/pi-waggle/0.2/) · [OpenWaggle](https://openwaggle.ai/) · [Issues](https://github.com/OpenWaggle/OpenWaggle/issues)
+[Full documentation](https://openwaggle.ai/docs/packages/pi-waggle/0.3/) · [OpenWaggle](https://openwaggle.ai/) · [Issues](https://github.com/OpenWaggle/OpenWaggle/issues)
 
 `@openwaggle/pi-waggle` adds a structured two-agent collaboration loop to Pi.
 
@@ -17,7 +17,7 @@ Waggle mode gives the same task to two configurable agents and lets them alterna
 
 For example, one agent can implement a change while another reviews it, an attacker can probe a design while a defender hardens it, or an advocate and critic can test competing approaches. Use Waggle mode when a task benefits from iteration and opposing viewpoints. Standard Pi mode is usually faster and cheaper for simple questions or one-step edits.
 
-The package depends on `@openwaggle/waggle-core`. It registers the `/waggle` and `/standard` commands and a `waggle_invoke` tool, renders each turn with Pi-native UI, and saves mode state as Pi custom entries.
+The package depends on `@openwaggle/waggle-core`. It registers the `/waggle` and `/standard` commands, the `waggle_invoke` tool, and the `waggle_agree` tool for early agreement, renders each turn with Pi-native UI, and saves mode state as Pi custom entries.
 
 ## Install in Pi
 
@@ -96,7 +96,7 @@ The default extension registers:
 | `/waggle new` | Creates a custom preset. |
 | `/waggle edit <preset-id>` | Edits a preset. Without an id, you pick one. |
 | `/waggle config` | Edits the active Waggle configuration. |
-| `/waggle turns <count>` | Sets the active turn safety limit. `max-turns` works too. |
+| `/waggle turns <count>` | Sets the active turn limit (2 to 20). `max-turns` works too. |
 | `/waggle off` | Disables Waggle mode for the current branch. |
 | `/standard` | Disables Waggle mode for the current branch. |
 
@@ -110,11 +110,36 @@ import { parsePiWaggleCommandArgs } from '@openwaggle/pi-waggle/commands'
 const intent = parsePiWaggleCommandArgs('code-review review this diff')
 ```
 
+## Early agreement with `waggle_agree`
+
+When `stop.stopEarlyOnAgreement` is on, the default extension registers the `waggle_agree` tool for the active Waggle turns. Each agent calls `waggle_agree` (with an optional short reason) when it agrees and has nothing to add. Once both agents have called it without intervening file-writing tool calls (`edit` or `write`) or substantive turns, the Waggle ends early. A conservative text-consensus check stays as a fallback when neither agent calls the tool.
+
 ## Let the agent start a Waggle
 
 The default extension registers a `waggle_invoke` tool for the standard Pi agent. The agent calls it with a preset, given as its id or name (case does not matter), and a self-contained prompt. The built-in presets are `code-review`, `debate` and `red-team`.
 
 The tool checks the preset and returns a `waggle-handoff` request in its result details, then ends the agent's turn. A host that reads that request, such as OpenWaggle, starts the Waggle from it. Pi on its own does not act on the request, so in plain Pi the agent's turn ends without starting a Waggle. Use `/waggle` there instead. The tool refuses to run inside a Waggle that is already running.
+
+## Where presets are stored
+
+Presets live in a `waggle.json` file, in the `sequential` section: `~/.pi/agent/waggle.json` for you and `.pi/waggle.json` in a project, which you can commit for your team.
+
+```json
+{
+  "sequential": {
+    "presets": [],
+    "hiddenBuiltInPresetIds": []
+  }
+}
+```
+
+A project preset beats a user preset with the same id. The extension reads and writes only the `sequential` section.
+
+The extension also reads the `sequential` section of the OpenWaggle app's files, `~/.openwaggle/waggle.json` and `<project>/.openwaggle/waggle.json`, so presets you save in the app show up in `/waggle`. When the `.pi` file and the app's file hold the same id, the one with the greater `updatedAt` shows, so an edit you make in `/waggle` or in the app reaches the other side, and a tie goes to your `.pi` file. The extension never writes an `.openwaggle` file. When the app deletes a preset that your `.pi` file or the old `waggle-presets.json` holds, it records the preset's `id` and `updatedAt` in `sequential.removed` of its own file. The extension honours that record: it hides your entry only while it still has that `updatedAt`, so a preset you saved again in `/waggle` since shows. Deleting or restoring in `/waggle` reaches only the `.pi` file, and `/waggle` says so when a preset still shows because the app's file holds it. Any other key in the file, such as the `parallel` section OpenWaggle keeps for Parallel Waggle, is left as it is. Presets you saved earlier in `waggle-presets.json` are still read, but only while the `waggle.json` in the same folder has no `sequential` section. The first time the extension saves, deletes, hides or restores a preset in that file, it copies the old file's presets and hidden built-in ids into the new `sequential` section, and from then on only that section counts. So deleting or restoring a preset that only the old file held works as for any other preset. `waggle.json` may be a symbolic link: the extension writes through it to the real file, and keeps the file's permissions. The old file is never written or deleted, and a file that cannot be read stops that first write instead of being skipped.
+
+### Version skew
+
+Sharing presets with the OpenWaggle app, both ways, needs this release (0.3) of the extension. Version 0.2.x does not read `~/.openwaggle/waggle.json` or `<project>/.openwaggle/waggle.json`, so presets saved in the app do not show up in its `/waggle`, and it keeps saving to `waggle-presets.json`. Once 0.3 has migrated a folder, by copying `waggle-presets.json` into the `sequential` section of `.pi/waggle.json` on its first save there, only that section counts, and what 0.2.x saves to `waggle-presets.json` afterwards is ignored. The app skips it too.
 
 ## Runtime state and messages
 
@@ -183,13 +208,13 @@ For runtime-neutral policy, use [`@openwaggle/waggle-core`](https://openwaggle.a
 | Pi TUI | Host-provided peer. Match your host's TUI version |
 | TypeBox (`typebox`) | Host-provided peer. Match the version your Pi host supplies |
 | Module format | ESM and CommonJS |
-| Pi Waggle documentation | 0.2 |
+| Pi Waggle documentation | 0.3 |
 
-The peer declarations accept any version, but that is not a guarantee of compatibility with every Pi release. Version 0.2 needs Pi 1.1.0 or newer, as the troubleshooting section explains. The [repository dependency catalog](https://github.com/OpenWaggle/OpenWaggle/blob/main/pnpm-workspace.yaml) records the versions used by the current source integration.
+The peer declarations accept any version, but that is not a guarantee of compatibility with every Pi release. Version 0.2 needs Pi 1.1.0 or newer, as the troubleshooting section explains. The [repository dependency catalog](https://github.com/OpenWaggle/OpenWaggle/blob/main/package.json) records the versions used by the current source integration.
 
 ## Reference and support
 
-- [Complete API reference](https://openwaggle.ai/docs/packages/pi-waggle/0.2/api-reference/)
+- [Complete API reference](https://openwaggle.ai/docs/packages/pi-waggle/0.3/api-reference/)
 - [npm package](https://www.npmjs.com/package/@openwaggle/pi-waggle)
 - [Package changelog](https://github.com/OpenWaggle/OpenWaggle/blob/main/packages/pi-waggle/CHANGELOG.md)
 - [Report an issue](https://github.com/OpenWaggle/OpenWaggle/issues/new)
@@ -203,6 +228,15 @@ The peer declarations accept any version, but that is not a guarantee of compati
 **Peer dependency warnings appear.** Install the Pi AI, coding-agent, TUI and `typebox` versions used by your host. The package's wildcard peer declarations do not select those versions for you.
 
 **A Waggle never moves to the next turn.** Version 0.2 starts the next turn on Pi's `agent_settled` event, which Pi added in 0.80.4. It reads the event's `aborted` flag, added in Pi 1.1.0, to end the Waggle when you press Escape. Use Pi 1.1.0 or newer.
+
+## Migrating from 0.2
+
+Version 0.3 adopts the `@openwaggle/waggle-core` 0.3 stop rule and adds tool-based early agreement:
+
+- **Stop configuration.** Presets now use `stop.stopEarlyOnAgreement` (boolean) and `stop.maxTurns` (2 to 20). Legacy 0.2 files using `stop.primary` and `stop.maxTurnsSafety` migrate automatically on read, and saving writes the 0.3 format. Upgrade `@openwaggle/pi-waggle` and `@openwaggle/waggle-core` together so older 0.2 installations do not skip presets saved by 0.3.
+- **Stop-policy types.** `PiWaggleTurnSummary` now requires `calledAgree: boolean` and `madeChanges: boolean`, and `PiWaggleStopPolicyState` requires `agreement: WaggleAgreementState`. Use `summarizePiWaggleTurnMessages` and `createPiWaggleStopPolicyState` to construct them.
+- **Preset files.** Presets are saved in the `sequential` section of `waggle.json` (`~/.pi/agent/waggle.json`, `.pi/waggle.json`) instead of `waggle-presets.json`, and the extension also reads the app's `.openwaggle/waggle.json` files, below its own. The old files are still read while the folder's `waggle.json` has no `sequential` section, and never written. The first write to `waggle.json` copies their presets and hidden built-in ids into it. Other keys in `waggle.json` are kept.
+- **Early agreement.** `waggle_agree` is registered when a Waggle starts with `stop.stopEarlyOnAgreement` enabled, and `madeProjectChanges` checks `edit` and `write` tool calls to withdraw the other agent's earlier agreement.
 
 ## Migrating from 0.1
 
