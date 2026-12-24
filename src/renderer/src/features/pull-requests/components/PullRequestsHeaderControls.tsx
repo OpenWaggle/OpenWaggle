@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
 import { SidebarPageHeaderActions } from '@/shared/ui/SidebarPageHeaderActions'
+import { usePageRefresh } from '../hooks/usePageRefresh'
 import type { PullRequestLists } from '../hooks/usePullRequestLists'
 import { knownHosts } from '../lib/pull-request-list-model'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
@@ -60,28 +61,35 @@ function HostMenu({ lists }: { readonly lists: PullRequestLists }) {
 }
 
 /**
- * The page's controls in the frame's bar: the host menu and Refresh. Refresh reads every list
- * again; while a read runs its icon turns and it says so, and a press then does nothing more.
+ * The page's controls in the frame's bar: the host menu and Refresh. Refresh reads the lists, the
+ * figure and the open request again past the Host's cache; while it or a list read runs its icon
+ * turns and it says so, and a press then does nothing more.
  */
-export function PullRequestsHeaderControls({ lists }: { readonly lists: PullRequestLists }) {
+export function PullRequestsHeaderControls({
+  lists,
+  selected,
+}: {
+  readonly lists: PullRequestLists
+  /** The open request's URL, or null when none is open. */
+  readonly selected: string | null
+}) {
+  const { running, refresh } = usePageRefresh(selected)
+  const busy = running || lists.refreshing
   return (
     <SidebarPageHeaderActions>
       <HostMenu lists={lists} />
       <Button
         variant="secondary"
         size="icon-md"
-        aria-label={lists.refreshing ? 'Refreshing' : 'Refresh'}
-        title={lists.refreshing ? 'Refreshing…' : 'Refresh'}
-        aria-busy={lists.refreshing}
+        aria-label={busy ? 'Refreshing' : 'Refresh'}
+        title={busy ? 'Refreshing…' : 'Refresh'}
+        aria-busy={busy}
         onClick={() => {
-          if (!lists.refreshing) lists.refresh()
+          if (!busy) void refresh()
         }}
         className="size-7"
       >
-        <RefreshCw
-          aria-hidden="true"
-          className={cn('size-3.5', lists.refreshing && 'animate-spin')}
-        />
+        <RefreshCw aria-hidden="true" className={cn('size-3.5', busy && 'animate-spin')} />
       </Button>
     </SidebarPageHeaderActions>
   )

@@ -16,6 +16,7 @@ function session(id: string, overrides: Partial<ChangeRequestLinkedSession> = {}
     projectPath: '/work/jotter',
     watching: false,
     archived: false,
+    onRequestBranch: false,
     ...overrides,
   }
   return linked

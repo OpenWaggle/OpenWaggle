@@ -73,7 +73,7 @@ export function PullRequestsPage() {
 
   return (
     <div ref={ref} data-layout={layout} className="flex min-h-0 min-w-0 flex-1 bg-bg">
-      <PullRequestsHeaderControls lists={lists} />
+      <PullRequestsHeaderControls lists={lists} selected={selected} />
       <section
         ref={listRef}
         aria-label="Pull requests"
