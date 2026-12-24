@@ -26,13 +26,15 @@ Turning a model on only adds it to the selector. A session that already uses ano
 
 ## Use a proxy
 
-If your network reaches the internet only through a proxy, open **Connections**, enter its address under **Network proxy** > **Proxy address**, and click **Save**. Model requests, pull requests, MCP servers, web search, update checks and extension installs then go through it. So do the commands OpenWaggle starts, such as `git`, `gh`, `glab` and the agent's shell commands, and the `openwaggle update`, `setup` and `providers` commands. **Remove** clears the address.
+If your network reaches the internet only through a proxy, open **Connections**, enter its address under **Network proxy** > **Proxy address**, and click **Save**. Model requests, pull requests, MCP servers, web search, update checks and extension installs then go through it. So do the commands OpenWaggle starts, such as `git`, `gh`, `glab` and the agent's shell commands, and the `openwaggle update`, `setup` and `providers` commands. **Remove** clears the address. Your shell's proxy then applies again, if it has one.
 
 Write the address as `http://proxy.example.com:8080`. An address without a scheme, such as `proxy.example.com:8080`, means `http://`. If the proxy asks for a user name and password, put them in the address: `http://user:password@proxy.example.com:8080`. OpenWaggle shows the address with them hidden, as `http://***@proxy.example.com:8080`. The agent's shell commands can still use the password, but their output shows `[redacted]` in its place. A proxy that starts with `socks5://` is refused, because OpenWaggle supports only `http` and `https` proxies.
 
 With no address saved, OpenWaggle uses `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` from your login shell. The line under the field says which proxy is in use and where it came from. Hosts listed in `NO_PROXY`, and this computer, are always reached directly.
 
-A saved proxy applies to new requests right away, with no restart. A command that is already running keeps the proxy it started with. The address is saved as `httpProxy` in Pi's `~/.pi/agent/settings.json`, so the `pi` CLI uses the same proxy.
+A saved proxy applies to new requests right away, with no restart. A command that is already running keeps the proxy it started with. The address is saved as `httpProxy` in Pi's `~/.pi/agent/settings.json`. The `pi` CLI uses it too, but only when `HTTPS_PROXY` and `HTTP_PROXY` are not set in its terminal.
+
+If `httpProxy` in that file is not a valid address, for example after an edit by hand, OpenWaggle uses no proxy at all, not even your shell's. **Network proxy** then shows **(not a valid proxy address)** in the field and **No proxy is in use** under it, with a message that says what is wrong. Save a valid address, or click **Remove** to go back to your shell's proxy.
 
 Behind a proxy, the proxy decides which MCP servers can be reached, as it does for a browser. OpenWaggle still refuses a server whose name it finds on a private network, as it does without a proxy.
 
