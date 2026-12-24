@@ -1,7 +1,8 @@
 import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
-import { Eye, LoaderCircle, SquarePen, SquareArrowOutUpRight } from 'lucide-react'
+import { Eye, FileDiff, LoaderCircle, SquareArrowOutUpRight, SquarePen } from 'lucide-react'
 import { useState } from 'react'
+import { requestNoun } from '@/features/change-request-inspector/components'
 import { useLinkedChangeRequestActions } from '@/queries/linked-change-requests'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -78,7 +79,7 @@ export function DetailWorkOn({
 }) {
   const { detail, projectPath } = page
   const work = useChangeRequestWorkOn(detail.url, onNotice)
-  const session = work.sessions.find((candidate) => !candidate.archived) ?? null
+  const session = work.session
   const workTitle =
     projectPath === null
       ? 'No project here holds this repository. Add it as a project to work on this request.'
@@ -110,6 +111,17 @@ export function DetailWorkOn({
       >
         Open Session
       </Button>
+      {work.onBranch ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          title={`Read this ${requestNoun(detail.repository.provider)}'s code in “${session.title}”'s Changes panel`}
+          leftIcon={<FileDiff className="size-3.5" aria-hidden="true" />}
+          onClick={() => work.open(session.sessionId, 'diff')}
+        >
+          Open in Changes
+        </Button>
+      ) : null}
       {workOn}
       <WatchButton session={session} url={detail.url} onNotice={onNotice} />
     </>
