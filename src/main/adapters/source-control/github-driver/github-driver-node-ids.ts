@@ -27,6 +27,9 @@ export function createPullRequestNodeIds() {
         if (oldest !== undefined) ids.delete(oldest)
       }
     },
+    forget: (host: string, target: ChangeRequestTarget) => {
+      ids.delete(keyOf(host, target))
+    },
   }
 }
 

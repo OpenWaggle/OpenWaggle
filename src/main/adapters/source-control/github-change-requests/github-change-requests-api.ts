@@ -19,6 +19,7 @@ import { createGithubApiClient, type GithubApiClient } from '../github-api/githu
 import type { GithubApiFetch } from '../github-api/github-api-http'
 import { createGithubChangeRequestDriver } from '../github-driver/github-change-request-driver'
 import type { GithubCredentialFor } from '../github-driver/github-driver-context'
+import { createPullRequestNodeIds } from '../github-driver/github-driver-node-ids'
 import {
   githubChangeRequestFailure,
   githubCredentialUse,
@@ -176,8 +177,11 @@ export function createGithubChangeRequests(options: GithubChangeRequestsOptions)
     fetch: options.fetch,
     onUnauthorized: options.onUnauthorized,
   })
+  // One cache for every driver made here: the account-retrying driver makes one per read attempt,
+  // and a node id is the same whichever account read it.
+  const nodeIds = createPullRequestNodeIds()
   const driverFor = (credentialFor: GithubCredentialFor, over: GithubApiClient) => {
-    const base = createGithubChangeRequestDriver({ client: over, credentialFor })
+    const base = createGithubChangeRequestDriver({ client: over, credentialFor, nodeIds })
     const driver: ChangeRequestDriver = {
       ...base,
       capabilities: { ...base.capabilities, branchLookup: true },

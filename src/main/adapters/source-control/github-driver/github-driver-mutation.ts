@@ -54,7 +54,9 @@ export async function runMutation(
 
 /**
  * A mutation on the pull request's node: runs `mutation` with `$id`, the node id the driver read
- * before (a node id never changes), or reads it first.
+ * before (a node id never changes), or reads it first. A remembered id GitHub no longer finds (the
+ * repository was renamed or transferred, and its old name taken again) is dropped, and the
+ * mutation runs once more with the id read again: GitHub applied nothing for an unknown node.
  */
 export async function mutatePullRequest(
   session: GithubSession,
@@ -66,11 +68,16 @@ export async function mutatePullRequest(
     readonly variables?: Readonly<Record<string, GithubJsonValue>>
   },
 ) {
-  let id = session.nodeIds?.get(session.host, target) ?? null
-  if (id === null) {
+  const withId = (id: string) =>
+    runMutation(session, { ...input, variables: { ...input.variables, id } })
+  const read = async () => {
     const pullRequest = await readPullRequestId(session, target)
-    if (!pullRequest.ok) return pullRequest
-    id = pullRequest.value.id
+    return pullRequest.ok ? withId(pullRequest.value.id) : pullRequest
   }
-  return runMutation(session, { ...input, variables: { ...input.variables, id } })
+  const known = session.nodeIds?.get(session.host, target) ?? null
+  if (known === null) return read()
+  const outcome = await withId(known)
+  if (outcome.ok || outcome.code !== 'not-found') return outcome
+  session.nodeIds?.forget(session.host, target)
+  return read()
 }

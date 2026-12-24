@@ -2,6 +2,7 @@ import type { SourceControlRepositoryIdentity } from '@shared/types/change-reque
 import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
 import { describe, expect, it, vi } from 'vitest'
 import { json, quotaHeaders, T0 } from '../../github-api/__tests__/github-api-fake-server'
+import { detailRow } from '../../github-driver/__tests__/github-driver-fixtures'
 import type { GithubCredentialFor } from '../../github-driver/github-driver-context'
 import type { GithubCliAccount } from '../github-account-reads'
 import { createGithubChangeRequests } from '../github-change-requests-api'
@@ -259,4 +260,34 @@ describe('reading GitHub as the gh account that can see the repository', () => {
       expect(server.sentWith).toContain(TOKENS['me-work'])
     },
   )
+})
+
+// github-change-request-driver.ts made a node-id cache per driver, and the retrying driver makes a
+// driver per read attempt, so the driver that wrote never had the id a read had found.
+describe('a write after a read, through the account-retrying driver', () => {
+  it('names the pull request by the id the read found: one request for the write', async () => {
+    const operations: string[] = []
+    const replies = [
+      () => json({ data: { repository: { pullRequest: detailRow() } } }),
+      () => json({ data: { updatePullRequest: { clientMutationId: null } } }),
+    ]
+    const changeRequests = createGithubChangeRequests({
+      fetch: async (_url, init) => {
+        operations.push(JSON.parse(typeof init.body === 'string' ? init.body : '{}').operationName)
+        return replies.shift()?.() ?? json({ message: 'no reply' }, { status: 599 })
+      },
+      credentialFor: credentialFor().resolve,
+      onUnauthorized: vi.fn(),
+      accounts: {
+        cliAccounts: async () => ACCOUNTS,
+        rememberAccount: vi.fn(async () => undefined),
+      },
+    })
+
+    await changeRequests.driver.detail(TARGET)
+    const outcome = await changeRequests.driver.update?.(TARGET, { title: 'Better title' })
+
+    expect(outcome).toMatchObject({ ok: true })
+    expect(operations).toEqual(['PullRequestDetail', 'UpdatePullRequest'])
+  })
 })

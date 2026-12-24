@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createPullRequestNodeIds } from '../github-driver-node-ids'
+import { json } from '../../github-api/__tests__/github-api-fake-server'
 import { data, detailRow, githubDriver, graphqlBody, HEAD, TARGET } from './github-driver-fixtures'
 
 /* A write names its pull request by the node id the driver already read (a title save, #702). */
@@ -46,6 +47,33 @@ describe('GitHub pull request node ids', () => {
       'PullRequestId',
     ])
     expect(graphqlBody(requests[2]).variables).toMatchObject({ id: 'PR_kwDOAAAB' })
+  })
+
+  // github-driver-mutation.ts sent a remembered id GitHub no longer resolved, and answered not-found.
+  it('drops a remembered id GitHub no longer finds, and writes once more with the id read again', async () => {
+    const gone = () =>
+      json({
+        data: null,
+        errors: [{ type: 'NOT_FOUND', path: ['updatePullRequest'], message: 'Could not resolve.' }],
+      })
+    const { driver, requests } = githubDriver([
+      data({ repository: { pullRequest: detailRow() } }),
+      gone,
+      data({ repository: { pullRequest: { id: 'PR_moved', headRefOid: HEAD } } }),
+      data({ updatePullRequest: ACK }),
+    ])
+
+    await driver.detail(TARGET)
+    const outcome = await driver.update?.(TARGET, { title: 'Better title' })
+
+    expect(outcome).toMatchObject({ ok: true })
+    expect(operations(requests)).toEqual([
+      'PullRequestDetail',
+      'UpdatePullRequest',
+      'PullRequestId',
+      'UpdatePullRequest',
+    ])
+    expect(graphqlBody(requests[3]).variables).toMatchObject({ id: 'PR_moved' })
   })
 
   it('keeps at most 256 ids, dropping the oldest, keyed by host and request', () => {
