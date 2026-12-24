@@ -25,18 +25,26 @@ vi.mock('@/shared/lib/ipc', async () => ({
 
 const URL = 'https://github.com/o/r/pull/12'
 
-function check(id: string, status: ChangeRequestCheck['status'] = 'failed') {
-  const row: ChangeRequestCheck = { id, name: 'test', status, url: null }
+function check(id: string, status: ChangeRequestCheck['status'] = 'failed', name = 'test') {
+  const row: ChangeRequestCheck = { id, name, status, url: `https://ci/${id}` }
   return row
 }
 
-function checksRead(checks: readonly ChangeRequestCheck[]) {
-  const value: ChangeRequestChecks = { headCommit: 'abc', state: 'failing', checks }
+function checksRead(checks: readonly ChangeRequestCheck[], headCommit = 'abc') {
+  const value: ChangeRequestChecks = { headCommit, state: 'failing', checks }
   return { section: 'checks', outcome: { ok: true, value } }
 }
 
 function rows(outcome: ChangeRequestOutcome<ChangeRequestChecks> | null) {
   return outcome?.ok === true ? outcome.value.checks.map((row) => row.id) : null
+}
+
+/** Each shown row as `id status`, with the note a held row carries. */
+function shown(outcome: ChangeRequestOutcome<ChangeRequestChecks> | null) {
+  if (outcome?.ok !== true) return outcome === null ? null : 'failed'
+  return outcome.value.checks.map((row) =>
+    [row.id, row.status, row.description].filter(Boolean).join(' '),
+  )
 }
 
 async function advance(ms: number) {
@@ -45,10 +53,10 @@ async function advance(ms: number) {
   })
 }
 
-function renderDetail() {
+function renderDetail(url = URL) {
   return renderHookWithQueryClient(() => ({
-    checks: useChangeRequestDetailChecks(URL),
-    write: useChangeRequestWrite(URL),
+    checks: useChangeRequestDetailChecks(url),
+    write: useChangeRequestWrite(url),
   }))
 }
 
@@ -115,5 +123,97 @@ describe('a re-run check', () => {
 
     expect(mocks.readChangeRequest).toHaveBeenCalledTimes(reads)
     inspector.unmount()
+  })
+})
+
+describe('the hold of a re-run check', () => {
+  // A re-run is kept per request for the module's life: each test re-runs on its own request.
+  let request = 100
+
+  /** Shows `before`, re-runs `ids`, and answers the read after the write with `after`. */
+  async function rerun(before: readonly ChangeRequestCheck[], ids: string[], after: unknown) {
+    mocks.readChangeRequest.mockResolvedValueOnce(checksRead(before))
+    request += 1
+    const detail = renderDetail(`https://github.com/o/r/pull/${request}`)
+    await advance(0)
+    mocks.readChangeRequest.mockResolvedValue(after)
+    await act(() => detail.result.current.write.write({ action: 'rerun-checks', checkIds: ids }))
+    await advance(0)
+    return detail
+  }
+
+  it('holds the row as waiting while the read still lists the old run', async () => {
+    const { result, unmount } = await rerun(
+      [check('run-1')],
+      ['run-1'],
+      checksRead([check('run-1')]),
+    )
+
+    expect(shown(result.current.checks.outcome)).toEqual(['run-1 pending Re-running…'])
+    const outcome = result.current.checks.outcome
+    expect(outcome?.ok === true && outcome.value.checks[0]?.url).toBeNull()
+    expect(outcome?.ok === true && outcome.value.state).toBe('pending')
+    unmount()
+  })
+
+  it('ends when the head changes, answering the new head as read', async () => {
+    const { result, unmount } = await rerun([check('run-1')], ['run-1'], checksRead([]))
+    expect(shown(result.current.checks.outcome)).toEqual(['run-1 pending Re-running…'])
+
+    mocks.readChangeRequest.mockResolvedValue(
+      checksRead([check('lint-9', 'pending', 'lint')], 'def'),
+    )
+    await advance(6_000)
+    expect(shown(result.current.checks.outcome)).toEqual(['lint-9 pending'])
+
+    // The hold is over: the old head's read is not held again.
+    mocks.readChangeRequest.mockResolvedValue(checksRead([]))
+    await advance(10_000)
+    expect(shown(result.current.checks.outcome)).toEqual([])
+    unmount()
+  })
+
+  it('is not ended by another check of the same name', async () => {
+    const sibling = check('b-1', 'passed')
+    const { result, unmount } = await rerun([check('a-1'), sibling], ['a-1'], checksRead([sibling]))
+    expect(shown(result.current.checks.outcome)).toEqual(['b-1 passed', 'a-1 pending Re-running…'])
+
+    mocks.readChangeRequest.mockResolvedValue(checksRead([sibling, check('a-2', 'pending')]))
+    await advance(6_000)
+    expect(shown(result.current.checks.outcome)).toEqual(['b-1 passed', 'a-2 pending'])
+    unmount()
+  })
+
+  it('holds only the re-run rows: a check that finishes meanwhile shows its result', async () => {
+    const before = [check('run-1'), check('lint-1', 'pending', 'lint')]
+    const { result, unmount } = await rerun(
+      before,
+      ['run-1'],
+      checksRead([check('lint-1', 'pending', 'lint')]),
+    )
+
+    mocks.readChangeRequest.mockResolvedValue(checksRead([check('lint-1', 'passed', 'lint')]))
+    await advance(6_000)
+    expect(shown(result.current.checks.outcome)).toEqual([
+      'lint-1 passed',
+      'run-1 pending Re-running…',
+    ])
+    unmount()
+  })
+
+  it('outlasts a failed read, until the two minutes pass', async () => {
+    const failure = { section: 'checks', outcome: { ok: false, code: 'unknown', message: 'x' } }
+    const { result, client, unmount } = await rerun([check('run-1')], ['run-1'], failure)
+    expect(shown(result.current.checks.outcome)).toBe('failed')
+
+    mocks.readChangeRequest.mockResolvedValue(checksRead([]))
+    await advance(6_000)
+    expect(shown(result.current.checks.outcome)).toEqual(['run-1 pending Re-running…'])
+
+    await advance(2 * 60_000)
+    await act(() => client.refetchQueries())
+    await advance(0)
+    expect(shown(result.current.checks.outcome)).toEqual([])
+    unmount()
   })
 })

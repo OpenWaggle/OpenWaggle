@@ -1,5 +1,5 @@
 import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
-import type { ChangeRequestChecks } from '@shared/types/change-request-hosted'
+import type { ChangeRequestCheck, ChangeRequestChecks } from '@shared/types/change-request-hosted'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useSyncExternalStore } from 'react'
 import { readingFresh } from './change-request-refresh'
@@ -7,25 +7,29 @@ import { changeRequestQueryKeys } from './linked-change-request-keys'
 
 /*
  * A check re-run, as the window shows it (ADR 0108). GitHub lists a re-run's new run some seconds
- * after it took the request, so the read that follows the write can lack the check's row. The
- * shown detail reads the checks again about 5 s and 15 s after a re-run, past the Host's cache, and until a read lists
- * every re-run check by name, a read without one answers the rows shown before the write.
+ * after it took the request; until then a read lacks the check, or still lists its old run. The
+ * shown detail reads the checks again about 5 s and 15 s after a re-run, past the Host's cache.
+ * Until a read lists a new run of each re-run check, that check's row is held as waiting.
  */
 
 /** When the shown detail reads the checks again after a re-run, in ms after its answer. */
 const RERUN_READS_MS = [5_000, 15_000] as const
-/** The longest the rows before a re-run stand in for a read that lacks them. */
+/** The longest a re-run check's row is held. */
 const RERUN_HOLD_MS = 2 * 60_000
+/** What a held row says while its new run is not listed. */
+const RERUNNING_NOTE = 'Re-running…'
 
 type ChecksOutcome = ChangeRequestOutcome<ChangeRequestChecks>
 
 interface CheckRerun {
   /** When the host took the re-run, epoch milliseconds. */
   readonly at: number
-  /** The re-run checks' names: a new run has a new id, not a new name. */
-  readonly names: ReadonlySet<string>
-  /** The checks shown when the re-run was asked, or null when none were. */
-  readonly previous: ChecksOutcome | null
+  /** The head the re-run checks ran on; a read of another head ends the hold. */
+  readonly headCommit: string | null
+  /** Every check id shown when the re-run was asked: a new run has an id that is not one. */
+  readonly shownIds: ReadonlySet<string>
+  /** The re-run checks' rows as shown then, empty once the hold ended. */
+  readonly held: readonly ChangeRequestCheck[]
 }
 
 const reruns = new Map<string, CheckRerun>()
@@ -40,12 +44,14 @@ function subscribe(listener: () => void) {
 
 /** Records a re-run the host took, with the checks shown before it. */
 export function noteCheckRerun(url: string, checkIds: readonly string[], shown: unknown) {
-  const previous = isChecksOutcome(shown) && shown.ok ? shown : null
+  const previous = isChecksOutcome(shown) && shown.ok ? shown.value : null
   const ids = new Set(checkIds)
-  const names = new Set(
-    previous?.value.checks.flatMap((check) => (ids.has(check.id) ? [check.name] : [])) ?? [],
-  )
-  reruns.set(url, { at: Date.now(), names, previous })
+  reruns.set(url, {
+    at: Date.now(),
+    headCommit: previous?.headCommit ?? null,
+    shownIds: new Set(previous?.checks.map((check) => check.id) ?? []),
+    held: previous?.checks.filter((check) => ids.has(check.id)) ?? [],
+  })
   for (const listener of [...listeners]) listener()
 }
 
@@ -54,18 +60,62 @@ function isChecksOutcome(value: unknown): value is ChecksOutcome {
 }
 
 /**
- * What a checks read of `url` shows: the read, or the rows before a re-run while the read lacks a
- * re-run check. A read that lists them all, a failure, or one past the hold ends the hold.
+ * The held rows whose new run `checks` does not list yet. A name settles when the read lists as
+ * many checks of that name with an id not shown before the re-run as were re-run: a sibling of
+ * the same name, or the old run still listed, keeps the row held.
+ */
+function unsettled(rerun: CheckRerun, checks: readonly ChangeRequestCheck[]) {
+  const count = (rows: readonly ChangeRequestCheck[], name: string) =>
+    rows.filter((row) => row.name === name).length
+  const newRuns = checks.filter((check) => !rerun.shownIds.has(check.id))
+  return rerun.held.filter((row) => count(newRuns, row.name) < count(rerun.held, row.name))
+}
+
+/** A held row as it reads while its new run is not listed: running, with none of the old result. */
+function waiting(row: ChangeRequestCheck) {
+  const held: ChangeRequestCheck = {
+    id: row.id,
+    name: row.name,
+    status: 'pending',
+    url: null,
+    description: RERUNNING_NOTE,
+    ...(row.required === undefined ? {} : { required: row.required }),
+  }
+  return held
+}
+
+/** `value` with the `waiting` rows in place of their old runs, or after the read's rows. */
+function mergeHeld(value: ChangeRequestChecks, held: readonly ChangeRequestCheck[]) {
+  const heldById = new Map(held.map((row) => [row.id, waiting(row)]))
+  const listed = new Set(value.checks.map((check) => check.id))
+  const checks = [
+    ...value.checks.map((check) => heldById.get(check.id) ?? check),
+    ...held.filter((row) => !listed.has(row.id)).map(waiting),
+  ]
+  const failing = checks.some((check) => check.status === 'failed' || check.status === 'cancelled')
+  const merged: ChangeRequestChecks = { ...value, state: failing ? 'failing' : 'pending', checks }
+  return merged
+}
+
+/**
+ * What a checks read of `url` shows: the read, with each re-run check whose new run it does not
+ * list held as waiting. A failed read answers as itself and keeps the hold; a read of another
+ * head, the last re-run check settling, or the end of the 2 minutes ends it.
  */
 export function heldCheckRows(url: string, read: ChecksOutcome) {
   const rerun = reruns.get(url)
-  const previous = rerun?.previous ?? null
-  if (rerun === undefined || previous === null || rerun.names.size === 0) return read
-  const listed = read.ok ? new Set(read.value.checks.map((check) => check.name)) : null
-  const lacking = listed !== null && [...rerun.names].some((name) => !listed.has(name))
-  if (lacking && Date.now() - rerun.at < RERUN_HOLD_MS) return previous
-  reruns.set(url, { ...rerun, previous: null })
-  return read
+  if (rerun === undefined || rerun.held.length === 0 || !read.ok) return read
+  const pending =
+    Date.now() - rerun.at < RERUN_HOLD_MS && read.value.headCommit === rerun.headCommit
+      ? unsettled(rerun, read.value.checks)
+      : []
+  if (pending.length === 0) {
+    // The entry stays, with nothing held, so the timed reads keep their time.
+    reruns.set(url, { ...rerun, held: [] })
+    return read
+  }
+  const outcome: ChecksOutcome = { ok: true, value: mergeHeld(read.value, pending) }
+  return outcome
 }
 
 /**
