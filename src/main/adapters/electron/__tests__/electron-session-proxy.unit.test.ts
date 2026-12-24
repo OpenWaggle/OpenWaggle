@@ -46,6 +46,13 @@ beforeEach(async () => {
 })
 
 describe("Electron's sessions behind the Host's proxy", () => {
+  it('answers no sign-in, and throws nothing, for credentials that do not decode', async () => {
+    const address = 'http://ana:pa%zz@proxy.example:3128'
+    await applyElectronSessionProxy({ ...PROXY, httpProxy: address, httpsProxy: address })
+
+    expect(proxySignIn({ isProxy: true, host: 'proxy.example', port: 3128 })).toBeNull()
+  })
+
   it('sends both sessions through the proxy, NO_PROXY and loopback direct', async () => {
     await applyElectronSessionProxy(PROXY)
 

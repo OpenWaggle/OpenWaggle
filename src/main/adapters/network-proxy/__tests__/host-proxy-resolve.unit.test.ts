@@ -37,6 +37,15 @@ describe('a proxy address whose password is typed as is', () => {
     },
   )
 
+  it('refuses credentials with a % that starts no escape, and shows none of them', () => {
+    const problem =
+      'The user name or password of the proxy http://***@proxy.example:8080 has a % that starts no %XX escape. Write % as %25.'
+
+    expect(proxyAddressProblem(ADDRESSES[4] ?? '')).toBe(problem)
+    expect(proxyAddressProblem('http://S3cr%zz:Et9@proxy.example:8080')).toBe(problem)
+    expect(resolveHostProxy(ADDRESSES[4], {})).toEqual({ proxy: null, problem })
+  })
+
   it('shows an address that parses with its credentials hidden, and nothing after its host', () => {
     expect(redactProxyAddress(ADDRESSES[1] ?? '')).toBe('http://***@proxy.example:8080')
     expect(redactProxyAddress('http://proxy.example:8080/')).toBe('http://proxy.example:8080')

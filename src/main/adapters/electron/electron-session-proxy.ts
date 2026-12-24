@@ -54,9 +54,14 @@ export function proxySignIn(authInfo: Pick<AuthInfo, 'isProxy' | 'host' | 'port'
     const url = new URL(address)
     const port = Number(url.port) || DEFAULT_PORTS[url.protocol]
     if (url.username === '' || url.hostname !== authInfo.host || port !== authInfo.port) continue
-    return {
-      username: decodeURIComponent(url.username),
-      password: decodeURIComponent(url.password),
+    try {
+      return {
+        username: decodeURIComponent(url.username),
+        password: decodeURIComponent(url.password),
+      }
+    } catch {
+      // The Host refuses such an address; a sign-in request must never throw in the main process.
+      return null
     }
   }
   return null

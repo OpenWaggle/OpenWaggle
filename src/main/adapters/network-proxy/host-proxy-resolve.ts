@@ -61,11 +61,24 @@ export function redactProxyAddress(address: string) {
   return `${url.protocol}//${credentials}${url.host}`
 }
 
+/** Whether `value` is valid percent-encoding, as undici and Chromium decode a user name and password. */
+function decodes(value: string) {
+  try {
+    decodeURIComponent(value)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Why `address` cannot be a proxy, naming it with its credentials hidden; null when it can. */
 export function proxyAddressProblem(address: string) {
   const url = parsedProxyAddress(address)
   if (url === null) return INVALID_ADDRESS
   const shown = redactProxyAddress(address)
+  if (!decodes(url.username) || !decodes(url.password)) {
+    return `The user name or password of the proxy ${shown} has a % that starts no %XX escape. Write % as %25.`
+  }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     return `The proxy ${shown} uses ${url.protocol.slice(0, -1)}. OpenWaggle supports http and https proxies.`
   }
