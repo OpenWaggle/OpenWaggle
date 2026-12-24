@@ -90,6 +90,11 @@ function pinRefusal(write: Pinned, detail: ChangeRequestDetail) {
   )
 }
 
+/** The request as just read, or why the write cannot go ahead; a refusal may come with no read. */
+type CheckedDetail =
+  | { readonly refusal: null; readonly detail: ChangeRequestDetail }
+  | { readonly refusal: WriteRefusal; readonly detail?: ChangeRequestDetail }
+
 /** The request as just read, checked against the write; a pinned write reads it fresh. */
 async function checkedDetail(
   service: ChangeRequestService,
@@ -98,8 +103,10 @@ async function checkedDetail(
 ) {
   const pinned = isPinned(write)
   const detail = await service.detail(request, pinned ? { fresh: true } : {})
-  if (!detail.ok) return { refusal: resultOfFailure(detail), detail: null }
-  return { refusal: pinned ? pinRefusal(write, detail.value) : null, detail: detail.value }
+  const checked: CheckedDetail = detail.ok
+    ? { refusal: pinned ? pinRefusal(write, detail.value) : null, detail: detail.value }
+    : { refusal: resultOfFailure(detail) }
+  return checked
 }
 
 /** The result of a write, read back from the outcome the service answered. */
@@ -137,6 +144,48 @@ async function onRequest<T extends ChangeRequestWriteCandidate | ChangeRequestWr
   }
 }
 
+/** How long a confirmation the Host asked for stands: the native dialog waits on the person. */
+const CONFIRMATION_TTL_MS = 10 * 60_000
+/** The most confirmations waiting at once; the oldest goes first. */
+const MAX_PENDING_CONFIRMATIONS = 64
+
+/**
+ * The writes the Host asked the desktop app to confirm, each until it is applied once. A write
+ * that must be confirmed and was not asked for here is refused: the Host cannot see the dialog,
+ * but it can tell that nobody asked for one.
+ */
+const pendingConfirmations = new Map<string, number>()
+
+function confirmationKey(request: ChangeRequestTarget, write: ChangeRequestWrite) {
+  const { provider, host, owner, repository } = request.repository
+  return JSON.stringify([provider, host, owner, repository, request.number, write])
+}
+
+function askedToConfirm(request: ChangeRequestTarget, write: ChangeRequestWrite) {
+  const key = confirmationKey(request, write)
+  pendingConfirmations.delete(key)
+  pendingConfirmations.set(key, Date.now() + CONFIRMATION_TTL_MS)
+  while (pendingConfirmations.size > MAX_PENDING_CONFIRMATIONS) {
+    const oldest = pendingConfirmations.keys().next()
+    if (oldest.done) break
+    pendingConfirmations.delete(oldest.value)
+  }
+}
+
+/** Whether the Host asked to confirm this write lately; true once, as it is used up. */
+function tookConfirmation(request: ChangeRequestTarget, write: ChangeRequestWrite) {
+  const key = confirmationKey(request, write)
+  const expiresAt = pendingConfirmations.get(key)
+  pendingConfirmations.delete(key)
+  return expiresAt !== undefined && expiresAt > Date.now()
+}
+
+const NOT_CONFIRMED: WriteRefusal = {
+  status: 'failed',
+  code: 'unknown',
+  message: 'This needs your confirmation first, so nothing was changed. Try again.',
+}
+
 /** `change-requests:write-candidate`: whether the write may go ahead, and what to confirm. */
 export function changeRequestWriteCandidate(
   target: LinkedChangeRequestTarget,
@@ -148,7 +197,8 @@ export function changeRequestWriteCandidate(
     if (!confirm && !isPinned(write)) return READY
     const checked = await checkedDetail(service, request, write)
     if (checked.refusal !== null) return checked.refusal
-    if (!confirm || checked.detail === null) return READY
+    if (!confirm) return READY
+    askedToConfirm(request, write)
     const candidate: ChangeRequestWriteCandidate = {
       status: 'confirm',
       confirmation: confirmationOf(write, checked.detail, request),
@@ -164,6 +214,7 @@ export function applyChangeRequestWrite(
   backend: ChangeRequestUrlReadBackend,
 ) {
   return onRequest(target, backend, async (service, request) => {
+    if (needsConfirmation(write) && !tookConfirmation(request, write)) return NOT_CONFIRMED
     if (isPinned(write)) {
       const checked = await checkedDetail(service, request, write)
       if (checked.refusal !== null) return checked.refusal

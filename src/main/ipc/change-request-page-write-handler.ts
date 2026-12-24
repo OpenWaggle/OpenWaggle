@@ -1,6 +1,8 @@
-import type {
-  ChangeRequestWrite,
-  ChangeRequestWriteCandidate,
+import {
+  CONFIRMED_CHANGE_REQUEST_WRITES,
+  type ChangeRequestWrite,
+  type ChangeRequestWriteCandidate,
+  type ChangeRequestWriteResult,
 } from '@shared/types/change-request-write'
 import type { LinkedChangeRequestTarget } from '@shared/types/linked-change-request'
 import * as Effect from 'effect/Effect'
@@ -14,8 +16,19 @@ import { RelayedHostResult, relayingHandle } from './typed-ipc'
  * The Pull requests page's writes (ADR 0108). The person is the actor, so there is no approval
  * card: the Host checks the write against a fresh read and says whether it needs the person's
  * confirmation, which this process asks with a native dialog that starts on Cancel. The Host then
- * checks again and writes. Only this process shows the dialog, so a window cannot skip it.
+ * checks again and writes. Only this process shows the dialog, so a window cannot skip it. A
+ * merge, a close or a branch deletion the Host does not ask to confirm is refused, not written.
  */
+
+const UNCONFIRMED: ChangeRequestWriteResult = {
+  status: 'failed',
+  code: 'unknown',
+  message: 'OpenWaggle could not ask you to confirm this, so nothing was changed. Try again.',
+}
+
+function mustConfirm(write: ChangeRequestWrite) {
+  return CONFIRMED_CHANGE_REQUEST_WRITES.some((action) => action === write.action)
+}
 
 function isCandidate(value: unknown): value is ChangeRequestWriteCandidate {
   return typeof value === 'object' && value !== null && 'status' in value
@@ -52,6 +65,7 @@ function writeEffect(
     if (candidate.status !== 'ready' && candidate.status !== 'confirm') {
       return new RelayedHostResult(candidate)
     }
+    if (mustConfirm(write) && candidate.status !== 'confirm') return UNCONFIRMED
     if (!(yield* Effect.promise(() => confirmed(event, candidate)))) {
       return { status: 'cancelled', message: 'Nothing was changed.' } as const
     }

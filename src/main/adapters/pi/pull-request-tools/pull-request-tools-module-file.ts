@@ -57,6 +57,7 @@ export const PULL_REQUEST_TOOLS_PEER_SOURCES = [
   'src/shared/session-title.ts',
   'src/shared/types/agent-authorization-grants.ts',
   'src/shared/types/brand.ts',
+  'src/shared/types/change-request-write.ts',
   'src/shared/types/session-lifecycle.ts',
   'src/shared/types/source-control.ts',
   'src/shared/utils/change-request-url.ts',

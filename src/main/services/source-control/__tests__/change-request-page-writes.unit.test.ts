@@ -28,13 +28,21 @@ function writes() {
   return { driver, backend: pageBackend([driver]).backend }
 }
 
-async function candidate(backend: ReturnType<typeof writes>['backend'], write: ChangeRequestWrite) {
-  const answer = await writeChangeRequestFromWindow(TARGET, write, 'candidate', backend)
+async function candidate(
+  backend: ReturnType<typeof writes>['backend'],
+  write: ChangeRequestWrite,
+  target = TARGET,
+) {
+  const answer = await writeChangeRequestFromWindow(target, write, 'candidate', backend)
   return answer.ok ? answer.value : answer
 }
 
-async function apply(backend: ReturnType<typeof writes>['backend'], write: unknown) {
-  const answer = await writeChangeRequestFromWindow(TARGET, write, 'apply', backend)
+async function apply(
+  backend: ReturnType<typeof writes>['backend'],
+  write: unknown,
+  target = TARGET,
+) {
+  const answer = await writeChangeRequestFromWindow(target, write, 'apply', backend)
   return answer.ok ? answer.value : answer
 }
 
@@ -79,8 +87,31 @@ describe('the Pull requests page writes', () => {
   it('merges pinned to the head the person saw', async () => {
     const { driver, backend } = writes()
 
+    await candidate(backend, MERGE)
     await expect(apply(backend, MERGE)).resolves.toMatchObject({ status: 'done' })
     expect(driver.runAction).toHaveBeenCalledWith(expect.anything(), MERGE)
+  })
+
+  // change-request-page-writes.ts applied a merge, a close or a branch deletion it had never
+  // asked to confirm.
+  it('refuses a write that cannot be undone unless it asked to confirm it, once', async () => {
+    const { driver, backend } = writes()
+    // A request no other test confirms anything for: the Host keeps what it asked to confirm.
+    const other = { url: 'https://github.com/acme/app/pull/8' }
+    const unconfirmed = { status: 'failed', code: 'unknown' }
+
+    await expect(apply(backend, { action: 'delete-branch' }, other)).resolves.toMatchObject(
+      unconfirmed,
+    )
+    await candidate(backend, { action: 'delete-branch' }, other)
+    await expect(apply(backend, { action: 'close' }, other)).resolves.toMatchObject(unconfirmed)
+    await expect(apply(backend, { action: 'delete-branch' }, other)).resolves.toMatchObject({
+      status: 'done',
+    })
+    await expect(apply(backend, { action: 'delete-branch' }, other)).resolves.toMatchObject(
+      unconfirmed,
+    )
+    expect(driver.runAction).toHaveBeenCalledTimes(1)
   })
 
   it('answers head-moved with the new head and writes nothing', async () => {
