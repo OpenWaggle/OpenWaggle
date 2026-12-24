@@ -5,7 +5,18 @@ import type {
   ChangeRequestReviewFigure,
   ChangeRequestSectionRequest,
 } from './change-request-page'
+import type { ChangeRequestLinkedSessions } from './change-request-linked-sessions'
+import type {
+  ChangeRequestReviewDraftOperation,
+  ChangeRequestReviewDraftResult,
+} from './change-request-review-draft'
 import type { ChangeRequestWatchUntil } from './change-request-watch'
+import type { WorkOnChangeRequestResult } from './change-request-work-on'
+import type {
+  ChangeRequestWrite,
+  ChangeRequestWriteCandidate,
+  ChangeRequestWriteResult,
+} from './change-request-write'
 import type {
   ChangeRequestSectionRead,
   LinkChangeRequestResult,
@@ -80,4 +91,39 @@ export interface IpcLinkedChangeRequestInvokeChannelMap {
   }
   /** The Sidebar's figure: open requests waiting on the person's review, across hosts (story 34). */
   'change-requests:figure': { args: []; return: ChangeRequestReviewFigure }
+  /**
+   * The person writes to a request from the Pull requests page (ADR 0108). The desktop app asks
+   * the Host for the write's candidate, confirms a merge, a close or a branch deletion with a
+   * native dialog, then has the Host apply it. A merge and a review stay pinned to the head the
+   * person saw and answer `head-moved` when it moved.
+   */
+  'change-requests:write': {
+    args: [target: LinkedChangeRequestTarget, write: ChangeRequestWrite]
+    return: ChangeRequestWriteResult
+  }
+  /** Host side of `change-requests:write`: checks the write against a fresh read. Writes nothing. */
+  'change-requests:write-candidate': {
+    args: [target: LinkedChangeRequestTarget, write: ChangeRequestWrite]
+    return: ChangeRequestWriteCandidate
+  }
+  /** Host side of `change-requests:write`, after the person confirmed: checks again, then writes. */
+  'change-requests:write-confirmed': {
+    args: [target: LinkedChangeRequestTarget, write: ChangeRequestWrite]
+    return: ChangeRequestWriteResult
+  }
+  /** Reads or changes the review draft the Host keeps for a request until it is submitted. */
+  'change-requests:review-draft': {
+    args: [target: LinkedChangeRequestTarget, operation: ChangeRequestReviewDraftOperation]
+    return: ChangeRequestReviewDraftResult
+  }
+  /** "Work on this": a new Session whose managed worktree is on the request's branch. */
+  'change-requests:work-on': {
+    args: [target: LinkedChangeRequestTarget]
+    return: WorkOnChangeRequestResult
+  }
+  /** The Sessions that link each of up to `MAX_LINKED_SESSION_KEYS` request keys. */
+  'change-requests:linked-sessions': {
+    args: [keys: readonly string[]]
+    return: ChangeRequestLinkedSessions
+  }
 }

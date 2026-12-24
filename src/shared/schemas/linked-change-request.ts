@@ -5,6 +5,7 @@
  * with them.
  */
 import { Schema, SchemaCheck } from '@shared/schema'
+import { MAX_LINKED_SESSION_KEYS } from '@shared/types/change-request-linked-sessions'
 
 /** Where a link came from. Only `branch` respects a link the person dismissed. */
 export const LINKED_CHANGE_REQUEST_SOURCES = [
@@ -96,3 +97,10 @@ export const LINKED_CHANGE_REQUEST_SUMMARY_MAX_SESSIONS = 1000
 export const linkedChangeRequestSummarySessionIdsSchema = Schema.Array(nonEmptyString).pipe(
   Schema.check(SchemaCheck.maxItems(LINKED_CHANGE_REQUEST_SUMMARY_MAX_SESSIONS)),
 )
+
+const MAX_REQUEST_KEY_LENGTH = 512
+
+/** The request keys `change-requests:linked-sessions` names, up to `MAX_LINKED_SESSION_KEYS`. */
+export const changeRequestLinkedSessionKeysSchema = Schema.Array(
+  nonEmptyString.pipe(Schema.check(SchemaCheck.maxLength(MAX_REQUEST_KEY_LENGTH))),
+).pipe(Schema.check(SchemaCheck.maxItems(MAX_LINKED_SESSION_KEYS)))

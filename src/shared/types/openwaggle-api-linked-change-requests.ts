@@ -14,4 +14,8 @@ export interface OpenWaggleLinkedChangeRequestsApi {
   readChangeRequest: IpcInvokeMethod<'change-request:read'>
   listHostChangeRequests: IpcInvokeMethod<'change-requests:list'>
   readChangeRequestFigure: IpcInvokeMethod<'change-requests:figure'>
+  writeChangeRequest: IpcInvokeMethod<'change-requests:write'>
+  changeRequestReviewDraft: IpcInvokeMethod<'change-requests:review-draft'>
+  workOnChangeRequest: IpcInvokeMethod<'change-requests:work-on'>
+  readChangeRequestLinkedSessions: IpcInvokeMethod<'change-requests:linked-sessions'>
 }

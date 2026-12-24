@@ -1,0 +1,173 @@
+import type {
+  ChangeRequestFailure,
+  ChangeRequestOutcome,
+  ChangeRequestTarget,
+} from '@shared/types/change-request-driver'
+import type { ChangeRequestDetail } from '@shared/types/change-request-hosted'
+import type { LinkedChangeRequestTarget } from '@shared/types/linked-change-request'
+import type {
+  ChangeRequestWrite,
+  ChangeRequestWriteCandidate,
+  ChangeRequestWriteResult,
+} from '@shared/types/change-request-write'
+import { createLogger } from '../../logger'
+import { mergeRefusal } from './change-request-merge-check'
+import { applyWrite } from './change-request-page-write-calls'
+import { confirmationOf, needsConfirmation } from './change-request-page-write-confirmation'
+import type { ChangeRequestService } from './change-request-service'
+import { type ChangeRequestUrlReadBackend, requestTarget } from './change-request-url-target'
+
+/*
+ * The Pull requests page's writes (ADR 0108). The desktop app asks for a write's candidate, asks
+ * the person to confirm what cannot be undone, then has the Host apply it; the Host checks again
+ * before it writes, since time passed while the dialog was open. A pinned write compares a fresh
+ * read with the head the person saw and passes the pin to the driver too, so a push between the
+ * check and the write is refused as well.
+ */
+
+type Pinned = Extract<
+  ChangeRequestWrite,
+  { action: 'merge' | 'enable-auto-merge' | 'submit-review' }
+>
+
+function isPinned(write: ChangeRequestWrite): write is Pinned {
+  return (
+    write.action === 'merge' ||
+    write.action === 'enable-auto-merge' ||
+    write.action === 'submit-review'
+  )
+}
+
+type WriteRefusal = Exclude<ChangeRequestWriteResult, { status: 'done' }>
+
+const READY: ChangeRequestWriteCandidate = { status: 'ready' }
+
+const REFUSALS: ReadonlySet<string> = new Set([
+  'unsupported',
+  'forbidden',
+  'rejected',
+  'invalid-target',
+  'not-found',
+])
+
+/** A failed outcome as the page's result: a refusal the person can act on, or a failure. */
+function resultOfFailure(failure: ChangeRequestFailure, headCommit: string | null = null) {
+  const { code, message, attention, retryAt } = failure
+  const help = attention === undefined ? {} : { attention }
+  if (code === 'head-moved') {
+    const moved: WriteRefusal = { status: 'head-moved', headCommit, message }
+    return moved
+  }
+  if (REFUSALS.has(code)) {
+    const refused: WriteRefusal = { status: 'refused', code, message, ...help }
+    return refused
+  }
+  const failed: WriteRefusal = {
+    status: 'failed',
+    code,
+    message,
+    ...help,
+    ...(retryAt === undefined ? {} : { retryAt }),
+  }
+  return failed
+}
+
+/** Why a pinned write cannot go ahead on the request as just read, or null. */
+function pinRefusal(write: Pinned, detail: ChangeRequestDetail) {
+  if (write.action === 'merge') {
+    const refused = mergeRefusal(detail, write.method, write.expectedHeadCommit)
+    if (refused === null) return null
+    return resultOfFailure({ ok: false, ...refused }, detail.headCommit)
+  }
+  if (detail.headCommit === write.expectedHeadCommit) return null
+  return resultOfFailure(
+    {
+      ok: false,
+      code: 'head-moved',
+      message: 'New commits were pushed since you read this request. Load them, then try again.',
+    },
+    detail.headCommit,
+  )
+}
+
+/** The request as just read, checked against the write; a pinned write reads it fresh. */
+async function checkedDetail(
+  service: ChangeRequestService,
+  request: ChangeRequestTarget,
+  write: ChangeRequestWrite,
+) {
+  const pinned = isPinned(write)
+  const detail = await service.detail(request, pinned ? { fresh: true } : {})
+  if (!detail.ok) return { refusal: resultOfFailure(detail), detail: null }
+  return { refusal: pinned ? pinRefusal(write, detail.value) : null, detail: detail.value }
+}
+
+/** The result of a write, read back from the outcome the service answered. */
+function resultOf(outcome: ChangeRequestOutcome<ChangeRequestDetail | null>) {
+  const result: ChangeRequestWriteResult = outcome.ok
+    ? { status: 'done', detail: outcome.value }
+    : resultOfFailure(outcome)
+  return result
+}
+
+const logger = createLogger('change-request-page-writes')
+
+const COULD_NOT_WRITE: WriteRefusal = {
+  status: 'failed',
+  code: 'unknown',
+  message: 'OpenWaggle could not write to this change request.',
+}
+
+/** Runs one step against the request a URL names; nothing it does throws to the window. */
+async function onRequest<T extends ChangeRequestWriteCandidate | ChangeRequestWriteResult>(
+  target: LinkedChangeRequestTarget,
+  backend: ChangeRequestUrlReadBackend,
+  step: (service: ChangeRequestService, request: ChangeRequestTarget) => Promise<T>,
+) {
+  try {
+    const request = await requestTarget(target, backend.access)
+    if ('ok' in request) return resultOfFailure(request)
+    const answered = await backend
+      .service()
+      .use(async (service) => ({ ok: true as const, value: await step(service, request) }))
+    return answered.ok ? answered.value : resultOfFailure(answered)
+  } catch (error) {
+    logger.warn('Could not write to a change request for the window', { cause: String(error) })
+    return COULD_NOT_WRITE
+  }
+}
+
+/** `change-requests:write-candidate`: whether the write may go ahead, and what to confirm. */
+export function changeRequestWriteCandidate(
+  target: LinkedChangeRequestTarget,
+  write: ChangeRequestWrite,
+  backend: ChangeRequestUrlReadBackend,
+) {
+  return onRequest(target, backend, async (service, request) => {
+    const confirm = needsConfirmation(write)
+    if (!confirm && !isPinned(write)) return READY
+    const checked = await checkedDetail(service, request, write)
+    if (checked.refusal !== null) return checked.refusal
+    if (!confirm || checked.detail === null) return READY
+    const candidate: ChangeRequestWriteCandidate = {
+      status: 'confirm',
+      confirmation: confirmationOf(write, checked.detail, request),
+    }
+    return candidate
+  })
+}
+
+/** `change-requests:write-confirmed`: checks the write again, then applies it. */
+export function applyChangeRequestWrite(
+  target: LinkedChangeRequestTarget,
+  write: ChangeRequestWrite,
+  backend: ChangeRequestUrlReadBackend,
+) {
+  return onRequest(target, backend, async (service, request) => {
+    if (isPinned(write)) {
+      const checked = await checkedDetail(service, request, write)
+      if (checked.refusal !== null) return checked.refusal
+    }
+    return resultOf(await applyWrite(service, request, write))
+  })
+}

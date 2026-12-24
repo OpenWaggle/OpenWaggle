@@ -2,6 +2,7 @@ import type {
   SourceControlProviderId,
   SourceControlRepositoryIdentity,
 } from '@shared/types/change-request'
+import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import type { ChangeRequestUrlReadBackend } from './change-request-url-target'
 
 /*
@@ -40,5 +41,21 @@ export function sameRepository(
     a.host.toLowerCase() === b.host.toLowerCase() &&
     fold(a.owner) === fold(b.owner) &&
     fold(a.repository) === fold(b.repository)
+  )
+}
+
+/** One host's rows before each is given the project here whose repository it is. */
+export interface SummaryRows {
+  readonly items: readonly ChangeRequestSummary[]
+  readonly nextCursor: string | null
+}
+
+/** The project here whose repository `repository` is, or null. */
+export function projectPathOf(
+  projects: readonly ChangeRequestProjectRepository[],
+  repository: SourceControlRepositoryIdentity,
+) {
+  return (
+    projects.find((project) => sameRepository(project.repository, repository))?.projectPath ?? null
   )
 }

@@ -1,3 +1,4 @@
+import { registerChangeRequestPageWriteHandler } from './change-request-page-write-handler'
 import { hostHandle } from './typed-ipc'
 
 /** Linked change requests are Session Host state; the window relays each request to it. */
@@ -11,4 +12,8 @@ export function registerLinkedChangeRequestHandlers() {
   hostHandle('change-request:read')
   hostHandle('change-requests:list')
   hostHandle('change-requests:figure')
+  hostHandle('change-requests:review-draft')
+  hostHandle('change-requests:work-on')
+  hostHandle('change-requests:linked-sessions')
+  registerChangeRequestPageWriteHandler()
 }

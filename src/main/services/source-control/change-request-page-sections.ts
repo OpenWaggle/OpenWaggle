@@ -10,7 +10,7 @@ import type {
   LinkedChangeRequestTarget,
 } from '@shared/types/linked-change-request'
 import { redactSourceControlText } from '../../adapters/pi/source-control-tool-redaction'
-import { type ChangeRequestPageBackend, sameRepository } from './change-request-page-backend'
+import { type ChangeRequestPageBackend, projectPathOf } from './change-request-page-backend'
 import type { ChangeRequestService } from './change-request-service'
 import { failure, readByUrl } from './change-request-url-target'
 
@@ -27,10 +27,7 @@ export const PAGE_CHECK_LOG_TAIL_LINES = 400
 async function projectOf(backend: ChangeRequestPageBackend, request: ChangeRequestTarget) {
   try {
     const projects = await backend.projects()
-    return (
-      projects.find((project) => sameRepository(project.repository, request.repository))
-        ?.projectPath ?? null
-    )
+    return projectPathOf(projects, request.repository)
   } catch {
     return null
   }
@@ -108,17 +105,22 @@ export async function readPageSection(
         readDetail(service, named, backend),
       ),
     }))
-    .with('files', async ({ section, cursor }) => ({
+    .with('files', async ({ section, cursor, headCommit }) => ({
       section,
       outcome: await readByUrl(target, backend, (service, named) =>
-        service.diffFiles(named, cursor),
+        headCommit === undefined
+          ? service.diffFiles(named, cursor)
+          : service.diffFilesAtCommit(named, { headCommit, cursor }),
       ),
     }))
-    .with('patch', async ({ section, path, previousPath }) => ({
+    .with('patch', async ({ section, path, previousPath, headCommit }) => ({
       section,
-      outcome: await readByUrl(target, backend, (service, named) =>
-        service.filePatch(named, { path, ...(previousPath === undefined ? {} : { previousPath }) }),
-      ),
+      outcome: await readByUrl(target, backend, (service, named) => {
+        const file = { path, ...(previousPath === undefined ? {} : { previousPath }) }
+        return headCommit === undefined
+          ? service.filePatch(named, file)
+          : service.filePatchAtCommit(named, { ...file, headCommit })
+      }),
     }))
     .with('commits', async ({ section, cursor }) => ({
       section,
@@ -143,6 +145,17 @@ export async function readPageSection(
     .with('label-candidates', async ({ section }) => ({
       section,
       outcome: await readByUrl(target, backend, (service, named) => service.labelCandidates(named)),
+    }))
+    .with('image', ({ section }) => ({
+      section,
+      outcome: {
+        ok: true,
+        value: {
+          status: 'refused',
+          reason: 'unsupported',
+          message: 'OpenWaggle cannot show this image yet. Open the request on its host to see it.',
+        },
+      },
     }))
     .exhaustive()
   return read

@@ -15,6 +15,7 @@ import type { ChangeRequestDetail } from '@shared/types/change-request-hosted'
 import * as Effect from 'effect/Effect'
 import { GIT_LOCAL_MUTATION_WAIT_LIMIT_MS } from '../git/git-mutation-bounds'
 import { refusedGitMutation, withGitMutationLock } from '../git/mutation-lock'
+import { HEAD_MOVED_MESSAGE, mergeRefusal } from './change-request-merge-check'
 import { changeRequestService } from './change-request-service-runtime'
 import {
   type BoundRequest,
@@ -31,10 +32,6 @@ function invalidMerge(message: string) {
   return failure
 }
 
-/** What the person reads when the head moved after they reviewed it, before or during a merge. */
-const HEAD_MOVED_MESSAGE =
-  'The request head changed. Refresh and review the latest commit before merging.'
-
 function validateMergeCandidate(
   bound: BoundRequest,
   result: ChangeRequestDetailsResult,
@@ -42,18 +39,9 @@ function validateMergeCandidate(
 ) {
   const verified = verifiedDetails(bound, result)
   if (!verified.ok) return verified
-  if (verified.changeRequest.headCommit !== payload.expectedHeadCommit) {
-    return invalidMerge(HEAD_MOVED_MESSAGE) satisfies VcsChangeRequestDetails | SourceControlFailure
-  }
-  if (!verified.changeRequest.merge.allowed) {
-    return invalidMerge(
-      verified.changeRequest.merge.reason ?? 'The provider currently blocks this merge.',
-    ) satisfies VcsChangeRequestDetails | SourceControlFailure
-  }
-  if (!verified.changeRequest.merge.methods.includes(payload.method)) {
-    return invalidMerge(
-      `The provider does not support the selected ${payload.method} merge method.`,
-    ) satisfies VcsChangeRequestDetails | SourceControlFailure
+  const refusal = mergeRefusal(verified.changeRequest, payload.method, payload.expectedHeadCommit)
+  if (refusal) {
+    return invalidMerge(refusal.message) satisfies VcsChangeRequestDetails | SourceControlFailure
   }
   return verified.changeRequest
 }

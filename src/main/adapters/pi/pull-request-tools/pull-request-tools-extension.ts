@@ -4,6 +4,7 @@ import {
   changeRequestListQuerySchema,
   changeRequestSectionRequestSchema,
 } from '@shared/schemas/change-request-page'
+import { changeRequestWriteSchema } from '@shared/schemas/change-request-write'
 import { sourceControlConfigureRequestSchema } from '@shared/schemas/source-control'
 import { jsonObjectSchema, storedAuthorizationGrantSchema } from '@shared/schemas/validation'
 import {
@@ -37,6 +38,7 @@ import {
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
+import * as mergeCheck from '../../../services/source-control/change-request-merge-check'
 import * as hashing from '../../platform/hashing'
 import { fileTextIfPresent, writeFileAtomically } from '../../platform-file-access'
 import * as authorizeChannel from '../agent-kernel/openwaggle-authorize-channel'
@@ -87,6 +89,8 @@ const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     changeRequestListQuerySchema,
     changeRequestSectionRequestSchema,
   },
+  'src/shared/schemas/change-request-write.ts': { changeRequestWriteSchema },
+  'src/main/services/source-control/change-request-merge-check.ts': mergeCheck,
   'src/shared/schemas/source-control.ts': { sourceControlConfigureRequestSchema },
   'src/shared/schemas/validation.ts': { jsonObjectSchema, storedAuthorizationGrantSchema },
   'src/shared/types/agent-authorization-grants.ts': {

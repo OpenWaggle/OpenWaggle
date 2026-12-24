@@ -4,19 +4,33 @@ import {
   isHostUiLinkedChangeRequestChannel,
 } from './host-ui-linked-change-request-dispatcher'
 import {
+  dispatchHostUiChangeRequestPageOperation,
+  isHostUiChangeRequestPageChannel,
+} from './host-ui-change-request-page-channels'
+import {
   dispatchHostUiSourceControlOperation as dispatchSessionSourceControlOperation,
   type HostUiSourceControlChannel as SessionSourceControlChannel,
   isHostUiSourceControlChannel as isSessionSourceControlChannel,
 } from './host-ui-source-control-operation'
-import type { HostUiLinkedChangeRequestChannel } from '@shared/types/host-ui-revision-40'
+import type {
+  HostUiChangeRequestPageChannel,
+  HostUiLinkedChangeRequestChannel,
+} from '@shared/types/host-ui-revision-40'
 
 /** Session-coupled source control (revision 23, ADR 0048) and Linked change requests (revision 40). */
-type HostUiSourceControlChannel = SessionSourceControlChannel | HostUiLinkedChangeRequestChannel
+type HostUiSourceControlChannel =
+  | SessionSourceControlChannel
+  | HostUiLinkedChangeRequestChannel
+  | HostUiChangeRequestPageChannel
 
 export function isHostUiSourceControlChannel(
   channel: HostBackedGuiChannel,
 ): channel is HostUiSourceControlChannel {
-  return isSessionSourceControlChannel(channel) || isHostUiLinkedChangeRequestChannel(channel)
+  return (
+    isSessionSourceControlChannel(channel) ||
+    isHostUiLinkedChangeRequestChannel(channel) ||
+    isHostUiChangeRequestPageChannel(channel)
+  )
 }
 
 export function dispatchHostUiSourceControlOperation(
@@ -24,7 +38,11 @@ export function dispatchHostUiSourceControlOperation(
   args: readonly unknown[],
   negotiatedRevision?: number,
 ) {
-  return isHostUiLinkedChangeRequestChannel(channel)
-    ? dispatchHostUiLinkedChangeRequestOperation(channel, args)
-    : dispatchSessionSourceControlOperation(channel, args, negotiatedRevision)
+  if (isHostUiLinkedChangeRequestChannel(channel)) {
+    return dispatchHostUiLinkedChangeRequestOperation(channel, args)
+  }
+  if (isHostUiChangeRequestPageChannel(channel)) {
+    return dispatchHostUiChangeRequestPageOperation(channel, args)
+  }
+  return dispatchSessionSourceControlOperation(channel, args, negotiatedRevision)
 }

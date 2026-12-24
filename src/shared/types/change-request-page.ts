@@ -35,9 +35,15 @@ export type ChangeRequestListQuery = SchemaType<typeof changeRequestListQuerySch
  */
 export type ChangeRequestListScope = 'host' | 'projects'
 
+/** A list row: the request and the project here whose repository it is. */
+export interface ChangeRequestPageRow extends ChangeRequestSummary {
+  /** Null when no project here has the repository: the row reads and reviews, nothing more. */
+  readonly projectPath: string | null
+}
+
 export interface ChangeRequestHostRows {
   /** Newest-updated first; each row carries what a list row shows, so it needs no read of its own. */
-  readonly items: readonly ChangeRequestSummary[]
+  readonly items: readonly ChangeRequestPageRow[]
   /** Pass it back with this host in `page` for the next rows; null on the last page. */
   readonly nextCursor: string | null
 }
@@ -97,7 +103,42 @@ export interface ChangeRequestPageSections {
   readonly 'viewed-files': ChangeRequestViewedFiles
   readonly 'reviewer-candidates': ChangeRequestReviewerCandidates
   readonly 'label-candidates': ChangeRequestLabelCandidates
+  /** One image of the description or a comment, fetched by the Host (ADR 0108). */
+  readonly image: ChangeRequestImage
 }
+
+/**
+ * Why the Host did not fetch an image. The screen then shows the image's alt text with a link to
+ * the provider's page.
+ * - `not-in-item`: the description or comment does not show this image.
+ * - `host-not-allowed`: the image, or a redirect of it, is on a host the Host does not fetch from.
+ * - `not-an-image`: the bytes are not PNG, JPEG, GIF or WebP (SVG is refused).
+ * - `too-large`: the image is over 5 MB.
+ * - `timeout`, `fetch-failed`: the host did not answer in time, or answered an error.
+ * - `unsupported`: OpenWaggle cannot fetch images from this provider.
+ */
+export type ChangeRequestImageRefusal =
+  | 'not-in-item'
+  | 'host-not-allowed'
+  | 'not-an-image'
+  | 'too-large'
+  | 'timeout'
+  | 'fetch-failed'
+  | 'unsupported'
+
+export type ChangeRequestImage =
+  | {
+      readonly status: 'image'
+      /** A `data:` URL the window's content policy allows; no signed address leaves the Host. */
+      readonly dataUrl: string
+      readonly mimeType: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'
+      readonly bytes: number
+    }
+  | {
+      readonly status: 'refused'
+      readonly reason: ChangeRequestImageRefusal
+      readonly message: string
+    }
 
 /** What `change-request:read` reads: a section's name, or the section with its parameter. */
 export type ChangeRequestSectionRequest = SchemaType<typeof changeRequestSectionRequestSchema>

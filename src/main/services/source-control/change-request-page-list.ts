@@ -10,10 +10,12 @@ import type {
   ChangeRequestListQuery,
   ChangeRequestPageList,
 } from '@shared/types/change-request-page'
-import type {
-  ChangeRequestPageBackend,
-  ChangeRequestPageHost,
-  ChangeRequestProjectRepository,
+import {
+  type ChangeRequestPageBackend,
+  type ChangeRequestPageHost,
+  type ChangeRequestProjectRepository,
+  projectPathOf,
+  type SummaryRows,
 } from './change-request-page-backend'
 import {
   DEFAULT_PAGE_LIST_LIMIT,
@@ -70,18 +72,18 @@ async function listAcrossHost(
 ) {
   const page = await service.listInvolvingViewer({
     target: { provider: host.provider, host: host.host },
-    involvement: query.view === 'mine' ? 'mine' : 'review-requested',
+    involvement: query.view,
     state: query.state,
     limit: query.limit ?? DEFAULT_PAGE_LIST_LIMIT,
     ...(query.page === undefined ? {} : { cursor: query.page.cursor }),
     filters,
   })
   if (!page.ok) return page
-  const rows: ChangeRequestHostRows = {
+  const rows: SummaryRows = {
     items: page.value.items.filter((row: ChangeRequestSummary) => keepsRow(row, filters)),
     nextCursor: page.value.nextCursor,
   }
-  const outcome: ChangeRequestOutcome<ChangeRequestHostRows> = { ok: true, value: rows }
+  const outcome: ChangeRequestOutcome<SummaryRows> = { ok: true, value: rows }
   return outcome
 }
 
@@ -112,20 +114,25 @@ async function listHost(input: HostListInput) {
     scope === 'host'
       ? await listAcrossHost(service, host, query, filters)
       : await listThroughProjects({ service, host, query, filters, projects, capabilities })
-  const part: ChangeRequestHostList = { ...host, scope, outcome }
+  const part: ChangeRequestHostList = { ...host, scope, outcome: withProjects(outcome, projects) }
   return part
 }
 
-/** Whether a read needs the projects' repositories: a project filter, or a host it lists through them. */
-function needsProjects(
-  service: ChangeRequestService,
-  query: ChangeRequestListQuery,
-  hosts: readonly ChangeRequestPageHost[],
+/** Each row with the project here whose repository it is (stories 37 and 45). */
+function withProjects(
+  outcome: ChangeRequestOutcome<SummaryRows>,
+  projects: readonly ChangeRequestProjectRepository[],
 ) {
-  return (
-    query.filters.projectPaths !== undefined ||
-    hosts.some((host) => service.capabilities(host.provider)?.hostWideList !== true)
-  )
+  if (!outcome.ok) return outcome
+  const rows: ChangeRequestHostRows = {
+    ...outcome.value,
+    items: outcome.value.items.map((row) => ({
+      ...row,
+      projectPath: projectPathOf(projects, row.repository),
+    })),
+  }
+  const annotated: ChangeRequestOutcome<ChangeRequestHostRows> = { ...outcome, value: rows }
+  return annotated
 }
 
 /** The hosts a read covers: the filter's, and only the paged one for a next page. */
@@ -144,9 +151,8 @@ export async function listChangeRequestsForWindow(
 ) {
   const hosts = hostsToRead(query, await backend.hosts())
   const parts = await backend.service().use(async (service) => {
-    const projects = needsProjects(service, query, hosts)
-      ? await backend.projects().catch(() => [])
-      : []
+    // Every row names its project here, so the projects are always read (offline).
+    const projects = await backend.projects().catch(() => [])
     const listed = await Promise.all(
       hosts.map((host) => listHost({ service, host, query, projects })),
     )

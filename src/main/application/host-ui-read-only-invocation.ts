@@ -5,7 +5,7 @@ import {
   HOST_UI_REVISION_35_READ_ONLY_CHANNELS,
 } from '@shared/types/host-ui-protocol'
 import { HOST_UI_REVISION_39_READ_ONLY_CHANNELS } from '@shared/types/host-ui-revision-39'
-import { HOST_UI_REVISION_40_PARALLEL_WAGGLE_READ_ONLY_CHANNELS } from '@shared/types/host-ui-revision-40'
+import { HOST_UI_REVISION_40_READ_ONLY_CHANNELS } from '@shared/types/host-ui-revision-40'
 
 /** Channels that only read, whatever their arguments. */
 export const READ_ONLY_HOST_UI_CHANNELS: ReadonlySet<HostBackedGuiChannel> =
@@ -86,8 +86,8 @@ export const READ_ONLY_HOST_UI_CHANNELS: ReadonlySet<HostBackedGuiChannel> =
     ...HOST_UI_REVISION_35_READ_ONLY_CHANNELS,
     // Parallel Waggle's Lineups, defaults and groups: one short file read or Host database read.
     ...HOST_UI_REVISION_39_READ_ONLY_CHANNELS,
-    // The default Lineup the Waggle Mode page and Ask other models read: a short file read.
-    ...HOST_UI_REVISION_40_PARALLEL_WAGGLE_READ_ONLY_CHANNELS,
+    // The default Lineup (a short file read), a request read fresh before a write, links.
+    ...HOST_UI_REVISION_40_READ_ONLY_CHANNELS,
   ])
 
 const replaySafeAgentDefinitionInvocationSchema = Schema.Struct({

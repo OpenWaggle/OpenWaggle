@@ -141,6 +141,16 @@ export interface ChangeRequestDriver {
     target: ChangeRequestTarget,
     cursor: string | null,
   ) => Outcome<ChangeRequestDiffFiles>
+  /** `diffAtCommit`: the changed files of the base against `headCommit`, one page. */
+  readonly diffFilesAtCommit?: (
+    target: ChangeRequestTarget,
+    input: { readonly headCommit: string; readonly cursor: string | null },
+  ) => Outcome<ChangeRequestDiffFiles>
+  /** `diffAtCommit`: one file's patch of the base against `headCommit`. */
+  readonly filePatchAtCommit?: (
+    target: ChangeRequestTarget,
+    input: ChangeRequestFileInput & { readonly headCommit: string },
+  ) => Outcome<ChangeRequestFilePatch>
   /** `commits`: one page of the request's commits, oldest first; `cursor` from the last page. */
   readonly commits?: (
     target: ChangeRequestTarget,

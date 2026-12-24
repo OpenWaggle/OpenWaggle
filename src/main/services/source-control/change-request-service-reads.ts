@@ -116,6 +116,32 @@ function fileKey(file: ChangeRequestFileInput) {
   return [file.path, file.previousPath ?? null]
 }
 
+/** `diffAtCommit`: the diff of the base against a named head, keyed by that commit (story 43). */
+function diffAtCommitReads(core: ChangeRequestServiceCore) {
+  return {
+    diffFilesAtCommit: requestSection<
+      ChangeRequestDiffFiles,
+      { readonly headCommit: string; readonly cursor: string | null }
+    >(core, {
+      section: 'diff-files-at-commit',
+      operation: 'read the changed files at a commit',
+      flag: 'diffAtCommit',
+      keyOf: ({ headCommit, cursor }) => [headCommit, cursor],
+      call: (driver, target, input) => driver.diffFilesAtCommit?.(target, input),
+    }),
+    filePatchAtCommit: requestSection<
+      ChangeRequestFilePatch,
+      ChangeRequestFileInput & { readonly headCommit: string }
+    >(core, {
+      section: 'file-patch-at-commit',
+      operation: 'read a file diff at a commit',
+      flag: 'diffAtCommit',
+      keyOf: (file) => [file.headCommit, ...fileKey(file)],
+      call: (driver, target, file) => driver.filePatchAtCommit?.(target, file),
+    }),
+  }
+}
+
 export function createChangeRequestReads(core: ChangeRequestServiceCore) {
   return {
     summary: plainSection<ChangeRequestSummary>(
@@ -163,6 +189,7 @@ export function createChangeRequestReads(core: ChangeRequestServiceCore) {
       keyOf: (cursor) => [cursor],
       call: (driver, target, cursor) => driver.diffFiles?.(target, cursor),
     }),
+    ...diffAtCommitReads(core),
     commits: requestSection<ChangeRequestCommits, string | null>(core, {
       section: 'commits',
       operation: 'read commits',

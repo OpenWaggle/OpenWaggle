@@ -4,15 +4,13 @@ import type {
   ChangeRequestOutcome,
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
-import type {
-  ChangeRequestHostRows,
-  ChangeRequestListQuery,
-} from '@shared/types/change-request-page'
+import type { ChangeRequestListQuery } from '@shared/types/change-request-page'
 import type {
   ChangeRequestPageHost,
   ChangeRequestProjectRepository,
 } from './change-request-page-backend'
 import type { ChangeRequestService } from './change-request-service'
+import type { SummaryRows } from './change-request-page-backend'
 import { failure } from './change-request-url-target'
 
 /*
@@ -77,6 +75,12 @@ function refusal(input: ProjectListInput) {
       `OpenWaggle cannot tell which requests on ${host.host} wait on your review yet.`,
     )
   }
+  if (query.view === 'involved') {
+    return failure(
+      'unsupported',
+      `OpenWaggle cannot tell which requests on ${host.host} involve you yet. Use "Mine" there.`,
+    )
+  }
   if (!capabilities.listStates.includes(query.state)) {
     return failure('unsupported', `OpenWaggle cannot list ${query.state} requests on ${host.host}.`)
   }
@@ -119,13 +123,13 @@ export async function listThroughProjects(input: ProjectListInput) {
     )
   }
   const login = viewer === null ? null : fold(viewer.value.login)
-  const value: ChangeRequestHostRows = {
+  const value: SummaryRows = {
     items: rows
       .filter((row) => row.author !== null && fold(row.author) === login && keepsRow(row, filters))
       .sort(newestFirst)
       .slice(0, limit),
     nextCursor: null,
   }
-  const outcome: ChangeRequestOutcome<ChangeRequestHostRows> = { ok: true, value }
+  const outcome: ChangeRequestOutcome<SummaryRows> = { ok: true, value }
   return outcome
 }

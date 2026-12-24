@@ -58,7 +58,7 @@ function namedRequest(identity: LinkedChangeRequestIdentity | null) {
 }
 
 /** The request a URL names on a host OpenWaggle has a driver for, or why it cannot be read. */
-async function requestTarget(
+export async function requestTarget(
   target: LinkedChangeRequestTarget,
   access: ChangeRequestUrlReadBackend['access'],
 ) {

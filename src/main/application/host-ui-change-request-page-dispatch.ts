@@ -16,7 +16,10 @@ const logger = createLogger('change-request-page')
 type PullRequestToolsApi = Awaited<ReturnType<typeof loadPullRequestTools>>
 
 /** A module that cannot load fails the call with why, logged with its cause. */
-function loaded<T>(what: string, run: (api: PullRequestToolsApi) => Promise<T>) {
+export function loadedPullRequestTools<T>(
+  what: string,
+  run: (api: PullRequestToolsApi) => Promise<T>,
+) {
   return Effect.tryPromise({
     try: async () => run(await loadPullRequestTools()),
     catch: (cause) => {
@@ -27,7 +30,7 @@ function loaded<T>(what: string, run: (api: PullRequestToolsApi) => Promise<T>) 
 }
 
 export function listChangeRequests(rawQuery: unknown) {
-  return loaded('list change requests', (api) =>
+  return loadedPullRequestTools('list change requests', (api) =>
     api.listChangeRequestsFromWindow(rawQuery, LIVE_CHANGE_REQUEST_PAGE_BACKEND),
   ).pipe(
     Effect.flatMap((answer) =>
@@ -37,7 +40,7 @@ export function listChangeRequests(rawQuery: unknown) {
 }
 
 export function readChangeRequestFigure() {
-  return loaded('count the requests waiting on review', (api) =>
+  return loadedPullRequestTools('count the requests waiting on review', (api) =>
     api.readReviewFigure(LIVE_CHANGE_REQUEST_PAGE_BACKEND),
   )
 }

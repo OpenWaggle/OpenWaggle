@@ -3,16 +3,23 @@ import {
   changeRequestListQuerySchema,
   changeRequestSectionRequestSchema,
 } from '@shared/schemas/change-request-page'
+import { changeRequestWriteSchema } from '@shared/schemas/change-request-write'
+import type {
+  ChangeRequestWriteCandidate,
+  ChangeRequestWriteResult,
+} from '@shared/types/change-request-write'
 import type { LinkedChangeRequestTarget } from '@shared/types/linked-change-request'
 import type { ChangeRequestPageBackend } from './change-request-page-backend'
 import { listChangeRequestsForWindow } from './change-request-page-list'
+import { applyChangeRequestWrite, changeRequestWriteCandidate } from './change-request-page-writes'
 import { readChangeRequestSectionByUrl } from './change-request-url-reads'
 
 /*
  * What the Host's dispatcher calls for the Pull requests page's channels (ADR 0108). Each decodes
- * its window argument here, in the pull request tools' module, so the main bundle carries neither
- * the schemas nor the reads. A refused argument comes back as `invalid`, which the dispatcher
- * answers as it answers any bad Host UI argument.
+ * its window argument here, in the pull request tools' module, with a schema the main bundle hands
+ * over (pull-request-tools-module-file.ts), so the main bundle carries none of the reads. A refused
+ * argument comes back as `invalid`, which the dispatcher answers as it answers any bad Host UI
+ * argument.
  */
 
 export type ChangeRequestWindowAnswer<T> =
@@ -45,6 +52,25 @@ export function readChangeRequestFromWindow(
   return decoded(safeDecodeUnknown(changeRequestSectionRequestSchema, rawSection), (section) =>
     readChangeRequestSectionByUrl(target, section, backend),
   )
+}
+
+/**
+ * `change-requests:write-candidate` (`phase` `candidate`) and `write-confirmed` (`apply`), the
+ * write decoded here; the dispatcher decoded the target.
+ */
+export function writeChangeRequestFromWindow(
+  target: LinkedChangeRequestTarget,
+  rawWrite: unknown,
+  phase: 'candidate' | 'apply',
+  backend: ChangeRequestPageBackend,
+) {
+  return decoded(safeDecodeUnknown(changeRequestWriteSchema, rawWrite), async (write) => {
+    const answer: ChangeRequestWriteCandidate | ChangeRequestWriteResult =
+      phase === 'candidate'
+        ? await changeRequestWriteCandidate(target, write, backend)
+        : await applyChangeRequestWrite(target, write, backend)
+    return answer
+  })
 }
 
 export { readReviewFigure } from './change-request-page-figure'

@@ -35,6 +35,16 @@ export type LinkedChangeRequestUpsertOutcome =
   | { readonly status: 'limit-reached' }
   | { readonly status: 'session-not-found' }
 
+/** One Session that links a request, as the Pull requests page's rows name it (story 37). */
+export interface ChangeRequestLinkingSession {
+  readonly key: string
+  readonly sessionId: SessionId
+  readonly title: string
+  readonly projectPath: string | null
+  readonly archived: boolean
+  readonly watching: boolean
+}
+
 export interface LinkedChangeRequestRepositoryShape {
   /**
    * Links a request to a Session, or keeps the link it has. A link the person dismissed stays
@@ -67,6 +77,10 @@ export interface LinkedChangeRequestRepositoryShape {
     readonly key: string
     readonly snapshot: LinkedChangeRequestSnapshot
   }) => Effect.Effect<readonly SessionId[], SessionControlRepositoryError>
+  /** The Sessions whose links name each of `keys` and are not dismissed, newest link first. */
+  readonly sessionsLinking: (
+    keys: readonly string[],
+  ) => Effect.Effect<readonly ChangeRequestLinkingSession[], SessionControlRepositoryError>
   /**
    * The Sessions that work in their own managed worktree at `workingPath`. A shared checkout is not
    * one Session's: any Session, or the person, can switch its branch at any time.

@@ -58,6 +58,7 @@ const SECTION_NAMES = [
   'viewed-files',
   'reviewer-candidates',
   'label-candidates',
+  'image',
 ] as const satisfies readonly ChangeRequestSectionName[]
 
 function requestedSection(raw: unknown) {

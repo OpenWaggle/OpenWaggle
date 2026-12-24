@@ -42,3 +42,37 @@ export interface ChangeRequestReviewDraftCommentInput extends ChangeRequestRevie
   readonly id?: string
   readonly headCommit: string
 }
+
+/** What `change-requests:review-draft` does to a request's draft. `headCommit` is the head the window shows. */
+export type ChangeRequestReviewDraftOperation =
+  | { readonly op: 'read'; readonly headCommit: string | null }
+  | {
+      readonly op: 'save-comment'
+      readonly comment: ChangeRequestReviewDraftCommentInput
+      readonly headCommit: string | null
+    }
+  | { readonly op: 'delete-comment'; readonly id: string; readonly headCommit: string | null }
+  | { readonly op: 'set-body'; readonly body: string; readonly headCommit: string | null }
+  | { readonly op: 'clear' }
+
+/**
+ * Why a draft change was refused:
+ * - `too-many-comments`: the draft already holds `MAX_REVIEW_DRAFT_COMMENTS`.
+ * - `too-long`: a body or comment is longer than `MAX_REVIEW_DRAFT_TEXT_LENGTH`.
+ * - `not-found`: the comment to replace or delete is no longer in the draft.
+ * - `invalid-target`: the address names no request OpenWaggle can key.
+ */
+export type ChangeRequestReviewDraftRefusal =
+  | 'too-many-comments'
+  | 'too-long'
+  | 'not-found'
+  | 'invalid-target'
+
+/** The draft after the operation (null when there is none), or why nothing changed. */
+export type ChangeRequestReviewDraftResult =
+  | { readonly status: 'saved'; readonly draft: ChangeRequestReviewDraft | null }
+  | {
+      readonly status: 'refused'
+      readonly reason: ChangeRequestReviewDraftRefusal
+      readonly message: string
+    }

@@ -86,25 +86,45 @@ export function useChangeRequestDetail(url: string | null) {
   )
 }
 
-/** One page of changed files (`ChangeRequestDiffFiles`); pass `nextCursor` for the next page. */
-export function useChangeRequestFiles(url: string | null, cursor: string | null = null) {
-  return useSection(url, 'files', url === null ? null : { section: 'files', cursor }, (read) =>
-    read.section === 'files' ? read.outcome : null,
+/** Only the keys whose value is given, so an absent parameter keeps the same cache key. */
+function given(values: Readonly<Record<string, string | undefined>>) {
+  return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined))
+}
+
+/**
+ * One page of changed files (`ChangeRequestDiffFiles`); pass `nextCursor` for the next page. With
+ * `headCommit`, the diff of the base against that commit (story 43's pinned head); a host without
+ * `capabilities.diffAtCommit` answers `unsupported`, and the screen keeps what it read.
+ */
+export function useChangeRequestFiles(
+  url: string | null,
+  cursor: string | null = null,
+  headCommit?: string,
+) {
+  return useSection(
+    url,
+    'files',
+    url === null ? null : { section: 'files', cursor, ...given({ headCommit }) },
+    (read) => (read.section === 'files' ? read.outcome : null),
   )
 }
 
-/** One file's patch (`ChangeRequestFilePatch`); `previousPath` for a renamed file. */
+/**
+ * One file's patch (`ChangeRequestFilePatch`); `previousPath` for a renamed file, `headCommit` as
+ * for `useChangeRequestFiles`.
+ */
 export function useChangeRequestPatch(
   url: string | null,
   path: string | null,
   previousPath?: string,
+  headCommit?: string,
 ) {
   return useSection(
     url,
     'patch',
     url === null || path === null
       ? null
-      : { section: 'patch', path, ...(previousPath === undefined ? {} : { previousPath }) },
+      : { section: 'patch', path, ...given({ previousPath, headCommit }) },
     (read) => (read.section === 'patch' ? read.outcome : null),
   )
 }
@@ -147,5 +167,25 @@ export function useChangeRequestReviewerCandidates(url: string | null, query: st
 export function useChangeRequestLabelCandidates(url: string | null) {
   return useSection(url, 'label-candidates', url === null ? null : 'label-candidates', (read) =>
     read.section === 'label-candidates' ? read.outcome : null,
+  )
+}
+
+/**
+ * One image of the description (no `subjectId`) or of a comment, by its address as the Markdown
+ * names it (`ChangeRequestImage`): `image` with a `data:` URL to show, or `refused` with a reason
+ * (`ChangeRequestImageRefusal`) and a sentence; the screen then shows the alt text with a link to
+ * the provider's page. Ask when the image comes into view; a null `source` reads nothing. The Host
+ * caches the bytes, so a remount does not fetch again.
+ */
+export function useChangeRequestImage(
+  url: string | null,
+  source: string | null,
+  subjectId?: string,
+) {
+  return useSection(
+    url,
+    'image',
+    url === null || source === null ? null : { section: 'image', source, ...given({ subjectId }) },
+    (read) => (read.section === 'image' ? read.outcome : null),
   )
 }

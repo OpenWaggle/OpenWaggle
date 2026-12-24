@@ -27,6 +27,7 @@ const FLAG_METHODS: readonly (readonly [ChangeRequestCapabilityFlag, readonly Op
     ['checkLogs', ['checkLogs']],
     ['rerunChecks', ['rerunChecks']],
     ['diff', ['diffFiles', 'filePatch']],
+    ['diffAtCommit', ['diffFilesAtCommit', 'filePatchAtCommit']],
     ['commits', ['commits']],
     ['fileContents', ['fileContents']],
     ['viewedFilesOnHost', ['viewedFiles', 'setViewedFiles']],

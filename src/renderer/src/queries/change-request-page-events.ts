@@ -12,7 +12,7 @@ import { changeRequestQueryKeys } from './linked-change-request-keys'
  * Keeps the Pull requests page, the Sidebar's figure and the inspector's reads current. The Host
  * publishes the sessionless `change-requests-changed` for a request whose state the change-request
  * service saw change: the reads of that request are read again, and so are the lists and the
- * figure, whose rows may show it. Every hook of the page shares one subscription per query client,
+ * figure, whose rows may show it. A Session's links changing reads the rows' linked Sessions again. Every hook of the page shares one subscription per query client,
  * held while any is mounted.
  */
 
@@ -53,6 +53,11 @@ function subscribe(queryClient: QueryClient) {
     void invalidateChangedChangeRequests(queryClient, keys)
   }
   const stopEvents = api.onSessionHostEvent((event) => {
+    // A Session's links or watches changed: the rows' linked Sessions may have too.
+    if (event.payload.kind === 'session-change-requests-changed') {
+      void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.linkedSessionsRoot })
+      return
+    }
     if (event.payload.kind !== 'change-requests-changed') return
     pending.add(event.payload.key)
     if (scheduled) return
@@ -64,13 +69,18 @@ function subscribe(queryClient: QueryClient) {
     void queryClient.invalidateQueries({ queryKey: changeRequestQueryKeys.changeRequestReads })
     void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.lists })
     void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.figure })
+    void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.linkedSessionsRoot })
   })
   return () => {
     active = false
     stopEvents()
     stopResync()
     // No event reaches these until a reader mounts again, so that reader reads them again.
-    for (const queryKey of [changeRequestPageKeys.lists, changeRequestPageKeys.figure]) {
+    for (const queryKey of [
+      changeRequestPageKeys.lists,
+      changeRequestPageKeys.figure,
+      changeRequestPageKeys.linkedSessionsRoot,
+    ]) {
       void queryClient.invalidateQueries({ queryKey, refetchType: 'none' })
     }
   }

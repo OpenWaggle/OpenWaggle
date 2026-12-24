@@ -16,4 +16,8 @@ export const linkedChangeRequestsApi = {
   readChangeRequest: invoke('change-request:read'),
   listHostChangeRequests: changeRequests('list'),
   readChangeRequestFigure: changeRequests('figure'),
+  writeChangeRequest: changeRequests('write'),
+  changeRequestReviewDraft: changeRequests('review-draft'),
+  workOnChangeRequest: changeRequests('work-on'),
+  readChangeRequestLinkedSessions: changeRequests('linked-sessions'),
 }

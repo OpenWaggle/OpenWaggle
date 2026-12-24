@@ -126,6 +126,11 @@ export interface ChangeRequestCapabilities {
   readonly rerunChecks: boolean
   /** Changed files with line counts, and one file's patch. */
   readonly diff: boolean
+  /**
+   * The changed files and a file's patch of the base against a named head commit, not only the
+   * current head, so a page pinned to the head the person saw keeps showing that diff (story 43).
+   */
+  readonly diffAtCommit: boolean
   /** The request's commits with their authors, times and checks. */
   readonly commits: boolean
   /** Both sides of one changed file. */
@@ -173,6 +178,7 @@ export const NO_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   checkLogs: false,
   rerunChecks: false,
   diff: false,
+  diffAtCommit: false,
   commits: false,
   fileContents: false,
   viewedFilesOnHost: false,

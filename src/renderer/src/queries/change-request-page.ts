@@ -18,7 +18,7 @@ const LIST_STALE_MS = 30_000
 const FIGURE_REFRESH_MS = 5 * 60_000
 
 /**
- * The first page of every host for a view (`review-requested` or `mine`), a state and story 36's
+ * The first page of every host for a view (`review-requested`, `mine` or `involved`), a state and story 36's
  * filters: `ChangeRequestPageList`, one `ChangeRequestHostList` per host with its `scope`
  * (`host` or `projects`) and an `outcome` of rows (`ChangeRequestSummary`) and a `nextCursor`.
  * `result` is null while the first read runs; `error` says why the Host could not be asked.

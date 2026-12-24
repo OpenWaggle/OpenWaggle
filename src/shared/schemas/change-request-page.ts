@@ -6,7 +6,10 @@
  * schema is the one source of its type in `@shared/types/change-request-page`.
  */
 import { Schema, SchemaCheck } from '@shared/schema'
-import type { ChangeRequestListState } from '@shared/types/change-request-hosted'
+import type {
+  ChangeRequestInvolvement,
+  ChangeRequestListState,
+} from '@shared/types/change-request-hosted'
 
 /** Checks states a list can be filtered to. */
 export const CHANGE_REQUEST_LIST_CHECKS = ['passing', 'failing', 'pending'] as const
@@ -18,7 +21,15 @@ const LIST_STATES = [
   'all',
 ] as const satisfies readonly ChangeRequestListState[]
 
-const CHANGE_REQUEST_LIST_VIEWS = ['review-requested', 'mine'] as const
+/**
+ * `review-requested`: waiting on the person's review; `mine`: authored by or assigned to them;
+ * `involved`: anything that involves them (authored, assigned, mentioned, commented, reviewing).
+ */
+const CHANGE_REQUEST_LIST_VIEWS = [
+  'review-requested',
+  'mine',
+  'involved',
+] as const satisfies readonly ChangeRequestInvolvement[]
 
 /** The sections of one request a window reads that take no parameter. */
 const CHANGE_REQUEST_PLAIN_SECTIONS = [
@@ -81,18 +92,33 @@ export const changeRequestListQuerySchema = Schema.Struct({
 })
 
 const cursor = Schema.NullOr(bounded(MAX_CURSOR_LENGTH))
+/** A full or short commit id; a pinned diff names the head the person saw. */
+const commit = Schema.String.pipe(Schema.check(SchemaCheck.pattern(/^[0-9a-f]{7,64}$/u)))
 
 /** What `change-request:read` reads: a plain section's name, or a section with its parameter. */
 export const changeRequestSectionRequestSchema = Schema.Union([
   Schema.Literals(CHANGE_REQUEST_PLAIN_SECTIONS),
-  Schema.Struct({ section: Schema.Literal('files'), cursor }),
+  Schema.Struct({
+    section: Schema.Literal('files'),
+    cursor,
+    /** The head to diff the base against; absent reads the request's current head. */
+    headCommit: Schema.optionalKey(commit),
+  }),
   Schema.Struct({ section: Schema.Literal('commits'), cursor }),
   Schema.Struct({
     section: Schema.Literal('patch'),
     path: bounded(MAX_PATH_LENGTH),
     previousPath: Schema.optionalKey(bounded(MAX_PATH_LENGTH)),
+    headCommit: Schema.optionalKey(commit),
   }),
   Schema.Struct({ section: Schema.Literal('check-log'), checkId: bounded(MAX_NAME_LENGTH) }),
+  Schema.Struct({
+    section: Schema.Literal('image'),
+    /** The image's address as the Markdown names it. */
+    source: bounded(MAX_PATH_LENGTH).pipe(Schema.check(SchemaCheck.pattern(/^https:\/\//u))),
+    /** The comment that shows it; absent for the request's description. */
+    subjectId: Schema.optionalKey(bounded(MAX_NAME_LENGTH)),
+  }),
   Schema.Struct({
     section: Schema.Literal('reviewer-candidates'),
     query: Schema.NullOr(bounded(MAX_NAME_LENGTH)),
