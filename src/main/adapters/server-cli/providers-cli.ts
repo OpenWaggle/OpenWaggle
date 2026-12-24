@@ -4,6 +4,7 @@ import { writeCliStdout } from '../../cli-stdout'
 import { openPromptTerminal } from '../../host-update-prompt'
 import { hasFlag, parseMcpCliArguments } from '../../mcp-cli-arguments'
 import { sessionsCliResponseText, writeSessionsCliError } from '../../sessions-cli-output'
+import { applyCommandNetworkProxy } from '../network-proxy/command-network-proxy'
 import { createPiProviderCliRuntime, type ProviderCliInfo } from '../pi/pi-provider-cli'
 import {
   formatAuthSource,
@@ -165,6 +166,8 @@ export async function runProvidersCli(
     await dependencies.writeStdout(`${providersCliUsage()}\n`)
     return CLI_EXIT.SUCCESS
   }
+  // A provider's sign-in goes through it (ADR 0107).
+  await applyCommandNetworkProxy({ writeStderr: dependencies.writeStderr })
   if (command === 'list') return runProvidersList(rest, dependencies)
   if (command === 'login') return runProvidersLogin(rest, dependencies)
   if (command === 'logout') return runProvidersLogout(rest, dependencies)

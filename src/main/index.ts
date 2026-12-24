@@ -6,6 +6,8 @@ import './apply-pi-package-directory' // before any Pi module reads its package.
 import './desktop-shell/host-shell-electron' // before any module reads the Host shell (ADR 0090)
 import { MAC_DEV_DOCK_ICON_FILE } from '@shared/build-identity-runtime'
 import * as Effect from 'effect/Effect'
+import { shellProxy } from './desktop-shell/shell-proxy'
+import { applyPiNetworkProxy } from './adapters/network-proxy/network-proxy-module'
 import { registerAppQuitCleanup } from './app-quit-cleanup'
 import { readInlineVisualizationSource } from './application/inline-visualization-source-service'
 import { applicationCliArguments } from './application-cli-arguments'
@@ -140,14 +142,24 @@ async function persistActiveRunsBeforeQuit() {
 async function bootstrapServicesAndWindow() {
   startupMark('bootstrap-start')
   // Never awaited by startup: terminals, project actions and git wait for it themselves (A-F7).
-  void installDesktopShellEnvironment({
+  const shellEnvironment = installDesktopShellEnvironment({
     cacheFile: shellEnvironmentCacheFile(appPaths.userData()),
-  }).refreshed.then(
+  })
+  void shellEnvironment.refreshed.then(
     () => startupMark('desktop-shell-environment-refreshed'),
     (error: unknown) => {
       logger.warn('The login-shell environment could not be read', describeError(error))
     },
   )
+  // The proxy follows the login shell's variables and Pi's `httpProxy` (ADR 0107).
+  const applyNetworkProxy = () => applyPiNetworkProxy(shellProxy)
+  void shellEnvironment.ready
+    .then(applyNetworkProxy)
+    .then(() => shellEnvironment.refreshed)
+    .then(applyNetworkProxy)
+    .catch((error: unknown) => {
+      logger.warn('The network proxy could not be applied', describeError(error))
+    })
   // The window has no database of its own; Settings come from the Host (A-F5).
   setAppDatabaseAccessMode('client-isolated')
 

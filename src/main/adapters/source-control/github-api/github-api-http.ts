@@ -81,7 +81,7 @@ async function attempt(fetch: GithubApiFetch, request: GithubHttpRequest) {
   } catch (error) {
     if (request.signal?.aborted === true) return failed(abortedFailure(request.host))
     if (timedOut) return failed(timeoutFailure(request.host, request.timeoutMs))
-    return failed(networkFailure(request.host, networkErrorCode(error)))
+    return failed(networkFailure(request.host, networkErrorCode(error), proxyFailure(error)))
   } finally {
     clearTimeout(timer)
     request.signal?.removeEventListener('abort', forwardAbort)
@@ -238,6 +238,16 @@ function networkErrorCode(error: unknown) {
     if (typeof candidate === 'object' && candidate !== null && 'code' in candidate) {
       const { code } = candidate
       if (typeof code === 'string' && /^[A-Z][A-Z0-9_]{1,40}$/u.test(code)) return code
+    }
+  }
+  return null
+}
+
+/** The Host's proxy names itself in a failure to reach it (`host-proxy-dispatcher.ts`). */
+function proxyFailure(error: unknown) {
+  for (const candidate of [error, causeOf(error)]) {
+    if (candidate instanceof Error && candidate.message.startsWith('The proxy ')) {
+      return candidate.message
     }
   }
   return null

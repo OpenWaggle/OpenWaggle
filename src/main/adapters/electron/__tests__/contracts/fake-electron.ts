@@ -79,7 +79,15 @@ export function fakeElectron() {
 
   const module = {
     app,
-    session: { defaultSession: new FakeSession() },
+    session: {
+      defaultSession: new FakeSession(),
+      partitions: new Map<string, FakeSession>(),
+      fromPartition(partition: string) {
+        const existing = this.partitions.get(partition) ?? new FakeSession()
+        this.partitions.set(partition, existing)
+        return existing
+      },
+    },
     autoUpdater,
     powerMonitor,
     BrowserWindow: FakeBrowserWindow,

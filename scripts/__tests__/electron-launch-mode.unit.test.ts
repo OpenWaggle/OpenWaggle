@@ -107,4 +107,18 @@ describe('Playwright Electron launch mode', () => {
       XAUTHORITY: '/tmp/xvfb-authority',
     })
   })
+
+  // ADR 0107: a dev or QA app started behind a proxy reaches the internet through it.
+  it('forwards the six proxy variables, so an app started behind a proxy uses it', () => {
+    const variables = {
+      HTTPS_PROXY: 'http://proxy.example:3128',
+      HTTP_PROXY: 'http://proxy.example:3128',
+      NO_PROXY: 'corp.example',
+      https_proxy: 'http://lower.example:3128',
+      http_proxy: 'http://lower.example:3128',
+      no_proxy: 'lower.example',
+    }
+    for (const [name, value] of Object.entries(variables)) vi.stubEnv(name, value)
+    expect(buildSafeElectronEnvironment({})).toMatchObject(variables)
+  })
 })

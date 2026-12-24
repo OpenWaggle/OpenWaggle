@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/Button'
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
 import { AvailableModelsSection } from './connections/AvailableModelsSection'
 import { DefaultModelSection } from './connections/DefaultModelSection'
+import { NetworkProxySection } from './connections/NetworkProxySection'
 import { ProviderRestrictionsSection } from './connections/ProviderRestrictionsSection'
 import { OAuthProviderRow } from './connections/OAuthProviderRow'
 import { ProviderRow } from './connections/ProviderRow'
@@ -159,7 +160,7 @@ export function ConnectionsSection() {
           Connections
         </h2>
         <p className="text-xs text-text-tertiary">
-          Manage provider authentication and source control hosts.
+          Manage provider authentication, source control hosts and the network proxy.
         </p>
       </div>
 
@@ -206,6 +207,8 @@ export function ConnectionsSection() {
       </AuthProviderGroup>
 
       <SourceControlSection />
+
+      <NetworkProxySection />
 
       <AvailableModelsSection />
 

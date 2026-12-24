@@ -16,6 +16,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/__tests__/host-process-failure-policy.unit.test.ts',
   'src/main/__tests__/session-host-quit-signals.unit.test.ts',
   'src/main/__tests__/session-host-run-embedding-model.unit.test.ts',
+  'src/main/__tests__/session-host-run-proxy.unit.test.ts',
   'src/main/__tests__/session-host-run-serve.unit.test.ts',
   'src/main/adapters/__tests__/routed-browser-preview-automation-service.unit.test.ts',
   'src/main/adapters/__tests__/stale-lock-takeover.unit.test.ts',
@@ -59,6 +60,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/adapters/secrets/__tests__/secret-file-placement.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/desktop-host-service-script.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/providers-cli.unit.test.ts',
+  'src/main/adapters/server-cli/__tests__/server-cli-network-proxy.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/server-system.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/setup-cli.unit.test.ts',
   'src/main/adapters/server-cli/__tests__/setup-service.unit.test.ts',
@@ -91,6 +93,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
 
 export const HOST_NODE_26_INTEGRATION_TESTS = [
   'src/main/adapters/host-browser/__tests__/headless-browser-launch.integration.test.ts',
+  'src/main/adapters/network-proxy/__tests__/host-proxy-dispatcher.integration.test.ts',
   'src/main/adapters/pi/agent-kernel/__tests__/recorded-process-group-operations.integration.test.ts',
   'src/main/adapters/pi/mcp/__tests__/pi-mcp-stdio-process-group-record.integration.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-download.integration.test.ts',

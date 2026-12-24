@@ -9,6 +9,7 @@ import {
   type OpenWagglePiAppSettings,
   piUserAppSettings,
 } from './openwaggle-pi-settings-app-overlay'
+import { piHttpProxySetting } from './pi-http-proxy-setting'
 
 let latest: Settings | undefined
 
@@ -54,6 +55,9 @@ const PI_SETTINGS_FILE_NAME = 'settings.json'
 
 /** The user's own Pi values, as {@link followPiUserAppSettingsFile} last read them. */
 let piUserSettings: Partial<OpenWagglePiAppSettings> = {}
+/** Pi's `httpProxy` as last read, and who is told when it changes (the Host's proxy, ADR 0107). */
+let piHttpProxy: string | undefined
+const piHttpProxyListeners = new Set<(value: string | undefined) => void>()
 /** Counts reads, so a slower earlier read never replaces what a later one found. */
 let reads = 0
 /** The followed file and what its stat was when it was last read; null when nothing is followed. */
@@ -99,16 +103,35 @@ function fileVersion(file: string) {
   )
 }
 
+/** Tells each listener of Pi's `httpProxy` when it changed. */
+function setPiHttpProxy(value: string | undefined) {
+  if (value === piHttpProxy) return
+  piHttpProxy = value
+  for (const listener of piHttpProxyListeners) listener(value)
+}
+
+/** Calls `listener` with Pi's `httpProxy` now and whenever a read finds it changed. */
+export function onPiHttpProxySetting(listener: (value: string | undefined) => void) {
+  piHttpProxyListeners.add(listener)
+  listener(piHttpProxy)
+  return () => {
+    piHttpProxyListeners.delete(listener)
+  }
+}
+
 function readPiUserSettings(file: string) {
   const read = (reads += 1)
   return Effect.gen(function* () {
     const version = yield* fileVersion(file)
-    const settings = yield* FileSystem.FileSystem.use((fs) => fs.readFileString(file)).pipe(
-      Effect.flatMap((content) => Effect.try(() => piUserAppSettings(content))),
-      Effect.orElseSucceed(() => ({})),
+    const content = yield* FileSystem.FileSystem.use((fs) => fs.readFileString(file)).pipe(
+      Effect.orElseSucceed(() => undefined),
     )
+    const settings = yield* Effect.try(() =>
+      content === undefined ? {} : piUserAppSettings(content),
+    ).pipe(Effect.orElseSucceed(() => ({})))
     if (read !== reads) return
     piUserSettings = settings
+    setPiHttpProxy(piHttpProxySetting(content))
     if (followed?.file === file) followed.version = version
   })
 }

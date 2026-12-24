@@ -252,12 +252,13 @@ describe('update CLI', () => {
   it('cancels an ineligible channel download without installing it', async () => {
     vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
     const cancel = vi.fn()
-    checkForUpdatesMock.mockResolvedValue({
+    // Rejected when the check answers, as electron-updater's is, not while the command starts.
+    checkForUpdatesMock.mockImplementation(async () => ({
       cancellationToken: { cancel },
       downloadPromise: Promise.reject(new Error('cancelled')),
       isUpdateAvailable: true,
       updateInfo: { version: '0.5.0-alpha.2' },
-    })
+    }))
 
     await expect(runUpdateCli([])).resolves.toEqual({
       exitCode: 1,

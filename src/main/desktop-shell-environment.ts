@@ -19,6 +19,7 @@ import {
   type ShellEnvironmentPatch,
 } from './desktop-shell-environment-probes'
 import { environmentVariables } from './env-live-schema'
+import { PROXY_VARIABLES } from './host-proxy-environment'
 import { fillLinuxSessionBusAddress, linuxSessionBusPaths } from './linux-session-bus-environment'
 
 export interface DesktopShellEnvironmentOptions {
@@ -149,6 +150,7 @@ const FILLED_ENV_NAMES = [
   'XDG_DATA_HOME',
   'XDG_RUNTIME_DIR',
   'WAYLAND_DISPLAY',
+  ...PROXY_VARIABLES,
 ] as const
 const REPLACED_ENV_NAMES = [
   'DBUS_SESSION_BUS_ADDRESS',

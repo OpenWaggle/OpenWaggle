@@ -52,6 +52,8 @@ export const queryKeys = {
     ['chatFolderFiles', sessionId, binding] as const,
   /** Prefix of every source-control query; a configuration change invalidates all of them. */
   sourceControl: ['sourceControl'] as const,
+  /** Settings > Connections > Network proxy: Pi's `httpProxy`, credentials hidden. */
+  networkProxy: ['networkProxy'] as const,
   sourceControlHosts: ['sourceControl', 'hosts'] as const,
   changeRequestOpenDestination: (projectPath: string | null) =>
     ['sourceControl', 'openDestination', projectPath] as const,

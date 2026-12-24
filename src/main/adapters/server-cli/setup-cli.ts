@@ -8,6 +8,7 @@ import { hasFlag, parseMcpCliArguments } from '../../mcp-cli-arguments'
 import { PlatformServicesLive } from '../../platform/platform-services'
 import { sessionsCliResponseText, writeSessionsCliError } from '../../sessions-cli-output'
 import { defaultStatusCliDependencies, probeRunningHost } from '../../status-cli'
+import { applyCommandNetworkProxy } from '../network-proxy/command-network-proxy'
 import { stopHostForUpdateState } from './host-stop'
 import { defaultProvidersCliDependencies } from './providers-cli'
 import { makeServerSystem } from './server-system'
@@ -192,6 +193,8 @@ export async function runSetupCli(
       booleanOptions: SETUP_BOOLEAN_OPTIONS,
       argumentsByRoute: { setup: { minimum: ZERO_POSITIONALS, maximum: ZERO_POSITIONALS } },
     })
+    // A provider's sign-in goes through it (ADR 0107).
+    await applyCommandNetworkProxy({ writeStderr: dependencies.writeStderr })
     return await executeSetup({
       yes: json || hasFlag(parsed, 'yes') || hasFlag(parsed, 'y'),
       noService: hasFlag(parsed, 'no-service'),

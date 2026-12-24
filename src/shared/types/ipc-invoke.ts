@@ -12,6 +12,7 @@ import type { IpcIntegrationInvokeChannelMap } from './ipc-invoke-integrations'
 import type { IpcLinkedChangeRequestInvokeChannelMap } from './ipc-invoke-linked-change-requests'
 import type { IpcMcpInvokeChannelMap } from './ipc-invoke-mcp'
 import type { IpcMemoryInvokeChannelMap } from './ipc-invoke-memory'
+import type { IpcNetworkProxyInvokeChannelMap } from './ipc-invoke-network-proxy'
 import type { IpcParallelWaggleInvokeChannelMap } from './ipc-invoke-parallel-waggle'
 import type { IpcPinnedSessionInvokeChannelMap } from './ipc-invoke-pins'
 import type { IpcProjectActionInvokeChannelMap } from './ipc-invoke-project-actions'
@@ -42,4 +43,5 @@ export type IpcInvokeChannelMap = IpcCoreInvokeChannelMap &
   IpcHostSecretsInvokeChannelMap &
   IpcDesktopRelayInvokeChannelMap &
   IpcExtensionInstallInvokeChannelMap &
-  IpcLinkedChangeRequestInvokeChannelMap
+  IpcLinkedChangeRequestInvokeChannelMap &
+  IpcNetworkProxyInvokeChannelMap
