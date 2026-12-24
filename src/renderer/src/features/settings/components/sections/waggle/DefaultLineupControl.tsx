@@ -99,7 +99,9 @@ export function DefaultLineupControl({
         disabled={!canBeOwn}
         title="My default"
         description={
-          canBeOwn ? 'Used in every project without its own default.' : 'Saved in this project.'
+          canBeOwn
+            ? 'Used in every project without its own default.'
+            : 'This lineup is saved in this project only.'
         }
         onChoose={() => {
           setOpen(false)

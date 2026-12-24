@@ -216,7 +216,9 @@ describe('The Waggle Mode page: the default lineup', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Make default' }))
 
       const menu = await screen.findByRole('menu', { name: 'Default lineup' })
-      expect(within(menu).getByRole('menuitemcheckbox', { name: /My default/u })).toBeDisabled()
+      const own = within(menu).getByRole('menuitemcheckbox', { name: /My default/u })
+      expect(own).toBeDisabled()
+      expect(own).toHaveTextContent('This lineup is saved in this project only.')
       expect(within(menu).getByRole('menuitemcheckbox', { name: /Default for/u })).toBeEnabled()
     })
   })
