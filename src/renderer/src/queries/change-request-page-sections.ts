@@ -12,6 +12,7 @@ import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { changeRequestPageKeys } from './change-request-page-keys'
 import { useChangeRequestPageEvents } from './change-request-page-events'
+import { useCheckRerunReads } from './change-request-check-reruns'
 import { changeRequestChecksQueryOptions } from './change-request-reads'
 import { freshReadArguments, LIVE_READ } from './change-request-refresh'
 
@@ -98,10 +99,12 @@ export function useChangeRequestDetail(url: string | null) {
 /**
  * The shown request's checks on its head, as `useChangeRequestChecks` reads them for the
  * inspector (the same query), read again every minute while the window is visible and when it is
- * shown again. The inspector's own hook does not poll.
+ * shown again, and about 5 s and 15 s after a re-run of them. The inspector's own hook does not
+ * poll.
  */
 export function useChangeRequestDetailChecks(url: string | null) {
   useChangeRequestPageEvents()
+  useCheckRerunReads(url)
   const query = useQuery({ ...changeRequestChecksQueryOptions(url), ...LIVE_READ })
   return { outcome: query.data ?? null, refreshing: query.isFetching, readAt: query.dataUpdatedAt }
 }

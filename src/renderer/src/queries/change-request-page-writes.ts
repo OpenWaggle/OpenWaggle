@@ -11,8 +11,10 @@ import {
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
+import { noteCheckRerun } from './change-request-check-reruns'
 import { invalidateChangedChangeRequests } from './change-request-page-events'
 import { changeRequestPageKeys } from './change-request-page-keys'
+import { changeRequestQueryKeys } from './linked-change-request-keys'
 
 /*
  * The Pull requests page's writes (ADR 0108). One hook per request; each write names its action.
@@ -46,7 +48,9 @@ function showWrittenDetail(queryClient: QueryClient, url: string, detail: Change
  * rejects: a call that did not reach the Host answers `failed`. After a `done` write, or a
  * submitted review, the request's reads, the lists and the figure are read again; a submitted
  * review also clears its draft (the Host does that). A `done` write's `detail` shows in
- * `useChangeRequestDetail` at once, before those reads answer. `pending` is true while one runs.
+ * `useChangeRequestDetail` at once, before those reads answer. After a `done` re-run, the shown
+ * detail reads the checks again about 5 s and 15 s later (`useChangeRequestDetailChecks`).
+ * `pending` is true while one runs.
  */
 export function useChangeRequestWrite(url: string) {
   const queryClient = useQueryClient()
@@ -67,6 +71,10 @@ export function useChangeRequestWrite(url: string) {
       if (result.status !== 'done' && result.status !== 'head-moved') return
       if (result.status === 'done' && result.detail !== null) {
         showWrittenDetail(queryClient, url, result.detail)
+      }
+      if (result.status === 'done' && write.action === 'rerun-checks') {
+        const shown = queryClient.getQueryData(changeRequestQueryKeys.changeRequestChecks(url))
+        noteCheckRerun(url, write.checkIds, shown)
       }
       const key = keyOf(url)
       await Promise.all([

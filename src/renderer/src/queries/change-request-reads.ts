@@ -7,6 +7,7 @@ import type { ChangeRequestSectionRead } from '@shared/types/linked-change-reque
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
+import { heldCheckRows } from './change-request-check-reruns'
 import { freshReadArguments } from './change-request-refresh'
 import { useLinkedChangeRequestEvents } from './linked-change-request-events'
 import { changeRequestQueryKeys } from './linked-change-request-keys'
@@ -59,7 +60,10 @@ const pickConversation = (read: ChangeRequestSectionRead) =>
 export function changeRequestChecksQueryOptions(url: string | null) {
   return queryOptions({
     queryKey: changeRequestQueryKeys.changeRequestChecks(url ?? ''),
-    queryFn: url === null ? skipToken : () => readSection(url, 'checks', pickChecks),
+    queryFn:
+      url === null
+        ? skipToken
+        : async () => heldCheckRows(url, await readSection(url, 'checks', pickChecks)),
     staleTime: CHANGE_REQUEST_READ_STALE_MS,
   })
 }
