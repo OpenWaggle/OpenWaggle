@@ -66,7 +66,13 @@ function DetailFailure({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-12 shrink-0 items-center justify-end border-b border-border px-3">
-        <Button variant="ghost" size="icon-sm" aria-label="Close" title="Close" onClick={onClose}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Back to the list"
+          title="Back to the list"
+          onClick={onClose}
+        >
           <X className="size-4" aria-hidden="true" />
         </Button>
       </div>

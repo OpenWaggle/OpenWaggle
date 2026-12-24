@@ -75,8 +75,8 @@ export function DetailTitleRow({
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={`Close ${noun} ${number}`}
-        title={`Close ${noun} ${number}`}
+        aria-label="Back to the list"
+        title={`Leave ${noun} ${number} and go back to the list`}
         onClick={onClose}
       >
         <X className="size-4" aria-hidden="true" />

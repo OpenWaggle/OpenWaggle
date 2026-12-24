@@ -27,8 +27,10 @@ export function canSetLabels(page: ChangeRequestPageDetail) {
   return page.capabilities.labels && (page.permissions?.labels ?? true)
 }
 
+/** Not on a merged or closed request: the host takes review requests only while it is open. */
 export function canSetReviewers(page: ChangeRequestPageDetail) {
-  return page.capabilities.reviewers && (page.permissions?.requestReviewers ?? true)
+  const open = page.detail.state === 'open' || page.detail.state === 'draft'
+  return open && page.capabilities.reviewers && (page.permissions?.requestReviewers ?? true)
 }
 
 /**

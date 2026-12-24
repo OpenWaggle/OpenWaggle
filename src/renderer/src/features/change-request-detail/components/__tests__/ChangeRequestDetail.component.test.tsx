@@ -142,7 +142,7 @@ describe('ChangeRequestDetail', () => {
     const user = userEvent.setup()
     const { onClose } = await renderDetail()
 
-    await user.click(screen.getByRole('button', { name: `Close pull request ${NUMBER}` }))
+    await user.click(screen.getByRole('button', { name: 'Back to the list' }))
 
     expect(onClose).toHaveBeenCalledOnce()
   })

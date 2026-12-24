@@ -136,6 +136,10 @@ describe('the header pickers', () => {
       control: 'Edit reviewers',
       page: { ...base, permissions: { ...ALL_PERMISSIONS, requestReviewers: false } },
     },
+    {
+      control: 'Edit reviewers',
+      page: { ...base, detail: { ...base.detail, state: 'merged' as const } },
+    },
   ])('hides $control where the host or the person cannot use it', async ({ control, page }) => {
     await renderDetail(page)
 
