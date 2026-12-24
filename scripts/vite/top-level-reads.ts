@@ -1,0 +1,193 @@
+/**
+ * Which of a module's imported names its top level reads while the module evaluates: outside every
+ * function body, so before anything can call it. A class's static fields and blocks run with the
+ * class; its methods and instance fields do not. A name a top-level block, loop or `catch`
+ * declares again is that local, not the import. A function the top level calls is not followed,
+ * so a read inside one is missed.
+ */
+
+interface SyntaxNode {
+  readonly type: string
+}
+
+/** A property of an ESTree node, by name: the walk reads every node type the same way. */
+function field(node: SyntaxNode, key: string) {
+  const value: unknown = Reflect.get(node, key)
+  return value
+}
+
+function isNode(value: unknown): value is SyntaxNode {
+  return (
+    typeof value === 'object' && value !== null && typeof Reflect.get(value, 'type') === 'string'
+  )
+}
+
+function children(value: unknown): SyntaxNode[] {
+  if (Array.isArray(value)) return value.flatMap(children)
+  return isNode(value) ? [value] : []
+}
+
+const DEFERRED = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'])
+/** Statements that bind no name the module's code reads at evaluation. */
+const SKIPPED = new Set([
+  'ImportDeclaration',
+  'ExportAllDeclaration',
+  'MetaProperty',
+  'BreakStatement',
+  'ContinueStatement',
+])
+
+/** The names a binding pattern declares, and the expressions inside it that run (defaults, keys). */
+function patternParts(pattern: unknown): { names: string[]; expressions: SyntaxNode[] } {
+  if (!isNode(pattern)) return { names: [], expressions: [] }
+  if (pattern.type === 'Identifier') {
+    return { names: [String(field(pattern, 'name'))], expressions: [] }
+  }
+  if (pattern.type === 'AssignmentPattern') {
+    const left = patternParts(field(pattern, 'left'))
+    return {
+      names: left.names,
+      expressions: [...left.expressions, ...children(field(pattern, 'right'))],
+    }
+  }
+  const parts = [
+    ...children(field(pattern, 'elements')),
+    ...children(field(pattern, 'properties')),
+    ...children(field(pattern, 'argument')),
+  ].map((part) =>
+    part.type === 'Property'
+      ? {
+          names: patternParts(field(part, 'value')).names,
+          expressions: [
+            ...patternParts(field(part, 'value')).expressions,
+            ...(field(part, 'computed') === true ? children(field(part, 'key')) : []),
+          ],
+        }
+      : patternParts(part),
+  )
+  return {
+    names: parts.flatMap((part) => part.names),
+    expressions: parts.flatMap((part) => part.expressions),
+  }
+}
+
+/** The names a block's own statements declare with `let`, `const`, `class` or `function`. */
+function blockDeclarations(statements: readonly SyntaxNode[]) {
+  return statements.flatMap((statement) => {
+    if (statement.type === 'VariableDeclaration' && field(statement, 'kind') !== 'var') {
+      return children(field(statement, 'declarations')).flatMap(
+        (item) => patternParts(field(item, 'id')).names,
+      )
+    }
+    const id = field(statement, 'id')
+    if (
+      (statement.type === 'ClassDeclaration' || statement.type === 'FunctionDeclaration') &&
+      isNode(id)
+    ) {
+      return [String(field(id, 'name'))]
+    }
+    return []
+  })
+}
+
+type Visit = (node: SyntaxNode, shadowed: ReadonlySet<string>) => void
+
+interface RunningPart {
+  readonly node: SyntaxNode
+  readonly shadowed: ReadonlySet<string>
+}
+
+function withNames(shadowed: ReadonlySet<string>, names: readonly string[]) {
+  return names.length === 0 ? shadowed : new Set([...shadowed, ...names])
+}
+
+function parts(node: SyntaxNode, keys: readonly string[], shadowed: ReadonlySet<string>) {
+  return keys
+    .flatMap((key) => children(field(node, key)))
+    .map((child) => ({ node: child, shadowed }))
+}
+
+function loopHeadNames(node: SyntaxNode) {
+  const head = isNode(field(node, 'init')) ? field(node, 'init') : field(node, 'left')
+  return isNode(head) && head.type === 'VariableDeclaration' && field(head, 'kind') !== 'var'
+    ? children(field(head, 'declarations')).flatMap((item) => patternParts(field(item, 'id')).names)
+    : []
+}
+
+type PartsRule = (node: SyntaxNode, shadowed: ReadonlySet<string>) => RunningPart[]
+
+const keyed = (node: SyntaxNode) =>
+  field(node, 'computed') === true ? ['key', 'value'] : ['value']
+const block: PartsRule = (node, shadowed) =>
+  parts(node, ['body'], withNames(shadowed, blockDeclarations(children(field(node, 'body')))))
+const loop: PartsRule = (node, shadowed) =>
+  parts(
+    node,
+    ['init', 'left', 'test', 'update', 'right', 'body'],
+    withNames(shadowed, loopHeadNames(node)),
+  )
+
+/** The node types whose parts do not all run, or that hide an import's name inside them. */
+const PARTS_RULES: Readonly<Record<string, PartsRule>> = {
+  MemberExpression: (node, shadowed) =>
+    parts(node, field(node, 'computed') === true ? ['object', 'property'] : ['object'], shadowed),
+  Property: (node, shadowed) => parts(node, keyed(node), shadowed),
+  MethodDefinition: (node, shadowed) => parts(node, keyed(node), shadowed),
+  PropertyDefinition: (node, shadowed) =>
+    parts(
+      node,
+      [
+        ...(field(node, 'computed') === true ? ['key'] : []),
+        ...(field(node, 'static') === true ? ['value'] : []),
+      ],
+      shadowed,
+    ),
+  LabeledStatement: (node, shadowed) => parts(node, ['body'], shadowed),
+  VariableDeclarator: (node, shadowed) => [
+    ...patternParts(field(node, 'id')).expressions.map((part) => ({ node: part, shadowed })),
+    ...parts(node, ['init'], shadowed),
+  ],
+  ExportNamedDeclaration: (node, shadowed) =>
+    field(node, 'source') === null ? parts(node, ['declaration'], shadowed) : [],
+  ExportSpecifier: () => [],
+  BlockStatement: block,
+  StaticBlock: block,
+  SwitchStatement: (node, shadowed) =>
+    parts(
+      node,
+      ['discriminant', 'cases'],
+      withNames(
+        shadowed,
+        blockDeclarations(
+          children(field(node, 'cases')).flatMap((item) => children(field(item, 'consequent'))),
+        ),
+      ),
+    ),
+  CatchClause: (node, shadowed) =>
+    parts(node, ['body'], withNames(shadowed, patternParts(field(node, 'param')).names)),
+  ForStatement: loop,
+  ForInStatement: loop,
+  ForOfStatement: loop,
+}
+
+/** The parts of `node` that run when it does, with the names that hide an import inside them. */
+function runningParts(node: SyntaxNode, shadowed: ReadonlySet<string>) {
+  const rule = PARTS_RULES[node.type]
+  return rule === undefined ? parts(node, Object.keys(node), shadowed) : rule(node, shadowed)
+}
+
+/** The names in `imported` that the program's top level reads when it evaluates. */
+export function topLevelReads(program: { readonly type: string }, imported: ReadonlySet<string>) {
+  const reads = new Set<string>()
+  const visit: Visit = (node, shadowed) => {
+    if (DEFERRED.has(node.type) || SKIPPED.has(node.type)) return
+    if (node.type === 'Identifier') {
+      const name = String(field(node, 'name'))
+      if (imported.has(name) && !shadowed.has(name)) reads.add(name)
+      return
+    }
+    for (const part of runningParts(node, shadowed)) visit(part.node, part.shadowed)
+  }
+  if (isNode(program)) visit(program, new Set())
+  return reads
+}

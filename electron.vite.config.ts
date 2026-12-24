@@ -32,6 +32,7 @@ import { piWorkerBundlesPlugin } from './scripts/vite/pi-worker-bundles'
 import { pierreShikiOnlyPlugin } from './scripts/vite/pierre-shiki-only'
 import { sharedShikiResources } from './scripts/vite/shared-shiki-resources'
 import { startupScriptPlugin } from './scripts/vite/startup-script'
+import { chunkEvaluationOrderPlugin } from './scripts/vite/chunk-evaluation-order-plugin'
 import { initialChunkPreloads } from './scripts/vite/initial-chunk-preloads'
 import { RENDERER_CHUNK_GROUPS } from './scripts/vite/renderer-chunk-groups'
 import { tailwindPropertyFallbackPlugin } from './scripts/vite/tailwind-property-fallback'
@@ -284,6 +285,8 @@ export default defineConfig({
       }),
       isolatedTailwindSourcePlugin(),
       INITIAL_CHUNK_PRELOADS.plugin,
+      // Fails a build whose chunks read an import before its chunk has run (a blank window).
+      chunkEvaluationOrderPlugin(RENDERER_PAGE),
       SHARED_SHIKI.plugin(),
       pierreShikiOnlyPlugin(),
       tanstackRouter({

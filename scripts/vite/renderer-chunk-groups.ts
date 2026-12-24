@@ -10,6 +10,65 @@ import type { Rolldown } from 'vite'
  * their dependencies (the icon factory, React) stay in their own chunks, and an icon only lazy
  * surfaces use stays with them.
  */
+/**
+ * The `first-load-shared` group's modules. Each one imports only packages and other modules of
+ * this list, so the group's chunk imports no app chunk and sits under every chunk that imports it.
+ * A member that imports app code (a store, a hook, a schema) pulls that code's chunk under the
+ * group while the low chunks the other members serve import the group: the chunks import each
+ * other, and the one entered first runs after a chunk that reads it. #736's group held
+ * `session-link.ts`, `worktree.ts` and two shell hooks that way, and the window was blank
+ * (`state` -> `first-load-shared` -> `validation` -> `state`). Add a module with what it imports,
+ * or leave it out; the build fails on such a cycle (chunk-evaluation-order-plugin.ts).
+ */
+const FIRST_LOAD_SHARED_MODULES = [
+  'node_modules/effect/dist/Brand.js',
+  ...[
+    'build-identity-runtime',
+    'canonical-json',
+    'constants/time',
+    'domain/running-workers',
+    'domain/session-host-unreachable',
+    'session-collaboration-collections',
+    'session-input-limits',
+    'types/brand',
+    'types/project-actions',
+    'types/right-panel-surface-id',
+    'types/session-query',
+    'types/session-wait',
+    'types/shortcut-catalog',
+    'types/shortcut-contract',
+    'types/shortcut-defaults',
+    'types/shortcut-rule-helpers',
+    'types/shortcuts',
+    'utils/automatic-worktree-removal',
+    'utils/code-point-length',
+    'utils/object-shape',
+    'utils/project-action-shortcut-when',
+    'utils/project-action-shortcuts',
+    'utils/regex-named-groups',
+    'utils/session-link',
+    'utils/shortcut-rules',
+    'utils/validation',
+    'utils/worktree',
+  ].map((module) => `src/shared/${module}.ts`),
+  ...[
+    'features/settings/lib/right-panel-surface-shortcuts',
+    'features/terminal/lib/terminal-event-owner-alias',
+    'queries/query-keys',
+    'shared/hooks/useNow',
+    'shared/hooks/useUpdateStatus',
+    'shared/lib/browser-preview-owner-work',
+    'shared/lib/cn',
+    'shared/lib/ipc-error-message',
+    'shared/lib/right-panel-surfaces',
+    'shared/lib/shortcut-display',
+    'shared/lib/window-buttons',
+    'shell/desktop-native-admission-store',
+    'shell/useFullscreen',
+    'shell/workspace-browser-close',
+  ].map((module) => `src/renderer/src/${module}.ts`),
+]
+
 export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
   {
     name: 'icons',
@@ -38,7 +97,8 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    */
   {
     name: 'first-load-shared',
-    test: /src[\\/](?:shared[\\/](?:build-identity-runtime|constants[\\/]time|domain[\\/](?:running-workers|session-host-unreachable)|utils[\\/](?:automatic-worktree-removal|code-point-length|object-shape|regex-named-groups|session-link|shortcut-rules|worktree))\.ts|renderer[\\/]src[\\/](?:features[\\/](?:settings[\\/]lib[\\/]right-panel-surface-shortcuts|terminal[\\/]lib[\\/]terminal-event-owner-alias)|queries[\\/]query-keys|shared[\\/](?:hooks[\\/](?:useNow|useUpdateStatus)|lib[\\/](?:browser-preview-owner-work|ipc-error-message|shortcut-display|window-buttons))|shell[\\/](?:active-session-running-workers|desktop-native-admission-store|right-panel[\\/]scheduled-tasks-panel-scope|useFullscreen|workspace-browser-close))\.ts)$/,
+    test: (id) =>
+      FIRST_LOAD_SHARED_MODULES.some((module) => id.replaceAll('\\', '/').endsWith(module)),
     tags: ['$initial'],
     includeDependenciesRecursively: false,
   },

@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+import { parseSync } from 'vite'
+import { chunkEvaluationProblems } from '../vite/chunk-evaluation-order'
+import { topLevelReads } from '../vite/top-level-reads'
+
+/**
+ * The shape that blanked the window after #736: the entry loads `state`, which imports the group,
+ * which imports `validation`, which reads `state`'s export at its top level before `state` runs.
+ */
+function cycleChunks(
+  validationCode: string,
+  stateCode = 'const t=1;export{t as SupportedModelId}',
+) {
+  return new Map([
+    ['assets/index.js', 'import"./state.js";'],
+    ['assets/state.js', `import{m as g}from"./group.js";${stateCode};g()`],
+    ['assets/group.js', 'import{v}from"./validation.js";function m(){return v}export{m}'],
+    ['assets/validation.js', validationCode],
+  ])
+}
+
+function reads(code: string, names: readonly string[]) {
+  return [...topLevelReads(parseSync('chunk.js', code).program, new Set(names))].sort()
+}
+
+describe('chunkEvaluationProblems', () => {
+  it('reports a chunk that reads an import of a chunk that has not run yet', () => {
+    const chunks = cycleChunks(
+      'import{SupportedModelId as s}from"./state.js";const v=brand("SupportedModelId",s);export{v}',
+    )
+
+    expect(chunkEvaluationProblems(chunks, ['assets/index.js'])).toEqual([
+      {
+        chunk: 'assets/validation.js',
+        dependency: 'assets/state.js',
+        names: ['s'],
+        chain: [
+          'assets/index.js',
+          'assets/state.js',
+          'assets/group.js',
+          'assets/validation.js',
+          'assets/state.js',
+        ],
+      },
+    ])
+  })
+
+  it('accepts the cycle while the chunk reads the import only inside a function', () => {
+    const chunks = cycleChunks(
+      'import{SupportedModelId as s}from"./state.js";const v=()=>brand("SupportedModelId",s);export{v}',
+    )
+
+    expect(chunkEvaluationProblems(chunks, ['assets/index.js'])).toEqual([])
+  })
+
+  it('accepts an early read of a function declaration, which is set before any chunk runs', () => {
+    const chunks = cycleChunks(
+      'import{SupportedModelId as s}from"./state.js";const v={brand:s};export{v}',
+      'function t(){}export{t as SupportedModelId}',
+    )
+
+    expect(chunkEvaluationProblems(chunks, ['assets/index.js'])).toEqual([])
+  })
+
+  it('accepts the same read when the chunks form no cycle', () => {
+    const chunks = cycleChunks(
+      'import{SupportedModelId as s}from"./other.js";const v=brand("SupportedModelId",s);export{v}',
+    )
+    chunks.set('assets/other.js', 'const t=1;export{t as SupportedModelId}')
+
+    expect(chunkEvaluationProblems(chunks, ['assets/index.js'])).toEqual([])
+  })
+
+  it('walks a lazy chunk after the first load, which has already run its imports', () => {
+    const chunks = new Map([
+      ['assets/index.js', 'import"./state.js";'],
+      ['assets/state.js', 'const t=1;export{t}'],
+      ['assets/lazy.js', 'import{x}from"./late.js";const y=x;export{y}'],
+      [
+        'assets/late.js',
+        'import{y}from"./lazy.js";import{t}from"./state.js";const x=t+y;export{x}',
+      ],
+    ])
+
+    expect(chunkEvaluationProblems(chunks, ['assets/index.js', 'assets/lazy.js'])).toEqual([
+      expect.objectContaining({
+        chunk: 'assets/late.js',
+        dependency: 'assets/lazy.js',
+        names: ['y'],
+      }),
+    ])
+  })
+})
+
+describe('topLevelReads', () => {
+  it('counts what runs with the module: static fields, computed keys, labeled loops', () => {
+    expect(reads('class C{static f=a;[b](){return c}}', ['a', 'b', 'c'])).toEqual(['a', 'b'])
+    expect(reads('l:for(;;){d;break l}', ['d', 'l'])).toEqual(['d'])
+  })
+
+  it('leaves out property names, function bodies and names a block declares again', () => {
+    expect(reads('x.a;({a:1});function f(){a}', ['a'])).toEqual([])
+    expect(reads('try{}catch(a){a}{let b=1;b}for(const c of[])c', ['a', 'b', 'c'])).toEqual([])
+    expect(reads('const{a=b}=o', ['a', 'b'])).toEqual(['b'])
+  })
+})
