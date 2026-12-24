@@ -70,5 +70,6 @@ function heldSessionsMayHaveChanged(queryClient: QueryClient, event: ParallelWag
   if (event.type === 'removed') return true
   const held = queryClient.getQueryData<readonly SessionId[]>(queryKeys.parallelWaggleHeldSessions)
   if (held === undefined) return false
-  return event.group.members.some((member) => !held.includes(member.sessionId))
+  const heldIds = new Set<string>(held)
+  return event.group.members.some((member) => !heldIds.has(member.sessionId))
 }

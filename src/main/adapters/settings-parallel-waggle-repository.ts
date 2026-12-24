@@ -221,10 +221,10 @@ function chosenIn(scope: ScopeSettings) {
  * stale id does not shadow the person's own default.
  */
 function resolveDefault(scopes: readonly ScopeSettings[]) {
-  const visible = visibleLineups(scopes)
+  const visible = new Map(visibleLineups(scopes).map((lineup) => [lineup.id, lineup]))
   for (const scope of scopes.toReversed()) {
     const chosen = chosenIn(scope)
-    const lineup = chosen === null ? undefined : visible.find((listed) => listed.id === chosen)
+    const lineup = chosen === null ? undefined : visible.get(chosen)
     if (lineup) return lineup
   }
   return null
