@@ -32,7 +32,10 @@ interface ChunkEvaluationProblem {
   readonly chunk: string
   /** The chunk it imports, which has not run yet. */
   readonly dependency: string
-  /** The names the chunk's top level reads (`name()` for a hoisted one it calls), as exported. */
+  /**
+   * The names the chunk's top level reads (`name()` for a hoisted one it calls), as the dependency
+   * exports them: in a minified build, its minified export names.
+   */
   readonly names: readonly string[]
   /** The chunks entered from the root down to `dependency` again: the cycle. */
   readonly chain: readonly string[]
