@@ -49,7 +49,7 @@ async function sidebarSpan(page: Page, top: Locator, bottom: Locator) {
   }
 }
 
-/** The whole sidebar, with two Sessions pinned and the Chats the Memory captures made. */
+/** The whole sidebar, with two Sessions pinned, the Chats the Memory captures made and the chips. */
 export async function captureSidebar(context: CaptureContext) {
   const { page } = context
   await ensureLiveSessions(context)
@@ -60,7 +60,7 @@ export async function captureSidebar(context: CaptureContext) {
     await withWindowSize(context, SIDEBAR_WINDOW, async () => {
       const nav = sidebar(page)
       await nav.locator('[data-qa="sidebar-section-pinned"]').waitFor({ timeout: UI_TIMEOUT_MS })
-      await nav.locator('[data-qa="sidebar-settings"]').waitFor({ timeout: UI_TIMEOUT_MS })
+      await nav.locator('[data-qa="sidebar-state-strip"]').waitFor({ timeout: UI_TIMEOUT_MS })
       // Opening and pinning rows scrolled the lists under the pointer. Each section starts at its
       // first row, so Projects shows its first project's heading whatever ran before.
       await nav.locator('.sidebar-scroll').evaluateAll((lists) => {

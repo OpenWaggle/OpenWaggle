@@ -4,7 +4,7 @@
  * - opening the sidebar: the Session catalog load (`loadCatalog` in
  *   `features/sessions/state/session-catalog-store-actions.ts`: the active and archived first
  *   pages and the Pinned sessions, hydrated by id in batches of the catalog page size). The sidebar
- *   reads no exact counts since the State strip was removed (ADR 0093, 2026-12-22);
+ *   reads no separate Host counts: the State strip counts only listed rows (ADR 0093, 2026-12-24);
  * - opening a Session that is not cached: its detail through the window's detail reader
  *   (`shared/lib/session-detail-reader.ts`, nothing held yet), its workspace with the newest
  *   transcript window (`features/sessions/lib/session-workspace-window.ts`, the chat route's

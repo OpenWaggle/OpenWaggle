@@ -79,9 +79,12 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
     stay as built. Cost: the row can wrap to a second line with many states, and Projects or Chats
     gives up its height when the row appears. Rejected: a chip opening its own small list over the
     sidebar, a second kind of list to build; and no row, with counts on the section headings,
-    where a finished Chat below the fold shows nowhere. **Removed 2026-12-22** (ADR 0093's
-    amendment): the chips counted hidden Workers, and the project Roll-up pips now count Done, so
-    the State strip and the state-limited search list are gone.
+    where a finished Chat below the fold shows nowhere. **Removed 2026-12-22, restored 2026-12-24**
+    (ADR 0093's amendments): the 2026-12-22 removal fixed chips counting hidden Workers through
+    separate Host queries and added muted Done Roll-up pips. On 2026-12-24 the State strip returned
+    above Settings for cross-project state triage (#744), now counting and filtering only the
+    non-archived rows the sidebar lists (Pinned, Projects and Chats) through the same resolver as
+    project Roll-up pips, with no extra Host count queries and no hidden Workers.
 13. **Row height.** The person chooses. Rows are one line by default, and a "Detailed rows" switch
     gives the two-line row of today, with state, phase and branch. The first prototype had the
     switch and the maintainer confirmed it when asked again. Decision 19 says where it sits.
@@ -145,10 +148,10 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
 ## As built
 
 - **Where it lives.** `src/renderer/src/features/sidebar/`. `components/Sidebar.tsx` stacks the
-  title bar strip, the action rows, the sections or the search list, and the footer (the State
-  strip was removed on 2026-12-22). `components/SidebarSections.tsx` lays out Pages, Pinned, Projects and Chats;
-  `lib/sidebar-section-layout.ts` is the short-window rule as a pure function, fed by a
-  `ResizeObserver` (`hooks/useSidebarSectionLayout.ts`).
+  title bar strip, the action rows, the sections or the search list, the State strip
+  (`SidebarStatusChips`) and the footer. `components/SidebarSections.tsx` lays out Pages, Pinned,
+  Projects and Chats; `lib/sidebar-section-layout.ts` is the short-window rule as a pure function,
+  fed by a `ResizeObserver` (`hooks/useSidebarSectionLayout.ts`).
 - **Pages.** `/pages/<id>` (`routes/pages.$page.tsx`) shows a page in `SidebarPageFrame`, and
   `/settings/<moved tab>`, `/usage`, `/skills` and `/agents` redirect to it. Only `/settings` hides
   the sidebar (`activeViewFromPathname`). The chat store still names the Session the reader left
@@ -166,10 +169,12 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   tasks row its dot from `useScheduledTasksNeedAttention`, once each for the Pages section. Both
   show in the More menu, and the More row carries the dot while Scheduled tasks is behind it.
 - **Search.** `sidebar-filter-store.ts` keeps its file name and holds the search (`query`,
-  `searchOpen`); nothing narrows in place. Ranking is
-  `lib/sidebar-search-ranking.ts`. Sessions that are not loaded still come from the Host in pages
-  (`useRemoteSidebarSessions`: three characters, 150ms). A page that lands after rows are on
-  screen is ranked among itself and added after them, so nothing moves under the highlight.
+  `activeState`, `searchOpen`); nothing narrows in place. Ranking is
+  `lib/sidebar-search-ranking.ts`. Text-only searches read unloaded Sessions from the Host in pages
+  (`useRemoteSidebarSessions`: three characters, 150ms); a State chip filters only the listed
+  sidebar rows so its count always matches its list and hidden Workers never appear. A page that
+  lands after rows are on screen is ranked among itself and added after them, so nothing moves
+  under the highlight.
   Not in the decisions and chosen while building: no row is highlighted until an arrow is pressed,
   Enter with none opens the best match, the arrows stop at the ends (ArrowUp with no highlight
   goes to the last row), opening a row leaves the search open. When the highlighted Session leaves the

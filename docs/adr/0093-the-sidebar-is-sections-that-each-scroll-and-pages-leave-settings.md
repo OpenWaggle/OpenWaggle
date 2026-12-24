@@ -48,6 +48,12 @@ Rejected: keeping the chips and counting only listed rows. It stops the Worker c
 
 The cost is that "every interrupted Session, wherever it is" is no longer one click. The Host's `interrupted` and `unreadTerminalStatus` list filters stay in the Session query contract, which any client may call. The app no longer calls them.
 
+## Amendment of 2026-12-24: the State strip returns over listed rows only
+
+The State strip and its chips return above Settings, opening Sidebar search limited to the chosen state, because people working across several collapsed projects still need a one-click cross-project view by state (#744).
+
+Unlike the pre-2026-12-22 strip, the chips read no separate Host terminal or interrupted counts and never count hidden Workers. They count and filter only the non-archived rows the sidebar lists (Pinned, Projects and Chats) through the same `useSidebarRowStates` resolver that drives rows and project Roll-up pips, so every chip's count matches the exact list it opens. Both the muted Done project pips and the Worker read-notification guard from 2026-12-22 stay.
+
 ## Considered options
 
 - **Keep one scroll area and put Projects first.** The smallest change. Rejected, because the section that comes second is then below the fold instead, and a long project list hides every Chat.
