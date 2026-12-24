@@ -86,6 +86,16 @@ export function readsOf(section: string) {
     )
 }
 
+/** The head commit each read of one section named, or null where it named none. */
+export function headsOf(section: string) {
+  return readChangeRequest.mock.calls
+    .map(([, request]) => request)
+    .filter((request) => typeof request !== 'string' && request.section === section)
+    .map((request) =>
+      typeof request !== 'string' && 'headCommit' in request ? (request.headCommit ?? null) : null,
+    )
+}
+
 export function resetHost() {
   host.pages = new Map()
   host.patches = new Map()

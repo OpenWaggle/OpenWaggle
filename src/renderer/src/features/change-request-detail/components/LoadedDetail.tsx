@@ -1,7 +1,7 @@
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
-import { TabReading } from '@/features/change-request-inspector/components'
+import { TabReading, useOpenProviderLink } from '@/features/change-request-inspector/components'
 import { useChangeRequestCommits } from '@/queries/change-request-page-sections'
 import {
   useChangeRequestChecks,
@@ -26,12 +26,19 @@ const DetailChecksTab = lazy(() =>
   import('./DetailChecksTab').then((module) => ({ default: module.DetailChecksTab })),
 )
 
+const ChangeRequestCodeTab = lazy(() =>
+  import('../code/ChangeRequestCodeTab').then((module) => ({
+    default: module.ChangeRequestCodeTab,
+  })),
+)
+
 type LoadedDetailProps = ChangeRequestDetailProps & { readonly page: ChangeRequestPageDetail }
 
-export function LoadedDetail({ url, page, onClose }: LoadedDetailProps) {
+export function LoadedDetail({ url, page, onClose, listHidden, onToggleList }: LoadedDetailProps) {
   const { detail, capabilities } = page
   const queryClient = useQueryClient()
   const now = useNow()
+  const openLink = useOpenProviderLink('')
   const { tab, select } = useDetailTab()
   const checks = useChangeRequestChecks(url).outcome
   const conversation = useChangeRequestConversation(url).outcome
@@ -54,7 +61,18 @@ export function LoadedDetail({ url, page, onClose }: LoadedDetailProps) {
       return <DetailChecksTab url={url} context={context} logs={capabilities.checkLogs} />
     }
     if (shown === 'commits') return <DetailCommitsTab url={url} context={context} />
-    return null
+    return (
+      <ChangeRequestCodeTab
+        url={url}
+        headCommit={detail.headCommit}
+        provider={detail.repository.provider}
+        capabilities={capabilities}
+        changedFiles={detail.changedFiles}
+        listHidden={listHidden}
+        onToggleList={onToggleList}
+        onOpenLink={openLink}
+      />
+    )
   }
   return (
     <>

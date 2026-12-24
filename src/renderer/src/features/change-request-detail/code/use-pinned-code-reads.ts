@@ -17,8 +17,8 @@ import { treeOrder } from './change-request-code-files'
  * The Code tab's one seam to the request's files and patches, pinned to the head it opened on
  * (issue #702, story 43). The reads answer for the current head only, so this keeps every page and
  * patch it read while that head was current, reads nothing once the head moves, and starts over at
- * the new head on "Load new commits". When the reads take a head commit, this passes the pin to
- * them and the freezing goes.
+ * the new head on "Load new commits". Where the host reads at a commit (`diffAtCommit`), every
+ * read names the pin, so a file not read before the head moved still reads as it was at the pin.
  */
 
 interface PinnedReads {
@@ -70,7 +70,7 @@ function sectionPrefix(url: string, section: 'files' | 'patch') {
 function patchState(
   selected: ChangeRequestDiffFile | null,
   kept: ChangeRequestFilePatch | undefined,
-  moved: boolean,
+  blocked: boolean,
   read: Parameters<typeof readState>[0],
 ) {
   if (kept !== undefined) {
@@ -78,28 +78,32 @@ function patchState(
     return ready
   }
   if (selected === null) return IDLE
-  return moved ? NEEDS_NEW_COMMITS : readState(read)
+  return blocked ? NEEDS_NEW_COMMITS : readState(read)
 }
 
-function usePinnedState(url: string, headCommit: string | null) {
+function usePinnedState(url: string, headCommit: string | null, atCommit: boolean) {
   const [reads, setReads] = useState(() => freshReads(url, headCommit))
   if (reads.url !== url) setReads(freshReads(url, headCommit))
   if (reads.url === url && reads.pin === null && headCommit !== null) {
     setReads((current) => (current.pin === null ? { ...current, pin: headCommit } : current))
   }
   const moved = reads.pin !== null && headCommit !== null && headCommit !== reads.pin
-  return { reads, setReads, moved }
+  /** The pin every read names, where the host reads at a commit. */
+  const at = atCommit && reads.pin !== null ? reads.pin : undefined
+  /** Reads wait for "Load new commits": the head moved and the host reads only the current one. */
+  const blocked = moved && at === undefined
+  return { reads, setReads, moved, at, blocked }
 }
 
 type PinnedStateApi = ReturnType<typeof usePinnedState>
 
 /** The pages of files at the pin: the first, then each one the person asked for. */
-function usePinnedPages(url: string, { reads, setReads, moved }: PinnedStateApi) {
+function usePinnedPages(url: string, { reads, setReads, at, blocked }: PinnedStateApi) {
   const lastPage = reads.pages.at(-1)
   const cursor = lastPage?.nextCursor ?? null
   const wantsPage =
-    !moved && reads.pages.length < reads.wanted && (lastPage === undefined || cursor !== null)
-  const filesRead = useChangeRequestFiles(wantsPage ? url : null, cursor)
+    !blocked && reads.pages.length < reads.wanted && (lastPage === undefined || cursor !== null)
+  const filesRead = useChangeRequestFiles(wantsPage ? url : null, cursor, at)
   const outcome = filesRead.outcome
   if (wantsPage && outcome?.ok === true && !filesRead.refreshing) {
     const count = reads.pages.length
@@ -110,22 +114,23 @@ function usePinnedPages(url: string, { reads, setReads, moved }: PinnedStateApi)
     )
   }
   let pageState: CodeReadState = wantsPage ? readState(filesRead) : IDLE
-  if (moved && reads.pages.length === 0) pageState = NEEDS_NEW_COMMITS
+  if (blocked && reads.pages.length === 0) pageState = NEEDS_NEW_COMMITS
   return { pageState, hasMore: cursor !== null }
 }
 
 /** The opened file's patch: kept once read at the pin, and not read once the head moved. */
 function usePinnedPatch(
   url: string,
-  { reads, setReads, moved }: PinnedStateApi,
+  { reads, setReads, at, blocked }: PinnedStateApi,
   selected: ChangeRequestDiffFile | null,
 ) {
   const kept = selected === null ? undefined : reads.patches.get(selected.path)
-  const readsPatch = selected !== null && kept === undefined && !moved
+  const readsPatch = selected !== null && kept === undefined && !blocked
   const patchRead = useChangeRequestPatch(
     readsPatch ? url : null,
     selected?.path ?? null,
     selected?.previousPath ?? undefined,
+    at,
   )
   const outcome = patchRead.outcome
   if (readsPatch && outcome?.ok === true && !patchRead.refreshing) {
@@ -136,20 +141,21 @@ function usePinnedPatch(
         : { ...current, patches: new Map(current.patches).set(path, outcome.value) },
     )
   }
-  return patchState(selected, kept, moved, patchRead)
+  return patchState(selected, kept, blocked, patchRead)
 }
 
 /**
  * The request's files and the patch of the file the person opened (`requestedPath`, or the tree's
- * first file), pinned to the head the tab opened on.
+ * first file), pinned to the head the tab opened on. `atCommit` is the host's `diffAtCommit`.
  */
 export function usePinnedCodeReads(
   url: string,
   headCommit: string | null,
   requestedPath: string | null,
+  atCommit = false,
 ) {
   const queryClient = useQueryClient()
-  const pinned = usePinnedState(url, headCommit)
+  const pinned = usePinnedState(url, headCommit, atCommit)
   const { reads, setReads, moved } = pinned
   const files = treeOrder(reads.pages.flatMap((page) => page.files))
   const selected = files.find((file) => file.path === requestedPath) ?? files[0] ?? null

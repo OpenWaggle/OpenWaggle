@@ -64,7 +64,12 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
   const [filter, setFilter] = useState('')
   const [treeOpen, setTreeOpen] = useState(false)
   const ids = useCodeTabIds()
-  const reads = usePinnedCodeReads(url, props.headCommit, requestedPath)
+  const reads = usePinnedCodeReads(
+    url,
+    props.headCommit,
+    requestedPath,
+    props.capabilities.diffAtCommit,
+  )
   const focusAfterRender = useFocusAfterRender(ids, treeOpen, reads.pin)
   const viewedRead = useChangeRequestViewedFiles(props.capabilities.viewedFilesOnHost ? url : null)
   const marks = viewedMarks(viewedRead.outcome)

@@ -1,8 +1,8 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { file, host, ok, patch, readsOf, REQUEST_URL, resetHost } from './code-tab-host'
-import { renderTab } from './code-tab.test-harness'
+import { file, headsOf, host, ok, patch, readsOf, REQUEST_URL, resetHost } from './code-tab-host'
+import { renderTab, tabProps } from './code-tab.test-harness'
 
 vi.mock('@/shared/lib/ipc', async () => ({
   api: (await import('@/test-utils/preload-api')).preloadApi({
@@ -123,6 +123,27 @@ describe('Code tab pinned head', () => {
     expect(heading()).toHaveTextContent('b.ts')
     expect(readsOf('files')).toEqual([null, null])
     expect(document.activeElement).toHaveAttribute('aria-label', 'Changed files')
+  })
+
+  it('reads a file not read before at the pinned head where the host reads at a commit', async () => {
+    const user = userEvent.setup()
+    const first = file('a.ts')
+    const second = file('b.ts')
+    host.pages.set(null, ok({ files: [first, second], nextCursor: null }))
+    host.patches.set(first.path, patch(first.path))
+    host.patches.set(second.path, patch(second.path, '@@ -1 +1 @@\n-old\n+at the pin'))
+    const { rerenderTab, props } = renderTab({
+      headCommit: 'aaaaaaaaaa',
+      capabilities: { ...tabProps().capabilities, diffAtCommit: true },
+    })
+    await screen.findByTestId('diff')
+    rerenderTab({ headCommit: 'bbbbbbbbbb', capabilities: props.capabilities })
+    await user.click(screen.getByText('b.ts'))
+
+    expect(await screen.findByText(/at the pin/u)).toBeInTheDocument()
+    expect(readsOf('patch')).toEqual(['a.ts', 'b.ts'])
+    expect(headsOf('patch')).toEqual(['aaaaaaaaaa', 'aaaaaaaaaa'])
+    expect(headsOf('files')).toEqual(['aaaaaaaaaa'])
   })
 
   it('says "merge request" on GitLab', async () => {
