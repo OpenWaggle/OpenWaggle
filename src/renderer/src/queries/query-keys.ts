@@ -10,6 +10,8 @@ export const queryKeys = {
   wagglePresets: (projectPath: string | null) => ['wagglePresets', projectPath] as const,
   lineups: (projectPath: string | null) => ['lineups', projectPath] as const,
   parallelWaggleDefaults: ['parallelWaggleDefaults'] as const,
+  /** Which Lineup is the default, for a scope: the person's own, or an open project's too. */
+  defaultLineups: (projectPath: string | null) => ['defaultLineups', projectPath] as const,
   /** The Host-owned Parallel Waggle groups; the sessionless `parallel-waggle-group-changed` event keeps it current. */
   parallelWaggleGroups: ['parallelWaggleGroups'] as const,
   archivedSessions: ['archivedSessions'] as const,

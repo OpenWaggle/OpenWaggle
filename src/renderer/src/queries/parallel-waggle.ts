@@ -19,6 +19,27 @@ function withLineup(lineups: readonly Lineup[] | undefined, saved: Lineup) {
     : [...list, saved]
 }
 
+/** Every scope's default Lineup, for after a Lineup changes or goes: which one is default may too. */
+const ALL_DEFAULT_LINEUPS = ['defaultLineups'] as const
+
+export function defaultLineupsQueryOptions(projectPath: string | null) {
+  return queryOptions({
+    queryKey: queryKeys.defaultLineups(projectPath),
+    queryFn: () => api.getDefaultLineups(projectPath),
+  })
+}
+
+/** Chooses, or with `null` clears, the default Lineup of the person's scope or of the project's. */
+export function useSetDefaultLineupMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (choice: { readonly id: LineupId | null; readonly projectPath: string | null }) =>
+      api.setDefaultLineup(choice.id, choice.projectPath),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ALL_DEFAULT_LINEUPS }),
+  })
+}
+
 export function useSaveLineupMutation(projectPath: string | null) {
   const queryClient = useQueryClient()
 
@@ -29,6 +50,7 @@ export function useSaveLineupMutation(projectPath: string | null) {
         withLineup(lineups, saved),
       )
       await queryClient.invalidateQueries({ queryKey: queryKeys.lineups(projectPath), exact: true })
+      await queryClient.invalidateQueries({ queryKey: ALL_DEFAULT_LINEUPS })
     },
   })
 }
@@ -43,6 +65,7 @@ export function useDeleteLineupMutation(projectPath: string | null) {
         (lineups ?? []).filter((lineup) => lineup.id !== id),
       )
       await queryClient.invalidateQueries({ queryKey: queryKeys.lineups(projectPath), exact: true })
+      await queryClient.invalidateQueries({ queryKey: ALL_DEFAULT_LINEUPS })
     },
   })
 }

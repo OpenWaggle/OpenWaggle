@@ -39,6 +39,7 @@ vi.mock('@/shared/lib/ipc', () => ({
     saveWagglePreset: saveWagglePresetMock,
     deleteWagglePreset: deleteWagglePresetMock,
     listLineups: vi.fn(async () => []),
+    getDefaultLineups: vi.fn(async () => ({ effective: null, ownId: null, projectId: null })),
     getParallelWaggleDefaults: vi.fn(async () => ({
       workspace: 'separate-worktrees',
       autoFuse: false,

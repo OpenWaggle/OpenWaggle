@@ -1,6 +1,7 @@
 import type { ProviderInfo } from '@shared/types/llm'
 import type { Lineup } from '@shared/types/parallel-waggle'
 import { Copy, Trash2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { useSelectableModels } from '@/features/providers/hooks'
 import { attemptsLabel } from '@/shared/lib/attempts-label'
 import { Button } from '@/shared/ui/Button'
@@ -25,6 +26,8 @@ interface LineupEditorProps {
   /** The models the picker offers this project, without Auto. */
   readonly selectableModels: ReturnType<typeof useSelectableModels>
   /** `immediate` saves at once; text is saved after a pause. */
+  /** Marks the Lineup as the default, or takes the mark away. */
+  readonly defaultControl: ReactNode
   readonly onEdit: (update: (lineup: Lineup) => Lineup, options?: { immediate: boolean }) => void
   readonly onDuplicate: () => void
   readonly onDelete: () => void
@@ -38,6 +41,7 @@ export function LineupEditor({
   lineup,
   providerModels,
   selectableModels,
+  defaultControl,
   onEdit,
   onDuplicate,
   onDelete,
@@ -72,6 +76,7 @@ export function LineupEditor({
           className="-ml-2 h-8 min-w-0 flex-1 px-2 text-base font-semibold hover:border-border-light focus:bg-bg"
         />
         <div className="flex shrink-0 gap-1">
+          {defaultControl}
           <Button variant="ghost" leftIcon={<Copy className="size-3.5" />} onClick={onDuplicate}>
             Duplicate
           </Button>
