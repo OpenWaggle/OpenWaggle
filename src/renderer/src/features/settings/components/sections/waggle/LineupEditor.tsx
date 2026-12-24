@@ -25,9 +25,9 @@ interface LineupEditorProps {
   readonly providerModels: ProviderInfo[]
   /** The models the picker offers this project, without Auto. */
   readonly selectableModels: ReturnType<typeof useSelectableModels>
-  /** `immediate` saves at once; text is saved after a pause. */
   /** Marks the Lineup as the default, or takes the mark away. */
   readonly defaultControl: ReactNode
+  /** `immediate` saves at once; text is saved after a pause. */
   readonly onEdit: (update: (lineup: Lineup) => Lineup, options?: { immediate: boolean }) => void
   readonly onDuplicate: () => void
   readonly onDelete: () => void

@@ -156,7 +156,6 @@ function readAndInsertMethods(sql: SqlClient.SqlClient) {
   } satisfies Partial<ParallelWaggleGroupRepositoryShape>
 }
 
-/** The updates of a member or a group. */
 /** The Sessions a member row holds: what makes a Session ineligible for Ask other models. */
 function heldSessionMethods(sql: SqlClient.SqlClient) {
   return {
@@ -169,6 +168,7 @@ function heldSessionMethods(sql: SqlClient.SqlClient) {
   } satisfies Partial<ParallelWaggleGroupRepositoryShape>
 }
 
+/** The updates of a member or a group. */
 function updateMethods(sql: SqlClient.SqlClient) {
   return {
     setMemberSession: (memberId, sessionId) =>
