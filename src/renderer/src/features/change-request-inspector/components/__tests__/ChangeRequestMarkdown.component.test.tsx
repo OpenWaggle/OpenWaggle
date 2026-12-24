@@ -25,6 +25,8 @@ const SUBJECT: MarkdownSubject = {
 }
 const PIXEL = 'data:image/png;base64,iVBORw0KGgo='
 
+const TABLE = ['| Role | For |', '| --- | --- |', '| `--color-bg` | Cards |'].join('\n')
+
 let comeIntoView: () => void = () => undefined
 
 describe('a comment’s Markdown', () => {
@@ -128,5 +130,20 @@ describe('a comment’s Markdown', () => {
     // GitHub reads a marker only alone on its line; anything else stays a quote.
     expect(screen.getByText(/Not alone on its line/u).closest('blockquote')).not.toBeNull()
     expect(screen.getAllByRole('note')).toHaveLength(2)
+  })
+
+  // jsdom draws no CSS: this pins the classes the layout reads (ChangeRequestMarkdown.tsx).
+  it('puts a table in its own scroll box, with columns that keep their words and tokens whole', () => {
+    renderWithQueryClient(<ChangeRequestMarkdown>{TABLE}</ChangeRequestMarkdown>)
+
+    const table = screen.getByRole('table')
+    expect(table.parentElement).toHaveClass('markdown-table-scroll')
+    expect(table.closest('.prose')).toHaveClass(
+      '[&_table]:w-max',
+      '[&_table]:min-w-full',
+      '[&_td]:min-w-40',
+      '[&_td]:[overflow-wrap:normal]',
+      '[&_td_code]:whitespace-nowrap',
+    )
   })
 })

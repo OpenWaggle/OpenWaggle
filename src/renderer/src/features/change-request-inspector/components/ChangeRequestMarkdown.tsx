@@ -17,6 +17,18 @@ const COMPONENTS = createSyntaxMarkdownComponents({
   blockquote: MarkdownAlertQuote,
 })
 const REMARK_PLUGINS = [remarkGfmParse]
+/*
+ * A table keeps readable columns in a narrow detail. It is as wide as its text wants, up to 64rem,
+ * and never narrower than the comment; each cell is at least 10rem wide and breaks only between
+ * words, and inline code (a token, a path) stays on one line. A table wider than the comment
+ * scrolls inside its own box (`ScrollingMarkdownTable`), never the page.
+ */
+const TABLE_CLASSES = [
+  '[&_table]:w-max [&_table]:min-w-full [&_table]:max-w-5xl',
+  '[&_th]:min-w-40 [&_td]:min-w-40',
+  '[&_th]:[overflow-wrap:normal] [&_td]:[overflow-wrap:normal]',
+  '[&_th_code]:whitespace-nowrap [&_td_code]:whitespace-nowrap',
+].join(' ')
 const REHYPE_PLUGINS = [...safeMarkdownRehypePlugins, rehypeGithubAlerts]
 
 export function ChangeRequestMarkdown({
@@ -27,7 +39,7 @@ export function ChangeRequestMarkdown({
   readonly images?: MarkdownImages | null
 }) {
   return (
-    <div className="prose min-w-0 text-sm text-text-secondary">
+    <div className={`prose min-w-0 text-sm text-text-secondary ${TABLE_CLASSES}`}>
       <MarkdownImagesContext value={images ?? null}>
         <ReactMarkdown
           remarkPlugins={REMARK_PLUGINS}
