@@ -56,7 +56,7 @@ A page is a place you come back to, as opposed to a preference you set once in [
 
 There are ten pages. These five show as rows at first:
 
-- **Pull requests**, the pull requests and merge requests that wait on your review, the ones you opened, and the others you take part in, on every host you connected. See [The Pull requests page](/docs/using-openwaggle/pull-requests-page).
+- **Pull requests**, the GitHub pull requests that wait on your review, the ones you opened, and the others you take part in, on every GitHub host you connected. It does not list GitLab merge requests yet. See [The Pull requests page](/docs/using-openwaggle/pull-requests-page).
 - **Scheduled tasks**, every task in every project. See [Scheduled tasks](/docs/using-openwaggle/scheduled-tasks).
 - **Memory**, the notes the agent keeps about you. See [Memory](/docs/using-openwaggle/memory).
 - **Usage & Cost**, what your sessions spent. See [Usage and cost](/docs/using-openwaggle/usage-and-cost).

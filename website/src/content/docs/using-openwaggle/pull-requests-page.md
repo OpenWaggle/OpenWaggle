@@ -106,7 +106,7 @@ A draft comment whose lines are gone after **Load new commits** becomes outdated
 
 ### Checks and commits
 
-**Checks** lists the checks of the head commit, grouped as **Failed**, **Running**, **Passed** and **Skipped**. Each check can show the last lines of its log, with a link to the whole log on GitHub. **Re-run failed** runs every failed check again, and each failed or passed check has its own re-run button. GitHub takes a few seconds to list a re-run. Until it does, the check reads **Re-running…**, and the page reads the checks again after about 5 and 15 seconds.
+**Checks** lists the checks of the head commit, grouped as **Failed**, **Running**, **Passed** and **Skipped**. Each check can show the last lines of its log, with a link to the whole log on GitHub. **Re-run failed** runs every failed check again, and each failed or passed check has its own re-run button. GitHub takes a few seconds to list a re-run. Until it does, the check reads **Re-running…**.
 
 **Commits** lists the request's commits, oldest first, each with its checks, author, time and short SHA. **Load more commits** reads the rest of a long list.
 
