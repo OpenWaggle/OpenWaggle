@@ -15,6 +15,7 @@ const POP_OUT: PopOutWindowRequest = {
   appIconPath: '/app/icon.png',
   openLink: () => undefined,
   bounds: { x: 1200, y: 500, width: 480, height: 640 },
+  backgroundColor: '#141719',
 }
 
 export interface DesktopWindowsContractHarness {

@@ -58,6 +58,7 @@ const REQUEST = {
   appIconPath: '/icon.png',
   openLink: vi.fn(),
   bounds: { x: 1476, y: 276, width: 420, height: 600 },
+  backgroundColor: '#141719',
 }
 
 const originalPlatform = process.platform

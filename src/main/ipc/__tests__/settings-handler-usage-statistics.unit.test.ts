@@ -25,11 +25,15 @@ describe('settings:update from an attached GUI', () => {
     ;({ registerSettingsHandlers } = await loadSettingsHandlers())
   })
 
-  it('takes the Host value at once after a successful usage statistics change', async () => {
+  // The Appearance draws this process's windows, menus and dialogs (ADR 0105).
+  it.each([
+    ['usage statistics', { usageStatisticsEnabled: false }],
+    ['Appearance', { appearancePreferences: DEFAULT_SETTINGS.appearancePreferences }],
+  ])('takes the Host value at once after a successful %s change', async (_setting, update) => {
     registerSettingsHandlers()
     const afterRemote = getHostAfterRemote('settings:update')
 
-    await afterRemote?.({ ok: true }, { usageStatisticsEnabled: false })
+    await afterRemote?.({ ok: true }, update)
 
     expect(afterRemote).toBeDefined()
     expect(guiSettings.usageStatisticsEnabled).toBe(false)

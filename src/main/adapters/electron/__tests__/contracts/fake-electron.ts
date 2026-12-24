@@ -10,6 +10,7 @@ import {
   FakeClipboardItem,
   FakeMenu,
   FakeNativeImage,
+  FakeNativeTheme,
   FakeNotification,
   lastPopup,
   PNG_SIGNATURE,
@@ -29,6 +30,7 @@ const SAFE_STORAGE_PREFIX = 'fake-safe-storage:'
 export function fakeElectron() {
   const app = new FakeApp()
   const powerMonitor = new EventEmitter()
+  const nativeTheme = new FakeNativeTheme()
   const autoUpdater = new EventEmitter()
   const clipboardState: { text: string; html: string | null; image: FakeNativeImage | null } = {
     text: '',
@@ -90,6 +92,7 @@ export function fakeElectron() {
     },
     autoUpdater,
     powerMonitor,
+    nativeTheme,
     BrowserWindow: FakeBrowserWindow,
     BaseWindow: FakeBrowserWindow,
     Menu: FakeMenu,
@@ -215,6 +218,7 @@ export function fakeElectron() {
     module,
     app,
     powerMonitor,
+    nativeTheme,
     autoUpdater,
     clipboardState,
     safeStorageState,

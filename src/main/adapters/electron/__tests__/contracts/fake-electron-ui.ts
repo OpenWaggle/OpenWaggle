@@ -90,6 +90,31 @@ export class FakeNotification extends EventEmitter {
   }
 }
 
+/**
+ * Electron's `nativeTheme`: `themeSource` overrides the operating system's appearance, and
+ * `updated` fires when either changes.
+ */
+export class FakeNativeTheme extends EventEmitter {
+  private source: 'system' | 'light' | 'dark' = 'system'
+  private systemDark = false
+
+  get themeSource() {
+    return this.source
+  }
+  set themeSource(source: 'system' | 'light' | 'dark') {
+    this.source = source
+    this.emit('updated')
+  }
+  get shouldUseDarkColors() {
+    return this.source === 'system' ? this.systemDark : this.source === 'dark'
+  }
+  /** The person switches the operating system to dark or light. */
+  setSystemDark(dark: boolean) {
+    this.systemDark = dark
+    this.emit('updated')
+  }
+}
+
 /** electron-updater's `autoUpdater`, offering whatever the test puts on the feed. */
 export class FakeAppUpdater extends EventEmitter {
   channel: string | null = null

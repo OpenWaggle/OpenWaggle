@@ -89,6 +89,7 @@ interface FakeWindowOptions {
   readonly height?: number
   readonly show?: boolean
   readonly alwaysOnTop?: boolean
+  readonly backgroundColor?: string
   readonly webPreferences?: { readonly additionalArguments?: readonly string[] }
 }
 
@@ -101,6 +102,7 @@ export class FakeBrowserWindow extends EventEmitter {
   maximized = false
   destroyed = false
   alwaysOnTop: boolean
+  backgroundColor: string
   visibleOnAllWorkspaces = false
   loadedUrl: string | null = null
   private bounds: { x: number; y: number; width: number; height: number }
@@ -118,6 +120,7 @@ export class FakeBrowserWindow extends EventEmitter {
     }
     this.visible = options.show ?? true
     this.alwaysOnTop = options.alwaysOnTop ?? false
+    this.backgroundColor = options.backgroundColor ?? '#ffffff'
     allWindows.push(this)
   }
 
@@ -191,6 +194,9 @@ export class FakeBrowserWindow extends EventEmitter {
   }
   isAlwaysOnTop() {
     return this.alwaysOnTop
+  }
+  setBackgroundColor(color: string) {
+    this.backgroundColor = color
   }
   setVisibleOnAllWorkspaces(visible: boolean) {
     this.visibleOnAllWorkspaces = visible

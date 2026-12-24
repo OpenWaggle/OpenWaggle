@@ -52,12 +52,18 @@ describe('createMainWindow', () => {
     windowOptions.focusWindow.mockReset()
   })
 
-  it("passes main's home directory to the preload as a renderer argument", async () => {
+  it("opens on the requested background, and passes main's home directory to the preload", async () => {
     const { createMainWindow } = await import('../electron-main-window')
-    createMainWindow({ appIconPath: '/icon.png', startupMark: () => undefined, openLink: vi.fn() })
+    createMainWindow({
+      appIconPath: '/icon.png',
+      startupMark: () => undefined,
+      openLink: vi.fn(),
+      backgroundColor: '#ffffff',
+    })
 
     expect(windowOptions.captured).toEqual([
       expect.objectContaining({
+        backgroundColor: '#ffffff',
         webPreferences: expect.objectContaining({
           additionalArguments: expect.arrayContaining([
             '--openwaggle-home-directory=/Users/fixture',
@@ -83,6 +89,7 @@ describe('createMainWindow', () => {
         appIconPath: '/icon.png',
         startupMark: () => undefined,
         openLink: vi.fn(),
+        backgroundColor: '#141719',
         ...(comesForward === undefined ? {} : { comesForward }),
       })
 
@@ -100,6 +107,7 @@ describe('createMainWindow', () => {
       appIconPath: '/icon.png',
       startupMark: () => undefined,
       openLink: vi.fn(),
+      backgroundColor: '#141719',
       comesForward: true,
     })
 
