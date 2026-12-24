@@ -214,6 +214,57 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
+## [1.0.0-beta.58] - 2026-12-24
+
+### Features
+
+- **appearance:** choose System, Light or Dark in Settings, with new installs following the system ([#742](https://github.com/OpenWaggle/OpenWaggle/pull/742))
+- **network:** send everything OpenWaggle sends through one Host-wide proxy ([#739](https://github.com/OpenWaggle/OpenWaggle/pull/739))
+- **source-control:** attach pull requests to Sessions with a sidebar glyph, Summary rows, an inspector with tabs and # in the Composer ([#736](https://github.com/OpenWaggle/OpenWaggle/pull/736))
+- **waggle:** ask other models from any message and mark a default lineup ([#737](https://github.com/OpenWaggle/OpenWaggle/pull/737))
+- **waggle:** run Parallel Waggle from the CLI, MCP and agents, including from an existing Session ([#734](https://github.com/OpenWaggle/OpenWaggle/pull/734))
+- **host:** update the standalone Linux Session Host with openwaggle update, rolling back a failed version ([#723](https://github.com/OpenWaggle/OpenWaggle/pull/723))
+- **extension-sdk:** let extensions open note links in other apps and choose a folder ([#731](https://github.com/OpenWaggle/OpenWaggle/pull/731))
+- **hive:** lock Session worktrees in Git and give agents safe worktree actions ([#726](https://github.com/OpenWaggle/OpenWaggle/pull/726))
+- **waggle:** keep Sequential pairs and Parallel Waggle Lineups in one waggle.json per scope ([#732](https://github.com/OpenWaggle/OpenWaggle/pull/732))
+- **chat:** draw Mermaid diagrams in agent replies ([#722](https://github.com/OpenWaggle/OpenWaggle/pull/722))
+- **extensions:** let hidden QA run trusted.main extensions from named folders ([#721](https://github.com/OpenWaggle/OpenWaggle/pull/721))
+- **source-control:** give the agent pull request tools, a Change request watch and the GitHub credential in its shell ([#717](https://github.com/OpenWaggle/OpenWaggle/pull/717))
+- **waggle:** add Parallel Waggle, Fusion, and redesigned Waggle Mode page ([#687](https://github.com/OpenWaggle/OpenWaggle/pull/687))
+- **host:** add standalone Linux server installer, setup, systemd service, and provider login ([#686](https://github.com/OpenWaggle/OpenWaggle/pull/686))
+- **source-control:** read and write GitHub pull requests through GitHub's API ([#711](https://github.com/OpenWaggle/OpenWaggle/pull/711))
+- **attachments:** allow copy-only files in project Sessions, enforce model limits, extract video keyframes, and add whole-chat drop zone ([#706](https://github.com/OpenWaggle/OpenWaggle/pull/706))
+- **chat:** let people pick a thinking level when continuing from a usage-limit pause ([#698](https://github.com/OpenWaggle/OpenWaggle/pull/698))
+- **sidebar:** replace the State strip with Done pips and stop Worker read notifications ([#696](https://github.com/OpenWaggle/OpenWaggle/pull/696))
+- **extension-sdk:** let extensions add Memory providers that run alongside Comb ([#682](https://github.com/OpenWaggle/OpenWaggle/pull/682))
+- **host:** build and attest the standalone Linux Session Host tarball ([#680](https://github.com/OpenWaggle/OpenWaggle/pull/680))
+- **worktrees:** warm worktree inventory and Reclaimable space in the background ([#684](https://github.com/OpenWaggle/OpenWaggle/pull/684))
+- **header:** streamline header with Git capsule and full diff counts ([#681](https://github.com/OpenWaggle/OpenWaggle/pull/681))
+- add one-time GitHub star prompt after five prompts ([#683](https://github.com/OpenWaggle/OpenWaggle/pull/683))
+- **hive:** support opt-in wake on worker reports and Hive panel pending reports tray ([#679](https://github.com/OpenWaggle/OpenWaggle/pull/679))
+- **extensions:** browse and install extensions from npm, git, a zip or a folder, with no Trust step ([#675](https://github.com/OpenWaggle/OpenWaggle/pull/675))
+- **host:** run the openwaggle command and the Session Host on Node without Electron ([#676](https://github.com/OpenWaggle/OpenWaggle/pull/676))
+- **host:** run a headless browser on the Session Host ([#663](https://github.com/OpenWaggle/OpenWaggle/pull/663))
+- **sidebar:** fold Projects and Chats from their headings ([#672](https://github.com/OpenWaggle/OpenWaggle/pull/672))
+
+### Fixes
+
+- **renderer:** stop a chunk group from blanking the window of every built app ([#741](https://github.com/OpenWaggle/OpenWaggle/pull/741))
+- **host:** run openwaggle setup and uninstall's system commands by loading them with import(), not a lazy module ([#719](https://github.com/OpenWaggle/OpenWaggle/pull/719))
+- **desktop:** start on Linux when XDG_CONFIG_HOME is relative, ignoring it as the standalone Host does ([#724](https://github.com/OpenWaggle/OpenWaggle/pull/724))
+- **terminal:** confirm a closed terminal's exit under load, and fix two flaky tests ([#720](https://github.com/OpenWaggle/OpenWaggle/pull/720))
+- **parallel-waggle:** show an Attempt's diff only once its worktree is ready, and say why it failed ([#725](https://github.com/OpenWaggle/OpenWaggle/pull/725))
+- **deps:** move Pi to 1.11.0 and every dependency old enough to latest ([#710](https://github.com/OpenWaggle/OpenWaggle/pull/710))
+- **installer:** retry downloads in a loop, because macOS 27.3's curl hides HTTP errors under --retry ([#699](https://github.com/OpenWaggle/OpenWaggle/pull/699))
+- **session-host:** add stall attribution, bound outbound sends, and bound UI reads ([#705](https://github.com/OpenWaggle/OpenWaggle/pull/705))
+- **session-host:** filter and resynchronize background Host event subscribers ([#703](https://github.com/OpenWaggle/OpenWaggle/pull/703))
+
+### Performance
+
+- lower the main startup and preload budgets with a lazy highlight.js core and fewer modules ([#693](https://github.com/OpenWaggle/OpenWaggle/pull/693))
+- **check:** run only the unit tests a changed file names, and leave the rest to CI ([#708](https://github.com/OpenWaggle/OpenWaggle/pull/708))
+- reclaim main and renderer budgets raised by #706, #703, and #705 ([#713](https://github.com/OpenWaggle/OpenWaggle/pull/713))
+
 ## [1.0.0-beta.57] - 2026-12-20
 
 ### Features
