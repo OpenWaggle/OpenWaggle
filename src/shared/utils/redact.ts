@@ -14,13 +14,16 @@ export interface SecretRedactionRule<Kind extends string = string> {
  * `:` or `'` is hidden whole, and an `@` after a `/`, `?` or `#` (`localhost:5173/@vite/client`) is
  * a path's, never a password's end. A password with a raw `/`, `?` or `#` does not parse as a URL;
  * the proxy code shows no part of such an address. `"`, `<`, `>` and whitespace are never raw in a
- * URL and end it, so compact JSON (`"http://localhost:4873","name":"@scope/pkg"`) keeps its text.
- * `git@host` has no password. The password's bound of 2048 characters keeps the scan linear: on the
- * worst text found, 16 scheme starts before each password with no `@`, 1 MB takes 32 ms on Node.js
- * 26, the same as with a bound of 256, since every start needs a `://` and every `/` ends a password.
+ * URL, and a `'` before `,`, `;`, `)`, `]`, `}`, whitespace or the end closes a quoted string, so
+ * compact JSON (`"http://localhost:4873","name":"@scope/pkg"`) and a list
+ * (`['http://localhost:3000','@scope/pkg']`) keep their text; a password with one of them is not
+ * matched, and shows. `git@host` has no password. The scan stays linear: each character is
+ * looked at once more, for a `'`, and the bound of 2048 characters costs no more than one of 256.
+ * On the worst text found, 16 scheme starts before each password with no `@`, its characters all
+ * `'`, 1 MB takes about 55 ms on Node.js 26 (32 ms before the `'` rule) and 2 MB twice that.
  */
 export const URL_PASSWORD_PATTERN =
-  /\b([a-z][a-z0-9+.-]{0,31}:\/\/[^/\s:@"'<>]{0,128}):(?!\[REDACTED)[^/?#\s"<>]{1,2048}@/giu
+  /\b([a-z][a-z0-9+.-]{0,31}:\/\/[^/\s:@"'<>]{0,128}):(?!\[REDACTED)(?:[^/?#\s"'<>]|'(?=[^,;)\]}\s])){1,2048}@/giu
 export const URL_PASSWORD_REPLACEMENT = '$1:[REDACTED]@'
 
 /** The secrets every redaction in OpenWaggle removes, in the order they apply. */

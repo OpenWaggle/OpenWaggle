@@ -71,6 +71,7 @@ describe('scrubSecrets', () => {
     'http://localhost:5173/@vite/client',
     'https://host:8443/a?to=x@y.z',
     'https://registry.example.com:4873/@scope%2fpkg/-/pkg-1.0.0.tgz',
+    "['http://localhost:3000','@scope/pkg']",
   ])('finds no secret in %s', (url) => {
     expect(scrubSecrets(`Dev server at ${url}`)).toEqual({
       text: `Dev server at ${url}`,

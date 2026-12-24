@@ -142,10 +142,39 @@ describe('redactSensitiveText', () => {
     expect(redactSensitiveText(json)).toBe(json)
   })
 
+  // A `'` that closes a quoted string ends the text a password may take; one inside a word does not.
+  it.each([
+    "['http://localhost:3000','@scope/pkg']",
+    "a='http://x:80';b='@y'",
+    "f('http://h:1')@x",
+  ])('leaves %s, whose quotes close before the @, as it is', (text) => {
+    expect(redactSensitiveText(text)).toBe(text)
+  })
+
+  it("redacts a password with a ' before a letter or before its @", () => {
+    expect(redactSensitiveText("http://user:pa'ss@proxy:8080")).toBe(
+      'http://user:[REDACTED]@proxy:8080',
+    )
+    expect(redactSensitiveText("http://user:pass'@proxy:8080")).toBe(
+      'http://user:[REDACTED]@proxy:8080',
+    )
+  })
+
   // The worst case for the password's bound: 16 scheme starts per `://`, each password one
-  // character too long. Measured at 32 ms for 1 MB on Node.js 26.
+  // character too long. Measured at about 35 ms for 1 MB on Node.js 26.
   it('stays linear on 1 MB of dotted schemes before passwords with no @', () => {
     const unit = `${'a.'.repeat(16)}a://a:${'x:'.repeat(1025)}`
+    const text = unit.repeat(Math.ceil(1_000_000 / unit.length))
+    const started = performance.now()
+
+    expect(redactSensitiveText(text)).toBe(text)
+    expect(performance.now() - started).toBeLessThan(1_000)
+  })
+
+  // The worst case for the `'` rule: a `'` before every other character, none closing a string.
+  // Measured at about 45 ms for 1 MB on Node.js 26, and twice that for 2 MB.
+  it("stays linear on 1 MB of passwords full of ' with no @", () => {
+    const unit = `${'a.'.repeat(16)}a://a:${"x'".repeat(1025)} `
     const text = unit.repeat(Math.ceil(1_000_000 / unit.length))
     const started = performance.now()
 
