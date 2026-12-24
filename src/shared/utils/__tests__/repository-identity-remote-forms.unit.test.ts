@@ -217,6 +217,29 @@ describe('the remotes a Repository identity refuses', () => {
     expect(violations.filter((remote) => identityOfOrigin(remote).kind !== 'local')).toEqual([])
   })
 
+  // A last segment that is `.git`, or would be `.` or `..` without it, names no repository.
+  it.each(['.git', '..git', '...git'])('refuses a last segment %s in every transport', (last) => {
+    const forms = [
+      `https://github.com/o/${last}`,
+      `https://git.example.org/o/${last}`,
+      `http://git.example.org:8080/o/${last}`,
+      `ssh://git@github.com/o/${last}`,
+      `ssh://git@git.example.org/o/${last}`,
+      `git+ssh://git@git.example.org:2222/o/${last}`,
+      `git@github.com:o/${last}`,
+      `git@github.com:${last}`,
+      `git@git.example.org:o/${last}`,
+      `git@git.example.org:/srv/${last}`,
+      `git@git.example.org:${last}`,
+      `git://github.com/o/${last}`,
+      `git://git.example.org/o/${last}`,
+      `ssh://git@git.example.org/~/${last}`,
+      `ssh://git.example.org/~ana/${last}`,
+      `ana@git.example.org:~git/${last}`,
+    ]
+    expect(forms.filter((remote) => identityOfOrigin(remote).kind !== 'local')).toEqual([])
+  })
+
   it('refuses a + in a path', () => {
     expect(identityOfOrigin('https://github.com/team/a+b.git')).toEqual(LOCAL)
     expect(identityOfOrigin('git@github.com:team/c++.git')).toEqual(LOCAL)
