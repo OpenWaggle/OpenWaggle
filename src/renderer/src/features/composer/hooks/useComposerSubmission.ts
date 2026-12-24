@@ -36,6 +36,12 @@ import { useParallelWaggleSubmit } from './useParallelWaggleSubmit'
 
 const pendingQueuedSubmissions = new Map<string, Promise<boolean>>()
 
+/** Read before the editor clears: the `#` chips the sent text still holds. */
+function sentMentions(text: string, editorRef: RefObject<LexicalEditor | null>) {
+  const editor = useComposerStore.getState().lexicalEditor ?? editorRef.current
+  return mentionedChangeRequestUrls(editor).filter((url) => text.includes(url))
+}
+
 interface UseComposerSubmissionInput {
   readonly onSend: (payload: AgentSendPayload) => Promise<void> | void | false
   readonly onEnqueue: (
@@ -163,15 +169,17 @@ export function useComposerSubmission({
   }
 
   function submitPayload(payload: AgentSendPayload) {
-    if (useComposerStore.getState().parallelWaggle) return submitParallel(payload)
+    if (useComposerStore.getState().parallelWaggle) {
+      const mentions = sentMentions(payload.text, editorRef)
+      const started = submitParallel(payload)
+      if (started !== false) linkMentionedChangeRequests(mentions, started, { shownOnly: true })
+      return started
+    }
     const draftSnapshot = captureCurrentComposerDraft()
     const pendingKey = queuedSubmissionKey(draftSnapshot, payload)
     const pending = pendingQueuedSubmissions.get(pendingKey)
     if (pending) return pending
-    // Read before the editor clears: the `#` chips the sent text still holds.
-    const mentions = mentionedChangeRequestUrls(
-      useComposerStore.getState().lexicalEditor ?? editorRef.current,
-    ).filter((url) => payload.text.includes(url))
+    const mentions = sentMentions(payload.text, editorRef)
     const dispatch = dispatchPayload(payload)
     if (dispatch.type === 'blocked') return false
     if (dispatch.type === 'sent') {

@@ -1,8 +1,23 @@
+import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
-import { useEffect } from 'react'
-import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
+import { useEffect, useMemo } from 'react'
+import { SIDEBAR_LINKED_SESSIONS_KEY, useSidebarChangeRequestStore } from '@/features/sidebar/state'
+import { mainWindowStorage } from '@/shared/lib/main-window-storage'
 import { useLinkedChangeRequestSummaries } from '@/queries/linked-change-requests'
 import { useSidebarChangeRequestHost } from '../lib/sidebar-change-request-open'
+import { QuietBoundary } from './QuietBoundary'
+
+const ID_SEPARATOR = '\n'
+
+/**
+ * The listed Sessions' ids, in list order, as one array that keeps its identity while they stay
+ * the same: the Sidebar builds a new Session list on every render, and the read's key is derived
+ * from this array once per id list (`summaryIds`).
+ */
+function useListedIds(sessions: readonly SessionSummary[]) {
+  const key = sessions.map((session) => session.id).join(ID_SEPARATOR)
+  return useMemo(() => (key === '' ? [] : key.split(ID_SEPARATOR).map(SessionId)), [key])
+}
 
 /**
  * The sidebar's one read of change request glyphs, for every listed Session at once, kept current
@@ -15,13 +30,24 @@ export function SidebarChangeRequestReader({
 }: {
   readonly sessions: readonly SessionSummary[]
 }) {
-  const { rows, loaded } = useLinkedChangeRequestSummaries(sessions.map((session) => session.id))
+  return (
+    <QuietBoundary>
+      <ChangeRequestReads sessions={sessions} />
+    </QuietBoundary>
+  )
+}
+
+function ChangeRequestReads({ sessions }: { readonly sessions: readonly SessionSummary[] }) {
+  const { rows, loaded } = useLinkedChangeRequestSummaries(useListedIds(sessions))
   const host = useSidebarChangeRequestHost()
   const setRows = useSidebarChangeRequestStore((state) => state.setRows)
   useEffect(() => {
     // A new Session or page changes the ids and starts a new read: the glyphs already shown stay
     // until it lands, rather than every row losing its glyph for the length of the read.
-    if (loaded) setRows(rows, host)
+    if (!loaded) return
+    setRows(rows, host)
+    // The next launch keeps these rows' glyph places from its first paint (`linked`).
+    mainWindowStorage().setItem(SIDEBAR_LINKED_SESSIONS_KEY, [...rows.keys()].join('\n'))
   }, [loaded, rows, host, setRows])
   return null
 }

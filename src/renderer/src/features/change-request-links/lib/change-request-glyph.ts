@@ -1,6 +1,12 @@
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
-import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
+import {
+  GitMerge,
+  GitPullRequest,
+  GitPullRequestClosed,
+  GitPullRequestDraft,
+  Link2,
+} from 'lucide-react'
 
 /*
  * How a Linked change request looks on a sidebar row and in its hover card: the glyph and colour
@@ -17,6 +23,25 @@ export function changeRequestStatePresentation(state: LinkedChangeRequestGlyph['
     return { Icon: GitPullRequestClosed, tone: 'text-error-text', word: 'Closed' }
   }
   return { Icon: GitPullRequest, tone: 'text-text-tertiary', word: 'Not read yet' }
+}
+
+/**
+ * A request on a host OpenWaggle has no driver for (`provider` null): kept as a link and never
+ * read, so it has no state to wait for. It draws as the Summary's row draws it: the link glyph,
+ * no state word.
+ */
+export function isPlainChangeRequestLink(request: Pick<LinkedChangeRequestGlyph, 'provider'>) {
+  return request.provider === null
+}
+
+/** A request's glyph, colour role and word, by its state; a plain link has no word. */
+export function changeRequestPresentation(
+  request: Pick<LinkedChangeRequestGlyph, 'provider' | 'state'>,
+) {
+  if (isPlainChangeRequestLink(request)) {
+    return { Icon: Link2, tone: 'text-text-tertiary', word: '' }
+  }
+  return changeRequestStatePresentation(request.state)
 }
 
 /** `#648`, or `!212` for a GitLab merge request; empty for a plain link with no number. */
@@ -54,16 +79,19 @@ function plural(count: number, one: string, many: string) {
 }
 
 /**
- * The glyph button's name: "Pull request #648, open, 2 checks failed, and 1 more linked". What
- * the mark and the colour say is in the words, so neither is colour alone.
+ * The glyph button's name: "Pull request #648, open, 2 checks failed, and 1 more linked", or "Link
+ * to git.example.org" for a plain link. What the mark and the colour say is in the words, so
+ * neither is colour alone.
  */
 export function changeRequestGlyphLabel(main: LinkedChangeRequestGlyph, count: number) {
   const noun = changeRequestNoun(main.provider)
   const number = changeRequestNumberLabel(main)
-  const parts = [
-    `${noun.charAt(0).toUpperCase()}${noun.slice(1)}${number === '' ? '' : ` ${number}`}`,
-    changeRequestStatePresentation(main.state).word.toLowerCase(),
-  ]
+  const parts = isPlainChangeRequestLink(main)
+    ? [`Link to ${changeRequestSiteName(main)}`]
+    : [
+        `${noun.charAt(0).toUpperCase()}${noun.slice(1)}${number === '' ? '' : ` ${number}`}`,
+        changeRequestStatePresentation(main.state).word.toLowerCase(),
+      ]
   const failed = main.failedChecks ?? 0
   if (failed > 0) parts.push(`${plural(failed, 'check', 'checks')} failed`)
   if (main.reviewDecision === 'changes-requested') parts.push('changes requested')

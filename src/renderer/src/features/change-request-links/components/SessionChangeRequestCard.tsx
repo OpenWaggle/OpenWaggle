@@ -1,7 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
 import { Archive, ExternalLink } from 'lucide-react'
-import type { MouseEvent } from 'react'
+import { Fragment, type MouseEvent } from 'react'
 import type {
   LinkedChangeRequestView,
   SessionChangeRequestRow,
@@ -13,8 +13,9 @@ import { Button } from '@/shared/ui/Button'
 import {
   changeRequestNoun,
   changeRequestNumberLabel,
+  changeRequestPresentation,
   changeRequestSiteName,
-  changeRequestStatePresentation,
+  isPlainChangeRequestLink,
 } from '../lib/change-request-glyph'
 import { sidebarSessionActions } from '@/features/sidebar/lib'
 import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
@@ -117,11 +118,16 @@ function ChangeRequestCardItem({
   readonly view: LinkedChangeRequestView | null
   readonly openers: CardOpeners
 }) {
-  const state = changeRequestStatePresentation(request.state)
+  const state = changeRequestPresentation(request)
+  const plainLink = isPlainChangeRequestLink(request)
   const number = changeRequestNumberLabel(request)
   const repository = view?.repository ?? null
   const reference = [repository, number].filter((part) => part !== null && part !== '').join(' ')
-  const title = request.title ?? (reference === '' ? request.url : reference)
+  // A plain link is never read: its title is its address, as the Summary's row shows it.
+  const address = request.url.replace(/^https?:\/\//u, '').replace(/\/$/u, '')
+  const title = plainLink
+    ? address
+    : (request.title ?? (reference === '' ? request.url : reference))
   const site = changeRequestSiteName(request)
   return (
     <li
@@ -134,26 +140,34 @@ function ChangeRequestCardItem({
           variant="unstyled"
           title={title}
           onClick={(event: MouseEvent) => {
-            // Cmd/Ctrl-click takes the provider's page, as the Summary's request rows do.
-            if (event.metaKey || event.ctrlKey) openers.openOnSite(request.url)
+            // Cmd/Ctrl-click takes the provider's page, as the Summary's request rows do; a plain
+            // link has no other place to open.
+            if (plainLink || event.metaKey || event.ctrlKey) openers.openOnSite(request.url)
             else openers.openAtDestination(request.url)
           }}
-          className="line-clamp-2 min-h-5 text-left font-medium text-sm text-text-primary leading-5 underline-offset-2 hover:underline"
+          className={cn(
+            'line-clamp-2 min-h-5 text-left font-medium text-sm text-text-primary leading-5 underline-offset-2 hover:underline',
+            plainLink && 'wrap-anywhere',
+          )}
         >
-          {title}
+          {plainLink ? <BreaksAfterSlashes address={address} /> : title}
         </Button>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-tertiary">
           <Button
             variant="unstyled"
             title={`Open on ${site}`}
-            aria-label={`${reference === '' ? 'Open' : reference} on ${site}`}
+            aria-label={`${reference === '' || plainLink ? 'Open' : reference} on ${site}`}
             onClick={() => openers.openOnSite(request.url)}
             className="inline-flex min-h-5 min-w-0 items-center gap-1 text-accent underline-offset-2 hover:underline"
           >
-            <span className="truncate">{reference === '' ? site : reference}</span>
+            <span className="truncate">
+              {plainLink ? `Opens on ${site}` : reference === '' ? site : reference}
+            </span>
             <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
           </Button>
-          <span className={cn('shrink-0', state.tone)}>{state.word}</span>
+          {state.word === '' ? null : (
+            <span className={cn('shrink-0', state.tone)}>{state.word}</span>
+          )}
           <ReviewWord decision={request.reviewDecision} />
         </div>
         <ChangeRequestCardDetails request={request} view={view} />
@@ -197,4 +211,20 @@ function MergedFooter({
       </Button>
     </div>
   )
+}
+
+/** An address that wraps after a `/`, not inside its number (`pull/1` then `2`). */
+function BreaksAfterSlashes({ address }: { readonly address: string }) {
+  const parts = address.split('/')
+  // Each part's key is the address up to it, unique within one address.
+  return parts.map((part, at) => {
+    const upTo = parts.slice(0, at + 1).join('/')
+    return (
+      <Fragment key={upTo}>
+        {at === 0 ? null : '/'}
+        {at === 0 ? null : <wbr />}
+        {part}
+      </Fragment>
+    )
+  })
 }

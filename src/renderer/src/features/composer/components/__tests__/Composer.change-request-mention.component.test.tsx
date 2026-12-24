@@ -1,26 +1,23 @@
 import type { ListedChangeRequest } from '@shared/types/git'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import {
-  $getRoot,
-  $getSelection,
-  $isDecoratorNode,
-  $isRangeSelection,
-  getNearestEditorFromDOMNode,
-  type LexicalEditor,
-  SKIP_SCROLL_INTO_VIEW_TAG,
-  UNDO_COMMAND,
-} from 'lexical'
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { $getRoot, $isDecoratorNode, UNDO_COMMAND } from 'lexical'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { usePreferencesStore } from '@/features/settings/state'
-import { createRendererQueryClient } from '@/queries/query-client'
-import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { useComposerStore } from '../../state/composer-store'
-import { Composer } from '../Composer'
 import { $createFileMentionNode } from '../nodes/FileMentionNode'
+import {
+  composerEditor,
+  discreteUpdate,
+  editorText,
+  input,
+  renderComposer,
+  row,
+  standInForLayout,
+  typeAtEnd,
+} from './composer-change-request-mention.test-utils'
 
 /*
  * `#` in a project's composer lists its open pull requests; a pick becomes a chip the agent reads
@@ -73,72 +70,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
   }),
 }))
 
-function input() {
-  return screen.getByRole('textbox', { name: 'Message input' })
-}
-
-function composerEditor() {
-  const editor = getNearestEditorFromDOMNode(input())
-  if (!editor) throw new Error('no composer editor')
-  return editor
-}
-
-function discreteUpdate(editor: LexicalEditor, update: () => void) {
-  act(() => {
-    input().focus()
-    editor.update(update, { discrete: true, tag: SKIP_SCROLL_INTO_VIEW_TAG })
-  })
-}
-
-/** Types `text` at the composer's caret, as a key press does: jsdom sends Lexical no input. */
-function typeAtEnd(text: string) {
-  discreteUpdate(composerEditor(), () => {
-    $getRoot().selectEnd()
-    const selection = $getSelection()
-    if (!$isRangeSelection(selection)) throw new Error('no caret in the composer')
-    selection.insertText(text)
-  })
-}
-
-function editorText() {
-  return composerEditor()
-    .getEditorState()
-    .read(() => $getRoot().getTextContent())
-}
-
-async function renderComposer() {
-  const onSend = vi.fn()
-  await renderInMemoryRouter(
-    <QueryClientProvider client={createRendererQueryClient()}>
-      <Composer onSend={onSend} onEnqueue={vi.fn()} onCancel={vi.fn()} isLoading={false} />
-    </QueryClientProvider>,
-  )
-  await waitFor(() => expect(getNearestEditorFromDOMNode(input())).not.toBeNull())
-  return { onSend }
-}
-
-function row(name: RegExp) {
-  return screen.findByRole('button', { name })
-}
-
-const jsdomAsFound: [object, string, PropertyDescriptor | undefined][] = []
-
-function setForThisFile(prototype: object, key: string, value: unknown) {
-  jsdomAsFound.push([prototype, key, Object.getOwnPropertyDescriptor(prototype, key)])
-  Object.defineProperty(prototype, key, { configurable: true, writable: true, value })
-}
-
-beforeAll(() => {
-  setForThisFile(Range.prototype, 'getBoundingClientRect', () => new DOMRect())
-  setForThisFile(Element.prototype, 'scrollIntoView', () => undefined)
-})
-
-afterAll(() => {
-  for (const [prototype, key, descriptor] of jsdomAsFound.splice(0)) {
-    if (descriptor) Object.defineProperty(prototype, key, descriptor)
-    else Reflect.deleteProperty(prototype, key)
-  }
-})
+standInForLayout()
 
 beforeEach(() => {
   linkChangeRequest.mockReset()

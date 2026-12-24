@@ -5,4 +5,7 @@ export type {
   MentionPanelProps,
   MentionSelectionInput,
 } from './chunk-peers'
-export type { SidebarChangeRequestHost } from './sidebar-change-request'
+export type {
+  SessionChangeRequestGlyphProps,
+  SidebarChangeRequestHost,
+} from './sidebar-change-request'

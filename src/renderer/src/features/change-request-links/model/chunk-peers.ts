@@ -34,6 +34,11 @@ export interface MentionKeyboardInput<Item> {
   readonly setHighlightIndex: (updater: (currentIndex: number) => number) => void
   readonly onSelect: (item: Item) => void
   readonly onClose: () => void
+  /**
+   * Set while the list is still loading: Enter with nothing to pick calls it and waits, rather
+   * than sending a half-typed `#12`. Unset, that Enter sends.
+   */
+  readonly holdEnter?: () => void
 }
 
 export interface MentionSelectionInput<Item> {
@@ -57,6 +62,8 @@ export interface ChangeRequestMentionPeers {
   readonly useMentionKeyboard: <Item>(input: MentionKeyboardInput<Item>) => void
   readonly useMentionSelection: <Item>(input: MentionSelectionInput<Item>) => (item: Item) => void
   readonly createMentionNode: (mention: ChangeRequestMention) => LexicalNode
+  /** Presses Enter in the editor again: a held Enter that found nothing to pick sends the draft. */
+  readonly pressEnter: (editor: LexicalEditor) => void
 }
 
 export interface ChangeRequestMentionTypeaheadProps {

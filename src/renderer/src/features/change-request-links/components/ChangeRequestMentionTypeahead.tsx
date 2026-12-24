@@ -1,8 +1,29 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useChangeRequestMentions } from '../hooks/useChangeRequestMentions'
 import { filterMentionCandidates, type MentionCandidate } from '../lib/change-request-mention-items'
 import type { ChangeRequestMentionTypeaheadProps } from '../model/chunk-peers'
 import { ChangeRequestMentionList } from './ChangeRequestMentionList'
+
+/**
+ * How long a bare `#` stays open before the host's list is read. A Markdown heading's `#` is
+ * followed by a space within it and reads nothing; a character after `#` reads at once.
+ */
+const BARE_TRIGGER_READ_MS = 300
+
+/** An Enter pressed while the list loaded, on the query it was pressed on. */
+interface HeldEnter {
+  readonly query: string
+}
+
+/** True once the `#` has stayed open `BARE_TRIGGER_READ_MS`. */
+function useOpenedAWhile() {
+  const [waited, setWaited] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), BARE_TRIGGER_READ_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  return waited
+}
 
 /**
  * The `#` list, loaded the first time `#` is typed: the Session's linked requests and the
@@ -18,7 +39,14 @@ export function ChangeRequestMentionTypeahead({
   onClose,
   peers,
 }: ChangeRequestMentionTypeaheadProps) {
-  const mentions = useChangeRequestMentions(projectPath, sessionId)
+  const waited = useOpenedAWhile()
+  const [heldEnter, setHeldEnter] = useState<HeldEnter | null>(null)
+  const answered = useRef<HeldEnter | null>(null)
+  // Typing more after Enter takes the wait back: that Enter was for the earlier query.
+  const held = heldEnter !== null && heldEnter.query === match.query ? heldEnter : null
+  const read = match.query.length > 0 || waited || held !== null
+  const mentions = useChangeRequestMentions(projectPath, sessionId, read)
+  const loading = mentions.status.kind === 'loading'
   const items = filterMentionCandidates(mentions.items, match.query)
   const [highlight, setHighlight] = useState({ query: match.query, index: 0 })
   // A new query starts at the top of what it matches.
@@ -48,7 +76,18 @@ export function ChangeRequestMentionTypeahead({
     setHighlightIndex,
     onSelect: select,
     onClose,
+    // While the list loads, Enter waits for it rather than sending a half-typed `#12`.
+    ...(loading ? { holdEnter: () => setHeldEnter({ query: match.query }) } : {}),
   })
+
+  // The held Enter, once the list settled: it picks what it would have picked, or sends.
+  const pick = items[highlightIndex]
+  useEffect(() => {
+    if (held === null || loading || answered.current === held) return
+    answered.current = held
+    if (pick === undefined) peers.pressEnter(editor)
+    else select(pick)
+  }, [held, loading, pick, select, peers, editor])
 
   return (
     <ChangeRequestMentionList

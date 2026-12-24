@@ -8,4 +8,6 @@ export interface ArmedLink {
   readonly anchor: HTMLAnchorElement
   readonly arming: LinkArming
   readonly id: number
+  /** The person pressed it before its preview could take the press: the preview acts on it. */
+  readonly clicked: boolean
 }

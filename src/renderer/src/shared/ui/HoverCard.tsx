@@ -55,12 +55,33 @@ export interface HoverCardTriggerProps {
   readonly onClick: () => void
 }
 
+/** The card shown now: showing another one closes it (one pinned and one hovered never meet). */
+let shownCard: { readonly id: string; readonly hide: () => void } | null = null
+
+/** What opened the card. Only a card the keyboard or a press opened owns Escape. */
+type OpenedBy = 'pointer' | 'focus' | 'press'
+
+/** Closes a card from its refs and state setter, which another card's effect may call too. */
+function closeCard(card: {
+  readonly timer: RefObject<number | null>
+  readonly pinned: RefObject<boolean>
+  readonly setOpenedBy: (by: OpenedBy | null) => void
+}) {
+  if (card.timer.current !== null) window.clearTimeout(card.timer.current)
+  card.timer.current = null
+  card.pinned.current = false
+  card.setOpenedBy(null)
+}
+
 /**
  * The card's open state and the handlers that move it. Every ref lives here, so the handlers the
  * trigger and its container get are the only writers.
  */
 function useHoverCard() {
-  const [open, setOpen] = useState(false)
+  const [openedBy, setOpenedBy] = useState<OpenedBy | null>(null)
+  const open = openedBy !== null
+  // Focus inside the card or on its trigger: Escape is the card's then, however it opened.
+  const [focusWithin, setFocusWithin] = useState(false)
   const containerRef = useRef<HTMLSpanElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const timer = useRef<number | null>(null)
@@ -71,19 +92,18 @@ function useHoverCard() {
   const pressed = useRef(false)
   // Focus given back on Escape must not open the card again.
   const returningFocus = useRef(false)
+  const id = useId()
 
   function clearTimer() {
     if (timer.current !== null) window.clearTimeout(timer.current)
     timer.current = null
   }
-  function show() {
+  function show(by: OpenedBy) {
     clearTimer()
-    setOpen(true)
+    setOpenedBy((current) => (current === null || by !== 'pointer' ? by : current))
   }
   function hide() {
-    clearTimer()
-    pinned.current = false
-    setOpen(false)
+    closeCard({ timer, pinned, setOpenedBy })
   }
   function later(action: () => void, delayMs: number) {
     clearTimer()
@@ -93,6 +113,14 @@ function useHoverCard() {
     return containerRef.current?.contains(document.activeElement) === true
   }
   useEffect(() => clearTimer, [])
+  useEffect(() => {
+    if (!open) return
+    if (shownCard !== null && shownCard.id !== id) shownCard.hide()
+    shownCard = { id, hide: () => closeCard({ timer, pinned, setOpenedBy }) }
+    return () => {
+      if (shownCard?.id === id) shownCard = null
+    }
+  }, [open, id])
 
   const container = {
     ref: containerRef,
@@ -100,7 +128,7 @@ function useHoverCard() {
       if (event.pointerType === 'touch') return
       hovered.current = true
       if (open) clearTimer()
-      else later(show, OPEN_DELAY_MS)
+      else later(() => show('pointer'), OPEN_DELAY_MS)
     },
     onPointerLeave: () => {
       hovered.current = false
@@ -111,15 +139,17 @@ function useHoverCard() {
       if (!pinned.current && !focusInside()) later(hide, CLOSE_DELAY_MS)
     },
     onFocus: (event: FocusEvent) => {
+      setFocusWithin(true)
       if (event.target !== triggerRef.current) return
       const quiet = pressed.current || returningFocus.current
       pressed.current = false
       returningFocus.current = false
-      if (!quiet) show()
+      if (!quiet) show('focus')
     },
     onBlur: (event: FocusEvent) => {
       const next = event.relatedTarget
       if (next instanceof Node && containerRef.current?.contains(next)) return
+      setFocusWithin(false)
       if (!hovered.current) hide()
     },
   }
@@ -127,6 +157,12 @@ function useHoverCard() {
     ref: triggerRef,
     onPointerDown: () => {
       pressed.current = true
+      // The press's own focus comes with its mousedown, in this task. A press that drags off, or
+      // lands on a trigger that already has focus, brings none: the flag must not outlive it, or
+      // the next keyboard focus would not open the card.
+      window.setTimeout(() => {
+        pressed.current = false
+      }, 0)
     },
     onClick: () => {
       pressed.current = false
@@ -135,17 +171,26 @@ function useHoverCard() {
         return
       }
       pinned.current = true
-      show()
+      show('press')
     },
   }
   function closeAndReturnFocus() {
     const returnFocus = focusInside()
     hide()
     if (!returnFocus) return
+    // Already on the trigger, `focus()` fires no event to clear this; on it, the event comes now.
     returningFocus.current = true
     triggerRef.current?.focus()
+    returningFocus.current = false
   }
-  return { open, hide, container, trigger, closeAndReturnFocus }
+  return {
+    open,
+    ownsEscape: (openedBy !== null && openedBy !== 'pointer') || focusWithin,
+    hide,
+    container,
+    trigger,
+    closeAndReturnFocus,
+  }
 }
 
 export function HoverCard({
@@ -165,7 +210,8 @@ export function HoverCard({
   const card = useHoverCard()
   const panelId = useId()
   return (
-    <span className="relative inline-flex" {...card.container}>
+    // `title=""`: the row around it may have a title, whose tooltip would show over the card.
+    <span className="relative inline-flex" title="" {...card.container}>
       {trigger({
         ...card.trigger,
         'aria-expanded': card.open,
@@ -178,6 +224,7 @@ export function HoverCard({
           containerRef={card.container.ref}
           onClose={card.hide}
           onEscape={card.closeAndReturnFocus}
+          ownsEscape={card.ownsEscape}
           className={className}
         >
           {children(card.hide)}
@@ -193,6 +240,7 @@ function HoverCardPanel({
   containerRef,
   onClose,
   onEscape,
+  ownsEscape,
   className,
   children,
 }: {
@@ -201,12 +249,14 @@ function HoverCardPanel({
   readonly containerRef: RefObject<HTMLSpanElement | null>
   readonly onClose: () => void
   readonly onEscape: () => void
+  /** A card the pointer opened leaves Escape to the Composer and a Run in flight. */
+  readonly ownsEscape: boolean
   readonly className: string | undefined
   readonly children: ReactNode
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   useTopLayerPopover({ enabled: true, containerRef, panelRef, placement: placeBesideTrigger })
-  useEscapeHotkey(onEscape)
+  useEscapeHotkey(onEscape, { enabled: ownsEscape })
   // A press elsewhere closes the card and still acts: it opens the row the person pressed.
   const closeOnPressElsewhere = useEffectEvent((event: MouseEvent) => {
     const target = event.target

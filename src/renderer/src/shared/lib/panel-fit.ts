@@ -85,7 +85,10 @@ function fitsDown(input: PanelFitInput) {
 
 /**
  * Across: keep the placed edge when it fits, else line the panel up with the anchor's other edge,
- * else push it inside the window. A panel wider than the window narrows to it.
+ * else push it inside the window. A panel wider than the window narrows to it. A caret has no
+ * other edge: its list is pushed inside, as little as it takes. Lined up with the caret instead, a
+ * `#` typed at the end of a line in a 760px window drew the list over the sidebar, past the
+ * Composer's left edge.
  */
 function placeAcross(input: PanelFitInput, usable: FitBox) {
   const { panel, anchor } = input
@@ -99,7 +102,7 @@ function placeAcross(input: PanelFitInput, usable: FitBox) {
   const [preferred, other] = startAligned ? [fromStart, fromEnd] : [fromEnd, fromStart]
   const left = fits(preferred)
     ? preferred
-    : fits(other)
+    : width(anchor) > 0 && fits(other)
       ? other
       : clamp(preferred, usable.left, usable.right - panelWidth)
   return { left, maxWidth: width(panel) > room ? room : null }

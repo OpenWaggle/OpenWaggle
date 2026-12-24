@@ -1,13 +1,16 @@
-import { SessionId } from '@shared/types/brand'
-import type { LinkedChangeRequest } from '@shared/types/linked-change-request'
-import { linkedChangeRequestKey } from '@shared/utils/change-request-url'
-import { QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { SessionId } from '@shared/types/brand'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createRendererQueryClient } from '@/queries/query-client'
 import { SafeMarkdownLink } from '@/shared/lib/markdown-link-components'
 import { useUIStore } from '@/shell/ui-store'
-import { ChangeRequestLinkScope } from '../ChangeRequestLinkScope'
+import {
+  LINK,
+  LINKED_URL,
+  link,
+  OTHER_URL,
+  renderTranscript,
+  SESSION,
+} from './change-request-link-scope.test-utils'
 
 const mocks = vi.hoisted(() => ({
   listLinkedChangeRequests: vi.fn(),
@@ -31,60 +34,15 @@ vi.mock('@/features/session-summary/components', async () => ({
   openChangeRequestAtDestination: mocks.openChangeRequestAtDestination,
 }))
 
-const SESSION = SessionId('session-1')
-const LINKED_URL = 'https://github.com/acme/app/pull/12'
-const OTHER_URL = 'https://github.com/acme/app/pull/13'
-const IDENTITY = {
-  provider: 'github',
-  host: 'github.com',
-  owner: 'acme',
-  repository: 'app',
-  number: 12,
-  url: LINKED_URL,
-} as const
-
-const LINK: LinkedChangeRequest = {
-  sessionId: SESSION,
-  key: linkedChangeRequestKey(IDENTITY),
-  identity: IDENTITY,
-  source: 'person',
-  linkedAt: 1,
-  snapshot: {
-    title: 'Fix login redirect',
-    state: 'open',
-    headRef: 'fix-login',
-    baseRef: 'main',
-    checks: { passed: 3, failed: 1, pending: 0, failedNames: ['lint'] },
-    reviewDecision: 'approved',
-    unresolvedCommentCount: 0,
-    updatedAt: 1,
-    readAt: 2,
-  },
-  watch: null,
-}
-
-function renderTranscript(sessionId: SessionId | null = SESSION) {
-  const openInInspector = vi.fn()
-  render(
-    <QueryClientProvider client={createRendererQueryClient()}>
-      <ChangeRequestLinkScope
-        sessionId={sessionId}
-        projectPath="/repo"
-        openInInspector={openInInspector}
-      >
-        <p>
-          <SafeMarkdownLink href={LINKED_URL}>the linked one</SafeMarkdownLink>{' '}
-          <SafeMarkdownLink href={OTHER_URL}>another one</SafeMarkdownLink>{' '}
-          <SafeMarkdownLink href="https://example.com/docs">docs</SafeMarkdownLink>
-        </p>
-      </ChangeRequestLinkScope>
-    </QueryClientProvider>,
+function renderLinks(sessionId: SessionId | null = SESSION) {
+  return renderTranscript(
+    <p>
+      <SafeMarkdownLink href={LINKED_URL}>the linked one</SafeMarkdownLink>{' '}
+      <SafeMarkdownLink href={OTHER_URL}>another one</SafeMarkdownLink>{' '}
+      <SafeMarkdownLink href="https://example.com/docs">docs</SafeMarkdownLink>
+    </p>,
+    sessionId,
   )
-  return { openInInspector }
-}
-
-function link(name: string) {
-  return screen.getByRole('link', { name })
 }
 
 beforeEach(() => {
@@ -99,14 +57,14 @@ afterEach(cleanup)
 
 describe('request links in the transcript', () => {
   it('marks pull request links only', () => {
-    renderTranscript()
+    renderLinks()
 
     expect(link('the linked one').dataset.changeRequestLink).toBe('true')
     expect(link('docs').dataset.changeRequestLink).toBeUndefined()
   })
 
   it('previews a linked request on keyboard focus with its state, checks and review', async () => {
-    renderTranscript()
+    renderLinks()
 
     act(() => link('the linked one').focus())
 
@@ -120,7 +78,7 @@ describe('request links in the transcript', () => {
   })
 
   it('previews any other request only from its address', async () => {
-    renderTranscript()
+    renderLinks()
 
     act(() => link('another one').focus())
 
@@ -132,7 +90,7 @@ describe('request links in the transcript', () => {
 
   it('links a request to the Session from its right-click menu', async () => {
     mocks.linkChangeRequest.mockResolvedValue({ status: 'linked', link: LINK })
-    renderTranscript()
+    renderLinks()
 
     fireEvent.contextMenu(link('another one'), { clientX: 10, clientY: 20 })
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Link to session' }))
@@ -144,7 +102,7 @@ describe('request links in the transcript', () => {
 
   it('shows the Host’s refusal of an unlink as an error toast', async () => {
     mocks.unlinkChangeRequest.mockRejectedValue(new Error('Session Host unreachable'))
-    renderTranscript()
+    renderLinks()
 
     fireEvent.contextMenu(link('the linked one'), { clientX: 10, clientY: 20 })
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Unlink from session' }))
@@ -153,7 +111,7 @@ describe('request links in the transcript', () => {
   })
 
   it('opens a linked request where the Session Summary opens it, on a plain click', async () => {
-    const { openInInspector } = renderTranscript()
+    const { openInInspector } = renderLinks()
     act(() => link('the linked one').focus())
     // The card says the Session links it once the Session's links are read.
     await screen.findByText('Fix login redirect', {}, { timeout: 2000 })
@@ -171,7 +129,7 @@ describe('request links in the transcript', () => {
   })
 
   it('leaves a modified click to the browser', async () => {
-    renderTranscript()
+    renderLinks()
     act(() => link('the linked one').focus())
     await screen.findByText('Fix login redirect', {}, { timeout: 2000 })
 
@@ -182,7 +140,7 @@ describe('request links in the transcript', () => {
   })
 
   it('leaves the browser menu alone on a draft that is not a Session yet', () => {
-    renderTranscript(null)
+    renderLinks(null)
 
     const shown = fireEvent.contextMenu(link('the linked one'))
 

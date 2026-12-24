@@ -54,11 +54,15 @@ interface LinkHoverCardInput {
 
 /**
  * Opens on hover and on keyboard focus after a short delay, stays open while the pointer is on the
- * link or the card, and closes on Escape, on blur, or when the pointer leaves both. The card only
- * describes the link (`role="tooltip"`, named by `aria-describedby`), so focus never moves into it.
+ * link or the card, and closes on a click, on Escape while the link has focus, on blur, or when the
+ * pointer leaves both. The card only describes the link (`role="tooltip"`, named by
+ * `aria-describedby`), so focus never moves into it.
  */
 export function useLinkHoverCard({ anchorRef, openOnMount, suppressed }: LinkHoverCardInput) {
   const [open, setOpen] = useState(false)
+  // Escape is the card's only while the link has focus: a card the pointer opened leaves Escape
+  // to the Composer and a Run in flight.
+  const [focused, setFocused] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const id = useId()
 
@@ -70,17 +74,30 @@ export function useLinkHoverCard({ anchorRef, openOnMount, suppressed }: LinkHov
       if (document.activeElement !== anchor) schedule(timer, setOpen, false, CLOSE_DELAY_MS)
     }
     const hideNow = () => schedule(timer, setOpen, false, 0)
-    // Still under the pointer, or still focused, once this card loaded.
-    if (openOnMount && (anchor.matches(':hover') || document.activeElement === anchor)) show()
+    const focus = () => {
+      setFocused(true)
+      show()
+    }
+    const blur = () => {
+      setFocused(false)
+      hideNow()
+    }
+    // Still focused, or still under the pointer, once this card loaded.
+    const focusedOnMount = openOnMount && document.activeElement === anchor
+    if (focusedOnMount) focus()
+    if (openOnMount && !focusedOnMount && anchor.matches(':hover')) show()
     anchor.addEventListener('pointerenter', show)
     anchor.addEventListener('pointerleave', hideSoon)
-    anchor.addEventListener('focus', show)
-    anchor.addEventListener('blur', hideNow)
+    anchor.addEventListener('focus', focus)
+    anchor.addEventListener('blur', blur)
+    // A press opens the request (or its page); the link keeps focus, so the card would stay.
+    anchor.addEventListener('click', hideNow)
     return () => {
       anchor.removeEventListener('pointerenter', show)
       anchor.removeEventListener('pointerleave', hideSoon)
-      anchor.removeEventListener('focus', show)
-      anchor.removeEventListener('blur', hideNow)
+      anchor.removeEventListener('focus', focus)
+      anchor.removeEventListener('blur', blur)
+      anchor.removeEventListener('click', hideNow)
       cancel(timer)
     }
   }, [anchorRef, openOnMount])
@@ -93,7 +110,7 @@ export function useLinkHoverCard({ anchorRef, openOnMount, suppressed }: LinkHov
     return () => anchor.removeAttribute('aria-describedby')
   }, [anchorRef, id, shown])
 
-  useEscapeHotkey(() => schedule(timer, setOpen, false, 0), { enabled: shown })
+  useEscapeHotkey(() => schedule(timer, setOpen, false, 0), { enabled: shown && focused })
 
   return {
     shown,

@@ -22,15 +22,21 @@ export function mentionedChangeRequestUrls(editor: LexicalEditor | null) {
 /**
  * Links the requests a message mentions to the Session it went to, once the send is delivered.
  * Read at send: the Session the composer showed, or none for a first message, whose new Session
- * is the one the window shows unless the person moved elsewhere since. The linking itself loads
- * only when a message mentions a request.
+ * is the one the window shows unless the person moved elsewhere since. A Parallel Waggle
+ * (`shownOnly`) starts Sessions of its own and becomes none: its mentions link to the
+ * Session the composer showed, and to nothing from a new-session composer. The linking itself
+ * loads only when a message mentions a request.
  */
-export function linkMentionedChangeRequests(urls: readonly string[], delivered: Promise<boolean>) {
+export function linkMentionedChangeRequests(
+  urls: readonly string[],
+  delivered: Promise<boolean>,
+  { shownOnly = false }: { readonly shownOnly?: boolean } = {},
+) {
   if (urls.length === 0) return
   const sentTo = useChatStore.getState().activeSessionId
   const generation = draftMaterializationGeneration()
   const deliveredTo = () => {
-    if (sentTo !== null) return sentTo
+    if (sentTo !== null || shownOnly) return sentTo
     if (draftMaterializationGeneration() !== generation) return null
     return useChatStore.getState().activeSessionId
   }

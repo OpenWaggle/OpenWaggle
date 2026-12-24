@@ -1,5 +1,5 @@
 import type { LinkedChangeRequestIdentity } from '@shared/types/linked-change-request'
-import { CircleCheck, CircleDashed, CircleX, MessageSquare } from 'lucide-react'
+import { CircleCheck, CircleDashed, CircleX, Link2, MessageSquare } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { LinkedChangeRequestView } from '@/queries/linked-change-request-view'
 import {
@@ -10,20 +10,41 @@ import {
 
 const FACT_ICON = 'mt-0.5 size-3.5 shrink-0'
 
-/** Repository, number and state, on one line that truncates the repository first. */
+/** The hosts whose name a card leaves out: every other host shows before the repository. */
+const WELL_KNOWN_HOSTS: readonly string[] = ['github.com', 'gitlab.com']
+
+/**
+ * Where the request lives: `acme/app` on github.com and gitlab.com, the host before it anywhere
+ * else (`github.acme.com/acme/app`), and the host alone when the address names no repository.
+ */
+function repositoryLabel(host: string | null, repository: string | null) {
+  if (host === null || WELL_KNOWN_HOSTS.includes(host)) return repository
+  return repository === null ? host : `${host}/${repository}`
+}
+
+/**
+ * Repository, number and state, on one line that truncates the repository first. A plain link (a
+ * host OpenWaggle has no reader for) shows the link glyph and no state, as the Summary's row does.
+ */
 function PreviewHeading({
   state,
+  plainLink,
   repository,
   number,
 }: {
   readonly state: ChangeRequestGlyphState
+  readonly plainLink: boolean
   readonly repository: string | null
   readonly number: number | null
 }) {
-  const label = changeRequestStateLabel(state)
+  const label = plainLink ? null : changeRequestStateLabel(state)
   return (
     <div className="flex min-w-0 items-center gap-1.5 text-xs text-text-tertiary">
-      <ChangeRequestStateGlyph state={state} />
+      {plainLink ? (
+        <Link2 aria-hidden="true" className="size-3.5 shrink-0 text-text-tertiary" />
+      ) : (
+        <ChangeRequestStateGlyph state={state} />
+      )}
       {repository === null ? null : (
         <span className="min-w-0 truncate" title={repository}>
           {repository}
@@ -89,10 +110,28 @@ const REVIEW_FACTS: Record<NonNullable<ReviewDecision>, { tone: string; text: st
 
 /** A request the Session links: what the Host last read of it. */
 export function LinkedRequestPreview({ view }: { readonly view: LinkedChangeRequestView }) {
+  const heading = (
+    <PreviewHeading
+      state={view.state}
+      plainLink={view.provider === null}
+      repository={repositoryLabel(view.host, view.repository)}
+      number={view.number}
+    />
+  )
+  if (view.provider === null) {
+    return (
+      <div className="min-w-0">
+        {heading}
+        <p className="mt-1 text-xs text-text-secondary">
+          Linked to this session as a plain link. OpenWaggle cannot read requests on this host.
+        </p>
+      </div>
+    )
+  }
   const review = view.reviewDecision === null ? null : REVIEW_FACTS[view.reviewDecision]
   return (
     <div className="min-w-0">
-      <PreviewHeading state={view.state} repository={view.repository} number={view.number} />
+      {heading}
       <p className="mt-1 line-clamp-3 text-sm font-medium leading-snug break-words text-text-primary">
         {view.title ?? 'Title not read yet'}
       </p>
@@ -110,6 +149,16 @@ export function LinkedRequestPreview({ view }: { readonly view: LinkedChangeRequ
   )
 }
 
+/** What a request the Session does not link says under its heading. */
+function unlinkedText(plainLink: boolean, canLink: boolean) {
+  if (plainLink) {
+    return 'Not linked to this session. OpenWaggle cannot read requests on this host, so it is a plain link.'
+  }
+  return canLink
+    ? 'Not linked to this session. Right-click to link it and follow its checks and reviews here.'
+    : 'Not linked to this session.'
+}
+
 /**
  * A request the Session does not link: only what its address says. Nothing is read from the host
  * for it, so a link in an agent's answer never spends the host's rate limit.
@@ -121,18 +170,21 @@ export function UnlinkedRequestPreview({
   readonly identity: LinkedChangeRequestIdentity
   readonly canLink: boolean
 }) {
-  const repository =
-    identity.owner === null || identity.repository === null
-      ? identity.host
-      : `${identity.owner}/${identity.repository}`
+  const plainLink = identity.provider === null
   return (
     <div className="min-w-0">
-      <PreviewHeading state={null} repository={repository} number={identity.number} />
-      <p className="mt-1 text-xs text-text-secondary">
-        {canLink
-          ? 'Not linked to this session. Right-click to link it and follow its checks and reviews here.'
-          : 'Not linked to this session.'}
-      </p>
+      <PreviewHeading
+        state={null}
+        plainLink={plainLink}
+        repository={repositoryLabel(
+          identity.host,
+          identity.owner === null || identity.repository === null
+            ? null
+            : `${identity.owner}/${identity.repository}`,
+        )}
+        number={identity.number}
+      />
+      <p className="mt-1 text-xs text-text-secondary">{unlinkedText(plainLink, canLink)}</p>
     </div>
   )
 }

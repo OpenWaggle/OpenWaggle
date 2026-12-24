@@ -12,11 +12,12 @@ import { changeRequestMentionItems } from '../lib/change-request-mention-items'
 const MENTION_LIST_STALE_MS = 30_000
 
 /** The project's open requests, as the Session context row reads them (`git:change-request:list`). */
-function changeRequestMentionListQueryOptions(projectPath: string) {
+function changeRequestMentionListQueryOptions(projectPath: string, read: boolean) {
   return queryOptions({
     queryKey: ['composer', 'change-request-mentions', projectPath],
     queryFn: () => api.listChangeRequests(RepositoryPath(projectPath)),
     staleTime: MENTION_LIST_STALE_MS,
+    enabled: read,
   })
 }
 
@@ -51,9 +52,14 @@ function statusOf(list: UseQueryResult<ChangeRequestListResult>) {
 /**
  * What `#` offers: the Session's linked requests, then the project's open ones. Nothing new is
  * read for it: the list is the one the Session context row reads, and the links are the Session's.
+ * The host's list is read only once `read` says so; until then it is `loading`.
  */
-export function useChangeRequestMentions(projectPath: string, sessionId: SessionId | null) {
-  const list = useQuery(changeRequestMentionListQueryOptions(projectPath))
+export function useChangeRequestMentions(
+  projectPath: string,
+  sessionId: SessionId | null,
+  read: boolean,
+) {
+  const list = useQuery(changeRequestMentionListQueryOptions(projectPath, read))
   const linked = useSessionLinkedChangeRequests(sessionId)
   const listed = list.data?.ok === true ? list.data.changeRequests : []
   const items = changeRequestMentionItems(linked.requests, listed)

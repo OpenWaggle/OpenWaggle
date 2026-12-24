@@ -2,7 +2,7 @@ import { COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND } from 'lexical'
 import { useEffect } from 'react'
 import type { MentionKeyboardInput as UseMentionKeyboardInput } from '@/features/change-request-links/model'
 
-/** The open list's keys: arrows move, Enter and Tab pick, Escape closes. */
+/** The open list's keys: arrows move, Enter and Tab pick (Enter waits for a loading list), Escape closes. */
 export function useMentionKeyboard<Item>({
   editor,
   isOpen,
@@ -11,6 +11,7 @@ export function useMentionKeyboard<Item>({
   setHighlightIndex,
   onSelect,
   onClose,
+  holdEnter,
 }: UseMentionKeyboardInput<Item>) {
   useEffect(() => {
     if (!isOpen) return
@@ -25,10 +26,11 @@ export function useMentionKeyboard<Item>({
           setHighlightIndex,
           onSelect,
           onClose,
+          ...(holdEnter === undefined ? {} : { holdEnter }),
         }),
       COMMAND_PRIORITY_HIGH,
     )
-  }, [editor, isOpen, suggestions, highlightIndex, setHighlightIndex, onSelect, onClose])
+  }, [editor, isOpen, suggestions, highlightIndex, setHighlightIndex, onSelect, onClose, holdEnter])
 }
 
 interface MentionKeyDownInput<Item> extends Omit<
@@ -45,12 +47,19 @@ function handleMentionKeyDown<Item>({
   setHighlightIndex,
   onSelect,
   onClose,
+  holdEnter,
 }: MentionKeyDownInput<Item>) {
   if (event.key === 'ArrowDown') {
     return moveHighlight(event, setHighlightIndex, 1, suggestions.length)
   }
   if (event.key === 'ArrowUp') {
     return moveHighlight(event, setHighlightIndex, -1, suggestions.length)
+  }
+  const nothingToPick = suggestions[highlightIndex] === undefined
+  if (event.key === 'Enter' && !event.shiftKey && holdEnter && nothingToPick) {
+    event.preventDefault()
+    holdEnter()
+    return true
   }
   if (event.key === 'Enter' || event.key === 'Tab') {
     return selectHighlighted(event, suggestions[highlightIndex], onSelect)
@@ -71,7 +80,7 @@ function moveHighlight(
   return true
 }
 
-/** With nothing to pick (an empty list, a loading one), Enter sends and Tab moves on. */
+/** With nothing to pick (an empty list, a failed one), Enter sends and Tab moves on. */
 function selectHighlighted<Item>(
   event: KeyboardEvent,
   selected: Item | undefined,

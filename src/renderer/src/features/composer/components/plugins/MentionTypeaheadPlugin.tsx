@@ -1,5 +1,6 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import type { FileSuggestion } from '@shared/types/composer'
+import { KEY_DOWN_COMMAND } from 'lexical'
 import { lazy, Suspense } from 'react'
 import { loadSessionSummaryComponents } from '@/features/session-summary'
 import type { ChangeRequestMentionPeers } from '@/features/change-request-links/model'
@@ -27,6 +28,9 @@ const CHANGE_REQUEST_MENTION_PEERS: ChangeRequestMentionPeers = {
   useMentionKeyboard,
   useMentionSelection,
   createMentionNode: $createChangeRequestMentionNode,
+  pressEnter: (editor) => {
+    editor.dispatchCommand(KEY_DOWN_COMMAND, new KeyboardEvent('keydown', { key: 'Enter' }))
+  },
 }
 
 function fileMentionNode(item: FileSuggestion) {

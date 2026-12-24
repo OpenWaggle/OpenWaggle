@@ -63,7 +63,7 @@ describe('a sidebar row with a linked change request', () => {
   })
   afterEach(() => {
     act(() => {
-      useSidebarChangeRequestStore.setState({ rows: new Map(), host: null })
+      useSidebarChangeRequestStore.setState({ rows: new Map(), host: null, linked: null })
     })
   })
 
@@ -79,6 +79,28 @@ describe('a sidebar row with a linked change request', () => {
     expect(glyph).toHaveTextContent('')
     const tail = qaOne('sidebar-row-one-line-tail')
     expect(tail?.lastElementChild?.contains(glyph)).toBe(true)
+  })
+
+  it('keeps the glyph’s place on a one-line row that had one, until the read lands', async () => {
+    useSidebarChangeRequestStore.setState({ linked: new Set([String(SESSION_ID)]) })
+    renderRow(session(), { detailed: false })
+    const tail = qaOne('sidebar-row-one-line-tail')
+    const place = tail?.lastElementChild
+    // The glyph's 20px, empty so assistive technology passes over it.
+    expect(place).toHaveClass('size-5')
+    expect(place).toBeEmptyDOMElement()
+
+    linkRequest()
+
+    const glyph = await glyphButton()
+    expect(tail?.lastElementChild?.contains(glyph)).toBe(true)
+    expect(tail?.children).toHaveLength(2)
+  })
+
+  it('keeps no place for a Session that had no glyph', () => {
+    useSidebarChangeRequestStore.setState({ linked: new Set(['another-session']) })
+    renderRow(session(), { detailed: false })
+    expect(qaOne('sidebar-row-when')).toBe(qaOne('sidebar-row-one-line-tail')?.lastElementChild)
   })
 
   it('shows the number and state on a detailed row’s second line', async () => {

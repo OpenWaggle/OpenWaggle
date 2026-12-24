@@ -41,10 +41,22 @@ export function sessionLinkedChangeRequestsQueryOptions(sessionId: SessionId | n
   })
 }
 
-/** The ids a summaries read names: each once, sorted, so a reordered sidebar reads nothing again. */
+/** The key's ids for each id list a caller passed, so an unchanged list is not sorted again. */
+const summaryIdsByList = new WeakMap<readonly SessionId[], readonly SessionId[]>()
+
+/**
+ * The ids a summaries read names: the first `LINKED_CHANGE_REQUEST_SUMMARY_MAX_SESSIONS` in the
+ * caller's (the sidebar's) order, each once, then sorted, so a reordered sidebar reads nothing
+ * again and a long one reads the rows it shows first. A caller that passes the same array while
+ * its ids stay the same gets the same key array back.
+ */
 function summaryIds(sessionIds: readonly SessionId[] | null) {
   if (sessionIds === null) return null
-  return [...new Set(sessionIds)].sort().slice(0, LINKED_CHANGE_REQUEST_SUMMARY_MAX_SESSIONS)
+  const known = summaryIdsByList.get(sessionIds)
+  if (known !== undefined) return known
+  const ids = [...new Set(sessionIds)].slice(0, LINKED_CHANGE_REQUEST_SUMMARY_MAX_SESSIONS).sort()
+  summaryIdsByList.set(sessionIds, ids)
+  return ids
 }
 
 /** Compact summaries of many Sessions' links (`linked-change-requests:summaries`). */

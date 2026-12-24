@@ -1,7 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { lazy, Suspense, useCallback } from 'react'
-import { ChangeRequestLinkScope } from '@/features/change-request-links'
+import { useChangeRequestLinkScope } from '@/features/change-request-links'
 import { ChatFileDropArea } from '@/features/composer/components'
 import { AskOtherModelsHost } from '@/features/parallel-waggle'
 import {
@@ -133,11 +133,25 @@ function useHiveAvailable(activeSessionId: string | null) {
  * (`globals.css`) or a notice shows there, which needs those lines (it had 0 to 23px). The notices
  * end with the transcript, so they never cover the composer.
  */
-function ChatTranscriptArea({ sections }: { readonly sections: ChatPanelSections }) {
+function ChatTranscriptArea({
+  sections,
+  openInInspector,
+}: {
+  readonly sections: ChatPanelSections
+  readonly openInInspector: (url: string) => void
+}) {
+  // Its listeners go on this element, so request links preview without a wrapper between the
+  // chat surface and this area (the `min-h-18` floor must stay the surface's direct child).
+  const links = useChangeRequestLinkScope({
+    sessionId: sections.transcript.activeSessionId,
+    projectPath: sections.transcript.projectPath,
+    openInInspector,
+  })
   return (
     <div
       data-chat-transcript-area=""
       className="relative flex min-h-18 flex-1 flex-col overflow-hidden"
+      {...links.listeners}
     >
       {/* Anchored here rather than inside the composer: the composer area is reserved for
         requests that hold the run, so the surface a user must answer is always the one
@@ -163,6 +177,7 @@ function ChatTranscriptArea({ sections }: { readonly sections: ChatPanelSections
           )}
         />
       </PanelErrorBoundary>
+      {links.preview}
     </div>
   )
 }
@@ -242,13 +257,7 @@ export function ChatPanelContent({
               </Suspense>
             </PanelErrorBoundary>
 
-            <ChangeRequestLinkScope
-              sessionId={sections.transcript.activeSessionId}
-              projectPath={sections.transcript.projectPath}
-              openInInspector={onOpenChangeRequest}
-            >
-              <ChatTranscriptArea sections={sections} />
-            </ChangeRequestLinkScope>
+            <ChatTranscriptArea sections={sections} openInInspector={onOpenChangeRequest} />
             {sections.askOtherModels ? <AskOtherModelsHost {...sections.askOtherModels} /> : null}
 
             <ArchivedSessionNotice />
