@@ -69,11 +69,16 @@ export function chunkEvaluationOrderPlugin(
             `No chunk is named ${missing.join(', ')}: a chunk group in scripts/vite/renderer-chunk-groups.ts was renamed or removed, or caught no module.`,
           )
         }
-        const problems = chunkEvaluationProblems(
-          code,
-          [...roots, ...dynamic],
-          new Set(isolatedFiles.values()),
-        )
+        let problems: Problems
+        try {
+          problems = chunkEvaluationProblems(
+            code,
+            [...roots, ...dynamic],
+            new Set(isolatedFiles.values()),
+          )
+        } catch (error) {
+          this.error(error instanceof Error ? error.message : String(error))
+        }
         const messages = [
           ...(problems.earlyReads.length > 0 ? [earlyReadsMessage(problems.earlyReads)] : []),
           ...(problems.cycles.length > 0 ? [isolatedCyclesMessage(problems.cycles)] : []),

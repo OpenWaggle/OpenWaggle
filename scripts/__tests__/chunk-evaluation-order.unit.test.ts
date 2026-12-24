@@ -94,6 +94,19 @@ describe('chunkEvaluationProblems', () => {
   })
 })
 
+describe('chunkEvaluationProblems on a chunk it cannot parse', () => {
+  it('throws with the file and the parser error instead of reporting nothing', () => {
+    const chunks = new Map([
+      ['assets/index.js', 'import"./s.js";'],
+      ['assets/s.js', 'import{a}from"./index.js";a;?????'],
+    ])
+
+    expect(() => chunkEvaluationProblems(chunks, ['assets/index.js'])).toThrow(
+      /^Could not parse assets\/s\.js to check its evaluation order: /u,
+    )
+  })
+})
+
 describe('chunkEvaluationProblems with acyclic chunks', () => {
   const hoistedCycle = () =>
     cycleChunks(

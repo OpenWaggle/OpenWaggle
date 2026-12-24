@@ -106,7 +106,12 @@ function hoistedExports(program: Program) {
 }
 
 function parseChunk(file: string, code: string) {
-  const { program } = parseSync(file, code, { sourceType: 'module' })
+  const { program, errors } = parseSync(file, code, { sourceType: 'module' })
+  // A chunk the walk cannot read would hide its imports and reads: fail rather than pass blind.
+  const [error] = errors
+  if (error !== undefined) {
+    throw new Error(`Could not parse ${file} to check its evaluation order: ${error.message}`)
+  }
   const requests = program.body.flatMap((statement) => {
     if (!IMPORTING.has(statement.type) || !('source' in statement) || !statement.source) return []
     const target = requestedFile(file, statement.source.value)
