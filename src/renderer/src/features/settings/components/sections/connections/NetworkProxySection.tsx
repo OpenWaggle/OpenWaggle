@@ -27,6 +27,36 @@ function removeText(environment: string | null) {
     : `Remove goes back to the proxy from your shell, ${environment}.`
 }
 
+/** How the shell's proxy variables are used: until an address is saved here, or once it is removed. */
+function ShellVariablesText({ saved }: { readonly saved: boolean }) {
+  const variables = (
+    <>
+      <code className="text-text-secondary">HTTPS_PROXY</code> or{' '}
+      <code className="text-text-secondary">HTTP_PROXY</code> from your shell
+    </>
+  )
+  return saved ? (
+    <>The address saved here replaces {variables}. Remove it to use them.</>
+  ) : (
+    <>Until you save an address, OpenWaggle uses {variables}.</>
+  )
+}
+
+/** The proxy in use, why the one set is not, and what Remove leaves. */
+function ProxyStatus({ state }: { readonly state: NetworkProxyState }) {
+  return (
+    <>
+      <p role="status" className="text-xs text-text-tertiary">
+        {inUseText(state)}
+      </p>
+      {state.problem ? <p className="text-xs text-error-text">{state.problem}</p> : null}
+      {state.saved ? (
+        <p className="text-xs text-text-tertiary">{removeText(state.environment)}</p>
+      ) : null}
+    </>
+  )
+}
+
 /**
  * Settings → Connections → Network proxy (ADR 0107): Pi's `httpProxy`, which every request and
  * command of OpenWaggle goes through. The window never gets a saved password: the address it
@@ -38,7 +68,9 @@ export function NetworkProxySection() {
   const queryClient = useQueryClient()
   const proxy = useQuery(networkProxyQuery)
   const [value, setValue] = useState('')
-  const [saving, setSaving] = useState(false)
+  /** The action waiting for its answer: Save or Remove. */
+  const [pending, setPending] = useState<'save' | 'remove' | null>(null)
+  const saving = pending !== null
   const [error, setError] = useState<string | null>(null)
   /** A save that was written but could not be applied: not the field's fault. */
   const [notice, setNotice] = useState<string | null>(null)
@@ -46,7 +78,7 @@ export function NetworkProxySection() {
 
   async function save(address: string) {
     if (saving) return
-    setSaving(true)
+    setPending(address === '' ? 'remove' : 'save')
     try {
       const result = await api.saveNetworkProxy(address)
       setNotice(null)
@@ -61,7 +93,7 @@ export function NetworkProxySection() {
     } catch (cause) {
       setError(ipcErrorMessage(cause))
     } finally {
-      setSaving(false)
+      setPending(null)
     }
   }
 
@@ -74,18 +106,16 @@ export function NetworkProxySection() {
         </div>
         <p className="max-w-180 pl-6.5 text-xs leading-5 text-text-tertiary">
           Model providers, source control, MCP servers, web search, updates and extension installs
-          all go through this proxy, and so do the commands OpenWaggle starts. Leave it empty to use{' '}
-          <code className="text-text-secondary">HTTPS_PROXY</code> or{' '}
-          <code className="text-text-secondary">HTTP_PROXY</code> from your shell. OpenWaggle
-          reaches this computer and the hosts in{' '}
-          <code className="text-text-secondary">NO_PROXY</code> directly. A change applies to new
-          requests at once, with no restart. Commands already running keep the proxy they started
-          with.
+          all go through this proxy, and so do the commands OpenWaggle starts.{' '}
+          <ShellVariablesText saved={Boolean(state?.saved)} /> OpenWaggle reaches this computer and
+          the hosts in <code className="text-text-secondary">NO_PROXY</code> directly. A change
+          applies to new requests at once, with no restart. Commands already running keep the proxy
+          they started with.
         </p>
       </div>
       <form
         aria-busy={saving}
-        className="space-y-2 rounded-lg border border-border bg-bg px-5 py-3"
+        className="space-y-2 rounded-lg border border-border bg-bg-card px-5 py-3"
         onSubmit={(event) => {
           event.preventDefault()
           if (value.trim() !== '') void save(value)
@@ -113,11 +143,11 @@ export function NetworkProxySection() {
             }}
           />
           <Button type="submit" variant="primary" disabled={value.trim() === ''}>
-            {saving ? 'Saving…' : 'Save'}
+            {pending === 'save' ? 'Saving…' : 'Save'}
           </Button>
           {state?.saved ? (
             <Button variant="secondary" onClick={() => void save('')}>
-              Remove
+              {pending === 'remove' ? 'Removing…' : 'Remove'}
             </Button>
           ) : null}
         </div>
@@ -136,15 +166,7 @@ export function NetworkProxySection() {
             Could not read the proxy setting: {ipcErrorMessage(proxy.error)}
           </p>
         ) : null}
-        {state === undefined ? null : (
-          <p role="status" className="text-xs text-text-tertiary">
-            {inUseText(state)}
-          </p>
-        )}
-        {state?.problem ? <p className="text-xs text-error-text">{state.problem}</p> : null}
-        {state?.saved ? (
-          <p className="text-xs text-text-tertiary">{removeText(state.environment)}</p>
-        ) : null}
+        {state === undefined ? null : <ProxyStatus state={state} />}
       </form>
     </div>
   )

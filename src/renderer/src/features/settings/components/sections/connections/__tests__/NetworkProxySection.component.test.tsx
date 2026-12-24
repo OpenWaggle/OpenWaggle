@@ -170,4 +170,29 @@ describe('NetworkProxySection', () => {
     )
     expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
   })
+
+  // The field always starts empty, so "leave it empty" can only describe a profile with none saved.
+  it('says how the shell proxy is used, for a saved address and for none', async () => {
+    const { unmount } = renderWithQueryClient(<NetworkProxySection />)
+
+    expect(await screen.findByText(/Until you save an address/u)).toBeInTheDocument()
+    unmount()
+    mocks.getNetworkProxy.mockResolvedValue({ ...FROM_SHELL, saved: 'http://proxy.example:8080' })
+    renderWithQueryClient(<NetworkProxySection />)
+
+    expect(await screen.findByText(/Remove it to use/u)).toBeInTheDocument()
+    expect(screen.queryByText(/Leave it empty/u)).not.toBeInTheDocument()
+  })
+
+  it('shows Removing… on Remove while it removes, and leaves Save as it is', async () => {
+    mocks.getNetworkProxy.mockResolvedValue({ ...FROM_SHELL, saved: 'http://proxy.example:8080' })
+    mocks.saveNetworkProxy.mockReturnValue(new Promise(() => undefined))
+    renderWithQueryClient(<NetworkProxySection />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+
+    expect(await screen.findByRole('button', { name: 'Removing…' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+    expect(screen.queryByText('Saving…')).not.toBeInTheDocument()
+  })
 })
