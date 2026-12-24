@@ -58,11 +58,13 @@ export function DetailTabs({
     onSelect(tab)
   }
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="@container/tabs flex min-h-0 flex-1 flex-col">
       <div
         role="tablist"
         aria-label="Request details"
-        className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        // A narrow strip (the list beside a 1024px window) draws its tabs closer, so the four fit
+        // with their counts; a longer count still scrolls the strip.
+        className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @max-md/tabs:gap-0 @max-md/tabs:px-1"
       >
         {DETAIL_TABS.map((tab, index) => {
           const count = counts[tab]
@@ -79,7 +81,7 @@ export function DetailTabs({
               onClick={() => select(tab)}
               onKeyDown={(event) => moveBetweenTabs(event, index)}
               className={cn(
-                '-mb-px flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2 text-sm',
+                '-mb-px flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2 text-sm @max-md/tabs:gap-1 @max-md/tabs:px-1.5',
                 tab === selected
                   ? 'border-accent text-text-primary'
                   : 'border-transparent text-text-tertiary hover:text-text-secondary',
