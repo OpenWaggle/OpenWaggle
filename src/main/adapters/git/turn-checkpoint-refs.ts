@@ -45,6 +45,11 @@ function parseRefSnapshots(stdout: string) {
  * none in a project folder that no longer exists, as they went with it (#634). Any other failure
  * rejects with why Git failed: Git that could not start writes no stderr, and the bare "Could not
  * list" left a pending deletion failing at every Host start with nothing to go on.
+ *
+ * Git 2.56's `error reading '<.git>'` counts as no repository, as Git 2.53 walked past that
+ * `.git`, but Git writes it for any failure to `stat` `.git`, such as a symbolic link into a
+ * folder the person may not enter. The repository may still be there, so its checkpoint refs may
+ * stay after the Session is deleted: the deletion completes rather than fail at every Host start.
  */
 async function refsAfterFailedListing(
   projectPath: string,

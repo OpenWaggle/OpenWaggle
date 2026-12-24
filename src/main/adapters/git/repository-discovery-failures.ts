@@ -35,10 +35,14 @@ export const MISSING_GIT_DIRECTORY =
   /^fatal: (?:not a git repository|gitfile does not point to a valid repository): /mu
 
 /**
- * A `.git` that is neither a file nor a folder (a FIFO, a socket), or that Git cannot look at for
- * a reason other than its absence (a symbolic link loop). Git 2.53 passed over it to the folders
- * above, so with no repository there it said `NOT_A_REPOSITORY`; Git 2.56 stops at it with
- * `not a regular file: '<.git>'` or `error reading '<.git>'`. Only `.git`'s own path ends either.
+ * A `.git` that is neither a file nor a folder (a FIFO, a socket), or that Git cannot `stat` for
+ * any reason but its absence: a symbolic link loop, or a symbolic link into a folder the person
+ * may not enter (`EACCES`), among others. Git 2.53 passed over it to the folders above, so with no
+ * repository there it said `NOT_A_REPOSITORY`; Git 2.56 stops at it with `not a regular file:
+ * '<.git>'` or `error reading '<.git>'`. Only `.git`'s own path ends either. Counting it as no
+ * repository keeps what Git 2.53 did, at a cost: a `.git` Git cannot look at for now (a folder
+ * locked for a while) may still hold a repository, and the checkpoint ref deletion then leaves
+ * that repository's refs in place (`turn-checkpoint-refs.ts`).
  */
 const UNUSABLE_GIT_ENTRY = /^fatal: (?:not a regular file:|error reading) '.*[/\\]\.git'$/mu
 
