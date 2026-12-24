@@ -13,6 +13,16 @@ const NO_REPOSITORY_TO_MOUNT_POINT =
 const MISSING_GIT_DIRECTORY_2_53 = 'fatal: not a git repository: /work/gone\n'
 const MISSING_GIT_DIRECTORY_2_56 =
   'fatal: gitfile does not point to a valid repository: /work/app/.git\n'
+/** `GIT_DIR` naming a folder that is no repository, in both versions. */
+const GIT_DIR_NAMES_NONE = "fatal: not a git repository: '/work/gone'\n"
+/** A gitfile Git was given by a relative path (`GIT_DIR=gf`). */
+const RELATIVE_GITFILE = 'fatal: gitfile does not point to a valid repository: gf\n'
+/** What the commit and branch callers read: Git's stderr, a newline, then its stdout. */
+function stderrThenStdout(stderr: string, stdout: string) {
+  return `${stderr}\n${stdout}`
+}
+/** A failure whose match is only in stdout, with stderr empty. */
+const MATCH_ONLY_IN_STDOUT = stderrThenStdout('', NO_REPOSITORY)
 const INVALID_GITFILE = 'fatal: invalid gitfile format: /work/app/.git\n'
 const NO_PATH_IN_GITFILE = 'fatal: no path in gitfile: /work/app/.git\n'
 /** A folder name that holds the words Git uses for no repository. */
@@ -40,6 +50,18 @@ describe('reachesNoRepository', () => {
     {
       case: 'the matching line between others',
       stderr: "warning: first\nfatal: not a regular file: '/work/app/.git'\nhint: last\n",
+    },
+    { case: 'GIT_DIR naming no repository', stderr: GIT_DIR_NAMES_NONE },
+    { case: 'a gitfile named by a relative path', stderr: RELATIVE_GITFILE },
+    { case: 'stderr and stdout with the match only in stdout', stderr: MATCH_ONLY_IN_STDOUT },
+    { case: 'no repository with no final newline', stderr: NO_REPOSITORY.trimEnd() },
+    {
+      case: 'a missing git directory with no final newline',
+      stderr: MISSING_GIT_DIRECTORY_2_56.trimEnd(),
+    },
+    {
+      case: 'a looping .git with no final newline',
+      stderr: "fatal: error reading '/work/app/.git'",
     },
   ])('is true for $case', ({ stderr }) => {
     expect(reachesNoRepository(stderr)).toBe(true)
@@ -75,13 +97,19 @@ describe('reachesNoRepository', () => {
 })
 
 describe('NOT_A_REPOSITORY', () => {
-  it.each([NO_REPOSITORY, NO_REPOSITORY_TO_MOUNT_POINT])('matches %j', (stderr) => {
+  it.each([
+    NO_REPOSITORY,
+    NO_REPOSITORY_TO_MOUNT_POINT,
+    MATCH_ONLY_IN_STDOUT,
+    NO_REPOSITORY.trimEnd(),
+  ])('matches %j', (stderr) => {
     expect(NOT_A_REPOSITORY.test(stderr)).toBe(true)
   })
 
   it.each([
     MISSING_GIT_DIRECTORY_2_53,
     MISSING_GIT_DIRECTORY_2_56,
+    GIT_DIR_NAMES_NONE,
     INVALID_GITFILE,
     QUOTED_IN_MID_LINE,
   ])('does not match %j', (stderr) => {
@@ -90,7 +118,14 @@ describe('NOT_A_REPOSITORY', () => {
 })
 
 describe('MISSING_GIT_DIRECTORY', () => {
-  it.each([MISSING_GIT_DIRECTORY_2_53, MISSING_GIT_DIRECTORY_2_56])('matches %j', (stderr) => {
+  it.each([
+    MISSING_GIT_DIRECTORY_2_53,
+    MISSING_GIT_DIRECTORY_2_56,
+    GIT_DIR_NAMES_NONE,
+    RELATIVE_GITFILE,
+    stderrThenStdout('', MISSING_GIT_DIRECTORY_2_56),
+    MISSING_GIT_DIRECTORY_2_56.trimEnd(),
+  ])('matches %j', (stderr) => {
     expect(MISSING_GIT_DIRECTORY.test(stderr)).toBe(true)
   })
 
