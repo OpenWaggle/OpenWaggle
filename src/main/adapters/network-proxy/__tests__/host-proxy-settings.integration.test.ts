@@ -10,7 +10,7 @@ import {
   writePiSettingsContent,
 } from '../../pi/pi-http-proxy-setting'
 import {
-  applyDesktopNetworkProxy,
+  applyPiNetworkProxy,
   loadedNetworkProxy,
   readNetworkProxyState,
   refreshHostProxy,
@@ -144,14 +144,14 @@ describe('Settings > Connections > Network proxy', () => {
     const applyElectron = vi.fn<ApplyElectronProxy>(async () => {
       throw new Error('the session refused it')
     })
-    await applyDesktopNetworkProxy(applyElectron)
+    await applyPiNetworkProxy(applyElectron)
 
     const failed = await saveNetworkProxy(proxy.origin)
     const afterFailure = await readNetworkProxyState()
     const environment = { ...liveProcessEnvironment() }
     applyElectron.mockResolvedValue(undefined)
     const retried = await saveNetworkProxy(proxy.origin)
-    await applyDesktopNetworkProxy(async () => undefined)
+    await applyPiNetworkProxy(async () => undefined)
 
     const problem = `The proxy ${proxy.origin} could not be applied: the session refused it`
     expect(failed).toEqual({ ok: false, error: problem })

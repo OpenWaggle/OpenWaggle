@@ -151,12 +151,13 @@ export function setHostProxySetting(value: string | undefined) {
 }
 
 /**
- * The desktop app's proxy: Pi's `httpProxy` setting read here, since its updater and its own
- * requests leave from this process, with its Electron sessions pointed at the same proxy.
+ * Pi's `httpProxy` setting read here, else the variables, for a process whose requests leave from
+ * itself: the desktop app, with its Electron sessions pointed at the same proxy, and a command such
+ * as `openwaggle update`. Without a proxy it reads the setting and loads nothing.
  */
-export async function applyDesktopNetworkProxy(applyElectron: ApplyElectronProxy) {
+export async function applyPiNetworkProxy(applyElectron: ApplyElectronProxy | null = null) {
   electron = applyElectron
-  await setHostProxySetting(await readPiHttpProxySetting())
+  return setHostProxySetting(await readPiHttpProxySetting())
 }
 
 /** What Settings > Connections > Network proxy shows, credentials hidden. */

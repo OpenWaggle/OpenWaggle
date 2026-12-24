@@ -1,3 +1,4 @@
+import { applyPiNetworkProxy } from '../network-proxy/network-proxy-module'
 import { CLI_EXIT, cliExitCodeForKind } from '../../cli-error'
 import { CommandCliUsageError, validateCommandCliOptions } from '../../command-cli-option-contract'
 import { writeCliStdout } from '../../cli-stdout'
@@ -165,6 +166,7 @@ export async function runProvidersCli(
     await dependencies.writeStdout(`${providersCliUsage()}\n`)
     return CLI_EXIT.SUCCESS
   }
+  await applyPiNetworkProxy() // A provider's sign-in goes through it (ADR 0107).
   if (command === 'list') return runProvidersList(rest, dependencies)
   if (command === 'login') return runProvidersLogin(rest, dependencies)
   if (command === 'logout') return runProvidersLogout(rest, dependencies)

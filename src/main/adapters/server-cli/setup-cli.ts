@@ -1,3 +1,4 @@
+import { applyPiNetworkProxy } from '../network-proxy/network-proxy-module'
 import * as Effect from 'effect/Effect'
 import { CLI_EXIT, cliExitCodeForKind } from '../../cli-error'
 import { validateCommandCliOptions } from '../../command-cli-option-contract'
@@ -192,6 +193,7 @@ export async function runSetupCli(
       booleanOptions: SETUP_BOOLEAN_OPTIONS,
       argumentsByRoute: { setup: { minimum: ZERO_POSITIONALS, maximum: ZERO_POSITIONALS } },
     })
+    await applyPiNetworkProxy() // A provider's sign-in goes through it (ADR 0107).
     return await executeSetup({
       yes: json || hasFlag(parsed, 'yes') || hasFlag(parsed, 'y'),
       noService: hasFlag(parsed, 'no-service'),

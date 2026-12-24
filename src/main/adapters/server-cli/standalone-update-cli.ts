@@ -1,3 +1,4 @@
+import { applyPiNetworkProxy } from '../network-proxy/network-proxy-module'
 import * as Effect from 'effect/Effect'
 import { LOCAL_UPDATE_CONTRACT_VERSION } from '@shared/types/local-update'
 import type { UpdateChannel } from '@shared/types/update-channel'
@@ -288,6 +289,7 @@ export async function runStandaloneUpdateCli(
     if (parsed.options.has('channel') && parsed.options.has('version')) {
       throw new CommandCliUsageError('--channel and --version cannot be used together.')
     }
+    await applyPiNetworkProxy() // The release feed and the download go through it (ADR 0107).
     return await runUpdate(parsed, dependencies)
   } catch (error) {
     return cliExitCodeForKind(writeSessionsCliError(error, json, dependencies.writeStderr))

@@ -26,7 +26,7 @@ Turning a model on only adds it to the selector. A session that already uses ano
 
 ## Use a proxy
 
-If your network reaches the internet only through a proxy, open **Connections**, enter its address under **Network proxy** > **Proxy address**, and click **Save**. Model requests, pull requests, MCP servers, web search, update checks and extension installs then go through it. So do the commands OpenWaggle starts, such as `git`, `gh`, `glab` and the agent's shell commands. **Remove** clears the address.
+If your network reaches the internet only through a proxy, open **Connections**, enter its address under **Network proxy** > **Proxy address**, and click **Save**. Model requests, pull requests, MCP servers, web search, update checks and extension installs then go through it. So do the commands OpenWaggle starts, such as `git`, `gh`, `glab` and the agent's shell commands, and the `openwaggle update`, `setup` and `providers` commands. **Remove** clears the address.
 
 Write the address as `http://proxy.example.com:8080`. An address without a scheme, such as `proxy.example.com:8080`, means `http://`. If the proxy asks for a user name and password, put them in the address: `http://user:password@proxy.example.com:8080`. OpenWaggle shows the address with them hidden, as `http://***@proxy.example.com:8080`. The agent's shell commands can still use the password, but their output shows `[redacted]` in its place. A proxy that starts with `socks5://` is refused, because OpenWaggle supports only `http` and `https` proxies.
 
