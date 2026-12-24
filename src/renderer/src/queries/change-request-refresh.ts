@@ -65,19 +65,29 @@ function namesRequest(queryKey: QueryKey, url: string) {
   )
 }
 
-async function refreshRequest(queryClient: QueryClient, url: string) {
+/**
+ * Runs `read` with the reads of `url` it starts marked fresh: each asks the Host with
+ * `{ fresh: true }`, past the 10 s cache. Resolves with what `read` resolves.
+ */
+export async function readingFresh<T>(url: string, read: () => Promise<T>) {
   freshUrls.set(url, (freshUrls.get(url) ?? 0) + 1)
   try {
-    const predicate = (query: { readonly queryKey: QueryKey }) =>
-      isReadOf(query.queryKey, url) || namesRequest(query.queryKey, url)
-    // A section shown nowhere is read again, through the cache, when a screen shows it.
-    await queryClient.invalidateQueries({ predicate, refetchType: 'none' })
-    await queryClient.refetchQueries({ predicate, type: 'active' })
+    return await read()
   } finally {
     const left = (freshUrls.get(url) ?? 1) - 1
     if (left > 0) freshUrls.set(url, left)
     else freshUrls.delete(url)
   }
+}
+
+async function refreshRequest(queryClient: QueryClient, url: string) {
+  await readingFresh(url, async () => {
+    const predicate = (query: { readonly queryKey: QueryKey }) =>
+      isReadOf(query.queryKey, url) || namesRequest(query.queryKey, url)
+    // A section shown nowhere is read again, through the cache, when a screen shows it.
+    await queryClient.invalidateQueries({ predicate, refetchType: 'none' })
+    await queryClient.refetchQueries({ predicate, type: 'active' })
+  })
 }
 
 async function refreshLists(queryClient: QueryClient) {

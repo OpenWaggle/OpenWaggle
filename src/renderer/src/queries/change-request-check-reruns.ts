@@ -2,12 +2,13 @@ import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
 import type { ChangeRequestChecks } from '@shared/types/change-request-hosted'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useSyncExternalStore } from 'react'
+import { readingFresh } from './change-request-refresh'
 import { changeRequestQueryKeys } from './linked-change-request-keys'
 
 /*
  * A check re-run, as the window shows it (ADR 0108). GitHub lists a re-run's new run some seconds
  * after it took the request, so the read that follows the write can lack the check's row. The
- * shown detail reads the checks again about 5 s and 15 s after a re-run, and until a read lists
+ * shown detail reads the checks again about 5 s and 15 s after a re-run, past the Host's cache, and until a read lists
  * every re-run check by name, a read without one answers the rows shown before the write.
  */
 
@@ -85,7 +86,10 @@ export function useCheckRerunReads(url: string | null) {
       if (wait <= 0) continue
       timers.push(
         setTimeout(() => {
-          void queryClient.refetchQueries({ queryKey, exact: true, type: 'active' })
+          // The read after the write filled the Host's 10 s cache: this one reads past it.
+          void readingFresh(url, () =>
+            queryClient.refetchQueries({ queryKey, exact: true, type: 'active' }),
+          )
         }, wait),
       )
     }

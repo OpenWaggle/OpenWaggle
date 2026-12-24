@@ -83,6 +83,14 @@ describe('a re-run check', () => {
     await advance(11_000)
     expect(mocks.readChangeRequest).toHaveBeenCalledTimes(4)
     expect(rows(result.current.checks.outcome)).toEqual(['run-2'])
+    // The read after the write goes through the Host's cache, which the write dropped; the
+    // read after it filled it for 10 s, so both timed reads ask past it.
+    expect(mocks.readChangeRequest.mock.calls.map((call) => call[2])).toEqual([
+      undefined,
+      undefined,
+      { fresh: true },
+      { fresh: true },
+    ])
 
     // No timer is left: nothing reads until the minute's poll.
     await advance(29_000)
