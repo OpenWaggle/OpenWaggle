@@ -1,3 +1,4 @@
+import { chmodSync, statSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { liveProcessEnvironment } from '../../../env'
@@ -160,5 +161,20 @@ describe('Settings > Connections > Network proxy', () => {
       ok: true,
       state: { active: { address: proxy.origin }, problem: null },
     })
+  })
+
+  // An existing settings file keeps its mode, unless the saved address carries credentials.
+  it('makes the settings file readable by its owner only once it holds a password', async () => {
+    const file = piSettingsFile()
+    writePiSettingsContent(file, '{}\n')
+    chmodSync(file, 0o644)
+    const mode = () => statSync(file).mode % 0o1000
+
+    await saveNetworkProxy('http://proxy.example:3128')
+    const withoutCredentials = mode()
+    await saveNetworkProxy(`http://ana:${PASSWORD}@proxy.example:3128`)
+
+    expect(withoutCredentials).toBe(0o644)
+    expect(mode()).toBe(0o600)
   })
 })

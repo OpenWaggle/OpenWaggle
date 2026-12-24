@@ -56,8 +56,17 @@ export async function readPiHttpProxySetting() {
 
 /**
  * Replaces Pi's settings file with `content` whole, so Pi never reads half of it; through a link,
- * the file it points to. A new file is readable by its owner only; an existing one keeps its mode.
+ * the file it points to. A new file is readable by its owner only, and so is an existing one once
+ * it holds a password (`ownerOnly`); otherwise an existing one keeps its mode.
+ *
+ * Pi's own writes take a lock (`proper-lockfile` in `FileSettingsStorage.withLock`), which Pi does
+ * not export, and OpenWaggle's other writes of this file take none: a `pi` writing at the same
+ * moment can lose its change or this one, but neither leaves the file half written.
  */
-export function writePiSettingsContent(file: string, content: string) {
-  writeFileAtomicallySync(file, content, { newFileMode: OWNER_ONLY_MODE })
+export function writePiSettingsContent(file: string, content: string, ownerOnly = false) {
+  writeFileAtomicallySync(
+    file,
+    content,
+    ownerOnly ? { mode: OWNER_ONLY_MODE } : { newFileMode: OWNER_ONLY_MODE },
+  )
 }

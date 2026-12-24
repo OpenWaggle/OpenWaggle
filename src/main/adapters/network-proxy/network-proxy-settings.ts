@@ -50,7 +50,8 @@ async function writePiHttpProxySetting(address: string | null) {
     Object.entries(settings).filter(([key]) => key !== HTTP_PROXY_KEY),
   )
   const next = address === null ? rest : { ...rest, [HTTP_PROXY_KEY]: address }
-  writePiSettingsContent(file, `${JSON.stringify(next, null, JSON_INDENT)}\n`)
+  const credentials = address !== null && /^[^/]*\/\/[^/]*@/u.test(address)
+  writePiSettingsContent(file, `${JSON.stringify(next, null, JSON_INDENT)}\n`, credentials)
 }
 
 /** A save: refused with an error, or the setting to apply (undefined once removed). */
