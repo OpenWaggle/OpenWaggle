@@ -6,7 +6,8 @@ export interface ChangeRequestDetailSlotProps {
   readonly url: string
   readonly onClose: () => void
   readonly listHidden: boolean
-  readonly onToggleList: () => void
+  /** Hides or shows the list beside the detail; null on a narrow page, where it cannot sit beside. */
+  readonly onToggleList: (() => void) | null
 }
 
 /**
@@ -31,20 +32,22 @@ export function ChangeRequestDetailSlot({
         >
           Back
         </Button>
-        <Button
-          variant="ghost"
-          size="icon-md"
-          aria-label={listHidden ? 'Show the list' : 'Hide the list'}
-          title={listHidden ? 'Show the list' : 'Hide the list'}
-          onClick={onToggleList}
-          className="size-7"
-        >
-          {listHidden ? (
-            <PanelLeftOpen aria-hidden="true" className="size-3.5" />
-          ) : (
-            <PanelLeftClose aria-hidden="true" className="size-3.5" />
-          )}
-        </Button>
+        {onToggleList === null ? null : (
+          <Button
+            variant="ghost"
+            size="icon-md"
+            aria-label={listHidden ? 'Show the list' : 'Hide the list'}
+            title={listHidden ? 'Show the list' : 'Hide the list'}
+            onClick={onToggleList}
+            className="size-7"
+          >
+            {listHidden ? (
+              <PanelLeftOpen aria-hidden="true" className="size-3.5" />
+            ) : (
+              <PanelLeftClose aria-hidden="true" className="size-3.5" />
+            )}
+          </Button>
+        )}
       </div>
       <p className="min-w-0 truncate p-4 text-xs text-text-tertiary" title={url}>
         {url}

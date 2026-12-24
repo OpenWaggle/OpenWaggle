@@ -248,18 +248,24 @@ describe('the list beside the request (story 38)', () => {
     expect(row('Update docs')).toHaveFocus()
   })
 
-  it('on a narrow page the list control goes back to the list', () => {
-    setWidth(500)
+  it('on a narrow page offers no list control, so only Back leaves the request', () => {
+    // A 760 px window leaves the page narrower than the list and detail need side by side.
+    setWidth(444)
     navigateTo({ request: OTHER.url })
     renderWithQueryClient(<PullRequestsPage />)
+    const detail = pane('Request')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show the list' }))
+    expect(detail).toBeVisible()
+    expect(within(detail).queryByRole('button', { name: /the list/ })).toBeNull()
+    expect(navigateMock).not.toHaveBeenCalled()
 
-    expect(screen.getByRole('region', { name: 'Pull requests' })).toBeVisible()
-    expect(
-      within(screen.getByRole('region', { name: 'Pull requests' })).getAllByRole('button', {
-        name: /pull request:/,
-      }),
-    ).toHaveLength(3)
+    fireEvent.click(within(detail).getByRole('button', { name: 'Back' }))
+
+    expect(navigateMock).toHaveBeenLastCalledWith({
+      to: '/pages/$page',
+      params: { page: 'pull-requests' },
+      search: {},
+    })
+    expect(pane('Pull requests')).toBeVisible()
   })
 })

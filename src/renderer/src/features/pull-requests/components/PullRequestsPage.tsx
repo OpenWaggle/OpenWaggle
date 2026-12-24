@@ -112,7 +112,7 @@ export function PullRequestsPage() {
             onClose={closeDetail}
             listHidden={!showList}
             // A narrow page shows the list instead of the request, so the list's control goes back.
-            onToggleList={narrow ? closeDetail : () => setListHidden(!listHidden)}
+            onToggleList={narrow ? null : () => setListHidden(!listHidden)}
           />
         )}
       </section>
