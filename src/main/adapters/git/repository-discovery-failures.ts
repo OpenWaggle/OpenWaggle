@@ -21,7 +21,7 @@ export const MISSING_GIT_DIRECTORY =
  * above, so with no repository there it said `NOT_A_REPOSITORY`; Git 2.56 stops at it with
  * `not a regular file: '<.git>'` or `error reading '<.git>'`. Only `.git`'s own path ends either.
  */
-const UNUSABLE_GIT_ENTRY = /^fatal: (?:not a regular file|error reading) '.*[/\\]\.git'$/mu
+const UNUSABLE_GIT_ENTRY = /^fatal: (?:not a regular file:|error reading) '.*[/\\]\.git'$/mu
 
 /** `not a git repository` in any form, as the commit, branch and checkpoint ref reads took it. */
 const ANY_NOT_A_REPOSITORY = /not a git repository/iu
