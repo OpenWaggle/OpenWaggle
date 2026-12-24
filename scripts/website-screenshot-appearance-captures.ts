@@ -16,8 +16,8 @@ import {
 const APPEARANCE_WINDOW = { width: 1100, height: 700 } as const
 
 async function chooseAppearance(page: Page, choice: 'Light' | 'Dark') {
-  const choices = page.getByRole('group', { name: 'Appearance' })
-  await choices.getByRole('button', { name: choice, exact: true }).click()
+  const choices = page.getByRole('radiogroup', { name: 'Appearance' })
+  await choices.getByRole('radio', { name: choice, exact: true }).click()
   await page
     .locator(`html[data-theme="${choice.toLowerCase()}"]`)
     .waitFor({ state: 'attached', timeout: UI_TIMEOUT_MS })

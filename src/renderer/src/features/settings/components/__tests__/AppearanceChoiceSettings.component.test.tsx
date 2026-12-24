@@ -16,14 +16,13 @@ import { usePreferencesStore } from '../../state/preferences-store'
 import { AppearanceChoiceSettings } from '../sections/AppearanceChoiceSettings'
 
 function appearanceChoices() {
-  return within(screen.getByRole('group', { name: 'Appearance' }))
+  return within(screen.getByRole('radiogroup', { name: 'Appearance' }))
 }
 
-function pressed() {
+function checked() {
   return appearanceChoices()
-    .getAllByRole('button')
-    .filter((button) => button.getAttribute('aria-pressed') === 'true')
-    .map((button) => button.textContent)
+    .getAllByRole('radio', { checked: true })
+    .map((radio) => radio.textContent)
 }
 
 function withAppearance(appearance: 'system' | 'light' | 'dark') {
@@ -55,29 +54,26 @@ describe('AppearanceChoiceSettings', () => {
 
     expect(
       appearanceChoices()
-        .getAllByRole('button')
-        .map((button) => button.textContent),
+        .getAllByRole('radio')
+        .map((radio) => radio.textContent),
     ).toEqual(['System', 'Light', 'Dark'])
-    expect(pressed()).toEqual(['System'])
-    expect(screen.getByRole('group', { name: 'Appearance' })).toHaveAccessibleDescription(
-      'Follows your computer, which is light right now.',
-    )
+    expect(checked()).toEqual(['System'])
+    expect(screen.getByText('Follows your computer, which is light right now.')).toBeVisible()
   })
 
-  it('saves a choice made from the keyboard and shows it in the window at once', async () => {
+  it('saves a choice made with the arrow keys and shows it in the window at once', async () => {
     const user = userEvent.setup()
     render(<AppearanceChoiceSettings />)
 
+    // One tab stop, on the checked option; an arrow key moves and chooses.
     await user.tab()
-    await user.tab()
-    expect(appearanceChoices().getByRole('button', { name: 'Light' })).toHaveFocus()
-    await user.keyboard('{Enter}')
+    expect(appearanceChoices().getByRole('radio', { name: 'System' })).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
 
-    expect(pressed()).toEqual(['Light'])
+    expect(appearanceChoices().getByRole('radio', { name: 'Light' })).toHaveFocus()
+    expect(checked()).toEqual(['Light'])
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
-    expect(screen.getByRole('group', { name: 'Appearance' })).toHaveAccessibleDescription(
-      'Stays the same whatever your computer is set to.',
-    )
+    expect(screen.getByText('Stays the same whatever your computer is set to.')).toBeVisible()
     await waitFor(() =>
       expect(ipc.updateSettings).toHaveBeenCalledWith({
         appearancePreferences: { ...DEFAULT_SETTINGS.appearancePreferences, appearance: 'light' },
@@ -93,10 +89,33 @@ describe('AppearanceChoiceSettings', () => {
     const user = userEvent.setup()
     render(<AppearanceChoiceSettings />)
 
-    await user.click(appearanceChoices().getByRole('button', { name: 'Light' }))
+    await user.click(appearanceChoices().getByRole('radio', { name: 'Light' }))
 
-    await waitFor(() => expect(pressed()).toEqual(['Dark']))
+    await waitFor(() => expect(checked()).toEqual(['Dark']))
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
     expect(showToast).toHaveBeenCalledWith('Settings are read-only.', 'error')
+  })
+
+  it('keeps the choices inert while a save is under way', async () => {
+    const save = Promise.withResolvers<{ ok: true }>()
+    ipc.updateSettings.mockReturnValue(save.promise)
+    const user = userEvent.setup()
+    render(<AppearanceChoiceSettings />)
+
+    await user.click(appearanceChoices().getByRole('radio', { name: 'Dark' }))
+    expect(screen.getByRole('radiogroup', { name: 'Appearance' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    )
+    await user.click(appearanceChoices().getByRole('radio', { name: 'Light' }))
+    expect(checked()).toEqual(['Dark'])
+
+    save.resolve({ ok: true })
+    await waitFor(() =>
+      expect(screen.getByRole('radiogroup', { name: 'Appearance' })).not.toHaveAttribute(
+        'aria-busy',
+      ),
+    )
+    expect(ipc.updateSettings).toHaveBeenCalledOnce()
   })
 })

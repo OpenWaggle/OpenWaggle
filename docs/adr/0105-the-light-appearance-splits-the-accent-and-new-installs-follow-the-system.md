@@ -51,7 +51,7 @@ Light's grey steps have no text contrast to lean on, so the gate keeps each abov
 
 ## Step 3: the switch
 
-- **One setting, `appearancePreferences.appearance`**: `system`, `light` or `dark`, stored with the other Appearance preferences. Settings > Appearance shows it first, under **Light and dark**, as three buttons in a group with `aria-pressed`. Under System the row says what the computer is right now, light or dark.
+- **One setting, `appearancePreferences.appearance`**: `system`, `light` or `dark`, stored with the other Appearance preferences. Settings > Appearance shows it first, under **Light and dark**, as a `SegmentedRadioGroup`, like the other single choices in Settings. Under System the row says what the computer is right now, light or dark.
 - **New and existing installs are told apart by the settings store.** A store with no rows is a new install: the same rule as the default access mode. Every start saves the first-time defaults, so an install that started once has rows even if the person never changed a setting. A new install gets System; an install with rows but no saved choice gets Dark, and saved Appearance preferences without a choice read as Dark. The first read saves the result, so an install is decided once.
 - **The first frame is in the chosen Appearance.** Three layers each know the choice before Settings arrive from the Host:
   - The blocking start-up script in `index.html` sets `data-theme` from the cached Appearance preferences before the first paint. No cache is a new install (System, through `prefers-color-scheme`); a cache without a choice is an older install (Dark). So a light start fetches only the light lockup file.

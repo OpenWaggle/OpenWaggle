@@ -1,14 +1,15 @@
-import { APPEARANCE_CHOICES, type AppearanceChoice } from '@shared/types/appearance-preferences'
+import type { AppearanceChoice } from '@shared/types/appearance-preferences'
+import { useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state'
 import { useAppearanceName } from '@/shared/hooks/useAppearanceName'
-import { Button } from '@/shared/ui/Button'
+import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
 import { useUIStore } from '@/shell/ui-store'
 
-const CHOICE_LABELS: Record<AppearanceChoice, string> = {
-  system: 'System',
-  light: 'Light',
-  dark: 'Dark',
-}
+const APPEARANCE_OPTIONS = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+] as const satisfies readonly { readonly value: AppearanceChoice; readonly label: string }[]
 
 /** What the row says under its label: under System, what the computer shows right now. */
 function choiceDescription(choice: AppearanceChoice, shown: string) {
@@ -23,12 +24,20 @@ export function AppearanceChoiceSettings() {
   const setAppearanceChoice = usePreferencesStore((state) => state.setAppearanceChoice)
   const showToast = useUIStore((state) => state.showToast)
   const shown = useAppearanceName()
+  const [saving, setSaving] = useState(false)
 
-  // Fired with `void`, so a failed save is shown here; the store puts the previous choice back.
+  // A failed save is shown here; the store puts the previous choice back.
   const choose = (choice: AppearanceChoice) => {
-    void setAppearanceChoice(choice).catch((error: unknown) => {
-      showToast(error instanceof Error ? error.message : 'Could not save the appearance.', 'error')
-    })
+    if (saving || choice === appearance) return
+    setSaving(true)
+    void setAppearanceChoice(choice)
+      .catch((error: unknown) => {
+        showToast(
+          error instanceof Error ? error.message : 'Could not save the appearance.',
+          'error',
+        )
+      })
+      .finally(() => setSaving(false))
   }
 
   return (
@@ -41,37 +50,20 @@ export function AppearanceChoiceSettings() {
           One choice for every OpenWaggle window, including pop-outs and extension panels.
         </p>
       </div>
-      <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-bg-card px-4 py-3">
-        <span>
-          <span
-            id="appearance-choice-label"
-            className="block text-xs font-medium text-text-primary"
-          >
-            Appearance
-          </span>
-          <span id="appearance-choice-description" className="mt-0.5 block text-xs text-text-muted">
+      <div className="flex min-h-14 items-center justify-between gap-4 rounded-lg border border-border bg-bg-card px-5 py-3">
+        <div className="min-w-0">
+          <div className="text-xs font-medium text-text-primary">Appearance</div>
+          <div className="mt-0.5 text-xs text-text-tertiary">
             {choiceDescription(appearance, shown)}
-          </span>
-        </span>
-        <div
-          role="group"
-          aria-labelledby="appearance-choice-label"
-          aria-describedby="appearance-choice-description"
-          className="flex shrink-0 rounded-md border border-border bg-bg-secondary p-0.5"
-        >
-          {APPEARANCE_CHOICES.map((choice) => (
-            <Button
-              key={choice}
-              type="button"
-              size="xs"
-              variant={appearance === choice ? 'subtle' : 'ghost'}
-              aria-pressed={appearance === choice}
-              onClick={() => choose(choice)}
-            >
-              {CHOICE_LABELS[choice]}
-            </Button>
-          ))}
+          </div>
         </div>
+        <SegmentedRadioGroup
+          label="Appearance"
+          options={APPEARANCE_OPTIONS}
+          value={appearance}
+          pending={saving}
+          onSelect={choose}
+        />
       </div>
     </section>
   )
