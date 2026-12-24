@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **appearance:** choose System, Light or Dark in Settings, with new installs following the system ([#742](https://github.com/OpenWaggle/OpenWaggle/pull/742))
 - **network:** send everything OpenWaggle sends through one Host-wide proxy ([#739](https://github.com/OpenWaggle/OpenWaggle/pull/739))
 - **source-control:** attach pull requests to Sessions with a sidebar glyph, Summary rows, an inspector with tabs and # in the Composer ([#736](https://github.com/OpenWaggle/OpenWaggle/pull/736))
 - **waggle:** ask other models from any message and mark a default lineup ([#737](https://github.com/OpenWaggle/OpenWaggle/pull/737))
