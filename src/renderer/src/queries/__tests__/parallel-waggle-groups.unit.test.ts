@@ -155,6 +155,8 @@ describe('applyParallelWaggleGroupEvent and the held Sessions', () => {
     await vi.waitFor(() =>
       expect(client.getQueryData(queryKeys.parallelWaggleHeldSessions)).toEqual(HELD),
     )
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(mocks.listHeldParallelWaggleSessions).toHaveBeenCalledTimes(2)
     unsubscribe()
   })
 

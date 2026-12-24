@@ -54,7 +54,8 @@ export function applyParallelWaggleGroupEvent(
   if (refetching) void queryClient.invalidateQueries({ queryKey })
   const held = { queryKey: queryKeys.parallelWaggleHeldSessions, exact: true }
   if (heldSessionsMayHaveChanged(queryClient, event)) {
-    // A first read in flight shares its promise with a refetch, so it is cancelled first.
+    // A first read in flight shares its promise with a refetch, so it is cancelled first. A burst
+    // of events during that read restarts it each time; group events are rare enough for that.
     if (queryClient.isFetching(held) > 0) void queryClient.cancelQueries(held)
     void queryClient.invalidateQueries(held)
   }
