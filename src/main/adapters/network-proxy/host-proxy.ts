@@ -19,6 +19,11 @@ let active: HostProxy | null = null
 let problem: string | null = null
 /** The proxy the installed dispatcher routes through, as a comparable key; null for direct. */
 let installedKey: string | null = null
+/**
+ * The key the desktop shell's sessions last got; undefined until they get one. A proxy applied
+ * before the desktop app handed its sessions over (a Settings save) still reaches them later.
+ */
+let shellKey: string | null | undefined
 /** The setting the proxy in use was applied from, put back when a later one fails to apply. */
 let appliedSetting: string | undefined
 let applying: Promise<unknown> = Promise.resolve()
@@ -38,9 +43,24 @@ export function shownProxyAddress(proxy: HostProxy) {
   return redactProxyAddress(proxy.httpsProxy || proxy.httpProxy) ?? INVALID_ADDRESS_SHOWN
 }
 
-async function install(proxy: HostProxy | null, shell: ShellProxySessions | null) {
-  await installHostProxyDispatcher(proxy)
+async function install(
+  proxy: HostProxy | null,
+  shell: ShellProxySessions | null,
+  dispatcher: boolean,
+) {
+  if (dispatcher) await installHostProxyDispatcher(proxy)
   if (shell !== null) await applyShellSessionProxy(shell, proxy)
+}
+
+/** Records `proxy` as the one requests go through, and logs the change. */
+function recordInstalled(key: string | null, proxy: HostProxy | null) {
+  installedKey = key
+  active = proxy
+  const shown = proxy === null ? null : { proxy: shownProxyAddress(proxy), from: proxy.source }
+  logger.info(
+    shown === null ? 'Requests no longer go through a proxy' : 'Requests go through a proxy',
+    shown ?? undefined,
+  )
 }
 
 /**
@@ -60,26 +80,24 @@ async function apply(
     })
   }
   const key = resolved.proxy === null ? null : JSON.stringify(resolved.proxy)
-  if (key !== installedKey) {
+  const dispatcherStale = key !== installedKey
+  const shellStale = shell !== null && shellKey !== key
+  if (dispatcherStale || shellStale) {
     try {
-      await install(resolved.proxy, shell)
+      await install(resolved.proxy, shellStale ? shell : null, dispatcherStale)
     } catch (error) {
       applyHostProxyEnvironmentTo(appliedSetting, environment)
-      await install(active, shell).catch(() => undefined)
+      await install(active, shell, true).catch(() => undefined)
+      shellKey = undefined
       const shown = resolved.proxy === null ? '' : ` ${shownProxyAddress(resolved.proxy)}`
       const reason = error instanceof Error ? error.message : String(error)
       problem = `The proxy${shown} could not be applied: ${reason}`
       logger.error('Could not apply the proxy', { problem })
       return problem
     }
-    installedKey = key
-    active = resolved.proxy
-    const shown = active === null ? null : { proxy: shownProxyAddress(active), from: active.source }
-    logger.info(
-      shown === null ? 'Requests no longer go through a proxy' : 'Requests go through a proxy',
-      shown ?? undefined,
-    )
+    if (shell !== null) shellKey = key
   }
+  if (dispatcherStale) recordInstalled(key, resolved.proxy)
   appliedSetting = setting
   problem = resolved.problem
   return null

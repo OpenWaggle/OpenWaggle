@@ -160,6 +160,25 @@ describe('Settings > Connections > Network proxy', () => {
     })
   })
 
+  // A Settings save may come before the desktop app hands its sessions over (ADR 0107).
+  it("gives the shell's sessions a proxy that was applied before they were handed over", async () => {
+    const proxy = await startRoutingProxy(await startTarget())
+    const setProxy = vi.fn<ShellProxySessions['setProxy']>(async () => undefined)
+
+    await saveNetworkProxy(proxy.origin)
+    await applyPiNetworkProxy(
+      fromPartial<ShellProxySessions>({ answerProxySignIn: vi.fn(), setProxy }),
+    )
+    await applyPiNetworkProxy(null)
+
+    expect(setProxy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: 'fixed_servers',
+        proxyRules: expect.stringContaining(proxy.origin),
+      }),
+    )
+  })
+
   // An existing settings file keeps its mode, unless the saved address carries credentials.
   it('makes the settings file readable by its owner only once it holds a password', async () => {
     const file = piSettingsFile()
