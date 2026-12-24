@@ -59,31 +59,34 @@ export function EditSaveRow({
         </p>
       )}
       {children}
-      <Button variant="secondary" size="sm" onClick={onCancel}>
-        Cancel
-      </Button>
-      <Button
-        type="submit"
-        variant="unstyled"
-        className={SAVE_CLASS}
-        disabled={!ready}
-        aria-disabled={saving}
-        aria-describedby={failure === null ? undefined : failureId}
-        aria-keyshortcuts="Meta+Enter Control+Enter"
-      >
-        {saving ? (
-          <Loader2
-            className="size-3.5 animate-spin motion-reduce:animate-none"
-            aria-hidden="true"
-          />
-        ) : null}
-        {saving ? 'Saving…' : 'Save'}
-        {saving ? null : (
-          <span aria-hidden="true" className="font-normal opacity-70">
-            {usesAppleShortcuts() ? '⌘↵' : 'Ctrl+Enter'}
-          </span>
-        )}
-      </Button>
+      {/* One group: when the row is too narrow, both wrap under the field together. */}
+      <div className="flex shrink-0 items-center gap-2">
+        <Button variant="secondary" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          variant="unstyled"
+          className={SAVE_CLASS}
+          disabled={!ready}
+          aria-disabled={saving}
+          aria-describedby={failure === null ? undefined : failureId}
+          aria-keyshortcuts="Meta+Enter Control+Enter"
+        >
+          {saving ? (
+            <Loader2
+              className="size-3.5 animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+          ) : null}
+          {saving ? 'Saving…' : 'Save'}
+          {saving ? null : (
+            <span aria-hidden="true" className="font-normal opacity-70">
+              {usesAppleShortcuts() ? '⌘↵' : 'Ctrl+Enter'}
+            </span>
+          )}
+        </Button>
+      </div>
     </div>
   )
 }

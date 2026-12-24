@@ -114,9 +114,13 @@ describe('DetailEditForm', () => {
     const { form, title } = await openEditForm({ ...EDITABLE_PAGE_DETAIL, detail: merged })
 
     expect(within(form).queryByRole('textbox', { name: 'Base branch' })).toBeNull()
-    expect(title.parentElement).toContainElement(
-      within(form).getByRole('button', { name: /^Save/u }),
-    )
+    const save = within(form).getByRole('button', { name: /^Save/u })
+    expect(title.parentElement).toContainElement(save)
+    // Cancel and Save are one group that wraps under the field together, never apart.
+    const buttons = within(form).getByRole('button', { name: 'Cancel' }).parentElement
+    expect(buttons).toBe(save.parentElement)
+    expect(buttons).not.toBe(title.parentElement)
+    expect(buttons).toHaveClass('shrink-0')
     // The state, the actions and the rest of the header stay where they were.
     expect(screen.getByText('Merged')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /on GitHub/u })).toBeInTheDocument()
