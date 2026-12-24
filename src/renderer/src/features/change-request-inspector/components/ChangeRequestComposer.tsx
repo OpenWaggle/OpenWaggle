@@ -44,7 +44,11 @@ export function ChangeRequestComposer(props: ComposerProps) {
   const field = useRef<HTMLTextAreaElement>(null)
   const focusOnOpen = props.focusOnOpen === true
   useEffect(() => {
-    if (focusOnOpen) field.current?.focus()
+    const element = field.current
+    if (!focusOnOpen || element === null) return
+    element.focus()
+    // An edit opens on the comment's text: the caret goes after it, where a person adds to it.
+    element.setSelectionRange(element.value.length, element.value.length)
   }, [focusOnOpen])
   const empty = text.trim().length === 0
   const send = async () => {

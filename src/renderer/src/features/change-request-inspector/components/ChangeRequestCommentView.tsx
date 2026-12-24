@@ -141,7 +141,7 @@ export function CommentView(props: EntryProps & { readonly comment: ChangeReques
     setEditing(false)
     editButton.current?.focus()
   }
-  const editLabel = `Edit your ${nounOf(comment)}`
+  const editLabel = `Edit this ${nounOf(comment)}`
   const editControl = canEdit ? (
     <Button
       ref={editButton}

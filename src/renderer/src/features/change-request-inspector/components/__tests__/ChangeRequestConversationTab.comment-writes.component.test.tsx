@@ -82,23 +82,23 @@ describe('the Conversation tab’s comment writes', () => {
   it('edits only the person’s own comment; Escape leaves the edit and focuses Edit', async () => {
     const user = userEvent.setup()
     showConversation()
-    const edits = await screen.findAllByRole('button', { name: 'Edit your comment' })
+    const edits = await screen.findAllByRole('button', { name: 'Edit this comment' })
     expect(edits).toHaveLength(1)
     const [edit] = edits
     if (edit === undefined) throw new Error('No Edit button.')
 
     await user.click(edit)
-    const field = screen.getByRole('textbox', { name: 'Edit your comment' })
+    const field = screen.getByRole('textbox', { name: 'Edit this comment' })
     expect(field).toHaveFocus()
     expect(field).toHaveValue('My own note')
     await user.type(field, ', changed')
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('textbox', { name: 'Edit your comment' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Edit this comment' })).toBeNull()
     expect(edit).toHaveFocus()
     expect(writes()).toEqual([])
 
     await user.click(edit)
-    await user.type(screen.getByRole('textbox', { name: 'Edit your comment' }), ' again')
+    await user.type(screen.getByRole('textbox', { name: 'Edit this comment' }), ' again')
     await user.keyboard('{Control>}{Enter}{/Control}')
     await waitFor(() =>
       expect(writes()).toEqual([
@@ -106,7 +106,7 @@ describe('the Conversation tab’s comment writes', () => {
       ]),
     )
     await waitFor(() =>
-      expect(screen.queryByRole('textbox', { name: 'Edit your comment' })).toBeNull(),
+      expect(screen.queryByRole('textbox', { name: 'Edit this comment' })).toBeNull(),
     )
     expect(edit).toHaveFocus()
   })
@@ -115,10 +115,12 @@ describe('the Conversation tab’s comment writes', () => {
     const user = userEvent.setup()
     inspectorApi.writeChangeRequest.mockResolvedValue(REFUSED)
     showConversation()
-    await user.click(await screen.findByRole('button', { name: 'Edit your comment' }))
-    const field = screen.getByRole('textbox', { name: 'Edit your comment' })
+    await user.click(await screen.findByRole('button', { name: 'Edit this comment' }))
+    const field = screen.getByRole('textbox', { name: 'Edit this comment' })
 
-    await user.type(field, '!')
+    // Typed straight away, without a click: the edit opens with the caret after the text.
+    expect(field).toHaveFocus()
+    await user.keyboard('!')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
@@ -136,7 +138,7 @@ describe('the Conversation tab’s comment writes', () => {
 
     expect(within(own).getByRole('img', { name: 'Thumbs up, 2' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Edit your comment' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit this comment' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Add a reaction' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Resolve' })).toBeNull()
