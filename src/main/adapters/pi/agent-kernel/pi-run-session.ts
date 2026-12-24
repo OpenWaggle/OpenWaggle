@@ -32,6 +32,7 @@ import { recordedProcessGroupOperations } from './recorded-process-group-operati
 import { offersPowerShellTool } from './powershell-availability'
 import { rememberRunExtensionCommands } from './run-extension-commands'
 import { withShellProviderCredential } from './shell-provider-credential'
+import { withShellProxyPasswordRedaction } from './shell-proxy-password'
 
 /**
  * Drop an evidence directory the Host inherited (for example a Host started from an agent shell),
@@ -116,8 +117,10 @@ export async function createPiSessionForRun(input: {
     },
   })
   const shellCredential = input.shellCredential
-  const withCredential = (operations: BashOperations) =>
-    shellCredential ? withShellProviderCredential(operations, shellCredential) : operations
+  const withCredential = (shell: BashOperations) => {
+    const operations = withShellProxyPasswordRedaction(shell)
+    return shellCredential ? withShellProviderCredential(operations, shellCredential) : operations
+  }
   // Pi 1.10 hands Git Bash on Windows its command in a variable itself (earendil-works/pi#12340,
   // OpenWaggle #583), so the command goes to Pi as the agent wrote it.
   const customTools: ToolDefinition[] = [

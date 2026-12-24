@@ -115,6 +115,9 @@ export async function installHostProxyDispatcher(proxy: HostProxy | null) {
     proxy === null ? new undici.Agent({ allowH2: false }) : hostProxyDispatcher(undici, proxy)
   undici.setGlobalDispatcher(installed)
   if (!fetchInstalled) {
+    // No test needs this: undici 8's global dispatcher also sets the key Node's own fetch reads,
+    // so Node 26 and Electron already send through the proxy (pi-main-bundle:smoke). It stays so
+    // the Host matches Pi's `configureHttpDispatcher`, which installs undici's fetch too.
     undici.install()
     fetchInstalled = true
   }

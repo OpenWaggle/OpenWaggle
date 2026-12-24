@@ -77,3 +77,35 @@ export function withUserProxyEnvironment<V extends string | undefined>(
   }
   return result
 }
+
+const SCHEME_SEPARATOR = '://'
+
+/** `value` percent-decoded, or as it is when it is not valid percent-encoding. */
+function percentDecoded(value: string) {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+/**
+ * The passwords in `environment`'s proxy addresses (`scheme://user:password@host`), as written and
+ * percent-decoded, so a Run's shell output can hide them; none when no address carries one.
+ */
+export function proxyPasswords(environment: Environment) {
+  const passwords = new Set<string>()
+  for (const name of PROXY_VARIABLES) {
+    const value = environment[name] ?? ''
+    const at = value.lastIndexOf('@')
+    const scheme = value.indexOf(SCHEME_SEPARATOR)
+    const start = scheme === -1 ? 0 : scheme + SCHEME_SEPARATOR.length
+    const userinfo = at === -1 ? '' : value.slice(start, at)
+    const colon = userinfo.indexOf(':')
+    if (colon === -1) continue
+    const password = userinfo.slice(colon + 1)
+    passwords.add(password).add(percentDecoded(password))
+  }
+  passwords.delete('')
+  return [...passwords]
+}
