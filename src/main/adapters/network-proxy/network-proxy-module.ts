@@ -114,19 +114,23 @@ export function loadedNetworkProxy() {
 /**
  * Applies Pi's `httpProxy` setting and this process's proxy variables, loading the module only
  * when a proxy is set or the module already applied one. Call it once the login-shell environment
- * is in place, and again whenever it is refreshed.
+ * is in place, and again whenever it is refreshed. Resolves to why it could not be applied, or null.
  */
 export async function refreshHostProxy() {
-  if (loaded === null && !proxyIsSet(setting, liveProcessEnvironment())) return
+  if (loaded === null && !proxyIsSet(setting, liveProcessEnvironment())) return null
   try {
     const api = await loadNetworkProxy()
-    await api.applyHostProxy(setting, liveProcessEnvironment(), electron)
+    return await api.applyHostProxy(setting, liveProcessEnvironment(), electron)
   } catch (error) {
     logger.error('Could not apply the proxy', { error: describeError(error) })
+    return `The proxy could not be applied: ${error instanceof Error ? error.message : String(error)}`
   }
 }
 
-/** Applies Pi's `httpProxy` setting as it is now; `undefined` when it is not set. */
+/**
+ * Applies Pi's `httpProxy` setting as it is now; `undefined` when it is not set. Resolves to why
+ * the proxy could not be applied, or null.
+ */
 export function setHostProxySetting(value: string | undefined) {
   setting = value
   return refreshHostProxy()
@@ -150,7 +154,11 @@ export async function readNetworkProxyState() {
 export async function saveNetworkProxy(address: string) {
   const written = await (await loadNetworkProxy()).writeNetworkProxySetting(address)
   if (!written.ok) return written
-  await setHostProxySetting(written.setting)
+  const failure = await setHostProxySetting(written.setting)
+  if (failure !== null) {
+    const refused: NetworkProxySaveResult = { ok: false, error: failure }
+    return refused
+  }
   const saved: NetworkProxySaveResult = { ok: true, state: await readNetworkProxyState() }
   return saved
 }

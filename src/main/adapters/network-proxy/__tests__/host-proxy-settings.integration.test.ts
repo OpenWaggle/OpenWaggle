@@ -2,12 +2,14 @@ import { createServer } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { liveProcessEnvironment } from '../../../env'
 import { PROXY_VARIABLES } from '../../../host-proxy-environment'
+import type { ApplyElectronProxy } from '../host-proxy'
 import {
   piSettingsFile,
   readPiHttpProxySetting,
   writePiSettingsContent,
 } from '../../pi/pi-http-proxy-setting'
 import {
+  applyDesktopNetworkProxy,
   loadedNetworkProxy,
   readNetworkProxyState,
   refreshHostProxy,
@@ -134,5 +136,29 @@ describe('Settings > Connections > Network proxy', () => {
 
     expect(byHand.saved).not.toBeNull()
     expect(JSON.stringify({ saved, byHand, fromShell, logs })).not.toMatch(/S3cr|Et9/u)
+  })
+
+  it('reports a proxy it could not apply, keeps the last one and tries again', async () => {
+    const proxy = await startRoutingProxy(await startTarget())
+    const applyElectron = vi.fn<ApplyElectronProxy>(async () => {
+      throw new Error('the session refused it')
+    })
+    await applyDesktopNetworkProxy(applyElectron)
+
+    const failed = await saveNetworkProxy(proxy.origin)
+    const afterFailure = await readNetworkProxyState()
+    const environment = { ...liveProcessEnvironment() }
+    applyElectron.mockResolvedValue(undefined)
+    const retried = await saveNetworkProxy(proxy.origin)
+    await applyDesktopNetworkProxy(async () => undefined)
+
+    const problem = `The proxy ${proxy.origin} could not be applied: the session refused it`
+    expect(failed).toEqual({ ok: false, error: problem })
+    expect(afterFailure).toMatchObject({ active: null, problem })
+    expect(environment.HTTPS_PROXY).toBeUndefined()
+    expect(retried).toMatchObject({
+      ok: true,
+      state: { active: { address: proxy.origin }, problem: null },
+    })
   })
 })

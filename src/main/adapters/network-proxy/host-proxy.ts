@@ -21,7 +21,9 @@ let active: HostProxy | null = null
 let problem: string | null = null
 /** The proxy the installed dispatcher routes through, as a comparable key; null for direct. */
 let installedKey: string | null = null
-let applying: Promise<void> = Promise.resolve()
+/** The setting the proxy in use was applied from, put back when a later one fails to apply. */
+let appliedSetting: string | undefined
+let applying: Promise<unknown> = Promise.resolve()
 
 /** The proxy requests go through now, or null when they go direct. */
 export function activeHostProxy() {
@@ -38,6 +40,16 @@ export function shownProxyAddress(proxy: HostProxy) {
   return redactProxyAddress(proxy.httpsProxy || proxy.httpProxy) ?? INVALID_ADDRESS_SHOWN
 }
 
+async function install(proxy: HostProxy | null, electron: ApplyElectronProxy | null) {
+  await installHostProxyDispatcher(proxy)
+  if (electron !== null) await electron(proxy)
+}
+
+/**
+ * Applies the proxy of `setting`, or keeps the last one applied and says why not: the environment
+ * and the dispatcher go back to it, and the failure becomes the problem Settings shows. Nothing is
+ * recorded as applied until it is, so the next call tries again. Resolves to the failure, or null.
+ */
 async function apply(
   setting: string | undefined,
   environment: Record<string, string | undefined>,
@@ -49,18 +61,30 @@ async function apply(
       problem: resolved.problem,
     })
   }
-  problem = resolved.problem
   const key = resolved.proxy === null ? null : JSON.stringify(resolved.proxy)
-  if (key === installedKey) return
-  installedKey = key
-  active = resolved.proxy
-  await installHostProxyDispatcher(active)
-  const shown = active === null ? null : { proxy: shownProxyAddress(active), from: active.source }
-  logger.info(
-    shown === null ? 'Requests no longer go through a proxy' : 'Requests go through a proxy',
-    shown ?? undefined,
-  )
-  if (electron !== null) await electron(active)
+  if (key !== installedKey) {
+    try {
+      await install(resolved.proxy, electron)
+    } catch (error) {
+      applyHostProxyEnvironmentTo(appliedSetting, environment)
+      await install(active, electron).catch(() => undefined)
+      const shown = resolved.proxy === null ? '' : ` ${shownProxyAddress(resolved.proxy)}`
+      const reason = error instanceof Error ? error.message : String(error)
+      problem = `The proxy${shown} could not be applied: ${reason}`
+      logger.error('Could not apply the proxy', { problem })
+      return problem
+    }
+    installedKey = key
+    active = resolved.proxy
+    const shown = active === null ? null : { proxy: shownProxyAddress(active), from: active.source }
+    logger.info(
+      shown === null ? 'Requests no longer go through a proxy' : 'Requests go through a proxy',
+      shown ?? undefined,
+    )
+  }
+  appliedSetting = setting
+  problem = resolved.problem
+  return null
 }
 
 /**
