@@ -124,6 +124,35 @@ describe('redactSensitiveText', () => {
     expect(performance.now() - started).toBeLessThan(1_000)
   })
 
+  it("redacts a password with a ' in it, and one of 2048 characters", () => {
+    const long = 'p'.repeat(2048)
+
+    expect(redactSensitiveText("proxy http://ana:it's-me@proxy:8080 set")).toBe(
+      'proxy http://ana:[REDACTED]@proxy:8080 set',
+    )
+    expect(redactSensitiveText(`http://ana:${long}@proxy:8080`)).toBe(
+      'http://ana:[REDACTED]@proxy:8080',
+    )
+  })
+
+  // `"`, `<` and `>` are never raw in a URL; without them a password would run across JSON.
+  it('leaves compact JSON holding a URL with a port and a later @ as it is', () => {
+    const json = '{"registry":"http://localhost:4873","name":"@scope/pkg"}'
+
+    expect(redactSensitiveText(json)).toBe(json)
+  })
+
+  // The worst case for the password's bound: 16 scheme starts per `://`, each password one
+  // character too long. Measured at 32 ms for 1 MB on Node.js 26.
+  it('stays linear on 1 MB of dotted schemes before passwords with no @', () => {
+    const unit = `${'a.'.repeat(16)}a://a:${'x:'.repeat(1025)}`
+    const text = unit.repeat(Math.ceil(1_000_000 / unit.length))
+    const started = performance.now()
+
+    expect(redactSensitiveText(text)).toBe(text)
+    expect(performance.now() - started).toBeLessThan(1_000)
+  })
+
   it('redacts a password with no user name', () => {
     expect(redactSensitiveText('http://:S3cr3t@proxy:8080')).toBe('http://:[REDACTED]@proxy:8080')
   })
