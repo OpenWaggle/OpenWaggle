@@ -1,5 +1,4 @@
-import { ArrowLeft, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { Button } from '@/shared/ui/Button'
+import { lazy, Suspense } from 'react'
 
 /** What the page hands the detail: the request, the way back, and the list's visibility (story 38). */
 export interface ChangeRequestDetailSlotProps {
@@ -10,48 +9,22 @@ export interface ChangeRequestDetailSlotProps {
   readonly onToggleList: (() => void) | null
 }
 
+const ChangeRequestDetail = lazy(() =>
+  import('@/features/change-request-detail').then((module) => ({
+    default: module.ChangeRequestDetail,
+  })),
+)
+
 /**
- * Where the request's detail mounts (`ChangeRequestDetail`, from `@/features/change-request-detail`,
- * which joins at integration). Until then it holds the detail's place with the controls the page
- * owns, so the layout, Back and the list's visibility can be checked without it.
+ * Where the request's detail mounts. The detail is a chunk of its own, loaded when a request is
+ * first opened, so the list paints without the diff and conversation code.
  */
-export function ChangeRequestDetailSlot({
-  url,
-  onClose,
-  listHidden,
-  onToggleList,
-}: ChangeRequestDetailSlotProps) {
+export function ChangeRequestDetailSlot(props: ChangeRequestDetailSlotProps) {
   return (
     <div data-qa="change-request-detail-slot" className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
-        <Button
-          variant="ghost"
-          size="xs"
-          leftIcon={<ArrowLeft className="size-3.5" />}
-          onClick={onClose}
-        >
-          Back
-        </Button>
-        {onToggleList === null ? null : (
-          <Button
-            variant="ghost"
-            size="icon-md"
-            aria-label={listHidden ? 'Show the list' : 'Hide the list'}
-            title={listHidden ? 'Show the list' : 'Hide the list'}
-            onClick={onToggleList}
-            className="size-7"
-          >
-            {listHidden ? (
-              <PanelLeftOpen aria-hidden="true" className="size-3.5" />
-            ) : (
-              <PanelLeftClose aria-hidden="true" className="size-3.5" />
-            )}
-          </Button>
-        )}
-      </div>
-      <p className="min-w-0 truncate p-4 text-xs text-text-tertiary" title={url}>
-        {url}
-      </p>
+      <Suspense fallback={null}>
+        <ChangeRequestDetail {...props} />
+      </Suspense>
     </div>
   )
 }
