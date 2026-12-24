@@ -6,6 +6,7 @@ import type {
   ChangeRequestPageHost,
   ChangeRequestProjectRepository,
 } from '../services/source-control/change-request-page-backend'
+import { createProjectCatalogue } from '../services/source-control/change-request-project-catalogue'
 import { createLiveSourceControlResolutionDeps } from '../services/source-control/live-resolution-deps'
 import { resolveSourceControlRemote } from '../services/source-control/source-control-remote-resolution'
 import { listSourceControlHosts } from '../services/source-control/source-control-hosts-list'
@@ -39,14 +40,7 @@ async function liveHosts() {
   return hosts
 }
 
-const resolved = new Map<
-  string,
-  { readonly at: number; readonly value: ChangeRequestProjectRepository | null }
->()
-
 async function projectRepository(projectPath: string) {
-  const cached = resolved.get(projectPath)
-  if (cached && Date.now() - cached.at < PROJECT_REPOSITORY_TTL_MS) return cached.value
   const resolution = await resolveSourceControlRemote(
     { workingPath: projectPath, projectPath, probeRemote: false },
     createLiveSourceControlResolutionDeps(resolutionPreferences(sourceControlSettingsAccess())),
@@ -56,21 +50,17 @@ async function projectRepository(projectPath: string) {
   })
   const value: ChangeRequestProjectRepository | null =
     resolution?.kind === 'resolved' ? { projectPath, repository: resolution.repository } : null
-  resolved.set(projectPath, { at: Date.now(), value })
   return value
 }
 
-async function liveProjects() {
-  const paths = (await changeRequestProjectPaths()?.()) ?? []
-  const found: ChangeRequestProjectRepository[] = []
-  for (let start = 0; start < paths.length; start += PROJECT_RESOLUTION_CONCURRENCY) {
-    const batch = paths.slice(start, start + PROJECT_RESOLUTION_CONCURRENCY)
-    for (const entry of await Promise.all(batch.map(projectRepository))) {
-      if (entry !== null) found.push(entry)
-    }
-  }
-  return found
-}
+/** One catalogue for every window and read: the list, the figure and a detail share it. */
+const catalogue = createProjectCatalogue({
+  paths: async () => (await changeRequestProjectPaths()?.()) ?? [],
+  resolve: projectRepository,
+  now: Date.now,
+  ttlMs: PROJECT_REPOSITORY_TTL_MS,
+  concurrency: PROJECT_RESOLUTION_CONCURRENCY,
+})
 
 /** The live backend of the page's reads and writes, over the service the tools use. */
 export function liveChangeRequestPageBackend(tools: PullRequestToolBackend) {
@@ -78,7 +68,8 @@ export function liveChangeRequestPageBackend(tools: PullRequestToolBackend) {
     service: tools.service,
     access: tools.access,
     hosts: liveHosts,
-    projects: liveProjects,
+    projects: catalogue.projects,
+    projectOf: catalogue.projectOf,
   }
   return backend
 }

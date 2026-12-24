@@ -10,7 +10,7 @@ import type {
   LinkedChangeRequestTarget,
 } from '@shared/types/linked-change-request'
 import { redactSourceControlText } from '../../adapters/pi/source-control-tool-redaction'
-import { type ChangeRequestPageBackend, projectPathOf } from './change-request-page-backend'
+import type { ChangeRequestPageBackend } from './change-request-page-backend'
 import type { ChangeRequestService } from './change-request-service'
 import { failure, readByUrl } from './change-request-url-target'
 
@@ -26,8 +26,7 @@ export const PAGE_CHECK_LOG_TAIL_LINES = 400
 /** The project here whose repository the request belongs to, or null. */
 async function projectOf(backend: ChangeRequestPageBackend, request: ChangeRequestTarget) {
   try {
-    const projects = await backend.projects()
-    return projectPathOf(projects, request.repository)
+    return await backend.projectOf(request.repository)
   } catch {
     return null
   }

@@ -28,6 +28,8 @@ export interface ChangeRequestPageBackend extends ChangeRequestUrlReadBackend {
   readonly hosts: () => Promise<readonly ChangeRequestPageHost[]>
   /** The person's projects whose primary remote names a repository; read offline. */
   readonly projects: () => Promise<readonly ChangeRequestProjectRepository[]>
+  /** The first project whose repository is `repository`, or null; stops once one matches. */
+  readonly projectOf: (repository: SourceControlRepositoryIdentity) => Promise<string | null>
 }
 
 /** Two identities name the same repository; GitHub names are case-insensitive. */

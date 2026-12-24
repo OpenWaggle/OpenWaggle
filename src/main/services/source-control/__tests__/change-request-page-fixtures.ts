@@ -2,10 +2,11 @@ import type { SourceControlRepositoryIdentity } from '@shared/types/change-reque
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
-import type {
-  ChangeRequestPageBackend,
-  ChangeRequestPageHost,
-  ChangeRequestProjectRepository,
+import {
+  type ChangeRequestPageBackend,
+  type ChangeRequestPageHost,
+  type ChangeRequestProjectRepository,
+  projectPathOf,
 } from '../change-request-page-backend'
 import { createChangeRequestService } from '../change-request-service'
 import { detail } from './change-request-service-fixtures'
@@ -27,6 +28,7 @@ export function pageBackend(
     access: () => ({ read: async () => DEFAULT_SETTINGS, patch: async () => undefined }),
     hosts: async () => options.hosts ?? [{ provider: 'github', host: 'github.com' }],
     projects: async () => options.projects ?? [],
+    projectOf: async (repository) => projectPathOf(options.projects ?? [], repository),
   }
   return { backend, service }
 }
