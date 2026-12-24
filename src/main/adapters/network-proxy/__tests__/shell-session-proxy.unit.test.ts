@@ -1,13 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HostProxy } from '../../../host-proxy-environment'
-import {
-  applyShellSessionProxy,
-  proxySignIn,
-  type ShellProxySessions,
-  type ShellProxyRules,
-} from '../shell-session-proxy'
+import type { ShellProxyRules, ShellProxyShape } from '../../../ports/desktop-shell/shell-proxy'
+import { applyShellSessionProxy, proxySignIn } from '../shell-session-proxy'
 
-type Answer = Parameters<ShellProxySessions['answerProxySignIn']>[0]
+type Answer = Parameters<ShellProxyShape['answerProxySignIn']>[0]
 
 const shell = vi.hoisted(() => {
   const answers: Answer[] = []
@@ -15,7 +11,7 @@ const shell = vi.hoisted(() => {
 })
 
 /** The desktop shell's sessions, as the desktop composition hands them to the module. */
-const SESSIONS: ShellProxySessions = {
+const SESSIONS: ShellProxyShape = {
   setProxy: shell.setProxy,
   answerProxySignIn: (answer) => {
     shell.answers.push(answer)

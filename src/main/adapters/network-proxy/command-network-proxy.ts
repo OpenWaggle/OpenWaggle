@@ -1,5 +1,5 @@
 import { applyPiNetworkProxy } from './network-proxy-module'
-import type { ShellProxySessions } from './shell-session-proxy'
+import type { ShellProxyShape } from '../../ports/desktop-shell/shell-proxy'
 
 const MS_PER_SECOND = 1_000
 
@@ -16,7 +16,7 @@ function warning(problem: string) {
  */
 export async function applyCommandNetworkProxy(input: {
   readonly writeStderr: (text: string) => unknown
-  readonly sessions?: ShellProxySessions
+  readonly sessions?: ShellProxyShape
   readonly timeoutMs?: number
 }) {
   const { timeoutMs } = input

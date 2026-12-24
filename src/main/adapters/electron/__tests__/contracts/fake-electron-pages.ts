@@ -9,9 +9,15 @@ export class FakeSession {
   headersReceived: unknown = null
   permissionCheck: unknown = null
   permissionRequest: unknown = null
+  /** The proxy configuration the session was last given; null for none. */
+  proxy: unknown = null
   readonly webRequest = {
     onBeforeRequest: (listener: unknown) => void (this.beforeRequest = listener),
     onHeadersReceived: (listener: unknown) => void (this.headersReceived = listener),
+  }
+  setProxy(config: unknown) {
+    this.proxy = config
+    return Promise.resolve()
   }
   setPermissionCheckHandler(handler: unknown) {
     this.permissionCheck = handler

@@ -91,6 +91,7 @@ Every port has a contract suite in `src/main/ports/desktop-shell/__tests__/contr
 | `session` (CSP, frame guard, storage clear, cache upkeep) | `WebSecurity` (`web-security.ts`) | `electron-web-security.ts`, `electron-embedded-frame-guard.ts`, `electron-chromium-disk-cache.ts` |
 | `WebContentsView` Browser preview, `webContents.debugger` (CDP) | `BrowserPreviewViews` (`browser-preview-views.ts`) | `electron-browser-preview-views.ts`, `browser-preview/` |
 | `electron-updater` | `UpdateEngine` (`update-engine.ts`) | `electron-update-engine.ts` |
+| `session.setProxy` (default and `electron-updater` sessions), `app` `login` for a proxy | `ShellProxy` (`shell-proxy.ts`) | `electron-shell-proxy.ts` |
 | Single instance, login items, badge, Dock, activation policy, `powerMonitor`, `open-url`, `*-process-gone` | `SystemIntegration` (`system-integration.ts`) | `electron-system-integration.ts` |
 | `@sentry/electron` | `ErrorReporter` (`src/main/ports/error-reporter.ts`) | `error-reporting/sentry-main-error-reporter.ts` |
 | `ELECTRON_RUN_AS_NODE` script children | `ChildScriptRuntime` (`child-runtime.ts`) | `electron-child-script-runtime.ts` |

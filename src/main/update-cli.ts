@@ -1,9 +1,9 @@
 import { LOCAL_UPDATE_CONTRACT_VERSION } from '@shared/types/local-update'
 import { type UpdateChannel, updaterFeedChannel } from '@shared/types/update-channel'
-import { electronProxySessions } from './adapters/electron/electron-proxy-sessions'
 import { applyCommandNetworkProxy } from './adapters/network-proxy/command-network-proxy'
 import { CliError, cliExitCodeForKind } from './cli-error'
 import { writeCliStdout } from './cli-stdout'
+import { shellProxy } from './desktop-shell/shell-proxy'
 import { systemIntegration } from './desktop-shell/system-integration'
 import { updateEngine } from './desktop-shell/update-engine'
 import { isDesktopAppRunning } from './desktop-instance-probe'
@@ -269,7 +269,7 @@ export async function runUpdateCli(args: readonly string[]) {
     // Applying it reads Pi's settings and may load the proxy module, so it is inside the deadline.
     const update = applyCommandNetworkProxy({
       writeStderr: (text) => process.stderr.write(text),
-      sessions: electronProxySessions,
+      sessions: shellProxy,
     }).then(() => dispatchUpdate({ parsed, checkOnly, savedChannel, machine }))
     return await (machine ? withinUpdateCheckDeadline(update) : update)
   } catch (error) {

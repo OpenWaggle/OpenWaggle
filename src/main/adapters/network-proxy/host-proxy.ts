@@ -6,7 +6,8 @@ import {
   INVALID_ADDRESS_SHOWN,
   redactProxyAddress,
 } from './host-proxy-resolve'
-import { applyShellSessionProxy, type ShellProxySessions } from './shell-session-proxy'
+import { applyShellSessionProxy } from './shell-session-proxy'
+import type { ShellProxyShape } from '../../ports/desktop-shell/shell-proxy'
 
 /**
  * The proxy this process sends through (ADR 0107), from Pi's `httpProxy` setting and the
@@ -45,7 +46,7 @@ export function shownProxyAddress(proxy: HostProxy) {
 
 async function install(
   proxy: HostProxy | null,
-  shell: ShellProxySessions | null,
+  shell: ShellProxyShape | null,
   dispatcher: boolean,
 ) {
   if (dispatcher) await installHostProxyDispatcher(proxy)
@@ -71,7 +72,7 @@ function recordInstalled(key: string | null, proxy: HostProxy | null) {
 async function apply(
   setting: string | undefined,
   environment: Record<string, string | undefined>,
-  shell: ShellProxySessions | null,
+  shell: ShellProxyShape | null,
 ) {
   const resolved = applyHostProxyEnvironmentTo(setting, environment)
   if (resolved.problem !== problem && resolved.problem !== null) {
@@ -110,7 +111,7 @@ async function apply(
 export function applyHostProxy(
   setting: string | undefined,
   environment: Record<string, string | undefined>,
-  shell: ShellProxySessions | null,
+  shell: ShellProxyShape | null,
 ) {
   const applied = applying.then(() => apply(setting, environment, shell))
   applying = applied.catch(() => undefined)

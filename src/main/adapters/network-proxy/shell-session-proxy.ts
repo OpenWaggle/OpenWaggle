@@ -1,41 +1,15 @@
 import type { HostProxy } from '../../host-proxy-environment'
+import type { ShellProxyShape, ShellSignInRequest } from '../../ports/desktop-shell/shell-proxy'
 
 /**
  * The desktop shell's side of the Host's proxy (ADR 0107), for what the desktop app sends through
  * its shell rather than `fetch`: electron-updater's downloads and the default session. This module
  * decides what the shell's sessions are given, as data: Chromium's proxy rules, which take no
  * credentials, and the user name and password a proxy's sign-in request is answered with. The
- * shell's own calls (its sessions, partitions and `login` event) stay in its adapter
- * (`adapters/electron/electron-proxy-sessions.ts`), which the desktop composition hands in, so the
- * standalone Session Host loads this module and never reaches Electron.
+ * shell applies them through its ShellProxy port (`ports/desktop-shell/shell-proxy.ts`), whose
+ * binding the desktop composition hands in, so the standalone Session Host loads this module and
+ * never reaches Electron.
  */
-
-/** Chromium's proxy configuration: fixed rules, or the system's settings. */
-export type ShellProxyRules =
-  | { readonly mode: 'system' }
-  | {
-      readonly mode: 'fixed_servers'
-      readonly proxyRules: string
-      readonly proxyBypassRules: string
-    }
-
-/** A sign-in request a proxy or a website sends the shell. */
-interface SignInRequest {
-  readonly isProxy: boolean
-  readonly host: string
-  readonly port: number
-}
-
-/** The credentials a sign-in request is answered with, or null to turn it down. */
-type SignInAnswer = { readonly username: string; readonly password: string } | null
-
-/** What the desktop shell does with them, handed in by the desktop composition. */
-export interface ShellProxySessions {
-  /** Points the shell's sessions, the updater's included, at `rules`. */
-  readonly setProxy: (rules: ShellProxyRules) => Promise<void>
-  /** Answers each proxy sign-in request the shell's sessions get with `answer`; called once. */
-  readonly answerProxySignIn: (answer: (request: SignInRequest) => SignInAnswer) => void
-}
 
 const DEFAULT_PORTS: Readonly<Record<string, number>> = { 'http:': 80, 'https:': 443 }
 /** A host compared without the brackets a URL keeps around an IPv6 literal. */
@@ -89,7 +63,7 @@ function proxyRules(proxy: HostProxy) {
  * applied again. A wrong saved password is not sent again and again, which could lock a corporate
  * account; Chromium keeps the credentials a session's proxy accepted.
  */
-export function proxySignIn(request: SignInRequest, asker: 'app' | 'updater') {
+export function proxySignIn(request: ShellSignInRequest, asker: 'app' | 'updater') {
   if (!request.isProxy || current === null) return null
   const attempt = `${asker} ${request.host}:${String(request.port)}`
   if (answered.has(attempt)) return null
@@ -114,10 +88,7 @@ export function proxySignIn(request: SignInRequest, asker: 'app' | 'updater') {
 }
 
 /** Points the shell's sessions at `proxy`, or back at the system's settings. */
-export async function applyShellSessionProxy(
-  sessions: ShellProxySessions,
-  proxy: HostProxy | null,
-) {
+export async function applyShellSessionProxy(sessions: ShellProxyShape, proxy: HostProxy | null) {
   current = proxy
   answered.clear()
   if (proxy !== null && !answeringSignIn) {

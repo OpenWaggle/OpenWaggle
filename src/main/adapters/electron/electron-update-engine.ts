@@ -21,7 +21,8 @@ function answerProxySignIn(engine: AppUpdater) {
   if (answeringProxySignIn) return
   answeringProxySignIn = true
   engine.on('login', (authInfo, callback) => {
-    // No proxy, no network proxy module, and no credentials to give.
+    // No proxy, no network proxy module, and no credentials to give. Imported directly, not
+    // through ShellProxy: that would create this lazily made updater as soon as a proxy is set.
     const signIn = loadedNetworkProxy()?.proxySignIn(authInfo, 'updater') ?? null
     // It is Electron's ClientRequest `login` callback, which cancels when called with no
     // credentials; electron-updater's type asks for both.

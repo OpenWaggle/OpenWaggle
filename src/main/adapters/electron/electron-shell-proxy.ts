@@ -1,15 +1,15 @@
 import { app, session } from 'electron'
-import type { ShellProxySessions } from '../network-proxy/shell-session-proxy'
+import type { ShellProxyShape } from '../../ports/desktop-shell/shell-proxy'
 
 /** electron-updater's partition (`NET_SESSION_NAME` in its `electronHttpExecutor.js`). */
 const UPDATER_PARTITION = 'electron-updater'
 
 /**
- * Electron's side of the Host's proxy (ADR 0107): the default session and electron-updater's take
+ * Electron's ShellProxy (ADR 0064, ADR 0107): the default session and electron-updater's take
  * the rules the network proxy module computes, and the app's `login` event asks it for a proxy's
- * credentials. The desktop composition hands this in; Electron is read only once a proxy is set.
+ * credentials. Electron is read only once a proxy is set.
  */
-export const electronProxySessions: ShellProxySessions = {
+export const electronShellProxy: ShellProxyShape = {
   async setProxy(rules) {
     const targets = [
       session.defaultSession,

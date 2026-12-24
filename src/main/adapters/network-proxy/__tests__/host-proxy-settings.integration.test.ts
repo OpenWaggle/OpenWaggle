@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { liveProcessEnvironment } from '../../../env'
 import { PROXY_VARIABLES } from '../../../host-proxy-environment'
 import { fromPartial } from '@total-typescript/shoehorn'
-import type { ShellProxySessions } from '../shell-session-proxy'
+import type { ShellProxyShape } from '../../../ports/desktop-shell/shell-proxy'
 import {
   piSettingsFile,
   readPiHttpProxySetting,
@@ -136,7 +136,7 @@ describe('Settings > Connections > Network proxy', () => {
       throw new Error('the session refused it')
     })
     await applyPiNetworkProxy(
-      fromPartial<ShellProxySessions>({ answerProxySignIn: vi.fn(), setProxy }),
+      fromPartial<ShellProxyShape>({ answerProxySignIn: vi.fn(), setProxy }),
     )
 
     const failed = await saveNetworkProxy(proxy.origin)
@@ -163,11 +163,11 @@ describe('Settings > Connections > Network proxy', () => {
   // A Settings save may come before the desktop app hands its sessions over (ADR 0107).
   it("gives the shell's sessions a proxy that was applied before they were handed over", async () => {
     const proxy = await startRoutingProxy(await startTarget())
-    const setProxy = vi.fn<ShellProxySessions['setProxy']>(async () => undefined)
+    const setProxy = vi.fn<ShellProxyShape['setProxy']>(async () => undefined)
 
     await saveNetworkProxy(proxy.origin)
     await applyPiNetworkProxy(
-      fromPartial<ShellProxySessions>({ answerProxySignIn: vi.fn(), setProxy }),
+      fromPartial<ShellProxyShape>({ answerProxySignIn: vi.fn(), setProxy }),
     )
     await applyPiNetworkProxy(null)
 
