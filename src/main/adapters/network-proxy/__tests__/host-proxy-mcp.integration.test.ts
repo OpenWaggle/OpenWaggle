@@ -86,6 +86,19 @@ describe('an MCP server behind the Host proxy', () => {
     expect(proxy.forwarded).toEqual([])
   })
 
+  // A URL keeps an IPv6 literal in brackets; the literal is checked here, never left to the proxy.
+  it.each(['[fd00::1]', '[fe80::1]', '[::ffff:a00:1]', '[::ffff:7f00:1]'])(
+    'refuses the IPv6 literal %s, and sends nothing to the proxy',
+    async (host) => {
+      const proxy = await behindProxy()
+
+      await expect(post(`http://${host}/mcp`, async () => [])).rejects.toThrow(
+        `MCP hostname resolves to a private or reserved address: ${host}.`,
+      )
+      expect(proxy.forwarded).toEqual([])
+    },
+  )
+
   it('still refuses a name that does not resolve when it goes direct', async () => {
     const proxy = await startRoutingProxy(await startTarget())
     await setHostProxySetting(proxy.origin)

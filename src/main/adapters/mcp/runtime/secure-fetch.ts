@@ -6,12 +6,17 @@ import {
   assertSecureMcpProtocol,
   isAllowedMcpHostname,
   isLoopbackMcpHostname,
+  mcpHost,
   normalizeMcpAllowedHosts,
 } from './mcp-network-hosts'
 import { limitMcpResponseBytes } from './response-byte-limit'
 import { McpFetchRequests } from './secure-fetch-close'
 import { goesThroughProxy, type McpProxyRoute, mcpProxyRoute } from './secure-fetch-proxy'
-import { type HostnameResolver, isPrivateAddress, resolveHostname } from './secure-fetch-addresses'
+import {
+  type HostnameResolver,
+  isPrivateAddress,
+  mcpTargetAddresses,
+} from './secure-fetch-addresses'
 import { assertResolvedLoopbackAllowed, ipFamily, isLoopbackAddress } from './secure-fetch-loopback'
 
 export type { HostnameResolver } from './secure-fetch-addresses'
@@ -87,17 +92,12 @@ export async function validateMcpNetworkTarget(input: {
     throw new Error(`MCP redirect target is not allowlisted: ${input.url.hostname}.`)
   }
 
-  const addresses = await (input.resolveHostname ?? resolveHostname)(input.url.hostname, {
-    all: true,
-    verbatim: true,
-  }).catch((error: unknown) => {
-    if (input.throughProxy === true) return []
-    throw error
-  })
+  const host = mcpHost(input.url.hostname)
+  const addresses = await mcpTargetAddresses(host, input.resolveHostname, input.throughProxy)
   if (addresses.length === 0) {
     if (input.throughProxy === true) {
       return {
-        hostname: input.url.hostname,
+        hostname: host,
         address: null,
         family: null,
       } satisfies ValidatedMcpNetworkTarget
@@ -125,7 +125,7 @@ export async function validateMcpNetworkTarget(input: {
     throw new Error(`MCP hostname resolved to an invalid address: ${input.url.hostname}.`)
   }
   return {
-    hostname: input.url.hostname,
+    hostname: host,
     address: selected.address,
     family,
   } satisfies ValidatedMcpNetworkTarget
@@ -274,7 +274,7 @@ export function createSecureMcpFetch(input: {
         if (!location) throw new Error('MCP HTTP redirect did not include a Location header.')
         const nextUrl = new URL(location, url)
         if (input.allowPublicRedirects === true && nextUrl.hostname !== url.hostname) {
-          allowedHosts.add(nextUrl.hostname.toLowerCase())
+          allowedHosts.add(mcpHost(nextUrl.hostname))
         }
         init = {
           ...redirectCredentials(

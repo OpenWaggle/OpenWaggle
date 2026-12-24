@@ -60,6 +60,24 @@ export const resolveHostname: HostnameResolver = async (hostname) => {
   throw error
 }
 
+/**
+ * The addresses an MCP target's host (`mcpHost`, an IPv6 literal without brackets) is checked
+ * against: an IP literal is its own answer, so only a name is ever left to the proxy (ADR 0107).
+ * Through the proxy, a name the lookup fails on answers none, for the proxy to resolve.
+ */
+export async function mcpTargetAddresses(
+  host: string,
+  resolver: HostnameResolver = resolveHostname,
+  throughProxy = false,
+) {
+  const literal = ipFamily(host)
+  if (literal !== 0) return [{ address: host, family: literal }]
+  return resolver(host, { all: true, verbatim: true }).catch((error: unknown) => {
+    if (throughProxy) return []
+    throw error
+  })
+}
+
 const BLOCKED_NETWORKS = [
   ...[
     ['0.0.0.0', 8],
