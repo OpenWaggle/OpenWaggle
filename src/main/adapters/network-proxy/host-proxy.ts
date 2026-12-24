@@ -1,5 +1,9 @@
 import type { HostProxy } from '../../host-proxy-environment'
 import { createLogger } from '../../logger'
+import {
+  applyElectronSessionProxy,
+  type ElectronSessions,
+} from '../electron/electron-session-proxy'
 import { installHostProxyDispatcher } from './host-proxy-dispatcher'
 import {
   applyHostProxyEnvironmentTo,
@@ -12,9 +16,6 @@ import {
  * environment's proxy variables, applied whenever either changes. The main bundle loads this
  * module only once a proxy is set (network-proxy-module.ts); cleared later, requests go direct.
  */
-
-/** Points the desktop app's Electron sessions at a proxy (`applyElectronSessionProxy`). */
-export type ApplyElectronProxy = (proxy: HostProxy | null) => Promise<void>
 
 const logger = createLogger('host-proxy')
 let active: HostProxy | null = null
@@ -40,9 +41,9 @@ export function shownProxyAddress(proxy: HostProxy) {
   return redactProxyAddress(proxy.httpsProxy || proxy.httpProxy) ?? INVALID_ADDRESS_SHOWN
 }
 
-async function install(proxy: HostProxy | null, electron: ApplyElectronProxy | null) {
+async function install(proxy: HostProxy | null, electron: ElectronSessions | null) {
   await installHostProxyDispatcher(proxy)
-  if (electron !== null) await electron(proxy)
+  if (electron !== null) await applyElectronSessionProxy(electron, proxy)
 }
 
 /**
@@ -53,7 +54,7 @@ async function install(proxy: HostProxy | null, electron: ApplyElectronProxy | n
 async function apply(
   setting: string | undefined,
   environment: Record<string, string | undefined>,
-  electron: ApplyElectronProxy | null,
+  electron: ElectronSessions | null,
 ) {
   const resolved = applyHostProxyEnvironmentTo(setting, environment)
   if (resolved.problem !== problem && resolved.problem !== null) {
@@ -94,7 +95,7 @@ async function apply(
 export function applyHostProxy(
   setting: string | undefined,
   environment: Record<string, string | undefined>,
-  electron: ApplyElectronProxy | null,
+  electron: ElectronSessions | null,
 ) {
   const applied = applying.then(() => apply(setting, environment, electron))
   applying = applied.catch(() => undefined)

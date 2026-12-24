@@ -6,7 +6,7 @@ import './apply-pi-package-directory' // before any Pi module reads its package.
 import './desktop-shell/host-shell-electron' // before any module reads the Host shell (ADR 0090)
 import { MAC_DEV_DOCK_ICON_FILE } from '@shared/build-identity-runtime'
 import * as Effect from 'effect/Effect'
-import { applyElectronSessionProxy } from './adapters/electron/electron-session-proxy'
+import { electronProxySessions } from './adapters/electron/electron-proxy-sessions'
 import { applyPiNetworkProxy } from './adapters/network-proxy/network-proxy-module'
 import { registerAppQuitCleanup } from './app-quit-cleanup'
 import { readInlineVisualizationSource } from './application/inline-visualization-source-service'
@@ -152,7 +152,7 @@ async function bootstrapServicesAndWindow() {
     },
   )
   // The proxy follows the login shell's variables and Pi's `httpProxy` (ADR 0107).
-  const applyNetworkProxy = () => applyPiNetworkProxy(applyElectronSessionProxy)
+  const applyNetworkProxy = () => applyPiNetworkProxy(electronProxySessions)
   void shellEnvironment.ready
     .then(applyNetworkProxy)
     .then(() => shellEnvironment.refreshed)

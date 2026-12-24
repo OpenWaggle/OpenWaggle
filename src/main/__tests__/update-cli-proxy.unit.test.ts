@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({
   app: { isPackaged: false, getVersion: () => '1.0.0-beta.25', on: vi.fn(), off: vi.fn() },
+  session: { defaultSession: {} },
 }))
 vi.mock('electron-updater', () => ({ autoUpdater: {} }))
 vi.mock('../adapters/network-proxy/network-proxy-module', () => ({
@@ -28,7 +29,10 @@ it("applies the Host's proxy, Electron's sessions included, before it checks for
 
   await runUpdateCli(['--version', '99.0.0', '--check'])
 
-  expect(mocks.applyProxy).toHaveBeenCalledWith(expect.any(Function))
+  expect(mocks.applyProxy).toHaveBeenCalledWith({
+    app: expect.anything(),
+    session: { defaultSession: {} },
+  })
   expect(mocks.fetch).toHaveBeenCalled()
   expect(mocks.applyProxy.mock.invocationCallOrder[0]).toBeLessThan(
     mocks.fetch.mock.invocationCallOrder[0] ?? 0,

@@ -1,12 +1,12 @@
-import { applyPiNetworkProxy } from './adapters/network-proxy/network-proxy-module'
 import { LOCAL_UPDATE_CONTRACT_VERSION } from '@shared/types/local-update'
 import { type UpdateChannel, updaterFeedChannel } from '@shared/types/update-channel'
+import { electronProxySessions } from './adapters/electron/electron-proxy-sessions'
+import { applyPiNetworkProxy } from './adapters/network-proxy/network-proxy-module'
 import { CliError, cliExitCodeForKind } from './cli-error'
 import { writeCliStdout } from './cli-stdout'
 import { systemIntegration } from './desktop-shell/system-integration'
 import { updateEngine } from './desktop-shell/update-engine'
 import { isDesktopAppRunning } from './desktop-instance-probe'
-import type { HostProxy } from './host-proxy-environment'
 import {
   assertCliAgentMayUseOwnerAuthority,
   createLocalSessionCliClientInput,
@@ -246,12 +246,6 @@ async function dispatchUpdate(input: {
   return updateFromChannel({ parsed, channel, checkOnly, unsavedChannel: false, machine })
 }
 
-/** Electron's sessions behind the proxy, loaded only once a proxy is set. */
-async function applyUpdaterProxy(proxy: HostProxy | null) {
-  const { applyElectronSessionProxy } = await import('./adapters/electron/electron-session-proxy')
-  await applyElectronSessionProxy(proxy)
-}
-
 export async function runUpdateCli(args: readonly string[]) {
   let json = false
   let savedChannel: UpdateChannel | undefined
@@ -266,7 +260,7 @@ export async function runUpdateCli(args: readonly string[]) {
     // Every path, the Host-free ones included: an agent Run neither checks nor installs (#351).
     assertCliAgentMayUseOwnerAuthority(UPDATE_AGENT_REFUSAL)
     // The release feed and electron-updater's download go through it (ADR 0107).
-    await applyPiNetworkProxy(applyUpdaterProxy)
+    await applyPiNetworkProxy(electronProxySessions)
     const checkOnly = hasFlag(parsed, 'check')
     // --check --json reads the saved channel first, with `get-channel`, which only reads: even a
     // failed release check still reports it, so install.sh never mistakes a feed error for no channel.

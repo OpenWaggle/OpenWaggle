@@ -2,6 +2,7 @@ import type { NetworkProxySaveResult } from '@shared/types/network-proxy'
 import { isObjectValue } from '@shared/utils/object-shape'
 import { liveProcessEnvironment } from '../../env'
 import {
+  type Environment,
   PROXY_VARIABLES,
   proxyIsSet,
   recordProxyEnvironment,
@@ -24,7 +25,7 @@ import {
   writePiSettingsContent,
 } from '../pi/pi-http-proxy-setting'
 import { loadUndici } from '../undici/undici'
-import type { ApplyElectronProxy } from './host-proxy'
+import type { ElectronSessions } from '../electron/electron-session-proxy'
 import type * as NetworkProxyApiModule from './network-proxy-api'
 import { NETWORK_PROXY_MODULE_FILE_NAME, type NetworkProxyPeers } from './network-proxy-module-file'
 
@@ -90,7 +91,7 @@ export async function loadNetworkProxyModule(
 const logger = createLogger('host-proxy')
 let loaded: NetworkProxyApi | null = null
 let setting: string | undefined
-let electron: ApplyElectronProxy | null = null
+let electron: ElectronSessions | null = null
 let appliedBeforeRuns: Promise<unknown> = Promise.resolve()
 
 /**
@@ -155,8 +156,8 @@ export function setHostProxySetting(value: string | undefined) {
  * itself: the desktop app, with its Electron sessions pointed at the same proxy, and a command such
  * as `openwaggle update`. Without a proxy it reads the setting and loads nothing.
  */
-export async function applyPiNetworkProxy(applyElectron: ApplyElectronProxy | null = null) {
-  electron = applyElectron
+export async function applyPiNetworkProxy(sessions: ElectronSessions | null = null) {
+  electron = sessions
   return setHostProxySetting(await readPiHttpProxySetting())
 }
 
@@ -176,4 +177,9 @@ export async function saveNetworkProxy(address: string) {
   }
   const saved: NetworkProxySaveResult = { ok: true, state: await readNetworkProxyState() }
   return saved
+}
+
+/** What a shell command's output must hide of the proxy credentials in `environment`. */
+export async function proxySecretsOf(environment: Environment) {
+  return (await loadNetworkProxy()).proxySecrets(environment)
 }

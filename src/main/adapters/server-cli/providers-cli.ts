@@ -1,10 +1,10 @@
-import { applyPiNetworkProxy } from '../network-proxy/network-proxy-module'
 import { CLI_EXIT, cliExitCodeForKind } from '../../cli-error'
 import { CommandCliUsageError, validateCommandCliOptions } from '../../command-cli-option-contract'
 import { writeCliStdout } from '../../cli-stdout'
 import { openPromptTerminal } from '../../host-update-prompt'
 import { hasFlag, parseMcpCliArguments } from '../../mcp-cli-arguments'
 import { sessionsCliResponseText, writeSessionsCliError } from '../../sessions-cli-output'
+import { applyPiNetworkProxy } from '../network-proxy/network-proxy-module'
 import { createPiProviderCliRuntime, type ProviderCliInfo } from '../pi/pi-provider-cli'
 import {
   formatAuthSource,

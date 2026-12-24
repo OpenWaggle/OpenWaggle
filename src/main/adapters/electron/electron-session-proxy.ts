@@ -1,4 +1,4 @@
-import { app, type AuthInfo, type ProxyConfig, session } from 'electron'
+import type { App, AuthInfo, ProxyConfig, Session } from 'electron'
 import type { HostProxy } from '../../host-proxy-environment'
 
 /**
@@ -7,7 +7,23 @@ import type { HostProxy } from '../../host-proxy-environment'
  * default session. Chromium takes no credentials in its proxy rules, so a proxy's user name and
  * password answer its sign-in request instead. With no proxy the sessions follow the system's
  * proxy settings again, as they do before any proxy is set.
+ *
+ * It is in the network proxy module, which a process without Electron (the standalone Session
+ * Host) loads too, so it imports nothing of Electron's: the desktop app hands its `app` and
+ * `session` over.
  */
+
+/** The desktop app's Electron `app` and `session`, as `applyPiNetworkProxy` is handed them. */
+export interface ElectronSessions {
+  readonly app: Pick<App, 'on'>
+  readonly session: {
+    readonly defaultSession: Pick<Session, 'setProxy'>
+    readonly fromPartition: (
+      partition: string,
+      options: { cache: boolean },
+    ) => Pick<Session, 'setProxy'>
+  }
+}
 
 /** electron-updater's partition (`NET_SESSION_NAME` in its `electronHttpExecutor.js`). */
 const UPDATER_PARTITION = 'electron-updater'
@@ -84,7 +100,7 @@ export function proxySignIn(
   return null
 }
 
-function answerSignIn() {
+function answerSignIn(app: ElectronSessions['app']) {
   if (answeringSignIn) return
   answeringSignIn = true
   app.on('login', (event, _webContents, _details, authInfo, callback) => {
@@ -98,10 +114,13 @@ function answerSignIn() {
 }
 
 /** Points the default and updater sessions at `proxy`, or back at the system's settings. */
-export async function applyElectronSessionProxy(proxy: HostProxy | null) {
+export async function applyElectronSessionProxy(
+  { app, session }: ElectronSessions,
+  proxy: HostProxy | null,
+) {
   current = proxy
   answered.clear()
-  if (proxy !== null) answerSignIn()
+  if (proxy !== null) answerSignIn(app)
   const config: ProxyConfig =
     proxy === null
       ? { mode: 'system' }

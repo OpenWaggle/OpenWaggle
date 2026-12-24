@@ -4,7 +4,12 @@ type SignIn = { username: string; password: string } | null
 
 const mocks = vi.hoisted(() => {
   const login: ((...args: unknown[]) => void)[] = []
-  return { login, signIn: vi.fn<(authInfo: unknown, asker: string) => SignIn>(() => null) }
+  const signIn = vi.fn<(authInfo: unknown, asker: string) => SignIn>(() => null)
+  /** The network proxy module, loaded only once a proxy is set. */
+  const loaded: { current: { proxySignIn: typeof signIn } | null } = {
+    current: { proxySignIn: signIn },
+  }
+  return { login, signIn, loaded }
 })
 
 vi.mock('electron-updater', () => ({
@@ -14,7 +19,9 @@ vi.mock('electron-updater', () => ({
     },
   },
 }))
-vi.mock('../electron-session-proxy', () => ({ proxySignIn: mocks.signIn }))
+vi.mock('../../network-proxy/network-proxy-module', () => ({
+  loadedNetworkProxy: () => mocks.loaded.current,
+}))
 
 const { electronUpdateEngine } = await import('../electron-update-engine')
 
@@ -37,4 +44,10 @@ it("always answers electron-updater's proxy sign-in: the credentials, or none", 
   expect(askSignIn()).toEqual([['ana', 'pa ss']])
   expect(askSignIn()).toEqual([[]])
   expect(mocks.signIn).toHaveBeenCalledWith({ isProxy: true, host: 'proxy', port: 3128 }, 'updater')
+})
+
+it('turns the sign-in down when no proxy module is loaded, since no proxy is set', () => {
+  mocks.loaded.current = null
+
+  expect(askSignIn()).toEqual([[]])
 })

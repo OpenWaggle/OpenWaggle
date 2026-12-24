@@ -1,6 +1,6 @@
 import { type AppUpdater, autoUpdater } from 'electron-updater'
 import type { UpdateEngineShape } from '../../ports/desktop-shell/update-engine'
-import { proxySignIn } from './electron-session-proxy'
+import { loadedNetworkProxy } from '../network-proxy/network-proxy-module'
 
 /**
  * electron-updater. Its `autoUpdater` getter creates the platform updater on first use, so every
@@ -21,7 +21,8 @@ function answerProxySignIn(engine: AppUpdater) {
   if (answeringProxySignIn) return
   answeringProxySignIn = true
   engine.on('login', (authInfo, callback) => {
-    const signIn = proxySignIn(authInfo, 'updater')
+    // No proxy, no network proxy module, and no credentials to give.
+    const signIn = loadedNetworkProxy()?.proxySignIn(authInfo, 'updater') ?? null
     // It is Electron's ClientRequest `login` callback, which cancels when called with no
     // credentials; electron-updater's type asks for both.
     if (signIn === null) Reflect.apply(callback, undefined, [])

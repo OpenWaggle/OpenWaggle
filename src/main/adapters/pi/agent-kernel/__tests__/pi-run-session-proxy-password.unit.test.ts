@@ -33,7 +33,8 @@ vi.mock('@earendil-works/pi-coding-agent', () => ({
   createLocalPowerShellOperations: () => mocks.localShell,
   defineTool: (definition: unknown) => definition,
 }))
-vi.mock('../../../network-proxy/network-proxy-module', () => ({
+vi.mock('../../../network-proxy/network-proxy-module', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../network-proxy/network-proxy-module')>()),
   hostProxyApplied: () => mocks.proxyApplied,
 }))
 vi.mock('../powershell-availability', () => ({ offersPowerShellTool: () => true }))

@@ -2,7 +2,8 @@ import { chmodSync, statSync } from 'node:fs'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { liveProcessEnvironment } from '../../../env'
 import { PROXY_VARIABLES } from '../../../host-proxy-environment'
-import type { ApplyElectronProxy } from '../host-proxy'
+import { fromPartial } from '@total-typescript/shoehorn'
+import type { ElectronSessions } from '../../electron/electron-session-proxy'
 import {
   piSettingsFile,
   readPiHttpProxySetting,
@@ -131,17 +132,18 @@ describe('Settings > Connections > Network proxy', () => {
 
   it('reports a proxy it could not apply, keeps the last one and tries again', async () => {
     const proxy = await startRoutingProxy(await startTarget())
-    const applyElectron = vi.fn<ApplyElectronProxy>(async () => {
+    const setProxy = vi.fn<(config: unknown) => Promise<void>>(async () => {
       throw new Error('the session refused it')
     })
-    await applyPiNetworkProxy(applyElectron)
+    const session = { defaultSession: { setProxy }, fromPartition: () => ({ setProxy }) }
+    await applyPiNetworkProxy(fromPartial<ElectronSessions>({ app: { on: vi.fn() }, session }))
 
     const failed = await saveNetworkProxy(proxy.origin)
     const afterFailure = await readNetworkProxyState()
     const environment = { ...liveProcessEnvironment() }
-    applyElectron.mockResolvedValue(undefined)
+    setProxy.mockResolvedValue(undefined)
     const retried = await saveNetworkProxy(proxy.origin)
-    await applyPiNetworkProxy(async () => undefined)
+    await applyPiNetworkProxy(null)
 
     const problem = `The proxy ${proxy.origin} could not be applied: the session refused it`
     expect(failed).toEqual({ ok: false, error: problem })

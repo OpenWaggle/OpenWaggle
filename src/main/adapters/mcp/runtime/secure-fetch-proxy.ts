@@ -22,6 +22,5 @@ export function mcpProxyRoute() {
 
 /** Whether a request to `url` goes through the Host proxy now, rather than direct. */
 export function goesThroughProxy(url: URL) {
-  const route = mcpProxyRoute()
-  return route?.api.proxyAppliesTo(route.proxy, url) === true
+  return loadedNetworkProxy()?.goesThroughProxy(url) === true
 }

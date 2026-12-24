@@ -1,4 +1,3 @@
-import { applyPiNetworkProxy } from '../network-proxy/network-proxy-module'
 import * as Effect from 'effect/Effect'
 import { LOCAL_UPDATE_CONTRACT_VERSION } from '@shared/types/local-update'
 import type { UpdateChannel } from '@shared/types/update-channel'
@@ -19,6 +18,7 @@ import {
 import { PlatformServicesLive } from '../../platform/platform-services'
 import { executeLocalSessionCommand } from '../../session-host/local-session-client'
 import { sessionsCliResponseText, writeSessionsCliError } from '../../sessions-cli-output'
+import { applyPiNetworkProxy } from '../network-proxy/network-proxy-module'
 import { stopHostForUpdateState } from './host-stop'
 import { linuxInstallPaths } from './linux-install-paths'
 import { makeServerSystem } from './server-system'

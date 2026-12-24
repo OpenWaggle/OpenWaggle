@@ -1,6 +1,7 @@
 import type { BashOperations } from '@earendil-works/pi-coding-agent'
 import { describe, expect, it, vi } from 'vitest'
-import { proxySecrets, withShellProxyPasswordRedaction } from '../shell-proxy-password'
+import { proxySecrets } from '../../../network-proxy/proxy-secrets'
+import { withShellProxyPasswordRedaction } from '../shell-proxy-password'
 
 type ExecOptions = Parameters<BashOperations['exec']>[2]
 
