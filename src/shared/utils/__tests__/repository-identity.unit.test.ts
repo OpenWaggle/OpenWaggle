@@ -58,6 +58,20 @@ describe('repositoryIdentityOf', () => {
     })
   })
 
+  // A hosted name is the hosted provider only on its scheme's default port; on another port it
+  // may be any server, so it is keyed as a self-hosted one: family first and `.git` kept.
+  it.each([
+    { url: 'https://github.com:8443/o/app', key: 'http:github.com:8443/o/app' },
+    { url: 'ssh://git@github.com:8443/o/app.git', key: 'ssh:github.com:8443/o/app.git' },
+    { url: 'git://github.com:9419/o/app', key: 'git:github.com:9419/o/app' },
+    { url: 'ssh://git@gitlab.com:2222/~ana/app', key: 'ssh:~ana@gitlab.com:2222/app' },
+    { url: 'https://github.com:443/o/app.git', key: 'github.com/o/app' },
+    { url: 'ssh://git@github.com:22/o/app', key: 'github.com/o/app' },
+    { url: 'git://github.com:9418/o/app.git', key: 'github.com/o/app' },
+  ])('keys $url as $key', ({ url, key }) => {
+    expect(identityOfOrigin(url)).toEqual({ kind: 'remote', remote: key })
+  })
+
   // `git@github.com:owner/repo` is GitHub's `owner/repo`, not a folder in the git login's home.
   it.each(['github.com', 'gitlab.com', 'bitbucket.org', 'codeberg.org'])(
     'reads an SCP-like path on %s as its HTTPS path',

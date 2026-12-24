@@ -82,6 +82,15 @@ const TRAILING_GIT = /\.git$/u
  * after the colon of `git@github.com:owner/repo` is not a folder in the login's home there.
  */
 const HOSTED_PROVIDERS = new Set(['github.com', 'gitlab.com', 'bitbucket.org', 'codeberg.org'])
+
+/**
+ * Whether a remote's server is a hosted provider: one of `HOSTED_PROVIDERS` on its scheme's
+ * default port (`port` is '' once a default port is dropped). The same name on another port may
+ * be any server, so it is keyed as a self-hosted one.
+ */
+function isHostedProvider(host: string, port: string) {
+  return port === '' && HOSTED_PROVIDERS.has(host)
+}
 /** The remote a repository is known by when it has one: the name `git clone` gives it. */
 const CLONED_REMOTE = 'origin'
 
@@ -99,10 +108,11 @@ function pathSegments(path: string) {
 
 /**
  * `host/path`, with `:port` after the host when the remote names a port other than its default,
- * and `~login@` before it for a path in that login's home folder. On a hosted provider one `.git`
- * at the end of the path is dropped; anywhere, null when that would leave nothing of the last
- * segment, or `.` or `..`. Off the hosted providers the transport family comes first
- * (`ssh:host/path`, `http:host/path`, `git:host/path`), which no hosted key starts with.
+ * and `~login@` before it for a path in that login's home folder. On a hosted provider
+ * (`isHostedProvider`: its name on the default port) one `.git` at the end of the path is
+ * dropped; anywhere, null when that would leave nothing of the last segment, or `.` or `..`.
+ * Everywhere else, a hosted name on another port included, the transport family comes first
+ * (`ssh:host:port/path`, `http:host/path`, `git:host/path`), which no hosted key starts with.
  */
 function remoteKey(
   family: string,
@@ -114,7 +124,7 @@ function remoteKey(
   const name = segments.at(-1) ?? ''
   const bare = name.replace(TRAILING_GIT, '')
   if (bare === '' || RELATIVE_SEGMENTS.has(bare)) return null
-  const hosted = HOSTED_PROVIDERS.has(host)
+  const hosted = isHostedProvider(host, port)
   const path = [...segments.slice(0, -1), hosted ? bare : name].join('/')
   const authority = port === '' ? host : `${host}:${port}`
   const key = home === null ? `${authority}/${path}` : `~${home}@${authority}/${path}`
@@ -132,7 +142,7 @@ interface SshPathPlace {
  * home folder where `homeAllowed`, and an SCP-like path without a leading `/` is in the login's
  * (`inHome`). A home path keeps its home as `~ana@host/path`, and gives no key when no login is
  * named, since the login then comes from each computer's user name or ssh_config. A hosted
- * provider's paths are never in a home folder, and a `~` there gives no key.
+ * provider's paths (`isHostedProvider`) are never in a home folder, and a `~` there gives no key.
  */
 function sshPathKey(host: string, port: string, login: string, path: string, place: SshPathPlace) {
   const slash = path.indexOf('/')
@@ -141,12 +151,12 @@ function sshPathKey(host: string, port: string, login: string, path: string, pla
   if (home !== null) {
     const rest = slash === -1 ? null : pathSegments(path.slice(slash + 1))
     const user = home.login || login
-    if (rest === null || user === '' || HOSTED_PROVIDERS.has(host)) return null
+    if (rest === null || user === '' || isHostedProvider(host, port)) return null
     return remoteKey(SSH_FAMILY, host, port, rest, user)
   }
   const segments = pathSegments(path)
   if (segments === null) return null
-  if (HOSTED_PROVIDERS.has(host) || !place.inHome) {
+  if (isHostedProvider(host, port) || !place.inHome) {
     return remoteKey(SSH_FAMILY, host, port, segments, null)
   }
   return login === '' ? null : remoteKey(SSH_FAMILY, host, port, segments, login)
@@ -202,11 +212,14 @@ function scpKey(remote: string) {
  * for `git`. On a self-hosted server an HTTP path is a route and an SSH path a folder, so the
  * same path in two families stays two repositories. On github.com, gitlab.com, bitbucket.org and
  * codeberg.org, where they are one, the key is `host/path` with no family; it starts with the host
- * name and a family key with `http:`, `ssh:` or `git:`, so the two never meet.
+ * name and a family key with `http:`, `ssh:` or `git:`, so the two never meet. A provider counts
+ * only on its scheme's default port: `https://github.com:8443/o/app` may be any server, so it is
+ * keyed as a self-hosted one (`http:github.com:8443/o/app`, `.git` kept).
  *
  * - The scheme and user are dropped.
  * - The port is dropped when it is the scheme's default: 443 for `https`, 80 for `http`, 22 for
- *   the SSH schemes and 9418 for `git`. Any other port stays, `http://h:443` included.
+ *   the SSH schemes and 9418 for `git`. Any other port stays, `http://h:443` included, and makes
+ *   a hosted provider's name a self-hosted server.
  * - The host is written as the URL parser writes it: lowercase, every IPv4 form dotted, and an
  *   IPv6 address compressed (`[2606:4700:0:0:0:0:0:7]` is `[2606:4700::7]`).
  * - On github.com, gitlab.com, bitbucket.org and codeberg.org one lowercase `.git` at the end
