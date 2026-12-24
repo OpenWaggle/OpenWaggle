@@ -111,7 +111,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.restoreAllMocks()
-  await modules.appearance.resetAppAppearanceForTests()
+  await modules.appearance.appearanceSavesSettledForTests()
   await rm(userData, { recursive: true, force: true })
 })
 

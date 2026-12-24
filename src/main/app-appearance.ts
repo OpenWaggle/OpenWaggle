@@ -86,15 +86,7 @@ export function followAppearanceSetting(userDataDirectory: string) {
   })
 }
 
-/**
- * Waits for the saves under way, then forgets what this process showed and saved, so each test
- * starts from a new process and leaves no file behind.
- */
-export async function resetAppAppearanceForTests() {
-  await saving
-  stopRepainting?.()
-  stopRepainting = null
-  shown = null
-  saved = null
-  saving = Promise.resolve()
+/** The saves under way, so a test leaves no file behind. */
+export function appearanceSavesSettledForTests() {
+  return saving
 }

@@ -32,10 +32,10 @@ function decodeSavedAppearance(text: string) {
   try {
     const decoded = safeDecodeUnknown(savedAppearanceSchema, parseJsonUnknown(text))
     if (decoded.success) return decoded.data.appearance
-    logger.warn('Ignoring a malformed saved Appearance', { issues: decoded.issues })
-  } catch (error) {
-    logger.warn('Ignoring a saved Appearance that is not JSON', { error: String(error) })
+  } catch {
+    // Not JSON: the same as a malformed file.
   }
+  logger.warn('Ignoring a damaged saved Appearance')
   return null
 }
 
