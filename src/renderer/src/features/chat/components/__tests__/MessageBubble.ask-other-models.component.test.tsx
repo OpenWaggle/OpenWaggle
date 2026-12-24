@@ -10,6 +10,7 @@ vi.mock('@/features/session-summary', () => ({
   useSessionMessageImageResources: () => [],
 }))
 
+import { ATTACHMENT_TEXT_PREFIX } from '@/features/chat/lib/useAgentChat.utils'
 import { MessageBubble } from '../MessageBubble'
 
 const RUNTIME = {
@@ -17,6 +18,7 @@ const RUNTIME = {
   extensions: { registry: null, projectPaths: [] },
 }
 const WAIT_FOR_THE_RUN = 'Wait for the current run to finish'
+const CARRIES_FILES = 'That message carries files, which another model cannot be sent yet.'
 
 function userMessage(metadata?: UIMessage['metadata']) {
   const message: UIMessage = {
@@ -109,6 +111,49 @@ describe('Ask other models on a message of the person', () => {
 
     fireEvent.click(ask)
     expect(onAskOtherModels).not.toHaveBeenCalled()
+  })
+
+  it('stays, disabled, with the Host’s reason, on a message that carries a file', () => {
+    const message: UIMessage = {
+      id: 'u2',
+      role: 'user',
+      parts: [
+        { type: 'text', content: 'Rename the helper.' },
+        { type: 'text', content: `${ATTACHMENT_TEXT_PREFIX}notes.md\nbody` },
+      ],
+    }
+    render(<MessageBubble message={message} runtime={RUNTIME} actions={{ onAskOtherModels }} />)
+
+    const ask = screen.getByRole('button', { name: 'Ask other models' })
+    expect(ask).toBeDisabled()
+    expect(ask).toHaveAttribute('title', CARRIES_FILES)
+
+    fireEvent.click(ask)
+    expect(onAskOtherModels).not.toHaveBeenCalled()
+  })
+
+  it('gives the file reason before the wait for a Run, as that one does not pass', () => {
+    const message: UIMessage = {
+      id: 'u3',
+      role: 'user',
+      parts: [
+        { type: 'text', content: 'Look at this.' },
+        { type: 'image', source: { value: 'blob:shot' }, name: 'shot.png' },
+      ],
+    }
+    render(
+      <MessageBubble
+        message={message}
+        runtime={RUNTIME}
+        run={{ isRunActive: true }}
+        actions={{ onAskOtherModels }}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Ask other models' })).toHaveAttribute(
+      'title',
+      CARRIES_FILES,
+    )
   })
 
   it('waits too while the Host holds the Session for a Run it is settling', () => {

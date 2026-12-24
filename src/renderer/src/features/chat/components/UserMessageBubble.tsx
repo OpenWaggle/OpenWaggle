@@ -134,19 +134,33 @@ function promptSendTime(message: UIMessage) {
     : message.createdAt
 }
 
+const ASK_WAITS_FOR_THE_RUN = 'Wait for the current run to finish'
+/** The Host's own words for refusing a message that carries files (`message-not-resendable`). */
+const ASK_CARRIES_FILES = 'That message carries files, which another model cannot be sent yet.'
+
+/**
+ * Why Ask other models cannot be used on a message now, or undefined. The Host refuses a message
+ * that carries files for good, so that reason comes before the wait for a Run.
+ */
+function askUnavailableReason(carriesFiles: boolean, runInProgress: boolean) {
+  if (carriesFiles) return ASK_CARRIES_FILES
+  return runInProgress ? ASK_WAITS_FOR_THE_RUN : undefined
+}
+
 /** Edit, Fork and Ask other models: each shows only where its handler is given. */
 function UserMessageEditActions({
   messageId,
   onBranch,
   onFork,
   onAsk,
-  askWaits,
+  askDisabledReason,
 }: {
   readonly messageId: string
   readonly onBranch: ((messageId: string) => void) | undefined
   readonly onFork: ((messageId: string) => void) | undefined
   readonly onAsk: ((messageId: string) => void) | undefined
-  readonly askWaits: boolean
+  /** Why Ask other models cannot be used on this message now; it shows disabled with this tip. */
+  readonly askDisabledReason: string | undefined
 }) {
   return (
     <>
@@ -164,7 +178,7 @@ function UserMessageEditActions({
         <MessageActionButton
           label="Ask other models"
           onClick={() => onAsk(messageId)}
-          {...(askWaits ? { disabledReason: 'Wait for the current run to finish' } : {})}
+          {...(askDisabledReason === undefined ? {} : { disabledReason: askDisabledReason })}
         >
           <Layers className="size-3" />
         </MessageActionButton>
@@ -216,6 +230,13 @@ export function UserMessageBubble({
     ...capturedImages,
     ...optimisticImages,
   ])
+  const askDisabledReason = askUnavailableReason(
+    attachmentNames.length > 0 ||
+      capturedImages.length > 0 ||
+      optimisticImages.length > 0 ||
+      textParts.some((part) => isLegacyImageInputText(part.content)),
+    askOtherModelsWaits === true,
+  )
   const steerDelivery = message.metadata?.steerDelivery
   const isSteerPreview = steerDelivery !== undefined
 
@@ -261,7 +282,7 @@ export function UserMessageBubble({
                   onBranch={onBranchFromMessage}
                   onFork={onForkFromMessage}
                   onAsk={onAskOtherModels}
-                  askWaits={askOtherModelsWaits === true}
+                  askDisabledReason={askDisabledReason}
                 />
               )}
               <MessageActionButton label="Copy message" onClick={handleCopy}>
