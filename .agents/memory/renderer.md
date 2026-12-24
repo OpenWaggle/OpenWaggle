@@ -206,6 +206,6 @@ Symptom: "Load more sessions" kept appearing and vanishing with nothing new to s
 ## The light Appearance (ADR 0105, #727)
 
 - QA sets the setting via `api.updateSettings`; CDP `emulate` `colorScheme` drives System.
-- Fill: `bg-accent-fill text-on-accent`; tint: `bg-accent-fill/N`. ADR 0105 lists light Host roles.
-- Tailwind inlines shadows, so a heavy one reads `--shadow-strength`; each Appearance's rule sets the lockup's `background-image` (Vite skips `url()` in a custom property).
-- `check:contrast` checks light text on five surfaces and the card. A card's hover step follows DOM ancestry: an inline popover inside a card takes it, a portal does not.
+- Fill `bg-accent-fill text-on-accent`, tint `bg-accent-fill/N`; ADR 0105 has light Host roles.
+- Tailwind inlines shadows: a heavy one reads `--shadow-strength`. Each Appearance's rule names its lockup `background-image`.
+- `check:contrast` checks light text on five surfaces, the card and the title bar, plus four grey-step floors; it finds the card rule by its exact selector. The step follows DOM ancestry (a portal escapes it).
