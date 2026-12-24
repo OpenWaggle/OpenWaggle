@@ -8,7 +8,8 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
  * Saved views of the Pull requests page (issue #702 story 36): named list presets (view, state,
  * filters) the person keeps on this machine, beside the Sidebar's own arrangement in the window's
  * storage. They name no Session and no secret, so the Host does not keep them. A stored view that
- * no longer decodes (a filter removed in a later version) is dropped on load.
+ * no longer decodes (a filter removed in a later version) is dropped on load. Every window of the
+ * app shares that storage, and each takes the views another writes.
  */
 
 const STORAGE_KEY = 'openwaggle:change-request-saved-views:v1'
@@ -113,3 +114,12 @@ export const useChangeRequestSavedViewsStore = create<SavedViewsState>()(
     },
   ),
 )
+
+// zustand's `persist` hears no other window: take another window's write, so the views it saved,
+// renamed or removed show here and the next write here keeps them.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== null && event.key !== STORAGE_KEY) return
+    void useChangeRequestSavedViewsStore.persist.rehydrate()
+  })
+}

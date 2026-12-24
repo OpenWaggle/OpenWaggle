@@ -80,4 +80,34 @@ describe('Saved views of the Pull requests page', () => {
 
     expect(store.getState().views).toEqual([{ id: 'a', name: 'Mine', query: QUERY }])
   })
+
+  it('starts with no views when the stored text is not JSON, and saves over it', async () => {
+    window.localStorage.setItem(STORAGE_KEY, '{"state": {"views": [')
+
+    const { useChangeRequestSavedViewsStore: store } = await loadStore()
+
+    expect(store.getState().views).toEqual([])
+    const view = store.getState().save('Mine', QUERY)
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '')).toMatchObject({
+      state: { views: [view] },
+    })
+  })
+
+  it('takes the views another window saved, so its next write keeps them', async () => {
+    const { useChangeRequestSavedViewsStore: store } = await loadStore()
+    const here = store.getState().save('Here', QUERY)
+    const there = { id: 'there', name: 'There', query: QUERY }
+    // The other window wrote both views; this window hears it as a storage event.
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ state: { views: [here, there] }, version: 1 }),
+    )
+
+    window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }))
+    await vi.waitFor(() => expect(store.getState().views).toEqual([here, there]))
+    store.getState().save('Later', QUERY)
+
+    const stored: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '')
+    expect(stored).toMatchObject({ state: { views: [here, there, { name: 'Later' }] } })
+  })
 })
