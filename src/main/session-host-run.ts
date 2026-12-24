@@ -1,4 +1,7 @@
-import { refreshHostProxy } from './adapters/network-proxy/network-proxy-module'
+import {
+  holdRunsUntilHostProxyApplied,
+  refreshHostProxy,
+} from './adapters/network-proxy/network-proxy-module'
 import { flushCliOutput } from './cli-output-flush'
 import { shellEnvironmentCacheFile } from './desktop-shell-environment-cache'
 import { installDesktopShellEnvironment } from './desktop-shell-environment-process'
@@ -86,13 +89,18 @@ export function hydrateSessionHostShellEnvironment(
     })
   },
 ) {
-  return Promise.resolve()
+  let started: StartedDesktopShellEnvironment | undefined
+  // The proxy follows the login shell's variables (ADR 0107), as soon as they are in, and a Run
+  // waits for it, so its first model request goes through the proxy.
+  const proxyApplied = Promise.resolve().then(async () => {
+    started = start()
+    await started.ready.catch(() => undefined)
+    await refreshHostProxy()
+  })
+  holdRunsUntilHostProxyApplied(proxyApplied)
+  return proxyApplied
     .then(async () => {
-      const started = start()
-      // The proxy follows the login shell's variables (ADR 0107), as soon as they are in.
-      await started.ready.catch(() => undefined)
-      await refreshHostProxy()
-      await started.refreshed
+      await started?.refreshed
       await refreshHostProxy()
     })
     .catch((error: unknown) => {

@@ -4,6 +4,7 @@ import * as Redacted from 'effect/Redacted'
 import { expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
+  proxyApplied: Promise.resolve(),
   operations: new Map<string, BashOperations | undefined>(),
   /** Pi's local shell: prints the proxy address and the GH_TOKEN the command got. */
   localShell: {
@@ -31,6 +32,9 @@ vi.mock('@earendil-works/pi-coding-agent', () => ({
   createLocalBashOperations: () => mocks.localShell,
   createLocalPowerShellOperations: () => mocks.localShell,
   defineTool: (definition: unknown) => definition,
+}))
+vi.mock('../../../network-proxy/network-proxy-module', () => ({
+  hostProxyApplied: () => mocks.proxyApplied,
 }))
 vi.mock('../powershell-availability', () => ({ offersPowerShellTool: () => true }))
 vi.mock('../../pi-session-lifecycle', () => ({
@@ -71,3 +75,29 @@ it.each([
     }
   },
 )
+
+// ADR 0107: the Run's first request leaves through the proxy, not before it is applied.
+it('starts a Run once the Host proxy is applied', async () => {
+  let apply = () => undefined
+  mocks.proxyApplied = new Promise<void>((resolve) => {
+    apply = () => {
+      resolve()
+      return undefined
+    }
+  })
+  mocks.operations.clear()
+  const created = createPiSessionForRun(
+    fromPartial({
+      projectRoot: '/project',
+      workspacePath: '/workspace',
+      services: { cwd: '/workspace' },
+      sessionManager: { buildSessionContext: () => ({ messages: [] }) },
+    }),
+  )
+
+  await new Promise((resolve) => setImmediate(resolve))
+  expect(mocks.operations.size).toBe(0)
+  apply()
+  await created
+  expect(mocks.operations.size).toBe(2)
+})

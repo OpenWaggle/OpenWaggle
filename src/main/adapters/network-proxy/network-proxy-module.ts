@@ -91,6 +91,20 @@ const logger = createLogger('host-proxy')
 let loaded: NetworkProxyApi | null = null
 let setting: string | undefined
 let electron: ApplyElectronProxy | null = null
+let appliedBeforeRuns: Promise<unknown> = Promise.resolve()
+
+/**
+ * Holds {@link hostProxyApplied} until `applying` settles: the Session Host's first apply once
+ * its login-shell environment is in, which may hold the proxy variables.
+ */
+export function holdRunsUntilHostProxyApplied(applying: Promise<unknown>) {
+  appliedBeforeRuns = applying.catch(() => undefined)
+}
+
+/** Settles once the proxy this process applies before its first Run is in place. */
+export function hostProxyApplied() {
+  return appliedBeforeRuns
+}
 
 /**
  * The network proxy module, loaded on its first use. A built app keeps it in a file of its own

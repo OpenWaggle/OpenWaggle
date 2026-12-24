@@ -10,6 +10,7 @@ import {
 } from '@earendil-works/pi-coding-agent'
 import type { ThinkingLevel } from '@shared/types/settings'
 import { desktopShellEnvironmentReady } from '../../../desktop-shell-environment-process'
+import { hostProxyApplied } from '../../network-proxy/network-proxy-module'
 import {
   applyPreparedEnvironment,
   type PreparedEnvironment,
@@ -82,8 +83,10 @@ export async function createPiSessionForRun(input: {
   readonly shellCredential?: RunShellCredential
 }) {
   // Pi's tools start from this process's environment: the user's login-shell PATH, SSH agent
-  // and locale, which the Host hydrates after it listens.
+  // and locale, which the Host hydrates after it listens. The proxy those may set is applied
+  // first (ADR 0107), so the Run's first model request goes through it.
   await desktopShellEnvironmentReady()
+  await hostProxyApplied()
   const windows = process.platform === 'win32'
   const evidenceDirectory = input.scratchDirectory
     ? preparedSessionEvidenceDirectory(input.scratchDirectory)
