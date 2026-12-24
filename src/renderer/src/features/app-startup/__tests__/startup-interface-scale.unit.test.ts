@@ -33,6 +33,7 @@ describe('the startup interface scale', () => {
     document.documentElement.removeAttribute('style')
     document.documentElement.removeAttribute('data-theme')
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     localStorage.clear()
   })
 
@@ -90,6 +91,31 @@ describe('the startup interface scale', () => {
     await runStartupScript()
 
     expect(document.documentElement.dataset.theme).toBe(shown)
+  })
+
+  it.each([
+    [
+      'a cache that is not JSON',
+      () => localStorage.setItem(APPEARANCE_PREFERENCES_CACHE_KEY, '{x'),
+    ],
+    [
+      'a cache that is not an object',
+      () => localStorage.setItem(APPEARANCE_PREFERENCES_CACHE_KEY, '42'),
+    ],
+    [
+      'storage that cannot be read',
+      () =>
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+          throw new Error('The storage is unavailable.')
+        }),
+    ],
+  ])('follows the system with %s, as with no cache', async (_case, damage) => {
+    systemIsDark(false)
+    damage()
+
+    await runStartupScript()
+
+    expect(document.documentElement.dataset.theme).toBe('light')
   })
 
   it.each([true, false])(

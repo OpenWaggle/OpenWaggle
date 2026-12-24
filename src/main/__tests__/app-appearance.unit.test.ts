@@ -140,6 +140,20 @@ describe('the Appearance of the app windows', () => {
     )
   })
 
+  it('saves the choice again with the next Settings when a save failed', async () => {
+    // A directory where the file goes makes the save's rename fail.
+    await mkdir(path.join(savedFile(), 'in-the-way'), { recursive: true })
+    modules.appearance.followAppearanceSetting(userData)
+    settingsArrive('light')
+    await modules.appearance.appearanceSavesSettledForTests()
+
+    await rm(savedFile(), { recursive: true })
+    settingsArrive('light')
+    await modules.appearance.appearanceSavesSettledForTests()
+
+    expect(JSON.parse(await readFile(savedFile(), 'utf8'))).toEqual({ appearance: 'light' })
+  })
+
   it('follows the operating system under System, in windows already open', () => {
     modules.appearance.followAppearanceSetting(userData)
     settingsArrive('system')

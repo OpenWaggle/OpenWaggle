@@ -24,13 +24,18 @@ function member(value: unknown, key: string) {
   return found
 }
 
-/** The cache as JSON, or `undefined` when there is none or it cannot be read. */
+/**
+ * The cache as a JSON object, or `undefined` when there is none, it cannot be read, or it holds
+ * anything but an object, which the renderer drops as damaged too.
+ */
 function readCache() {
   try {
     const raw = localStorage.getItem(APPEARANCE_PREFERENCES_CACHE_KEY)
     if (raw === null) return undefined
     const cached: unknown = JSON.parse(raw)
-    return cached
+    return typeof cached === 'object' && cached !== null && !Array.isArray(cached)
+      ? cached
+      : undefined
   } catch {
     // Unavailable storage or a damaged cache: the window opens with the defaults, and the
     // renderer drops a damaged cache when it restores the appearance.

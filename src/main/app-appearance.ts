@@ -87,10 +87,14 @@ export function showSavedAppearance(userDataDirectory: string, waitMs = SAVED_AP
   return Promise.race([shownSaved, Effect.runPromise(Effect.sleep(waitMs))])
 }
 
+/** Saves a choice the file does not hold yet; a failed save is tried again with the next Settings. */
 function save(userDataDirectory: string, choice: AppearanceChoice) {
   if (saved === choice) return
-  saved = choice
-  saving = saving.then(() => saveAppearance(userDataDirectory, choice))
+  saving = saving
+    .then(() => saveAppearance(userDataDirectory, choice))
+    .then((written) => {
+      if (written) saved = choice
+    })
 }
 
 /**

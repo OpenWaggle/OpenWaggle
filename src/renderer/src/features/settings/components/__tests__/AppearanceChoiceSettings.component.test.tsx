@@ -58,7 +58,9 @@ describe('AppearanceChoiceSettings', () => {
         .map((radio) => radio.textContent),
     ).toEqual(['System', 'Light', 'Dark'])
     expect(checked()).toEqual(['System'])
-    expect(screen.getByText('Follows your computer, which is light right now.')).toBeVisible()
+    expect(screen.getByRole('radiogroup', { name: 'Appearance' })).toHaveAccessibleDescription(
+      'Follows your computer, which is light right now.',
+    )
   })
 
   it('saves a choice made with the arrow keys and shows it in the window at once', async () => {
@@ -73,7 +75,9 @@ describe('AppearanceChoiceSettings', () => {
     expect(appearanceChoices().getByRole('radio', { name: 'Light' })).toHaveFocus()
     expect(checked()).toEqual(['Light'])
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
-    expect(screen.getByText('Stays the same whatever your computer is set to.')).toBeVisible()
+    expect(screen.getByRole('radiogroup', { name: 'Appearance' })).toHaveAccessibleDescription(
+      'Stays the same whatever your computer is set to.',
+    )
     await waitFor(() =>
       expect(ipc.updateSettings).toHaveBeenCalledWith({
         appearancePreferences: { ...DEFAULT_SETTINGS.appearancePreferences, appearance: 'light' },

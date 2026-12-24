@@ -97,7 +97,7 @@ The `openwaggle` command comes with the app. On macOS and Linux, opening the pac
 
 ## Change how OpenWaggle looks
 
-**Appearance** changes how things read without touching your code. **Light and dark** at the top sets one Appearance for every OpenWaggle window, pop-outs included. **System** follows your computer and switches when your computer does; the line under the setting says whether that is light or dark right now. **Light** and **Dark** stay the same whatever your computer is set to. A new install starts on **System**. If you used OpenWaggle before this setting existed, it stays on **Dark** until you choose otherwise.
+**Appearance** changes how things read without touching your code. **Light and dark** at the top sets one Appearance for every OpenWaggle window, pop-outs included. **System** follows your computer and switches when your computer does. The line under the setting says whether that is light or dark right now. **Light** and **Dark** stay the same whatever your computer is set to. A new install starts on **System**. If you used OpenWaggle before this setting existed, it stays on **Dark** until you choose otherwise.
 
 ![Settings > Appearance in light, with Light chosen under Light and dark and the syntax profiles below](/screenshots/settings-appearance-light.png)
 
@@ -105,7 +105,7 @@ Everything with colors of its own follows the Appearance: code, Markdown, diffs 
 
 ![The same section in dark, with Dark chosen](/screenshots/settings-appearance-dark.png)
 
-Pick syntax themes for light, dark and high-contrast appearances. **Color and syntax** opens on the profile for the Appearance on screen; click another profile to edit it. Set terminal colors and choose fonts and sizes for the interface, documents, code and the terminal. **Diff layout** switches between **Unified** and **Side by side**, and **Wrap long lines** stops sideways scrolling in diffs. The diff panel's own controls change the same two settings. **Reduce motion** keeps animation to a minimum instead of following your operating system. These choices apply in every project, and no project file can change them.
+Pick syntax themes for light, dark and high-contrast appearances. **Color and syntax** opens on the profile for the Appearance on screen. Click another profile to edit it. Set terminal colors and choose fonts and sizes for the interface, documents, code and the terminal. **Diff layout** switches between **Unified** and **Side by side**, and **Wrap long lines** stops sideways scrolling in diffs. The diff panel's own controls change the same two settings. **Reduce motion** keeps animation to a minimum instead of following your operating system. These choices apply in every project, and no project file can change them.
 
 ## Set up the preview browser
 

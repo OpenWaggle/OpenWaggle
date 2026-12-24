@@ -104,7 +104,10 @@ export function readSavedAppearance(userDataDirectory: string) {
   )
 }
 
-/** Saves `appearance`; a failure is logged, and the next start draws the previous choice first. */
+/**
+ * Saves `appearance`, answering whether it did. A failure is logged, and the next start draws the
+ * previous choice first.
+ */
 export function saveAppearance(userDataDirectory: string, appearance: AppearanceChoice) {
   const file = appearanceFilePath(userDataDirectory)
   return runPlatformEffect(
@@ -116,11 +119,13 @@ export function saveAppearance(userDataDirectory: string, appearance: Appearance
         Effect.andThen(fs.rename(temporary, file)),
         Effect.tapError(() => Effect.ignore(fs.remove(temporary, { force: true }))),
       )
+      return true
     }).pipe(
       Effect.catch((error) =>
-        Effect.sync(() =>
-          logger.warn('The Appearance could not be saved', { error: error.message }),
-        ),
+        Effect.sync(() => {
+          logger.warn('The Appearance could not be saved', { error: error.message })
+          return false
+        }),
       ),
     ),
   )

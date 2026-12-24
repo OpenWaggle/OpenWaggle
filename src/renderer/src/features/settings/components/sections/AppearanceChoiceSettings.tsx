@@ -1,5 +1,5 @@
 import type { AppearanceChoice } from '@shared/types/appearance-preferences'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state'
 import { useAppearanceName } from '@/shared/hooks/useAppearanceName'
 import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
@@ -25,6 +25,7 @@ export function AppearanceChoiceSettings() {
   const showToast = useUIStore((state) => state.showToast)
   const shown = useAppearanceName()
   const [saving, setSaving] = useState(false)
+  const descriptionId = useId()
 
   // A failed save is shown here; the store puts the previous choice back.
   const choose = (choice: AppearanceChoice) => {
@@ -53,7 +54,7 @@ export function AppearanceChoiceSettings() {
       <div className="flex min-h-14 items-center justify-between gap-4 rounded-lg border border-border bg-bg-card px-5 py-3">
         <div className="min-w-0">
           <div className="text-xs font-medium text-text-primary">Appearance</div>
-          <div className="mt-0.5 text-xs text-text-tertiary">
+          <div id={descriptionId} className="mt-0.5 text-xs text-text-tertiary">
             {choiceDescription(appearance, shown)}
           </div>
         </div>
@@ -62,6 +63,7 @@ export function AppearanceChoiceSettings() {
           options={APPEARANCE_OPTIONS}
           value={appearance}
           pending={saving}
+          describedBy={descriptionId}
           onSelect={choose}
         />
       </div>
