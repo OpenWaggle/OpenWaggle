@@ -99,6 +99,8 @@ export interface ChangeRequestDetail extends VcsChangeRequestDetails, ChangeRequ
   readonly behindBase?: boolean
   /** The commit the base branch pointed at when the host last compared it. */
   readonly baseCommit?: string | null
+  /** The head is in another repository (a fork's), as the host reports it; absent when unknown. */
+  readonly crossRepository?: boolean
 }
 
 export interface ChangeRequestPage {

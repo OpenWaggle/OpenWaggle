@@ -122,6 +122,7 @@ function startBranch<E, R>(
       number: detail.number,
       noun: gitLab ? 'merge request' : 'pull request',
       forkPrefix: gitLab ? 'mr' : 'pr',
+      crossRepository: detail.crossRepository ?? null,
     })
     if (!prepared.ok) return refused(prepared.reason, prepared.message)
     const sessionId = yield* dependencies.createSession({
@@ -147,6 +148,9 @@ function startBranch<E, R>(
         named
           ? null
           : `The Session's worktree could not be put on ${prepared.branch}, so its first Run starts on a branch of its own; check out ${prepared.branch} there.`,
+        prepared.keptUpstream === null
+          ? null
+          : `Your branch ${prepared.branch} already tracks ${prepared.keptUpstream}, so OpenWaggle left it as it was: a push goes there, not to the ${gitLab ? 'merge request' : 'pull request'}.`,
         linked ? null : NOT_LINKED,
       ],
     )

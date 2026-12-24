@@ -20,6 +20,8 @@ export interface ChangeRequestHeadInput {
   readonly headRef: string
   /** "pull request" or "merge request", for the sentences a person reads. */
   readonly noun: string
+  /** The head is in another repository, as the host reports it; null when the host does not say. */
+  readonly crossRepository: boolean | null
 }
 
 export interface WorkOnRefused {
@@ -50,6 +52,11 @@ function fetchFailed(input: ChangeRequestHeadInput, stderr: string) {
   )
 }
 
+export async function validBranchName(projectPath: string, branch: string) {
+  const result = await runGit(projectPath, ['check-ref-format', '--branch', branch])
+  return result.code === 0
+}
+
 export async function commitOf(projectPath: string, ref: string) {
   const result = await runGit(projectPath, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
   return result.code === 0 ? result.stdout.trim() : null
@@ -61,17 +68,24 @@ export async function isAncestor(projectPath: string, ancestor: string, descenda
   return result.code === 0
 }
 
-async function fetchUnderNetworkLock(
-  input: ChangeRequestHeadInput,
-  plan: { readonly remoteRef: string; readonly localRef: string },
-) {
+/** Whether the remote has a branch of the head's name; a fork's head's is never asked for. */
+async function listsHeadBranch(input: ChangeRequestHeadInput) {
+  if (input.crossRepository === true) return { code: 0, listed: false, stderr: '' }
   const listed = await runGit(
     input.projectPath,
     ['ls-remote', input.remoteName, `refs/heads/${input.headRef}`],
     networkGitOptions(HEAD_FETCH_TIMEOUT_MS),
   )
+  return { code: listed.code, listed: listed.stdout.trim() !== '', stderr: listed.stderr }
+}
+
+async function fetchUnderNetworkLock(
+  input: ChangeRequestHeadInput,
+  plan: { readonly remoteRef: string; readonly localRef: string },
+) {
+  const listed = await listsHeadBranch(input)
   if (listed.code !== 0) return fetchFailed(input, listed.stderr)
-  const branchListed = listed.stdout.trim() !== ''
+  const branchListed = listed.listed
   const trackingRef = `refs/remotes/${input.remoteName}/${input.headRef}`
   const refspecs = [
     `+${plan.remoteRef}:${plan.localRef}`,
@@ -86,13 +100,32 @@ async function fetchUnderNetworkLock(
   return { branchListed, trackingRef }
 }
 
+/** Whether the remote's branch of the head's name is the request's own branch. */
+async function isRequestBranch(
+  input: ChangeRequestHeadInput,
+  headCommit: string,
+  fetched: { readonly branchListed: boolean; readonly trackingRef: string },
+) {
+  if (!fetched.branchListed) return false
+  if (input.crossRepository !== null) return !input.crossRepository
+  // The host does not say: the branch is the request's when it holds the head. The numbered ref
+  // can lag a push by a moment, so holding, not equality, is what counts.
+  return isAncestor(input.projectPath, headCommit, fetched.trackingRef)
+}
+
 /**
  * Fetches the request's head into `refs/openwaggle/change-requests/<number>`, and the remote's
- * branch of the head's name when it has one. The request is the remote's own (not a fork's) when
- * that branch holds the head: the numbered ref can lag a push by a moment, so holding, not
- * equality, is what counts.
+ * branch of the head's name when it is the request's own: the host says whether the head is a
+ * fork's, and Git decides only when it does not. A head name Git refuses is refused before any
+ * network call.
  */
 export async function fetchChangeRequestHead(input: ChangeRequestHeadInput) {
+  if (!(await validBranchName(input.projectPath, input.headRef))) {
+    return refusedWorkOn(
+      'unsupported',
+      `The ${input.noun}'s branch ${input.headRef} is not a name Git accepts here.`,
+    )
+  }
   const plan = planChangeRequestFetch(input.url)
   if (plan === null) {
     return refusedWorkOn(
@@ -106,8 +139,7 @@ export async function fetchChangeRequestHead(input: ChangeRequestHeadInput) {
   if ('ok' in fetched) return fetched
   const headCommit = await commitOf(input.projectPath, plan.localRef)
   if (headCommit === null) return fetchFailed(input, '')
-  const holdsHead =
-    fetched.branchListed && (await isAncestor(input.projectPath, headCommit, fetched.trackingRef))
+  const holdsHead = await isRequestBranch(input, headCommit, fetched)
   const head: FetchedChangeRequestHead = {
     ok: true,
     headRef: plan.localRef,

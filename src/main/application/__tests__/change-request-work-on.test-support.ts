@@ -69,7 +69,10 @@ export const FORK = { url: 'https://github.com/acme/app/pull/8', number: 8, head
 
 export function page(
   projectPath: string | null,
-  request: typeof SAME_REPOSITORY & { readonly title?: string },
+  request: typeof SAME_REPOSITORY & {
+    readonly title?: string
+    readonly crossRepository?: boolean
+  },
   state: 'open' | 'merged' = 'open',
 ) {
   const value: ChangeRequestPageDetail = {

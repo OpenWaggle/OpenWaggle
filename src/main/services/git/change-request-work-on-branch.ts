@@ -9,6 +9,7 @@ import {
   fetchChangeRequestHead,
   isAncestor,
   refusedWorkOn,
+  validBranchName,
 } from './change-request-work-on-head'
 import {
   boundGitMutation,
@@ -40,16 +41,13 @@ export interface PreparedChangeRequestBranch {
   /** What the worktree starts from when its branch is gone by the first Run. */
   readonly baseRef: string
   readonly pushesToRequest: boolean
+  /** The upstream an existing branch already had, kept in place of the request's; else null. */
+  readonly keptUpstream: string | null
 }
 
 /** Whether the project's folder is there and is a Git repository. */
 export function projectIsRepository(projectPath: string) {
   return isGitRepository(projectPath)
-}
-
-async function validBranchName(projectPath: string, branch: string) {
-  const result = await runGit(projectPath, ['check-ref-format', '--branch', branch])
-  return result.code === 0
 }
 
 async function checkedOutRefusal(projectPath: string, branch: string, holder: string) {
@@ -94,6 +92,18 @@ async function moveExistingBranch(
   return moved.code === 0 ? null : divergedRefusal(input, branch)
 }
 
+/** The upstream a local branch tracks (`origin/main`), or null when it has none or is new. */
+async function upstreamOf(projectPath: string, branch: string) {
+  const result = await runGit(projectPath, [
+    'rev-parse',
+    '--abbrev-ref',
+    '--symbolic-full-name',
+    `${branch}@{upstream}`,
+  ])
+  const upstream = result.stdout.trim()
+  return result.code === 0 && upstream !== '' ? upstream : null
+}
+
 async function setBranch(input: ChangeRequestBranchInput, branch: string, target: string) {
   const current = await commitOf(input.projectPath, `refs/heads/${branch}`)
   if (current !== null) return moveExistingBranch(input, branch, current, target)
@@ -118,9 +128,15 @@ async function prepareUnderLock(input: ChangeRequestBranchInput, head: FetchedCh
   }
   const targetRef = head.trackingRef ?? head.headRef
   const target = (await commitOf(input.projectPath, targetRef)) ?? head.headCommit
+  const upstreamBefore = await upstreamOf(input.projectPath, branch)
   const refused = await setBranch(input, branch, target)
   if (refused !== null) return refused
-  if (sameRepository) {
+  const requestUpstream = `${input.remoteName}/${input.headRef}`
+  const keptUpstream =
+    sameRepository && upstreamBefore !== null && upstreamBefore !== requestUpstream
+      ? upstreamBefore
+      : null
+  if (sameRepository && keptUpstream === null) {
     const tracked = await runGit(input.projectPath, [
       'branch',
       `--set-upstream-to=${input.remoteName}/${input.headRef}`,
@@ -136,8 +152,9 @@ async function prepareUnderLock(input: ChangeRequestBranchInput, head: FetchedCh
   const prepared: PreparedChangeRequestBranch = {
     ok: true,
     branch,
-    baseRef: sameRepository ? `${input.remoteName}/${input.headRef}` : head.headRef,
-    pushesToRequest: sameRepository,
+    baseRef: sameRepository ? requestUpstream : head.headRef,
+    pushesToRequest: sameRepository && keptUpstream === null,
+    keptUpstream,
   }
   return prepared
 }
