@@ -14,6 +14,7 @@ import type { SessionId } from './brand'
  * - `branch-diverged`: a local branch of that name has commits the request's head lacks.
  * - `request-closed`: the request is merged or closed.
  * - `fetch-failed`: the head could not be fetched.
+ * - `repository-busy`: another OpenWaggle process kept the repository's Git lock past the wait.
  * - `unsupported`: the request's host or address is one OpenWaggle cannot check out.
  */
 export type WorkOnChangeRequestRefusal =
@@ -23,6 +24,7 @@ export type WorkOnChangeRequestRefusal =
   | 'branch-diverged'
   | 'request-closed'
   | 'fetch-failed'
+  | 'repository-busy'
   | 'unsupported'
 
 export type WorkOnChangeRequestResult =

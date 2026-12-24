@@ -81,17 +81,15 @@ function startBranch<E, R>(
   const { detail, projectPath } = page
   const gitLab = detail.repository.provider === 'gitlab'
   return Effect.gen(function* () {
-    const prepared = yield* Effect.promise(() =>
-      prepareChangeRequestBranch({
-        projectPath,
-        remoteName,
-        url: detail.url,
-        headRef: detail.headRef,
-        number: detail.number,
-        noun: gitLab ? 'merge request' : 'pull request',
-        forkPrefix: gitLab ? 'mr' : 'pr',
-      }),
-    )
+    const prepared = yield* prepareChangeRequestBranch({
+      projectPath,
+      remoteName,
+      url: detail.url,
+      headRef: detail.headRef,
+      number: detail.number,
+      noun: gitLab ? 'merge request' : 'pull request',
+      forkPrefix: gitLab ? 'mr' : 'pr',
+    })
     if (!prepared.ok) return refused(prepared.reason, prepared.message)
     const sessionId = yield* dependencies.createSession({
       projectPath,

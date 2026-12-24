@@ -7,8 +7,9 @@ import { SessionId } from '@shared/types/brand'
 import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import * as Effect from 'effect/Effect'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createGitWorktree } from '../../adapters/git/worktree'
+import { startProcessHolding } from '../../services/git/__tests__/mutation-lock-other-process.test-support'
 import { detail, ok } from '../../services/source-control/__tests__/change-request-service-fixtures'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
 import { isRequestHeadBranch, readCheckoutBranch } from '../change-request-linked-session-branch'
@@ -19,6 +20,12 @@ import {
 } from '../change-request-work-on-flow'
 
 const execFileAsync = promisify(execFile)
+
+// A second's wait for another process's lock here, so the held-lock case does not wait minutes.
+vi.mock('../../services/git/git-mutation-bounds', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../services/git/git-mutation-bounds')>()
+  return { ...real, GIT_LOCAL_MUTATION_WAIT_LIMIT_MS: 1000 }
+})
 
 async function git(cwd: string, args: readonly string[]) {
   const { stdout } = await execFileAsync('git', [...args], { cwd })
@@ -169,6 +176,25 @@ describe('workOnChangeRequestWith against real Git', () => {
       'Check out the branch in its own folder, or remove the other worktree first.',
     )
     expect(created).toEqual([])
+  })
+
+  // change-request-work-on-branch.ts took the lock with runWithGitMutationLocks inside
+  // Effect.promise, so a lock another process kept became a defect.
+  it('refuses as repository-busy while another OpenWaggle process keeps the lock', async () => {
+    const { project } = await repositories()
+    const holder = await startProcessHolding(path.join(project, '.git'))
+    try {
+      const { run, created } = workOn(page(project, SAME_REPOSITORY))
+
+      const result = await run
+      expect(result).toMatchObject({ status: 'refused', reason: 'repository-busy' })
+      expect(result.status === 'refused' && result.message).toContain(
+        `Another OpenWaggle process (number ${String(holder.pid)})`,
+      )
+      expect(created).toEqual([])
+    } finally {
+      holder.child.kill('SIGKILL')
+    }
   })
 
   it("refuses the branch the project's own folder has checked out", async () => {

@@ -1,3 +1,4 @@
+import * as Effect from 'effect/Effect'
 import { isGitRepository, runGit } from '../../adapters/git/run-git'
 import { branchWorktreeHolder } from '../../adapters/git/worktree-git'
 import { isSameFolder } from '../../adapters/git/worktree-failures'
@@ -14,7 +15,7 @@ import {
   GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
   GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
 } from './git-mutation-bounds'
-import { runWithGitMutationLocks } from './mutation-lock'
+import { withGitMutationLock } from './mutation-lock'
 
 /*
  * "Work on this" (issue #702 story 44), its local half: the branch a new Session's managed
@@ -144,14 +145,24 @@ async function prepareUnderLock(input: ChangeRequestBranchInput, head: FetchedCh
 /**
  * Fetches the request's head and makes or moves the local branch the Session's worktree will be
  * born on, under the repository's mutation lock. Refuses a branch another worktree (or the
- * project's own folder) has checked out, and one with commits the head lacks.
+ * project's own folder) has checked out, and one with commits the head lacks. A lock another
+ * OpenWaggle process keeps past the wait is refused as `repository-busy`, with the sentence that
+ * names that process; a Git child stopped at its limit or by a stopping Host is a refusal too,
+ * whose message `boundGitMutation` says.
  */
-export async function prepareChangeRequestBranch(input: ChangeRequestBranchInput) {
-  const head = await fetchChangeRequestHead(input)
-  if (!head.ok) return head
-  return runWithGitMutationLocks(
-    [input.projectPath],
-    () => boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () => prepareUnderLock(input, head)),
-    { waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS },
-  )
+export function prepareChangeRequestBranch(input: ChangeRequestBranchInput) {
+  return Effect.gen(function* () {
+    const head = yield* Effect.promise(() => fetchChangeRequestHead(input))
+    if (!head.ok) return head
+    return yield* withGitMutationLock(
+      input.projectPath,
+      Effect.promise(() =>
+        boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () => prepareUnderLock(input, head)),
+      ),
+      {
+        waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
+        refused: (sentence) => refusedWorkOn('repository-busy', sentence),
+      },
+    )
+  })
 }

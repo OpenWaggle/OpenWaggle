@@ -40,7 +40,7 @@ import {
   GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
   GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
 } from '../../../services/git/git-mutation-bounds'
-import { runWithGitMutationLocks, runWithGitNetworkLock } from '../../../services/git/mutation-lock'
+import { runWithGitNetworkLock, withGitMutationLock } from '../../../services/git/mutation-lock'
 import { resolveSourceControlProvider } from '../../../services/source-control/change-request-provider'
 import { createLiveSourceControlResolutionDeps } from '../../../services/source-control/live-resolution-deps'
 import { listSourceControlHosts } from '../../../services/source-control/source-control-hosts-list'
@@ -115,7 +115,7 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
     GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
   },
-  'src/main/services/git/mutation-lock.ts': { runWithGitMutationLocks, runWithGitNetworkLock },
+  'src/main/services/git/mutation-lock.ts': { runWithGitNetworkLock, withGitMutationLock },
   'src/main/services/source-control/change-request-provider.ts': { resolveSourceControlProvider },
   'src/main/services/source-control/live-resolution-deps.ts': {
     createLiveSourceControlResolutionDeps,
