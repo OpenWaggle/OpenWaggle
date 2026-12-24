@@ -1,7 +1,8 @@
 import type { ChangeRequestReviewDraftComment } from '@shared/types/change-request-review-draft'
 import { MessageSquare } from 'lucide-react'
-import type { CSSProperties, KeyboardEvent } from 'react'
+import type { CSSProperties } from 'react'
 import type { DiffCodeViewReview } from '@/features/diff-panel/components'
+import { composerKeyDown } from '@/shared/lib/composer-keys'
 import { Button } from '@/shared/ui/Button'
 import { Spinner } from '@/shared/ui/Spinner'
 import { Textarea } from '@/shared/ui/Textarea'
@@ -43,18 +44,7 @@ function DraftComposer({
   const { saving, error } = drafts.state
   const moved = drafts.moved !== null
   const empty = editor.text.trim() === '' || moved
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Escape') {
-      // The composer's own Escape: the page around it keeps the request open.
-      event.preventDefault()
-      event.stopPropagation()
-      drafts.cancel()
-    }
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-      event.preventDefault()
-      drafts.save()
-    }
-  }
+  const onKeyDown = composerKeyDown({ save: drafts.save, cancel: drafts.cancel })
   return (
     <div className={CARD_CLASS} style={COMMENT_WIDTH_STYLE}>
       <CommentHeading text={heading} draft={false} />

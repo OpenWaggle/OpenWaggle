@@ -1,5 +1,5 @@
 import { Loader2 } from 'lucide-react'
-import { type KeyboardEvent, type ReactNode, useId } from 'react'
+import { type ReactNode, useId } from 'react'
 import { usesAppleShortcuts } from '@/shared/lib/shortcut-display'
 import { Button } from '@/shared/ui/Button'
 
@@ -12,25 +12,6 @@ import { Button } from '@/shared/ui/Button'
 /** A filled accent button, as the page draws its main action. */
 const SAVE_CLASS =
   'inline-flex items-center gap-1.5 rounded-md border border-transparent bg-accent-fill px-2.5 py-1.5 text-xs font-medium text-on-accent transition-colors hover:brightness-110'
-
-/**
- * A form's keys: Escape cancels (and the page does not also leave the request), Mod+Enter saves.
- * A one-line field saves on Enter through the form's own submit.
- */
-export function editFormKeyDown(save: () => void, cancel: () => void) {
-  return (event: KeyboardEvent<HTMLFormElement>) => {
-    if (event.nativeEvent.isComposing) return
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      cancel()
-      return
-    }
-    if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return
-    event.preventDefault()
-    save()
-  }
-}
 
 /** The form's row of Cancel and Save, after `children` (a field that shares the row, or none). */
 export function EditSaveRow({

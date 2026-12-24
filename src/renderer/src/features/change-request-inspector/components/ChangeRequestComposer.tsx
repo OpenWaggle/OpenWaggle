@@ -1,5 +1,6 @@
 import type { ChangeRequestWriteResult } from '@shared/types/change-request-write'
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { composerKeyDown } from '@/shared/lib/composer-keys'
 import { Button } from '@/shared/ui/Button'
 import { Textarea } from '@/shared/ui/Textarea'
 import { FILLED_ACTION_CLASS, WriteError, writeFailureMessage } from './change-request-write-parts'
@@ -26,10 +27,6 @@ interface ComposerProps {
   readonly onDone?: () => void
   /** Shows Cancel; Escape in the field calls it too. */
   readonly onCancel?: () => void
-}
-
-function isModEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
-  return event.key === 'Enter' && (event.metaKey || event.ctrlKey)
 }
 
 /**
@@ -68,19 +65,10 @@ export function ChangeRequestComposer(props: ComposerProps) {
     }
     setError(writeFailureMessage(result))
   }
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.nativeEvent.isComposing) return
-    if (isModEnter(event)) {
-      event.preventDefault()
-      void send()
-      return
-    }
-    if (event.key !== 'Escape' || props.onCancel === undefined) return
-    // The field's own Escape: the pane or page around it keeps its place.
-    event.preventDefault()
-    event.stopPropagation()
-    props.onCancel()
-  }
+  const onKeyDown = composerKeyDown({
+    save: () => void send(),
+    ...(props.onCancel === undefined ? {} : { cancel: props.onCancel }),
+  })
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <Textarea

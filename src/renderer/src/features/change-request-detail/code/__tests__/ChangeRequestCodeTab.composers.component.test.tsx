@@ -62,6 +62,22 @@ describe('Code tab line-comment composer', () => {
     expect(draftChanges()).toEqual([])
   })
 
+  // Checked against `if (event.nativeEvent.isComposing) return` in shared/lib/composer-keys.ts.
+  it('leaves Enter and Escape to an input method while it composes', async () => {
+    renderTab({ capabilities: WRITING })
+    const field = await openComposer()
+    await userEvent.type(field, 'にほん')
+
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true, isComposing: true })
+    fireEvent.keyDown(field, { key: 'Escape', isComposing: true })
+
+    expect(field).toBeInTheDocument()
+    expect(field).toHaveValue('にほん')
+    expect(draftChanges()).toEqual([])
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(draftChanges()).toHaveLength(1))
+  })
+
   // Checked against `moved !== null` in use-review-drafts.ts `save` and `drafts.moved === null` in
   // ChangeRequestDraftComment.tsx `draftReview`.
   it('keeps a comment written before Load new commits off the new lines until it is placed again', async () => {

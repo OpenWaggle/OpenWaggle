@@ -8,7 +8,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useChangeRequestWrite } from '@/queries/change-request-page-writes'
 import { TextInput } from '@/shared/ui/TextInput'
 import { writeFailure } from '../model/detail-actions'
-import { EditSaveRow, editFormKeyDown } from './EditSaveRow'
+import { composerKeyDown } from '@/shared/lib/composer-keys'
+import { EditSaveRow } from './EditSaveRow'
 
 /*
  * Story 40: the request's title and, while it is open, its base branch, edited in the title's
@@ -101,10 +102,7 @@ export function DetailEditForm({ page, titleHeight, onClose }: DetailEditFormPro
       aria-label={`Edit ${noun} ${changeRequestNumberText(provider, detail.number)}`}
       className="flex min-w-0 flex-1 flex-col gap-2"
       style={titleHeight === null ? undefined : { minHeight: titleHeight }}
-      onKeyDown={editFormKeyDown(
-        () => void save(),
-        () => onClose(false),
-      )}
+      onKeyDown={composerKeyDown({ save: () => void save(), cancel: () => onClose(false) })}
       onSubmit={(event) => {
         event.preventDefault()
         void save()

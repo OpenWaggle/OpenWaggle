@@ -3,7 +3,8 @@ import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import { useChangeRequestWrite } from '@/queries/change-request-page-writes'
 import { Textarea } from '@/shared/ui/Textarea'
 import { writeFailure } from '../model/detail-actions'
-import { EditSaveRow, editFormKeyDown } from './EditSaveRow'
+import { composerKeyDown } from '@/shared/lib/composer-keys'
+import { EditSaveRow } from './EditSaveRow'
 
 /*
  * Story 40: the request's description, edited on its card in the conversation, where it is read
@@ -78,7 +79,7 @@ export function DescriptionEditor({ page, onClose }: DescriptionEditorProps) {
     <form
       aria-label="Edit the description"
       className="flex min-w-0 flex-col gap-2"
-      onKeyDown={editFormKeyDown(() => void save(), onClose)}
+      onKeyDown={composerKeyDown({ save: () => void save(), cancel: onClose })}
       onSubmit={(event) => {
         event.preventDefault()
         void save()
