@@ -50,8 +50,9 @@ describe('MCP targets that are IPv6 literals', () => {
     )
   })
 
-  // Before, a public IPv6 literal was refused by accident ("did not resolve"); it is pinned now.
-  it('pins a public IPv6 literal to itself, direct or through the proxy', async () => {
+  // Before, a public IPv6 literal was refused by accident ("did not resolve"). It is accepted as
+  // itself now: pinned on the direct route, named in the CONNECT through the proxy.
+  it('accepts a public IPv6 literal as itself, direct or through the proxy', async () => {
     const pinned = { hostname: '2606:4700:4700::1111', address: '2606:4700:4700::1111', family: 6 }
 
     await expect(validate('https://[2606:4700:4700::1111]/mcp')).resolves.toEqual(pinned)
@@ -61,7 +62,7 @@ describe('MCP targets that are IPv6 literals', () => {
   })
 
   it.each(['64:ff9b::808:808', '2002:808:808::'])(
-    'pins [%s], which carries a public IPv4 address, direct or through the proxy',
+    'accepts [%s], which carries a public IPv4 address, direct or through the proxy',
     async (address) => {
       const pinned = { hostname: address, address, family: 6 }
 
