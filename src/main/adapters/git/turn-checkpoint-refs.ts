@@ -2,6 +2,7 @@ import { turnCheckpointSessionNamespace } from '@shared/utils/turn-checkpoint-re
 import { runChildProcess } from './child-process-run'
 import { gitChildEnvironment } from './git-child-environment'
 import { pathNotFound } from './platform-files'
+import { reachesNoRepository } from './repository-discovery-failures'
 import { gitFailureReason, runGit, type GitExecResult } from './run-git'
 
 const STDERR_LIMIT = 500
@@ -39,7 +40,8 @@ function parseRefSnapshots(stdout: string) {
 }
 
 /**
- * The refs a failed listing leaves to delete: none in a folder that is not a Git repository, and
+ * The refs a failed listing leaves to delete: none in a folder Git reaches no repository through
+ * (`reachesNoRepository`: a removed worktree's `.git` file included, whatever the Git version), and
  * none in a project folder that no longer exists, as they went with it (#634). Any other failure
  * rejects with why Git failed: Git that could not start writes no stderr, and the bare "Could not
  * list" left a pending deletion failing at every Host start with nothing to go on.
@@ -49,7 +51,7 @@ async function refsAfterFailedListing(
   sessionId: string,
   listed: GitExecResult,
 ) {
-  if (listed.stderr.includes('not a git repository')) return []
+  if (reachesNoRepository(listed.stderr)) return []
   // A folder that may be there but cannot be looked at keeps its refs: Git's reason is the one told.
   if (await pathNotFound(projectPath).catch(() => false)) return []
   const stderr = boundedStderr(listed.stderr)

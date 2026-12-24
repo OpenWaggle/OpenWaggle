@@ -119,6 +119,31 @@ describe('deleteSessionTurnCheckpointRefs', { timeout: 15_000 }, () => {
     expect(beforeDelete).toHaveBeenCalledWith([])
   })
 
+  /*
+   * A removed worktree leaves a `.git` file naming its git directory. Git 2.53 says "not a git
+   * repository: <git dir>" there and Git 2.56 "gitfile does not point to a valid repository".
+   */
+  it('finds no refs to delete behind a .git file naming a git directory that is gone', async () => {
+    const folder = await mkdtemp(path.join(tmpdir(), 'openwaggle-checkpoint-refs-gitfile-'))
+    repositoryPath = folder
+    await writeFile(path.join(folder, '.git'), `gitdir: ${path.join(folder, 'gone')}\n`)
+
+    await expect(deleteSessionTurnCheckpointRefs(folder, 'sess-gitfile')).resolves.toEqual([])
+  })
+
+  // Git 2.53 passes over a `.git` FIFO and finds no repository; Git 2.56 stops at it. Windows has
+  // no FIFO in the file system.
+  it.skipIf(process.platform === 'win32')(
+    'finds no refs to delete behind a .git that is neither a file nor a folder',
+    async () => {
+      const folder = await mkdtemp(path.join(tmpdir(), 'openwaggle-checkpoint-refs-fifo-'))
+      repositoryPath = folder
+      await execFileAsync('mkfifo', [path.join(folder, '.git')])
+
+      await expect(deleteSessionTurnCheckpointRefs(folder, 'sess-fifo')).resolves.toEqual([])
+    },
+  )
+
   // Runs on macOS and Linux as a user other than root: Windows has no mode bits to take away,
   // and root enters a folder whatever its mode.
   it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(

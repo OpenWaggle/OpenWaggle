@@ -1,6 +1,7 @@
 import { repositoryIdentityOf } from '@shared/utils/repository-identity'
 import { isMissingPath, withFileSystem } from '../../platform/platform-file-errors'
 import { realPathOf } from './platform-files'
+import { MISSING_GIT_DIRECTORY, NOT_A_REPOSITORY } from './repository-discovery-failures'
 import { type GitExecResult, gitFailureReason, runGit } from './run-git'
 
 /** Local plumbing only; a wedged Git must not hold up a project list. */
@@ -8,17 +9,8 @@ const GIT_TIMEOUT_MS = 10_000
 const GIT_OPTIONS = { timeoutMs: GIT_TIMEOUT_MS }
 /** Git's messages in English whatever the person's language, so the refusals below read. */
 const ENGLISH_GIT_OPTIONS = { ...GIT_OPTIONS, env: { LC_ALL: 'C' } }
-/** Git found no repository in the folder or any folder above it (to a mount point). */
-const NOT_A_REPOSITORY = /not a git repository \(or any (?:of the parent directories|parent up to)/u
 /** `safe.directory`: Git refuses a repository another user owns. */
 const DUBIOUS_OWNERSHIP = /detected dubious ownership/u
-/**
- * A `.git` file that names a git directory that is not there, such as a removed worktree's. Git
- * 2.53 says `not a git repository: <git dir>`; Git 2.56 says `gitfile does not point to a valid
- * repository: <.git file>`.
- */
-const MISSING_GIT_DIRECTORY =
-  /fatal: (?:not a git repository|gitfile does not point to a valid repository): /u
 /** The newline Git ends its answer with; a folder name may end in spaces, so nothing else goes. */
 const FINAL_NEWLINE = /\r?\n$/u
 const COMMON_DIRECTORY = ['rev-parse', '--path-format=absolute', '--git-common-dir']
