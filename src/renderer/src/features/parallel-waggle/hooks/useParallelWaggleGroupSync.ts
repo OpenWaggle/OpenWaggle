@@ -19,6 +19,7 @@ export function useParallelWaggleGroupSync() {
     })
     const unsubscribeResync = api.onSessionHostResyncRequired(() => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.parallelWaggleGroups })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.parallelWaggleHeldSessions })
     })
     return () => {
       unsubscribeEvents()

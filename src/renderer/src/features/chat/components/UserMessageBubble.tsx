@@ -1,5 +1,5 @@
 import type { UIMessage } from '@shared/types/chat-ui'
-import { Check, Copy, GitBranch, GitFork, Waypoints } from 'lucide-react'
+import { Check, Copy, GitBranch, GitFork, Layers, Waypoints } from 'lucide-react'
 import { Children, cloneElement, isValidElement, type ReactNode, useEffect } from 'react'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
@@ -134,16 +134,75 @@ function promptSendTime(message: UIMessage) {
     : message.createdAt
 }
 
+const ASK_WAITS_FOR_THE_RUN = 'Wait for the current run to finish'
+/** The Host's own words for refusing a message that carries files (`message-not-resendable`). */
+const ASK_CARRIES_FILES = 'That message carries files, which another model cannot be sent yet.'
+
+/**
+ * Why Ask other models cannot be used on a message now, or undefined. The Host refuses a message
+ * that carries files for good, so that reason comes before the wait for a Run.
+ */
+function askUnavailableReason(carriesFiles: boolean, runInProgress: boolean) {
+  if (carriesFiles) return ASK_CARRIES_FILES
+  return runInProgress ? ASK_WAITS_FOR_THE_RUN : undefined
+}
+
+/** Edit, Fork and Ask other models: each shows only where its handler is given. */
+function UserMessageEditActions({
+  messageId,
+  onBranch,
+  onFork,
+  onAsk,
+  askDisabledReason,
+}: {
+  readonly messageId: string
+  readonly onBranch: ((messageId: string) => void) | undefined
+  readonly onFork: ((messageId: string) => void) | undefined
+  readonly onAsk: ((messageId: string) => void) | undefined
+  /** Why Ask other models cannot be used on this message now; it shows disabled with this tip. */
+  readonly askDisabledReason: string | undefined
+}) {
+  return (
+    <>
+      {onBranch ? (
+        <MessageActionButton label="Edit from here" onClick={() => onBranch(messageId)}>
+          <GitBranch className="size-3" />
+        </MessageActionButton>
+      ) : null}
+      {onFork ? (
+        <MessageActionButton label="Fork from here" onClick={() => onFork(messageId)}>
+          <GitFork className="size-3" />
+        </MessageActionButton>
+      ) : null}
+      {onAsk ? (
+        <MessageActionButton
+          label="Ask other models"
+          onClick={() => onAsk(messageId)}
+          {...(askDisabledReason === undefined ? {} : { disabledReason: askDisabledReason })}
+        >
+          <Layers className="size-3" />
+        </MessageActionButton>
+      ) : null}
+    </>
+  )
+}
+
 interface UserMessageBubbleProps {
   message: UIMessage
   onBranchFromMessage?: (messageId: string) => void
   onForkFromMessage?: (messageId: string) => void
+  /** Offered by a root Session; it stays, disabled, while a Run is in progress. */
+  onAskOtherModels?: (messageId: string) => void
+  /** A Run is in progress, so Ask other models shows disabled until it ends. */
+  askOtherModelsWaits?: boolean
 }
 
 export function UserMessageBubble({
   message,
   onBranchFromMessage,
   onForkFromMessage,
+  onAskOtherModels,
+  askOtherModelsWaits,
 }: UserMessageBubbleProps) {
   const { copied, copy } = useCopyToClipboard()
   const messageNodeId = message.metadata?.sessionNodeId ?? message.id
@@ -171,6 +230,13 @@ export function UserMessageBubble({
     ...capturedImages,
     ...optimisticImages,
   ])
+  const askDisabledReason = askUnavailableReason(
+    attachmentNames.length > 0 ||
+      capturedImages.length > 0 ||
+      optimisticImages.length > 0 ||
+      textParts.some((part) => isLegacyImageInputText(part.content)),
+    askOtherModelsWaits === true,
+  )
   const steerDelivery = message.metadata?.steerDelivery
   const isSteerPreview = steerDelivery !== undefined
 
@@ -210,22 +276,15 @@ export function UserMessageBubble({
               hover. Their 2px padding makes gap-1 and gap-6 the 8px and 28px between icons. */}
           <div className="absolute -bottom-7 right-0 flex items-center gap-2 pointer-coarse:right-1 pointer-coarse:gap-7">
             <div className="flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/user-msg:opacity-100 hover-none:opacity-100 pointer-coarse:gap-6">
-              {onBranchFromMessage && !isSteerPreview ? (
-                <MessageActionButton
-                  label="Edit from here"
-                  onClick={() => onBranchFromMessage(message.id)}
-                >
-                  <GitBranch className="size-3" />
-                </MessageActionButton>
-              ) : null}
-              {onForkFromMessage && !isSteerPreview ? (
-                <MessageActionButton
-                  label="Fork from here"
-                  onClick={() => onForkFromMessage(message.id)}
-                >
-                  <GitFork className="size-3" />
-                </MessageActionButton>
-              ) : null}
+              {isSteerPreview ? null : (
+                <UserMessageEditActions
+                  messageId={message.id}
+                  onBranch={onBranchFromMessage}
+                  onFork={onForkFromMessage}
+                  onAsk={onAskOtherModels}
+                  askDisabledReason={askDisabledReason}
+                />
+              )}
               <MessageActionButton label="Copy message" onClick={handleCopy}>
                 {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
               </MessageActionButton>

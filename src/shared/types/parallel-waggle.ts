@@ -1,4 +1,5 @@
 import type { SchemaType } from '@shared/schema'
+import type { LineupId } from './brand'
 import type {
   lineupInputSchema,
   lineupModelSchema,
@@ -55,6 +56,18 @@ export type LineupModel = SchemaType<typeof lineupModelSchema>
 export type Lineup = SchemaType<typeof lineupSchema>
 export type LineupInput = SchemaType<typeof lineupInputSchema>
 export type ParallelWaggleDefaults = SchemaType<typeof parallelWaggleDefaultsSchema>
+
+/**
+ * Which Lineup is the default (v1.1, decision 9): the person's own choice, the open project's, and
+ * the Lineup a run or Ask other models resolves to there. A choice is the id stored in the file,
+ * even when it names a Lineup the scope no longer lists, and `effective` is then none.
+ */
+export interface ParallelWaggleDefaultLineups {
+  readonly effective: Lineup | null
+  readonly ownId: LineupId | null
+  /** Always null when no project path was asked about. */
+  readonly projectId: LineupId | null
+}
 
 // Group and member summaries
 export type ParallelWaggleDiffStats = SchemaType<typeof parallelWaggleDiffStatsSchema>

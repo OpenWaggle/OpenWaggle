@@ -54,6 +54,7 @@ export function standaloneParallelWaggleLive() {
       ParallelWaggleService,
       ParallelWaggleService.of({
         listGroups: unavailable,
+        listHeldSessions: unavailable,
         getGroup: unavailable,
         groupForKey: unavailable,
         inspectGroup: unavailable,
@@ -86,6 +87,7 @@ export function standaloneParallelWaggleLive() {
         getDefaults: unavailable,
         setDefaults: unavailable,
         getDefaultLineup: unavailable,
+        getDefaultLineups: unavailable,
         setDefaultLineup: unavailable,
       }),
     ),

@@ -236,6 +236,10 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * 0106), added before 40 shipped: the `parallel-waggle-v1` contract (`sessions:parallel-waggle-v1`)
  * that `openwaggle waggle`, the `openwaggle_waggle` MCP tool and the `hive` tool's Parallel Waggle
  * action send. It is a Session Control style contract, authorized as launching a Session is.
+ * Revision 40 also carries Ask other models and the default Lineup of the Waggle Mode page (v1.1),
+ * added before 40 shipped: the Host UI channels `HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS`, for
+ * the desktop app alone, where the person starts a group from a message of an existing Session and
+ * chooses the default Lineup of their own scope or the project's.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

@@ -65,6 +65,35 @@ export const HOST_UI_REVISION_40_CHANGE_REQUEST_WATCH_CHANNELS = [
   'change-request-watch:stop',
 ] as const satisfies readonly IpcInvokeChannel[]
 
+/**
+ * Revision 40 also carries Ask other models and the default Lineup of the Waggle Mode page
+ * (Parallel Waggle v1.1, ADR 0100 amendment), added before 40 shipped: the person asks other
+ * models about a message of an existing Session (`parallel-waggle:ask-other-models`), and the page
+ * reads and chooses the default Lineup of a scope, the person's or the project's
+ * (`parallel-waggle:get-default-lineups`, `parallel-waggle:set-default-lineup`). The message action
+ * also asks which Sessions a member row holds, whatever its group's state
+ * (`parallel-waggle:list-held-sessions`), since the Host refuses those. They are Host UI
+ * channels for the desktop app alone, the person acting; other callers use `parallel-waggle-v1`. A
+ * revision-39 Host does not know them.
+ */
+export const HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS = [
+  'parallel-waggle:ask-other-models',
+  'parallel-waggle:get-default-lineups',
+  'parallel-waggle:set-default-lineup',
+  'parallel-waggle:list-held-sessions',
+] as const satisfies readonly IpcInvokeChannel[]
+
+/** The two that only read: replayed after an ambiguous failure, answered while the Host drains. */
+export const HOST_UI_REVISION_40_PARALLEL_WAGGLE_READ_ONLY_CHANNELS = [
+  'parallel-waggle:get-default-lineups',
+  'parallel-waggle:list-held-sessions',
+] as const satisfies readonly (typeof HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS)[number][]
+
+/** Choosing a default is one short file write that starts no work, so a draining Host answers it. */
+export const HOST_UI_REVISION_40_PARALLEL_WAGGLE_SETTLING_CHANNELS = [
+  'parallel-waggle:set-default-lineup',
+] as const satisfies readonly (typeof HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS)[number][]
+
 export type HostUiLinkedChangeRequestChannel =
   | (typeof HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS)[number]
   | (typeof HOST_UI_REVISION_40_CHANGE_REQUEST_WATCH_CHANNELS)[number]
@@ -74,4 +103,5 @@ export const HOST_UI_REVISION_40_REQUIRED_CHANNELS = [
   ...HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS,
   ...HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS,
   ...HOST_UI_REVISION_40_CHANGE_REQUEST_WATCH_CHANNELS,
+  ...HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]

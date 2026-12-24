@@ -2,6 +2,7 @@ import type { LineupId } from '@shared/types/brand'
 import type { Lineup, LineupInput, ParallelWaggleDefaults } from '@shared/types/parallel-waggle'
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
+import { ALL_DEFAULT_LINEUPS } from './default-lineups'
 import { queryKeys } from './query-keys'
 
 export function lineupsQueryOptions(projectPath: string | null) {
@@ -29,6 +30,7 @@ export function useSaveLineupMutation(projectPath: string | null) {
         withLineup(lineups, saved),
       )
       await queryClient.invalidateQueries({ queryKey: queryKeys.lineups(projectPath), exact: true })
+      await queryClient.invalidateQueries({ queryKey: ALL_DEFAULT_LINEUPS })
     },
   })
 }
@@ -39,6 +41,10 @@ export function useDeleteLineupMutation(projectPath: string | null) {
   return useMutation({
     mutationFn: (id: LineupId) => api.deleteLineup(id, projectPath),
     onSuccess: async (_result, id) => {
+      // The Host cleared a default that named it. Read that first: the page calls a stored default
+      // stale when it names no listed Lineup, so dropping the Lineup from the list while the old
+      // default is still cached would flash that notice.
+      await queryClient.invalidateQueries({ queryKey: ALL_DEFAULT_LINEUPS })
       queryClient.setQueryData(queryKeys.lineups(projectPath), (lineups: Lineup[] | undefined) =>
         (lineups ?? []).filter((lineup) => lineup.id !== id),
       )

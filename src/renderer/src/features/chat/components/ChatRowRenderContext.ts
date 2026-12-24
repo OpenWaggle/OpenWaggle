@@ -16,6 +16,8 @@ export interface ChatRowRenderContext {
     readonly onBranchFromMessage?: (messageId: string) => void
     readonly onForkFromMessage?: (messageId: string) => void
     readonly onForkFromResponse?: (messageId: string) => void
+    /** Present for a root Session that is in no Parallel Waggle group. */
+    readonly onAskOtherModels?: (messageId: string) => void
     /**
      * The Host holds the Session (a Run, until it settles, or a compaction): no branch or copy is
      * offered.
