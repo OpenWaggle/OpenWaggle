@@ -41,6 +41,12 @@ function focusRow(list: HTMLElement | null, url: string) {
  * request lives in the page's link, so a link and Back reopen it. The list can be hidden beside a
  * request to give the detail the width (story 38).
  */
+/** Focus is nowhere, or still in the detail that closed. */
+function focusLeftWith(detail: HTMLElement | null) {
+  const focused = document.activeElement
+  return focused === null || focused === document.body || Boolean(detail?.contains(focused))
+}
+
 export function PullRequestsPage() {
   const lists = usePullRequestLists()
   const { selected, open, close } = usePullRequestSelection()
@@ -55,23 +61,25 @@ export function PullRequestsPage() {
   const idPrefix = useId()
   const listRef = useRef<HTMLElement>(null)
   const detailRef = useRef<HTMLElement>(null)
-  const returnTo = useRef<string | null>(null)
+  // The request the page showed last, whose row takes focus when it closes.
+  const shownRequest = useRef<string | null>(null)
   const narrow = layout === 'narrow'
   const showList = narrow ? selected === null : !listHidden || selected === null
   const showDetail = !narrow || selected !== null
 
   function closeDetail() {
-    returnTo.current = selected
     close()
   }
 
   useEscapeHotkey(closeDetail, { enabled: narrow && selected !== null })
 
-  // Focus follows the switch on a narrow page: into the request, and back to its row on close.
+  // Focus follows the switch on a narrow page: into the request, and back to its row on close,
+  // however it closed (Back to the list, Escape, the browser's Back), unless the person moved it.
   useEffect(() => {
+    const previous = shownRequest.current
+    shownRequest.current = selected
     if (selected === null) {
-      if (returnTo.current !== null) focusRow(listRef.current, returnTo.current)
-      returnTo.current = null
+      if (previous !== null && focusLeftWith(detailRef.current)) focusRow(listRef.current, previous)
       return
     }
     if (narrow && !detailRef.current?.contains(document.activeElement)) detailRef.current?.focus()

@@ -85,6 +85,7 @@ export function PullRequestSaveView() {
           size="icon-md"
           aria-label="Save view"
           title="Save view"
+          data-save-view=""
           onClick={() => setOpen(!open)}
           className="size-7"
         >

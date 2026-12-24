@@ -3,6 +3,7 @@ import type {
   ChangeRequestPageList,
 } from '@shared/types/change-request-page'
 import { hashKey, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 import { useChangeRequestHostPage } from '@/queries/change-request-page'
 import { changeRequestPageKeys } from '@/queries/change-request-page-keys'
 import { Button } from '@/shared/ui/Button'
@@ -10,7 +11,7 @@ import { useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
 import { groupOf } from '../lib/pull-request-list-model'
 import { PullRequestHostFailureRow } from './PullRequestHostFailure'
 import { PullRequestRowSkeletons } from './PullRequestsListStates'
-import { PullRequestRow } from './PullRequestRow'
+import { PULL_REQUEST_ROW_SELECTOR, PullRequestRow } from './PullRequestRow'
 import type { PullRequestRowsFocus } from './pull-request-rows-focus'
 
 /**
@@ -47,10 +48,43 @@ interface HostPagesInput {
   readonly hide: ReadonlySet<string>
 }
 
+/**
+ * Where focus goes once a page opened from its "Show more", whose button is gone: the page while it
+ * is read, then its first row (or its first control, when every row shows above). Focus the person
+ * moved elsewhere meanwhile stays where it is.
+ */
+function useFocusOpenedPage(takeFocus: boolean, loaded: boolean) {
+  const frame = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const node = frame.current
+    if (!takeFocus || node === null) return
+    const focused = document.activeElement
+    if (focused !== null && focused !== document.body && focused !== node) return
+    const first = loaded
+      ? node.querySelector<HTMLElement>(`${PULL_REQUEST_ROW_SELECTOR}, button`)
+      : null
+    ;(first ?? node).focus()
+  }, [takeFocus, loaded])
+  return frame
+}
+
 /** One host's next page, read when shown, then its own "Show more" when it has another. */
-function HostPage(input: HostPagesInput) {
+function HostPage({ takeFocus, ...input }: HostPagesInput & { readonly takeFocus: boolean }) {
   const { query, host, cursor } = input
   const page = useChangeRequestHostPage(query, host, cursor)
+  const frame = useFocusOpenedPage(takeFocus, page.result !== null || Boolean(page.error))
+  return (
+    <div ref={frame} tabIndex={-1} className="focus:outline-none">
+      <HostPageBody {...input} page={page} />
+    </div>
+  )
+}
+
+function HostPageBody({
+  page,
+  ...input
+}: HostPagesInput & { readonly page: ReturnType<typeof useChangeRequestHostPage> }) {
+  const { query, host, cursor } = input
   const queryClient = useQueryClient()
   const retry = () => {
     void queryClient.invalidateQueries({
@@ -119,7 +153,9 @@ function HostPageRows({
  */
 export function PullRequestHostMore(input: HostPagesInput) {
   const id = hostPageId(input.query, input.host, input.cursor)
-  if (input.pages.has(id)) return <HostPage {...input} />
+  // Set by this button's press, so a page shown again after a tab switch takes no focus.
+  const [pressed, setPressed] = useState(false)
+  if (input.pages.has(id)) return <HostPage {...input} takeFocus={pressed} />
   return (
     <Button
       variant="ghost"
@@ -127,7 +163,10 @@ export function PullRequestHostMore(input: HostPagesInput) {
       fullWidth
       align="start"
       className="mt-0.5 px-2.5 py-1.5 text-text-tertiary"
-      onClick={() => input.pages.open(id)}
+      onClick={() => {
+        setPressed(true)
+        input.pages.open(id)
+      }}
     >
       {input.named ? `Show more from ${input.host}` : 'Show more'}
     </Button>

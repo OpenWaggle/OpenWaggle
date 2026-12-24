@@ -58,6 +58,15 @@ function RenameField({
   )
 }
 
+/** Focuses the saved view after the one `nameButton` names, or else the tabs' Save view. */
+function focusAfterRemoval(nameButton: HTMLElement | null) {
+  const next = nameButton?.closest('[data-saved-view]')?.nextElementSibling
+  const nextView = next?.matches('[data-saved-view]') ? next.querySelector('button') : null
+  const page = nameButton?.closest('section')
+  const saveView = page?.querySelector<HTMLElement>('[data-save-view]') ?? null
+  ;(nextView ?? saveView)?.focus()
+}
+
 /** One saved view: its name opens it, its menu renames or removes it. */
 function SavedView({
   view,
@@ -89,6 +98,7 @@ function SavedView({
   const opened = openedView(view.query)
   return (
     <div
+      data-saved-view=""
       className={cn(
         'flex h-6 max-w-full items-center rounded-md border text-xs',
         active ? 'border-accent/40 bg-bg-hover text-text-primary' : 'border-border-light',
@@ -145,6 +155,8 @@ function SavedView({
           radius="none"
           role="menuitem"
           onClick={() => {
+            // The view's buttons leave with it: focus goes on, to the next view or Save view.
+            focusAfterRemoval(nameButton.current)
             setMenuOpen(false)
             remove(view.id)
             setRemovedView({ view, index })
