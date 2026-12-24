@@ -78,7 +78,7 @@ describe('secure MCP network policy', () => {
 
   it('passes the validated target to the HTTP connector instead of resolving again', async () => {
     const fetchFn = vi.fn(
-      async (_url: URL, _init: RequestInit, target: { readonly address: string }) => {
+      async (_url: URL, _init: RequestInit, target: { readonly address: string | null }) => {
         expect(target.address).toBe('93.184.216.34')
         return new Response('ok')
       },

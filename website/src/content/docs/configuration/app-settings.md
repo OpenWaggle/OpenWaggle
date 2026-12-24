@@ -34,6 +34,8 @@ With no address saved, OpenWaggle uses `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY
 
 A saved proxy applies to new requests right away, with no restart. A command that is already running keeps the proxy it started with. The address is saved as `httpProxy` in Pi's `~/.pi/agent/settings.json`, so the `pi` CLI uses the same proxy.
 
+Behind a proxy, the proxy decides which MCP servers can be reached, as it does for a browser. OpenWaggle still refuses a server whose name it finds on a private network, as it does without a proxy.
+
 If the proxy cannot be reached, errors name it, for example **The proxy http://proxy.example.com:8080 failed: connect ECONNREFUSED**.
 
 The proxy variables OpenWaggle reads are listed in [Environment variables](/docs/reference/environment-variables#network-proxy).

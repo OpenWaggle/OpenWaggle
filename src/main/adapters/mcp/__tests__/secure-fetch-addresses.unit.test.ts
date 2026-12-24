@@ -96,7 +96,7 @@ describe('MCP network addresses', () => {
       allowPlainHttp: true,
     })
 
-    expect(isLoopbackAddress(target.address)).toBe(true)
-    expect(target.family).toBe(ipFamily(target.address))
+    expect(isLoopbackAddress(target.address ?? '')).toBe(true)
+    expect(target.family).toBe(ipFamily(target.address ?? ''))
   })
 })

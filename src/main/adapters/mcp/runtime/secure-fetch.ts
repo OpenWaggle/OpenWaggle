@@ -1,7 +1,5 @@
 import type { FetchLike } from '@modelcontextprotocol/client'
 import type { Dispatcher1Wrapper } from 'undici'
-import type { HostProxy } from '../../../host-proxy-environment'
-import { loadedNetworkProxy } from '../../network-proxy/network-proxy-module'
 import { loadUndici } from '../../undici/undici'
 import type { UndiciModule } from '../../undici/undici-module'
 import {
@@ -12,6 +10,7 @@ import {
 } from './mcp-network-hosts'
 import { limitMcpResponseBytes } from './response-byte-limit'
 import { McpFetchRequests } from './secure-fetch-close'
+import { goesThroughProxy, type McpProxyRoute, mcpProxyRoute } from './secure-fetch-proxy'
 import { type HostnameResolver, isPrivateAddress, resolveHostname } from './secure-fetch-addresses'
 import { assertResolvedLoopbackAllowed, ipFamily, isLoopbackAddress } from './secure-fetch-loopback'
 
@@ -25,11 +24,10 @@ const HTTP_MOVED_PERMANENTLY = 301
 const HTTP_FOUND = 302
 const HTTP_SEE_OTHER = 303
 
-export interface ValidatedMcpNetworkTarget {
-  readonly hostname: string
-  readonly address: string
-  readonly family: 4 | 6
-}
+/** A target the secure fetch may reach: its pinned address, or none for one left to the proxy. */
+export type ValidatedMcpNetworkTarget =
+  | { readonly hostname: string; readonly address: string; readonly family: 4 | 6 }
+  | { readonly hostname: string; readonly address: null; readonly family: null }
 
 export type PinnedFetch = (
   url: URL,
@@ -77,6 +75,8 @@ export async function validateMcpNetworkTarget(input: {
   readonly allowPlainHttp?: boolean
   readonly websocket?: boolean
   readonly resolveHostname?: HostnameResolver
+  /** Through the Host proxy, a name that does not resolve here is the proxy's (ADR 0107). */
+  readonly throughProxy?: boolean
 }) {
   if (input.url.username || input.url.password) {
     throw new Error('MCP network URLs cannot contain credentials.')
@@ -90,8 +90,18 @@ export async function validateMcpNetworkTarget(input: {
   const addresses = await (input.resolveHostname ?? resolveHostname)(input.url.hostname, {
     all: true,
     verbatim: true,
+  }).catch((error: unknown) => {
+    if (input.throughProxy === true) return []
+    throw error
   })
   if (addresses.length === 0) {
+    if (input.throughProxy === true) {
+      return {
+        hostname: input.url.hostname,
+        address: null,
+        family: null,
+      } satisfies ValidatedMcpNetworkTarget
+    }
     throw new Error(`MCP hostname did not resolve: ${input.url.hostname}.`)
   }
   assertResolvedLoopbackAllowed(input.url.hostname, addresses, input.allowLoopback)
@@ -137,25 +147,16 @@ type PinnedLookup = (
 
 export function createPinnedMcpLookup(target: ValidatedMcpNetworkTarget) {
   return ((_hostname, options, callback) => {
+    if (target.address === null) {
+      callback(new Error(`MCP hostname did not resolve: ${target.hostname}.`), [])
+      return
+    }
     if (options.all) {
       callback(null, [{ address: target.address, family: target.family }])
       return
     }
     callback(null, target.address, target.family)
   }) satisfies PinnedLookup
-}
-
-/** The Host's proxy (ADR 0107) and the module that builds its dispatcher, while one is set. */
-interface ProxyRoute {
-  readonly proxy: HostProxy
-  readonly api: NonNullable<ReturnType<typeof loadedNetworkProxy>>
-}
-
-function proxyRoute() {
-  const api = loadedNetworkProxy()
-  const proxy = api?.activeHostProxy() ?? null
-  const route: ProxyRoute | null = api === null || proxy === null ? null : { proxy, api }
-  return route
 }
 
 /**
@@ -166,7 +167,7 @@ function dispatcherFor(
   undici: UndiciModule,
   target: ValidatedMcpNetworkTarget,
   dispatchers: Map<string, Dispatcher1Wrapper>,
-  route: ProxyRoute | null,
+  route: McpProxyRoute | null,
 ) {
   const proxyKey = route === null ? '' : JSON.stringify(route.proxy)
   const key = `${target.hostname.toLowerCase()}\0${target.address}\0${String(target.family)}\0${proxyKey}`
@@ -234,7 +235,7 @@ export function createSecureMcpFetch(input: {
   // request's dispatcher exists by the time a close looks for the ones to end.
   const pinnedFetch: PinnedFetch = async (url, init, target) => {
     const undici = await loadUndici()
-    const route = proxyRoute()
+    const route = mcpProxyRoute()
     return requests.send(init, (signal) => {
       const requestInit: DispatcherRequestInit = {
         ...init,
@@ -259,6 +260,7 @@ export function createSecureMcpFetch(input: {
           ...(input.allowLoopback !== undefined ? { allowLoopback: input.allowLoopback } : {}),
           ...(input.allowPlainHttp ? { allowPlainHttp: true } : {}),
           ...(input.resolveHostname ? { resolveHostname: input.resolveHostname } : {}),
+          throughProxy: goesThroughProxy(url),
         })
         const response = await (input.fetchFn ?? pinnedFetch)(url, init, target)
         if (!REDIRECT_STATUSES.has(response.status)) {

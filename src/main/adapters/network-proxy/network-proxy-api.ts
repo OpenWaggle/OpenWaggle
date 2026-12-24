@@ -5,4 +5,5 @@
  */
 export { activeHostProxy, applyHostProxy } from './host-proxy'
 export { hostProxyDispatcher } from './host-proxy-dispatcher'
+export { proxyAppliesTo } from './host-proxy-route'
 export { readNetworkProxyState, writeNetworkProxySetting } from './network-proxy-settings'

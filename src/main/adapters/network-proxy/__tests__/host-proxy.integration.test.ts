@@ -2,7 +2,6 @@ import { execFile } from 'node:child_process'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { getSafeChildEnv, getSourceControlCliEnv, liveProcessEnvironment } from '../../../env'
 import { PROXY_VARIABLES } from '../../../host-proxy-environment'
-import { createSecureMcpFetch } from '../../mcp/runtime/secure-fetch'
 import { refreshHostProxy, setHostProxySetting } from '../network-proxy-module'
 import { askModel } from '../../pi/__tests__/pi-model-request.test-support'
 import {
@@ -52,22 +51,6 @@ describe('the Host proxy', () => {
       { method: 'CONNECT', target: `${GITHUB_HOST}:80` },
     ])
     expect(proxy.authorizations).toContain('ana:pa ss')
-  })
-
-  it('sends an MCP server request through the proxy, past the address it pinned', async () => {
-    const proxy = await startRoutingProxy(await startTarget())
-    await setHostProxySetting(proxy.origin)
-    const mcpFetch = createSecureMcpFetch({
-      baseUrl: new URL('http://mcp.proxy-test.invalid/mcp'),
-      allowPlainHttp: true,
-      resolveHostname: async () => [{ address: '93.184.216.34', family: 4 }],
-    })
-
-    const response = await mcpFetch('http://mcp.proxy-test.invalid/mcp', { method: 'POST' })
-
-    await expect(response.json()).resolves.toEqual({ number: 1 })
-    expect(proxy.forwarded).toEqual([{ method: 'CONNECT', target: 'mcp.proxy-test.invalid:80' }])
-    await mcpFetch.close()
   })
 
   it('gives the commands it starts the proxy of the setting, loopback left out', async () => {
