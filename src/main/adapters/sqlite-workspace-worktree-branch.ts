@@ -28,13 +28,7 @@ export function nameWorktreeBranch(
     const rows = yield* sql<ChangesRow>`SELECT changes() AS changes`
     return (rows[0]?.changes ?? 0) > 0
   })
-  return sql
-    .withTransaction(update)
-    .pipe(
-      Effect.mapError(
-        (cause) => new Error("Failed to name the Session worktree's branch.", { cause }),
-      ),
-    )
+  return sql.withTransaction(update)
 }
 
 interface StartedRow {
@@ -74,8 +68,5 @@ export function startedWorktreeSession(
       const row = rows[0]
       return row === undefined ? null : { sessionId: row.session_id, branch: row.worktree_branch }
     }),
-    Effect.mapError(
-      (cause) => new Error('Failed to read the Sessions Work on this started.', { cause }),
-    ),
   )
 }

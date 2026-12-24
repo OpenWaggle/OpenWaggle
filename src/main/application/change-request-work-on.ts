@@ -7,14 +7,10 @@ import {
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
 import * as Effect from 'effect/Effect'
-import * as SqlClient from 'effect/sql/SqlClient'
 import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../adapters/source-control/github-change-requests/github-change-requests-module'
 import { createLogger } from '../logger'
+import { ChangeRequestSessionWorkspaces } from '../ports/change-request-session-workspaces'
 import type { LinkedChangeRequestRepository } from '../ports/linked-change-request-repository'
-import {
-  nameWorktreeBranch,
-  startedWorktreeSession,
-} from '../adapters/sqlite-workspace-worktree-branch'
 import { readChangeRequestFromWindow } from '../services/source-control/change-request-page-api'
 import type { ChangeRequestPageBackend } from '../services/source-control/change-request-page-backend'
 import { resolveSourceControlProvider } from '../services/source-control/change-request-provider'
@@ -112,7 +108,8 @@ function createSession(input: NewChangeRequestSession) {
 /** Named before the Session's first Run, which births the worktree on that branch. */
 function nameBranch(sessionId: SessionId, branch: string) {
   return Effect.gen(function* () {
-    return yield* nameWorktreeBranch(yield* SqlClient.SqlClient, { sessionId, branch })
+    const workspaces = yield* ChangeRequestSessionWorkspaces
+    return yield* workspaces.nameWorktreeBranch({ sessionId, branch })
   }).pipe(
     Effect.tapError((cause) =>
       Effect.sync(() =>
@@ -139,12 +136,12 @@ function startedSession(input: {
       { url: input.url },
       settingsGitHubHostTest(settings),
     )
-    const found = yield* startedWorktreeSession(yield* SqlClient.SqlClient, {
+    const workspaces = yield* ChangeRequestSessionWorkspaces
+    return yield* workspaces.startedWorktreeSession({
       requestKey: identity === null ? null : linkedChangeRequestKey(identity),
       projectPath: input.projectPath,
       branches: input.branches,
     })
-    return found === null ? null : { sessionId: SessionId(found.sessionId), branch: found.branch }
   })
 }
 
@@ -163,15 +160,15 @@ function link(sessionId: SessionId, { url, ...snapshot }: LinkedRequest) {
  * branch, with the request linked to it, or the refusal that says what to do.
  */
 export function workOnChangeRequest(url: string, backend: ChangeRequestPageBackend) {
-  return workOnChangeRequestWith<unknown, SqlClient.SqlClient | LinkedChangeRequestRepository>(
-    url,
-    {
-      readDetail: (detailUrl) => readDetail(detailUrl, backend),
-      remoteName,
-      startedSession,
-      createSession,
-      nameWorktreeBranch: nameBranch,
-      link,
-    },
-  )
+  return workOnChangeRequestWith<
+    unknown,
+    ChangeRequestSessionWorkspaces | LinkedChangeRequestRepository
+  >(url, {
+    readDetail: (detailUrl) => readDetail(detailUrl, backend),
+    remoteName,
+    startedSession,
+    createSession,
+    nameWorktreeBranch: nameBranch,
+    link,
+  })
 }

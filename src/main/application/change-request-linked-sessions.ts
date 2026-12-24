@@ -3,20 +3,17 @@ import type {
   ChangeRequestLinkedSessions,
 } from '@shared/types/change-request-linked-sessions'
 import * as Effect from 'effect/Effect'
-import * as SqlClient from 'effect/sql/SqlClient'
-import { sessionsLinking } from '../adapters/sqlite-change-request-linking-sessions'
-import { repositoryError } from '../adapters/sqlite-change-request-watch-rows'
+import { ChangeRequestSessionWorkspaces } from '../ports/change-request-session-workspaces'
 import {
   type CheckoutBranchReader,
   isRequestHeadBranch,
-  readCheckoutBranch,
 } from './change-request-linked-session-branch'
 
 /*
  * The Sessions that link each of the Pull requests page's rows (issue #702 story 37), and the
  * detail's "Open Session" and "Open in Changes" (story 33). One query for every key; a key no
- * Session links answers no Sessions. It loads with the pull request tools' module, so it reads the
- * Host's database itself.
+ * Session links answers no Sessions. It loads with the pull request tools' module, which binds
+ * `ChangeRequestSessionWorkspaces`.
  */
 
 /** Git reads of the Sessions' folders in flight at once; each folder is read once per call. */
@@ -48,15 +45,15 @@ async function branchesOf(rows: readonly LinkingFolder[], readBranch: CheckoutBr
 
 export function listChangeRequestLinkedSessions(
   keys: readonly string[],
-  readBranch: CheckoutBranchReader = readCheckoutBranch,
+  readBranch?: CheckoutBranchReader,
 ) {
   return Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
+    const workspaces = yield* ChangeRequestSessionWorkspaces
     const unique = [...new Set(keys)]
-    const rows = yield* sessionsLinking(sql, unique).pipe(
-      Effect.mapError(repositoryError('change-request-linking-sessions')),
+    const rows = yield* workspaces.linking(unique)
+    const branches = yield* Effect.promise(() =>
+      branchesOf(rows, readBranch ?? workspaces.checkoutBranch),
     )
-    const branches = yield* Effect.promise(() => branchesOf(rows, readBranch))
     const byKey = new Map<string, ChangeRequestLinkedSession[]>(unique.map((key) => [key, []]))
     for (const row of rows) {
       const branch = row.checkoutPath === null ? null : (branches.get(row.checkoutPath) ?? null)

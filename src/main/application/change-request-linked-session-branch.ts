@@ -1,5 +1,3 @@
-import { runGit } from '../adapters/git/run-git'
-
 /*
  * Whether a Session that links a request works on the request's head branch now (issue #702 story
  * 33): the detail's "Open in Changes" shows only for such a Session. Git answers at the time of
@@ -8,21 +6,6 @@ import { runGit } from '../adapters/git/run-git'
 
 /** The branch a folder has checked out, or null when it has none (detached, missing, not Git). */
 export type CheckoutBranchReader = (folder: string) => Promise<string | null>
-
-/** A local read; it never reaches a remote, so a short bound only guards a wedged Git. */
-const BRANCH_READ_TIMEOUT_MS = 5_000
-
-export const readCheckoutBranch: CheckoutBranchReader = async (folder) => {
-  try {
-    const result = await runGit(folder, ['symbolic-ref', '--quiet', '--short', 'HEAD'], {
-      timeoutMs: BRANCH_READ_TIMEOUT_MS,
-    })
-    const branch = result.stdout.trim()
-    return result.code === 0 && branch !== '' ? branch : null
-  } catch {
-    return null
-  }
-}
 
 interface LinkedRequestHead {
   readonly provider: string | null

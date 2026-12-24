@@ -5,7 +5,6 @@ import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
 import type { ChangeRequestReviewDraftResult } from '@shared/types/change-request-review-draft'
 import type { LinkedChangeRequestTarget } from '@shared/types/linked-change-request'
 import * as Effect from 'effect/Effect'
-import { SqliteChangeRequestReviewDraftRepositoryLive } from '../adapters/sqlite-change-request-review-draft-repository'
 import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
 import { requestTarget } from '../services/source-control/change-request-url-target'
 import {
@@ -62,10 +61,7 @@ function run(request: ChangeRequestTarget, operation: DraftOperation) {
   ])
 }
 
-/*
- * The store loads with the pull request tools' module, so the Host's runtime does not provide it:
- * each operation provides it over the Host's database.
- */
+/* The store loads with the pull request tools' module, which binds it over the Host's database. */
 export function runReviewDraftOperation(
   target: LinkedChangeRequestTarget,
   operation: DraftOperation,
@@ -74,7 +70,6 @@ export function runReviewDraftOperation(
     Effect.flatMap((request) =>
       request === null ? Effect.succeed(UNKEYED) : run(request, operation),
     ),
-    Effect.provide(SqliteChangeRequestReviewDraftRepositoryLive),
   )
 }
 
@@ -82,6 +77,5 @@ export function runReviewDraftOperation(
 export function clearReviewDraftOf(target: LinkedChangeRequestTarget) {
   return draftTargetOf(target).pipe(
     Effect.flatMap((request) => (request === null ? Effect.void : clearReviewDraft(request))),
-    Effect.provide(SqliteChangeRequestReviewDraftRepositoryLive),
   )
 }

@@ -135,4 +135,4 @@ export { pullRequestGrants } from './pull-request-tool-grants'
 export {
   runChangeRequestPageChannel,
   runChangeRequestPageRead,
-} from '../../../application/change-request-page-channels'
+} from './pull-request-tools-page-channels'

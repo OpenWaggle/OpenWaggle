@@ -2,29 +2,10 @@ import { Schema } from '@shared/schema'
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import type * as SqlClient from 'effect/sql/SqlClient'
+import type { ChangeRequestLinkingSession } from '../ports/change-request-session-workspaces'
 import { decodeSqlRows } from './sqlite-row-schema'
 
 /* The Sessions that link each of a list's requests, with what a row shows of them (story 37). */
-
-/** One Session that links a request, as the Pull requests page's rows name it. */
-interface ChangeRequestLinkingSession {
-  readonly key: string
-  readonly sessionId: SessionId
-  readonly title: string
-  readonly projectPath: string | null
-  readonly archived: boolean
-  readonly watching: boolean
-  /** The request's provider and number, which name a fork's local branch. */
-  readonly provider: string | null
-  readonly number: number | null
-  /** The request's head branch as the link's snapshot last read it, or null before a read. */
-  readonly headRef: string | null
-  /**
-   * The folder the Session works in: its ready Workspace, or its project's checkout when it has
-   * none. Null for a Chat folder or a worktree that is not ready (not born yet, missing, going).
-   */
-  readonly checkoutPath: string | null
-}
 
 const linkingRowSchema = Schema.Struct({
   request_key: Schema.String,

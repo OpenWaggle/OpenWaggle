@@ -3,7 +3,8 @@ import { SESSION_TITLE_MAX_LENGTH } from '@shared/session-title'
 import { describe, expect, it, vi } from 'vitest'
 import { createGitWorktree } from '../../adapters/git/worktree'
 import { startProcessHolding } from '../../services/git/__tests__/mutation-lock-other-process.test-support'
-import { isRequestHeadBranch, readCheckoutBranch } from '../change-request-linked-session-branch'
+import { readCheckoutBranch } from '../../adapters/sqlite-change-request-session-workspaces'
+import { isRequestHeadBranch } from '../change-request-linked-session-branch'
 import {
   FORK,
   git,

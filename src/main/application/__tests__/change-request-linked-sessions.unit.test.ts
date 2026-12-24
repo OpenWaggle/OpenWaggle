@@ -3,6 +3,8 @@ import * as Effect from 'effect/Effect'
 import * as SqlClient from 'effect/sql/SqlClient'
 import { describe, expect, it } from 'vitest'
 import { startChangeRequestWatch } from '../change-request-watch'
+import { SqliteChangeRequestSessionWorkspacesLive } from '../../adapters/sqlite-change-request-session-workspaces'
+import type { CheckoutBranchReader } from '../change-request-linked-session-branch'
 import { listChangeRequestLinkedSessions } from '../change-request-linked-sessions'
 import { linkChangeRequest, unlinkChangeRequest } from '../linked-change-requests'
 import {
@@ -15,6 +17,13 @@ import {
 /* The Sessions linking each of the Pull requests page's rows (issue #702 story 37). */
 
 const KEY = 'github:github.com/o/r#12'
+
+/** The read over the Host's database, as the pull request tools' module binds it. */
+function linkedSessions(keys: readonly string[], readBranch?: CheckoutBranchReader) {
+  return listChangeRequestLinkedSessions(keys, readBranch).pipe(
+    Effect.provide(SqliteChangeRequestSessionWorkspacesLive),
+  )
+}
 const URL = 'https://github.com/o/r/pull/12'
 
 describe('the Sessions linking a list of requests', () => {
@@ -39,7 +48,7 @@ describe('the Sessions linking a list of requests', () => {
             startedBy: 'person',
           },
         )
-        return yield* listChangeRequestLinkedSessions([KEY, 'github:github.com/o/r#99', KEY])
+        return yield* linkedSessions([KEY, 'github:github.com/o/r#99', KEY])
       }),
     )
 
@@ -70,7 +79,7 @@ describe('the Sessions linking a list of requests', () => {
   })
 
   it('answers no request for no key without asking the database', async () => {
-    await expect(runLinks(listChangeRequestLinkedSessions([]))).resolves.toEqual({ requests: [] })
+    await expect(runLinks(linkedSessions([]))).resolves.toEqual({ requests: [] })
   })
 
   describe("whether each Session is on the request's head branch (story 33)", () => {
@@ -94,7 +103,7 @@ describe('the Sessions linking a list of requests', () => {
     }
 
     function readLinked(read: (folder: string) => Promise<string | null>) {
-      return runLinks(listChangeRequestLinkedSessions([KEY], read))
+      return runLinks(linkedSessions([KEY], read))
     }
 
     it('answers true for a Work on this worktree on the head and false for another branch', async () => {
