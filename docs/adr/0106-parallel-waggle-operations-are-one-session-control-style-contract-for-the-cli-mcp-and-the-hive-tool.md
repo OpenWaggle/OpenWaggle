@@ -197,6 +197,17 @@ button (+0.6 KB in `UserMessageBubble`), the eligibility rule and hook (about 1.
 the default Lineup (about 1.4 KB), and the row context's callback. It is not trimmed further: each piece is the work
 the window does before the picker exists.
 
+Review round 1 of PR #737 added code to the first load and the Host (the file reason on the message action, the reset of
+an open request, the stale-default skip, the project-only rule and the default clear on delete, a held-Session check in
+the group event, the pop-out mount), and none of it raised a budget. Re-measured on this branch with
+`OPENWAGGLE_DEV_SLUG=perf-budgets bun run build`: `renderer.initial.bytes` 2,026,666 (+384 against the table above, 4,950
+under its budget), `renderer.chat-surface.bytes` 881,046 (+278, 3,690 under), `preload.bytes` 27,885 (equal),
+`renderer.initial.entry.bytes` 234,465 (equal), `renderer.chat-ready.requests` 143 and `.chunks` 137 (equal),
+`renderer.assets.files` 583 (equal), `main.startup.gui.bytes` 10,211,376 (12,240 under its budget) and
+`main.startup.host-node.bytes` 9,732,922 (31,942 under). Every budget in `performance/perf-budgets.json` is unchanged and
+`bun scripts/perf-gate/budgets.ts check` passes. The picker's chunk still imports only react, lucide and leaf `shared/ui`
+components (`renderer-ask-other-models-chunk-imports.unit.test.ts`).
+
 ## Considered Options
 
 - Extend `parallel-waggle-ui-v1` and let a `gui-only` check stand. Rejected: the CLI, MCP and the agent are not the
