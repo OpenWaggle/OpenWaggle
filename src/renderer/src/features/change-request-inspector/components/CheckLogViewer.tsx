@@ -33,7 +33,7 @@ function LogBody({ text }: { readonly text: string }) {
       aria-label="Log"
       className="min-h-0 flex-1 overflow-auto overscroll-contain bg-diff-bg"
     >
-      <PlainTextBlock reason="log" className="overflow-visible rounded-none bg-transparent px-3">
+      <PlainTextBlock reason="log" className="overflow-visible rounded-none bg-transparent px-4">
         {text}
       </PlainTextBlock>
     </div>
@@ -76,7 +76,7 @@ function LogContent({
   const { log, truncated, detail } = outcome.value
   if (log === null) {
     return (
-      <p className="px-3 py-3 text-sm text-text-tertiary">
+      <p className="px-4 py-3 text-sm text-text-tertiary">
         {detail ?? `${providerName(context.provider, url)} keeps no log for this check.`}
       </p>
     )
@@ -84,7 +84,7 @@ function LogContent({
   return (
     <>
       {truncated ? (
-        <p className="shrink-0 border-b border-border px-3 py-1.5 text-xs text-text-tertiary">
+        <p className="shrink-0 border-b border-border px-4 py-1.5 text-xs text-text-tertiary">
           The last lines of the log. The whole log is on {providerName(context.provider, url)}.
         </p>
       ) : null}
@@ -129,7 +129,7 @@ export function CheckLogViewer({
       className="flex min-h-0 flex-1 flex-col"
       onKeyDown={closeOnEscape}
     >
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
+      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-4">
         <h3
           className="min-w-0 flex-1 truncate text-xs font-semibold text-text-secondary"
           title={check.name}
