@@ -106,7 +106,7 @@ export function AgentToolsSettings() {
   return (
     <div className="space-y-3">
       <h3 className="text-base font-semibold text-text-primary">Agent tools</h3>
-      <div className="overflow-hidden rounded-lg border border-border bg-bg">
+      <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
         <CodemodeSetting />
         <CacheWarmingSetting />
       </div>

@@ -56,7 +56,7 @@ function ServerExposureChoice({
     <div
       role="radiogroup"
       aria-label="Server exposure"
-      className="overflow-hidden rounded-lg border border-border bg-bg"
+      className="overflow-hidden rounded-lg border border-border bg-bg-card"
       onKeyDown={(event) => {
         const next = exposureForKey(event.key, current, choices)
         if (!next) return
@@ -170,7 +170,7 @@ function ExposureRules({
         Rules from the file. <span className="font-mono">*</span> matches any characters; a
         tool&apos;s own setting wins over a rule.
       </p>
-      <ul className="overflow-hidden rounded-lg border border-border bg-bg">
+      <ul className="overflow-hidden rounded-lg border border-border bg-bg-card">
         {rules.map(([rule, exposure]) => (
           <li
             key={rule}
@@ -237,7 +237,10 @@ export function McpExposureEditor({
       <div className="space-y-1.5">
         <h5 className="text-xs font-medium text-text-secondary">Tools</h5>
         {tools.length > 0 ? (
-          <ul aria-label="Tools" className="overflow-hidden rounded-lg border border-border bg-bg">
+          <ul
+            aria-label="Tools"
+            className="overflow-hidden rounded-lg border border-border bg-bg-card"
+          >
             {tools.map((tool) => (
               <ToolExposureRow
                 key={tool.name}

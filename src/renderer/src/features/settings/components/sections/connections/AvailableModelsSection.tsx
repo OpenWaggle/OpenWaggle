@@ -103,7 +103,7 @@ function AvailableModelsBrowser({ groups }: { readonly groups: readonly ModelGro
         />
       )}
 
-      <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-bg sm:h-128 sm:flex-row">
+      <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-bg-card sm:h-128 sm:flex-row">
         <ModelProviderSidebar
           groups={groups}
           scope={view.scope}

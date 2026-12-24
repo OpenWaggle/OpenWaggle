@@ -82,7 +82,7 @@ function WaggleInvocationChip({ message }: { readonly message: UIMessage }) {
   if (!invocation) return null
 
   return (
-    <span className="mt-px inline-flex shrink-0 items-center gap-1.5 rounded-md border border-accent/30 bg-accent/10 px-2 py-1 text-xs text-accent">
+    <span className="mt-px inline-flex shrink-0 items-center gap-1.5 rounded-md border border-accent/30 bg-accent-fill/10 px-2 py-1 text-xs text-accent">
       <Waypoints className="size-3.5" />
       <span>{invocation.presetName}</span>
       {invocation.source === 'agent' ? (

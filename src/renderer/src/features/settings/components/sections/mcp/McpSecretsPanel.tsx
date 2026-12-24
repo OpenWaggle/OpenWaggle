@@ -7,6 +7,8 @@ import { TextInput } from '@/shared/ui/TextInput'
 import { useMcpSecrets } from '../../../hooks/useMcpImports'
 import { McpInlineError } from './McpLabels'
 
+const SECRETS_LIST_CLASS = 'overflow-hidden rounded-lg border border-border bg-bg-card'
+
 /** The encrypted vault: a server saved in OpenWaggle's files can read a value from it. */
 export function McpSecretsPanel({
   requestedName,
@@ -49,7 +51,7 @@ export function McpSecretsPanel({
         </p>
       </div>
       {vault.secrets.length > 0 ? (
-        <ul aria-label="Secrets" className="overflow-hidden rounded-lg border border-border bg-bg">
+        <ul aria-label="Secrets" className={SECRETS_LIST_CLASS}>
           {vault.secrets.map((secret) => (
             <li
               key={secret.name}

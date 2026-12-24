@@ -9,7 +9,7 @@ export function ChangeRequestMentionChip({ mention }: { readonly mention: Change
   return (
     <span
       className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded bg-accent/10 px-1.5 py-0.5 text-sm text-accent',
+        'inline-flex max-w-full items-center gap-1 rounded bg-accent-fill/10 px-1.5 py-0.5 text-sm text-accent',
         'select-none cursor-default',
       )}
       title={[number, mention.title, state].filter(Boolean).join(' · ')}

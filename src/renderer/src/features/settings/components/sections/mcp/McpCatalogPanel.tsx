@@ -45,7 +45,7 @@ export function McpCatalogPanel({ view }: { readonly view: McpConfigurationView 
           </option>
         </Select>
       </div>
-      <ul className="overflow-hidden rounded-lg border border-border bg-bg">
+      <ul className="overflow-hidden rounded-lg border border-border bg-bg-card">
         {MCP_CATALOG_SERVERS.map((item) => (
           <li
             key={item.name}

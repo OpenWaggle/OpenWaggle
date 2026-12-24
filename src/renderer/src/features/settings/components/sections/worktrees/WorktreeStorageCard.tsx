@@ -67,7 +67,7 @@ export function WorktreeStorageCard(props: {
   return (
     <section
       aria-label="Worktree storage"
-      className="space-y-3 rounded-lg border border-border bg-bg px-4 py-4"
+      className="space-y-3 rounded-lg border border-border bg-bg-card px-4 py-4"
     >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-0.5">

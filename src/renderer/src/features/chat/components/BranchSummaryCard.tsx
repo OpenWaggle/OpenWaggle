@@ -13,7 +13,7 @@ export function BranchSummaryCard({ summary }: BranchSummaryCardProps) {
   return (
     <section className="rounded-xl border border-border-light bg-bg-secondary/80 p-3 text-text-secondary shadow-sm">
       <div className="flex items-start gap-2">
-        <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent">
+        <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-fill/10 text-accent">
           <GitBranch className="size-3" />
         </span>
         <div className="min-w-0 flex-1">

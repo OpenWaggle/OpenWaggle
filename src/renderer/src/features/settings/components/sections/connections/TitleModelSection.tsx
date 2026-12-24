@@ -65,7 +65,7 @@ export function TitleModelSection() {
           Choose the model that names new sessions in the background and regenerates titles.
         </p>
       </div>
-      <div className="rounded-lg border border-border bg-bg px-5 py-3">
+      <div className="rounded-lg border border-border bg-bg-card px-5 py-3">
         <div className="flex min-h-8 items-center justify-between gap-4">
           <label htmlFor={SELECT_ID} className="text-xs font-medium text-text-primary">
             Title model

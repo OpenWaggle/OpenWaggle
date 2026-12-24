@@ -60,7 +60,10 @@ export function ExtensionLabelTag({ label }: { readonly label: ExtensionDirector
   const { text, description } = EXTENSION_DIRECTORY_LABEL_TEXT[label]
   if (label === 'by-openwaggle') {
     return (
-      <span title={description} className="rounded bg-accent/10 px-1.5 py-0.5 text-xs text-accent">
+      <span
+        title={description}
+        className="rounded bg-accent-fill/10 px-1.5 py-0.5 text-xs text-accent"
+      >
         {text}
       </span>
     )

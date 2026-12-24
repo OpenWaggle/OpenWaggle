@@ -50,7 +50,7 @@ function SummaryButton({
       onClick={onClick}
       className={cn(
         'h-6 rounded-md px-2 text-xs transition-colors pointer-coarse:h-touch disabled:cursor-not-allowed disabled:opacity-60',
-        variant === 'primary' && 'bg-accent text-bg hover:bg-accent-dim',
+        variant === 'primary' && 'bg-accent-fill text-on-accent hover:bg-accent-fill-dim',
         variant === 'secondary' && 'border border-border text-text-secondary hover:bg-bg-hover',
         variant === 'ghost' && 'text-text-tertiary hover:bg-bg-hover hover:text-text-secondary',
       )}
@@ -103,7 +103,7 @@ function BranchSummaryQuestion({
  * stylesheet's order wins, not the later class, so each use gives its padding whole.
  */
 const CARD_CLASS =
-  'mb-2 rounded-3xl border border-accent/20 bg-accent/7 text-xs text-text-secondary'
+  'mb-2 rounded-3xl border border-accent/20 bg-accent-fill/7 text-xs text-text-secondary'
 /** With a coarse pointer the buttons are whole 40px targets, 8px apart. */
 const BUTTON_ROW_CLASS = 'justify-end gap-1.5 pointer-coarse:gap-2'
 const CHOICE_FOLD_LABELS = {
@@ -124,10 +124,10 @@ const foldLabels = (mode: BranchSummaryPromptMode) =>
  * card's tint over an opaque ground, so the text scrolling under it does not show.
  */
 const PINNED_ROW_CLASS =
-  '-ml-3 rounded-b-3xl pt-2 pl-3 before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-b-3xl before:bg-accent/7'
+  '-ml-3 rounded-b-3xl pt-2 pl-3 before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-b-3xl before:bg-accent-fill/7'
 /** The same for the heading pinned at the dock's top. */
 const PINNED_HEADER_CLASS =
-  '-mt-2 -ml-3 rounded-t-3xl pt-2 pb-1 pl-3 before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-t-3xl before:bg-accent/7'
+  '-mt-2 -ml-3 rounded-t-3xl pt-2 pb-1 pl-3 before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-t-3xl before:bg-accent-fill/7'
 
 /**
  * What the card is and asks. Pinned at the dock's top in a small chat, it is one line, and what it

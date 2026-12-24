@@ -55,7 +55,7 @@ export function PersonalMemorySettings() {
   const { error, write } = useSettingWrite()
 
   return (
-    <section aria-label="Memory settings" className="rounded-lg border border-border bg-bg">
+    <section aria-label="Memory settings" className="rounded-lg border border-border bg-bg-card">
       <Row
         label="Notes in Chats"
         description="The agent reads your Personal notes in Chats and saves new ones there."
@@ -123,7 +123,10 @@ export function ProjectMemorySwitch({ projectPath }: { readonly projectPath: str
   const { error, write } = useSettingWrite()
 
   return (
-    <section aria-label="Project memory settings" className="rounded-lg border border-border bg-bg">
+    <section
+      aria-label="Project memory settings"
+      className="rounded-lg border border-border bg-bg-card"
+    >
       <Row
         label="Use my Personal notes here"
         description={

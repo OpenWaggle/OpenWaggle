@@ -122,10 +122,10 @@ function SendMessageButton({
 function getSendButtonTone(isLoading: boolean, canSend: boolean) {
   if (!canSend) return 'border border-border bg-bg-tertiary cursor-not-allowed'
   return isLoading
-    ? 'border border-accent/35 bg-accent/10 text-accent hover:bg-accent/18'
-    : 'bg-gradient-to-b from-accent to-accent-dim'
+    ? 'border border-accent/35 bg-accent-fill/10 text-accent hover:bg-accent-fill/18'
+    : 'bg-gradient-to-b from-accent-fill to-accent-fill-dim'
 }
 
 function getSendIconTone(isLoading: boolean) {
-  return isLoading ? 'text-accent' : 'text-bg'
+  return isLoading ? 'text-accent' : 'text-on-accent'
 }

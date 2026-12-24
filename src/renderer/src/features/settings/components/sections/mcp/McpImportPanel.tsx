@@ -127,7 +127,7 @@ export function McpImportPanel({
   return (
     <section
       aria-labelledby="mcp-import-heading"
-      className="space-y-3 rounded-lg border border-border bg-bg px-4 py-4"
+      className="space-y-3 rounded-lg border border-border bg-bg-card px-4 py-4"
     >
       <div>
         <h3 id="mcp-import-heading" className="text-sm font-semibold text-text-primary">

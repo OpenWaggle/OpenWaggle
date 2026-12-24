@@ -59,7 +59,7 @@ export function ToastOverlay() {
             }
             clearToast()
           }}
-          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-accent transition-colors hover:bg-accent/10"
+          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-accent transition-colors hover:bg-accent-fill/10"
         >
           {toastData.action.label}
           {toastData.action.url && <ExternalLink className="size-3" />}

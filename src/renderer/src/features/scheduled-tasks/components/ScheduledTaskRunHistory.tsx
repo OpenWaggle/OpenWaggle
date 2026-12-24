@@ -84,12 +84,12 @@ export function ScheduledTaskRunHistory({
         </p>
       ) : null}
       {runsQuery.data && runsQuery.data.length === 0 ? (
-        <p className="rounded-lg border border-border bg-bg px-4 py-6 text-center text-xs text-text-tertiary">
+        <p className="rounded-lg border border-border bg-bg-card px-4 py-6 text-center text-xs text-text-tertiary">
           This task has not run yet.
         </p>
       ) : null}
       {runsQuery.data && runsQuery.data.length > 0 ? (
-        <ul className="overflow-hidden rounded-lg border border-border bg-bg">
+        <ul className="overflow-hidden rounded-lg border border-border bg-bg-card">
           {runsQuery.data.map((run) => (
             <RunRow key={run.id} run={run} timeZone={timeZone} onOpenSession={openSession} />
           ))}

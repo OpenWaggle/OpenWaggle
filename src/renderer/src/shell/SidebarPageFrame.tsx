@@ -31,7 +31,7 @@ export function SidebarPageFrame({ title, children }: SidebarPageFrameProps) {
     >
       <header
         className={cn(
-          'drag-region flex h-12 shrink-0 items-center gap-2 overflow-hidden border-b border-border bg-bg px-5',
+          'drag-region flex h-12 shrink-0 items-center gap-2 overflow-hidden border-b border-border bg-bg-title-bar px-5',
           !sidebarOpen && windowButtonsInset(isFullscreen) && 'pl-20',
         )}
       >

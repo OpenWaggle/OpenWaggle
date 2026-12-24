@@ -59,7 +59,7 @@ function SearchSyntaxSnippet({
       )}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 h-5 rounded-sm bg-accent/25 ring-1 ring-accent/35"
+        className="pointer-events-none absolute top-0 h-5 rounded-sm bg-accent-fill/25 ring-1 ring-accent/35"
         style={{ left: `${String(matchStart)}ch`, width: `${String(Math.max(1, matchLength))}ch` }}
       />
     </span>

@@ -47,7 +47,7 @@ function ExtensionRouteShell({
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-bg">
       <header
         className={cn(
-          'drag-region flex h-12 shrink-0 items-center gap-3 border-b border-border px-4',
+          'drag-region flex h-12 shrink-0 items-center gap-3 border-b border-border bg-bg-title-bar px-4',
           windowButtonsInset(isFullscreen) && 'pl-20',
         )}
       >
@@ -152,7 +152,7 @@ function ExtensionRouteContributionCard({
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            <span className="rounded bg-accent/10 px-2 py-1 text-xs font-medium text-accent">
+            <span className="rounded bg-accent-fill/10 px-2 py-1 text-xs font-medium text-accent">
               {contribution.runtime}
             </span>
             <span className="rounded bg-bg-tertiary px-2 py-1 text-xs font-medium text-text-tertiary">

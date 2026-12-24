@@ -45,7 +45,7 @@ export function WizardSelectableTile({
       className={cn(
         'flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition-colors',
         selected
-          ? 'border-accent/55 bg-accent/8'
+          ? 'border-accent/55 bg-accent-fill/8'
           : 'border-border bg-bg-secondary hover:border-border-light hover:bg-bg-hover',
       )}
     >
@@ -59,7 +59,7 @@ export function WizardSelectableTile({
         aria-hidden="true"
         className={cn(
           'grid size-4 shrink-0 place-items-center rounded-full border',
-          selected ? 'border-accent bg-accent text-bg' : 'border-border-light',
+          selected ? 'border-accent-fill bg-accent-fill text-on-accent' : 'border-border-light',
         )}
       >
         {selected ? <Check className="size-2.5" /> : null}

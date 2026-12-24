@@ -109,7 +109,10 @@ function ShortcutRuleList(props: {
   readonly actions: ShortcutsSectionActions
 }) {
   return (
-    <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-bg-secondary">
+    <div
+      data-surface="card"
+      className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-bg-secondary"
+    >
       {props.model.visibleRows.map((row) =>
         row.kind === 'builtin' ? (
           <BuiltInShortcutRow

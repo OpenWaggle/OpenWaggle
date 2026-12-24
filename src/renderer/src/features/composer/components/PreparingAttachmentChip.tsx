@@ -59,7 +59,7 @@ export function PreparingAttachmentChip({
         aria-label={`Attaching ${attachment.name}`}
         className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-bg-tertiary"
       >
-        <span className="attachment-progress-indeterminate block h-full w-1/3 rounded-full bg-accent" />
+        <span className="attachment-progress-indeterminate block h-full w-1/3 rounded-full bg-accent-fill" />
       </span>
     </div>
   )

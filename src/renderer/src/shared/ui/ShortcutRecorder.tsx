@@ -75,7 +75,7 @@ export function ShortcutBindingButton(props: ShortcutBindingButtonProps) {
       className={cn(
         'min-w-28 justify-center rounded-md border px-3 py-1.5 font-mono text-xs outline-none',
         props.recording
-          ? 'border-accent bg-accent/10 text-accent ring-2 ring-accent/20'
+          ? 'border-accent bg-accent-fill/10 text-accent ring-2 ring-accent/20'
           : 'border-border-light bg-bg text-text-secondary hover:bg-bg-hover',
       )}
     >
