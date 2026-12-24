@@ -201,6 +201,59 @@ describe('ChangeRequestDetail lifecycle', () => {
   })
 })
 
+describe('ChangeRequestDetail confirmed writes', () => {
+  // The desktop app confirms merge, close and delete-branch natively; the hidden QA app blocks
+  // that dialog, so these paths are checked here.
+  it('closes the request, and says nothing when the person cancels the confirmation', async () => {
+    const user = userEvent.setup()
+    mocks.writeChangeRequest.mockResolvedValue({ status: 'cancelled', message: 'Not closed.' })
+    await renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'More actions for this pull request' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Close pull request' }))
+
+    expect(mocks.writeChangeRequest).toHaveBeenCalledWith({ url: REQUEST_URL }, { action: 'close' })
+    await waitFor(() => expect(screen.queryByText('Not closed.')).toBeNull())
+  })
+
+  it('deletes the branch of a merged request', async () => {
+    const user = userEvent.setup()
+    answerWith(
+      pageWith({
+        detail: { ...pageWith().detail, state: 'merged' },
+        capabilities: { ...pageWith().capabilities, actions: ['delete-branch', 'close'] },
+      }),
+    )
+    await renderDetail()
+
+    expect(screen.queryByRole('button', { name: 'Merge options' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'More actions for this pull request' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Delete branch',
+    ])
+    await user.click(screen.getByRole('menuitem', { name: 'Delete branch' }))
+
+    expect(mocks.writeChangeRequest).toHaveBeenCalledWith(
+      { url: REQUEST_URL },
+      { action: 'delete-branch' },
+    )
+  })
+
+  it('says why a merge failed beside the actions', async () => {
+    const user = userEvent.setup()
+    mocks.writeChangeRequest.mockResolvedValue({
+      status: 'failed',
+      code: 'unknown',
+      message: 'GitHub did not answer.',
+    })
+    await renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'Squash and merge' }))
+
+    expect(await screen.findByText('GitHub did not answer.')).toBeVisible()
+  })
+})
+
 describe('ChangeRequestDetail work on this', () => {
   it('opens the Session it started', async () => {
     const user = userEvent.setup()
