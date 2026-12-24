@@ -146,6 +146,23 @@ describe('Code tab review bar', () => {
     await waitFor(() => expect(readsOf('files').length).toBeGreaterThan(filesRead))
   })
 
+  // Checked against `answer.kind === 'head-moved' && answer.pin !== pin` in ChangeRequestReviewForm.tsx.
+  it('drops the new-commits alert once the new commits are loaded, keeping the summary', async () => {
+    writes.writeAnswers.push({ status: 'head-moved', headCommit: 'bbbbbbbbbb', message: 'Moved.' })
+    const { rerenderTab, props } = renderTab({ capabilities: REVIEWING })
+    const form = await openForm()
+    const summary = within(form).getByRole('textbox', { name: 'Review summary' })
+    await userEvent.type(summary, 'Keep this')
+    await userEvent.click(within(form).getByRole('button', { name: 'Submit review' }))
+    const notice = await within(form).findByRole('alert')
+
+    rerenderTab({ headCommit: 'bbbbbbbbbb', capabilities: props.capabilities })
+    await userEvent.click(within(notice).getByRole('button', { name: 'Load new commits' }))
+
+    await waitFor(() => expect(within(form).queryByRole('alert')).toBeNull())
+    expect(summary).toHaveValue('Keep this')
+  })
+
   // Checked against `.with('refused', 'failed', ...)` in ChangeRequestReviewForm.tsx `answerOf`.
   it('shows a refusal beside the form and keeps it open', async () => {
     writes.writeAnswers.push({

@@ -24,8 +24,11 @@ const FILLED_BUTTON =
 /** What the last submission answered, as the form shows it. */
 type Answer =
   | { readonly kind: 'none' }
-  | { readonly kind: 'head-moved' }
+  /** At `pin`: once the tab loads the new commits, the alert has said what it had to. */
+  | { readonly kind: 'head-moved'; readonly pin: string }
   | { readonly kind: 'refused'; readonly message: string }
+
+const NO_ANSWER: Answer = { kind: 'none' }
 
 export interface ReviewFormProps {
   readonly url: string
@@ -60,11 +63,11 @@ function outdatedNote(outdated: number) {
 }
 
 /** The answer to keep on screen; a done review closes the form instead. */
-function answerOf(result: ChangeRequestWriteResult) {
+function answerOf(result: ChangeRequestWriteResult, pin: string) {
   return matchBy(result, 'status')
     .returnType<Answer | null>()
     .with('done', () => null)
-    .with('head-moved', () => ({ kind: 'head-moved' }))
+    .with('head-moved', () => ({ kind: 'head-moved', pin }))
     .with('cancelled', () => ({ kind: 'none' }))
     .with('refused', 'failed', (refusal) => ({ kind: 'refused', message: refusal.message }))
     .exhaustive()
@@ -76,7 +79,7 @@ export function ChangeRequestReviewForm(props: ReviewFormProps) {
   const { typed, onType } = props.summary
   const { write, pending } = useChangeRequestWrite(props.url)
   const [chosen, setChosen] = useState<ChangeRequestReviewVerdict | null>(null)
-  const [answer, setAnswer] = useState<Answer>({ kind: 'none' })
+  const [answer, setAnswer] = useState<Answer>(NO_ANSWER)
   const body = typed ?? drafts.draft?.body ?? ''
   const verdict = chosen !== null && verdicts.includes(chosen) ? chosen : (verdicts[0] ?? null)
 
@@ -91,7 +94,7 @@ export function ChangeRequestReviewForm(props: ReviewFormProps) {
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (pending || verdict === null || pin === null) return
-    setAnswer({ kind: 'none' })
+    setAnswer(NO_ANSWER)
     void write({
       action: 'submit-review',
       verdict,
@@ -99,7 +102,7 @@ export function ChangeRequestReviewForm(props: ReviewFormProps) {
       comments: props.sent.map(submittedComment),
       expectedHeadCommit: pin,
     }).then((result) => {
-      const next = answerOf(result)
+      const next = answerOf(result, pin)
       if (next === null) {
         onType(null)
         actions.onSubmitted()
@@ -151,7 +154,11 @@ export function ChangeRequestReviewForm(props: ReviewFormProps) {
         >
           {pending ? 'Submitting…' : 'Submit review'}
         </Button>
-        <FormAnswer answer={answer} words={words} onLoadNewCommits={actions.onLoadNewCommits} />
+        <FormAnswer
+          answer={answer.kind === 'head-moved' && answer.pin !== pin ? NO_ANSWER : answer}
+          words={words}
+          onLoadNewCommits={actions.onLoadNewCommits}
+        />
       </div>
     </form>
   )
