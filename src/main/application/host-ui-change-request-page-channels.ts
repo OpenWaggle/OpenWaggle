@@ -36,8 +36,19 @@ export function isHostUiChangeRequestPageChannel(
   return HOST_UI_REVISION_40_CHANGE_REQUEST_PAGE_CHANNELS.some((candidate) => candidate === channel)
 }
 
-// Work on this reaches Git and the pull request tools, so it loads on its first use.
-const loadWorkOn = lazyModule(() => import('./change-request-work-on'))
+/** Set by the build (`main-lazy-module-define.ts`): true in the standalone commands' bundle. */
+declare const __OW_STANDALONE_COMMANDS__: boolean | undefined
+
+/**
+ * Work on this creates a Session through the Local Session dispatcher. A standalone command never
+ * serves a window, so its bundle (`cli-main.js`) leaves the flow and that dispatcher's Host UI
+ * graph out, about 430 KB; the Host's bundles load it on first use.
+ */
+const loadWorkOn = lazyModule(() =>
+  typeof __OW_STANDALONE_COMMANDS__ !== 'undefined' && __OW_STANDALONE_COMMANDS__
+    ? Promise.reject(new Error('A standalone command does not start work on a change request.'))
+    : import('./change-request-work-on'),
+)
 
 function targetArgument(raw: unknown) {
   return decodeSessionOperationArgument(linkedChangeRequestTargetSchema, raw)
