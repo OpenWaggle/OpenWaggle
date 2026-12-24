@@ -223,3 +223,30 @@ export async function listSourceControlHosts(
   const overview: SourceControlHostsOverview = { hosts: hostsWithAccounts, cliInstalled }
   return overview
 }
+
+/**
+ * The hosts the Pull requests page reads (ADR 0108): each with a decided provider and a
+ * credential in use now, and github.com when only an environment token names it. None when
+ * nothing is connected, so a person with no account makes no host call; one who signs in later
+ * is read at the next call.
+ */
+export async function connectedChangeRequestHosts(
+  access: SourceControlSettingsAccess,
+  deps: Partial<SourceControlConfigurationDeps> = {},
+  credentialDeps: HostCredentialOverviewDeps = LIVE_HOST_CREDENTIAL_OVERVIEW_DEPS,
+) {
+  const overview = await listSourceControlHosts(access, deps, credentialDeps)
+  const hosts = overview.hosts.flatMap((entry) =>
+    entry.provider === null || entry.unsupported || (entry.credential?.inUse ?? null) === null
+      ? []
+      : [{ provider: entry.provider, host: entry.host }],
+  )
+  const github = 'github.com'
+  if (
+    !hosts.some((entry) => entry.host === github) &&
+    providerEnvironmentToken('github', github, credentialDeps.environment()) !== null
+  ) {
+    hosts.unshift({ provider: 'github', host: github })
+  }
+  return hosts
+}

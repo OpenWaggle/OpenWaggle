@@ -145,6 +145,8 @@ function hostsToRead(query: ChangeRequestListQuery, hosts: readonly ChangeReques
   )
 }
 
+const NO_HOSTS: ChangeRequestPageList = { hosts: [] }
+
 /** `fresh` drops each read host's cached lists first (the page's Refresh). */
 export async function listChangeRequestsForWindow(
   query: ChangeRequestListQuery,
@@ -152,6 +154,8 @@ export async function listChangeRequestsForWindow(
   fresh = false,
 ) {
   const hosts = hostsToRead(query, await backend.hosts())
+  // Nothing connected reads nothing: no driver loads and no host is asked.
+  if (hosts.length === 0) return NO_HOSTS
   const parts = await backend.service().use(async (service) => {
     if (fresh) for (const host of hosts) service.forgetHostLists(host.provider, host.host)
     // Every row names its project here, so the projects are always read (offline).

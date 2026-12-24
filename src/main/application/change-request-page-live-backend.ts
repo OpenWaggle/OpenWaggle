@@ -3,13 +3,12 @@ import { createLogger } from '../logger'
 import { changeRequestProjectPaths } from '../session-host/change-request-page-sources'
 import type {
   ChangeRequestPageBackend,
-  ChangeRequestPageHost,
   ChangeRequestProjectRepository,
 } from '../services/source-control/change-request-page-backend'
 import { createProjectCatalogue } from '../services/source-control/change-request-project-catalogue'
 import { createLiveSourceControlResolutionDeps } from '../services/source-control/live-resolution-deps'
 import { resolveSourceControlRemote } from '../services/source-control/source-control-remote-resolution'
-import { listSourceControlHosts } from '../services/source-control/source-control-hosts-list'
+import { connectedChangeRequestHosts } from '../services/source-control/source-control-hosts-list'
 import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
 import { resolutionPreferences } from '../services/source-control/source-control-settings-access'
 
@@ -26,18 +25,9 @@ const PROJECT_REPOSITORY_TTL_MS = 5 * 60_000
 /** Projects resolved at once: each reads the checkout's Git config. */
 const PROJECT_RESOLUTION_CONCURRENCY = 4
 
-async function liveHosts() {
-  const overview = await listSourceControlHosts(sourceControlSettingsAccess())
-  const hosts: ChangeRequestPageHost[] = overview.hosts.flatMap((entry) =>
-    entry.provider === null || entry.unsupported
-      ? []
-      : [{ provider: entry.provider, host: entry.host }],
-  )
-  // A `GH_TOKEN` alone names no host, and github.com is where most people's requests are.
-  if (!hosts.some((entry) => entry.host === 'github.com')) {
-    hosts.unshift({ provider: 'github', host: 'github.com' })
-  }
-  return hosts
+/** The hosts with a credential in use now: none when nothing is connected. */
+function liveHosts() {
+  return connectedChangeRequestHosts(sourceControlSettingsAccess())
 }
 
 async function projectRepository(projectPath: string) {

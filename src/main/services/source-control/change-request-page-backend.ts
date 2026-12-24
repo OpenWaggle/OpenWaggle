@@ -24,7 +24,7 @@ export interface ChangeRequestProjectRepository {
 }
 
 export interface ChangeRequestPageBackend extends ChangeRequestUrlReadBackend {
-  /** Every host with a decided provider, github.com always among them. */
+  /** Every host with a decided provider and a credential in use; none when none is connected. */
   readonly hosts: () => Promise<readonly ChangeRequestPageHost[]>
   /** The person's projects whose primary remote names a repository; read offline. */
   readonly projects: () => Promise<readonly ChangeRequestProjectRepository[]>

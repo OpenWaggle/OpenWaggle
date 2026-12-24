@@ -14,6 +14,8 @@ import type { ChangeRequestService } from './change-request-service'
  * one search per host per cache lifetime.
  */
 
+const NO_FIGURE: ChangeRequestReviewFigure = { count: 0, capped: false, hosts: [] }
+
 /** Rows one host's figure reads when its search gives no total. */
 export const REVIEW_FIGURE_LIMIT = 20
 
@@ -38,6 +40,8 @@ async function hostCount(service: ChangeRequestService, host: ChangeRequestPageH
 /** `fresh` drops each searched host's cached lists first (the page's Refresh). */
 export async function readReviewFigure(backend: ChangeRequestPageBackend, fresh = false) {
   const hosts = await backend.hosts()
+  // Nothing connected reads nothing: no driver loads and no host is asked.
+  if (hosts.length === 0) return NO_FIGURE
   const answer = await backend.service().use(async (service) => {
     const searching = hosts.filter((host) => service.capabilities(host.provider)?.hostWideList)
     if (fresh) for (const host of searching) service.forgetHostLists(host.provider, host.host)

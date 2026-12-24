@@ -43,7 +43,7 @@ import {
 import { runWithGitNetworkLock, withGitMutationLock } from '../../../services/git/mutation-lock'
 import { resolveSourceControlProvider } from '../../../services/source-control/change-request-provider'
 import { createLiveSourceControlResolutionDeps } from '../../../services/source-control/live-resolution-deps'
-import { listSourceControlHosts } from '../../../services/source-control/source-control-hosts-list'
+import { connectedChangeRequestHosts } from '../../../services/source-control/source-control-hosts-list'
 import { mergeRefusal } from '../../../services/source-control/session-change-request-merge'
 import { resolveSourceControlRemote } from '../../../services/source-control/source-control-remote-resolution'
 import { sourceControlSettingsAccess } from '../../../services/source-control/source-control-runtime'
@@ -121,7 +121,7 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     createLiveSourceControlResolutionDeps,
   },
   'src/main/services/source-control/session-change-request-merge.ts': { mergeRefusal },
-  'src/main/services/source-control/source-control-hosts-list.ts': { listSourceControlHosts },
+  'src/main/services/source-control/source-control-hosts-list.ts': { connectedChangeRequestHosts },
   'src/main/services/source-control/source-control-remote-resolution.ts': {
     resolveSourceControlRemote,
   },
