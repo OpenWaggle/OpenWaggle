@@ -19,7 +19,7 @@ interface ModelCheckboxRowProps {
 function Highlighted({ text, search }: { readonly text: string; readonly search: string }) {
   return highlightSegments(text, search).map((segment) =>
     segment.match ? (
-      <mark key={segment.start} className="rounded-sm bg-accent/15 px-px text-accent">
+      <mark key={segment.start} className="rounded-sm bg-accent-fill/15 px-px text-accent">
         {segment.text}
       </mark>
     ) : (

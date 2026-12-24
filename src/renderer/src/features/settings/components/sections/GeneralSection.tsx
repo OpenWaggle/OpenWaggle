@@ -217,7 +217,7 @@ export function GeneralSection() {
                       logger.warn('Failed to install update', { error: String(err) })
                     })
                   }}
-                  className="h-7 bg-accent text-bg hover:bg-accent-dim"
+                  className="h-7 bg-accent-fill text-on-accent hover:bg-accent-fill-dim"
                 >
                   <RotateCcw className="size-3" />
                   {isWaitingForRuns ? 'Restart now' : 'Restart to update'}

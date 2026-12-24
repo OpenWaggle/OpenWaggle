@@ -122,7 +122,7 @@ function TreeRows({ node, depth, state, actions }: TreeRowsProps) {
           variant="unstyled"
           className={`flex h-7 w-full items-center gap-1.5 rounded px-1.5 text-left text-xs ${
             file.path === state.currentPath
-              ? 'bg-accent/10 text-accent'
+              ? 'bg-accent-fill/10 text-accent'
               : 'text-text-tertiary hover:bg-bg-hover hover:text-text-secondary'
           }`}
           style={{ paddingLeft: `${String(depth * TREE_INDENT_PX + FILE_OFFSET_PX)}px` }}
@@ -224,7 +224,7 @@ export function WorkspaceFileBrowser({
               onDragStart={(event) => startDrag(event, file.path)}
               className={`flex h-7 w-full items-center gap-1.5 rounded px-2 text-left text-xs ${
                 file.path === currentPath
-                  ? 'bg-accent/10 text-accent'
+                  ? 'bg-accent-fill/10 text-accent'
                   : 'text-text-tertiary hover:bg-bg-hover'
               }`}
               title={file.path}

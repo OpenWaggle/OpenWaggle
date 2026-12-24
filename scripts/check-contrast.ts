@@ -114,7 +114,7 @@ function main() {
   }
 
   console.log(
-    'Contrast check passed: 16 contrast roles, 5 surfaces, 23 host defaults, dark and light.',
+    'Contrast check passed: 16 contrast roles, 5 surfaces, 23 host defaults, the Host roles, dark and light.',
   )
 }
 

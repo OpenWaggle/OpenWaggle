@@ -174,7 +174,7 @@ export function AddShortcutBinding(props: AddShortcutBindingProps) {
   return (
     <section
       aria-labelledby="add-shortcut-binding-heading"
-      className="space-y-4 rounded-lg border border-accent/25 bg-accent/5 p-4"
+      className="space-y-4 rounded-lg border border-accent/25 bg-accent-fill/5 p-4"
     >
       <AddShortcutHeader onClose={props.onClose} />
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">

@@ -26,7 +26,7 @@ export function SyntaxImportStatus({
   }
   if (!preview) return null
   return (
-    <div className="rounded-lg border border-accent/35 bg-accent/5 p-3">
+    <div className="rounded-lg border border-accent/35 bg-accent-fill/5 p-3">
       <p className="text-xs font-medium text-text-primary">
         Import{' '}
         {[

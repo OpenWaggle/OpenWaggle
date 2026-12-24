@@ -200,7 +200,7 @@ function KeyEditorButtons({
         className={cn(
           'rounded-md px-3 py-2 text-xs font-medium transition-colors',
           state.draftValue
-            ? 'bg-accent text-bg hover:bg-accent/90'
+            ? 'bg-accent-fill text-on-accent hover:bg-accent-fill/90'
             : 'bg-bg-tertiary text-text-muted cursor-not-allowed border border-border-light',
         )}
       >

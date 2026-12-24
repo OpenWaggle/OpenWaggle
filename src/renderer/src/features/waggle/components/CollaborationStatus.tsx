@@ -51,7 +51,9 @@ export function WaggleCollaborationStatus({ currentSessionId, onStop }: Collabor
       <div
         className={cn(
           'flex items-center gap-3 rounded-lg border px-3 py-2',
-          status === 'pending' ? 'border-accent/20 bg-accent/5' : 'border-border bg-bg-secondary',
+          status === 'pending'
+            ? 'border-accent/20 bg-accent-fill/5'
+            : 'border-border bg-bg-secondary',
         )}
       >
         {/* Agent dots — always visible */}

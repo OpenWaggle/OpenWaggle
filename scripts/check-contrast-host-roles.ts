@@ -1,0 +1,101 @@
+/**
+ * Host colour roles outside the extension contract that the gate measures (ADR 0105): the text on
+ * each filled accent, and every text role on each Host surface, in a dark and a light window.
+ */
+import {
+  type ColorValues,
+  HEX_COLOR_PATTERN,
+  NON_TEXT_COLOR_ROLES,
+  TEXT_COLOR_ROLES,
+  TEXT_CONTRAST_FLOOR,
+  contrastRatio,
+} from './check-contrast-colors'
+import { resolveCssVariable } from './check-contrast-css'
+
+const RATIO_DECIMALS = 2
+const NON_TEXT_CONTRAST_FLOOR = 3
+const ON_ACCENT_VARIABLE = '--color-on-accent'
+/** The fills `--color-on-accent` is drawn on: a filled accent and its gradient's lower end. */
+const ACCENT_FILL_VARIABLES = ['--color-accent-fill', '--color-accent-fill-dim'] as const
+/** Surfaces only the Host draws, which every text role sits on as it does on the contract's. */
+const HOST_SURFACE_VARIABLES: readonly string[] = []
+/**
+ * Marks the Host draws on a colour of its own, at the 3:1 of a non-text mark: the thumb of a
+ * switch that is off, on its track. An on switch's thumb on the fill is not here: it is under 3:1
+ * in both Appearances (dark 1.67:1, light 2.03:1), and the fill against the off track says "on".
+ */
+const HOST_MARKS = [['--color-text-tertiary', '--color-switch-track']] as const
+
+type CssVariables = ReadonlyMap<string, string>
+
+function hexOf(name: string, variables: CssVariables) {
+  const value = resolveCssVariable(name, variables)
+  return value !== undefined && HEX_COLOR_PATTERN.test(value) ? value : undefined
+}
+
+function ratioIssue(label: string, foreground: string, background: string, floor: number) {
+  const ratio = contrastRatio(foreground, background)
+  return ratio < floor ? `${label} is ${ratio.toFixed(RATIO_DECIMALS)}:1; requires ${floor}:1` : []
+}
+
+function onAccentIssues(label: string, variables: CssVariables) {
+  const text = hexOf(ON_ACCENT_VARIABLE, variables)
+  return ACCENT_FILL_VARIABLES.flatMap((fill) => {
+    const background = hexOf(fill, variables)
+    if (text === undefined || background === undefined) {
+      return [`${label} ${ON_ACCENT_VARIABLE} and ${fill} must resolve to hex`]
+    }
+    return ratioIssue(
+      `${label} ${ON_ACCENT_VARIABLE} on ${fill}`,
+      text,
+      background,
+      TEXT_CONTRAST_FLOOR,
+    )
+  })
+}
+
+function surfaceIssues(label: string, variables: CssVariables, sourceVariables: ColorValues) {
+  const floors = [
+    ...TEXT_COLOR_ROLES.map((role) => [role, TEXT_CONTRAST_FLOOR] as const),
+    ...NON_TEXT_COLOR_ROLES.map((role) => [role, NON_TEXT_CONTRAST_FLOOR] as const),
+  ]
+  return HOST_SURFACE_VARIABLES.flatMap((surface) => {
+    const background = hexOf(surface, variables)
+    if (background === undefined) return [`${label} ${surface} must resolve to hex`]
+    return floors.flatMap(([role, floor]) => {
+      const variable = sourceVariables[role]
+      const foreground = variable === undefined ? undefined : hexOf(variable, variables)
+      if (foreground === undefined) return []
+      return ratioIssue(`${label} ${role} on ${surface}`, foreground, background, floor)
+    })
+  })
+}
+
+function markIssues(label: string, variables: CssVariables) {
+  return HOST_MARKS.flatMap(([mark, ground]) => {
+    const foreground = hexOf(mark, variables)
+    const background = hexOf(ground, variables)
+    if (foreground === undefined || background === undefined) {
+      return [`${label} ${mark} and ${ground} must resolve to hex`]
+    }
+    return ratioIssue(
+      `${label} ${mark} on ${ground}`,
+      foreground,
+      background,
+      NON_TEXT_CONTRAST_FLOOR,
+    )
+  })
+}
+
+/** The Host roles' issues in one Appearance, whose variables are the ones a window of it draws. */
+export function hostRoleIssues(
+  label: string,
+  variables: CssVariables,
+  sourceVariables: ColorValues,
+) {
+  return [
+    ...onAccentIssues(label, variables),
+    ...surfaceIssues(label, variables, sourceVariables),
+    ...markIssues(label, variables),
+  ]
+}

@@ -33,7 +33,7 @@ export function ProjectActionIconPicker({ selected, onSelect }: ProjectActionIco
             className={cn(
               'h-12 flex-col gap-1 border px-1 text-xs',
               selected === icon
-                ? 'border-accent/60 bg-accent/10 text-accent'
+                ? 'border-accent/60 bg-accent-fill/10 text-accent'
                 : 'border-border text-text-tertiary',
             )}
           >

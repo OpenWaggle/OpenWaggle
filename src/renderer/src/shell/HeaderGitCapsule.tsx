@@ -122,7 +122,7 @@ export function HeaderGitCapsule({
             disabled={isCommitting}
             onClick={onOpenCommit}
             title="Open commit dialog"
-            className="no-drag inline-flex h-full items-center bg-accent/12 px-2.5 text-xs font-semibold text-accent transition-colors hover:bg-accent/20 disabled:pointer-events-none disabled:opacity-40 @max-[720px]/header:px-2"
+            className="no-drag inline-flex h-full items-center bg-accent-fill/12 px-2.5 text-xs font-semibold text-accent transition-colors hover:bg-accent-fill/20 disabled:pointer-events-none disabled:opacity-40 @max-[720px]/header:px-2"
           >
             <GitCommitHorizontal
               aria-hidden="true"

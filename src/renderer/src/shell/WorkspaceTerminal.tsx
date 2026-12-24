@@ -199,7 +199,7 @@ export function WorkspaceTerminal() {
             aria-valuemin={MIN_PANEL_HEIGHT}
             aria-valuemax={MAX_PANEL_HEIGHT}
             aria-valuenow={panelHeight}
-            className="absolute inset-x-0 top-0 z-20 h-1 cursor-row-resize border-0 outline-none hover:bg-accent/30 focus-visible:bg-accent/40"
+            className="absolute inset-x-0 top-0 z-20 h-1 cursor-row-resize border-0 outline-none hover:bg-accent-fill/30 focus-visible:bg-accent-fill/40"
           />
           <PanelErrorBoundary name="Terminal">
             <Suspense fallback={null}>

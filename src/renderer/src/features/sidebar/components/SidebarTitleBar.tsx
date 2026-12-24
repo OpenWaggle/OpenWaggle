@@ -1,5 +1,4 @@
 import { PanelLeft } from 'lucide-react'
-import openwaggleLockup from '@/assets/openwaggle-lockup.png'
 import { cn } from '@/shared/lib/cn'
 import { windowButtonsInset } from '@/shared/lib/window-buttons'
 import { Button } from '@/shared/ui/Button'
@@ -36,11 +35,12 @@ export function SidebarTitleBar({ isFullscreen }: { readonly isFullscreen: boole
         windowButtonsInset(isFullscreen) ? 'pl-20' : 'pl-3.5',
       )}
     >
-      <img
-        src={openwaggleLockup}
-        alt="OpenWaggle"
+      {/* globals.css draws the Appearance's lockup (`.brand-lockup`), fetching only that file. */}
+      <span
+        role="img"
+        aria-label="OpenWaggle"
         data-qa="sidebar-brand"
-        className="no-drag h-7 w-auto min-w-0 object-contain object-left"
+        className="brand-lockup no-drag h-7 min-w-0"
       />
       <Button
         variant="ghost"

@@ -32,7 +32,7 @@ export function NativeActionSettingsRow({
     <div
       className={cn(
         'flex flex-wrap items-center gap-3 border-b border-border px-4 py-4 transition-colors duration-700 last:border-0',
-        status.highlighted && 'bg-accent/8',
+        status.highlighted && 'bg-accent-fill/8',
       )}
     >
       <div className="flex size-9 items-center justify-center rounded-lg bg-bg-hover text-text-secondary">

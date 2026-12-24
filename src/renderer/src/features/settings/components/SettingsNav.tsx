@@ -83,7 +83,7 @@ export function SettingsNav({ activeTab }: SettingsNavProps) {
               onClick={() => navigateToTab(item.id)}
               className={cn(
                 'gap-2.5',
-                isActive ? 'bg-accent/10 font-medium' : 'text-text-tertiary',
+                isActive ? 'bg-accent-fill/10 font-medium' : 'text-text-tertiary',
               )}
             >
               <item.icon className="size-4 shrink-0" />

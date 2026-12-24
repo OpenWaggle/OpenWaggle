@@ -39,7 +39,7 @@ export function BrowserPreviewFloatingResizeHandles({
       key={handle.direction}
       variant="unstyled"
       aria-label={`Resize floating preview from ${handle.label}. Use arrow keys to resize.`}
-      className={`absolute z-20 touch-none rounded-sm bg-transparent focus-visible:bg-accent/30 ${handle.style}`}
+      className={`absolute z-20 touch-none rounded-sm bg-transparent focus-visible:bg-accent-fill/30 ${handle.style}`}
       data-floating-resize-handle={handle.direction}
       {...handlers(handle.direction)}
     />

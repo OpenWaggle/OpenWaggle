@@ -62,7 +62,7 @@ function ThemeCard({
         onClick={onSelect}
         className={`group block w-full rounded-lg border p-2 text-left transition-colors ${
           selected
-            ? 'border-accent bg-accent/5'
+            ? 'border-accent bg-accent-fill/5'
             : 'border-border bg-bg-secondary hover:border-border-light hover:bg-bg-hover'
         }`}
       >
@@ -72,7 +72,7 @@ function ThemeCard({
             {theme.label}
           </span>
           {selected ? (
-            <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-accent text-bg">
+            <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-accent-fill text-on-accent">
               <Check className="size-3" />
             </span>
           ) : null}

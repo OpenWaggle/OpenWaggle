@@ -116,7 +116,7 @@ export function SessionAuthorizationModeMenu({
           aria-label={`Session access mode: ${compact}`}
           className={
             effective === 'yolo'
-              ? 'flex h-8 items-center gap-2 rounded-lg px-2 text-accent transition-colors hover:bg-accent/10'
+              ? 'flex h-8 items-center gap-2 rounded-lg px-2 text-accent transition-colors hover:bg-accent-fill/10'
               : 'flex h-8 items-center gap-2 rounded-lg px-2 text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary'
           }
           disabled={disabled}

@@ -23,7 +23,7 @@ export function HighlightedText({
   }
   return parts.map((part) =>
     part.marked ? (
-      <mark key={part.key} className="rounded-sm bg-accent/20 text-inherit">
+      <mark key={part.key} className="rounded-sm bg-accent-fill/20 text-inherit">
         {part.text}
       </mark>
     ) : (

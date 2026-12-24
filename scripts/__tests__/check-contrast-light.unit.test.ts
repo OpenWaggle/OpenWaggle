@@ -200,7 +200,7 @@ describe('the light Appearance in the contrast gate', () => {
     expect(
       check(withLight('--color-text-muted: #5b626f;', '--color-text-muted: #656d7b;')),
     ).toEqual([
-      'Light Appearance textDim on surfaceHover is 4.29:1; requires 4.5:1',
+      'Light Appearance textDim on surfaceHover is 4.45:1; requires 4.5:1',
       'Light Appearance textDim on surfaceActive is 3.91:1; requires 4.5:1',
     ])
   })
@@ -214,6 +214,7 @@ describe('the light Appearance in the contrast gate', () => {
   it('reports unreadable text on a filled accent', () => {
     expect(check(withLight('--color-on-accent: #2a1a00;', '--color-on-accent: #f4f5f7;'))).toEqual([
       'Light Appearance --color-on-accent on --color-accent-fill is 1.86:1; requires 4.5:1',
+      'Light Appearance --color-on-accent on --color-accent-fill-dim is 2.19:1; requires 4.5:1',
     ])
   })
 
@@ -225,9 +226,10 @@ describe('the light Appearance in the contrast gate', () => {
       '--color-bg: #f5a623;',
     )
 
-    expect(check(css)).toEqual([
+    // Other pairs that read the dark ground fail with it too.
+    expect(check(css)).toContain(
       'Dark Appearance --color-on-accent on --color-accent-fill is 1.00:1; requires 4.5:1',
-    ])
+    )
   })
 
   it('keeps bright amber for fills and tells native controls the scheme', () => {

@@ -119,7 +119,7 @@ function ScriptRow(props: {
       title={task.unavailableReason ?? task.description}
       className={cn(
         'flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors',
-        props.selected ? 'bg-accent/7 ring-1 ring-accent/45 ring-inset' : 'hover:bg-bg-hover',
+        props.selected ? 'bg-accent-fill/7 ring-1 ring-accent/45 ring-inset' : 'hover:bg-bg-hover',
       )}
       onClick={props.onPick}
     >

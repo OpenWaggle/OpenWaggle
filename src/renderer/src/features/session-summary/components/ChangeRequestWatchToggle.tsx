@@ -78,7 +78,7 @@ export function ChangeRequestWatchToggle({
             aria-disabled={pending ? true : undefined}
             className={cn(
               'aria-disabled:cursor-progress',
-              watched && 'bg-accent/10 text-accent hover:bg-accent/20 hover:text-accent',
+              watched && 'bg-accent-fill/10 text-accent hover:bg-accent-fill/20 hover:text-accent',
             )}
             onClick={() => void toggle()}
           >

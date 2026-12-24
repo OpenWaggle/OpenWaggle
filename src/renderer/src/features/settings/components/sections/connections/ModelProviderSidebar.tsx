@@ -43,7 +43,7 @@ function SidebarItem({ icon, label, isActive, dimmed, status, count, onSelect }:
       className={cn(
         'flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs transition-colors',
         isActive
-          ? 'bg-accent/15 text-text-primary'
+          ? 'bg-accent-fill/15 text-text-primary'
           : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary',
         dimmed && !isActive && 'opacity-50',
       )}

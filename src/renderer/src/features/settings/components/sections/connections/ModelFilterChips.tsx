@@ -33,7 +33,7 @@ export function ModelFilterChips({ active, counts, onToggle }: ModelFilterChipsP
             className={cn(
               'flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors',
               isActive
-                ? 'border-accent/60 bg-accent/15 text-accent'
+                ? 'border-accent/60 bg-accent-fill/15 text-accent'
                 : 'border-border-light bg-bg text-text-secondary hover:bg-bg-hover hover:text-text-primary',
             )}
           >

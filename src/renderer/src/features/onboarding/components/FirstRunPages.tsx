@@ -32,7 +32,7 @@ function ProjectChoice({
       className={cn(
         'flex min-h-28 flex-col items-start gap-1.5 rounded-lg border p-3.5 text-left transition-colors',
         selected
-          ? 'border-accent/60 bg-accent/8'
+          ? 'border-accent/60 bg-accent-fill/8'
           : 'border-border bg-bg hover:border-border-light hover:bg-bg-hover',
       )}
     >

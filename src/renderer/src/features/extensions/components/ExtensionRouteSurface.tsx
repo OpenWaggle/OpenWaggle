@@ -152,7 +152,7 @@ function ExtensionRouteContributionCard({
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            <span className="rounded bg-accent/10 px-2 py-1 text-xs font-medium text-accent">
+            <span className="rounded bg-accent-fill/10 px-2 py-1 text-xs font-medium text-accent">
               {contribution.runtime}
             </span>
             <span className="rounded bg-bg-tertiary px-2 py-1 text-xs font-medium text-text-tertiary">

@@ -65,7 +65,7 @@ export function SidebarChatsResizeHandle({
       className={cn(
         'no-drag relative h-1.5 shrink-0 cursor-row-resize',
         'before:absolute before:inset-x-3.5 before:top-1/2 before:h-px before:bg-border-light before:transition-colors',
-        'hover:before:bg-accent/50 focus-visible:before:bg-accent/60 data-dragging:before:bg-accent/70',
+        'hover:before:bg-accent-fill/50 focus-visible:before:bg-accent-fill/60 data-dragging:before:bg-accent-fill/70',
       )}
       onKeyDown={(event) => {
         if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
