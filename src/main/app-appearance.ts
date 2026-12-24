@@ -35,7 +35,11 @@ const SAVED_APPEARANCE_WAIT_MS = 250
 export const APP_WINDOW_BACKGROUND = { dark: '#141719', light: '#ffffff' } as const
 
 let shown: AppearanceChoice | null = null
+/** The choice the file holds, as far as this process knows. */
 let saved: AppearanceChoice | null = null
+/** The choice Settings asked for last. */
+let wanted: AppearanceChoice | null = null
+let writing = false
 let saving = Promise.resolve()
 let stopRepainting: Unsubscribe | null = null
 
@@ -87,14 +91,34 @@ export function showSavedAppearance(userDataDirectory: string, waitMs = SAVED_AP
   return Promise.race([shownSaved, Effect.runPromise(Effect.sleep(waitMs))])
 }
 
-/** Saves a choice the file does not hold yet; a failed save is tried again with the next Settings. */
+/**
+ * Writes the wanted choice until the file holds it: a choice asked for during a write is written
+ * after it. A failed write stops, and the next Settings try again.
+ */
+function writeWanted(userDataDirectory: string): Promise<void> {
+  const choice = wanted
+  if (choice === null || choice === saved) {
+    writing = false
+    return Promise.resolve()
+  }
+  return saveAppearance(userDataDirectory, choice).then((written) => {
+    if (!written) {
+      writing = false
+      return undefined
+    }
+    saved = choice
+    return writeWanted(userDataDirectory)
+  })
+}
+
 function save(userDataDirectory: string, choice: AppearanceChoice) {
-  if (saved === choice) return
-  saving = saving
-    .then(() => saveAppearance(userDataDirectory, choice))
-    .then((written) => {
-      if (written) saved = choice
-    })
+  wanted = choice
+  if (writing) return
+  writing = true
+  saving = writeWanted(userDataDirectory).catch((error: unknown) => {
+    writing = false
+    logger.warn('The Appearance could not be saved', describeError(error))
+  })
 }
 
 /**

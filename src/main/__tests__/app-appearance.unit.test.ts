@@ -154,6 +154,18 @@ describe('the Appearance of the app windows', () => {
     expect(JSON.parse(await readFile(savedFile(), 'utf8'))).toEqual({ appearance: 'light' })
   })
 
+  it('leaves the file on the last choice when the choice changes during a write', async () => {
+    modules.appearance.followAppearanceSetting(userData)
+    settingsArrive('light')
+    await modules.appearance.appearanceSavesSettledForTests()
+
+    settingsArrive('dark')
+    settingsArrive('light')
+    await modules.appearance.appearanceSavesSettledForTests()
+
+    expect(JSON.parse(await readFile(savedFile(), 'utf8'))).toEqual({ appearance: 'light' })
+  })
+
   it('follows the operating system under System, in windows already open', () => {
     modules.appearance.followAppearanceSetting(userData)
     settingsArrive('system')

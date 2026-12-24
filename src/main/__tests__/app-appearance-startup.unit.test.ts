@@ -1,4 +1,5 @@
 import type { AppearanceChoice } from '@shared/types/appearance-preferences'
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** The saved-choice file and the native Appearance, each answering when the test says. */
@@ -6,6 +7,8 @@ const startup = vi.hoisted(() => ({
   read: Promise.withResolvers<AppearanceChoice | null>(),
   choices: new Array<AppearanceChoice>(),
   setChoiceFails: false,
+  saveFails: false,
+  saves: new Array<AppearanceChoice>(),
   warnings: new Array<string>(),
 }))
 
@@ -13,7 +16,14 @@ vi.mock('electron', () => ({}))
 vi.mock('../app-appearance-file', () => ({
   readSavedAppearance: () => startup.read.promise,
   existingInstallAppearance: () => Promise.resolve(null),
-  saveAppearance: () => Promise.resolve(true),
+  saveAppearance: (_userData: string, choice: AppearanceChoice) => {
+    if (startup.saveFails) {
+      startup.saveFails = false
+      return Promise.reject(new Error('The disk went away.'))
+    }
+    startup.saves.push(choice)
+    return Promise.resolve(true)
+  },
 }))
 vi.mock('../app-windows', () => ({ rendererWindows: () => [] }))
 vi.mock('../desktop-shell/window-appearance', () => ({
@@ -47,6 +57,8 @@ beforeEach(() => {
   startup.read = Promise.withResolvers()
   startup.choices.length = 0
   startup.setChoiceFails = false
+  startup.saveFails = false
+  startup.saves.length = 0
   startup.warnings.length = 0
 })
 
@@ -69,5 +81,29 @@ describe('the saved Appearance at start-up', () => {
     await expect(appearance.showSavedAppearance('/profile', WAIT_MS)).resolves.toBeUndefined()
 
     expect(startup.warnings).toEqual(['The saved Appearance could not be shown'])
+  })
+
+  it('keeps saving the choice after a save that failed outright', async () => {
+    const appearance = await loadAppearance()
+    const { publishSettingsStoreState } = await import('../store/authoritative-settings')
+    const settingsArrive = (choice: AppearanceChoice) =>
+      publishSettingsStoreState(
+        true,
+        {
+          ...DEFAULT_SETTINGS,
+          appearancePreferences: { ...DEFAULT_SETTINGS.appearancePreferences, appearance: choice },
+        },
+        true,
+      )
+    appearance.followAppearanceSetting('/profile')
+
+    startup.saveFails = true
+    settingsArrive('light')
+    await appearance.appearanceSavesSettledForTests()
+    settingsArrive('dark')
+    await appearance.appearanceSavesSettledForTests()
+
+    expect(startup.saves).toEqual(['dark'])
+    expect(startup.warnings).toContain('The Appearance could not be saved')
   })
 })
