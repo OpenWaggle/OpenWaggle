@@ -15,6 +15,9 @@
  * chunk whose place must not depend on what reads what (a group's chunk) is named `isolated`, and
  * any chunk cycle through it is reported, harmless or not.
  *
+ * Not modelled: top-level `await`, a second page entry, worker chunks, and a re-export through a
+ * third chunk (an early read of a binding that `dependency` only hands on is treated as unset).
+ *
  * Not followed: a call of any function, imported or local. An exported function declaration is
  * set before any chunk runs, so reading it early is safe, but calling it early runs its body,
  * which may read its own chunk's unset state; such a call passes unreported.
@@ -28,7 +31,7 @@ interface ChunkEvaluationProblem {
   readonly chunk: string
   /** The chunk it imports, which has not run yet. */
   readonly dependency: string
-  /** The imported names the chunk's top level reads. */
+  /** The names the chunk's top level reads, as the dependency exports them. */
   readonly names: readonly string[]
   /** The chunks entered from the root down to `dependency` again: the cycle. */
   readonly chain: readonly string[]
@@ -114,14 +117,20 @@ function parseChunk(file: string, code: string) {
   return { program, requests, hoisted: hoistedExports(program) }
 }
 
-/** The names `importer` reads at its top level from `request`'s chunk, leaving out hoisted ones. */
+/**
+ * The names `importer` reads at its top level from `request`'s chunk, leaving out hoisted ones, as
+ * the other chunk exports them: a minified local name says nothing.
+ */
 function earlyReads(importer: ParsedChunk, request: ChunkRequest, dependency: ParsedChunk | null) {
   const unset = new Set(
     [...request.names]
       .filter(([, exported]) => dependency === null || !dependency.hoisted.has(exported))
       .map(([local]) => local),
   )
-  return unset.size === 0 ? [] : [...topLevelReads(importer.program, unset)]
+  if (unset.size === 0) return []
+  return [...topLevelReads(importer.program, unset)].map(
+    (local) => request.names.get(local) ?? local,
+  )
 }
 
 /** Parses each chunk once, on first use; `null` for a file the bundle does not hold. */

@@ -216,10 +216,12 @@ const PARTS_RULES: Readonly<Record<string, PartsRule>> = {
   ExportSpecifier: () => [],
   BlockStatement: block,
   StaticBlock: block,
-  SwitchStatement: (node, shadowed) =>
-    parts(
+  // The discriminant runs outside the cases' scope, so a case's `let` does not hide it.
+  SwitchStatement: (node, shadowed) => [
+    ...parts(node, ['discriminant'], shadowed),
+    ...parts(
       node,
-      ['discriminant', 'cases'],
+      ['cases'],
       withNames(
         shadowed,
         blockDeclarations(
@@ -227,6 +229,7 @@ const PARTS_RULES: Readonly<Record<string, PartsRule>> = {
         ),
       ),
     ),
+  ],
   CatchClause: (node, shadowed) =>
     parts(node, ['body'], withNames(shadowed, patternParts(field(node, 'param')).names)),
   ForStatement: loop,

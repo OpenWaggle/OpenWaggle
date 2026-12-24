@@ -58,7 +58,11 @@ export function chunkEvaluationOrderPlugin(
             roots.unshift(file)
           }
         }
-        if (roots.length === 0) this.error(`No entry chunk is built from ${page}.`)
+        if (roots.length === 0) {
+          this.error(
+            `No entry chunk is built from ${page}. Vite inlines an entry that only imports other chunks into the HTML before a post generateBundle hook runs, so check that the page's entry script still holds code, or move this plugin's hook earlier.`,
+          )
+        }
         const missing = isolated.filter((name) => !isolatedFiles.has(name))
         if (missing.length > 0) {
           this.error(

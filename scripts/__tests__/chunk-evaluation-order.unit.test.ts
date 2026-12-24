@@ -33,7 +33,7 @@ describe('chunkEvaluationProblems', () => {
       {
         chunk: 'assets/validation.js',
         dependency: 'assets/state.js',
-        names: ['s'],
+        names: ['SupportedModelId'],
         chain: [
           'assets/index.js',
           'assets/state.js',
@@ -130,6 +130,10 @@ describe('topLevelReads', () => {
   it('counts what runs with the module: static fields, computed keys, labeled loops', () => {
     expect(reads('class C{static f=a;[b](){return c}}', ['a', 'b', 'c'])).toEqual(['a', 'b'])
     expect(reads('l:for(;;){d;break l}', ['d', 'l'])).toEqual(['d'])
+  })
+
+  it('reads a switch discriminant outside the scope its cases declare', () => {
+    expect(reads('switch(a){case 1:let a=2;a}', ['a'])).toEqual(['a'])
   })
 
   it('counts the body of a function or arrow called where it is written, not a generator', () => {
