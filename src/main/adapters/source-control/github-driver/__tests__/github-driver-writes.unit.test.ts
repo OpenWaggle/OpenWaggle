@@ -21,6 +21,20 @@ function actionState(headRefOid = HEAD) {
   })
 }
 
+function closedState(branchCommit: string | null) {
+  const target = branchCommit === null ? null : { oid: branchCommit }
+  return data({
+    repository: {
+      pullRequest: {
+        id: 'PR_kwDOAAAB',
+        state: 'MERGED',
+        headRefOid: HEAD,
+        headRef: { id: 'REF_1', target },
+      },
+    },
+  })
+}
+
 function refused(message: string) {
   return () =>
     json({ data: { mergePullRequest: null }, errors: [{ type: 'UNPROCESSABLE', message }] })
@@ -107,6 +121,33 @@ describe('GitHub driver writes', () => {
     })
     expect(outcome).toMatchObject({ ok: false, code: 'head-moved' })
     expect(requests).toHaveLength(1)
+  })
+
+  // github-driver-actions.ts deleted a closed request's branch whatever its commit.
+  it.each([MOVED, null])(
+    'keeps a branch whose commit (%s) is not the request head, and sends no delete',
+    async (branchCommit) => {
+      const { driver, requests } = githubDriver([closedState(branchCommit)])
+      const outcome = await driver.runAction?.(TARGET, { action: 'delete-branch' })
+
+      expect(outcome).toMatchObject({
+        ok: false,
+        code: 'head-moved',
+        message: 'The branch has commits this pull request does not have.',
+      })
+      expect(requests).toHaveLength(1)
+    },
+  )
+
+  it('deletes a branch whose commit is the request head', async () => {
+    const { driver, requests } = githubDriver([
+      closedState(HEAD),
+      data({ deleteRef: { clientMutationId: null } }),
+      data({ repository: { pullRequest: null } }),
+    ])
+    await driver.runAction?.(TARGET, { action: 'delete-branch' })
+
+    expect(graphqlBody(requests[1])).toMatchObject({ variables: { ref: 'REF_1' } })
   })
 
   it.each([

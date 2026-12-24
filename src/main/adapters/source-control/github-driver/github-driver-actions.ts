@@ -51,7 +51,12 @@ const ActionStateReply = pullRequestReply(
     id: Schema.String,
     state: Schema.String,
     headRefOid: Schema.NullOr(Schema.String),
-    headRef: Schema.NullOr(Schema.Struct({ id: Schema.String })),
+    headRef: Schema.NullOr(
+      Schema.Struct({
+        id: Schema.String,
+        target: Schema.optionalKey(Schema.NullOr(Schema.Struct({ oid: Schema.String }))),
+      }),
+    ),
   }),
 )
 type ActionState = NonNullable<
@@ -175,7 +180,12 @@ async function runPullRequestMutation(
   return detailAfterWrite(session, target)
 }
 
-/** Deletes the head branch of a closed or merged pull request, then reads the request again. */
+/**
+ * Deletes the head branch of a closed or merged pull request, then reads the request again. A
+ * closed request's head stops following its branch, so a branch whose commit is not the head has
+ * commits pushed after the request closed, and is kept. GitHub's `deleteRef` takes no expected
+ * commit, so this is a check just before the write, not part of it (ADR 0108).
+ */
 async function deleteBranch(
   session: GithubSession,
   target: ChangeRequestTarget,
@@ -186,6 +196,10 @@ async function deleteBranch(
   }
   if (state.headRef === null) {
     return driverFailure('not-found', "The pull request's branch is already deleted.")
+  }
+  const branchCommit = state.headRef.target?.oid ?? null
+  if (branchCommit === null || branchCommit !== state.headRefOid) {
+    return driverFailure('head-moved', 'The branch has commits this pull request does not have.')
   }
   const reply = await session.mutate({
     name: 'DeleteBranch',
@@ -208,7 +222,7 @@ export async function runAction(
     query: pullRequestQuery(
       'PullRequestActionState',
       '$number: Int!',
-      'id state headRefOid headRef { id }',
+      'id state headRefOid headRef { id target { oid } }',
     ),
     variables: { ...repoVariables(target.repository), number: target.number },
     schema: ActionStateReply,

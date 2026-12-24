@@ -114,6 +114,26 @@ describe('the Pull requests page writes', () => {
     expect(driver.runAction).toHaveBeenCalledTimes(1)
   })
 
+  it("shows a kept branch as head-moved, in the driver's words", async () => {
+    const { driver, backend } = writes()
+    const kept = 'The branch has commits this pull request does not have.'
+    const target = { url: 'https://github.com/acme/app/pull/9' }
+    if (driver.runAction === undefined) throw new Error('The fake driver runs actions.')
+    vi.mocked(driver.runAction).mockResolvedValueOnce({
+      ok: false,
+      code: 'head-moved',
+      message: kept,
+    })
+
+    await candidate(backend, { action: 'delete-branch' }, target)
+
+    await expect(apply(backend, { action: 'delete-branch' }, target)).resolves.toEqual({
+      status: 'head-moved',
+      headCommit: null,
+      message: kept,
+    })
+  })
+
   it('answers head-moved with the new head and writes nothing', async () => {
     const { driver, backend } = writes()
     const moved = { ...MERGE, expectedHeadCommit: 'def5678' }
