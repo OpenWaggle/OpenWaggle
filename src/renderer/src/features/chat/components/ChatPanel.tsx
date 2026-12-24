@@ -36,6 +36,12 @@ const LazySessionSummaryHub = lazy(() =>
     default: module.SessionSummaryHub,
   })),
 )
+// Ask other models' picker opens from a message's action, so it loads when it is asked for.
+const LazyAskOtherModelsDialog = lazy(() =>
+  import('@/features/parallel-waggle/components/AskOtherModelsDialog').then((module) => ({
+    default: module.AskOtherModelsDialog,
+  })),
+)
 const LazySessionResourceViewer = lazy(() =>
   import('@/features/session-summary/components').then((module) => ({
     default: module.SessionResourceViewer,
@@ -240,6 +246,13 @@ export function ChatPanelContent({
             </PanelErrorBoundary>
 
             <ChatTranscriptArea sections={sections} />
+            {sections.askOtherModels ? (
+              <PanelErrorBoundary name="Ask other models">
+                <Suspense fallback={null}>
+                  <LazyAskOtherModelsDialog {...sections.askOtherModels} />
+                </Suspense>
+              </PanelErrorBoundary>
+            ) : null}
 
             <ArchivedSessionNotice />
             <DeletedPiSessionFileNotice />

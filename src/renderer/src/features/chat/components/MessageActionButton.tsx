@@ -5,20 +5,24 @@ import { Button } from '@/shared/ui/Button'
 export function MessageActionButton({
   label,
   onClick,
+  disabledReason,
   children,
 }: {
   readonly label: string
   readonly onClick: () => void
+  /** Why the action is not available now: it shows disabled, and the tooltip says why. */
+  readonly disabledReason?: string
   readonly children: ReactNode
 }) {
   return (
     <Button
       variant="unstyled"
       type="button"
-      title={label}
+      title={disabledReason ?? label}
+      disabled={disabledReason !== undefined}
       aria-label={label}
       onClick={onClick}
-      className="flex cursor-pointer items-center rounded p-0.5 text-text-muted transition-colors hover:text-text-secondary"
+      className="flex cursor-pointer items-center rounded p-0.5 text-text-muted transition-colors enabled:hover:text-text-secondary disabled:cursor-not-allowed disabled:opacity-50"
     >
       {children}
     </Button>

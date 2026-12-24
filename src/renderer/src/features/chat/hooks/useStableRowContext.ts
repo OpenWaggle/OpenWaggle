@@ -56,6 +56,7 @@ export function useStableRowContext(section: Section) {
     onBranchFromMessage: (messageId: string) => latest.current.onBranchFromMessage(messageId),
     onForkFromMessage: (messageId: string) => latest.current.onForkFromMessage?.(messageId),
     onForkFromResponse: (messageId: string) => latest.current.onForkFromResponse?.(messageId),
+    onAskOtherModels: (messageId: string) => latest.current.onAskOtherModels?.(messageId),
     onViewTurnDiff: (messageId: string, filePath?: string) =>
       latest.current.onViewTurnDiff(messageId, filePath),
     onToggleTurnFold: (turnKey: string) => latest.current.onToggleTurnFold(turnKey),
@@ -72,6 +73,7 @@ export function useStableRowContext(section: Section) {
   const copiesBlocked = section.copiesBlocked
   const registry = section.extensionRegistry
   const forkable = section.onForkFromMessage !== undefined
+  const askable = section.onAskOtherModels !== undefined
 
   const [context, setContext] = useState<ChatRowRenderContext | null>(null)
   const current =
@@ -81,7 +83,8 @@ export function useStableRowContext(section: Section) {
     context.turnsByAnchorNodeId === turnsByAnchorNodeId &&
     context.actions.turnAnchorMessageIds === turnAnchorMessageIds &&
     context.actions.copiesBlocked === copiesBlocked &&
-    (context.actions.onForkFromMessage !== undefined) === forkable
+    (context.actions.onForkFromMessage !== undefined) === forkable &&
+    (context.actions.onAskOtherModels !== undefined) === askable
       ? context
       : null
   if (current) return current
@@ -100,6 +103,7 @@ export function useStableRowContext(section: Section) {
             onForkFromResponse: callbacks.onForkFromResponse,
           }
         : {}),
+      ...(askable ? { onAskOtherModels: callbacks.onAskOtherModels } : {}),
       copiesBlocked,
       onViewTurnDiff: callbacks.onViewTurnDiff,
       turnAnchorMessageIds,

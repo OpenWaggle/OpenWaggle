@@ -35,30 +35,49 @@ interface MessageBubbleProps {
   actions?: {
     readonly onBranchFromMessage?: (messageId: string) => void
     readonly onForkFromMessage?: (messageId: string) => void
+    readonly onAskOtherModels?: (messageId: string) => void
     readonly copiesBlocked?: boolean
     readonly onViewTurnDiff?: (messageId: string) => void
     readonly turnAnchorMessageIds?: ReadonlySet<string>
   }
 }
 
-/** A user row: the user's own message, or the Host's Hive wake notice, which takes no actions. */
+/** Ask other models waits for the Run, so a user message keeps it, disabled, while one is working. */
+const ASK_OTHER_MODELS_WAITS = 'Wait for the current run to finish'
+
+function askOtherModelsProps(onAsk: ((messageId: string) => void) | undefined, idle: boolean) {
+  if (onAsk === undefined) return {}
+  return {
+    onAskOtherModels: onAsk,
+    ...(idle ? {} : { askOtherModelsDisabledReason: ASK_OTHER_MODELS_WAITS }),
+  }
+}
+
+/**
+ * A user row: the user's own message, or the Host's Hive wake notice, which takes no actions. A
+ * running Session takes none of the edit and fork actions, and keeps Ask other models disabled.
+ */
 function UserMessageRow({
   message,
   actions,
+  idle,
 }: {
   readonly message: UIMessage
   readonly actions: MessageBubbleProps['actions'] | undefined
+  readonly idle: boolean
 }) {
   if (message.metadata?.hiveWake) return <HiveWakeNotice message={message} />
+  const live = idle ? actions : undefined
   return (
     <UserMessageBubble
       message={message}
-      {...(actions?.onBranchFromMessage === undefined
+      {...(live?.onBranchFromMessage === undefined
         ? {}
-        : { onBranchFromMessage: actions?.onBranchFromMessage })}
-      {...(actions?.onForkFromMessage === undefined
+        : { onBranchFromMessage: live.onBranchFromMessage })}
+      {...(live?.onForkFromMessage === undefined
         ? {}
-        : { onForkFromMessage: actions?.onForkFromMessage })}
+        : { onForkFromMessage: live.onForkFromMessage })}
+      {...askOtherModelsProps(actions?.onAskOtherModels, idle)}
     />
   )
 }
@@ -76,7 +95,7 @@ export function MessageBubble({
   // refuses a copy or a branch while it runs.
   const idle = run?.isRunActive !== true && actions?.copiesBlocked !== true
   if (message.role === 'user') {
-    return <UserMessageRow message={message} actions={idle ? actions : undefined} />
+    return <UserMessageRow message={message} actions={actions} idle={idle} />
   }
   // A reply's turn diff opens from the changed-files card at the end of its turn.
   const headerTurnDiff =
