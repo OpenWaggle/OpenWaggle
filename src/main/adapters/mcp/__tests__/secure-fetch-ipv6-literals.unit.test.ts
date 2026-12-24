@@ -30,6 +30,8 @@ describe('MCP targets that are IPv6 literals', () => {
     '[64:ff9b::7f00:1]',
     '[2002:a00:1::]',
     '[2002:7f00:1::]',
+    // 192.168.1.1, read from its own octets: one octet off either way reads a public address.
+    '[2002:c0a8:101:ffff::1]',
     // Teredo (2001::/32) hides its IPv4 address; SIIT (::ffff:0:0:0/96) is refused whole.
     '[2001::1]',
     '[::ffff:0:a00:1]',
@@ -61,7 +63,8 @@ describe('MCP targets that are IPv6 literals', () => {
     ).resolves.toEqual(pinned)
   })
 
-  it.each(['64:ff9b::808:808', '2002:808:808::'])(
+  // 2002:80a:0:100:: carries 8.10.0.0; read one octet late it would be 10.0.0.1.
+  it.each(['64:ff9b::808:808', '2002:808:808::', '2002:80a:0:100::'])(
     'accepts [%s], which carries a public IPv4 address, direct or through the proxy',
     async (address) => {
       const pinned = { hostname: address, address, family: 6 }
