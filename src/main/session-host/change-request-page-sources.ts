@@ -2,7 +2,9 @@ import type { SourceControlRepositoryIdentity } from '@shared/types/change-reque
 import type { ChangeRequestsChangedEvent } from '@shared/types/change-request-page'
 import { linkedChangeRequestKey, parseChangeRequestUrl } from '@shared/utils/change-request-url'
 import * as Effect from 'effect/Effect'
-import { SessionRepository } from '../ports/session-repository'
+import type { Settings } from '@shared/types/settings'
+import { SessionRepository, type SessionRepositoryShape } from '../ports/session-repository'
+import { getSettings } from '../store/settings'
 import { changeRequestService } from '../services/source-control/change-request-service-runtime'
 import { publishSessionHostEvent } from './session-host-events'
 
@@ -87,6 +89,43 @@ function installChangeRequestProjectPaths(next: ProjectPaths) {
 const PROJECT_PAGE_SIZE = 200
 const MAX_PROJECT_PATHS = 1000
 
+type UserProjects = Pick<Settings, 'projectPath' | 'recentProjects'>
+
+/** The person's projects before Settings load: none, and the Sessions' projects still count. */
+function settingsProjects() {
+  const none: UserProjects = { projectPath: null, recentProjects: [] }
+  try {
+    const settings: UserProjects = getSettings()
+    return settings
+  } catch {
+    return none
+  }
+}
+
+/**
+ * The projects the Sidebar lists, at most 1000: the open project and the recent ones from
+ * Settings, which a project has before its first Session (or once all its Sessions are
+ * archived), then the projects of unarchived Sessions, each once.
+ */
+export function listPageProjectPaths(
+  sessions: Pick<SessionRepositoryShape, 'listProjectPage'>,
+  settings: UserProjects,
+) {
+  return Effect.gen(function* () {
+    const paths = new Set<string>()
+    if (settings.projectPath) paths.add(settings.projectPath)
+    for (const path of settings.recentProjects) paths.add(path)
+    let cursor: string | undefined
+    while (paths.size < MAX_PROJECT_PATHS) {
+      const page = yield* sessions.listProjectPage(PROJECT_PAGE_SIZE, cursor)
+      for (const path of page.paths) paths.add(path)
+      if (page.nextCursor === undefined) break
+      cursor = page.nextCursor
+    }
+    return [...paths].slice(0, MAX_PROJECT_PATHS)
+  })
+}
+
 /**
  * What the Pull requests page needs from the Session Host (ADR 0108): its projects' paths, to find
  * each one's repository, and the sessionless `change-requests-changed` event for every change the
@@ -95,18 +134,9 @@ const MAX_PROJECT_PATHS = 1000
  */
 export const installChangeRequestPageSources = Effect.gen(function* () {
   const sessions = yield* SessionRepository
-  const listPaths = Effect.gen(function* () {
-    const paths: string[] = []
-    let cursor: string | undefined
-    while (paths.length < MAX_PROJECT_PATHS) {
-      const page = yield* sessions.listProjectPage(PROJECT_PAGE_SIZE, cursor)
-      paths.push(...page.paths)
-      if (page.nextCursor === undefined) break
-      cursor = page.nextCursor
-    }
-    return paths.slice(0, MAX_PROJECT_PATHS)
-  })
-  const releasePaths = installChangeRequestProjectPaths(() => Effect.runPromise(listPaths))
+  const releasePaths = installChangeRequestProjectPaths(() =>
+    Effect.runPromise(listPageProjectPaths(sessions, settingsProjects())),
+  )
   const publisher = createChangeRequestEventPublisher(publishSessionHostEvent)
   const releaseChanges = changeRequestService().onAnyChange(publisher.onChange)
   yield* Effect.addFinalizer(() =>

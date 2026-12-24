@@ -1,6 +1,11 @@
 import type { ChangeRequestsChangedEvent } from '@shared/types/change-request-page'
+import type { SessionProjectPage } from '@shared/types/session'
+import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createChangeRequestEventPublisher } from '../change-request-page-sources'
+import {
+  createChangeRequestEventPublisher,
+  listPageProjectPaths,
+} from '../change-request-page-sources'
 
 /* The sessionless `change-requests-changed` event (ADR 0108). */
 
@@ -62,5 +67,52 @@ describe('change-requests-changed', () => {
     vi.advanceTimersByTime(100)
 
     expect(publish).not.toHaveBeenCalled()
+  })
+})
+
+describe("the page's projects", () => {
+  function sessionsListing(pages: readonly SessionProjectPage[]) {
+    const cursors: (string | undefined)[] = []
+    return {
+      cursors,
+      listProjectPage: (_limit: number, cursor?: string) => {
+        cursors.push(cursor)
+        return Effect.succeed(pages[cursors.length - 1] ?? { paths: [] })
+      },
+    }
+  }
+
+  it('lists the open and recent projects of Settings, which may have no Session, then each Session project once', async () => {
+    const sessions = sessionsListing([
+      { paths: ['/code/app', '/code/api'], nextCursor: 'next' },
+      { paths: ['/code/site'] },
+    ])
+
+    const paths = await Effect.runPromise(
+      listPageProjectPaths(sessions, {
+        projectPath: '/code/OpenWaggle',
+        recentProjects: ['/code/recent', '/code/OpenWaggle', '/code/app'],
+      }),
+    )
+
+    expect(paths).toEqual([
+      '/code/OpenWaggle',
+      '/code/recent',
+      '/code/app',
+      '/code/api',
+      '/code/site',
+    ])
+    expect(sessions.cursors).toEqual([undefined, 'next'])
+  })
+
+  it('lists the Sessions’ projects alone when no project is open', async () => {
+    const paths = await Effect.runPromise(
+      listPageProjectPaths(sessionsListing([{ paths: ['/code/app'] }]), {
+        projectPath: null,
+        recentProjects: [],
+      }),
+    )
+
+    expect(paths).toEqual(['/code/app'])
   })
 })
