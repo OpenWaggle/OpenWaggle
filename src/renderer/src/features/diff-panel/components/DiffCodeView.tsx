@@ -63,6 +63,13 @@ interface DiffCodeViewProps {
    * prepared one stays on screen; another diff never borrows it.
    */
   readonly contentKey?: string
+  /**
+   * Lines can be selected to comment on them; the Code tab of a change request, which reads only,
+   * turns this off. On by default.
+   */
+  readonly lineSelection?: boolean
+  /** Each file's card draws its header; off where the caller draws the file's header itself. */
+  readonly fileHeaders?: boolean
 }
 
 type DiffCodeViewReadinessProps = Readonly<{ children: ReactNode; complete: boolean }>
@@ -225,6 +232,8 @@ export function DiffCodeView({
   review,
   fileNavigation = null,
   contentKey = '',
+  lineSelection = true,
+  fileHeaders = true,
 }: DiffCodeViewProps) {
   const viewerRef = useRef<CodeViewHandle<ReviewAnnotationMetadata, undefined>>(null)
   const annotationsByPath = useMemo(
@@ -254,11 +263,19 @@ export function DiffCodeView({
       diffStyle: viewOptions.diffView,
       overflow: viewOptions.wrapLines ? ('wrap' as const) : ('scroll' as const),
       stickyHeaders: true,
-      enableLineSelection: true,
+      enableLineSelection: lineSelection,
+      disableFileHeader: !fileHeaders,
       layout: CODE_VIEW_LAYOUT,
       onPostRender: cardHeaderCountsArranger(uncountedKey),
     }),
-    [viewOptions.syntaxTheme, viewOptions.diffView, viewOptions.wrapLines, uncountedKey],
+    [
+      viewOptions.syntaxTheme,
+      viewOptions.diffView,
+      viewOptions.wrapLines,
+      uncountedKey,
+      lineSelection,
+      fileHeaders,
+    ],
   )
   const renderAnnotation = useDiffAnnotationRenderer(review, patchByPath)
   const omittedCardHeader = useOmittedCardHeader(shownFiles)

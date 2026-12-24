@@ -1,0 +1,73 @@
+import { FolderTree, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { DiffViewToolbar, useDiffViewOptions } from '@/features/diff-panel/components'
+import { Button } from '@/shared/ui/Button'
+import { fileCountText } from './code-tab-words'
+
+interface CodeToolbarProps {
+  readonly list: { readonly hidden: boolean; readonly onToggle: () => void }
+  /** The file tree in place of the file, on a narrow tab. */
+  readonly tree: { readonly open: boolean; readonly id: string; readonly onToggle: () => void }
+  readonly counts: CodeCounts
+}
+
+interface CodeCounts {
+  /** Files read so far, and the request's count from its detail. */
+  readonly loaded: number
+  readonly total: number | null
+  readonly listing: boolean
+  readonly hasMore: boolean
+  /** Files the person marked viewed on the host; null where the host keeps no such mark. */
+  readonly viewedCount: number | null
+}
+
+function countText({ loaded, total, listing, hasMore }: CodeCounts) {
+  if (!listing) return total === null ? '' : fileCountText(total, total)
+  if (total === null && hasMore) return `${loaded.toLocaleString('en-US')} files so far`
+  return fileCountText(loaded, total)
+}
+
+/** The Code tab's toolbar: the page's list, the narrow tab's tree, counts and the diff's view. */
+export function ChangeRequestCodeToolbar(props: CodeToolbarProps) {
+  const { viewOptions, setDiffView, toggleWrapLines } = useDiffViewOptions()
+  const { list, tree, counts } = props
+  const ListIcon = list.hidden ? PanelLeftOpen : PanelLeftClose
+  const viewed = counts.viewedCount
+  return (
+    <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-border px-2">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        // One name with a pressed state; the tooltip says what a click does now.
+        aria-label="Hide list"
+        aria-pressed={list.hidden}
+        title={list.hidden ? 'Show list' : 'Hide list'}
+        onClick={list.onToggle}
+      >
+        <ListIcon className="size-3.5" aria-hidden="true" />
+      </Button>
+      <Button
+        variant="ghost"
+        className="@2xl/code:hidden"
+        aria-expanded={tree.open}
+        aria-controls={tree.id}
+        leftIcon={<FolderTree className="size-3.5" aria-hidden="true" />}
+        onClick={tree.onToggle}
+      >
+        Files
+      </Button>
+      <p className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-text-secondary tabular-nums">
+        <span className="truncate">{countText(counts)}</span>
+        {viewed === null || viewed === 0 ? null : (
+          <span className="shrink-0 text-text-tertiary">
+            · {viewed.toLocaleString('en-US')} viewed
+          </span>
+        )}
+      </p>
+      <DiffViewToolbar
+        viewOptions={viewOptions}
+        onSetDiffView={setDiffView}
+        onToggleWrapLines={toggleWrapLines}
+      />
+    </div>
+  )
+}

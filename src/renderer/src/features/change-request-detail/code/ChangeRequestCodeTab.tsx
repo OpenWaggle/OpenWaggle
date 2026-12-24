@@ -1,0 +1,148 @@
+import type { SourceControlProviderId } from '@shared/types/change-request'
+import type { ChangeRequestCapabilities } from '@shared/types/change-request-driver'
+import { useEffect, useId, useRef, useState } from 'react'
+import { useChangeRequestViewedFiles } from '@/queries/change-request-page-sections'
+import { hostFileUrl } from './change-request-code-files'
+import { ChangeRequestCodePanes, CodeUnavailable } from './ChangeRequestCodePanes'
+import { NewCommitsBanner } from './ChangeRequestCodeStates'
+import { ChangeRequestCodeToolbar } from './ChangeRequestCodeToolbar'
+import { type CodeTabWords, codeTabWords } from './code-tab-words'
+import { usePinnedCodeReads } from './use-pinned-code-reads'
+import { viewedCount, viewedMarks } from './viewed-marks'
+
+export interface ChangeRequestCodeTabProps {
+  readonly url: string
+  /** detail.headCommit as last read; the tab pins the first non-null one it sees. */
+  readonly headCommit: string | null
+  readonly provider: SourceControlProviderId | null
+  /** What the host can do: no diff hides the tab's code, no `viewedFilesOnHost` its Viewed marks. */
+  readonly capabilities: ChangeRequestCapabilities
+  /** detail.changedFiles, for the count before the list arrives. */
+  readonly changedFiles: number | null
+  readonly listHidden: boolean
+  readonly onToggleList: () => void
+  readonly onOpenLink: (url: string) => void
+}
+
+type FocusTarget = 'heading' | 'filter' | 'panes'
+
+/** The ids of the elements focus moves to. */
+function useCodeTabIds() {
+  const base = useId()
+  return {
+    tree: `${base}-tree`,
+    heading: `${base}-heading`,
+    filter: `${base}-filter`,
+    panes: `${base}-panes`,
+  }
+}
+
+/**
+ * Where focus goes after a render that takes the focused control away: the narrow tab's tree
+ * closing or opening, or "Load new commits" moving the pin.
+ */
+function useFocusAfterRender(
+  ids: Readonly<Record<FocusTarget, string>>,
+  treeOpen: boolean,
+  pin: string | null,
+) {
+  const pending = useRef<FocusTarget | null>(null)
+  useEffect(() => {
+    const target = pending.current
+    if (target === null) return
+    pending.current = null
+    document.getElementById(ids[target])?.focus()
+  }, [ids, treeOpen, pin])
+  return (target: FocusTarget) => {
+    pending.current = target
+  }
+}
+
+function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTabWords }) {
+  const { url, words, provider, onOpenLink } = props
+  const [requestedPath, setRequestedPath] = useState<string | null>(null)
+  const [filter, setFilter] = useState('')
+  const [treeOpen, setTreeOpen] = useState(false)
+  const ids = useCodeTabIds()
+  const reads = usePinnedCodeReads(url, props.headCommit, requestedPath)
+  const focusAfterRender = useFocusAfterRender(ids, treeOpen, reads.pin)
+  const viewedRead = useChangeRequestViewedFiles(props.capabilities.viewedFilesOnHost ? url : null)
+  const marks = viewedMarks(viewedRead.outcome)
+
+  const setTree = (open: boolean) => {
+    if (open === treeOpen) return
+    focusAfterRender(open ? 'filter' : 'heading')
+    setTreeOpen(open)
+  }
+  const loadNewCommits = () => {
+    focusAfterRender('panes')
+    reads.loadNewCommits()
+  }
+  return (
+    <div className="@container/code flex min-h-0 min-w-0 flex-1 flex-col">
+      <ChangeRequestCodeToolbar
+        list={{ hidden: props.listHidden, onToggle: props.onToggleList }}
+        tree={{ open: treeOpen, id: ids.tree, onToggle: () => setTree(!treeOpen) }}
+        counts={{
+          loaded: reads.files.length,
+          total: props.changedFiles,
+          listing: reads.firstPageRead,
+          hasMore: reads.hasMore,
+          viewedCount: viewedCount(marks),
+        }}
+      />
+      {/* Always mounted, so the banner is announced when the head moves. */}
+      <div role="status">
+        {reads.moved ? (
+          <NewCommitsBanner words={words} pin={reads.pin} onLoad={loadNewCommits} />
+        ) : null}
+      </div>
+      {/* The review bar (drafts and Submit review, story 41) joins here, full width. */}
+      <div
+        id={ids.panes}
+        tabIndex={-1}
+        aria-label="Changed files"
+        className="flex min-h-0 flex-1 outline-none"
+      >
+        <ChangeRequestCodePanes
+          reads={reads}
+          words={words}
+          marks={marks}
+          view={{ treeOpen, filter, ids }}
+          actions={{
+            onFilterChange: setFilter,
+            onOpenFile: (path) => {
+              setRequestedPath(path)
+              setTree(false)
+            },
+            onCloseTree: () => setTree(false),
+            onLoadNewCommits: loadNewCommits,
+            onOpenRequest: () => onOpenLink(url),
+            onOpenFileOnHost: (path) => {
+              void hostFileUrl(provider, url, path).then(onOpenLink, () => onOpenLink(url))
+            },
+          }}
+        />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The Code tab of a change request's detail (issue #702, stories 38, 42, 43 and 45): the changed
+ * files as a tree beside one file's changes, pinned to the head the tab opened on. A tab body: it
+ * fills its container and lays out by the container's width (`@container/code`), so a narrow pane
+ * shows the tree behind a Files toggle. Load it in its own chunk:
+ * `lazy(() => import('./code/ChangeRequestCodeTab').then((module) => ({ default: module.ChangeRequestCodeTab })))`.
+ */
+export function ChangeRequestCodeTab(props: ChangeRequestCodeTabProps) {
+  const words = codeTabWords(props.provider, props.url)
+  if (!props.capabilities.diff) {
+    return (
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <CodeUnavailable words={words} onOpenRequest={() => props.onOpenLink(props.url)} />
+      </div>
+    )
+  }
+  return <CodeTabBody {...props} words={words} />
+}

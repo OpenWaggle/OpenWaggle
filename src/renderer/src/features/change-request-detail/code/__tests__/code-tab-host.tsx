@@ -1,0 +1,106 @@
+import type {
+  ChangeRequestDiffFile,
+  ChangeRequestDiffFiles,
+  ChangeRequestFilePatch,
+  ChangeRequestViewedFiles,
+} from '@shared/types/change-request-hosted'
+import type { GitFileDiff } from '@shared/types/git'
+import { vi } from 'vitest'
+
+/*
+ * A fake Host for the Code tab's tests: `readChangeRequest` answers each section from `host`, which
+ * a test changes between reads. The diff view is stubbed to the patch it would draw; the real one
+ * is checked in the hidden app. It imports no component of the tab, so the mocks can load it.
+ */
+
+export const REQUEST_URL = 'https://github.com/o/r/pull/7'
+
+type Outcome<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly code: string; readonly message: string }
+
+export interface FakeHost {
+  /** Pages of files by cursor (`null` for the first). */
+  pages: Map<string | null, Outcome<ChangeRequestDiffFiles>>
+  patches: Map<string, Outcome<ChangeRequestFilePatch>>
+  viewed: Outcome<ChangeRequestViewedFiles>
+}
+
+export const host: FakeHost = {
+  pages: new Map(),
+  patches: new Map(),
+  viewed: ok({ files: [], truncated: false }),
+}
+
+export function ok<T>(value: T) {
+  const outcome: Outcome<T> = { ok: true, value }
+  return outcome
+}
+
+export function failed(code: string, message: string) {
+  const outcome: Outcome<never> = { ok: false, code, message }
+  return outcome
+}
+
+export function file(
+  path: string,
+  change: ChangeRequestDiffFile['change'] = 'modified',
+  counts = [1, 1],
+  previousPath: string | null = null,
+) {
+  const [additions = 0, deletions = 0] = counts
+  const value: ChangeRequestDiffFile = { path, previousPath, change, additions, deletions }
+  return value
+}
+
+export function patch(path: string, text = '@@ -1 +1 @@\n-old\n+new', truncated = false) {
+  return ok<ChangeRequestFilePatch>({ path, patch: text, truncated })
+}
+
+type SectionRequest =
+  | string
+  | { readonly section: string; readonly cursor?: string | null; readonly path?: string }
+
+function answer(request: SectionRequest) {
+  if (typeof request === 'string') {
+    return request === 'viewed-files' ? host.viewed : failed('unsupported', '')
+  }
+  if (request.section === 'files') {
+    return host.pages.get(request.cursor ?? null) ?? failed('not-found', 'No page')
+  }
+  return host.patches.get(request.path ?? '') ?? failed('not-found', 'No patch')
+}
+
+export const readChangeRequest = vi.fn(async (_target: unknown, request: SectionRequest) => ({
+  section: typeof request === 'string' ? request : request.section,
+  outcome: answer(request),
+}))
+
+/** The reads of one section, as `[cursor or path]`. */
+export function readsOf(section: string) {
+  return readChangeRequest.mock.calls
+    .map(([, request]) => request)
+    .filter((request) => (typeof request === 'string' ? request : request.section) === section)
+    .map((request) =>
+      typeof request === 'string' ? request : (request.path ?? request.cursor ?? null),
+    )
+}
+
+export function resetHost() {
+  host.pages = new Map()
+  host.patches = new Map()
+  host.viewed = ok({ files: [], truncated: false })
+  readChangeRequest.mockClear()
+}
+
+/** The diff view as the patch it would draw, and whether it lets lines be selected. */
+export function StubDiffCodeView(props: {
+  readonly files: readonly GitFileDiff[]
+  readonly lineSelection?: boolean
+}) {
+  return (
+    <pre data-testid="diff" data-line-selection={String(props.lineSelection ?? true)}>
+      {props.files.map((entry) => entry.diff).join('')}
+    </pre>
+  )
+}
