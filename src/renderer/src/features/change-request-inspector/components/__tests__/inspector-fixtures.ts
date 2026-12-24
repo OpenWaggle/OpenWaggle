@@ -36,6 +36,7 @@ export const inspectorApi: {
   readonly listLinkedChangeRequests: HostCall
   readonly onSessionHostEvent: Subscription
   readonly onSessionHostResyncRequired: Subscription
+  readonly onWorktreeLaunch: Subscription
 } = {
   getChangeRequestPanel: vi.fn(),
   mergeChangeRequest: vi.fn(),
@@ -46,6 +47,7 @@ export const inspectorApi: {
   listLinkedChangeRequests: vi.fn(),
   onSessionHostEvent: vi.fn(() => () => undefined),
   onSessionHostResyncRequired: vi.fn(() => () => undefined),
+  onWorktreeLaunch: vi.fn(() => () => undefined),
 }
 
 export const REQUEST_URL = 'https://github.com/o/r/pull/7'

@@ -15,6 +15,7 @@ import {
 } from '../../lib/__tests__/pull-requests.test-utils'
 import { useChangeRequestSavedViewsStore } from '../../state/change-request-saved-views-store'
 import { usePullRequestsViewStore } from '../../state/pull-requests-view-store'
+import type { ChangeRequestDetailSlotProps } from '../ChangeRequestDetailSlot'
 import { PullRequestsPage } from '../PullRequestsPage'
 
 const { route, navigateMock, lists, hostPages } = vi.hoisted(() => {
@@ -52,6 +53,21 @@ vi.mock('@/queries/change-request-page', () => ({
     error: null,
   }),
 }))
+// The page's own part of the detail: Back and the list's visibility, which it hands the detail
+// (`ChangeRequestDetailSlotProps`). The detail's own tests cover the rest.
+vi.mock('@/features/change-request-detail', async () => {
+  const { Button } = await import('@/shared/ui/Button')
+  return {
+    ChangeRequestDetail: ({ onClose, listHidden, onToggleList }: ChangeRequestDetailSlotProps) => (
+      <div>
+        <Button onClick={onClose}>Back</Button>
+        {onToggleList === null ? null : (
+          <Button onClick={onToggleList}>{listHidden ? 'Show the list' : 'Hide the list'}</Button>
+        )}
+      </div>
+    ),
+  }
+})
 vi.mock('@/queries/change-request-linked-sessions', () => ({
   useChangeRequestLinkedSessions: () => ({ sessionsOf: () => [], loaded: true, error: null }),
 }))
@@ -212,12 +228,13 @@ describe('the list beside the request (story 38)', () => {
     expect(screen.getByRole('region', { name: 'Pull requests' })).toBeVisible()
   })
 
-  it('hides the list to give the request the width, and shows it again', () => {
+  it('hides the list to give the request the width, and shows it again', async () => {
     navigateTo({ request: MINE.url })
     renderWithQueryClient(<PullRequestsPage />)
     const list = pane('Pull requests')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hide the list' }))
+    // The detail is a chunk of its own, loaded when a request first opens.
+    fireEvent.click(await screen.findByRole('button', { name: 'Hide the list' }))
     expect(list).not.toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Show the list' }))
@@ -248,18 +265,19 @@ describe('the list beside the request (story 38)', () => {
     expect(row('Update docs')).toHaveFocus()
   })
 
-  it('on a narrow page offers no list control, so only Back leaves the request', () => {
+  it('on a narrow page offers no list control, so only Back leaves the request', async () => {
     // A 760 px window leaves the page narrower than the list and detail need side by side.
     setWidth(444)
     navigateTo({ request: OTHER.url })
     renderWithQueryClient(<PullRequestsPage />)
     const detail = pane('Request')
+    const back = await within(detail).findByRole('button', { name: 'Back' })
 
     expect(detail).toBeVisible()
     expect(within(detail).queryByRole('button', { name: /the list/ })).toBeNull()
     expect(navigateMock).not.toHaveBeenCalled()
 
-    fireEvent.click(within(detail).getByRole('button', { name: 'Back' }))
+    fireEvent.click(back)
 
     expect(navigateMock).toHaveBeenLastCalledWith({
       to: '/pages/$page',
