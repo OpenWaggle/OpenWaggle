@@ -1,0 +1,109 @@
+import { createServer } from 'node:net'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { readNetworkProxyState, saveNetworkProxy } from '../../../desktop-network-proxy'
+import { liveProcessEnvironment } from '../../../env'
+import { PROXY_VARIABLES } from '../../../host-proxy-environment'
+import { readPiHttpProxySetting } from '../../pi/pi-http-proxy-setting'
+import { activeHostProxy, setHostProxySetting } from '../host-proxy'
+import { askModel } from '../../pi/__tests__/pi-model-request.test-support'
+import {
+  closeTestServers,
+  GITHUB_HOST,
+  MODEL_HOST,
+  readPullRequest,
+  snapshotFetchGlobals,
+  startRoutingProxy,
+  startTarget,
+} from './host-proxy.test-support'
+
+// The desktop app points Electron's sessions at the proxy; this tier runs without Electron.
+vi.mock('../../electron/electron-session-proxy', () => ({ applyElectronSessionProxy: vi.fn() }))
+
+const PASSWORD = 'tr0ub4dor-proxy-secret'
+
+let restoreFetchGlobals: () => void = () => undefined
+beforeAll(() => {
+  restoreFetchGlobals = snapshotFetchGlobals()
+})
+afterEach(async () => {
+  vi.restoreAllMocks()
+  for (const name of PROXY_VARIABLES) Reflect.deleteProperty(liveProcessEnvironment(), name)
+  await saveNetworkProxy('')
+  await setHostProxySetting(undefined)
+  await closeTestServers()
+})
+afterAll(() => restoreFetchGlobals())
+
+/** A port nothing listens on: a proxy address there is a wrong one. */
+async function closedPort() {
+  const server = createServer()
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  await new Promise((resolve) => server.close(resolve))
+  if (address === null || typeof address === 'string') throw new Error('No port.')
+  return address.port
+}
+
+/** Every line the Host's loggers write, as text. */
+function captureLogs() {
+  const lines: string[] = []
+  for (const level of ['debug', 'info', 'warn', 'error'] as const) {
+    vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+      lines.push(JSON.stringify(args))
+    })
+  }
+  return lines
+}
+
+describe('Settings > Connections > Network proxy', () => {
+  it("saves Pi's httpProxy and applies it with no restart", async () => {
+    const proxy = await startRoutingProxy(await startTarget())
+
+    const saved = await saveNetworkProxy(`127.0.0.1:${proxy.port}`)
+    const reply = await askModel(`http://${MODEL_HOST}/v1`)
+
+    expect(saved).toEqual({
+      ok: true,
+      state: {
+        saved: `http://127.0.0.1:${proxy.port}`,
+        environment: null,
+        active: { address: `http://127.0.0.1:${proxy.port}`, source: 'settings' },
+        problem: null,
+      },
+    })
+    expect(await readPiHttpProxySetting()).toBe(`http://127.0.0.1:${proxy.port}`)
+    expect(reply.stopReason).toBe('stop')
+    expect(proxy.forwarded).toHaveLength(1)
+
+    await saveNetworkProxy('')
+    expect(await readPiHttpProxySetting()).toBeUndefined()
+    expect(activeHostProxy()).toBeNull()
+  })
+
+  it('names a wrong proxy in every error, and never shows its password', async () => {
+    const logs = captureLogs()
+    const port = await closedPort()
+    const address = `http://ana:${PASSWORD}@127.0.0.1:${port}`
+    await startTarget()
+
+    const saved = await saveNetworkProxy(address)
+    const reply = await askModel(`http://${MODEL_HOST}/v1`)
+    const github = await readPullRequest(`http://${GITHUB_HOST}`)
+    const refused = await saveNetworkProxy(`socks5://ana:${PASSWORD}@127.0.0.1:1080`)
+    const state = await readNetworkProxyState()
+
+    const named = `The proxy http://***@127.0.0.1:${port} failed`
+    expect(saved.ok).toBe(true)
+    expect(reply.errorMessage).toContain(named)
+    expect(github.ok ? null : github.failure.message).toContain(named)
+    expect(refused).toEqual({
+      ok: false,
+      error:
+        'The proxy socks5://***@127.0.0.1:1080 uses socks5. OpenWaggle supports http and https proxies.',
+    })
+    expect(state.saved).toBe(`http://***@127.0.0.1:${port}`)
+    expect(logs.some((line) => line.includes('Requests go through a proxy'))).toBe(true)
+    const shown = JSON.stringify({ saved, reply, github, refused, state, logs })
+    expect(shown).not.toContain(PASSWORD)
+  })
+})

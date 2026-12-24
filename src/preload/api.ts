@@ -265,6 +265,8 @@ export const api: OpenWaggleApi = {
   generateFeedbackMarkdown: feedback('generate-markdown'),
   checkGithubStar: invoke('github-star:check'),
   starOpenWaggleRepo: invoke('github-star:star'),
+  getNetworkProxy: invoke('network-proxy:get'),
+  saveNetworkProxy: invoke('network-proxy:save'),
   openExternal: invoke('shell:open-external'),
 
   // Composer

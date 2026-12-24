@@ -192,12 +192,10 @@ export function secondaryRateLimitFailure(host: string, retryAt: number, now: nu
   })
 }
 
-export function networkFailure(host: string, code: string | null) {
-  return failure({
-    kind: 'network',
-    host,
-    message: `Could not reach GitHub at ${host}${code === null ? '' : ` (${code})`}.`,
-  })
+/** `proxy`: the Host's proxy failure, which names the proxy (ADR 0107). */
+export function networkFailure(host: string, code: string | null, proxy: string | null = null) {
+  const reason = proxy === null ? (code === null ? '' : ` (${code})`) : `: ${proxy}`
+  return failure({ kind: 'network', host, message: `Could not reach GitHub at ${host}${reason}.` })
 }
 
 export function timeoutFailure(host: string, timeoutMs: number) {

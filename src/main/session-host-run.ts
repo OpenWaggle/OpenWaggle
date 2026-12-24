@@ -1,3 +1,4 @@
+import { refreshHostProxy } from './adapters/network-proxy/host-proxy'
 import { flushCliOutput } from './cli-output-flush'
 import { shellEnvironmentCacheFile } from './desktop-shell-environment-cache'
 import { installDesktopShellEnvironment } from './desktop-shell-environment-process'
@@ -86,7 +87,14 @@ export function hydrateSessionHostShellEnvironment(
   },
 ) {
   return Promise.resolve()
-    .then(() => start().refreshed)
+    .then(async () => {
+      const started = start()
+      // The proxy follows the login shell's variables (ADR 0107), as soon as they are in.
+      await started.ready.catch(() => undefined)
+      await refreshHostProxy()
+      await started.refreshed
+      await refreshHostProxy()
+    })
     .catch((error: unknown) => {
       logger.warn('The Session Host could not read the login-shell environment', {
         error: describeError(error),

@@ -2,7 +2,8 @@
 
 Repository-wide warnings and the architecture direction every change must respect: the
 Electron main/preload/renderer split, hexagonal main process, Pi SDK imports only under
-`src/main/adapters/pi/`, provider metadata mirrored from Pi, and the no-legacy-compatibility rule.
+`src/main/adapters/pi/`, provider metadata mirrored from Pi, the Host-wide network proxy, and the
+no-legacy-compatibility rule.
 Load before any non-trivial change; it is short.
 
 ## Active Warnings
@@ -20,6 +21,14 @@ Load before any non-trivial change; it is short.
 - Provider/model/auth metadata must mirror Pi through `ModelRuntime`, project-scoped runtime services, and OpenWaggle-owned ports.
 - OpenWaggle must not maintain a parallel `src/main/providers/` registry.
 - OpenWaggle extension UI direction is ADR-0006: model visual contributions as surface/runtime/execution, default to a framework-neutral federated-module runtime with `mount(context)`, and do not expand placeholder route/content experiments as a parallel legacy runtime.
+
+## Network proxy (ADR 0107, #728)
+
+- Everything OpenWaggle sends goes through one Host-wide proxy: Pi's `httpProxy` setting, else `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY` from the login shell. `src/main/adapters/network-proxy/host-proxy.ts` resolves it (`refreshHostProxy`, `setHostProxySetting`); loopback is always in `NO_PROXY`.
+- A new `fetch` caller needs nothing: with a proxy set, `host-proxy-dispatcher.ts` installs undici's `EnvHttpProxyAgent` as the global dispatcher and undici's `fetch` over Node's (a copy of Pi's `configureHttpDispatcher`, which only Pi's own entry points run). A caller that passes its own `dispatcher` must build it with `hostProxyDispatcher(undici, proxy, connect)`, as the secure MCP fetch does.
+- A child process gets the proxy through the environment: the setting's proxy is written into `process.env` as all six variables, and `getSafeChildEnv` passes them. Electron's default and `electron-updater` sessions get it in `electron-session-proxy.ts`.
+- Show a proxy address only through `redactProxyAddress`; `redact.ts` also hides `scheme://user:password@`.
+- Bun's `fetch` follows the proxy variables and Node's does not: prove a proxy bypass under Node. `src/main/test-support/forward-proxy.ts` is a recording CONNECT proxy for tests.
 
 ## Filed under "Tooling Memory"
 

@@ -1,0 +1,130 @@
+import type { NetworkProxyState } from '@shared/types/network-proxy'
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Network } from 'lucide-react'
+import { useId, useState } from 'react'
+import { queryKeys } from '@/queries/query-keys'
+import { api } from '@/shared/lib/ipc'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
+import { Button } from '@/shared/ui/Button'
+import { TextInput } from '@/shared/ui/TextInput'
+
+const PLACEHOLDER = 'http://proxy.example.com:8080'
+const networkProxyQuery = queryOptions({
+  queryKey: queryKeys.networkProxy,
+  queryFn: () => api.getNetworkProxy(),
+})
+
+function inUseText(state: NetworkProxyState) {
+  if (state.active === null) return 'Not in use. Requests go straight to the internet.'
+  const from = state.active.source === 'settings' ? 'this setting' : "your shell's proxy variables"
+  return `In use: ${state.active.address}, from ${from}.`
+}
+
+/**
+ * Settings → Connections → Network proxy (ADR 0107): Pi's `httpProxy`, which every request and
+ * command of OpenWaggle goes through. The window never gets a saved password: the address it
+ * shows has its credentials hidden, so the field starts empty and replaces the saved one.
+ */
+export function NetworkProxySection() {
+  const id = useId()
+  const errorId = `${id}-error`
+  const queryClient = useQueryClient()
+  const proxy = useQuery(networkProxyQuery)
+  const [value, setValue] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const state = proxy.data
+
+  async function save(address: string) {
+    if (saving) return
+    setSaving(true)
+    try {
+      const result = await api.saveNetworkProxy(address)
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      setError(null)
+      setValue('')
+      queryClient.setQueryData(queryKeys.networkProxy, result.state)
+    } catch (cause) {
+      setError(ipcErrorMessage(cause))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1 p-1">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Network className="size-4 shrink-0 text-text-tertiary" aria-hidden="true" />
+          <h3 className="text-base font-semibold text-text-primary">Network proxy</h3>
+        </div>
+        <p className="max-w-180 pl-6.5 text-xs leading-5 text-text-tertiary">
+          Model providers, source control, MCP servers, web search, updates and extension installs
+          all go through this proxy, and so do the commands OpenWaggle starts. Leave it empty to use{' '}
+          <code className="text-text-secondary">HTTPS_PROXY</code> from your shell. Hosts in{' '}
+          <code className="text-text-secondary">NO_PROXY</code> and this computer are reached
+          directly. A change applies to new requests at once, with no restart. Commands already
+          running keep the proxy they started with.
+        </p>
+      </div>
+      <form
+        aria-busy={saving}
+        className="space-y-2 rounded-lg border border-border bg-bg px-5 py-3"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (value.trim() !== '') void save(value)
+        }}
+      >
+        <label htmlFor={id} className="block text-xs font-medium text-text-secondary">
+          Proxy address
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <TextInput
+            id={id}
+            inputSize="sm"
+            monospace
+            autoComplete="off"
+            spellCheck={false}
+            readOnly={saving}
+            aria-invalid={error === null ? undefined : true}
+            aria-describedby={error === null ? undefined : errorId}
+            placeholder={state?.saved ?? PLACEHOLDER}
+            className="min-w-0 flex-1 basis-60 aria-invalid:border-error/60"
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value)
+              setError(null)
+            }}
+          />
+          <Button type="submit" variant="primary" className="h-8" disabled={value.trim() === ''}>
+            {saving ? 'Saving…' : 'Save'}
+          </Button>
+          {state?.saved ? (
+            <Button variant="secondary" className="h-8" onClick={() => void save('')}>
+              Remove
+            </Button>
+          ) : null}
+        </div>
+        {error === null ? null : (
+          <p id={errorId} role="alert" className="text-xs text-error-text">
+            {error}
+          </p>
+        )}
+        {proxy.isError ? (
+          <p role="alert" className="text-xs text-error-text">
+            Could not read the proxy setting: {ipcErrorMessage(proxy.error)}
+          </p>
+        ) : null}
+        {state === undefined ? null : (
+          <p role="status" className="text-xs text-text-tertiary">
+            {inUseText(state)}
+          </p>
+        )}
+        {state?.problem ? <p className="text-xs text-error-text">{state.problem}</p> : null}
+      </form>
+    </div>
+  )
+}

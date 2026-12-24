@@ -140,14 +140,25 @@ async function persistActiveRunsBeforeQuit() {
 async function bootstrapServicesAndWindow() {
   startupMark('bootstrap-start')
   // Never awaited by startup: terminals, project actions and git wait for it themselves (A-F7).
-  void installDesktopShellEnvironment({
+  const shellEnvironment = installDesktopShellEnvironment({
     cacheFile: shellEnvironmentCacheFile(appPaths.userData()),
-  }).refreshed.then(
+  })
+  void shellEnvironment.refreshed.then(
     () => startupMark('desktop-shell-environment-refreshed'),
     (error: unknown) => {
       logger.warn('The login-shell environment could not be read', describeError(error))
     },
   )
+  // The proxy follows the login shell's variables and Pi's `httpProxy` (ADR 0107).
+  const applyNetworkProxy = () =>
+    import('./desktop-network-proxy').then((proxy) => proxy.applyDesktopNetworkProxy())
+  void shellEnvironment.ready
+    .then(applyNetworkProxy)
+    .then(() => shellEnvironment.refreshed)
+    .then(applyNetworkProxy)
+    .catch((error: unknown) => {
+      logger.warn('The network proxy could not be applied', describeError(error))
+    })
   // The window has no database of its own; Settings come from the Host (A-F5).
   setAppDatabaseAccessMode('client-isolated')
 

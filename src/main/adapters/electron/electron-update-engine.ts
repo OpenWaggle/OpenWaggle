@@ -1,5 +1,6 @@
 import { type AppUpdater, autoUpdater } from 'electron-updater'
 import type { UpdateEngineShape } from '../../ports/desktop-shell/update-engine'
+import { proxySignIn } from './electron-session-proxy'
 
 /**
  * electron-updater. Its `autoUpdater` getter creates the platform updater on first use, so every
@@ -7,6 +8,21 @@ import type { UpdateEngineShape } from '../../ports/desktop-shell/update-engine'
  */
 function updater() {
   return autoUpdater
+}
+
+let answeringProxySignIn = false
+
+/**
+ * electron-updater asks for a proxy's credentials through its `login` event. A proxy whose
+ * address carries them is answered (ADR 0107).
+ */
+function answerProxySignIn(engine: AppUpdater) {
+  if (answeringProxySignIn) return
+  answeringProxySignIn = true
+  engine.on('login', (authInfo, callback) => {
+    const signIn = proxySignIn(authInfo)
+    if (signIn !== null) callback(signIn.username, signIn.password)
+  })
 }
 
 function subscribe(event: Parameters<AppUpdater['on']>[0], handler: (...args: never[]) => void) {
@@ -25,6 +41,7 @@ export const electronUpdateEngine: UpdateEngineShape = {
     // eligibility, but they must never replace a newer installed version with an older one.
     engine.allowDowngrade = false
     engine.logger = null
+    answerProxySignIn(engine)
   },
   setAutoDownload: (autoDownload) => {
     updater().autoDownload = autoDownload

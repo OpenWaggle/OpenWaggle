@@ -36,6 +36,12 @@ export const SECRET_REDACTION_RULES = [
     replacement: 'Basic [REDACTED_CREDENTIALS]',
   },
   {
+    // The password of a URL, such as a proxy address (ADR 0107); `git@host` has none to hide.
+    kind: 'basic-credentials',
+    pattern: /\b([a-z][a-z0-9+.-]*:\/\/[^/\s:@]+):(?!\[REDACTED)[^/\s@]+@/gi,
+    replacement: '$1:[REDACTED]@',
+  },
+  {
     // Google API keys.
     kind: 'api-key',
     pattern: /\bAIza[0-9A-Za-z_-]{30,}\b/g,

@@ -1,5 +1,8 @@
 import type { FetchLike } from '@modelcontextprotocol/client'
 import type { Dispatcher1Wrapper } from 'undici'
+import type { HostProxy } from '../../../host-proxy-environment'
+import { activeHostProxy } from '../../network-proxy/host-proxy'
+import type { hostProxyDispatcher } from '../../network-proxy/host-proxy-dispatcher'
 import { loadUndici } from '../../undici/undici'
 import type { UndiciModule } from '../../undici/undici-module'
 import {
@@ -143,22 +146,42 @@ export function createPinnedMcpLookup(target: ValidatedMcpNetworkTarget) {
   }) satisfies PinnedLookup
 }
 
+/** The Host's proxy (ADR 0107) with its dispatcher builder, loaded only while one is set. */
+interface ProxyRoute {
+  readonly proxy: HostProxy
+  readonly dispatcher: typeof hostProxyDispatcher
+}
+
+async function proxyRoute() {
+  const proxy = activeHostProxy()
+  if (proxy === null) return null
+  const { hostProxyDispatcher } = await import('../../network-proxy/host-proxy-dispatcher')
+  const route: ProxyRoute = { proxy, dispatcher: hostProxyDispatcher }
+  return route
+}
+
+/**
+ * The pinned dispatcher of a validated target. With a Host proxy the request goes through it, and
+ * the pinned address applies only to the direct route that `NO_PROXY` hosts and loopback take.
+ */
 function dispatcherFor(
   undici: UndiciModule,
   target: ValidatedMcpNetworkTarget,
   dispatchers: Map<string, Dispatcher1Wrapper>,
+  route: ProxyRoute | null,
 ) {
-  const key = `${target.hostname.toLowerCase()}\0${target.address}\0${String(target.family)}`
+  const proxyKey = route === null ? '' : JSON.stringify(route.proxy)
+  const key = `${target.hostname.toLowerCase()}\0${target.address}\0${String(target.family)}\0${proxyKey}`
   const existing = dispatchers.get(key)
   if (existing) return existing
+  const connect = {
+    lookup: createPinnedMcpLookup(target),
+    ...(ipFamily(target.hostname) === 0 ? { servername: target.hostname } : {}),
+  }
   const dispatcher = new undici.Dispatcher1Wrapper(
-    new undici.Agent({
-      allowH2: false,
-      connect: {
-        lookup: createPinnedMcpLookup(target),
-        ...(ipFamily(target.hostname) === 0 ? { servername: target.hostname } : {}),
-      },
-    }),
+    route === null
+      ? new undici.Agent({ allowH2: false, connect })
+      : route.dispatcher(undici, route.proxy, connect),
   )
   dispatchers.set(key, dispatcher)
   return dispatcher
@@ -212,12 +235,12 @@ export function createSecureMcpFetch(input: {
   // undici loads before the request is sent, so a close meanwhile still refuses it, and the
   // request's dispatcher exists by the time a close looks for the ones to end.
   const pinnedFetch: PinnedFetch = async (url, init, target) => {
-    const undici = await loadUndici()
+    const [undici, route] = await Promise.all([loadUndici(), proxyRoute()])
     return requests.send(init, (signal) => {
       const requestInit: DispatcherRequestInit = {
         ...init,
         signal,
-        dispatcher: dispatcherFor(undici, target, dispatchers),
+        dispatcher: dispatcherFor(undici, target, dispatchers, route),
       }
       return fetch(url, requestInit)
     })

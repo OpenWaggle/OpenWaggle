@@ -18,6 +18,7 @@ An app opened from the Dock, the Start menu or a desktop launcher does not see v
 | Homebrew | `HOMEBREW_PREFIX`, `HOMEBREW_CELLAR`, `HOMEBREW_REPOSITORY` | macOS and Linux, when the app has none |
 | Desktop session | `DBUS_SESSION_BUS_ADDRESS`, `XDG_CURRENT_DESKTOP`, `XDG_SESSION_DESKTOP`, `XDG_SESSION_TYPE` | macOS and Linux |
 | Locale | `LANG`, `LC_ALL`, `LC_CTYPE` | macOS, when the app has none of them. With none set anywhere, the app uses `LC_CTYPE=en_US.UTF-8` |
+| Proxy | `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and their lowercase forms | macOS and Linux, when the app has none |
 | fnm | `FNM_DIR`, `FNM_MULTISHELL_PATH` | Windows, when the app has none |
 
 On Linux, the app data folder comes from the `XDG_CONFIG_HOME` the desktop app was launched with. A value that only your login shell sets reaches the terminals and tools the app runs, but it does not move the app data folder.
@@ -61,10 +62,22 @@ The Session Host reads these when it runs its own headless browser, with no desk
 | --- | --- | --- |
 | `OPENWAGGLE_HOST_BROWSER_SANDBOX` | Set to `0` to run the browser without Chrome's sandbox, where the sandbox cannot start, as in some containers or as root. Set it in the Session Host's environment and restart the Session Host | Not set, so the sandbox is on |
 | `PLAYWRIGHT_DOWNLOAD_HOST` | Downloads the browser from this mirror instead of `cdn.playwright.dev`. An `https://` address, or `http://` on the same machine | Not set |
-| `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | The proxy the browser download and the browser go through | Not set |
+| `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | The proxy the browser download and the browser go through. See [Network proxy](#network-proxy) | Not set |
 | `NODE_EXTRA_CA_CERTS` | A file of extra certificates the browser download trusts, for a proxy that inspects TLS or a mirror with a private certificate | Not set |
 
 Playwright checks only that the browser it downloads has the size the server announced, not a checksum. So the Session Host refuses a plain `http://` mirror on another machine, and the first browser action says why.
+
+## Network proxy
+
+OpenWaggle reads these when no proxy is saved in **Settings** > **Connections** > **Network proxy**. A lowercase variable wins over its uppercase form. See [Use a proxy](/docs/configuration/app-settings#use-a-proxy).
+
+| Variable | What it does | Default |
+| --- | --- | --- |
+| `HTTPS_PROXY` | The proxy for `https` requests | `HTTP_PROXY` |
+| `HTTP_PROXY` | The proxy for `http` requests | Not set, so requests go direct |
+| `NO_PROXY` | Hosts reached directly, separated by commas. `localhost`, `127.0.0.1` and `::1` are always added | Loopback only |
+
+A proxy saved in Settings is passed to the commands OpenWaggle starts as all six variables, in both cases, with `NO_PROXY` from your environment plus loopback. Your own values come back when you remove it.
 
 ## Pi
 

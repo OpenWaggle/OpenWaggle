@@ -80,6 +80,14 @@ describe('redactSensitiveText', () => {
   it('handles empty string', () => {
     expect(redactSensitiveText('')).toBe('')
   })
+
+  it('redacts the password of a URL', () => {
+    expect(
+      redactSensitiveText(
+        'proxy http://ana:s3cret@proxy.example.com:3128 and ssh://git@github.com',
+      ),
+    ).toBe('proxy http://ana:[REDACTED]@proxy.example.com:3128 and ssh://git@github.com')
+  })
 })
 
 describe('redactSecrets', () => {

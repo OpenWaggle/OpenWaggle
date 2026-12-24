@@ -1,0 +1,35 @@
+---
+status: accepted
+---
+
+# One Host-wide proxy, from Pi's httpProxy setting or the shell's proxy variables
+
+Date: 2026-12-24
+
+On a network that reaches the internet only through a proxy, OpenWaggle did not work. Issue #728 reports it, and a test with a local proxy confirmed it under Node: with `HTTPS_PROXY` set, a model request from Pi's provider code and a GitHub API read from the change-request service both went straight to their hosts, and the proxy saw neither. Node's `fetch` ignores the proxy variables. Pi does apply its own `httpProxy` setting and the variables, in `applyHttpProxySettings` and `configureHttpDispatcher`, but only from its CLI, RPC and interactive entry points, which OpenWaggle never runs, and neither function is exported. Some paths already worked: `gh` and `git` read the variables themselves (but the safe child environment dropped them), the web search fork's Gemini reader and Bedrock build their own proxy agents from the variables, and the Session Host browser passes them on. An app started from the Dock also never saw a proxy that a shell profile exports, because the login-shell probe did not read the variables.
+
+## Decision
+
+- **One proxy for the whole Host.** Model providers, source control, MCP over HTTP, web search and page reading, update checks and extension installs all go through the same proxy. There is no per-provider or per-feature proxy.
+- **Pi's `httpProxy` setting is the setting.** Settings > Connections > **Network proxy** writes `httpProxy` in the user's Pi `settings.json` (`~/.pi/agent`, or `PI_CODING_AGENT_DIR`), the only place Pi reads it. The `pi` CLI and OpenWaggle use the same proxy. A project's `.pi/settings.json` cannot set it.
+- **With the setting empty, the shell's variables apply.** The Host follows `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` (either case) from the environment the login shell gave it. The desktop app now reads them from the login shell when it has none.
+- **`NO_PROXY` hosts and loopback go direct.** `localhost`, `127.0.0.1` and `::1` are always added, so a local model or dev server is never sent to the proxy.
+- **`fetch` gets undici's proxy agent.** With a proxy set, each process installs the dispatcher Pi's `configureHttpDispatcher` would: an `EnvHttpProxyAgent` with HTTP/1.1 and CONNECT tunnels for http origins too, made the global dispatcher, with undici's `fetch` installed over Node's. The secure MCP fetch builds the same agent per target with its pinned address on the direct route.
+- **Electron's requests follow too.** The default session and electron-updater's `electron-updater` partition get the proxy as fixed rules, and the app answers the proxy's sign-in request with the credentials in the address. With no proxy they go back to the system's settings.
+- **Commands get the variables.** A proxy from the setting is written into the process environment as the six variables, so git, gh, glab, package installs and the Run's shell use it. The user's own values are kept and come back when the setting is cleared. The safe child environment now passes the variables. The Session Host the desktop app starts gets the user's own variables and reads the setting itself.
+- **A change applies without a restart.** The desktop app applies a saved proxy at once, and the Session Host follows the settings file as it does for other Pi settings. A command already running keeps the proxy it started with.
+- **A wrong proxy says so.** An address that is not `http` or `https` is refused when saved, and an error reaching the proxy reads "The proxy http://proxy:8080 failed: …". Credentials never appear in logs, Settings, errors or diagnostics: addresses are shown as `http://***@proxy:8080`, and the redactor hides `scheme://user:password@` in any text.
+- **No proxy, no proxy code run.** undici and the proxy dispatcher load only once a proxy is set.
+
+## Rejected
+
+- A proxy setting of OpenWaggle's own. Pi already has one, and two would disagree.
+- Following the operating system's proxy settings (PAC files, system preferences) for `fetch`. Node has no reader for them. Electron's sessions keep following them when no proxy is set.
+- SOCKS proxies. undici has no SOCKS agent, so `socks5://` is refused with a message that says so.
+
+## Consequences
+
+- The startup bundle grows by about 11.6 KB and 7 modules over main with no proxy set (main.startup.gui.bytes 10,216,689 → 10,228,324). The proxy code is behind `import()`, but the main build keeps dynamic imports in the main bundle unless the code is a main lazy module (`scripts/vite/main-lazy-modules.ts`). Moving it into one would leave a few hundred bytes.
+- A proxy that inspects TLS is not covered: nothing here adds its certificate to what the Host trusts.
+- Pi's own `configureHttpDispatcher` behaviour is copied, not called. A Pi release that changes it needs the same change here.
+- A manual pass behind a real corporate proxy has not been done.
