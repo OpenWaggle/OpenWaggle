@@ -43,11 +43,18 @@ const FIRST_LOAD_SHARED_MODULES = [
     'features/settings/lib/right-panel-surface-shortcuts',
     'features/terminal/lib/terminal-event-owner-alias',
     'queries/query-keys',
+    'shared/hooks/useClickOutside',
+    'shared/hooks/useEscapeHotkey',
+    'shared/hooks/useKeepPanelInsideWindow',
+    'shared/hooks/useMenuKeyboard',
     'shared/hooks/useNow',
+    'shared/hooks/usePopover',
+    'shared/hooks/useTopLayerPopover',
     'shared/hooks/useUpdateStatus',
     'shared/lib/browser-preview-owner-work',
     'shared/lib/cn',
     'shared/lib/ipc-error-message',
+    'shared/lib/panel-fit',
     'shared/lib/right-panel-surfaces',
     'shared/lib/shortcut-display',
     'shared/lib/window-buttons',
@@ -55,6 +62,8 @@ const FIRST_LOAD_SHARED_MODULES = [
     'shell/useFullscreen',
     'shell/workspace-browser-close',
   ].map((module) => `src/renderer/src/${module}.ts`),
+  // The menus' Popover, with the hooks above, which import only React and each other.
+  'src/renderer/src/shared/ui/Popover.tsx',
 ]
 
 /**
@@ -84,7 +93,9 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    * sidebar shares with the lazy Sidebar pages and the palette: the page list and icons, and the
    * Usage & Cost query and format behind today's spend (ADR 0093), and the Pull requests figure's
    * loader, the page header's slot and the pages' link parameters. Each of those shared modules
-   * was otherwise a chunk of its own, and the frame sat in the entry file.
+   * was otherwise a chunk of its own, and the frame sat in the entry file. The Pull requests
+   * modules import only React and, on use, the figure's own chunk, so they bring no chunk under
+   * the group.
    */
   {
     name: 'sidebar',
@@ -93,15 +104,16 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
     includeDependenciesRecursively: false,
   },
   /**
-   * The query runtime, Zustand's middleware, the menus' Popover and ts-match, which the first load
-   * shares with most lazy surfaces. Rolldown chunks a module by the set of lazy chunks that import
-   * it, so a new lazy page that reads a query or opens a menu split these into chunks of their own
-   * (the Pull requests page added five, #702). `index.html` loads them all anyway, so one chunk
-   * loads the same bytes.
+   * The query runtime, Zustand's middleware and ts-match, which the first load shares with most
+   * lazy surfaces. Rolldown chunks a module by the set of lazy chunks that import it, so a new lazy
+   * page that reads a query split these into chunks of their own (the Pull requests page added
+   * four, #702). `index.html` loads them all anyway, so one chunk loads the same bytes. Packages
+   * only: they import no app code, so `first-load-shared`, which imports ts-match, sits in no
+   * cycle with this chunk. The menus' Popover is a `first-load-shared` member for that reason.
    */
   {
     name: 'first-load-runtime',
-    test: /node_modules[\\/](?:@tanstack[\\/](?:react-query|query-core)|@openwaggle[\\/]ts-match|zustand[\\/]esm[\\/]middleware)[\\/.]|src[\\/]renderer[\\/]src[\\/]shared[\\/](?:ui[\\/]Popover\.tsx|hooks[\\/](?:usePopover|useTopLayerPopover|useKeepPanelInsideWindow|useClickOutside|useMenuKeyboard)\.ts|lib[\\/]panel-fit\.ts)$/,
+    test: /node_modules[\\/](?:@tanstack[\\/](?:react-query|query-core)|@openwaggle[\\/]ts-match|zustand[\\/]esm[\\/]middleware)[\\/.]/,
     tags: ['$initial'],
     includeDependenciesRecursively: false,
   },
