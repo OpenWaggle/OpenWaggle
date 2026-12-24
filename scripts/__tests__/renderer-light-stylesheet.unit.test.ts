@@ -37,13 +37,4 @@ describe('the light Appearance in the renderer stylesheet (ADR 0105)', () => {
     expect(strengthReads('--shadow-notice') - 1).toBe(1)
     expect(parseAppearanceVariables(CSS, 'light')?.get('--shadow-strength')).toBe('0.16')
   })
-
-  it('gives a white box inside a card the hover and well of the page back', () => {
-    const page = ruleBody(':root[data-theme="light"] [data-surface="page"]')
-    const light = parseAppearanceVariables(CSS, 'light')
-
-    for (const name of ['--color-bg-hover', '--color-bg-tertiary']) {
-      expect(page).toContain(`${name}: ${light?.get(name) ?? 'missing'};`)
-    }
-  })
 })

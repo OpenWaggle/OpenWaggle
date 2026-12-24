@@ -1623,15 +1623,6 @@
 }
 
 /*
- * A white box inside a card (`data-surface="page"`, such as the Lineup editor's model list) takes
- * the page's hover and well back: the light root's values, which a test holds equal.
- */
-:root[data-theme="light"] [data-surface="page"] {
-  --color-bg-hover: #ebedf1;
-  --color-bg-tertiary: #f0f1f4;
-}
-
-/*
  * The sidebar lockup (`SidebarTitleBar`, `StartupSkeleton`): one element whose image the
  * Appearance picks, so the browser fetches only the file of the rule that applies. Light has its
  * own, with dark "Open" lettering. Each rule names its file: Vite rewrites a url() in an ordinary
