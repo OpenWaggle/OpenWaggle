@@ -208,4 +208,4 @@ Symptom: "Load more sessions" kept appearing and vanishing with nothing new to s
 - Nothing selects it yet; hidden QA calls `window.__openwaggleSetAppearance('light')`.
 - Fill: `bg-accent-fill text-on-accent`; tint: `bg-accent-fill/N`. ADR 0105 lists the light Host roles.
 - Tailwind inlines shadows, so a heavy one reads `--shadow-strength`; each Appearance's rule sets the lockup's `background-image` (Vite skips a `url()` in a custom property).
-- `bun run check:contrast` checks light text on five surfaces and the card; the selected row binds.
+- `check:contrast` checks light text on five surfaces and the card. A card's hover step follows DOM ancestry: an inline popover inside a card takes it, a portal does not.

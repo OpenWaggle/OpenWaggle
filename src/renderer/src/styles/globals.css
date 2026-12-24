@@ -1626,8 +1626,9 @@
  * The sidebar lockup (`SidebarTitleBar`, `StartupSkeleton`): one element whose image the
  * Appearance picks, so the browser fetches only the file of the rule that applies. Light has its
  * own, with dark "Open" lettering. Each rule names its file: Vite rewrites a url() in an ordinary
- * declaration, not one held in a custom property. The aspect ratio is the artwork's (1600 x 512),
- * so the element has its size before the image arrives.
+ * declaration, not one held in a custom property. The aspect ratio is the dark artwork's (1600 x
+ * 512); the light file is 320 x 102, the same ratio within 0.4%. The element has its size before
+ * the image arrives.
  */
 .brand-lockup {
   aspect-ratio: 25 / 8;
