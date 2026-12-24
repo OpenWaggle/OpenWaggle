@@ -4,7 +4,7 @@ import {
   getChangeRequestTerminology,
 } from '@shared/utils/source-control-presentation'
 import { Pencil, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { DetailEditForm } from './DetailEditForm'
 import { canEditRequest } from '../model/detail-actions'
@@ -19,15 +19,19 @@ type FocusAfterEdit = 'title' | 'edit' | null
 export function DetailTitleRow({
   page,
   onClose,
+  editing,
+  onEditingChange,
 }: {
   readonly page: ChangeRequestPageDetail
   readonly onClose: () => void
+  /** The header holds whether the edit form is open: it gives the form its own place. */
+  readonly editing: boolean
+  readonly onEditingChange: (editing: boolean) => void
 }) {
   const { detail } = page
   const provider = detail.repository.provider
   const noun = getChangeRequestTerminology(provider).singular
   const number = changeRequestNumberText(provider, detail.number)
-  const [editing, setEditing] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
   const focusAfterEdit = useRef<FocusAfterEdit>(null)
@@ -41,7 +45,7 @@ export function DetailTitleRow({
 
   const closeEdit = (saved: boolean) => {
     focusAfterEdit.current = saved ? 'title' : 'edit'
-    setEditing(false)
+    onEditingChange(false)
   }
 
   return (
@@ -65,7 +69,7 @@ export function DetailTitleRow({
               size="icon-sm"
               aria-label="Edit title and description"
               title="Edit title and description"
-              onClick={() => setEditing(true)}
+              onClick={() => onEditingChange(true)}
             >
               <Pencil className="size-3.5" aria-hidden="true" />
             </Button>

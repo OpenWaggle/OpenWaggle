@@ -1,7 +1,7 @@
 import type { ChangeRequestState } from '@shared/types/change-request'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { mergeSentenceLead } from '../model/detail-words'
 import { DetailActions } from './DetailActions'
@@ -71,10 +71,43 @@ export interface DetailHeaderProps {
  * it lives, the actions, and (as children) its labels, reviewers and what blocks a merge.
  */
 export function DetailHeader({ page, commitCount, now, onClose, children }: DetailHeaderProps) {
+  const header = useRef<HTMLElement>(null)
+  // While the edit form is open: the header's height before Edit, which the form fills.
+  const [editHeight, setEditHeight] = useState<number | null>(null)
+  const editing = editHeight !== null
+  return (
+    <header
+      ref={header}
+      className={cn('shrink-0 border-b border-border px-4 pt-3 pb-3')}
+      // The form takes the header's place at its height, so the tabs stay where they were; it
+      // grows past it only as far as its fields need on a narrow detail.
+      style={editing ? { minHeight: editHeight } : undefined}
+    >
+      <DetailTitleRow
+        page={page}
+        onClose={onClose}
+        editing={editing}
+        onEditingChange={(next) => setEditHeight(next ? (header.current?.offsetHeight ?? 0) : null)}
+      />
+      {editing ? null : (
+        <DetailHeaderFacts page={page} commitCount={commitCount} now={now}>
+          {children}
+        </DetailHeaderFacts>
+      )}
+    </header>
+  )
+}
+
+/** What the header shows under the title while the request is not being edited. */
+function DetailHeaderFacts({
+  page,
+  commitCount,
+  now,
+  children,
+}: Omit<DetailHeaderProps, 'onClose'>) {
   const { detail } = page
   return (
-    <header className="shrink-0 border-b border-border px-4 pt-3 pb-3">
-      <DetailTitleRow page={page} onClose={onClose} />
+    <>
       <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-text-tertiary">
         <StateBadge state={detail.state} />
         <span>{mergeSentenceLead(detail.state, detail.author, commitCount)}</span>
@@ -94,6 +127,6 @@ export function DetailHeader({ page, commitCount, now, onClose, children }: Deta
       </p>
       <DetailActions page={page} />
       {children}
-    </header>
+    </>
   )
 }

@@ -110,4 +110,20 @@ describe('DetailEditForm', () => {
     expect(screen.getByRole('button', { name: 'Edit title and description' })).toHaveFocus()
     expect(mocks.writeChangeRequest).not.toHaveBeenCalled()
   })
+
+  it("takes the header's place at its height, and gives the header back on Cancel", async () => {
+    // jsdom lays nothing out: the header says it was 220px tall when Edit was pressed.
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(220)
+    const { user, form } = await openEditForm()
+    const header = form.closest('header')
+
+    expect(header).toHaveStyle({ minHeight: '220px' })
+    expect(screen.queryByRole('button', { name: /on GitHub/u })).not.toBeInTheDocument()
+
+    await user.click(within(form).getByRole('button', { name: 'Cancel' }))
+
+    expect(header).not.toHaveStyle({ minHeight: '220px' })
+    expect(screen.getByRole('button', { name: /on GitHub/u })).toBeInTheDocument()
+    height.mockRestore()
+  })
 })
