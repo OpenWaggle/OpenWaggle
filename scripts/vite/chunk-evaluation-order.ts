@@ -18,9 +18,10 @@
  * Not modelled: top-level `await`, a second page entry, worker chunks, and a re-export through a
  * third chunk (an early read of a binding that `dependency` only hands on is treated as unset).
  *
- * Not followed: a call of any function, imported or local. An exported function declaration is
- * set before any chunk runs, so reading it early is safe, but calling it early runs its body,
- * which may read its own chunk's unset state; such a call passes unreported.
+ * An exported function declaration is set before any chunk runs, so reading it early (passing it
+ * on, re-exporting it) is safe, but calling it or `new`ing it early runs its body, which can read
+ * its own chunk's unset state: such a call is reported. Not followed: the body of a local function
+ * the top level calls, so an import that body reads early is not checked.
  */
 import path from 'node:path'
 import { parseSync } from 'vite'
@@ -31,7 +32,7 @@ interface ChunkEvaluationProblem {
   readonly chunk: string
   /** The chunk it imports, which has not run yet. */
   readonly dependency: string
-  /** The names the chunk's top level reads, as the dependency exports them. */
+  /** The names the chunk's top level reads (`name()` for a hoisted one it calls), as exported. */
   readonly names: readonly string[]
   /** The chunks entered from the root down to `dependency` again: the cycle. */
   readonly chain: readonly string[]
@@ -48,7 +49,7 @@ interface ParsedChunk {
   readonly requests: readonly ChunkRequest[]
   /**
    * The exports bound to a function declaration: set before any module runs, so reading one
-   * early is safe.
+   * early is safe, though calling one is not.
    */
   readonly hoisted: ReadonlySet<string>
 }
@@ -123,19 +124,18 @@ function parseChunk(file: string, code: string) {
 }
 
 /**
- * The names `importer` reads at its top level from `request`'s chunk, leaving out hoisted ones, as
- * the other chunk exports them: a minified local name says nothing.
+ * The names `importer` uses too early at its top level from `request`'s chunk, as the other chunk
+ * exports them. A hoisted function counts only when it is called (`name()`): reading it is safe,
+ * but calling it runs a body that can read its own chunk's unset state.
  */
 function earlyReads(importer: ParsedChunk, request: ChunkRequest, dependency: ParsedChunk | null) {
-  const unset = new Set(
-    [...request.names]
-      .filter(([, exported]) => dependency === null || !dependency.hoisted.has(exported))
-      .map(([local]) => local),
-  )
-  if (unset.size === 0) return []
-  return [...topLevelReads(importer.program, unset)].map(
-    (local) => request.names.get(local) ?? local,
-  )
+  const uses = topLevelReads(importer.program, new Set(request.names.keys()))
+  return [...request.names].flatMap(([local, exported]) => {
+    if (dependency?.hoisted.has(exported) === true) {
+      return uses.called.has(local) ? [`${exported}()`] : []
+    }
+    return uses.read.has(local) ? [exported] : []
+  })
 }
 
 /** Parses each chunk once, on first use; `null` for a file the bundle does not hold. */

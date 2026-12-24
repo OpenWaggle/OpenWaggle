@@ -3,8 +3,9 @@
  * function body, so before anything can call it. A class's static fields and blocks run with the
  * class; its methods and instance fields do not. A function or arrow called where it is written
  * (`(() => ...)()`) runs with the top level, so its body counts. A name a top-level block, loop,
- * `catch` or such a function declares again is that local, not the import. A call of any other
- * function, imported or local, is not followed, so a read inside its body is missed.
+ * `catch` or such a function declares again is that local, not the import. A name the top level
+ * calls or `new`s is also listed as called, so the caller can tell calling a function from passing
+ * it on. The body of any other called function, imported or local, is not walked.
  */
 
 interface SyntaxNode {
@@ -91,11 +92,13 @@ function blockDeclarations(statements: readonly SyntaxNode[]) {
   })
 }
 
-type Visit = (node: SyntaxNode, shadowed: ReadonlySet<string>) => void
+type Visit = (node: SyntaxNode, shadowed: ReadonlySet<string>, called: boolean) => void
 
 interface RunningPart {
   readonly node: SyntaxNode
   readonly shadowed: ReadonlySet<string>
+  /** The part is the name a call or `new` calls, not only a value it reads. */
+  readonly called?: boolean
 }
 
 function withNames(shadowed: ReadonlySet<string>, names: readonly string[]) {
@@ -154,6 +157,13 @@ function functionScopeNames(callee: SyntaxNode, parameters: readonly string[]) {
   ]
 }
 
+/** What a call calls: a name is marked `called`, any other expression is walked as usual. */
+function calleeParts(callee: unknown, shadowed: ReadonlySet<string>) {
+  const inner = unwrapped(callee)
+  const named = isNode(inner) && inner.type === 'Identifier'
+  return (named ? [inner] : children(callee)).map((node) => ({ node, shadowed, called: named }))
+}
+
 /**
  * A call's parts. A function or arrow called where it is written runs its body now, as part of
  * the top level; a generator's body does not run until it is iterated.
@@ -161,7 +171,10 @@ function functionScopeNames(callee: SyntaxNode, parameters: readonly string[]) {
 const call: PartsRule = (node, shadowed) => {
   const callee = unwrapped(field(node, 'callee'))
   if (!isNode(callee) || !DEFERRED.has(callee.type) || field(callee, 'generator') === true) {
-    return parts(node, Object.keys(node), shadowed)
+    return [
+      ...calleeParts(field(node, 'callee'), shadowed),
+      ...parts(node, ['arguments'], shadowed),
+    ]
   }
   const parameters = children(field(callee, 'params')).map(patternParts)
   const inner = withNames(
@@ -237,26 +250,39 @@ const PARTS_RULES: Readonly<Record<string, PartsRule>> = {
   ForOfStatement: loop,
   CallExpression: call,
   NewExpression: call,
+  TaggedTemplateExpression: (node, shadowed) => [
+    ...calleeParts(field(node, 'tag'), shadowed),
+    ...parts(node, ['quasi'], shadowed),
+  ],
 }
 
 /** The parts of `node` that run when it does, with the names that hide an import inside them. */
+const everyPart: PartsRule = (node, shadowed) => parts(node, Object.keys(node), shadowed)
+
 function runningParts(node: SyntaxNode, shadowed: ReadonlySet<string>) {
-  const rule = PARTS_RULES[node.type]
-  return rule === undefined ? parts(node, Object.keys(node), shadowed) : rule(node, shadowed)
+  return (PARTS_RULES[node.type] ?? everyPart)(node, shadowed)
 }
 
-/** The names in `imported` that the program's top level reads when it evaluates. */
+/**
+ * The names in `imported` that the program's top level reads when it evaluates (`read`), and of
+ * those, the ones it calls or `new`s by name (`called`).
+ */
 export function topLevelReads(program: { readonly type: string }, imported: ReadonlySet<string>) {
-  const reads = new Set<string>()
-  const visit: Visit = (node, shadowed) => {
+  const read = new Set<string>()
+  const called = new Set<string>()
+  const visit: Visit = (node, shadowed, isCallee) => {
     if (DEFERRED.has(node.type) || SKIPPED.has(node.type)) return
     if (node.type === 'Identifier') {
       const name = String(field(node, 'name'))
-      if (imported.has(name) && !shadowed.has(name)) reads.add(name)
+      if (!imported.has(name) || shadowed.has(name)) return
+      read.add(name)
+      if (isCallee) called.add(name)
       return
     }
-    for (const part of runningParts(node, shadowed)) visit(part.node, part.shadowed)
+    for (const part of runningParts(node, shadowed)) {
+      visit(part.node, part.shadowed, part.called === true)
+    }
   }
-  if (isNode(program)) visit(program, new Set())
-  return reads
+  if (isNode(program)) visit(program, new Set(), false)
+  return { read, called }
 }

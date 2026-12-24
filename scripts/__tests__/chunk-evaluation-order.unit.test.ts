@@ -20,7 +20,7 @@ function cycleChunks(
 }
 
 function reads(code: string, names: readonly string[]) {
-  return [...topLevelReads(parseSync('chunk.js', code).program, new Set(names))].sort()
+  return [...topLevelReads(parseSync('chunk.js', code).program, new Set(names)).read].sort()
 }
 
 describe('chunkEvaluationProblems', () => {
@@ -91,6 +91,41 @@ describe('chunkEvaluationProblems', () => {
         names: ['y'],
       }),
     ])
+  })
+})
+
+describe('chunkEvaluationProblems on hoisted functions', () => {
+  /** `s` imports `g` first, so `g` runs before `state` is set, with `f` already bound. */
+  const hoistedChunks = (gCode: string) =>
+    new Map([
+      ['assets/index.js', 'import"./s.js";'],
+      ['assets/s.js', 'import"./g.js";const state=1;function f(){return state}export{f,state}'],
+      ['assets/g.js', gCode],
+    ])
+
+  it('reports a top-level call or new of a hoisted function from a chunk that has not run', () => {
+    expect(
+      chunkEvaluationProblems(hoistedChunks('import{f}from"./s.js";f();'), ['assets/index.js'])
+        .earlyReads,
+    ).toEqual([
+      {
+        chunk: 'assets/g.js',
+        dependency: 'assets/s.js',
+        names: ['f()'],
+        chain: ['assets/index.js', 'assets/s.js', 'assets/g.js', 'assets/s.js'],
+      },
+    ])
+    expect(
+      chunkEvaluationProblems(hoistedChunks('import{f as n}from"./s.js";new n'), [
+        'assets/index.js',
+      ]).earlyReads.map((problem) => problem.names),
+    ).toEqual([['f()']])
+  })
+
+  it('accepts a hoisted function passed on as a value or re-exported', () => {
+    const chunks = hoistedChunks('import{f}from"./s.js";const h={f};export{f as g,h}')
+
+    expect(chunkEvaluationProblems(chunks, ['assets/index.js']).earlyReads).toEqual([])
   })
 })
 
