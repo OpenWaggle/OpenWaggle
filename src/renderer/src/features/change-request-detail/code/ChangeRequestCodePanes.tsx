@@ -7,7 +7,6 @@ import { CodeNote, CodePatchSkeleton, CodeReadFailure } from './ChangeRequestCod
 import { ChangeRequestCodeTree } from './ChangeRequestCodeTree'
 import type { CodeTabWords } from './code-tab-words'
 import type { usePinnedCodeReads } from './use-pinned-code-reads'
-import { type ViewedMarks, viewedOf } from './viewed-marks'
 
 /** Element ids the tab moves focus to, and the tree's for the Files toggle. */
 export interface CodeTabIds {
@@ -35,7 +34,6 @@ export interface CodePaneActions {
 interface CodePanesProps {
   readonly reads: ReturnType<typeof usePinnedCodeReads>
   readonly words: CodeTabWords
-  readonly marks: ViewedMarks | null
   readonly view: CodePaneView
   readonly actions: CodePaneActions
 }
@@ -170,7 +168,6 @@ export function ChangeRequestCodePanes(props: CodePanesProps) {
           <ChangeRequestCodeFile
             file={selected}
             patch={reads.patch}
-            viewed={viewedOf(props.marks, selected.path)}
             headingId={ids.heading}
             words={words}
             onRetry={reads.retryPatch}

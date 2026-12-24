@@ -1,14 +1,14 @@
 import type { SourceControlProviderId } from '@shared/types/change-request'
 import type { ChangeRequestCapabilities } from '@shared/types/change-request-driver'
 import { useEffect, useId, useRef, useState } from 'react'
-import { useChangeRequestViewedFiles } from '@/queries/change-request-page-sections'
 import { hostFileUrl } from './change-request-code-files'
 import { ChangeRequestCodePanes, CodeUnavailable } from './ChangeRequestCodePanes'
 import { NewCommitsBanner } from './ChangeRequestCodeStates'
 import { ChangeRequestCodeToolbar } from './ChangeRequestCodeToolbar'
 import { type CodeTabWords, codeTabWords } from './code-tab-words'
 import { usePinnedCodeReads } from './use-pinned-code-reads'
-import { viewedCount, viewedMarks } from './viewed-marks'
+import { ChangeRequestReviewBar } from './ChangeRequestReviewBar'
+import { CodeReviewContext, useCodeReview } from './use-code-review'
 
 export interface ChangeRequestCodeTabProps {
   readonly url: string
@@ -71,8 +71,7 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
     props.capabilities.diffAtCommit,
   )
   const focusAfterRender = useFocusAfterRender(ids, treeOpen, reads.pin)
-  const viewedRead = useChangeRequestViewedFiles(props.capabilities.viewedFilesOnHost ? url : null)
-  const marks = viewedMarks(viewedRead.outcome)
+  const review = useCodeReview(url, reads.pin, props.capabilities, reads.patches)
 
   const setTree = (open: boolean) => {
     if (open === treeOpen) return
@@ -84,52 +83,62 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
     reads.loadNewCommits()
   }
   return (
-    <div className="@container/code flex min-h-0 min-w-0 flex-1 flex-col">
-      <ChangeRequestCodeToolbar
-        list={{ hidden: props.listHidden, onToggle: props.onToggleList }}
-        tree={{ open: treeOpen, id: ids.tree, onToggle: () => setTree(!treeOpen) }}
-        counts={{
-          loaded: reads.files.length,
-          total: props.changedFiles,
-          listing: reads.firstPageRead,
-          hasMore: reads.hasMore,
-          viewedCount: viewedCount(marks),
-        }}
-      />
-      {/* Always mounted, so the banner is announced when the head moves. */}
-      <div role="status">
-        {reads.moved ? (
-          <NewCommitsBanner words={words} pin={reads.pin} onLoad={loadNewCommits} />
-        ) : null}
-      </div>
-      {/* The review bar (drafts and Submit review, story 41) joins here, full width. */}
-      <div
-        id={ids.panes}
-        tabIndex={-1}
-        aria-label="Changed files"
-        className="flex min-h-0 flex-1 outline-none"
-      >
-        <ChangeRequestCodePanes
-          reads={reads}
-          words={words}
-          marks={marks}
-          view={{ treeOpen, filter, ids }}
-          actions={{
-            onFilterChange: setFilter,
-            onOpenFile: (path) => {
-              setRequestedPath(path)
-              setTree(false)
-            },
-            onCloseTree: () => setTree(false),
-            onLoadNewCommits: loadNewCommits,
-            onOpenRequest: () => onOpenLink(url),
-            onOpenFileOnHost: (path) => {
-              void hostFileUrl(provider, url, path).then(onOpenLink, () => onOpenLink(url))
-            },
+    <CodeReviewContext value={review}>
+      <div className="@container/code flex min-h-0 min-w-0 flex-1 flex-col">
+        <ChangeRequestCodeToolbar
+          list={{ hidden: props.listHidden, onToggle: props.onToggleList }}
+          tree={{ open: treeOpen, id: ids.tree, onToggle: () => setTree(!treeOpen) }}
+          counts={{
+            loaded: reads.files.length,
+            total: props.changedFiles,
+            listing: reads.firstPageRead,
+            hasMore: reads.hasMore,
+            viewedCount: review.viewed.count,
           }}
         />
+        {/* Always mounted, so the banner is announced when the head moves. */}
+        <div role="status">
+          {reads.moved ? (
+            <NewCommitsBanner words={words} pin={reads.pin} onLoad={loadNewCommits} />
+          ) : null}
+        </div>
+        <ChangeRequestReviewBar
+          url={url}
+          drafts={review.drafts}
+          verdicts={review.verdicts}
+          pin={reads.pin}
+          sent={review.sent}
+          outdated={review.outdated}
+          words={words}
+          onLoadNewCommits={loadNewCommits}
+        />
+        <div
+          id={ids.panes}
+          tabIndex={-1}
+          aria-label="Changed files"
+          className="flex min-h-0 flex-1 outline-none"
+        >
+          <ChangeRequestCodePanes
+            reads={reads}
+            words={words}
+            view={{ treeOpen, filter, ids }}
+            actions={{
+              onFilterChange: setFilter,
+              onOpenFile: (path) => {
+                setRequestedPath(path)
+                setTree(false)
+              },
+              onCloseTree: () => setTree(false),
+              onLoadNewCommits: loadNewCommits,
+              onOpenRequest: () => onOpenLink(url),
+              onOpenFileOnHost: (path) => {
+                void hostFileUrl(provider, url, path).then(onOpenLink, () => onOpenLink(url))
+              },
+            }}
+          />
+        </div>
       </div>
-    </div>
+    </CodeReviewContext>
   )
 }
 

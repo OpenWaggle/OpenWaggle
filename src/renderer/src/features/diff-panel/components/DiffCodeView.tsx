@@ -47,6 +47,8 @@ export interface DiffCodeViewReview {
   ) => void
   readonly onAddToReview: (location: ReviewCommentLocation, content: string, patch: string) => void
   readonly onRemoveComment: (id: string) => void
+  /** Draws each annotation in place of the panel's composer and pending comment. */
+  readonly renderAnnotation?: (metadata: ReviewAnnotationMetadata) => ReactNode
 }
 
 interface DiffCodeViewProps {
@@ -63,10 +65,7 @@ interface DiffCodeViewProps {
    * prepared one stays on screen; another diff never borrows it.
    */
   readonly contentKey?: string
-  /**
-   * Lines can be selected to comment on them; the Code tab of a change request, which reads only,
-   * turns this off. On by default.
-   */
+  /** Lines can be selected to comment on them. On by default. */
   readonly lineSelection?: boolean
   /** Each file's card draws its header; off where the caller draws the file's header itself. */
   readonly fileHeaders?: boolean
@@ -198,6 +197,7 @@ function useDiffAnnotationRenderer(
     (...[annotation, , item]: CodeViewAnnotationArgs<ReviewAnnotationMetadata>) => {
       const metadata = annotation.metadata
       if (metadata === undefined) return null
+      if (review.renderAnnotation !== undefined) return review.renderAnnotation(metadata)
       if (metadata.kind === 'pending') {
         const comment = review.comments.find((entry) => entry.id === metadata.commentId)
         if (comment === undefined) return null

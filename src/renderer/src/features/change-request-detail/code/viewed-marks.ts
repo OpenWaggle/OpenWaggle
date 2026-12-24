@@ -27,7 +27,3 @@ export function viewedOf(marks: ViewedMarks | null, path: string) {
   if (marks === null) return null
   return marks.byPath.get(path) ?? (marks.truncated ? null : false)
 }
-
-export function viewedCount(marks: ViewedMarks | null) {
-  return marks === null ? null : [...marks.byPath.values()].filter(Boolean).length
-}

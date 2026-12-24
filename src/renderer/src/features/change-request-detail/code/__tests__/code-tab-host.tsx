@@ -3,9 +3,12 @@ import type {
   ChangeRequestDiffFiles,
   ChangeRequestFilePatch,
   ChangeRequestViewedFiles,
+  ChangeRequestViewerPermissions,
 } from '@shared/types/change-request-hosted'
 import type { GitFileDiff } from '@shared/types/git'
+import type { ReactNode } from 'react'
 import { vi } from 'vitest'
+import { Button } from '@/shared/ui/Button'
 
 /*
  * A fake Host for the Code tab's tests: `readChangeRequest` answers each section from `host`, which
@@ -24,12 +27,15 @@ export interface FakeHost {
   pages: Map<string | null, Outcome<ChangeRequestDiffFiles>>
   patches: Map<string, Outcome<ChangeRequestFilePatch>>
   viewed: Outcome<ChangeRequestViewedFiles>
+  /** The detail's permissions; the tab reads nothing else of it. */
+  detail: Outcome<{ readonly permissions: ChangeRequestViewerPermissions | null }>
 }
 
 export const host: FakeHost = {
   pages: new Map(),
   patches: new Map(),
   viewed: ok({ files: [], truncated: false }),
+  detail: ok({ permissions: null }),
 }
 
 export function ok<T>(value: T) {
@@ -63,6 +69,7 @@ type SectionRequest =
 
 function answer(request: SectionRequest) {
   if (typeof request === 'string') {
+    if (request === 'detail') return host.detail
     return request === 'viewed-files' ? host.viewed : failed('unsupported', '')
   }
   if (request.section === 'files') {
@@ -100,17 +107,63 @@ export function resetHost() {
   host.pages = new Map()
   host.patches = new Map()
   host.viewed = ok({ files: [], truncated: false })
+  host.detail = ok({ permissions: null })
   readChangeRequest.mockClear()
 }
 
-/** The diff view as the patch it would draw, and whether it lets lines be selected. */
+/** What the stub needs of the diff view's review. */
+interface StubReview {
+  readonly comments: readonly { readonly id: string; readonly filePath: string }[]
+  readonly activeCommentLocation: { readonly filePath: string } | null
+  readonly onSetActiveComment: (location: {
+    readonly filePath: string
+    readonly line: number
+    readonly endLine: number
+    readonly lineType: 'add' | 'remove'
+  }) => void
+  readonly renderAnnotation?: (metadata: {
+    readonly kind: 'draft' | 'pending'
+    readonly filePath: string
+    readonly commentId?: string
+  }) => ReactNode
+}
+
+/**
+ * The diff view as the patch it would draw, and whether it lets lines be selected. Where it does,
+ * "Select lines 1 to 2" selects that range of the new side, and the review's annotations draw
+ * below, as the real view draws them on their lines.
+ */
 export function StubDiffCodeView(props: {
   readonly files: readonly GitFileDiff[]
   readonly lineSelection?: boolean
+  readonly review: StubReview
 }) {
+  const path = props.files[0]?.path ?? ''
+  const { review } = props
   return (
-    <pre data-testid="diff" data-line-selection={String(props.lineSelection ?? true)}>
-      {props.files.map((entry) => entry.diff).join('')}
-    </pre>
+    <div>
+      <pre data-testid="diff" data-line-selection={String(props.lineSelection ?? true)}>
+        {props.files.map((entry) => entry.diff).join('')}
+      </pre>
+      {props.lineSelection === false ? null : (
+        <Button
+          onClick={() =>
+            review.onSetActiveComment({ filePath: path, line: 1, endLine: 2, lineType: 'add' })
+          }
+        >
+          Select lines 1 to 2
+        </Button>
+      )}
+      {review.comments.map((comment) => (
+        <div key={comment.id} data-testid="annotation">
+          {review.renderAnnotation?.({ kind: 'pending', filePath: path, commentId: comment.id })}
+        </div>
+      ))}
+      {review.activeCommentLocation === null ? null : (
+        <div data-testid="annotation">
+          {review.renderAnnotation?.({ kind: 'draft', filePath: path })}
+        </div>
+      )}
+    </div>
   )
 }

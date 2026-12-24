@@ -4,7 +4,8 @@ import type {
   ChangeRequestFileChange,
   ChangeRequestFilePatch,
 } from '@shared/types/change-request-hosted'
-import { CheckSquare, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
+import { use } from 'react'
 import {
   DiffCodeView,
   type DiffCodeViewReview,
@@ -15,9 +16,13 @@ import { DiffCounts } from '@/shared/ui/DiffCounts'
 import { patchWithholding, toGitFileDiff } from './change-request-code-files'
 import { CodeNote, CodePatchSkeleton, CodeReadFailure } from './ChangeRequestCodeStates'
 import type { CodeTabWords } from './code-tab-words'
+import { ChangeRequestViewedBox } from './ChangeRequestViewedBox'
+import { draftReview } from './ChangeRequestDraftComment'
+import { patchLines } from './draft-lines'
+import { CodeReviewContext } from './use-code-review'
 import type { PatchRead } from './use-pinned-code-reads'
 
-/** The Code tab reads only: no line comments until review writes arrive. */
+/** A file read without line comments: the host or the person cannot comment, or drafts are not kept. */
 const NO_REVIEW: DiffCodeViewReview = {
   comments: [],
   activeCommentLocation: null,
@@ -56,6 +61,8 @@ function OpenOnHostButton({ words, onOpenOnHost }: FileActions) {
 
 function FileDiff({ file, patch }: { file: ChangeRequestDiffFile; patch: ChangeRequestFilePatch }) {
   const { viewOptions } = useDiffViewOptions()
+  const codeReview = use(CodeReviewContext)
+  const comments = codeReview?.lineComments === true ? codeReview.drafts : null
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
       <DiffCodeView
@@ -64,8 +71,10 @@ function FileDiff({ file, patch }: { file: ChangeRequestDiffFile; patch: ChangeR
         loadError={null}
         onRetryLoad={() => undefined}
         viewOptions={viewOptions}
-        review={NO_REVIEW}
-        lineSelection={false}
+        review={
+          comments === null ? NO_REVIEW : draftReview(comments, file.path, patchLines(patch.patch))
+        }
+        lineSelection={comments !== null}
         fileHeaders={false}
       />
     </div>
@@ -142,27 +151,11 @@ function PatchBody(props: FileActions & { file: ChangeRequestDiffFile; patch: Pa
     .exhaustive()
 }
 
-/** Where the Viewed checkbox goes once viewed writes arrive; today the host's mark, read only. */
-function ViewedMark({ viewed }: { readonly viewed: boolean }) {
-  return (
-    <span className="flex w-16 shrink-0 items-center justify-end gap-1 text-xs text-text-secondary">
-      {viewed ? (
-        <>
-          <CheckSquare className="size-3.5" aria-hidden="true" />
-          Viewed
-        </>
-      ) : null}
-    </span>
-  )
-}
-
 /** One changed file: its header with counts, Viewed mark and host link, then its changes. */
 export function ChangeRequestCodeFile(
   props: FileActions & {
     readonly file: ChangeRequestDiffFile
     readonly patch: PatchRead
-    /** Whether the person marked the file viewed on the host; null where that is not known. */
-    readonly viewed: boolean | null
     /** The id of the file's heading, which takes focus when the narrow tab's tree closes. */
     readonly headingId: string
   },
@@ -194,7 +187,7 @@ export function ChangeRequestCodeFile(
           additionsClassName="text-diff-add-mark"
           deletionsClassName="text-diff-remove-text"
         />
-        {props.viewed === null ? null : <ViewedMark viewed={props.viewed} />}
+        <ChangeRequestViewedBox path={file.path} />
         <Button
           variant="ghost"
           size="icon-sm"

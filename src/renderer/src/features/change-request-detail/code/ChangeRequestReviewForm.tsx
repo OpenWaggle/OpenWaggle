@@ -1,0 +1,175 @@
+import { matchBy } from '@openwaggle/ts-match'
+import type { ChangeRequestReviewVerdict } from '@shared/types/change-request-hosted'
+import type { ChangeRequestReviewDraftComment } from '@shared/types/change-request-review-draft'
+import type { ChangeRequestWriteResult } from '@shared/types/change-request-write'
+import { type SubmitEvent, useState } from 'react'
+import { useChangeRequestWrite } from '@/queries/change-request-page-writes'
+import { Button } from '@/shared/ui/Button'
+import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
+import { Spinner } from '@/shared/ui/Spinner'
+import { Textarea } from '@/shared/ui/Textarea'
+import type { CodeTabWords } from './code-tab-words'
+import { submittedComment } from './draft-lines'
+import type { ReviewDrafts } from './use-review-drafts'
+
+const VERDICT_LABEL: Readonly<Record<ChangeRequestReviewVerdict, string>> = {
+  comment: 'Comment',
+  approve: 'Approve',
+  'request-changes': 'Request changes',
+}
+const BODY_ROWS = 3
+const FILLED_BUTTON =
+  'inline-flex items-center gap-1.5 rounded-md border border-transparent bg-accent-fill px-2.5 py-1.5 text-xs font-medium text-on-accent hover:brightness-110'
+
+/** What the last submission answered, as the form shows it. */
+type Answer =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'head-moved' }
+  | { readonly kind: 'refused'; readonly message: string }
+
+export interface ReviewFormProps {
+  readonly url: string
+  readonly drafts: ReviewDrafts
+  readonly verdicts: readonly ChangeRequestReviewVerdict[]
+  /** The head the tab shows, which the review is pinned to. */
+  readonly pin: string | null
+  /** The comments the review sends: those written on the pin whose lines the diff still shows. */
+  readonly sent: readonly ChangeRequestReviewDraftComment[]
+  readonly outdated: number
+  readonly words: CodeTabWords
+  readonly actions: {
+    readonly onClose: () => void
+    readonly onSubmitted: () => void
+    readonly onLoadNewCommits: () => void
+  }
+}
+
+function outdatedNote(outdated: number) {
+  if (outdated === 0) return null
+  return outdated === 1
+    ? 'One outdated comment is not sent; submitting clears it from the draft.'
+    : `${String(outdated)} outdated comments are not sent; submitting clears them from the draft.`
+}
+
+/** The answer to keep on screen; a done review closes the form instead. */
+function answerOf(result: ChangeRequestWriteResult) {
+  return matchBy(result, 'status')
+    .returnType<Answer | null>()
+    .with('done', () => null)
+    .with('head-moved', () => ({ kind: 'head-moved' }))
+    .with('cancelled', () => ({ kind: 'none' }))
+    .with('refused', 'failed', (refusal) => ({ kind: 'refused', message: refusal.message }))
+    .exhaustive()
+}
+
+/** The review's summary and verdict, sent pinned to the tab's head with the draft comments. */
+export function ChangeRequestReviewForm(props: ReviewFormProps) {
+  const { drafts, verdicts, pin, words, actions } = props
+  const { write, pending } = useChangeRequestWrite(props.url)
+  // Typed text stays here until the review is sent; the Host keeps it when the field is left.
+  const [typed, setTyped] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<ChangeRequestReviewVerdict | null>(null)
+  const [answer, setAnswer] = useState<Answer>({ kind: 'none' })
+  const body = typed ?? drafts.draft?.body ?? ''
+  const verdict = chosen !== null && verdicts.includes(chosen) ? chosen : (verdicts[0] ?? null)
+
+  const keepBody = () => {
+    if (typed !== null && typed !== (drafts.draft?.body ?? '')) void drafts.setBody(typed)
+  }
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (pending || verdict === null || pin === null) return
+    setAnswer({ kind: 'none' })
+    void write({
+      action: 'submit-review',
+      verdict,
+      body: body.trim(),
+      comments: props.sent.map(submittedComment),
+      expectedHeadCommit: pin,
+    }).then((result) => {
+      const next = answerOf(result)
+      if (next === null) {
+        setTyped(null)
+        actions.onSubmitted()
+        return
+      }
+      setAnswer(next)
+    })
+  }
+  const note = outdatedNote(props.outdated)
+  return (
+    <form
+      onSubmit={submit}
+      aria-label="Submit review"
+      className="space-y-2 border-t border-border px-3 py-3"
+    >
+      <Textarea
+        aria-label="Review summary"
+        value={body}
+        rows={BODY_ROWS}
+        placeholder="Leave a summary (optional)"
+        onChange={(event) => setTyped(event.target.value)}
+        onBlur={keepBody}
+      />
+      <SegmentedRadioGroup
+        label="Verdict"
+        options={verdicts.map((value) => ({ value, label: VERDICT_LABEL[value] }))}
+        value={verdict}
+        pending={pending}
+        onSelect={setChosen}
+      />
+      {note === null ? null : <p className="text-xs text-text-tertiary">{note}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="ghost"
+          onClick={() => {
+            keepBody()
+            actions.onClose()
+          }}
+        >
+          Cancel
+        </Button>
+        <Button
+          variant="unstyled"
+          type="submit"
+          aria-disabled={pending || pin === null}
+          className={FILLED_BUTTON}
+          leftIcon={pending ? <Spinner size="sm" /> : undefined}
+        >
+          {pending ? 'Submitting…' : 'Submit review'}
+        </Button>
+        <FormAnswer answer={answer} words={words} onLoadNewCommits={actions.onLoadNewCommits} />
+      </div>
+    </form>
+  )
+}
+
+function FormAnswer({
+  answer,
+  words,
+  onLoadNewCommits,
+}: {
+  readonly answer: Answer
+  readonly words: CodeTabWords
+  readonly onLoadNewCommits: () => void
+}) {
+  if (answer.kind === 'none') return null
+  if (answer.kind === 'refused') {
+    return (
+      <p role="alert" className="min-w-0 flex-1 text-xs text-error-text">
+        {answer.message}
+      </p>
+    )
+  }
+  return (
+    <div role="alert" className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+      <p className="text-xs text-text-secondary">
+        This {words.noun} has new commits, so the review was not sent. Your comments and summary are
+        kept.
+      </p>
+      <Button variant="secondary" onClick={onLoadNewCommits}>
+        Load new commits
+      </Button>
+    </div>
+  )
+}
