@@ -30,7 +30,7 @@ describe('NetworkProxySection', () => {
     renderWithQueryClient(<NetworkProxySection />)
 
     expect(await screen.findByRole('status')).toHaveTextContent(
-      "In use: http://shell.example:3128, from your shell's proxy variables.",
+      'In use: http://shell.example:3128, from your shell.',
     )
     expect(screen.getByText(/with no restart/u)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
@@ -54,7 +54,7 @@ describe('NetworkProxySection', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        'In use: http://***@proxy.example:8080, from this setting.',
+        'In use: http://***@proxy.example:8080, saved here.',
       ),
     )
     expect(mocks.saveNetworkProxy).toHaveBeenCalledWith('http://ana:secret@proxy.example:8080')
@@ -75,5 +75,70 @@ describe('NetworkProxySection', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(error)
     expect(field).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('says what Remove does, and removes the saved proxy for the shell one', async () => {
+    const saved: NetworkProxyState = {
+      ...FROM_SHELL,
+      saved: 'http://***@proxy.example:8080',
+      active: { address: 'http://***@proxy.example:8080', source: 'settings' },
+    }
+    mocks.getNetworkProxy.mockResolvedValue(saved)
+    mocks.saveNetworkProxy.mockResolvedValue({ ok: true, state: FROM_SHELL })
+    renderWithQueryClient(<NetworkProxySection />)
+
+    expect(
+      await screen.findByText(
+        'Remove goes back to the proxy from your shell, http://shell.example:3128.',
+      ),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'In use: http://shell.example:3128, from your shell.',
+      ),
+    )
+    expect(mocks.saveNetworkProxy).toHaveBeenCalledWith('')
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
+  })
+
+  it('says Remove leaves no proxy when the shell has none', async () => {
+    mocks.getNetworkProxy.mockResolvedValue({
+      saved: 'http://proxy.example:8080',
+      environment: null,
+      active: { address: 'http://proxy.example:8080', source: 'settings' },
+      problem: null,
+    })
+    renderWithQueryClient(<NetworkProxySection />)
+
+    expect(
+      await screen.findByText(
+        'Remove turns the proxy off, and requests go straight to the internet.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  // A hand-edited setting that is not valid turns off the shell's proxy as well.
+  it('shows why no proxy is in use when the saved one is not valid', async () => {
+    const problem =
+      'This is not a valid proxy address. One looks like http://user:password@host:port.'
+    mocks.getNetworkProxy.mockResolvedValue({
+      saved: '(not a valid proxy address)',
+      environment: 'http://shell.example:3128',
+      active: null,
+      problem,
+    })
+    renderWithQueryClient(<NetworkProxySection />)
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'No proxy is in use. Requests go straight to the internet.',
+    )
+    expect(screen.getByText(problem)).toBeInTheDocument()
+    expect(screen.getByLabelText('Proxy address')).toHaveAttribute(
+      'placeholder',
+      '(not a valid proxy address)',
+    )
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
   })
 })

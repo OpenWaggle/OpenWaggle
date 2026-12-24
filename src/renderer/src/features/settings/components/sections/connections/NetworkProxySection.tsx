@@ -15,9 +15,16 @@ const networkProxyQuery = queryOptions({
 })
 
 function inUseText(state: NetworkProxyState) {
-  if (state.active === null) return 'Not in use. Requests go straight to the internet.'
-  const from = state.active.source === 'settings' ? 'this setting' : "your shell's proxy variables"
-  return `In use: ${state.active.address}, from ${from}.`
+  if (state.active === null) return 'No proxy is in use. Requests go straight to the internet.'
+  const from = state.active.source === 'settings' ? 'saved here' : 'from your shell'
+  return `In use: ${state.active.address}, ${from}.`
+}
+
+/** What Remove leaves: the shell's proxy when it has one, else none. */
+function removeText(environment: string | null) {
+  return environment === null
+    ? 'Remove turns the proxy off, and requests go straight to the internet.'
+    : `Remove goes back to the proxy from your shell, ${environment}.`
 }
 
 /**
@@ -64,10 +71,12 @@ export function NetworkProxySection() {
         <p className="max-w-180 pl-6.5 text-xs leading-5 text-text-tertiary">
           Model providers, source control, MCP servers, web search, updates and extension installs
           all go through this proxy, and so do the commands OpenWaggle starts. Leave it empty to use{' '}
-          <code className="text-text-secondary">HTTPS_PROXY</code> from your shell. Hosts in{' '}
-          <code className="text-text-secondary">NO_PROXY</code> and this computer are reached
-          directly. A change applies to new requests at once, with no restart. Commands already
-          running keep the proxy they started with.
+          <code className="text-text-secondary">HTTPS_PROXY</code> or{' '}
+          <code className="text-text-secondary">HTTP_PROXY</code> from your shell. OpenWaggle
+          reaches this computer and the hosts in{' '}
+          <code className="text-text-secondary">NO_PROXY</code> directly. A change applies to new
+          requests at once, with no restart. Commands already running keep the proxy they started
+          with.
         </p>
       </div>
       <form
@@ -124,6 +133,9 @@ export function NetworkProxySection() {
           </p>
         )}
         {state?.problem ? <p className="text-xs text-error-text">{state.problem}</p> : null}
+        {state?.saved ? (
+          <p className="text-xs text-text-tertiary">{removeText(state.environment)}</p>
+        ) : null}
       </form>
     </div>
   )
