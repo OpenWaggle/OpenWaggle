@@ -1,4 +1,8 @@
-import type { ChangeRequestActivity } from '@shared/types/change-request-conversation'
+import type {
+  ChangeRequestActivity,
+  ChangeRequestLabelCandidates,
+  ChangeRequestReviewerCandidates,
+} from '@shared/types/change-request-conversation'
 import {
   type ChangeRequestOutcome,
   NO_CHANGE_REQUEST_CAPABILITIES,
@@ -178,35 +182,72 @@ export const PATCH: ChangeRequestFilePatch = {
   truncated: false,
 }
 
-type SectionRequest = string | { readonly section: string; readonly cursor?: string | null }
+/** The request where the host can edit it, set its labels and ask reviewers (story 40). */
+export const EDITABLE_PAGE_DETAIL: ChangeRequestPageDetail = {
+  ...PAGE_DETAIL,
+  capabilities: { ...PAGE_DETAIL.capabilities, edit: true, labels: true, reviewers: true },
+}
+
+export const LABEL_CANDIDATES: ChangeRequestLabelCandidates = {
+  candidates: [
+    { name: 'source-control', color: '0e8a16', applied: true },
+    { name: 'bug', color: 'd73a4a', description: 'Something is not working', applied: false },
+    { name: 'docs', applied: false },
+  ],
+  truncated: false,
+}
+
+const REVIEWERS: ChangeRequestReviewerCandidates['candidates'] = [
+  { id: 'u-1', kind: 'user', login: 'diego', requested: true },
+  { id: 'u-2', kind: 'user', login: 'arivera', name: 'Ana Rivera', requested: false },
+  { id: 't-1', kind: 'team', login: 'acme/core', requested: false },
+]
+
+type SectionRequest =
+  | string
+  | { readonly section: string; readonly cursor?: string | null; readonly query?: string | null }
+
+/** The people and teams whose login holds the search, or every one without a search. */
+function reviewerCandidates(query: string | null | undefined) {
+  const candidates = REVIEWERS.filter((reviewer) => reviewer.login.includes(query ?? ''))
+  const value: ChangeRequestReviewerCandidates = { candidates, truncated: false }
+  return value
+}
 
 function ok<T>(value: T) {
   const outcome: ChangeRequestOutcome<T> = { ok: true, value }
   return outcome
 }
 
-function sectionValue(request: SectionRequest) {
+function sectionValue(request: SectionRequest, page: ChangeRequestPageDetail) {
   if (typeof request === 'string') {
-    if (request === 'detail') return PAGE_DETAIL
+    if (request === 'detail') return page
     if (request === 'checks') return CHECKS
     if (request === 'conversation') return ACTIVITY
+    if (request === 'label-candidates') return LABEL_CANDIDATES
     return null
   }
+  if (request.section === 'reviewer-candidates') return reviewerCandidates(request.query)
   if (request.section === 'commits') return request.cursor === 'page-2' ? COMMITS_PAGE_2 : COMMITS
   if (request.section === 'check-log') return LOG
   if (request.section === 'patch') return PATCH
   return null
 }
 
-/** `readChangeRequest` answering every section of the request above. */
-export function answerSection(_target: unknown, request: SectionRequest) {
-  const section = typeof request === 'string' ? request : request.section
-  const value = sectionValue(request)
-  return Promise.resolve({
-    section,
-    outcome:
-      value === null
-        ? { ok: false, code: 'unsupported', message: 'Not in this fixture.' }
-        : ok(value),
-  })
+/** `readChangeRequest` answering every section of the request above, with `page` as its detail. */
+export function answerSectionWith(page: ChangeRequestPageDetail) {
+  return (_target: unknown, request: SectionRequest) => {
+    const section = typeof request === 'string' ? request : request.section
+    const value = sectionValue(request, page)
+    return Promise.resolve({
+      section,
+      outcome:
+        value === null
+          ? { ok: false, code: 'unsupported', message: 'Not in this fixture.' }
+          : ok(value),
+    })
+  }
 }
+
+/** `readChangeRequest` answering every section of the request above. */
+export const answerSection = answerSectionWith(PAGE_DETAIL)

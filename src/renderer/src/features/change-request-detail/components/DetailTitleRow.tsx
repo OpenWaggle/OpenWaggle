@@ -1,0 +1,86 @@
+import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
+import {
+  changeRequestNumberText,
+  getChangeRequestTerminology,
+} from '@shared/utils/source-control-presentation'
+import { Pencil, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Button } from '@/shared/ui/Button'
+import { DetailEditForm } from './DetailEditForm'
+import { canEditRequest } from './edit-access'
+
+/** Where focus goes as the edit form closes: the title after a save, Edit after a cancel. */
+type FocusAfterEdit = 'title' | 'edit' | null
+
+/**
+ * The header's first row: the title and number, Edit where the person may edit the request, and
+ * Close. Edit turns the title into the edit form in place (story 40).
+ */
+export function DetailTitleRow({
+  page,
+  onClose,
+}: {
+  readonly page: ChangeRequestPageDetail
+  readonly onClose: () => void
+}) {
+  const { detail } = page
+  const provider = detail.repository.provider
+  const noun = getChangeRequestTerminology(provider).singular
+  const number = changeRequestNumberText(provider, detail.number)
+  const [editing, setEditing] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const editButton = useRef<HTMLButtonElement>(null)
+  const focusAfterEdit = useRef<FocusAfterEdit>(null)
+
+  useEffect(() => {
+    if (editing) return
+    const target = focusAfterEdit.current === 'title' ? heading.current : editButton.current
+    if (focusAfterEdit.current !== null) target?.focus()
+    focusAfterEdit.current = null
+  }, [editing])
+
+  const closeEdit = (saved: boolean) => {
+    focusAfterEdit.current = saved ? 'title' : 'edit'
+    setEditing(false)
+  }
+
+  return (
+    <div className="flex min-w-0 items-start gap-2">
+      {editing ? (
+        <DetailEditForm page={page} onClose={closeEdit} />
+      ) : (
+        <>
+          <h2
+            ref={heading}
+            tabIndex={-1}
+            className="line-clamp-3 min-w-0 flex-1 break-words text-base font-semibold leading-snug text-text-primary focus:outline-none"
+            title={detail.title}
+          >
+            {detail.title} <span className="font-normal text-text-tertiary">{number}</span>
+          </h2>
+          {canEditRequest(page) ? (
+            <Button
+              ref={editButton}
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Edit title and description"
+              title="Edit title and description"
+              onClick={() => setEditing(true)}
+            >
+              <Pencil className="size-3.5" aria-hidden="true" />
+            </Button>
+          ) : null}
+        </>
+      )}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Close ${noun} ${number}`}
+        title={`Close ${noun} ${number}`}
+        onClick={onClose}
+      >
+        <X className="size-4" aria-hidden="true" />
+      </Button>
+    </div>
+  )
+}

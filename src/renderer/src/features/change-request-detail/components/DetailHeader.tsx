@@ -1,21 +1,11 @@
 import type { ChangeRequestState } from '@shared/types/change-request'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
-import {
-  changeRequestNumberText,
-  getChangeRequestTerminology,
-} from '@shared/utils/source-control-presentation'
-import {
-  GitMerge,
-  GitPullRequest,
-  GitPullRequestClosed,
-  GitPullRequestDraft,
-  X,
-} from 'lucide-react'
+import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/shared/lib/cn'
-import { Button } from '@/shared/ui/Button'
 import { mergeSentenceLead } from '../model/detail-words'
 import { DetailActions } from './DetailActions'
+import { DetailTitleRow } from './DetailTitleRow'
 import { BranchName, RelativeTime } from './detail-parts'
 
 const STATE_BADGE: Readonly<
@@ -82,29 +72,9 @@ export interface DetailHeaderProps {
  */
 export function DetailHeader({ page, commitCount, now, onClose, children }: DetailHeaderProps) {
   const { detail } = page
-  const provider = detail.repository.provider
-  const noun = getChangeRequestTerminology(provider).singular
-  const number = changeRequestNumberText(provider, detail.number)
   return (
     <header className="shrink-0 border-b border-border px-4 pt-3 pb-3">
-      <div className="flex min-w-0 items-start gap-2">
-        <h2
-          tabIndex={-1}
-          className="line-clamp-3 min-w-0 flex-1 break-words text-base font-semibold leading-snug text-text-primary focus:outline-none"
-          title={detail.title}
-        >
-          {detail.title} <span className="font-normal text-text-tertiary">{number}</span>
-        </h2>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Close ${noun} ${number}`}
-          title={`Close ${noun} ${number}`}
-          onClick={onClose}
-        >
-          <X className="size-4" aria-hidden="true" />
-        </Button>
-      </div>
+      <DetailTitleRow page={page} onClose={onClose} />
       <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-text-tertiary">
         <StateBadge state={detail.state} />
         <span>{mergeSentenceLead(detail.state, detail.author, commitCount)}</span>

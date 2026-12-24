@@ -15,6 +15,9 @@ import { providerName, requestNoun } from '@/features/change-request-inspector/c
 import { mergeVerdict } from '@/features/change-request-inspector/model'
 import { Button } from '@/shared/ui/Button'
 import { type DetailReviewer, detailReviewers, type ReviewerState } from '../model/detail-reviewers'
+import { canSetLabels, canSetReviewers } from './edit-access'
+import { LabelPicker } from './LabelPicker'
+import { ReviewerPicker } from './ReviewerPicker'
 
 /* The header's labels, reviewers and what blocks a merge. */
 
@@ -57,11 +60,23 @@ function Label({ label }: { readonly label: ChangeRequestLabel }) {
   )
 }
 
-function FactRow({ name, children }: { readonly name: string; readonly children: ReactNode }) {
+function FactRow({
+  name,
+  action = null,
+  children,
+}: {
+  readonly name: string
+  /** A control at the row's end, such as the pencil that opens its picker. */
+  readonly action?: ReactNode
+  readonly children: ReactNode
+}) {
   return (
     <div className="flex min-w-0 items-start gap-2">
       <dt className="w-18 shrink-0 leading-5 text-text-tertiary">{name}</dt>
-      <dd className="min-w-0 flex-1">{children}</dd>
+      <dd className="flex min-w-0 flex-1 items-start gap-2">
+        <div className="min-w-0 flex-1">{children}</div>
+        {action}
+      </dd>
     </div>
   )
 }
@@ -149,7 +164,10 @@ export function DetailFacts({
   const labels = detail.labels ?? []
   return (
     <dl className="mt-3 space-y-1.5 text-xs">
-      <FactRow name="Reviewers">
+      <FactRow
+        name="Reviewers"
+        action={canSetReviewers(page) ? <ReviewerPicker page={page} /> : null}
+      >
         {reviewers.length === 0 ? (
           <span className="leading-5 text-text-tertiary">None yet</span>
         ) : (
@@ -160,7 +178,7 @@ export function DetailFacts({
           </ul>
         )}
       </FactRow>
-      <FactRow name="Labels">
+      <FactRow name="Labels" action={canSetLabels(page) ? <LabelPicker page={page} /> : null}>
         {labels.length === 0 ? (
           <span className="leading-5 text-text-tertiary">None</span>
         ) : (
