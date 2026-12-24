@@ -36,6 +36,8 @@ const LIMITS = {
   maxAsked: MAX_ATTEMPTS_PER_GROUP - 1,
 }
 const FAILED = 'The models could not be asked.'
+const DEFAULT_FAILED =
+  'The default lineup could not be read, so the list starts empty. Add the models to ask.'
 
 // The picker opens from a message's action, so its code loads when it is asked for. It imports
 // nothing the first load has: this file hands it the values it would have imported.
@@ -83,6 +85,7 @@ function AskOtherModelsPicker(props: AskOtherModelsRequest) {
     ),
     renderOptions: (addable) => <ModelOptions models={addable} />,
     defaultLineup: defaults.isPending ? undefined : (defaults.data?.effective ?? null),
+    defaultLoadError: defaults.isError && defaults.data === undefined ? DEFAULT_FAILED : null,
     limits: LIMITS,
     ask: askOtherModels,
     onStarted: (group: ParallelWaggleGroupSummary) => {

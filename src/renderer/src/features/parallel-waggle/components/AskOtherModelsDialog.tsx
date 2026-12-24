@@ -7,7 +7,7 @@ import type {
 } from '@shared/types/parallel-waggle'
 import type { ThinkingLevel } from '@shared/types/settings'
 import { X } from 'lucide-react'
-import { type ReactNode, useId, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react'
 import type { AskOtherModelsRequest } from '@/features/chat/model'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
@@ -48,11 +48,22 @@ export interface AskOtherModelsHostValues {
   readonly onStarted: (group: ParallelWaggleGroupSummary) => void
   /** The default Lineup for this Session's project, read as the picker opens; undefined while it loads. */
   readonly defaultLineup: Lineup | null | undefined
+  /** Why the default Lineup could not be read, as a sentence; null when it could or has not failed. */
+  readonly defaultLoadError: string | null
   /** Asks the Host. It resolves to the group that started and rejects with a sentence to show. */
   readonly ask: (command: AskOtherModelsCommand) => Promise<ParallelWaggleGroupSummary | null>
 }
 
 export type AskOtherModelsDialogProps = AskOtherModelsRequest & AskOtherModelsHostValues
+
+/**
+ * An Escape inside a stepper takes back the number being typed. It must not also close the dialog
+ * (the browser's close request is the key's default), or the edits made so far are lost.
+ */
+function keepEscapeInStepper(event: KeyboardEvent<HTMLFormElement>) {
+  if (event.key !== 'Escape' || !(event.target instanceof HTMLElement)) return
+  if (event.target.getAttribute('role') === 'spinbutton') event.preventDefault()
+}
 
 /** "1 attempt", "3 attempts". */
 function attemptsText(count: number) {
@@ -153,37 +164,21 @@ function AddModelRow({
 }
 
 /**
- * Ask other models (Parallel Waggle v1.1): a small picker for the models that answer a message of
- * an existing Session, opened from that message's actions. It starts from the default Lineup, less
- * the Session's own model. The Session joins as an Attempt; each model forks it from just before
- * the message and gets the message again. A started group opens on its Overview; a refusal shows
- * here and leaves the picker as it was.
+ * Asking the Host for the models of the picker. Asking again after a lost answer finds the group
+ * the first ask started, so a retry of the same models keeps its key; other models are another
+ * ask, so they get another key.
  */
-export function AskOtherModelsDialog(props: AskOtherModelsDialogProps) {
-  const titleId = useId()
-  const { models, edit, loading } = useAskedModels(props, props.sourceModel)
-  // A key per opening: asking again after a lost answer finds the group it started.
-  const [idempotencyKey] = useState(() => crypto.randomUUID())
+function useAsk(props: AskOtherModelsDialogProps, models: readonly LineupModel[]) {
+  const lastAsk = useRef<{ readonly key: string; readonly models: string } | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const used = new Set<string>(models.map((entry) => entry.model))
-  const addable = props.models.filter((model) => !used.has(model.id))
-
-  function addModel(value: string) {
-    const model = addable.find((candidate) => candidate.id === value)
-    if (!model) return
-    edit([
-      ...models,
-      {
-        model: model.id,
-        thinkingLevel: props.levelFor(model.id),
-        attempts: props.limits.minPerModel,
-      },
-    ])
-  }
 
   async function ask() {
     if (models.length === 0 || pending) return
+    const asked = JSON.stringify(models)
+    const idempotencyKey =
+      lastAsk.current?.models === asked ? lastAsk.current.key : crypto.randomUUID()
+    lastAsk.current = { key: idempotencyKey, models: asked }
     setPending(true)
     setError(null)
     try {
@@ -201,6 +196,35 @@ export function AskOtherModelsDialog(props: AskOtherModelsDialogProps) {
       setPending(false)
     }
   }
+  return { pending, error, ask }
+}
+
+/**
+ * Ask other models (Parallel Waggle v1.1): a small picker for the models that answer a message of
+ * an existing Session, opened from that message's actions. It starts from the default Lineup, less
+ * the Session's own model. The Session joins as an Attempt; each model forks it from just before
+ * the message and gets the message again. A started group opens on its Overview; a refusal shows
+ * here and leaves the picker as it was.
+ */
+export function AskOtherModelsDialog(props: AskOtherModelsDialogProps) {
+  const titleId = useId()
+  const { models, edit, loading } = useAskedModels(props, props.sourceModel)
+  const { pending, error, ask } = useAsk(props, models)
+  const used = new Set<string>(models.map((entry) => entry.model))
+  const addable = props.models.filter((model) => !used.has(model.id))
+
+  function addModel(value: string) {
+    const model = addable.find((candidate) => candidate.id === value)
+    if (!model) return
+    edit([
+      ...models,
+      {
+        model: model.id,
+        thinkingLevel: props.levelFor(model.id),
+        attempts: props.limits.minPerModel,
+      },
+    ])
+  }
 
   return (
     <ModalDialog
@@ -211,6 +235,7 @@ export function AskOtherModelsDialog(props: AskOtherModelsDialogProps) {
     >
       <form
         className="p-5"
+        onKeyDown={keepEscapeInStepper}
         onSubmit={(event) => {
           event.preventDefault()
           void ask()
@@ -244,10 +269,17 @@ export function AskOtherModelsDialog(props: AskOtherModelsDialogProps) {
         <AddModelRow
           addable={addable}
           renderOptions={props.renderOptions}
-          disabled={pending || addable.length === 0 || !hasRoomToAsk(models, props.limits)}
+          disabled={
+            pending || loading || addable.length === 0 || !hasRoomToAsk(models, props.limits)
+          }
           attempts={models.length > 0 ? askedAttempts(models) + 1 : null}
           onAdd={addModel}
         />
+        {props.defaultLoadError === null ? null : (
+          <p role="status" className="mt-3 text-xs text-text-muted">
+            {props.defaultLoadError}
+          </p>
+        )}
         {error ? (
           <p role="alert" className="mt-3 text-xs text-error-text">
             {error}

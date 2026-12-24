@@ -43,6 +43,11 @@ describe('askPreselection', () => {
     expect(askPreselection(lineup, SONNET, LIMITS)).toEqual([entry(OPUS), entry(GPT, 2)])
   })
 
+  it('asks a model once when a hand-edited lineup lists it twice, keeping its first entry', () => {
+    const lineup = { models: [entry(OPUS, 2), entry(GPT), entry(OPUS, 1)] }
+    expect(askPreselection(lineup, SONNET, LIMITS)).toEqual([entry(OPUS, 2), entry(GPT)])
+  })
+
   it('keeps every model of the lineup when the Session’s model is not in it', () => {
     const lineup = { models: [entry(OPUS), entry(GPT)] }
     expect(askPreselection(lineup, SONNET, LIMITS)).toEqual(lineup.models)

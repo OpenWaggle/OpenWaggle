@@ -22,7 +22,8 @@ export function askedAttempts(models: readonly Pick<LineupModel, 'attempts'>[]) 
 
 /**
  * What the picker starts with: the default Lineup's models, without the Session's own, which is
- * already in the group. Its Attempts are cut to the room the Session leaves.
+ * already in the group. Its Attempts are cut to the room the Session leaves. A model a hand-edited
+ * file lists twice is asked once, as the picker's rows are keyed by model.
  */
 export function askPreselection(
   lineup: Pick<Lineup, 'models'> | null,
@@ -33,6 +34,7 @@ export function askPreselection(
   let room = limits.maxAsked
   for (const entry of lineup?.models ?? []) {
     if (entry.model === sourceModel || room === 0) continue
+    if (kept.some((already) => already.model === entry.model)) continue
     const attempts = Math.min(entry.attempts, room)
     kept.push({ ...entry, attempts })
     room -= attempts

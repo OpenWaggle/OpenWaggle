@@ -1,101 +1,30 @@
-import { LineupId, ParallelWaggleGroupId, SessionId, SessionNodeId } from '@shared/types/brand'
-import type { Lineup, ParallelWaggleDefaultLineups } from '@shared/types/parallel-waggle'
-import { QueryClientProvider } from '@tanstack/react-query'
+import { ParallelWaggleGroupId } from '@shared/types/brand'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { Suspense } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useProviderStore } from '@/features/providers/state'
-import { usePreferencesStore } from '@/features/settings/state'
-import { createRendererQueryClient } from '@/queries/query-client'
 import { queryKeys } from '@/queries/query-keys'
-import { renderInMemoryRouter } from '@/test-utils/memory-router'
-import { AskOtherModelsHost } from '../components/AskOtherModelsHost'
+import { GEMINI, GPT, OPUS } from './parallel-waggle-groups.test-support'
+import { apiMocks } from './ask-other-models.api-mocks'
 import {
-  attempt,
-  createGroup,
-  ENABLED_SETTINGS,
-  GEMINI,
-  GPT,
-  OPUS,
-  PROVIDER_MODELS,
-} from './parallel-waggle-groups.test-support'
-
-const apiMocks = vi.hoisted(() => ({
-  getDefaultLineups: vi.fn(),
-  askOtherModels: vi.fn(),
-}))
+  answerDefault,
+  lineup,
+  modelRows,
+  onClose,
+  picked,
+  renderDialog,
+  resetPickerTest,
+  STARTED,
+  NODE,
+  PROJECT,
+  SESSION,
+} from './ask-other-models.test-support'
 
 vi.mock('@/shared/lib/ipc', async () => ({
-  api: (await import('@/test-utils/preload-api')).preloadApi(apiMocks),
+  api: (await import('@/test-utils/preload-api')).preloadApi(
+    (await import('./ask-other-models.api-mocks')).apiMocks,
+  ),
 }))
 
-const SESSION = SessionId('session-1')
-const NODE = SessionNodeId('node-1')
-const PROJECT = '/tmp/openwaggle-project'
-const onClose = vi.fn()
-
-function lineup(models: Lineup['models']) {
-  return {
-    id: LineupId('default'),
-    name: 'Default lineup',
-    models,
-    createdAt: 1,
-    updatedAt: 1,
-  } satisfies Lineup
-}
-
-function answerDefault(effective: Lineup | null) {
-  const answer: ParallelWaggleDefaultLineups = {
-    effective,
-    ownId: effective?.id ?? null,
-    projectId: null,
-  }
-  apiMocks.getDefaultLineups.mockResolvedValue(answer)
-}
-
-const STARTED = createGroup({
-  members: [attempt('a1', OPUS, 0), attempt('a2', GPT, 1), attempt('a3', GEMINI, 2)],
-})
-
-async function renderDialog(
-  input: { readonly projectPath?: string | null; readonly sourceModel?: typeof OPUS | null } = {},
-) {
-  const client = createRendererQueryClient()
-  const view = await renderInMemoryRouter(
-    <QueryClientProvider client={client}>
-      <Suspense fallback={null}>
-        <AskOtherModelsHost
-          sessionId={SESSION}
-          messageNodeId={NODE}
-          excerpt="Rename the helper to buildPlan."
-          projectPath={input.projectPath === undefined ? PROJECT : input.projectPath}
-          sourceModel={input.sourceModel === undefined ? OPUS : input.sourceModel}
-          onClose={onClose}
-        />
-      </Suspense>
-    </QueryClientProvider>,
-    '/sessions/session-1',
-  )
-  return { ...view, client }
-}
-
-const modelRows = () => screen.queryAllByRole('listitem')
-const picked = () => within(screen.getByRole('list', { name: 'Models to ask' }))
-
-beforeEach(() => {
-  for (const mock of Object.values(apiMocks)) mock.mockReset()
-  onClose.mockReset()
-  useProviderStore.setState({
-    ...useProviderStore.getInitialState(),
-    baseProviderModels: PROVIDER_MODELS,
-    providerModels: PROVIDER_MODELS,
-  })
-  usePreferencesStore.setState({
-    ...usePreferencesStore.getInitialState(),
-    settings: ENABLED_SETTINGS,
-    isLoaded: true,
-  })
-})
+beforeEach(resetPickerTest)
 
 // The picker loads lazily through its host, which gives it the first load's models and groups.
 describe('Ask other models: the picker', () => {
@@ -244,6 +173,28 @@ describe('Ask other models: asking', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     const [first, second] = apiMocks.askOtherModels.mock.calls.map(([command]) => command)
     expect(first.idempotencyKey).toBe(second.idempotencyKey)
+  })
+
+  it('asks under a new key when the models changed after a failed call', async () => {
+    answerDefault(lineup([{ model: GPT, thinkingLevel: 'medium', attempts: 1 }]))
+    apiMocks.askOtherModels.mockRejectedValueOnce(new Error('The Session Host is stopping.'))
+    apiMocks.askOtherModels.mockResolvedValueOnce({
+      status: 'applied',
+      group: STARTED,
+      createdMemberIds: [],
+    })
+    await renderDialog()
+    await waitFor(() => expect(modelRows()).toHaveLength(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask other models' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The Session Host is stopping.')
+    fireEvent.click(screen.getByRole('button', { name: 'Increase Attempts for GPT-5' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask other models' }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    const [first, second] = apiMocks.askOtherModels.mock.calls.map(([command]) => command)
+    expect(second.models).toEqual([{ model: GPT, thinkingLevel: 'medium', attempts: 2 }])
+    expect(second.idempotencyKey).not.toBe(first.idempotencyKey)
   })
 
   it('cancels without asking', async () => {
