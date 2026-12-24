@@ -3,6 +3,11 @@ import { NO_FILTERS, type PullRequestFilterChoice } from '../lib/pull-request-fi
 import type { PullRequestListTab } from '../lib/pull-request-list-model'
 import type { ChangeRequestSavedView } from './change-request-saved-views-store'
 
+interface RemovedSavedView {
+  readonly view: ChangeRequestSavedView
+  readonly index: number
+}
+
 /**
  * The page's tab and filters for as long as the app runs: leaving the page and coming back keeps
  * them, and a restart starts from every request. A saved view (story 36) sets both at once.
@@ -10,8 +15,8 @@ import type { ChangeRequestSavedView } from './change-request-saved-views-store'
 interface PullRequestsViewState {
   readonly tab: PullRequestListTab
   readonly filters: PullRequestFilterChoice
-  /** The saved view removed last, which Undo saves again; null once undone or dismissed. */
-  readonly removedView: ChangeRequestSavedView | null
+  /** The saved view removed last and its place, which Undo restores; null once undone or dismissed. */
+  readonly removedView: RemovedSavedView | null
   readonly setTab: (tab: PullRequestListTab) => void
   readonly setFilter: <K extends keyof PullRequestFilterChoice>(
     key: K,
@@ -19,7 +24,7 @@ interface PullRequestsViewState {
   ) => void
   readonly clearFilters: () => void
   readonly openView: (tab: PullRequestListTab, filters: PullRequestFilterChoice) => void
-  readonly setRemovedView: (view: ChangeRequestSavedView | null) => void
+  readonly setRemovedView: (removed: RemovedSavedView | null) => void
 }
 
 export const usePullRequestsViewStore = create<PullRequestsViewState>()((set) => ({

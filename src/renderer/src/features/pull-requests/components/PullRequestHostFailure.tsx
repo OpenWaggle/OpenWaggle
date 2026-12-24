@@ -17,7 +17,7 @@ function needsConnection(failure: ChangeRequestFailure) {
  * One host that could not be read, as one quiet row beside the hosts that answered: its name, the
  * reason it gave, and what to do. A missing sign-in leads to Settings > Connections; anything else
  * reads again, and a rate limit says when the host takes calls again. A host that cannot do what
- * the view asks never gets here: the list leaves it out.
+ * the view asks says so and offers nothing, since nothing would change the answer.
  */
 export function PullRequestHostFailureRow({
   entry,
@@ -41,7 +41,7 @@ export function PullRequestHostFailureRow({
           <span>: {failure.message}</span>
           {retryAt ? <span> Try again after {CLOCK.format(failure.retryAt)}.</span> : null}
         </p>
-        {needsConnection(failure) ? (
+        {failure.code === 'unsupported' ? null : needsConnection(failure) ? (
           <Button
             variant="link"
             size="none"

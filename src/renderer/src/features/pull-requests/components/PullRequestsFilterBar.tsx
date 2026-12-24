@@ -28,8 +28,8 @@ export function PullRequestsFilterBar({ lists }: { readonly lists: PullRequestLi
   const choice = usePullRequestsViewStore((state) => state.filters)
   const setFilter = usePullRequestsViewStore((state) => state.setFilter)
   const clearFilters = usePullRequestsViewStore((state) => state.clearFilters)
-  const projects = useProjects()
   const loaded = loadedValues([lists.review.result, lists.mine.result, lists.involved.result])
+  const projects = useProjects(loaded.projects)
   const value = (chip: Chip) => chipValue(chip, choice, projects.label)
 
   return (

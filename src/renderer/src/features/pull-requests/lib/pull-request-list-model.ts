@@ -85,8 +85,9 @@ export function groupOf(
   const failures: PullRequestHostFailure[] = []
   for (const part of list.hosts) {
     if (!part.outcome.ok) {
-      // A host that cannot do what the view asks has nothing to show for it, and nothing failed.
-      if (part.outcome.code === 'unsupported') continue
+      // A host listed through projects cannot answer "involved" or "review-requested". Review says
+      // so, since the person counts on that group; Other leaves it out, to say it once.
+      if (part.outcome.code === 'unsupported' && view === 'involved') continue
       failures.push({ provider: part.provider, host: part.host, failure: part.outcome })
       continue
     }
@@ -149,18 +150,20 @@ export function knownHosts(
   return [...hosts].map(([host, provider]) => ({ host, provider }))
 }
 
-/** The labels and authors the loaded rows carry, for the typed filters' suggestions. */
+/** The labels, authors and projects the loaded rows carry, for the filters' suggestions. */
 export function loadedValues(lists: readonly (ChangeRequestPageList | null)[]) {
   const labels = new Set<string>()
   const authors = new Set<string>()
+  const projects = new Set<string>()
   for (const part of lists.flatMap((list) => list?.hosts ?? [])) {
     if (!part.outcome.ok) continue
     for (const row of part.outcome.value.items) {
       if (row.author !== null) authors.add(row.author)
+      if (row.projectPath !== null) projects.add(row.projectPath)
       for (const label of row.labels ?? []) labels.add(label.name)
     }
   }
   const sorted = (values: Set<string>) =>
     [...values].sort((left, right) => left.localeCompare(right))
-  return { labels: sorted(labels), authors: sorted(authors) }
+  return { labels: sorted(labels), authors: sorted(authors), projects: [...projects] }
 }

@@ -82,12 +82,26 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
   /**
    * The sidebar's startup modules in one chunk, with the page frame and the small modules the
    * sidebar shares with the lazy Sidebar pages and the palette: the page list and icons, and the
-   * Usage & Cost query and format behind today's spend (ADR 0093). Each of those shared modules
+   * Usage & Cost query and format behind today's spend (ADR 0093), and the Pull requests figure's
+   * loader, the page header's slot and the pages' link parameters. Each of those shared modules
    * was otherwise a chunk of its own, and the frame sat in the entry file.
    */
   {
     name: 'sidebar',
-    test: /src[\\/]renderer[\\/]src[\\/](?:features[\\/]sidebar[\\/]|features[\\/]session-summary[\\/]lib[\\/]load-session-summary-components\.ts|shared[\\/]lib[\\/]sidebar-page|queries[\\/]usage-cost\.ts|features[\\/]usage-cost[\\/](?:lib[\\/]usage-cost-format|hooks[\\/]use-today-spend)\.ts|routes[\\/]-sidebar-page-route-surface\.tsx|shell[\\/]SidebarPageFrame\.tsx)/,
+    test: /src[\\/]renderer[\\/]src[\\/](?:features[\\/]sidebar[\\/]|features[\\/]session-summary[\\/]lib[\\/]load-session-summary-components\.ts|shared[\\/]lib[\\/]sidebar-page|queries[\\/]usage-cost\.ts|features[\\/]usage-cost[\\/](?:lib[\\/]usage-cost-format|hooks[\\/]use-today-spend)\.ts|features[\\/]pull-requests[\\/](?:index\.ts|pull-requests-loaders\.tsx)|routes[\\/]-sidebar-page-route-(?:surface\.tsx|search\.ts)|shell[\\/]SidebarPageFrame\.tsx|shared[\\/]ui[\\/]SidebarPageHeaderSlot\.tsx)/,
+    tags: ['$initial'],
+    includeDependenciesRecursively: false,
+  },
+  /**
+   * The query runtime, Zustand's middleware, the menus' Popover and ts-match, which the first load
+   * shares with most lazy surfaces. Rolldown chunks a module by the set of lazy chunks that import
+   * it, so a new lazy page that reads a query or opens a menu split these into chunks of their own
+   * (the Pull requests page added five, #702). `index.html` loads them all anyway, so one chunk
+   * loads the same bytes.
+   */
+  {
+    name: 'first-load-runtime',
+    test: /node_modules[\\/](?:@tanstack[\\/](?:react-query|query-core)|@openwaggle[\\/]ts-match|zustand[\\/]esm[\\/]middleware)[\\/.]|src[\\/]renderer[\\/]src[\\/]shared[\\/](?:ui[\\/]Popover\.tsx|hooks[\\/](?:usePopover|useTopLayerPopover|useKeepPanelInsideWindow|useClickOutside|useMenuKeyboard)\.ts|lib[\\/]panel-fit\.ts)$/,
     tags: ['$initial'],
     includeDependenciesRecursively: false,
   },

@@ -1,5 +1,5 @@
 import { match } from '@openwaggle/ts-match'
-import { PullRequestsPageBody } from '@/features/pull-requests'
+import { PullRequestsPageBody } from '@/features/pull-requests/components'
 import { ScheduledTasksPage } from '@/features/scheduled-tasks/components'
 import { SkillsPanel } from '@/features/skills/components'
 import { UsageCostPageView } from '@/features/usage-cost/components'

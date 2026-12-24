@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { listQuery, type PullRequestLists } from '../hooks/usePullRequestLists'
-import { type LinkedSessionsOf, useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
+import { useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
 import { pullRequestListContent } from '../lib/pull-request-list-content'
 import {
   groupCountLabel,
@@ -29,7 +29,6 @@ function PullRequestGroupSection({
   headed,
   filters,
   focus,
-  linkedOf,
   onRetry,
 }: {
   readonly group: PullRequestGroup
@@ -37,11 +36,12 @@ function PullRequestGroupSection({
   readonly headed: boolean
   readonly filters: PullRequestLists['filters']
   readonly focus: PullRequestRowsFocus
-  readonly linkedOf: LinkedSessionsOf
   readonly onRetry: () => void
 }) {
   const headingId = useId()
   const query = listQuery(group.view, filters)
+  // One read per group keeps each under the 100 requests a read of linked Sessions takes.
+  const linkedOf = useRowsLinkedSessions(group.rows.map((row) => row.url))
   const empty = group.rows.length === 0 && group.failures.length === 0
   // "Other" shows only when it holds something; the two named groups say when they are empty.
   if (empty && group.view === 'involved') return null
@@ -115,7 +115,6 @@ export function PullRequestsList({
       ? content.groups.flatMap((group) => group.rows.map((row) => row.url))
       : []
   const tabStop = [focused, selected].find((url) => url !== null && urls.includes(url)) ?? urls[0]
-  const linkedOf = useRowsLinkedSessions(urls)
   const focus = rowsFocus({
     selected,
     tabStop: tabStop ?? null,
@@ -155,7 +154,6 @@ export function PullRequestsList({
               headed={tab === 'all'}
               filters={lists.filters}
               focus={focus}
-              linkedOf={linkedOf}
               onRetry={lists.refresh}
             />
           ))

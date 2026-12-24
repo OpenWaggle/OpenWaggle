@@ -32,6 +32,8 @@ interface SavedViewsState {
   readonly save: (name: string, query: ChangeRequestSavedViewQuery) => ChangeRequestSavedView | null
   readonly rename: (id: string, name: string) => void
   readonly remove: (id: string) => void
+  /** Puts a removed view back where it was (Undo); nothing when it is back already or no room. */
+  readonly restore: (view: ChangeRequestSavedView, index: number) => void
 }
 
 /** Memory-backed storage so the store is safe to construct without a DOM (tests). */
@@ -95,6 +97,12 @@ export const useChangeRequestSavedViewsStore = create<SavedViewsState>()(
         })
       },
       remove: (id) => set({ views: get().views.filter((view) => view.id !== id) }),
+      restore: (view, index) => {
+        const { views } = get()
+        if (views.length >= MAX_CHANGE_REQUEST_SAVED_VIEWS) return
+        if (views.some((entry) => entry.id === view.id)) return
+        set({ views: [...views.slice(0, index), view, ...views.slice(index)] })
+      },
     }),
     {
       name: STORAGE_KEY,

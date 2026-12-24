@@ -21,33 +21,36 @@ function RenameField({
   onDone,
 }: {
   readonly view: ChangeRequestSavedView
-  readonly onDone: () => void
+  /** `keyboard` when Enter or Escape ended it, so focus goes back to the view. */
+  readonly onDone: (keyboard: boolean) => void
 }) {
   const rename = useChangeRequestSavedViewsStore((state) => state.rename)
-  const [name, setName] = useState(view.name)
   const field = useRef<HTMLInputElement>(null)
   // Typing the new name is why the field opened.
-  useEffect(() => field.current?.select(), [])
+  useEffect(() => {
+    field.current?.focus()
+    field.current?.select()
+  }, [])
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault()
-        if (name.trim() !== '') rename(view.id, name)
-        onDone()
+        // The store keeps the old name for an empty one.
+        rename(view.id, field.current?.value ?? view.name)
+        onDone(true)
       }}
     >
       <TextInput
         aria-label={`New name for ${view.name}`}
         inputSize="sm"
-        value={name}
+        defaultValue={view.name}
         maxLength={SAVED_VIEW_NAME_MAX}
         ref={field}
-        onChange={(event) => setName(event.target.value)}
-        onBlur={onDone}
+        onBlur={() => onDone(false)}
         onKeyDown={(event) => {
           if (event.key !== 'Escape') return
           event.stopPropagation()
-          onDone()
+          onDone(true)
         }}
         className="h-6 w-40 text-xs"
       />
@@ -66,9 +69,23 @@ function SavedView({
   const openView = usePullRequestsViewStore((state) => state.openView)
   const setRemovedView = usePullRequestsViewStore((state) => state.setRemovedView)
   const remove = useChangeRequestSavedViewsStore((state) => state.remove)
+  const index = useChangeRequestSavedViewsStore((state) => state.views.indexOf(view))
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
-  if (renaming) return <RenameField view={view} onDone={() => setRenaming(false)} />
+  const nameButton = useRef<HTMLButtonElement>(null)
+  const refocus = useRef(false)
+  useEffect(() => {
+    if (renaming || !refocus.current) return
+    refocus.current = false
+    nameButton.current?.focus()
+  }, [renaming])
+  if (renaming) {
+    const done = (keyboard: boolean) => {
+      if (keyboard) refocus.current = true
+      setRenaming(false)
+    }
+    return <RenameField view={view} onDone={done} />
+  }
   const opened = openedView(view.query)
   return (
     <div
@@ -78,6 +95,7 @@ function SavedView({
       )}
     >
       <Button
+        ref={nameButton}
         variant="unstyled"
         aria-pressed={active}
         title={view.name}
@@ -129,7 +147,7 @@ function SavedView({
           onClick={() => {
             setMenuOpen(false)
             remove(view.id)
-            setRemovedView(view)
+            setRemovedView({ view, index })
           }}
           className="min-h-7 px-3"
         >
@@ -141,8 +159,14 @@ function SavedView({
 }
 
 /** The line a removal leaves, with Undo: a removal asks nothing, so it can be taken back. */
-function RemovedLine({ view }: { readonly view: ChangeRequestSavedView }) {
-  const save = useChangeRequestSavedViewsStore((state) => state.save)
+function RemovedLine({
+  view,
+  index,
+}: {
+  readonly view: ChangeRequestSavedView
+  readonly index: number
+}) {
+  const restore = useChangeRequestSavedViewsStore((state) => state.restore)
   const setRemovedView = usePullRequestsViewStore((state) => state.setRemovedView)
   return (
     <div
@@ -157,7 +181,7 @@ function RemovedLine({ view }: { readonly view: ChangeRequestSavedView }) {
         size="none"
         className="shrink-0 text-xs"
         onClick={() => {
-          save(view.name, view.query)
+          restore(view, index)
           setRemovedView(null)
         }}
       >
@@ -196,7 +220,7 @@ export function PullRequestSavedViews() {
       {views.map((view) => (
         <SavedView key={view.id} view={view} active={sameView(view.query, current)} />
       ))}
-      {removed === null ? null : <RemovedLine view={removed} />}
+      {removed === null ? null : <RemovedLine view={removed.view} index={removed.index} />}
     </div>
   )
 }
