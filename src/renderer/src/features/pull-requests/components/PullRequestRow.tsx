@@ -63,7 +63,7 @@ function RowSignals({ row }: { readonly row: PullRequestRowData }) {
 
 /** What the glyph after a row's repository says, as its tooltip and to a screen reader. */
 export const NOT_A_PROJECT_HINT =
-  'This repository is not a project here. You can read and review it; Work on this needs a project.'
+  'This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.'
 
 /**
  * A row whose repository is no project here (story 45): a muted glyph, since in a profile with few
@@ -73,7 +73,7 @@ function NotAProjectMark() {
   return (
     <span title={NOT_A_PROJECT_HINT} className="flex shrink-0 items-center text-text-muted">
       <FolderX aria-hidden="true" className="size-3" />
-      <span className="sr-only">, not a project here</span>
+      <span className="sr-only">, not a project</span>
     </span>
   )
 }

@@ -4,6 +4,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageRow } from '../../lib/__tests__/pull-requests.test-utils'
 import { NOT_A_PROJECT_HINT, PullRequestRow } from '../PullRequestRow'
+
+const NOT_A_PROJECT_WORDS =
+  'This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.'
 import { linkedSessionsLabel } from '../PullRequestRowSessions'
 
 const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }))
@@ -57,6 +60,12 @@ describe('a request row (story 37)', () => {
     expect(onOpen).toHaveBeenCalledWith(pageRow(7).url)
   })
 
+  it('says a request whose checks have not finished has them running, as the sidebar does', () => {
+    const { button } = renderRow(pageRow(7, { checksState: 'pending' }))
+    expect(within(button).getByTitle('Checks running')).toHaveClass('text-warning')
+    expect(button).toHaveTextContent('Checks running')
+  })
+
   it('gives the title two lines, with the whole title in its tooltip', () => {
     const title = 'chore(appearance): make every screen read correctly in the light theme'
     const { button } = renderRow(pageRow(7, { title: `Request 7 ${title}` }))
@@ -66,9 +75,10 @@ describe('a request row (story 37)', () => {
 
   it('marks a repository that is no project here with a quiet glyph and its reason (story 45)', () => {
     const { button } = renderRow(pageRow(7, { projectPath: null }))
-    const mark = within(button).getByTitle(NOT_A_PROJECT_HINT)
+    // The page, the detail and the Host say "not a project" in these words (the user guide's).
+    const mark = within(button).getByTitle(NOT_A_PROJECT_WORDS)
     expect(mark).toHaveClass('text-text-muted')
-    expect(mark).toHaveTextContent(', not a project here')
+    expect(mark).toHaveTextContent(/^, not a project$/)
     expect(mark.querySelector('svg')).toBeTruthy()
   })
 

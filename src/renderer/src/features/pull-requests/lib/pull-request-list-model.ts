@@ -30,6 +30,14 @@ export const PULL_REQUEST_GROUP_LABELS: Readonly<Record<PullRequestListView, str
   involved: 'Other',
 }
 
+/**
+ * What "Other" holds, since its heading names no tab. `involved` asks the host for `involves:@me`
+ * and `review-requested:@me`, and the groups above take theirs out, so what is left mentions the
+ * person or carries their comment, plus a request of theirs that its own group has not read yet.
+ */
+export const OTHER_GROUP_HINT =
+  'Requests that mention you or that you commented on. A request of yours, or one waiting on your review, shows here until its own group lists it.'
+
 /** The Host's view a tab reads, and the tab a saved view's view opens. */
 export function tabView(tab: PullRequestListTab) {
   return tab === 'all' ? 'involved' : tab

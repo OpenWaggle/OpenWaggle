@@ -6,6 +6,7 @@ import { pullRequestListContent, staleListReadAt } from '../lib/pull-request-lis
 import {
   groupCountLabel,
   type PullRequestGroup,
+  OTHER_GROUP_HINT,
   type PullRequestListTab,
   PULL_REQUEST_GROUP_LABELS,
 } from '../lib/pull-request-list-model'
@@ -46,6 +47,8 @@ function PullRequestGroupSection({
   readonly onRetry: () => void
 }) {
   const headingId = useId()
+  // "Other" names no tab, so its tooltip, also its accessible description, says what it holds.
+  const hint = group.view === 'involved' ? OTHER_GROUP_HINT : undefined
   const query = listQuery(group.view, filters)
   // One read per group keeps each under the 100 requests a read of linked Sessions takes.
   const linkedOf = useRowsLinkedSessions(group.rows.map((row) => row.url))
@@ -58,6 +61,7 @@ function PullRequestGroupSection({
       {headed ? (
         <h3
           id={headingId}
+          title={hint}
           className="sticky top-0 z-10 flex items-center gap-2 bg-bg px-2.5 pt-3 pb-1 text-xs font-semibold tracking-wider text-text-tertiary uppercase"
         >
           {PULL_REQUEST_GROUP_LABELS[group.view]}

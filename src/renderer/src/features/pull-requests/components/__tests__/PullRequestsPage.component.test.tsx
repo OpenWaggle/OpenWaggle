@@ -54,6 +54,13 @@ describe('the list (stories 35 and 37)', () => {
       .getAllByRole('heading', { level: 3 })
       .map((heading) => heading.textContent)
     expect(headings).toEqual(['Needs my review1', 'Mine1', 'Other1'])
+    // "Other" names no tab, so it says what it holds; the named groups need no such words.
+    const other = screen.getByRole('heading', { level: 3, name: 'Other1' })
+    const otherHolds =
+      'Requests that mention you or that you commented on. A request of yours, or one waiting on your review, shows here until its own group lists it.'
+    expect(other).toHaveAttribute('title', otherHolds)
+    expect(other).toHaveAccessibleDescription(otherHolds)
+    expect(screen.getByRole('heading', { level: 3, name: 'Mine1' })).not.toHaveAttribute('title')
     expect(rows()[0]).toHaveTextContent('Fix the parser')
     expect(screen.getByRole('tab', { name: /Needs my review/ })).toHaveTextContent('1')
     // GitLab cannot tell what waits on review: said once, with nothing to press.

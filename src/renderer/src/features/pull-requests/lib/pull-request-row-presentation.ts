@@ -33,12 +33,15 @@ export function rowState(state: ChangeRequestState) {
   return STATE[state]
 }
 
-/** Checks as a row shows them; null when nothing reported or the host did not say. */
+/** Checks as a row shows them; none when nothing reported or the host did not say. */
+const CHECKS = {
+  passing: { Icon: CircleCheck, tone: 'text-success', word: 'Checks pass' },
+  failing: { Icon: CircleX, tone: 'text-error-text', word: 'Checks fail' },
+  pending: { Icon: CircleDashed, tone: 'text-warning', word: 'Checks running' },
+} as const satisfies Partial<Record<ChangeRequestChecksState, unknown>>
+
 export function rowChecks(state: ChangeRequestChecksState) {
-  if (state === 'passing') return { Icon: CircleCheck, tone: 'text-success', word: 'Checks pass' }
-  if (state === 'failing') return { Icon: CircleX, tone: 'text-error-text', word: 'Checks fail' }
-  if (state === 'pending') return { Icon: CircleDashed, tone: 'text-warning', word: 'Checks run' }
-  return null
+  return state === 'passing' || state === 'failing' || state === 'pending' ? CHECKS[state] : null
 }
 
 /** The review decision a row names; null when none was asked for or the host did not say. */
