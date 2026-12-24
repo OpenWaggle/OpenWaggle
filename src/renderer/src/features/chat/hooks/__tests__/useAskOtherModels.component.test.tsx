@@ -189,6 +189,40 @@ describe('useAskOtherModels', () => {
     expect(hook.result.current.section).toEqual({})
   })
 
+  it('forgets an open picker when the Session changes, so coming back does not reopen it', async () => {
+    findForkSourceNodeId.mockResolvedValue(NODE)
+    const other = SessionId('session-2')
+    useSessionStore.setState({
+      ...useSessionStore.getInitialState(),
+      sessions: [summary(), summary({ id: other })],
+    })
+    useChatStore.setState({ activeSessionId: SESSION_ID })
+    const hook = renderHookWithQueryClient(
+      (activeSessionId: SessionId) =>
+        useAskOtherModels({
+          activeSessionId,
+          activeSession: detail({ id: activeSessionId }),
+          activeWorkspace: null,
+          messages: MESSAGES,
+          model: undefined,
+          showToast,
+        }),
+      { initialProps: SESSION_ID },
+    )
+    hook.client.setQueryData(queryKeys.parallelWaggleGroups, [])
+    hook.client.setQueryData(queryKeys.parallelWaggleHeldSessions, [])
+    hook.rerender(SESSION_ID)
+    await waitFor(() => expect(hook.result.current.transcript.onAskOtherModels).toBeDefined())
+    await act(async () => hook.result.current.transcript.onAskOtherModels?.('m1'))
+    await waitFor(() => expect(hook.result.current.section.askOtherModels).toBeDefined())
+
+    hook.rerender(other)
+    expect(hook.result.current.section).toEqual({})
+    hook.rerender(SESSION_ID)
+
+    expect(hook.result.current.section).toEqual({})
+  })
+
   it('says so, and opens nothing, when the message is not loaded yet', async () => {
     findForkSourceNodeId.mockResolvedValue(null)
     const hook = render({ session: summary() })

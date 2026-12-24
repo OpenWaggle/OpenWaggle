@@ -73,6 +73,9 @@ export function useAskOtherModels(params: {
     })
   }
 
+  // A picker belongs to the Session it was opened on: leaving it closes the request, so coming back
+  // does not show a picker the person has forgotten.
+  if (request !== null && request.sessionId !== activeSessionId) setRequest(null)
   const open = request !== null && request.sessionId === activeSessionId ? request : null
   const dialog: AskOtherModelsRequest | null =
     open === null
