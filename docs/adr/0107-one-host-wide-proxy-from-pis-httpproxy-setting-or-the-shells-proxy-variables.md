@@ -27,7 +27,7 @@ On a network that reaches the internet only through a proxy, OpenWaggle did not 
 
 - A proxy setting of OpenWaggle's own. Pi already has one, and two would disagree.
 - Following the operating system's proxy settings (PAC files, system preferences) for `fetch`. Node has no reader for them. Electron's sessions keep following them when no proxy is set.
-- SOCKS proxies. undici has no SOCKS agent, so `socks5://` is refused with a message that says so.
+- SOCKS proxies, for now. undici 8 has a SOCKS5 agent (`lib/dispatcher/socks5-proxy-agent.js`), but there is no SOCKS proxy here to test the Host against, and each other path takes one its own way: Electron's sessions take `socks5://` rules, git takes `http.proxy` with `socks5h://`, and gh, glab, package managers and the Run's shell commands each read the variables differently or not at all. A `socks5://` address is refused with a message that says so. Supporting SOCKS is a follow-up.
 
 ## Consequences
 
