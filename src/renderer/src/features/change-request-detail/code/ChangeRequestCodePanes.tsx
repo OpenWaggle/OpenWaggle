@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { ChangeRequestCodeFile } from './ChangeRequestCodeFile'
 import { CodeNote, CodePatchSkeleton, CodeReadFailure } from './ChangeRequestCodeStates'
-import { ChangeRequestCodeTree } from './ChangeRequestCodeTree'
+import { type CodeListCutShort, ChangeRequestCodeTree } from './ChangeRequestCodeTree'
 import type { CodeTabWords } from './code-tab-words'
 import type { usePinnedCodeReads } from './use-pinned-code-reads'
 
@@ -33,6 +33,8 @@ export interface CodePaneActions {
 
 interface CodePanesProps {
   readonly reads: ReturnType<typeof usePinnedCodeReads>
+  /** The list stops short of the request's files (`ChangeRequestCodeTab`). */
+  readonly cutShort: CodeListCutShort | null
   readonly words: CodeTabWords
   readonly view: CodePaneView
   readonly actions: CodePaneActions
@@ -149,6 +151,7 @@ export function ChangeRequestCodePanes(props: CodePanesProps) {
           pages={{
             state: pageState,
             hasMore: reads.hasMore,
+            cutShort: props.cutShort,
             onLoadMore: reads.loadMore,
             onRetry: reads.retryFiles,
           }}

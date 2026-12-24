@@ -125,6 +125,7 @@ describe('Code tab pinned head', () => {
     expect(document.activeElement).toHaveAttribute('aria-label', 'Changed files')
   })
 
+  // Checked against `atCommit && moved && reads.pin !== null` in use-pinned-code-reads.ts.
   it('reads a file not read before at the pinned head where the host reads at a commit', async () => {
     const user = userEvent.setup()
     const first = file('a.ts')
@@ -142,8 +143,9 @@ describe('Code tab pinned head', () => {
 
     expect(await screen.findByText(/at the pin/u)).toBeInTheDocument()
     expect(readsOf('patch')).toEqual(['a.ts', 'b.ts'])
-    expect(headsOf('patch')).toEqual(['aaaaaaaaaa', 'aaaaaaaaaa'])
-    expect(headsOf('files')).toEqual(['aaaaaaaaaa'])
+    // Read at the current head while it was the pin; at the pin, by name, once the head moved.
+    expect(headsOf('patch')).toEqual([null, 'aaaaaaaaaa'])
+    expect(headsOf('files')).toEqual([null])
   })
 
   it('says "merge request" on GitLab', async () => {

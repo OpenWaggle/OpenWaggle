@@ -1,6 +1,7 @@
-import { FolderTree, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { ExternalLink, FolderTree, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { DiffViewToolbar, useDiffViewOptions } from '@/features/diff-panel/components'
 import { Button } from '@/shared/ui/Button'
+import type { CodeListCutShort } from './ChangeRequestCodeTree'
 import { fileCountText } from './code-tab-words'
 
 interface CodeToolbarProps {
@@ -19,11 +20,14 @@ interface CodeCounts {
   readonly hasMore: boolean
   /** Files the person marked viewed on the host; null where the host keeps no such mark. */
   readonly viewedCount: number | null
+  /** The list stops short of the request's files: the sentence, and the host's whole list. */
+  readonly cutShort: CodeListCutShort | null
 }
 
-function countText({ loaded, total, listing, hasMore }: CodeCounts) {
+function countText({ loaded, total, listing, hasMore, cutShort }: CodeCounts) {
   if (!listing) return total === null ? '' : fileCountText(total, total)
   if (total === null && hasMore) return `${loaded.toLocaleString('en-US')} files so far`
+  if (cutShort !== null) return `Only ${fileCountText(loaded, total)} listed`
   return fileCountText(loaded, total)
 }
 
@@ -69,7 +73,21 @@ export function ChangeRequestCodeToolbar(props: CodeToolbarProps) {
         Files
       </Button>
       <p className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-text-secondary tabular-nums">
-        <span className="truncate">{countText(counts)}</span>
+        <span className="truncate" title={counts.cutShort?.text}>
+          {countText(counts)}
+        </span>
+        {counts.cutShort === null ? null : (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0"
+            aria-label={counts.cutShort.seeAll}
+            title={counts.cutShort.seeAll}
+            onClick={counts.cutShort.onSeeAll}
+          >
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+          </Button>
+        )}
         {viewed === null || viewed === 0 ? null : (
           <span className="shrink-0 text-text-tertiary">
             · {viewed.toLocaleString('en-US')} viewed

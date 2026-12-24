@@ -1,11 +1,11 @@
 import type { SourceControlProviderId } from '@shared/types/change-request'
 import type { ChangeRequestCapabilities } from '@shared/types/change-request-driver'
 import { useEffect, useId, useRef, useState } from 'react'
-import { hostFileUrl } from './change-request-code-files'
+import { hostFilesUrl, hostFileUrl } from './change-request-code-files'
 import { ChangeRequestCodePanes, CodeUnavailable } from './ChangeRequestCodePanes'
 import { NewCommitsBanner } from './ChangeRequestCodeStates'
 import { ChangeRequestCodeToolbar } from './ChangeRequestCodeToolbar'
-import { type CodeTabWords, codeTabWords } from './code-tab-words'
+import { type CodeTabWords, codeTabWords, cutShortText } from './code-tab-words'
 import { usePinnedCodeReads } from './use-pinned-code-reads'
 import { ChangeRequestReviewBar } from './ChangeRequestReviewBar'
 import { CodeReviewContext, useCodeReview } from './use-code-review'
@@ -83,6 +83,16 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
     focusAfterRender('panes')
     reads.loadNewCommits()
   }
+  const total = props.changedFiles
+  const loaded = reads.files.length
+  const cutShort =
+    reads.cutShort !== null && total !== null && loaded < total && !reads.hasMore
+      ? {
+          text: cutShortText(reads.cutShort, { loaded, total }, words),
+          seeAll: `See all files on ${words.site}`,
+          onSeeAll: () => onOpenLink(hostFilesUrl(provider, url)),
+        }
+      : null
   return (
     <CodeReviewContext value={review}>
       <div className="@container/code flex min-h-0 min-w-0 flex-1 flex-col">
@@ -99,6 +109,7 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
             listing: reads.firstPageRead,
             hasMore: reads.hasMore,
             viewedCount: review.viewed.count,
+            cutShort,
           }}
         />
         {/* Always mounted, so the banner is announced when the head moves. */}
@@ -125,6 +136,7 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
         >
           <ChangeRequestCodePanes
             reads={reads}
+            cutShort={cutShort}
             words={words}
             view={{ treeOpen, filter, ids }}
             actions={{

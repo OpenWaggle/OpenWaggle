@@ -25,8 +25,17 @@ export interface CodeTreePages {
   /** The first page while nothing is listed, or the next page the person asked for. */
   readonly state: CodeReadState
   readonly hasMore: boolean
+  /** The list stops short of the request's files with no page to ask for: why, and the way out. */
+  readonly cutShort: CodeListCutShort | null
   readonly onLoadMore: () => void
   readonly onRetry: () => void
+}
+
+export interface CodeListCutShort {
+  readonly text: string
+  /** "See all files on GitHub". */
+  readonly seeAll: string
+  readonly onSeeAll: () => void
 }
 
 /** The tree row a keyboard lands on: the one the tree would focus, or its first. */
@@ -53,6 +62,17 @@ function MoreFiles({ pages, listed }: { readonly pages: CodeTreePages; readonly 
         <p className="text-xs text-text-secondary">Could not read more files.</p>
         <Button variant="secondary" onClick={pages.onRetry}>
           Try again
+        </Button>
+      </div>
+    )
+  }
+  const cutShort = pages.cutShort
+  if (!pages.hasMore && cutShort !== null) {
+    return (
+      <div role="note" className="space-y-1.5 border-t border-border px-2 py-2">
+        <p className="text-xs text-text-secondary">{cutShort.text}</p>
+        <Button variant="secondary" onClick={cutShort.onSeeAll}>
+          {cutShort.seeAll}
         </Button>
       </div>
     )

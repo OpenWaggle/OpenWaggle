@@ -17,8 +17,11 @@ import { treeOrder } from './change-request-code-files'
  * The Code tab's one seam to the request's files and patches, pinned to the head it opened on
  * (issue #702, story 43). The reads answer for the current head only, so this keeps every page and
  * patch it read while that head was current, reads nothing once the head moves, and starts over at
- * the new head on "Load new commits". Where the host reads at a commit (`diffAtCommit`), every
- * read names the pin, so a file not read before the head moved still reads as it was at the pin.
+ * the new head on "Load new commits". While the head stays at the pin, the tab reads the request's
+ * own paged file list, so every file can be listed; the answers carry no head, so a push is seen
+ * through `moved`, and from then on no further page joins the list. Where the host reads at a
+ * commit (`diffAtCommit`), a read after the head moved names the pin, so a file not read before
+ * still reads as it was; at a commit GitHub compares only its first 300 files, on one page.
  */
 
 interface PinnedReads {
@@ -26,6 +29,8 @@ interface PinnedReads {
   /** The head the tab shows: the first known one, moved only by "Load new commits". */
   readonly pin: string | null
   readonly pages: readonly ChangeRequestDiffFiles[]
+  /** The list was read at the pin, through the host's comparison, rather than paged. */
+  readonly listedAtCommit: boolean
   /** Pages the person asked for: the first, then one more for each "Load more files". */
   readonly wanted: number
   readonly patches: ReadonlyMap<string, ChangeRequestFilePatch>
@@ -47,7 +52,14 @@ const LOADING: CodeReadState = { kind: 'loading' }
 const NEEDS_NEW_COMMITS: CodeReadState = { kind: 'needs-new-commits' }
 
 function freshReads(url: string, pin: string | null) {
-  const reads: PinnedReads = { url, pin, pages: [], wanted: 1, patches: new Map() }
+  const reads: PinnedReads = {
+    url,
+    pin,
+    pages: [],
+    listedAtCommit: false,
+    wanted: 1,
+    patches: new Map(),
+  }
   return reads
 }
 
@@ -88,34 +100,69 @@ function usePinnedState(url: string, headCommit: string | null, atCommit: boolea
     setReads((current) => (current.pin === null ? { ...current, pin: headCommit } : current))
   }
   const moved = reads.pin !== null && headCommit !== null && headCommit !== reads.pin
-  /** The pin every read names, where the host reads at a commit. */
-  const at = atCommit && reads.pin !== null ? reads.pin : undefined
+  /** The pin a read names once the head moved, where the host reads at a commit. */
+  const at = atCommit && moved && reads.pin !== null ? reads.pin : undefined
   /** Reads wait for "Load new commits": the head moved and the host reads only the current one. */
-  const blocked = moved && at === undefined
+  const blocked = moved && !atCommit
   return { reads, setReads, moved, at, blocked }
 }
 
 type PinnedStateApi = ReturnType<typeof usePinnedState>
 
+/**
+ * Why the list ends before the request's last file with no page to ask for: GitHub compares only
+ * its first 300 files at a commit, the head moved before the rest were paged, or the host lists no
+ * more. Null while a page waits for "Load more files". The tab says so where the total is known.
+ */
+export type ListCutShort = 'at-commit' | 'moved' | 'host-limit'
+
+/** Why the read pages end where they do: null while one more waits or none was read. */
+function cutShortOf(reads: PinnedReads, moved: boolean) {
+  const lastPage = reads.pages.at(-1)
+  const none: ListCutShort | null = null
+  if (lastPage === undefined) return none
+  const reason: ListCutShort | null = reads.listedAtCommit
+    ? 'at-commit'
+    : lastPage.nextCursor === null
+      ? 'host-limit'
+      : moved
+        ? 'moved'
+        : null
+  return reason
+}
+
+/** The person asked for a page not read yet, and one can still be read at the pin. */
+function wantsNextPage(reads: PinnedReads, blocked: boolean, more: boolean) {
+  if (blocked || reads.pages.length >= reads.wanted) return false
+  return reads.pages.length === 0 || more
+}
+
+function pageReadState(wantsPage: boolean, read: Parameters<typeof readState>[0]) {
+  return wantsPage ? readState(read) : IDLE
+}
+
 /** The pages of files at the pin: the first, then each one the person asked for. */
-function usePinnedPages(url: string, { reads, setReads, at, blocked }: PinnedStateApi) {
+function usePinnedPages(url: string, { reads, setReads, at, blocked, moved }: PinnedStateApi) {
   const lastPage = reads.pages.at(-1)
   const cursor = lastPage?.nextCursor ?? null
-  const wantsPage =
-    !blocked && reads.pages.length < reads.wanted && (lastPage === undefined || cursor !== null)
+  // Once the head moved, the next page would list the new head's files: the list stops.
+  const more = cursor !== null && !moved
+  const wantsPage = wantsNextPage(reads, blocked, more)
   const filesRead = useChangeRequestFiles(wantsPage ? url : null, cursor, at)
   const outcome = filesRead.outcome
   if (wantsPage && outcome?.ok === true && !filesRead.refreshing) {
     const count = reads.pages.length
+    // The first page says how the list is read: at the pin, or paged at the current head.
+    const listedAtCommit = reads.listedAtCommit || (count === 0 && at !== undefined)
     setReads((current) =>
       current.pages.length === count
-        ? { ...current, pages: [...current.pages, outcome.value] }
+        ? { ...current, pages: [...current.pages, outcome.value], listedAtCommit }
         : current,
     )
   }
-  let pageState: CodeReadState = wantsPage ? readState(filesRead) : IDLE
-  if (blocked && reads.pages.length === 0) pageState = NEEDS_NEW_COMMITS
-  return { pageState, hasMore: cursor !== null }
+  const pageState =
+    blocked && reads.pages.length === 0 ? NEEDS_NEW_COMMITS : pageReadState(wantsPage, filesRead)
+  return { pageState, hasMore: more, cutShort: cutShortOf(reads, moved) }
 }
 
 /** The opened file's patch: kept once read at the pin, and not read once the head moved. */
@@ -159,7 +206,7 @@ export function usePinnedCodeReads(
   const { reads, setReads, moved } = pinned
   const files = treeOrder(reads.pages.flatMap((page) => page.files))
   const selected = files.find((file) => file.path === requestedPath) ?? files[0] ?? null
-  const { pageState, hasMore } = usePinnedPages(url, pinned)
+  const { pageState, hasMore, cutShort } = usePinnedPages(url, pinned)
   const patch = usePinnedPatch(url, pinned, selected)
 
   return {
@@ -175,6 +222,8 @@ export function usePinnedCodeReads(
     pageState,
     firstPageRead: reads.pages.length > 0,
     hasMore,
+    /** Why no page follows the last one read, when the request may change more files. */
+    cutShort,
     patch,
     loadMore: () => setReads((current) => ({ ...current, wanted: current.pages.length + 1 })),
     retryFiles: () => void queryClient.invalidateQueries({ queryKey: sectionPrefix(url, 'files') }),

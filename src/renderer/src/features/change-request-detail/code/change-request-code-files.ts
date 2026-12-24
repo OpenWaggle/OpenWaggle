@@ -132,3 +132,11 @@ export async function hostFileUrl(
   if (provider === 'gitlab') return `${base}/diffs#${await hexDigest('SHA-1', path)}`
   return url
 }
+
+/** The request's whole file list on its host: GitHub's Files changed, GitLab's Changes. */
+export function hostFilesUrl(provider: SourceControlProviderId | null, url: string) {
+  const base = url.replace(/\/+$/u, '')
+  if (provider === 'github') return `${base}/files`
+  if (provider === 'gitlab') return `${base}/diffs`
+  return url
+}
