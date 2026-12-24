@@ -41,7 +41,7 @@ export function SourceControlSection() {
           <code className="text-text-secondary">glab</code>.
         </p>
       </div>
-      <div className="overflow-hidden rounded-lg border border-border bg-bg">
+      <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
         {hosts.isError ? (
           <p role="alert" className="px-5 py-3 text-xs text-error-text">
             Could not load source control hosts: {ipcErrorMessage(hosts.error)}

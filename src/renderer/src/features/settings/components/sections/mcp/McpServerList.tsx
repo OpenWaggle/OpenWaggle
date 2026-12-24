@@ -103,13 +103,16 @@ export function McpServerList({
 }) {
   if (rows.length === 0) {
     return (
-      <p className="rounded-lg border border-border bg-bg px-4 py-6 text-xs text-text-muted">
+      <p className="rounded-lg border border-border bg-bg-card px-4 py-6 text-xs text-text-muted">
         No MCP servers yet. Add one, install a recommended server, or import from another app.
       </p>
     )
   }
   return (
-    <ul aria-label="MCP servers" className="overflow-hidden rounded-lg border border-border bg-bg">
+    <ul
+      aria-label="MCP servers"
+      className="overflow-hidden rounded-lg border border-border bg-bg-card"
+    >
       {rows.map((row) => (
         <McpServerListRow
           key={row.server.name}

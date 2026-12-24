@@ -38,6 +38,7 @@ describe("the Host's own colour roles in the contrast gate", () => {
 
     expect(dark.get('--color-accent-fill-dim')).toBe('var(--color-accent-dim)')
     expect(dark.get('--color-switch-thumb')).toBe('var(--color-text-primary)')
+    expect(dark.get('--color-bg-card')).toBe('var(--color-bg)')
     expect(dark.get('--color-switch-track')).toBe('var(--color-bg-hover)')
     expect(dark.get('--color-bg-title-bar')).toBe('var(--color-bg)')
   })
@@ -55,6 +56,22 @@ describe("the Host's own colour roles in the contrast gate", () => {
 
     expect(hostRoleIssues('Light Appearance', light, SOURCE)).toEqual([
       'Light Appearance --color-on-accent on --color-accent-fill-dim is 2.71:1; requires 4.5:1',
+    ])
+  })
+
+  it('reports a text role under its floor on the card', () => {
+    const light = lightVariables({ '--color-bg-card': '#d0d4db' })
+
+    expect(hostRoleIssues('Light Appearance', light, SOURCE)).toContain(
+      'Light Appearance textDim on --color-bg-card is 4.13:1; requires 4.5:1',
+    )
+  })
+
+  it('reports a card that resolves to no colour', () => {
+    const light = lightVariables({ '--color-bg-card': 'var(--color-missing)' })
+
+    expect(hostRoleIssues('Light Appearance', light, SOURCE)).toEqual([
+      'Light Appearance --color-bg-card must resolve to hex',
     ])
   })
 

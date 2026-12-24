@@ -18,7 +18,7 @@ const ON_ACCENT_VARIABLE = '--color-on-accent'
 /** The fills `--color-on-accent` is drawn on: a filled accent and its gradient's lower end. */
 const ACCENT_FILL_VARIABLES = ['--color-accent-fill', '--color-accent-fill-dim'] as const
 /** Surfaces only the Host draws, which every text role sits on as it does on the contract's. */
-const HOST_SURFACE_VARIABLES: readonly string[] = []
+const HOST_SURFACE_VARIABLES = ['--color-bg-card'] as const
 /**
  * Marks the Host draws on a colour of its own, at the 3:1 of a non-text mark: the thumb of a
  * switch that is off, on its track. An on switch's thumb on the fill is not here: it is under 3:1

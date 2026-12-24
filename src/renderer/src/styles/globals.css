@@ -53,6 +53,11 @@
   --color-switch-track: var(--color-bg-hover);
   /* The strip at the top of a Session, a page or Settings. Light draws it as the sidebar's grey. */
   --color-bg-title-bar: var(--color-bg);
+  /*
+   * A card or section box that sits on the main surface (--color-bg). Dark draws it on the page's
+   * own ground with a border; light draws it one step greyer (ADR 0105).
+   */
+  --color-bg-card: var(--color-bg);
   --color-success: #4caf72;
   --color-error: #ef4444;
   /*
@@ -1551,6 +1556,7 @@
   /* Lighter than the approved #e7e9ee, so a selected row stands clear of a hovered one. */
   --color-bg-hover: #ebedf1;
   --color-bg-active: #dcdfe6;
+  --color-bg-card: var(--color-bg-tertiary);
   --color-border: #e3e5ea;
   --color-border-light: #cdd2da;
   --color-text-primary: #16181d;

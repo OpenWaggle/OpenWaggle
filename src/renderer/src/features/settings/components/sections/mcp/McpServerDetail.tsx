@@ -136,7 +136,7 @@ export function McpServerDetail({
       ) : null}
       <McpMissingSecretNotice missing={missingSecrets} onAddSecret={onAddSecret} />
       <ServerProblem row={row} />
-      <div className="space-y-3 rounded-lg border border-border bg-bg px-4 py-3">
+      <div className="space-y-3 rounded-lg border border-border bg-bg-card px-4 py-3">
         <McpServerSwitches projectPath={projectPath} server={server} files={files} />
         <McpServerSignIn
           projectPath={projectPath}

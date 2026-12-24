@@ -96,7 +96,7 @@ export function SyntaxThemeCatalog({
   const mismatch = state.previewTheme.variant !== state.variant
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-bg">
+      <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-bg-card">
         <div className="flex h-10 items-center gap-2 border-b border-border px-3">
           <Search className="size-3.5 text-text-muted" />
           <TextInput

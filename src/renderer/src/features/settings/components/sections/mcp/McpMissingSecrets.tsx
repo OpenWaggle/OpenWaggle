@@ -24,7 +24,7 @@ export function McpMissingSecretNotice({
 }) {
   if (missing.length === 0) return null
   return (
-    <div role="status" className="space-y-2 rounded-lg border border-border bg-bg px-4 py-3">
+    <div role="status" className="space-y-2 rounded-lg border border-border bg-bg-card px-4 py-3">
       {missing.map((name) => (
         <div key={name} className="flex items-center justify-between gap-4">
           <p className="text-xs leading-5 text-warning">

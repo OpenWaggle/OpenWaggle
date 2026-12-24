@@ -182,7 +182,7 @@ export function TypographyFontCards({
   readonly onUpdate: (patch: Partial<AppearanceTypographyPreferences>) => void
 }) {
   return (
-    <div className="overflow-visible rounded-lg border border-border bg-bg">
+    <div className="overflow-visible rounded-lg border border-border bg-bg-card">
       <FontRoleRow
         config={{
           label: 'Interface',

@@ -47,7 +47,7 @@ export function ChatInstructionsSetting() {
   return (
     <div className="space-y-3">
       <h3 className="text-base font-semibold text-text-primary">Chats</h3>
-      <div className="space-y-2 rounded-lg border border-border bg-bg px-5 py-3">
+      <div className="space-y-2 rounded-lg border border-border bg-bg-card px-5 py-3">
         <div>
           <label
             htmlFor={CHAT_INSTRUCTIONS_ID}

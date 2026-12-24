@@ -44,7 +44,7 @@ function BuiltInShortcutCondition({
   readonly onChange: (value: string) => void
 }) {
   return (
-    <details className="group rounded-md border border-border bg-bg">
+    <details className="group rounded-md border border-border bg-bg-card">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-xs text-text-secondary">
         <span>
           When <code className="font-mono text-text-primary">{normalizedWhen || 'Always'}</code>

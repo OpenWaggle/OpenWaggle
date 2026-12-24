@@ -59,7 +59,7 @@ function BrowserLinkTargetSettings() {
   return (
     <div className="space-y-3">
       <h3 className="text-base font-semibold text-text-primary">Links</h3>
-      <div className="flex min-h-14 items-center justify-between gap-4 rounded-lg border border-border bg-bg px-5 py-3">
+      <div className="flex min-h-14 items-center justify-between gap-4 rounded-lg border border-border bg-bg-card px-5 py-3">
         <div className="min-w-0">
           <div className="text-xs font-medium text-text-primary">Open web links in</div>
           <div className="mt-0.5 text-xs text-text-tertiary">
@@ -105,7 +105,7 @@ function CompactionThresholdSetting() {
   return (
     <div className="space-y-3">
       <h3 className="text-base font-semibold text-text-primary">Context compaction</h3>
-      <div className="overflow-hidden rounded-lg border border-border bg-bg">
+      <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
         <div className="flex min-h-14 items-center justify-between gap-3 px-5 py-3">
           <label htmlFor="automatic-compaction-threshold">
             <span className="block text-xs font-medium text-text-primary">
@@ -162,7 +162,7 @@ export function GeneralSection() {
       <div className="space-y-3">
         <h3 className="text-base font-semibold text-text-primary">About & Updates</h3>
 
-        <div className="overflow-hidden rounded-lg border border-border bg-bg">
+        <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
           {/* Row 1 — Version */}
           <div className="flex h-14 items-center justify-between border-b border-border px-5">
             <div className="flex flex-col gap-0.5">

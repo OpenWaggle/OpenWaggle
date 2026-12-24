@@ -52,7 +52,7 @@ export function VoiceLanguageSetting() {
   return (
     <div className="space-y-3">
       <h3 className="text-base font-semibold text-text-primary">Voice input</h3>
-      <div className="flex min-h-14 items-center justify-between gap-4 rounded-lg border border-border bg-bg px-5 py-3">
+      <div className="flex min-h-14 items-center justify-between gap-4 rounded-lg border border-border bg-bg-card px-5 py-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <label htmlFor="voice-language" className="text-xs font-medium text-text-primary">
             {VOICE_LANGUAGE_LABEL}
