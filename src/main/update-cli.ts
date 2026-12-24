@@ -259,14 +259,17 @@ export async function runUpdateCli(args: readonly string[]) {
     }
     // Every path, the Host-free ones included: an agent Run neither checks nor installs (#351).
     assertCliAgentMayUseOwnerAuthority(UPDATE_AGENT_REFUSAL)
-    // The release feed and electron-updater's download go through it (ADR 0107).
-    await applyPiNetworkProxy(electronProxySessions)
     const checkOnly = hasFlag(parsed, 'check')
     // --check --json reads the saved channel first, with `get-channel`, which only reads: even a
     // failed release check still reports it, so install.sh never mistakes a feed error for no channel.
+    // The Session Host is local, so this read needs no proxy.
     if (json) savedChannel = await readAndUpdateChannel(parsed, undefined)
     const machine = savedChannel ? { savedChannel } : null
-    const update = dispatchUpdate({ parsed, checkOnly, savedChannel, machine })
+    // The release feed and electron-updater's download go through the Host's proxy (ADR 0107).
+    // Applying it reads Pi's settings and may load the proxy module, so it is inside the deadline.
+    const update = applyPiNetworkProxy(electronProxySessions).then(() =>
+      dispatchUpdate({ parsed, checkOnly, savedChannel, machine }),
+    )
     return await (machine ? withinUpdateCheckDeadline(update) : update)
   } catch (error) {
     // Every CLI reports a failure with its kind, as an error envelope with --json (#351).
