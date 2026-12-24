@@ -15,6 +15,14 @@ const MISSING_GIT_DIRECTORY_2_56 =
   'fatal: gitfile does not point to a valid repository: /work/app/.git\n'
 const INVALID_GITFILE = 'fatal: invalid gitfile format: /work/app/.git\n'
 const NO_PATH_IN_GITFILE = 'fatal: no path in gitfile: /work/app/.git\n'
+/** A folder name that holds the words Git uses for no repository. */
+const INVALID_GITFILE_IN_NAMED_FOLDER =
+  'fatal: invalid gitfile format: /home/not a git repository/.git\n'
+/** A hook's or a tool's line that quotes Git, not Git's own message. */
+const QUOTED_IN_MID_LINE =
+  'hook: fatal: not a git repository (or any of the parent directories): .git\n'
+/** The other Git commands that say it, which none of the callers run. */
+const OTHER_COMMANDS = ['fatal: Not a git repository\n', 'fatal: not a git repository\n']
 
 describe('reachesNoRepository', () => {
   it.each([
@@ -50,6 +58,12 @@ describe('reachesNoRepository', () => {
     { case: 'text after the quoted path', stderr: "fatal: error reading '/x/.git' later\n" },
     { case: 'an invalid gitfile', stderr: INVALID_GITFILE },
     { case: 'a gitfile with no path', stderr: NO_PATH_IN_GITFILE },
+    { case: 'a folder named like the message', stderr: INVALID_GITFILE_IN_NAMED_FOLDER },
+    { case: "Git's message quoted in mid-line", stderr: QUOTED_IN_MID_LINE },
+    ...OTHER_COMMANDS.map((stderr) => ({
+      case: `another command's ${JSON.stringify(stderr)}`,
+      stderr,
+    })),
   ])('is false for $case', ({ stderr }) => {
     expect(reachesNoRepository(stderr)).toBe(false)
   })
@@ -60,12 +74,14 @@ describe('NOT_A_REPOSITORY', () => {
     expect(NOT_A_REPOSITORY.test(stderr)).toBe(true)
   })
 
-  it.each([MISSING_GIT_DIRECTORY_2_53, MISSING_GIT_DIRECTORY_2_56, INVALID_GITFILE])(
-    'does not match %j',
-    (stderr) => {
-      expect(NOT_A_REPOSITORY.test(stderr)).toBe(false)
-    },
-  )
+  it.each([
+    MISSING_GIT_DIRECTORY_2_53,
+    MISSING_GIT_DIRECTORY_2_56,
+    INVALID_GITFILE,
+    QUOTED_IN_MID_LINE,
+  ])('does not match %j', (stderr) => {
+    expect(NOT_A_REPOSITORY.test(stderr)).toBe(false)
+  })
 })
 
 describe('MISSING_GIT_DIRECTORY', () => {
@@ -73,10 +89,13 @@ describe('MISSING_GIT_DIRECTORY', () => {
     expect(MISSING_GIT_DIRECTORY.test(stderr)).toBe(true)
   })
 
-  it.each([NO_REPOSITORY, NO_REPOSITORY_TO_MOUNT_POINT, INVALID_GITFILE, NO_PATH_IN_GITFILE])(
-    'does not match %j',
-    (stderr) => {
-      expect(MISSING_GIT_DIRECTORY.test(stderr)).toBe(false)
-    },
-  )
+  it.each([
+    NO_REPOSITORY,
+    NO_REPOSITORY_TO_MOUNT_POINT,
+    INVALID_GITFILE,
+    NO_PATH_IN_GITFILE,
+    `hook: ${MISSING_GIT_DIRECTORY_2_56}`,
+  ])('does not match %j', (stderr) => {
+    expect(MISSING_GIT_DIRECTORY.test(stderr)).toBe(false)
+  })
 })
