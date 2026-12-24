@@ -138,6 +138,26 @@ describe('applyParallelWaggleGroupEvent and the held Sessions', () => {
     unsubscribe()
   })
 
+  it('reads them again when an event arrives while the first read is in flight', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const first = deferred<readonly SessionId[]>()
+    mocks.listHeldParallelWaggleSessions.mockReset()
+    mocks.listHeldParallelWaggleSessions.mockReturnValueOnce(first.promise)
+    mocks.listHeldParallelWaggleSessions.mockResolvedValue(HELD)
+    const observer = new QueryObserver(client, parallelWaggleHeldSessionsQueryOptions)
+    const unsubscribe = observer.subscribe(() => undefined)
+    expect(mocks.listHeldParallelWaggleSessions).toHaveBeenCalledTimes(1)
+
+    applyParallelWaggleGroupEvent(client, { type: 'upserted', group: FRESH })
+    first.resolve([])
+
+    await vi.waitFor(() => expect(mocks.listHeldParallelWaggleSessions).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() =>
+      expect(client.getQueryData(queryKeys.parallelWaggleHeldSessions)).toEqual(HELD),
+    )
+    unsubscribe()
+  })
+
   it('does not read them for an event while nothing has them cached', () => {
     const client = new QueryClient()
     mocks.listHeldParallelWaggleSessions.mockReset()
