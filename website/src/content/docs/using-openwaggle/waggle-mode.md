@@ -131,7 +131,7 @@ You do not have to start in the Parallel Waggle composer. Hover a message of you
 
 This session joins the group as an attempt, so you can fuse it or keep it with the others. Each model you ask gets a copy of the session from just before that message and works on the same message in its own worktree, or its own chat. OpenWaggle then opens the group's overview. The attempts count against the same limit of 16 as a Parallel Waggle you start from the message box, this session included.
 
-**Ask other models** is dimmed with the tip **Wait for the current run to finish** while the session is running. It does not appear on a worker, an attempt or a fusion. To add a model to a group, use **Add model** on its overview. A session that is in a group, or that a group kept when you kept or detached it, has no **Ask other models**; fork it instead. A message with files attached cannot be asked. If OpenWaggle refuses, the window says why and stays open.
+**Ask other models** is dimmed with the tip **Wait for the current run to finish** while the session is running. It does not appear on a worker, an attempt or a fusion. To add a model to a group, use **Add model** on its overview. A session that is in a group, or that a group kept when you kept or detached it, has no **Ask other models**; fork it instead. On a message with files attached, **Ask other models** is dimmed and its tip says why, because another model cannot be sent the files yet. If OpenWaggle refuses, the window says why and stays open.
 
 ### Run a Parallel Waggle from a terminal or an agent
 
