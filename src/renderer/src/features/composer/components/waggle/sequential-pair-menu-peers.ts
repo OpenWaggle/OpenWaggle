@@ -1,7 +1,6 @@
 import type { WagglePreset } from '@shared/types/waggle'
 import type { LucideIcon } from 'lucide-react'
 import type { useSaveWagglePresetMutation } from '@/queries/waggle-presets'
-import type { useComposerProjectPath } from '../../hooks/useComposerProjectPath'
 import type { pairToSave, unsavedCustomPair } from '../../lib/sequential-pair'
 
 /**
@@ -10,10 +9,6 @@ import type { pairToSave, unsavedCustomPair } from '../../lib/sequential-pair'
  * chat surface's chunks for one of its own, one more request before every chat is ready.
  */
 export interface PairMenuPeers {
-  readonly useComposerProjectPath: typeof useComposerProjectPath
-  /** The composer's choice of Pair for this message. */
-  readonly useSetPair: () => (pair: WagglePreset) => void
-  readonly useSaveWagglePresetMutation: typeof useSaveWagglePresetMutation
   readonly unsavedCustomPair: typeof unsavedCustomPair
   readonly pairToSave: typeof pairToSave
   readonly classes: {
@@ -23,4 +18,16 @@ export interface PairMenuPeers {
     readonly field: string
   }
   readonly Icons: { readonly Save: LucideIcon }
+}
+
+/**
+ * What the menu's body reads from the chat surface's hooks. The trigger's module calls them
+ * (`SequentialPairPicker`) and hands their results over: a hook passed as a prop is not the same
+ * function on every render as far as the React Compiler can tell, and it leaves such a component
+ * uncompiled.
+ */
+export interface PairMenuLive {
+  /** Sets the composer's choice of Pair for this message. */
+  readonly setPair: (pair: WagglePreset) => void
+  readonly saveMutation: ReturnType<typeof useSaveWagglePresetMutation>
 }

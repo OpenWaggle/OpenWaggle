@@ -1,11 +1,11 @@
 import {
   type AgentAuthorizationScopeKey,
-  authorizationScopeKeyId,
   findMatchingGrant,
   PULL_REQUEST_REQUESTER_ID,
   type ScopedAuthorizationGrant,
 } from '@shared/types/agent-authorization-grants'
 import type { SessionId } from '@shared/types/brand'
+import { listSessionGrants } from './agent-session-authorization-grants'
 import { loadPullRequestTools } from '../adapters/pi/pull-request-tools/pull-request-tools-extension'
 import { sessionHostStateRoot } from '../boot/session-host-layout'
 import {
@@ -17,48 +17,6 @@ import { appPaths } from '../host-shell/app-paths'
 import { createLogger } from '../logger'
 
 const logger = createLogger('agent-authorization-grants')
-
-/**
- * Session-scoped grants.
- *
- * In memory only, mirroring Codex's `sess.services.tool_approvals`. A session grant must not outlive
- * the session, so persisting it would quietly turn "allow for this session" into "allow forever".
- */
-const sessionGrants = new Map<SessionId, Map<string, ScopedAuthorizationGrant>>()
-
-/** Records a grant for the rest of this session only. */
-export function grantForSession(
-  sessionId: SessionId,
-  key: AgentAuthorizationScopeKey,
-  grantedAt = Date.now(),
-) {
-  const existing = sessionGrants.get(sessionId) ?? new Map<string, ScopedAuthorizationGrant>()
-  existing.set(authorizationScopeKeyId(key), {
-    requester: key.requester,
-    requesterId: key.requesterId,
-    capability: key.capability,
-    ...(key.resource === undefined ? {} : { resource: key.resource }),
-    grantedAt,
-  })
-  sessionGrants.set(sessionId, existing)
-}
-
-/** Every session grant held for a session. */
-export function listSessionGrants(sessionId: SessionId) {
-  const grant: readonly ScopedAuthorizationGrant[] = [
-    ...(sessionGrants.get(sessionId)?.values() ?? []),
-  ]
-  return grant
-}
-
-/** Drops a session's grants, for session deletion and for tests. */
-export function clearSessionGrants(sessionId?: SessionId) {
-  if (sessionId === undefined) {
-    sessionGrants.clear()
-    return
-  }
-  sessionGrants.delete(sessionId)
-}
 
 export type AuthorizationGrantSource = 'session' | 'project' | 'machine'
 

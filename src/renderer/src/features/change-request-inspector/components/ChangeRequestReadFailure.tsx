@@ -19,6 +19,8 @@ function failureSentence(
   subject: ReadSubject,
   site: string,
   noun: string,
+  /** The host's time to try again has come: the sentence must not name a time already past. */
+  limitEnded: boolean,
 ) {
   return match(failure.code)
     .with(
@@ -29,11 +31,14 @@ function failureSentence(
       'not-found',
       () => `${site} did not find this ${noun}, or the account OpenWaggle uses cannot see it.`,
     )
-    .with('rate-limited', () =>
-      failure.retryAt === undefined
-        ? `${site} is limiting how often OpenWaggle reads and has not said for how long.`
-        : `${site} is limiting how often OpenWaggle reads. Try again after ${retryTime(failure.retryAt)}.`,
-    )
+    .with('rate-limited', () => {
+      if (failure.retryAt === undefined) {
+        return `${site} is limiting how often OpenWaggle reads and has not said for how long.`
+      }
+      return limitEnded
+        ? `${site} was limiting how often OpenWaggle reads. You can try again now.`
+        : `${site} is limiting how often OpenWaggle reads. Try again after ${retryTime(failure.retryAt)}.`
+    })
     .with(
       'unsupported',
       () => `OpenWaggle cannot read the ${subject} of a ${noun} on this host yet.`,
@@ -97,7 +102,7 @@ export function ChangeRequestReadFailure({
     <div className="space-y-3 px-4 py-3 text-sm">
       <div role="alert" className="space-y-1">
         <p className="text-text-primary">
-          {failureSentence(failure, subject, site, requestNoun(context.provider))}
+          {failureSentence(failure, subject, site, requestNoun(context.provider), retryable)}
         </p>
         {showsHostMessage(failure) && failure.message.length > 0 ? (
           <p className="break-words text-xs text-text-tertiary">{failure.message}</p>

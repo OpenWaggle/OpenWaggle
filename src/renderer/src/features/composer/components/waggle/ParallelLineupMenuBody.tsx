@@ -6,13 +6,14 @@ import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
 import type { ParallelWaggleDraft } from '../../lib/parallel-waggle-draft'
-import type { LineupMenuPeers } from './parallel-lineup-menu-peers'
+import type { LineupMenuLive, LineupMenuPeers } from './parallel-lineup-menu-peers'
 
 /*
  * The body of the Lineups menu: its items and the Save as lineup form. It loads on its own when
  * the Parallel Waggle band first shows, long before a press opens it, so the chat surface carries
- * only the trigger. What it needs of the composer, which the chat surface holds, comes in as peers:
- * a module it imported itself would leave the chat surface's chunks for one of its own.
+ * only the trigger. What it needs of the composer, which the chat surface holds, comes in as peers
+ * and, for what the composer's hooks return, as `live`: a module it imported itself would leave the
+ * chat surface's chunks for one of its own.
  */
 
 const ICON_CLASS = 'size-3.5 shrink-0 text-text-tertiary'
@@ -26,6 +27,7 @@ export function ParallelLineupMenuBody({
   onClose,
   onCancel,
   peers,
+  live,
 }: {
   readonly draft: ParallelWaggleDraft
   /** The Save as lineup form is showing in place of the items. */
@@ -34,11 +36,12 @@ export function ParallelLineupMenuBody({
   readonly onClose: () => void
   readonly onCancel: () => void
   readonly peers: LineupMenuPeers
+  readonly live: LineupMenuLive
 }) {
   return saving ? (
-    <SaveLineupForm draft={draft} onDone={onClose} onCancel={onCancel} peers={peers} />
+    <SaveLineupForm draft={draft} onDone={onClose} onCancel={onCancel} peers={peers} live={live} />
   ) : (
-    <LineupMenuItems draft={draft} onSave={onSave} onClose={onClose} peers={peers} />
+    <LineupMenuItems draft={draft} onSave={onSave} onClose={onClose} peers={peers} live={live} />
   )
 }
 
@@ -47,22 +50,19 @@ function LineupMenuItems({
   onSave,
   onClose,
   peers,
+  live,
 }: {
   readonly draft: ParallelWaggleDraft
   readonly onSave: () => void
   readonly onClose: () => void
   readonly peers: LineupMenuPeers
+  readonly live: LineupMenuLive
 }) {
   const { classes, draftEdits, Icons } = peers
+  const { navigate, edit, providerModels, saveMutation } = live
   const itemClass = cn(classes.denseMenuItem, 'min-h-8 py-1 text-xs')
-  const projectPath = peers.useComposerProjectPath()
-  const navigate = peers.useNavigate()
-  const edit = peers.useParallelWaggleEdits()
-  const providerModels = peers.useProviderModels()
-  const query = peers.useLineups(projectPath)
-  const saveMutation = peers.useSaveLineupMutation(projectPath)
   const [error, setError] = useState<string | null>(null)
-  const lineups = query.data ?? EMPTY_LINEUPS
+  const lineups = live.lineups ?? EMPTY_LINEUPS
   const edited = draftEdits.lineupWasEdited(draft)
 
   async function update() {
@@ -83,10 +83,10 @@ function LineupMenuItems({
   return (
     <>
       <div className={classes.popoverLabel}>Start from lineup</div>
-      {query.isError ? (
+      {live.lineupsFailed ? (
         <p className="px-2.5 py-1.5 text-xs text-error-text">Couldn't load lineups.</p>
       ) : null}
-      {lineups.length === 0 && !query.isError ? (
+      {lineups.length === 0 && !live.lineupsFailed ? (
         <p className="px-2.5 py-1.5 text-xs text-text-tertiary">No saved lineups yet.</p>
       ) : null}
       {lineups.map((lineup) => (
@@ -170,16 +170,16 @@ function SaveLineupForm({
   onDone,
   onCancel,
   peers,
+  live,
 }: {
   readonly draft: ParallelWaggleDraft
   readonly onDone: () => void
   readonly onCancel: () => void
   readonly peers: LineupMenuPeers
+  readonly live: LineupMenuLive
 }) {
   const { classes, draftEdits } = peers
-  const projectPath = peers.useComposerProjectPath()
-  const edit = peers.useParallelWaggleEdits()
-  const saveMutation = peers.useSaveLineupMutation(projectPath)
+  const { edit, saveMutation } = live
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const canSave = name.trim().length > 0 && !saveMutation.isPending

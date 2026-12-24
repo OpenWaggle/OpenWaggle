@@ -49,7 +49,7 @@ async function renderPalette() {
 }
 
 /** The built-in panels plus the one extension panel this test installs. */
-const PANEL_COUNT = 10
+const PANEL_COUNT = 11
 
 function panelLabels() {
   const items = screen.getAllByRole('option')
@@ -127,6 +127,7 @@ describe('GlobalCommandPalette Panels section', () => {
       'FilesBrowse and edit workspace files',
       'Session TreeInspect branches and session historyCtrl + Shift + Y',
       'ResourcesSources and outputs captured in this session',
+      'Linked itemsPull requests linked to this session',
       'HiveMove across the Sessions of this Hive',
       // The leading N is the extension's letter-tile icon.
       'NNotesAcme NotesGlobalCtrl + Shift + G',

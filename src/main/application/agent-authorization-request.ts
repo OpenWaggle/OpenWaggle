@@ -8,12 +8,8 @@ import type { AgentLoopConfirmInteraction } from '@shared/types/agent-loop-inter
 import type { SessionId } from '@shared/types/brand'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import { createLogger } from '../logger'
-import {
-  findGrantCovering,
-  grantForProject,
-  grantForSession,
-  pullRequestGrants,
-} from './agent-authorization-grants'
+import { findGrantCovering, grantForProject, pullRequestGrants } from './agent-authorization-grants'
+import { grantForSession } from './agent-session-authorization-grants'
 import { requestAgentLoopInteraction } from './agent-loop-interaction-broker'
 
 const logger = createLogger('agent-authorization-request')

@@ -19,11 +19,8 @@ import { sessionHostStateRoot } from '../../boot/session-host-layout'
 import { grantProjectAuthorization } from '../../config/project-config'
 import { appPaths } from '../../host-shell/app-paths'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
-import {
-  clearSessionGrants,
-  listGrantsForMachine,
-  revokeForProject,
-} from '../agent-authorization-grants'
+import { listGrantsForMachine, revokeForProject } from '../agent-authorization-grants'
+import { clearSessionGrants } from '../agent-session-authorization-grants'
 import { requestAuthorization } from '../agent-authorization-request'
 import {
   clearAgentLoopInteractionBrokerForTests,

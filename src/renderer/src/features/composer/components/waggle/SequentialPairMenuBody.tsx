@@ -5,13 +5,14 @@ import { cn } from '@/shared/lib/cn'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
-import type { PairMenuPeers } from './sequential-pair-menu-peers'
+import type { PairMenuLive, PairMenuPeers } from './sequential-pair-menu-peers'
 
 /*
  * The body of the Pairs menu: the Pairs to pick and the Save as pair form. It loads on its own
  * when the Sequential Waggle band first shows, long before a press opens it, so the chat surface
  * carries only the trigger. What it needs of the composer, which the chat surface holds, comes in
- * as peers: a module it imported itself would leave the chat surface's chunks for one of its own.
+ * as peers and, for what the composer's hooks return, as `live`: a module it imported itself would
+ * leave the chat surface's chunks for one of its own.
  */
 
 /** The open menu: the Pairs to pick, or the form that names a new Pair. */
@@ -23,6 +24,7 @@ export function SequentialPairMenuBody({
   onClose,
   onCancel,
   peers,
+  live,
 }: {
   readonly pair: WagglePreset
   readonly pairs: readonly WagglePreset[]
@@ -32,11 +34,19 @@ export function SequentialPairMenuBody({
   readonly onClose: () => void
   readonly onCancel: () => void
   readonly peers: PairMenuPeers
+  readonly live: PairMenuLive
 }) {
   return saving ? (
-    <SavePairForm pair={pair} onDone={onClose} onCancel={onCancel} peers={peers} />
+    <SavePairForm pair={pair} onDone={onClose} onCancel={onCancel} peers={peers} live={live} />
   ) : (
-    <PairMenuItems pair={pair} pairs={pairs} onSave={onSave} onClose={onClose} peers={peers} />
+    <PairMenuItems
+      pair={pair}
+      pairs={pairs}
+      onSave={onSave}
+      onClose={onClose}
+      peers={peers}
+      setPair={live.setPair}
+    />
   )
 }
 
@@ -91,15 +101,16 @@ function PairMenuItems({
   onSave,
   onClose,
   peers,
+  setPair,
 }: {
   readonly pair: WagglePreset
   readonly pairs: readonly WagglePreset[]
   readonly onSave: () => void
   readonly onClose: () => void
   readonly peers: PairMenuPeers
+  readonly setPair: PairMenuLive['setPair']
 }) {
   const itemClass = cn(peers.classes.denseMenuItem, 'min-h-8 py-1 text-xs')
-  const setPair = peers.useSetPair()
   function pick(next: WagglePreset) {
     setPair(next)
     onClose()
@@ -143,15 +154,15 @@ function SavePairForm({
   onDone,
   onCancel,
   peers,
+  live,
 }: {
   readonly pair: WagglePreset
   readonly onDone: () => void
   readonly onCancel: () => void
   readonly peers: PairMenuPeers
+  readonly live: PairMenuLive
 }) {
-  const projectPath = peers.useComposerProjectPath()
-  const setPair = peers.useSetPair()
-  const saveMutation = peers.useSaveWagglePresetMutation(projectPath)
+  const { setPair, saveMutation } = live
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const canSave = name.trim().length > 0 && !saveMutation.isPending

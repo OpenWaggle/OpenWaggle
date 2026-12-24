@@ -2,7 +2,6 @@ import { SessionId, SessionNodeId } from '@shared/types/brand'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useBranchSummaryStore } from '@/features/chat/state'
-import { BranchSummaryPrompt } from '@/features/composer/components'
 import { useUIStore } from '@/shell/ui-store'
 import { renderViewer, resetViewerEnvironment } from './session-resource-viewer.test-harness'
 
@@ -11,6 +10,9 @@ describe('SessionResourceViewer Escape ordering', () => {
   afterEach(() => useBranchSummaryStore.getState().clearPrompt())
 
   it('closes the foreground image before cancelling the background branch prompt', async () => {
+    // Loaded after the harness replaced the IPC module: the composer's modules reach the Session
+    // Summary's hooks, and one loaded before it would keep the real `api`.
+    const { BranchSummaryPrompt } = await import('@/features/composer/components')
     const cancel = vi.fn(() => useBranchSummaryStore.getState().clearPrompt())
     render(
       <BranchSummaryPrompt

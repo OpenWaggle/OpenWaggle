@@ -29,9 +29,6 @@ const EMPTY_PAIRS: readonly WagglePreset[] = []
 const loadBody = () => import('./SequentialPairMenuBody')
 
 const PEERS: PairMenuPeers = {
-  useComposerProjectPath,
-  useSetPair: () => useComposerStore((state) => state.setSelectedWagglePreset),
-  useSaveWagglePresetMutation,
   unsavedCustomPair,
   pairToSave,
   classes: {
@@ -50,6 +47,9 @@ const PEERS: PairMenuPeers = {
 export function SequentialPairPicker({ pair }: { readonly pair: WagglePreset }) {
   const projectPath = useComposerProjectPath()
   const pairs = useQuery(wagglePresetsQueryOptions(projectPath)).data ?? EMPTY_PAIRS
+  // The body cannot import the composer's hooks, so their results go to it (`PairMenuLive`).
+  const setPair = useComposerStore((state) => state.setSelectedWagglePreset)
+  const saveMutation = useSaveWagglePresetMutation(projectPath)
   const [view, setView] = useState<MenuView>('closed')
   const open = view !== 'closed'
   const edited = pairWasEdited(
@@ -90,6 +90,7 @@ export function SequentialPairPicker({ pair }: { readonly pair: WagglePreset }) 
           onClose={() => setView('closed')}
           onCancel={() => setView('menu')}
           peers={PEERS}
+          live={{ setPair, saveMutation }}
         />
       ) : null}
     </Popover>

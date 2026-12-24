@@ -2,7 +2,6 @@ import type { Lineup } from '@shared/types/parallel-waggle'
 import type { useNavigate } from '@tanstack/react-router'
 import type { LucideIcon } from 'lucide-react'
 import type { useSaveLineupMutation } from '@/queries/parallel-waggle'
-import type { useComposerProjectPath } from '../../hooks/useComposerProjectPath'
 import type { useDockModels } from '../../hooks/useDockModels'
 import type { useParallelWaggleEdits } from '../../hooks/useParallelWaggleEdits'
 import type {
@@ -19,16 +18,6 @@ import type {
  * chat surface's chunks for one of its own, one more request before every chat is ready.
  */
 export interface LineupMenuPeers {
-  readonly useComposerProjectPath: typeof useComposerProjectPath
-  readonly useNavigate: typeof useNavigate
-  readonly useParallelWaggleEdits: typeof useParallelWaggleEdits
-  readonly useProviderModels: () => ReturnType<typeof useDockModels>['providerModels']
-  /** The saved Lineups, read only while the menu is open. */
-  readonly useLineups: (projectPath: string | null) => {
-    readonly data: readonly Lineup[] | undefined
-    readonly isError: boolean
-  }
-  readonly useSaveLineupMutation: typeof useSaveLineupMutation
   readonly draftEdits: {
     readonly lineupModelsOf: typeof lineupModelsOf
     readonly lineupWasEdited: typeof lineupWasEdited
@@ -44,4 +33,19 @@ export interface LineupMenuPeers {
   }
   readonly Icons: { readonly Save: LucideIcon; readonly SquarePen: LucideIcon }
   readonly maxLineupNameLength: number
+}
+
+/**
+ * What the open menu's body reads from the chat surface's hooks. The trigger's module calls them
+ * (`OpenLineupMenu`) and hands their results over: a hook passed as a prop is not the same function
+ * on every render as far as the React Compiler can tell, and it leaves such a component uncompiled.
+ */
+export interface LineupMenuLive {
+  readonly navigate: ReturnType<typeof useNavigate>
+  readonly edit: ReturnType<typeof useParallelWaggleEdits>
+  readonly providerModels: ReturnType<typeof useDockModels>['providerModels']
+  /** The saved Lineups, read only while the menu is open. */
+  readonly lineups: readonly Lineup[] | undefined
+  readonly lineupsFailed: boolean
+  readonly saveMutation: ReturnType<typeof useSaveLineupMutation>
 }

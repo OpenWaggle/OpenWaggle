@@ -51,6 +51,10 @@ describe('a rate-limited read', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
 
     await passTime(31_000)
+    // The time has passed, so the sentence no longer names it.
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'GitHub was limiting how often OpenWaggle reads. You can try again now.',
+    )
     answerReads()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('No checks ran on this commit.')).toBeInTheDocument()

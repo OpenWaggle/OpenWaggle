@@ -2,7 +2,7 @@ import { MAX_LINEUP_NAME_LENGTH } from '@shared/constants/parallel-waggle'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ChevronDown, List, Save, SquarePen } from 'lucide-react'
-import { useState } from 'react'
+import { type ComponentProps, useState } from 'react'
 import { lineupsQueryOptions, useSaveLineupMutation } from '@/queries/parallel-waggle'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -28,6 +28,7 @@ import {
   DOCK_SEPARATOR_CLASS,
   DOCK_WIDE_POPOVER_CLASS,
 } from './dock-styles'
+import type { ParallelLineupMenuBody } from './ParallelLineupMenuBody'
 import type { LineupMenuPeers } from './parallel-lineup-menu-peers'
 
 type MenuView = 'closed' | 'menu' | 'save'
@@ -36,13 +37,6 @@ type MenuView = 'closed' | 'menu' | 'save'
 const loadBody = () => import('./ParallelLineupMenuBody')
 
 const PEERS: LineupMenuPeers = {
-  useComposerProjectPath,
-  useNavigate,
-  useParallelWaggleEdits,
-  useProviderModels: () => useDockModels().providerModels,
-  // Read only while the menu is open, as before the body was its own chunk.
-  useLineups: (projectPath) => useQuery(lineupsQueryOptions(projectPath)),
-  useSaveLineupMutation,
   draftEdits: { lineupModelsOf, lineupWasEdited, modelsLine, withLineupFilled, withModelsCleared },
   classes: {
     denseMenuItem: DENSE_MENU_ITEM_CLASS,
@@ -52,6 +46,38 @@ const PEERS: LineupMenuPeers = {
   },
   Icons: { Save, SquarePen },
   maxLineupNameLength: MAX_LINEUP_NAME_LENGTH,
+}
+
+type BodyProps = ComponentProps<typeof ParallelLineupMenuBody>
+
+/**
+ * The open menu: it calls the composer's hooks for the body, which cannot import them, and only
+ * while the menu is open, so the saved Lineups are read when a person asks for them.
+ */
+function OpenLineupMenu({
+  Body,
+  ...props
+}: Omit<BodyProps, 'peers' | 'live'> & { readonly Body: typeof ParallelLineupMenuBody }) {
+  const projectPath = useComposerProjectPath()
+  const navigate = useNavigate()
+  const edit = useParallelWaggleEdits()
+  const { providerModels } = useDockModels()
+  const lineups = useQuery(lineupsQueryOptions(projectPath))
+  const saveMutation = useSaveLineupMutation(projectPath)
+  return (
+    <Body
+      {...props}
+      peers={PEERS}
+      live={{
+        navigate,
+        edit,
+        providerModels,
+        lineups: lineups.data,
+        lineupsFailed: lineups.isError,
+        saveMutation,
+      }}
+    />
+  )
 }
 
 /** The lineup the chips came from, or null: with none and models already there it is an icon. */
@@ -96,13 +122,13 @@ export function ParallelLineupMenu({ draft }: { readonly draft: ParallelWaggleDr
       }
     >
       {loaded.status === 'loaded' ? (
-        <loaded.module.ParallelLineupMenuBody
+        <OpenLineupMenu
+          Body={loaded.module.ParallelLineupMenuBody}
           draft={draft}
           saving={view === 'save'}
           onSave={() => setView('save')}
           onClose={() => setView('closed')}
           onCancel={() => setView('menu')}
-          peers={PEERS}
         />
       ) : null}
     </Popover>
