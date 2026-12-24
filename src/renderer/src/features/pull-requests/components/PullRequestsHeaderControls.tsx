@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Filter, RefreshCw } from 'lucide-react'
+import { ChevronDown, Filter, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { useChangeRequestFigure } from '@/queries/change-request-page'
 import { cn } from '@/shared/lib/cn'
@@ -8,45 +8,19 @@ import { SidebarPageHeaderActions } from '@/shared/ui/SidebarPageHeaderSlot'
 import type { PullRequestLists } from '../hooks/usePullRequestLists'
 import { knownHosts } from '../lib/pull-request-list-model'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
-
-function HostItem({
-  label,
-  checked,
-  onSelect,
-}: {
-  readonly label: string
-  readonly checked: boolean
-  readonly onSelect: () => void
-}) {
-  return (
-    <Button
-      variant="row"
-      size="xs"
-      radius="none"
-      role="menuitemradio"
-      aria-checked={checked}
-      onClick={onSelect}
-      className={cn('gap-2 px-3 text-xs', checked && 'text-accent')}
-    >
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {checked ? <Check aria-hidden="true" className="size-3 shrink-0" /> : null}
-    </Button>
-  )
-}
+import { MenuRadioItem } from './MenuRadioItem'
 
 /** Which hosts the list reads: every connected one, or one (story 36's host filter). */
 function HostMenu({ lists }: { readonly lists: PullRequestLists }) {
   const [open, setOpen] = useState(false)
   const { figure } = useChangeRequestFigure()
-  const filters = usePullRequestsViewStore((state) => state.filters)
-  const setFilters = usePullRequestsViewStore((state) => state.setFilters)
-  const chosen = filters.hosts?.[0] ?? null
+  const chosen = usePullRequestsViewStore((state) => state.filters.host)
+  const setFilter = usePullRequestsViewStore((state) => state.setFilter)
   // The figure reads every connected host whatever the filters, so a chosen host keeps the others.
   const hosts = knownHosts([figure, lists.review.result, lists.mine.result])
 
   function choose(host: string | null) {
-    const { hosts: _hosts, ...rest } = filters
-    setFilters(host === null ? rest : { ...rest, hosts: [host] })
+    setFilter('host', host)
     setOpen(false)
   }
 
@@ -62,8 +36,6 @@ function HostMenu({ lists }: { readonly lists: PullRequestLists }) {
         <Button
           variant="secondary"
           size="xs"
-          aria-haspopup="menu"
-          aria-expanded={open}
           disabled={hosts.length === 0}
           leftIcon={<Filter aria-hidden="true" className="size-3" />}
           rightIcon={<ChevronDown aria-hidden="true" className="size-3" />}
@@ -74,9 +46,14 @@ function HostMenu({ lists }: { readonly lists: PullRequestLists }) {
         </Button>
       }
     >
-      <HostItem label="All hosts" checked={chosen === null} onSelect={() => choose(null)} />
+      <MenuRadioItem label="All hosts" checked={chosen === null} onSelect={() => choose(null)} />
       {hosts.map(({ host }) => (
-        <HostItem key={host} label={host} checked={chosen === host} onSelect={() => choose(host)} />
+        <MenuRadioItem
+          key={host}
+          label={host}
+          checked={chosen === host}
+          onSelect={() => choose(host)}
+        />
       ))}
     </Popover>
   )

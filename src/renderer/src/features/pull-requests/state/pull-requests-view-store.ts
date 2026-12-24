@@ -1,9 +1,6 @@
-import type { ChangeRequestListQuery } from '@shared/types/change-request-page'
 import { create } from 'zustand'
+import { NO_FILTERS, type PullRequestFilterChoice } from '../lib/pull-request-filters'
 import type { PullRequestListTab } from '../lib/pull-request-list-model'
-
-/** Story 36's filters, as the Host's list takes them; an absent one keeps every request. */
-export type PullRequestFilters = ChangeRequestListQuery['filters']
 
 /**
  * The page's tab and filters for as long as the app runs: leaving the page and coming back keeps
@@ -11,14 +8,19 @@ export type PullRequestFilters = ChangeRequestListQuery['filters']
  */
 interface PullRequestsViewState {
   readonly tab: PullRequestListTab
-  readonly filters: PullRequestFilters
+  readonly filters: PullRequestFilterChoice
   readonly setTab: (tab: PullRequestListTab) => void
-  readonly setFilters: (filters: PullRequestFilters) => void
+  readonly setFilter: <K extends keyof PullRequestFilterChoice>(
+    key: K,
+    value: PullRequestFilterChoice[K],
+  ) => void
+  readonly clearFilters: () => void
 }
 
 export const usePullRequestsViewStore = create<PullRequestsViewState>()((set) => ({
   tab: 'all',
-  filters: {},
+  filters: NO_FILTERS,
   setTab: (tab) => set({ tab }),
-  setFilters: (filters) => set({ filters }),
+  setFilter: (key, value) => set((state) => ({ filters: { ...state.filters, [key]: value } })),
+  clearFilters: () => set({ filters: NO_FILTERS }),
 }))

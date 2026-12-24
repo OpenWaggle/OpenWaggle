@@ -7,10 +7,8 @@ import {
   type PullRequestListTab,
   PULL_REQUEST_TAB_LABELS,
 } from '../lib/pull-request-list-model'
-import {
-  type PullRequestFilters,
-  usePullRequestsViewStore,
-} from '../state/pull-requests-view-store'
+import { hasFilters } from '../lib/pull-request-filters'
+import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 import { PullRequestHostFailureRow } from './PullRequestHostFailure'
 import { PullRequestHostMore } from './PullRequestHostPages'
 import { PullRequestRow } from './PullRequestRow'
@@ -25,10 +23,6 @@ import { moveBetweenRows, type PullRequestRowsFocus, rowsFocus } from './pull-re
 /** Rows the first read shows while it runs: about a screenful of a short window. */
 const FIRST_READ_SKELETON_ROWS = 6
 
-function hasFilters(filters: PullRequestFilters) {
-  return Object.values(filters).some((value) => value !== undefined)
-}
-
 function PullRequestGroupSection({
   group,
   headed,
@@ -39,7 +33,7 @@ function PullRequestGroupSection({
   readonly group: PullRequestGroup
   /** "All" heads each view's group; a tab of one view needs no heading. */
   readonly headed: boolean
-  readonly filters: PullRequestFilters
+  readonly filters: PullRequestLists['filters']
   readonly focus: PullRequestRowsFocus
   readonly onRetry: () => void
 }) {
@@ -102,9 +96,9 @@ export function PullRequestsList({
   readonly onOpen: (url: string) => void
 }) {
   const tab: PullRequestListTab = usePullRequestsViewStore((state) => state.tab)
-  const setFilters = usePullRequestsViewStore((state) => state.setFilters)
+  const clearFilters = usePullRequestsViewStore((state) => state.clearFilters)
   const [focused, setFocused] = useState<string | null>(null)
-  const filtered = hasFilters(lists.filters)
+  const filtered = hasFilters(lists.choice)
   const content = pullRequestListContent(
     tab,
     { 'review-requested': lists.review, mine: lists.mine },
@@ -144,7 +138,7 @@ export function PullRequestsList({
           ))
         : null}
       {content.kind === 'empty' ? (
-        <NothingToList tab={tab} filtered={filtered} onClearFilters={() => setFilters({})} />
+        <NothingToList tab={tab} filtered={filtered} onClearFilters={clearFilters} />
       ) : null}
       {content.kind === 'groups'
         ? content.groups.map((group) => (

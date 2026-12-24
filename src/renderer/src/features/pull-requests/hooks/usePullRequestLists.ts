@@ -2,14 +2,12 @@ import type { ChangeRequestListQuery } from '@shared/types/change-request-page'
 import { useQueryClient } from '@tanstack/react-query'
 import { useChangeRequestList } from '@/queries/change-request-page'
 import { changeRequestPageKeys } from '@/queries/change-request-page-keys'
+import { hostFilters } from '../lib/pull-request-filters'
 import type { PullRequestListView } from '../lib/pull-request-list-model'
-import {
-  type PullRequestFilters,
-  usePullRequestsViewStore,
-} from '../state/pull-requests-view-store'
+import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 
 /** The open requests of one view under the page's filters, as the Host's list takes them. */
-export function listQuery(view: PullRequestListView, filters: PullRequestFilters) {
+export function listQuery(view: PullRequestListView, filters: ChangeRequestListQuery['filters']) {
   const query: ChangeRequestListQuery = { view, state: 'open', filters }
   return query
 }
@@ -19,7 +17,8 @@ export function listQuery(view: PullRequestListView, filters: PullRequestFilters
  * from its own view. Refresh reads every list again, extra pages included.
  */
 export function usePullRequestLists() {
-  const filters = usePullRequestsViewStore((state) => state.filters)
+  const choice = usePullRequestsViewStore((state) => state.filters)
+  const filters = hostFilters(choice)
   const review = useChangeRequestList(listQuery('review-requested', filters))
   const mine = useChangeRequestList(listQuery('mine', filters))
   const queryClient = useQueryClient()
@@ -28,7 +27,14 @@ export function usePullRequestLists() {
     void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.lists })
   }
 
-  return { review, mine, filters, refreshing: review.refreshing || mine.refreshing, refresh }
+  return {
+    review,
+    mine,
+    choice,
+    filters,
+    refreshing: review.refreshing || mine.refreshing,
+    refresh,
+  }
 }
 
 export type PullRequestLists = ReturnType<typeof usePullRequestLists>

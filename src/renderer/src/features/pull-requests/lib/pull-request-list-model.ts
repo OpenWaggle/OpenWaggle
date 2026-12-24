@@ -129,3 +129,19 @@ export function knownHosts(
   }
   return [...hosts].map(([host, provider]) => ({ host, provider }))
 }
+
+/** The labels and authors the loaded rows carry, for the typed filters' suggestions. */
+export function loadedValues(lists: readonly (ChangeRequestPageList | null)[]) {
+  const labels = new Set<string>()
+  const authors = new Set<string>()
+  for (const part of lists.flatMap((list) => list?.hosts ?? [])) {
+    if (!part.outcome.ok) continue
+    for (const row of part.outcome.value.items) {
+      if (row.author !== null) authors.add(row.author)
+      for (const label of row.labels ?? []) labels.add(label.name)
+    }
+  }
+  const sorted = (values: Set<string>) =>
+    [...values].sort((left, right) => left.localeCompare(right))
+  return { labels: sorted(labels), authors: sorted(authors) }
+}
