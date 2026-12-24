@@ -234,8 +234,14 @@ describe('The default Lineup through the Session Host', () => {
     const shared = await dispatch('parallel-waggle:save-lineup', [lineup, project])
     // A project Lineup is not in the person's own scope.
     await expect(dispatch('parallel-waggle:set-default-lineup', [savedId(shared)])).rejects.toThrow(
-      'Choose a saved Lineup for the default.',
+      'Choose a saved Lineup of this scope for the default.',
     )
+    // And a Lineup of the person's own is not one the project's shared file may name.
+    const mine = await dispatch('parallel-waggle:save-lineup', [lineup])
+    await expect(
+      dispatch('parallel-waggle:set-default-lineup', [savedId(mine), project]),
+    ).rejects.toThrow('Choose a saved Lineup of this scope for the default.')
+    await dispatch('parallel-waggle:delete-lineup', [savedId(mine)])
     await expect(
       dispatch('parallel-waggle:set-default-lineup', [savedId(shared), path.join(project, 'gone')]),
     ).rejects.toThrow()

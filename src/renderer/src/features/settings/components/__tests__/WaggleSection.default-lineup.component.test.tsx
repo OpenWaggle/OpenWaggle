@@ -146,12 +146,14 @@ describe('The Waggle Mode page: the default lineup', () => {
 
     it('says so calmly when the Host cannot save the choice, and leaves the tag alone', async () => {
       renderPage({ projectOpen: false })
-      setDefaultLineupMock.mockRejectedValue(new Error('Choose a saved Lineup for the default.'))
+      setDefaultLineupMock.mockRejectedValue(
+        new Error('Choose a saved Lineup of this scope for the default.'),
+      )
 
       fireEvent.click(await screen.findByRole('button', { name: 'Make default' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Choose a saved Lineup for the default.',
+        'Choose a saved Lineup of this scope for the default.',
       )
       expect(within(await card('Mine')).queryByText('Default')).not.toBeInTheDocument()
     })
