@@ -12,10 +12,16 @@ import { changeRequestQueryKeys } from './linked-change-request-keys'
 /*
  * Keeps the Pull requests page, the Sidebar's figure and the inspector's reads current. The Host
  * publishes the sessionless `change-requests-changed` for a request whose state the change-request
- * service saw change: the reads of that request are read again, and so are the lists and the
- * figure, whose rows may show it. A Session's links changing reads the rows' linked Sessions again. Every hook of the page shares one subscription per query client,
- * held while any is mounted.
+ * service saw change, a done write from any window or Run included: the reads of that request are
+ * read again at once, and the lists and the figure, whose rows may show it, at most once in
+ * `LIST_REFRESH_MS`. Those are host-wide searches (GitHub allows 30 a minute), and a change the
+ * Host's watch saw drops the host's cached lists, so a burst of events would otherwise search
+ * again for each. A Session's links changing reads the rows' linked Sessions again. Every hook of
+ * the page shares one subscription per query client, held while any is mounted.
  */
+
+/** How long the lists and the figure wait for more changes before they are read again. */
+export const LIST_REFRESH_MS = 5000
 
 /** The key a cached read's URL names, as the Host keys the event. */
 function keyOfUrl(url: unknown) {
@@ -96,13 +102,18 @@ function subscribe(queryClient: QueryClient) {
   const pending = new Set<string>()
   let scheduled = false
   let active = true
+  let listRefresh: ReturnType<typeof setTimeout> | null = null
   // The Host gathers one request's changes; several requests still come in a burst.
   const flush = () => {
     scheduled = false
     if (!active || pending.size === 0) return
     const keys = [...pending]
     pending.clear()
-    void invalidateChangedChangeRequests(queryClient, keys)
+    void invalidateChangeRequestReads(queryClient, keys)
+    listRefresh ??= setTimeout(() => {
+      listRefresh = null
+      void invalidateChangeRequestLists(queryClient)
+    }, LIST_REFRESH_MS)
   }
   const stopEvents = api.onSessionHostEvent((event) => {
     // A Session's links or watches changed: the rows' linked Sessions may have too.
@@ -126,6 +137,7 @@ function subscribe(queryClient: QueryClient) {
   const stopLaunches = followWorktreeLaunches(queryClient)
   return () => {
     active = false
+    if (listRefresh !== null) clearTimeout(listRefresh)
     stopEvents()
     stopResync()
     stopLaunches()

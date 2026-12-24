@@ -5,7 +5,10 @@ import { useChangeRequestList } from '../change-request-page'
 import { useChangeRequestDetail } from '../change-request-page-sections'
 import { useChangeRequestWrite } from '../change-request-page-writes'
 
-/* A write answers once the request is read again, not after the lists' searches (#702). */
+/*
+ * A write answers once the request is read again, and leaves the lists' searches to the Host's
+ * `change-requests-changed` for it, which the page throttles (#702).
+ */
 
 const mocks = vi.hoisted(() => ({
   readChangeRequest: vi.fn(),
@@ -30,7 +33,7 @@ beforeEach(() => {
 })
 
 describe('a title save', () => {
-  it('answers once the request is read again, without waiting for the lists', async () => {
+  it('answers once the request is read again, and does not search the lists itself', async () => {
     mocks.readChangeRequest.mockResolvedValue({ section: 'detail', outcome: { ok: true } })
     mocks.listHostChangeRequests.mockResolvedValueOnce({ hosts: [] })
     const { result } = renderHookWithQueryClient(() => ({
@@ -39,14 +42,12 @@ describe('a title save', () => {
       write: useChangeRequestWrite(URL),
     }))
     await waitFor(() => expect(result.current.list.result).not.toBeNull())
-    // The list's search after the write never answers.
-    mocks.listHostChangeRequests.mockImplementation(() => new Promise(() => undefined))
     mocks.writeChangeRequest.mockResolvedValue({ status: 'done', detail: null })
 
     const answer = await act(() => result.current.write.write({ action: 'update', title: 'New' }))
 
     expect(answer).toEqual({ status: 'done', detail: null })
     expect(mocks.readChangeRequest).toHaveBeenCalledTimes(2)
-    expect(mocks.listHostChangeRequests).toHaveBeenCalledTimes(2)
+    expect(mocks.listHostChangeRequests).toHaveBeenCalledTimes(1)
   })
 })

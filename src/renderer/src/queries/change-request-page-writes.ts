@@ -12,10 +12,7 @@ import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-q
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { noteCheckRerun } from './change-request-check-reruns'
-import {
-  invalidateChangeRequestLists,
-  invalidateChangeRequestReads,
-} from './change-request-page-events'
+import { invalidateChangeRequestReads } from './change-request-page-events'
 import { changeRequestPageKeys } from './change-request-page-keys'
 import { changeRequestQueryKeys } from './linked-change-request-keys'
 
@@ -50,8 +47,9 @@ function showWrittenDetail(queryClient: QueryClient, url: string, detail: Change
  * `head-moved` (with the new head), `cancelled` (the person said no) or `failed`. It never
  * rejects: a call that did not reach the Host answers `failed`. After a `done` or `head-moved`
  * write, the request's shown reads are read again before `write` resolves, so a screen shows the
- * write as it finishes; the lists, the figure and, after a submitted review, its draft (which the
- * Host clears) are read again after it resolves. A `done` write's `detail` shows in
+ * write as it finishes; after a submitted review its draft (which the Host clears) is read again
+ * too. The lists and the figure are read again once, on the Host's `change-requests-changed` for
+ * the write, which the Host publishes for every done write (`useChangeRequestPageEvents`). A `done` write's `detail` shows in
  * `useChangeRequestDetail` at once. After a `done` re-run, the shown detail reads the checks
  * again about 5 s and 15 s later (`useChangeRequestDetailChecks`). `pending` is true while one
  * runs.
@@ -80,9 +78,6 @@ export function useChangeRequestWrite(url: string) {
         const shown = queryClient.getQueryData(changeRequestQueryKeys.changeRequestChecks(url))
         noteCheckRerun(url, write.checkIds, shown)
       }
-      // The lists and the figure are host-wide searches, one to two and a half seconds: they are
-      // read again after the write answers, not before.
-      void invalidateChangeRequestLists(queryClient)
       if (write.action === 'submit-review') {
         void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.reviewDrafts })
       }

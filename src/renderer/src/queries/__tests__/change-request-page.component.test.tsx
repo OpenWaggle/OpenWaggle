@@ -1,7 +1,7 @@
 import type { ChangeRequestListQuery } from '@shared/types/change-request-page'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import { act, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHookWithQueryClient } from '@/test-utils/query-test-utils'
 import {
   useChangeRequestFigure,
@@ -18,6 +18,8 @@ import {
   useChangeRequestReviewerCandidates,
   useChangeRequestViewedFiles,
 } from '../change-request-page-sections'
+import { LIST_REFRESH_MS } from '../change-request-page-events'
+import { useChangeRequestWrite } from '../change-request-page-writes'
 
 type HostListener = (event: {
   readonly cursor: { readonly hostInstanceId: string; readonly sequence: number }
@@ -30,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   listHostChangeRequests: vi.fn(),
   readChangeRequestFigure: vi.fn(),
   readChangeRequest: vi.fn(),
+  writeChangeRequest: vi.fn(),
 }))
 
 vi.mock('@/shared/lib/ipc', async () => ({
@@ -37,6 +40,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
     listHostChangeRequests: mocks.listHostChangeRequests,
     readChangeRequestFigure: mocks.readChangeRequestFigure,
     readChangeRequest: mocks.readChangeRequest,
+    writeChangeRequest: mocks.writeChangeRequest,
     onSessionHostEvent: (listener: HostListener) => {
       mocks.hostListeners.add(listener)
       return () => mocks.hostListeners.delete(listener)
@@ -54,6 +58,11 @@ function sectionOf(request: string | { readonly section: string }) {
   return typeof request === 'string' ? request : request.section
 }
 
+/** Lets `ms` of fake time pass, with what the queries started meanwhile. */
+async function wait(ms: number) {
+  await act(() => vi.advanceTimersByTimeAsync(ms))
+}
+
 function changed(key: string) {
   act(() => {
     for (const listener of mocks.hostListeners) {
@@ -65,6 +74,10 @@ function changed(key: string) {
     }
   })
 }
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -96,9 +109,51 @@ describe('Pull requests page queries', () => {
     })
     expect(mocks.listHostChangeRequests).toHaveBeenCalledTimes(2)
 
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     changed('github:github.com/o/r#12')
-    await waitFor(() => expect(mocks.listHostChangeRequests).toHaveBeenCalledTimes(4))
-    await waitFor(() => expect(mocks.readChangeRequestFigure).toHaveBeenCalledTimes(2))
+    // The lists and the figure wait for more changes first.
+    await wait(LIST_REFRESH_MS - 100)
+    expect(mocks.listHostChangeRequests).toHaveBeenCalledTimes(2)
+    await wait(200)
+    expect(mocks.listHostChangeRequests).toHaveBeenCalledTimes(4)
+    expect(mocks.readChangeRequestFigure).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads the lists and the figure once for a burst of ten changes in two seconds', async () => {
+    renderHookWithQueryClient(() => ({
+      list: useChangeRequestList(QUERY),
+      figure: useChangeRequestFigure(),
+    }))
+    await waitFor(() => expect(mocks.readChangeRequestFigure).toHaveBeenCalledTimes(1))
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+
+    for (let index = 0; index < 10; index++) {
+      changed(`github:github.com/o/r#${String(index + 1)}`)
+      await wait(200)
+    }
+    await wait(LIST_REFRESH_MS * 2)
+
+    expect(mocks.listHostChangeRequests).toHaveBeenCalledTimes(2)
+    expect(mocks.readChangeRequestFigure).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads the lists and the figure once for a done write, on its event', async () => {
+    mocks.writeChangeRequest.mockResolvedValue({ status: 'done', detail: null })
+    const { result } = renderHookWithQueryClient(() => ({
+      list: useChangeRequestList(QUERY),
+      figure: useChangeRequestFigure(),
+      writes: useChangeRequestWrite(URL),
+    }))
+    await waitFor(() => expect(mocks.readChangeRequestFigure).toHaveBeenCalledTimes(1))
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+
+    await act(() => result.current.writes.write({ action: 'comment', body: 'Thanks' }))
+    // The Host publishes `change-requests-changed` for the write.
+    changed('github:github.com/o/r#12')
+    await wait(LIST_REFRESH_MS * 2)
+
+    expect(mocks.listHostChangeRequests).toHaveBeenCalledTimes(2)
+    expect(mocks.readChangeRequestFigure).toHaveBeenCalledTimes(2)
   })
 
   it('reads nothing without a query', async () => {
