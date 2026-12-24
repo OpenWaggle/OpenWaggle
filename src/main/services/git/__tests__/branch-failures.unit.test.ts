@@ -13,7 +13,7 @@ describe('branchFailure', () => {
 
 describe('mapBranchFailure', () => {
   it.each([
-    ['fatal: not a git repository', 'not-git-repo'],
+    ['fatal: not a git repository (or any of the parent directories): .git', 'not-git-repo'],
     ['fatal: a branch named feature already exists', 'branch-exists'],
     ['fatal: the requested upstream branch does not exist', 'upstream-not-found'],
     ['error: pathspec fix did not match any file(s) known to git', 'branch-not-found'],
