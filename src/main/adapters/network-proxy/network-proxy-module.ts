@@ -94,11 +94,14 @@ let shellSessions: ShellProxySessions | null = null
 let appliedBeforeRuns: Promise<unknown> = Promise.resolve()
 
 /**
- * Holds {@link hostProxyApplied} until `applying` settles: the Session Host's first apply once
- * its login-shell environment is in, which may hold the proxy variables.
+ * Holds {@link hostProxyApplied} until `applying` settles too: the Session Host's first apply once
+ * its login-shell environment is in, which may hold the proxy variables, and the first apply of
+ * Pi's saved `httpProxy`. A failed apply is logged and lets Runs start.
  */
 export function holdRunsUntilHostProxyApplied(applying: Promise<unknown>) {
-  appliedBeforeRuns = applying.catch(() => undefined)
+  const held = appliedBeforeRuns
+  const settled = applying.catch(() => undefined)
+  appliedBeforeRuns = Promise.all([held, settled])
 }
 
 /** Settles once the proxy this process applies before its first Run is in place. */

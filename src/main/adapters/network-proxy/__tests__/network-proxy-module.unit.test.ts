@@ -1,13 +1,26 @@
 import path from 'node:path'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
-import { loadNetworkProxyModule } from '../network-proxy-module'
+import { loadNetworkProxyModule, readNetworkProxyState } from '../network-proxy-module'
 import {
   NETWORK_PROXY_MODULE_FILE_NAME,
   NETWORK_PROXY_PEER_SOURCES,
   type NetworkProxyPeers,
 } from '../network-proxy-module-file'
 import { networkProxyPeer, provideNetworkProxyPeers } from '../network-proxy-module-peers'
+
+const undici = vi.hoisted(() => ({ loads: 0 }))
+
+vi.mock('../../undici/undici', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../undici/undici')>()
+  return {
+    ...original,
+    loadUndici: () => {
+      undici.loads += 1
+      return original.loadUndici()
+    },
+  }
+})
 
 function runtime(exports: unknown) {
   const requireFile = vi.fn((_file: string) => exports)
@@ -57,4 +70,11 @@ describe('the peers inside the emitted file', () => {
 
     expect(networkProxyPeer('src/main/logger.ts')).toBe(logger)
   })
+})
+
+// ADR 0107: undici loads with a proxy, not with Settings showing that there is none.
+it('reads the Settings state without loading undici', async () => {
+  await expect(readNetworkProxyState()).resolves.toMatchObject({ active: null })
+
+  expect(undici.loads).toBe(0)
 })
