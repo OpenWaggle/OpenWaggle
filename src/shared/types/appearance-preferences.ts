@@ -1,5 +1,6 @@
 import type { SchemaType } from '@shared/schema'
 import type {
+  appearanceChoiceSchema,
   appearanceMotionPreferenceSchema,
   appearancePreferencesSchema,
   appearanceTerminalPalettePreferencesSchema,
@@ -8,6 +9,19 @@ import type {
 
 export const APPEARANCE_MOTION_PREFERENCES = ['system', 'reduced'] as const
 export type AppearanceMotionPreference = SchemaType<typeof appearanceMotionPreferenceSchema>
+
+/**
+ * The Appearance a person chose in Settings > Appearance (ADR 0105). System follows the operating
+ * system, including when it changes while the app runs.
+ */
+export const APPEARANCE_CHOICES = ['system', 'light', 'dark'] as const
+export type AppearanceChoice = SchemaType<typeof appearanceChoiceSchema>
+
+/**
+ * What an install that saved settings before the switch shipped keeps (ADR 0105): it was dark, and
+ * it stays dark until the person changes it. A new install gets the default, System.
+ */
+export const LEGACY_APPEARANCE_CHOICE: AppearanceChoice = 'dark'
 
 export const INTERFACE_SCALE_MIN = 85
 export const INTERFACE_SCALE_MAX = 125
@@ -89,6 +103,7 @@ export const DEFAULT_APPEARANCE_TERMINAL_PALETTE: AppearanceTerminalPalettePrefe
 }
 
 export const DEFAULT_APPEARANCE_PREFERENCES: AppearancePreferences = {
+  appearance: 'system',
   typography: DEFAULT_APPEARANCE_TYPOGRAPHY,
   terminalPalette: DEFAULT_APPEARANCE_TERMINAL_PALETTE,
   motion: 'system',

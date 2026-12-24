@@ -14,6 +14,7 @@ describe('appearance preference sanitization', () => {
         motion: 'reduced',
       }),
     ).toEqual({
+      appearance: 'system',
       motion: 'reduced',
       terminalPalette: DEFAULT_APPEARANCE_PREFERENCES.terminalPalette,
       typography: {
@@ -31,6 +32,7 @@ describe('appearance preference sanitization', () => {
         codeFontSize: 200,
       },
       motion: 'surprise',
+      appearance: 'sepia',
     })
 
     expect(resolved.typography.interfaceFontFamily).toBe(
@@ -40,6 +42,7 @@ describe('appearance preference sanitization', () => {
     expect(resolved.typography.codeFontSize).toBe(CODE_FONT_SIZE_MAX)
     expect(resolved.typography.codeLineHeight).toBe(CODE_FONT_SIZE_MAX + 2)
     expect(resolved.motion).toBe('system')
+    expect(resolved.appearance).toBe('system')
   })
 
   it('normalizes valid terminal colors and resets invalid roles to the theme', () => {

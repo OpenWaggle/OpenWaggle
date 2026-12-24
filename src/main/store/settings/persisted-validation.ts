@@ -1,6 +1,9 @@
 import { safeDecodeUnknown } from '@shared/schema'
 import { settingsUpdateSchema } from '@shared/schemas/settings'
-import { DEFAULT_APPEARANCE_TERMINAL_PALETTE } from '@shared/types/appearance-preferences'
+import {
+  DEFAULT_APPEARANCE_TERMINAL_PALETTE,
+  LEGACY_APPEARANCE_CHOICE,
+} from '@shared/types/appearance-preferences'
 import {
   type BrowserProfile,
   isBuiltInBrowserProfileId,
@@ -59,10 +62,12 @@ function migratePersistedSettingsForValidation(storedSettings: Readonly<Record<s
   }
 
   const appearance = migrated[SETTINGS_KEY_APPEARANCE_PREFERENCES]
-  if (isObjectRecord(appearance) && !Object.hasOwn(appearance, 'terminalPalette')) {
+  if (isObjectRecord(appearance)) {
     migrated[SETTINGS_KEY_APPEARANCE_PREFERENCES] = {
-      ...appearance,
       terminalPalette: DEFAULT_APPEARANCE_TERMINAL_PALETTE,
+      // Saved before Settings > Appearance offered a choice; `withInitialAppearance` decides it.
+      appearance: LEGACY_APPEARANCE_CHOICE,
+      ...appearance,
     }
   }
   return migrated

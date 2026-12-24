@@ -50,6 +50,7 @@ describe('appearance preferences runtime', () => {
 
   it('applies typography through root variables without rebuilding the renderer', () => {
     setRuntimeAppearancePreferences({
+      appearance: 'system',
       motion: 'reduced',
       terminalPalette: DEFAULT_APPEARANCE_PREFERENCES.terminalPalette,
       typography: {
