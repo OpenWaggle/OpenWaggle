@@ -109,6 +109,29 @@ describe('the merge verdict and Merge', () => {
     await screen.findByText('It has conflicts with main. Resolve them before merging.')
     expect(merge()).toBeDisabled()
   })
+
+  it('follow a merge made elsewhere while the inspector is open', async () => {
+    answerReads({ checks: { ok: true, value: checksOf('passed') } })
+    renderPanel()
+    await screen.findByText('Nothing blocks a merge.')
+    expect(merge()).toBeEnabled()
+
+    // The agent merged it with its tool: the Host says the Session's links changed.
+    inspectorApi.getChangeRequestPanel.mockResolvedValue(
+      panelWith({
+        state: 'merged',
+        merge: { allowed: false, reason: 'Only an open pull request can be merged.', methods: [] },
+      }),
+    )
+    for (const listener of hostListeners) {
+      listener({ payload: { kind: 'session-change-requests-changed', sessionId: 'session-a' } })
+    }
+
+    await screen.findByText('This pull request is merged.')
+    expect(screen.queryByText('Nothing blocks a merge.')).toBeNull()
+    expect(merge()).toBeDisabled()
+    expect(screen.getByLabelText('Merge method')).toBeDisabled()
+  })
 })
 
 describe('reads after a merge and a refresh', () => {

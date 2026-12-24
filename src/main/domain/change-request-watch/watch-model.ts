@@ -10,6 +10,12 @@ import { isSuccess } from 'effect/Result'
 
 const nullableString = Schema.NullOr(Schema.String)
 
+/**
+ * Reads in a row a watch waits for the request to reach a push (`watch-progress.ts`), after which
+ * it takes the head the host names: about five minutes, at one read each poller tick.
+ */
+export const WATCH_MAX_HEAD_WAITS = 10
+
 /** What the watch has seen and reported of the request, so it never reports a change twice. */
 const WatchStateSchema = Schema.Struct({
   /** The login the Session acts as: its own comments wake nothing. */
@@ -34,6 +40,11 @@ const WatchStateSchema = Schema.Struct({
    * (`watch-stuck-checks.ts`). A state stored before the count existed has none, and counts 0.
    */
   failedCheckWakes: Schema.optionalKey(Schema.Number),
+  /**
+   * Reads in a row that found the head branch ahead of the request, or checks of another head,
+   * and so reported nothing about checks. A state stored before the count existed has none.
+   */
+  headWaits: Schema.optionalKey(Schema.Number),
 })
 export type WatchState = typeof WatchStateSchema.Type
 

@@ -120,11 +120,17 @@ function logTail(log: string, maxBytes: number) {
   return { text: newline >= 0 ? tail.slice(newline + 1) : tail, cut: true }
 }
 
+/** `text` ending a sentence: a period added only when it ends without one of its own. */
+function sentenceEnd(text: string) {
+  const trimmed = text.trimEnd()
+  return /[.!?…]$/u.test(trimmed) ? trimmed : `${trimmed}.`
+}
+
 function failedCheckEntry(check: CheckFailedChange, logBytes: number) {
   const heading = `### ${check.name}${check.url === null ? '' : ` (${check.url})`}`
   if (check.log === null) {
     const why = check.logDetail === null ? '' : `: ${check.logDetail}`
-    return { text: `${heading}\nNo log could be read${why}.`, cut: false }
+    return { text: `${heading}\n${sentenceEnd(`No log could be read${why}`)}`, cut: false }
   }
   const tail = logTail(check.log, Math.max(logBytes, MIN_LOG_CHARS))
   const cut = tail.cut || check.logTruncated
@@ -232,7 +238,7 @@ function passedSection(changes: readonly WatchChange[]) {
   const passed = changes.filter((change) => change.kind === 'checks-passed').at(-1)
   if (passed === undefined) return null
   const names = passed.names.length > 0 ? `: ${passed.names.join(', ')}` : ''
-  return `## Required checks passed\n\nEvery required check passed on ${short(passed.headCommit)}${names}.`
+  return `## Required checks passed\n\n${sentenceEnd(`Every required check passed on ${short(passed.headCommit)}${names}`)}`
 }
 
 function noChecksSection(changes: readonly WatchChange[]) {

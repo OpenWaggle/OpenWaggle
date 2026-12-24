@@ -78,6 +78,32 @@ describe('a watch message about failed checks', () => {
     expect(text).toContain('unit suite: expected 2, got 3')
     expect(text).toContain('browser suite: timed out')
   })
+
+  it('ends the reason a log is missing with one period, whether the host ended it or not', async () => {
+    const request = fakeRequest({
+      checks: [
+        { id: 'status', name: 'deploy', status: 'pending' },
+        { id: 'job', name: 'lint', status: 'pending' },
+      ],
+      logDetails: {
+        status: 'A commit status keeps no log on GitHub; open its page for details.',
+        job: 'The log expired',
+      },
+    })
+    const harness = watchHarness('closed', request)
+    await harness.poll()
+
+    request.checks[0] = { id: 'status', name: 'deploy', status: 'failed' }
+    request.checks[1] = { id: 'job', name: 'lint', status: 'failed' }
+    await harness.poll()
+
+    const text = harness.wake()?.text ?? ''
+    expect(text).toContain(
+      'No log could be read: A commit status keeps no log on GitHub; open its page for details.\n',
+    )
+    expect(text).toContain('No log could be read: The log expired.\n')
+    expect(text).not.toContain('..')
+  })
 })
 
 describe('a watch whose checks keep failing', () => {

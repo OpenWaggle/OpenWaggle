@@ -16,12 +16,21 @@ import { advanceWatch } from '../watch-progress'
 export interface FakeRequest {
   state: ChangeRequestSummary['state']
   headCommit: string
+  /**
+   * Where the head branch points, when a push moved it and the host has not moved the request
+   * yet; null when it points at `headCommit`.
+   */
+  branchCommit: string | null
+  /** The head the checks read names, when it was read at another moment than the summary. */
+  checksHeadCommit: string | null
   mergeability: ChangeRequestSummary['mergeability']
   updatedAt: string
   checks: { id: string; name: string; status: ChangeRequestCheckStatus; required?: boolean }[]
   comments: ChangeRequestComment[]
   threads: { path: string; line: number; comments: ChangeRequestComment[] }[]
   logs: Record<string, string>
+  /** Why a check has no log, by check id, as the host says it. */
+  logDetails: Record<string, string>
   /** Answered instead of the summary while set. */
   failure: ChangeRequestFailure | null
 }
@@ -37,12 +46,15 @@ export function fakeRequest(overrides: Partial<FakeRequest> = {}) {
   const request: FakeRequest = {
     state: 'open',
     headCommit: 'aaaaaaa1',
+    branchCommit: null,
+    checksHeadCommit: null,
     mergeability: 'mergeable',
     updatedAt: '2026-05-01T10:00:00Z',
     checks: [],
     comments: [],
     threads: [],
     logs: {},
+    logDetails: {},
     failure: null,
     ...overrides,
   }
@@ -82,11 +94,18 @@ export function touch(request: FakeRequest) {
   request.updatedAt = next.toISOString()
 }
 
-/** A fake change-request service over `request`, which counts its calls and their priority. */
+/**
+ * A fake change-request service over `request`, which counts its calls, their priority and
+ * whether they skipped the service's cache.
+ */
 export function fakeReads(request: FakeRequest) {
-  const calls: { method: string; background: boolean }[] = []
-  const note = (method: string, target: Pick<ChangeRequestTarget, 'background'>) => {
-    calls.push({ method, background: target.background === true })
+  const calls: { method: string; background: boolean; fresh: boolean }[] = []
+  const note = (
+    method: string,
+    target: Pick<ChangeRequestTarget, 'background'>,
+    options?: { readonly fresh?: boolean },
+  ) => {
+    calls.push({ method, background: target.background === true, fresh: options?.fresh === true })
   }
   const summary = () => {
     const value: ChangeRequestSummary = {
@@ -107,18 +126,20 @@ export function fakeReads(request: FakeRequest) {
     return value
   }
   const reads: WatchReads = {
-    summary: async (target) => {
-      note('summary', target)
+    summary: async (target, options) => {
+      note('summary', target, options)
       return request.failure ?? ok(summary(), VIEWER)
     },
-    detail: async (target) => {
-      note('detail', target)
+    detail: async (target, options) => {
+      note('detail', target, options)
       throw new Error('The watch reads checks, not the detail, from a host that lists them.')
     },
-    checks: async (target) => {
-      note('checks', target)
+    checks: async (target, options) => {
+      note('checks', target, options)
+      const headCommit = request.checksHeadCommit ?? request.headCommit
       return ok({
-        headCommit: request.headCommit,
+        headCommit,
+        branchCommit: request.branchCommit ?? headCommit,
         state: 'none',
         checks: request.checks.map((check) => ({
           ...check,
@@ -155,7 +176,7 @@ export function fakeReads(request: FakeRequest) {
           url: null,
           log: request.logs[checkId] ?? null,
           truncated: false,
-          detail: null,
+          detail: request.logDetails[checkId] ?? null,
         })),
       )
     },

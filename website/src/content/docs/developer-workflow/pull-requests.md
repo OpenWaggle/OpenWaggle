@@ -52,6 +52,8 @@ OpenWaggle reads the request every 2 minutes. It sends the session a message whe
 
 Your own comments and pushes, checks that are still running and changes it already reported send nothing.
 
+After a push, GitHub can take a few seconds to show the new commit on the request. Until it does, the watch says nothing about checks and reads the request again about every 30 seconds, for at most 5 minutes. It never reports the checks of the commit your push replaced.
+
 The message names each failed check with the last lines of its log, and quotes each comment and review with its author, file and line. It ends with what the agent should do: fix what the branch broke and answer the review comments. A message is never permission to merge, force push or dismiss a review, and the project's own rules come first. A message stays under 16 KB. When there is more, it says what it left out.
 
 In the transcript the message has a **Watch** line above it with the request's number and title, so you can tell it from one you typed. If the session is running, has a follow-up waiting, or you last used it from the pi CLI, OpenWaggle keeps the changes and sends them as one message once the session is idle. A watch is not a [scheduled task](/docs/using-openwaggle/scheduled-tasks) and does not appear among them.
@@ -60,7 +62,7 @@ A watch stops by itself:
 
 - after its message about the merge or close,
 - once the checks finish, if it was watching the checks,
-- after 3 reads in a row of the same head commit find no checks, if it was watching the checks. Its last message says no checks ran on that commit,
+- after 3 reads in a row of the same head commit find no checks, if it was watching the checks. The reads are 2 minutes apart, so a new commit gets about 4 minutes to start its checks. Its last message says no checks ran on that commit,
 - when you archive or delete the session,
 - after 10 messages in a row that held only comments,
 - after 10 messages in a row that each brought a failed check. A message that says the required checks passed, and brings no failed check, starts the count again. Its last message says the checks keep failing, and asks the agent to tell you instead of trying another fix,

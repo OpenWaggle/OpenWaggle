@@ -118,6 +118,11 @@ export interface ChangeRequestCheck {
 export interface ChangeRequestChecks {
   /** The head commit the checks ran on. */
   readonly headCommit: string | null
+  /**
+   * The commit the request's head branch points at, when the host says. A push moves it at once;
+   * the host moves `headCommit` (and lists the new commit's checks) some seconds later.
+   */
+  readonly branchCommit?: string | null
   readonly state: ChangeRequestChecksState
   readonly checks: readonly ChangeRequestCheck[]
   /** The host holds more checks than `checks` lists; one not listed is unknown, not absent. */

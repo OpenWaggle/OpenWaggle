@@ -35,7 +35,8 @@ export function ChangeRequestMergeControls({
         <Select
           id="change-request-merge-method"
           selectSize="xs"
-          className="min-w-0 flex-1"
+          // Off with Merge, and drawn as off as Merge is: the shared Select draws no disabled look.
+          className="min-w-0 flex-1 disabled:cursor-not-allowed disabled:opacity-50"
           value={controller.effectiveMethod}
           disabled={!controller.mergeAllowed}
           aria-disabled={!controller.mergeAllowed || controller.merging}
