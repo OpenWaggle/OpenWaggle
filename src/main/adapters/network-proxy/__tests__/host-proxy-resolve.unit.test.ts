@@ -52,3 +52,19 @@ describe('a proxy address whose password is typed as is', () => {
     expect(redactProxyAddress('https://proxy.example')).toBe('https://proxy.example')
   })
 })
+
+// Chromium's proxy rules separate entries with ';' and ',' and name a scheme with '='.
+describe('a proxy host that would change Chromium’s rules', () => {
+  it.each(['http://a;https=evil:3128', 'http://a,b:3128', 'http://a=b:3128'])(
+    'refuses %s',
+    (address) => {
+      expect(proxyAddressProblem(address)).toBe(
+        `The proxy address ${redactProxyAddress(address) ?? ''} has a ;, , or = in its host, which no proxy host has.`,
+      )
+    },
+  )
+
+  it('refuses http://a,direct://:8080 as an address that is not valid', () => {
+    expect(proxyAddressProblem('http://a,direct://:8080')).toBe(INVALID)
+  })
+})

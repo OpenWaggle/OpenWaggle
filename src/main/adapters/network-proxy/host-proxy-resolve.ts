@@ -82,7 +82,11 @@ export function proxyAddressProblem(address: string) {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     return `The proxy ${shown} uses ${url.protocol.slice(0, -1)}. OpenWaggle supports http and https proxies.`
   }
-  return url.hostname === '' ? `The proxy address ${shown} names no host.` : null
+  if (url.hostname === '') return `The proxy address ${shown} names no host.`
+  // Chromium's proxy rules separate entries with ; and , and name a scheme with =.
+  return /[;,=]/u.test(url.hostname)
+    ? `The proxy address ${shown} has a ;, , or = in its host, which no proxy host has.`
+    : null
 }
 
 function variable(environment: Environment, lower: ProxyVariable, upper: ProxyVariable) {

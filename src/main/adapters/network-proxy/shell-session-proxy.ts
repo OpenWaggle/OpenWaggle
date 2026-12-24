@@ -38,6 +38,8 @@ export interface ShellProxySessions {
 }
 
 const DEFAULT_PORTS: Readonly<Record<string, number>> = { 'http:': 80, 'https:': 443 }
+/** A host compared without the brackets a URL keeps around an IPv6 literal. */
+const bareHost = (host: string) => host.replace(/^\[(.*)\]$/u, '$1').toLowerCase()
 
 let current: HostProxy | null = null
 /** A host name or IPv4 address with a port has one colon; an IPv6 address has more. */
@@ -52,16 +54,19 @@ let answeringSignIn = false
  * (`10.0.0.0/8`) and a bracketed IPv6 address with a port as written.
  */
 function bypassRules(noProxy: string) {
-  return noProxy
-    .split(/[,\s]+/u)
-    .map((entry) => entry.replace(/^\*?\./u, ''))
-    .filter((entry) => entry !== '')
-    .flatMap((entry) => {
-      if (entry === '*' || entry.includes('/') || entry.startsWith('[')) return [entry]
-      if (entry.split(':').length > HOST_PORT_PARTS) return [`[${entry}]`]
-      return /^[\d.]+(?::\d+)?$/u.test(entry) ? [entry] : [entry, `*.${entry}`]
-    })
-    .join(',')
+  return (
+    noProxy
+      .split(/[,\s]+/u)
+      .map((entry) => entry.replace(/^\*?\./u, ''))
+      // A ; would end Chromium's bypass list and start another rule.
+      .filter((entry) => entry !== '' && !entry.includes(';'))
+      .flatMap((entry) => {
+        if (entry === '*' || entry.includes('/') || entry.startsWith('[')) return [entry]
+        if (entry.split(':').length > HOST_PORT_PARTS) return [`[${entry}]`]
+        return /^[\d.]+(?::\d+)?$/u.test(entry) ? [entry] : [entry, `*.${entry}`]
+      })
+      .join(',')
+  )
 }
 
 function proxyServer(address: string) {
@@ -93,7 +98,8 @@ export function proxySignIn(request: SignInRequest, asker: 'app' | 'updater') {
     if (address === '') continue
     const url = new URL(address)
     const port = Number(url.port) || DEFAULT_PORTS[url.protocol]
-    if (url.username === '' || url.hostname !== request.host || port !== request.port) continue
+    const sameHost = bareHost(url.hostname) === bareHost(request.host)
+    if (url.username === '' || !sameHost || port !== request.port) continue
     try {
       return {
         username: decodeURIComponent(url.username),

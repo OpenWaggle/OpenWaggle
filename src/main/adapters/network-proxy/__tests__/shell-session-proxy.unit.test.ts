@@ -82,6 +82,31 @@ describe("the desktop shell's sessions behind the Host's proxy", () => {
     )
   })
 
+  it('drops a NO_PROXY entry with a ; from the bypass rules', async () => {
+    await apply({ ...PROXY, noProxy: 'corp.example,a;https=evil,localhost' })
+
+    expect(shell.setProxy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        proxyBypassRules: 'corp.example,*.corp.example,localhost,*.localhost',
+      }),
+    )
+  })
+
+  // Electron may name an IPv6 proxy host with or without the brackets its URL has.
+  it('answers the sign-in of a proxy on an IPv6 literal', async () => {
+    const address = 'http://ana:pa%20ss@[fd00::5]:3128'
+    await apply({ ...PROXY, httpProxy: address, httpsProxy: address })
+
+    expect(proxySignIn({ isProxy: true, host: 'fd00::5', port: 3128 }, 'app')).toEqual({
+      username: 'ana',
+      password: 'pa ss',
+    })
+    expect(proxySignIn({ isProxy: true, host: '[fd00::5]', port: 3128 }, 'updater')).toEqual({
+      username: 'ana',
+      password: 'pa ss',
+    })
+  })
+
   it('gives the credentials only to the proxy in use, at its host and port', async () => {
     await apply(PROXY)
     const proxy = { isProxy: true, host: 'proxy.example', port: 3128 }
