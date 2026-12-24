@@ -26,7 +26,7 @@ export function ChangeRequestConversationTab({
   readonly url: string
   readonly context: InspectorContext
 }) {
-  const { outcome, refreshing } = useChangeRequestConversation(url)
+  const { outcome, refreshing, readAt } = useChangeRequestConversation(url)
   const queryClient = useQueryClient()
   const now = useNow()
   const retry = () =>
@@ -41,6 +41,8 @@ export function ChangeRequestConversationTab({
         subject="conversation"
         url={url}
         context={context}
+        readAt={readAt}
+        now={now}
         onRetry={retry}
       />
     )

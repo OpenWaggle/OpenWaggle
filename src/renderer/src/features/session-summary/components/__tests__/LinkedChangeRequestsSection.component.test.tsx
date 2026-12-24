@@ -137,7 +137,10 @@ describe('The Session Summary pull requests', () => {
     mocks.unlinkChangeRequest.mockResolvedValue({ status: 'unlinked' })
     renderSection()
 
-    await user.click(await screen.findByRole('button', { name: '#52 actions' }))
+    const actions = await screen.findByRole('button', { name: '#52 actions' })
+    // A compact row shows it on hover or focus, and at rest on a touch screen, which has no hover.
+    expect(actions).toHaveClass('opacity-0', 'pointer-coarse:opacity-100')
+    await user.click(actions)
     const menu = screen.getByRole('menu', { name: '#52 actions' })
     mocks.listLinkedChangeRequests.mockResolvedValue([MERGED_LINK, PLAIN_LINK])
     within(menu).getByRole('menuitem', { name: 'Unlink from session' }).focus()

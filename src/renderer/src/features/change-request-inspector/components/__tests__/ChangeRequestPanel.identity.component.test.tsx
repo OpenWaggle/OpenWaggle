@@ -1,8 +1,9 @@
 import { WorkingPath } from '@shared/types/brand'
 import type { MergeChangeRequestResult, VcsChangeRequestDetails } from '@shared/types/git'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createRendererQueryClient } from '@/queries/query-client'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ChangeRequestPanel } from '../ChangeRequestPanel'
 import { resetInspectorApi } from './inspector-fixtures'
@@ -48,11 +49,11 @@ function details(url: string) {
   return result
 }
 
-function panel(url: string) {
+function panel(url: string, session = url.endsWith('/8') ? 'b' : 'a') {
   return (
     <ChangeRequestPanel
-      sessionId={url.endsWith('/8') ? 'session-b' : 'session-a'}
-      workingPath={WorkingPath(url.endsWith('/8') ? '/repo/b' : '/repo/a')}
+      sessionId={`session-${session}`}
+      workingPath={WorkingPath(`/repo/${session}`)}
       requestUrl={url}
       open
       onClose={vi.fn()}
@@ -139,5 +140,28 @@ describe('ChangeRequestPanel identity', () => {
 
     expect(screen.queryByText('Merge completed.')).toBeNull()
     expect(screen.getByRole('heading', { name: 'Request 8' })).toBeInTheDocument()
+  })
+
+  it('keeps the chosen tab per Session, even for a request two Sessions link', async () => {
+    const url = 'https://github.com/o/r/pull/7'
+    const client = createRendererQueryClient()
+    // One tree throughout, so the panel stays mounted as the Session changes.
+    const inTree = (session: string) => (
+      <QueryClientProvider client={client}>{panel(url, session)}</QueryClientProvider>
+    )
+    const view = render(inTree('a'))
+    const show = (session: string) => view.rerender(inTree(session))
+    const selectedTab = () => screen.getByRole('tab', { selected: true })
+    await screen.findByRole('heading', { name: 'Request 7' })
+    fireEvent.click(screen.getByRole('tab', { name: 'Checks' }))
+    expect(selectedTab()).toHaveTextContent('Checks')
+
+    show('b')
+    await screen.findByRole('heading', { name: 'Request 7' })
+    expect(selectedTab()).toHaveTextContent('Overview')
+
+    show('a')
+    await screen.findByRole('heading', { name: 'Request 7' })
+    expect(selectedTab()).toHaveTextContent('Checks')
   })
 })

@@ -111,7 +111,7 @@ export function ChangeRequestChecksTab({
   readonly url: string
   readonly context: InspectorContext
 }) {
-  const { outcome, refreshing } = useChangeRequestChecks(url)
+  const { outcome, refreshing, readAt } = useChangeRequestChecks(url)
   const queryClient = useQueryClient()
   const idPrefix = useId()
   const now = useNow()
@@ -127,6 +127,8 @@ export function ChangeRequestChecksTab({
         subject="checks"
         url={url}
         context={context}
+        readAt={readAt}
+        now={now}
         onRetry={retry}
       />
     )

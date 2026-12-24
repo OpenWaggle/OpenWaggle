@@ -180,8 +180,12 @@ describe('ChangeRequestPanel', () => {
         markdown={String}
       />,
     )
-    // The host's list has no required flag, so its verdict decides that the failure blocks.
-    expect(await screen.findByText('The check “Unit” failed.')).toBeInTheDocument()
+    // The host's list has no required flag: its reason blocks, and the failure may be why.
+    expect(
+      await screen.findByText('The check “Unit” failed and may block a merge.'),
+    ).toBeInTheDocument()
+    // The verdict says the host's reason, so it is not repeated under the button.
+    expect(screen.getAllByText('Fix failing checks before merging.')).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'What blocks a merge' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Merge' })).toBeDisabled()
   })

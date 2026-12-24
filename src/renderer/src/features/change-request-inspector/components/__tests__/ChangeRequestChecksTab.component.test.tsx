@@ -88,7 +88,8 @@ describe('the Checks tab', () => {
     )
   })
 
-  const retryAt = Date.parse('2026-12-22T15:30:00Z')
+  // An hour ahead: a rate limit offers Try again only once its time has come.
+  const retryAt = Date.now() + 3_600_000
   const failures: [ChangeRequestFailure, string, boolean][] = [
     [
       { ok: false, code: 'not-authenticated', message: 'x' },

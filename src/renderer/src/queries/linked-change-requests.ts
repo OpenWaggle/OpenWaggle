@@ -100,14 +100,12 @@ export interface LinkedChangeRequestCallFailure {
   readonly message: string
 }
 
-/** The statuses that changed the Session's links; the others leave its queries as they are. */
-const CHANGED: ReadonlySet<string> = new Set([
-  'linked',
-  'unlinked',
-  'started',
-  'updated',
-  'stopped',
-])
+/**
+ * Every answer but a failure or a refusal says what the Session's links are now: `not-linked`,
+ * `unchanged` and `not-watched` too, so links read before another window changed them are read
+ * again rather than kept.
+ */
+const UNSETTLED: ReadonlySet<string> = new Set(['failed', 'refused'])
 
 async function call<Result extends { readonly status: string }>(
   queryClient: QueryClient,
@@ -117,7 +115,7 @@ async function call<Result extends { readonly status: string }>(
 ) {
   try {
     const result = await send()
-    if (CHANGED.has(result.status)) {
+    if (!UNSETTLED.has(result.status)) {
       await invalidateLinkedChangeRequestSessions(queryClient, [sessionId])
     }
     return result

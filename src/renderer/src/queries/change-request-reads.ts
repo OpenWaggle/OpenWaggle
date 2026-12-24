@@ -21,7 +21,7 @@ import { changeRequestQueryKeys } from './linked-change-request-keys'
  */
 
 /** How long a read stays fresh in the window; the Host's service caches it for 10 s as well. */
-const CHANGE_REQUEST_READ_STALE_MS = 10_000
+export const CHANGE_REQUEST_READ_STALE_MS = 10_000
 
 /** A failure the window makes itself, in the contract's shape. */
 function windowFailure(message: string) {
@@ -78,16 +78,17 @@ export function changeRequestConversationQueryOptions(url: string | null) {
  * The request's checks on its head, or why they could not be read: `outcome` is null while the
  * first read runs, then `{ ok: true, value }` or a failure with a `code` (`not-authenticated`,
  * `not-found`, `rate-limited` with `retryAt`, `unsupported`, ...) and a `message` to show.
+ * `readAt` is when the shown outcome arrived, in epoch milliseconds.
  */
 export function useChangeRequestChecks(url: string | null) {
   useLinkedChangeRequestEvents()
   const query = useQuery(changeRequestChecksQueryOptions(url))
-  return { outcome: query.data ?? null, refreshing: query.isFetching }
+  return { outcome: query.data ?? null, refreshing: query.isFetching, readAt: query.dataUpdatedAt }
 }
 
 /** The request's conversation, review threads and timeline, read like its checks. */
 export function useChangeRequestConversation(url: string | null) {
   useLinkedChangeRequestEvents()
   const query = useQuery(changeRequestConversationQueryOptions(url))
-  return { outcome: query.data ?? null, refreshing: query.isFetching }
+  return { outcome: query.data ?? null, refreshing: query.isFetching, readAt: query.dataUpdatedAt }
 }

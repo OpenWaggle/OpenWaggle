@@ -146,9 +146,14 @@ describe('authorization decisions', () => {
     expect(screen.getByText('Pull requests')).toBeInTheDocument()
     // What the person approves wraps; a cut line would hide the head commit it is pinned to.
     expect(screen.getByText('Allow a pull request change?')).not.toHaveClass('truncate')
-    expect(screen.getByText(`merge:${target} · Change a pull request`)).not.toHaveClass('truncate')
+    expect(screen.getByText('Merge OpenWaggle/OpenWaggle #12 at aaaaaaa')).not.toHaveClass(
+      'truncate',
+    )
+    expect(screen.queryByText(new RegExp(`merge:${target}`, 'u'))).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Allow…/ }))
-    expect(screen.getByRole('button', { name: 'Allow for this session' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Allow for this session, at this commit' }),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Always allow/ })).not.toBeInTheDocument()
   })
 })

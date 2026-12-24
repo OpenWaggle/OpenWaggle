@@ -116,7 +116,7 @@ function choicesFor(...args: Parameters<typeof pullRequestScopeKey>) {
 
 describe('allowScopeChoices for the pull request tools', () => {
   it.each([
-    ['comment', 'Always allow comments on OpenWaggle/OpenWaggle on this machine'],
+    ['comment', 'Always allow comments on pull requests in OpenWaggle/OpenWaggle on this machine'],
     ['edit', 'Always allow pull request edits in OpenWaggle/OpenWaggle on this machine'],
     [
       'close',
@@ -141,7 +141,9 @@ describe('allowScopeChoices for the pull request tools', () => {
   it.each(['merge', 'enable-auto-merge'] as const)(
     'offers %s at a head for this session only, and nothing without a head',
     (write) => {
-      expect(choicesFor(write, `${REPOSITORY}#12@${HEAD}`)).toEqual(['Allow for this session'])
+      expect(choicesFor(write, `${REPOSITORY}#12@${HEAD}`)).toEqual([
+        'Allow for this session, at this commit',
+      ])
       expect(choicesFor(write, `${REPOSITORY}#12`)).toEqual([])
     },
   )
@@ -154,10 +156,19 @@ describe('allowScopeChoices for the pull request tools', () => {
     expect(choicesFor(write, `${REPOSITORY}#12`)).toEqual([])
   })
 
-  it('names a pull request write "Change a pull request" under the question', () => {
-    expect(ribbonTargetLine(pullRequestScopeKey('comment', `${REPOSITORY}#12`))).toBe(
-      `comment:${REPOSITORY}#12 · Change a pull request`,
-    )
+  it.each([
+    ['merge', `${REPOSITORY}#12@${HEAD}`, 'Merge OpenWaggle/OpenWaggle #12 at ccccccc'],
+    ['comment', `${REPOSITORY}#12`, 'Comment on OpenWaggle/OpenWaggle #12'],
+    ['rerun-checks', `${REPOSITORY}#3`, 'Re-run checks on OpenWaggle/OpenWaggle #3'],
+    ['create', 'git.acme.io/platform/api', 'Open a pull request in git.acme.io/platform/api'],
+    ['close', 'git.acme.io/platform/api#9', 'Close git.acme.io/platform/api #9'],
+  ] as const)('names a pull request %s in words under the question', (write, target, line) => {
+    expect(ribbonTargetLine(pullRequestScopeKey(write, target))).toBe(line)
+  })
+
+  it('shows a pull request key that does not read as a write as it is', () => {
+    const key = { ...pullRequestScopeKey('comment', `${REPOSITORY}#12`), resource: 'odd:thing' }
+    expect(ribbonTargetLine(key)).toBe('odd:thing · Change a pull request')
   })
 })
 

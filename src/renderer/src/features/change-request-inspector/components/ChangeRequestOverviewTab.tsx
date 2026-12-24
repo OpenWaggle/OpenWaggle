@@ -4,7 +4,10 @@ import { type ReactNode, useId } from 'react'
 import { useChangeRequestChecks } from '@/queries/change-request-reads'
 import { mergeVerdict } from '../model/change-request-merge-blockers'
 import { ChangeRequestChangedFiles, ChangeRequestDetailSummary } from './ChangeRequestPanelDetails'
-import { type InspectorContext, requestNoun } from './inspector-links'
+import { type InspectorContext, providerName, requestNoun } from './inspector-links'
+
+/** The merge controls, told which sentences the verdict above them already says. */
+export type MergeControlsSlot = (said: ReadonlySet<string>) => ReactNode
 
 function VerdictLine({ icon, children }: { readonly icon: ReactNode; readonly children: string }) {
   return (
@@ -28,7 +31,7 @@ function MergeBlockers({
   readonly url: string
   readonly details: VcsChangeRequestDetails
   readonly context: InspectorContext
-  readonly children: ReactNode
+  readonly children: MergeControlsSlot
 }) {
   const headingId = useId()
   const { outcome } = useChangeRequestChecks(url)
@@ -36,6 +39,7 @@ function MergeBlockers({
     details,
     checks: outcome?.ok === true ? outcome.value.checks : details.checks,
     noun: requestNoun(context.provider),
+    site: providerName(context.provider, url),
   })
   const waiting = new Set(verdict.kind === 'finished' ? [] : verdict.waiting)
   return (
@@ -84,7 +88,7 @@ function MergeBlockers({
               </VerdictLine>
             ))}
       </ul>
-      {children}
+      {children(new Set(verdict.kind === 'finished' ? [verdict.sentence] : verdict.blockers))}
     </section>
   )
 }
@@ -105,7 +109,7 @@ export function ChangeRequestOverviewTab({
   readonly details: VcsChangeRequestDetails
   readonly context: InspectorContext
   readonly currentRef: string | null
-  readonly mergeControls: ReactNode
+  readonly mergeControls: MergeControlsSlot
   readonly onOpenDiff: () => void
 }) {
   return (

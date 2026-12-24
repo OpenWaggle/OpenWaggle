@@ -85,14 +85,16 @@ OpenWaggle creates GitHub requests through GitHub's API, with a saved token, a t
 
 ## Follow the session's pull requests
 
-**Pull requests** (**Merge requests** on GitLab) lists every request linked to the session: the request of its branch, the ones it created, and the ones you or the agent linked. Each row shows the request's state, title and number, how many checks passed, failed or are still running, the review decision, and unresolved comments. Hover the failed count to see which checks failed.
+**Pull requests** (**Merge requests** on GitLab) lists every request linked to the session: the request of its branch, the ones it created, and the ones you or the agent linked. Each row shows the request's state, title and number (`#212` on GitHub, `!212` on GitLab), how many checks passed, failed or are still running, the review decision, and unresolved comments. Hover the failed count to see which checks failed.
 
 - Click a row to open the request in the inspector or on its website, wherever your requests open. Cmd-click on macOS or Ctrl-click elsewhere opens it in the other place.
 - Click the eye to watch the request until its checks finish. The agent hears when they fail or pass. Click it again to stop. If OpenWaggle can't watch it, for example because it already merged, the reason shows beside the eye.
 - Choose **Link a pull request**, paste the request's address and press Enter. If OpenWaggle refuses it, the reason shows under the field. A session holds at most 50 linked requests.
 - Open a row's **…** menu to choose **Copy link** or **Unlink from session**, which reads **Unlink and stop watching** while you watch the request. A request you unlink stays unlinked, even when the branch still has it. Link it again by its address.
 
-A request on a host OpenWaggle can't read shows as a plain link, with no checks and no eye. The **Linked items** panel in the [right panel](/docs/using-openwaggle/right-panel) shows the same list with more room.
+On a touch screen the **…** button shows without a hover.
+
+A request on a host OpenWaggle can't read shows as a plain link, with no checks and no eye. The **Linked items** panel in the [right panel](/docs/using-openwaggle/right-panel) shows the same list with more room, and its **…** buttons always show. When its requests do not all come from one provider, or it has none yet, it says **Pull and merge requests**.
 
 ## Follow project actions and setup
 

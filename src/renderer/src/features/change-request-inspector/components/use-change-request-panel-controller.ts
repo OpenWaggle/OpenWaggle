@@ -15,6 +15,8 @@ import { changeRequestQueryKeys } from '@/queries/linked-change-request-keys'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
+import { mergeUnavailableReason } from '../model/change-request-merge-blockers'
+import { providerName, requestNoun } from './inspector-links'
 
 const logger = createRendererLogger('change-request-panel')
 
@@ -86,16 +88,16 @@ function effectiveMergeMethod(
   return selected.merge.methods.includes(method) ? method : (selected.merge.methods[0] ?? 'merge')
 }
 
-function mergeDisabledReason(selected: VcsChangeRequestDetails | null) {
-  if (!selected) return null
-  if (selected.merge.reason) return selected.merge.reason
-  return selected.merge.methods.length === 0
-    ? 'The provider did not report a supported merge method.'
-    : null
-}
-
-function canMerge(selected: VcsChangeRequestDetails | null) {
-  return selected ? selected.merge.allowed && selected.merge.methods.length > 0 : false
+/** Why Merge cannot run for the selected request, in the words the Overview's verdict uses. */
+function mergeDisabledReason(result: ChangeRequestPanelResult | undefined) {
+  const snapshot = result?.ok ? result.snapshot : null
+  if (!snapshot?.selected) return null
+  const provider = snapshot.provider.id
+  return mergeUnavailableReason(
+    snapshot.selected,
+    providerName(provider, snapshot.selected.url),
+    requestNoun(provider),
+  )
 }
 
 function derivePanelView(
@@ -104,10 +106,12 @@ function derivePanelView(
 ) {
   const snapshot = result?.ok ? result.snapshot : null
   const selected = snapshot?.selected ?? null
+  const disabledReason = mergeDisabledReason(result)
   return {
     effectiveMethod: effectiveMergeMethod(selected, method),
-    mergeAllowed: canMerge(selected),
-    mergeDisabledReason: mergeDisabledReason(selected),
+    // A merge pins the head commit, so one the host has not given cannot be merged either.
+    mergeAllowed: selected !== null && disabledReason === null,
+    mergeDisabledReason: disabledReason,
     requests: uniqueRequests(selected, snapshot?.changeRequests ?? []),
     selected,
     snapshot,

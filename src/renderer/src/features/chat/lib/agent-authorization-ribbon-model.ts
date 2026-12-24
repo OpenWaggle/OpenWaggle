@@ -1,6 +1,9 @@
 import type { AgentAuthorizationScopeKey } from '@shared/types/agent-authorization-grants'
 import { authorizationCapabilityLabel } from '@shared/types/agent-authorization-labels'
-import { pullRequestApprovalChoices } from '@shared/types/pull-request-authorization'
+import {
+  pullRequestApprovalChoices,
+  pullRequestResourceLabel,
+} from '@shared/types/pull-request-authorization'
 import type {
   AgentLoopConfirmInteraction,
   AgentLoopInteraction,
@@ -44,12 +47,15 @@ export function isNoteApprovalRequest(
 }
 
 /**
- * The target line under the question: what is being reached, and to do what.
+ * The target line under the question: what is being reached, and to do what. A pull request write
+ * says it in words (`Merge OpenWaggle/OpenWaggle #12 at abc1234`).
  *
  * Built from the declared grant key rather than parsed out of the message, so it names exactly what
  * a kept approval would cover.
  */
 export function ribbonTargetLine(scopeKey: AgentAuthorizationScopeKey) {
+  const pullRequest = pullRequestResourceLabel(scopeKey)
+  if (pullRequest !== null) return pullRequest
   const capability = authorizationCapabilityLabel(scopeKey)
   return [scopeKey.resource ?? scopeKey.requester, capability].join(' · ')
 }
@@ -88,7 +94,11 @@ function pullRequestScopeChoices(scopeKey: AgentAuthorizationScopeKey) {
   const standing: AllowScopeChoice[] = choices.standing
     ? [{ scope: 'project', label: choices.standing.label }]
     : []
-  return choices.session ? [SESSION_CHOICE, ...standing] : standing
+  // A merge approved for the session holds for the commit it names, not for a later push.
+  const session = choices.atHead
+    ? { ...SESSION_CHOICE, label: `${SESSION_CHOICE.label}, at this commit` }
+    : SESSION_CHOICE
+  return choices.session ? [session, ...standing] : standing
 }
 
 /**

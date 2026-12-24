@@ -208,6 +208,7 @@ export function LinkedChangeRequestRow({
         <LinkedChangeRequestMenu
           request={request}
           alternate={alternateDestination(request, opener)}
+          alwaysShown={roomy}
           onUnlink={() => void unlink()}
         />
       </div>

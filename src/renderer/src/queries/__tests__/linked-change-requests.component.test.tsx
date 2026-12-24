@@ -253,4 +253,23 @@ describe('Linked change request queries', () => {
       message: 'connection lost',
     })
   })
+
+  it('reads the links again after an answer that changed nothing, not after a refusal', async () => {
+    mocks.listLinkedChangeRequests.mockResolvedValue([LINK])
+    const { result } = renderHookWithQueryClient(() => ({
+      links: useSessionLinkedChangeRequests(SESSION),
+      actions: useLinkedChangeRequestActions(SESSION),
+    }))
+    await waitFor(() => expect(result.current.links.loaded).toBe(true))
+    expect(mocks.listLinkedChangeRequests).toHaveBeenCalledTimes(1)
+
+    mocks.linkChangeRequest.mockResolvedValueOnce({ status: 'refused', message: 'No.' })
+    await act(() => result.current.actions.link({ url: URL }))
+    expect(mocks.listLinkedChangeRequests).toHaveBeenCalledTimes(1)
+
+    // Another window linked it already: what this one shows may be older than that.
+    mocks.linkChangeRequest.mockResolvedValueOnce({ status: 'unchanged', link: LINK })
+    await act(() => result.current.actions.link({ url: URL }))
+    await waitFor(() => expect(mocks.listLinkedChangeRequests).toHaveBeenCalledTimes(2))
+  })
 })

@@ -226,8 +226,11 @@ describe('AgentAccessSection', () => {
       .mockResolvedValueOnce({ grants: [listIssuesGrant] })
     render(<AgentAccessSection />)
 
-    const revoke = await screen.findByRole('button', {
-      name: 'Revoke Change a pull request · comment:github.com/OpenWaggle/OpenWaggle for Pull requests',
+    expect(
+      await screen.findByText('Comments on pull requests in OpenWaggle/OpenWaggle'),
+    ).toBeInTheDocument()
+    const revoke = screen.getByRole('button', {
+      name: 'Revoke Comments on pull requests in OpenWaggle/OpenWaggle for Pull requests',
     })
     // Only the machine's approval carries the mark.
     expect(screen.getAllByText('This machine')).toHaveLength(1)
@@ -254,7 +257,9 @@ describe('AgentAccessSection', () => {
       .mockResolvedValueOnce({ grants: [] })
     render(<AgentAccessSection />)
 
-    fireEvent.click(await screen.findByRole('button', { name: /^Revoke Change a pull request/ }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Revoke Comments on pull requests/ }),
+    )
     expect(screen.getByText('Open a project to see its own approvals.')).toBeInTheDocument()
     await waitFor(() => {
       expect(revokeAuthorizationMock).toHaveBeenCalledWith(

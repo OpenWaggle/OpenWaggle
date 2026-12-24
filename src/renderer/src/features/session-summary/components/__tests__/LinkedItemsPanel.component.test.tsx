@@ -5,6 +5,21 @@ import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { LinkedItemsPanel } from '../LinkedItemsPanel'
 import { link, MERGED_LINK, OPEN_URL, SESSION } from './linked-change-request.fixtures'
 
+const GITLAB_URL = 'https://gitlab.com/team/app/-/merge_requests/212'
+
+/** A GitLab merge request, which GitLab numbers `!212`. */
+const GITLAB_LINK = link({
+  key: 'gitlab:gitlab.com/team/app!212',
+  identity: {
+    provider: 'gitlab',
+    host: 'gitlab.com',
+    owner: 'team',
+    repository: 'app',
+    number: 212,
+    url: GITLAB_URL,
+  },
+})
+
 const mocks = vi.hoisted(() => ({
   listLinkedChangeRequests: vi.fn(),
   getChangeRequestOpenDestination: vi.fn(),
@@ -58,8 +73,36 @@ describe('Linked items', () => {
     mocks.listLinkedChangeRequests.mockResolvedValue([])
     renderPanel()
 
-    expect(await screen.findByText(/^Nothing is linked yet\./u)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Link a pull request' })).toBeInTheDocument()
+    // The panel does not know the project's provider, so its words fit GitHub and GitLab.
+    expect(await screen.findByText(/^Nothing is linked yet\./u)).toHaveTextContent(
+      'The pull or merge request of this session',
+    )
+    expect(screen.getByRole('region', { name: 'Pull and merge requests' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Link a pull or merge request' })).toBeInTheDocument()
+  })
+
+  it('writes a GitLab merge request as GitLab does, with its menu shown at rest', async () => {
+    mocks.listLinkedChangeRequests.mockResolvedValue([GITLAB_LINK])
+    renderPanel()
+
+    const list = await screen.findByRole('list')
+    expect(screen.getByRole('region', { name: 'Merge requests' })).toBeInTheDocument()
+    expect(within(list).getByText('team/app !212')).toBeInTheDocument()
+    expect(
+      within(list).getByRole('button', { name: 'Watch !212 until checks finish' }),
+    ).toBeVisible()
+    // Roomy rows show their menu without a hover, so touch reaches Copy link and Unlink.
+    expect(within(list).getByRole('button', { name: '!212 actions' })).not.toHaveClass('opacity-0')
+    expect(screen.getByRole('button', { name: 'Link a merge request' })).toBeInTheDocument()
+  })
+
+  it('uses words for both providers when the list mixes them', async () => {
+    mocks.listLinkedChangeRequests.mockResolvedValue([link(), GITLAB_LINK])
+    renderPanel()
+
+    expect(await screen.findByRole('button', { name: '#52 actions' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '!212 actions' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Pull and merge requests' })).toBeInTheDocument()
   })
 
   it('shows why the list failed and reads it again on request', async () => {

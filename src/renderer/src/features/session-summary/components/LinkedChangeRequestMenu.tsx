@@ -35,9 +35,12 @@ function MenuItem({
 export function LinkedChangeRequestMenu({
   request,
   alternate,
+  alwaysShown,
   onUnlink,
 }: {
   readonly request: LinkedChangeRequestView
+  /** Shown at rest, as in the roomy rows of Linked items; else on hover, focus or touch. */
+  readonly alwaysShown: boolean
   /** The other destination, or null for a plain link, which only opens on its site. */
   readonly alternate: {
     readonly label: string
@@ -73,7 +76,12 @@ export function LinkedChangeRequestMenu({
           aria-label={`${reference} actions`}
           aria-haspopup="menu"
           aria-expanded={isOpen}
-          className="opacity-0 group-hover:opacity-100 focus:opacity-100 aria-expanded:opacity-100"
+          // A touch screen has no hover, so there the button shows at rest too.
+          className={
+            alwaysShown
+              ? undefined
+              : 'opacity-0 group-hover:opacity-100 focus:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100'
+          }
           onClick={toggle}
         >
           <Ellipsis aria-hidden="true" className="size-3.5" />

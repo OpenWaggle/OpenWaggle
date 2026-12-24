@@ -1,4 +1,5 @@
 import type { LinkedChangeRequestSource } from '@shared/types/linked-change-request'
+import { changeRequestNumberText } from '@shared/utils/source-control-presentation'
 import type { LinkedChangeRequestView } from '@/queries/linked-change-request-view'
 
 /*
@@ -46,16 +47,16 @@ export function isFinished(request: LinkedChangeRequestView) {
   return request.state === 'merged' || request.state === 'closed'
 }
 
-/** `#648`, or the address without its scheme when the request has no number. */
+/** `#648` (`!648` on GitLab), or the address without its scheme when the request has no number. */
 export function linkedChangeRequestReference(request: LinkedChangeRequestView) {
-  if (request.number !== null) return `#${String(request.number)}`
+  if (request.number !== null) return changeRequestNumberText(request.provider, request.number)
   return request.url.replace(/^https?:\/\//u, '').replace(/\/$/u, '')
 }
 
 export function linkedChangeRequestTitle(request: LinkedChangeRequestView) {
   if (request.title) return request.title
   if (request.repository !== null && request.number !== null) {
-    return `${request.repository} #${String(request.number)}`
+    return `${request.repository} ${changeRequestNumberText(request.provider, request.number)}`
   }
   return linkedChangeRequestReference(request)
 }

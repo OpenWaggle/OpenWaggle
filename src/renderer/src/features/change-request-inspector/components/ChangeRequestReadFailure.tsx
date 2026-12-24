@@ -1,8 +1,9 @@
 import { match } from '@openwaggle/ts-match'
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
 import { SourceControlAttentionNotice } from '@/features/session-summary/components'
+import { CHANGE_REQUEST_READ_STALE_MS } from '@/queries/change-request-reads'
 import { Button } from '@/shared/ui/Button'
-import { retryTime } from '../model/change-request-time'
+import { rateLimitEndsAt, retryTime } from '../model/change-request-time'
 import {
   type InspectorContext,
   providerName,
@@ -30,7 +31,7 @@ function failureSentence(
     )
     .with('rate-limited', () =>
       failure.retryAt === undefined
-        ? `${site} is limiting how often OpenWaggle reads. Try again in a few minutes.`
+        ? `${site} is limiting how often OpenWaggle reads and has not said for how long.`
         : `${site} is limiting how often OpenWaggle reads. Try again after ${retryTime(failure.retryAt)}.`,
     )
     .with(
@@ -51,17 +52,29 @@ function showsHostMessage(failure: ChangeRequestFailure) {
   )
 }
 
+/** Try again: never for a host OpenWaggle cannot read, and for a rate limit once it ends. */
+function offersRetry(failure: ChangeRequestFailure, readAt: number, now: number) {
+  if (failure.code === 'unsupported') return false
+  if (failure.code !== 'rate-limited') return true
+  return now >= rateLimitEndsAt(failure, readAt, CHANGE_REQUEST_READ_STALE_MS)
+}
+
 export function ChangeRequestReadFailure({
   failure,
   subject,
   url,
   context,
+  readAt,
+  now,
   onRetry,
 }: {
   readonly failure: ChangeRequestFailure
   readonly subject: ReadSubject
   readonly url: string
   readonly context: InspectorContext
+  /** When the failure arrived, and the tab's clock: a rate limit offers Try again once it ends. */
+  readonly readAt: number
+  readonly now: number
   readonly onRetry: () => void
 }) {
   const open = useOpenProviderLink(context.ownerKey)
@@ -79,7 +92,7 @@ export function ChangeRequestReadFailure({
       </div>
     )
   }
-  const retryable = failure.code !== 'unsupported' && failure.code !== 'rate-limited'
+  const retryable = offersRetry(failure, readAt, now)
   return (
     <div className="space-y-3 px-4 py-3 text-sm">
       <div role="alert" className="space-y-1">

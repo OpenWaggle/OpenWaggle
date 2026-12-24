@@ -3,6 +3,7 @@ import {
   type ListedAuthorizationGrant,
 } from '@shared/types/agent-authorization-grants'
 import { authorizationCapabilityLabel } from '@shared/types/agent-authorization-labels'
+import { pullRequestResourceLabel } from '@shared/types/pull-request-authorization'
 import { useEffect, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
@@ -68,6 +69,8 @@ function useProjectAuthorizationGrants(projectPath: string) {
 }
 
 function grantDescription(grant: ListedAuthorizationGrant) {
+  const pullRequest = pullRequestResourceLabel(grant, true)
+  if (pullRequest !== null) return pullRequest
   const capability = authorizationCapabilityLabel(grant)
   return grant.resource ? `${capability} · ${grant.resource}` : capability
 }

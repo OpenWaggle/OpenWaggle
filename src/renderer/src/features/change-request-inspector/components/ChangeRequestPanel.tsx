@@ -15,11 +15,13 @@ import { useSessionLinkedChangeRequests } from '@/queries/linked-change-requests
 import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
 import { Button } from '@/shared/ui/Button'
 import { RightPanelMaximizeButton } from '@/shared/ui/RightPanelMaximizeButton'
+import { retryTime } from '../model/change-request-time'
 import type { InspectorTab } from '../model/inspector-tab'
 import { ChangeRequestPanelContent } from './ChangeRequestPanelContent'
 import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
 import { providerName } from './inspector-links'
 import { type InspectorMarkdown, InspectorMarkdownContext } from './inspector-markdown'
+import { useReadRateLimit } from './use-read-rate-limit'
 import {
   type ChangeRequestPanelController,
   useChangeRequestPanelController,
@@ -59,13 +61,18 @@ function ChangeRequestPanelHeader({
   controller,
   sessionId,
   linked,
+  tab,
   onClose,
 }: {
   readonly controller: ChangeRequestPanelController
   readonly sessionId: string | null
   readonly linked: LinkedChangeRequestView | null
+  readonly tab: InspectorTab
   readonly onClose: () => void
 }) {
+  const url = controller.selected?.url ?? null
+  const limitedUntil = useReadRateLimit(url, tab)
+  const site = providerName(controller.snapshot?.provider.id ?? null, url ?? '')
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
       <GitPullRequest className="size-4 shrink-0 text-text-tertiary" aria-hidden="true" />
@@ -77,9 +84,18 @@ function ChangeRequestPanelHeader({
         variant="ghost"
         size="icon-sm"
         aria-label="Refresh change request"
+        title={
+          limitedUntil === null
+            ? undefined
+            : `${site} is limiting how often OpenWaggle reads. Refresh after ${retryTime(limitedUntil)}.`
+        }
         disabled={!controller.bound}
-        aria-disabled={!controller.bound || controller.query.isFetching}
-        onClick={controller.refresh}
+        // A rate limit can start while focus is here: `disabled` would drop focus to the page.
+        aria-disabled={!controller.bound || controller.query.isFetching || limitedUntil !== null}
+        className={limitedUntil === null ? undefined : 'cursor-not-allowed opacity-50'}
+        onClick={() => {
+          if (limitedUntil === null) controller.refresh()
+        }}
       >
         <RefreshCw className="size-4" aria-hidden="true" />
       </Button>
@@ -221,6 +237,7 @@ function BoundChangeRequestPanel({ onClose, ...props }: BoundPanelProps) {
         controller={controller}
         sessionId={props.sessionId}
         linked={linked}
+        tab={props.tab}
         onClose={onClose}
       />
       <div ref={bodyFocus} className="flex min-h-0 flex-1 flex-col">
@@ -238,13 +255,14 @@ function BoundChangeRequestPanel({ onClose, ...props }: BoundPanelProps) {
 }
 
 /**
- * The Change request inspector. The tab chosen for each request is kept while the panel stays
- * mounted, so switching requests and back returns to it.
+ * The Change request inspector. The tab chosen for each request in each Session is kept while the
+ * panel stays mounted, so switching requests and back returns to it, and another Session that
+ * links the same request keeps its own.
  */
 export function ChangeRequestPanel(props: ChangeRequestPanelProps) {
   const [tabs, setTabs] = useState<ReadonlyMap<string, InspectorTab>>(() => new Map())
   const identity = JSON.stringify([props.sessionId, props.workingPath, props.requestUrl])
-  const tabKey = props.requestUrl ?? ''
+  const tabKey = JSON.stringify([props.sessionId, props.requestUrl])
   return (
     <InspectorMarkdownContext value={props.markdown}>
       <BoundChangeRequestPanel

@@ -1,19 +1,28 @@
 import { GitMerge } from 'lucide-react'
+import { useId } from 'react'
 import { providerSiteLabel } from '@/features/session-summary/components'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
 import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
 import type { ChangeRequestPanelController } from './use-change-request-panel-controller'
 
-/** The merge method, Merge itself and the provider's page; the Overview's blockers say why not. */
+/**
+ * The merge method, Merge itself and the provider's page. When Merge is off, the reason shows under
+ * it unless the verdict above already says it (`said`).
+ */
 export function ChangeRequestMergeControls({
   controller,
+  said,
 }: {
   readonly controller: ChangeRequestPanelController
+  readonly said: ReadonlySet<string>
 }) {
+  const reasonId = useId()
   const selected = controller.selected
   if (!selected) return null
   const mergeStatus = controller.merging ? 'Merging…' : (controller.mergeMessage ?? '')
+  const reason = controller.mergeDisabledReason
+  const showsReason = reason !== null && !said.has(reason)
   return (
     <div className="mt-3 space-y-2">
       <div className="flex gap-2">
@@ -45,7 +54,7 @@ export function ChangeRequestMergeControls({
           variant="primary"
           disabled={!controller.mergeAllowed}
           aria-disabled={!controller.mergeAllowed || controller.merging}
-          title={controller.mergeDisabledReason ?? undefined}
+          aria-describedby={showsReason ? reasonId : undefined}
           onClick={() => {
             if (controller.mergeAllowed && !controller.merging) controller.merge()
           }}
@@ -54,6 +63,11 @@ export function ChangeRequestMergeControls({
           {controller.merging ? 'Merging…' : 'Merge'}
         </Button>
       </div>
+      {showsReason ? (
+        <p id={reasonId} className="text-xs text-text-secondary">
+          {reason}
+        </p>
+      ) : null}
       <output
         aria-live="polite"
         aria-atomic="true"

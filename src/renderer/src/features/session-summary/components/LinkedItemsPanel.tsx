@@ -30,10 +30,21 @@ function PanelMessage({ children }: { readonly children: ReactNode }) {
   return <p className="px-1 py-2 text-sm text-text-tertiary">{children}</p>
 }
 
-/** "Pull requests", or the host's own word when every linked request is a GitLab one. */
+/** The words for a list whose requests do not all come from one provider, or that is empty. */
+const NEUTRAL_TERMINOLOGY = {
+  singular: 'pull or merge request',
+  plural: 'pull and merge requests',
+}
+
+/**
+ * The provider's words when every linked request comes from that one provider. The shell does not
+ * know the project's provider here, so an empty or mixed list uses words that fit both.
+ */
 function terminologyOf(requests: readonly LinkedChangeRequestView[]) {
-  const gitlab = requests.length > 0 && requests.every((request) => request.provider === 'gitlab')
-  return getChangeRequestTerminology(gitlab ? 'gitlab' : 'github')
+  const providers = new Set(requests.flatMap((request) => request.provider ?? []))
+  if (providers.size !== 1) return NEUTRAL_TERMINOLOGY
+  // GitHub and TanStack Source both say "pull request".
+  return getChangeRequestTerminology(providers.has('gitlab') ? 'gitlab' : 'github')
 }
 
 /** Shows the request in the inspector; false when this window has none to show it in. */
