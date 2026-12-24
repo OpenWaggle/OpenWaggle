@@ -505,7 +505,7 @@ The current local session protocol revision is 40, and the Session Host accepts 
 
 | Revision | What it added |
 | --- | --- |
-| 40 | Several Memory providers at once: listing them, turning one on or off, choosing where new notes go, copying notes between providers, and importing notes from other tools |
+| 40 | Parallel Waggle for callers other than the window (`openwaggle waggle`, the `openwaggle_waggle` MCP tool and the `hive` tool's `waggle_*` actions), and several Memory providers at once: listing them, turning one on or off, choosing where new notes go, copying notes between providers, and importing notes from other tools |
 | 39 | Installing, updating, listing and removing extensions (`openwaggle extensions`), no extension Trust step, sender-declared `wake` on `report`, `report_wake_requires_ancestor`, waking an idle session to read pending reports, and Parallel Waggle (lineups, defaults, and the group of sessions a message to several models starts) |
 | 38 | Naming the worktree folder a session deletion kept because its project folder is gone |
 | 37 | Memory: notes, their approval, and searching chats alone. The welcome dialog's Ollama, sample project and agent definition requests |
@@ -541,6 +541,8 @@ The current local session protocol revision is 40, and the Session Host accepts 
 | 7 | MCP authorization. |
 
 Revision 40 added several Memory providers at once (ADR 0097). The Session Host lists Comb and the Memory providers your extensions add, turns one on or off, and changes where new notes go. It also counts and copies your Personal notes from one provider to another, and imports notes from Hermes, OpenClaw or a Markdown file you choose. The notes list names the provider of each note. Revision 40 also added saving and removing a source control token, and the pull and merge requests linked to a session. A revision 39 Session Host does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 39 client when it connects.
+
+Revision 40 also added the Parallel Waggle operations for a terminal, an MCP client and an agent. The `parallel-waggle-v1` request runs, waits on, reads, fuses, keeps, lists, archives, renames and retries a group, and a caller needs the capabilities of launching a session to start one. A revision 39 Session Host does not know it. See [waggle](/docs/developer-workflow/command-line#waggle).
 
 Revision 40 also added a thinking-level choice to a usage-limit pause's Continue answer, so you can pick the thinking level alongside the replacement model without changing the global default.
 

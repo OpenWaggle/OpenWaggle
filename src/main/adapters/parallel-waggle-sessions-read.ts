@@ -2,16 +2,19 @@
  * Read-only Session queries for ParallelWaggleSessions (ADR 0100): member facts, reply excerpt
  * and usage cost. Kept beside `parallel-waggle-sessions-host.ts` to keep each file focused.
  */
-import type { SessionId } from '@shared/types/brand'
+import { type SessionId, SupportedModelId } from '@shared/types/brand'
 import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
 import type { SessionQueryRequest, SessionQueryResponse } from '@shared/types/session-query'
 import * as Effect from 'effect/Effect'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { dispatchNestedLocalSessionCommand } from '../application/local-session-nested-command'
+import type { ParallelWaggleAskSource } from '../domain/parallel-waggle/parallel-waggle-ask-source'
 import type { ParallelWaggleSessionFacts } from '../domain/parallel-waggle/parallel-waggle-session-facts'
 import { SessionDescendantRunRepository } from '../ports/session-descendant-run-repository'
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
 import { BOUNDED_TOOL_OUTPUT } from '../ports/session-repository'
 import { UsageCostScannerService } from '../ports/usage-cost'
+import { readAskMessage } from './parallel-waggle-ask-message'
 import type { OrganizationWorkspaceRow } from './sqlite-session-organization-workspace'
 
 /**
@@ -161,4 +164,45 @@ export function readMemberCostUsd(input: {
       return costs.length === 0 ? null : costs.reduce((total, cost) => total + cost, 0)
     }),
   )
+}
+
+/**
+ * The Session Ask other models starts from (v1.1): its place, model and Runs, the message to ask
+ * about and the code as the turn before that message left it. Null when the Session is not there.
+ */
+export function readAskSource(
+  sql: SqlClient.SqlClient,
+  input: { readonly sessionId: SessionId; readonly messageNodeId?: string },
+) {
+  return Effect.gen(function* () {
+    const { sessionId } = input
+    const read = yield* query(sessionId, { operation: 'read', sessionId })
+    if (!isRead(read)) return null
+    const [descendants, message] = yield* Effect.all([
+      Effect.flatMap(SessionDescendantRunRepository, (repository) =>
+        repository.listActive({ ancestorSessionId: sessionId }),
+      ),
+      readAskMessage(sql, input),
+    ])
+    const { workspace } = read
+    return {
+      sessionId,
+      title: read.session.title,
+      projectPath: read.session.projectPath,
+      workspace:
+        workspace.kind === 'managed-worktree'
+          ? 'worktree'
+          : workspace.kind === 'chat-folder'
+            ? 'chat-folder'
+            : 'local',
+      model: read.model === undefined ? null : SupportedModelId(read.model),
+      thinkingLevel: read.thinkingLevel ?? null,
+      archived: read.session.archived,
+      worker: read.session.lineageRole === 'worker',
+      runActive: read.runtime.activeRunId !== null || descendants.length > 0,
+      message: message.message,
+      messageMissing: message.missing,
+      checkpointCommit: message.checkpointCommit,
+    } satisfies ParallelWaggleAskSource
+  })
 }

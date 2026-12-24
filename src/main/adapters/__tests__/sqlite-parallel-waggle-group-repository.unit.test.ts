@@ -1,26 +1,18 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import {
-  ParallelWaggleGroupId,
-  ParallelWaggleMemberId,
-  SessionId,
-  SupportedModelId,
-} from '@shared/types/brand'
+import { ParallelWaggleGroupId, ParallelWaggleMemberId, SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type {
-  ParallelWaggleGroupRecord,
-  ParallelWaggleMemberRecord,
-} from '../../ports/parallel-waggle-group-repository'
-import { runMigrations } from '../../services/database-migration-runner'
-import { APP_MIGRATIONS } from '../../services/database-migrations'
+import { insertSession } from '../../services/__tests__/database-migrations.test-harness'
+import type { ParallelWaggleGroupRecord } from '../../ports/parallel-waggle-group-repository'
 import {
-  insertSession,
-  withMigrationDatabase,
-} from '../../services/__tests__/database-migrations.test-harness'
-import { makeSqliteParallelWaggleGroupRepository } from '../sqlite-parallel-waggle-group-repository'
+  groupRecord,
+  memberRecord,
+  type RepositoryTest,
+  runOnRepository,
+} from './sqlite-parallel-waggle-group-repository.test-support'
 
 let folder = ''
 beforeEach(async () => {
@@ -30,71 +22,8 @@ afterEach(async () => {
   await fs.rm(folder, { recursive: true, force: true })
 })
 
-const MODEL = SupportedModelId('anthropic/claude-sonnet-5-5')
-
-function groupRecord(id: string, key = `key-${id}`) {
-  const record = {
-    id: ParallelWaggleGroupId(id),
-    idempotencyKey: key,
-    projectPath: '/projects/app',
-    title: 'Title',
-    promptText: 'Prompt',
-    promptAttachmentIds: ['kept-1'],
-    baseRef: 'main',
-    baseCommit: 'c'.repeat(40),
-    workspace: 'separate-worktrees',
-    autoFuse: true,
-    fusionModel: MODEL,
-    fusionThinkingLevel: 'high',
-    autoFusionState: 'waiting',
-    autoFusionClaimedAt: null,
-    autoFusionMemberId: null,
-    status: 'active',
-    createdAt: 1,
-    updatedAt: 1,
-  } satisfies ParallelWaggleGroupRecord
-  return record
-}
-
-function memberRecord(
-  id: string,
-  groupId: string,
-  overrides: Partial<ParallelWaggleMemberRecord> = {},
-) {
-  const record = {
-    id: ParallelWaggleMemberId(id),
-    groupId: ParallelWaggleGroupId(groupId),
-    sessionId: null,
-    commandKey: 'create-1',
-    role: 'attempt',
-    model: MODEL,
-    thinkingLevel: 'low',
-    index: 0,
-    workspace: 'worktree',
-    fusion: null,
-    launchPrompt: null,
-    launchAttachmentIds: [],
-    state: 'preparing',
-    membership: 'active',
-    createdAt: 1,
-    updatedAt: 1,
-    ...overrides,
-  } satisfies ParallelWaggleMemberRecord
-  return record
-}
-
-const run = <A>(
-  body: (input: {
-    readonly sql: SqlClient.SqlClient
-    readonly repository: ReturnType<typeof makeSqliteParallelWaggleGroupRepository>
-  }) => Effect.Effect<A, unknown, SqlClient.SqlClient>,
-) =>
-  withMigrationDatabase(folder, (sql) =>
-    Effect.gen(function* () {
-      yield* runMigrations(APP_MIGRATIONS)
-      return yield* body({ sql, repository: makeSqliteParallelWaggleGroupRepository(sql) })
-    }),
-  )
+const run = <A>(body: (input: RepositoryTest) => Effect.Effect<A, unknown, SqlClient.SqlClient>) =>
+  runOnRepository(folder, body)
 
 describe('the Parallel Waggle group repository on SQLite', () => {
   it('writes a group and its members together and reads them back', async () => {

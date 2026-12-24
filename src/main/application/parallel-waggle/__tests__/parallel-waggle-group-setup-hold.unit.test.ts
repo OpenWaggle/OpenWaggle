@@ -41,6 +41,30 @@ describe('Parallel Waggle Attempts held back by Workspace setup', () => {
     ])
   })
 
+  it('names no model when it sends the prompt again, as the Attempt keeps the one it launched with', async () => {
+    const world = new World()
+    await withGroupService(root, world, ({ parts }) =>
+      Effect.gen(function* () {
+        yield* parts.service.createGroup(createCommand())
+        stalled(world, 'session-1', 'session-2')
+        // The retry the person asks for, then the Attempt the person's answer to the setup released.
+        world.setupHeld.delete('session-1')
+        yield* parts.service.retryAttempt({ sessionId: SessionId('session-1') })
+        yield* parts.maintenance.sweep()
+        world.setupHeld.clear()
+        yield* parts.maintenance.sweep()
+      }),
+    )
+    expect(world.restartInputs.map((input) => input.sessionId).toSorted()).toEqual([
+      'session-1',
+      'session-2',
+    ])
+    for (const input of world.restartInputs) {
+      expect(input.model).toBeUndefined()
+      expect(input.thinkingLevel).toBeUndefined()
+    }
+  })
+
   it('refuses a retry of an Attempt that is not stalled before its first message', async () => {
     const world = new World()
     const outcomes = await withGroupService(root, world, ({ parts }) =>

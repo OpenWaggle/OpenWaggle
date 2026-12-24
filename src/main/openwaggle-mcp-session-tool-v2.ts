@@ -1,3 +1,4 @@
+import { matchBy } from '@openwaggle/ts-match'
 import { HIVE_MCP_TOOL_NAME } from '@shared/constants/hive'
 import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
@@ -26,6 +27,7 @@ import {
 import {
   filterMcpSessionQueryResult,
   prepareMcpSessionTargetScope,
+  PARALLEL_WAGGLE_UNAVAILABLE,
   SCHEDULED_TASKS_UNAVAILABLE,
 } from './openwaggle-mcp-session-scope-v2'
 import { executeLocalSessionCommand } from './session-host/local-session-client'
@@ -64,40 +66,55 @@ function toolResult(value: unknown) {
   }
 }
 
+const refuseUnavailable = (message: string) => {
+  throw new Error(message)
+}
+
 function requiredCapabilities(payload: LocalSessionCommandPayload) {
-  if (
-    payload.contract === 'local-ui-v1' ||
-    payload.contract === 'local-attachments-v1' ||
-    payload.contract === 'local-compaction-v1' ||
-    payload.contract === 'local-compaction-cancel-v1' ||
-    payload.contract === 'host-ui-v1' ||
-    payload.contract === 'local-update-v1' ||
-    payload.contract === 'local-host-v1' ||
-    payload.contract === 'desktop-service-v1'
-  ) {
-    throw new Error('Local GUI contracts are not available through the Hive MCP adapter.')
-  }
-  if (payload.contract === 'local-access-v1') {
-    throw new Error('Profile administration is not available through the Hive MCP adapter.')
-  }
-  if (payload.contract === 'session-waggle-v1' || payload.contract === 'session-waggle-cancel-v1') {
-    throw new Error('Explicit GUI Waggle contracts are not available through the Hive MCP adapter.')
-  }
-  if (payload.contract === 'scheduled-tasks-v1') throw new Error(SCHEDULED_TASKS_UNAVAILABLE)
-  return payload.contract === 'session-control-v2'
-    ? requiredSessionControlCapabilities(payload.request.command)
-    : payload.contract === 'session-lifecycle-v2'
-      ? requiredSessionLifecycleCapabilities(payload.request.command)
-      : requiredSessionQueryCapabilities(payload.request.query)
+  return matchBy(payload, 'contract')
+    .with(
+      'local-ui-v1',
+      'local-attachments-v1',
+      'local-compaction-v1',
+      'local-compaction-cancel-v1',
+      'host-ui-v1',
+      'local-update-v1',
+      'local-host-v1',
+      'desktop-service-v1',
+      () =>
+        refuseUnavailable('Local GUI contracts are not available through the Hive MCP adapter.'),
+    )
+    .with('local-access-v1', () =>
+      refuseUnavailable('Profile administration is not available through the Hive MCP adapter.'),
+    )
+    .with('session-waggle-v1', 'session-waggle-cancel-v1', () =>
+      refuseUnavailable(
+        'Explicit GUI Waggle contracts are not available through the Hive MCP adapter.',
+      ),
+    )
+    .with('scheduled-tasks-v1', () => refuseUnavailable(SCHEDULED_TASKS_UNAVAILABLE))
+    .with('parallel-waggle-v1', () => refuseUnavailable(PARALLEL_WAGGLE_UNAVAILABLE))
+    .with('session-control-v2', (control) =>
+      requiredSessionControlCapabilities(control.request.command),
+    )
+    .with('session-lifecycle-v2', (lifecycle) =>
+      requiredSessionLifecycleCapabilities(lifecycle.request.command),
+    )
+    .with('session-query-v2', (query) => requiredSessionQueryCapabilities(query.request.query))
+    .exhaustive()
 }
 
 export { assertSuccessfulMcpSessionResult, prepareMcpSessionFilesystemScope }
 
-function payloadProjectPath(payload: LocalSessionCommandPayload) {
+export function payloadProjectPath(payload: LocalSessionCommandPayload) {
   if (payload.contract === 'session-lifecycle-v2') {
     const command = payload.request.command
     if (command.operation !== 'create' && command.operation !== 'launch') return undefined
     return isChatLifecycleCommand(command) ? undefined : command.projectPath
+  }
+  if (payload.contract === 'parallel-waggle-v1') {
+    const command = payload.request.command
+    return command.operation === 'run' ? command.projectPath : undefined
   }
   if (payload.contract !== 'session-query-v2') return
   const query = payload.request.query

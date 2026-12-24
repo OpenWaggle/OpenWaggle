@@ -3,6 +3,7 @@ import type { ResolvedAgentDefinitionSnapshot } from '@shared/types/agent-defini
 import {
   isChatLifecycleCommand,
   type ProjectLifecycleCommand,
+  type SessionLifecycleCommand,
 } from '@shared/types/session-lifecycle'
 import { sessionWorktreeBranchForId } from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
@@ -66,9 +67,9 @@ export function lifecycleRootForCommand(
     if (source.project_path !== null) {
       return { rootPath: source.project_path, chat: false } satisfies LifecycleRoot
     }
-    // A Chat's Workers share its Chat folder (ADR 0076). Forking a Chat is not offered, and any
-    // other Session with no project has no Workspace to fork or spawn into, so both are refused
-    // rather than given a project they do not have.
+    // A Chat's Workers share its Chat folder (ADR 0076). A fork of a Chat is prepared before this
+    // (`forkedChatTitle`), and any other Session with no project has no Workspace to fork or
+    // spawn into, so both are refused rather than given a project they do not have.
     if (
       command.operation === 'spawn' &&
       source.workspace_kind === 'chat-folder' &&
@@ -79,6 +80,25 @@ export function lifecycleRootForCommand(
     return yield* Effect.fail(
       preparationError('source-session-has-no-project', { sourceSessionId }),
     )
+  })
+}
+
+/**
+ * The title of the Chat a fork starts from, or null when the command is no fork of a Chat. A fork
+ * of a Chat (the Session that owns a Chat folder, not a Worker sharing it) is a new Chat in a Chat
+ * folder of its own (ADR 0106): Ask other models forks a Chat that way, once for each model.
+ */
+export function forkedChatTitle(sql: SqlClient.SqlClient, command: SessionLifecycleCommand) {
+  if (command.operation !== 'fork') return Effect.succeed(null)
+  return Effect.gen(function* () {
+    const rows = yield* sql<{ readonly title: string }>`
+      SELECT sessions.title
+      FROM sessions
+      JOIN session_chat_folders ON session_chat_folders.session_id = sessions.id
+      WHERE sessions.id = ${command.sourceSessionId} AND sessions.project_path IS NULL
+      LIMIT 1
+    `
+    return rows[0]?.title ?? null
   })
 }
 

@@ -4,12 +4,26 @@
  * composer and `hive launch` use: the Session lifecycle's `launch`, Session Control and the
  * Session queries. The service owns the group; this owns none of it.
  */
+import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { ThinkingLevel } from '@shared/types/settings'
+import type { ParallelWaggleGroupAuthority } from './parallel-waggle-group-repository'
+import type { ParallelWaggleAskSource } from '../domain/parallel-waggle/parallel-waggle-ask-source'
 import type { ParallelWaggleSessionFacts } from '../domain/parallel-waggle/parallel-waggle-session-facts'
 import { Context, type Effect } from 'effect'
 
-export interface ParallelWaggleLaunchInput {
+/**
+ * What a call is held to: the narrowest Authorization ceiling, capabilities and scope of the callers
+ * the group runs for (ADR 0106). The Session lifecycle and Session Control clamp the new Session and
+ * the Run by them, as they do for the same caller on `hive launch`. Null or absent is the person,
+ * held to nothing.
+ */
+export interface ParallelWaggleCeilingInput {
+  readonly authorizationCeiling?: AgentAuthorizationMode | null
+  readonly authority?: ParallelWaggleGroupAuthority | null
+}
+
+export interface ParallelWaggleLaunchInput extends ParallelWaggleCeilingInput {
   /** Names the launch: a replay with the same key returns the Session it made. */
   readonly idempotencyKey: string
   /** The project folder; null launches a Chat in a Chat folder of its own (ADR 0076). */
@@ -31,12 +45,34 @@ export type ParallelWaggleLaunchOutcome =
   /** The Host refused to make the Session; the sentence is for the person. */
   | { readonly status: 'refused'; readonly message: string }
 
-export interface ParallelWaggleRestartInput {
+export interface ParallelWaggleRestartInput extends ParallelWaggleCeilingInput {
   readonly sessionId: SessionId
   readonly prompt: string
   /** Unbound attachments of the caller that no other Session holds. */
   readonly attachmentIds: readonly string[]
+  /** The model and thinking level the Run starts with; a forked Attempt has the source's until then. */
+  readonly model?: SupportedModelId
+  readonly thinkingLevel?: ThinkingLevel
 }
+
+/** One Attempt forked from the Session Ask other models starts from (decision 4). */
+export interface ParallelWaggleForkInput extends ParallelWaggleCeilingInput {
+  /** Names the fork: a replay with the same key returns the Session it made. */
+  readonly idempotencyKey: string
+  readonly sourceSessionId: SessionId
+  /** The message the fork stops before. */
+  readonly nodeId: string
+  /** The commit the fork's own worktree starts from; null starts it from the project's HEAD. */
+  readonly baseCommit: string | null
+  /** The project folder; null forks a Chat into a Chat folder of its own. */
+  readonly projectPath: string | null
+  readonly title?: string
+}
+
+export type ParallelWaggleForkOutcome =
+  | { readonly status: 'forked'; readonly sessionId: SessionId }
+  /** The Host refused to make the fork; the sentence is for the person. */
+  | { readonly status: 'refused'; readonly message: string }
 
 export type ParallelWaggleRestartOutcome =
   | { readonly status: 'started' }
@@ -86,6 +122,21 @@ export interface ParallelWaggleSessionsShape {
   readonly restart: (
     input: ParallelWaggleRestartInput,
   ) => Effect.Effect<ParallelWaggleRestartOutcome, Error>
+  /**
+   * The Session Ask other models starts from, with the message to ask about; null when the
+   * Session does not exist. `messageNodeId` names a message of the person, else the latest.
+   */
+  readonly askSource: (input: {
+    readonly sessionId: SessionId
+    readonly messageNodeId?: string
+  }) => Effect.Effect<ParallelWaggleAskSource | null, Error>
+  /**
+   * Forks the source just before `nodeId` into a Session with a worktree of its own (a Chat: a
+   * Chat folder of its own), as `fork --position before` does.
+   */
+  readonly forkBefore: (
+    input: ParallelWaggleForkInput,
+  ) => Effect.Effect<ParallelWaggleForkOutcome, Error>
   /** Archives the Session with its Hive Workers, as the sidebar does. */
   readonly archive: (sessionId: SessionId) => Effect.Effect<void, Error>
   /**

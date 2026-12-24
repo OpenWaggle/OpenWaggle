@@ -15,6 +15,8 @@ import type { InlineVisualizationService } from '../ports/inline-visualization-s
 import type { LocalSessionProfileRepository } from '../ports/local-session-profile-repository'
 import type { ProviderService } from '../ports/provider-service'
 import type { ChatProjectMoveRepository } from '../ports/chat-project-move-repository'
+import type { ParallelWaggleService } from '../ports/parallel-waggle-service'
+import type { ParallelWaggleSettingsRepository } from '../ports/parallel-waggle-settings-repository'
 import type { ScheduledTaskRepository } from '../ports/scheduled-task-repository'
 import type { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
 import type { SessionControlAttachmentService } from '../ports/session-control-attachment-service'
@@ -102,6 +104,8 @@ export type SessionToolDependencies =
   | SessionExportResourceResolver
   | SessionWaitService
   | ProviderService
+  | ParallelWaggleService
+  | ParallelWaggleSettingsRepository
   | ScheduledTaskRepository
   | SettingsService
 

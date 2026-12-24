@@ -12,7 +12,7 @@ import type {
   ParallelWaggleMemberRecord,
   ParallelWaggleStoredVariant,
 } from '../../ports/parallel-waggle-group-repository'
-import { refusal, type ParallelWaggleContext } from './parallel-waggle-context'
+import { groupHold, refusal, type ParallelWaggleContext } from './parallel-waggle-context'
 import { memberWorkspace, plannedAttempts } from './parallel-waggle-plan'
 
 const logger = createLogger('parallel-waggle')
@@ -63,6 +63,7 @@ export function launchMember(
         thinkingLevel: member.thinkingLevel,
         prompt: member.launchPrompt ?? group.promptText,
         attachmentIds: member.launchAttachmentIds,
+        ...groupHold(group),
         ...(member.fusion === null
           ? {}
           : { title: `Fusion: ${group.title}`.slice(0, FUSION_TITLE_MAX_LENGTH) }),

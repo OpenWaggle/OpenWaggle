@@ -12,7 +12,10 @@ import { makesChatForThePerson } from '../domain/session-control/chat-creation'
 import { LocalSessionCommandAuthorizationError } from '../errors'
 import { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
 import { SettingsService } from '../services/settings-service'
-import { authorizeLocalSessionCommandCapabilities } from './local-session-capability-authorization'
+import {
+  authorizeLocalSessionCommandCapabilities,
+  type CapabilityAuthorizedPayload,
+} from './local-session-capability-authorization'
 import { authorizeDelegationFilterTargets } from './local-session-delegation-filter-authorization'
 import {
   authorizeTargetForCaller,
@@ -29,23 +32,7 @@ export {
   refreshNamedProfileCaller,
 } from './local-session-derived-authority'
 
-type AuthorizedLocalSessionCommandPayload = Exclude<
-  LocalSessionCommandPayload,
-  {
-    contract:
-      | 'local-ui-v1'
-      | 'local-attachments-v1'
-      | 'local-compaction-v1'
-      | 'local-compaction-cancel-v1'
-      | 'session-waggle-v1'
-      | 'session-waggle-cancel-v1'
-      | 'scheduled-tasks-v1'
-      | 'host-ui-v1'
-      | 'desktop-service-v1'
-      | 'local-update-v1'
-      | 'local-host-v1'
-  }
->
+type AuthorizedLocalSessionCommandPayload = CapabilityAuthorizedPayload
 
 function requestedRunAuthorizationOverride(payload: AuthorizedLocalSessionCommandPayload) {
   if (payload.contract === 'session-query-v2' || payload.contract === 'local-access-v1') return
@@ -233,6 +220,8 @@ function classifyLocalSessionPayload(payload: LocalSessionCommandPayload) {
       'session-waggle-cancel-v1',
       // Scheduled tasks authorize themselves (`scheduled-task-commands.ts`); never as a probe.
       'scheduled-tasks-v1',
+      // Parallel Waggle operations authorize themselves (`parallel-waggle-operation-authorization.ts`).
+      'parallel-waggle-v1',
       () => ({ kind: 'gui-only' as const }),
     )
     .otherwise((payload) => ({ kind: 'external' as const, payload }))

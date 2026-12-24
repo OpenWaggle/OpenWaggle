@@ -73,5 +73,9 @@ export function assertSuccessfulMcpSessionResult(
       ),
     )
   }
+  if (value.contract === 'parallel-waggle-v1' && value.response.outcome.effect === 'rejected') {
+    const { code, kind, message } = value.response.outcome
+    throw new Error(mcpRefusalMessage(code, kind, message))
+  }
   return value
 }

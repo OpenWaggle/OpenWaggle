@@ -129,6 +129,21 @@ export const addParallelWaggleAttemptCommandSchema = Schema.Struct({
   variantLabel: Schema.optionalKey(parallelWaggleVariantLabelSchema),
 })
 
+/**
+ * Ask other models (v1.1): starts a group from an existing Session. The Session joins as an
+ * Attempt; each of `models` forks it just before a message of the person and gets the message
+ * again. Callers other than the window reach it through `parallel-waggle-v1`'s `run`.
+ */
+export const askOtherModelsCommandSchema = Schema.Struct({
+  idempotencyKey: idempotencyKeySchema,
+  sessionId: sessionIdSchema,
+  /** The user message to ask about; the Session's latest one when left out. */
+  messageNodeId: Schema.optionalKey(sessionInputIdSchema),
+  models: lineupModelsSchema,
+  fusion: Schema.optionalKey(parallelWaggleFusionSettingsSchema),
+  title: Schema.optionalKey(sessionTitleSchema),
+})
+
 /** Renames an active Parallel Waggle group on the Session Host. */
 export const renameParallelWaggleGroupCommandSchema = Schema.Struct({
   groupId: parallelWaggleGroupIdSchema,

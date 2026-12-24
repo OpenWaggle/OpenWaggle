@@ -125,6 +125,10 @@ Choose **Keep** on an attempt, or **Keep this** inside its session, and confirm.
 
 An archived attempt's worktree with no changes is removed at once. One with changes stays on disk, and you can restore it from the archived session. Tick **Also remove other worktrees** before you confirm to remove those too. OpenWaggle first saves each one's changes under a hidden Git ref that goes away when you delete the session.
 
+### Run a Parallel Waggle from a terminal or an agent
+
+`openwaggle waggle run` starts the same group from a terminal. Name models with `--models`, name a saved lineup with `--lineup`, or name neither to use your default lineup. In a project that sets its own default lineup, that one wins. With `--from-session`, it asks other models about a message you already sent: the session joins the group, and each new model forks the session just before that message and works from the code as that turn left it. The [command line reference](/docs/developer-workflow/command-line#waggle) lists the options. An agent in OpenWaggle uses the `hive` tool's `waggle_run` action, and another agent tool uses the `openwaggle_waggle` [MCP tool](/docs/configuration/mcp-reference#the-openwaggle_waggle-tool). Both return at once. The attempts are ordinary sessions that nothing wakes the agent about, so it reads the group again until it settles.
+
 ## Edit pairs and lineups
 
 The **Waggle Mode** page is where you manage what the message box offers. Open it from the [sidebar](/docs/using-openwaggle/sidebar#open-a-page). Changes save as you make them, so there is no save button.

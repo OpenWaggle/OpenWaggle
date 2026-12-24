@@ -71,6 +71,7 @@ function humanOutcome(value: unknown) {
 type CliEnvelopeGroup =
   | 'hive'
   | 'schedules'
+  | 'waggle'
   | 'host'
   | 'access'
   | 'agents'
