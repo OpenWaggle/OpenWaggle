@@ -43,7 +43,7 @@ export function SourceViewRows({
         aria-setsize={lineStarts.length}
         className={cn(
           'absolute left-0 flex min-w-full whitespace-pre',
-          targetLine === lineIndex + 1 && 'bg-accent/10',
+          targetLine === lineIndex + 1 && 'bg-accent-fill/10',
         )}
         style={{
           height: lineHeight,

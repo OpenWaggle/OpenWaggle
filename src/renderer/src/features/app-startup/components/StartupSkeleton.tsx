@@ -1,4 +1,3 @@
-import openwaggleLockup from '@/assets/openwaggle-lockup.png'
 // Inline, like the page's own frame: it paints with the first frame, with no request to wait for.
 import openwaggleMark from '@/assets/openwaggle-mark.png?inline'
 
@@ -33,11 +32,11 @@ export function StartupSkeleton({ notice }: { readonly notice?: string }) {
         {/* The sidebar's own brand area: drag region, then the 28px lockup. */}
         <div className="drag-region h-8 shrink-0" />
         <div className="drag-region flex shrink-0 items-center px-3.5 pt-2.5 pb-1.5">
-          <img src={openwaggleLockup} alt="OpenWaggle" className="h-7 w-auto object-contain" />
+          <span role="img" aria-label="OpenWaggle" className="brand-lockup h-7" />
         </div>
       </div>
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="drag-region h-12 shrink-0 border-b border-border bg-bg" />
+        <div className="drag-region h-12 shrink-0 border-b border-border bg-bg-title-bar" />
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-6">
           {/* The new-chat screen's mark (WelcomeScreen), at its size. */}
           <img src={openwaggleMark} alt="" decoding="sync" className="size-20 object-contain" />

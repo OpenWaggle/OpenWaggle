@@ -128,7 +128,7 @@ function videoReady(settings: WebSearchSettings, keys: ReadonlySet<string>) {
 export function WebSearchAdvanced({ model }: { readonly model: WebSearchSettingsModel }) {
   const { settings, keys } = model
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-bg">
+    <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
       <WebSearchSettingRow
         name="Order for Automatic"
         description="When a service fails or reaches its limit, the next one is tried."

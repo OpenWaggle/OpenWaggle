@@ -84,7 +84,7 @@ export function WorktreeGroup(props: {
             <p className="pl-5.5 text-xs text-text-tertiary">{copy.description}</p>
             <ul
               aria-label={copy.title}
-              className="overflow-hidden rounded-lg border border-border bg-bg"
+              className="overflow-hidden rounded-lg border border-border bg-bg-card"
             >
               {props.entries.map((entry) => (
                 <WorktreeInventoryRow

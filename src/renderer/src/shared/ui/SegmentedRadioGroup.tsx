@@ -65,8 +65,10 @@ export function SegmentedRadioGroup<Value extends string>({
   }
 
   return (
+    // A grey box: in light its checked option takes the card's step (ADR 0105), wherever it sits.
     <div
       role="radiogroup"
+      data-surface="card"
       aria-label={label}
       aria-busy={pending ? true : undefined}
       className={cn(

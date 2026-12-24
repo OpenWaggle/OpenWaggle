@@ -108,7 +108,7 @@ function SelectionBox({ checked }: { readonly checked: boolean }) {
       aria-hidden="true"
       className={cn(
         'ml-auto grid size-4 flex-none place-items-center rounded border',
-        checked ? 'border-accent bg-accent text-bg' : 'border-border bg-bg',
+        checked ? 'border-accent-fill bg-accent-fill text-on-accent' : 'border-border bg-bg',
       )}
     >
       {checked ? <Check className="size-3" /> : null}

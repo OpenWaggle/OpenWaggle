@@ -22,7 +22,7 @@ export function BackgroundStartOffer() {
   if (dismissed || !hasTasks || !status?.supported || status.enabled) return null
 
   return (
-    <output className="flex items-start gap-3 rounded-lg border border-accent/30 bg-accent/5 px-4 py-3">
+    <output className="flex items-start gap-3 rounded-lg border border-accent/30 bg-accent-fill/5 px-4 py-3">
       <Power aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
       <div className="min-w-0 flex-1 text-xs">
         <p className="font-medium text-text-primary">

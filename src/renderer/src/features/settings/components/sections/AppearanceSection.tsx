@@ -44,7 +44,7 @@ function ReviewAppearanceSettings() {
           Keep code review readable without changing the underlying patch.
         </p>
       </div>
-      <div className="overflow-hidden rounded-lg border border-border bg-bg">
+      <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-3">
           <span>
             <span className="block text-xs font-medium text-text-primary">Diff layout</span>
@@ -113,7 +113,7 @@ function RightPanelAppearanceSettings() {
           use ⌥↑ and ⌥↓.
         </p>
       </div>
-      <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-bg px-4 py-3">
+      <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-bg-card px-4 py-3">
         <span>
           <span className="block text-xs font-medium text-text-primary">
             When the panel is closed
@@ -164,7 +164,7 @@ function AccessibilityAppearanceSettings() {
           preferred everyday theme.
         </p>
       </div>
-      <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-bg px-4 py-3">
+      <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-bg-card px-4 py-3">
         <span>
           <span className="block text-xs font-medium text-text-primary">Reduce motion</span>
           <span className="mt-0.5 block text-xs text-text-muted">

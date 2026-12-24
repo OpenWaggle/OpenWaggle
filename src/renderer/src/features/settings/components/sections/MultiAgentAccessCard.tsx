@@ -52,7 +52,7 @@ function SavedProjectOverrides({
   if (projects.length === 0) return null
 
   return (
-    <details className="rounded-lg border border-border bg-bg text-xs">
+    <details className="rounded-lg border border-border bg-bg-card text-xs">
       <summary className="cursor-pointer px-4 py-3 font-medium text-text-primary">
         Saved project overrides ({projects.length})
       </summary>
@@ -138,7 +138,7 @@ export function MultiAgentAccessCard() {
           Control agent-created Workers and how many run at once. Your own runs are never limited.
         </p>
       </div>
-      <div className="overflow-hidden rounded-lg border border-border bg-bg">
+      <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
         <SettingRow
           label="Agent-created Workers"
           description="Let agents launch Worker Sessions in this app."

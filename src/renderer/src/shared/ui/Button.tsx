@@ -34,10 +34,11 @@ const BUTTON_BASE_CLASS =
 const BUTTON_UNSTYLED_BASE_CLASS = 'disabled:cursor-not-allowed disabled:opacity-50'
 
 const BUTTON_VARIANT_CLASS = {
-  primary: 'bg-gradient-to-b from-accent to-accent-dim text-bg hover:brightness-110',
+  primary:
+    'bg-gradient-to-b from-accent-fill to-accent-fill-dim text-on-accent hover:brightness-110',
   secondary:
     'border border-border bg-bg text-text-secondary hover:bg-bg-hover hover:text-text-primary',
-  accent: 'border border-accent/30 bg-accent/5 text-accent hover:bg-accent/10',
+  accent: 'border border-accent/30 bg-accent-fill/5 text-accent hover:bg-accent-fill/10',
   danger: 'border border-error/30 bg-error/10 text-error-text hover:bg-error/18',
   ghost: 'text-text-tertiary hover:bg-bg-hover hover:text-text-secondary',
   subtle: 'bg-bg-hover text-text-tertiary hover:text-text-secondary',

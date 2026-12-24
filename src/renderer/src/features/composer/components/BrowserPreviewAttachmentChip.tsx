@@ -65,8 +65,8 @@ export function BrowserPreviewAttachmentChip({
   const summary = annotationSummary(context)
 
   return (
-    <div className="group/chip inline-flex min-w-0 max-w-96 items-center gap-2 rounded-lg border border-accent/25 bg-accent/5 px-2.5 py-1.5 text-xs">
-      <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent/10">
+    <div className="group/chip inline-flex min-w-0 max-w-96 items-center gap-2 rounded-lg border border-accent/25 bg-accent-fill/5 px-2.5 py-1.5 text-xs">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent-fill/10">
         <ScanSearch className="size-4 text-accent" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">

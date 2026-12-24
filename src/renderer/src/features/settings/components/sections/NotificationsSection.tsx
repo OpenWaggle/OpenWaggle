@@ -76,7 +76,7 @@ export function NotificationsSection() {
     <SettingsSectionContainer className="space-y-6">
       <div className="space-y-3">
         <h3 className="text-base font-semibold text-text-primary">Notifications</h3>
-        <div className="overflow-hidden rounded-lg border border-border bg-bg">
+        <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
           <Row
             label="Desktop notifications"
             description="Hear about the types turned on below, even when OpenWaggle is in the background."
@@ -94,7 +94,7 @@ export function NotificationsSection() {
 
       <div className="space-y-3">
         <h3 className="text-base font-semibold text-text-primary">What notifies</h3>
-        <div className="overflow-hidden rounded-lg border border-border bg-bg">
+        <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
           {DESKTOP_NOTIFICATION_CATEGORIES.map((category) => (
             <Row
               key={category}
@@ -128,7 +128,7 @@ export function NotificationsSection() {
 
       <div className="space-y-3">
         <h3 className="text-base font-semibold text-text-primary">Presentation</h3>
-        <div className="overflow-hidden rounded-lg border border-border bg-bg">
+        <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
           <Row
             label="While OpenWaggle is focused"
             description="For a Session other than the one on screen. The one on screen never notifies."

@@ -66,7 +66,7 @@ function FileReferenceChip({ reference }: { readonly reference: string }) {
   return (
     <Button
       variant="unstyled"
-      className={`${referenceChipClassName()} hover:bg-accent/20`}
+      className={`${referenceChipClassName()} hover:bg-accent-fill/20`}
       title={`Open ${filePath}`}
       onClick={() => openWorkspaceFile(filePath)}
     >
@@ -94,7 +94,7 @@ function skillReferenceName(reference: string) {
 
 function referenceChipClassName() {
   return cn(
-    'bg-accent/10 text-accent rounded px-1.5 py-0.5 text-sm',
+    'bg-accent-fill/10 text-accent rounded px-1.5 py-0.5 text-sm',
     'inline-flex items-center gap-1',
     'select-none cursor-default',
   )

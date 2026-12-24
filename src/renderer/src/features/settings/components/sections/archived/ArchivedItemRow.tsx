@@ -68,7 +68,7 @@ export function ArchivedItemRow({
       data-qa="archived-item-row"
       className={cn(
         'group flex items-start gap-3 rounded-md border px-3 py-2 transition-colors',
-        selected ? 'border-accent/30 bg-accent/8' : 'border-border hover:border-border-light',
+        selected ? 'border-accent/30 bg-accent-fill/8' : 'border-border hover:border-border-light',
       )}
     >
       <Checkbox

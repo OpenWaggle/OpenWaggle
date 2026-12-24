@@ -185,7 +185,7 @@ function statusClassName(tone: StatusTone) {
     return 'border-border bg-bg-tertiary text-text-tertiary'
   }
 
-  return 'border-accent/25 bg-accent/10 text-accent'
+  return 'border-accent/25 bg-accent-fill/10 text-accent'
 }
 
 function InteractionStatusBadge({
@@ -232,7 +232,7 @@ function NotificationRow({ item }: { readonly item: AgentInteractionTranscriptIt
   return (
     <section
       className={cn(
-        'rounded-xl border p-3 shadow-[0_18px_48px_-36px_rgb(0_0_0/0.9)]',
+        'rounded-xl border p-3 shadow-notice',
         isError ? 'border-error/30 bg-error/10' : 'border-warning/30 bg-warning/10',
       )}
     >

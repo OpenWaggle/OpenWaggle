@@ -118,7 +118,7 @@ function ProjectFacts({ project }: { readonly project: UsageCostLayoutProject })
         {project.sessionCount} session{project.sessionCount === 1 ? '' : 's'}
       </span>
       {project.worktreeCount > 0 ? (
-        <span className="flex items-center gap-1 rounded bg-accent/10 px-1.5 text-accent">
+        <span className="flex items-center gap-1 rounded bg-accent-fill/10 px-1.5 text-accent">
           <GitBranch aria-hidden="true" className="size-3" />
           {project.worktreeCount} worktree{project.worktreeCount === 1 ? '' : 's'}
         </span>

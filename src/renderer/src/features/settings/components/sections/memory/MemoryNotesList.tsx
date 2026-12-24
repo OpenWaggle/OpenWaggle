@@ -42,7 +42,7 @@ function NoteGroup(props: {
   return (
     <section
       aria-label={props.title}
-      className="overflow-hidden rounded-lg border border-border bg-bg"
+      className="overflow-hidden rounded-lg border border-border bg-bg-card"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-bg-secondary px-5 py-2.5">
         <h4 className="text-sm font-semibold text-text-primary">{props.title}</h4>

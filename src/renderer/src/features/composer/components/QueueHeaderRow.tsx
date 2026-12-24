@@ -13,7 +13,7 @@ import {
 } from '../hooks/useNeedsYouFit'
 
 const QUEUE_STATE_BUTTON_CLASS =
-  'ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-accent hover:bg-accent/8 aria-disabled:text-text-muted aria-disabled:opacity-50'
+  'ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-accent hover:bg-accent-fill/8 aria-disabled:text-text-muted aria-disabled:opacity-50'
 
 function resumeTitle(headNeedsAttention: boolean) {
   return headNeedsAttention

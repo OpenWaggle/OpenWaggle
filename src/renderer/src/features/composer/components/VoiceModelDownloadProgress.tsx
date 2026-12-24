@@ -40,9 +40,9 @@ export function VoiceModelDownloadProgress({ status }: { readonly status: VoiceM
         className="h-1 overflow-hidden rounded-full bg-bg-tertiary"
       >
         {percent === null ? (
-          <span className="attachment-progress-indeterminate block h-full w-1/3 rounded-full bg-accent" />
+          <span className="attachment-progress-indeterminate block h-full w-1/3 rounded-full bg-accent-fill" />
         ) : (
-          <div className="h-full bg-accent" style={{ width: `${String(percent)}%` }} />
+          <div className="h-full bg-accent-fill" style={{ width: `${String(percent)}%` }} />
         )}
       </div>
     </div>

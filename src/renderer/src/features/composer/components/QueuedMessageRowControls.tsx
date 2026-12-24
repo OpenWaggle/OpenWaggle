@@ -46,7 +46,7 @@ export function QueuedMessageRowControls({
           onClick={() => actions.onSteer(item.id)}
           disabled={attention}
           title={attention ? 'Send this message as you before steering it.' : undefined}
-          className="flex items-center gap-1 rounded-md bg-accent/8 px-2 py-1 pointer-coarse:min-h-touch"
+          className="flex items-center gap-1 rounded-md bg-accent-fill/8 px-2 py-1 pointer-coarse:min-h-touch"
         >
           <ArrowUp className="size-3 text-accent" />
           <span className="text-xs font-semibold text-accent">Steer</span>
@@ -66,7 +66,7 @@ export function QueuedMessageRowControls({
               ? 'Send this message now under your own access. It keeps showing who queued it.'
               : 'Send this message in its turn under your own access. It keeps showing who queued it.'
           }
-          className="flex items-center gap-1 rounded-md bg-accent/8 px-2 py-1 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:min-h-touch"
+          className="flex items-center gap-1 rounded-md bg-accent-fill/8 px-2 py-1 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:min-h-touch"
         >
           <Send className="size-3 text-accent" />
           {/* One line: it wrapped to "Send / as me" on a 320px phone page with touch. */}

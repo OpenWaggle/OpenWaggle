@@ -135,7 +135,10 @@ describe('Sidebar sections (ADR 0093)', () => {
 
     const strip = qa('sidebar-titlebar')[0]
     const hide = within(strip ?? document.body).getByRole('button', { name: 'Hide sidebar' })
-    expect(within(strip ?? document.body).getByAltText('OpenWaggle')).toBeInTheDocument()
+    // The stylesheet picks the lockup's image per Appearance through this class (ADR 0105).
+    expect(within(strip ?? document.body).getByRole('img', { name: 'OpenWaggle' })).toHaveClass(
+      'brand-lockup',
+    )
     expect(hide).toHaveAttribute('aria-expanded', 'true')
     expect(hide).toHaveAttribute('data-qa', 'sidebar-hide')
     // How the header's Show sidebar finds it, to hand focus back.

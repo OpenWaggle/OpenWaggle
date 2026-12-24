@@ -212,7 +212,7 @@ export function Header() {
     <>
       <header
         className={cn(
-          '@container/header drag-region flex shrink-0 items-center gap-3 overflow-hidden border-b border-border bg-bg px-5',
+          '@container/header drag-region flex shrink-0 items-center gap-3 overflow-hidden border-b border-border bg-bg-title-bar px-5',
           currentSessionIdentity ? 'h-14' : 'h-12',
         )}
       >

@@ -33,7 +33,8 @@ describe('Button', () => {
     )
 
     expect(screen.getByRole('button', { name: 'Ship' })).toHaveClass(
-      'from-accent',
+      'from-accent-fill',
+      'text-on-accent',
       'px-7',
       'rounded-full',
       'w-full',

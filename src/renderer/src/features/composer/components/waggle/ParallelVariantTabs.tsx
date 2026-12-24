@@ -55,7 +55,7 @@ export function ParallelVariantTabs({ draft }: { readonly draft: ParallelWaggleD
             className={cn(
               'inline-flex h-6 items-center rounded-md border text-xs transition-colors',
               isActive
-                ? 'border-accent/40 bg-accent/12 text-text-primary'
+                ? 'border-accent/40 bg-accent-fill/12 text-text-primary'
                 : 'border-border-light bg-bg-secondary/60 text-text-secondary hover:bg-bg-hover/70 hover:text-text-primary',
             )}
           >

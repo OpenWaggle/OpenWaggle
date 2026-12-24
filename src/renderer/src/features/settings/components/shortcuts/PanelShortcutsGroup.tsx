@@ -207,7 +207,10 @@ export function PanelShortcutsGroup(props: {
       {groups.map((group) => (
         <div key={group.id} className="space-y-1.5">
           <h4 className="text-xs font-medium text-text-secondary">{group.title}</h4>
-          <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-bg-secondary">
+          <div
+            data-surface="card"
+            className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-bg-secondary"
+          >
             {group.rows.map((row) => (
               <PanelShortcutItem
                 key={`${row.id}:${row.binding === null ? '' : shortcutBindingKey(row.binding)}`}

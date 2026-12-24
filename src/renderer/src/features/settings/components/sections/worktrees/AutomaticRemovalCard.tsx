@@ -109,7 +109,7 @@ export function AutomaticRemovalCard(props: {
   return (
     <section
       aria-label="Automatic cleanup"
-      className="space-y-3 rounded-lg border border-border bg-bg px-4 py-4"
+      className="space-y-3 rounded-lg border border-border bg-bg-card px-4 py-4"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">

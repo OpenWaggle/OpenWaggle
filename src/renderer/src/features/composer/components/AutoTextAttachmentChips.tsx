@@ -155,7 +155,7 @@ export function AutoTextAttachmentChips({
             className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-bg-tertiary"
           >
             <span
-              className="block h-full bg-accent transition-[width] duration-100"
+              className="block h-full bg-accent-fill transition-[width] duration-100"
               style={{ width: `${String(chip.progressPercent)}%` }}
             />
           </span>

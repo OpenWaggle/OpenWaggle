@@ -10,7 +10,7 @@ export function SessionTreeBadge({ label, tone }: SessionTreeBadgeProps) {
     <span
       className={cn(
         'rounded border px-1 py-0.5 text-xs leading-none',
-        tone === 'accent' && 'border-accent/40 bg-accent/10 text-accent',
+        tone === 'accent' && 'border-accent/40 bg-accent-fill/10 text-accent',
         tone === 'muted' && 'border-border bg-bg-secondary text-text-muted',
         tone === 'warning' && 'border-warning/40 bg-warning/10 text-warning',
       )}

@@ -13,7 +13,7 @@ export function SettingsContributionSlot({
   const extraPills = eligibilityPills(entry)
 
   return (
-    <article className="rounded-lg border border-border bg-bg p-4">
+    <article className="rounded-lg border border-border bg-bg-card p-4">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">

@@ -33,7 +33,7 @@ export function SessionForkSelector({
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-bg/45 p-4">
       <section className="w-full max-w-130 rounded-xl border border-border-light bg-bg-secondary p-4 shadow-2xl">
         <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
+          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-fill/10 text-accent">
             <GitBranch className="size-4" />
           </span>
           <div className="min-w-0 flex-1">

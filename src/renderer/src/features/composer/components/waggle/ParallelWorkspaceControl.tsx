@@ -46,7 +46,7 @@ export function ParallelWorkspaceControl({ draft }: { readonly draft: ParallelWa
         trigger={({ toggle }) => (
           <Button
             aria-label={`Where attempts run: ${PARALLEL_WORKSPACE_LABEL[settings.workspace]}`}
-            className={cn(CONTEXT_MENU_TRIGGER_CLASS, 'bg-accent/12 text-text-primary')}
+            className={cn(CONTEXT_MENU_TRIGGER_CLASS, 'bg-accent-fill/12 text-text-primary')}
             onClick={toggle}
             title={PARALLEL_WORKSPACE_LABEL[settings.workspace]}
             variant="unstyled"

@@ -58,7 +58,10 @@ function Stepper({ page }: { readonly page: number }) {
         >
           <span
             aria-hidden="true"
-            className={cn('h-0.5 rounded-full', index <= page ? 'bg-accent' : 'bg-border-light')}
+            className={cn(
+              'h-0.5 rounded-full',
+              index <= page ? 'bg-accent-fill' : 'bg-border-light',
+            )}
           />
           <span className="truncate">{entry.step}</span>
         </li>
