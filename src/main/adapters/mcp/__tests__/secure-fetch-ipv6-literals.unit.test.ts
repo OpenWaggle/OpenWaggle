@@ -18,14 +18,26 @@ function validate(href: string, options: { throughProxy?: boolean; allowLoopback
 }
 
 describe('MCP targets that are IPv6 literals', () => {
-  it.each(['[fd00::1]', '[fe80::1]', '[::ffff:a00:1]', '[::ffff:7f00:1]', '[::ffff:808:808]'])(
-    'refuses %s, direct or through the proxy',
-    async (host) => {
-      const refusal = `MCP hostname resolves to a private or reserved address: ${host}.`
-      await expect(validate(`https://${host}/mcp`, { throughProxy: true })).rejects.toThrow(refusal)
-      await expect(validate(`https://${host}/mcp`)).rejects.toThrow(refusal)
-    },
-  )
+  it.each([
+    '[fd00::1]',
+    '[fe80::1]',
+    '[::ffff:a00:1]',
+    '[::ffff:7f00:1]',
+    '[::ffff:808:808]',
+    // NAT64 (RFC 6052's 64:ff9b::/96) and 6to4 (2002::/16) carry an IPv4 address, judged as one.
+    '[64:ff9b::a00:1]',
+    '[64:ff9b::a9fe:a9fe]',
+    '[64:ff9b::7f00:1]',
+    '[2002:a00:1::]',
+    '[2002:7f00:1::]',
+    // Teredo (2001::/32) hides its IPv4 address; SIIT (::ffff:0:0:0/96) is refused whole.
+    '[2001::1]',
+    '[::ffff:0:a00:1]',
+  ])('refuses %s, direct or through the proxy', async (host) => {
+    const refusal = `MCP hostname resolves to a private or reserved address: ${host}.`
+    await expect(validate(`https://${host}/mcp`, { throughProxy: true })).rejects.toThrow(refusal)
+    await expect(validate(`https://${host}/mcp`)).rejects.toThrow(refusal)
+  })
 
   it('pins [::1] on the direct route, and refuses it where loopback is not allowed', async () => {
     await expect(validate('http://[::1]:3000/mcp', { throughProxy: true })).resolves.toEqual({
@@ -46,6 +58,35 @@ describe('MCP targets that are IPv6 literals', () => {
     await expect(
       validate('https://[2606:4700:4700::1111]/mcp', { throughProxy: true }),
     ).resolves.toEqual(pinned)
+  })
+
+  it.each(['64:ff9b::808:808', '2002:808:808::'])(
+    'pins [%s], which carries a public IPv4 address, direct or through the proxy',
+    async (address) => {
+      const pinned = { hostname: address, address, family: 6 }
+
+      await expect(validate(`https://[${address}]/mcp`)).resolves.toEqual(pinned)
+      await expect(validate(`https://[${address}]/mcp`, { throughProxy: true })).resolves.toEqual(
+        pinned,
+      )
+    },
+  )
+
+  it('refuses a name that resolves to a NAT64 address of a private IPv4 address', async () => {
+    const url = new URL('https://mcp.example.com/mcp')
+    const target = {
+      url,
+      allowedHosts: normalizeMcpAllowedHosts([url.hostname]),
+      allowInsecurePrivateNetwork: false,
+      resolveHostname: async () => [{ address: '64:ff9b::a00:1', family: 6 }],
+    }
+
+    await expect(validateMcpNetworkTarget(target)).rejects.toThrow(
+      'MCP hostname resolves to a private or reserved address: mcp.example.com.',
+    )
+    await expect(validateMcpNetworkTarget({ ...target, throughProxy: true })).rejects.toThrow(
+      'MCP hostname resolves to a private or reserved address: mcp.example.com.',
+    )
   })
 
   it('compares an allow-list entry and a host without their brackets', () => {
