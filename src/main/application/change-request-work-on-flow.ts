@@ -37,8 +37,19 @@ export interface WorkOnChangeRequestDependencies<E, R> {
   /** The project's remote that holds the request's repository, or null when it has none. */
   readonly remoteName: (projectPath: string) => Effect.Effect<string | null, E, R>
   readonly createSession: (input: NewChangeRequestSession) => Effect.Effect<SessionId, E, R>
-  /** Links the request to the Session, by the person. */
-  readonly link: (sessionId: SessionId, url: string) => Effect.Effect<void, E, R>
+  /**
+   * Links the request to the Session, by the person, with the branches the detail read, so the
+   * page can offer "Open in Changes" before the link's snapshot is read again.
+   */
+  readonly link: (sessionId: SessionId, request: LinkedRequest) => Effect.Effect<void, E, R>
+}
+
+/** What Work on this links of the request it read. */
+export interface LinkedRequest {
+  readonly url: string
+  readonly title: string
+  readonly headRef: string
+  readonly baseRef: string
 }
 
 function refused(reason: WorkOnChangeRequestRefusal, message: string) {
@@ -88,7 +99,12 @@ function startBranch<E, R>(
       branch: prepared.branch,
       baseRef: prepared.baseRef,
     })
-    yield* dependencies.link(sessionId, detail.url)
+    yield* dependencies.link(sessionId, {
+      url: detail.url,
+      title: detail.title,
+      headRef: detail.headRef,
+      baseRef: detail.baseRef,
+    })
     const started: WorkOnChangeRequestResult = {
       status: 'started',
       sessionId,

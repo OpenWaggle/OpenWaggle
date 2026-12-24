@@ -132,3 +132,11 @@ const MAX_REQUEST_KEY_LENGTH = 512
 export const changeRequestLinkedSessionKeysSchema = Schema.Array(
   bounded(MAX_REQUEST_KEY_LENGTH),
 ).pipe(Schema.check(SchemaCheck.maxItems(MAX_LINKED_SESSION_KEYS)))
+
+/**
+ * How a window reads a request, the list or the figure: `fresh` drops the Host's cached answer
+ * (10 s) first, for the page's Refresh. Absent reads through the cache.
+ */
+export const changeRequestReadOptionsSchema = Schema.Struct({
+  fresh: Schema.optionalKey(Schema.Literal(true)),
+})

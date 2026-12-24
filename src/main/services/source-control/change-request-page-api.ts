@@ -1,6 +1,7 @@
 import { type SafeDecodeFailure, type SafeDecodeSuccess, safeDecodeUnknown } from '@shared/schema'
 import {
   changeRequestListQuerySchema,
+  changeRequestReadOptionsSchema,
   changeRequestSectionRequestSchema,
 } from '@shared/schemas/change-request-page'
 import { changeRequestWriteSchema } from '@shared/schemas/change-request-write'
@@ -10,9 +11,10 @@ import type {
 } from '@shared/types/change-request-write'
 import type { LinkedChangeRequestTarget } from '@shared/types/linked-change-request'
 import type { ChangeRequestPageBackend } from './change-request-page-backend'
+import { readReviewFigure } from './change-request-page-figure'
 import { listChangeRequestsForWindow } from './change-request-page-list'
 import { applyChangeRequestWrite, changeRequestWriteCandidate } from './change-request-page-writes'
-import { readChangeRequestSectionByUrl } from './change-request-url-reads'
+import { forgetCachedRequest, readChangeRequestSectionByUrl } from './change-request-url-reads'
 
 /*
  * What the Host's dispatcher calls for the Pull requests page's channels (ADR 0108). Each decodes
@@ -36,21 +38,70 @@ async function decoded<A, T>(
   return answer
 }
 
-/** `change-requests:list` */
-export function listChangeRequestsFromWindow(raw: unknown, backend: ChangeRequestPageBackend) {
-  return decoded(safeDecodeUnknown(changeRequestListQuerySchema, raw), (query) =>
-    listChangeRequestsForWindow(query, backend),
+/**
+ * A window argument and the read options after it, decoded together; `fresh` says the window
+ * asked to read past the cache. Absent options read through it.
+ */
+function withOptions<A>(result: SafeDecodeSuccess<A> | SafeDecodeFailure, rawOptions: unknown) {
+  const options =
+    rawOptions === undefined ? null : safeDecodeUnknown(changeRequestReadOptionsSchema, rawOptions)
+  const failed = !result.success ? result : options?.success === false ? options : null
+  const decoded:
+    | SafeDecodeSuccess<{ readonly value: A; readonly fresh: boolean }>
+    | SafeDecodeFailure =
+    failed ??
+    (result.success
+      ? {
+          success: true,
+          data: {
+            value: result.data,
+            fresh: options?.success === true && options.data.fresh === true,
+          },
+        }
+      : result)
+  return decoded
+}
+
+const NO_ARGUMENT: SafeDecodeSuccess<null> = { success: true, data: null }
+
+/** `change-requests:list`, with its optional `{ fresh: true }`. */
+export function listChangeRequestsFromWindow(
+  raw: unknown,
+  backend: ChangeRequestPageBackend,
+  rawOptions?: unknown,
+) {
+  return decoded(
+    withOptions(safeDecodeUnknown(changeRequestListQuerySchema, raw), rawOptions),
+    ({ value, fresh }) => listChangeRequestsForWindow(value, backend, fresh),
   )
 }
 
-/** `change-request:read`, its section decoded here; the dispatcher decoded the target. */
+/** `change-requests:figure`, with its optional `{ fresh: true }`. */
+export function readReviewFigureFromWindow(
+  backend: ChangeRequestPageBackend,
+  rawOptions?: unknown,
+) {
+  return decoded(withOptions(NO_ARGUMENT, rawOptions), ({ fresh }) =>
+    readReviewFigure(backend, fresh),
+  )
+}
+
+/**
+ * `change-request:read`, its section decoded here; the dispatcher decoded the target. `fresh`
+ * drops the request's cached reads first, so this section and the next ones are read again.
+ */
 export function readChangeRequestFromWindow(
   target: LinkedChangeRequestTarget,
   rawSection: unknown,
   backend: ChangeRequestPageBackend,
+  rawOptions?: unknown,
 ) {
-  return decoded(safeDecodeUnknown(changeRequestSectionRequestSchema, rawSection), (section) =>
-    readChangeRequestSectionByUrl(target, section, backend),
+  return decoded(
+    withOptions(safeDecodeUnknown(changeRequestSectionRequestSchema, rawSection), rawOptions),
+    async ({ value, fresh }) => {
+      if (fresh) await forgetCachedRequest(target, backend)
+      return readChangeRequestSectionByUrl(target, value, backend)
+    },
   )
 }
 
@@ -72,5 +123,3 @@ export function writeChangeRequestFromWindow(
     return answer
   })
 }
-
-export { readReviewFigure } from './change-request-page-figure'

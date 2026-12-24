@@ -173,7 +173,8 @@ export function dispatchHostUiLinkedChangeRequestOperation(
       ),
     )
     .with('change-request:read', () =>
-      requireHostUiArgCount(args, TWO_ARGUMENTS).pipe(
+      // The target, the section and the optional read options (`fresh`).
+      requireHostUiArgCount(args, TWO_ARGUMENTS, THREE_ARGUMENTS).pipe(
         Effect.andThen(decodeSessionOperationArgument(linkedChangeRequestTargetSchema, args[0])),
         Effect.flatMap((target) =>
           Effect.gen(function* () {

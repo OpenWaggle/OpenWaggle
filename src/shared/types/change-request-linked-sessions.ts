@@ -16,6 +16,12 @@ export interface ChangeRequestLinkedSession {
   /** The Session has a Change request watch on this request. */
   readonly watching: boolean
   readonly archived: boolean
+  /**
+   * The Session's worktree, or its project's checkout when it has none, had the request's head
+   * branch checked out when this was read (story 33: "Open in Changes"). False while a new
+   * worktree is not born yet, and before the link's snapshot knows the head branch.
+   */
+  readonly onRequestBranch: boolean
 }
 
 /** `change-requests:linked-sessions`: per key asked, the Sessions that link it, newest link first. */

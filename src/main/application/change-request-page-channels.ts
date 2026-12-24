@@ -10,7 +10,7 @@ import {
   type ChangeRequestWindowAnswer,
   listChangeRequestsFromWindow,
   readChangeRequestFromWindow,
-  readReviewFigure,
+  readReviewFigureFromWindow,
   writeChangeRequestFromWindow,
 } from '../services/source-control/change-request-page-api'
 import type { ChangeRequestPageBackend } from '../services/source-control/change-request-page-backend'
@@ -76,12 +76,16 @@ function write(
   )
 }
 
+/** A read's target, its section and its optional read options. */
+const THREE_ARGUMENTS = 3
+
 function withTarget<A, E, R>(
   args: readonly unknown[],
   count: number,
+  maximum: number,
   run: (target: LinkedChangeRequestTarget) => Effect.Effect<A, E, R>,
 ) {
-  return requireHostUiArgCount(args, count).pipe(
+  return requireHostUiArgCount(args, count, maximum).pipe(
     Effect.andThen(targetArgument(args[0])),
     Effect.flatMap(run),
   )
@@ -96,19 +100,20 @@ export function runChangeRequestPageRead(
   const backend = liveChangeRequestPageBackend(tools)
   return match(channel)
     .with('change-requests:list', () =>
-      requireHostUiArgCount(args, 1).pipe(
-        Effect.andThen(answered(listChangeRequestsFromWindow(args[0], backend))),
+      requireHostUiArgCount(args, 1, TWO_ARGUMENTS).pipe(
+        Effect.andThen(answered(listChangeRequestsFromWindow(args[0], backend, args[1]))),
       ),
     )
     .with('change-requests:figure', () =>
-      requireHostUiArgCount(args, 0).pipe(
-        Effect.andThen(Effect.promise(() => readReviewFigure(backend))),
+      requireHostUiArgCount(args, 0, 1).pipe(
+        Effect.andThen(answered(readReviewFigureFromWindow(backend, args[0]))),
       ),
     )
     .with('change-request:read', () =>
-      withTarget(args, TWO_ARGUMENTS, (target) =>
-        answered(readChangeRequestFromWindow(target, args[1], backend)),
-      ),
+      withTarget(args, TWO_ARGUMENTS, THREE_ARGUMENTS, (target) => {
+        const [, section, options] = args
+        return answered(readChangeRequestFromWindow(target, section, backend, options))
+      }),
     )
     .exhaustive()
 }
@@ -122,7 +127,7 @@ export function runChangeRequestPageChannel(
   const backend = liveChangeRequestPageBackend(tools)
   return match(channel)
     .with('change-requests:write-candidate', 'change-requests:write-confirmed', (named) =>
-      withTarget(args, TWO_ARGUMENTS, (target) =>
+      withTarget(args, TWO_ARGUMENTS, TWO_ARGUMENTS, (target) =>
         write(
           named === 'change-requests:write-candidate' ? 'candidate' : 'apply',
           target,
@@ -132,14 +137,14 @@ export function runChangeRequestPageChannel(
       ),
     )
     .with('change-requests:review-draft', () =>
-      withTarget(args, TWO_ARGUMENTS, (target) =>
+      withTarget(args, TWO_ARGUMENTS, TWO_ARGUMENTS, (target) =>
         decodeSessionOperationArgument(changeRequestReviewDraftOperationSchema, args[1]).pipe(
           Effect.flatMap((operation) => runReviewDraftOperation(target, operation)),
         ),
       ),
     )
     .with('change-requests:work-on', () =>
-      withTarget(args, 1, (target) => workOnChangeRequest(target.url, backend)),
+      withTarget(args, 1, 1, (target) => workOnChangeRequest(target.url, backend)),
     )
     .with('change-requests:linked-sessions', () =>
       requireHostUiArgCount(args, 1).pipe(

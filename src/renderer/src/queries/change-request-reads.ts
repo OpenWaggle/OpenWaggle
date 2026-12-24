@@ -7,6 +7,7 @@ import type { ChangeRequestSectionRead } from '@shared/types/linked-change-reque
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
+import { freshReadArguments } from './change-request-refresh'
 import { useLinkedChangeRequestEvents } from './linked-change-request-events'
 import { changeRequestQueryKeys } from './linked-change-request-keys'
 
@@ -38,7 +39,7 @@ async function readSection<T>(
 ) {
   try {
     const outcome: ChangeRequestOutcome<T> =
-      pick(await api.readChangeRequest({ url }, section)) ??
+      pick(await api.readChangeRequest({ url }, section, ...freshReadArguments(url))) ??
       windowFailure('The Session Host answered with another part of the change request.')
     return outcome
   } catch (error) {

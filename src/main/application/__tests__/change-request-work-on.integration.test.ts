@@ -11,7 +11,9 @@ import { describe, expect, it } from 'vitest'
 import { createGitWorktree } from '../../adapters/git/worktree'
 import { detail, ok } from '../../services/source-control/__tests__/change-request-service-fixtures'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
+import { isRequestHeadBranch, readCheckoutBranch } from '../change-request-linked-session-branch'
 import {
+  type LinkedRequest,
   type NewChangeRequestSession,
   workOnChangeRequestWith,
 } from '../change-request-work-on-flow'
@@ -79,7 +81,7 @@ function page(
 
 function workOn(read: ChangeRequestPageDetail) {
   const created: NewChangeRequestSession[] = []
-  const links: string[] = []
+  const links: LinkedRequest[] = []
   const run = Effect.runPromise(
     workOnChangeRequestWith(read.detail.url, {
       readDetail: () => Effect.succeed(ok(read)),
@@ -89,7 +91,7 @@ function workOn(read: ChangeRequestPageDetail) {
           created.push(input)
           return SessionId('work-on-session')
         }),
-      link: (_sessionId, url) => Effect.sync(() => void links.push(url)),
+      link: (_sessionId, request) => Effect.sync(() => void links.push(request)),
     }),
   )
   return { run, created, links }
@@ -110,7 +112,9 @@ describe('workOnChangeRequestWith against real Git', () => {
     expect(created).toEqual([
       { projectPath: project, title: '#7 Fix', branch: 'feature', baseRef: 'origin/feature' },
     ])
-    expect(links).toEqual([SAME_REPOSITORY.url])
+    expect(links).toEqual([
+      { url: SAME_REPOSITORY.url, title: 'Fix', headRef: 'feature', baseRef: 'main' },
+    ])
     expect(await git(project, ['rev-parse', 'feature'])).toBe(feature)
     expect(await git(project, ['rev-parse', '--abbrev-ref', 'feature@{upstream}'])).toBe(
       'origin/feature',
@@ -125,11 +129,15 @@ describe('workOnChangeRequestWith against real Git', () => {
       baseRef: 'origin/feature',
     })
     expect(born.ok).toBe(true)
-    expect(await git(worktree, ['symbolic-ref', '--short', 'HEAD'])).toBe('feature')
+    // "Open in Changes" (story 33): the worktree is on the head; the project's checkout is not.
+    const head = { provider: 'github', number: 7, headRef: 'feature' }
+    expect(isRequestHeadBranch(await readCheckoutBranch(worktree), head)).toBe(true)
+    expect(isRequestHeadBranch(await readCheckoutBranch(project), head)).toBe(false)
+    expect(await readCheckoutBranch(path.join(root, 'gone'))).toBeNull()
   })
 
   it("gives a fork's head a branch of its own that tracks nothing", async () => {
-    const { project, fork } = await repositories()
+    const { root, project, fork } = await repositories()
     const { run, created } = workOn(page(project, { ...FORK, title: `  ${'Long '.repeat(200)}` }))
 
     expect(await run).toMatchObject({
@@ -143,6 +151,10 @@ describe('workOnChangeRequestWith against real Git', () => {
     expect(created[0]?.baseRef).toBe('refs/openwaggle/change-requests/8')
     // The Session is named after the request, cut at the longest title a Session takes.
     expect(created[0]?.title).toBe(`#8 ${'Long '.repeat(200)}`.slice(0, SESSION_TITLE_MAX_LENGTH))
+    const worktree = path.join(root, 'fork-worktree')
+    await git(project, ['worktree', 'add', worktree, 'pr-8-patch'])
+    const head = { provider: 'github', number: 8, headRef: 'patch' }
+    expect(isRequestHeadBranch(await readCheckoutBranch(worktree), head)).toBe(true)
   })
 
   it('refuses a branch another worktree has checked out', async () => {

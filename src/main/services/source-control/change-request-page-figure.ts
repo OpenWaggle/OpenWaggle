@@ -35,10 +35,12 @@ async function hostCount(service: ChangeRequestService, host: ChangeRequestPageH
   return outcome
 }
 
-export async function readReviewFigure(backend: ChangeRequestPageBackend) {
+/** `fresh` drops each searched host's cached lists first (the page's Refresh). */
+export async function readReviewFigure(backend: ChangeRequestPageBackend, fresh = false) {
   const hosts = await backend.hosts()
   const answer = await backend.service().use(async (service) => {
     const searching = hosts.filter((host) => service.capabilities(host.provider)?.hostWideList)
+    if (fresh) for (const host of searching) service.forgetHostLists(host.provider, host.host)
     const figures = await Promise.all(
       searching.map(async (host) => {
         const figure: ChangeRequestHostFigure = {

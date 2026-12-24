@@ -1,6 +1,7 @@
 import type { SchemaType } from '@shared/schema'
 import type {
   changeRequestListQuerySchema,
+  changeRequestReadOptionsSchema,
   changeRequestSectionRequestSchema,
 } from '@shared/schemas/change-request-page'
 import type { SourceControlProviderId } from './change-request'
@@ -142,6 +143,9 @@ export type ChangeRequestImage =
 
 /** What `change-request:read` reads: a section's name, or the section with its parameter. */
 export type ChangeRequestSectionRequest = SchemaType<typeof changeRequestSectionRequestSchema>
+
+/** `{ fresh: true }` reads past the Host's 10 s cache (`change-request:read`, the list, the figure). */
+export type ChangeRequestWindowReadOptions = SchemaType<typeof changeRequestReadOptionsSchema>
 
 /**
  * The sessionless, desktop-only Host event `change-requests-changed`: the change-request service

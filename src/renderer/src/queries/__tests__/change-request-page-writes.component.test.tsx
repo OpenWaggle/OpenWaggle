@@ -52,6 +52,7 @@ const SESSION = {
   projectPath: '/p',
   watching: true,
   archived: false,
+  onRequestBranch: true,
 }
 
 function linksChanged() {

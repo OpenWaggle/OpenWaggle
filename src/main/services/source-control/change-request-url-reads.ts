@@ -5,7 +5,7 @@ import type {
 } from '@shared/types/linked-change-request'
 import type { ChangeRequestPageBackend } from './change-request-page-backend'
 import { readPageSection } from './change-request-page-sections'
-import { readByUrl } from './change-request-url-target'
+import { readByUrl, requestTarget } from './change-request-url-target'
 
 /*
  * A window's reads of one change request named by its URL: its checks and its conversation, for
@@ -42,4 +42,20 @@ export async function readChangeRequestSectionByUrl(
     return read
   }
   return readPageSection(target, request, backend)
+}
+
+/**
+ * Drops the service's cached reads of the request a URL names, for a window's Refresh; nothing is
+ * read and nobody is told. An address that names no request drops nothing; its read refuses it.
+ */
+export async function forgetCachedRequest(
+  target: LinkedChangeRequestTarget,
+  backend: ChangeRequestPageBackend,
+) {
+  const request = await requestTarget(target, backend.access)
+  if ('ok' in request) return
+  await backend.service().use(async (service) => {
+    service.forget(request)
+    return { ok: true, value: null }
+  })
 }

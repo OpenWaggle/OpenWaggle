@@ -145,12 +145,15 @@ function hostsToRead(query: ChangeRequestListQuery, hosts: readonly ChangeReques
   )
 }
 
+/** `fresh` drops each read host's cached lists first (the page's Refresh). */
 export async function listChangeRequestsForWindow(
   query: ChangeRequestListQuery,
   backend: ChangeRequestPageBackend,
+  fresh = false,
 ) {
   const hosts = hostsToRead(query, await backend.hosts())
   const parts = await backend.service().use(async (service) => {
+    if (fresh) for (const host of hosts) service.forgetHostLists(host.provider, host.host)
     // Every row names its project here, so the projects are always read (offline).
     const projects = await backend.projects().catch(() => [])
     const listed = await Promise.all(

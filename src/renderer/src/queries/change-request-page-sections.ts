@@ -12,6 +12,8 @@ import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { changeRequestPageKeys } from './change-request-page-keys'
 import { useChangeRequestPageEvents } from './change-request-page-events'
+import { changeRequestChecksQueryOptions } from './change-request-reads'
+import { freshReadArguments, LIVE_READ } from './change-request-refresh'
 
 /*
  * The Pull requests page's sections of one request, read by its canonical URL through the Host's
@@ -42,7 +44,7 @@ async function readSection(
   request: ChangeRequestSectionRequest,
 ) {
   try {
-    return await api.readChangeRequest({ url }, request)
+    return await api.readChangeRequest({ url }, request, ...freshReadArguments(url))
   } catch (error) {
     const read: ChangeRequestSectionRead = {
       section,
@@ -57,6 +59,7 @@ function useSection<T>(
   section: ChangeRequestSectionName,
   request: ChangeRequestSectionRequest | null,
   pick: PickSection<T>,
+  live = false,
 ) {
   useChangeRequestPageEvents()
   const query = useQuery(
@@ -65,6 +68,7 @@ function useSection<T>(
       queryFn:
         url === null || request === null ? skipToken : () => readSection(url, section, request),
       staleTime: SECTION_STALE_MS,
+      ...(live ? LIVE_READ : {}),
       select: (read) =>
         pick(read) ??
         windowFailure('The Session Host answered with another part of the change request.'),
@@ -78,12 +82,28 @@ function useSection<T>(
  * The request's detail (`ChangeRequestPageDetail`): summary, body, requested reviewers, labels,
  * auto-merge, `behindBase`, head and base refs and commits, the person's `permissions` (null when
  * unknown) and the host's `capabilities`, which say what to hide, and `projectPath`, null when the
- * repository is no project here ("Work on this" is then refused).
+ * repository is no project here ("Work on this" is then refused). Read again every minute while
+ * the window is visible, and when it is shown again.
  */
 export function useChangeRequestDetail(url: string | null) {
-  return useSection(url, 'detail', url === null ? null : 'detail', (read) =>
-    read.section === 'detail' ? read.outcome : null,
+  return useSection(
+    url,
+    'detail',
+    url === null ? null : 'detail',
+    (read) => (read.section === 'detail' ? read.outcome : null),
+    true,
   )
+}
+
+/**
+ * The shown request's checks on its head, as `useChangeRequestChecks` reads them for the
+ * inspector (the same query), read again every minute while the window is visible and when it is
+ * shown again. The inspector's own hook does not poll.
+ */
+export function useChangeRequestDetailChecks(url: string | null) {
+  useChangeRequestPageEvents()
+  const query = useQuery({ ...changeRequestChecksQueryOptions(url), ...LIVE_READ })
+  return { outcome: query.data ?? null, refreshing: query.isFetching, readAt: query.dataUpdatedAt }
 }
 
 /** Only the keys whose value is given, so an absent parameter keeps the same cache key. */

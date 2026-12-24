@@ -17,9 +17,11 @@ export function pageBackend(
   options: {
     readonly hosts?: readonly ChangeRequestPageHost[]
     readonly projects?: readonly ChangeRequestProjectRepository[]
+    /** How long the service caches a read; 0, the default, reads the driver every time. */
+    readonly ttlMs?: number
   } = {},
 ) {
-  const service = createChangeRequestService({ drivers, ttlMs: 0 })
+  const service = createChangeRequestService({ drivers, ttlMs: options.ttlMs ?? 0 })
   const backend: ChangeRequestPageBackend = {
     service: () => ({ use: (run) => run(service) }),
     access: () => ({ read: async () => DEFAULT_SETTINGS, patch: async () => undefined }),

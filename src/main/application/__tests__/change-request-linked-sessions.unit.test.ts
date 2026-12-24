@@ -5,7 +5,12 @@ import { describe, expect, it } from 'vitest'
 import { startChangeRequestWatch } from '../change-request-watch'
 import { listChangeRequestLinkedSessions } from '../change-request-linked-sessions'
 import { linkChangeRequest, unlinkChangeRequest } from '../linked-change-requests'
-import { runLinks, useLinkDatabase } from './linked-change-requests.test-support'
+import {
+  CHECKOUT,
+  runLinks,
+  useLinkDatabase,
+  WORKTREE,
+} from './linked-change-requests.test-support'
 
 /* The Sessions linking each of the Pull requests page's rows (issue #702 story 37). */
 
@@ -48,8 +53,16 @@ describe('the Sessions linking a list of requests', () => {
           projectPath: '/project',
           watching: true,
           archived: false,
+          onRequestBranch: false,
         },
-        { sessionId: 'other', title: 'other', projectPath: null, watching: false, archived: true },
+        {
+          sessionId: 'other',
+          title: 'other',
+          projectPath: null,
+          watching: false,
+          archived: true,
+          onRequestBranch: false,
+        },
       ]),
     )
     expect(answer.requests[0]?.sessions).toHaveLength(2)
@@ -58,5 +71,76 @@ describe('the Sessions linking a list of requests', () => {
 
   it('answers no request for no key without asking the database', async () => {
     await expect(runLinks(listChangeRequestLinkedSessions([]))).resolves.toEqual({ requests: [] })
+  })
+
+  describe("whether each Session is on the request's head branch (story 33)", () => {
+    /** The branch each folder has checked out, and the folders Git was asked about. */
+    function branches(byFolder: Record<string, string>) {
+      const asked: string[] = []
+      const read = async (folder: string) => {
+        asked.push(folder)
+        return byFolder[folder] ?? null
+      }
+      return { asked, read }
+    }
+
+    function onBranch(answer: Awaited<ReturnType<typeof readLinked>>) {
+      return Object.fromEntries(
+        (answer.requests[0]?.sessions ?? []).map((session) => [
+          session.sessionId,
+          session.onRequestBranch,
+        ]),
+      )
+    }
+
+    function readLinked(read: (folder: string) => Promise<string | null>) {
+      return runLinks(listChangeRequestLinkedSessions([KEY], read))
+    }
+
+    it('answers true for a Work on this worktree on the head and false for another branch', async () => {
+      const git = branches({ [WORKTREE]: 'feature', [CHECKOUT]: 'main', '/fork': 'pr-12-feature' })
+      await runLinks(
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient
+          // `fork` has no Workspace: its project's checkout is the one read.
+          yield* sql`UPDATE sessions SET project_path = ${'/fork'} WHERE id = ${'fork'}`
+          // Work on this links with the head it read, so the answer needs no later snapshot.
+          yield* linkChangeRequest(SessionId('worker'), { url: URL }, 'person', {
+            headRef: 'feature',
+          })
+          yield* linkChangeRequest(SessionId('local'), { url: URL }, 'composer', {
+            headRef: 'feature',
+          })
+          yield* linkChangeRequest(SessionId('fork'), { url: URL }, 'composer', {
+            headRef: 'feature',
+          })
+        }),
+      )
+
+      expect(onBranch(await readLinked(git.read))).toEqual({
+        worker: true,
+        local: false,
+        fork: true,
+      })
+      expect(git.asked.toSorted()).toEqual([CHECKOUT, '/fork', WORKTREE].toSorted())
+    })
+
+    it('reads no Git for an unknown head or a worktree not born yet', async () => {
+      const git = branches({ [WORKTREE]: 'feature', [CHECKOUT]: 'feature' })
+      await runLinks(
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient
+          yield* sql`UPDATE workspace_resources SET lifecycle_state = ${'pending'}
+            WHERE id = ${'worktree'}`
+          yield* linkChangeRequest(SessionId('worker'), { url: URL }, 'person', {
+            headRef: 'feature',
+          })
+          yield* linkChangeRequest(SessionId('local'), { url: URL }, 'composer')
+        }),
+      )
+
+      expect(onBranch(await readLinked(git.read))).toEqual({ worker: false, local: false })
+      expect(git.asked).toEqual([])
+    })
   })
 })

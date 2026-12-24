@@ -2,7 +2,8 @@ import type { SourceControlRepositoryIdentity } from '@shared/types/change-reque
 import type { ChangeRequestListQuery } from '@shared/types/change-request-page'
 import { describe, expect, it, vi } from 'vitest'
 import type { ChangeRequestHostListInput } from '../../../ports/change-request-driver'
-import { listChangeRequestsFromWindow, readReviewFigure } from '../change-request-page-api'
+import { listChangeRequestsFromWindow } from '../change-request-page-api'
+import { readReviewFigure } from '../change-request-page-figure'
 import { pageBackend, row } from './change-request-page-fixtures'
 import { fakeDriver, ok } from './change-request-service-fixtures'
 

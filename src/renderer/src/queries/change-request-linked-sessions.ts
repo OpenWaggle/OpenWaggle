@@ -16,7 +16,8 @@ const NO_SESSIONS: readonly ChangeRequestLinkedSession[] = []
 
 /**
  * Up to 100 request keys (`linkedChangeRequestKey`) → `sessionsOf(key)`: the Sessions that link
- * that request (`ChangeRequestLinkedSession`: id, title, project path, `watching`, `archived`),
+ * that request (`ChangeRequestLinkedSession`: id, title, project path, `watching`, `archived`,
+ * `onRequestBranch` for "Open in Changes"),
  * newest link first; none while the first read runs. More than 100 keys reads the first 100.
  */
 export function useChangeRequestLinkedSessions(keys: readonly string[]) {

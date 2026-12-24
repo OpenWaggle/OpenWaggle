@@ -12,6 +12,7 @@ import { readChangeRequestFromWindow } from '../services/source-control/change-r
 import type { ChangeRequestPageBackend } from '../services/source-control/change-request-page-backend'
 import { resolveSourceControlProvider } from '../services/source-control/change-request-provider'
 import {
+  type LinkedRequest,
   type NewChangeRequestSession,
   workOnChangeRequestWith,
 } from './change-request-work-on-flow'
@@ -110,8 +111,8 @@ function createSession(input: NewChangeRequestSession) {
   })
 }
 
-function link(sessionId: SessionId, url: string) {
-  return linkChangeRequest(sessionId, { url }, 'person').pipe(
+function link(sessionId: SessionId, { url, ...snapshot }: LinkedRequest) {
+  return linkChangeRequest(sessionId, { url }, 'person', snapshot).pipe(
     Effect.tap((result) =>
       result.status === 'refused'
         ? Effect.sync(() =>

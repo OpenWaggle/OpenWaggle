@@ -3,6 +3,7 @@ import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
 import { changeRequestPageKeys } from './change-request-page-keys'
 import { useChangeRequestPageEvents } from './change-request-page-events'
+import { freshListArguments } from './change-request-refresh'
 
 /*
  * The Pull requests page's list and the Sidebar's figure (issue #702, stories 34 to 37, ADR
@@ -28,7 +29,10 @@ export function useChangeRequestList(query: ChangeRequestListQuery | null) {
   const read = useQuery(
     queryOptions({
       queryKey: changeRequestPageKeys.list(query ?? { view: 'mine', state: 'open', filters: {} }),
-      queryFn: query === null ? skipToken : () => api.listHostChangeRequests(query),
+      queryFn:
+        query === null
+          ? skipToken
+          : () => api.listHostChangeRequests(query, ...freshListArguments()),
       staleTime: LIST_STALE_MS,
     }),
   )
@@ -57,7 +61,11 @@ export function useChangeRequestHostPage(
       queryFn:
         cursor === null
           ? skipToken
-          : () => api.listHostChangeRequests({ ...query, page: { host, cursor } }),
+          : () =>
+              api.listHostChangeRequests(
+                { ...query, page: { host, cursor } },
+                ...freshListArguments(),
+              ),
       staleTime: LIST_STALE_MS,
     }),
   )
@@ -74,7 +82,7 @@ export function useChangeRequestFigure() {
   const read = useQuery(
     queryOptions({
       queryKey: changeRequestPageKeys.figure,
-      queryFn: () => api.readChangeRequestFigure(),
+      queryFn: () => api.readChangeRequestFigure(...freshListArguments()),
       staleTime: LIST_STALE_MS,
       refetchInterval: FIGURE_REFRESH_MS,
     }),

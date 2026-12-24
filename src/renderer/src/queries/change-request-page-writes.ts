@@ -1,12 +1,14 @@
+import type { ChangeRequestDetail } from '@shared/types/change-request-hosted'
 import type {
   ChangeRequestWrite,
   ChangeRequestWriteResult,
 } from '@shared/types/change-request-write'
+import type { ChangeRequestSectionRead } from '@shared/types/linked-change-request'
 import {
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { invalidateChangedChangeRequests } from './change-request-page-events'
@@ -23,12 +25,28 @@ function keyOf(url: string) {
 }
 
 /**
+ * Shows the request a write answered at once, in the detail the page read, keeping that read's
+ * permissions, capabilities and project; the reads that follow replace it. A detail not read yet
+ * stays unread: the write's answer lacks what the page's detail adds.
+ */
+function showWrittenDetail(queryClient: QueryClient, url: string, detail: ChangeRequestDetail) {
+  queryClient.setQueryData<ChangeRequestSectionRead>(
+    changeRequestPageKeys.section(url, 'detail', 'detail'),
+    (read) =>
+      read?.section === 'detail' && read.outcome.ok
+        ? { ...read, outcome: { ...read.outcome, value: { ...read.outcome.value, detail } } }
+        : read,
+  )
+}
+
+/**
  * `write(write)` applies one `ChangeRequestWrite` to the request at `url` and resolves to its
  * `ChangeRequestWriteResult`: `done` (with the request after it, or null), `refused`,
  * `head-moved` (with the new head), `cancelled` (the person said no) or `failed`. It never
  * rejects: a call that did not reach the Host answers `failed`. After a `done` write, or a
  * submitted review, the request's reads, the lists and the figure are read again; a submitted
- * review also clears its draft (the Host does that). `pending` is true while one runs.
+ * review also clears its draft (the Host does that). A `done` write's `detail` shows in
+ * `useChangeRequestDetail` at once, before those reads answer. `pending` is true while one runs.
  */
 export function useChangeRequestWrite(url: string) {
   const queryClient = useQueryClient()
@@ -47,6 +65,9 @@ export function useChangeRequestWrite(url: string) {
     },
     onSuccess: async (result, write) => {
       if (result.status !== 'done' && result.status !== 'head-moved') return
+      if (result.status === 'done' && result.detail !== null) {
+        showWrittenDetail(queryClient, url, result.detail)
+      }
       const key = keyOf(url)
       await Promise.all([
         invalidateChangedChangeRequests(queryClient, key === null ? [] : [key]),

@@ -1,6 +1,7 @@
 import type { SessionId } from './brand'
 import type {
   ChangeRequestListQuery,
+  ChangeRequestWindowReadOptions,
   ChangeRequestPageList,
   ChangeRequestReviewFigure,
   ChangeRequestSectionRequest,
@@ -77,7 +78,11 @@ export interface IpcLinkedChangeRequestInvokeChannelMap {
    * decided or that cannot do it, `not-authenticated` or `rate-limited`.
    */
   'change-request:read': {
-    args: [target: LinkedChangeRequestTarget, section: ChangeRequestSectionRequest]
+    args: [
+      target: LinkedChangeRequestTarget,
+      section: ChangeRequestSectionRequest,
+      options?: ChangeRequestWindowReadOptions,
+    ]
     return: ChangeRequestSectionRead
   }
   /**
@@ -86,11 +91,14 @@ export interface IpcLinkedChangeRequestInvokeChannelMap {
    * Session and no project path: the window acts as the person (ADR 0108).
    */
   'change-requests:list': {
-    args: [query: ChangeRequestListQuery]
+    args: [query: ChangeRequestListQuery, options?: ChangeRequestWindowReadOptions]
     return: ChangeRequestPageList
   }
   /** The Sidebar's figure: open requests waiting on the person's review, across hosts (story 34). */
-  'change-requests:figure': { args: []; return: ChangeRequestReviewFigure }
+  'change-requests:figure': {
+    args: [options?: ChangeRequestWindowReadOptions]
+    return: ChangeRequestReviewFigure
+  }
   /**
    * The person writes to a request from the Pull requests page (ADR 0108). The desktop app asks
    * the Host for the write's candidate, confirms a merge, a close or a branch deletion with a
