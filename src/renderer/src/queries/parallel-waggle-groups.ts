@@ -12,6 +12,16 @@ export const parallelWaggleGroupsQueryOptions = queryOptions({
   queryFn: () => api.listParallelWaggleGroups(),
 })
 
+/**
+ * The Sessions a member row holds, in any group and any membership (`parallel-waggle:list-held-sessions`).
+ * A Session a group keeps as history is in no active group's list, and the Host refuses it Ask other
+ * models all the same.
+ */
+export const parallelWaggleHeldSessionsQueryOptions = queryOptions({
+  queryKey: queryKeys.parallelWaggleHeldSessions,
+  queryFn: () => api.listHeldParallelWaggleSessions(),
+})
+
 /** Puts a published group in the list: replaced where it is, else first, since it is the newest. */
 function withGroup(
   groups: readonly ParallelWaggleGroupSummary[] | undefined,
@@ -41,4 +51,9 @@ export function applyParallelWaggleGroupEvent(
       : (groups ?? []).filter((group) => group.id !== event.groupId),
   )
   if (refetching) void queryClient.invalidateQueries({ queryKey })
+  // A group that changed may hold, or have released, a Session.
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.parallelWaggleHeldSessions,
+    exact: true,
+  })
 }

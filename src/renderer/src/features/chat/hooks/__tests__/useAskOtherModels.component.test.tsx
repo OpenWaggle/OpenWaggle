@@ -20,7 +20,12 @@ import { useChatStore } from '../../state'
 
 const { findForkSourceNodeId } = vi.hoisted(() => ({ findForkSourceNodeId: vi.fn() }))
 
-vi.mock('@/shared/lib/ipc', () => ({ api: { listParallelWaggleGroups: vi.fn(async () => []) } }))
+vi.mock('@/shared/lib/ipc', () => ({
+  api: {
+    listParallelWaggleGroups: vi.fn(async () => []),
+    listHeldParallelWaggleSessions: vi.fn(async () => []),
+  },
+}))
 vi.mock('../../lib/session-copy-sources', () => ({ findForkSourceNodeId }))
 
 import { useAskOtherModels } from '../useAskOtherModels'
@@ -99,6 +104,8 @@ function render(input: {
   readonly session: SessionSummary | null
   readonly detail?: SessionDetail
   readonly groups?: ParallelWaggleGroupSummary[]
+  /** The Sessions a member row holds: a group's Kept or detached ones are here, in no active group. */
+  readonly held?: SessionId[]
 }) {
   useSessionStore.setState({
     ...useSessionStore.getInitialState(),
@@ -117,6 +124,7 @@ function render(input: {
     }),
   )
   hook.client.setQueryData(queryKeys.parallelWaggleGroups, input.groups ?? [])
+  hook.client.setQueryData(queryKeys.parallelWaggleHeldSessions, input.held ?? [])
   hook.rerender()
   return hook
 }
@@ -154,6 +162,11 @@ describe('useAskOtherModels', () => {
   ])('does not offer it on %s', async (_label, session, groups) => {
     const hook = render({ session, groups })
     expect(hook.result.current.transcript).toEqual({})
+  })
+
+  it('does not offer it on a Session a group keeps as history, which no active group lists', () => {
+    const kept = render({ session: summary(), groups: [], held: [SESSION_ID] })
+    expect(kept.result.current.transcript).toEqual({})
   })
 
   it('opens the picker for the message, with the Session’s project and its own model', async () => {

@@ -12,6 +12,7 @@ export const PRELOAD_WAGGLE_METHODS = [
   'setParallelWaggleDefaults',
   'getDefaultLineups',
   'setDefaultLineup',
+  'listHeldParallelWaggleSessions',
   'listParallelWaggleGroups',
   'getParallelWaggleGroup',
   'createParallelWaggleGroup',

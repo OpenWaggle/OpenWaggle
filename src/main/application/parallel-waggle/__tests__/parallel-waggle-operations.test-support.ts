@@ -112,6 +112,7 @@ function applied(group: ParallelWaggleGroupSummary | null, created: readonly num
 export function operationLayers(calls: Calls) {
   const service: ParallelWaggleServiceShape = {
     listGroups: () => Effect.succeed([summary()]),
+    listHeldSessions: () => Effect.succeed([]),
     getGroup: (groupId) => Effect.succeed(groupId === GROUP_ID ? summary() : null),
     groupForKey: (key) => Effect.sync(() => calls.groupsByKey.get(key) ?? null),
     inspectGroup: () =>

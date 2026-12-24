@@ -1,4 +1,4 @@
-import type { LineupId, ParallelWaggleGroupId } from './brand'
+import type { LineupId, ParallelWaggleGroupId, SessionId } from './brand'
 import type {
   AddParallelWaggleAttemptCommand,
   ArchiveParallelWaggleGroupCommand,
@@ -56,6 +56,15 @@ export interface IpcParallelWaggleInvokeChannelMap {
   'parallel-waggle:get-default-lineups': {
     args: [projectPath?: string | null]
     return: ParallelWaggleDefaultLineups
+  }
+  /**
+   * The Sessions a member row holds, in any group and in any membership: an Attempt or Fusion of an
+   * active group, and one a group keeps as history (Keep, detach, an archived or ended group). The
+   * Host refuses Ask other models for each of them.
+   */
+  'parallel-waggle:list-held-sessions': {
+    args: []
+    return: SessionId[]
   }
   /** Chooses the default Lineup, the project's with a project path; `null` clears the choice. */
   'parallel-waggle:set-default-lineup': {

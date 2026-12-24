@@ -43,6 +43,7 @@ const FakeParallelWaggleServiceLive = Layer.succeed(
   ParallelWaggleService,
   ParallelWaggleService.of({
     listGroups: () => Effect.succeed([]),
+    listHeldSessions: () => Effect.succeed([]),
     getGroup: () => Effect.succeed(null),
     groupForKey: () => Effect.succeed(null),
     inspectGroup: () => Effect.succeed(null),

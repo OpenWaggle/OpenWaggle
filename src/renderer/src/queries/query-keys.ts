@@ -14,6 +14,8 @@ export const queryKeys = {
   defaultLineups: (projectPath: string | null) => ['defaultLineups', projectPath] as const,
   /** The Host-owned Parallel Waggle groups; the sessionless `parallel-waggle-group-changed` event keeps it current. */
   parallelWaggleGroups: ['parallelWaggleGroups'] as const,
+  /** The Sessions a member row holds, active or as history: a group's event changes it too. */
+  parallelWaggleHeldSessions: ['parallelWaggleHeldSessions'] as const,
   archivedSessions: ['archivedSessions'] as const,
   /** The Archived items page; each query appends its filter and sort. */
   archivedItems: ['archivedItems'] as const,

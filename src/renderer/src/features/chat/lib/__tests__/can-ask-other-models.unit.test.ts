@@ -65,10 +65,11 @@ describe('canAskOtherModels', () => {
   const root = { id: SessionId('s-root'), archived: false }
 
   it('offers a root Session, and a Queen, which is a root of its Hive', () => {
-    expect(canAskOtherModels(root, [])).toBe(true)
+    expect(canAskOtherModels(root, [], [])).toBe(true)
     expect(
       canAskOtherModels(
         { ...root, lineage: { role: 'queen', directWorkerCount: 1, activeDirectWorkerCount: 0 } },
+        [],
         [],
       ),
     ).toBe(true)
@@ -79,6 +80,7 @@ describe('canAskOtherModels', () => {
           lineage: { role: 'independent', directWorkerCount: 0, activeDirectWorkerCount: 0 },
         },
         [],
+        [],
       ),
     ).toBe(true)
   })
@@ -88,17 +90,24 @@ describe('canAskOtherModels', () => {
       canAskOtherModels(
         { ...root, lineage: { role: 'worker', directWorkerCount: 0, activeDirectWorkerCount: 0 } },
         [],
+        [],
       ),
     ).toBe(false)
-    expect(canAskOtherModels({ ...root, archived: true }, [])).toBe(false)
-    expect(canAskOtherModels(undefined, [])).toBe(false)
+    expect(canAskOtherModels({ ...root, archived: true }, [], [])).toBe(false)
+    expect(canAskOtherModels(undefined, [], [])).toBe(false)
   })
 
   it('hides it on an Attempt, and on a Fusion, of an active group', () => {
     const active = group(attempt('a1', 0), attempt('a2', 1), fusion('f1'))
     for (const candidate of active.members) {
-      expect(canAskOtherModels({ id: candidate.sessionId }, [active])).toBe(false)
+      expect(canAskOtherModels({ id: candidate.sessionId }, [active], [])).toBe(false)
     }
-    expect(canAskOtherModels(root, [active])).toBe(true)
+    expect(canAskOtherModels(root, [active], [])).toBe(true)
+  })
+
+  it('hides it on a Session a group keeps as history, which no active group lists', () => {
+    // Kept, detached, or in an archived or ended group: the Host's member row still holds it.
+    expect(canAskOtherModels(root, [], [String(root.id)])).toBe(false)
+    expect(canAskOtherModels(root, [], ['someone-else'])).toBe(true)
   })
 })

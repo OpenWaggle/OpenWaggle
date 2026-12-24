@@ -161,6 +161,13 @@ function dispatchGroups(
         return [...(yield* service.listGroups())]
       }),
     )
+    .with('parallel-waggle:list-held-sessions', () =>
+      Effect.gen(function* () {
+        yield* requireHostUiArgCount(args, 0)
+        const service = yield* ParallelWaggleService
+        return [...(yield* service.listHeldSessions())]
+      }),
+    )
     .with('parallel-waggle:get-group', () =>
       Effect.gen(function* () {
         yield* requireHostUiArgCount(args, 1)

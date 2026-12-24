@@ -4,7 +4,7 @@ import type { SupportedModelId } from '@shared/types/llm'
 import type { SessionDetail, SessionWorkspace } from '@shared/types/session'
 import { useState } from 'react'
 import { useSessionStore } from '@/features/sessions/state'
-import { useParallelWaggleGroups } from '@/features/parallel-waggle'
+import { useHeldParallelWaggleSessions, useParallelWaggleGroups } from '@/features/parallel-waggle'
 import { canAskOtherModels } from '../lib/can-ask-other-models'
 import { findForkSourceNodeId } from '../lib/session-copy-sources'
 import type { AskOtherModelsRequest } from '../model'
@@ -31,7 +31,7 @@ function excerptOf(messages: readonly UIMessage[], messageId: string) {
 
 /**
  * Ask other models from a message of the open Session: the message's own action, and the picker
- * it opens. The action is offered only to a root Session in no Parallel Waggle group; the Host
+ * it opens. The action is offered only to a root Session that no Parallel Waggle member row holds; the Host
  * decides the rest and its refusal shows in the picker.
  */
 export function useAskOtherModels(params: {
@@ -49,7 +49,8 @@ export function useAskOtherModels(params: {
       : state.sessions.find((session) => session.id === activeSessionId),
   )
   const { groups } = useParallelWaggleGroups()
-  const offered = canAskOtherModels(summary, groups)
+  const held = useHeldParallelWaggleSessions()
+  const offered = canAskOtherModels(summary, groups, held)
   const [request, setRequest] = useState<AskRequest | null>(null)
 
   async function ask(messageId: string) {

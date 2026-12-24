@@ -13,6 +13,7 @@ export interface OpenWaggleParallelWaggleApi {
   setParallelWaggleDefaults: IpcInvokeMethod<'parallel-waggle:set-defaults'>
   getDefaultLineups: IpcInvokeMethod<'parallel-waggle:get-default-lineups'>
   setDefaultLineup: IpcInvokeMethod<'parallel-waggle:set-default-lineup'>
+  listHeldParallelWaggleSessions: IpcInvokeMethod<'parallel-waggle:list-held-sessions'>
   // Groups
   listParallelWaggleGroups: IpcInvokeMethod<'parallel-waggle:list-groups'>
   getParallelWaggleGroup: IpcInvokeMethod<'parallel-waggle:get-group'>

@@ -6,6 +6,7 @@ export {
   ProviderIconStack,
 } from './components/ParallelWaggleGlyphs'
 export { ParallelWaggleOverview } from './components/ParallelWaggleOverview'
+export { useHeldParallelWaggleSessions } from './hooks/useHeldParallelWaggleSessions'
 export { useModelName } from './hooks/useModelName'
 export { useParallelWaggleGroupSync } from './hooks/useParallelWaggleGroupSync'
 export { useParallelWaggleGroups } from './hooks/useParallelWaggleGroups'

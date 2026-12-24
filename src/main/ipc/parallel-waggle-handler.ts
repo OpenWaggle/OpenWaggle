@@ -13,6 +13,7 @@ export function registerParallelWaggleHandlers() {
   hostHandle('parallel-waggle:set-defaults')
   hostHandle('parallel-waggle:get-default-lineups')
   hostHandle('parallel-waggle:set-default-lineup')
+  hostHandle('parallel-waggle:list-held-sessions')
   hostHandle('parallel-waggle:list-groups')
   hostHandle('parallel-waggle:get-group')
   hostHandle('parallel-waggle:create-group')

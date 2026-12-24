@@ -9,6 +9,7 @@ export const parallelWaggleApi = {
   setParallelWaggleDefaults: invoke('parallel-waggle:set-defaults'),
   getDefaultLineups: invoke('parallel-waggle:get-default-lineups'),
   setDefaultLineup: invoke('parallel-waggle:set-default-lineup'),
+  listHeldParallelWaggleSessions: invoke('parallel-waggle:list-held-sessions'),
   listParallelWaggleGroups: invoke('parallel-waggle:list-groups'),
   getParallelWaggleGroup: invoke('parallel-waggle:get-group'),
   createParallelWaggleGroup: invoke('parallel-waggle:create-group'),

@@ -1,3 +1,4 @@
+import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as SqlClient from 'effect/sql/SqlClient'
@@ -156,6 +157,18 @@ function readAndInsertMethods(sql: SqlClient.SqlClient) {
 }
 
 /** The updates of a member or a group. */
+/** The Sessions a member row holds: what makes a Session ineligible for Ask other models. */
+function heldSessionMethods(sql: SqlClient.SqlClient) {
+  return {
+    listHeldSessionIds: () =>
+      sql<{ session_id: string }>`SELECT session_id FROM parallel_waggle_members
+        WHERE session_id IS NOT NULL ORDER BY created_at, id`.pipe(
+        Effect.map((rows) => rows.map((row) => SessionId(row.session_id))),
+        Effect.orDie,
+      ),
+  } satisfies Partial<ParallelWaggleGroupRepositoryShape>
+}
+
 function updateMethods(sql: SqlClient.SqlClient) {
   return {
     setMemberSession: (memberId, sessionId) =>
@@ -208,6 +221,7 @@ function updateMethods(sql: SqlClient.SqlClient) {
 export function makeSqliteParallelWaggleGroupRepository(sql: SqlClient.SqlClient) {
   const shape: ParallelWaggleGroupRepositoryShape = {
     ...readAndInsertMethods(sql),
+    ...heldSessionMethods(sql),
     ...updateMethods(sql),
   }
   return shape

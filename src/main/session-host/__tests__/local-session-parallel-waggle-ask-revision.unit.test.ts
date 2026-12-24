@@ -28,11 +28,12 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
  * 40, which has not shipped: a revision-39 Host does not know them.
  */
 describe('Ask other models and default Lineup channels (revision 40)', () => {
-  it('declares three channels, each Host-backed and each needing revision 40', () => {
+  it('declares four channels, each Host-backed and each needing revision 40', () => {
     expect(HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS).toEqual([
       'parallel-waggle:ask-other-models',
       'parallel-waggle:get-default-lineups',
       'parallel-waggle:set-default-lineup',
+      'parallel-waggle:list-held-sessions',
     ])
     for (const channel of HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS) {
       expect(HOST_BACKED_GUI_CHANNELS).toContain(channel)

@@ -9,6 +9,7 @@ import path from 'node:path'
 import { toHostUiJsonValue } from '@shared/host-ui-json'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { hostUiV1RequestSchema } from '@shared/schemas/host-ui-protocol'
+import { SessionId } from '@shared/types/brand'
 import type { HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS } from '@shared/types/host-ui-revision-39'
 import { HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS } from '@shared/types/host-ui-revision-40'
 import { fromAny } from '@total-typescript/shoehorn'
@@ -33,10 +34,13 @@ const OUTCOME = {
 } as const
 /** The commands the fake group service received, and whether it got a caller to hold them to. */
 const received: { readonly command: unknown; readonly caller: unknown }[] = []
+/** The Sessions the fake group service says a member row holds. */
+let held: readonly string[] = []
 const FakeParallelWaggleServiceLive = Layer.succeed(
   ParallelWaggleService,
   ParallelWaggleService.of({
     listGroups: () => Effect.succeed([]),
+    listHeldSessions: () => Effect.succeed(held.map((id) => SessionId(id))),
     getGroup: () => Effect.succeed(null),
     groupForKey: () => Effect.succeed(null),
     inspectGroup: () => Effect.succeed(null),
@@ -114,6 +118,17 @@ describe('Ask other models through the Session Host', () => {
       OUTCOME,
     )
     expect(received).toEqual([{ command: expect.objectContaining(askCommand), caller: undefined }])
+  })
+
+  it('lists the Sessions a member row holds, for the window to hide the action on', async () => {
+    held = ['session-kept', 'session-attempt']
+
+    await expect(dispatch('parallel-waggle:list-held-sessions', [])).resolves.toEqual([
+      'session-kept',
+      'session-attempt',
+    ])
+    held = []
+    await expect(dispatch('parallel-waggle:list-held-sessions', [])).resolves.toEqual([])
   })
 
   it.each([
@@ -229,6 +244,7 @@ describe('The default Lineup through the Session Host', () => {
 
   it.each([
     ['parallel-waggle:get-default-lineups', [null, null]],
+    ['parallel-waggle:list-held-sessions', [null]],
     ['parallel-waggle:set-default-lineup', []],
     ['parallel-waggle:set-default-lineup', [null, null, null]],
   ] as const)('refuses %s with the wrong number of arguments', async (channel, args) => {
