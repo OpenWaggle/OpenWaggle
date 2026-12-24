@@ -18,12 +18,10 @@ import {
   githubCredentialUse,
   githubChangeRequestFailure,
 } from './github-driver-failure'
+import type { PullRequestNodeIds } from './github-driver-node-ids'
 
-/*
- * What every driver call shares: the credential it got from the injected resolver, the client
- * calls bound to it, and failures turned into contract failures. The driver never looks a token
- * up itself.
- */
+/* What every driver call shares: the resolver's credential, the client calls bound to it, and
+ * contract failures. The driver never looks a token up itself. */
 
 const logger = createLogger('github-change-request-driver')
 
@@ -62,6 +60,8 @@ export type GithubCredentialFor = (input: {
 export interface GithubChangeRequestDriverOptions {
   readonly client: GithubApiClient
   readonly credentialFor: GithubCredentialFor
+  /** The pull requests' node ids the driver has read, so a write skips reading its own. */
+  readonly nodeIds?: PullRequestNodeIds
 }
 
 /**
@@ -100,6 +100,7 @@ export interface GithubSession {
    * query that names an unknown field, so queries leave those fields out there.
    */
   readonly cloud: boolean
+  readonly nodeIds?: PullRequestNodeIds
   /** A read: sent once more if the connection drops. */
   readonly query: <T>(input: GithubGraphqlCall<T>) => Promise<ChangeRequestOutcome<T>>
   /**
@@ -142,6 +143,7 @@ function createSession(
   auth: GithubApiAuth,
   credential: GithubCredentialUse,
   priority: GithubRequestPriority,
+  nodeIds: PullRequestNodeIds | undefined,
 ) {
   const kind = githubApiEndpoints(auth.host)?.kind ?? 'enterprise-server'
   const graphql = async <T>(input: GithubGraphqlCall<T>, write: boolean) => {
@@ -164,6 +166,7 @@ function createSession(
     host: auth.host,
     credential,
     cloud: kind !== 'enterprise-server',
+    ...(nodeIds === undefined ? {} : { nodeIds }),
     query: (input) => graphql(input, false),
     mutate: (input) => graphql(input, true),
     rest: async (request) => {
@@ -219,6 +222,7 @@ export async function withGithub<T>(
       { host: scope.host, token: credential.token },
       use,
       priority,
+      options.nodeIds,
     )
     const outcome = await run(session)
     if (!outcome.ok || credential.account === null) return outcome

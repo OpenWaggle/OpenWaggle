@@ -22,7 +22,9 @@ export async function readPullRequestId(session: GithubSession, target: ChangeRe
     schema: PullRequestIdReply,
   })
   if (!reply.ok) return reply
-  return pullRequestOf(session, target, reply.value)
+  const pullRequest = pullRequestOf(session, target, reply.value)
+  if (pullRequest.ok) session.nodeIds?.remember(session.host, target, pullRequest.value.id)
+  return pullRequest
 }
 
 /**
@@ -50,7 +52,10 @@ export async function runMutation(
   return outcome
 }
 
-/** A mutation on the pull request's node: reads its id, then runs `mutation` with `$id`. */
+/**
+ * A mutation on the pull request's node: runs `mutation` with `$id`, the node id the driver read
+ * before (a node id never changes), or reads it first.
+ */
 export async function mutatePullRequest(
   session: GithubSession,
   target: ChangeRequestTarget,
@@ -61,10 +66,11 @@ export async function mutatePullRequest(
     readonly variables?: Readonly<Record<string, GithubJsonValue>>
   },
 ) {
-  const pullRequest = await readPullRequestId(session, target)
-  if (!pullRequest.ok) return pullRequest
-  return runMutation(session, {
-    ...input,
-    variables: { ...input.variables, id: pullRequest.value.id },
-  })
+  let id = session.nodeIds?.get(session.host, target) ?? null
+  if (id === null) {
+    const pullRequest = await readPullRequestId(session, target)
+    if (!pullRequest.ok) return pullRequest
+    id = pullRequest.value.id
+  }
+  return runMutation(session, { ...input, variables: { ...input.variables, id } })
 }

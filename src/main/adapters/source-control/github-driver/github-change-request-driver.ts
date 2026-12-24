@@ -35,6 +35,7 @@ import {
 } from './github-driver-people'
 import { readDiffFilesAtCommit, readFilePatchAtCommit } from './github-driver-files-at-commit'
 import { readImage } from './github-driver-images'
+import { createPullRequestNodeIds } from './github-driver-node-ids'
 import { readPermissions } from './github-driver-permissions'
 import { readDetail, readRepositoryList, readSummary, readViewer } from './github-driver-reads'
 import { findForForkHead, readDefaultBranch, readForkParent } from './github-driver-repository'
@@ -97,7 +98,11 @@ export const GITHUB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   forkLookups: true,
 }
 
-export function createGithubChangeRequestDriver(options: GithubChangeRequestDriverOptions) {
+export function createGithubChangeRequestDriver(given: GithubChangeRequestDriverOptions) {
+  const options: GithubChangeRequestDriverOptions = {
+    ...given,
+    nodeIds: given.nodeIds ?? createPullRequestNodeIds(),
+  }
   const scopeOf = (target: ChangeRequestRepositoryTarget) => ({
     host: target.repository.host,
     repository: target.repository,

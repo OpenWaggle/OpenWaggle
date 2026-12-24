@@ -31,13 +31,27 @@ function isChangedRead(queryKey: QueryKey, keys: ReadonlySet<string>) {
   return key !== null && keys.has(key)
 }
 
-/** Reads again what a change of these requests can change. */
-export function invalidateChangedChangeRequests(queryClient: QueryClient, keys: Iterable<string>) {
+/** Reads these requests' sections again, the shown ones at once. */
+export function invalidateChangeRequestReads(queryClient: QueryClient, keys: Iterable<string>) {
   const changed = new Set(keys)
+  return queryClient.invalidateQueries({
+    predicate: (query) => isChangedRead(query.queryKey, changed),
+  })
+}
+
+/** Reads the lists and the figure again, which may show any request. */
+export function invalidateChangeRequestLists(queryClient: QueryClient) {
   return Promise.all([
-    queryClient.invalidateQueries({ predicate: (query) => isChangedRead(query.queryKey, changed) }),
     queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.lists }),
     queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.figure }),
+  ])
+}
+
+/** Reads again what a change of these requests can change. */
+export function invalidateChangedChangeRequests(queryClient: QueryClient, keys: Iterable<string>) {
+  return Promise.all([
+    invalidateChangeRequestReads(queryClient, keys),
+    invalidateChangeRequestLists(queryClient),
   ])
 }
 
