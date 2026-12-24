@@ -54,16 +54,17 @@ As the window grows, the rows come back in the reverse order. Your page order st
 
 A page is a place you come back to, as opposed to a preference you set once in [Settings](/docs/configuration/app-settings). Each page has a row under **Pages**, and opens in the main area beside the sidebar, which stays where it is. The row of the open page is highlighted. Opening a session leaves the page.
 
-There are nine pages. These five show as rows at first:
+There are ten pages. These five show as rows at first:
 
+- **Pull requests**, the pull requests and merge requests that wait on your review, the ones you opened, and the others you take part in, on every host you connected.
 - **Scheduled tasks**, every task in every project. See [Scheduled tasks](/docs/using-openwaggle/scheduled-tasks).
 - **Memory**, the notes the agent keeps about you. See [Memory](/docs/using-openwaggle/memory).
 - **Usage & Cost**, what your sessions spent. See [Usage and cost](/docs/using-openwaggle/usage-and-cost).
 - **Archived items**, to find and restore archived sessions. See [Find and restore archived sessions](#find-and-restore-archived-sessions) below.
+
+The other five are behind **More**:
+
 - **Skills**, the project's skills. See [Skills](/docs/extending/skills-system).
-
-The other four are behind **More**:
-
 - **Agents**, the worker limits and the project's agent definitions. See [Agent definitions](/docs/extending/agent-definitions).
 - **Extensions**, the extensions you installed and **Browse** to find more. See [Extensions](/docs/extending/plugins).
 - **MCP**, your MCP servers. See [MCP connections](/docs/configuration/mcp).
@@ -71,9 +72,9 @@ The other four are behind **More**:
 
 **More** shows how many pages it holds. Click it to open one of them. The settings each page holds are listed in the [Settings reference](/docs/reference/settings#sidebar-pages).
 
-![The Pages section with its More menu open, listing Agents, Extensions, MCP and Waggle Mode, then Arrange pages…](/screenshots/sidebar-pages-more.png)
+![The Pages section with its More menu open, listing Skills, Agents, Extensions, MCP and Waggle Mode, then Arrange pages…](/screenshots/sidebar-pages-more.png)
 
-A page's row shows only its name, with two exceptions. **Usage & Cost** shows what you spent today, once you have spent something. **Scheduled tasks** shows a dot when a task needs your attention. When **Scheduled tasks** is behind **More**, the dot shows on **More**.
+A page's row shows only its name, with three exceptions. **Pull requests** shows how many open requests wait on your review, or **20+** when there are more than 20. **Usage & Cost** shows what you spent today, once you have spent something. **Scheduled tasks** shows a dot when a task needs your attention. When **Scheduled tasks** is behind **More**, the dot shows on **More**.
 
 Click **Pages** to fold the section to its heading, and click it again to unfold it. OpenWaggle remembers the fold. **Projects** and **Chats** fold the same way, as [Fold Projects or Chats](#fold-projects-or-chats) describes.
 

@@ -11,7 +11,7 @@ export function movePageTo(order: readonly SidebarPageId[], page: SidebarPageId,
   return [...rest.slice(0, target), page, ...rest.slice(target)]
 }
 
-/** What a move announces: the page and where it now sits, "Memory, 2 of 9". */
+/** What a move announces: the page and where it now sits, "Memory, 3 of 10". */
 export function pagePositionAnnouncement(order: readonly SidebarPageId[], page: SidebarPageId) {
   return `${SIDEBAR_PAGE_LABELS[page]}, ${String(order.indexOf(page) + 1)} of ${String(order.length)}`
 }

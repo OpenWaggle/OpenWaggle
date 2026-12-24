@@ -54,6 +54,10 @@ The State strip and its chips return above Settings, opening Sidebar search limi
 
 Unlike the pre-2026-12-22 strip, the chips read no separate Host terminal or interrupted counts and never count hidden Workers. They count and filter only the non-archived rows the sidebar lists (Pinned, Projects and Chats) through the same `useSidebarRowStates` resolver that drives rows and project Roll-up pips, so every chip's count matches the exact list it opens. Both the muted Done project pips and the Worker read-notification guard from 2026-12-22 stay.
 
+## Amendment of 2026-12-24: a tenth page, Pull requests
+
+Issue #702 adds a tenth page, **Pull requests**, first in the default order, so the default rows are Pull requests, Scheduled tasks, Memory, Usage & Cost and Archived items, and Skills joins Agents, Extensions, MCP and Waggle Mode behind More. A saved order keeps its places and gets the new page at its end, behind More, as any page added later does. The row's figure is the count of open requests waiting on the person's review, "20+" when the hosts cap it, and nothing when it is zero or no host is connected.
+
 ## Considered options
 
 - **Keep one scroll area and put Projects first.** The smallest change. Rejected, because the section that comes second is then below the fold instead, and a long project list hides every Chat.

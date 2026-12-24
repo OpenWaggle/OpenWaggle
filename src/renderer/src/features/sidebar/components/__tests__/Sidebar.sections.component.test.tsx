@@ -37,6 +37,8 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 
 vi.mock('@/shell/useFullscreen', () => ({ useFullscreen: () => false }))
+// Its figure reads the Host in a chunk of its own; PullRequestsFigure's tests cover it.
+vi.mock('@/features/pull-requests', () => ({ PullRequestsSidebarFigure: () => null }))
 
 vi.mock('@/shared/lib/ipc', async () => ({
   api: (await import('@/test-utils/preload-api')).preloadApi({
@@ -174,20 +176,20 @@ describe('Sidebar sections (ADR 0093)', () => {
     render(<Sidebar />)
 
     expect(pageRowLabels()).toEqual([
+      'Pull requests',
       'Scheduled tasks',
       'Memory',
       'Usage & Cost',
       'Archived items',
-      'Skills',
     ])
-    fireEvent.click(screen.getByRole('button', { name: 'More pages, 4' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More pages, 5' }))
 
     const menu = screen.getByRole('menu', { name: 'More pages' })
     expect(
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Agents', 'Extensions', 'MCP', 'Waggle Mode', 'Arrange pages…'])
+    ).toEqual(['Skills', 'Agents', 'Extensions', 'MCP', 'Waggle Mode', 'Arrange pages…'])
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'MCP' }))
 
     expect(navigateMock).toHaveBeenCalledWith({ to: '/pages/$page', params: { page: 'mcp' } })
@@ -201,7 +203,9 @@ describe('Sidebar sections (ADR 0093)', () => {
 
     const memory = screen.getByRole('button', { name: 'Memory' })
     expect(memory).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('button', { name: 'Skills' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('button', { name: 'Archived items' })).not.toHaveAttribute(
+      'aria-current',
+    )
     // The page fills the main area: the Session opened before it is not the current place.
     expect(document.querySelector('[data-qa="sidebar-session-row"][aria-current]')).toBeNull()
 
@@ -216,9 +220,9 @@ describe('Sidebar sections (ADR 0093)', () => {
     expect(pageRowLabels()).toEqual([
       'Waggle Mode',
       'MCP',
+      'Pull requests',
       'Scheduled tasks',
       'Memory',
-      'Usage & Cost',
     ])
   })
 
@@ -335,8 +339,8 @@ describe('the short-window rule, measured', () => {
     // Pages 26 + 3 × 28, Chats 26 + 32 + 6, Projects at its minimum 26 + 5 × 30: 350px, so
     // 2 rows and More fit in 360px and a third row (378px) does not.
     await act(async () => resizeObservedTo(360))
-    expect(pageRowLabels()).toEqual(['Scheduled tasks', 'Memory'])
-    expect(screen.getByRole('button', { name: 'More pages, 7' })).toBeInTheDocument()
+    expect(pageRowLabels()).toEqual(['Pull requests', 'Scheduled tasks'])
+    expect(screen.getByRole('button', { name: 'More pages, 8' })).toBeInTheDocument()
 
     // More alone needs 294px.
     await act(async () => resizeObservedTo(280))
