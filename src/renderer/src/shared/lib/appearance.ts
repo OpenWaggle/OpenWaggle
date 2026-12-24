@@ -5,7 +5,7 @@ export type OpenWaggleStandardAppearanceName =
   | 'light'
   | 'high-contrast-dark'
   | 'high-contrast-light'
-/** `debug` is a development Appearance that proves every role re-renders (ADR 0024). */
+/** `debug` proves every role re-renders (ADR 0024); only tests set it (ADR 0105). */
 export type OpenWaggleAppearanceName = OpenWaggleStandardAppearanceName | 'debug'
 
 export function isOpenWaggleStandardAppearanceName(

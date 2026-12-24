@@ -101,7 +101,7 @@ The `openwaggle` command comes with the app. On macOS and Linux, opening the pac
 
 ![Settings > Appearance in light, with Light chosen under Light and dark and the syntax profiles below](/screenshots/settings-appearance-light.png)
 
-Everything with colors of its own follows the Appearance: code, Markdown, diffs and search use the syntax theme you picked for it under **Color and syntax**, which is Light+ in light and Dark+ in dark until you pick others. The terminal, Mermaid diagrams, charts, inline visualizations and extension pages follow it too, and so does a preview tab whose page appearance is **System** in **Settings > Browser**.
+Everything with colors of its own follows the Appearance. Code, Markdown, diffs and search use the syntax theme you picked for it under **Color and syntax**, which is Light+ in light and Dark+ in dark until you pick others. The terminal, Mermaid diagrams, charts, inline visualizations and extension pages follow it too, and so does a preview tab whose page appearance is **System** in **Settings > Browser**.
 
 ![The same section in dark, with Dark chosen](/screenshots/settings-appearance-dark.png)
 

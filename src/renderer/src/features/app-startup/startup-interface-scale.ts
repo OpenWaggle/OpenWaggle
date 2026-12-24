@@ -26,7 +26,8 @@ function member(value: unknown, key: string) {
 
 /**
  * The cache as a JSON object, or `undefined` when there is none, it cannot be read, or it holds
- * anything but an object, which the renderer drops as damaged too.
+ * anything but an object. That agrees with the renderer for every cache the app writes; an object
+ * the app never writes, which the renderer drops as damaged, still reads here as an older install.
  */
 function readCache() {
   try {
