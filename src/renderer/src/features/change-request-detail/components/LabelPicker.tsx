@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { useChangeRequestLabelCandidates } from '@/queries/change-request-page-sections'
 import { useChangeRequestWrite } from '@/queries/change-request-page-writes'
 import { Popover } from '@/shared/ui/Popover'
-import { writeFailure } from './edit-access'
+import { writeFailure } from '../model/detail-actions'
 import {
   PickerButton,
   PickerNote,

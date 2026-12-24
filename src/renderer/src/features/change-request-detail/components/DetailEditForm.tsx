@@ -11,7 +11,7 @@ import { usesAppleShortcuts } from '@/shared/lib/shortcut-display'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
 import { Textarea } from '@/shared/ui/Textarea'
-import { writeFailure } from './edit-access'
+import { writeFailure } from '../model/detail-actions'
 
 /* Story 40: the request's title, description and base branch, edited in place in the header. */
 

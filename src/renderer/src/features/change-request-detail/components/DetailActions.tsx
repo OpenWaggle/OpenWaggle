@@ -9,7 +9,7 @@ import {
 } from '@/features/change-request-inspector/components'
 import { Button } from '@/shared/ui/Button'
 import { type DetailWrite, useDetailWrite } from '../hooks/use-detail-write'
-import { SHORT_COMMIT, writeNotice } from '../model/detail-actions'
+import { SHORT_COMMIT, writeFailure } from '../model/detail-actions'
 import { DetailLifecycleMenu } from './DetailLifecycleMenu'
 import { DetailMerge } from './DetailMerge'
 import { DetailWorkOn } from './DetailWorkOn'
@@ -56,7 +56,7 @@ function ActionsNotice({
   readonly notice: string | null
 }) {
   const answer = write.answer
-  const sentence = notice ?? (answer === null ? null : writeNotice(answer.result))
+  const sentence = notice ?? (answer === null ? null : writeFailure(answer.result))
   const moved = notice === null && answer?.result.status === 'head-moved' ? answer.result : null
   const current = page.detail.headCommit
   const readsNewHead = moved !== null && moved.headCommit !== null && moved.headCommit === current

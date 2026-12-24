@@ -15,7 +15,7 @@ import { providerName, requestNoun } from '@/features/change-request-inspector/c
 import { mergeVerdict } from '@/features/change-request-inspector/model'
 import { Button } from '@/shared/ui/Button'
 import { type DetailReviewer, detailReviewers, type ReviewerState } from '../model/detail-reviewers'
-import { canSetLabels, canSetReviewers } from './edit-access'
+import { canSetLabels, canSetReviewers } from '../model/detail-actions'
 import { LabelPicker } from './LabelPicker'
 import { ReviewerPicker } from './ReviewerPicker'
 

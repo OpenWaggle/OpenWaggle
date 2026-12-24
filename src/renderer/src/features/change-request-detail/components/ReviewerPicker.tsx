@@ -11,7 +11,7 @@ import { useChangeRequestWrite } from '@/queries/change-request-page-writes'
 import { Popover } from '@/shared/ui/Popover'
 import { MENU_SECTION_LABEL_CLASS } from '@/shared/ui/menu-styles'
 import { Initial } from './detail-parts'
-import { writeFailure } from './edit-access'
+import { writeFailure } from '../model/detail-actions'
 import {
   PickerButton,
   PickerNote,

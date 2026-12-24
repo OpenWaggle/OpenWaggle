@@ -7,7 +7,7 @@ import { Pencil, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { DetailEditForm } from './DetailEditForm'
-import { canEditRequest } from './edit-access'
+import { canEditRequest } from '../model/detail-actions'
 
 /** Where focus goes as the edit form closes: the title after a save, Edit after a cancel. */
 type FocusAfterEdit = 'title' | 'edit' | null
