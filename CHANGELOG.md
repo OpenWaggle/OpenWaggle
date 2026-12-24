@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **waggle:** ask other models from any message and mark a default lineup ([#737](https://github.com/OpenWaggle/OpenWaggle/pull/737))
 - **waggle:** run Parallel Waggle from the CLI, MCP and agents, including from an existing Session ([#734](https://github.com/OpenWaggle/OpenWaggle/pull/734))
 - **host:** update the standalone Linux Session Host with openwaggle update, rolling back a failed version ([#723](https://github.com/OpenWaggle/OpenWaggle/pull/723))
 - **extension-sdk:** let extensions open note links in other apps and choose a folder ([#731](https://github.com/OpenWaggle/OpenWaggle/pull/731))
