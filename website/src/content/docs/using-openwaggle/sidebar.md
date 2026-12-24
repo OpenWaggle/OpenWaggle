@@ -113,7 +113,7 @@ The state chips sit above **Settings**. Each chip names a state and counts the s
 
 Click a chip to open the search list limited to that state, across every project and chat, including collapsed projects. The most recent session comes first, and you can type in the search field to narrow it further. Click the chip again, or press `Escape`, to bring the sections back.
 
-The counts cover only the rows the sidebar lists. Workers stay in the Hive panel and are never counted here. Opening a **Done** session clears it from the count.
+The counts cover only the rows the sidebar lists. Unpinned workers stay in the Hive panel and are never counted here. Opening a **Done** session clears it from the count.
 
 ### See what a collapsed project holds
 
