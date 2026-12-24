@@ -7,71 +7,121 @@ import { INVALID_ADDRESS_SHOWN, redactProxyAddress } from './host-proxy-resolve'
 /**
  * The undici side of the Host's proxy (ADR 0107), in the network proxy module. Pi applies its
  * `httpProxy` setting only in its own CLI, RPC and interactive entry points, which OpenWaggle never
- * runs, so the Host builds the dispatcher those run (`configureHttpDispatcher` in Pi's
- * `core/http-dispatcher.js`): an `EnvHttpProxyAgent` with HTTP/1.1 and CONNECT tunnels for http
- * origins too, made the global dispatcher, with undici's `fetch` installed over Node's so `fetch`
- * and its dispatcher are one undici (Pi's comment there: Node's own `fetch` can read compressed
- * bodies through npm undici's dispatcher without decompressing them).
+ * runs, so the Host builds the dispatcher those run: a copy of `configureHttpDispatcher` and its
+ * client factories in Pi's `core/http-dispatcher.js` (Pi 1.11), its idle timeouts left at undici's
+ * default, which is Pi's. A Pi upgrade that changes that file changes this one with it.
  */
 
 type DispatchHandler = Dispatcher.DispatchHandler
-type ConnectOptions = NonNullable<ConstructorParameters<UndiciModule['Agent']>[0]>['connect']
+type AgentOptions = NonNullable<ConstructorParameters<UndiciModule['Agent']>[0]>
+type ConnectOptions = AgentOptions['connect']
+type ClientOptions = NonNullable<ConstructorParameters<UndiciModule['Client']>[1]>
+type PoolOptions = NonNullable<ConstructorParameters<UndiciModule['Pool']>[1]>
 
 const PROXY_ERROR_PREFIX = 'The proxy '
-const DEFAULT_PORTS: Readonly<Record<string, number>> = { 'http:': 80, 'https:': 443 }
+/** Pi's: Node's 250 ms default can end a valid connection attempt on a slow route. */
+const AUTO_SELECT_FAMILY_ATTEMPT_TIMEOUT_MS = 2_000
 
 let fetchInstalled = false
 let installed: Dispatcher | null = null
+/** Each failure of a connection to a proxy, with the proxy it names, credentials hidden. */
+const proxyFailures = new WeakMap<object, string>()
 
-function proxyEndpoint(address: string) {
-  const url = new URL(address)
-  return {
-    shown: redactProxyAddress(address) ?? INVALID_ADDRESS_SHOWN,
-    hostname: url.hostname,
-    port: Number(url.port) || (DEFAULT_PORTS[url.protocol] ?? 0),
-  }
+function ignoreClientError() {
+  // undici's own failures reach the request; this only keeps the process alive.
 }
 
-/** Whether `error` is about reaching the proxy: its refusal, its address or its tunnel. */
-function concernsProxy(error: Error, endpoint: ReturnType<typeof proxyEndpoint>) {
+/**
+ * Pi's `withUndiciErrorListener`: undici can emit an internal Client error while it ends a body
+ * that is still streaming. The body's reader rejects anyway; with no listener the process dies.
+ */
+function hearingErrors<T extends object>(dispatcher: T) {
+  const on: unknown = Reflect.get(dispatcher, 'on')
+  if (typeof on === 'function') Reflect.apply(on, dispatcher, ['error', ignoreClientError])
+  return dispatcher
+}
+
+/** A client whose failure to connect is recorded as the proxy's, for the error to name it. */
+function recordingProxyFailures<T extends object>(client: T, shown: string) {
+  return new Proxy(client, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key)
+      if (typeof value !== 'function') return value
+      // The client's own methods read its private fields, so they run on it, not the proxy.
+      if (key !== 'connect') {
+        return (...args: unknown[]) => {
+          const result: unknown = Reflect.apply(value, target, args)
+          return result
+        }
+      }
+      return async (...args: unknown[]) => {
+        try {
+          const connected: unknown = await Reflect.apply(value, target, args)
+          return connected
+        } catch (error) {
+          if (typeof error === 'object' && error !== null) proxyFailures.set(error, shown)
+          throw error
+        }
+      }
+    },
+  })
+}
+
+/** Pi's client factories, and its connect timeout, for an agent or an `EnvHttpProxyAgent`. */
+function dispatcherOptions(undici: UndiciModule, connect?: ConnectOptions) {
+  const client = (origin: string | URL, options: ClientOptions) =>
+    hearingErrors(new undici.Client(origin, options))
+  return {
+    allowH2: false,
+    connect: {
+      autoSelectFamilyAttemptTimeout: AUTO_SELECT_FAMILY_ATTEMPT_TIMEOUT_MS,
+      ...(typeof connect === 'object' ? connect : {}),
+    },
+    // undici's ProxyAgent makes its client to the proxy with this one alone.
+    clientFactory: (origin: URL, options: ClientOptions) =>
+      recordingProxyFailures(
+        client(origin, options),
+        redactProxyAddress(origin.href) ?? INVALID_ADDRESS_SHOWN,
+      ),
+    factory: (origin: string | URL, options: PoolOptions) =>
+      options.connections === 1
+        ? client(origin, options)
+        : hearingErrors(new undici.Pool(origin, { ...options, factory: client })),
+  } satisfies AgentOptions & { clientFactory: unknown }
+}
+
+/** The proxy a failure was in reaching, credentials hidden; undefined when it was not one. */
+function failedProxy(error: Error, proxy: HostProxy, origin: string) {
+  const recorded =
+    proxyFailures.get(error) ??
+    (error.cause instanceof Error ? proxyFailures.get(error.cause) : undefined)
+  if (recorded !== undefined) return recorded
   // undici's own: `Proxy response (407) !== 200 when HTTP Tunneling`, `UND_ERR_PRX_CONN`.
   const code: unknown = Reflect.get(error, 'code')
-  if (
+  const fromProxy =
     error.message.startsWith('Proxy ') ||
     (typeof code === 'string' && code.startsWith('UND_ERR_PRX'))
-  ) {
-    return true
-  }
-  const hostname: unknown = Reflect.get(error, 'hostname')
-  const address: unknown = Reflect.get(error, 'address')
-  const port: unknown = Reflect.get(error, 'port')
-  return (
-    hostname === endpoint.hostname ||
-    (port === endpoint.port && address !== undefined) ||
-    error.message.includes(`${endpoint.hostname}:${endpoint.port}`)
-  )
+  if (!fromProxy) return undefined
+  const address = origin.startsWith('https:') ? proxy.httpsProxy : proxy.httpProxy
+  return redactProxyAddress(address) ?? INVALID_ADDRESS_SHOWN
 }
 
 /**
  * Names the proxy in a failure to reach it, so a wrong address reads as one and not as a bare
- * network failure. Pi shows a provider error's deepest cause, which is this error.
+ * network failure; a request that went direct is never blamed on it. Pi shows a provider error's
+ * deepest cause, which is this error.
  */
-function namedProxyError(error: Error, proxy: HostProxy) {
+function namedProxyError(error: Error, proxy: HostProxy, origin: string) {
   if (error.message.startsWith(PROXY_ERROR_PREFIX)) return error
-  const endpoint = [proxy.httpsProxy, proxy.httpProxy]
-    .filter((address) => address !== '')
-    .map(proxyEndpoint)
-    .find((candidate) => concernsProxy(error, candidate))
-  if (endpoint !== undefined) {
-    error.message = `${PROXY_ERROR_PREFIX}${endpoint.shown} failed: ${error.message}`
-  }
+  const shown = failedProxy(error, proxy, origin)
+  if (shown !== undefined) error.message = `${PROXY_ERROR_PREFIX}${shown} failed: ${error.message}`
   return error
 }
 
 /** A request's handler, with a failure to reach the proxy renamed to name the proxy. */
-function namingProxyErrors(handler: DispatchHandler, proxy: HostProxy) {
+function namingProxyErrors(handler: DispatchHandler, proxy: HostProxy, origin: string) {
   const onResponseError: DispatchHandler['onResponseError'] = (controller, error) =>
-    handler.onResponseError?.(controller, namedProxyError(error, proxy))
+    handler.onResponseError?.(controller, namedProxyError(error, proxy, origin))
   return new Proxy(handler, {
     get(target, key) {
       if (key === 'onResponseError') return onResponseError
@@ -87,23 +137,26 @@ function namingProxyErrors(handler: DispatchHandler, proxy: HostProxy) {
 }
 
 /**
- * A dispatcher that sends through `proxy`, `NO_PROXY` hosts and loopback direct. `connect` applies
- * to the direct route only (the secure MCP fetch pins its address there).
+ * A dispatcher that sends through `proxy`, `NO_PROXY` hosts and loopback direct: HTTP/1.1, CONNECT
+ * tunnels for http origins too. `connect` applies to the direct route only (the secure MCP fetch
+ * pins its address there).
  */
 export function hostProxyDispatcher(
   undici: UndiciModule,
   proxy: HostProxy,
   connect?: ConnectOptions,
 ) {
-  return new undici.EnvHttpProxyAgent({
-    httpProxy: proxy.httpProxy,
-    httpsProxy: proxy.httpsProxy,
-    noProxy: proxy.noProxy,
-    allowH2: false,
-    proxyTunnel: true,
-    ...(connect === undefined ? {} : { connect }),
-  }).compose(
-    (dispatch) => (options, handler) => dispatch(options, namingProxyErrors(handler, proxy)),
+  return hearingErrors(
+    new undici.EnvHttpProxyAgent({
+      ...dispatcherOptions(undici, connect),
+      httpProxy: proxy.httpProxy,
+      httpsProxy: proxy.httpsProxy,
+      noProxy: proxy.noProxy,
+      proxyTunnel: true,
+    }),
+  ).compose(
+    (dispatch) => (options, handler) =>
+      dispatch(options, namingProxyErrors(handler, proxy, String(options.origin ?? ''))),
   )
 }
 
@@ -112,7 +165,9 @@ export async function installHostProxyDispatcher(proxy: HostProxy | null) {
   const undici = await loadUndici()
   const previous = installed
   installed =
-    proxy === null ? new undici.Agent({ allowH2: false }) : hostProxyDispatcher(undici, proxy)
+    proxy === null
+      ? hearingErrors(new undici.Agent(dispatcherOptions(undici)))
+      : hostProxyDispatcher(undici, proxy)
   undici.setGlobalDispatcher(installed)
   if (!fetchInstalled) {
     // No test needs this: undici 8's global dispatcher also sets the key Node's own fetch reads,
