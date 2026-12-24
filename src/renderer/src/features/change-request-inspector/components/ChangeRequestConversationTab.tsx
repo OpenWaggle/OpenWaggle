@@ -40,7 +40,7 @@ function NewComment({
   const { write } = useChangeRequestWrite(url)
   if (!abilities.comment) return null
   return (
-    <div className="mx-auto mt-3 max-w-3xl px-4">
+    <div className="mt-3 max-w-3xl px-4">
       <ChangeRequestComposer
         words={{
           label: `Comment on this ${requestNoun(context.provider)}`,
@@ -117,7 +117,7 @@ export function ChangeRequestConversationTab({
         <TruncatedNote context={context} url={url} what="comments" />
       ) : null}
       {description === undefined ? null : (
-        <div className="mx-auto mb-2 max-w-3xl px-4">
+        <div className="mb-2 max-w-3xl px-4">
           <ConversationDescriptionEntry
             description={description}
             subject={{ url, page: url, site }}
@@ -128,7 +128,7 @@ export function ChangeRequestConversationTab({
       {items.length === 0 ? (
         <p className="px-4 py-2 text-sm text-text-tertiary">No comments or reviews yet.</p>
       ) : (
-        <ol className="mx-auto flex max-w-3xl flex-col gap-2 px-4">
+        <ol className="flex max-w-3xl flex-col gap-2 px-4">
           {items.map((item) => (
             <li key={item.id} className="min-w-0">
               {item.kind === 'comment' ? (

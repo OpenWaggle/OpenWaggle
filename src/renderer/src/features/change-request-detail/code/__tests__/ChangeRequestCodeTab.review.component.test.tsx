@@ -2,7 +2,7 @@ import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-dri
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { file, host, ok, patch, readsOf, resetHost } from './code-tab-host'
+import { detailWith, file, host, ok, patch, readsOf, resetHost } from './code-tab-host'
 import { renderTab } from './code-tab.test-harness'
 import { release, resetWrites, writes, writesOf } from './code-tab-writes'
 
@@ -75,7 +75,7 @@ async function openForm() {
 describe('Code tab review bar', () => {
   // Checked against `permissions === null || permissions.reviewVerdicts.includes(verdict)` in use-code-review.ts.
   it('offers the verdicts the person may give, and every verdict where that is unknown', async () => {
-    host.detail = ok({ permissions: PERMISSIONS })
+    host.detail = detailWith(PERMISSIONS)
     const first = renderTab({ capabilities: REVIEWING })
     let form = await openForm()
     await waitFor(() =>
@@ -87,7 +87,7 @@ describe('Code tab review bar', () => {
     )
     first.unmount()
 
-    host.detail = ok({ permissions: null })
+    host.detail = detailWith(null)
     renderTab({ capabilities: REVIEWING })
     form = await openForm()
 
@@ -172,5 +172,17 @@ describe('Code tab review bar', () => {
 
     expect(await screen.findByTestId('diff')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Review' })).not.toBeInTheDocument()
+  })
+
+  // Checked against `open || drafts.comments.length > 0 ? allowedVerdicts : []` in use-code-review.ts.
+  it('offers no review on a merged request with no drafts', async () => {
+    writes.comments = []
+    host.detail = detailWith(null, 'merged')
+    renderTab({ capabilities: REVIEWING })
+
+    expect(await screen.findByTestId('diff')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Review' })).not.toBeInTheDocument(),
+    )
   })
 })

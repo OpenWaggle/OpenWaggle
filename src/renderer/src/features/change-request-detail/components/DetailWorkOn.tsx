@@ -69,6 +69,10 @@ function WatchButton({
   )
 }
 
+function closed(state: ChangeRequestPageDetail['detail']['state']) {
+  return state === 'merged' || state === 'closed'
+}
+
 export function DetailWorkOn({
   page,
   onNotice,
@@ -84,10 +88,13 @@ export function DetailWorkOn({
     projectPath === null
       ? 'No project here holds this repository. Add it as a project to work on this request.'
       : `Start a Session in a worktree on ${detail.headRef}`
-  const workOn = (
+  // The page's one filled action, while it can work: a merged or closed request cannot be worked
+  // on (the Host refuses it), and one outside every project draws plain and off.
+  const filled = session === null && projectPath !== null
+  const workOn = closed(detail.state) ? null : (
     <Button
-      variant={session === null ? 'unstyled' : 'secondary'}
-      className={session === null ? ACCENT_FILL : undefined}
+      variant={filled ? 'unstyled' : 'secondary'}
+      className={filled ? ACCENT_FILL : undefined}
       aria-disabled={projectPath === null || work.pending}
       aria-busy={work.pending ? true : undefined}
       title={workTitle}

@@ -333,4 +333,11 @@ describe('ChangeRequestDetail work on this', () => {
     await user.click(work)
     expect(mocks.workOnChangeRequest).not.toHaveBeenCalled()
   })
+
+  it('offers no Work on this on a merged request, which the Host would refuse', async () => {
+    answerWith(pageWith({ detail: { ...pageWith().detail, state: 'merged' } }))
+    await renderDetail()
+
+    expect(screen.queryByRole('button', { name: 'Work on this' })).toBeNull()
+  })
 })

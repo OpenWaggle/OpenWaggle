@@ -11,10 +11,15 @@ import { useViewedFiles } from './use-viewed-files'
  * go out with. The file pane reads them from `CodeReviewContext`.
  */
 
-/** The person's permissions from the detail the page already read; null where unknown. */
-function usePermissions(url: string) {
+/**
+ * The person's permissions from the detail the page already read (null where unknown), and
+ * whether the request is still open.
+ */
+function useRequestStanding(url: string) {
   const outcome = useChangeRequestDetail(url).outcome
-  return outcome?.ok === true ? outcome.value.permissions : null
+  const page = outcome?.ok === true ? outcome.value : null
+  const state = page?.detail.state
+  return { permissions: page?.permissions ?? null, open: state !== 'merged' && state !== 'closed' }
 }
 
 export function useCodeReview(
@@ -23,13 +28,15 @@ export function useCodeReview(
   capabilities: ChangeRequestCapabilities,
   patches: ReadonlyMap<string, ChangeRequestFilePatch>,
 ) {
-  const permissions = usePermissions(url)
+  const { permissions, open } = useRequestStanding(url)
   const allowed = permissions === null ? null : new Set(permissions.reviewVerdicts)
-  const verdicts = capabilities.reviewVerdicts.filter(
+  const allowedVerdicts = capabilities.reviewVerdicts.filter(
     (verdict) => allowed === null || allowed.has(verdict),
   )
   const mayComment = capabilities.lineComments && (permissions?.comment ?? true)
-  const drafts = useReviewDrafts(url, pin, verdicts.length > 0 || mayComment)
+  const drafts = useReviewDrafts(url, pin, allowedVerdicts.length > 0 || mayComment)
+  // A merged or closed request offers a review only for drafts already written on it.
+  const verdicts = open || drafts.comments.length > 0 ? allowedVerdicts : []
   const viewed = useViewedFiles(url, capabilities.viewedFilesOnHost)
   const linesOf = (path: string) => {
     const patch = patches.get(path)

@@ -27,15 +27,28 @@ export interface FakeHost {
   pages: Map<string | null, Outcome<ChangeRequestDiffFiles>>
   patches: Map<string, Outcome<ChangeRequestFilePatch>>
   viewed: Outcome<ChangeRequestViewedFiles>
-  /** The detail's permissions; the tab reads nothing else of it. */
-  detail: Outcome<{ readonly permissions: ChangeRequestViewerPermissions | null }>
+  /** The detail's permissions and state; the tab reads nothing else of it. */
+  detail: Outcome<FakeDetail>
+}
+
+interface FakeDetail {
+  readonly permissions: ChangeRequestViewerPermissions | null
+  readonly detail: { readonly state: 'open' | 'merged' }
+}
+
+/** The detail read: the person's permissions, on an open request unless `state` says merged. */
+export function detailWith(
+  permissions: ChangeRequestViewerPermissions | null,
+  state: FakeDetail['detail']['state'] = 'open',
+) {
+  return ok<FakeDetail>({ permissions, detail: { state } })
 }
 
 export const host: FakeHost = {
   pages: new Map(),
   patches: new Map(),
   viewed: ok({ files: [], truncated: false }),
-  detail: ok({ permissions: null }),
+  detail: detailWith(null),
 }
 
 export function ok<T>(value: T) {
@@ -107,7 +120,7 @@ export function resetHost() {
   host.pages = new Map()
   host.patches = new Map()
   host.viewed = ok({ files: [], truncated: false })
-  host.detail = ok({ permissions: null })
+  host.detail = detailWith(null)
   readChangeRequest.mockClear()
 }
 

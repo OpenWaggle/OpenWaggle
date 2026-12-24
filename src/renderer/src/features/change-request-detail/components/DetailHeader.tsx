@@ -79,8 +79,11 @@ export function DetailHeader({ page, commitCount, now, onClose, children }: Deta
         <StateBadge state={detail.state} />
         <span>{mergeSentenceLead(detail.state, detail.author, commitCount)}</span>
         <BranchName name={detail.baseRef} />
-        <span>from</span>
-        <BranchName name={detail.headRef} />
+        {/* "from" wraps with its branch, never alone at a line's end. */}
+        <span className="inline-flex min-w-0 items-center gap-x-1.5">
+          <span>from</span>
+          <BranchName name={detail.headRef} />
+        </span>
       </p>
       <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-tertiary">
         <RepositoryName page={page} />

@@ -56,6 +56,28 @@ function OutdatedComments({
   )
 }
 
+/** Filled once there is something to send; until then it does not outshout the code. */
+function SubmitReviewButton({
+  filled,
+  expanded,
+  onToggle,
+}: {
+  readonly filled: boolean
+  readonly expanded: boolean
+  readonly onToggle: () => void
+}) {
+  return (
+    <Button
+      variant={filled ? 'unstyled' : 'secondary'}
+      aria-expanded={expanded}
+      className={filled ? FILLED_BUTTON : undefined}
+      onClick={onToggle}
+    >
+      Submit review
+    </Button>
+  )
+}
+
 /**
  * The review bar (story 41): how many draft comments wait, the outdated ones, and "Submit review"
  * with its form. A review the host takes with no verdict open to the person shows nothing.
@@ -89,17 +111,14 @@ export function ChangeRequestReviewBar(
           </Button>
         )}
         {verdicts.length === 0 ? null : (
-          <Button
-            variant="unstyled"
-            aria-expanded={formOpen}
-            className={FILLED_BUTTON}
-            onClick={() => {
+          <SubmitReviewButton
+            filled={drafts.comments.length > 0}
+            expanded={formOpen}
+            onToggle={() => {
               setSubmitted(false)
               setFormOpen(!formOpen)
             }}
-          >
-            Submit review
-          </Button>
+          />
         )}
       </div>
       {outdatedOpen && outdated.length > 0 ? (
