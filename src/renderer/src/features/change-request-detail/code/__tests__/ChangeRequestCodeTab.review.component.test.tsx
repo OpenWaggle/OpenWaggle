@@ -185,4 +185,49 @@ describe('Code tab review bar', () => {
       expect(screen.queryByRole('region', { name: 'Review' })).not.toBeInTheDocument(),
     )
   })
+
+  // Checked against `if (result.status === 'saved') return true` in ChangeRequestReviewForm.tsx `keepBody`.
+  it('keeps the form open with the summary and the reason when the draft refuses it', async () => {
+    const refusal = {
+      status: 'refused' as const,
+      reason: 'too-long' as const,
+      message: 'Too long.',
+    }
+    writes.draftAnswers.push(refusal, refusal)
+    renderTab({ capabilities: REVIEWING })
+    const form = await openForm()
+    const summary = within(form).getByRole('textbox', { name: 'Review summary' })
+    await userEvent.type(summary, 'A long summary')
+
+    await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }))
+
+    expect(await within(form).findByRole('alert')).toHaveTextContent(
+      'Your summary was not saved. Too long.',
+    )
+    expect(screen.getByRole('form', { name: 'Submit review' })).toBe(form)
+    expect(summary).toHaveValue('A long summary')
+  })
+
+  // Checked against `summary={{ typed, onType: setTyped }}` in ChangeRequestReviewBar.tsx.
+  it('keeps a summary the draft has not taken when the form closes and opens again', async () => {
+    const refusal = {
+      status: 'refused' as const,
+      reason: 'too-long' as const,
+      message: 'Too long.',
+    }
+    writes.draftAnswers.push(refusal)
+    renderTab({ capabilities: REVIEWING })
+    const form = await openForm()
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Review summary' }), 'Typed')
+    const review = screen.getByRole('region', { name: 'Review' })
+
+    await userEvent.click(
+      within(review).getByRole('button', { name: 'Submit review', expanded: true }),
+    )
+    expect(screen.queryByRole('form', { name: 'Submit review' })).toBeNull()
+    await userEvent.click(within(review).getByRole('button', { name: 'Submit review' }))
+
+    expect(screen.getByRole('textbox', { name: 'Review summary' })).toHaveValue('Typed')
+    expect(writes.body).toBe('')
+  })
 })

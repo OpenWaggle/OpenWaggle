@@ -37,6 +37,14 @@ export interface ReviewFormProps {
   readonly sent: readonly ChangeRequestReviewDraftComment[]
   readonly outdated: number
   readonly words: CodeTabWords
+  /**
+   * The summary typed since the draft was read, null for none. The bar holds it, so closing the
+   * form or a refused save never loses it; the Host keeps it once saved.
+   */
+  readonly summary: {
+    readonly typed: string | null
+    readonly onType: (typed: string | null) => void
+  }
   readonly actions: {
     readonly onClose: () => void
     readonly onSubmitted: () => void
@@ -65,16 +73,20 @@ function answerOf(result: ChangeRequestWriteResult) {
 /** The review's summary and verdict, sent pinned to the tab's head with the draft comments. */
 export function ChangeRequestReviewForm(props: ReviewFormProps) {
   const { drafts, verdicts, pin, words, actions } = props
+  const { typed, onType } = props.summary
   const { write, pending } = useChangeRequestWrite(props.url)
-  // Typed text stays here until the review is sent; the Host keeps it when the field is left.
-  const [typed, setTyped] = useState<string | null>(null)
   const [chosen, setChosen] = useState<ChangeRequestReviewVerdict | null>(null)
   const [answer, setAnswer] = useState<Answer>({ kind: 'none' })
   const body = typed ?? drafts.draft?.body ?? ''
   const verdict = chosen !== null && verdicts.includes(chosen) ? chosen : (verdicts[0] ?? null)
 
-  const keepBody = () => {
-    if (typed !== null && typed !== (drafts.draft?.body ?? '')) void drafts.setBody(typed)
+  /** Saves the typed summary in the draft; true once it is kept, false where it was refused. */
+  const keepBody = async () => {
+    if (typed === null || typed === (drafts.draft?.body ?? '')) return true
+    const result = await drafts.setBody(typed)
+    if (result.status === 'saved') return true
+    setAnswer({ kind: 'refused', message: `Your summary was not saved. ${result.message}` })
+    return false
   }
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -89,7 +101,7 @@ export function ChangeRequestReviewForm(props: ReviewFormProps) {
     }).then((result) => {
       const next = answerOf(result)
       if (next === null) {
-        setTyped(null)
+        onType(null)
         actions.onSubmitted()
         return
       }
@@ -108,8 +120,8 @@ export function ChangeRequestReviewForm(props: ReviewFormProps) {
         value={body}
         rows={BODY_ROWS}
         placeholder="Leave a summary (optional)"
-        onChange={(event) => setTyped(event.target.value)}
-        onBlur={keepBody}
+        onChange={(event) => onType(event.target.value)}
+        onBlur={() => void keepBody()}
       />
       <SegmentedRadioGroup
         label="Verdict"
@@ -123,8 +135,9 @@ export function ChangeRequestReviewForm(props: ReviewFormProps) {
         <Button
           variant="ghost"
           onClick={() => {
-            keepBody()
-            actions.onClose()
+            void keepBody().then((kept) => {
+              if (kept) actions.onClose()
+            })
           }}
         >
           Cancel

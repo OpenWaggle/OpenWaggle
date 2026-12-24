@@ -83,7 +83,7 @@ function SubmitReviewButton({
  * with its form. A review the host takes with no verdict open to the person shows nothing.
  */
 export function ChangeRequestReviewBar(
-  props: Omit<ReviewFormProps, 'actions' | 'outdated'> & {
+  props: Omit<ReviewFormProps, 'actions' | 'outdated' | 'summary'> & {
     readonly outdated: readonly ChangeRequestReviewDraftComment[]
     readonly onLoadNewCommits: () => void
   },
@@ -92,6 +92,7 @@ export function ChangeRequestReviewBar(
   const [formOpen, setFormOpen] = useState(false)
   const [outdatedOpen, setOutdatedOpen] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [typed, setTyped] = useState<string | null>(null)
   if (verdicts.length === 0 && drafts.comments.length === 0) return null
   return (
     <section aria-label="Review" className="shrink-0 border-b border-border">
@@ -128,6 +129,7 @@ export function ChangeRequestReviewBar(
         <ChangeRequestReviewForm
           {...props}
           outdated={outdated.length}
+          summary={{ typed, onType: setTyped }}
           actions={{
             onClose: () => setFormOpen(false),
             onSubmitted: () => {
