@@ -1,0 +1,150 @@
+import type { ChangeRequestCheck } from '@shared/types/change-request-hosted'
+import { CheckCircle2, CircleDashed, MinusCircle, XCircle } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { cn } from '@/shared/lib/cn'
+import { Button } from '@/shared/ui/Button'
+import {
+  type CheckGroupId,
+  checkGroupOf,
+  checkStatusNote,
+  checkTiming,
+} from '../model/change-request-check-groups'
+import { RerunCheckButton, useCheckRerun } from './ChangeRequestCheckRerun'
+import { WriteError } from './change-request-write-parts'
+import { type InspectorContext, ProviderLinkButton } from './inspector-links'
+
+/* One check of the Checks tab: its state, name, marks, summary and the controls that act on it. */
+
+const GROUP_ICON: Readonly<
+  Record<CheckGroupId, { readonly Icon: typeof XCircle; readonly tone: string }>
+> = {
+  failed: { Icon: XCircle, tone: 'text-error' },
+  running: { Icon: CircleDashed, tone: 'text-warning' },
+  passed: { Icon: CheckCircle2, tone: 'text-success' },
+  skipped: { Icon: MinusCircle, tone: 'text-text-tertiary' },
+}
+
+/**
+ * A check's log beside the list (the Pull requests page): which check's log is open, how to open
+ * or close one, and its viewer. The inspector passes none and shows no Log button.
+ */
+export interface CheckLogSlot {
+  readonly openId: string | null
+  readonly onToggle: (check: ChangeRequestCheck) => void
+  readonly render: (check: ChangeRequestCheck, paneId: string) => ReactNode
+}
+
+/** Marks a check's Log button with the check's id, so the log's Close can give it focus back. */
+export const CHECK_LOG_TOGGLE_ATTRIBUTE = 'data-check-log-toggle'
+
+function LogToggle({
+  check,
+  log,
+  paneId,
+}: {
+  readonly check: ChangeRequestCheck
+  readonly log: CheckLogSlot
+  readonly paneId: string
+}) {
+  const open = log.openId === check.id
+  return (
+    <Button
+      variant="ghost"
+      size="xs"
+      aria-pressed={open}
+      aria-controls={open ? paneId : undefined}
+      aria-label={`Log of ${check.name}`}
+      data-check-log-toggle={check.id}
+      className={open ? 'bg-bg-hover text-text-primary' : undefined}
+      onClick={() => log.onToggle(check)}
+    >
+      Log
+    </Button>
+  )
+}
+
+export interface RowProps {
+  readonly url: string
+  readonly context: InspectorContext
+  readonly site: string
+  readonly now: number
+  readonly log: CheckLogSlot | undefined
+  readonly paneId: string
+  /** The host re-runs checks: a completed check offers Re-run. */
+  readonly rerun: boolean
+}
+
+/** Required, and the status a group does not name, with how long the check took. */
+function CheckMarks({ check, now }: { readonly check: ChangeRequestCheck; readonly now: number }) {
+  const timing = checkTiming(check, now)
+  const note = checkStatusNote(check.status)
+  if (check.required !== true && !note && !timing) return null
+  return (
+    <span className="flex shrink-0 items-center gap-2">
+      {check.required === true ? (
+        <span className="rounded border border-border px-1 text-xs text-text-tertiary">
+          Required
+        </span>
+      ) : null}
+      {note || timing ? (
+        <span className="text-xs tabular-nums text-text-tertiary" title={timing?.title}>
+          {[note, timing?.label].filter(Boolean).join(' · ')}
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
+export function CheckRow({
+  check,
+  row,
+}: {
+  readonly check: ChangeRequestCheck
+  readonly row: RowProps
+}) {
+  const { url, context, site, now, log, paneId, rerun } = row
+  const group = checkGroupOf(check.status)
+  const rerunWrite = useCheckRerun(url)
+  const { Icon, tone } = GROUP_ICON[group]
+  // A failed check's summary is why it failed, so it is shown whole; the others' are one line.
+  const description = check.description?.trim() ?? ''
+  return (
+    <li className={cn('flex min-w-0 gap-2 px-4 py-1.5', log?.openId === check.id && 'bg-bg-hover')}>
+      <Icon className={cn('mt-1 size-3.5 shrink-0', tone)} aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-start gap-2">
+          {/* The name keeps 6rem; in a narrow pane the marks wrap below it, not over it. */}
+          <div className="flex min-h-6 min-w-0 flex-1 flex-wrap items-center gap-x-2">
+            <span className="min-w-24 flex-1 truncate text-sm text-text-primary" title={check.name}>
+              {check.name}
+            </span>
+            <CheckMarks check={check} now={now} />
+          </div>
+          {log ? <LogToggle check={check} log={log} paneId={paneId} /> : null}
+          {rerun && group !== 'running' && group !== 'skipped' ? (
+            <RerunCheckButton check={check} rerun={rerunWrite} />
+          ) : null}
+          {check.url ? (
+            <ProviderLinkButton
+              ownerKey={context.ownerKey}
+              url={check.url}
+              label={`Open “${check.name}” on ${site}`}
+            />
+          ) : null}
+        </div>
+        {description.length > 0 ? (
+          <p
+            className={cn(
+              'text-xs text-text-secondary',
+              group === 'failed' ? 'whitespace-pre-wrap break-words' : 'truncate',
+            )}
+            title={group === 'failed' ? undefined : description}
+          >
+            {description}
+          </p>
+        ) : null}
+        {rerunWrite.error === null ? null : <WriteError message={rerunWrite.error} />}
+      </div>
+    </li>
+  )
+}

@@ -2,20 +2,20 @@ import type { ChangeRequestCheck } from '@shared/types/change-request-hosted'
 import { useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef } from 'react'
-import {
-  CHECK_LOG_TOGGLE_ATTRIBUTE,
-  ChangeRequestReadFailure,
-  type InspectorContext,
-  ProviderLinkButton,
-  providerName,
-  TabReading,
-} from '@/features/change-request-inspector/components'
 import { useChangeRequestCheckLog } from '@/queries/change-request-page-sections'
 import { changeRequestPageKeys } from '@/queries/change-request-page-keys'
 import { useNow } from '@/shared/hooks/useNow'
 import { Button } from '@/shared/ui/Button'
 import { PlainTextBlock } from '@/shared/ui/PlainTextBlock'
-import { CopyButton } from './detail-parts'
+import { CHECK_LOG_TOGGLE_ATTRIBUTE } from './ChangeRequestCheckRow'
+import { ChangeRequestReadFailure } from './ChangeRequestReadFailure'
+import { CopyButton } from './CopyButton'
+import {
+  type InspectorContext,
+  ProviderLinkButton,
+  providerName,
+  TabReading,
+} from './inspector-links'
 
 function LogBody({ text }: { readonly text: string }) {
   const scroller = useRef<HTMLDivElement>(null)

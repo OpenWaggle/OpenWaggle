@@ -1,4 +1,7 @@
-import type { ChangeRequestReviewThread } from '@shared/types/change-request-conversation'
+import type {
+  ChangeRequestComment,
+  ChangeRequestReviewThread,
+} from '@shared/types/change-request-conversation'
 import type { SourceControlProviderId } from '@shared/types/git'
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import { ExternalLink } from 'lucide-react'
@@ -23,6 +26,11 @@ export interface InspectorContext {
   readonly relativeTimes?: boolean
   /** The code a review thread was written on, shown at the top of the open thread. */
   readonly threadContext?: (thread: ChangeRequestReviewThread) => ReactNode
+  /**
+   * Actions beside a comment's reactions, such as asking the agent about a review comment
+   * (story 30); nothing is drawn when absent or when it renders nothing.
+   */
+  readonly commentActions?: (comment: ChangeRequestComment) => ReactNode
 }
 
 export function providerName(provider: SourceControlProviderId | null, url: string) {

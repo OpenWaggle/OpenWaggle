@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useChangeRequestWrite } from '@/queries/change-request-page-writes'
 import { useChangeRequestConversation } from '@/queries/change-request-reads'
 import { changeRequestQueryKeys } from '@/queries/linked-change-request-keys'
 import { useNow } from '@/shared/hooks/useNow'
@@ -13,7 +14,45 @@ import {
   ConversationDescriptionEntry,
   TimelineEventEntry,
 } from './ChangeRequestConversationExtras'
-import { type InspectorContext, providerName, TabReading, TruncatedNote } from './inspector-links'
+import { ChangeRequestComposer } from './ChangeRequestComposer'
+import {
+  type InspectorContext,
+  providerName,
+  requestNoun,
+  TabReading,
+  TruncatedNote,
+} from './inspector-links'
+import {
+  type ChangeRequestAbilities,
+  useChangeRequestAbilities,
+} from './use-change-request-abilities'
+
+/** "Leave a comment" at the end of the conversation, where the host and the person may comment. */
+function NewComment({
+  url,
+  context,
+  abilities,
+}: {
+  readonly url: string
+  readonly context: InspectorContext
+  readonly abilities: ChangeRequestAbilities
+}) {
+  const { write } = useChangeRequestWrite(url)
+  if (!abilities.comment) return null
+  return (
+    <div className="mx-auto mt-3 max-w-3xl px-4">
+      <ChangeRequestComposer
+        words={{
+          label: `Comment on this ${requestNoun(context.provider)}`,
+          placeholder: 'Leave a comment',
+          submit: 'Comment',
+          pending: 'Commenting…',
+        }}
+        write={(body) => write({ action: 'comment', body })}
+      />
+    </div>
+  )
+}
 
 /** A review's own text counts as a comment. */
 function counted(count: number, noun: string) {
@@ -36,6 +75,7 @@ export function ChangeRequestConversationTab({
   readonly description?: ConversationDescription
 }) {
   const { outcome, refreshing, readAt } = useChangeRequestConversation(url)
+  const abilities = useChangeRequestAbilities(url)
   const queryClient = useQueryClient()
   const now = useNow()
   const retry = () =>
@@ -61,6 +101,7 @@ export function ChangeRequestConversationTab({
   const threads = outcome.value.reviewThreads.length
   const comments = items.filter((item) => item.kind === 'comment').length
   const unresolved = unresolvedThreadCount(outcome.value)
+  const entry = { url, context, abilities, site, now }
   const tally = `${counted(comments, 'comment')} · ${counted(threads, 'thread')}${threads > 0 ? `, ${String(unresolved)} unresolved` : ''}`
   return (
     <div className="pb-4">
@@ -77,7 +118,11 @@ export function ChangeRequestConversationTab({
       ) : null}
       {description === undefined ? null : (
         <div className="mx-auto mb-2 max-w-3xl px-4">
-          <ConversationDescriptionEntry description={description} />
+          <ConversationDescriptionEntry
+            description={description}
+            subject={{ url, page: url, site }}
+            imagesReadable={abilities.images}
+          />
         </div>
       )}
       {items.length === 0 ? (
@@ -87,15 +132,10 @@ export function ChangeRequestConversationTab({
           {items.map((item) => (
             <li key={item.id} className="min-w-0">
               {item.kind === 'comment' ? (
-                <ConversationComment
-                  comment={item.comment}
-                  context={context}
-                  site={site}
-                  now={now}
-                />
+                <ConversationComment comment={item.comment} {...entry} />
               ) : null}
               {item.kind === 'thread' ? (
-                <ConversationThread thread={item.thread} context={context} site={site} now={now} />
+                <ConversationThread thread={item.thread} {...entry} />
               ) : null}
               {item.kind === 'event' ? (
                 <TimelineEventEntry event={item.event} context={context} now={now} />
@@ -104,6 +144,7 @@ export function ChangeRequestConversationTab({
           ))}
         </ol>
       )}
+      <NewComment url={url} context={context} abilities={abilities} />
     </div>
   )
 }

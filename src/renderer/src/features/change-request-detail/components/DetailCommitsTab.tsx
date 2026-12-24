@@ -7,6 +7,7 @@ import { CheckCircle2, CircleDashed, type Circle, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import {
   ChangeRequestReadFailure,
+  CopyButton,
   type InspectorContext,
   ProviderLinkButton,
   providerName,
@@ -18,7 +19,7 @@ import { useNow } from '@/shared/hooks/useNow'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { commitUrl } from '../model/commit-url'
-import { CopyButton, Initial, RelativeTime } from './detail-parts'
+import { Initial, RelativeTime } from './detail-parts'
 
 const SHORT_SHA = 7
 

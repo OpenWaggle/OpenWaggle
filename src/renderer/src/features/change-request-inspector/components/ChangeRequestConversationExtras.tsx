@@ -16,7 +16,8 @@ import {
 import { use } from 'react'
 import { inspectorTime, relativeInspectorTime } from '../model/change-request-time'
 import type { InspectorContext } from './inspector-links'
-import { InspectorMarkdownContext } from './inspector-markdown'
+import { subjectImages } from './ChangeRequestMarkdownImage'
+import { InspectorMarkdownContext, type MarkdownSubject } from './inspector-markdown'
 
 /*
  * The Pull requests page's parts of a conversation: the request's description, first, and the
@@ -52,8 +53,12 @@ function afterName(text: string) {
 
 export function ConversationDescriptionEntry({
   description,
+  subject,
+  imagesReadable,
 }: {
   readonly description: ConversationDescription
+  readonly subject: MarkdownSubject
+  readonly imagesReadable: boolean
 }) {
   const markdown = use(InspectorMarkdownContext)
   const body = description.body?.trim() ?? ''
@@ -73,7 +78,7 @@ export function ConversationDescriptionEntry({
       </div>
       <div className="mt-1 pl-7">
         {body.length > 0 ? (
-          markdown(body)
+          markdown(body, subjectImages(subject, imagesReadable))
         ) : (
           <p className="text-sm text-text-tertiary">No description.</p>
         )}

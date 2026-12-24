@@ -3,6 +3,7 @@ import { CheckCircle2, CircleAlert, CircleDashed, XCircle } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { useChangeRequestChecks } from '@/queries/change-request-reads'
 import { mergeVerdict } from '../model/change-request-merge-blockers'
+import { ChangeRequestDescription } from './ChangeRequestDescription'
 import { ChangeRequestChangedFiles, ChangeRequestDetailSummary } from './ChangeRequestPanelDetails'
 import { type InspectorContext, providerName, requestNoun } from './inspector-links'
 
@@ -99,7 +100,7 @@ function MergeBlockers({
 
 /**
  * The request at a glance: what blocks its merge with the merge itself (`mergeControls`), its
- * people and head, and the files it changes with the way into the Changes panel.
+ * people and head, the files it changes with the way into the Changes panel, and its description.
  */
 export function ChangeRequestOverviewTab({
   url,
@@ -127,6 +128,7 @@ export function ChangeRequestOverviewTab({
         currentRef={currentRef}
         onOpenDiff={onOpenDiff}
       />
+      <ChangeRequestDescription url={url} context={context} />
     </div>
   )
 }

@@ -3,95 +3,23 @@ import type {
   ChangeRequestReviewThread,
 } from '@shared/types/change-request-conversation'
 import { ChevronRight } from 'lucide-react'
-import { use, useState } from 'react'
+import { useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
-import { inspectorTime, relativeInspectorTime } from '../model/change-request-time'
-import { type InspectorContext, ProviderLinkButton } from './inspector-links'
-import { InspectorMarkdownContext } from './inspector-markdown'
+import { Badge, CommentView, type EntryProps } from './ChangeRequestCommentView'
+import { ThreadActions } from './ChangeRequestThreadActions'
+import { ProviderLinkButton } from './inspector-links'
 
 /** A thread longer than this shows its first comment and its last two until it is expanded. */
 const LONG_THREAD = 4
 const SHOWN_TAIL = 2
-
-interface EntryProps {
-  readonly context: InspectorContext
-  readonly site: string
-  readonly now: number
-}
-
-function verdictBadge(comment: ChangeRequestComment) {
-  if (comment.kind !== 'review') return null
-  if (comment.reviewVerdict === 'approve') return { label: 'Approved', tone: 'text-success' }
-  if (comment.reviewVerdict === 'request-changes') {
-    return { label: 'Requested changes', tone: 'text-error-text' }
-  }
-  if (comment.reviewVerdict === 'dismissed') return { label: 'Dismissed', tone: 'text-neutral' }
-  return { label: 'Reviewed', tone: 'text-text-tertiary' }
-}
-
-function Badge({ label, tone }: { readonly label: string; readonly tone: string }) {
-  return <span className={cn('rounded border border-border px-1 text-xs', tone)}>{label}</span>
-}
-
-function CommentHead({
-  comment,
-  context,
-  site,
-  now,
-}: EntryProps & { readonly comment: ChangeRequestComment }) {
-  const login = comment.author?.login ?? 'Someone'
-  const time = (context.relativeTimes === true ? relativeInspectorTime : inspectorTime)(
-    Date.parse(comment.createdAt),
-    now,
-  )
-  const badge = verdictBadge(comment)
-  return (
-    <div className="flex min-h-6 min-w-0 items-center gap-x-2 text-xs text-text-tertiary">
-      <span
-        aria-hidden="true"
-        className="flex size-5 shrink-0 items-center justify-center rounded-full bg-bg-hover text-xs text-text-secondary uppercase"
-      >
-        {login.slice(0, 1)}
-      </span>
-      {/* In a narrow pane the badges and time wrap below the name instead of cutting it. */}
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
-        <span className="min-w-0 truncate font-semibold text-text-primary" title={login}>
-          {login}
-        </span>
-        <span className="flex shrink-0 items-center gap-x-2">
-          {comment.author?.isBot === true ? <Badge label="Bot" tone="text-text-tertiary" /> : null}
-          {badge ? <Badge label={badge.label} tone={badge.tone} /> : null}
-          <time className="tabular-nums" dateTime={time.iso} title={time.title}>
-            {time.label}
-          </time>
-          {comment.editedAt === null ? null : <span>edited</span>}
-        </span>
-      </span>
-      {comment.url ? (
-        <ProviderLinkButton
-          ownerKey={context.ownerKey}
-          url={comment.url}
-          label={`Open ${login}'s ${comment.kind === 'review' ? 'review' : 'comment'} on ${site}`}
-        />
-      ) : null}
-    </div>
-  )
-}
-
-function CommentBody({ body }: { readonly body: string }) {
-  const markdown = use(InspectorMarkdownContext)
-  if (body.trim().length === 0) return null
-  return <div className="mt-1 pl-7">{markdown(body)}</div>
-}
 
 export function ConversationComment(
   props: EntryProps & { readonly comment: ChangeRequestComment },
 ) {
   return (
     <article className="rounded-lg border border-border px-3 py-2">
-      <CommentHead {...props} />
-      <CommentBody body={props.comment.body} />
+      <CommentView {...props} />
     </article>
   )
 }
@@ -111,8 +39,7 @@ function ThreadComments(props: EntryProps & { readonly thread: ChangeRequestRevi
       {shown.map((comment, index) =>
         comment === undefined ? null : (
           <li key={comment.id} className="px-3 py-2">
-            <CommentHead {...props} comment={comment} />
-            <CommentBody body={comment.body} />
+            <CommentView {...props} comment={comment} />
             {index === 0 && hidden > 0 ? (
               <Button
                 variant="link"
@@ -181,6 +108,7 @@ export function ConversationThread(
           This thread has more comments on {props.site}.
         </p>
       ) : null}
+      {open ? <ThreadActions {...props} /> : null}
     </article>
   )
 }

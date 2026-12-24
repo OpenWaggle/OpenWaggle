@@ -74,7 +74,7 @@ describe('the inspector tabs', () => {
     })
   })
 
-  it('names each blocker on the Overview and reads only what it shows', async () => {
+  it('names each blocker on the Overview and reads only what it shows, with the description', async () => {
     renderWithQueryClient(inspector())
 
     expect(await screen.findByText('The required check “Unit” failed.')).toBeInTheDocument()
@@ -82,7 +82,7 @@ describe('the inspector tabs', () => {
     expect(screen.getByText('It needs an approving review.')).toBeInTheDocument()
     expect(screen.getByText('The check “Lint” failed, but it is not required.')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Checks, 2 failed' })).toBeInTheDocument()
-    expect(sectionsRead()).toEqual(['checks'])
+    expect(sectionsRead()).toEqual(['checks', 'detail'])
   })
 
   it('draws what still waits as a running check, and what failed in red', async () => {

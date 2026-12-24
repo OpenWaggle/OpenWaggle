@@ -1,8 +1,6 @@
-import { Check, Copy } from 'lucide-react'
+import { CopyButton } from '@/features/change-request-inspector/components'
 import { relativeInspectorTime } from '@/features/change-request-inspector/model'
-import { useCopyToClipboard } from '@/shared/hooks/useCopyToClipboard'
 import { cn } from '@/shared/lib/cn'
-import { Button } from '@/shared/ui/Button'
 
 /* Small pieces the detail's header and tabs share. */
 
@@ -21,34 +19,6 @@ export function RelativeTime({
     <time className={cn('tabular-nums', className)} dateTime={time.iso} title={time.title}>
       {time.label}
     </time>
-  )
-}
-
-/**
- * An icon button that copies `text`, says so for a moment, and names what it copies.
- * `label` reads "Copy the branch name" and becomes "Copied" while the check shows.
- */
-export function CopyButton({ text, label }: { readonly text: string; readonly label: string }) {
-  const { copied, copy } = useCopyToClipboard()
-  return (
-    <>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={label}
-        title={copied ? 'Copied' : label}
-        onClick={() => copy(text)}
-      >
-        {copied ? (
-          <Check className="size-3 text-success" aria-hidden="true" />
-        ) : (
-          <Copy className="size-3" aria-hidden="true" />
-        )}
-      </Button>
-      <output aria-live="polite" className="sr-only">
-        {copied ? 'Copied' : ''}
-      </output>
-    </>
   )
 }
 

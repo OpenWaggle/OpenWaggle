@@ -4,6 +4,7 @@ import {
   type ConversationDescription,
   type InspectorContext,
   InspectorMarkdownContext,
+  type MarkdownImages,
 } from '@/features/change-request-inspector/components'
 import { ThreadCodeContext } from './ThreadCodeContext'
 
@@ -13,8 +14,8 @@ import { ThreadCodeContext } from './ThreadCodeContext'
  * own chunk when the tab first shows, with the Markdown that draws the comments.
  */
 
-function renderMarkdown(text: string) {
-  return <ChangeRequestMarkdown>{text}</ChangeRequestMarkdown>
+function renderMarkdown(text: string, images: MarkdownImages | null) {
+  return <ChangeRequestMarkdown images={images}>{text}</ChangeRequestMarkdown>
 }
 
 export function DetailConversationTab({
