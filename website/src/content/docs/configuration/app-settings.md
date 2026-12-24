@@ -36,7 +36,7 @@ A saved proxy applies to new requests right away, with no restart. A command tha
 
 If `httpProxy` in that file is not a valid address, for example after an edit by hand, OpenWaggle uses no proxy at all, not even your shell's. **Network proxy** then shows **No proxy is in use** under the field, with a message that says what is wrong. Save a valid address, or click **Remove** to go back to your shell's proxy.
 
-Behind a proxy, the proxy decides which MCP servers can be reached, as it does for a browser. OpenWaggle still refuses a server whose name it finds on a private network, as it does without a proxy.
+Behind a proxy, the proxy decides which MCP servers can be reached, as it does for a browser. OpenWaggle still refuses a server whose name it finds on a private network, as it does without a proxy. An MCP server reached over WebSocket (a `ws://` or `wss://` address) does not go through the proxy, so it cannot be reached on a network that reaches the internet only through one.
 
 If the proxy cannot be reached, errors name it, for example **The proxy http://proxy.example.com:8080 failed: connect ECONNREFUSED**.
 

@@ -93,6 +93,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
 
 export const HOST_NODE_26_INTEGRATION_TESTS = [
   'src/main/adapters/host-browser/__tests__/headless-browser-launch.integration.test.ts',
+  'src/main/adapters/network-proxy/__tests__/host-proxy-dispatcher.integration.test.ts',
   'src/main/adapters/pi/agent-kernel/__tests__/recorded-process-group-operations.integration.test.ts',
   'src/main/adapters/pi/mcp/__tests__/pi-mcp-stdio-process-group-record.integration.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-download.integration.test.ts',

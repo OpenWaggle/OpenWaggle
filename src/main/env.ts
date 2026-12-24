@@ -149,8 +149,9 @@ export const installLinuxSessionBusEnvironment = () => fillLinuxSessionBusFromBo
 export const applyPiPackageDirectory = (directory?: string) =>
   applyPiPackageDirectoryTo(directory, process.env)
 
-/** Safe environment for child processes: essential variables only, so no API key or other
- * secret of the parent process leaks. The proxy variables pass (ADR 0107). */
+/** Safe environment for child processes: essential variables only, no API key or other secret of
+ * the parent, but the six proxy variables (ADR 0107), whose address may carry the proxy's user
+ * name and password: git, package managers and curl need them to sign in. */
 export function getSafeChildEnv() {
   const live = readLiveEnv()
   return {
