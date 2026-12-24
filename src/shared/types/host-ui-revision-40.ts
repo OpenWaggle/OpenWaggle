@@ -96,11 +96,16 @@ export const HOST_UI_REVISION_40_PARALLEL_WAGGLE_SETTLING_CHANNELS = [
 
 /**
  * Revision 40 also carries a window's reads of one change request by its URL (issue #702), added
- * before 40 shipped: one section of it, its checks or its conversation, through the Host's
- * change-request service. A revision-39 Host does not know it.
+ * before 40 shipped: one section of it (its checks, its conversation, or a section of the Pull
+ * requests page) through the Host's change-request service, and the page's sessionless list across
+ * hosts and the Sidebar's figure of requests waiting on the person's review (ADR 0108). The Host
+ * also publishes the sessionless, desktop-only `change-requests-changed` event naming a request
+ * whose state the service saw change. A revision-39 Host knows none of them.
  */
 export const HOST_UI_REVISION_40_CHANGE_REQUEST_READ_CHANNELS = [
   'change-request:read',
+  'change-requests:list',
+  'change-requests:figure',
 ] as const satisfies readonly IpcInvokeChannel[]
 
 export type HostUiLinkedChangeRequestChannel =

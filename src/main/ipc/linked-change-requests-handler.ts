@@ -9,4 +9,6 @@ export function registerLinkedChangeRequestHandlers() {
   hostHandle('change-request-watch:start')
   hostHandle('change-request-watch:stop')
   hostHandle('change-request:read')
+  hostHandle('change-requests:list')
+  hostHandle('change-requests:figure')
 }

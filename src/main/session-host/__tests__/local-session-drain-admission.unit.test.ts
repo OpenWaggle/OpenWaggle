@@ -182,6 +182,8 @@ describe('commands a draining Session Host still accepts', () => {
       'linked-change-requests:summaries',
       // One read through the change-request service's cache; it writes nothing and starts no Run.
       'change-request:read',
+      'change-requests:list',
+      'change-requests:figure',
       'sessions:note-change-state',
       'sessions:list-saved-notes',
       'sessions:list-archived-branches',

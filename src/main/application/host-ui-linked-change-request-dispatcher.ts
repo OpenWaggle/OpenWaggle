@@ -1,7 +1,6 @@
 import { match } from '@openwaggle/ts-match'
 import { changeRequestWatchUntilSchema } from '@shared/schemas/change-request-watch'
 import {
-  changeRequestSectionNameSchema,
   linkedChangeRequestSummarySessionIdsSchema,
   linkedChangeRequestTargetSchema,
 } from '@shared/schemas/linked-change-request'
@@ -20,18 +19,21 @@ import type {
   LinkedChangeRequestTarget,
 } from '@shared/types/linked-change-request'
 import * as Effect from 'effect/Effect'
-import {
-  LIVE_PULL_REQUEST_TOOL_BACKEND,
-  loadPullRequestTools,
-} from '../adapters/pi/pull-request-tools/pull-request-tools-extension'
+import { loadPullRequestTools } from '../adapters/pi/pull-request-tools/pull-request-tools-extension'
 import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../adapters/source-control/github-change-requests/github-change-requests-module'
 import { createLogger } from '../logger'
+import { LIVE_CHANGE_REQUEST_PAGE_BACKEND } from './change-request-page-live-backend'
 import { startChangeRequestWatch, stopChangeRequestWatch } from './change-request-watch'
+import { listChangeRequests, readChangeRequestFigure } from './host-ui-change-request-page-dispatch'
 import {
   refreshListedLinkedChangeRequests,
   refreshUnreadLinkedChangeRequests,
 } from './linked-change-request-refresh'
-import { requireHostUiArgCount, TWO_ARGUMENTS } from './host-ui-operation-validation'
+import {
+  invalidHostUiInput,
+  requireHostUiArgCount,
+  TWO_ARGUMENTS,
+} from './host-ui-operation-validation'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
 import {
   linkChangeRequest,
@@ -44,32 +46,55 @@ const THREE_ARGUMENTS = 3
 
 const logger = createLogger('linked-change-requests')
 
+/** Every section `change-request:read` names, to answer a section the module could not read. */
+const SECTION_NAMES = [
+  'checks',
+  'conversation',
+  'detail',
+  'files',
+  'patch',
+  'commits',
+  'check-log',
+  'viewed-files',
+  'reviewer-candidates',
+  'label-candidates',
+] as const satisfies readonly ChangeRequestSectionName[]
+
+function requestedSection(raw: unknown) {
+  const name = typeof raw === 'object' && raw !== null && 'section' in raw ? raw.section : raw
+  return SECTION_NAMES.find((section) => section === name) ?? 'detail'
+}
+
 /**
  * A window's read of one request's section by its URL (change-request-url-reads.ts), which loads
- * with the pull request tools' module and reads through the service the tools use. It never
- * throws to the window: a module that cannot load is logged with its cause and answers as the
- * service does then.
+ * with the pull request tools' module, decodes the section there and reads through the service
+ * the tools use. A module that cannot load is logged with its cause and answers as the service
+ * does then; a refused section is the Host's usual refusal.
  */
-async function readChangeRequestSection(
-  target: LinkedChangeRequestTarget,
-  section: ChangeRequestSectionName,
-) {
-  try {
-    return await (
-      await loadPullRequestTools()
-    ).readChangeRequestSectionByUrl(target, section, LIVE_PULL_REQUEST_TOOL_BACKEND)
-  } catch (cause) {
-    logger.warn("Failed to read a change request's section for a window", {
-      url: target.url,
-      section,
-      error: cause instanceof Error ? cause.message : String(cause),
-    })
-    const read: ChangeRequestSectionRead = {
-      section,
-      outcome: { ok: false, code: 'unknown', message: GITHUB_CHANGE_REQUESTS_UNAVAILABLE },
+function readChangeRequestSection(target: LinkedChangeRequestTarget, rawSection: unknown) {
+  return Effect.promise(async () => {
+    try {
+      return await (
+        await loadPullRequestTools()
+      ).readChangeRequestFromWindow(target, rawSection, LIVE_CHANGE_REQUEST_PAGE_BACKEND)
+    } catch (cause) {
+      const section = requestedSection(rawSection)
+      logger.warn("Failed to read a change request's section for a window", {
+        url: target.url,
+        section,
+        error: cause instanceof Error ? cause.message : String(cause),
+      })
+      const value: ChangeRequestSectionRead = {
+        section,
+        outcome: { ok: false, code: 'unknown', message: GITHUB_CHANGE_REQUESTS_UNAVAILABLE },
+      }
+      return { ok: true as const, value }
     }
-    return read
-  }
+  }).pipe(
+    Effect.flatMap((answer) =>
+      answer.ok ? Effect.succeed(answer.value) : invalidHostUiInput(answer.invalid),
+    ),
+  )
 }
 
 export function isHostUiLinkedChangeRequestChannel(
@@ -163,16 +188,15 @@ export function dispatchHostUiLinkedChangeRequestOperation(
     )
     .with('change-request:read', () =>
       requireHostUiArgCount(args, TWO_ARGUMENTS).pipe(
-        Effect.andThen(
-          Effect.all({
-            target: decodeSessionOperationArgument(linkedChangeRequestTargetSchema, args[0]),
-            section: decodeSessionOperationArgument(changeRequestSectionNameSchema, args[1]),
-          }),
-        ),
-        Effect.flatMap(({ target, section }) =>
-          Effect.promise(() => readChangeRequestSection(target, section)),
-        ),
+        Effect.andThen(decodeSessionOperationArgument(linkedChangeRequestTargetSchema, args[0])),
+        Effect.flatMap((target) => readChangeRequestSection(target, args[1])),
       ),
+    )
+    .with('change-requests:list', () =>
+      requireHostUiArgCount(args, 1).pipe(Effect.andThen(listChangeRequests(args[0]))),
+    )
+    .with('change-requests:figure', () =>
+      requireHostUiArgCount(args, 0).pipe(Effect.andThen(readChangeRequestFigure())),
     )
     .exhaustive()
 }

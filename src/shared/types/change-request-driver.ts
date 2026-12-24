@@ -12,6 +12,7 @@ import type {
   ChangeRequestUpdateMethod,
 } from './change-request-hosted'
 import type { SourceControlAttention } from './source-control'
+import type { CHANGE_REQUEST_LIST_CHECKS } from '@shared/schemas/change-request-page'
 
 /*
  * The provider-neutral change-request contract every source-control driver implements (ADR 0098).
@@ -40,6 +41,29 @@ export interface ChangeRequestRepositoryTarget {
 /** One change request: GitHub pull request number or GitLab merge request IID. */
 export interface ChangeRequestTarget extends ChangeRequestRepositoryTarget {
   readonly number: number
+}
+
+/** The filters of a list beyond its state and involvement (issue #702, story 36). */
+export const CHANGE_REQUEST_LIST_FILTER_NAMES = [
+  'repositories',
+  'draft',
+  'labels',
+  'author',
+  'checks',
+] as const
+export type ChangeRequestListFilterName = (typeof CHANGE_REQUEST_LIST_FILTER_NAMES)[number]
+
+/** What a list keeps; an absent filter keeps every request. */
+export interface ChangeRequestListFilters {
+  /** `owner/name` of the repositories to keep, on the list's host. */
+  readonly repositories?: readonly string[]
+  /** True keeps open drafts only, false leaves them out. */
+  readonly draft?: boolean
+  /** Keeps requests that carry every one of these labels. */
+  readonly labels?: readonly string[]
+  /** The author's login. */
+  readonly author?: string
+  readonly checks?: (typeof CHANGE_REQUEST_LIST_CHECKS)[number]
 }
 
 /** A Source control host whose provider was already decided (ADR 0048), for host-wide reads. */
@@ -92,6 +116,8 @@ export interface ChangeRequestCapabilities {
   readonly listStates: readonly ChangeRequestListState[]
   /** Lists the requests that involve the viewer across the whole host, not one repository. */
   readonly hostWideList: boolean
+  /** Filters a host-wide list applies itself; the Host applies the others to what it answers. */
+  readonly hostListFilters: readonly ChangeRequestListFilterName[]
   /** Conversation, review threads with their comments, and timeline. */
   readonly activity: boolean
   /** Checks with ids that stay the same between reads of one head. */
@@ -100,6 +126,8 @@ export interface ChangeRequestCapabilities {
   readonly rerunChecks: boolean
   /** Changed files with line counts, and one file's patch. */
   readonly diff: boolean
+  /** The request's commits with their authors, times and checks. */
+  readonly commits: boolean
   /** Both sides of one changed file. */
   readonly fileContents: boolean
   /** Viewed-file marks are kept by the host; otherwise OpenWaggle keeps them. */
@@ -139,11 +167,13 @@ export interface ChangeRequestCapabilities {
 export const NO_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   listStates: [],
   hostWideList: false,
+  hostListFilters: [],
   activity: false,
   checks: false,
   checkLogs: false,
   rerunChecks: false,
   diff: false,
+  commits: false,
   fileContents: false,
   viewedFilesOnHost: false,
   viewerPermissions: false,

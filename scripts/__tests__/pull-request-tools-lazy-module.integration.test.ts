@@ -116,7 +116,9 @@ describe('the emitted pull request tools module', () => {
     expect(typeof api?.runPullRequestTool).toBe('function')
     expect(typeof api?.readSourceControlStatus).toBe('function')
     expect(typeof api?.configureSessionSourceControl).toBe('function')
-    expect(typeof api?.readChangeRequestSectionByUrl).toBe('function')
+    expect(typeof api?.readChangeRequestFromWindow).toBe('function')
+    expect(typeof api?.listChangeRequestsFromWindow).toBe('function')
+    expect(typeof api?.readReviewFigure).toBe('function')
   })
 
   it("keeps, finds and revokes an approval in this machine's file through the peers", async () => {
@@ -141,7 +143,7 @@ describe('the emitted pull request tools module', () => {
 
   it("reads a section by a request's URL only on a host Settings make GitHub", async () => {
     const backend = (hostProviders: Record<string, 'github'>) =>
-      fromPartial<Parameters<NonNullable<typeof api>['readChangeRequestSectionByUrl']>[2]>({
+      fromPartial<Parameters<NonNullable<typeof api>['readChangeRequestFromWindow']>[2]>({
         access: () => ({
           read: async () => ({
             sourceControlHostProviders: hostProviders,
@@ -153,14 +155,17 @@ describe('the emitted pull request tools module', () => {
     const target = { url: 'https://code.example.com/acme/app/pull/7' }
 
     await expect(
-      api?.readChangeRequestSectionByUrl(target, 'checks', backend({})),
-    ).resolves.toMatchObject({ outcome: { ok: false, code: 'unsupported' } })
+      api?.readChangeRequestFromWindow(target, 'checks', backend({})),
+    ).resolves.toMatchObject({ ok: true, value: { outcome: { ok: false, code: 'unsupported' } } })
     await expect(
-      api?.readChangeRequestSectionByUrl(
-        target,
-        'checks',
-        backend({ 'code.example.com': 'github' }),
-      ),
-    ).resolves.toEqual({ section: 'checks', outcome: { ok: true, value: 'checks read' } })
+      api?.readChangeRequestFromWindow(target, 'checks', backend({ 'code.example.com': 'github' })),
+    ).resolves.toEqual({
+      ok: true,
+      value: { section: 'checks', outcome: { ok: true, value: 'checks read' } },
+    })
+    // The section is decoded in the module, so the main bundle holds no schema of it.
+    await expect(
+      api?.readChangeRequestFromWindow(target, 'everything', backend({})),
+    ).resolves.toMatchObject({ ok: false })
   })
 })

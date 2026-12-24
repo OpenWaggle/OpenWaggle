@@ -9,6 +9,7 @@ import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import { runAction } from './github-driver-actions'
 import { readActivity } from './github-driver-activity'
 import { readCheckLogs, readChecks } from './github-driver-checks'
+import { readCommits } from './github-driver-commits'
 import {
   type GithubChangeRequestDriverOptions,
   type GithubSession,
@@ -53,11 +54,13 @@ export const GITHUB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   ...NO_CHANGE_REQUEST_CAPABILITIES,
   listStates: ['open', 'closed', 'merged', 'all'],
   hostWideList: true,
+  hostListFilters: ['repositories', 'draft', 'labels', 'author', 'checks'],
   activity: true,
   checks: true,
   checkLogs: true,
   rerunChecks: true,
   diff: true,
+  commits: true,
   fileContents: true,
   viewedFilesOnHost: true,
   viewerPermissions: true,
@@ -137,6 +140,7 @@ export function createGithubChangeRequestDriver(options: GithubChangeRequestDriv
     checkLogs: read(readCheckLogs),
     rerunChecks: write(rerunChecks),
     diffFiles: read(readDiffFiles),
+    commits: read(readCommits),
     filePatch: read(readFilePatch),
     fileContents: read(readFileContents),
     viewedFiles: read(readViewedFiles),

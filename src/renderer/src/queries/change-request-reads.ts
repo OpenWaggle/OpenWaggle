@@ -2,10 +2,8 @@ import type {
   ChangeRequestFailure,
   ChangeRequestOutcome,
 } from '@shared/types/change-request-driver'
-import type {
-  ChangeRequestSectionName,
-  ChangeRequestSectionRead,
-} from '@shared/types/linked-change-request'
+import type { ChangeRequestSectionRequest } from '@shared/types/change-request-page'
+import type { ChangeRequestSectionRead } from '@shared/types/linked-change-request'
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
@@ -35,7 +33,7 @@ function windowFailure(message: string) {
  */
 async function readSection<T>(
   url: string,
-  section: ChangeRequestSectionName,
+  section: ChangeRequestSectionRequest,
   pick: (read: ChangeRequestSectionRead) => ChangeRequestOutcome<T> | null,
 ) {
   try {

@@ -103,6 +103,7 @@ describe('Local Session Memory providers revision (40)', () => {
     ['change-request-watch:start', 'watching change requests'],
     ['change-request-watch:stop', 'watching change requests'],
     ['change-request:read', "reading a change request's checks and conversation"],
+    ['change-requests:list', 'the Pull requests page'],
     ['source-control:save-host-token', 'saving source control tokens'],
     ['source-control:remove-host-token', 'saving source control tokens'],
   ] as const)('names what a revision-39 Host lacks before sending %s', async (channel, lacks) => {

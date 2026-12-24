@@ -87,11 +87,6 @@ export const linkedChangeRequestTargetSchema = Schema.Union([
   linkedChangeRequestIdentitySchema,
 ])
 
-/** The sections of one request a window reads by its URL (`change-request:read`). */
-export const CHANGE_REQUEST_SECTIONS = ['checks', 'conversation'] as const
-
-export const changeRequestSectionNameSchema = Schema.Literals(CHANGE_REQUEST_SECTIONS)
-
 /**
  * The Sessions a summary read covers: the most ids a caller may name, and the most Sessions a read
  * that names none returns (the most recently updated, with `truncated` when others have links).

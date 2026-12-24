@@ -1,8 +1,13 @@
 import type { SessionId } from './brand'
+import type {
+  ChangeRequestListQuery,
+  ChangeRequestPageList,
+  ChangeRequestReviewFigure,
+  ChangeRequestSectionRequest,
+} from './change-request-page'
 import type { ChangeRequestWatchUntil } from './change-request-watch'
 import type {
   ChangeRequestSectionRead,
-  ChangeRequestSectionName,
   LinkChangeRequestResult,
   LinkedChangeRequest,
   LinkedChangeRequestSummaries,
@@ -55,12 +60,24 @@ export interface IpcLinkedChangeRequestInvokeChannelMap {
   }
   /**
    * One section of one request, read by its URL through the Host's change-request service: its
-   * checks on the head, or its conversation, review threads and timeline. The answer names the
-   * section; a failure says why, such as `unsupported` for a host whose provider is not decided,
-   * `not-authenticated` or `rate-limited`.
+   * checks on the head, its conversation, review threads and timeline, or a section of the Pull
+   * requests page (`ChangeRequestPageSections`), named alone or with its parameter. The answer
+   * names the section; a failure says why, such as `unsupported` for a host whose provider is not
+   * decided or that cannot do it, `not-authenticated` or `rate-limited`.
    */
   'change-request:read': {
-    args: [target: LinkedChangeRequestTarget, section: ChangeRequestSectionName]
+    args: [target: LinkedChangeRequestTarget, section: ChangeRequestSectionRequest]
     return: ChangeRequestSectionRead
   }
+  /**
+   * The Pull requests page's list (issue #702, stories 35 to 37): requests across every connected
+   * host for a view, a state and filters, per host, so one host's failure leaves the others. No
+   * Session and no project path: the window acts as the person (ADR 0108).
+   */
+  'change-requests:list': {
+    args: [query: ChangeRequestListQuery]
+    return: ChangeRequestPageList
+  }
+  /** The Sidebar's figure: open requests waiting on the person's review, across hosts (story 34). */
+  'change-requests:figure': { args: []; return: ChangeRequestReviewFigure }
 }

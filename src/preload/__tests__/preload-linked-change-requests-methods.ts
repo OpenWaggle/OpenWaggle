@@ -8,4 +8,6 @@ export const PRELOAD_LINKED_CHANGE_REQUEST_METHODS = [
   'unlinkChangeRequest',
   'startChangeRequestWatch',
   'stopChangeRequestWatch',
+  'listHostChangeRequests',
+  'readChangeRequestFigure',
 ] as const satisfies readonly (keyof OpenWaggleApi)[]

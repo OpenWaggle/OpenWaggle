@@ -1,0 +1,161 @@
+import type {
+  ChangeRequestCapabilities,
+  ChangeRequestListFilters,
+  ChangeRequestOutcome,
+} from '@shared/types/change-request-driver'
+import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
+import type {
+  ChangeRequestHostList,
+  ChangeRequestHostRows,
+  ChangeRequestListQuery,
+  ChangeRequestPageList,
+} from '@shared/types/change-request-page'
+import type {
+  ChangeRequestPageBackend,
+  ChangeRequestPageHost,
+  ChangeRequestProjectRepository,
+} from './change-request-page-backend'
+import {
+  DEFAULT_PAGE_LIST_LIMIT,
+  keepsRow,
+  listThroughProjects,
+} from './change-request-page-project-list'
+import type { ChangeRequestService } from './change-request-service'
+import { failure } from './change-request-url-target'
+
+/*
+ * The Pull requests page's list (issue #702, stories 35 to 37): the requests of a view across
+ * every host OpenWaggle knows, one part per host, so a host with no credential or out of quota
+ * leaves the others. A host whose driver searches the host gets the filters it applies itself in
+ * its query (GitHub: repository, draft, label, author, checks); the Host then applies every
+ * filter to what comes back, so a filter a driver lacks still holds. A host whose driver cannot
+ * search is listed through the repositories of the person's projects on it.
+ */
+
+/** `owner/name` of the filtered projects' repositories on one host, or undefined for no filter. */
+function filteredRepositories(
+  host: ChangeRequestPageHost,
+  query: ChangeRequestListQuery,
+  projects: readonly ChangeRequestProjectRepository[],
+) {
+  if (query.filters.projectPaths === undefined) return undefined
+  const paths = new Set(query.filters.projectPaths)
+  return projects
+    .filter(
+      (project) =>
+        paths.has(project.projectPath) &&
+        project.repository.provider === host.provider &&
+        project.repository.host.toLowerCase() === host.host.toLowerCase(),
+    )
+    .map((project) => `${project.repository.owner}/${project.repository.repository}`)
+}
+
+function listFilters(query: ChangeRequestListQuery, repositories: readonly string[] | undefined) {
+  const { draft, labels, author, checks } = query.filters
+  const filters: ChangeRequestListFilters = {
+    ...(repositories === undefined ? {} : { repositories }),
+    ...(draft === undefined ? {} : { draft }),
+    ...(labels === undefined ? {} : { labels }),
+    ...(author === undefined ? {} : { author }),
+    ...(checks === undefined ? {} : { checks }),
+  }
+  return filters
+}
+
+async function listAcrossHost(
+  service: ChangeRequestService,
+  host: ChangeRequestPageHost,
+  query: ChangeRequestListQuery,
+  filters: ChangeRequestListFilters,
+) {
+  const page = await service.listInvolvingViewer({
+    target: { provider: host.provider, host: host.host },
+    involvement: query.view === 'mine' ? 'mine' : 'review-requested',
+    state: query.state,
+    limit: query.limit ?? DEFAULT_PAGE_LIST_LIMIT,
+    ...(query.page === undefined ? {} : { cursor: query.page.cursor }),
+    filters,
+  })
+  if (!page.ok) return page
+  const rows: ChangeRequestHostRows = {
+    items: page.value.items.filter((row: ChangeRequestSummary) => keepsRow(row, filters)),
+    nextCursor: page.value.nextCursor,
+  }
+  const outcome: ChangeRequestOutcome<ChangeRequestHostRows> = { ok: true, value: rows }
+  return outcome
+}
+
+interface HostListInput {
+  readonly service: ChangeRequestService
+  readonly host: ChangeRequestPageHost
+  readonly query: ChangeRequestListQuery
+  readonly projects: readonly ChangeRequestProjectRepository[]
+}
+
+/** One host's part, or null when the project filter names no repository on it. */
+async function listHost(input: HostListInput) {
+  const { service, host, query, projects } = input
+  const repositories = filteredRepositories(host, query, projects)
+  if (repositories?.length === 0) return null
+  const filters = listFilters(query, repositories)
+  const capabilities: ChangeRequestCapabilities | null = service.capabilities(host.provider)
+  if (capabilities === null) {
+    const part: ChangeRequestHostList = {
+      ...host,
+      scope: 'host',
+      outcome: failure('unsupported', `OpenWaggle has no driver for ${host.host}.`),
+    }
+    return part
+  }
+  const scope = capabilities.hostWideList ? 'host' : 'projects'
+  const outcome =
+    scope === 'host'
+      ? await listAcrossHost(service, host, query, filters)
+      : await listThroughProjects({ service, host, query, filters, projects, capabilities })
+  const part: ChangeRequestHostList = { ...host, scope, outcome }
+  return part
+}
+
+/** Whether a read needs the projects' repositories: a project filter, or a host it lists through them. */
+function needsProjects(
+  service: ChangeRequestService,
+  query: ChangeRequestListQuery,
+  hosts: readonly ChangeRequestPageHost[],
+) {
+  return (
+    query.filters.projectPaths !== undefined ||
+    hosts.some((host) => service.capabilities(host.provider)?.hostWideList !== true)
+  )
+}
+
+/** The hosts a read covers: the filter's, and only the paged one for a next page. */
+function hostsToRead(query: ChangeRequestListQuery, hosts: readonly ChangeRequestPageHost[]) {
+  const named = query.filters.hosts === undefined ? null : new Set(query.filters.hosts)
+  const page = query.page
+  return hosts.filter(
+    (host) =>
+      (named === null || named.has(host.host)) && (page === undefined || page.host === host.host),
+  )
+}
+
+export async function listChangeRequestsForWindow(
+  query: ChangeRequestListQuery,
+  backend: ChangeRequestPageBackend,
+) {
+  const hosts = hostsToRead(query, await backend.hosts())
+  const parts = await backend.service().use(async (service) => {
+    const projects = needsProjects(service, query, hosts)
+      ? await backend.projects().catch(() => [])
+      : []
+    const listed = await Promise.all(
+      hosts.map((host) => listHost({ service, host, query, projects })),
+    )
+    return { ok: true as const, value: listed.flatMap((part) => (part === null ? [] : [part])) }
+  })
+  const result: ChangeRequestPageList = {
+    hosts: parts.ok
+      ? parts.value
+      : hosts.map((host) => ({ ...host, scope: 'host' as const, outcome: parts })),
+  }
+  return result
+}

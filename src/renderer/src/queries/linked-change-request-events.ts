@@ -1,8 +1,8 @@
 import { SessionId } from '@shared/types/brand'
 import type { LinkedChangeRequest } from '@shared/types/linked-change-request'
-import { type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
+import { sharedQuerySubscription, useSharedQuerySubscription } from './shared-query-subscription'
 import { changeRequestQueryKeys } from './linked-change-request-keys'
 import { queryKeys } from './query-keys'
 
@@ -92,27 +92,9 @@ function subscribe(queryClient: QueryClient) {
   }
 }
 
-interface Subscription {
-  consumers: number
-  readonly stop: () => void
-}
-
-const subscriptions = new WeakMap<QueryClient, Subscription>()
+const LINKED_CHANGE_REQUEST_EVENTS = sharedQuerySubscription(subscribe)
 
 /** Holds the shared subscription while the calling component is mounted. */
 export function useLinkedChangeRequestEvents() {
-  const queryClient = useQueryClient()
-  useEffect(() => {
-    const existing = subscriptions.get(queryClient)
-    if (existing) existing.consumers += 1
-    else subscriptions.set(queryClient, { consumers: 1, stop: subscribe(queryClient) })
-    return () => {
-      const subscription = subscriptions.get(queryClient)
-      if (!subscription) return
-      subscription.consumers -= 1
-      if (subscription.consumers > 0) return
-      subscription.stop()
-      subscriptions.delete(queryClient)
-    }
-  }, [queryClient])
+  useSharedQuerySubscription(LINKED_CHANGE_REQUEST_EVENTS)
 }

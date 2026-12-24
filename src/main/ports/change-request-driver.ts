@@ -19,6 +19,7 @@ import type {
   ChangeRequestActionInput,
   ChangeRequestCapabilities,
   ChangeRequestHostTarget,
+  ChangeRequestListFilters,
   ChangeRequestOutcome,
   ChangeRequestRepositoryTarget,
   ChangeRequestTarget,
@@ -28,6 +29,7 @@ import type {
   ChangeRequestCheckLog,
   ChangeRequestCheckRerun,
   ChangeRequestChecks,
+  ChangeRequestCommits,
   ChangeRequestDetail,
   ChangeRequestDiffFiles,
   ChangeRequestFileContents,
@@ -68,6 +70,8 @@ export interface ChangeRequestHostListInput {
   readonly state: ChangeRequestListState
   readonly limit: number
   readonly cursor?: string
+  /** Only those the driver names in `hostListFilters`; the service passes no other. */
+  readonly filters?: ChangeRequestListFilters
 }
 
 export interface ChangeRequestCheckSelection {
@@ -137,6 +141,11 @@ export interface ChangeRequestDriver {
     target: ChangeRequestTarget,
     cursor: string | null,
   ) => Outcome<ChangeRequestDiffFiles>
+  /** `commits`: one page of the request's commits, oldest first; `cursor` from the last page. */
+  readonly commits?: (
+    target: ChangeRequestTarget,
+    cursor: string | null,
+  ) => Outcome<ChangeRequestCommits>
   /** `diff` */
   readonly filePatch?: (
     target: ChangeRequestTarget,

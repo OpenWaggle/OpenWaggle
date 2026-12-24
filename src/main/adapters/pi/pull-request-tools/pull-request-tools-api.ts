@@ -128,5 +128,12 @@ export { readSourceControlStatus } from '../source-control-tool-status'
  */
 export { pullRequestGrants } from './pull-request-tool-grants'
 
-/** A window's reads of one change request by its URL, for the Host's `change-request:read`. */
-export { readChangeRequestSectionByUrl } from '../../../services/source-control/change-request-url-reads'
+/**
+ * A window's reads of change requests: one request's sections by its URL (`change-request:read`),
+ * the Pull requests page's list across hosts and the Sidebar's figure (ADR 0108).
+ */
+export {
+  listChangeRequestsFromWindow,
+  readChangeRequestFromWindow,
+  readReviewFigure,
+} from '../../../services/source-control/change-request-page-api'

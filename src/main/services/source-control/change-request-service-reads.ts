@@ -7,6 +7,7 @@ import type { ChangeRequestOutcome, ChangeRequestTarget } from '@shared/types/ch
 import type {
   ChangeRequestCheckLog,
   ChangeRequestChecks,
+  ChangeRequestCommits,
   ChangeRequestDetail,
   ChangeRequestDiffFiles,
   ChangeRequestFileContents,
@@ -161,6 +162,13 @@ export function createChangeRequestReads(core: ChangeRequestServiceCore) {
       flag: 'diff',
       keyOf: (cursor) => [cursor],
       call: (driver, target, cursor) => driver.diffFiles?.(target, cursor),
+    }),
+    commits: requestSection<ChangeRequestCommits, string | null>(core, {
+      section: 'commits',
+      operation: 'read commits',
+      flag: 'commits',
+      keyOf: (cursor) => [cursor],
+      call: (driver, target, cursor) => driver.commits?.(target, cursor),
     }),
     filePatch: requestSection<ChangeRequestFilePatch, ChangeRequestFileInput>(core, {
       section: 'file-patch',

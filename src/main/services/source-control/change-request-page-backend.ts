@@ -1,0 +1,44 @@
+import type {
+  SourceControlProviderId,
+  SourceControlRepositoryIdentity,
+} from '@shared/types/change-request'
+import type { ChangeRequestUrlReadBackend } from './change-request-url-target'
+
+/*
+ * What the main bundle hands the Pull requests page's reads in the pull request tools' module
+ * (types only, so neither side bundles the other): the service and Settings the URL reads use,
+ * the hosts OpenWaggle knows, and the repositories of the person's projects.
+ */
+
+/** A Source control host whose provider is decided. */
+export interface ChangeRequestPageHost {
+  readonly provider: SourceControlProviderId
+  readonly host: string
+}
+
+/** A project of this Host and the repository its primary remote names. */
+export interface ChangeRequestProjectRepository {
+  readonly projectPath: string
+  readonly repository: SourceControlRepositoryIdentity
+}
+
+export interface ChangeRequestPageBackend extends ChangeRequestUrlReadBackend {
+  /** Every host with a decided provider, github.com always among them. */
+  readonly hosts: () => Promise<readonly ChangeRequestPageHost[]>
+  /** The person's projects whose primary remote names a repository; read offline. */
+  readonly projects: () => Promise<readonly ChangeRequestProjectRepository[]>
+}
+
+/** Two identities name the same repository; GitHub names are case-insensitive. */
+export function sameRepository(
+  a: SourceControlRepositoryIdentity,
+  b: SourceControlRepositoryIdentity,
+) {
+  const fold = (value: string) => (a.provider === 'github' ? value.toLowerCase() : value)
+  return (
+    a.provider === b.provider &&
+    a.host.toLowerCase() === b.host.toLowerCase() &&
+    fold(a.owner) === fold(b.owner) &&
+    fold(a.repository) === fold(b.repository)
+  )
+}

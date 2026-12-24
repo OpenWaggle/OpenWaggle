@@ -1,6 +1,5 @@
 import type { SchemaType } from '@shared/schema'
 import type {
-  CHANGE_REQUEST_SECTIONS,
   LINKED_CHANGE_REQUEST_PROVIDERS,
   LINKED_CHANGE_REQUEST_SOURCES,
   linkedChangeRequestIdentitySchema,
@@ -11,6 +10,7 @@ import type { SessionId } from './brand'
 import type { ChangeRequestActivity } from './change-request-conversation'
 import type { ChangeRequestOutcome } from './change-request-driver'
 import type { ChangeRequestChecks } from './change-request-hosted'
+import type { ChangeRequestPageSections } from './change-request-page'
 import type { ChangeRequestWatch } from './change-request-watch'
 
 /**
@@ -133,15 +133,18 @@ export type StopChangeRequestWatchResult =
   | { readonly status: 'stopped' }
   | { readonly status: 'not-watched' }
 
-/** What a window reads of one request by its URL (`change-request:read`), by section. */
-export interface ChangeRequestSections {
+/**
+ * What a window reads of one request by its URL (`change-request:read`), by section: the
+ * inspector's two, and the Pull requests page's (`change-request-page.ts`).
+ */
+export interface ChangeRequestSections extends ChangeRequestPageSections {
   /** The checks on the request's head: state, URL, required flag and times of each. */
   readonly checks: ChangeRequestChecks
   /** Its conversation, review threads with their comments, and timeline. */
   readonly conversation: ChangeRequestActivity
 }
 
-export type ChangeRequestSectionName = (typeof CHANGE_REQUEST_SECTIONS)[number]
+export type ChangeRequestSectionName = keyof ChangeRequestSections
 
 /** One section's answer, named so the window can tell which it got. */
 export type ChangeRequestSectionRead = {

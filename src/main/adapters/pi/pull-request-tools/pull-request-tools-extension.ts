@@ -1,5 +1,9 @@
 import { match, matchBy } from '@openwaggle/ts-match'
 import { parseJsonUnknown, safeDecodeUnknown } from '@shared/schema'
+import {
+  changeRequestListQuerySchema,
+  changeRequestSectionRequestSchema,
+} from '@shared/schemas/change-request-page'
 import { sourceControlConfigureRequestSchema } from '@shared/schemas/source-control'
 import { jsonObjectSchema, storedAuthorizationGrantSchema } from '@shared/schemas/validation'
 import {
@@ -79,6 +83,10 @@ const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
   'src/main/platform/platform-services.ts': { platformPath, runPlatformEffect },
   'src/main/services/source-control/source-control-settings-access.ts': { settingsGitHubHostTest },
   'src/shared/schema.ts': { parseJsonUnknown, safeDecodeUnknown },
+  'src/shared/schemas/change-request-page.ts': {
+    changeRequestListQuerySchema,
+    changeRequestSectionRequestSchema,
+  },
   'src/shared/schemas/source-control.ts': { sourceControlConfigureRequestSchema },
   'src/shared/schemas/validation.ts': { jsonObjectSchema, storedAuthorizationGrantSchema },
   'src/shared/types/agent-authorization-grants.ts': {

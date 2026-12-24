@@ -1,5 +1,8 @@
 import { decodeUnknownResult, Schema, type SchemaType } from '@shared/schema'
-import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
+import type {
+  ChangeRequestListFilters,
+  ChangeRequestOutcome,
+} from '@shared/types/change-request-driver'
 import type {
   ChangeRequestInvolvement,
   ChangeRequestListState,
@@ -33,6 +36,7 @@ const INVOLVEMENT_SEARCHES: Readonly<Record<ChangeRequestInvolvement, readonly s
   authored: ['author:@me'],
   'review-requested': ['review-requested:@me'],
   assigned: ['assignee:@me'],
+  mine: ['author:@me', 'assignee:@me'],
 }
 
 const STATE_QUALIFIERS: Readonly<Record<ChangeRequestListState, string>> = {
@@ -40,6 +44,31 @@ const STATE_QUALIFIERS: Readonly<Record<ChangeRequestListState, string>> = {
   closed: 'is:closed is:unmerged',
   merged: 'is:merged',
   all: '',
+}
+
+const CHECKS_QUALIFIERS: Readonly<Record<NonNullable<ChangeRequestListFilters['checks']>, string>> =
+  { passing: 'status:success', failing: 'status:failure', pending: 'status:pending' }
+
+/** A search term in quotes; a quote inside it would end the term, so it is dropped. */
+function quoted(value: string) {
+  return `"${value.replaceAll('"', '')}"`
+}
+
+/**
+ * The list's filters as search qualifiers. Several `repo:` qualifiers widen the search (any of
+ * them); several `label:` qualifiers narrow it (all of them). The filters' schema admits only
+ * names GitHub allows, so no value can add a qualifier of its own.
+ */
+export function filterQualifiers(filters: ChangeRequestListFilters | undefined) {
+  if (filters === undefined) return []
+  const { repositories, draft, labels, author, checks } = filters
+  return [
+    ...(repositories ?? []).map((repository) => `repo:${repository}`),
+    ...(draft === undefined ? [] : [`draft:${String(draft)}`]),
+    ...(labels ?? []).map((label) => `label:${quoted(label)}`),
+    ...(author === undefined ? [] : [`author:${author}`]),
+    ...(checks === undefined ? [] : [CHECKS_QUALIFIERS[checks]]),
+  ]
 }
 
 const CURSOR_VERSION = 1
@@ -61,6 +90,7 @@ const SearchNodeSchema = Schema.Union([
 
 const SearchReply = Schema.Struct({
   search: Schema.Struct({
+    issueCount: Schema.optionalKey(Schema.Number),
     pageInfo: PageInfoSchema,
     edges: Schema.NullOr(
       Schema.Array(
@@ -75,7 +105,7 @@ const SearchReply = Schema.Struct({
 function searchQuery(cloud: boolean) {
   return `query SearchPullRequests($q: String!, $first: Int!, $after: String) {
     search(query: $q, type: ISSUE, first: $first, after: $after) {
-      ${PAGE_INFO}
+      issueCount ${PAGE_INFO}
       edges { cursor node { __typename ... on PullRequest { ${summarySelection(cloud)} } } }
     }
   }`
@@ -89,6 +119,7 @@ interface SearchEdge {
 interface StreamPage {
   readonly edges: readonly SearchEdge[]
   readonly hasNextPage: boolean
+  readonly issueCount: number | null
 }
 
 function readCursor(cursor: string | undefined, streams: number) {
@@ -127,7 +158,11 @@ async function readStream(
     const summary = toSummary(rowRepository(session.host, node), node)
     return [{ cursor: edge.cursor, summary }]
   })
-  const page: StreamPage = { edges, hasNextPage: search.pageInfo.hasNextPage }
+  const page: StreamPage = {
+    edges,
+    hasNextPage: search.pageInfo.hasNextPage,
+    issueCount: search.issueCount ?? null,
+  }
   return ok(page)
 }
 
@@ -202,7 +237,14 @@ export async function readInvolvingViewer(
       pages.push(null)
       continue
     }
-    const q = ['is:pr', state, qualifier, 'archived:false', 'sort:updated-desc']
+    const q = [
+      'is:pr',
+      state,
+      qualifier,
+      ...filterQualifiers(input.filters),
+      'archived:false',
+      'sort:updated-desc',
+    ]
       .filter((part) => part.length > 0)
       .join(' ')
     const page = await readStream(session, { q, first: size, after: position.after })
@@ -211,9 +253,12 @@ export async function readInvolvingViewer(
   }
   const merged = mergeStreams(pages, positions.value, size)
   const cursor: SearchCursor = { v: CURSOR_VERSION, streams: merged.streams }
+  // One search's count is the list's; two searches overlap, so their sum is not.
+  const total = searches.length === 1 ? (pages[0]?.issueCount ?? null) : null
   const page: ChangeRequestPage = {
     items: merged.items,
     nextCursor: merged.streams.every((stream) => stream.done) ? null : JSON.stringify(cursor),
+    ...(total === null ? {} : { totalCount: total }),
   }
   const outcome: ChangeRequestOutcome<ChangeRequestPage> = ok(page)
   return outcome

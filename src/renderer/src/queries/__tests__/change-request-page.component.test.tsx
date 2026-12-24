@@ -1,0 +1,176 @@
+import type { ChangeRequestListQuery } from '@shared/types/change-request-page'
+import type { SessionHostEventPayload } from '@shared/types/session-host-event'
+import { act, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderHookWithQueryClient } from '@/test-utils/query-test-utils'
+import {
+  useChangeRequestFigure,
+  useChangeRequestHostPage,
+  useChangeRequestList,
+} from '../change-request-page'
+import {
+  useChangeRequestCheckLog,
+  useChangeRequestCommits,
+  useChangeRequestDetail,
+  useChangeRequestFiles,
+  useChangeRequestLabelCandidates,
+  useChangeRequestPatch,
+  useChangeRequestReviewerCandidates,
+  useChangeRequestViewedFiles,
+} from '../change-request-page-sections'
+
+type HostListener = (event: {
+  readonly cursor: { readonly hostInstanceId: string; readonly sequence: number }
+  readonly timestamp: number
+  readonly payload: SessionHostEventPayload
+}) => void
+
+const mocks = vi.hoisted(() => ({
+  hostListeners: new Set<HostListener>(),
+  listHostChangeRequests: vi.fn(),
+  readChangeRequestFigure: vi.fn(),
+  readChangeRequest: vi.fn(),
+}))
+
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
+    listHostChangeRequests: mocks.listHostChangeRequests,
+    readChangeRequestFigure: mocks.readChangeRequestFigure,
+    readChangeRequest: mocks.readChangeRequest,
+    onSessionHostEvent: (listener: HostListener) => {
+      mocks.hostListeners.add(listener)
+      return () => mocks.hostListeners.delete(listener)
+    },
+    onSessionHostResyncRequired: () => () => undefined,
+  }),
+}))
+
+const URL = 'https://github.com/o/r/pull/12'
+const QUERY: ChangeRequestListQuery = { view: 'review-requested', state: 'open', filters: {} }
+const LIST = { hosts: [] }
+const FIGURE = { count: 3, capped: false, hosts: [] }
+
+function sectionOf(request: string | { readonly section: string }) {
+  return typeof request === 'string' ? request : request.section
+}
+
+function changed(key: string) {
+  act(() => {
+    for (const listener of mocks.hostListeners) {
+      listener({
+        cursor: { hostInstanceId: 'host', sequence: 1 },
+        timestamp: 1,
+        payload: { kind: 'change-requests-changed', key, url: URL, change: 'write' },
+      })
+    }
+  })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.hostListeners.clear()
+  mocks.listHostChangeRequests.mockResolvedValue(LIST)
+  mocks.readChangeRequestFigure.mockResolvedValue(FIGURE)
+  mocks.readChangeRequest.mockImplementation(
+    async (_target: unknown, request: string | { readonly section: string }) => ({
+      section: sectionOf(request),
+      outcome: { ok: true, value: { read: sectionOf(request) } },
+    }),
+  )
+})
+
+describe('Pull requests page queries', () => {
+  it('reads the list, a next page and the figure again when a request changes', async () => {
+    const { result } = renderHookWithQueryClient(() => ({
+      list: useChangeRequestList(QUERY),
+      page: useChangeRequestHostPage(QUERY, 'github.com', 'c2'),
+      idle: useChangeRequestHostPage(QUERY, 'github.com', null),
+      figure: useChangeRequestFigure(),
+    }))
+
+    await waitFor(() => expect(result.current.figure.figure).toEqual(FIGURE))
+    await waitFor(() => expect(result.current.list.result).toEqual(LIST))
+    expect(mocks.listHostChangeRequests).toHaveBeenCalledWith({
+      ...QUERY,
+      page: { host: 'github.com', cursor: 'c2' },
+    })
+    expect(mocks.listHostChangeRequests).toHaveBeenCalledTimes(2)
+
+    changed('github:github.com/o/r#12')
+    await waitFor(() => expect(mocks.listHostChangeRequests).toHaveBeenCalledTimes(4))
+    await waitFor(() => expect(mocks.readChangeRequestFigure).toHaveBeenCalledTimes(2))
+  })
+
+  it('reads nothing without a query', async () => {
+    renderHookWithQueryClient(() => useChangeRequestList(null))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(mocks.listHostChangeRequests).not.toHaveBeenCalled()
+  })
+
+  it("reads each section by the request's address, and again when that request changes", async () => {
+    const { result } = renderHookWithQueryClient(() => [
+      useChangeRequestDetail(URL),
+      useChangeRequestFiles(URL),
+      useChangeRequestPatch(URL, 'b.ts', 'a.ts'),
+      useChangeRequestCommits(URL, 'k2'),
+      useChangeRequestCheckLog(URL, 'c1'),
+      useChangeRequestViewedFiles(URL),
+      useChangeRequestReviewerCandidates(URL, 'mo'),
+      useChangeRequestLabelCandidates(URL),
+    ])
+
+    await waitFor(() =>
+      expect(result.current.map((read) => read.outcome)).toEqual(
+        [
+          'detail',
+          'files',
+          'patch',
+          'commits',
+          'check-log',
+          'viewed-files',
+          'reviewer-candidates',
+          'label-candidates',
+        ].map((section) => ({ ok: true, value: { read: section } })),
+      ),
+    )
+    expect(mocks.readChangeRequest).toHaveBeenCalledWith(
+      { url: URL },
+      { section: 'patch', path: 'b.ts', previousPath: 'a.ts' },
+    )
+    expect(mocks.readChangeRequest).toHaveBeenCalledWith(
+      { url: URL },
+      { section: 'commits', cursor: 'k2' },
+    )
+
+    changed('github:github.com/o/other#1')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(mocks.readChangeRequest).toHaveBeenCalledTimes(8)
+    changed('github:github.com/o/r#12')
+    await waitFor(() => expect(mocks.readChangeRequest).toHaveBeenCalledTimes(16))
+  })
+
+  it('answers a call that never reached the Host, or the wrong section, as a failure', async () => {
+    mocks.readChangeRequest.mockRejectedValueOnce(new Error('No handler registered'))
+    mocks.readChangeRequest.mockResolvedValueOnce({
+      section: 'checks',
+      outcome: { ok: true, value: {} },
+    })
+    const { result } = renderHookWithQueryClient(() => [
+      useChangeRequestDetail(URL),
+      useChangeRequestViewedFiles(URL),
+      useChangeRequestDetail(null),
+    ])
+
+    await waitFor(() =>
+      expect(result.current.map((read) => read.outcome)).toEqual([
+        expect.objectContaining({ ok: false, code: 'unknown' }),
+        {
+          ok: false,
+          code: 'unknown',
+          message: 'The Session Host answered with another part of the change request.',
+        },
+        null,
+      ]),
+    )
+  })
+})

@@ -27,6 +27,7 @@ const FLAG_METHODS: readonly (readonly [ChangeRequestCapabilityFlag, readonly Op
     ['checkLogs', ['checkLogs']],
     ['rerunChecks', ['rerunChecks']],
     ['diff', ['diffFiles', 'filePatch']],
+    ['commits', ['commits']],
     ['fileContents', ['fileContents']],
     ['viewedFilesOnHost', ['viewedFiles', 'setViewedFiles']],
     ['viewerPermissions', ['permissions']],
@@ -57,6 +58,7 @@ export function effectiveCapabilities(driver: ChangeRequestDriver) {
   for (const [flag, methods] of FLAG_METHODS) {
     effective[flag] = declared[flag] && methods.every((method) => driver[method] !== undefined)
   }
+  effective.hostListFilters = effective.hostWideList ? declared.hostListFilters : []
   const acts = driver.runAction !== undefined
   effective.actions = acts ? declared.actions : []
   const merges = effective.actions.some(

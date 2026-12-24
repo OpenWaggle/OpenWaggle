@@ -137,6 +137,12 @@ const eventPayloadSchema = Schema.Union([
     providerKey: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({
+    kind: Schema.Literal('change-requests-changed'),
+    key: Schema.String,
+    url: Schema.String,
+    change: Schema.Literals(['read', 'write']),
+  }),
+  Schema.Struct({
     kind: Schema.Literal('parallel-waggle-group-changed'),
     event: parallelWaggleGroupEventExactSchema,
   }),
