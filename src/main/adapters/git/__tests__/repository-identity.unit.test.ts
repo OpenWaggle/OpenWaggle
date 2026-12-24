@@ -47,6 +47,40 @@ describe('readRepositoryIdentity asking Git', () => {
   })
 })
 
+// Each Git refusal of the repository read, as the Git version named prints it in the C locale.
+describe('readRepositoryIdentity when Git refuses the repository', () => {
+  async function refusedWith(stderr: string) {
+    const folder = await fs.realpath(await temporaryTestDirectory('openwaggle-identity-read-'))
+    git.runGit.mockReset()
+    git.runGit.mockResolvedValueOnce({ stdout: '', stderr, code: 128 })
+    return readRepositoryIdentity(folder)
+  }
+
+  it.each([
+    { git: '2.53', stderr: 'fatal: not a git repository: /work/gone\n' },
+    {
+      git: '2.56',
+      stderr: 'fatal: gitfile does not point to a valid repository: /work/app/.git\n',
+    },
+  ])('says a .git file names a missing git directory (Git $git)', async ({ stderr }) => {
+    await expect(refusedWith(stderr)).rejects.toThrow(/names a Git directory that is not there/u)
+  })
+
+  it.each([
+    'fatal: not a git repository (or any of the parent directories): .git\n',
+    'fatal: not a git repository (or any parent up to mount point /work)\n',
+  ])('has no identity outside a repository: %j', async (stderr) => {
+    await expect(refusedWith(stderr)).resolves.toBeNull()
+  })
+
+  it.each([
+    'fatal: invalid gitfile format: /work/app/.git\n',
+    'fatal: bad config line 1 in file /work/app/.git/config\n',
+  ])('rejects any other refusal with what Git said: %j', async (stderr) => {
+    await expect(refusedWith(stderr)).rejects.toThrow(/Git could not read the repository/u)
+  })
+})
+
 // A Git that did not answer says nothing about the folder, so the read must not guess.
 describe('readRepositoryIdentity when Git does not answer', () => {
   it.each([
