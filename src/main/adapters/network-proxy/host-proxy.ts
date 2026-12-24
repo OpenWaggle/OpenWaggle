@@ -1,15 +1,12 @@
 import type { HostProxy } from '../../host-proxy-environment'
 import { createLogger } from '../../logger'
-import {
-  applyElectronSessionProxy,
-  type ElectronSessions,
-} from '../electron/electron-session-proxy'
 import { installHostProxyDispatcher } from './host-proxy-dispatcher'
 import {
   applyHostProxyEnvironmentTo,
   INVALID_ADDRESS_SHOWN,
   redactProxyAddress,
 } from './host-proxy-resolve'
+import { applyShellSessionProxy, type ShellProxySessions } from './shell-session-proxy'
 
 /**
  * The proxy this process sends through (ADR 0107), from Pi's `httpProxy` setting and the
@@ -41,9 +38,9 @@ export function shownProxyAddress(proxy: HostProxy) {
   return redactProxyAddress(proxy.httpsProxy || proxy.httpProxy) ?? INVALID_ADDRESS_SHOWN
 }
 
-async function install(proxy: HostProxy | null, electron: ElectronSessions | null) {
+async function install(proxy: HostProxy | null, shell: ShellProxySessions | null) {
   await installHostProxyDispatcher(proxy)
-  if (electron !== null) await applyElectronSessionProxy(electron, proxy)
+  if (shell !== null) await applyShellSessionProxy(shell, proxy)
 }
 
 /**
@@ -54,7 +51,7 @@ async function install(proxy: HostProxy | null, electron: ElectronSessions | nul
 async function apply(
   setting: string | undefined,
   environment: Record<string, string | undefined>,
-  electron: ElectronSessions | null,
+  shell: ShellProxySessions | null,
 ) {
   const resolved = applyHostProxyEnvironmentTo(setting, environment)
   if (resolved.problem !== problem && resolved.problem !== null) {
@@ -65,10 +62,10 @@ async function apply(
   const key = resolved.proxy === null ? null : JSON.stringify(resolved.proxy)
   if (key !== installedKey) {
     try {
-      await install(resolved.proxy, electron)
+      await install(resolved.proxy, shell)
     } catch (error) {
       applyHostProxyEnvironmentTo(appliedSetting, environment)
-      await install(active, electron).catch(() => undefined)
+      await install(active, shell).catch(() => undefined)
       const shown = resolved.proxy === null ? '' : ` ${shownProxyAddress(resolved.proxy)}`
       const reason = error instanceof Error ? error.message : String(error)
       problem = `The proxy${shown} could not be applied: ${reason}`
@@ -90,14 +87,14 @@ async function apply(
 
 /**
  * Applies `setting` and the user's variables in `environment`, after any change before it, and
- * points the desktop app's Electron sessions at the result through `electron`.
+ * points the desktop shell's sessions at the result through `shell`.
  */
 export function applyHostProxy(
   setting: string | undefined,
   environment: Record<string, string | undefined>,
-  electron: ElectronSessions | null,
+  shell: ShellProxySessions | null,
 ) {
-  const applied = applying.then(() => apply(setting, environment, electron))
+  const applied = applying.then(() => apply(setting, environment, shell))
   applying = applied.catch(() => undefined)
   return applied
 }

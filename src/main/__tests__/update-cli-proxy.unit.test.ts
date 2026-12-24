@@ -30,6 +30,7 @@ vi.mock('../session-host/local-session-client', async (importOriginal) => ({
 }))
 
 const { runUpdateCli } = await import('../update-cli')
+const { electronProxySessions } = await import('../adapters/electron/electron-proxy-sessions')
 
 afterEach(() => {
   vi.useRealTimers()
@@ -43,10 +44,7 @@ it("applies the Host's proxy, Electron's sessions included, before it checks for
 
   await runUpdateCli(['--version', '99.0.0', '--check'])
 
-  expect(mocks.applyProxy).toHaveBeenCalledWith({
-    app: expect.anything(),
-    session: { defaultSession: {} },
-  })
+  expect(mocks.applyProxy).toHaveBeenCalledWith(electronProxySessions)
   expect(mocks.fetch).toHaveBeenCalled()
   expect(mocks.applyProxy.mock.invocationCallOrder[0]).toBeLessThan(
     mocks.fetch.mock.invocationCallOrder[0] ?? 0,

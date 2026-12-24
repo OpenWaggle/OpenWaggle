@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { liveProcessEnvironment } from '../../../env'
 import { PROXY_VARIABLES } from '../../../host-proxy-environment'
 import { fromPartial } from '@total-typescript/shoehorn'
-import type { ElectronSessions } from '../../electron/electron-session-proxy'
+import type { ShellProxySessions } from '../shell-session-proxy'
 import {
   piSettingsFile,
   readPiHttpProxySetting,
@@ -135,8 +135,9 @@ describe('Settings > Connections > Network proxy', () => {
     const setProxy = vi.fn<(config: unknown) => Promise<void>>(async () => {
       throw new Error('the session refused it')
     })
-    const session = { defaultSession: { setProxy }, fromPartition: () => ({ setProxy }) }
-    await applyPiNetworkProxy(fromPartial<ElectronSessions>({ app: { on: vi.fn() }, session }))
+    await applyPiNetworkProxy(
+      fromPartial<ShellProxySessions>({ answerProxySignIn: vi.fn(), setProxy }),
+    )
 
     const failed = await saveNetworkProxy(proxy.origin)
     const afterFailure = await readNetworkProxyState()

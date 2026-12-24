@@ -1,15 +1,30 @@
 import { app, session } from 'electron'
-import type { ElectronSessions } from './electron-session-proxy'
+import type { ShellProxySessions } from '../network-proxy/shell-session-proxy'
+
+/** electron-updater's partition (`NET_SESSION_NAME` in its `electronHttpExecutor.js`). */
+const UPDATER_PARTITION = 'electron-updater'
 
 /**
- * The desktop app's Electron `app` and `session`, handed to the network proxy module for its
- * Electron side (ADR 0107), which imports nothing of Electron's. Read only once a proxy is set.
+ * Electron's side of the Host's proxy (ADR 0107): the default session and electron-updater's take
+ * the rules the network proxy module computes, and the app's `login` event asks it for a proxy's
+ * credentials. The desktop composition hands this in; Electron is read only once a proxy is set.
  */
-export const electronProxySessions: ElectronSessions = {
-  get app() {
-    return app
+export const electronProxySessions: ShellProxySessions = {
+  async setProxy(rules) {
+    const targets = [
+      session.defaultSession,
+      session.fromPartition(UPDATER_PARTITION, { cache: false }),
+    ]
+    await Promise.all(targets.map((target) => target.setProxy(rules)))
   },
-  get session() {
-    return session
+  answerProxySignIn(answer) {
+    app.on('login', (event, _webContents, _details, authInfo, callback) => {
+      // A website's sign-in is Chromium's to handle; a proxy's is answered or turned down here.
+      if (!authInfo.isProxy) return
+      event.preventDefault()
+      const signIn = answer(authInfo)
+      if (signIn === null) callback()
+      else callback(signIn.username, signIn.password)
+    })
   },
 }

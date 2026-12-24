@@ -6,11 +6,11 @@
 import { activeHostProxy } from './host-proxy'
 import { proxyAppliesTo } from './host-proxy-route'
 
-export { proxySignIn } from '../electron/electron-session-proxy'
 export { activeHostProxy, applyHostProxy } from './host-proxy'
 export { hostProxyDispatcher } from './host-proxy-dispatcher'
 export { readNetworkProxyState, writeNetworkProxySetting } from './network-proxy-settings'
 export { proxySecrets } from './proxy-secrets'
+export { proxySignIn } from './shell-session-proxy'
 
 /** Whether a request to `url` goes through the Host proxy now, rather than direct. */
 export function goesThroughProxy(url: URL) {

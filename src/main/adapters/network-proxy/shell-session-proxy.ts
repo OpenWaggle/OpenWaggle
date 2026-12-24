@@ -1,32 +1,42 @@
-import type { App, AuthInfo, ProxyConfig, Session } from 'electron'
 import type { HostProxy } from '../../host-proxy-environment'
 
 /**
- * Chromium's side of the Host's proxy (ADR 0107), for what the desktop app sends through Electron
- * rather than `fetch`: electron-updater's downloads, which use a session of their own, and the
- * default session. Chromium takes no credentials in its proxy rules, so a proxy's user name and
- * password answer its sign-in request instead. With no proxy the sessions follow the system's
- * proxy settings again, as they do before any proxy is set.
- *
- * It is in the network proxy module, which a process without Electron (the standalone Session
- * Host) loads too, so it imports nothing of Electron's: the desktop app hands its `app` and
- * `session` over.
+ * The desktop shell's side of the Host's proxy (ADR 0107), for what the desktop app sends through
+ * its shell rather than `fetch`: electron-updater's downloads and the default session. This module
+ * decides what the shell's sessions are given, as data: Chromium's proxy rules, which take no
+ * credentials, and the user name and password a proxy's sign-in request is answered with. The
+ * shell's own calls (its sessions, partitions and `login` event) stay in its adapter
+ * (`adapters/electron/electron-proxy-sessions.ts`), which the desktop composition hands in, so the
+ * standalone Session Host loads this module and never reaches Electron.
  */
 
-/** The desktop app's Electron `app` and `session`, as `applyPiNetworkProxy` is handed them. */
-export interface ElectronSessions {
-  readonly app: Pick<App, 'on'>
-  readonly session: {
-    readonly defaultSession: Pick<Session, 'setProxy'>
-    readonly fromPartition: (
-      partition: string,
-      options: { cache: boolean },
-    ) => Pick<Session, 'setProxy'>
-  }
+/** Chromium's proxy configuration: fixed rules, or the system's settings. */
+export type ShellProxyRules =
+  | { readonly mode: 'system' }
+  | {
+      readonly mode: 'fixed_servers'
+      readonly proxyRules: string
+      readonly proxyBypassRules: string
+    }
+
+/** A sign-in request a proxy or a website sends the shell. */
+interface SignInRequest {
+  readonly isProxy: boolean
+  readonly host: string
+  readonly port: number
 }
 
-/** electron-updater's partition (`NET_SESSION_NAME` in its `electronHttpExecutor.js`). */
-const UPDATER_PARTITION = 'electron-updater'
+/** The credentials a sign-in request is answered with, or null to turn it down. */
+type SignInAnswer = { readonly username: string; readonly password: string } | null
+
+/** What the desktop shell does with them, handed in by the desktop composition. */
+export interface ShellProxySessions {
+  /** Points the shell's sessions, the updater's included, at `rules`. */
+  readonly setProxy: (rules: ShellProxyRules) => Promise<void>
+  /** Answers each proxy sign-in request the shell's sessions get with `answer`; called once. */
+  readonly answerProxySignIn: (answer: (request: SignInRequest) => SignInAnswer) => void
+}
+
 const DEFAULT_PORTS: Readonly<Record<string, number>> = { 'http:': 80, 'https:': 443 }
 
 let current: HostProxy | null = null
@@ -74,19 +84,16 @@ function proxyRules(proxy: HostProxy) {
  * applied again. A wrong saved password is not sent again and again, which could lock a corporate
  * account; Chromium keeps the credentials a session's proxy accepted.
  */
-export function proxySignIn(
-  authInfo: Pick<AuthInfo, 'isProxy' | 'host' | 'port'>,
-  asker: 'app' | 'updater',
-) {
-  if (!authInfo.isProxy || current === null) return null
-  const attempt = `${asker} ${authInfo.host}:${String(authInfo.port)}`
+export function proxySignIn(request: SignInRequest, asker: 'app' | 'updater') {
+  if (!request.isProxy || current === null) return null
+  const attempt = `${asker} ${request.host}:${String(request.port)}`
   if (answered.has(attempt)) return null
   answered.add(attempt)
   for (const address of [current.httpsProxy, current.httpProxy]) {
     if (address === '') continue
     const url = new URL(address)
     const port = Number(url.port) || DEFAULT_PORTS[url.protocol]
-    if (url.username === '' || url.hostname !== authInfo.host || port !== authInfo.port) continue
+    if (url.username === '' || url.hostname !== request.host || port !== request.port) continue
     try {
       return {
         username: decodeURIComponent(url.username),
@@ -100,38 +107,24 @@ export function proxySignIn(
   return null
 }
 
-function answerSignIn(app: ElectronSessions['app']) {
-  if (answeringSignIn) return
-  answeringSignIn = true
-  app.on('login', (event, _webContents, _details, authInfo, callback) => {
-    // A website's sign-in is Chromium's to handle; a proxy's is answered or turned down here.
-    if (!authInfo.isProxy) return
-    event.preventDefault()
-    const signIn = proxySignIn(authInfo, 'app')
-    if (signIn === null) callback()
-    else callback(signIn.username, signIn.password)
-  })
-}
-
-/** Points the default and updater sessions at `proxy`, or back at the system's settings. */
-export async function applyElectronSessionProxy(
-  { app, session }: ElectronSessions,
+/** Points the shell's sessions at `proxy`, or back at the system's settings. */
+export async function applyShellSessionProxy(
+  sessions: ShellProxySessions,
   proxy: HostProxy | null,
 ) {
   current = proxy
   answered.clear()
-  if (proxy !== null) answerSignIn(app)
-  const config: ProxyConfig =
+  if (proxy !== null && !answeringSignIn) {
+    answeringSignIn = true
+    sessions.answerProxySignIn((request) => proxySignIn(request, 'app'))
+  }
+  await sessions.setProxy(
     proxy === null
       ? { mode: 'system' }
       : {
           mode: 'fixed_servers',
           proxyRules: proxyRules(proxy),
           proxyBypassRules: bypassRules(proxy.noProxy),
-        }
-  await Promise.all(
-    [session.defaultSession, session.fromPartition(UPDATER_PARTITION, { cache: false })].map(
-      (target) => target.setProxy(config),
-    ),
+        },
   )
 }

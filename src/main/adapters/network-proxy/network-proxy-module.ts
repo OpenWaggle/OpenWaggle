@@ -25,7 +25,7 @@ import {
   writePiSettingsContent,
 } from '../pi/pi-http-proxy-setting'
 import { loadUndici } from '../undici/undici'
-import type { ElectronSessions } from '../electron/electron-session-proxy'
+import type { ShellProxySessions } from './shell-session-proxy'
 import type * as NetworkProxyApiModule from './network-proxy-api'
 import { NETWORK_PROXY_MODULE_FILE_NAME, type NetworkProxyPeers } from './network-proxy-module-file'
 
@@ -91,7 +91,7 @@ export async function loadNetworkProxyModule(
 const logger = createLogger('host-proxy')
 let loaded: NetworkProxyApi | null = null
 let setting: string | undefined
-let electron: ElectronSessions | null = null
+let shellSessions: ShellProxySessions | null = null
 let appliedBeforeRuns: Promise<unknown> = Promise.resolve()
 
 /**
@@ -135,7 +135,7 @@ export async function refreshHostProxy() {
   if (loaded === null && !proxyIsSet(setting, liveProcessEnvironment())) return null
   try {
     const api = await loadNetworkProxy()
-    return await api.applyHostProxy(setting, liveProcessEnvironment(), electron)
+    return await api.applyHostProxy(setting, liveProcessEnvironment(), shellSessions)
   } catch (error) {
     logger.error('Could not apply the proxy', { error: describeError(error) })
     return `The proxy could not be applied: ${error instanceof Error ? error.message : String(error)}`
@@ -156,8 +156,8 @@ export function setHostProxySetting(value: string | undefined) {
  * itself: the desktop app, with its Electron sessions pointed at the same proxy, and a command such
  * as `openwaggle update`. Without a proxy it reads the setting and loads nothing.
  */
-export async function applyPiNetworkProxy(sessions: ElectronSessions | null = null) {
-  electron = sessions
+export async function applyPiNetworkProxy(sessions: ShellProxySessions | null = null) {
+  shellSessions = sessions
   return setHostProxySetting(await readPiHttpProxySetting())
 }
 
