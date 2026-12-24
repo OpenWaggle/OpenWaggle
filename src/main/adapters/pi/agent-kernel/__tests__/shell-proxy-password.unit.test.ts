@@ -1,7 +1,6 @@
 import type { BashOperations } from '@earendil-works/pi-coding-agent'
 import { describe, expect, it, vi } from 'vitest'
-import { proxyPasswords } from '../../../../host-proxy-environment'
-import { withShellProxyPasswordRedaction } from '../shell-proxy-password'
+import { proxySecrets, withShellProxyPasswordRedaction } from '../shell-proxy-password'
 
 type ExecOptions = Parameters<BashOperations['exec']>[2]
 
@@ -68,16 +67,68 @@ describe("a Run's shell output with a proxy password in its environment", () => 
   })
 })
 
-describe('the passwords of the proxy addresses', () => {
-  it('reads each variable, with or without a scheme, and keeps both forms once', () => {
+/** What curl -v prints of the credentials it sends the proxy. */
+function basic(credentials: string) {
+  return `Proxy-Authorization: Basic ${Buffer.from(credentials).toString('base64')}`
+}
+
+describe("what a Run's shell may print of a proxy's credentials", () => {
+  it('hides the Proxy-Authorization header curl -v prints, decoded and as written', async () => {
+    const { output } = await run({ HTTPS_PROXY: ADDRESS }, [
+      `> ${basic('ana:pa ss')}\n`,
+      `> ${basic('ana:pa%20ss')}\n`,
+    ])
+
+    expect(output).toBe(
+      '> Proxy-Authorization: Basic [redacted]\n> Proxy-Authorization: Basic [redacted]\n',
+    )
+  })
+
+  it('reads the password from the address alone, not from an @ in its path', async () => {
+    const { output } = await run({ HTTP_PROXY: 'http://ana:pw12@proxy.example:8080/x@y' }, [
+      'pw12 pw12@proxy.example:8080/x',
+    ])
+
+    expect(output).toBe('[redacted] [redacted]@proxy.example:8080/x')
+  })
+
+  it('reads a variable in any case, as Windows does', async () => {
+    const { output } = await run({ Https_Proxy: ADDRESS }, ['pa%20ss'])
+
+    expect(output).toBe('[redacted]')
+  })
+
+  // It would turn ordinary words into the marker; the header still hides it.
+  it('leaves a password shorter than 4 characters in the text', async () => {
+    const { output } = await run({ HTTPS_PROXY: 'http://ana:abc@proxy.example:8080' }, [
+      `abc ${basic('ana:abc')}`,
+    ])
+
+    expect(output).toBe('abc Proxy-Authorization: Basic [redacted]')
+  })
+})
+
+describe('the secrets of the proxy addresses', () => {
+  it('reads each address variable, with or without a scheme, and keeps each form once', () => {
+    const encoded = (credentials: string) => Buffer.from(credentials).toString('base64')
     expect(
-      proxyPasswords({
+      proxySecrets({
         HTTPS_PROXY: ADDRESS,
         https_proxy: ADDRESS,
         HTTP_PROXY: 'bo:plain@proxy.example:8080',
         http_proxy: 'http://cy:bad%zz@proxy.example',
+        NO_PROXY: 'ana:pa%20ss@corp.example',
       }),
-    ).toEqual(['pa%20ss', 'pa ss', 'plain', 'bad%zz'])
+    ).toEqual([
+      'pa%20ss',
+      'pa ss',
+      encoded('ana:pa ss'),
+      encoded('ana:pa%20ss'),
+      'plain',
+      encoded('bo:plain'),
+      'bad%zz',
+      encoded('cy:bad%zz'),
+    ])
   })
 })
 
