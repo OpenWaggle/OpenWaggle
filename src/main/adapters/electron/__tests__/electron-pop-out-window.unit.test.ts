@@ -58,7 +58,8 @@ const REQUEST = {
   appIconPath: '/icon.png',
   openLink: vi.fn(),
   bounds: { x: 1476, y: 276, width: 420, height: 600 },
-  backgroundColor: '#141719',
+  // The light Appearance's ground, so the window does not open on the dark one (ADR 0105).
+  backgroundColor: '#ffffff',
 }
 
 const originalPlatform = process.platform
@@ -83,6 +84,12 @@ describe('createPopOutWindow', () => {
   })
   afterEach(() => {
     onPlatform(originalPlatform)
+  })
+
+  it('opens on the background of the Appearance it is given', async () => {
+    const window = await openPopOut('darwin')
+
+    expect(window.options.backgroundColor).toBe('#ffffff')
   })
 
   it('opens the Session at its branch and node, marked as a pop-out for the startup frame', async () => {
