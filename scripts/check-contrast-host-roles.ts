@@ -18,10 +18,10 @@ const ON_ACCENT_VARIABLE = '--color-on-accent'
 /** The fills `--color-on-accent` is drawn on: a filled accent and its gradient's lower end. */
 const ACCENT_FILL_VARIABLES = ['--color-accent-fill', '--color-accent-fill-dim'] as const
 /** Surfaces only the Host draws, which every text role sits on as it does on the contract's. */
-const HOST_SURFACE_VARIABLES = ['--color-bg-card'] as const
+const HOST_SURFACE_VARIABLES = ['--color-bg-card', '--color-bg-title-bar'] as const
 /**
  * The surfaces a card's own descendants draw: a hovered or selected row and a well. Light steps
- * them down inside a card (`:root[data-theme="light"] .bg-bg-card`), so text is measured on the
+ * them down inside a card (`:is(.bg-bg-card, [data-surface="card"])`), so text is measured on the
  * values a card's descendants read.
  */
 const CARD_SURFACE_VARIABLES = ['--color-bg-hover', '--color-bg-tertiary'] as const
@@ -31,6 +31,19 @@ const CARD_SURFACE_VARIABLES = ['--color-bg-hover', '--color-bg-tertiary'] as co
  * in both Appearances (dark 1.67:1, light 2.03:1), and the fill against the off track says "on".
  */
 const HOST_MARKS = [['--color-text-tertiary', '--color-switch-track']] as const
+
+/**
+ * Grey steps light draws with no text contrast to lean on, each with a floor just under today's
+ * ratio so that a step cannot collapse into its ground: the off switch's track on the card (1.35),
+ * a card's hover (1.10) and well (1.06) on the card, and the card on the page (1.13). The first
+ * colour of a step is read inside a card when `inCard` is true.
+ */
+const LIGHT_STEPS = [
+  { step: '--color-switch-track', ground: '--color-bg-card', floor: 1.3, inCard: false },
+  { step: '--color-bg-hover', ground: '--color-bg-card', floor: 1.08, inCard: true },
+  { step: '--color-bg-tertiary', ground: '--color-bg-card', floor: 1.05, inCard: true },
+  { step: '--color-bg-card', ground: '--color-bg', floor: 1.1, inCard: false },
+] as const
 
 type CssVariables = ReadonlyMap<string, string>
 
@@ -98,9 +111,22 @@ function markIssues(label: string, variables: CssVariables) {
   })
 }
 
+function stepIssues(label: string, variables: CssVariables, cardVariables: CssVariables) {
+  return LIGHT_STEPS.flatMap(({ step, ground, floor, inCard }) => {
+    const foreground = hexOf(step, inCard ? cardVariables : variables)
+    const background = hexOf(ground, variables)
+    const where = inCard ? ' in a card' : ''
+    if (foreground === undefined || background === undefined) {
+      return [`${label} ${step}${where} and ${ground} must resolve to hex`]
+    }
+    return ratioIssue(`${label} step ${step}${where} on ${ground}`, foreground, background, floor)
+  })
+}
+
 /**
  * The Host roles' issues in one Appearance, whose variables are the ones a window of it draws.
- * `cardVariables` are the ones a card's descendants read, when the Appearance changes any there.
+ * `cardVariables` are the ones a card's descendants read, when the Appearance changes any there;
+ * that Appearance (light) also keeps its grey steps apart.
  */
 export function hostRoleIssues(
   label: string,
@@ -119,6 +145,7 @@ export function hostRoleIssues(
           cardVariables,
           sourceVariables,
         )),
+    ...(cardVariables === undefined ? [] : stepIssues(label, variables, cardVariables)),
     ...markIssues(label, variables),
   ]
 }

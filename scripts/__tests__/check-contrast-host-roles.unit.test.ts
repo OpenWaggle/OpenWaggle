@@ -102,6 +102,50 @@ describe("the Host's own colour roles in the contrast gate", () => {
     )
   })
 
+  it('reports a text role under its floor on the title bar', () => {
+    const light = lightVariables({ '--color-bg-title-bar': '#d0d4db' })
+
+    expect(hostRoleIssues('Light Appearance', light, SOURCE)).toContain(
+      'Light Appearance textDim on --color-bg-title-bar is 4.13:1; requires 4.5:1',
+    )
+  })
+
+  it.each([
+    [
+      'the off track as the card',
+      { '--color-switch-track': 'var(--color-bg-card)' },
+      {},
+      'Light Appearance step --color-switch-track on --color-bg-card is 1.00:1; requires 1.3:1',
+    ],
+    [
+      'the card as the page',
+      { '--color-bg-card': 'var(--color-bg)' },
+      {},
+      'Light Appearance step --color-bg-card on --color-bg is 1.00:1; requires 1.1:1',
+    ],
+    [
+      "a card's hover as the card",
+      {},
+      { '--color-bg-hover': '#f0f1f4' },
+      'Light Appearance step --color-bg-hover in a card on --color-bg-card is 1.00:1; requires 1.08:1',
+    ],
+    [
+      "a card's well as the card",
+      {},
+      { '--color-bg-tertiary': '#f0f1f4' },
+      'Light Appearance step --color-bg-tertiary in a card on --color-bg-card is 1.00:1; requires 1.05:1',
+    ],
+  ])('reports a grey step that collapses: %s', (_case, page, card, issue) => {
+    const light = lightVariables(page)
+    const inCard = new Map([
+      ...light,
+      ...(parseLightCardVariables(CSS) ?? []),
+      ...Object.entries(card),
+    ])
+
+    expect(hostRoleIssues('Light Appearance', light, SOURCE, inCard)).toContain(issue)
+  })
+
   it('reports a card that resolves to no colour', () => {
     const light = lightVariables({ '--color-bg-card': 'var(--color-missing)' })
 
