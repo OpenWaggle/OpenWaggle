@@ -13,6 +13,7 @@ import { api } from '@/shared/lib/ipc'
 import { isPopOutWindow } from '@/shared/lib/window-role'
 import { setRuntimeSyntaxThemeSelections } from '@/shared/lib/syntax/syntax-theme-runtime'
 import {
+  persistAppearanceChoice,
   persistAppearanceMotion,
   persistAppearanceTerminalPalette,
   persistAppearanceTypography,
@@ -201,6 +202,8 @@ function createAppearancePreferencesActions(set: PreferencesSet, get: Preference
     ) => persistAppearanceTerminalPalette(palette, set, get),
     setAppearanceMotion: (motion: Parameters<PreferencesActions['setAppearanceMotion']>[0]) =>
       persistAppearanceMotion(motion, set, get),
+    setAppearanceChoice: (appearance: Parameters<PreferencesActions['setAppearanceChoice']>[0]) =>
+      persistAppearanceChoice(appearance, set, get),
   }
 }
 

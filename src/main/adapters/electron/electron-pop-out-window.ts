@@ -76,7 +76,7 @@ export function createPopOutWindow(request: PopOutWindowRequest) {
     show: false,
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: TRAFFIC_LIGHT_X, y: TRAFFIC_LIGHT_Y },
-    backgroundColor: '#141719',
+    backgroundColor: request.backgroundColor,
     icon: request.appIconPath,
     ...stackingOptions(platform),
     webPreferences: {

@@ -20,6 +20,10 @@ vi.mock('../desktop-shell/desktop-windows', () => ({
 vi.mock('../desktop-shell/web-security', () => ({
   webSecurity: { guardEmbeddedFrames: shell.guardEmbeddedFrames },
 }))
+// Windows open on the dark background (`app-appearance.ts`).
+vi.mock('../desktop-shell/window-appearance', () => ({
+  windowAppearance: { drawsDark: () => true },
+}))
 
 const loadModules = async () => ({
   opening: await import('../app-window-opening'),

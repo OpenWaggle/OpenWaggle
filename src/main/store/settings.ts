@@ -6,6 +6,7 @@ import * as Effect from 'effect/Effect'
 import { SettingsStoreReadError } from '../errors'
 import { createLogger } from '../logger'
 import { publishSettingsStoreState, resetHostSnapshotForTests } from './authoritative-settings'
+import { withInitialAppearance } from './settings/initial-appearance'
 import { collectInitialDefaultWrites } from './settings/initial-default-writes'
 import {
   forgetMemorySetupProfileForTests,
@@ -171,7 +172,8 @@ export function hydrateSettingsStoreFromHost(snapshot: unknown) {
     }
   }
   validatePersistedSettings(snapshot)
-  settingsCache = buildSettingsSnapshot(snapshot).settings
+  // A Host from before the choice, still running after an update, belongs to an existing install.
+  settingsCache = buildSettingsSnapshot(withInitialAppearance(snapshot, false)).settings
   settingsReadError = null
   publishSettingsState({ ready: true, fromHost: true })
   initializationPromise ??= Promise.resolve()

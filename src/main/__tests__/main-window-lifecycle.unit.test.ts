@@ -1,5 +1,6 @@
 import { SessionId } from '@shared/types/brand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AppWindowRequest } from '../app-window-opening'
 import type { DesktopWindow, MainWindowRequest } from '../ports/desktop-shell/desktop-windows'
 import { fakeDesktopWindow } from './desktop-window.test-harness'
 
@@ -23,12 +24,16 @@ vi.mock('../desktop-shell/desktop-windows', () => ({
 vi.mock('../desktop-shell/web-security', () => ({
   webSecurity: { guardEmbeddedFrames: shell.guardEmbeddedFrames },
 }))
+// Windows open on the dark background (`app-appearance.ts`).
+vi.mock('../desktop-shell/window-appearance', () => ({
+  windowAppearance: { drawsDark: () => true },
+}))
 
 const REQUEST = {
   appIconPath: '/app/icon.png',
   startupMark: () => undefined,
   openLink: () => undefined,
-} satisfies MainWindowRequest
+} satisfies AppWindowRequest<MainWindowRequest>
 
 const loadAppWindows = () => import('../app-windows')
 const loadLifecycle = () => import('../main-window-lifecycle')
@@ -54,7 +59,10 @@ beforeEach(async () => {
 it('opens the main window at startup with the embedded frame guard', () => {
   lifecycle.openAtStartup()
 
-  expect(shell.openMainWindow).toHaveBeenCalledExactlyOnceWith(REQUEST)
+  expect(shell.openMainWindow).toHaveBeenCalledExactlyOnceWith({
+    ...REQUEST,
+    backgroundColor: '#141719',
+  })
   expect(appWindows.mainWindow()).toBe(opened[0]?.window)
   expect(shell.guardEmbeddedFrames).toHaveBeenCalledExactlyOnceWith(opened[0]?.webContents)
 })
@@ -96,7 +104,10 @@ describe.each([
     lifecycle[entry]()
 
     expect(shell.openMainWindow).toHaveBeenCalledTimes(2)
-    expect(shell.openMainWindow).toHaveBeenLastCalledWith(reopens)
+    expect(shell.openMainWindow).toHaveBeenLastCalledWith({
+      ...reopens,
+      backgroundColor: '#141719',
+    })
     expect(appWindows.mainWindow()).toBe(opened[1]?.window)
     expect(appWindows.isRendererWindow(popup.window)).toBe(false)
     expect(shell.focus).not.toHaveBeenCalled()

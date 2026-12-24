@@ -205,7 +205,7 @@ Symptom: "Load more sessions" kept appearing and vanishing with nothing new to s
 
 ## The light Appearance (ADR 0105, #727)
 
-- Nothing selects it yet; hidden QA calls `window.__openwaggleSetAppearance('light')`.
-- Fill: `bg-accent-fill text-on-accent`; tint: `bg-accent-fill/N`. ADR 0105 lists the light Host roles.
-- Tailwind inlines shadows, so a heavy one reads `--shadow-strength`; each Appearance's rule sets the lockup's `background-image` (Vite skips a `url()` in a custom property).
-- `check:contrast` checks light text on five surfaces and the card. A card's hover step follows DOM ancestry: an inline popover inside a card takes it, a portal does not.
+- QA: `api.updateSettings` with the whole `appearancePreferences`, then reload. CDP `colorScheme` drives System; the DevTools MCP keeps it across restarts (reset: `auto`).
+- Fill `bg-accent-fill text-on-accent`, tint `bg-accent-fill/N`.
+- Tailwind inlines shadows: a heavy one reads `--shadow-strength`.
+- `check:contrast` checks light text on five surfaces, the card and the title bar, plus four grey-step floors; it finds the card rule by its exact selector. The step follows DOM ancestry (a portal escapes it).

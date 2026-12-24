@@ -23,9 +23,17 @@ function withInterfaceScale(interfaceScale: number) {
   }
 }
 
+/** The operating system's color scheme, as the window's media queries report it. */
+function systemIsDark(dark: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: dark && query.includes('dark') }))
+}
+
 describe('the startup interface scale', () => {
   afterEach(() => {
     document.documentElement.removeAttribute('style')
+    document.documentElement.removeAttribute('data-theme')
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     localStorage.clear()
   })
 
@@ -66,4 +74,58 @@ describe('the startup interface scale', () => {
     await runStartupScript()
     expect(document.documentElement.dataset.window).toBeUndefined()
   })
+
+  // ADR 0105: the first frame is already in the chosen Appearance.
+  it.each([
+    ['a cached Light, with the system dark', { appearance: 'light' }, true, 'light'],
+    ['a cached Dark, with the system light', { appearance: 'dark' }, false, 'dark'],
+    ['a cached System, with the system light', { appearance: 'system' }, false, 'light'],
+    ['an older cache, from before the choice', { appearance: undefined }, false, 'dark'],
+  ] as const)('opens in %s', async (_case, choice, dark, shown) => {
+    systemIsDark(dark)
+    localStorage.setItem(
+      APPEARANCE_PREFERENCES_CACHE_KEY,
+      JSON.stringify({ ...DEFAULT_APPEARANCE_PREFERENCES, ...choice }),
+    )
+
+    await runStartupScript()
+
+    expect(document.documentElement.dataset.theme).toBe(shown)
+  })
+
+  it.each([
+    [
+      'a cache that is not JSON',
+      () => localStorage.setItem(APPEARANCE_PREFERENCES_CACHE_KEY, '{x'),
+    ],
+    [
+      'a cache that is not an object',
+      () => localStorage.setItem(APPEARANCE_PREFERENCES_CACHE_KEY, '42'),
+    ],
+    [
+      'storage that cannot be read',
+      () =>
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+          throw new Error('The storage is unavailable.')
+        }),
+    ],
+  ])('follows the system with %s, as with no cache', async (_case, damage) => {
+    systemIsDark(false)
+    damage()
+
+    await runStartupScript()
+
+    expect(document.documentElement.dataset.theme).toBe('light')
+  })
+
+  it.each([true, false])(
+    'follows the system with no cache, a new install (dark %s)',
+    async (dark) => {
+      systemIsDark(dark)
+
+      await runStartupScript()
+
+      expect(document.documentElement.dataset.theme).toBe(dark ? 'dark' : 'light')
+    },
+  )
 })

@@ -35,6 +35,7 @@ export function SegmentedRadioGroup<Value extends string>({
   value,
   pending = false,
   fullWidth = false,
+  describedBy,
   onSelect,
 }: {
   readonly label: string
@@ -43,6 +44,8 @@ export function SegmentedRadioGroup<Value extends string>({
   readonly pending?: boolean
   /** Stretch the group to its container, with the options sharing the width equally. */
   readonly fullWidth?: boolean
+  /** The id of the text that explains the choice, such as the row's description. */
+  readonly describedBy?: string
   readonly onSelect: (value: Value) => void
 }) {
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -70,6 +73,7 @@ export function SegmentedRadioGroup<Value extends string>({
       role="radiogroup"
       data-surface="card"
       aria-label={label}
+      aria-describedby={describedBy}
       aria-busy={pending ? true : undefined}
       className={cn(
         'flex rounded-md border border-border bg-bg-secondary p-0.5',

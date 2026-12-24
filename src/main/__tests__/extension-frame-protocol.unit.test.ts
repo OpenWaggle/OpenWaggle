@@ -97,7 +97,11 @@ describe('extension frame protocol', () => {
     )
 
     expect(styleResponse.status).not.toBe(HTTP_NOT_FOUND_STATUS)
-    expect(await styleResponse.text()).toContain('#openwaggle-extension-root')
+    const stylesheet = await styleResponse.text()
+    expect(stylesheet).toContain('#openwaggle-extension-root')
+    // The host's colour scheme comes with its tokens (ADR 0105); a fixed one would paint the
+    // frame's canvas in the other Appearance's colours until the tokens arrive.
+    expect(stylesheet).not.toMatch(/^\s*color-scheme:/mu)
     expect(styleResponse.headers.get('content-type')).toContain('text/css')
 
     unregisterExtensionFrame({

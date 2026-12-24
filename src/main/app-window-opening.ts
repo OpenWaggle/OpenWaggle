@@ -1,11 +1,21 @@
+import { appWindowBackgroundColor } from './app-appearance'
 import { registerMainWindow, registerPopOutWindow } from './app-windows'
 import { desktopWindows } from './desktop-shell/desktop-windows'
 import { webSecurity } from './desktop-shell/web-security'
 import type {
+  AppWindowLook,
   DesktopWindow,
   MainWindowRequest,
   PopOutWindowRequest,
 } from './ports/desktop-shell/desktop-windows'
+
+/** A window request as its caller makes it; the look is the app's (`app-appearance.ts`). */
+export type AppWindowRequest<Request extends AppWindowLook> = Omit<Request, keyof AppWindowLook>
+
+function look() {
+  const result: AppWindowLook = { backgroundColor: appWindowBackgroundColor() }
+  return result
+}
 
 /**
  * Every app window opens here, the main window and a Session pop-out alike: registered with its
@@ -26,13 +36,16 @@ function openAppWindow(open: () => DesktopWindow, register: (window: DesktopWind
   return window
 }
 
-export function openMainAppWindow(request: MainWindowRequest) {
-  return openAppWindow(() => desktopWindows.openMainWindow(request), registerMainWindow)
+export function openMainAppWindow(request: AppWindowRequest<MainWindowRequest>) {
+  return openAppWindow(
+    () => desktopWindows.openMainWindow({ ...request, ...look() }),
+    registerMainWindow,
+  )
 }
 
-export function openPopOutAppWindow(request: PopOutWindowRequest) {
+export function openPopOutAppWindow(request: AppWindowRequest<PopOutWindowRequest>) {
   return openAppWindow(
-    () => desktopWindows.openPopOutWindow(request),
+    () => desktopWindows.openPopOutWindow({ ...request, ...look() }),
     (window) => registerPopOutWindow(window, request.sessionId),
   )
 }

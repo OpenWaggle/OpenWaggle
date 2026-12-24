@@ -40,6 +40,7 @@ describe('settings appearance, shortcuts, and Pi preferences', () => {
       diffView: 'split',
       diffWrapLines: true,
       appearancePreferences: {
+        appearance: 'light',
         typography: {
           ...DEFAULT_SETTINGS.appearancePreferences.typography,
           interfaceFontFamily: 'Inter, system-ui, sans-serif',

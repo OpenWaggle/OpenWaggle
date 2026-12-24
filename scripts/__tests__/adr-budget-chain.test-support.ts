@@ -109,4 +109,8 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
     from: 10_223_616,
     to: 10_289_152,
   })),
+  // The Appearance switch's window-process modules (#727, ADR 0105): the saved copy and its file,
+  // the native theme's binding and adapter, and the default rule. Against main b386ef262 the
+  // startup graph counts 5,364 modules (main 5,359), four over the budget; the bytes fit.
+  { name: 'main.startup.modules', from: 5_360, to: 5_376 },
 ]

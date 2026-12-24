@@ -24,7 +24,16 @@ export interface DesktopBitmap {
   readonly height: number
 }
 
-export interface MainWindowRequest {
+/** What `app-window-opening.ts` gives every app window as it opens. */
+export interface AppWindowLook {
+  /**
+   * The colour the window shows where its page has not painted, the chosen Appearance's main
+   * surface (ADR 0105), so a light window never opens or resizes dark.
+   */
+  readonly backgroundColor: string
+}
+
+export interface MainWindowRequest extends AppWindowLook {
   /** The window icon on Windows and Linux. */
   readonly appIconPath: string
   /** Records startup milestones (`window-ready-to-show`, `renderer-dom-ready`, ...). */
@@ -43,7 +52,7 @@ export interface MainWindowRequest {
 }
 
 /** A Session pop-out (`docs/specs/session-pop-out.md`): one Session's chat in its own window. */
-export interface PopOutWindowRequest {
+export interface PopOutWindowRequest extends AppWindowLook {
   readonly sessionId: SessionId
   /** The branch and node the main window showed, so the pop-out opens where it was. */
   readonly branchId?: string

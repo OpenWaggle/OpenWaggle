@@ -19,7 +19,7 @@ export function createMainWindow(input: MainWindowRequest) {
     show: false,
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: TRAFFIC_LIGHT_X, y: TRAFFIC_LIGHT_Y },
-    backgroundColor: '#141719',
+    backgroundColor: input.backgroundColor,
     icon: input.appIconPath,
     webPreferences: appWindowWebPreferences({ kind: 'main' }),
   })

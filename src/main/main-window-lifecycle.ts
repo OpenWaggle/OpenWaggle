@@ -1,4 +1,4 @@
-import { openMainAppWindow } from './app-window-opening'
+import { type AppWindowRequest, openMainAppWindow } from './app-window-opening'
 import { mainWindow } from './app-windows'
 import { focusExistingWindow } from './desktop-ui'
 import type { MainWindowRequest } from './ports/desktop-shell/desktop-windows'
@@ -11,7 +11,7 @@ import type { MainWindowRequest } from './ports/desktop-shell/desktop-windows'
  * own and finish closing after it, so a count of open windows cannot say whether the main window is
  * among them.
  */
-export function createMainWindowLifecycle(request: MainWindowRequest) {
+export function createMainWindowLifecycle(request: AppWindowRequest<MainWindowRequest>) {
   let openedAtStartup = false
 
   const open = (comesForward: boolean) => {
