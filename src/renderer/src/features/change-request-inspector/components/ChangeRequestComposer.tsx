@@ -79,6 +79,8 @@ export function ChangeRequestComposer(props: ComposerProps) {
         placeholder={props.words.placeholder}
         rows={FIELD_ROWS}
         value={text}
+        // While the write runs the text is the one sent: typing then would be emptied with it.
+        readOnly={pending}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
         className="min-h-16"
