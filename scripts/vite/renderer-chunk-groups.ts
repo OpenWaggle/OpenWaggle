@@ -11,14 +11,18 @@ import type { Rolldown } from 'vite'
  * surfaces use stays with them.
  */
 /**
- * The `first-load-shared` group's modules. Each one imports only packages and other modules of
- * this list, so the group's chunk imports no app chunk and sits under every chunk that imports it.
- * A member that imports app code (a store, a hook, a schema) pulls that code's chunk under the
- * group while the low chunks the other members serve import the group: the chunks import each
- * other, and the one entered first runs after a chunk that reads it. #736's group held
- * `session-link.ts`, `worktree.ts` and two shell hooks that way, and the window was blank
+ * The `first-load-shared` group's modules. A member imports packages, other members, or app code
+ * whose chunk never imports the group back (today the `ipc` and `right-panel-catalog` chunks), so
+ * the group's chunk sits under every chunk that imports it. A member that imports app code a low
+ * chunk shares pulls that chunk under the group while the low chunks the other members serve
+ * import the group: the chunks import each other, and the one entered first runs after a chunk
+ * that reads it. #736's group held `session-link.ts`, `worktree.ts` and `shortcut-rules.ts`
+ * without their dependencies, which have joined the group since, and two shell hooks that import
+ * chat and Session stores (`shell/active-session-running-workers.ts`,
+ * `shell/right-panel/scheduled-tasks-panel-scope.ts`), now left out; the window was blank
  * (`state` -> `first-load-shared` -> `validation` -> `state`). Add a module with what it imports,
- * or leave it out; the build fails on such a cycle (chunk-evaluation-order-plugin.ts).
+ * or leave it out: the build fails when the group's chunk sits in any chunk cycle, harmless or not
+ * (`ACYCLIC_RENDERER_CHUNKS`, chunk-evaluation-order-plugin.ts).
  */
 const FIRST_LOAD_SHARED_MODULES = [
   'node_modules/effect/dist/Brand.js',
@@ -68,6 +72,12 @@ const FIRST_LOAD_SHARED_MODULES = [
     'shell/workspace-browser-close',
   ].map((module) => `src/renderer/src/${module}.ts`),
 ]
+
+/**
+ * The chunks that must sit in no chunk cycle, whatever reads what: the build fails when one does
+ * (chunk-evaluation-order-plugin.ts).
+ */
+export const ACYCLIC_RENDERER_CHUNKS = ['first-load-shared']
 
 export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
   {

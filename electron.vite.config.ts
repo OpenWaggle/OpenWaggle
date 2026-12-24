@@ -285,7 +285,7 @@ export default defineConfig({
       }),
       isolatedTailwindSourcePlugin(),
       INITIAL_CHUNK_PRELOADS.plugin,
-      // Fails a build whose chunks read an import before its chunk has run (a blank window).
+      // Fails a build that reads an import before its chunk runs, or puts a group in a cycle.
       chunkEvaluationOrderPlugin(RENDERER_PAGE),
       SHARED_SHIKI.plugin(),
       pierreShikiOnlyPlugin(),

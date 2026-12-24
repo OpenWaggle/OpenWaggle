@@ -1,9 +1,12 @@
 import type { Plugin } from 'vite'
 import { chunkEvaluationProblems } from './chunk-evaluation-order'
 import { comparablePath } from './comparable-path'
+import { ACYCLIC_RENDERER_CHUNKS } from './renderer-chunk-groups'
+
+type Problems = ReturnType<typeof chunkEvaluationProblems>
 
 /** The message a build with early reads fails with. */
-function chunkEvaluationOrderMessage(problems: ReturnType<typeof chunkEvaluationProblems>) {
+function earlyReadsMessage(problems: Problems['earlyReads']) {
   return [
     'The renderer chunks import each other in a cycle and a chunk reads an import before its chunk has run, so the page throws at load and the window stays blank:',
     ...problems.map(
@@ -14,12 +17,26 @@ function chunkEvaluationOrderMessage(problems: ReturnType<typeof chunkEvaluation
   ].join('\n')
 }
 
+/** The message a build fails with when a chunk that must sit in no cycle sits in one. */
+function isolatedCyclesMessage(cycles: Problems['cycles']) {
+  return [
+    'A chunk that must sit in no chunk cycle sits in one. Its module order is then luck, even while nothing reads an import early:',
+    ...cycles.map((cycle) => `  ${cycle.chunk}: ${cycle.chain.join(' > ')}`),
+    'A member of its group in scripts/vite/renderer-chunk-groups.ts imports app code whose chunk imports the group back. Add that code to the group with what it imports, or leave the member out.',
+  ].join('\n')
+}
+
 /**
  * Fails the renderer build when its chunks would read an import before the chunk exporting it has
  * run (scripts/vite/chunk-evaluation-order.ts): a blank window that no test, type or size check
  * sees. It walks from the page's entry chunk, then from each chunk a dynamic `import()` loads.
+ * It also fails when a chunk named in `isolated` (a group's name; the renderer's
+ * `ACYCLIC_RENDERER_CHUNKS` by default) sits in any chunk cycle, or is not built at all.
  */
-export function chunkEvaluationOrderPlugin(page: string) {
+export function chunkEvaluationOrderPlugin(
+  page: string,
+  isolated: readonly string[] = ACYCLIC_RENDERER_CHUNKS,
+) {
   const pageId = comparablePath(page)
   return {
     name: 'openwaggle:chunk-evaluation-order',
@@ -30,9 +47,11 @@ export function chunkEvaluationOrderPlugin(page: string) {
         const code = new Map<string, string>()
         const roots: string[] = []
         const dynamic = new Set<string>()
+        const isolatedFiles = new Map<string, string>()
         for (const [file, output] of Object.entries(bundle)) {
           if (output.type !== 'chunk') continue
           code.set(file, output.code)
+          if (isolated.includes(output.name)) isolatedFiles.set(output.name, file)
           for (const target of output.dynamicImports) dynamic.add(target)
           const facade = output.facadeModuleId
           if (output.isEntry && facade !== null && comparablePath(facade) === pageId) {
@@ -40,8 +59,22 @@ export function chunkEvaluationOrderPlugin(page: string) {
           }
         }
         if (roots.length === 0) this.error(`No entry chunk is built from ${page}.`)
-        const problems = chunkEvaluationProblems(code, [...roots, ...dynamic])
-        if (problems.length > 0) this.error(chunkEvaluationOrderMessage(problems))
+        const missing = isolated.filter((name) => !isolatedFiles.has(name))
+        if (missing.length > 0) {
+          this.error(
+            `No chunk is named ${missing.join(', ')}: a chunk group in scripts/vite/renderer-chunk-groups.ts was renamed or removed, or caught no module.`,
+          )
+        }
+        const problems = chunkEvaluationProblems(
+          code,
+          [...roots, ...dynamic],
+          new Set(isolatedFiles.values()),
+        )
+        const messages = [
+          ...(problems.earlyReads.length > 0 ? [earlyReadsMessage(problems.earlyReads)] : []),
+          ...(problems.cycles.length > 0 ? [isolatedCyclesMessage(problems.cycles)] : []),
+        ]
+        if (messages.length > 0) this.error(messages.join('\n\n'))
       },
     },
   } satisfies Plugin

@@ -11,7 +11,9 @@
  * -> validation -> state, and validation's `Schema.brand(..., SupportedModelId)` read `undefined`).
  *
  * This walks the chunks from each root the way the browser does and reports every import a chunk
- * reads at its top level (scripts/vite/top-level-reads.ts) from a chunk that has not run yet.
+ * reads at its top level (scripts/vite/top-level-reads.ts) from a chunk that has not run yet. A
+ * chunk whose place must not depend on what reads what (a group's chunk) is named `isolated`, and
+ * any chunk cycle through it is reported, harmless or not.
  */
 import path from 'node:path'
 import { parseSync } from 'vite'
@@ -118,17 +120,10 @@ function earlyReads(importer: ParsedChunk, request: ChunkRequest, dependency: Pa
   return unset.size === 0 ? [] : [...topLevelReads(importer.program, unset)]
 }
 
-/**
- * Every early top-level read when the browser loads `roots[0]` (the page's entry chunk) from
- * nothing, then each later root (a chunk a dynamic `import()` loads) after the first one alone.
- * `code` maps each chunk's file name, relative to the output directory, to its code.
- */
-export function chunkEvaluationProblems(
-  code: ReadonlyMap<string, string>,
-  roots: readonly string[],
-) {
+/** Parses each chunk once, on first use; `null` for a file the bundle does not hold. */
+function chunkReader(code: ReadonlyMap<string, string>) {
   const parsed = new Map<string, ParsedChunk>()
-  const chunk = (file: string) => {
+  return (file: string) => {
     const known = parsed.get(file)
     if (known !== undefined) return known
     const source = code.get(file)
@@ -137,6 +132,48 @@ export function chunkEvaluationProblems(
     parsed.set(file, fresh)
     return fresh
   }
+}
+
+type ChunkReader = ReturnType<typeof chunkReader>
+
+/**
+ * The shortest chain of static imports from `file` back to itself (`file` first and last), or
+ * `null` when `file` sits in no chunk cycle.
+ */
+function cycleThrough(file: string, chunk: ChunkReader) {
+  const previous = new Map<string, string>()
+  const pending = [file]
+  // The loop reads what it appends: a breadth-first walk.
+  for (const current of pending) {
+    for (const request of chunk(current)?.requests ?? []) {
+      if (request.file === file) {
+        const chain = [current]
+        for (let step = previous.get(current); step !== undefined; step = previous.get(step)) {
+          chain.unshift(step)
+        }
+        return [...chain, file]
+      }
+      if (previous.has(request.file) || request.file === file) continue
+      previous.set(request.file, current)
+      pending.push(request.file)
+    }
+  }
+  return null
+}
+
+/**
+ * What the walk finds when the browser loads `roots[0]` (the page's entry chunk) from nothing,
+ * then each later root (a chunk a dynamic `import()` loads) after the first one alone:
+ * `earlyReads`, each import a chunk reads at its top level before its chunk has run, and
+ * `cycles`, each chunk of `isolated` that sits in a chunk cycle at all, harmless or not. `code`
+ * maps each chunk's file name, relative to the output directory, to its code.
+ */
+export function chunkEvaluationProblems(
+  code: ReadonlyMap<string, string>,
+  roots: readonly string[],
+  isolated: ReadonlySet<string> = new Set(),
+) {
+  const chunk = chunkReader(code)
   const problems = new Map<string, ChunkEvaluationProblem>()
   const walk = (root: string, done: Set<string>) => {
     const entered = new Set<string>()
@@ -168,8 +205,13 @@ export function chunkEvaluationProblems(
     return done
   }
   const [first, ...rest] = roots
-  if (first === undefined) return []
-  const initial = walk(first, new Set())
-  for (const root of rest) walk(root, new Set(initial))
-  return [...problems.values()]
+  if (first !== undefined) {
+    const initial = walk(first, new Set())
+    for (const root of rest) walk(root, new Set(initial))
+  }
+  const cycles = [...isolated].flatMap((file) => {
+    const chain = cycleThrough(file, chunk)
+    return chain === null ? [] : [{ chunk: file, chain }]
+  })
+  return { earlyReads: [...problems.values()], cycles }
 }

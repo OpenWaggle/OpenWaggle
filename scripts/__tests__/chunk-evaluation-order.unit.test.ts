@@ -29,7 +29,7 @@ describe('chunkEvaluationProblems', () => {
       'import{SupportedModelId as s}from"./state.js";const v=brand("SupportedModelId",s);export{v}',
     )
 
-    expect(chunkEvaluationProblems(chunks, ['assets/index.js'])).toEqual([
+    expect(chunkEvaluationProblems(chunks, ['assets/index.js']).earlyReads).toEqual([
       {
         chunk: 'assets/validation.js',
         dependency: 'assets/state.js',
@@ -50,7 +50,7 @@ describe('chunkEvaluationProblems', () => {
       'import{SupportedModelId as s}from"./state.js";const v=()=>brand("SupportedModelId",s);export{v}',
     )
 
-    expect(chunkEvaluationProblems(chunks, ['assets/index.js'])).toEqual([])
+    expect(chunkEvaluationProblems(chunks, ['assets/index.js']).earlyReads).toEqual([])
   })
 
   it('accepts an early read of a function declaration, which is set before any chunk runs', () => {
@@ -59,7 +59,7 @@ describe('chunkEvaluationProblems', () => {
       'function t(){}export{t as SupportedModelId}',
     )
 
-    expect(chunkEvaluationProblems(chunks, ['assets/index.js'])).toEqual([])
+    expect(chunkEvaluationProblems(chunks, ['assets/index.js']).earlyReads).toEqual([])
   })
 
   it('accepts the same read when the chunks form no cycle', () => {
@@ -68,7 +68,7 @@ describe('chunkEvaluationProblems', () => {
     )
     chunks.set('assets/other.js', 'const t=1;export{t as SupportedModelId}')
 
-    expect(chunkEvaluationProblems(chunks, ['assets/index.js'])).toEqual([])
+    expect(chunkEvaluationProblems(chunks, ['assets/index.js']).earlyReads).toEqual([])
   })
 
   it('walks a lazy chunk after the first load, which has already run its imports', () => {
@@ -82,13 +82,47 @@ describe('chunkEvaluationProblems', () => {
       ],
     ])
 
-    expect(chunkEvaluationProblems(chunks, ['assets/index.js', 'assets/lazy.js'])).toEqual([
+    expect(
+      chunkEvaluationProblems(chunks, ['assets/index.js', 'assets/lazy.js']).earlyReads,
+    ).toEqual([
       expect.objectContaining({
         chunk: 'assets/late.js',
         dependency: 'assets/lazy.js',
         names: ['y'],
       }),
     ])
+  })
+})
+
+describe('chunkEvaluationProblems with acyclic chunks', () => {
+  const hoistedCycle = () =>
+    cycleChunks(
+      'import{SupportedModelId as s}from"./state.js";const v={brand:s};export{v}',
+      'function t(){}export{t as SupportedModelId}',
+    )
+
+  it('reports an acyclic chunk in a cycle even when nothing on it reads early', () => {
+    const problems = chunkEvaluationProblems(
+      hoistedCycle(),
+      ['assets/index.js'],
+      new Set(['assets/group.js']),
+    )
+
+    expect(problems).toEqual({
+      earlyReads: [],
+      cycles: [
+        {
+          chunk: 'assets/group.js',
+          chain: ['assets/group.js', 'assets/validation.js', 'assets/state.js', 'assets/group.js'],
+        },
+      ],
+    })
+  })
+
+  it('accepts the same harmless cycle when no chunk on it is named acyclic', () => {
+    expect(
+      chunkEvaluationProblems(hoistedCycle(), ['assets/index.js'], new Set(['assets/index.js'])),
+    ).toEqual({ earlyReads: [], cycles: [] })
   })
 })
 
