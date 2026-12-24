@@ -113,4 +113,24 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // the native theme's binding and adapter, and the default rule. Against main b386ef262 the
   // startup graph counts 5,364 modules (main 5,359), four over the budget; the bytes fit.
   { name: 'main.startup.modules', from: 5_360, to: 5_376 },
+  // The Pull requests page (#702, ADR 0108), measured against main 3a67acb97.
+  // Its Host side loads with the pull request tools' module on the first call: the page's reads,
+  // writes and schemas, review drafts and their SQL, Work on this and the linked Sessions read
+  // (about 42,000 bytes of new files), and the GitHub driver's images, commits and pinned diff
+  // (about 8,500). The modules measure 11,732,159 bytes (main 11,670,121), 1,215 over the budget;
+  // code the modules repeat comes to about 500 bytes, so nothing honest brings it back under.
+  { name: 'main.lazy-modules.bytes', from: 11_730_944, to: 11_796_480 },
+  // Six preload methods, one per channel of the page, each a `scopedInvoke` entry of 25 to 40
+  // bytes: 28,203 bytes (main 27,949), 43 over the budget.
+  { name: 'preload.bytes', from: 28_160, to: 28_416 },
+  // The page and the detail are two screens that load on use: 23 files more (589, main 566) and
+  // 246,687 bytes more (20,500,593, main 20,253,906), source maps included.
+  { name: 'renderer.assets.bytes', from: 20_316_160, to: 20_512_768 },
+  { name: 'renderer.assets.files', from: 568, to: 592 },
+  // The first-load runtime group holds packages only now, and the Popover with its hooks is a
+  // first-load-shared member, so the entry lost 1,142 bytes (233,205, main 234,347) and chat
+  // ready asks for two files fewer.
+  { name: 'renderer.initial.entry.bytes', from: 234_496, to: 233_472 },
+  { name: 'renderer.chat-ready.requests', from: 120, to: 118 },
+  { name: 'renderer.chat-ready.chunks', from: 115, to: 113 },
 ]

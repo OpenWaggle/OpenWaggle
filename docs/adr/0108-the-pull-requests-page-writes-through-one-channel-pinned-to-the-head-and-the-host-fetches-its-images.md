@@ -50,11 +50,9 @@ Issue #702's Pull requests page (PR 4) lets a person act on any request their ac
 - `onRequestBranch` costs one local `git symbolic-ref` per Session folder per read of the linked Sessions, never a host call.
 - Work on this creates its Session through the Local Session dispatcher. The standalone commands' bundle leaves that flow out, since a command never serves a window.
 - The page's channels load with the pull request tools' module on their first call: their reads, writes, schemas, review drafts and their SQL, Work on this and the linked Sessions read. The startup bundle keeps their routing, the `change-requests-changed` publisher, the write dialog, the migration and the module's peers.
-- Budgets: none recorded here. Against the stored budgets (main after ADR 0101), the branch measures, in a `perf-budgets` build:
-  - `main.startup.{gui,session-host,hive,run,mcp}.bytes` at 10,225,638 (stored 10,223,616).
-  - `main.startup.host-node.bytes` at 9,745,793 (stored 9,764,864).
-  - `main.startup.modules` at 5,355 (stored 5,360).
-  - `main.lazy-modules.bytes` at 11,718,297 (stored 11,665,408).
-  - `preload.bytes` at 28,123 (stored 27,904).
-  - `main.startup.cli-node.bytes` at 9,493,293 (stored 9,502,720).
-  The maintainer records the budgets when the branch is integrated.
+- Budgets, measured in a `perf-budgets` build against main `3a67acb97`:
+  - `main.lazy-modules.bytes` steps from 11,730,944 to 11,796,480. The modules measure 11,732,159 bytes (main 11,670,121), 1,215 over. The page's Host side is about 42,000 bytes of new files in the pull request tools' module and about 8,500 in the GitHub driver's. No source file is in two bundles, and the code the modules repeat comes to about 500 bytes, so the step is recorded rather than worked around.
+  - `preload.bytes` steps from 28,160 to 28,416. The preload measures 28,203 bytes (main 27,949), 43 over: six methods, one per channel, each 25 to 40 bytes.
+  - `renderer.assets.bytes` steps from 20,316,160 to 20,512,768 and `renderer.assets.files` from 568 to 592. The page and the detail load on use and add 23 files and 246,687 bytes, source maps included.
+  - `renderer.initial.entry.bytes` steps down from 234,496 to 233,472, `renderer.chat-ready.requests` from 120 to 118 and `renderer.chat-ready.chunks` from 115 to 113. The first-load runtime group holds packages only, and the Popover with its hooks is a first-load-shared member.
+  - Startup fits: `main.startup.{gui,session-host,hive,run,mcp}.bytes` at 10,238,766 of 10,289,152, `main.startup.host-node.bytes` at 9,752,732 of 9,764,864, `main.startup.cli-node.bytes` at 9,501,015 of 9,502,720 and `main.startup.modules` at 5,370 of 5,376.
