@@ -1,9 +1,10 @@
 /**
  * Which of a module's imported names its top level reads while the module evaluates: outside every
  * function body, so before anything can call it. A class's static fields and blocks run with the
- * class; its methods and instance fields do not. A name a top-level block, loop or `catch`
- * declares again is that local, not the import. A function the top level calls is not followed,
- * so a read inside one is missed.
+ * class; its methods and instance fields do not. A function or arrow called where it is written
+ * (`(() => ...)()`) runs with the top level, so its body counts. A name a top-level block, loop,
+ * `catch` or such a function declares again is that local, not the import. A call of any other
+ * function, imported or local, is not followed, so a read inside its body is missed.
  */
 
 interface SyntaxNode {
@@ -116,6 +117,69 @@ function loopHeadNames(node: SyntaxNode) {
 
 type PartsRule = (node: SyntaxNode, shadowed: ReadonlySet<string>) => RunningPart[]
 
+/** The names `var` declares anywhere in `node`, outside the functions inside it. */
+function varNames(node: SyntaxNode): string[] {
+  if (DEFERRED.has(node.type)) return []
+  const own =
+    node.type === 'VariableDeclaration' && field(node, 'kind') === 'var'
+      ? children(field(node, 'declarations')).flatMap(
+          (item) => patternParts(field(item, 'id')).names,
+        )
+      : []
+  return [
+    ...own,
+    ...Object.keys(node)
+      .flatMap((key) => children(field(node, key)))
+      .flatMap(varNames),
+  ]
+}
+
+function unwrapped(node: unknown): unknown {
+  return isNode(node) && node.type === 'ParenthesizedExpression'
+    ? unwrapped(field(node, 'expression'))
+    : node
+}
+
+/** The names a called function binds inside itself: its own name, its parameters, its locals. */
+function functionScopeNames(callee: SyntaxNode, parameters: readonly string[]) {
+  const id = field(callee, 'id')
+  const body = field(callee, 'body')
+  return [
+    ...(isNode(id) ? [String(field(id, 'name'))] : []),
+    ...parameters,
+    ...(isNode(body) ? varNames(body) : []),
+    ...(isNode(body) && body.type === 'BlockStatement'
+      ? blockDeclarations(children(field(body, 'body')))
+      : []),
+  ]
+}
+
+/**
+ * A call's parts. A function or arrow called where it is written runs its body now, as part of
+ * the top level; a generator's body does not run until it is iterated.
+ */
+const call: PartsRule = (node, shadowed) => {
+  const callee = unwrapped(field(node, 'callee'))
+  if (!isNode(callee) || !DEFERRED.has(callee.type) || field(callee, 'generator') === true) {
+    return parts(node, Object.keys(node), shadowed)
+  }
+  const parameters = children(field(callee, 'params')).map(patternParts)
+  const inner = withNames(
+    shadowed,
+    functionScopeNames(
+      callee,
+      parameters.flatMap((parameter) => parameter.names),
+    ),
+  )
+  return [
+    ...parts(node, ['arguments'], shadowed),
+    ...parameters
+      .flatMap((parameter) => parameter.expressions)
+      .map((part) => ({ node: part, shadowed: inner })),
+    ...children(field(callee, 'body')).map((child) => ({ node: child, shadowed: inner })),
+  ]
+}
+
 const keyed = (node: SyntaxNode) =>
   field(node, 'computed') === true ? ['key', 'value'] : ['value']
 const block: PartsRule = (node, shadowed) =>
@@ -168,6 +232,8 @@ const PARTS_RULES: Readonly<Record<string, PartsRule>> = {
   ForStatement: loop,
   ForInStatement: loop,
   ForOfStatement: loop,
+  CallExpression: call,
+  NewExpression: call,
 }
 
 /** The parts of `node` that run when it does, with the names that hide an import inside them. */

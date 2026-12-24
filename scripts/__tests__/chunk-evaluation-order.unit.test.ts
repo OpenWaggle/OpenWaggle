@@ -132,6 +132,15 @@ describe('topLevelReads', () => {
     expect(reads('l:for(;;){d;break l}', ['d', 'l'])).toEqual(['d'])
   })
 
+  it('counts the body of a function or arrow called where it is written, not a generator', () => {
+    expect(reads('(function(){a})();!(()=>b)();new function(){c}', ['a', 'b', 'c'])).toEqual([
+      'a',
+      'b',
+      'c',
+    ])
+    expect(reads('(function(a){var b;a;b})(1);(function*(){c})()', ['a', 'b', 'c'])).toEqual([])
+  })
+
   it('leaves out property names, function bodies and names a block declares again', () => {
     expect(reads('x.a;({a:1});function f(){a}', ['a'])).toEqual([])
     expect(reads('try{}catch(a){a}{let b=1;b}for(const c of[])c', ['a', 'b', 'c'])).toEqual([])

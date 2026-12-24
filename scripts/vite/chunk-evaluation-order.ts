@@ -14,6 +14,10 @@
  * reads at its top level (scripts/vite/top-level-reads.ts) from a chunk that has not run yet. A
  * chunk whose place must not depend on what reads what (a group's chunk) is named `isolated`, and
  * any chunk cycle through it is reported, harmless or not.
+ *
+ * Not followed: a call of any function, imported or local. An exported function declaration is
+ * set before any chunk runs, so reading it early is safe, but calling it early runs its body,
+ * which may read its own chunk's unset state; such a call passes unreported.
  */
 import path from 'node:path'
 import { parseSync } from 'vite'
