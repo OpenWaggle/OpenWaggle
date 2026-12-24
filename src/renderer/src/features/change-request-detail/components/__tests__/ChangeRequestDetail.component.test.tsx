@@ -1,3 +1,4 @@
+import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -6,7 +7,7 @@ import { createRendererQueryClient } from '@/queries/query-client'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { FOLDS_ON_NARROW } from '../../model/header-fold'
 import { ChangeRequestDetail } from '../ChangeRequestDetail'
-import { answerSection, PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
+import { answerSection, answerSectionWith, PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
 
 const NUMBER = `#${String(PAGE_DETAIL.detail.number)}`
 
@@ -69,6 +70,34 @@ describe('ChangeRequestDetail', () => {
     // Two lines on a narrow header, the whole sentence in its title.
     expect(blocker).toHaveClass('@max-xl/header:line-clamp-2')
     expect(blocker).toHaveAttribute('title', blocker.textContent)
+  })
+
+  // Checked against `aria-describedby={reason === null ? undefined : reasonId}` in DetailMerge.tsx.
+  it('says why Merge is off to a screen reader, not only in its title', async () => {
+    const reason = 'Required checks must pass before this pull request can merge.'
+    mocks.readChangeRequest.mockImplementation(
+      answerSectionWith({
+        ...PAGE_DETAIL,
+        detail: { ...PAGE_DETAIL.detail, merge: { allowed: false, reason, methods: ['squash'] } },
+        capabilities: {
+          ...NO_CHANGE_REQUEST_CAPABILITIES,
+          actions: ['merge'],
+          mergeMethods: ['squash'],
+        },
+      }),
+    )
+    await renderDetail()
+    const merge = await within(screen.getByRole('banner')).findByRole('button', {
+      name: 'Squash and merge',
+    })
+
+    expect(merge).toHaveAttribute('aria-disabled', 'true')
+    expect(merge).toHaveAccessibleDescription(reason)
+    // A title alone also makes a description, which screen readers announce unevenly: the
+    // reason is an element of the page.
+    const described = document.getElementById(merge.getAttribute('aria-describedby') ?? '')
+    expect(described).toHaveTextContent(reason)
+    expect(described).toHaveClass('sr-only')
   })
 
   // Checked against `onToggle={() => setDetailsOpen(!detailsOpen)}` in DetailHeader.tsx.
