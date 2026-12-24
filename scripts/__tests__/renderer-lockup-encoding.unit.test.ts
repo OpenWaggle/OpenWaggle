@@ -40,7 +40,7 @@ describe('the OpenWaggle lockup', () => {
     expect(createHash('sha256').update(data).digest('hex')).toBe(LOCKUP_PIXELS_SHA256)
   })
 
-  it('has a light variant whose lettering is dark, from the same artwork', async () => {
+  it('keeps the light variant at 320 x 102, with its decoded pixels pinned by hash', async () => {
     const { data, info } = await sharp(LIGHT_LOCKUP).raw().toBuffer({ resolveWithObject: true })
 
     expect({ width: info.width, height: info.height, channels: info.channels }).toEqual({

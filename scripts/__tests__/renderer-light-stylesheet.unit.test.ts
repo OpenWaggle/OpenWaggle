@@ -30,9 +30,11 @@ describe('the light Appearance in the renderer stylesheet (ADR 0105)', () => {
 
     expect(theme.has('--shadow-strength')).toBe(false)
     expect(parseAppearanceVariables(CSS, 'dark')?.has('--shadow-strength') ?? false).toBe(false)
-    for (const shadow of ['--shadow-composer-dock', '--shadow-notice']) {
-      expect(theme.get(shadow)).toContain('var(--shadow-strength, 1)')
-    }
+    // Each alpha of each shadow reads it: two in the dock shadow, one in the notice.
+    const strengthReads = (shadow: string) =>
+      theme.get(shadow)?.split('var(--shadow-strength, 1)').length ?? 0
+    expect(strengthReads('--shadow-composer-dock') - 1).toBe(2)
+    expect(strengthReads('--shadow-notice') - 1).toBe(1)
     expect(parseAppearanceVariables(CSS, 'light')?.get('--shadow-strength')).toBe('0.16')
   })
 })
