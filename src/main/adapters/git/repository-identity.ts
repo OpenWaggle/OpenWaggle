@@ -85,7 +85,11 @@ async function originUrl(commonDirectory: string) {
  * Rejects, with the reason, when Git cannot run, when it refuses the repository (another user
  * owns it, `safe.directory`), when the folder's `.git` file names a git directory that is gone,
  * on any other `rev-parse` failure, and when it cannot read `origin`: none of these says the
- * folder is outside a repository.
+ * folder is outside a repository. That includes, on purpose, a `.git` that is neither a file nor
+ * a folder or that Git cannot look at: Git 2.56 stops there (`not a regular file: '<.git>'`,
+ * `error reading '<.git>'`, which `reachesNoRepository` counts for its callers), where Git 2.53
+ * walked past it and could answer `null` or a parent repository's identity. Failing closed keeps
+ * a broken `.git` from giving a folder another repository's identity, or none.
  */
 export async function readRepositoryIdentity(folder: string) {
   const real = await existingFolder(folder)
