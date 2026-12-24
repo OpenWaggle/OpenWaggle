@@ -37,7 +37,11 @@ export function installEffectRunners(getRuntime: () => RunnableRuntime) {
 /** Set by the build (`main-lazy-module-define.ts`): true in the standalone commands' bundle. */
 declare const __OW_STANDALONE_COMMANDS__: boolean | undefined
 
-const STANDALONE_COMMANDS =
+/**
+ * True in the standalone commands' bundle, whose runtime never starts the Host's services. A Host
+ * service behind `STANDALONE_COMMANDS ? … : import(…)` is not in `cli-main.js`.
+ */
+export const STANDALONE_COMMANDS =
   typeof __OW_STANDALONE_COMMANDS__ !== 'undefined' && __OW_STANDALONE_COMMANDS__
 
 const unavailable = () =>

@@ -87,6 +87,7 @@ export function WorkspaceRightPanel({ children, hidden = false }: WorkspaceRight
             onCloseBrowser={panel.closeBrowser}
             onReturnToDrawer={panel.returnToDrawer}
             owner={panel.owner}
+            session={panel.session}
             sidePanelKey={panel.sidePanelKey}
           />
         </div>
@@ -113,6 +114,7 @@ function surfaceTitle(
   if (surface?.kind === 'project-actions') return { title: { label: 'Project Actions' } }
   if (surface?.kind === 'scheduled-tasks') return { title: scheduledTitle }
   if (surface?.kind === 'terminal') return { title: { label: 'Terminal' } }
+  if (surface?.kind === 'linked-items') return { title: { label: 'Linked items' } }
   if (surface?.kind === 'action') {
     return {
       title: {
@@ -196,6 +198,7 @@ function useWorkspaceRightPanelModel() {
     owner,
     returnToDrawer,
     sessionScopeKey,
+    session: activeSession,
     setBrowserAudioMuted,
     showBrowser: (previewId: string) =>
       useWorkspacePanelStore.getState().showBrowser(owner.ownerKey, previewId),

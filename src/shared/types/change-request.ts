@@ -159,9 +159,17 @@ export interface ChangeRequestSuccess {
 
 export type ChangeRequestResult = ChangeRequestSuccess | SourceControlFailure
 
+/**
+ * A request in a repository's list. `author` (the author's login) came after the list itself, so a
+ * window reading an older Session Host gets none, and the gh and glab adapters leave it out.
+ */
+export interface ListedChangeRequest extends VcsChangeRequest {
+  readonly author?: string | null
+}
+
 export interface ChangeRequestListSuccess {
   readonly ok: true
-  readonly changeRequests: readonly VcsChangeRequest[]
+  readonly changeRequests: readonly ListedChangeRequest[]
 }
 
 export type ChangeRequestListResult = ChangeRequestListSuccess | SourceControlFailure

@@ -1,10 +1,11 @@
 import { toSourceControlFailure } from '@shared/types/change-request-driver'
-import { vcsChangeRequestOf } from '@shared/types/change-request-hosted'
+import { type ChangeRequestSummary, vcsChangeRequestOf } from '@shared/types/change-request-hosted'
 import type {
   ChangeRequestCheckoutResult,
   ChangeRequestListResult,
   ChangeRequestPreflightPayload,
   ChangeRequestPreflightResult,
+  ListedChangeRequest,
   SourceControlFailure,
   SourceControlProviderId,
 } from '@shared/types/git'
@@ -156,6 +157,12 @@ export function preflightChangeRequest(
 /** The open requests the list asks for, as many as the CLI listed before. */
 const CHANGE_REQUEST_LIST_LIMIT = 50
 
+/** One request of a repository's list, with its author for the Composer's `#` list. */
+export function listedChangeRequestOf(summary: ChangeRequestSummary) {
+  const listed: ListedChangeRequest = { ...vcsChangeRequestOf(summary), author: summary.author }
+  return listed
+}
+
 /** The repository's open change requests, through the change-request service. */
 export function listChangeRequests(projectPath: string) {
   return Effect.gen(function* () {
@@ -169,7 +176,7 @@ export function listChangeRequests(projectPath: string) {
       }),
     )
     const result: ChangeRequestListResult = outcome.ok
-      ? { ok: true, changeRequests: outcome.value.items.map(vcsChangeRequestOf) }
+      ? { ok: true, changeRequests: outcome.value.items.map(listedChangeRequestOf) }
       : toSourceControlFailure(outcome)
     return result
   })

@@ -1,5 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Layer from 'effect/Layer'
+import { LinkedChangeRequestRepository } from '../../ports/linked-change-request-repository'
 import { SessionOutputRetryRepository } from '../../ports/session-output-retry-repository'
 import { SessionProjectionRepository } from '../../ports/session-projection-repository'
 import { SessionRepository } from '../../ports/session-repository'
@@ -15,5 +16,6 @@ export function unusedGitSessionStore() {
     Layer.succeed(SessionRepository, fromPartial({})),
     Layer.succeed(SessionOutputRetryRepository, fromPartial({})),
     Layer.succeed(SessionResourceRepository, fromPartial({})),
+    Layer.succeed(LinkedChangeRequestRepository, fromPartial({})),
   )
 }

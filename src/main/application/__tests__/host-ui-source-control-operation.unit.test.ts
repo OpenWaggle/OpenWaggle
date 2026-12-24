@@ -5,6 +5,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LinkedChangeRequestRepository } from '../../ports/linked-change-request-repository'
 import { SessionOutputRetryRepository } from '../../ports/session-output-retry-repository'
 import { SessionProjectionRepository } from '../../ports/session-projection-repository'
 import { SessionRepository } from '../../ports/session-repository'
@@ -50,6 +51,7 @@ const SESSION_SERVICES = Layer.mergeAll(
   ),
   Layer.succeed(SessionOutputRetryRepository, fromPartial({})),
   Layer.succeed(SessionResourceRepository, fromPartial({})),
+  Layer.succeed(LinkedChangeRequestRepository, fromPartial({})),
 )
 
 function run(
@@ -60,6 +62,7 @@ function run(
     | SessionRepository
     | SessionOutputRetryRepository
     | SessionResourceRepository
+    | LinkedChangeRequestRepository
   >,
 ) {
   return Effect.runPromiseExit(effect.pipe(Effect.provide(SESSION_SERVICES)))

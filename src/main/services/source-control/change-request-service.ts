@@ -49,6 +49,11 @@ export function createChangeRequestService(options: ChangeRequestServiceOptions)
     /** What a provider's driver offers, for the window to hide the rest; null without a driver. */
     capabilities: (provider: string) => registry.get(provider)?.capabilities ?? null,
     providers: () => registry.providers(),
+    /** Whether a provider's driver reads a request with no checkout of its repository. */
+    readsWithoutCheckout: (provider: string) => {
+      const registered = registry.get(provider)
+      return registered !== null && registered.driver.needsCheckout !== true
+    },
     ...createChangeRequestRepositoryReads(core),
     ...createChangeRequestReads(core),
     ...createChangeRequestWrites(core),

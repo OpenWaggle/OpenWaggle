@@ -1,0 +1,99 @@
+import type { SourceControlProviderId } from '@shared/types/git'
+import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
+import { ExternalLink } from 'lucide-react'
+import type { ComponentProps } from 'react'
+import type { SourceControlAttentionNotice } from '@/features/session-summary/components'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
+import { Button } from '@/shared/ui/Button'
+import { openWorkspaceWebLink } from '@/shell/open-workspace-web-link'
+import { useUIStore } from '@/shell/ui-store'
+
+/*
+ * What a tab body needs from its container besides the request URL: where web links open, which
+ * provider's words to use, and how to re-check source control after a fix.
+ */
+export interface InspectorContext {
+  /** Web-link owner (the Session), so the provider's page opens wherever the person's links open. */
+  readonly ownerKey: string
+  readonly provider: SourceControlProviderId | null
+  readonly terminal: ComponentProps<typeof SourceControlAttentionNotice>['terminal']
+  readonly onRecheck: () => Promise<void> | void
+}
+
+export function providerName(provider: SourceControlProviderId | null, url: string) {
+  if (provider !== null) return getChangeRequestTerminology(provider).providerName
+  try {
+    return new URL(url).hostname
+  } catch {
+    return 'the provider'
+  }
+}
+
+export function requestNoun(provider: SourceControlProviderId | null) {
+  return getChangeRequestTerminology(provider).singular
+}
+
+export function useOpenProviderLink(ownerKey: string) {
+  const showToast = useUIStore((state) => state.showToast)
+  return (url: string) => {
+    void openWorkspaceWebLink(ownerKey, url).catch((cause: unknown) => {
+      showToast(ipcFailureMessage(cause, 'Could not open this link.'), 'error')
+    })
+  }
+}
+
+/** An icon button that opens one item on the provider's site; `label` names the item and the site. */
+export function ProviderLinkButton({
+  ownerKey,
+  url,
+  label,
+}: {
+  readonly ownerKey: string
+  readonly url: string
+  readonly label: string
+}) {
+  const open = useOpenProviderLink(ownerKey)
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className="text-text-tertiary"
+      aria-label={label}
+      title={label}
+      onClick={() => open(url)}
+    >
+      <ExternalLink className="size-3.5" aria-hidden="true" />
+    </Button>
+  )
+}
+
+/** A tab's first read, in a line that keeps its place when the answer arrives. */
+export function TabReading({ children }: { readonly children: string }) {
+  return (
+    <output aria-live="polite" className="block px-4 py-3 text-sm text-text-tertiary">
+      {children}
+    </output>
+  )
+}
+
+/** Says that the host holds more than the read took, with the way to see all of it. */
+export function TruncatedNote({
+  context,
+  url,
+  what,
+}: {
+  readonly context: InspectorContext
+  readonly url: string
+  readonly what: string
+}) {
+  const open = useOpenProviderLink(context.ownerKey)
+  const site = providerName(context.provider, url)
+  return (
+    <p className="mx-4 mb-3 rounded-md border border-border px-3 py-2 text-xs text-text-secondary">
+      {site} has more {what} than OpenWaggle read.{' '}
+      <Button variant="link" size="none" className="text-xs" onClick={() => open(url)}>
+        See all on {site}
+      </Button>
+    </p>
+  )
+}

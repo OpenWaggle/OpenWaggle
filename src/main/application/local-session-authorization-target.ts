@@ -1,10 +1,61 @@
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
+import { LocalSessionCommandAuthorizationError } from '../errors'
 import { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
-import { projectAuthorizationTarget } from './local-session-derived-authority'
-import { resolveQueryAuthorizationTarget } from './local-session-query-authorization-target'
-import { resolveWorktreeActionProject } from './worktree-action-scope'
+import {
+  projectAuthorizationTarget,
+  sessionAuthorizationTarget,
+} from './local-session-derived-authority'
+
+/**
+ * The project a Hive worktree action works in: `projectPath` when the caller names one, otherwise
+ * the project `workingPath` stands for (the caller's current project; a Session's managed worktree
+ * stands for that Session's project). Authorization and the action read it the same way.
+ */
+export function resolveWorktreeActionProject(input: {
+  readonly projectPath?: string
+  readonly workingPath?: string
+}) {
+  return Effect.gen(function* () {
+    if (input.projectPath !== undefined) return input.projectPath
+    const repository = yield* SessionAuthorizationTargetRepository
+    if (input.workingPath === undefined || !repository.resolveWorkingPathProject) {
+      return yield* Effect.fail(
+        new LocalSessionCommandAuthorizationError({ code: 'target_scope_denied' }),
+      )
+    }
+    return yield* repository.resolveWorkingPathProject(input.workingPath)
+  })
+}
+
+/** What a Session query reaches: a project, a Session, or a Delegation's Sessions. */
+function resolveQueryAuthorizationTarget(
+  payload: Extract<LocalSessionCommandPayload, { contract: 'session-query-v2' }>,
+) {
+  return Effect.gen(function* () {
+    const query = payload.request.query
+    if (query.operation === 'delegations-list') return projectAuthorizationTarget(query.projectPath)
+    if (query.operation === 'delegations-conflicts') {
+      if (!query.delegationId) return projectAuthorizationTarget(query.projectPath)
+      const repository = yield* SessionAuthorizationTargetRepository
+      return yield* repository.resolveDelegation(query.delegationId)
+    }
+    if (query.operation === 'delegations-read') {
+      const repository = yield* SessionAuthorizationTargetRepository
+      return yield* repository.resolveDelegation(query.delegationId)
+    }
+    if (query.operation === 'list' || query.operation === 'search') {
+      return projectAuthorizationTarget(query.projectPath)
+    }
+    if (query.operation === 'worktrees-list') {
+      return projectAuthorizationTarget(yield* resolveWorktreeActionProject(query))
+    }
+    if (query.operation === 'wait') return sessionAuthorizationTarget(query.targets[0]?.sessionId)
+    const repository = yield* SessionAuthorizationTargetRepository
+    return yield* repository.resolve(query.sessionId)
+  })
+}
 
 type TargetedLocalSessionCommandPayload = Extract<
   LocalSessionCommandPayload,

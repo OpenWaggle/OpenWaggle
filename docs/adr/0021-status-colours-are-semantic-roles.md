@@ -58,6 +58,8 @@ The rule for adding a role: measure against `--color-bg-active`, not the resting
 
 **Two roles have no consumer yet.** `--color-review` and `--color-plan` are declared for states the product does not have: there is no session-level approval gate and no plan-ready status. They are kept because the prototype's palette was approved as a set and because a declared custom property costs nothing at runtime, unlike a rendered icon for a state that cannot occur, which ADR 0020 rejects. If those states never arrive, the roles should be deleted rather than repurposed.
 
+`--color-review` is also the colour of a merged pull or merge request (#702), as its host draws one.
+
 ### `--color-accent` was not renamed to `--color-primary`
 
 `--color-primary` is the more common name and reads better beside `--color-error` and `--color-warning`, and renaming 24 call sites is mechanical. It was deferred deliberately. In most design systems `primary` implies a set, `--color-primary-hover` and `--color-primary-foreground` among them, and adopting the word without the set gives the vocabulary of a contract without the contract. That decision belongs to the design token contract work in issue #148, which owns the role set; this ADR records the option and the reason it was not taken here.

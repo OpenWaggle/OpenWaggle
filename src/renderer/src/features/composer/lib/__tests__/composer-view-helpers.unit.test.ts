@@ -115,6 +115,7 @@ describe('composer view helpers', () => {
 
   it('finds a mention query only when the at-sign starts the current token', () => {
     expect(findMentionMatch('ask @skill', 'ask @skill'.length)).toEqual({
+      trigger: '@',
       query: 'skill',
       startOffset: 4,
     })

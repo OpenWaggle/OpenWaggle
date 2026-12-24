@@ -1,11 +1,58 @@
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import type { SessionQueryResponse } from '@shared/types/session-query'
 import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
+import {
+  loadWorkspaceHandoff,
+  WORKTREE_ACTIONS_UNAVAILABLE,
+} from '../adapters/git/workspace-handoff-module'
 import {
   SessionWorktreeActions,
   type SessionWorktreeRequest,
 } from '../ports/session-worktree-actions'
+import type * as Actions from './session-worktree-actions'
+
+type WorktreeActionServices =
+  | Effect.Services<ReturnType<typeof Actions.listProjectWorktrees>>
+  | Effect.Services<ReturnType<typeof Actions.removeProjectWorktree>>
+  | Effect.Services<ReturnType<typeof Actions.recreateSessionWorktree>>
+
+/**
+ * The actions (session-worktree-actions.ts), loaded on the first one. A built app keeps them in
+ * the Workspace handoff module, so no process reads them at startup. They load only after the
+ * caller is authorized, inside the action's own step, and a module that cannot be loaded fails
+ * the action with what happened: nothing is listed, removed or recreated.
+ */
+const loadActions = Effect.tryPromise({
+  try: () => loadWorkspaceHandoff(),
+  catch: (cause) => new Error(WORKTREE_ACTIONS_UNAVAILABLE, { cause }),
+})
+
+/** The Hive's worktree actions on the services of the runtime that builds this layer. */
+export const SessionWorktreeActionsLive = Layer.effect(
+  SessionWorktreeActions,
+  Effect.gen(function* () {
+    const context = yield* Effect.context<WorktreeActionServices>()
+    return SessionWorktreeActions.of({
+      list: (query) =>
+        loadActions.pipe(
+          Effect.flatMap((actions) => actions.listProjectWorktrees(query)),
+          Effect.provide(context),
+        ),
+      remove: (request) =>
+        loadActions.pipe(
+          Effect.flatMap((actions) => actions.removeProjectWorktree(request)),
+          Effect.provide(context),
+        ),
+      recreate: (request) =>
+        loadActions.pipe(
+          Effect.flatMap((actions) => actions.recreateSessionWorktree(request)),
+          Effect.provide(context),
+        ),
+    })
+  }),
+)
 
 /**
  * Runs one Hive worktree action when the runtime provides them. Session Control does not require

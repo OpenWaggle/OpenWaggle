@@ -166,7 +166,7 @@ describe("A project's AGENTS.md and saved approvals, read through the Host", () 
     const [read] = await answeredCalls('authorization-grants:list')
 
     expect(read?.args).toEqual([projectPath])
-    await expect(read?.result).resolves.toEqual([])
+    await expect(read?.result).resolves.toEqual({ grants: [] })
   })
 
   it.each([

@@ -51,6 +51,7 @@ function PrimaryActions({
         variant="secondary"
         size="xs"
         leftIcon={<Check aria-hidden="true" className="size-3.5" />}
+        data-keep-member={member.id}
         onClick={() => actions.onKeep(member)}
       >
         Keep

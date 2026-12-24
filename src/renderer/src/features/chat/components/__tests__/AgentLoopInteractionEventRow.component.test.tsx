@@ -151,7 +151,7 @@ describe('InteractionEventRow layout', () => {
     expect(screen.getByText(`Failed: ${UNBROKEN_TOKEN}/error`)).toHaveClass('wrap-anywhere')
   })
 
-  it('keeps a multi-line request inside the transcript column', () => {
+  it('keeps a multi-line request inside the transcript column, its first line whole', () => {
     const { container } = render(
       <InteractionEventRow
         extensions={extensions}
@@ -160,7 +160,10 @@ describe('InteractionEventRow layout', () => {
     )
 
     expect(rowSection(container)).toHaveClass('grid', 'grid-cols-1', 'min-w-0')
-    expect(screen.getByText(`npm install ${UNBROKEN_TOKEN}`)).toHaveClass('truncate')
+    // The first line wraps rather than cut what is asked short; Details holds the rest.
+    const firstLine = screen.getByText(`npm install ${UNBROKEN_TOKEN}`)
+    expect(firstLine).toHaveClass('wrap-anywhere')
+    expect(firstLine).not.toHaveClass('truncate')
   })
 
   it('wraps an unbroken token in a durable notification', () => {

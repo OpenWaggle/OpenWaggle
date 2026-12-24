@@ -1,6 +1,7 @@
 import type { ScheduledTask } from '@shared/types/scheduled-task'
 import { Pencil, Play, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import { Button } from '@/shared/ui/Button'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
 import {
@@ -21,14 +22,18 @@ function DeleteTaskControl({
   readonly task: ScheduledTask
   readonly onDeleted?: () => void
 }) {
-  const [confirming, setConfirming] = useState(false)
+  // Null until asked; false once cancelled, which puts the keyboard back on the delete button
+  // that asked (docs/agents/design.md).
+  const [confirming, setConfirming] = useState<boolean | null>(null)
   const remove = useDeleteScheduledTask()
+  useEscapeHotkey(() => setConfirming(false), { enabled: confirming === true })
   if (!confirming) {
     return (
       <Button
         variant="ghost"
         size="icon-sm"
         aria-label={`Delete ${task.name}`}
+        autoFocus={confirming === false}
         title="Delete"
         onClick={() => setConfirming(true)}
       >
@@ -47,7 +52,7 @@ function DeleteTaskControl({
       >
         Delete
       </Button>
-      <Button variant="ghost" size="xs" onClick={() => setConfirming(false)}>
+      <Button variant="ghost" size="xs" autoFocus onClick={() => setConfirming(false)}>
         Cancel
       </Button>
       {remove.error ? (

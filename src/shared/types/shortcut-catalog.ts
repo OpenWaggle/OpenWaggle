@@ -226,6 +226,13 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     scope: 'application',
   },
   {
+    command: 'rightPanel.linkedItems',
+    label: 'Toggle Linked items',
+    description: 'Show or hide the pull requests linked to this session in the Right panel',
+    group: 'Workspace',
+    scope: 'application',
+  },
+  {
     command: 'session.copyLink',
     label: 'Copy session link',
     description: 'Copy a link to the open session for another session, the CLI, or a note',

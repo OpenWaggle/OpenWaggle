@@ -7,6 +7,7 @@ import {
   type WatchPending,
   type WatchState,
 } from './watch-model'
+import { headWait, readsAgainSoon, WATCH_HEAD_WAIT_MS } from './watch-head-move'
 import { commentFindings, commentMemory } from './watch-comments'
 import type { WatchCheck, WatchObservation, WatchReadResult } from './watch-observation'
 import { oneLine, oneLineUrl } from './watch-text'
@@ -17,6 +18,14 @@ import { oneLine, oneLineUrl } from './watch-text'
  * all passing, a comment or review by anyone but the account the Session acts as, a new conflict,
  * and the merge or close. It reports nothing for the Session's own comments and pushes, for checks
  * still running, or for a change it already reported.
+ *
+ * While a push has not reached the request (`watch-head-move.ts`) a watch says nothing of checks.
+ * Once the request names the new head, which may have no checks yet, the "no checks ran" count
+ * starts: `WATCH_MAX_CHECKLESS_READS` reads, so about four and a half minutes after the first read
+ * that found the new head without checks. A repository that runs no checks ends there. The second
+ * of those reads comes after `WATCH_HEAD_WAIT_MS`, not `WATCH_POLL_MS`: a host lists a push's
+ * checks some seconds after it names the new head, and until a read finds them the Session's row
+ * shows no checks running (QA of 51c9af6fb: 2 of 8 watches started 3 to 5 seconds after a push).
  */
 
 /** How often a watch reads its request (issue #702). */
@@ -28,7 +37,7 @@ const MAX_PENDING_COMMENTS = 40
 /** A log tail kept for the message, in characters. */
 const MAX_STORED_LOG = 6000
 /** Reads in a row of one head that found no checks, after which a watch until checks ends. */
-export const WATCH_MAX_CHECKLESS_READS = 3
+export const WATCH_MAX_CHECKLESS_READS = 4
 
 /** Why a watch stops once its last message is delivered. */
 export type WatchEnding = 'merged' | 'closed' | 'checks-finished' | 'read-failures'
@@ -240,6 +249,7 @@ function nextState(read: {
   readonly viewer: string | null
   readonly checks: ReturnType<typeof checkFindings>
   readonly comments: ReturnType<typeof commentFindings> | null
+  readonly headWaits: number
 }) {
   const { observation, state } = read
   const next: WatchState = {
@@ -249,6 +259,9 @@ function nextState(read: {
     reportedFailures: read.checks.reportedFailures,
     passedHead: read.checks.passedHead,
     checklessReads: read.checks.checklessReads,
+    // Only a delivered wake changes the count (watch-stuck-checks.ts); a read keeps it.
+    failedCheckWakes: state?.failedCheckWakes ?? 0,
+    headWaits: read.headWaits,
     conflicted:
       observation.mergeability === 'unknown'
         ? (state?.conflicted ?? false)
@@ -279,7 +292,9 @@ export function advanceWatch(input: WatchProgressInput, result: WatchReadResult,
   if (observation.state === 'merged' || observation.state === 'closed') {
     return closedProgress(input, observation, state, now)
   }
-  const checks = checkFindings(observation, state, state === null && input.until === 'closed')
+  // Checks of a head the push replaced, or read at another moment, count as not read.
+  const { waits, seen, headWaits } = headWait(observation, state)
+  const checks = checkFindings(seen, state, state === null && input.until === 'closed')
   const viewer = observation.viewer ?? state?.viewer ?? null
   const comments = readComments(observation, viewer, state)
   const noChecks = noChecksRan(input, checks)
@@ -291,12 +306,16 @@ export function advanceWatch(input: WatchProgressInput, result: WatchReadResult,
   ]
   const pending = withChanges(decodeWatchPending(input.pendingJson) ?? EMPTY_PENDING, changes)
   const progress: WatchProgress = {
-    stateJson: JSON.stringify(nextState({ observation, state, viewer, checks, comments })),
+    stateJson: JSON.stringify(
+      nextState({ observation, state, viewer, checks, comments, headWaits }),
+    ),
     pendingJson: pendingJsonOf(pending),
     ending: checksEnding(input, checks.finished || noChecks),
-    checksRunning: checks.running,
+    // The push's checks are about to run.
+    checksRunning: checks.running || waits,
     failedReads: 0,
-    nextReadAt: now + WATCH_POLL_MS,
+    nextReadAt:
+      now + (readsAgainSoon(waits, checks.checklessReads) ? WATCH_HEAD_WAIT_MS : WATCH_POLL_MS),
   }
   return progress
 }

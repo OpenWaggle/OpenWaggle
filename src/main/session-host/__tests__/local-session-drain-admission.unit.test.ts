@@ -180,6 +180,8 @@ describe('commands a draining Session Host still accepts', () => {
       // One SQLite read of the Host's links; no provider is asked.
       'linked-change-requests:list',
       'linked-change-requests:summaries',
+      // One read through the change-request service's cache; it writes nothing and starts no Run.
+      'change-request:read',
       'sessions:note-change-state',
       'sessions:list-saved-notes',
       'sessions:list-archived-branches',

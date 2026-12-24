@@ -85,6 +85,32 @@ function mergedObjectUnion(schema: JsonSchemaObject) {
   } satisfies JsonSchemaObject
 }
 
+/** The bounds of a schema that says only "an integer between two numbers", or null for another. */
+function integerBounds(schema: JsonSchemaObject) {
+  const { type, minimum, maximum, ...rest } = schema
+  if (type !== 'integer' || Object.keys(rest).length > 0) return null
+  return typeof minimum === 'number' && typeof maximum === 'number' ? { minimum, maximum } : null
+}
+
+/**
+ * A union of integers that differ only in their bounds, such as the `timeoutMs` of wait and of
+ * waggle_wait, as one integer with the widest bounds: the declaration refuses no action's value,
+ * each action's contract still checks its own bound, and the second shape cost every root
+ * Session's first request about 20 o200k tokens (the Queen's went over its budget with #734).
+ */
+function mergedIntegerUnion(schema: JsonSchemaObject) {
+  const { anyOf, ...rest } = schema
+  const bounds = (schemaArray(anyOf) ?? []).map(integerBounds)
+  const known = bounds.filter((bound) => bound !== null)
+  if (known.length === 0 || known.length !== bounds.length) return schema
+  return {
+    type: 'integer',
+    minimum: Math.min(...known.map((bound) => bound.minimum)),
+    maximum: Math.max(...known.map((bound) => bound.maximum)),
+    ...rest,
+  } satisfies JsonSchemaObject
+}
+
 /**
  * Keywords that only narrow a value whose shape the declaration already gives: a non-blank or
  * bounded string, distinct array items. The action's full contract still checks them before the
@@ -144,7 +170,7 @@ export function hiveToolSchema(variants: readonly SessionsToolRuntimeVariant[]) 
     Object.entries(declaredProperties).map(([key, property]) => [
       key,
       withoutContractOnlyKeywords(
-        isJsonSchemaObject(property) ? mergedObjectUnion(property) : property,
+        isJsonSchemaObject(property) ? mergedIntegerUnion(mergedObjectUnion(property)) : property,
       ),
     ]),
   )

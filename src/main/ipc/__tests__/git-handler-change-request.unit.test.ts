@@ -192,6 +192,8 @@ describe('change request adoption', () => {
           baseRef: 'main',
           headRef: 'feature',
           state: 'open',
+          // The `#` list's author; a window that reads only the fields above is unaffected.
+          author: 'octocat',
         },
       ],
     })

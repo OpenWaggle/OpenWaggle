@@ -9,6 +9,7 @@ export {
   useSessionMessageImageResources,
 } from './components/SessionMessageImages'
 export { useSessionHiveInvalidation } from './hooks/useSessionHiveInvalidation'
+export { loadSessionSummaryComponents } from './lib/load-session-summary-components'
 export { useSessionResourceOwnerActivation } from './hooks/useSessionResourceOwnerActivation'
 export {
   useSessionResourceBackfill,

@@ -65,7 +65,7 @@ import {
   MemoryWithExtensionProvidersLive,
 } from './runtime-memory-services'
 import { HiveWorkerCleanupServicesLive } from './runtime-hive-cleanup-services'
-import { SessionWorktreeActionsLive } from './application/session-worktree-actions'
+import { SessionWorktreeActionsLive } from './application/session-worktree-action-access'
 import {
   type HostServiceOptions,
   startHostBackgroundServices,

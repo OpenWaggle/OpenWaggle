@@ -5,7 +5,9 @@ import type {
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import type { SourceControlProvider } from '../../../ports/source-control-provider'
+import { createChangeRequestService } from '../../../services/source-control/change-request-service'
 import { capabilityGaps } from '../../../services/source-control/change-request-service-registry'
+import { fakeDriver } from '../../../services/source-control/__tests__/change-request-service-fixtures'
 import { createLegacyCliChangeRequestDriver } from '../legacy-cli-change-request-driver'
 
 const REPOSITORY: SourceControlRepositoryIdentity = {
@@ -64,6 +66,14 @@ describe('legacy CLI change-request driver', () => {
       activity: false,
       hostWideList: false,
     })
+  })
+
+  it('reads only in a checkout, which the service tells a background reader', () => {
+    const service = createChangeRequestService({ drivers: [fakeDriver(), driverFor({})] })
+
+    expect(service.readsWithoutCheckout('gitlab')).toBe(false)
+    expect(service.readsWithoutCheckout('github')).toBe(true)
+    expect(service.readsWithoutCheckout('tanstack-source')).toBe(false)
   })
 
   it('maps the CLI detail to the contract and names the account it ran as', async () => {

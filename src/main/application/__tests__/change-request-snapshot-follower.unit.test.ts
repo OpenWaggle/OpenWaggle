@@ -14,9 +14,9 @@ import {
 } from '../../services/source-control/__tests__/change-request-service-fixtures'
 import {
   createChangeRequestSnapshotFollower,
-  installChangeRequestSnapshotFollower,
   SNAPSHOT_RECHECK_MS,
 } from '../change-request-snapshot-follower'
+import { installChangeRequestSnapshotFollower } from '../linked-change-request-refresh'
 
 const URL = 'https://github.com/acme/app/pull/7'
 
@@ -152,6 +152,38 @@ describe('the linked change request snapshot follower', () => {
     })
 
     expect(writes).toHaveLength(0)
+  })
+
+  it('writes the counts of a checks read, placed by the request read before or after it', async () => {
+    const { follow, writes } = followerLinking([URL])
+    const checks = {
+      headCommit: 'abc',
+      state: 'pending' as const,
+      checks: [
+        { id: '1', name: 'unit', status: 'passed' as const, url: null },
+        { id: '2', name: 'build', status: 'pending' as const, url: null },
+      ],
+    }
+    const checksRead = {
+      kind: 'checks' as const,
+      request: { repository: REPOSITORY, number: 7 },
+      value: checks,
+    }
+
+    // A checks read carries no URL: before any read of the request it waits for the next one.
+    await follow({ kind: 'read', read: checksRead })
+    expect(writes).toHaveLength(0)
+    await follow({
+      kind: 'read',
+      read: { kind: 'summary', value: detail({ url: URL, checksState: 'pending' }) },
+    })
+
+    expect(writes.at(-1)?.snapshot.checks).toEqual({
+      passed: 1,
+      failed: 0,
+      pending: 1,
+      failedNames: [],
+    })
   })
 
   it('never fails when the write fails', async () => {

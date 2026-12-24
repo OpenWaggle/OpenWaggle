@@ -102,6 +102,11 @@ export interface ChangeRequestDriver {
    * read, as the CLI drivers behaved before the service. Cached when absent.
    */
   readonly cachesReads?: boolean
+  /**
+   * True when every call runs a provider CLI in a checkout of the repository, so a target without
+   * `workingPath` answers `invalid-target`. Absent: a request is read by repository and number.
+   */
+  readonly needsCheckout?: boolean
 
   readonly viewer: (target: ChangeRequestRepositoryTarget) => Outcome<ChangeRequestViewer>
   readonly list: (input: ChangeRequestListInput) => Outcome<ChangeRequestPage>

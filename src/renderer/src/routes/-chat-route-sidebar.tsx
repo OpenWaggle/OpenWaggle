@@ -1,13 +1,14 @@
 import { match } from '@openwaggle/ts-match'
 import { chatFolderOf } from '@shared/domain/chat-session'
 import { type ComponentProps, lazy, Suspense } from 'react'
+import { loadChangeRequestPanel } from '@/features/change-request-inspector/components'
 import { loadChatDiffPane } from '@/features/chat/components'
 import type { useChatPanelSections } from '@/features/chat/hooks'
 import type { useExtensionSidePanelContributions } from '@/features/extensions'
 import { ExtensionSidePanelSurface } from '@/features/extensions/components'
 import { loadHivePanel } from '@/features/hive-panel/components'
 import { DEFAULT_SESSION_RESOURCE_BROWSER_TARGET } from '@/features/session-summary'
-import { ChangeRequestPanel, SessionResourcesPanel } from '@/features/session-summary/components'
+import { SessionResourcesPanel } from '@/features/session-summary/components'
 import { loadSessionTreePanel } from '@/features/session-tree/components'
 import {
   WorkspaceFileNavigatorPanel,
@@ -23,6 +24,7 @@ import type {
 const LazyChatDiffPane = lazy(loadChatDiffPane)
 const LazySessionTreePanel = lazy(loadSessionTreePanel)
 const LazyHivePanel = lazy(loadHivePanel)
+const LazyChangeRequestPanel = lazy(loadChangeRequestPanel)
 
 function SessionFileNavigator(
   props: Omit<ComponentProps<typeof WorkspaceFileNavigatorPanel>, 'revealPath'> & {
@@ -96,7 +98,7 @@ function renderSidebarPanel(input: ChatRouteSidebarInput, sessionInHive: boolean
 
   return match(panel)
     .with('change-request', () => (
-      <ChangeRequestPanel
+      <LazyChangeRequestPanel
         sessionId={workspace.sessionId}
         workingPath={sections.diff.workingPath}
         requestUrl={rightSidebar.changeRequestUrl ?? null}

@@ -1,8 +1,13 @@
 /**
- * What the main bundle calls of the Workspace handoff (workspace-handoff-module-file.ts). In a
- * built app this is the emitted file's code, loaded on first use; anywhere else, such as in a test,
- * workspace-handoff-module.ts imports it itself.
+ * What the main bundle calls of the Workspace handoff (workspace-handoff-module-file.ts), and of
+ * the Hive's worktree actions it carries. In a built app this is the emitted file's code, loaded on
+ * first use; anywhere else, such as in a test, workspace-handoff-module.ts imports it itself.
  */
+export {
+  listProjectWorktrees,
+  recreateSessionWorktree,
+  removeProjectWorktree,
+} from '../../application/session-worktree-actions'
 export { gitSessionWorkspaceHandoffService } from '../git-session-workspace-handoff-operations'
 export { editedFlaggedFilesOfIndex } from './workspace-handoff-flagged-files'
 export { snapshotCommit, workspaceTrees } from './workspace-handoff-git'

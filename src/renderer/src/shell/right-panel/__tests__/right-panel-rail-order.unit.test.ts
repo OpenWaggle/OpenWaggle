@@ -25,6 +25,7 @@ describe('Panel rail order', () => {
       'files',
       'session-tree',
       'resources',
+      'linked-items',
       'hive',
       LINEAR,
       COVERAGE,
@@ -48,6 +49,7 @@ describe('Panel rail order', () => {
       'session-tree',
       'files',
       'resources',
+      'linked-items',
       'hive',
       LINEAR,
       COVERAGE,
@@ -76,6 +78,7 @@ describe('Panel rail order', () => {
       'browser',
       'session-tree',
       'resources',
+      'linked-items',
       'hive',
       COVERAGE,
     ])
@@ -92,9 +95,10 @@ describe('Panel rail order', () => {
       'browser',
     ])
     expect(moveRailSurface(full, visible, 'changes', { type: 'up' })).toEqual(full)
-    expect(moveRailSurface(full, visible, 'resources', { type: 'down' }).slice(-4)).toEqual([
-      'hive',
+    expect(moveRailSurface(full, visible, 'resources', { type: 'down' }).slice(-5)).toEqual([
+      'linked-items',
       'resources',
+      'hive',
       LINEAR,
       COVERAGE,
     ])

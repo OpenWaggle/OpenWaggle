@@ -8,4 +8,5 @@ export function registerLinkedChangeRequestHandlers() {
   hostHandle('linked-change-requests:unlink')
   hostHandle('change-request-watch:start')
   hostHandle('change-request-watch:stop')
+  hostHandle('change-request:read')
 }

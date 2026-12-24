@@ -65,6 +65,7 @@ function handlers() {
     'rightPanel.resources': vi.fn(),
     'rightPanel.hive': vi.fn(),
     'rightPanel.scheduledTasks': vi.fn(),
+    'rightPanel.linkedItems': vi.fn(),
   }
 }
 

@@ -1,7 +1,10 @@
 import type { SchemaType } from '@shared/schema'
 import type { projectSettingsFileSchema } from '@shared/schemas/validation'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
-import type { ScopedAuthorizationGrant } from '@shared/types/agent-authorization-grants'
+import {
+  isAgentAuthorizationCapability,
+  type ScopedAuthorizationGrant,
+} from '@shared/types/agent-authorization-grants'
 import type { JsonObject } from '@shared/types/json'
 import { parseModelRef } from '@shared/types/llm'
 import type { ProjectAction } from '@shared/types/project-actions'
@@ -45,10 +48,46 @@ type SettingsAuthorizationGrant = NonNullable<
 
 const EMPTY_CONFIG: ProjectConfig = {}
 
-/** A grant as the domain types it: a `resource` the file leaves out stays absent. */
+/**
+ * A grant as the domain types it: a `resource` the file leaves out stays absent, and fields this
+ * build does not know are dropped. Undefined for a capability this build does not know, such as
+ * one a newer build saved: that grant grants nothing here, and the file keeps it.
+ */
 export function scopedAuthorizationGrant(grant: SettingsAuthorizationGrant) {
-  const { resource, ...rest } = grant
-  return resource === undefined ? rest : { ...rest, resource }
+  const { requester, requesterId, capability, resource, grantedAt } = grant
+  if (!isAgentAuthorizationCapability(capability)) return undefined
+  const scoped: ScopedAuthorizationGrant = {
+    requester,
+    requesterId,
+    capability,
+    ...(resource === undefined ? {} : { resource }),
+    grantedAt,
+  }
+  return scoped
+}
+
+/** Each file and skipped count already logged: a file is read on every request it decides. */
+const loggedSkips = new Set<string>()
+
+/**
+ * The grants this build can apply; one it cannot read is skipped, and logged once per file and
+ * count.
+ */
+function knownAuthorizationGrants(grants: readonly SettingsAuthorizationGrant[], file: string) {
+  const known = grants.flatMap((grant) => {
+    const scoped = scopedAuthorizationGrant(grant)
+    return scoped ? [scoped] : []
+  })
+  const skipped = grants.length - known.length
+  const logged = `${String(skipped)}:${file}`
+  if (skipped > 0 && !loggedSkips.has(logged)) {
+    loggedSkips.add(logged)
+    logger.warn('Skipped saved approvals with a capability this build does not know', {
+      file,
+      skipped,
+    })
+  }
+  return known
 }
 
 function parseSessionHostPolicy(policy: NonNullable<ParsedProjectSettingsFile['sessionHost']>) {
@@ -76,11 +115,12 @@ export function parseProjectDefaultModel(raw: unknown) {
   return undefined
 }
 
-export function parseProjectConfig(settings: ParsedProjectSettingsFile | null) {
+/** `file` is where `settings` was read, for the log. */
+export function parseProjectConfig(settings: ParsedProjectSettingsFile | null, file: string) {
   if (settings === null) return EMPTY_CONFIG
   const preferences = parseProjectPreferences(settings)
   const defaultModel = parseProjectDefaultModel(settings.defaultModel)
-  const grants = (settings.authorizationGrants ?? []).map(scopedAuthorizationGrant)
+  const grants = knownAuthorizationGrants(settings.authorizationGrants ?? [], file)
   const actions = settings.actions ?? []
   const config: ProjectConfig = {
     ...(preferences ? { preferences } : {}),

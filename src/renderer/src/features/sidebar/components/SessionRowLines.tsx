@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/cn'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import type { useSessionRowStatus } from '../hooks/useSessionRowStatus'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
+import { SessionRowChangeRequest } from './SessionRowChangeRequest'
 import { SessionRowTitle } from './SessionRowParts'
 import { SessionRowSecondLine } from './SessionRowSecondLine'
 
@@ -68,7 +69,9 @@ export function SessionRowLines({
           shortcutIndex={lineTwo.shortcutIndex}
           workerAttention={lineTwo.workerAttention}
           showLineageParent={lineTwo.showLineageParent}
-        />
+        >
+          <SessionRowChangeRequest session={session} detailed />
+        </SessionRowSecondLine>
       ) : (
         // `hidden` keeps it off screen and out of the reading order; a reference still reads it.
         <span id={description.id} hidden>
@@ -121,6 +124,8 @@ function SessionRowOneLineTail({
       <span data-qa="sidebar-row-when" className="flex-none tabular-nums">
         {formatCompactRelativeTime(session.updatedAt)}
       </span>
+      {/* Last, at the row's edge: the hover actions stop short of it (`data-one-line-glyph`). */}
+      <SessionRowChangeRequest session={session} detailed={false} />
     </span>
   )
 }

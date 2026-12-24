@@ -20,6 +20,8 @@ import { LazyProjectSyntaxCatalogReaderLive } from '../../adapters/lazy-project-
 import { PiSessionTreePreferencesLive } from '../../adapters/pi/pi-session-tree-preferences-service'
 import { LazyPiUsageCostScannerLive } from '../../adapters/pi/usage-cost/lazy-pi-usage-cost-scanner'
 import { SettingsWagglePresetsRepositoryLive } from '../../adapters/settings-waggle-presets-repository'
+import { appPaths, bindHostAppPaths } from '../../host-shell/app-paths'
+import { HostShellUnboundError } from '../../host-shell/host-shell-slot'
 import {
   UsageCostKnownSessionsService,
   UsageCostManagedWorktreesService,
@@ -79,11 +81,31 @@ function hostLayer(authorizedRoot = '/nowhere') {
   )
 }
 
+/**
+ * The component tier binds no Host shell, and listing saved approvals reads the ones this machine
+ * keeps in the Host's state folder, so a run without one gets a temporary profile.
+ */
+async function ensureHostAppPaths() {
+  try {
+    appPaths.userData()
+    return
+  } catch (error) {
+    if (!(error instanceof HostShellUnboundError)) throw error
+  }
+  const userData = await temporaryTestDirectory('host-user-data-')
+  bindHostAppPaths({
+    userData: () => userData,
+    logs: () => path.join(userData, 'logs'),
+    appRoot: () => process.cwd(),
+  })
+}
+
 export async function dispatch(
   channel: ConfigChannel,
   args: readonly unknown[],
   options: { readonly authorizedRoot?: string; readonly callerId?: string } = {},
 ) {
+  await ensureHostAppPaths()
   // The request as GUI main encodes it (`executeHostUi`) and writes it into a JSON frame.
   const frameText = JSON.stringify({
     contractVersion: 1,

@@ -1,0 +1,17 @@
+import type { SessionId } from '@shared/types/brand'
+import type { SessionChangeRequestRow } from '@/queries/linked-change-request-view'
+
+/** What a sidebar row gives its change request glyph. */
+export interface SessionChangeRequestGlyphProps {
+  readonly row: SessionChangeRequestRow
+  /** Detailed rows: the glyph, number and state on line two; one-line rows: the glyph alone. */
+  readonly detailed: boolean
+  readonly projectPath: string | null
+}
+
+/** What the glyph's hover card does with a request, built by the sidebar's read (`SidebarChangeRequestReader`). */
+export interface SidebarChangeRequestHost {
+  /** Selects the Session with the request open in the Change request inspector. */
+  readonly openInApp: (sessionId: SessionId, url: string) => Promise<unknown>
+  readonly showError: (message: string) => void
+}

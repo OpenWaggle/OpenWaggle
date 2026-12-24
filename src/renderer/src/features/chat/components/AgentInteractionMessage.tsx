@@ -26,7 +26,7 @@ export function InteractionMessage({ message }: { readonly message: string }) {
 
   return (
     <div className="mt-2">
-      <p className="truncate text-xs leading-5 text-text-secondary">{firstLine}</p>
+      <p className="text-xs leading-5 text-text-secondary wrap-anywhere">{firstLine}</p>
       <Button
         aria-expanded={open}
         className="mt-1 gap-1 text-xs text-text-muted"

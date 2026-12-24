@@ -1,6 +1,8 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import { parseSync } from 'vite'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   createHandoffRepository,
@@ -17,6 +19,11 @@ import {
   WORKSPACE_HANDOFF_PEER_SOURCES,
   type WorkspaceHandoffPeers,
 } from '../../src/main/adapters/git/workspace-handoff-module-file'
+import {
+  layer as worktreeActionServices,
+  PROJECT,
+  workspace,
+} from '../../src/main/application/__tests__/session-worktree-actions.test-support'
 import * as logger from '../../src/main/logger'
 import * as gitMutationBounds from '../../src/main/services/git/git-mutation-bounds'
 import * as mutationLock from '../../src/main/services/git/mutation-lock'
@@ -93,6 +100,30 @@ afterAll(async () => {
   await rm(outDir, { recursive: true, force: true })
 })
 
+/** The file's own source modules, as the source map names them. */
+function emittedSources() {
+  return Promise.all(
+    mapSources
+      .filter((source) => source.startsWith('src/'))
+      .map(async (file) => ({ file, source: await readFile(path.resolve(file), 'utf8') })),
+  )
+}
+
+/** The source peer an import of `request` from `file` reaches, or null when it is none. */
+function sourcePeerOf(file: string, request: string) {
+  const base = request.startsWith('@shared/')
+    ? path.join('src/shared', request.slice('@shared/'.length))
+    : request.startsWith('.')
+      ? path.join(path.dirname(file), request)
+      : null
+  if (base === null) return null
+  return (
+    WORKSPACE_HANDOFF_PEER_SOURCES.find(
+      (peer) => peer === `${base}.ts` || peer === path.join(base, 'index.ts'),
+    ) ?? null
+  )
+}
+
 function loadedHandoff() {
   if (handoff === null) throw new Error(`${FILE} was not loaded.`)
   return handoff
@@ -128,15 +159,13 @@ describe('the emitted Workspace handoff module', () => {
   // only what the handoff reads instead of the whole namespace (Effect Schema's alone was 47
   // modules and 250 KB of every process's startup).
   it.each([
+    ['@openwaggle/ts-match', '@openwaggle/ts-match', []],
     ['effect/Effect', 'effect/Effect', []],
+    ['effect/FileSystem', 'effect/FileSystem', []],
     ['effect/Option', 'effect/Option', []],
     ['@shared/schema', 'src/shared/schema.ts', ['Schema']],
   ] as const)('is handed every member it reads of %s', async (specifier, peer, namespaces) => {
-    const modules = await Promise.all(
-      mapSources
-        .filter((source) => source.startsWith('src/'))
-        .map(async (file) => ({ file, source: await readFile(path.resolve(file), 'utf8') })),
-    )
+    const modules = await emittedSources()
     const read = packageMembersRead(modules, specifier, namespaces)
     const given = handedOver?.[peer] ?? {}
     const handed = Object.keys(given).flatMap((name) =>
@@ -149,10 +178,74 @@ describe('the emitted Workspace handoff module', () => {
     expect(handed.toSorted()).toEqual(read.names)
   })
 
+  // The worktree actions' source peers are handed over member by member too: a name a module of
+  // the file imports and the main bundle did not hand over would be undefined in that action alone.
+  it('is handed every name it imports of each source peer', async () => {
+    const read = new Map<string, Set<string>>()
+    const unlisted: string[] = []
+    for (const module of await emittedSources()) {
+      const { module: record } = parseSync(module.file, module.source, { sourceType: 'module' })
+      for (const { moduleRequest } of record.staticImports) {
+        const peer = sourcePeerOf(module.file, moduleRequest.value)
+        if (peer === null) continue
+        const uses = packageMembersRead([module], moduleRequest.value)
+        unlisted.push(...uses.unlisted)
+        read.set(peer, new Set([...(read.get(peer) ?? []), ...uses.names]))
+      }
+    }
+    const missing = [...read].flatMap(([peer, names]) =>
+      [...names]
+        .filter((name) => !Object.hasOwn(Reflect.get(handedOver ?? {}, peer) ?? {}, name))
+        .map((name) => `${peer}: ${name}`),
+    )
+
+    expect(unlisted).toEqual([])
+    expect(missing).toEqual([])
+  })
+
   it('lists every package peer the handoff imports', () => {
     expect(Object.keys(handedOver ?? {}).filter((name) => !name.startsWith('src/'))).toEqual([
       ...WORKSPACE_HANDOFF_PEER_PACKAGES,
     ])
+  })
+})
+
+// The Hive's worktree actions ride in the same file (session-worktree-actions.ts). Their refusals
+// read the main bundle's ports, so a copy of a port's tag would leave its service unfound.
+describe('a worktree action from the emitted module', () => {
+  const REQUEST = { contractVersion: 2, requestId: 'request-1', idempotencyKey: 'key-1' } as const
+
+  it('refuses a remove that names no absolute path, changing nothing', async () => {
+    const response = await Effect.runPromise(
+      loadedHandoff()
+        .removeProjectWorktree({
+          ...REQUEST,
+          command: { operation: 'worktree-remove', path: 'session-1', projectPath: PROJECT },
+        })
+        .pipe(Effect.provide(worktreeActionServices())),
+    )
+
+    expect(response.outcome).toMatchObject({
+      effect: 'rejected',
+      code: 'invalid_target',
+      message: "Give the worktree's absolute path, not session-1.",
+    })
+  })
+
+  it("refuses to recreate a Session's worktree when it works in no managed worktree", async () => {
+    const response = await Effect.runPromise(
+      loadedHandoff()
+        .recreateSessionWorktree({
+          ...REQUEST,
+          command: { operation: 'worktree-recreate', sessionId: 'session-1' },
+        })
+        .pipe(Effect.provide(worktreeActionServices(workspace({ kind: 'local' })))),
+    )
+
+    expect(response.outcome).toMatchObject({
+      effect: 'rejected',
+      code: 'session_not_in_managed_worktree',
+    })
   })
 })
 

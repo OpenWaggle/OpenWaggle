@@ -19,22 +19,33 @@ export interface ChangeRequestOpener {
   readonly openOnWebsite: (url: string) => void
 }
 
-function openAt(opener: ChangeRequestOpener, url: string, alternate: boolean) {
+export function openAt(opener: ChangeRequestOpener, url: string, alternate: boolean) {
   if (opener.destination === null) return
   const inspector = (opener.destination === 'inspector') !== alternate
   if (inspector) opener.openInInspector(url)
   else opener.openOnWebsite(url)
 }
 
-function isAlternateClick(event: MouseEvent) {
+export function isAlternateClick(event: MouseEvent) {
   return event.metaKey || event.ctrlKey
 }
 
 /** The current remote's provider, unless the request lives on another host. */
-function requestProvider(url: string, remote: SourceControlProviderInfo | null) {
+export function requestProvider(url: string, remote: SourceControlProviderInfo | null) {
   const host = urlHost(url)
   if (remote && (host === null || host === remote.host.toLowerCase())) return remote.id
   return changeRequestProviderFromUrl(url)
+}
+
+/** The destination the row's primary click does not take: the inspector or the provider site. */
+export function secondaryDestinationLabel(
+  opener: ChangeRequestOpener,
+  url: string,
+  remote: SourceControlProviderInfo | null,
+) {
+  return opener.destination === 'website'
+    ? 'Open in OpenWaggle'
+    : providerSiteLabel(requestProvider(url, remote), url)
 }
 
 export function ChangeRequestLinkRow({
@@ -50,10 +61,7 @@ export function ChangeRequestLinkRow({
   readonly opener: ChangeRequestOpener
 }) {
   const waiting = opener.destination === null
-  const secondaryLabel =
-    opener.destination === 'website'
-      ? 'Open in OpenWaggle'
-      : providerSiteLabel(requestProvider(url, remote), url)
+  const secondaryLabel = secondaryDestinationLabel(opener, url, remote)
   const SecondaryIcon = opener.destination === 'website' ? PanelRight : ExternalLink
   return (
     <div className="group flex min-h-8 items-center rounded-md transition-colors hover:bg-bg-hover focus-within:bg-bg-hover">

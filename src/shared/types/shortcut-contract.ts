@@ -37,6 +37,7 @@ export const SHORTCUT_COMMANDS = [
   'rightPanel.files',
   'rightPanel.resources',
   'rightPanel.hive',
+  'rightPanel.linkedItems',
   'session.copyLink',
   'session.popOut',
 ] as const

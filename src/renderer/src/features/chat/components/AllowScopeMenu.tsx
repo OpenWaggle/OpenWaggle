@@ -12,7 +12,8 @@ const CHOICES_MAX_WIDTH = '20rem'
 
 /**
  * `Allow…`: the standing approvals, each stating what it covers, held behind one button so none is a
- * stray click away (`AgentAuthorizationRibbon`).
+ * stray click away (`AgentAuthorizationRibbon`). A request with no choice beyond "Allow once", such
+ * as a pull request approval, shows no `Allow…` at all.
  */
 export function AllowScopeMenu({
   scopeKey,
@@ -25,6 +26,7 @@ export function AllowScopeMenu({
   readonly busy: boolean
   readonly submit: (response: AgentLoopInteractionResponse) => void
 }) {
+  const choices = allowScopeChoices(scopeKey, projectName)
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const choicesRef = useRef<HTMLFieldSetElement>(null)
@@ -61,6 +63,8 @@ export function AllowScopeMenu({
     setOpen(false)
   }
 
+  if (choices.length === 0) return null
+
   return (
     <div className="relative" ref={containerRef}>
       <Button
@@ -89,7 +93,7 @@ export function AllowScopeMenu({
           ref={choicesRef}
         >
           <legend className="sr-only">Approval scope</legend>
-          {allowScopeChoices(scopeKey, projectName).map((choice) => (
+          {choices.map((choice) => (
             <Button
               align="start"
               className="w-full rounded-none px-3 py-2 text-left text-xs whitespace-normal wrap-anywhere pointer-coarse:min-h-touch"

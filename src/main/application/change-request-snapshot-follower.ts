@@ -1,5 +1,8 @@
-import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
-import type { ChangeRequestDetail, ChangeRequestSummary } from '@shared/types/change-request-hosted'
+import type {
+  ChangeRequestCheckStatus,
+  SourceControlRepositoryIdentity,
+} from '@shared/types/change-request'
+import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import type {
   LinkedChangeRequestIdentity,
   LinkedChangeRequestSnapshot,
@@ -10,21 +13,19 @@ import {
 } from '@shared/utils/change-request-url'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../logger'
-import type { LinkedChangeRequestRepository } from '../ports/linked-change-request-repository'
 import type { ChangeRequestRead } from '../services/source-control/change-request-service-core'
-import {
-  type ChangeRequestNotice,
-  installChangeRequestNoticeListener,
-} from '../services/source-control/found-change-request-listener'
-import { onChangeRequestLinked, updateLinkedChangeRequestSnapshot } from './linked-change-requests'
+import type { ChangeRequestNotice } from '../services/source-control/found-change-request-listener'
 
 /*
  * The Session Host's follower of Linked change requests (#702): what the change-request service
- * reads of a request (a summary, a detail, a branch lookup, a creation, an action's answer) is
- * written to the snapshot of every link of that request, and a change the service reports is
- * read again for a request known to be linked. A link made after a request was read gets what
- * that read said at once. It never polls: between reads, freshness is the watch's job. For a request no Session links it costs at most one indexed UPDATE that matches no
- * row, and that once per request in `RECHECK_MS` while what it reads stays the same.
+ * reads of a request (a summary, a detail, its checks, a branch lookup, a creation, an action's
+ * answer) is written to the snapshot of every link of that request, and a change the service
+ * reports is read again for a request known to be linked. A link made after a request was read
+ * gets what that read said at once. It has no timer: the reads come from the agent, the windows,
+ * the watches (checks every 2 minutes) and `linked-change-request-refresh.ts`, which reads a new
+ * link once and a stale one when a window lists it. For a request no Session links it costs at
+ * most one indexed UPDATE that matches no row, and that once per request in `SNAPSHOT_RECHECK_MS`
+ * while what it reads stays the same.
  */
 
 const logger = createLogger('linked-change-requests')
@@ -34,7 +35,10 @@ const REMEMBERED_REQUESTS = 512
 /** How long an unchanged read is not written again, so `readAt` stays roughly true. */
 export const SNAPSHOT_RECHECK_MS = 5 * 60_000
 
-type Checks = NonNullable<LinkedChangeRequestSnapshot['checks']>
+type ChecksRead = Extract<ChangeRequestRead, { readonly kind: 'checks' }>
+
+/** Checks read of a request no summary or detail was remembered for; the next one places them. */
+const UNPLACED_CHECKS = 64
 
 interface Remembered {
   /** The snapshot without `readAt`, as last written. */
@@ -45,13 +49,21 @@ interface Remembered {
   readonly linked: boolean
   /** The request's link key, by which a new link finds what was last read of it. */
   readonly linkKey: string
+  /** The request as its links name it, for a read that carries no URL (its checks). */
+  readonly identity: LinkedChangeRequestIdentity
 }
 
-function detailChecks(detail: ChangeRequestDetail) {
-  const checks: Checks = { passed: 0, failed: 0, pending: 0, failedNames: [] }
+type LinkedChecks = NonNullable<LinkedChangeRequestSnapshot['checks']>
+type CheckList = readonly { readonly name: string; readonly status: ChangeRequestCheckStatus }[]
+/** A read that carries the request's URL: a summary or a detail. */
+type PlacedChangeRequestRead = Exclude<ChangeRequestRead, { readonly kind: 'checks' }>
+
+/** The counts a link shows of a request's checks; a cancelled check counts as failed. */
+function checksRollup(list: CheckList) {
+  const checks: LinkedChecks = { passed: 0, failed: 0, pending: 0, failedNames: [] }
   const failedNames: string[] = []
   let { passed, failed, pending } = checks
-  for (const check of detail.checks) {
+  for (const check of list) {
     if (check.status === 'passed') passed += 1
     if (check.status === 'pending') pending += 1
     if (check.status === 'failed' || check.status === 'cancelled') {
@@ -59,13 +71,13 @@ function detailChecks(detail: ChangeRequestDetail) {
       failedNames.push(check.name)
     }
   }
-  return { passed, failed, pending, failedNames } satisfies Checks
+  return { passed, failed, pending, failedNames } satisfies LinkedChecks
 }
 
 /** Counts a summary's checks state still agrees with, or null when they are stale or unknown. */
-function summaryChecks(summary: ChangeRequestSummary, previous: Checks | null) {
+function summaryChecks(summary: ChangeRequestSummary, previous: LinkedChecks | null) {
   const state = summary.checksState
-  const none: Checks = { passed: 0, failed: 0, pending: 0, failedNames: [] }
+  const none: LinkedChecks = { passed: 0, failed: 0, pending: 0, failedNames: [] }
   if (state === 'none') return none
   if (state === 'unknown' || previous === null) return previous
   const agrees =
@@ -85,9 +97,11 @@ function updatedAtOf(value: ChangeRequestSummary, previous: number | null) {
  * know (a summary's check counts, a CLI driver's review decision) keeps its earlier value.
  */
 export function snapshotFromRead(
-  read: ChangeRequestRead,
+  read: PlacedChangeRequestRead,
   previous: LinkedChangeRequestSnapshot | null,
   now: number,
+  /** The counts last read, from the previous snapshot or a checks read not yet placed. */
+  previousChecks: LinkedChecks | null,
 ) {
   const { value } = read
   const snapshot: LinkedChangeRequestSnapshot = {
@@ -97,8 +111,8 @@ export function snapshotFromRead(
     baseRef: value.baseRef,
     checks:
       read.kind === 'detail'
-        ? detailChecks(read.value)
-        : summaryChecks(read.value, previous?.checks ?? null),
+        ? checksRollup(read.value.checks)
+        : summaryChecks(read.value, previousChecks),
     reviewDecision:
       value.reviewDecision === 'unknown'
         ? (previous?.reviewDecision ?? null)
@@ -148,6 +162,7 @@ export function createChangeRequestSnapshotFollower<E, R>(
   const remembered = new Map<string, Remembered>()
   /** Link key to the request id it is remembered under. */
   const byLinkKey = new Map<string, string>()
+  const unplacedChecks = new Map<string, LinkedChecks>()
 
   function remember(key: string, entry: Remembered) {
     remembered.delete(key)
@@ -161,29 +176,78 @@ export function createChangeRequestSnapshotFollower<E, R>(
     }
   }
 
-  /** Writes what one read says, unless it says what was written a moment ago. */
-  function followRead(read: ChangeRequestRead) {
+  function rememberUnplaced(key: string, checks: LinkedChecks) {
+    unplacedChecks.delete(key)
+    unplacedChecks.set(key, checks)
+    while (unplacedChecks.size > UNPLACED_CHECKS) {
+      const oldest = unplacedChecks.keys().next()
+      if (oldest.done) break
+      unplacedChecks.delete(oldest.value)
+    }
+  }
+
+  /** Writes a request's snapshot, unless it says what was written a moment ago. */
+  function writeSnapshot(
+    key: string,
+    identity: LinkedChangeRequestIdentity,
+    snapshot: LinkedChangeRequestSnapshot,
+  ) {
     return Effect.gen(function* () {
-      const identity = linkedChangeRequestIdentityFromUrl(read.value.url)
-      if (!identity) return
-      const key = requestIdOf(read.value.repository, read.value.number)
       const last = remembered.get(key)
-      const now = deps.now()
-      const snapshot = snapshotFromRead(read, last?.snapshot ?? null, now)
       const content = contentOf(snapshot)
-      if (last?.content === content && now - last.writtenAt < SNAPSHOT_RECHECK_MS) {
+      if (last?.content === content && snapshot.readAt - last.writtenAt < SNAPSHOT_RECHECK_MS) {
         remember(key, last)
         return
       }
       const changed = yield* deps.write(identity, snapshot)
       remember(key, {
         content,
-        writtenAt: now,
+        writtenAt: snapshot.readAt,
         snapshot,
         linked: changed.length > 0,
         linkKey: linkedChangeRequestKey(identity),
+        identity,
       })
     })
+  }
+
+  /** A summary or a detail: the request's own URL names its links. */
+  function followPlacedRead(read: PlacedChangeRequestRead) {
+    return Effect.gen(function* () {
+      const identity = linkedChangeRequestIdentityFromUrl(read.value.url)
+      if (!identity) return
+      const key = requestIdOf(read.value.repository, read.value.number)
+      const last = remembered.get(key)
+      const previousChecks = last?.snapshot.checks ?? unplacedChecks.get(key) ?? null
+      unplacedChecks.delete(key)
+      yield* writeSnapshot(
+        key,
+        identity,
+        snapshotFromRead(read, last?.snapshot ?? null, deps.now(), previousChecks),
+      )
+    })
+  }
+
+  /**
+   * The checks on a request's head (a watch reads them every poll, the inspector on its Checks
+   * tab): their counts replace the snapshot's. They carry no URL, so a request not remembered
+   * keeps them for its next summary or detail.
+   */
+  function followChecks(read: ChecksRead) {
+    return Effect.gen(function* () {
+      const key = requestIdOf(read.request.repository, read.request.number)
+      const checks = checksRollup(read.value.checks)
+      const last = remembered.get(key)
+      if (last === undefined) {
+        rememberUnplaced(key, checks)
+        return
+      }
+      yield* writeSnapshot(key, last.identity, { ...last.snapshot, checks, readAt: deps.now() })
+    })
+  }
+
+  function followRead(read: ChangeRequestRead) {
+    return read.kind === 'checks' ? followChecks(read) : followPlacedRead(read)
   }
 
   /**
@@ -219,25 +283,3 @@ export function createChangeRequestSnapshotFollower<E, R>(
 
   return { follow, followLink }
 }
-
-/** Installs the follower before the Host serves clients; it stops with the Host's scope. */
-export const installChangeRequestSnapshotFollower = Effect.gen(function* () {
-  const runFork = Effect.runForkWith(yield* Effect.context<LinkedChangeRequestRepository>())
-  const follower = createChangeRequestSnapshotFollower({
-    write: updateLinkedChangeRequestSnapshot,
-    now: () => Date.now(),
-  })
-  // The SQLite update runs after the read that reported it has answered, never inside it.
-  const release = installChangeRequestNoticeListener((notice) => {
-    setImmediate(() => runFork(follower.follow(notice)))
-  })
-  const releaseLinked = onChangeRequestLinked((identity) => {
-    setImmediate(() => runFork(follower.followLink(identity)))
-  })
-  yield* Effect.addFinalizer(() =>
-    Effect.sync(() => {
-      release()
-      releaseLinked()
-    }),
-  )
-})
