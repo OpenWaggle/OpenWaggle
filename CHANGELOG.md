@@ -175,6 +175,7 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 - Settings > Archived items can search titles and transcripts, filter by project, date and type, and restore many items at once, with Undo.
 - The Browser, Shortcuts and Appearance tabs in Settings use the full width of Settings, like the other tabs.
 - OpenWaggle has a light Appearance. Choose **System**, **Light** or **Dark** in Settings > Appearance; System follows your computer as it changes. A new install starts on System, and an install from before 1.0.0 stays Dark until you choose otherwise.
+- A Browser preview tab set to **System** shows OpenWaggle's Appearance, not your computer's. With OpenWaggle on Dark and your computer light, such a tab now shows pages dark. That includes an install that already existed, which stays on Dark. Set the tab to **Light** to see a page in light.
 
 ### Command line
 

@@ -47,7 +47,7 @@ The usage statistics switch is off and locked in a Dev build, during an automate
 | **New preview tabs use** | Any browser profile | **Default** | The profile a new preview tab opens with. You can change it per tab. |
 | **Viewport** | **Fill available space**, or a device size | **Fill available space** | The device size of a new tab. |
 | **Zoom** | 25 % to 500 % | 100 % | The page zoom of a new tab. |
-| **Appearance** | **System**, **Light**, **Dark** | **System** | The color scheme pages see in their media queries. **System** passes on OpenWaggle's own Appearance. |
+| **Appearance** | **System**, **Light**, **Dark** | **System** | The color scheme pages see in their media queries. **System** passes on OpenWaggle's own Appearance in the app's preview. The Session Host's headless browser shows a **System** page light. |
 | **Recording** | 30 FPS, 60 FPS | 30 FPS | Frames per second for preview recordings. |
 | **Show agent-opened previews** | On, off | On | Shows a floating preview when an agent opens one without saying where. |
 
