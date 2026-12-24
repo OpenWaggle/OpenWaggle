@@ -2,13 +2,14 @@ import { LineupId, ParallelWaggleGroupId, SessionId, SessionNodeId } from '@shar
 import type { Lineup, ParallelWaggleDefaultLineups } from '@shared/types/parallel-waggle'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { Suspense } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { createRendererQueryClient } from '@/queries/query-client'
 import { queryKeys } from '@/queries/query-keys'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
-import { AskOtherModelsDialog } from '../components/AskOtherModelsDialog'
+import { AskOtherModelsHost } from '../components/AskOtherModelsHost'
 import {
   attempt,
   createGroup,
@@ -62,14 +63,16 @@ async function renderDialog(
   const client = createRendererQueryClient()
   const view = await renderInMemoryRouter(
     <QueryClientProvider client={client}>
-      <AskOtherModelsDialog
-        sessionId={SESSION}
-        messageNodeId={NODE}
-        excerpt="Rename the helper to buildPlan."
-        projectPath={input.projectPath === undefined ? PROJECT : input.projectPath}
-        sourceModel={input.sourceModel === undefined ? OPUS : input.sourceModel}
-        onClose={onClose}
-      />
+      <Suspense fallback={null}>
+        <AskOtherModelsHost
+          sessionId={SESSION}
+          messageNodeId={NODE}
+          excerpt="Rename the helper to buildPlan."
+          projectPath={input.projectPath === undefined ? PROJECT : input.projectPath}
+          sourceModel={input.sourceModel === undefined ? OPUS : input.sourceModel}
+          onClose={onClose}
+        />
+      </Suspense>
     </QueryClientProvider>,
     '/sessions/session-1',
   )
@@ -94,6 +97,7 @@ beforeEach(() => {
   })
 })
 
+// The picker loads lazily through its host, which gives it the first load's models and groups.
 describe('Ask other models: the picker', () => {
   it('shows the message it asks about', async () => {
     answerDefault(null)

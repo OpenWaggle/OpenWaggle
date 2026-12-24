@@ -2,11 +2,8 @@ import type { LineupId } from '@shared/types/brand'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
-import {
-  defaultLineupsQueryOptions,
-  lineupsQueryOptions,
-  useSetDefaultLineupMutation,
-} from '@/queries/parallel-waggle'
+import { defaultLineupsQueryOptions, useSetDefaultLineupMutation } from '@/queries/default-lineups'
+import { lineupsQueryOptions } from '@/queries/parallel-waggle'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 
 const NONE = { ownId: null, projectId: null } as const

@@ -42,17 +42,6 @@ interface MessageBubbleProps {
   }
 }
 
-/** Ask other models waits for the Run, so a user message keeps it, disabled, while one is working. */
-const ASK_OTHER_MODELS_WAITS = 'Wait for the current run to finish'
-
-function askOtherModelsProps(onAsk: ((messageId: string) => void) | undefined, idle: boolean) {
-  if (onAsk === undefined) return {}
-  return {
-    onAskOtherModels: onAsk,
-    ...(idle ? {} : { askOtherModelsDisabledReason: ASK_OTHER_MODELS_WAITS }),
-  }
-}
-
 /**
  * A user row: the user's own message, or the Host's Hive wake notice, which takes no actions. A
  * running Session takes none of the edit and fork actions, and keeps Ask other models disabled.
@@ -77,7 +66,9 @@ function UserMessageRow({
       {...(live?.onForkFromMessage === undefined
         ? {}
         : { onForkFromMessage: live.onForkFromMessage })}
-      {...askOtherModelsProps(actions?.onAskOtherModels, idle)}
+      {...(actions?.onAskOtherModels === undefined
+        ? {}
+        : { onAskOtherModels: actions.onAskOtherModels, askOtherModelsWaits: !idle })}
     />
   )
 }

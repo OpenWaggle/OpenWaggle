@@ -1,87 +1,101 @@
-import { MIN_ATTEMPTS_PER_MODEL } from '@shared/constants/parallel-waggle'
-import { THINKING_LEVEL_LABELS } from '@shared/constants/thinking-level-labels'
 import type { SupportedModelId } from '@shared/types/brand'
-import type { ProviderInfo } from '@shared/types/llm'
-import type { LineupModel } from '@shared/types/parallel-waggle'
-import { DEFAULT_THINKING_LEVEL } from '@shared/types/settings'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type {
+  AskOtherModelsCommand,
+  Lineup,
+  LineupModel,
+  ParallelWaggleGroupSummary,
+} from '@shared/types/parallel-waggle'
+import type { ThinkingLevel } from '@shared/types/settings'
 import { X } from 'lucide-react'
-import { useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import type { AskOtherModelsRequest } from '@/features/chat/model'
-import { ModelOptions, ProviderModelIcon } from '@/features/providers/components'
-import { defaultLineupsQueryOptions } from '@/queries/parallel-waggle'
-import { applyParallelWaggleGroupEvent } from '@/queries/parallel-waggle-groups'
-import { attemptsLabel } from '@/shared/lib/attempts-label'
-import { api } from '@/shared/lib/ipc'
-import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
 import { NumberStepper } from '@/shared/ui/NumberStepper'
 import { Select } from '@/shared/ui/Select'
-import { useFusionModels } from '../hooks/useFusionModels'
-import { useParallelWaggleNavigation } from '../hooks/useParallelWaggleNavigation'
 import {
   askedAttempts,
   askPreselection,
+  type AskLimits,
   hasRoomToAsk,
   maxAskedAttempts,
   withAttemptsAt,
   withoutModelAt,
 } from '../lib/ask-other-models'
-import {
-  appliedOrThrow,
-  memberProvider,
-  modelName,
-  modelThinkingLevels,
-  thinkingLevelFor,
-} from '../lib/parallel-waggle-groups'
 
-function useAskedModels(projectPath: string | null, sourceModel: SupportedModelId | null) {
-  // The default may have been chosen on the Waggle Mode page a moment ago.
-  const defaults = useQuery({
-    ...defaultLineupsQueryOptions(projectPath),
-    refetchOnMount: 'always',
-  })
+/** A model the picker offers to add. */
+export interface AskableModel {
+  readonly id: SupportedModelId
+  readonly name: string
+  readonly providerName: string
+}
+
+/**
+ * What the first load hands the picker (as the first-run dialog's host values do): the model list,
+ * how the window words a model and a thinking level, and what happens once a group has started.
+ * The picker imports none of it, so its chunk adds no seam to the first load's chunks.
+ */
+export interface AskOtherModelsHostValues {
+  readonly models: readonly AskableModel[]
+  readonly limits: AskLimits
+  readonly nameOf: (model: SupportedModelId) => string
+  /** The level a model starts at: the default one, or the highest the model has. */
+  readonly levelFor: (model: SupportedModelId) => ThinkingLevel
+  /** What a level reads as beside a model's name; null for the default level. */
+  readonly levelLabel: (level: ThinkingLevel) => string | null
+  readonly renderIcon: (model: SupportedModelId) => ReactNode
+  readonly renderOptions: (models: readonly AskableModel[]) => ReactNode
+  readonly onStarted: (group: ParallelWaggleGroupSummary) => void
+  /** The default Lineup for this Session's project, read as the picker opens; undefined while it loads. */
+  readonly defaultLineup: Lineup | null | undefined
+  /** Asks the Host. It resolves to the group that started and rejects with a sentence to show. */
+  readonly ask: (command: AskOtherModelsCommand) => Promise<ParallelWaggleGroupSummary | null>
+}
+
+export type AskOtherModelsDialogProps = AskOtherModelsRequest & AskOtherModelsHostValues
+
+/** "1 attempt", "3 attempts". */
+function attemptsText(count: number) {
+  return `${String(count)} ${count === 1 ? 'attempt' : 'attempts'}`
+}
+
+function useAskedModels(host: AskOtherModelsHostValues, sourceModel: SupportedModelId | null) {
   const [edited, setEdited] = useState<readonly LineupModel[] | null>(null)
-  const models = edited ?? askPreselection(defaults.data?.effective ?? null, sourceModel)
-  return { models, edit: setEdited, loading: defaults.isPending }
+  const models = edited ?? askPreselection(host.defaultLineup ?? null, sourceModel, host.limits)
+  return { models, edit: setEdited, loading: host.defaultLineup === undefined }
 }
 
 function ModelRow({
   entry,
   index,
   models,
-  providerModels,
+  host,
   disabled,
   onChange,
 }: {
-  readonly providerModels: readonly ProviderInfo[]
+  readonly host: AskOtherModelsHostValues
   readonly entry: LineupModel
   readonly index: number
   readonly models: readonly LineupModel[]
   readonly disabled: boolean
   readonly onChange: (models: readonly LineupModel[]) => void
 }) {
-  const name = modelName(providerModels, entry.model)
+  const name = host.nameOf(entry.model)
+  const level = host.levelLabel(entry.thinkingLevel)
   return (
     <li className="flex items-center gap-3 border-t border-border py-2.5 first:border-t-0">
       <span className="flex min-w-0 flex-1 items-center gap-2.5 text-sm text-text-primary">
-        <ProviderModelIcon
-          provider={memberProvider(entry)}
-          className="size-3.5 shrink-0 text-text-secondary"
-        />
+        {host.renderIcon(entry.model)}
         <span className="truncate">{name}</span>
-        {entry.thinkingLevel === DEFAULT_THINKING_LEVEL ? null : (
-          <span className="shrink-0 text-xs text-text-tertiary">
-            {THINKING_LEVEL_LABELS[entry.thinkingLevel]}
-          </span>
+        {level === null ? null : (
+          <span className="shrink-0 text-xs text-text-tertiary">{level}</span>
         )}
       </span>
       <NumberStepper
         label={`Attempts for ${name}`}
         value={entry.attempts}
-        minimum={MIN_ATTEMPTS_PER_MODEL}
-        maximum={maxAskedAttempts(models, index)}
+        minimum={host.limits.minPerModel}
+        maximum={maxAskedAttempts(models, index, host.limits)}
         disabled={disabled}
         onValueChange={(attempts) => onChange(withAttemptsAt(models, index, attempts))}
       />
@@ -100,15 +114,13 @@ function ModelRow({
 
 function AddModelRow({
   addable,
+  renderOptions,
   disabled,
   attempts,
   onAdd,
 }: {
-  readonly addable: readonly {
-    readonly id: SupportedModelId
-    readonly name: string
-    readonly providerName: string
-  }[]
+  readonly addable: readonly AskableModel[]
+  readonly renderOptions: AskOtherModelsHostValues['renderOptions']
   readonly disabled: boolean
   /** The attempts in all, this session's included; null before a model is chosen. */
   readonly attempts: number | null
@@ -129,11 +141,11 @@ function AddModelRow({
         className="min-w-52"
       >
         <option value="">Add a model…</option>
-        <ModelOptions models={addable} />
+        {renderOptions(addable)}
       </Select>
       {attempts === null ? null : (
         <span className="ml-auto text-xs text-text-muted">
-          {attemptsLabel(attempts)} with this session
+          {attemptsText(attempts)} with this session
         </span>
       )}
     </div>
@@ -147,18 +159,15 @@ function AddModelRow({
  * the message and gets the message again. A started group opens on its Overview; a refusal shows
  * here and leaves the picker as it was.
  */
-export function AskOtherModelsDialog(props: AskOtherModelsRequest) {
+export function AskOtherModelsDialog(props: AskOtherModelsDialogProps) {
   const titleId = useId()
-  const queryClient = useQueryClient()
-  const navigation = useParallelWaggleNavigation()
-  const { models: selectable, providerModels } = useFusionModels()
-  const { models, edit, loading } = useAskedModels(props.projectPath, props.sourceModel)
+  const { models, edit, loading } = useAskedModels(props, props.sourceModel)
   // A key per opening: asking again after a lost answer finds the group it started.
   const [idempotencyKey] = useState(() => crypto.randomUUID())
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const used = new Set<string>(models.map((entry) => entry.model))
-  const addable = selectable.filter((model) => !used.has(model.id))
+  const addable = props.models.filter((model) => !used.has(model.id))
 
   function addModel(value: string) {
     const model = addable.find((candidate) => candidate.id === value)
@@ -167,8 +176,8 @@ export function AskOtherModelsDialog(props: AskOtherModelsRequest) {
       ...models,
       {
         model: model.id,
-        thinkingLevel: thinkingLevelFor(modelThinkingLevels(providerModels, model.id)),
-        attempts: MIN_ATTEMPTS_PER_MODEL,
+        thinkingLevel: props.levelFor(model.id),
+        attempts: props.limits.minPerModel,
       },
     ])
   }
@@ -178,20 +187,16 @@ export function AskOtherModelsDialog(props: AskOtherModelsRequest) {
     setPending(true)
     setError(null)
     try {
-      const outcome = appliedOrThrow(
-        await api.askOtherModels({
-          idempotencyKey,
-          sessionId: props.sessionId,
-          messageNodeId: props.messageNodeId,
-          models: [...models],
-        }),
-      )
-      const { group } = outcome
-      if (group) applyParallelWaggleGroupEvent(queryClient, { type: 'upserted', group })
+      const group = await props.ask({
+        idempotencyKey,
+        sessionId: props.sessionId,
+        messageNodeId: props.messageNodeId,
+        models: [...models],
+      })
       props.onClose()
-      if (group) void navigation.openOverview(group.id)
+      if (group) props.onStarted(group)
     } catch (cause) {
-      setError(ipcFailureMessage(cause, 'The models could not be asked.'))
+      setError(cause instanceof Error ? cause.message : 'The models could not be asked.')
     } finally {
       setPending(false)
     }
@@ -230,7 +235,7 @@ export function AskOtherModelsDialog(props: AskOtherModelsRequest) {
               entry={entry}
               index={index}
               models={models}
-              providerModels={providerModels}
+              host={props}
               disabled={pending}
               onChange={edit}
             />
@@ -238,7 +243,8 @@ export function AskOtherModelsDialog(props: AskOtherModelsRequest) {
         </ul>
         <AddModelRow
           addable={addable}
-          disabled={pending || addable.length === 0 || !hasRoomToAsk(models)}
+          renderOptions={props.renderOptions}
+          disabled={pending || addable.length === 0 || !hasRoomToAsk(models, props.limits)}
           attempts={models.length > 0 ? askedAttempts(models) + 1 : null}
           onAdd={addModel}
         />

@@ -2,6 +2,7 @@ import type { LineupId } from '@shared/types/brand'
 import type { Lineup, LineupInput, ParallelWaggleDefaults } from '@shared/types/parallel-waggle'
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
+import { ALL_DEFAULT_LINEUPS } from './default-lineups'
 import { queryKeys } from './query-keys'
 
 export function lineupsQueryOptions(projectPath: string | null) {
@@ -17,27 +18,6 @@ function withLineup(lineups: readonly Lineup[] | undefined, saved: Lineup) {
   return list.some((lineup) => lineup.id === saved.id)
     ? list.map((lineup) => (lineup.id === saved.id ? saved : lineup))
     : [...list, saved]
-}
-
-/** Every scope's default Lineup, for after a Lineup changes or goes: which one is default may too. */
-const ALL_DEFAULT_LINEUPS = ['defaultLineups'] as const
-
-export function defaultLineupsQueryOptions(projectPath: string | null) {
-  return queryOptions({
-    queryKey: queryKeys.defaultLineups(projectPath),
-    queryFn: () => api.getDefaultLineups(projectPath),
-  })
-}
-
-/** Chooses, or with `null` clears, the default Lineup of the person's scope or of the project's. */
-export function useSetDefaultLineupMutation() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (choice: { readonly id: LineupId | null; readonly projectPath: string | null }) =>
-      api.setDefaultLineup(choice.id, choice.projectPath),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ALL_DEFAULT_LINEUPS }),
-  })
 }
 
 export function useSaveLineupMutation(projectPath: string | null) {

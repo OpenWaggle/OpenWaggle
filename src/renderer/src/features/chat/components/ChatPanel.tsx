@@ -2,6 +2,7 @@ import type { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { lazy, Suspense, useCallback } from 'react'
 import { ChatFileDropArea } from '@/features/composer/components'
+import { AskOtherModelsHost } from '@/features/parallel-waggle'
 import {
   SessionMessageResourcesProvider,
   type SessionResourceBrowserTarget,
@@ -34,12 +35,6 @@ import { DeletedPiSessionFileNotice } from './DeletedPiSessionFileNotice'
 const LazySessionSummaryHub = lazy(() =>
   import('@/features/session-summary/components').then((module) => ({
     default: module.SessionSummaryHub,
-  })),
-)
-// Ask other models' picker opens from a message's action, so it loads when it is asked for.
-const LazyAskOtherModelsDialog = lazy(() =>
-  import('@/features/parallel-waggle/components/AskOtherModelsDialog').then((module) => ({
-    default: module.AskOtherModelsDialog,
   })),
 )
 const LazySessionResourceViewer = lazy(() =>
@@ -246,13 +241,7 @@ export function ChatPanelContent({
             </PanelErrorBoundary>
 
             <ChatTranscriptArea sections={sections} />
-            {sections.askOtherModels ? (
-              <PanelErrorBoundary name="Ask other models">
-                <Suspense fallback={null}>
-                  <LazyAskOtherModelsDialog {...sections.askOtherModels} />
-                </Suspense>
-              </PanelErrorBoundary>
-            ) : null}
+            {sections.askOtherModels ? <AskOtherModelsHost {...sections.askOtherModels} /> : null}
 
             <ArchivedSessionNotice />
             <DeletedPiSessionFileNotice />

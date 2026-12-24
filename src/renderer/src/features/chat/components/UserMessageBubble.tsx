@@ -140,13 +140,13 @@ function UserMessageEditActions({
   onBranch,
   onFork,
   onAsk,
-  askDisabledReason,
+  askWaits,
 }: {
   readonly messageId: string
   readonly onBranch: ((messageId: string) => void) | undefined
   readonly onFork: ((messageId: string) => void) | undefined
   readonly onAsk: ((messageId: string) => void) | undefined
-  readonly askDisabledReason: string | undefined
+  readonly askWaits: boolean
 }) {
   return (
     <>
@@ -164,7 +164,7 @@ function UserMessageEditActions({
         <MessageActionButton
           label="Ask other models"
           onClick={() => onAsk(messageId)}
-          {...(askDisabledReason === undefined ? {} : { disabledReason: askDisabledReason })}
+          {...(askWaits ? { disabledReason: 'Wait for the current run to finish' } : {})}
         >
           <Layers className="size-3" />
         </MessageActionButton>
@@ -179,8 +179,8 @@ interface UserMessageBubbleProps {
   onForkFromMessage?: (messageId: string) => void
   /** Offered by a root Session; it stays, disabled, while a Run is in progress. */
   onAskOtherModels?: (messageId: string) => void
-  /** Why Ask other models is not available now. */
-  askOtherModelsDisabledReason?: string
+  /** A Run is in progress, so Ask other models shows disabled until it ends. */
+  askOtherModelsWaits?: boolean
 }
 
 export function UserMessageBubble({
@@ -188,7 +188,7 @@ export function UserMessageBubble({
   onBranchFromMessage,
   onForkFromMessage,
   onAskOtherModels,
-  askOtherModelsDisabledReason,
+  askOtherModelsWaits,
 }: UserMessageBubbleProps) {
   const { copied, copy } = useCopyToClipboard()
   const messageNodeId = message.metadata?.sessionNodeId ?? message.id
@@ -261,7 +261,7 @@ export function UserMessageBubble({
                   onBranch={onBranchFromMessage}
                   onFork={onForkFromMessage}
                   onAsk={onAskOtherModels}
-                  askDisabledReason={askOtherModelsDisabledReason}
+                  askWaits={askOtherModelsWaits === true}
                 />
               )}
               <MessageActionButton label="Copy message" onClick={handleCopy}>

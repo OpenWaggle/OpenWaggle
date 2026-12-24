@@ -1,4 +1,5 @@
 export { ActiveParallelWaggleStrip } from './components/ActiveParallelWaggleStrip'
+export { AskOtherModelsHost } from './components/AskOtherModelsHost'
 export {
   GroupStatusGlyph,
   groupStatusLabel,
