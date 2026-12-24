@@ -60,6 +60,8 @@ export function DefaultLineupControl({
   const isProject = defaults.projectId === lineup.id
   // Only a Lineup the person has of their own can be their default; a project's cannot.
   const canBeOwn = defaults.ownLineupIds.has(lineup.id)
+  // And only one saved in the project can be the project's: its file is shared with the team.
+  const canBeProject = defaults.projectLineupIds.has(lineup.id)
   const toggleOwn = () => defaults.choose('own', isOwn ? null : lineup.id)
 
   if (defaults.projectPath === null) {
@@ -96,7 +98,7 @@ export function DefaultLineupControl({
     >
       <MenuChoice
         checked={isOwn}
-        disabled={!canBeOwn}
+        disabled={!canBeOwn && !isOwn}
         title="My default"
         description={
           canBeOwn
@@ -110,8 +112,13 @@ export function DefaultLineupControl({
       />
       <MenuChoice
         checked={isProject}
+        disabled={!canBeProject && !isProject}
         title={`Default for ${projectName(defaults.projectPath)}`}
-        description="Saved in the project's .openwaggle/waggle.json. It wins in this project."
+        description={
+          canBeProject
+            ? "Saved in the project's .openwaggle/waggle.json. It wins in this project."
+            : 'Only a lineup saved in this project can be its default.'
+        }
         onChoose={() => {
           setOpen(false)
           void defaults.choose('project', isProject ? null : lineup.id)

@@ -8,6 +8,7 @@ import { useParallelWaggleDefaults } from '../../../hooks/useParallelWaggleDefau
 import { defaultTag } from '../../../lib/default-lineup'
 import { lineupModelEntry, lineupModelThinkingLevels, newLineupInput } from '../../../lib/lineups'
 import { DefaultLineupControl } from './DefaultLineupControl'
+import { StaleDefaultNotice } from './StaleDefaultNotice'
 import { LineupCards } from './LineupCards'
 import { LineupEditor } from './LineupEditor'
 import { RunningAndFusingPanel } from './RunningAndFusingPanel'
@@ -63,6 +64,7 @@ export function ParallelWaggleSection({
       description="A new Parallel Waggle starts empty. Save lineups here to start from one in the composer. The default lineup is where Ask other models starts."
     >
       <ErrorLine message={lineups.error ?? defaults.error} />
+      <StaleDefaultNotice defaults={defaults} />
       <LineupCards
         lineups={lineups.lineups}
         providerModels={providerModels}

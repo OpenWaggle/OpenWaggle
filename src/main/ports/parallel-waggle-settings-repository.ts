@@ -20,12 +20,14 @@ export interface ParallelWaggleSettingsRepositoryShape {
   readonly listLineups: (projectPath?: string | null) => Effect.Effect<readonly Lineup[]>
   /** Saves into the project's `.openwaggle/waggle.json` when a project path is given. No `id` makes a new Lineup. */
   readonly saveLineup: (lineup: LineupInput, projectPath?: string | null) => Effect.Effect<Lineup>
+  /** Also takes away a default (the user's or the project's) that named the deleted Lineup, where it is stored. */
   readonly deleteLineup: (id: LineupId, projectPath?: string | null) => Effect.Effect<void>
   readonly getDefaults: () => Effect.Effect<ParallelWaggleDefaults>
   readonly setDefaults: (defaults: ParallelWaggleDefaults) => Effect.Effect<ParallelWaggleDefaults>
   /**
-   * The default Lineup in a scope: the project's own when it chose one, else the user's, and only
-   * when it names a Lineup the scope can list; none otherwise.
+   * The default Lineup in a scope: the project's own choice when it names a Lineup the scope can
+   * list, else the user's under the same rule; none otherwise. A choice that names nothing is
+   * passed over, so a stale project default does not shadow the user's.
    */
   readonly getDefaultLineup: (projectPath?: string | null) => Effect.Effect<Lineup | null>
   /**
@@ -37,8 +39,8 @@ export interface ParallelWaggleSettingsRepositoryShape {
   ) => Effect.Effect<ParallelWaggleDefaultLineups>
   /**
    * Chooses the scope's default Lineup, in the project's file when a project path is given;
-   * `null` clears it (a project then follows the user's). A Lineup the scope cannot list is
-   * refused.
+   * `null` clears it (a project then follows the user's). Only a Lineup that scope's own files
+   * list can be chosen (never a user's Lineup for the project's file); another is refused.
    */
   readonly setDefaultLineup: (
     id: LineupId | null,

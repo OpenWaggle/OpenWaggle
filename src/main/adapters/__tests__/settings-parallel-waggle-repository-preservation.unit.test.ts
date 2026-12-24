@@ -86,7 +86,6 @@ describe('SettingsParallelWaggleRepositoryLive: data it does not understand', ()
       parallel: {
         lineups: [],
         defaults: DEFAULT_PARALLEL_WAGGLE_DEFAULTS,
-        defaultLineup: saved.id,
       },
       tail: [1],
     })

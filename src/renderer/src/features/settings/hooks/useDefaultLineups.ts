@@ -10,7 +10,7 @@ const NONE = { ownId: null, projectId: null } as const
 
 /**
  * Which Lineup is the default on the Waggle Mode page: the person's own and, with a project open,
- * the project's, which wins inside it. A choice is saved as it is made; the project's goes in the
+ * the project's, which wins inside it while it names a Lineup the page lists. A choice is saved as it is made; the project's goes in the
  * project's `.openwaggle/waggle.json`, so the team shares it.
  */
 export function useDefaultLineups() {
@@ -18,6 +18,8 @@ export function useDefaultLineups() {
   const query = useQuery(defaultLineupsQueryOptions(projectPath))
   // The Lineups of the person's own scope: with a project open, the page lists the project's too.
   const own = useQuery(lineupsQueryOptions(null))
+  // Every Lineup the page lists: the person's and, with a project open, the project's.
+  const listed = useQuery(lineupsQueryOptions(projectPath))
   const mutation = useSetDefaultLineupMutation()
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -30,14 +32,28 @@ export function useDefaultLineups() {
     }
   }
 
+  const ownLineupIds = new Set<string>((own.data ?? []).map((lineup) => lineup.id))
+  const listedIds = new Set<string>((listed.data ?? []).map((lineup) => lineup.id))
+  const ownId = query.data?.ownId ?? NONE.ownId
+  const projectId = query.data?.projectId ?? NONE.projectId
+  // Only once the Lineups are known: a choice is not stale while they load.
+  const lineupsKnown = own.data !== undefined && listed.data !== undefined
+  const names = (id: LineupId | null) => id !== null && listedIds.has(id)
   const loadError = query.error
     ? ipcFailureMessage(query.error, 'Failed to load the default lineup.')
     : null
   return {
     projectPath,
-    ownId: query.data?.ownId ?? NONE.ownId,
-    projectId: query.data?.projectId ?? NONE.projectId,
-    ownLineupIds: new Set<string>((own.data ?? []).map((lineup) => lineup.id)),
+    ownId,
+    projectId,
+    ownLineupIds,
+    // Saved in the project, not the person's: the only Lineups the project's file can name.
+    projectLineupIds: new Set([...listedIds].filter((id) => !ownLineupIds.has(id))),
+    // A stored choice that names no Lineup the page lists; it applies to nothing and can be cleared.
+    ownIsStale: lineupsKnown && ownId !== null && !names(ownId),
+    projectIsStale: lineupsKnown && projectId !== null && !names(projectId),
+    // The project's choice is in force there: a stale one is passed over for the person's.
+    projectWins: projectPath !== null && names(projectId),
     error: actionError ?? loadError,
     choose,
   }

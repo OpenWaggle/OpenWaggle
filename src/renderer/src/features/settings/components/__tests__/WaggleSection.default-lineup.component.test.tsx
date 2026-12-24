@@ -60,9 +60,9 @@ function renderPage(input: { readonly projectOpen: boolean; readonly projectOnly
   )
   getDefaultLineupsMock.mockImplementation(async (path: string | null) => {
     const all = path ? [...own, ...project] : own
-    const effectiveId = (path ? chosen.projectId : null) ?? chosen.ownId
+    const named = (id: LineupId | null) => all.find((lineup) => lineup.id === id) ?? null
     const answer: ParallelWaggleDefaultLineups = {
-      effective: all.find((lineup) => lineup.id === effectiveId) ?? null,
+      effective: (path ? named(chosen.projectId) : null) ?? named(chosen.ownId),
       ownId: chosen.ownId,
       projectId: path ? chosen.projectId : null,
     }
@@ -135,6 +135,15 @@ describe('The Waggle Mode page: the default lineup', () => {
       )
     })
 
+    it('shows no notice for a default that names a listed lineup', async () => {
+      chosen.ownId = MINE.id
+      renderPage({ projectOpen: false })
+
+      await card('Mine')
+
+      expect(screen.queryByText(/not saved any more/u)).not.toBeInTheDocument()
+    })
+
     it('says so calmly when the Host cannot save the choice, and leaves the tag alone', async () => {
       renderPage({ projectOpen: false })
       setDefaultLineupMock.mockRejectedValue(new Error('Choose a saved Lineup for the default.'))
@@ -150,38 +159,87 @@ describe('The Waggle Mode page: the default lineup', () => {
 
   describe('with a project open', () => {
     it('offers the person’s own default and the project’s in a menu', async () => {
-      renderPage({ projectOpen: true })
+      renderPage({ projectOpen: true, projectOnly: [TEAM] })
+      fireEvent.click(await card('Team'))
 
       fireEvent.click(await screen.findByRole('button', { name: 'Make default' }))
 
       const menu = await screen.findByRole('menu', { name: 'Default lineup' })
-      expect(within(menu).getByRole('menuitemcheckbox', { name: /My default/u })).toBeEnabled()
+      expect(within(menu).getByRole('menuitemcheckbox', { name: /My default/u })).toBeDisabled()
       expect(
         within(menu).getByRole('menuitemcheckbox', { name: /Default for openwaggle-project/u }),
       ).toBeEnabled()
     })
 
+    it('offers the project’s default only for a lineup saved in the project', async () => {
+      renderPage({ projectOpen: true, projectOnly: [TEAM] })
+      fireEvent.click(await screen.findByRole('button', { name: 'Make default' }))
+
+      const menu = await screen.findByRole('menu', { name: 'Default lineup' })
+      const project = within(menu).getByRole('menuitemcheckbox', { name: /Default for/u })
+      expect(project).toBeDisabled()
+      expect(project).toHaveTextContent('Only a lineup saved in this project can be its default.')
+      expect(within(menu).getByRole('menuitemcheckbox', { name: /My default/u })).toBeEnabled()
+    })
+
     it("saves the project's choice in the project, and tags the lineup as the project default", async () => {
-      renderPage({ projectOpen: true })
+      renderPage({ projectOpen: true, projectOnly: [TEAM] })
+      fireEvent.click(await card('Team'))
       fireEvent.click(await screen.findByRole('button', { name: 'Make default' }))
 
       fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: /Default for/u }))
 
       await waitFor(() =>
         expect(
-          within(screen.getByRole('button', { name: /^Mine/u })).getByText('Project default'),
+          within(screen.getByRole('button', { name: /^Team/u })).getByText('Project default'),
         ).toBeInTheDocument(),
       )
-      expect(setDefaultLineupMock).toHaveBeenCalledWith('mine', PROJECT_PATH)
+      expect(setDefaultLineupMock).toHaveBeenCalledWith('team', PROJECT_PATH)
     })
 
-    it('names the person’s own default as theirs while the project has one of its own', async () => {
+    it('names the person’s own default as theirs, and as overridden, while the project’s is in force', async () => {
       chosen.ownId = MINE.id
-      chosen.projectId = OTHER.id
+      chosen.projectId = TEAM.id
+      renderPage({ projectOpen: true, projectOnly: [TEAM] })
+
+      expect(
+        within(await card('Mine')).getByText('Your default (project wins)'),
+      ).toBeInTheDocument()
+      expect(within(await card('Team')).getByText('Project default')).toBeInTheDocument()
+      expect(screen.queryByText(/not saved any more/u)).not.toBeInTheDocument()
+    })
+
+    it('calls the person’s default just "Default" while the project’s names nothing, and offers to clear it', async () => {
+      chosen.ownId = MINE.id
+      chosen.projectId = LineupId('deleted-long-ago')
       renderPage({ projectOpen: true })
 
-      expect(within(await card('Mine')).getByText('Your default')).toBeInTheDocument()
-      expect(within(await card('Other')).getByText('Project default')).toBeInTheDocument()
+      expect(within(await card('Mine')).getByText('Default')).toBeInTheDocument()
+      await screen.findByText('The default lineup for openwaggle-project is not saved any more.')
+      fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+      await waitFor(() => expect(setDefaultLineupMock).toHaveBeenCalledWith(null, PROJECT_PATH))
+      await waitFor(() => expect(screen.queryByText(/not saved any more/u)).not.toBeInTheDocument())
+      expect(within(await card('Mine')).getByText('Default')).toBeInTheDocument()
+    })
+
+    it('offers to clear the person’s own stale default, in their own scope', async () => {
+      chosen.ownId = LineupId('deleted-elsewhere')
+      renderPage({ projectOpen: true })
+
+      await screen.findByText('Your default lineup is not saved any more.')
+      fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+      await waitFor(() => expect(setDefaultLineupMock).toHaveBeenCalledWith(null, null))
+      await waitFor(() => expect(screen.queryByText(/not saved any more/u)).not.toBeInTheDocument())
+    })
+
+    it('says nothing about a project-only lineup the person’s default names while the project is open', async () => {
+      chosen.ownId = TEAM.id
+      renderPage({ projectOpen: true, projectOnly: [TEAM] })
+
+      expect(within(await card('Team')).getByText('Default')).toBeInTheDocument()
+      expect(screen.queryByText(/not saved any more/u)).not.toBeInTheDocument()
     })
 
     it('calls the person’s own default just "Default" while the project has none', async () => {

@@ -159,8 +159,11 @@ CLI, an MCP tool and the agent's `hive` tool). The maintainer's decisions, all f
    unchanged). With no default and no models, `run` fails with "Name models with --models or
    --lineup, or set a default lineup".
 9. **Default lineup scope.** The person's own default, plus an optional project default committed
-   in the project's file. Inside that project the project default wins. A default that names a
-   Lineup not visible in the current scope resolves to none.
+   in the project's file. Inside that project the project default wins while it names a Lineup the
+   project can see. A default that names a Lineup not visible in the current scope is passed over
+   for the next scope's, so a stale project id does not hide the person's own default. Only a
+   Lineup saved in a scope can be that scope's default, and deleting a Lineup clears a default that
+   names it.
 10. **One settings file.** Sequential presets and Parallel settings live together in one
     `waggle.json` per scope:
 

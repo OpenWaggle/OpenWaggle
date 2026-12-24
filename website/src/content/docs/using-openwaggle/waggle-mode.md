@@ -157,7 +157,9 @@ The **Waggle Mode** page is where you manage what the message box offers. Open i
 
 On a lineup's card, choose **Make default** to use it when a Parallel Waggle starts without naming models. **Ask other models** pre-selects its models, and `openwaggle waggle run` without `--models` or `--lineup` uses it. The message box still starts empty. The card shows a **Default** tag. Choose **Default** again to clear it.
 
-With a project open, the button opens a menu with **My default** and **Default for** the project's name. The project's choice saves to the project's `waggle.json`, so you can commit it for your team, and inside that project it wins over yours. The cards then tag it **Project default** and your own choice **Your default**. Clear either one from the same menu. A default that names a lineup you cannot see in the project you are in is ignored.
+With a project open, the button opens a menu with **My default** and **Default for** the project's name. **My default** is for your own lineups, and **Default for** the project's name is only for a lineup saved in that project, because the project's choice saves to the project's `waggle.json`, where your team shares it. Inside that project it wins over yours, so the cards tag it **Project default**, and your own choice **Your default (project wins)**. Clear either one from the same menu.
+
+Deleting a lineup clears a default that names it. If a default names a lineup that is not saved any more, because someone edited the file or deleted the lineup elsewhere, OpenWaggle skips it and uses the next default, and the page shows a short line with **Clear**. So a stale project default never hides yours.
 
 ## Share pairs and lineups with your team
 
