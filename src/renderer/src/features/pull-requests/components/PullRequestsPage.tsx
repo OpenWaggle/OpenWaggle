@@ -10,6 +10,7 @@ import { ChangeRequestDetailSlot } from './ChangeRequestDetailSlot'
 import { PullRequestSavedViews } from './PullRequestSavedViews'
 import { PullRequestsFilterBar } from './PullRequestsFilterBar'
 import { PullRequestsHeaderControls } from './PullRequestsHeaderControls'
+import type { OpenedHostPages } from './PullRequestHostPages'
 import { PullRequestsList } from './PullRequestsList'
 import { PullRequestsViewTabs } from './PullRequestsViewTabs'
 import { PULL_REQUEST_ROW_SELECTOR } from './PullRequestRow'
@@ -45,6 +46,11 @@ export function PullRequestsPage() {
   const { selected, open, close } = usePullRequestSelection()
   const { ref, layout } = usePageLayout()
   const [listHidden, setListHidden] = useState(false)
+  const [openPages, setOpenPages] = useState<ReadonlySet<string>>(() => new Set())
+  const pages: OpenedHostPages = {
+    has: (id) => openPages.has(id),
+    open: (id) => setOpenPages((opened) => new Set([...opened, id])),
+  }
   const tab = usePullRequestsViewStore((state) => state.tab)
   const idPrefix = useId()
   const listRef = useRef<HTMLElement>(null)
@@ -92,6 +98,7 @@ export function PullRequestsPage() {
           key={tab}
           lists={lists}
           selected={selected}
+          pages={pages}
           panelId={`${idPrefix}-panel`}
           tabId={`${idPrefix}-tab-${tab}`}
           onOpen={open}

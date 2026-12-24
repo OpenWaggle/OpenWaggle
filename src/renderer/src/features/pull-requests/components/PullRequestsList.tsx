@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { useReadHostPageUrls } from '@/queries/change-request-page'
 import { listQuery, type PullRequestLists } from '../hooks/usePullRequestLists'
 import { useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
 import { pullRequestListContent } from '../lib/pull-request-list-content'
@@ -11,7 +12,7 @@ import {
 import { hasFilters } from '../lib/pull-request-filters'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 import { PullRequestHostFailureRow } from './PullRequestHostFailure'
-import { PullRequestHostMore } from './PullRequestHostPages'
+import { type OpenedHostPages, PullRequestHostMore } from './PullRequestHostPages'
 import { PullRequestRow } from './PullRequestRow'
 import {
   ListReadError,
@@ -29,6 +30,8 @@ function PullRequestGroupSection({
   headed,
   filters,
   focus,
+  pages,
+  shown,
   onRetry,
 }: {
   readonly group: PullRequestGroup
@@ -36,14 +39,18 @@ function PullRequestGroupSection({
   readonly headed: boolean
   readonly filters: PullRequestLists['filters']
   readonly focus: PullRequestRowsFocus
+  readonly pages: OpenedHostPages
+  /** What this group's later pages leave out: every first page and the groups above's later pages. */
+  readonly shown: ReadonlySet<string>
   readonly onRetry: () => void
 }) {
   const headingId = useId()
   const query = listQuery(group.view, filters)
   // One read per group keeps each under the 100 requests a read of linked Sessions takes.
   const linkedOf = useRowsLinkedSessions(group.rows.map((row) => row.url))
-  const empty = group.rows.length === 0 && group.failures.length === 0
-  // "Other" shows only when it holds something; the two named groups say when they are empty.
+  const empty = group.rows.length === 0 && group.failures.length === 0 && group.more.length === 0
+  // "Other" shows only when it holds something or has more to read; the two named groups say
+  // when they are empty.
   if (empty && group.view === 'involved') return null
   return (
     <section aria-labelledby={headed ? headingId : undefined} className="pb-2">
@@ -77,6 +84,8 @@ function PullRequestGroupSection({
           cursor={more.cursor}
           named={group.more.length > 1}
           focus={focus}
+          pages={pages}
+          hide={shown}
         />
       ))}
     </section>
@@ -91,12 +100,15 @@ function PullRequestGroupSection({
 export function PullRequestsList({
   lists,
   selected,
+  pages,
   panelId,
   tabId,
   onOpen,
 }: {
   readonly lists: PullRequestLists
   readonly selected: string | null
+  /** The later pages shown, kept by the page: the list mounts again on each tab. */
+  readonly pages: OpenedHostPages
   readonly panelId: string
   readonly tabId: string
   readonly onOpen: (url: string) => void
@@ -114,6 +126,15 @@ export function PullRequestsList({
     content.kind === 'groups'
       ? content.groups.flatMap((group) => group.rows.map((row) => row.url))
       : []
+  const groups = content.kind === 'groups' ? content.groups : []
+  const laterPages = useReadHostPageUrls(
+    groups.map((group) => listQuery(group.view, lists.filters)),
+    pages.has,
+  )
+  // What a group's later pages leave out: every first page, and the later pages of groups above.
+  const hiddenFrom = groups.map(
+    (_group, index) => new Set([...urls, ...laterPages.slice(0, index).flat()]),
+  )
   const tabStop = [focused, selected].find((url) => url !== null && urls.includes(url)) ?? urls[0]
   const focus = rowsFocus({
     selected,
@@ -147,13 +168,15 @@ export function PullRequestsList({
         <NothingToList tab={tab} filtered={filtered} onClearFilters={clearFilters} />
       ) : null}
       {content.kind === 'groups'
-        ? content.groups.map((group) => (
+        ? content.groups.map((group, index) => (
             <PullRequestGroupSection
               key={group.view}
               group={group}
               headed={tab === 'all'}
               filters={lists.filters}
               focus={focus}
+              pages={pages}
+              shown={hiddenFrom[index] ?? new Set(urls)}
               onRetry={lists.refresh}
             />
           ))

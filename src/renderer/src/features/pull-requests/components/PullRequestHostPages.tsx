@@ -2,8 +2,7 @@ import type {
   ChangeRequestListQuery,
   ChangeRequestPageList,
 } from '@shared/types/change-request-page'
-import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { hashKey, useQueryClient } from '@tanstack/react-query'
 import { useChangeRequestHostPage } from '@/queries/change-request-page'
 import { changeRequestPageKeys } from '@/queries/change-request-page-keys'
 import { Button } from '@/shared/ui/Button'
@@ -13,6 +12,21 @@ import { PullRequestHostFailureRow } from './PullRequestHostFailure'
 import { PullRequestRowSkeletons } from './PullRequestsListStates'
 import { PullRequestRow } from './PullRequestRow'
 import type { PullRequestRowsFocus } from './pull-request-rows-focus'
+
+/**
+ * The later pages the list shows, by `hostPageId`. The list keeps them, not each button, so a
+ * group that mounts again (after a tab switch) shows its pages again, and the list knows which
+ * cached pages are on screen.
+ */
+export interface OpenedHostPages {
+  readonly has: (id: string) => boolean
+  readonly open: (id: string) => void
+}
+
+/** A later page's id: its query key, hashed as React Query hashes it. */
+export function hostPageId(query: ChangeRequestListQuery, host: string, cursor: string) {
+  return hashKey(changeRequestPageKeys.hostPage(query, host, cursor))
+}
 
 /** Rows a page of one host shows while it is read. */
 const PAGE_SKELETON_ROWS = 3
@@ -24,6 +38,13 @@ interface HostPagesInput {
   /** Names the host on the button when the group lists more than one. */
   readonly named: boolean
   readonly focus: PullRequestRowsFocus
+  readonly pages: OpenedHostPages
+  /**
+   * The addresses the list shows above this page: every group's first page and this group's
+   * earlier pages. A request shows once, so a row the host moved between pages, or one another
+   * group shows, is left out.
+   */
+  readonly hide: ReadonlySet<string>
 }
 
 /** One host's next page, read when shown, then its own "Show more" when it has another. */
@@ -59,10 +80,11 @@ function HostPageRows({
   onRetry,
   ...input
 }: HostPagesInput & { readonly list: ChangeRequestPageList; readonly onRetry: () => void }) {
-  const { query, host, named, focus } = input
-  const group = groupOf(query.view, list)
+  const { query, host, named, focus, pages, hide } = input
+  const group = groupOf(query.view, list, hide)
   const linkedOf = useRowsLinkedSessions(group.rows.map((row) => row.url))
   const next = group.more[0]
+  const shown = new Set([...hide, ...group.rows.map((row) => row.url)])
   return (
     <>
       <ul>
@@ -82,6 +104,8 @@ function HostPageRows({
           cursor={next.cursor}
           named={named}
           focus={focus}
+          pages={pages}
+          hide={shown}
         />
       )}
     </>
@@ -94,8 +118,8 @@ function HostPageRows({
  * shows it, so the Host's change events read every page shown again.
  */
 export function PullRequestHostMore(input: HostPagesInput) {
-  const [open, setOpen] = useState(false)
-  if (open) return <HostPage {...input} />
+  const id = hostPageId(input.query, input.host, input.cursor)
+  if (input.pages.has(id)) return <HostPage {...input} />
   return (
     <Button
       variant="ghost"
@@ -103,7 +127,7 @@ export function PullRequestHostMore(input: HostPagesInput) {
       fullWidth
       align="start"
       className="mt-0.5 px-2.5 py-1.5 text-text-tertiary"
-      onClick={() => setOpen(true)}
+      onClick={() => input.pages.open(id)}
     >
       {input.named ? `Show more from ${input.host}` : 'Show more'}
     </Button>

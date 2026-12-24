@@ -164,6 +164,87 @@ describe('later pages', () => {
   })
 })
 
+describe('a request shows once (Show more)', () => {
+  const urlsShown = () =>
+    rows().map((button) => button.closest('[data-url]')?.getAttribute('data-url'))
+
+  it('leaves out of a later page a request another group shows', async () => {
+    host.lists.set('involved', pageList(hostRows([REVIEW, MINE, OTHER], { nextCursor: 'next' })))
+    host.pages.set('github.com:next', pageList(hostRows([MINE, OLDER])))
+    await renderPullRequestsPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more' }))
+
+    await screen.findByRole('button', { name: /Older work/ })
+    expect(urlsShown()).toEqual([REVIEW.url, MINE.url, OTHER.url, OLDER.url])
+  })
+
+  it('leaves out of a later page a request its group’s earlier page shows', async () => {
+    host.lists.set('mine', pageList(hostRows([MINE], { nextCursor: 'next' })))
+    // Updated between the reads, a request moves from one page to the next.
+    host.pages.set('github.com:next', pageList(hostRows([MINE, OLDER], { nextCursor: 'third' })))
+    host.pages.set('github.com:third', pageList(hostRows([OLDER, pageRow(5, { title: 'Bump' })])))
+    await renderPullRequestsPage()
+    fireEvent.click(await screen.findByRole('tab', { name: /Mine/ }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more' }))
+    await screen.findByRole('button', { name: /Older work/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+
+    await screen.findByRole('button', { name: /Bump/ })
+    expect(urlsShown()).toEqual([MINE.url, OLDER.url, pageRow(5).url])
+  })
+
+  it('leaves out of a lower group’s later page a request a higher group’s later page shows', async () => {
+    host.lists.set('mine', pageList(hostRows([MINE], { nextCursor: 'mine-2' })))
+    host.lists.set('involved', pageList(hostRows([OTHER], { nextCursor: 'other-2' })))
+    host.pages.set('github.com:mine-2', pageList(hostRows([OLDER])))
+    host.pages.set('github.com:other-2', pageList(hostRows([OLDER, pageRow(5, { title: 'Bump' })])))
+    await renderPullRequestsPage()
+    await waitFor(() => expect(rows()).toHaveLength(3))
+
+    const [mineMore, otherMore] = screen.getAllByRole('button', { name: 'Show more' })
+    fireEvent.click(otherMore ?? document.body)
+    await screen.findByRole('button', { name: /Bump/ })
+    fireEvent.click(mineMore ?? document.body)
+
+    // Read first under Other, the request moves to Mine once Mine's later page lists it.
+    await waitFor(() => expect(urlsShown()[2]).toBe(OLDER.url))
+    expect(urlsShown()).toEqual([REVIEW.url, MINE.url, OLDER.url, OTHER.url, pageRow(5).url])
+  })
+
+  it('keeps its later pages shown across a tab switch, each request once', async () => {
+    host.lists.set('mine', pageList(hostRows([MINE], { nextCursor: 'mine-2' })))
+    host.lists.set('involved', pageList(hostRows([OTHER], { nextCursor: 'other-2' })))
+    host.pages.set('github.com:mine-2', pageList(hostRows([OLDER])))
+    host.pages.set('github.com:other-2', pageList(hostRows([OLDER])))
+    await renderPullRequestsPage()
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    for (const button of screen.getAllByRole('button', { name: 'Show more' })) {
+      fireEvent.click(button)
+    }
+    await waitFor(() => expect(urlsShown()).toContain(OLDER.url))
+
+    fireEvent.click(screen.getByRole('tab', { name: /Mine/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /All/ }))
+
+    // Mine's later page is still shown, so Other's leaves the request out.
+    await waitFor(() => expect(urlsShown()).toEqual([REVIEW.url, MINE.url, OLDER.url, OTHER.url]))
+  })
+
+  it('shows Other with its Show more when its first page holds only requests above it', async () => {
+    host.lists.set('involved', pageList(hostRows([REVIEW, MINE], { nextCursor: 'next' })))
+    host.pages.set('github.com:next', pageList(hostRows([OLDER])))
+    await renderPullRequestsPage()
+    await waitFor(() => expect(rows()).toHaveLength(2))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+
+    expect(await screen.findByRole('button', { name: /Older work/ })).toBeTruthy()
+    expect(screen.getAllByRole('heading', { level: 3 }).at(-1)).toHaveTextContent('Other')
+  })
+})
+
 describe('moving through the list from the keyboard', () => {
   it('is one Tab stop, and the arrows, Home and End move between rows', async () => {
     await renderPullRequestsPage()

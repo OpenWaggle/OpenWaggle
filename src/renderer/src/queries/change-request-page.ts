@@ -1,5 +1,9 @@
-import type { ChangeRequestListQuery } from '@shared/types/change-request-page'
-import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
+import type {
+  ChangeRequestListQuery,
+  ChangeRequestPageList,
+} from '@shared/types/change-request-page'
+import { hashKey, queryOptions, skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSyncExternalStore } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { changeRequestPageKeys } from './change-request-page-keys'
 import { useChangeRequestPageEvents } from './change-request-page-events'
@@ -70,6 +74,49 @@ export function useChangeRequestHostPage(
     }),
   )
   return { result: read.data ?? null, refreshing: read.isFetching, error: read.error }
+}
+
+const HOST_PAGE_KEY_LENGTH = changeRequestPageKeys.hostPage(
+  { view: 'mine', state: 'open', filters: {} },
+  '',
+  '',
+).length
+
+/**
+ * The addresses on the later pages read for each query, in the order of `queries`, counting only
+ * the pages `shown` names by their hashed key: the pages "Show more" shows, for any host. A list
+ * that shows a request once reads them to leave out, from a lower group's later pages, a request a
+ * higher group's later page shows.
+ */
+export function useReadHostPageUrls(
+  queries: readonly ChangeRequestListQuery[],
+  shown: (pageId: string) => boolean,
+) {
+  const queryClient = useQueryClient()
+  // One line of space-separated addresses per query: text, so an unchanged answer is equal.
+  const snapshot = () =>
+    queries
+      .map((query) =>
+        queryClient
+          .getQueriesData<ChangeRequestPageList>({ queryKey: changeRequestPageKeys.list(query) })
+          .filter(([key]) => key.length === HOST_PAGE_KEY_LENGTH && shown(hashKey(key)))
+          .flatMap(([, page]) => page?.hosts ?? [])
+          .flatMap((part) => (part.outcome.ok ? part.outcome.value.items : []))
+          .map((row) => row.url)
+          .join(' '),
+      )
+      .join('\n')
+  const text = useSyncExternalStore(
+    // Only an answer or a removal changes the addresses; a query added while a screen renders
+    // would otherwise update this list during that render.
+    (onChange) =>
+      queryClient.getQueryCache().subscribe((event) => {
+        const answered = event.type === 'updated' && event.action.type === 'success'
+        if (answered || event.type === 'removed') onChange()
+      }),
+    snapshot,
+  )
+  return text.split('\n').map((line) => (line === '' ? [] : line.split(' ')))
 }
 
 /**
