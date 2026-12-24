@@ -30,6 +30,8 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const IMAGE_TIMEOUT_MS = 20_000
 const CACHE_ENTRIES = 48
 const CACHE_BYTES = 48 * 1024 * 1024
+/** The most images fetched at once; a description with many asks for them all together. */
+const MAX_FETCHES = 4
 
 type ImageMimeType = Extract<ChangeRequestImage, { status: 'image' }>['mimeType']
 
@@ -123,7 +125,7 @@ const SUBJECT_QUERY = `query ChangeRequestItemHtml($id: ID!) {
 }`
 
 /** The item's `bodyHTML`, or null when the item is not this request's. */
-async function itemHtml(
+async function readItemHtml(
   session: GithubSession,
   target: ChangeRequestTarget,
   subjectId: string | null,
@@ -155,15 +157,44 @@ async function itemHtml(
   return ok(ours ? (item.bodyHTML ?? null) : null)
 }
 
-function keyOf(
-  session: GithubSession,
-  target: ChangeRequestTarget,
-  input: ChangeRequestImageInput,
-) {
+/**
+ * The request's item, read by one account. GitHub's names are case-blind; the account is in it, so
+ * an image one account read is never answered to another.
+ */
+function itemKeyOf(session: GithubSession, target: ChangeRequestTarget, subjectId: string | null) {
   const { owner, repository } = target.repository
-  return [session.host, owner, repository, target.number, input.subjectId ?? '', input.source]
+  const { source, account } = session.credential
+  return [session.host, owner, repository, String(target.number), source, account ?? '']
+    .map((part) => part.toLowerCase())
+    .concat(subjectId ?? '')
     .join('\n')
-    .toLowerCase()
+}
+
+/** Each item's `bodyHTML` read now, shared by the images of the item asked for at once. */
+const itemReads = new Map<string, ReturnType<typeof readItemHtml>>()
+
+function itemHtml(session: GithubSession, target: ChangeRequestTarget, subjectId: string | null) {
+  const key = itemKeyOf(session, target, subjectId)
+  const running = itemReads.get(key)
+  if (running !== undefined) return running
+  const read = readItemHtml(session, target, subjectId).finally(() => itemReads.delete(key))
+  itemReads.set(key, read)
+  return read
+}
+
+let fetching = 0
+const waiting: (() => void)[] = []
+
+/** Runs `fetch` when fewer than `MAX_FETCHES` run, in the order asked. */
+async function withFetchSlot<T>(fetch: () => Promise<T>) {
+  if (fetching >= MAX_FETCHES) await new Promise<void>((resolve) => waiting.push(resolve))
+  fetching += 1
+  try {
+    return await fetch()
+  } finally {
+    fetching -= 1
+    waiting.shift()?.()
+  }
 }
 
 /** Reads one image of the request, as `ChangeRequestDriver.image` does. */
@@ -173,19 +204,22 @@ export async function readImage(
   target: ChangeRequestTarget,
   input: ChangeRequestImageInput,
 ) {
-  const key = keyOf(session, target, input)
+  // The address keeps its case: a path is case-sensitive.
+  const key = `${itemKeyOf(session, target, input.subjectId)}\n${input.source}`
   const known = recalled(key)
   if (known !== null) return ok<ChangeRequestImage>(known)
   const html = await itemHtml(session, target, input.subjectId)
   if (!html.ok) return failed(html)
   const address = html.value === null ? null : imageAddressIn(html.value, input.source)
   if (address === null) return refused('not-in-item')
-  const fetched = await client.media({
-    url: address,
-    allows: imageHostAllowed(session.host),
-    maxBytes: MAX_IMAGE_BYTES,
-    timeoutMs: IMAGE_TIMEOUT_MS,
-  })
+  const fetched = await withFetchSlot(() =>
+    client.media({
+      url: address,
+      allows: imageHostAllowed(session.host),
+      maxBytes: MAX_IMAGE_BYTES,
+      timeoutMs: IMAGE_TIMEOUT_MS,
+    }),
+  )
   if (!fetched.ok) return refused(fetched.reason)
   const mimeType = imageTypeOf(fetched.bytes)
   if (mimeType === null) return refused('not-an-image')

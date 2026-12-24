@@ -27,7 +27,7 @@ Issue #702's Pull requests page (PR 4) lets a person act on any request their ac
   - The image's host must be one GitHub serves user content from: `private-user-images.githubusercontent.com`, `user-images.githubusercontent.com` and `camo.githubusercontent.com` for github.com; the instance and its own subdomains elsewhere. A redirect off that list is refused.
   - The fetch goes through the GitHub client's own `fetch` with no credential, under a 20 s deadline and a 5 MB cap. The cap is read as a stream and stops reading when the body passes it.
   - The bytes must be PNG, JPEG, GIF or WebP, decided by their first bytes and never by a header or a name, so an SVG is refused however it is labelled.
-  - The answer is a `data:` URL, so no signed address and no script-bearing format reach the window. The driver keeps the last 48 images, up to 48 MB, keyed by request, item and address.
+  - The answer is a `data:` URL, so no signed address and no script-bearing format reach the window. The driver keeps the last 48 images, up to 48 MB, keyed by request, item, address (in its own case) and the account that read it, so no account is answered an image another read. The images of one item asked for at once share one read of its `bodyHTML`, and at most 4 are fetched at a time.
   - A refusal names its reason (`not-in-item`, `host-not-allowed`, `not-an-image`, `too-large`, `timeout`, `fetch-failed`, `unsupported`) and the screen shows the alt text with a link instead.
 
 ## Considered options
@@ -45,6 +45,7 @@ Issue #702's Pull requests page (PR 4) lets a person act on any request their ac
 
 - Twenty write actions add one preload method. With review drafts, Work on this and linked Sessions, slice 2 adds four preload methods in all.
 - The image fetch and the compare read are GitHub's. The GitLab drivers answer `unsupported` for both until they implement them.
+- An image an edit removed keeps showing until it leaves the driver's cache, because a cached image is answered before the item's `bodyHTML` is read again. A new image is read at once.
 - On GitHub Enterprise Server, images on the instance's own host may need a signed-in browser session, which the Host does not have. They then answer `fetch-failed`, and the screen falls back to the alt text and a link.
 - A pinned diff on GitHub shows at most 300 files. A file past them answers with a sentence that sends the person to GitHub.
 - A shown detail costs the host up to three reads a minute while the window is visible: the detail with the person's permissions, and the checks. A Change request watch polls one request every 2 minutes (`WATCH_POLL_MS`) whatever the windows show. A Refresh costs one host read per shown section and per shown list page, past the cache. A re-run of checks costs two more checks reads while the detail is shown.
