@@ -21,7 +21,7 @@ OpenWaggle had one Appearance, dark. ADR 0015 and ADR 0024 planned for a light o
 
 ## Order
 
-1. The palette, with nothing in the app selecting it. Hidden QA reaches it through `window.__openwaggleSetAppearance('light')`.
+1. The palette, with nothing in the app selecting it. Hidden QA reached it through `window.__openwaggleSetAppearance('light')`, which step 3 removed: QA now uses the setting.
 2. A pass over every screen in light: fills move to `bg-accent-fill text-on-accent`, and hard-coded colours, shadows, the terminal palette, diagrams and window chrome get light values.
 3. The switch, its default rule and the docs.
 
@@ -49,6 +49,18 @@ A grey box on the main surface whose fill is not the card's opts into the same s
 
 Light's grey steps have no text contrast to lean on, so the gate keeps each above a floor set just under today's ratio, which stops a step from collapsing into its ground: the off switch's track on the card at 1.3:1 (1.35:1 today), a card's hover on the card at 1.08:1 (1.10:1), a card's well on the card at 1.05:1 (1.06:1), and the card on the page at 1.1:1 (1.13:1).
 
+## Step 3: the switch
+
+- **One setting, `appearancePreferences.appearance`**: `system`, `light` or `dark`, stored with the other Appearance preferences. Settings > Appearance shows it first, under **Light and dark**, as three buttons in a group with `aria-pressed`. Under System the row says what the computer is right now, light or dark.
+- **New and existing installs are told apart by the settings store.** A store with no rows is a new install: the same rule as the default access mode. Every start saves the first-time defaults, so an install that started once has rows even if the person never changed a setting. A new install gets System; an install with rows but no saved choice gets Dark, and saved Appearance preferences without a choice read as Dark. The first read saves the result, so an install is decided once.
+- **The first frame is in the chosen Appearance.** Three layers each know the choice before Settings arrive from the Host:
+  - The blocking start-up script in `index.html` sets `data-theme` from the cached Appearance preferences before the first paint. No cache is a new install (System, through `prefers-color-scheme`); a cache without a choice is an older install (Dark). So a light start fetches only the light lockup file.
+  - The window process saves the choice to `userData/appearance.json` each time Settings bring a new one, and reads it before it opens the first window. It sets `nativeTheme.themeSource` and the window's `backgroundColor` from it, so the native ground before the page paints, menus, dialogs and the title bar match. With no file, a settings database made before this process started marks an existing install, which opens Dark; otherwise the window follows the system.
+  - Each window's background is `#141719` in dark and `#ffffff` in light, `--color-bg` of each Appearance.
+- **System follows the OS live.** `nativeTheme.themeSource = 'system'` repaints every open window's background on `nativeTheme`'s `updated` event, and the renderer listens to `prefers-color-scheme`. `themeSource` also sets what every page's `prefers-color-scheme` reports, so a Browser preview tab whose appearance is System sees OpenWaggle's Appearance rather than the computer's.
+- **No command palette commands.** No other Appearance setting has one.
+- **A person who never chose a Syntax theme** gets Light+ in light and Dark+ in dark (`DEFAULT_SYNTAX_THEME_SELECTIONS`). The terminal, Mermaid, diffs, charts, visualizations and extension UI read `data-theme` or the Syntax theme it selects, so they change with no reload.
+
 ## Consequences
 
 - Shadows do not follow an Appearance by themselves. Tailwind writes a shadow's value into its utility (`.shadow-md` holds the literal, with `--tw-shadow-color` as the only variable), so overriding `--shadow-*` on `:root` changes nothing. ADR 0024 lists shadows as themeable; in the built stylesheet they are not. The two shadows drawn for a dark ground, `--shadow-composer-dock` and `--shadow-notice`, multiply their alpha by `--shadow-strength`, which is 1 by default and 0.16 in light. A new heavy shadow reads it too.
@@ -59,4 +71,7 @@ Light's grey steps have no text contrast to lean on, so the gate keeps each abov
 - Tints written `bg-accent/N` are `bg-accent-fill/N`, so they stay amber in light. A tint of the text amber is brown.
 - The published extension contract keeps its 23 colours. `--color-accent-fill`, `--color-on-accent` and the five roles above are Host tokens. Extensions read the active Appearance's values at runtime, so extension UI follows light without a package change.
 - `DEFAULT_EXTENSION_THEME_TOKENS` stays the dark set.
-- The native window background stays `#141719`, so a light window flashes dark while it opens or resizes. Step 3 sets it, with `nativeTheme`, from the chosen Appearance. The macOS traffic lights sit on the web content (`titleBarStyle: 'hiddenInset'`), over the sidebar's title area, so in light they already sit on the same grey strip as the header.
+- Step 2 left the native window background at `#141719`, so a light window flashed dark while it opened or resized. Step 3 sets it, with `nativeTheme`, from the chosen Appearance. The macOS traffic lights sit on the web content (`titleBarStyle: 'hiddenInset'`), over the sidebar's title area, so in light they already sit on the same grey strip as the header.
+- `userData/appearance.json` is a copy of the choice for the window's first frame. The settings store stays the source: the window process rewrites the copy whenever Settings bring a different choice, and a missing or damaged copy reads as no choice. The first start after an upgrade has no copy, so the database's creation time decides; a file system that keeps none reads as an existing install.
+- Website screenshot captures set Dark at launch, because a new install would follow the capturing computer. `settings-appearance-light.png` and `settings-appearance-dark.png` choose an Appearance in the setting and put Dark back.
+- A Browser preview tab whose page appearance is System now sees OpenWaggle's Appearance, not the computer's, since `nativeTheme.themeSource` sets `prefers-color-scheme` for every page in the app.

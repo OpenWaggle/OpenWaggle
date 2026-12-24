@@ -174,6 +174,7 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 - The new Usage & Cost view shows token use and spending across the Pi sessions on this machine, broken down by day, model and project. Open it from the chart button beside Settings at the bottom of the sidebar. When a session file has no recorded cost for a reply, the view estimates it from the prices in Pi's model catalog.
 - Settings > Archived items can search titles and transcripts, filter by project, date and type, and restore many items at once, with Undo.
 - The Browser, Shortcuts and Appearance tabs in Settings use the full width of Settings, like the other tabs.
+- OpenWaggle has a light Appearance. Choose **System**, **Light** or **Dark** in Settings > Appearance; System follows your computer as it changes. A new install starts on System, and an install from before 1.0.0 stays Dark until you choose otherwise.
 
 ### Command line
 

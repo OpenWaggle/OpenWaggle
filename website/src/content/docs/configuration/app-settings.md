@@ -97,7 +97,11 @@ The `openwaggle` command comes with the app. On macOS and Linux, opening the pac
 
 ## Change how OpenWaggle looks
 
-**Appearance** changes how things read without touching your code. Pick syntax themes for light, dark and high-contrast appearances, set terminal colors, and choose fonts and sizes for the interface, documents, code and the terminal. **Diff layout** switches between **Unified** and **Side by side**, and **Wrap long lines** stops sideways scrolling in diffs. The diff panel's own controls change the same two settings. **Reduce motion** keeps animation to a minimum instead of following your operating system. These choices apply in every project, and no project file can change them.
+**Appearance** changes how things read without touching your code. **Light and dark** at the top sets one Appearance for every OpenWaggle window, pop-outs included. **System** follows your computer and switches when your computer does; the line under the setting says whether that is light or dark right now. **Light** and **Dark** stay the same whatever your computer is set to. A new install starts on **System**. If you used OpenWaggle before this setting existed, it stays on **Dark** until you choose otherwise.
+
+Everything with colors of its own follows the Appearance: code, Markdown, diffs and search use the syntax theme you picked for it under **Color and syntax**, which is Light+ in light and Dark+ in dark until you pick others. The terminal, Mermaid diagrams, charts, inline visualizations and extension pages follow it too, and so does a preview tab whose page appearance is **System** in **Settings > Browser**.
+
+Pick syntax themes for light, dark and high-contrast appearances, set terminal colors, and choose fonts and sizes for the interface, documents, code and the terminal. **Diff layout** switches between **Unified** and **Side by side**, and **Wrap long lines** stops sideways scrolling in diffs. The diff panel's own controls change the same two settings. **Reduce motion** keeps animation to a minimum instead of following your operating system. These choices apply in every project, and no project file can change them.
 
 ## Set up the preview browser
 

@@ -43,7 +43,7 @@ Tabs you open in a new session before its first message move into the session wh
 
 ## Set preview defaults
 
-Open **Settings > Browser** to choose the default viewport, page zoom, appearance (light, dark or system), recording rate (30 or 60 frames per second), and whether a preview the agent opens appears in a floating mini-player. OpenWaggle applies the viewport, zoom and appearance before a new page first draws. Changing a default does not change tabs that are already open. When the agent asks for a tab to be visible or hidden, that wins over the mini-player setting.
+Open **Settings > Browser** to choose the default viewport, page zoom, appearance (light, dark, or system, which follows OpenWaggle's own Appearance), recording rate (30 or 60 frames per second), and whether a preview the agent opens appears in a floating mini-player. OpenWaggle applies the viewport, zoom and appearance before a new page first draws. Changing a default does not change tabs that are already open. When the agent asks for a tab to be visible or hidden, that wins over the mini-player setting.
 
 If OpenWaggle cannot read its settings, or a saved setting is invalid, it stops before opening the workspace. Opening and restoring previews, recording, sending links to the preview, and saving settings stay blocked until you choose **Retry**, which reads the settings again. OpenWaggle does not fall back to default profiles or viewports, or send links to your system browser instead.
 
