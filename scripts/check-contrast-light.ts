@@ -53,7 +53,11 @@ export function checkLightAppearance(css: string, sourceVariables: ColorValues) 
   }
   if (light === undefined) return ['Host stylesheet has no light Appearance block']
   // Light's card is one step greyer than the page, so its hover and wells need their own step.
-  if (card === undefined) return ['Host stylesheet has no light hover for a card (.bg-bg-card)']
+  if (card === undefined) {
+    return [
+      'Host stylesheet has no light hover for a card (:is(.bg-bg-card, [data-surface="card"]))',
+    ]
+  }
 
   const lightVariables = new Map([...theme, ...light])
   const issues = [

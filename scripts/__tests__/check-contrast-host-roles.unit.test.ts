@@ -14,6 +14,7 @@ const CSS = readFileSync(
   'utf8',
 )
 const SOURCE = SOURCE_EXTENSION_THEME_CSS_VARIABLES.color
+const CARD_SELECTOR = ':root[data-theme="light"] :is(.bg-bg-card, [data-surface="card"]) {'
 
 function lightVariables(overrides: Record<string, string> = {}) {
   return new Map([
@@ -109,11 +110,16 @@ describe("the Host's own colour roles in the contrast gate", () => {
     ])
   })
 
-  it('fails the gate when light has no hover for a card', () => {
-    const css = CSS.replace(':root[data-theme="light"] .bg-bg-card {', '.card-removed {')
+  it.each([
+    ['is gone', '.card-removed {'],
+    ['leaves out the opt-in boxes', ':root[data-theme="light"] .bg-bg-card {'],
+    ['reaches past light', ':is(.bg-bg-card, [data-surface="card"]) {'],
+  ])('fails the gate when the light card block %s', (_case, selector) => {
+    const css = CSS.replace(CARD_SELECTOR, selector)
 
+    expect(css).not.toBe(CSS)
     expect(checkContrastGate(css)).toContain(
-      'Host stylesheet has no light hover for a card (.bg-bg-card)',
+      'Host stylesheet has no light hover for a card (:is(.bg-bg-card, [data-surface="card"]))',
     )
   })
 

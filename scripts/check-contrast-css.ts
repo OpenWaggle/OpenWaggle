@@ -41,11 +41,13 @@ export function parseAppearanceVariables(css: string, appearance: 'light' | 'dar
 }
 
 /**
- * The custom properties the light Appearance sets inside a card (`.bg-bg-card`), where hover and
- * wells step down once more, or undefined when the stylesheet has no such block (ADR 0105).
+ * The custom properties the light Appearance sets inside a card (`.bg-bg-card`, or a box that opts
+ * in with `data-surface="card"`), where hover and wells step down once more, or undefined when the
+ * stylesheet has no block with exactly that selector (ADR 0105).
  */
 export function parseLightCardVariables(css: string) {
-  const opening = /:root\[data-theme="light"\]\s+\.bg-bg-card\s*\{/.exec(css)
+  const opening =
+    /\n:root\[data-theme="light"\] :is\(\.bg-bg-card, \[data-surface="card"\]\) \{\n/.exec(css)
   return opening === null ? undefined : blockVariables(css, opening, 'light card')
 }
 

@@ -1614,8 +1614,10 @@
  * the page's hover and tertiary greys sit on it at 1.04:1 and 1.00:1. Inside a card both step down
  * once more. Utilities read these variables at runtime, so every descendant follows with no
  * call-site change. Dark draws a card on the page's own ground and keeps its values.
+ * `data-surface="card"` opts a grey box on the main surface whose fill is not the card's (Usage &
+ * Cost's bg-bg-secondary panels) into the same step, without changing its fill.
  */
-:root[data-theme="light"] .bg-bg-card {
+:root[data-theme="light"] :is(.bg-bg-card, [data-surface="card"]) {
   --color-bg-hover: #e4e7ec;
   --color-bg-tertiary: #e9ebef;
 }
