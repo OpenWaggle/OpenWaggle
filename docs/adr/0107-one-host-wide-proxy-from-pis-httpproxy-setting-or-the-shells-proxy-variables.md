@@ -19,7 +19,7 @@ On a network that reaches the internet only through a proxy, OpenWaggle did not 
 - **Commands get the variables.** A proxy from the setting is written into the process environment as the six variables, so git, gh, glab, package installs and the Run's shell use it. The user's own values are kept and come back when the setting is cleared. The safe child environment now passes the variables. The Session Host the desktop app starts gets the user's own variables and reads the setting itself.
 - **A change applies without a restart.** The desktop app applies a saved proxy at once, and the Session Host follows the settings file as it does for other Pi settings. A command already running keeps the proxy it started with.
 - **A wrong proxy says so.** An address that is not `http` or `https` is refused when saved, and an error reaching the proxy reads "The proxy http://proxy:8080 failed: …". Credentials never appear in logs, Settings, errors or diagnostics: addresses are shown as `http://***@proxy:8080`, and the redactor hides `scheme://user:password@` in any text.
-- **No proxy, no proxy code run.** undici and the proxy dispatcher load only once a proxy is set.
+- **No proxy, no proxy code loaded.** The dispatcher, the resolver, the Settings writer and the Electron session rules are built into `network-proxy-module.js`, a main lazy module beside the main bundle (`scripts/vite/network-proxy-lazy-module.ts`), as the Host browser and the Workspace handoff are. The main bundle keeps the variable names, the check for a set proxy, the record of the user's own values, the IPC handlers and the loader, and hands the module its own copies of the Pi settings reader, the undici loader, that record and the logger. The module loads only once a proxy is set or Settings reads the proxy, and undici loads with it.
 
 ## Rejected
 
@@ -29,7 +29,8 @@ On a network that reaches the internet only through a proxy, OpenWaggle did not 
 
 ## Consequences
 
-- The startup bundle grows by about 11.6 KB and 7 modules over main with no proxy set (main.startup.gui.bytes 10,216,689 → 10,228,324). The proxy code is behind `import()`, but the main build keeps dynamic imports in the main bundle unless the code is a main lazy module (`scripts/vite/main-lazy-modules.ts`). Moving it into one would leave a few hundred bytes.
+- With no proxy set, the GUI startup bundle is about 6 KB and 6 modules over main (main.startup.gui.bytes 10,216,689 → 10,222,782), inside its stored budget: the IPC handlers, the loader, the Electron session rules (which need Electron, so they stay in the main bundle and the module gets them as a function), the redaction rule and the login-shell probe of the variables. `network-proxy-module.js` adds about 8 KB to the lazy modules.
+- `pi-main-bundle:smoke` sets a proxy inside a bundle built with the main configuration and sends a request with the global `fetch` through it, after the undici checks, under Node and Electron as Node.
 - A proxy that inspects TLS is not covered: nothing here adds its certificate to what the Host trusts.
 - Pi's own `configureHttpDispatcher` behaviour is copied, not called. A Pi release that changes it needs the same change here.
 - A manual pass behind a real corporate proxy has not been done.

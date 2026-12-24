@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { getSafeChildEnv, getSourceControlCliEnv, liveProcessEnvironment } from '../../../env'
 import { PROXY_VARIABLES } from '../../../host-proxy-environment'
 import { createSecureMcpFetch } from '../../mcp/runtime/secure-fetch'
-import { refreshHostProxy, setHostProxySetting } from '../host-proxy'
+import { refreshHostProxy, setHostProxySetting } from '../network-proxy-module'
 import { askModel } from '../../pi/__tests__/pi-model-request.test-support'
 import {
   closeTestServers,

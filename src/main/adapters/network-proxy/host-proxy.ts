@@ -1,23 +1,18 @@
-import { liveProcessEnvironment } from '../../env'
-import {
-  applyHostProxyEnvironmentTo,
-  type HostProxy,
-  redactProxyAddress,
-} from '../../host-proxy-environment'
+import type { HostProxy } from '../../host-proxy-environment'
 import { createLogger } from '../../logger'
-import { describeError } from '../../utils/describe-error'
+import { installHostProxyDispatcher } from './host-proxy-dispatcher'
+import { applyHostProxyEnvironmentTo, redactProxyAddress } from './host-proxy-resolve'
 
 /**
  * The proxy this process sends through (ADR 0107), from Pi's `httpProxy` setting and the
- * environment's proxy variables, applied whenever either changes. With neither set nothing
- * loads: undici and the proxy dispatcher (host-proxy-dispatcher.ts) load behind `import()` only
- * once a proxy is set, and stay on the direct route if it is cleared later.
+ * environment's proxy variables, applied whenever either changes. The main bundle loads this
+ * module only once a proxy is set (network-proxy-module.ts); cleared later, requests go direct.
  */
-type HostProxyListener = (proxy: HostProxy | null) => Promise<void> | void
+
+/** Points the desktop app's Electron sessions at a proxy (`applyElectronSessionProxy`). */
+export type ApplyElectronProxy = (proxy: HostProxy | null) => Promise<void>
 
 const logger = createLogger('host-proxy')
-const listeners = new Set<HostProxyListener>()
-let setting: string | undefined
 let active: HostProxy | null = null
 let problem: string | null = null
 /** The proxy the installed dispatcher routes through, as a comparable key; null for direct. */
@@ -34,20 +29,17 @@ export function hostProxyProblem() {
   return problem
 }
 
-/** Calls `listener` after each change of the proxy in use; returns its removal. */
-export function onHostProxyChange(listener: HostProxyListener) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-function addressOf(proxy: HostProxy) {
+/** A proxy's address as logs and Settings show it, credentials hidden. */
+export function shownProxyAddress(proxy: HostProxy) {
   return redactProxyAddress(proxy.httpsProxy || proxy.httpProxy)
 }
 
-async function apply() {
-  const resolved = applyHostProxyEnvironmentTo(setting, liveProcessEnvironment())
+async function apply(
+  setting: string | undefined,
+  environment: Record<string, string | undefined>,
+  electron: ApplyElectronProxy | null,
+) {
+  const resolved = applyHostProxyEnvironmentTo(setting, environment)
   if (resolved.problem !== problem && resolved.problem !== null) {
     logger.warn('The proxy address cannot be used, so requests go direct', {
       problem: resolved.problem,
@@ -58,27 +50,25 @@ async function apply() {
   if (key === installedKey) return
   installedKey = key
   active = resolved.proxy
-  const { installHostProxyDispatcher } = await import('./host-proxy-dispatcher')
   await installHostProxyDispatcher(active)
-  if (active === null) logger.info('Requests no longer go through a proxy')
-  else logger.info('Requests go through a proxy', { proxy: addressOf(active), from: active.source })
-  const proxy = active
-  await Promise.all([...listeners].map(async (listener) => listener(proxy)))
+  const shown = active === null ? null : { proxy: shownProxyAddress(active), from: active.source }
+  logger.info(
+    shown === null ? 'Requests no longer go through a proxy' : 'Requests go through a proxy',
+    shown ?? undefined,
+  )
+  if (electron !== null) await electron(active)
 }
 
 /**
- * Applies the current setting and environment, after any change before it. Call it once the
- * login-shell environment is in place, and again whenever it is refreshed.
+ * Applies `setting` and the user's variables in `environment`, after any change before it, and
+ * points the desktop app's Electron sessions at the result through `electron`.
  */
-export function refreshHostProxy() {
-  applying = applying.then(apply).catch((error: unknown) => {
-    logger.error('Could not apply the proxy', { error: describeError(error) })
-  })
-  return applying
-}
-
-/** Applies Pi's `httpProxy` setting as it is now; `undefined` when it is not set. */
-export function setHostProxySetting(value: string | undefined) {
-  setting = value
-  return refreshHostProxy()
+export function applyHostProxy(
+  setting: string | undefined,
+  environment: Record<string, string | undefined>,
+  electron: ApplyElectronProxy | null,
+) {
+  const applied = applying.then(() => apply(setting, environment, electron))
+  applying = applied.catch(() => undefined)
+  return applied
 }

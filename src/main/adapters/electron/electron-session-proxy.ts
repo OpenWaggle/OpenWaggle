@@ -16,13 +16,19 @@ const DEFAULT_PORTS: Readonly<Record<string, number>> = { 'http:': 80, 'https:':
 let current: HostProxy | null = null
 let answeringSignIn = false
 
-/** Chromium's form of `NO_PROXY`: an entry covers its host and every subdomain, as curl's does. */
+/**
+ * Chromium's form of `NO_PROXY`: a host name covers itself and every subdomain, as curl's does,
+ * and an IP address only itself, an IPv6 one in brackets.
+ */
 function bypassRules(noProxy: string) {
   return noProxy
     .split(',')
     .map((entry) => entry.trim().replace(/^\*?\./u, ''))
     .filter((entry) => entry !== '')
-    .flatMap((entry) => (entry === '*' ? ['*'] : [entry, `*.${entry}`]))
+    .flatMap((entry) => {
+      if (entry === '*' || /^[\d.]+$/u.test(entry)) return [entry]
+      return entry.includes(':') ? [`[${entry}]`] : [entry, `*.${entry}`]
+    })
     .join(',')
 }
 

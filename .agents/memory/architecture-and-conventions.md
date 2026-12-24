@@ -24,7 +24,7 @@ Load before any non-trivial change; it is short.
 
 ## Network proxy (ADR 0107, #728)
 
-- Everything OpenWaggle sends goes through one Host-wide proxy: Pi's `httpProxy` setting, else `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY` from the login shell. `src/main/adapters/network-proxy/host-proxy.ts` resolves it (`refreshHostProxy`, `setHostProxySetting`); loopback is always in `NO_PROXY`.
+- Everything OpenWaggle sends goes through one Host-wide proxy: Pi's `httpProxy` setting, else `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY` from the login shell. `network-proxy-module.ts` applies it (`refreshHostProxy`, `setHostProxySetting`) and loads the rest from the `network-proxy-module.js` lazy module only once a proxy is set; loopback is always in `NO_PROXY`.
 - A new `fetch` caller needs nothing: with a proxy set, `host-proxy-dispatcher.ts` installs undici's `EnvHttpProxyAgent` as the global dispatcher and undici's `fetch` over Node's (a copy of Pi's `configureHttpDispatcher`, which only Pi's own entry points run). A caller that passes its own `dispatcher` must build it with `hostProxyDispatcher(undici, proxy, connect)`, as the secure MCP fetch does.
 - A child process gets the proxy through the environment: the setting's proxy is written into `process.env` as all six variables, and `getSafeChildEnv` passes them. Electron's default and `electron-updater` sessions get it in `electron-session-proxy.ts`.
 - Show a proxy address only through `redactProxyAddress`; `redact.ts` also hides `scheme://user:password@`.

@@ -62,10 +62,15 @@ overrideFileSystemInEachTest({ exists: () => Effect.sync(() => mocks.endpointExi
 vi.mock('../env', () => ({
   env: {},
   installLinuxSessionBusEnvironment: () => undefined,
+  // The Host applies the proxy from it once the login shell's variables are in (ADR 0107).
+  liveProcessEnvironment: () => ({}),
   takeShellEnvironmentRefreshedSince: () => undefined,
 }))
 vi.mock('../desktop-shell-environment-process', () => ({
-  installDesktopShellEnvironment: async () => undefined,
+  installDesktopShellEnvironment: () => ({
+    ready: Promise.resolve(),
+    refreshed: Promise.resolve(),
+  }),
 }))
 vi.mock('../installer-update-channel-intent', () => ({
   applyInstallerUpdateChannelIntent: mocks.applyInstallerIntent,

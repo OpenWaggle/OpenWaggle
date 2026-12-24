@@ -9,6 +9,7 @@ import { JITI_LAZY_MODULE } from './jiti-lazy-module'
 import { bundledPeerSources, peerSourceOf } from './main-lazy-module-source-peers'
 import * as lazyModuleStandIns from './main-lazy-module-stand-ins'
 import { MCP_SDK_LAZY_MODULES } from './mcp-sdk-lazy-modules'
+import { NETWORK_PROXY_LAZY_MODULE } from './network-proxy-lazy-module'
 import { nodeBuiltinsPlugin } from './node-builtins'
 import { PI_INTERACTIVE_LAZY_MODULE } from './pi-interactive-lazy-module'
 import { PI_PROVIDER_APIS_LAZY_MODULE } from './pi-provider-apis-lazy-module'
@@ -94,6 +95,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   PI_INTERACTIVE_LAZY_MODULE,
   WORKSPACE_HANDOFF_LAZY_MODULE,
   HOST_BROWSER_LAZY_MODULE,
+  NETWORK_PROXY_LAZY_MODULE,
   PI_PROVIDER_APIS_LAZY_MODULE,
   ...FILE_FORMAT_LAZY_MODULES,
   FAST_GLOB_LAZY_MODULE,

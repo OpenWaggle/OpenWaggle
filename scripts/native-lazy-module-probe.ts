@@ -25,6 +25,7 @@ import { AWS_SDK_MODULE_FILE_NAME } from '../src/main/adapters/pi/aws-sdk/aws-sd
 import { PI_INTERACTIVE_MODULE_FILE_NAME } from '../src/main/adapters/pi/interactive/pi-interactive-module-file'
 import { WORKSPACE_HANDOFF_MODULE_FILE_NAME } from '../src/main/adapters/git/workspace-handoff-module-file'
 import { HOST_BROWSER_MODULE_FILE_NAME } from '../src/main/adapters/host-browser/host-browser-module-file'
+import { NETWORK_PROXY_MODULE_FILE_NAME } from '../src/main/adapters/network-proxy/network-proxy-module-file'
 import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../src/main/adapters/pi/provider-apis/pi-provider-apis-module-file'
 import { PLIST_MODULE_FILE_NAME } from '../src/main/adapters/plist/plist-module-file'
 import { JSZIP_MODULE_FILE_NAME } from '../src/main/adapters/jszip/jszip-module-file'
@@ -59,6 +60,7 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: PI_INTERACTIVE_MODULE_FILE_NAME, exportName: 'loadPiInteractive' },
   { fileName: WORKSPACE_HANDOFF_MODULE_FILE_NAME, exportName: 'loadWorkspaceHandoff' },
   { fileName: HOST_BROWSER_MODULE_FILE_NAME, exportName: 'loadHostBrowser' },
+  { fileName: NETWORK_PROXY_MODULE_FILE_NAME, exportName: 'loadNetworkProxy' },
   { fileName: PI_PROVIDER_APIS_MODULE_FILE_NAME, exportName: 'loadPiProviderApi' },
   { fileName: PLIST_MODULE_FILE_NAME, exportName: 'parse' },
   { fileName: JSZIP_MODULE_FILE_NAME, exportName: 'JSZip' },

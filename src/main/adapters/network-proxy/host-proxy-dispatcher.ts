@@ -1,10 +1,11 @@
 import type { Dispatcher } from 'undici'
-import { type HostProxy, redactProxyAddress } from '../../host-proxy-environment'
+import type { HostProxy } from '../../host-proxy-environment'
 import { loadUndici } from '../undici/undici'
 import type { UndiciModule } from '../undici/undici-module'
+import { redactProxyAddress } from './host-proxy-resolve'
 
 /**
- * The undici side of the Host's proxy (ADR 0107), loaded only once a proxy is set. Pi applies its
+ * The undici side of the Host's proxy (ADR 0107), in the network proxy module. Pi applies its
  * `httpProxy` setting only in its own CLI, RPC and interactive entry points, which OpenWaggle never
  * runs, so the Host builds the dispatcher those run (`configureHttpDispatcher` in Pi's
  * `core/http-dispatcher.js`): an `EnvHttpProxyAgent` with HTTP/1.1 and CONNECT tunnels for http
@@ -14,7 +15,6 @@ import type { UndiciModule } from '../undici/undici-module'
  */
 
 type DispatchHandler = Dispatcher.DispatchHandler
-type HandlerArguments<K extends keyof DispatchHandler> = Parameters<NonNullable<DispatchHandler[K]>>
 type ConnectOptions = NonNullable<ConstructorParameters<UndiciModule['Agent']>[0]>['connect']
 
 const PROXY_ERROR_PREFIX = 'The proxy '
@@ -69,38 +69,21 @@ function namedProxyError(error: Error, proxy: HostProxy) {
 }
 
 /** A request's handler, with a failure to reach the proxy renamed to name the proxy. */
-class ProxyErrorNamingHandler implements DispatchHandler {
-  readonly #handler: DispatchHandler
-  readonly #proxy: HostProxy
-
-  constructor(handler: DispatchHandler, proxy: HostProxy) {
-    this.#handler = handler
-    this.#proxy = proxy
-  }
-
-  onRequestStart(...args: HandlerArguments<'onRequestStart'>) {
-    this.#handler.onRequestStart?.(...args)
-  }
-
-  onRequestUpgrade(...args: HandlerArguments<'onRequestUpgrade'>) {
-    this.#handler.onRequestUpgrade?.(...args)
-  }
-
-  onResponseStart(...args: HandlerArguments<'onResponseStart'>) {
-    this.#handler.onResponseStart?.(...args)
-  }
-
-  onResponseData(...args: HandlerArguments<'onResponseData'>) {
-    this.#handler.onResponseData?.(...args)
-  }
-
-  onResponseEnd(...args: HandlerArguments<'onResponseEnd'>) {
-    this.#handler.onResponseEnd?.(...args)
-  }
-
-  onResponseError(...[controller, error]: HandlerArguments<'onResponseError'>) {
-    this.#handler.onResponseError?.(controller, namedProxyError(error, this.#proxy))
-  }
+function namingProxyErrors(handler: DispatchHandler, proxy: HostProxy) {
+  const onResponseError: DispatchHandler['onResponseError'] = (controller, error) =>
+    handler.onResponseError?.(controller, namedProxyError(error, proxy))
+  return new Proxy(handler, {
+    get(target, key) {
+      if (key === 'onResponseError') return onResponseError
+      const value: unknown = Reflect.get(target, key)
+      if (typeof value !== 'function') return value
+      // The handler's own methods may read its private fields, so they run on it, not the proxy.
+      return (...args: unknown[]) => {
+        const result: unknown = Reflect.apply(value, target, args)
+        return result
+      }
+    },
+  })
 }
 
 /**
@@ -120,8 +103,7 @@ export function hostProxyDispatcher(
     proxyTunnel: true,
     ...(connect === undefined ? {} : { connect }),
   }).compose(
-    (dispatch) => (options, handler) =>
-      dispatch(options, new ProxyErrorNamingHandler(handler, proxy)),
+    (dispatch) => (options, handler) => dispatch(options, namingProxyErrors(handler, proxy)),
   )
 }
 

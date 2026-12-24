@@ -1,10 +1,14 @@
 import { createServer } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { readNetworkProxyState, saveNetworkProxy } from '../../../desktop-network-proxy'
 import { liveProcessEnvironment } from '../../../env'
 import { PROXY_VARIABLES } from '../../../host-proxy-environment'
 import { readPiHttpProxySetting } from '../../pi/pi-http-proxy-setting'
-import { activeHostProxy, setHostProxySetting } from '../host-proxy'
+import {
+  loadedNetworkProxy,
+  readNetworkProxyState,
+  saveNetworkProxy,
+  setHostProxySetting,
+} from '../network-proxy-module'
 import { askModel } from '../../pi/__tests__/pi-model-request.test-support'
 import {
   closeTestServers,
@@ -15,9 +19,6 @@ import {
   startRoutingProxy,
   startTarget,
 } from './host-proxy.test-support'
-
-// The desktop app points Electron's sessions at the proxy; this tier runs without Electron.
-vi.mock('../../electron/electron-session-proxy', () => ({ applyElectronSessionProxy: vi.fn() }))
 
 const PASSWORD = 'tr0ub4dor-proxy-secret'
 
@@ -77,7 +78,7 @@ describe('Settings > Connections > Network proxy', () => {
 
     await saveNetworkProxy('')
     expect(await readPiHttpProxySetting()).toBeUndefined()
-    expect(activeHostProxy()).toBeNull()
+    expect(loadedNetworkProxy()?.activeHostProxy()).toBeNull()
   })
 
   it('names a wrong proxy in every error, and never shows its password', async () => {

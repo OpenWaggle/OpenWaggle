@@ -1,8 +1,7 @@
 import type { FetchLike } from '@modelcontextprotocol/client'
 import type { Dispatcher1Wrapper } from 'undici'
 import type { HostProxy } from '../../../host-proxy-environment'
-import { activeHostProxy } from '../../network-proxy/host-proxy'
-import type { hostProxyDispatcher } from '../../network-proxy/host-proxy-dispatcher'
+import { loadedNetworkProxy } from '../../network-proxy/network-proxy-module'
 import { loadUndici } from '../../undici/undici'
 import type { UndiciModule } from '../../undici/undici-module'
 import {
@@ -146,17 +145,16 @@ export function createPinnedMcpLookup(target: ValidatedMcpNetworkTarget) {
   }) satisfies PinnedLookup
 }
 
-/** The Host's proxy (ADR 0107) with its dispatcher builder, loaded only while one is set. */
+/** The Host's proxy (ADR 0107) and the module that builds its dispatcher, while one is set. */
 interface ProxyRoute {
   readonly proxy: HostProxy
-  readonly dispatcher: typeof hostProxyDispatcher
+  readonly api: NonNullable<ReturnType<typeof loadedNetworkProxy>>
 }
 
-async function proxyRoute() {
-  const proxy = activeHostProxy()
-  if (proxy === null) return null
-  const { hostProxyDispatcher } = await import('../../network-proxy/host-proxy-dispatcher')
-  const route: ProxyRoute = { proxy, dispatcher: hostProxyDispatcher }
+function proxyRoute() {
+  const api = loadedNetworkProxy()
+  const proxy = api?.activeHostProxy() ?? null
+  const route: ProxyRoute | null = api === null || proxy === null ? null : { proxy, api }
   return route
 }
 
@@ -181,7 +179,7 @@ function dispatcherFor(
   const dispatcher = new undici.Dispatcher1Wrapper(
     route === null
       ? new undici.Agent({ allowH2: false, connect })
-      : route.dispatcher(undici, route.proxy, connect),
+      : route.api.hostProxyDispatcher(undici, route.proxy, connect),
   )
   dispatchers.set(key, dispatcher)
   return dispatcher
@@ -235,7 +233,8 @@ export function createSecureMcpFetch(input: {
   // undici loads before the request is sent, so a close meanwhile still refuses it, and the
   // request's dispatcher exists by the time a close looks for the ones to end.
   const pinnedFetch: PinnedFetch = async (url, init, target) => {
-    const [undici, route] = await Promise.all([loadUndici(), proxyRoute()])
+    const undici = await loadUndici()
+    const route = proxyRoute()
     return requests.send(init, (signal) => {
       const requestInit: DispatcherRequestInit = {
         ...init,

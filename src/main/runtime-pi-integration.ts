@@ -3,7 +3,7 @@
  * no store and subscribes to nothing on its own, and the Host reaches warming only through the
  * PromptCacheWarming port.
  */
-import { setHostProxySetting } from './adapters/network-proxy/host-proxy'
+import { setHostProxySetting } from './adapters/network-proxy/network-proxy-module'
 import { forgetModelFallbackNotice } from './adapters/pi/agent-kernel/interaction-ui-context'
 import { idleCacheWarming } from './adapters/pi/agent-kernel/pi-idle-cache-warming'
 import { forgetRunExtensionCommands } from './adapters/pi/agent-kernel/run-extension-commands'

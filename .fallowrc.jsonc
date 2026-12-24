@@ -74,6 +74,9 @@
     // The entry the build makes host-browser-module.js from
     // (scripts/vite/host-browser-lazy-module.ts); it imports the peers slot.
     "src/main/adapters/host-browser/host-browser-module-entry.ts",
+    // The entry the build makes network-proxy-module.js from
+    // (scripts/vite/network-proxy-lazy-module.ts); it imports the peers slot.
+    "src/main/adapters/network-proxy/network-proxy-module-entry.ts",
     // The entry the build makes pi-provider-apis-module.js from
     // (scripts/vite/pi-provider-apis-lazy-module.ts).
     "src/main/adapters/pi/provider-apis/pi-provider-apis-module-entry.ts",

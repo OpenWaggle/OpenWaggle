@@ -1,4 +1,4 @@
-import { refreshHostProxy } from './adapters/network-proxy/host-proxy'
+import { refreshHostProxy } from './adapters/network-proxy/network-proxy-module'
 import { flushCliOutput } from './cli-output-flush'
 import { shellEnvironmentCacheFile } from './desktop-shell-environment-cache'
 import { installDesktopShellEnvironment } from './desktop-shell-environment-process'
