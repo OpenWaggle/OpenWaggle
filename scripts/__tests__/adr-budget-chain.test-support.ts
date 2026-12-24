@@ -93,4 +93,7 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // now one element whose image a CSS rule picks per Appearance (#727, ADR 0105), so it left the
   // count; the window still fetches one lockup file.
   { name: 'renderer.chat-ready.requests', from: 121, to: 120 },
+  // The Host-wide proxy's two preload methods, which read and save the Settings field (#728, noted
+  // in ADR 0107). The proxy's own code loads from a main lazy module, so no startup budget moves.
+  { name: 'preload.bytes', from: 27_904, to: 28_160 },
 ]

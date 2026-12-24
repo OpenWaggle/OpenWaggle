@@ -70,7 +70,7 @@
       "quantum": 1024
     },
     "preload.bytes": {
-      "value": 27904,
+      "value": 28160,
       "quantum": 256
     },
     "renderer.initial.entry.bytes": {

@@ -30,7 +30,8 @@ On a network that reaches the internet only through a proxy, OpenWaggle did not 
 
 ## Consequences
 
-- With no proxy set, the GUI startup bundle is about 6 KB and 6 modules over main (main.startup.gui.bytes 10,216,689 → 10,222,782), inside its stored budget: the IPC handlers, the loader, the Electron session rules (which need Electron, so they stay in the main bundle and the module gets them as a function), the redaction rule and the login-shell probe of the variables. `network-proxy-module.js` adds about 8 KB to the lazy modules.
+- With no proxy set, the GUI startup bundle is about 7 KB and 7 modules over main (`main.startup.gui.bytes` 10,216,689 → 10,223,493, `main.startup.modules` 5,349 → 5,356), inside its stored budgets with 123 bytes to spare: the IPC handlers, the loader, the Electron session rules (which need Electron, so they stay in the main bundle and the module gets them as a function), the redaction rule, the Run shell's password redaction and the login-shell probe of the variables. `network-proxy-module.js` adds about 8 KB to the lazy modules, also inside the stored budget.
+- One budget changes against origin/main (0b79bbc3d): `preload.bytes` from 27,904 to 28,160, one step of its 256 bytes, for the two preload methods that read and save the Settings field (27,949 measured).
 - `pi-main-bundle:smoke` sets a proxy inside a bundle built with the main configuration and sends a request with the global `fetch` through it, after the undici checks, under Node and Electron as Node.
 - A proxy that inspects TLS is not covered: nothing here adds its certificate to what the Host trusts.
 - Pi's own `configureHttpDispatcher` behaviour is copied, not called. A Pi release that changes it needs the same change here.
