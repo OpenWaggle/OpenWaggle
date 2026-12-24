@@ -147,7 +147,7 @@
     },
     "packages/extension-react": {
       "name": "@openwaggle/extension-react",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "dependencies": {
         "@openwaggle/extension-sdk": "workspace:^",
       },
@@ -164,14 +164,14 @@
     },
     "packages/extension-sdk": {
       "name": "@openwaggle/extension-sdk",
-      "version": "0.3.3",
+      "version": "0.4.0",
       "dependencies": {
         "effect": "4.2.1",
       },
     },
     "packages/pi-waggle": {
       "name": "@openwaggle/pi-waggle",
-      "version": "0.2.4",
+      "version": "0.3.0",
       "dependencies": {
         "@openwaggle/waggle-core": "workspace:^",
       },
@@ -191,7 +191,7 @@
     },
     "packages/waggle-core": {
       "name": "@openwaggle/waggle-core",
-      "version": "0.2.2",
+      "version": "0.3.0",
     },
     "tools/bun-lint": {
       "name": "@openwaggle/bun-lint",
