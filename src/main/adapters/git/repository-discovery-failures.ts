@@ -5,6 +5,16 @@
  * Git writes it, so a path that holds the same words, or a hook's line that quotes Git, is not
  * taken for it. Only discovery's own messages count: `git http-fetch` and `git diff` say `not a
  * git repository` in other words, and no caller here runs them.
+ *
+ * Only Git's untranslated `fatal: ` prefix is read, as Git writes it in the C locale or where its
+ * catalog leaves the prefix untranslated. `turn-checkpoint-refs.ts` and `repository-identity.ts`
+ * run Git with `LC_ALL=C`. The commit and branch callers do not, and must not: their Git runs the
+ * person's own hooks (pre-commit, commit-msg, post-checkout), which inherit its environment, and
+ * a failure no pattern reads is shown in the Commit dialog or a branch toast in Git's and the
+ * hooks' own words, in the person's language. Under a translated prefix (German `Schwerwiegend: `)
+ * those callers answer an unknown failure with Git's message instead of "not a Git repository".
+ * The bare substring read before missed those too wherever the catalog also translates the
+ * message, as every Git 2.56.1 catalog that translates the prefix does for `not a git repository`.
  */
 
 /** Git found no repository in the folder or any folder above it (to a mount point). */

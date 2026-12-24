@@ -64,6 +64,11 @@ describe('reachesNoRepository', () => {
       case: `another command's ${JSON.stringify(stderr)}`,
       stderr,
     })),
+    // Git 2.56.1 in German translates `fatal: ` and not this message: only the C prefix is read.
+    {
+      case: 'a translated fatal prefix',
+      stderr: 'Schwerwiegend: gitfile does not point to a valid repository: /work/app/.git\n',
+    },
   ])('is false for $case', ({ stderr }) => {
     expect(reachesNoRepository(stderr)).toBe(false)
   })
