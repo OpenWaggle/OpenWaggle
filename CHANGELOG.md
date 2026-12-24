@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **source-control:** attach pull requests to Sessions with a sidebar glyph, Summary rows, an inspector with tabs and # in the Composer ([#736](https://github.com/OpenWaggle/OpenWaggle/pull/736))
 - **waggle:** ask other models from any message and mark a default lineup ([#737](https://github.com/OpenWaggle/OpenWaggle/pull/737))
 - **waggle:** run Parallel Waggle from the CLI, MCP and agents, including from an existing Session ([#734](https://github.com/OpenWaggle/OpenWaggle/pull/734))
 - **host:** update the standalone Linux Session Host with openwaggle update, rolling back a failed version ([#723](https://github.com/OpenWaggle/OpenWaggle/pull/723))
