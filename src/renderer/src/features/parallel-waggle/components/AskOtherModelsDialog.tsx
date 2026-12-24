@@ -192,6 +192,7 @@ export function AskOtherModelsDialog(props: AskOtherModelsRequest) {
       if (group) void navigation.openOverview(group.id)
     } catch (cause) {
       setError(ipcFailureMessage(cause, 'The models could not be asked.'))
+    } finally {
       setPending(false)
     }
   }
