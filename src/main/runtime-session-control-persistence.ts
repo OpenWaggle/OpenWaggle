@@ -6,6 +6,7 @@ import { SqliteDesktopNotificationFactsLive } from './adapters/sqlite-desktop-no
 import { SqliteExplicitWaggleOperationJournalLive } from './adapters/sqlite-explicit-waggle-operation-journal'
 import { SqliteFollowUpEditHoldRepositoryLive } from './adapters/sqlite-follow-up-edit-hold-repository'
 import { SqliteHiveAncestryLive } from './adapters/sqlite-hive-ancestry'
+import { SqliteChangeRequestReviewDraftRepositoryLive } from './adapters/sqlite-change-request-review-draft-repository'
 import { SqliteChangeRequestWatchRepositoryLive } from './adapters/sqlite-change-request-watch-repository'
 import { SqliteLinkedChangeRequestRepositoryLive } from './adapters/sqlite-linked-change-request-repository'
 import { SqliteLocalSessionProfileRepositoryLive } from './adapters/sqlite-local-session-profile-repository'
@@ -57,4 +58,5 @@ export const SessionControlPersistenceLive = Layer.mergeAll(
   SqliteChatProjectMoveRepositoryLive,
   SqliteLinkedChangeRequestRepositoryLive,
   SqliteChangeRequestWatchRepositoryLive,
+  SqliteChangeRequestReviewDraftRepositoryLive,
 ).pipe(Layer.provide(AppDatabaseLive))

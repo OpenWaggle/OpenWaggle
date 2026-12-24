@@ -1,0 +1,149 @@
+import type { ChangeRequestWrite } from '@shared/types/change-request-write'
+import { describe, expect, it, vi } from 'vitest'
+import { writeChangeRequestFromWindow } from '../change-request-page-api'
+import { pageBackend } from './change-request-page-fixtures'
+import { detail, fakeDriver, ok } from './change-request-service-fixtures'
+
+/* The Pull requests page's writes (ADR 0108): candidate, confirmation texts, head pins. */
+
+const TARGET = { url: 'https://github.com/acme/app/pull/7' }
+const HEAD = 'abc1234'
+
+function writes() {
+  const driver = fakeDriver(
+    {
+      detail: vi.fn(async () => ok(detail({ headCommit: HEAD }))),
+      replyToThread: vi.fn(async () => ok(null)),
+      submitReview: vi.fn(async () => ok(null)),
+      setLabels: vi.fn(async () => ok(null)),
+    },
+    {
+      actions: ['merge', 'close', 'delete-branch'],
+      threadReplies: true,
+      lineComments: true,
+      labels: true,
+      reviewVerdicts: ['comment', 'approve'],
+    },
+  )
+  return { driver, backend: pageBackend([driver]).backend }
+}
+
+async function candidate(backend: ReturnType<typeof writes>['backend'], write: ChangeRequestWrite) {
+  const answer = await writeChangeRequestFromWindow(TARGET, write, 'candidate', backend)
+  return answer.ok ? answer.value : answer
+}
+
+async function apply(backend: ReturnType<typeof writes>['backend'], write: unknown) {
+  const answer = await writeChangeRequestFromWindow(TARGET, write, 'apply', backend)
+  return answer.ok ? answer.value : answer
+}
+
+const MERGE: ChangeRequestWrite = { action: 'merge', method: 'squash', expectedHeadCommit: HEAD }
+
+describe('the Pull requests page writes', () => {
+  it('applies a write that needs no confirmation through the service', async () => {
+    const { driver, backend } = writes()
+
+    await expect(
+      candidate(backend, { action: 'reply', threadId: 't1', body: 'Yes' }),
+    ).resolves.toEqual({ status: 'ready' })
+    await expect(apply(backend, { action: 'reply', threadId: 't1', body: 'Yes' })).resolves.toEqual(
+      {
+        status: 'done',
+        detail: null,
+      },
+    )
+    expect(driver.replyToThread).toHaveBeenCalledWith(expect.anything(), {
+      threadId: 't1',
+      body: 'Yes',
+    })
+  })
+
+  it('asks to confirm a merge in words read from the request', async () => {
+    const { backend } = writes()
+
+    await expect(candidate(backend, MERGE)).resolves.toEqual({
+      status: 'confirm',
+      confirmation: {
+        title: 'Merge pull request',
+        message: 'Merge "Fix"?',
+        detail: 'acme/app#7\nfix → main\n\nMethod: squash\nHead: abc1234',
+        confirmLabel: 'Merge pull request',
+      },
+    })
+    await expect(candidate(backend, { action: 'close' })).resolves.toMatchObject({
+      confirmation: { title: 'Close pull request', confirmLabel: 'Close pull request' },
+    })
+  })
+
+  it('merges pinned to the head the person saw', async () => {
+    const { driver, backend } = writes()
+
+    await expect(apply(backend, MERGE)).resolves.toMatchObject({ status: 'done' })
+    expect(driver.runAction).toHaveBeenCalledWith(expect.anything(), MERGE)
+  })
+
+  it('answers head-moved with the new head and writes nothing', async () => {
+    const { driver, backend } = writes()
+    const moved = { ...MERGE, expectedHeadCommit: 'def5678' }
+
+    await expect(candidate(backend, moved)).resolves.toEqual({
+      status: 'head-moved',
+      headCommit: HEAD,
+      message: 'The request head changed. Refresh and review the latest commit before merging.',
+    })
+    await expect(
+      apply(backend, {
+        action: 'submit-review',
+        verdict: 'approve',
+        body: 'Looks good',
+        comments: [],
+        expectedHeadCommit: 'def5678',
+      }),
+    ).resolves.toMatchObject({ status: 'head-moved', headCommit: HEAD })
+    expect(driver.runAction).not.toHaveBeenCalled()
+    expect(driver.submitReview).not.toHaveBeenCalled()
+  })
+
+  it('submits a review with its line comments pinned to the head', async () => {
+    const { driver, backend } = writes()
+    const comment = { path: 'a.ts', line: 3, side: 'right', body: 'Why?' } as const
+
+    await apply(backend, {
+      action: 'submit-review',
+      verdict: 'comment',
+      body: '',
+      comments: [comment],
+      expectedHeadCommit: HEAD,
+    })
+
+    expect(driver.submitReview).toHaveBeenCalledWith(expect.anything(), {
+      verdict: 'comment',
+      body: '',
+      comments: [comment],
+      expectedHeadCommit: HEAD,
+    })
+  })
+
+  it('refuses what the host cannot do with a sentence, not an error', async () => {
+    const { backend } = writes()
+
+    await expect(
+      apply(backend, { action: 'react', content: 'heart', reacted: true }),
+    ).resolves.toMatchObject({ status: 'refused', code: 'unsupported' })
+    await expect(candidate(backend, { ...MERGE, method: 'rebase' })).resolves.toEqual({
+      status: 'refused',
+      code: 'rejected',
+      message: 'The provider does not support the selected rebase merge method.',
+    })
+  })
+
+  it('refuses a write it cannot decode, and a head pin of no commit', async () => {
+    const { backend } = writes()
+
+    await expect(
+      apply(backend, { action: 'merge', method: 'squash', expectedHeadCommit: '' }),
+    ).resolves.toMatchObject({ ok: false })
+    await expect(apply(backend, { action: 'everything' })).resolves.toMatchObject({ ok: false })
+  })
+})

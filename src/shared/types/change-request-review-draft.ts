@@ -56,17 +56,19 @@ export type ChangeRequestReviewDraftOperation =
   | { readonly op: 'clear' }
 
 /**
- * Why a draft change was refused:
- * - `too-many-comments`: the draft already holds `MAX_REVIEW_DRAFT_COMMENTS`.
- * - `too-long`: a body or comment is longer than `MAX_REVIEW_DRAFT_TEXT_LENGTH`.
- * - `not-found`: the comment to replace or delete is no longer in the draft.
- * - `invalid-target`: the address names no request OpenWaggle can key.
+ * Why a draft change was refused. Each comes with a sentence that says what to do.
+ * - `unsupported-request`: the request's address is not one OpenWaggle can key a draft by.
+ * - `too-long`: the body or the comment is over `MAX_REVIEW_DRAFT_TEXT_LENGTH` characters.
+ * - `empty-comment`: a line comment with no text.
+ * - `unknown-comment`: the comment to replace is not in the draft.
+ * - `too-many-comments`: the draft already holds `MAX_REVIEW_DRAFT_COMMENTS` comments.
  */
 export type ChangeRequestReviewDraftRefusal =
-  | 'too-many-comments'
+  | 'unsupported-request'
   | 'too-long'
-  | 'not-found'
-  | 'invalid-target'
+  | 'empty-comment'
+  | 'unknown-comment'
+  | 'too-many-comments'
 
 /** The draft after the operation (null when there is none), or why nothing changed. */
 export type ChangeRequestReviewDraftResult =

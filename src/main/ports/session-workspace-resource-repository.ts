@@ -54,6 +54,14 @@ export interface SessionWorkspaceResourceRepositoryShape {
   ) => Effect.Effect<number, Error>
   readonly getBound: (sessionId: SessionId) => Effect.Effect<SessionWorkspaceResource | null, Error>
   /**
+   * Names the branch the Session's managed worktree is born on, while that worktree is still
+   * pending ("Work on this", issue #702). False when the Session has no pending managed worktree.
+   */
+  readonly nameWorktreeBranch: (input: {
+    readonly sessionId: SessionId
+    readonly branch: string
+  }) => Effect.Effect<boolean, Error>
+  /**
    * Where the Chat folder `sessionId` owns is, or null when it owns none (ADR 0076). Ownership is
    * not the binding: a Chat moved to a project still owns its folder, and a Worker working in its
    * Queen's folder owns none.

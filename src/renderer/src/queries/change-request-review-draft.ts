@@ -26,7 +26,7 @@ async function draftOperation(url: string, operation: ChangeRequestReviewDraftOp
   } catch (error) {
     const refused: ChangeRequestReviewDraftResult = {
       status: 'refused',
-      reason: 'invalid-target',
+      reason: 'unsupported-request',
       message: ipcFailureMessage(error, 'Could not reach the review draft.'),
     }
     return refused

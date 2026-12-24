@@ -1,0 +1,131 @@
+import type { SessionId } from '@shared/types/brand'
+import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
+import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
+import type {
+  WorkOnChangeRequestRefusal,
+  WorkOnChangeRequestResult,
+} from '@shared/types/change-request-work-on'
+import * as Effect from 'effect/Effect'
+import {
+  prepareChangeRequestBranch,
+  projectIsRepository,
+} from '../services/git/change-request-work-on-branch'
+
+/*
+ * "Work on this" (issue #702 story 44, ADR 0108): a new Session in the request's project whose
+ * managed worktree is born on the request's branch, with the request linked to it by the person.
+ * The steps that need the Host (the detail read, the remote, the Session and the link) come in as
+ * dependencies; the Git steps run here against the project.
+ */
+
+export interface NewChangeRequestSession {
+  readonly projectPath: string
+  /** The local branch the worktree is born on; it exists when the Session is created. */
+  readonly branch: string
+  /** What birth starts from if the branch is gone by the first Run. */
+  readonly baseRef: string
+}
+
+export interface WorkOnChangeRequestDependencies<E, R> {
+  /** The page's detail of the request, with the project here whose repository it is. */
+  readonly readDetail: (
+    url: string,
+  ) => Effect.Effect<ChangeRequestOutcome<ChangeRequestPageDetail>, E, R>
+  /** The project's remote that holds the request's repository, or null when it has none. */
+  readonly remoteName: (projectPath: string) => Effect.Effect<string | null, E, R>
+  readonly createSession: (input: NewChangeRequestSession) => Effect.Effect<SessionId, E, R>
+  /** Links the request to the Session, by the person. */
+  readonly link: (sessionId: SessionId, url: string) => Effect.Effect<void, E, R>
+}
+
+function refused(reason: WorkOnChangeRequestRefusal, message: string) {
+  const result: WorkOnChangeRequestResult = { status: 'refused', reason, message }
+  return result
+}
+
+function closedRefusal(detail: ChangeRequestPageDetail['detail'], noun: string) {
+  return detail.state === 'merged'
+    ? refused(
+        'request-closed',
+        `This ${noun} is already merged. Start a new Session from its base branch instead.`,
+      )
+    : refused(
+        'request-closed',
+        `This ${noun} is closed. Reopen it on ${detail.repository.host} to work on it.`,
+      )
+}
+
+function readRefusal(failure: Extract<ChangeRequestOutcome<unknown>, { ok: false }>) {
+  return refused(failure.code === 'unsupported' ? 'unsupported' : 'fetch-failed', failure.message)
+}
+
+function startBranch<E, R>(
+  page: ChangeRequestPageDetail & { readonly projectPath: string },
+  remoteName: string,
+  dependencies: WorkOnChangeRequestDependencies<E, R>,
+) {
+  const { detail, projectPath } = page
+  const gitLab = detail.repository.provider === 'gitlab'
+  return Effect.gen(function* () {
+    const prepared = yield* Effect.promise(() =>
+      prepareChangeRequestBranch({
+        projectPath,
+        remoteName,
+        url: detail.url,
+        headRef: detail.headRef,
+        number: detail.number,
+        noun: gitLab ? 'merge request' : 'pull request',
+        forkPrefix: gitLab ? 'mr' : 'pr',
+      }),
+    )
+    if (!prepared.ok) return refused(prepared.reason, prepared.message)
+    const sessionId = yield* dependencies.createSession({
+      projectPath,
+      branch: prepared.branch,
+      baseRef: prepared.baseRef,
+    })
+    yield* dependencies.link(sessionId, detail.url)
+    const started: WorkOnChangeRequestResult = {
+      status: 'started',
+      sessionId,
+      projectPath,
+      branch: prepared.branch,
+      pushesToRequest: prepared.pushesToRequest,
+    }
+    return started
+  }).pipe(Effect.uninterruptible)
+}
+
+export function workOnChangeRequestWith<E, R>(
+  url: string,
+  dependencies: WorkOnChangeRequestDependencies<E, R>,
+) {
+  return Effect.gen(function* () {
+    const read = yield* dependencies.readDetail(url)
+    if (!read.ok) return readRefusal(read)
+    const { detail, projectPath } = read.value
+    const noun = detail.repository.provider === 'gitlab' ? 'merge request' : 'pull request'
+    if (projectPath === null) {
+      const { host, owner, repository } = detail.repository
+      return refused(
+        'not-a-project',
+        `No project here holds ${host}/${owner}/${repository}. Add a clone of it as a project to work on this ${noun}. You can still read and review it.`,
+      )
+    }
+    if (detail.state === 'merged' || detail.state === 'closed') return closedRefusal(detail, noun)
+    if (!(yield* Effect.promise(() => projectIsRepository(projectPath)))) {
+      return refused(
+        'project-missing',
+        `The project folder ${projectPath} is missing or is no longer a Git repository. Restore the folder, or remove the project and add it again.`,
+      )
+    }
+    const remoteName = yield* dependencies.remoteName(projectPath)
+    if (remoteName === null) {
+      return refused(
+        'unsupported',
+        `OpenWaggle found no remote for this ${noun}'s repository in ${projectPath}. Add the remote to that folder, then try again.`,
+      )
+    }
+    return yield* startBranch({ ...read.value, projectPath }, remoteName, dependencies)
+  })
+}
