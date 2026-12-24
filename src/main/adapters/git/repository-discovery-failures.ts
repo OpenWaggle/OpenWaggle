@@ -8,17 +8,18 @@
  * other words, and no caller here runs them.
  *
  * Only Git's untranslated `fatal: ` prefix is read, as Git writes it in the C locale or where its
- * catalog leaves the prefix untranslated. `turn-checkpoint-refs.ts` and `repository-identity.ts`
- * run Git with `LC_ALL=C`. The commit and branch callers keep the person's locale, by choice:
- * their Git runs the person's own hooks (pre-commit, commit-msg, post-checkout), and a failure no
- * pattern reads is shown in the Commit dialog or a branch toast in Git's and the hooks' own words.
- * The alternative, `englishGitMessages()` in `services/git/repository-root.ts` (`LC_MESSAGES=C`),
- * would make Git's messages English, but the hooks inherit it too and their output would turn
- * English as well. So under a translated prefix (German `Schwerwiegend: `) those callers answer an
- * unknown failure with Git's message instead of "not a Git repository", as `mapCommitFailure`
- * already does for its other phrases, which it reads in English only. The bare substring read
- * before missed those too wherever the catalog also translates the message, as every Git 2.56.1
- * catalog that translates the prefix does for `not a git repository`.
+ * catalog leaves the prefix untranslated. The turn checkpoint ref listing
+ * (`turn-checkpoint-refs.ts`) and `repository-identity.ts` run Git with `LC_ALL=C`. The commit and
+ * branch callers keep the person's locale, by choice: their Git runs the person's own hooks
+ * (pre-commit, commit-msg, post-checkout), and a failure no pattern reads is shown in the Commit
+ * dialog or a branch toast in Git's and the hooks' own words. The alternative,
+ * `englishGitMessages()` in `services/git/repository-root.ts` (`LC_MESSAGES=C`), would make Git's
+ * messages English, but the hooks inherit it too and their output would turn English as well. So
+ * under a translated prefix (German `Schwerwiegend: `) those callers answer an unknown failure with
+ * Git's message instead of "not a Git repository", as `mapCommitFailure` already does for its other
+ * phrases, which it reads in English only. The bare substring read before missed those too wherever
+ * the catalog also translates the message, as every Git 2.56.1 catalog that translates the prefix
+ * does for `not a git repository`.
  */
 
 /** Git found no repository in the folder or any folder above it (to a mount point). */
