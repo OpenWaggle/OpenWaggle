@@ -55,3 +55,11 @@ export function headWait(observation: WatchObservation, state: WatchState | null
   const headWaits = observation.headMoving ? Math.min(waitsOf(state) + 1, WATCH_MAX_HEAD_WAITS) : 0
   return { waits, seen, headWaits }
 }
+
+/**
+ * Whether the next read comes after `WATCH_HEAD_WAIT_MS`: the watch waits for a push, or this was
+ * the first read of a head that found no checks, which a host lists some seconds after the head.
+ */
+export function readsAgainSoon(waits: boolean, checklessReads: number) {
+  return waits || checklessReads === 1
+}

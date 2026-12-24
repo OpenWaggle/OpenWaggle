@@ -139,7 +139,33 @@ describe('a watch started soon after a push', () => {
     catchUp(request)
     expect((await harness.poll()).ending).toBeNull()
     expect((await harness.poll()).ending).toBeNull()
+    expect((await harness.poll()).ending).toBeNull()
     expect((await harness.poll()).ending).toBe('checks-finished')
     expect(harness.wake()?.text).toContain('No checks ran on commit bbbbbbb')
+  })
+
+  // QA of 51c9af6fb: a watch started 3 to 5 seconds after a push read the new head before the
+  // host listed its checks, and the Session's row showed none running until the next poll.
+  it('reads a head without checks again soon, once, to find the checks of a push', async () => {
+    const request = fakeRequest()
+    const harness = watchHarness('checks', request)
+
+    const first = await harness.poll()
+    expect(first.checksRunning).toBe(false)
+    expect(first.nextReadAt).toBe(harness.now() + WATCH_HEAD_WAIT_MS)
+
+    harness.advance(WATCH_HEAD_WAIT_MS)
+    request.checks = [{ id: 'ci', name: 'CI', status: 'pending', required: true }]
+    const second = await harness.poll()
+    expect(second.checksRunning).toBe(true)
+    expect(second.nextReadAt).toBe(harness.now() + WATCH_POLL_MS)
+  })
+
+  it('reads a head that still has no checks at the usual pace after the early read', async () => {
+    const harness = watchHarness('checks', fakeRequest())
+    await harness.poll()
+    harness.advance(WATCH_HEAD_WAIT_MS)
+
+    expect((await harness.poll()).nextReadAt).toBe(harness.now() + WATCH_POLL_MS)
   })
 })

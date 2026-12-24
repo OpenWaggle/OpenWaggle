@@ -7,7 +7,7 @@ import {
   type WatchPending,
   type WatchState,
 } from './watch-model'
-import { headWait, WATCH_HEAD_WAIT_MS } from './watch-head-move'
+import { headWait, readsAgainSoon, WATCH_HEAD_WAIT_MS } from './watch-head-move'
 import { commentFindings, commentMemory } from './watch-comments'
 import type { WatchCheck, WatchObservation, WatchReadResult } from './watch-observation'
 import { oneLine, oneLineUrl } from './watch-text'
@@ -21,8 +21,11 @@ import { oneLine, oneLineUrl } from './watch-text'
  *
  * While a push has not reached the request (`watch-head-move.ts`) a watch says nothing of checks.
  * Once the request names the new head, which may have no checks yet, the "no checks ran" count
- * starts: `WATCH_MAX_CHECKLESS_READS` reads `WATCH_POLL_MS` apart, so about four minutes after the
- * first read that found the new head without checks. A repository that runs no checks ends there.
+ * starts: `WATCH_MAX_CHECKLESS_READS` reads, so about four and a half minutes after the first read
+ * that found the new head without checks. A repository that runs no checks ends there. The second
+ * of those reads comes after `WATCH_HEAD_WAIT_MS`, not `WATCH_POLL_MS`: a host lists a push's
+ * checks some seconds after it names the new head, and until a read finds them the Session's row
+ * shows no checks running (QA of 51c9af6fb: 2 of 8 watches started 3 to 5 seconds after a push).
  */
 
 /** How often a watch reads its request (issue #702). */
@@ -34,7 +37,7 @@ const MAX_PENDING_COMMENTS = 40
 /** A log tail kept for the message, in characters. */
 const MAX_STORED_LOG = 6000
 /** Reads in a row of one head that found no checks, after which a watch until checks ends. */
-export const WATCH_MAX_CHECKLESS_READS = 3
+export const WATCH_MAX_CHECKLESS_READS = 4
 
 /** Why a watch stops once its last message is delivered. */
 export type WatchEnding = 'merged' | 'closed' | 'checks-finished' | 'read-failures'
@@ -311,7 +314,8 @@ export function advanceWatch(input: WatchProgressInput, result: WatchReadResult,
     // The push's checks are about to run.
     checksRunning: checks.running || waits,
     failedReads: 0,
-    nextReadAt: now + (waits ? WATCH_HEAD_WAIT_MS : WATCH_POLL_MS),
+    nextReadAt:
+      now + (readsAgainSoon(waits, checks.checklessReads) ? WATCH_HEAD_WAIT_MS : WATCH_POLL_MS),
   }
   return progress
 }

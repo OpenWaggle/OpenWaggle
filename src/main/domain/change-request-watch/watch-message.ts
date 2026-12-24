@@ -140,7 +140,10 @@ function failedCheckEntry(check: CheckFailedChange, logBytes: number) {
 
 function failedChecksSection(checks: readonly CheckFailedChange[], budget: Budget) {
   if (checks.length === 0) return null
-  const parts = ['## Checks that failed']
+  // Failures kept from a head a push replaced are told apart from the new head's by the commit.
+  const head = checks[0]?.headCommit ?? null
+  const oneHead = head !== null && checks.every((check) => check.headCommit === head)
+  const parts = [`## Checks that failed${oneHead ? ` on ${short(head)}` : ''}`]
   if (!budget.take(`${parts[0]}\n\n`)) return null
   let skipped = 0
   let logsCut = 0
