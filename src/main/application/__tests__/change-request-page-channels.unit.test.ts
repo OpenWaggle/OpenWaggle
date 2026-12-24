@@ -24,6 +24,7 @@ vi.mock('../../services/source-control/source-control-runtime', () => ({
 
 const TARGET = { url: 'https://github.com/acme/app/pull/7' }
 const HEAD = 'a'.repeat(40)
+const LONG_URL = `https://github.com/acme/app/pull/7?${'x'.repeat(2048)}`
 const MOVED = 'b'.repeat(40)
 const REVIEW = {
   action: 'submit-review',
@@ -101,10 +102,13 @@ describe("the Pull requests page's channels", () => {
         run('change-requests:review-draft', [TARGET, { op: 'unknown' }]),
         run('change-requests:linked-sessions', [['k'.repeat(600)]]),
         run('change-requests:work-on', [{ url: 42 }]),
+        // linked-change-request.ts bounded a request's address at no length.
+        run('change-requests:write-candidate', [{ url: LONG_URL }, { action: 'close' }]),
       ]),
     )
 
     expect(answers.map((answer) => answer._tag)).toEqual([
+      'Failure',
       'Failure',
       'Failure',
       'Failure',

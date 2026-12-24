@@ -78,13 +78,23 @@ export const linkedChangeRequestSnapshotSchema = Schema.Struct({
   readAt: Schema.Number,
 })
 
+/** The longest request address a window may name, as the agent's pull request tools allow. */
+export const MAX_CHANGE_REQUEST_URL_LENGTH = 2048
+
+const requestUrl = Schema.String.pipe(
+  Schema.check(SchemaCheck.minLength(1), SchemaCheck.maxLength(MAX_CHANGE_REQUEST_URL_LENGTH)),
+)
+
 /**
  * What a window or the agent names to link: a URL, or an identity it already holds. Either way
- * the Host reads the identity from the URL and ignores the other fields.
+ * the Host reads the identity from the URL and keeps only it: the first member decodes any object
+ * with a `url` and drops its other fields, so only the bounded URL reaches the Host. Bounded on
+ * the way in, as every channel that takes it is: stored links decode with the identity schema,
+ * which keeps no bound, so a link saved before the bound still reads.
  */
 export const linkedChangeRequestTargetSchema = Schema.Union([
-  Schema.Struct({ url: nonEmptyString }),
-  linkedChangeRequestIdentitySchema,
+  Schema.Struct({ url: requestUrl }),
+  Schema.Struct({ ...linkedChangeRequestIdentitySchema.fields, url: requestUrl }),
 ])
 
 /**
