@@ -91,7 +91,9 @@ describe('re-running checks', () => {
     expect(screen.queryByRole('button', { name: /^Re-run/u })).toBeNull()
   })
 
-  it('opens a check’s log and re-runs it from the inspector', async () => {
+  // Checked against `check.heldForRerun !== true` in ChangeRequestCheckRow.tsx and in
+  // ChangeRequestChecksTab.tsx `ChecksWithLog`: a held row's log is the replaced run's.
+  it('opens a check’s log, re-runs it, and offers no log of the run it replaced', async () => {
     const user = userEvent.setup()
     answer({ checks: true, rerunChecks: true, checkLogs: true })
     renderWithQueryClient(
@@ -115,5 +117,11 @@ describe('re-running checks', () => {
     await waitFor(() =>
       expect(writes()).toEqual([{ action: 'rerun-checks', checkIds: ['c-fail'] }]),
     )
+
+    // The read after the write still lists the old run: the row is held as re-running.
+    expect(await panel.findByText('Re-running…')).toBeInTheDocument()
+    expect(panel.queryByRole('button', { name: 'Log of Unit' })).toBeNull()
+    expect(panel.queryByText('expected kept, received removed')).toBeNull()
+    expect(panel.getByRole('button', { name: 'Log of Typecheck' })).toBeInTheDocument()
   })
 })

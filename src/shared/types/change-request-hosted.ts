@@ -140,6 +140,11 @@ export interface ChangeRequestCheck {
   readonly description?: string
   readonly startedAt?: string
   readonly completedAt?: string
+  /**
+   * Set by the window, never by the Host: the row of a check re-run whose new run the host does
+   * not list yet. It keeps the old run's id, so its log would be the old run's.
+   */
+  readonly heldForRerun?: true
 }
 
 export interface ChangeRequestChecks {

@@ -120,7 +120,10 @@ export function CheckRow({
             </span>
             <CheckMarks check={check} now={now} />
           </div>
-          {log ? <LogToggle check={check} log={log} paneId={paneId} /> : null}
+          {/* A row held for a re-run has the replaced run's id: its log is not the new run's. */}
+          {log && check.heldForRerun !== true ? (
+            <LogToggle check={check} log={log} paneId={paneId} />
+          ) : null}
           {rerun && group !== 'running' && group !== 'skipped' ? (
             <RerunCheckButton check={check} rerun={rerunWrite} />
           ) : null}

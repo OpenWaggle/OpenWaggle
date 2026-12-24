@@ -29,7 +29,9 @@ function ChecksWithLog({
   readonly checks: readonly ChangeRequestCheck[]
   readonly paneId: string
 }) {
-  const open = checks.find((check) => check.id === log.openId) ?? null
+  // A log open when its check is re-run closes: the row's id is the replaced run's.
+  const open =
+    checks.find((check) => check.id === log.openId && check.heldForRerun !== true) ?? null
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col @3xl:flex-row">
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">{list}</div>

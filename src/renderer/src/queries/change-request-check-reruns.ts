@@ -79,6 +79,7 @@ function waiting(row: ChangeRequestCheck) {
     status: 'pending',
     url: null,
     description: RERUNNING_NOTE,
+    heldForRerun: true,
     ...(row.required === undefined ? {} : { required: row.required }),
   }
   return held
