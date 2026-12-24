@@ -168,6 +168,30 @@ tree before #719 the largest was the operations service (the Host entry -10.7 KB
 -2.8 KB and the Ask forks and hive payload together -10.4 KB on the Host. None was built, and no raise is dropped.
 Each growth was re-measured and not trimmed.
 
+### Amendment: the window's Ask other models and the default Lineup (v1.1, slice 3)
+
+The window's **Ask other models** (a message action, a lazy picker) and the Waggle Mode page's default Lineup marks add
+three preload methods, three revision-40 channels and the renderer code of the action. Measured on origin/main
+`1c99fde03` and on this branch, each with `OPENWAGGLE_DEV_SLUG=perf-budgets bun run build` and not rounded:
+
+| Budget | main | This change | Budget before | Budget now |
+| --- | --- | --- | --- | --- |
+| `preload.bytes` | 27,645 | 27,814 | 27,648 | 27,904 (+1 × 256) |
+| `renderer.initial.entry.bytes` | 234,399 | 234,565 | 234,496 | 235,520 (+1 × 1,024) |
+| `renderer.initial.bytes` | 2,022,840 | 2,027,126 | 2,023,424 | 2,031,616 (+1 × 8,192) |
+| `renderer.chat-surface.bytes` | 879,135 | 881,992 | 880,640 | 884,736 (+1 × 4,096) |
+| `renderer.assets.files` | 583 | 593 | 584 | 596 (+3 × 4) |
+| `renderer.chat-ready.requests` | 144 | 153 | 144 | 153 (+9 × 1) |
+| `renderer.chat-ready.chunks` | 138 | 147 | 138 | 147 (+9 × 1) |
+
+`main.*`, `renderer.assets.bytes` and the other budgets do not change. The picker is one lazy chunk (`AskOtherModelsDialog`,
+one `import()` site in `ChatPanel`). What the first load gained is the action's own code: the eligibility rule, the hook
+that reads the group list the sidebar already loads, and the action button. Stubbing the picker's `import()` out of
+the same tree measured 140 requests, 134 chunks and 2,023,929 initial bytes, so the picker's lazy chunk is what moves the
+chunk graph: it shares the providers' model list, the group queries and `useParallelWaggleNavigation` with the first load,
+and Rolldown splits each such seam into a chunk the first load imports. Moving the eligibility rule out of the picker's files into the chat feature, and reading the sidebar's group hook
+instead of the query, took the first build's 157 requests and 151 chunks to 153 and 147. Each figure was re-measured and not trimmed further.
+
 ## Considered Options
 
 - Extend `parallel-waggle-ui-v1` and let a `gui-only` check stand. Rejected: the CLI, MCP and the agent are not the
