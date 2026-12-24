@@ -20,6 +20,7 @@ export interface ForwardProxy {
 }
 
 const PROXY_AUTHENTICATION_REQUIRED = 407
+const BAD_REQUEST = 400
 const BAD_GATEWAY = 502
 const DEFAULT_HTTP_PORT = 80
 
@@ -63,7 +64,12 @@ export async function startForwardProxy(options: ForwardProxyOptions = {}) {
       response.writeHead(PROXY_AUTHENTICATION_REQUIRED).end()
       return
     }
-    const url = new URL(request.url ?? '/')
+    // A proxy is sent absolute-form URLs; a request in origin form (`GET /path`) is not one.
+    if (!URL.canParse(request.url ?? '')) {
+      response.writeHead(BAD_REQUEST).end()
+      return
+    }
+    const url = new URL(request.url ?? '')
     forwarded.push({ method: request.method ?? 'GET', target: url.toString() })
     const to = route(url.hostname, Number(url.port) || DEFAULT_HTTP_PORT)
     const upstream = httpRequest(
