@@ -36,6 +36,11 @@ export type WorkOnChangeRequestResult =
       readonly branch: string
       /** The branch pushes to the request's head (same repository), or tracks nothing (a fork). */
       readonly pushesToRequest: boolean
+      /**
+       * What went wrong once the Session existed (its worktree not on the branch, the request
+       * not linked), as a sentence the page shows once beside the Session it names.
+       */
+      readonly warning?: string
     }
   | {
       readonly status: 'refused'

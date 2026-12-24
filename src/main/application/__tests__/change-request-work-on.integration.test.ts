@@ -1,108 +1,23 @@
-import { execFile } from 'node:child_process'
-import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { promisify } from 'node:util'
 import { SESSION_TITLE_MAX_LENGTH } from '@shared/session-title'
-import { SessionId } from '@shared/types/brand'
-import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
-import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
-import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
 import { createGitWorktree } from '../../adapters/git/worktree'
 import { startProcessHolding } from '../../services/git/__tests__/mutation-lock-other-process.test-support'
-import { detail, ok } from '../../services/source-control/__tests__/change-request-service-fixtures'
-import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
 import { isRequestHeadBranch, readCheckoutBranch } from '../change-request-linked-session-branch'
 import {
-  type LinkedRequest,
-  type NewChangeRequestSession,
-  workOnChangeRequestWith,
-} from '../change-request-work-on-flow'
-
-const execFileAsync = promisify(execFile)
+  FORK,
+  git,
+  page,
+  repositories,
+  SAME_REPOSITORY,
+  workOn,
+} from './change-request-work-on.test-support'
 
 // A second's wait for another process's lock here, so the held-lock case does not wait minutes.
 vi.mock('../../services/git/git-mutation-bounds', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../services/git/git-mutation-bounds')>()
   return { ...real, GIT_LOCAL_MUTATION_WAIT_LIMIT_MS: 1000 }
 })
-
-async function git(cwd: string, args: readonly string[]) {
-  const { stdout } = await execFileAsync('git', [...args], { cwd })
-  return stdout.trim()
-}
-
-async function commit(cwd: string, file: string, message: string) {
-  await writeFile(path.join(cwd, file), `${message}\n`)
-  await git(cwd, ['add', '--all'])
-  await git(cwd, ['commit', '-m', message])
-  return git(cwd, ['rev-parse', 'HEAD'])
-}
-
-/**
- * A bare `origin` with `main`, a same-repository request #7 on `feature`, a fork's request #8 that
- * only `refs/pull/8/head` holds, and an unrelated `patch` branch named as the fork's head; then
- * the project, a clone of it.
- */
-async function repositories() {
-  const root = await temporaryTestDirectory('ow-work-on-')
-  const origin = path.join(root, 'origin.git')
-  const author = path.join(root, 'author')
-  await git(root, ['init', '--bare', '--initial-branch=main', origin])
-  await git(root, ['init', '--initial-branch=main', author])
-  await git(author, ['config', 'user.name', 'OpenWaggle Test'])
-  await git(author, ['config', 'user.email', 'openwaggle@example.test'])
-  await git(author, ['remote', 'add', 'origin', origin])
-  const main = await commit(author, 'seed.txt', 'seed')
-  await git(author, ['checkout', '-b', 'feature'])
-  const feature = await commit(author, 'feature.txt', 'feature')
-  await git(author, ['checkout', '-b', 'fork-work', 'main'])
-  const fork = await commit(author, 'fork.txt', 'fork')
-  await git(author, ['checkout', '-b', 'patch', 'main'])
-  await commit(author, 'patch.txt', 'unrelated patch')
-  await git(author, ['push', 'origin', 'main', 'feature', 'patch'])
-  await git(author, ['push', 'origin', 'feature:refs/pull/7/head', 'fork-work:refs/pull/8/head'])
-  const project = path.join(root, 'project')
-  await git(root, ['clone', origin, project])
-  await git(project, ['config', 'user.name', 'OpenWaggle Test'])
-  await git(project, ['config', 'user.email', 'openwaggle@example.test'])
-  return { root, project, main, feature, fork }
-}
-
-const SAME_REPOSITORY = { url: 'https://github.com/acme/app/pull/7', number: 7, headRef: 'feature' }
-const FORK = { url: 'https://github.com/acme/app/pull/8', number: 8, headRef: 'patch' }
-
-function page(
-  projectPath: string | null,
-  request: typeof SAME_REPOSITORY & { readonly title?: string },
-  state: 'open' | 'merged' = 'open',
-) {
-  const value: ChangeRequestPageDetail = {
-    detail: detail({ ...request, reference: String(request.number), state }),
-    permissions: null,
-    capabilities: NO_CHANGE_REQUEST_CAPABILITIES,
-    projectPath,
-  }
-  return value
-}
-
-function workOn(read: ChangeRequestPageDetail) {
-  const created: NewChangeRequestSession[] = []
-  const links: LinkedRequest[] = []
-  const run = Effect.runPromise(
-    workOnChangeRequestWith(read.detail.url, {
-      readDetail: () => Effect.succeed(ok(read)),
-      remoteName: () => Effect.succeed('origin'),
-      createSession: (input) =>
-        Effect.sync(() => {
-          created.push(input)
-          return SessionId('work-on-session')
-        }),
-      link: (_sessionId, request) => Effect.sync(() => void links.push(request)),
-    }),
-  )
-  return { run, created, links }
-}
 
 describe('workOnChangeRequestWith against real Git', () => {
   it("starts a Session on the request's own branch, which tracks it on origin", async () => {
@@ -111,7 +26,7 @@ describe('workOnChangeRequestWith against real Git', () => {
 
     expect(await run).toEqual({
       status: 'started',
-      sessionId: 'work-on-session',
+      sessionId: 'work-on-session-1',
       projectPath: project,
       branch: 'feature',
       pushesToRequest: true,

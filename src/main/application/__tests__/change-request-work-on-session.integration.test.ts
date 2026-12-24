@@ -1,0 +1,60 @@
+import * as Effect from 'effect/Effect'
+import { describe, expect, it } from 'vitest'
+import {
+  page,
+  repositories,
+  SAME_REPOSITORY,
+  workOnWith,
+} from './change-request-work-on.test-support'
+
+/*
+ * What Work on this answers once its Session exists (#743): change-request-work-on.ts failed the
+ * call when the worktree could not be named or the link failed, leaving the Session behind, and
+ * made a new Session for every call, so a double click made two on one branch.
+ */
+
+describe('Work on this once its Session exists', () => {
+  it('answers started, saying once that its worktree is not on the branch', async () => {
+    const { project } = await repositories()
+    const { call, created } = workOnWith(page(project, SAME_REPOSITORY), {
+      nameWorktreeBranch: () => Effect.succeed(false),
+    })
+
+    expect(await call()).toEqual({
+      status: 'started',
+      sessionId: 'work-on-session-1',
+      projectPath: project,
+      branch: 'feature',
+      pushesToRequest: true,
+      warning:
+        "The Session's worktree could not be put on feature, so its first Run starts on a branch of its own; check out feature there.",
+    })
+    expect(created).toHaveLength(1)
+  })
+
+  it('answers started, saying the request is not linked, when the link fails', async () => {
+    const { project } = await repositories()
+    const { call } = workOnWith(page(project, SAME_REPOSITORY), {
+      link: () => Effect.fail(new Error('The database is closed.')),
+    })
+
+    expect(await call()).toMatchObject({
+      status: 'started',
+      sessionId: 'work-on-session-1',
+      warning:
+        'The request could not be linked to it, so link it from the Session to watch it there.',
+    })
+  })
+
+  it('answers two calls at once with one Session, linked again for the second', async () => {
+    const { project } = await repositories()
+    const { call, created, links } = workOnWith(page(project, SAME_REPOSITORY))
+
+    const [first, second] = await Promise.all([call(), call()])
+
+    expect(created).toHaveLength(1)
+    expect(second).toEqual(first)
+    expect(first).toMatchObject({ status: 'started', sessionId: 'work-on-session-1' })
+    expect(links).toHaveLength(2)
+  })
+})

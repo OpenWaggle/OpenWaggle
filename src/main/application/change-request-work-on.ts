@@ -2,15 +2,24 @@ import { SessionId } from '@shared/types/brand'
 import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
+import {
+  linkedChangeRequestIdentityOf,
+  linkedChangeRequestKey,
+} from '@shared/utils/change-request-url'
 import * as Effect from 'effect/Effect'
 import * as SqlClient from 'effect/sql/SqlClient'
 import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../adapters/source-control/github-change-requests/github-change-requests-module'
 import { createLogger } from '../logger'
 import type { LinkedChangeRequestRepository } from '../ports/linked-change-request-repository'
-import { nameWorktreeBranch } from '../adapters/sqlite-workspace-worktree-branch'
+import {
+  nameWorktreeBranch,
+  startedWorktreeSession,
+} from '../adapters/sqlite-workspace-worktree-branch'
 import { readChangeRequestFromWindow } from '../services/source-control/change-request-page-api'
 import type { ChangeRequestPageBackend } from '../services/source-control/change-request-page-backend'
 import { resolveSourceControlProvider } from '../services/source-control/change-request-provider'
+import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
+import { settingsGitHubHostTest } from '../services/source-control/source-control-settings-access'
 import {
   type LinkedRequest,
   type NewChangeRequestSession,
@@ -97,33 +106,55 @@ function createSession(input: NewChangeRequestSession) {
   const created: Effect.Effect<SessionId, unknown> = Effect.promise((signal) =>
     runHostEffect(createSessionOnHost(input), { signal }),
   ).pipe(Effect.flatMap((exit) => exit))
+  return created
+}
+
+/** Named before the Session's first Run, which births the worktree on that branch. */
+function nameBranch(sessionId: SessionId, branch: string) {
   return Effect.gen(function* () {
-    const sessionId = yield* created
-    // Named before the Session's first Run, which births the worktree on that branch.
-    const named = yield* nameWorktreeBranch(yield* SqlClient.SqlClient, {
-      sessionId,
-      branch: input.branch,
+    return yield* nameWorktreeBranch(yield* SqlClient.SqlClient, { sessionId, branch })
+  }).pipe(
+    Effect.tapError((cause) =>
+      Effect.sync(() =>
+        logger.warn("Could not name a new Session's worktree branch", { error: String(cause) }),
+      ),
+    ),
+  )
+}
+
+/**
+ * Not a Session Host idempotency key: the Host replays a key's outcome for good, so a Session
+ * archived or deleted since would be answered forever, a retitled request would be refused as a
+ * reused key, and a second call while the first runs fails as pending. The Sessions already
+ * started are looked up instead, and the flow runs one call per request at a time.
+ */
+function startedSession(input: {
+  readonly url: string
+  readonly projectPath: string
+  readonly branches: readonly string[]
+}) {
+  return Effect.gen(function* () {
+    const settings = yield* Effect.promise(() => sourceControlSettingsAccess().read())
+    const identity = linkedChangeRequestIdentityOf(
+      { url: input.url },
+      settingsGitHubHostTest(settings),
+    )
+    const found = yield* startedWorktreeSession(yield* SqlClient.SqlClient, {
+      requestKey: identity === null ? null : linkedChangeRequestKey(identity),
+      projectPath: input.projectPath,
+      branches: input.branches,
     })
-    if (!named) {
-      return yield* Effect.fail(new Error("The new Session's worktree was not pending."))
-    }
-    return sessionId
+    return found === null ? null : { sessionId: SessionId(found.sessionId), branch: found.branch }
   })
 }
 
 function link(sessionId: SessionId, { url, ...snapshot }: LinkedRequest) {
   return linkChangeRequest(sessionId, { url }, 'person', snapshot).pipe(
-    Effect.tap((result) =>
-      result.status === 'refused'
-        ? Effect.sync(() =>
-            logger.warn('Could not link the request to its new Session', {
-              url,
-              reason: result.reason,
-            }),
-          )
-        : Effect.void,
-    ),
-    Effect.asVoid,
+    Effect.map((result) => {
+      if (result.status !== 'refused') return true
+      logger.warn('Could not link the request to its new Session', { url, reason: result.reason })
+      return false
+    }),
   )
 }
 
@@ -137,7 +168,9 @@ export function workOnChangeRequest(url: string, backend: ChangeRequestPageBacke
     {
       readDetail: (detailUrl) => readDetail(detailUrl, backend),
       remoteName,
+      startedSession,
       createSession,
+      nameWorktreeBranch: nameBranch,
       link,
     },
   )

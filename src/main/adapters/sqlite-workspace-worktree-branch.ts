@@ -36,3 +36,46 @@ export function nameWorktreeBranch(
       ),
     )
 }
+
+interface StartedRow {
+  readonly session_id: string
+  readonly worktree_branch: string
+}
+
+/**
+ * The Session Work on this already started for a request: unarchived, in `projectPath`, with a
+ * managed worktree named after one of `branches` that is not gone. One the request is linked to
+ * comes first, then the latest. Null when there is none.
+ */
+export function startedWorktreeSession(
+  sql: SqlClient.SqlClient,
+  input: {
+    readonly requestKey: string | null
+    readonly projectPath: string
+    readonly branches: readonly string[]
+  },
+) {
+  return sql<StartedRow>`
+    SELECT binding.session_id, workspace.worktree_branch
+    FROM session_workspace_bindings AS binding
+    JOIN sessions AS session ON session.id = binding.session_id
+    JOIN workspace_resources AS workspace ON workspace.id = binding.workspace_id
+    LEFT JOIN session_change_request_links AS link
+      ON link.session_id = binding.session_id AND link.request_key = ${input.requestKey}
+        AND link.dismissed_at IS NULL
+    WHERE session.archived = 0 AND session.project_path = ${input.projectPath}
+      AND workspace.kind = ${'managed-worktree'}
+      AND workspace.lifecycle_state IN ('pending', 'materializing', 'ready')
+      AND workspace.worktree_branch IN ${sql.in([...input.branches])}
+    ORDER BY (link.session_id IS NOT NULL) DESC, session.created_at DESC
+    LIMIT 1
+  `.pipe(
+    Effect.map((rows) => {
+      const row = rows[0]
+      return row === undefined ? null : { sessionId: row.session_id, branch: row.worktree_branch }
+    }),
+    Effect.mapError(
+      (cause) => new Error('Failed to read the Sessions Work on this started.', { cause }),
+    ),
+  )
+}
