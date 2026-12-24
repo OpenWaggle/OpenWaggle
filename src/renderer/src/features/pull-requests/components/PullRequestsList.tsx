@@ -135,7 +135,9 @@ export function PullRequestsList({
   const hiddenFrom = groups.map(
     (_group, index) => new Set([...urls, ...laterPages.slice(0, index).flat()]),
   )
-  const tabStop = [focused, selected].find((url) => url !== null && urls.includes(url)) ?? urls[0]
+  // The tab stop may be on a later page: a row shown anywhere in the list keeps it.
+  const shownUrls = new Set([...urls, ...laterPages.flat()])
+  const tabStop = [focused, selected].find((url) => url !== null && shownUrls.has(url)) ?? urls[0]
   const focus = rowsFocus({
     selected,
     tabStop: tabStop ?? null,

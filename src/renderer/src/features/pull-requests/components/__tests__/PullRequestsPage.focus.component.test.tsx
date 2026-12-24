@@ -67,6 +67,19 @@ describe('Show more', () => {
   })
 })
 
+describe('the tab stop', () => {
+  it('stays on a focused row of a later page', async () => {
+    host.pages.set('github.com:next', pageList(hostRows([OLDER])))
+    await renderPullRequestsPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more' }))
+    const older = await screen.findByRole('button', { name: /Older work/ })
+
+    act(() => older.focus())
+
+    expect(rows().map((button) => button.tabIndex)).toEqual([-1, 0])
+  })
+})
+
 describe('a saved view’s Remove', () => {
   beforeEach(() => {
     useChangeRequestSavedViewsStore.setState({
