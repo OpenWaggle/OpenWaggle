@@ -4,7 +4,8 @@ import { Button } from '@/shared/ui/Button'
 import { fileCountText } from './code-tab-words'
 
 interface CodeToolbarProps {
-  readonly list: { readonly hidden: boolean; readonly onToggle: () => void }
+  /** The page's list beside the detail; null where it cannot sit there. */
+  readonly list: { readonly hidden: boolean; readonly onToggle: () => void } | null
   /** The file tree in place of the file, on a narrow tab. */
   readonly tree: { readonly open: boolean; readonly id: string; readonly onToggle: () => void }
   readonly counts: CodeCounts
@@ -26,25 +27,37 @@ function countText({ loaded, total, listing, hasMore }: CodeCounts) {
   return fileCountText(loaded, total)
 }
 
+function ListToggle({
+  hidden,
+  onToggle,
+}: {
+  readonly hidden: boolean
+  readonly onToggle: () => void
+}) {
+  const ListIcon = hidden ? PanelLeftOpen : PanelLeftClose
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      // One name with a pressed state; the tooltip says what a click does now.
+      aria-label="Hide list"
+      aria-pressed={hidden}
+      title={hidden ? 'Show list' : 'Hide list'}
+      onClick={onToggle}
+    >
+      <ListIcon className="size-3.5" aria-hidden="true" />
+    </Button>
+  )
+}
+
 /** The Code tab's toolbar: the page's list, the narrow tab's tree, counts and the diff's view. */
 export function ChangeRequestCodeToolbar(props: CodeToolbarProps) {
   const { viewOptions, setDiffView, toggleWrapLines } = useDiffViewOptions()
   const { list, tree, counts } = props
-  const ListIcon = list.hidden ? PanelLeftOpen : PanelLeftClose
   const viewed = counts.viewedCount
   return (
     <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-border px-2">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        // One name with a pressed state; the tooltip says what a click does now.
-        aria-label="Hide list"
-        aria-pressed={list.hidden}
-        title={list.hidden ? 'Show list' : 'Hide list'}
-        onClick={list.onToggle}
-      >
-        <ListIcon className="size-3.5" aria-hidden="true" />
-      </Button>
+      {list === null ? null : <ListToggle hidden={list.hidden} onToggle={list.onToggle} />}
       <Button
         variant="ghost"
         className="@2xl/code:hidden"

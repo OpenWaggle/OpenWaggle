@@ -86,7 +86,14 @@ export function DetailEditForm({ page, onClose }: DetailEditFormProps) {
   const baseEditable = detail.state === 'open' || detail.state === 'draft'
   const ready = title.trim() !== '' && baseRef.trim() !== ''
 
-  useEffect(() => titleField.current?.focus(), [])
+  // The caret starts at the title's beginning, so a title longer than the field shows its start.
+  useEffect(() => {
+    const field = titleField.current
+    if (field === null) return
+    field.focus()
+    field.setSelectionRange(0, 0)
+    field.scrollLeft = 0
+  }, [])
 
   const save = async () => {
     if (!ready || saving) return

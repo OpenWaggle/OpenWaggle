@@ -77,6 +77,13 @@ describe('Code tab', () => {
     expect(screen.getByRole('button', { name: 'Hide list' })).toHaveAttribute('title', 'Show list')
   })
 
+  it('offers no list toggle where the list cannot sit beside the detail', async () => {
+    renderTab({ onToggleList: null })
+
+    expect(await screen.findByTestId('diff')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hide list' })).not.toBeInTheDocument()
+  })
+
   it('says a request with no changed files changes none', async () => {
     host.pages.set(null, ok({ files: [], nextCursor: null }))
     renderTab()

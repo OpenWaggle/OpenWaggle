@@ -53,6 +53,8 @@ describe('DetailEditForm', () => {
     const { user, form, title } = await openEditForm()
 
     expect(title).toHaveFocus()
+    // The caret at the start, so a long title shows its beginning.
+    expect(title).toHaveProperty('selectionStart', 0)
     expect(within(form).getByRole('textbox', { name: 'Base branch' })).toHaveValue('main')
     await user.clear(title)
     await user.type(title, 'Host: bound every glab call')

@@ -27,7 +27,11 @@ export interface ChangeRequestDetailProps {
   readonly onClose: () => void
   /** The page's list is hidden (story 38); the Code tab's control shows or hides it. */
   readonly listHidden: boolean
-  readonly onToggleList: () => void
+  /**
+   * Shows or hides the page's list. Null where the list cannot sit beside the detail (a narrow
+   * page), so the Code tab offers no such control; "Back to the list" goes back.
+   */
+  readonly onToggleList: (() => void) | null
 }
 
 /** The header's and the tabs' places, at their final size, while the first read runs. */

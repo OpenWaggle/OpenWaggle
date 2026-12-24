@@ -20,7 +20,8 @@ export interface ChangeRequestCodeTabProps {
   /** detail.changedFiles, for the count before the list arrives. */
   readonly changedFiles: number | null
   readonly listHidden: boolean
-  readonly onToggleList: () => void
+  /** Null where the page's list cannot sit beside the detail: the toolbar offers no toggle. */
+  readonly onToggleList: (() => void) | null
   readonly onOpenLink: (url: string) => void
 }
 
@@ -86,7 +87,11 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
     <CodeReviewContext value={review}>
       <div className="@container/code flex min-h-0 min-w-0 flex-1 flex-col">
         <ChangeRequestCodeToolbar
-          list={{ hidden: props.listHidden, onToggle: props.onToggleList }}
+          list={
+            props.onToggleList === null
+              ? null
+              : { hidden: props.listHidden, onToggle: props.onToggleList }
+          }
           tree={{ open: treeOpen, id: ids.tree, onToggle: () => setTree(!treeOpen) }}
           counts={{
             loaded: reads.files.length,
