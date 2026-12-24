@@ -38,6 +38,20 @@ describe('Saved views of the Pull requests page', () => {
     expect(store.getState().views).toEqual([])
   })
 
+  it('puts a removed view back where it was, once, and never past the limit', async () => {
+    const { useChangeRequestSavedViewsStore: store } = await loadStore()
+    const first = store.getState().save('First', QUERY)
+    const middle = store.getState().save('Middle', QUERY)
+    store.getState().save('Last', QUERY)
+    if (first === null || middle === null) throw new Error('the views were not saved')
+
+    store.getState().remove(middle.id)
+    store.getState().restore(middle, 1)
+    store.getState().restore(middle, 0)
+
+    expect(store.getState().views.map((view) => view.name)).toEqual(['First', 'Middle', 'Last'])
+  })
+
   it('refuses a view past the most a person keeps', async () => {
     const { useChangeRequestSavedViewsStore: store, MAX_CHANGE_REQUEST_SAVED_VIEWS } =
       await loadStore()

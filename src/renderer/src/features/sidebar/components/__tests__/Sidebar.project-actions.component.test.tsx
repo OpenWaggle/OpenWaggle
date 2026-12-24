@@ -205,7 +205,7 @@ describe('Sidebar project actions', () => {
     expect(sidebarWrapper).not.toHaveAttribute('aria-hidden')
     expect(sidebarWrapper).toHaveAttribute('inert')
     expect(sidebarWrapper).toHaveClass('pointer-events-none', 'w-0')
-    expect(document.querySelector('[data-page="skills"]')?.closest('[inert]')).toBe(sidebarWrapper)
+    expect(document.querySelector('[data-page="memory"]')?.closest('[inert]')).toBe(sidebarWrapper)
   })
 
   it('hides the app sidebar while the settings overlay is active', () => {
@@ -218,7 +218,7 @@ describe('Sidebar project actions', () => {
     expect(sidebarWrapper).not.toHaveAttribute('aria-hidden')
     expect(sidebarWrapper).toHaveAttribute('inert')
     expect(sidebarWrapper).toHaveClass('pointer-events-none', 'w-0')
-    expect(document.querySelector('[data-page="skills"]')?.closest('[inert]')).toBe(sidebarWrapper)
+    expect(document.querySelector('[data-page="memory"]')?.closest('[inert]')).toBe(sidebarWrapper)
   })
 
   it('starts a draft for a project from the hover new-session action', async () => {
