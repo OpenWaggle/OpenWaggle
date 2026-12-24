@@ -94,6 +94,10 @@ describe('ChangeRequestDetail merge', () => {
 
     await user.click(screen.getByRole('button', { name: 'Merge options' }))
     const menu = screen.getByRole('menu', { name: 'Merge options' })
+    // It hangs from the whole split button, so it lines up under Merge, not under the chevron.
+    expect(menu.parentElement).toContainElement(
+      screen.getByRole('button', { name: 'Squash and merge' }),
+    )
     expect(within(menu).getByRole('menuitemradio', { name: 'Squash and merge' })).toBeChecked()
     await user.click(within(menu).getByRole('menuitemradio', { name: 'Create a merge commit' }))
     await user.click(screen.getByRole('button', { name: 'Create a merge commit' }))

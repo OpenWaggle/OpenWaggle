@@ -100,43 +100,55 @@ export function DetailMerge({
   const merging = write.running === 'merge'
   const off = reason !== null || head === null
   const close = () => setMenuOpen(false)
+  const mergeButton = (
+    <Button
+      key="merge"
+      variant="secondary"
+      size="sm"
+      radius="none"
+      className="rounded-l-md align-top"
+      aria-disabled={off || write.running !== null}
+      title={reason ?? undefined}
+      leftIcon={<GitMerge className="size-3.5" aria-hidden="true" />}
+      onClick={() => {
+        close()
+        if (reason !== null || head === null) return
+        void write.run({ action: 'merge', method, expectedHeadCommit: head })
+      }}
+    >
+      {merging ? 'Merging…' : METHOD_LABEL[method]}
+    </Button>
+  )
+  const chevron = (
+    <Button
+      key="options"
+      variant="secondary"
+      size="sm"
+      radius="none"
+      className="-ml-px rounded-r-md px-1.5 align-top"
+      aria-label="Merge options"
+      aria-haspopup="menu"
+      aria-expanded={menuOpen}
+      onClick={() => setMenuOpen(!menuOpen)}
+    >
+      <ChevronDown className="size-3.5" aria-hidden="true" />
+    </Button>
+  )
   return (
     <div className="inline-flex shrink-0">
-      <Button
-        variant="secondary"
-        size="sm"
-        radius="none"
-        className="rounded-l-md"
-        aria-disabled={off || write.running !== null}
-        title={reason ?? undefined}
-        leftIcon={<GitMerge className="size-3.5" aria-hidden="true" />}
-        onClick={() => {
-          if (reason !== null || head === null) return
-          void write.run({ action: 'merge', method, expectedHeadCommit: head })
-        }}
-      >
-        {merging ? 'Merging…' : METHOD_LABEL[method]}
-      </Button>
+      {/*
+       * The menu hangs from the whole split button: its left edge under Merge's, as the app's
+       * other menus open, and at least as wide as the pair, so it lines up with both of its edges.
+       * The trigger is the pair, not one element, so the chevron says it opens a menu itself.
+       */}
       <Popover
         open={menuOpen}
         onOpenChange={setMenuOpen}
-        placement="bottom-end"
+        placement="bottom-start"
         role="menu"
         ariaLabel="Merge options"
-        className="min-w-56 p-1"
-        trigger={
-          <Button
-            variant="secondary"
-            size="sm"
-            radius="none"
-            className="-ml-px rounded-r-md px-1.5"
-            aria-label="Merge options"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            <ChevronDown className="size-3.5" aria-hidden="true" />
-          </Button>
-        }
+        className="w-max min-w-full p-1"
+        trigger={[mergeButton, chevron]}
       >
         <MethodItems
           methods={methods}
