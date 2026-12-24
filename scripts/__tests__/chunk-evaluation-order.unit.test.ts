@@ -180,6 +180,19 @@ describe('topLevelReads', () => {
     expect(reads('l:for(;;){d;break l}', ['d', 'l'])).toEqual(['d'])
   })
 
+  it('counts the constructor and instance fields of a class new-ed where it is written', () => {
+    expect(
+      reads('new class{constructor(){a}};new(class{constructor(){b}})();new class{x=c}', [
+        'a',
+        'b',
+        'c',
+      ]),
+    ).toEqual(['a', 'b', 'c'])
+    expect(
+      reads('new class a{constructor(b){a;b}m(){c}}(1);class D{constructor(){c}}', ['a', 'b', 'c']),
+    ).toEqual([])
+  })
+
   it('reads a switch discriminant outside the scope its cases declare', () => {
     expect(reads('switch(a){case 1:let a=2;a}', ['a'])).toEqual(['a'])
   })

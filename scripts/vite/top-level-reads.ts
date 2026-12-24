@@ -2,7 +2,8 @@
  * Which of a module's imported names its top level reads while the module evaluates: outside every
  * function body, so before anything can call it. A class's static fields and blocks run with the
  * class; its methods and instance fields do not. A function or arrow called where it is written
- * (`(() => ...)()`) runs with the top level, so its body counts. A name a top-level block, loop,
+ * (`(() => ...)()`) runs with the top level, so its body counts, and so do the constructor and
+ * instance fields of a class `new`ed where it is written (`new class{...}`). A name a top-level block, loop,
  * `catch` or such a function declares again is that local, not the import. A name the top level
  * calls or `new`s is also listed as called, so the caller can tell calling a function from passing
  * it on. The body of any other called function, imported or local, is not walked.
@@ -164,33 +165,58 @@ function calleeParts(callee: unknown, shadowed: ReadonlySet<string>) {
   return (named ? [inner] : children(callee)).map((node) => ({ node, shadowed, called: named }))
 }
 
-/**
- * A call's parts. A function or arrow called where it is written runs its body now, as part of
- * the top level; a generator's body does not run until it is iterated.
- */
-const call: PartsRule = (node, shadowed) => {
-  const callee = unwrapped(field(node, 'callee'))
-  if (!isNode(callee) || !DEFERRED.has(callee.type) || field(callee, 'generator') === true) {
-    return [
-      ...calleeParts(field(node, 'callee'), shadowed),
-      ...parts(node, ['arguments'], shadowed),
-    ]
-  }
-  const parameters = children(field(callee, 'params')).map(patternParts)
+/** The parameter defaults and body of a function that runs now, in its own scope. */
+function runningFunctionParts(fn: SyntaxNode, shadowed: ReadonlySet<string>) {
+  const parameters = children(field(fn, 'params')).map(patternParts)
   const inner = withNames(
     shadowed,
     functionScopeNames(
-      callee,
+      fn,
       parameters.flatMap((parameter) => parameter.names),
     ),
   )
   return [
-    ...parts(node, ['arguments'], shadowed),
-    ...parameters
-      .flatMap((parameter) => parameter.expressions)
-      .map((part) => ({ node: part, shadowed: inner })),
-    ...children(field(callee, 'body')).map((child) => ({ node: child, shadowed: inner })),
-  ]
+    ...parameters.flatMap((parameter) => parameter.expressions),
+    ...children(field(fn, 'body')),
+  ].map((part) => ({ node: part, shadowed: inner }))
+}
+
+/**
+ * What `new` of a class written in place runs besides the class itself (its `extends`, keys and
+ * static parts): the constructor and the instance field initialisers, in the class's own scope.
+ */
+function constructedClassParts(callee: SyntaxNode, shadowed: ReadonlySet<string>) {
+  const id = field(callee, 'id')
+  const inner = withNames(shadowed, isNode(id) ? [String(field(id, 'name'))] : [])
+  const body = field(callee, 'body')
+  const members = isNode(body) ? children(field(body, 'body')) : []
+  return members.flatMap((member) => {
+    const value = field(member, 'value')
+    if (!isNode(value) || field(member, 'static') === true) return []
+    if (member.type === 'PropertyDefinition') return [{ node: value, shadowed: inner }]
+    return field(member, 'kind') === 'constructor' ? runningFunctionParts(value, inner) : []
+  })
+}
+
+/**
+ * A call's parts. A function or arrow called where it is written runs its body now, as part of
+ * the top level; a generator's body does not run until it is iterated. `new` of a class written
+ * in place runs its constructor and instance field initialisers now.
+ */
+const call: PartsRule = (node, shadowed) => {
+  const callee = unwrapped(field(node, 'callee'))
+  const argumentParts = parts(node, ['arguments'], shadowed)
+  if (isNode(callee) && callee.type === 'ClassExpression' && node.type === 'NewExpression') {
+    return [
+      { node: callee, shadowed },
+      ...argumentParts,
+      ...constructedClassParts(callee, shadowed),
+    ]
+  }
+  if (!isNode(callee) || !DEFERRED.has(callee.type) || field(callee, 'generator') === true) {
+    return [...calleeParts(field(node, 'callee'), shadowed), ...argumentParts]
+  }
+  return [...argumentParts, ...runningFunctionParts(callee, shadowed)]
 }
 
 const keyed = (node: SyntaxNode) =>
@@ -248,6 +274,15 @@ const PARTS_RULES: Readonly<Record<string, PartsRule>> = {
   ForStatement: loop,
   ForInStatement: loop,
   ForOfStatement: loop,
+  // A class expression's own name is the class inside it, not a read of an import.
+  ClassExpression: (node, shadowed) => {
+    const id = field(node, 'id')
+    return parts(
+      node,
+      ['superClass', 'body'],
+      withNames(shadowed, isNode(id) ? [String(field(id, 'name'))] : []),
+    )
+  },
   CallExpression: call,
   NewExpression: call,
   TaggedTemplateExpression: (node, shadowed) => [
