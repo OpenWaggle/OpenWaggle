@@ -9,8 +9,8 @@ import type { ReviewDrafts } from './use-review-drafts'
 const FILLED_BUTTON =
   'inline-flex items-center gap-1.5 rounded-md border border-transparent bg-accent-fill px-2.5 py-1.5 text-xs font-medium text-on-accent hover:brightness-110'
 
-function countText(sent: number, refused: boolean) {
-  if (refused) return 'Draft comments are not available here yet.'
+function countText(sent: number, refusal: string | null) {
+  if (refusal !== null) return refusal
   if (sent === 0) return 'No draft comments. Select lines to comment on them.'
   const comments = sent === 1 ? '1 draft comment' : `${String(sent)} draft comments`
   return `${comments}, kept until you submit the review.`
@@ -75,7 +75,7 @@ export function ChangeRequestReviewBar(
     <section aria-label="Review" className="shrink-0 border-b border-border">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
         <p className="min-w-0 flex-1 text-xs text-text-secondary">
-          {countText(props.sent.length, drafts.refusal !== null)}
+          {countText(props.sent.length, drafts.refusal?.message ?? null)}
         </p>
         {outdated.length === 0 ? null : (
           <Button
