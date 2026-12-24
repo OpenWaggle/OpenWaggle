@@ -133,17 +133,14 @@ describe('a comment’s Markdown', () => {
   })
 
   // jsdom draws no CSS: this pins the classes the layout reads (ChangeRequestMarkdown.tsx).
-  it('puts a table in its own scroll box, with columns that keep their words and tokens whole', () => {
+  it('fits a table to its comment, wrapping between words, and scrolls it in its own box past that', () => {
     renderWithQueryClient(<ChangeRequestMarkdown>{TABLE}</ChangeRequestMarkdown>)
 
     const table = screen.getByRole('table')
     expect(table.parentElement).toHaveClass('markdown-table-scroll')
-    expect(table.closest('.prose')).toHaveClass(
-      '[&_table]:w-max',
-      '[&_table]:min-w-full',
-      '[&_td]:min-w-40',
-      '[&_td]:[overflow-wrap:normal]',
-      '[&_td_code]:whitespace-nowrap',
-    )
+    const prose = table.closest('.prose')
+    expect(prose).toHaveClass('[&_td]:min-w-24', '[&_th]:min-w-24', '[&_td]:[overflow-wrap:normal]')
+    // As wide as the comment, not as wide as its text on one line, so it fits a wide detail.
+    expect(prose?.className).not.toMatch(/w-max|whitespace-nowrap/u)
   })
 })

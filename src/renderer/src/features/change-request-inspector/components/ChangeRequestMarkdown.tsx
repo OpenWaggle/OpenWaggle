@@ -18,17 +18,15 @@ const COMPONENTS = createSyntaxMarkdownComponents({
 })
 const REMARK_PLUGINS = [remarkGfmParse]
 /*
- * A table keeps readable columns in a narrow detail. It is as wide as its text wants, up to 64rem,
- * and never narrower than the comment; each cell is at least 10rem wide and breaks only between
- * words, and inline code (a token, a path) stays on one line. A table wider than the comment
- * scrolls inside its own box (`ScrollingMarkdownTable`), never the page.
+ * A table is as wide as its comment (`.prose table` is `width: 100%`) and its text wraps between
+ * words, never inside one: a cell does not break a word to fit, and inline code wraps only where
+ * the browser may break it (after a hyphen). Each cell is at least 6rem wide, so a narrow detail
+ * does not crush a column to a word a line. When the columns' minimums do not fit, the automatic
+ * table layout makes the table wider than the comment and it scrolls inside its own box
+ * (`ScrollingMarkdownTable`), never the page.
  */
-const TABLE_CLASSES = [
-  '[&_table]:w-max [&_table]:min-w-full [&_table]:max-w-5xl',
-  '[&_th]:min-w-40 [&_td]:min-w-40',
-  '[&_th]:[overflow-wrap:normal] [&_td]:[overflow-wrap:normal]',
-  '[&_th_code]:whitespace-nowrap [&_td_code]:whitespace-nowrap',
-].join(' ')
+const TABLE_CLASSES =
+  '[&_th]:min-w-24 [&_td]:min-w-24 [&_th]:[overflow-wrap:normal] [&_td]:[overflow-wrap:normal]'
 const REHYPE_PLUGINS = [...safeMarkdownRehypePlugins, rehypeGithubAlerts]
 
 export function ChangeRequestMarkdown({
