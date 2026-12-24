@@ -85,7 +85,7 @@ export function SyntaxVariantTabs({
               onClick={() => onSelect(entry, selections[entry])}
               className={`group min-w-0 rounded-lg border p-2 text-left transition-colors ${
                 active
-                  ? 'border-accent bg-accent/5'
+                  ? 'border-accent bg-accent-fill/5'
                   : 'border-border bg-bg-secondary hover:border-border-light hover:bg-bg-hover'
               }`}
             >

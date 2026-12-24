@@ -89,4 +89,8 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'renderer.chat-ready.requests', from: 143, to: 121 },
   { name: 'renderer.chat-ready.chunks', from: 137, to: 115 },
   { name: 'renderer.chat-surface.bytes', from: 884_736, to: 880_640 },
+  // The metric counts the files `index.html` and the chat surface reference. The sidebar lockup is
+  // now one element whose image a CSS rule picks per Appearance (#727, ADR 0105), so it left the
+  // count; the window still fetches one lockup file.
+  { name: 'renderer.chat-ready.requests', from: 121, to: 120 },
 ]

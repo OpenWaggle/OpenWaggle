@@ -45,7 +45,19 @@
    * bright amber stays for fills, which then need dark text. See ADR 0105.
    */
   --color-accent-fill: var(--color-accent);
+  /* The lower end of a filled accent's gradient (Send, a primary button). */
+  --color-accent-fill-dim: var(--color-accent-dim);
   --color-on-accent: var(--color-bg);
+  /* The thumb of a switch that is on, drawn on --color-accent-fill, and the track of one off. */
+  --color-switch-thumb: var(--color-text-primary);
+  --color-switch-track: var(--color-bg-hover);
+  /* The strip at the top of a Session, a page or Settings. Light draws it as the sidebar's grey. */
+  --color-bg-title-bar: var(--color-bg);
+  /*
+   * A card or section box that sits on the main surface (--color-bg). Dark draws it on the page's
+   * own ground with a border; light draws it one step greyer (ADR 0105).
+   */
+  --color-bg-card: var(--color-bg);
   --color-success: #4caf72;
   --color-error: #ef4444;
   /*
@@ -166,8 +178,15 @@
   --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
   --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
-  /* Contact depth for a composer overlapping its setup dock: strong above, restrained below. */
-  --shadow-composer-dock: 0 -12px 28px -14px rgb(0 0 0 / 0.86), 0 18px 44px -28px rgb(0 0 0 / 0.72);
+  /*
+   * Shadows drawn for a dark ground: the composer's contact depth over its setup dock (strong above,
+   * restrained below) and a notice's. Tailwind writes a shadow's value into its utility, so these
+   * read --shadow-strength at runtime: 1 in dark, less in light (ADR 0105).
+   */
+  --shadow-composer-dock:
+    0 -12px 28px -14px rgb(0 0 0 / calc(0.86 * var(--shadow-strength, 1))),
+    0 18px 44px -28px rgb(0 0 0 / calc(0.72 * var(--shadow-strength, 1)));
+  --shadow-notice: 0 18px 48px -36px rgb(0 0 0 / calc(0.9 * var(--shadow-strength, 1)));
   --focus-ring: transparent;
   --focus-shadow: none;
 }
@@ -602,8 +621,12 @@
 
     /* Interaction — anchored to our accent, see note above */
     --diffs-bg-hover-override: var(--color-bg-hover);
-    --diffs-bg-selection-override: color-mix(in srgb, var(--color-accent) 18%, transparent);
-    --diffs-bg-selection-number-override: color-mix(in srgb, var(--color-accent) 32%, transparent);
+    --diffs-bg-selection-override: color-mix(in srgb, var(--color-accent-fill) 18%, transparent);
+    --diffs-bg-selection-number-override: color-mix(
+      in srgb,
+      var(--color-accent-fill) 32%,
+      transparent
+    );
     --diffs-modified-color-override: var(--color-accent);
     --diffs-bg-caret-override: var(--color-accent);
 
@@ -642,7 +665,7 @@
 
   /* Selection */
   ::selection {
-    background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+    background: color-mix(in srgb, var(--color-accent-fill) 20%, transparent);
   }
 
   /*
@@ -767,8 +790,8 @@
     cursor: default;
   }
   .prose li > input[type="checkbox"]:checked {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
+    background: var(--color-accent-fill);
+    border-color: var(--color-accent-fill);
   }
   .prose li > input[type="checkbox"]:checked::after {
     content: "";
@@ -777,7 +800,7 @@
     top: 0px;
     width: 5px;
     height: 9px;
-    border: solid var(--color-bg);
+    border: solid var(--color-on-accent);
     border-width: 0 2px 2px 0;
     transform: rotate(45deg);
   }
@@ -837,7 +860,7 @@
 
   /* Blockquote */
   .prose blockquote {
-    border-left: 3px solid color-mix(in srgb, var(--color-accent) 55%, var(--color-border-light));
+    border-left: 3px solid color-mix(in srgb, var(--color-accent-fill) 55%, var(--color-border-light));
     padding: 0.5em 1em;
     background: color-mix(in srgb, var(--color-bg-secondary) 50%, transparent);
     border-radius: 0 6px 6px 0;
@@ -1273,8 +1296,8 @@
 
   .session-tree-node-dot:hover {
     box-shadow:
-      0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent),
-      0 0 12px color-mix(in srgb, var(--color-accent) 14%, transparent);
+      0 0 0 3px color-mix(in srgb, var(--color-accent-fill) 18%, transparent),
+      0 0 12px color-mix(in srgb, var(--color-accent-fill) 14%, transparent);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1530,8 +1553,10 @@
   --color-bg: #ffffff;
   --color-bg-secondary: #f4f5f7;
   --color-bg-tertiary: #f0f1f4;
-  --color-bg-hover: #e7e9ee;
+  /* Lighter than the approved #e7e9ee, so a selected row stands clear of a hovered one. */
+  --color-bg-hover: #ebedf1;
   --color-bg-active: #dcdfe6;
+  --color-bg-card: var(--color-bg-tertiary);
   --color-border: #e3e5ea;
   --color-border-light: #cdd2da;
   --color-text-primary: #16181d;
@@ -1542,7 +1567,11 @@
   --color-accent: #8f5200;
   --color-accent-dim: #7a4600;
   --color-accent-fill: #f5a623;
+  --color-accent-fill-dim: #e8961a;
   --color-on-accent: #2a1a00;
+  --color-switch-thumb: #ffffff;
+  --color-switch-track: var(--color-border-light);
+  --color-bg-title-bar: var(--color-bg-secondary);
   --color-success: #176f42;
   --color-error: #d92d20;
   --color-error-text: #b42318;
@@ -1577,6 +1606,37 @@
   --color-diff-stage-bg: #dff0e2;
   --focus-ring: transparent;
   --focus-shadow: none;
+  --shadow-strength: 0.16;
+}
+
+/*
+ * Hover and wells inside a card (ADR 0105). Light draws a card one step greyer than the page, so
+ * the page's hover and tertiary greys sit on it at 1.04:1 and 1.00:1. Inside a card both step down
+ * once more. Utilities read these variables at runtime, so every descendant follows with no
+ * call-site change. Dark draws a card on the page's own ground and keeps its values.
+ * `data-surface="card"` opts a grey box on the main surface whose fill is not the card's (Usage &
+ * Cost's bg-bg-secondary panels) into the same step, without changing its fill.
+ */
+:root[data-theme="light"] :is(.bg-bg-card, [data-surface="card"]) {
+  --color-bg-hover: #e4e7ec;
+  --color-bg-tertiary: #e9ebef;
+}
+
+/*
+ * The sidebar lockup (`SidebarTitleBar`, `StartupSkeleton`): one element whose image the
+ * Appearance picks, so the browser fetches only the file of the rule that applies. Light has its
+ * own, with dark "Open" lettering. Each rule names its file: Vite rewrites a url() in an ordinary
+ * declaration, not one held in a custom property. The aspect ratio is the dark artwork's (1600 x
+ * 512); the light file is 320 x 102, the same ratio within 0.4%. The element has its size before
+ * the image arrives.
+ */
+.brand-lockup {
+  aspect-ratio: 25 / 8;
+  background: url("../assets/openwaggle-lockup.png") left center / contain no-repeat;
+}
+
+:root[data-theme="light"] .brand-lockup {
+  background-image: url("../assets/openwaggle-lockup-light.png");
 }
 
 /* Running work in the transcript: a compaction, or a tool call's label. */

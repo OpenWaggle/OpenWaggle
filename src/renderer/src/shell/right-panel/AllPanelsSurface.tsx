@@ -44,7 +44,9 @@ function SurfaceRow(props: {
         <RightPanelSurfaceIcon glyph={surface.glyph} title={surface.title} />
         <span className="min-w-0 flex-1 truncate">{surface.title}</span>
         {surface.isNew ? (
-          <span className="rounded bg-accent/15 px-1.5 text-xs font-medium text-accent">New</span>
+          <span className="rounded bg-accent-fill/15 px-1.5 text-xs font-medium text-accent">
+            New
+          </span>
         ) : null}
         {surface.needsLabel ? (
           <span className="rounded border border-warning/40 px-1.5 text-xs text-warning">

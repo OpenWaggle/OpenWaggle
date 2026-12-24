@@ -36,7 +36,7 @@ export function QueueIntentBadges({ item }: { readonly item: SessionFollowUpQueu
   return (
     <div className="flex flex-wrap items-center gap-1">
       {item.wagglePresetName ? (
-        <span className="rounded bg-accent/8 px-1.5 py-0.5 text-xs text-accent">
+        <span className="rounded bg-accent-fill/8 px-1.5 py-0.5 text-xs text-accent">
           Waggle · {item.wagglePresetName}
         </span>
       ) : null}

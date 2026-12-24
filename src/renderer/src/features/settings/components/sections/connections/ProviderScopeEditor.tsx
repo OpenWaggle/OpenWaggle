@@ -140,7 +140,7 @@ export function ScopeEditor({
   const [open, setOpen] = useState(() => Object.keys(scope).length === 0)
   const bodyId = useId()
   return (
-    <div className="rounded-lg border border-border bg-bg">
+    <div className="rounded-lg border border-border bg-bg-card">
       <div
         className={cn(
           'flex items-center justify-between gap-3 px-4 py-3',

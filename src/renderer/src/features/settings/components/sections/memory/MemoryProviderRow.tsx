@@ -90,8 +90,8 @@ export function MemoryProviderRow(props: {
     <li
       className={
         provider.enabled
-          ? 'flex items-start gap-3 rounded-lg border border-accent/40 bg-bg px-4 py-3'
-          : 'flex items-start gap-3 rounded-lg border border-border bg-bg px-4 py-3'
+          ? 'flex items-start gap-3 rounded-lg border border-accent/40 bg-bg-card px-4 py-3'
+          : 'flex items-start gap-3 rounded-lg border border-border bg-bg-card px-4 py-3'
       }
     >
       <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-bg-tertiary text-text-tertiary">

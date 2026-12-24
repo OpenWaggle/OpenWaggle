@@ -23,8 +23,8 @@ export function ComposerDropOverlay({
             ? 'border-error/50 bg-error/5'
             : 'bg-error/5'
           : variant === 'chat'
-            ? 'border-accent/50 bg-accent/8'
-            : 'bg-accent/8',
+            ? 'border-accent/50 bg-accent-fill/8'
+            : 'bg-accent-fill/8',
       )}
     >
       <div

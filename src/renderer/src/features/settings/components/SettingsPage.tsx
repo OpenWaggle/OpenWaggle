@@ -33,7 +33,7 @@ export function SettingsPage({ activeTab }: SettingsPageProps) {
       {/* Header */}
       <div
         className={cn(
-          'drag-region flex shrink-0 items-center gap-3 border-b border-border px-4 h-12',
+          'drag-region flex h-12 shrink-0 items-center gap-3 border-b border-border bg-bg-title-bar px-4',
           windowButtonsInset(isFullscreen) && 'pl-20',
         )}
       >

@@ -223,7 +223,7 @@ export function DefaultModelSection() {
           Add project
         </Button>
       </div>
-      <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-bg px-4 py-3">
+      <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-bg-card px-4 py-3">
         <span className="text-xs font-medium text-text-primary">
           {DEFAULT_MODEL_LAYER_LABELS.app}
         </span>
@@ -237,7 +237,7 @@ export function DefaultModelSection() {
         />
       </div>
       {rows.length > 0 ? (
-        <div className="overflow-hidden rounded-lg border border-border bg-bg">
+        <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
           <table className="w-full table-fixed text-xs">
             <thead className="text-left text-text-tertiary">
               <tr>

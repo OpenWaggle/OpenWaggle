@@ -65,7 +65,9 @@ function AuthProviderGroup({
 
       {isOpen &&
         (count > 0 ? (
-          <div className="overflow-hidden rounded-lg border border-border bg-bg">{children}</div>
+          <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
+            {children}
+          </div>
         ) : (
           <p className="px-1 text-xs text-text-muted">{emptyText}</p>
         ))}

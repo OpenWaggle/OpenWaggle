@@ -62,7 +62,9 @@ export function ChoiceCards<T extends string>(props: {
             tabIndex={index === selectedIndex ? 0 : -1}
             className={cn(
               'flex w-full items-start gap-3.5 rounded-xl border px-4 py-3.5 text-left transition-colors @max-md:px-3.5 @max-md:py-3',
-              selected ? 'border-accent/45 bg-accent/7' : 'border-border-light hover:bg-bg-hover',
+              selected
+                ? 'border-accent/45 bg-accent-fill/7'
+                : 'border-border-light hover:bg-bg-hover',
             )}
             onClick={() => props.onChange(choice.value)}
             onKeyDown={(event) => handleKeyDown(event, index)}

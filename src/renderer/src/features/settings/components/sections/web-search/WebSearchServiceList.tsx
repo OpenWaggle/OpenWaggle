@@ -189,7 +189,7 @@ export function WebSearchServiceList({ model }: { readonly model: WebSearchSetti
       <div
         role="radiogroup"
         aria-labelledby={headingId}
-        className="overflow-hidden rounded-lg border border-border bg-bg"
+        className="overflow-hidden rounded-lg border border-border bg-bg-card"
       >
         <div
           data-web-search-service="auto"

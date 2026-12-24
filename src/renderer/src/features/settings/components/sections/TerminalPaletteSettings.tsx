@@ -123,7 +123,7 @@ export function TerminalPaletteSettings() {
           Reset to theme
         </Button>
       </div>
-      <div className="overflow-hidden rounded-lg border border-border bg-bg">
+      <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
         <div className="grid lg:grid-cols-[minmax(15rem,0.8fr)_minmax(24rem,1.2fr)]">
           <TerminalPalettePreview palette={resolution.palette} />
           <div className="border-t border-border lg:border-t-0">

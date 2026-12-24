@@ -75,7 +75,10 @@ export function Panel({
   readonly className?: string
 }) {
   return (
+    // A grey box on the main surface: in light its bars' tracks and hovered rows take the card's
+    // step (ADR 0105) while the box keeps its own fill.
     <div
+      data-surface="card"
       className={cn('overflow-hidden rounded-lg border border-border bg-bg-secondary', className)}
     >
       {children}
@@ -93,7 +96,10 @@ export function LayoutPlaceholder({
 }) {
   if (errorMessage !== null) {
     return (
-      <div className="flex flex-col items-center rounded-lg border border-border bg-bg-secondary px-6 py-10 text-center">
+      <div
+        data-surface="card"
+        className="flex flex-col items-center rounded-lg border border-border bg-bg-secondary px-6 py-10 text-center"
+      >
         <h2 className="text-sm font-semibold text-text-primary">Usage &amp; Cost is unavailable</h2>
         <p className="mt-2 max-w-sm text-sm text-text-tertiary">
           {errorMessage || 'The scan could not be read.'}

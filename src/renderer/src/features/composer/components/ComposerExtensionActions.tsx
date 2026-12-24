@@ -41,7 +41,7 @@ export function ComposerExtensionActions({ launchers }: ComposerExtensionActions
             className={cn(
               'h-7 rounded-full border px-2.5 text-xs',
               open
-                ? 'border-accent/40 bg-accent/10 text-accent'
+                ? 'border-accent/40 bg-accent-fill/10 text-accent'
                 : 'border-border bg-bg-secondary/80 text-text-tertiary hover:bg-bg-hover hover:text-text-secondary',
             )}
             onClick={() => setOpen(!open)}

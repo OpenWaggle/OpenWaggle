@@ -205,7 +205,7 @@ Symptom: "Load more sessions" kept appearing and vanishing with nothing new to s
 
 ## The light Appearance (ADR 0105, #727)
 
-- Nothing in Settings selects it yet. Flip it in hidden QA with `window.__openwaggleSetAppearance('light')`.
-- Tailwind writes a shadow's value into its utility, so a `--shadow-*` override on `:root` does nothing.
-- A fill is `bg-accent-fill text-on-accent`; `bg-accent text-bg` is right only in dark.
-- `bun run check:contrast` checks light text at 4.5:1 on all five surfaces. The selected row (`--color-bg-active`) is the binding one.
+- Nothing selects it yet; hidden QA calls `window.__openwaggleSetAppearance('light')`.
+- Fill: `bg-accent-fill text-on-accent`; tint: `bg-accent-fill/N`. ADR 0105 lists the light Host roles.
+- Tailwind inlines shadows, so a heavy one reads `--shadow-strength`; each Appearance's rule sets the lockup's `background-image` (Vite skips a `url()` in a custom property).
+- `check:contrast` checks light text on five surfaces and the card. A card's hover step follows DOM ancestry: an inline popover inside a card takes it, a portal does not.

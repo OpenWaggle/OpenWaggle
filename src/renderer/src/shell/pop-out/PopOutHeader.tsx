@@ -118,7 +118,7 @@ export function PopOutHeader({ sessionId }: { readonly sessionId: SessionId }) {
       // With touch its buttons get the chat's 40px hit areas (`globals.css`).
       data-pop-out-header=""
       className={cn(
-        'drag-region flex shrink-0 items-center gap-2 border-b border-border bg-bg pr-3',
+        'drag-region flex shrink-0 items-center gap-2 border-b border-border bg-bg-title-bar pr-3',
         windowHandle ? 'pl-20' : 'pl-3',
         identity ? 'h-14' : 'h-12',
       )}

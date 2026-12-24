@@ -61,9 +61,9 @@ function SessionTreeRowItem({ actions, index, refs, row, view }: SessionTreeRowI
         className={cn(
           'flex min-h-8 min-w-0 flex-1 items-center rounded-lg border px-2.5 py-1 text-left transition-[background-color,border-color,color,transform] duration-150 ease-out focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent',
           rowState.rowHighlighted
-            ? 'border-accent/25 bg-accent/7 text-text-primary shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-accent)_18%,transparent)]'
+            ? 'border-accent/25 bg-accent-fill/7 text-text-primary shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-accent-fill)_18%,transparent)]'
             : rowState.activePath
-              ? 'border-transparent text-text-primary hover:border-accent/15 hover:bg-accent/5'
+              ? 'border-transparent text-text-primary hover:border-accent/15 hover:bg-accent-fill/5'
               : 'border-transparent text-text-tertiary hover:border-border-light/70 hover:bg-bg-hover/55 hover:text-text-secondary',
           rowState.archivedBranch && !rowState.nodeHighlighted && 'opacity-70',
         )}

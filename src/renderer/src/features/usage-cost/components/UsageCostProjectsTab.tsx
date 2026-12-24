@@ -44,7 +44,7 @@ export function UsageCostProjectsTab() {
             {metric === 'cost' ? 'Daily spend' : 'Daily tokens'} · {chosenName}
           </h2>
           {pinned === null ? null : (
-            <span className="flex items-center gap-1 rounded-full bg-accent/10 py-0.5 pr-0.5 pl-2.5 text-xs text-accent">
+            <span className="flex items-center gap-1 rounded-full bg-accent-fill/10 py-0.5 pr-0.5 pl-2.5 text-xs text-accent">
               {pinned.label}
               <Button
                 variant="unstyled"
@@ -52,7 +52,7 @@ export function UsageCostProjectsTab() {
                 radius="full"
                 aria-label={`Unpin ${pinned.label}`}
                 onClick={unpin}
-                className="p-0.5 hover:bg-accent/20"
+                className="p-0.5 hover:bg-accent-fill/20"
               >
                 <X aria-hidden="true" className="size-3" />
               </Button>

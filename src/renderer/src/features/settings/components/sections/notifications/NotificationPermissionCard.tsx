@@ -57,7 +57,7 @@ export function PermissionCard() {
       .finally(() => setSending(false))
   }
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-bg">
+    <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
       <Row label="System permission" description={status ? permissionText(status) : 'Checking…'}>
         <Button
           size="sm"

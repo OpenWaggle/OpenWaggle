@@ -73,7 +73,7 @@ export function ToggleSwitch({
       className={cn(
         'inline-flex shrink-0 items-center rounded-full transition-colors',
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
-        checked ? 'bg-accent' : 'bg-bg-hover',
+        checked ? 'bg-accent-fill' : 'bg-switch-track',
         TRACK_CLASS[size],
         className,
       )}
@@ -81,7 +81,7 @@ export function ToggleSwitch({
       <span
         className={cn(
           'block rounded-full transition-transform',
-          checked ? 'bg-text-primary' : 'bg-text-tertiary',
+          checked ? 'bg-switch-thumb' : 'bg-text-tertiary',
           THUMB_CLASS[size],
           checked ? THUMB_OFFSET_CLASS[size].on : THUMB_OFFSET_CLASS[size].off,
         )}

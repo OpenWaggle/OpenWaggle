@@ -75,7 +75,7 @@ function ExtensionDialogShell({
     >
       <section className="flex max-h-(--extension-dialog-max-height) min-h-105 flex-col overflow-hidden">
         <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-bg-secondary/90 px-3">
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-accent/25 bg-accent/10 text-accent">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-accent/25 bg-accent-fill/10 text-accent">
             <MessageSquare className="size-3.5" />
           </div>
           <div className="min-w-0 flex-1">

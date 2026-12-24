@@ -28,7 +28,7 @@ const KIND_CLASS: Record<UpdateIndicatorKind, string> = {
   downloading: 'text-text-secondary hover:bg-bg-hover hover:text-text-primary',
   installing: 'text-text-secondary hover:bg-bg-hover hover:text-text-primary',
   // The one state that asks for something, so the only filled one.
-  ready: 'bg-accent text-bg shadow-sm hover:brightness-110',
+  ready: 'bg-accent-fill text-on-accent shadow-sm hover:brightness-110',
   waiting:
     'border border-success/35 bg-[color-mix(in_oklab,var(--color-bg-secondary)_84%,var(--color-success)_16%)] text-success hover:brightness-110',
   failed:
@@ -124,7 +124,10 @@ function UpdateDetails({
           aria-valuenow={indicator.percent}
           className="mt-1.5 h-1 overflow-hidden rounded-full bg-bg-active"
         >
-          <div className="h-full bg-accent" style={{ width: `${String(indicator.percent)}%` }} />
+          <div
+            className="h-full bg-accent-fill"
+            style={{ width: `${String(indicator.percent)}%` }}
+          />
         </div>
       ) : null}
       {action ? (

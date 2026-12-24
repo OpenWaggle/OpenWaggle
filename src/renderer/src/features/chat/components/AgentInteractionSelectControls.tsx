@@ -53,7 +53,7 @@ function ChoiceList({
           className={cn(
             'flex min-w-0 cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-1.5 text-xs leading-5 pointer-coarse:min-h-touch pointer-coarse:items-center',
             choice.value === selected
-              ? 'border-accent/40 bg-accent/8 text-text-primary'
+              ? 'border-accent/40 bg-accent-fill/8 text-text-primary'
               : 'border-border text-text-secondary hover:bg-bg-hover',
           )}
           key={choice.value}

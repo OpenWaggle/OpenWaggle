@@ -57,7 +57,7 @@ function CategoryChips({
           className={cn(
             'rounded-full border px-2.5 py-0.5 text-xs',
             filter === selected
-              ? 'border-accent/50 bg-accent/10 text-accent'
+              ? 'border-accent/50 bg-accent-fill/10 text-accent'
               : 'border-transparent bg-bg-tertiary text-text-tertiary hover:text-text-secondary',
           )}
         >

@@ -7,7 +7,7 @@ const TONE_CLASS: Readonly<Record<MemoryBadgeTone | 'accent', string>> = {
   good: 'border-success/30 text-success',
   warning: 'border-warning/30 text-warning',
   error: 'border-error/30 text-error-text',
-  accent: 'border-accent/40 bg-accent/10 text-accent',
+  accent: 'border-accent/40 bg-accent-fill/10 text-accent',
 }
 
 /** A quiet pill beside a note or a provider: "Read-only", "Local", "Needs setup". */

@@ -200,7 +200,7 @@ export function AgentAccessSection({
     <div className="space-y-3">
       <h3 className="text-sm font-semibold text-text-primary">Agent access</h3>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-bg">
+      <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
         <div className="flex min-h-14 items-center justify-between gap-4 border-b border-border px-5 py-3">
           <div className="flex flex-col gap-0.5">
             <span className="text-xs font-medium text-text-primary">Default access mode</span>

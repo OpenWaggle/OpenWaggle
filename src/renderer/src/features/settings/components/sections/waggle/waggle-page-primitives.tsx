@@ -36,7 +36,11 @@ export function WagglePanel({
   readonly children: ReactNode
 }) {
   return (
-    <div className={cn('rounded-xl border border-border-light bg-bg-secondary', className)}>
+    // Its ghost buttons' hover takes the card's step in light (ADR 0105).
+    <div
+      data-surface="card"
+      className={cn('rounded-xl border border-border-light bg-bg-secondary', className)}
+    >
       {children}
     </div>
   )

@@ -22,12 +22,12 @@ const NO_VALUE = '—'
 const MODEL_COLUMNS = 5
 /** Grid cell shades, lightest first; a cell takes the step its share of the largest cell reaches. */
 const HEAT_CLASSES = [
-  'bg-accent/10',
-  'bg-accent/20',
-  'bg-accent/35',
-  'bg-accent/50',
-  'bg-accent/70 text-bg',
-  'bg-accent/90 text-bg',
+  'bg-accent-fill/10',
+  'bg-accent-fill/20',
+  'bg-accent-fill/35',
+  'bg-accent-fill/50',
+  'bg-accent-fill/70 text-on-accent',
+  'bg-accent-fill/90 text-on-accent',
 ] as const
 
 function heatClass(value: number, max: number) {

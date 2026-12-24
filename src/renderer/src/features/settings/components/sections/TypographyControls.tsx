@@ -88,7 +88,7 @@ interface TypographyControlProps {
 
 function BasicTypographyControls({ typography, onUpdate }: TypographyControlProps) {
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-bg">
+    <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
       <NumberSetting
         label="Interface scale"
         detail="Scales app text and spacing together."
@@ -131,7 +131,7 @@ function BasicTypographyControls({ typography, onUpdate }: TypographyControlProp
 
 function AdvancedTypographyControls({ typography, onUpdate }: TypographyControlProps) {
   return (
-    <details className="group overflow-hidden rounded-lg border border-border bg-bg">
+    <details className="group overflow-hidden rounded-lg border border-border bg-bg-card">
       <summary className="cursor-pointer list-none px-4 py-3 text-xs font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary">
         <span className="flex items-center justify-between">
           Advanced typography

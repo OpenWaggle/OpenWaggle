@@ -50,6 +50,13 @@ describe('startup frame', () => {
     )
   })
 
+  it('draws the lockup as one element whose image the stylesheet picks per Appearance', () => {
+    // `.brand-lockup` in globals.css names the dark and the light file (ADR 0105).
+    expect(renderToStaticMarkup(<StartupSkeleton />)).toContain(
+      '<span role="img" aria-label="OpenWaggle" class="brand-lockup h-7"></span>',
+    )
+  })
+
   it("paints the new-chat screen's mark inlined and decoded with the first frame", () => {
     const frame = pageStartupFrame()
 

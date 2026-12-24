@@ -209,7 +209,7 @@ export function AuthorizationGrantsCard({ projectPath }: { readonly projectPath:
         </span>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-bg">
+      <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
         {error ? (
           <div
             role="alert"

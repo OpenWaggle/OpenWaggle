@@ -18,7 +18,7 @@ export function AlwaysLoadedMeter({ group }: { readonly group: MemoryAlwaysLoade
         className="flex h-1.5 w-30 overflow-hidden rounded-full bg-bg-tertiary"
       >
         <span
-          className={cn('h-full', over ? 'bg-error' : 'bg-accent')}
+          className={cn('h-full', over ? 'bg-error' : 'bg-accent-fill')}
           style={{ width: `${String(filled)}%` }}
         />
       </span>

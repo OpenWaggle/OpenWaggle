@@ -120,7 +120,7 @@ export function McpRegistryPanel({ projectPath }: { readonly projectPath: string
       {servers.length > 0 ? (
         <ul
           aria-label="Registry servers"
-          className="overflow-hidden rounded-lg border border-border bg-bg"
+          className="overflow-hidden rounded-lg border border-border bg-bg-card"
         >
           {servers.map((server) => (
             <McpRegistryResultRow

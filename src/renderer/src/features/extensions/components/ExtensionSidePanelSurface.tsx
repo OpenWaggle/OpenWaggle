@@ -26,7 +26,7 @@ function ExtensionSidePanelShell({
   return (
     <section aria-label="Extension side panel" className="flex size-full flex-col bg-diff-bg">
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-bg-secondary/80 px-3">
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-accent/25 bg-accent/10 text-accent">
+        <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-accent/25 bg-accent-fill/10 text-accent">
           <PanelRight className="size-3.5" />
         </div>
         <div className="min-w-0 flex-1">

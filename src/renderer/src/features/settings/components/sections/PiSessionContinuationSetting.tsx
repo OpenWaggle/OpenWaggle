@@ -39,7 +39,7 @@ export function PiSessionContinuationSetting() {
   return (
     <div className="space-y-3">
       <h3 className="text-base font-semibold text-text-primary">Pi sessions</h3>
-      <div className="overflow-hidden rounded-lg border border-border bg-bg">
+      <div className="overflow-hidden rounded-lg border border-border bg-bg-card">
         <div className="border-b border-border px-5 py-3 text-xs text-text-tertiary">
           When you send in a session that pi used last, OpenWaggle asks whether to continue it here
           or keep running it in pi. A choice saved for a project applies only to you.
