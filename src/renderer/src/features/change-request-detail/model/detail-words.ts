@@ -22,3 +22,12 @@ export function mergeSentenceLead(
   if (state === 'closed') return `${who} wanted to merge ${what} into`
   return `${who} wants to merge ${what} into`
 }
+
+/**
+ * The same lead on a narrow detail, without the author (the list row and the conversation name
+ * them): "3 commits into", "14 commits merged into".
+ */
+export function mergeSentenceShortLead(state: ChangeRequestState, commits: number | null) {
+  const what = commits === null ? 'Its commits' : commitsText(commits)
+  return state === 'merged' ? `${what} merged into` : `${what} into`
+}

@@ -13,9 +13,11 @@ import {
 import { type ReactNode, useId, useState } from 'react'
 import { providerName, requestNoun } from '@/features/change-request-inspector/components'
 import { mergeVerdict } from '@/features/change-request-inspector/model'
+import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { type DetailReviewer, detailReviewers, type ReviewerState } from '../model/detail-reviewers'
 import { canSetLabels, canSetReviewers } from '../model/detail-actions'
+import { FOLDS_ON_NARROW } from '../model/header-fold'
 import { LabelPicker } from './LabelPicker'
 import { ReviewerPicker } from './ReviewerPicker'
 
@@ -63,15 +65,18 @@ function Label({ label }: { readonly label: ChangeRequestLabel }) {
 function FactRow({
   name,
   action = null,
+  folds = false,
   children,
 }: {
   readonly name: string
+  /** Folds behind the header's Details toggle on a narrow detail. */
+  readonly folds?: boolean
   /** A control at the row's end, such as the pencil that opens its picker. */
   readonly action?: ReactNode
   readonly children: ReactNode
 }) {
   return (
-    <div className="flex min-w-0 items-start gap-2">
+    <div className={cn('flex min-w-0 items-start gap-2', folds && FOLDS_ON_NARROW)}>
       <dt className="w-18 shrink-0 leading-5 text-text-tertiary">{name}</dt>
       <dd className="flex min-w-0 flex-1 items-start gap-2">
         <div className="min-w-0 flex-1">{children}</div>
@@ -120,7 +125,13 @@ function Blockers({
             ) : (
               <XCircle className="mt-0.5 size-3.5 shrink-0 text-error" aria-hidden="true" />
             )}
-            <span className="min-w-0 break-words">{blocker}</span>
+            {/*
+             * Two lines at most on a narrow header: a sentence naming every running check would
+             * push the tabs down. The whole of it stays in its title, and the Checks tab lists them.
+             */}
+            <span className="min-w-0 break-words @max-xl/header:line-clamp-2" title={blocker}>
+              {blocker}
+            </span>
           </li>
         ))}
         {verdict.notes.map((note) => (
@@ -163,8 +174,9 @@ export function DetailFacts({
   })
   const labels = detail.labels ?? []
   return (
-    <dl className="mt-3 space-y-1.5 text-xs">
+    <dl className="mt-2 space-y-1.5 text-xs @xl/header:mt-3">
       <FactRow
+        folds
         name="Reviewers"
         action={canSetReviewers(page) ? <ReviewerPicker page={page} /> : null}
       >
@@ -178,7 +190,7 @@ export function DetailFacts({
           </ul>
         )}
       </FactRow>
-      <FactRow name="Labels" action={canSetLabels(page) ? <LabelPicker page={page} /> : null}>
+      <FactRow folds name="Labels" action={canSetLabels(page) ? <LabelPicker page={page} /> : null}>
         {labels.length === 0 ? (
           <span className="leading-5 text-text-tertiary">None</span>
         ) : (

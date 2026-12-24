@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRendererQueryClient } from '@/queries/query-client'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
+import { FOLDS_ON_NARROW } from '../../model/header-fold'
 import { ChangeRequestDetail } from '../ChangeRequestDetail'
 import { answerSection, PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
 
@@ -64,7 +65,33 @@ describe('ChangeRequestDetail', () => {
     expect(within(header).getByText('source-control')).toBeInTheDocument()
     expect(await within(header).findByTitle('arivera approved')).toBeInTheDocument()
     expect(within(header).getByTitle('diego has not reviewed yet')).toBeInTheDocument()
-    expect(await within(header).findByText(/Typecheck & Lint/u)).toBeInTheDocument()
+    const blocker = await within(header).findByText(/Typecheck & Lint/u)
+    // Two lines on a narrow header, the whole sentence in its title.
+    expect(blocker).toHaveClass('@max-xl/header:line-clamp-2')
+    expect(blocker).toHaveAttribute('title', blocker.textContent)
+  })
+
+  // Checked against `onToggle={() => setDetailsOpen(!detailsOpen)}` in DetailHeader.tsx.
+  it('folds the repository, reviewers and labels behind Details on a narrow header', async () => {
+    const user = userEvent.setup()
+    await renderDetail()
+    const header = screen.getByRole('banner')
+    const details = within(header).getByRole('button', { name: 'Details' })
+    const repository = within(header).getByText('Not a project').closest('p')
+
+    // jsdom draws no container query: the classes say what a narrow header hides.
+    expect(details).toHaveAttribute('aria-expanded', 'false')
+    expect(header).toHaveAttribute('data-details', 'closed')
+    expect(repository).toHaveClass(FOLDS_ON_NARROW)
+    expect(within(header).getByText('Reviewers').parentElement).toHaveClass(FOLDS_ON_NARROW)
+    expect(within(header).getByText('Merge').parentElement).not.toHaveClass(FOLDS_ON_NARROW)
+    // Beside Work on this and Merge, the host's button is its icon alone on a narrow header.
+    expect(within(header).getByText('GitHub')).toHaveClass('@max-xl/header:hidden')
+
+    await user.click(details)
+
+    expect(details).toHaveAttribute('aria-expanded', 'true')
+    expect(header).toHaveAttribute('data-details', 'open')
   })
 
   it('copies a branch name and opens the request on its host', async () => {

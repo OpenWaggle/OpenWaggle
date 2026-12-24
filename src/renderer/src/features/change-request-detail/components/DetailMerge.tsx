@@ -109,7 +109,8 @@ export function DetailMerge({
       className="rounded-l-md align-top"
       aria-disabled={off || write.running !== null}
       title={reason ?? undefined}
-      leftIcon={<GitMerge className="size-3.5" aria-hidden="true" />}
+      // No icon on a narrow detail, so the actions keep to one row.
+      leftIcon={<GitMerge className="size-3.5 @max-xl/header:hidden" aria-hidden="true" />}
       onClick={() => {
         close()
         if (reason !== null || head === null) return

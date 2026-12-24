@@ -27,6 +27,7 @@ function OpenOnHost({ page }: { readonly page: ChangeRequestPageDetail }) {
   const { detail } = page
   const provider = detail.repository.provider
   const site = providerName(provider, detail.url)
+  const beside = detail.state === 'open' || detail.state === 'draft'
   const label = `Open ${requestNoun(provider)} ${changeRequestNumberText(provider, detail.number)} on ${site}`
   return (
     <Button
@@ -37,7 +38,11 @@ function OpenOnHost({ page }: { readonly page: ChangeRequestPageDetail }) {
       leftIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
       onClick={() => open(detail.url)}
     >
-      {site}
+      {/*
+       * Its icon alone on a narrow detail beside Work on this and Merge, so the actions keep to
+       * one row; the accessible name stays. A merged or closed request has the room for the word.
+       */}
+      <span className={beside ? '@max-xl/header:hidden' : undefined}>{site}</span>
     </Button>
   )
 }
@@ -92,7 +97,7 @@ export function DetailActions({ page }: { readonly page: ChangeRequestPageDetail
     setNotice(message)
   }
   return (
-    <div className="mt-3">
+    <div className="mt-2 @xl/header:mt-3">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <DetailWorkOn page={page} onNotice={onNotice} />
         <DetailMerge page={page} write={write} />

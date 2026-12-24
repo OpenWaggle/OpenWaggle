@@ -98,7 +98,8 @@ export function DetailWorkOn({
       aria-disabled={projectPath === null || work.pending}
       aria-busy={work.pending ? true : undefined}
       title={workTitle}
-      leftIcon={<SquarePen className="size-3.5" aria-hidden="true" />}
+      // No icon on a narrow detail, so the actions keep to one row.
+      leftIcon={<SquarePen className="size-3.5 @max-xl/header:hidden" aria-hidden="true" />}
       onClick={() => {
         if (projectPath !== null) void work.start()
       }}

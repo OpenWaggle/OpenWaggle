@@ -57,7 +57,7 @@ export function DetailTitleRow({
           <h2
             ref={heading}
             tabIndex={-1}
-            className="line-clamp-3 min-w-0 flex-1 break-words text-base font-semibold leading-snug text-text-primary focus:outline-none"
+            className="line-clamp-3 min-w-0 flex-1 break-words text-sm font-semibold @xl/header:text-base leading-snug text-text-primary focus:outline-none"
             title={detail.title}
           >
             {detail.title} <span className="font-normal text-text-tertiary">{number}</span>
