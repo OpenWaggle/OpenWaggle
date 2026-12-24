@@ -50,7 +50,7 @@ describe("Electron's sessions behind the Host's proxy", () => {
     const address = 'http://ana:pa%zz@proxy.example:3128'
     await applyElectronSessionProxy({ ...PROXY, httpProxy: address, httpsProxy: address })
 
-    expect(proxySignIn({ isProxy: true, host: 'proxy.example', port: 3128 })).toBeNull()
+    expect(proxySignIn({ isProxy: true, host: 'proxy.example', port: 3128 }, 'updater')).toBeNull()
   })
 
   it('sends both sessions through the proxy, NO_PROXY and loopback direct', async () => {
@@ -73,18 +73,33 @@ describe("Electron's sessions behind the Host's proxy", () => {
     expect(electron.setProxy).toHaveBeenLastCalledWith({ mode: 'system' })
   })
 
+  it('gives Chromium valid rules for a host with a port, an IPv6 address and a CIDR range', async () => {
+    await applyElectronSessionProxy({
+      ...PROXY,
+      noProxy: 'corp.example:8443,10.0.0.0/8,fd00::/8,[::1]:8080,10.1.2.3:80,::1',
+    })
+
+    expect(electron.setProxy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        proxyBypassRules:
+          'corp.example:8443,*.corp.example:8443,10.0.0.0/8,fd00::/8,[::1]:8080,10.1.2.3:80,[::1]',
+      }),
+    )
+  })
+
   it('gives the credentials only to the proxy in use, at its host and port', async () => {
     await applyElectronSessionProxy(PROXY)
     const proxy = { isProxy: true, host: 'proxy.example', port: 3128 }
 
-    expect(proxySignIn(proxy)).toEqual({ username: 'ana', password: 'pa ss' })
+    expect(proxySignIn({ ...proxy, port: 8080 }, 'updater')).toBeNull()
+    expect(proxySignIn({ ...proxy, host: 'evil.example' }, 'updater')).toBeNull()
+    expect(proxySignIn({ ...proxy, isProxy: false }, 'updater')).toBeNull()
+    expect(proxySignIn(proxy, 'updater')).toEqual({ username: 'ana', password: 'pa ss' })
     expect(signIn(proxy)).toEqual({ prevented: true, answer: [['ana', 'pa ss']] })
-    expect(proxySignIn({ ...proxy, port: 8080 })).toBeNull()
-    expect(proxySignIn({ ...proxy, host: 'evil.example' })).toBeNull()
-    expect(proxySignIn({ ...proxy, isProxy: false })).toBeNull()
+    // Another proxy that asks is turned down; a website that asks is left to Chromium.
     expect(signIn({ isProxy: true, host: 'evil.example', port: 3128 })).toEqual({
-      prevented: false,
-      answer: [],
+      prevented: true,
+      answer: [[]],
     })
     expect(signIn({ isProxy: false, host: 'proxy.example', port: 3128 })).toEqual({
       prevented: false,
@@ -92,10 +107,24 @@ describe("Electron's sessions behind the Host's proxy", () => {
     })
   })
 
+  // A wrong saved password must not be sent again and again: a corporate proxy may lock the account.
+  it('answers once per host and port for each proxy applied, then turns the request down', async () => {
+    await applyElectronSessionProxy(PROXY)
+    const proxy = { isProxy: true, host: 'proxy.example', port: 3128 }
+
+    expect(signIn(proxy).answer).toEqual([['ana', 'pa ss']])
+    expect(signIn(proxy)).toEqual({ prevented: true, answer: [[]] })
+    expect(proxySignIn(proxy, 'updater')).not.toBeNull()
+    expect(proxySignIn(proxy, 'updater')).toBeNull()
+
+    await applyElectronSessionProxy(PROXY)
+    expect(signIn(proxy).answer).toEqual([['ana', 'pa ss']])
+  })
+
   it('answers no credentials request once the proxy is cleared, or for one without them', async () => {
     await applyElectronSessionProxy(PROXY)
     await applyElectronSessionProxy(null)
-    expect(proxySignIn({ isProxy: true, host: 'proxy.example', port: 3128 })).toBeNull()
+    expect(proxySignIn({ isProxy: true, host: 'proxy.example', port: 3128 }, 'updater')).toBeNull()
 
     await applyElectronSessionProxy({
       ...PROXY,
@@ -103,8 +132,8 @@ describe("Electron's sessions behind the Host's proxy", () => {
       httpsProxy: 'http://proxy.example:3128',
     })
     expect(signIn({ isProxy: true, host: 'proxy.example', port: 3128 })).toEqual({
-      prevented: false,
-      answer: [],
+      prevented: true,
+      answer: [[]],
     })
   })
 })

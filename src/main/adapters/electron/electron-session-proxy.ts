@@ -14,20 +14,26 @@ const UPDATER_PARTITION = 'electron-updater'
 const DEFAULT_PORTS: Readonly<Record<string, number>> = { 'http:': 80, 'https:': 443 }
 
 let current: HostProxy | null = null
+/** A host name or IPv4 address with a port has one colon; an IPv6 address has more. */
+const HOST_PORT_PARTS = 2
+/** Who asked for the proxy's sign-in at which host and port since the proxy was applied. */
+const answered = new Set<string>()
 let answeringSignIn = false
 
 /**
- * Chromium's form of `NO_PROXY`: a host name covers itself and every subdomain, as curl's does,
- * and an IP address only itself, an IPv6 one in brackets.
+ * Chromium's form of `NO_PROXY`: a host name, with or without a port, covers itself and every
+ * subdomain, as curl's does; an IP address only itself, an IPv6 one in brackets; a CIDR range
+ * (`10.0.0.0/8`) and a bracketed IPv6 address with a port as written.
  */
 function bypassRules(noProxy: string) {
   return noProxy
-    .split(',')
-    .map((entry) => entry.trim().replace(/^\*?\./u, ''))
+    .split(/[,\s]+/u)
+    .map((entry) => entry.replace(/^\*?\./u, ''))
     .filter((entry) => entry !== '')
     .flatMap((entry) => {
-      if (entry === '*' || /^[\d.]+$/u.test(entry)) return [entry]
-      return entry.includes(':') ? [`[${entry}]`] : [entry, `*.${entry}`]
+      if (entry === '*' || entry.includes('/') || entry.startsWith('[')) return [entry]
+      if (entry.split(':').length > HOST_PORT_PARTS) return [`[${entry}]`]
+      return /^[\d.]+(?::\d+)?$/u.test(entry) ? [entry] : [entry, `*.${entry}`]
     })
     .join(',')
 }
@@ -46,9 +52,20 @@ function proxyRules(proxy: HostProxy) {
     .join(';')
 }
 
-/** The user name and password of the proxy that asks, when its address carries them. */
-export function proxySignIn(authInfo: Pick<AuthInfo, 'isProxy' | 'host' | 'port'>) {
+/**
+ * The user name and password of the proxy that asks, when its address carries them: once for each
+ * of `asker` (the app's sessions, or electron-updater's) and host and port, until a proxy is
+ * applied again. A wrong saved password is not sent again and again, which could lock a corporate
+ * account; Chromium keeps the credentials a session's proxy accepted.
+ */
+export function proxySignIn(
+  authInfo: Pick<AuthInfo, 'isProxy' | 'host' | 'port'>,
+  asker: 'app' | 'updater',
+) {
   if (!authInfo.isProxy || current === null) return null
+  const attempt = `${asker} ${authInfo.host}:${String(authInfo.port)}`
+  if (answered.has(attempt)) return null
+  answered.add(attempt)
   for (const address of [current.httpsProxy, current.httpProxy]) {
     if (address === '') continue
     const url = new URL(address)
@@ -71,16 +88,19 @@ function answerSignIn() {
   if (answeringSignIn) return
   answeringSignIn = true
   app.on('login', (event, _webContents, _details, authInfo, callback) => {
-    const signIn = proxySignIn(authInfo)
-    if (signIn === null) return
+    // A website's sign-in is Chromium's to handle; a proxy's is answered or turned down here.
+    if (!authInfo.isProxy) return
     event.preventDefault()
-    callback(signIn.username, signIn.password)
+    const signIn = proxySignIn(authInfo, 'app')
+    if (signIn === null) callback()
+    else callback(signIn.username, signIn.password)
   })
 }
 
 /** Points the default and updater sessions at `proxy`, or back at the system's settings. */
 export async function applyElectronSessionProxy(proxy: HostProxy | null) {
   current = proxy
+  answered.clear()
   if (proxy !== null) answerSignIn()
   const config: ProxyConfig =
     proxy === null

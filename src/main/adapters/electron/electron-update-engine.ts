@@ -14,14 +14,18 @@ let answeringProxySignIn = false
 
 /**
  * electron-updater asks for a proxy's credentials through its `login` event. A proxy whose
- * address carries them is answered (ADR 0107).
+ * address carries them is answered (ADR 0107); any other request is turned down, since one left
+ * unanswered keeps the update check waiting.
  */
 function answerProxySignIn(engine: AppUpdater) {
   if (answeringProxySignIn) return
   answeringProxySignIn = true
   engine.on('login', (authInfo, callback) => {
-    const signIn = proxySignIn(authInfo)
-    if (signIn !== null) callback(signIn.username, signIn.password)
+    const signIn = proxySignIn(authInfo, 'updater')
+    // It is Electron's ClientRequest `login` callback, which cancels when called with no
+    // credentials; electron-updater's type asks for both.
+    if (signIn === null) Reflect.apply(callback, undefined, [])
+    else callback(signIn.username, signIn.password)
   })
 }
 

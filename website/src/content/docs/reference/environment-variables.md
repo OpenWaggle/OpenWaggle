@@ -75,7 +75,7 @@ OpenWaggle reads these when no proxy is saved in **Settings** > **Connections** 
 | --- | --- | --- |
 | `HTTPS_PROXY` | The proxy for `https` requests | `HTTP_PROXY` |
 | `HTTP_PROXY` | The proxy for `http` requests | Not set, so requests go direct |
-| `NO_PROXY` | Hosts reached directly, separated by commas. `localhost`, `127.0.0.1` and `::1` are always added | Loopback only |
+| `NO_PROXY` | Hosts reached directly, separated by commas, each with an optional `:port`. `localhost`, `127.0.0.1` and `::1` are always added. A range such as `10.0.0.0/8` applies to update checks and the app's windows, but OpenWaggle's own requests, such as model and MCP requests, ignore it | Loopback only |
 
 A proxy saved in Settings is passed to the commands OpenWaggle starts as all six variables, in both cases, with `NO_PROXY` from your environment plus loopback. Your own values come back when you remove it.
 
