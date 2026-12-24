@@ -46,6 +46,7 @@ function schemaOf(tool: ToolDefinition) {
         action?: { enum?: unknown[] }
         agent?: { description?: string; type?: unknown }
         target?: unknown
+        timeoutMs?: unknown
       }
     },
     unknown
@@ -88,6 +89,18 @@ describe('hive two-tier schema', () => {
     const { target } = schemaOf(register()).properties
     expect(target).toMatchObject({ type: 'object' })
     expect(target).not.toHaveProperty('anyOf')
+  })
+
+  // Regression: waggle_wait's shorter bound made `timeoutMs` a union of two integers, about 20
+  // o200k tokens on every root Session's first request (#734 took the Queen's over its budget).
+  it('declares integers that differ only in bounds as one integer with the widest', () => {
+    const { timeoutMs } = schemaOf(register()).properties
+    expect(timeoutMs).toEqual({
+      type: 'integer',
+      minimum: 0,
+      maximum: 1_800_000,
+      description: 'Required for wait.',
+    })
   })
 
   it('leaves string bounds and distinct items to the full contract check', async () => {
