@@ -148,4 +148,51 @@ describe('a comment’s Markdown', () => {
     expect(prose).not.toHaveClass('[&_table]:w-max')
     expect(prose).not.toHaveClass('[&_td_code]:whitespace-nowrap')
   })
+
+  // A comment's author never puts a script, a handler, a script link or an image the Host did not
+  // read on the page. Checked against `urlTransform={safeMarkdownUrlTransform}` (ChangeRequestMarkdown
+  // .tsx: the data and relative images) and `return images({ source: src, alt: alt ?? '' })`
+  // (markdown-image.tsx). Raw HTML is never parsed (no rehype-raw), so it shows as text; parsed, the
+  // sanitizer (`[rehypeSanitize, safeMarkdownSanitizeSchema]`) is what keeps it out. A script link
+  // has three guards (the sanitizer's protocols, the URL transform, `SafeMarkdownLink`): it fails only
+  // with all three removed.
+  it('draws no script, handler, script link or image the Host did not read', async () => {
+    answerReads({
+      image: {
+        ok: true,
+        value: { status: 'image', dataUrl: PIXEL, mimeType: 'image/png', bytes: 8 },
+      },
+    })
+    const { container } = renderWithQueryClient(
+      <ChangeRequestMarkdown images={subjectImages(SUBJECT, true)}>
+        {[
+          '<script>window.ran = true</script>',
+          '<img src="https://x.test/raw.png" onerror="window.ran = true">',
+          '<a href="javascript:window.ran = true">raw link</a>',
+          '[markdown link](javascript:window.ran=true)',
+          '![inline](data:image/png;base64,iVBORw0KGgo=)',
+          '![relative](./a.png)',
+          '![remote](https://x.test/a.png)',
+        ].join('\n\n')}
+      </ChangeRequestMarkdown>,
+    )
+    act(() => comeIntoView())
+    await screen.findByRole('img', { name: 'remote' })
+
+    const elements = [...container.querySelectorAll('*')]
+    expect(container.querySelector('script')).toBeNull()
+    expect(elements.flatMap((element) => element.getAttributeNames())).not.toContainEqual(
+      expect.stringMatching(/^on/u),
+    )
+    const hrefs = [...container.querySelectorAll('a')].map((link) => link.getAttribute('href'))
+    expect(hrefs.filter((href) => href !== null && !href.startsWith('https://'))).toEqual([])
+    expect(screen.getByText('markdown link').closest('a')).toBeNull()
+    // The one image drawn is the Host's answer; the others are named, never fetched.
+    expect(screen.getByText('[Image: inline]')).toBeInTheDocument()
+    expect(screen.getByText('[Image: relative]')).toBeInTheDocument()
+    expect(
+      [...container.querySelectorAll('img')].map((image) => image.getAttribute('src')),
+    ).toEqual([PIXEL])
+    expect(sectionsRead()).toEqual(['image'])
+  })
 })
