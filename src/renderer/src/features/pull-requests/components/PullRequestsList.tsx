@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { useReadHostPageUrls } from '@/queries/change-request-page'
 import { listQuery, type PullRequestLists } from '../hooks/usePullRequestLists'
 import { useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
-import { pullRequestListContent } from '../lib/pull-request-list-content'
+import { pullRequestListContent, staleListReadAt } from '../lib/pull-request-list-content'
 import {
   groupCountLabel,
   type PullRequestGroup,
@@ -19,6 +19,7 @@ import {
   NoHostConnected,
   NothingToList,
   PullRequestRowSkeletons,
+  StaleListNotice,
 } from './PullRequestsListStates'
 import { moveBetweenRows, type PullRequestRowsFocus, rowsFocus } from './pull-request-rows-focus'
 
@@ -117,11 +118,9 @@ export function PullRequestsList({
   const clearFilters = usePullRequestsViewStore((state) => state.clearFilters)
   const [focused, setFocused] = useState<string | null>(null)
   const filtered = hasFilters(lists.choice)
-  const content = pullRequestListContent(
-    tab,
-    { 'review-requested': lists.review, mine: lists.mine, involved: lists.involved },
-    filtered,
-  )
+  const reads = { 'review-requested': lists.review, mine: lists.mine, involved: lists.involved }
+  const content = pullRequestListContent(tab, reads, filtered)
+  const staleSince = staleListReadAt(tab, reads)
   const urls =
     content.kind === 'groups'
       ? content.groups.flatMap((group) => group.rows.map((row) => row.url))
@@ -161,6 +160,9 @@ export function PullRequestsList({
         <ListReadError error={content.error} onRetry={lists.refresh} />
       ) : null}
       {content.kind === 'no-host' ? <NoHostConnected /> : null}
+      {staleSince === null || content.kind === 'error' ? null : (
+        <StaleListNotice readAt={staleSince} onRetry={lists.refresh} />
+      )}
       {content.kind === 'empty' || content.kind === 'groups'
         ? content.shared.map((failure) => (
             <PullRequestHostFailureRow key={failure.host} entry={failure} onRetry={lists.refresh} />

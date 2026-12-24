@@ -1,10 +1,12 @@
 import type {
   ChangeRequestListQuery,
   ChangeRequestPageList,
+  ChangeRequestReviewFigure,
 } from '@shared/types/change-request-page'
 import { hashKey, queryOptions, skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { api } from '@/shared/lib/ipc'
+import { figureKeepingLastCounts } from './change-request-figure-counts'
 import { changeRequestPageKeys } from './change-request-page-keys'
 import { useChangeRequestPageEvents } from './change-request-page-events'
 import { freshListArguments } from './change-request-refresh'
@@ -121,15 +123,20 @@ export function useReadHostPageUrls(
 
 /**
  * The Sidebar's figure (`ChangeRequestReviewFigure`): open requests waiting on the person's review
- * across hosts, `capped` when it means "at least" ("20+"), and each host's own count or failure.
- * Null until the first read answers.
+ * across hosts, `capped` when it means "at least" ("20+"), and each host's own count or failure. A
+ * host whose read fails after it answered keeps its last count. Null until the first read answers.
  */
 export function useChangeRequestFigure() {
   useChangeRequestPageEvents()
+  const queryClient = useQueryClient()
   const read = useQuery(
     queryOptions({
       queryKey: changeRequestPageKeys.figure,
-      queryFn: () => api.readChangeRequestFigure(...freshListArguments()),
+      queryFn: async () =>
+        figureKeepingLastCounts(
+          queryClient.getQueryData<ChangeRequestReviewFigure>(changeRequestPageKeys.figure),
+          await api.readChangeRequestFigure(...freshListArguments()),
+        ),
       staleTime: LIST_STALE_MS,
       refetchInterval: FIGURE_REFRESH_MS,
     }),

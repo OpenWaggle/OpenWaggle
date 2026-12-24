@@ -1,6 +1,15 @@
 import { useNavigate } from '@tanstack/react-router'
-import { GitPullRequest, type LucideIcon, PlugZap, SearchX, TriangleAlert } from 'lucide-react'
+import {
+  CircleAlert,
+  GitPullRequest,
+  type LucideIcon,
+  PlugZap,
+  SearchX,
+  TriangleAlert,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useNow } from '@/shared/hooks/useNow'
+import { formatRelativeTime } from '@/shared/lib/format'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import type { PullRequestListTab } from '../lib/pull-request-list-model'
@@ -135,5 +144,33 @@ export function ListReadError({
     >
       {ipcErrorMessage(error)}
     </ListMessage>
+  )
+}
+
+/**
+ * A read again that failed after the list had rows: one quiet line where the list's other notices
+ * go, saying how old the rows shown are, with Retry.
+ */
+export function StaleListNotice({
+  readAt,
+  onRetry,
+}: {
+  readonly readAt: number
+  readonly onRetry: () => void
+}) {
+  const now = useNow()
+  return (
+    <div
+      role="status"
+      className="flex min-w-0 items-start gap-2.5 rounded-md px-2.5 py-2 text-xs text-text-tertiary"
+    >
+      <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+      <p className="min-w-0 flex-1">
+        Could not refresh. Showing what was read {formatRelativeTime(readAt, now)}.{' '}
+        <Button variant="link" size="none" className="text-xs" onClick={onRetry}>
+          Retry
+        </Button>
+      </p>
+    </div>
   )
 }

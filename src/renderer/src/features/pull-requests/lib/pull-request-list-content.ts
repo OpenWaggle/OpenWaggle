@@ -12,6 +12,8 @@ import {
 export interface ViewRead {
   readonly result: ChangeRequestPageList | null
   readonly error: unknown
+  /** When `result` was read, epoch milliseconds; 0 before it was. */
+  readonly readAt?: number
 }
 
 /** What the list area shows for a tab. */
@@ -74,4 +76,19 @@ export function pullRequestListContent(
   const nothing = groups.every((group) => group.rows.length === 0 && group.failures.length === 0)
   content = nothing ? { kind: 'empty', filtered, shared } : { kind: 'groups', shared, groups }
   return content
+}
+
+/**
+ * When the oldest rows a tab shows were read, if a read of one of its views failed after it had
+ * answered: the list keeps those rows and says how old they are. Null while every read is current.
+ */
+export function staleListReadAt(
+  tab: PullRequestListTab,
+  reads: Readonly<Record<PullRequestListView, ViewRead>>,
+) {
+  const stale = tabViews(tab)
+    .map((view) => reads[view])
+    .filter((read) => read.result !== null && Boolean(read.error))
+    .map((read) => read.readAt ?? 0)
+  return stale.length === 0 ? null : Math.min(...stale)
 }

@@ -114,7 +114,7 @@ describe('the list (stories 35 and 37)', () => {
 })
 
 describe('a read again', () => {
-  it('keeps the rows it showed when a read again fails', async () => {
+  it('keeps the rows it showed when a read again fails, says how old they are, and retries', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await renderPullRequestsPage()
     await waitFor(() => expect(rows()).toHaveLength(3))
@@ -128,6 +128,14 @@ describe('a read again', () => {
     expect(listReads()).toBeGreaterThan(before)
     expect(rows()).toHaveLength(3)
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    const notice = await screen.findByRole('status')
+    expect(notice).toHaveTextContent('Could not refresh. Showing what was read just now.')
+
+    host.lists.set('involved', pageList(hostRows([REVIEW, MINE, OTHER])))
+    fireEvent.click(within(notice).getByRole('button', { name: 'Retry' }))
+
+    await waitFor(() => expect(screen.queryByText(/Could not refresh/)).toBeNull())
+    expect(rows()).toHaveLength(3)
   })
 })
 
