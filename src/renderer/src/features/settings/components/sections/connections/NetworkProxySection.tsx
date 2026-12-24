@@ -40,6 +40,8 @@ export function NetworkProxySection() {
   const [value, setValue] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** A save that was written but could not be applied: not the field's fault. */
+  const [notice, setNotice] = useState<string | null>(null)
   const state = proxy.data
 
   async function save(address: string) {
@@ -47,10 +49,12 @@ export function NetworkProxySection() {
     setSaving(true)
     try {
       const result = await api.saveNetworkProxy(address)
-      if (!result.ok) {
+      setNotice(null)
+      if (!result.ok && result.state === undefined) {
         setError(result.error)
         return
       }
+      if (!result.ok) setNotice(result.error)
       setError(null)
       setValue('')
       queryClient.setQueryData(queryKeys.networkProxy, result.state)
@@ -120,6 +124,11 @@ export function NetworkProxySection() {
         {error === null ? null : (
           <p id={errorId} role="alert" className="text-xs text-error-text">
             {error}
+          </p>
+        )}
+        {notice === null ? null : (
+          <p role="alert" className="text-xs text-error-text">
+            {notice}
           </p>
         )}
         {proxy.isError ? (

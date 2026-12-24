@@ -174,7 +174,12 @@ export async function saveNetworkProxy(address: string) {
   if (!written.ok) return written
   const failure = await setHostProxySetting(written.setting)
   if (failure !== null) {
-    const refused: NetworkProxySaveResult = { ok: false, error: failure }
+    // The setting is written: the window shows it, and `problem` says why it is not in use.
+    const refused: NetworkProxySaveResult = {
+      ok: false,
+      error: 'The address is saved, but it is not in use.',
+      state: await readNetworkProxyState(),
+    }
     return refused
   }
   const saved: NetworkProxySaveResult = { ok: true, state: await readNetworkProxyState() }

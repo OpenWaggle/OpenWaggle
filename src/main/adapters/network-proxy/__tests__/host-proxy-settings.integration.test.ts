@@ -147,7 +147,11 @@ describe('Settings > Connections > Network proxy', () => {
     await applyPiNetworkProxy(null)
 
     const problem = `The proxy ${proxy.origin} could not be applied: the session refused it`
-    expect(failed).toEqual({ ok: false, error: problem })
+    expect(failed).toEqual({
+      ok: false,
+      error: 'The address is saved, but it is not in use.',
+      state: expect.objectContaining({ saved: proxy.origin, active: null, problem }),
+    })
     expect(afterFailure).toMatchObject({ active: null, problem })
     expect(environment.HTTPS_PROXY).toBeUndefined()
     expect(retried).toMatchObject({

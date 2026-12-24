@@ -17,4 +17,9 @@ export interface NetworkProxyState {
 
 export type NetworkProxySaveResult =
   | { readonly ok: true; readonly state: NetworkProxyState }
-  | { readonly ok: false; readonly error: string }
+  | {
+      readonly ok: false
+      readonly error: string
+      /** What Settings shows when the address was saved but could not be applied. */
+      readonly state?: NetworkProxyState
+    }

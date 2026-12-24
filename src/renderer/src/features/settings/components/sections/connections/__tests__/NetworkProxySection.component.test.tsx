@@ -82,6 +82,30 @@ describe('NetworkProxySection', () => {
     expect(field).toHaveAttribute('aria-invalid', 'true')
   })
 
+  // The address is written, but the proxy could not be applied: the section shows what is saved.
+  it('says the address is saved and not in use when it could not be applied', async () => {
+    const problem =
+      'The proxy http://proxy.example:8080 could not be applied: the session refused it'
+    mocks.saveNetworkProxy.mockResolvedValue({
+      ok: false,
+      error: 'The address is saved, but it is not in use.',
+      state: { ...FROM_SHELL, saved: 'http://proxy.example:8080', problem },
+    })
+    renderWithQueryClient(<NetworkProxySection />)
+    const field = await screen.findByLabelText('Proxy address')
+
+    fireEvent.change(field, { target: { value: 'http://proxy.example:8080' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The address is saved, but it is not in use.',
+    )
+    expect(screen.getByText(problem)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
+    expect(field).toHaveValue('')
+    expect(field).not.toHaveAttribute('aria-invalid')
+  })
+
   it('says what Remove does, and removes the saved proxy for the shell one', async () => {
     const saved: NetworkProxyState = {
       ...FROM_SHELL,
