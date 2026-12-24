@@ -37,6 +37,10 @@ import { hiveResultText } from './sessions-tool-result'
 import { executeScheduleToolAction } from './sessions-tool-schedule-approval'
 import { isSessionsToolScheduleAction } from './sessions-tool-schedule-payload'
 import { scheduledTasksToolResult } from './sessions-tool-schedule-result'
+import {
+  buildSessionsToolWagglePayload,
+  isSessionsToolWaggleAction,
+} from './sessions-tool-waggle-payload'
 import { resolveSessionsToolSessionLinks } from './sessions-tool-session-links'
 import {
   sessionsToolUnavailableNotes,
@@ -146,6 +150,15 @@ async function executeSessionsToolCall(
     return result.contract === 'scheduled-tasks-v1'
       ? scheduledTasksToolResult(result)
       : successfulToolResult(result)
+  }
+  if (isSessionsToolWaggleAction(params)) {
+    return successfulToolResult(
+      await sendSessionsToolCommand(
+        input,
+        buildSessionsToolWagglePayload(params, { ...input, toolCallId }),
+        signal,
+      ),
+    )
   }
   const initialPayload = buildSessionsToolPayload(params, input)
   await authorizeAttachments(initialPayload, ctx, signal)

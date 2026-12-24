@@ -6,6 +6,7 @@ import { routeSessionLinkLaunch, type SessionLinkLaunchRoute } from './top-level
 const TOP_LEVEL_CLI_GROUPS = [
   'hive',
   'schedules',
+  'waggle',
   'agents',
   'access',
   'mcp',

@@ -3,9 +3,12 @@
  * (ADR 0100), in `parallel_waggle_groups` and `parallel_waggle_members`. Every method fails only
  * when the database does, which the service treats as a defect.
  */
+import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SessionId } from '@shared/types/brand'
 import type { ParallelWaggleGroupId, ParallelWaggleMemberId } from '@shared/types/brand'
 import type { SupportedModelId } from '@shared/types/llm'
+import type { LocalSessionProfileScope } from '@shared/types/local-session-profile'
+import type { SessionCapability } from '@shared/types/session-capability'
 import type {
   ParallelWaggleFusionMode,
   ParallelWaggleMemberRole,
@@ -29,6 +32,19 @@ export interface ParallelWaggleStoredVariant {
   readonly attachmentIds: readonly string[]
 }
 
+/**
+ * What the caller that started a group may do and where: the capabilities and scope `hive launch`
+ * hands the Sessions it makes, and the directory it works in (ADR 0106). The Host builds every nested launch, fork and message of
+ * the group from them, so an Attempt carries the restrictions the same caller's `hive launch`
+ * would give it.
+ */
+export interface ParallelWaggleGroupAuthority {
+  readonly capabilities: readonly SessionCapability[]
+  readonly scope: LocalSessionProfileScope
+  /** Where the caller works, which the lifecycle moves a root of the scope to a new Session from. */
+  readonly workingDirectory?: string
+}
+
 export interface ParallelWaggleGroupRecord {
   readonly id: ParallelWaggleGroupId
   readonly idempotencyKey: string
@@ -49,6 +65,17 @@ export interface ParallelWaggleGroupRecord {
   /** When the automatic Fusion was claimed, and the Fusion that claim planned (null until then). */
   readonly autoFusionClaimedAt: number | null
   readonly autoFusionMemberId: ParallelWaggleMemberId | null
+  /**
+   * The Authorization ceiling every Session the Host makes or messages for the group is held to:
+   * the narrowest ceiling of the callers that started or changed it (ADR 0106). Null is a group the
+   * person started, which nothing narrows.
+   */
+  readonly authorizationCeiling: AgentAuthorizationMode | null
+  /**
+   * The capabilities and scope of the callers that started or changed the group, narrowed as the
+   * ceiling is (ADR 0106). Null is a group the person started, which nothing narrows.
+   */
+  readonly authority: ParallelWaggleGroupAuthority | null
   readonly status: ParallelWaggleGroupLifecycle
   readonly createdAt: number
   readonly updatedAt: number
@@ -89,11 +116,15 @@ export interface ParallelWaggleGroupRepositoryShape {
   readonly getGroup: (id: ParallelWaggleGroupId) => Effect.Effect<ParallelWaggleGroupRecord | null>
   /** Every active group, newest first. */
   readonly listActiveGroups: () => Effect.Effect<readonly ParallelWaggleGroupRecord[]>
-  /** The group and its first members, in one transaction. */
+  /**
+   * The group and its first members, in one transaction. False when a member's Session already
+   * holds a member row (of any group, in any membership): nothing is written then, as a Session
+   * belongs to at most one group.
+   */
   readonly insertGroup: (
     group: ParallelWaggleGroupRecord,
     members: readonly ParallelWaggleMemberRecord[],
-  ) => Effect.Effect<void>
+  ) => Effect.Effect<boolean>
   readonly insertMembers: (members: readonly ParallelWaggleMemberRecord[]) => Effect.Effect<void>
   /** Every member of the group, whatever its membership, by role, index and creation. */
   readonly listMembers: (
@@ -124,6 +155,16 @@ export interface ParallelWaggleGroupRepositoryShape {
     groupId: ParallelWaggleGroupId,
     status: ParallelWaggleGroupLifecycle,
   ) => Effect.Effect<void>
+  /** Holds the group's Sessions to a narrower ceiling and authority from now on. */
+  readonly setGroupHold: (
+    groupId: ParallelWaggleGroupId,
+    hold: {
+      readonly authorizationCeiling: AgentAuthorizationMode | null
+      readonly authority: ParallelWaggleGroupAuthority | null
+    },
+  ) => Effect.Effect<void>
+  /** Removes a group and its members, as if it was never made (an ask whose every send failed). */
+  readonly deleteGroup: (groupId: ParallelWaggleGroupId) => Effect.Effect<void>
   readonly setGroupTitle: (groupId: ParallelWaggleGroupId, title: string) => Effect.Effect<void>
   readonly setPromptAttachmentIds: (
     groupId: ParallelWaggleGroupId,

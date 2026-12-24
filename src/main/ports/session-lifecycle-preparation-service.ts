@@ -6,6 +6,7 @@ import type {
   SessionId,
   WorkspaceId,
 } from '@shared/types/brand'
+import type { LocalSessionProfileScope } from '@shared/types/local-session-profile'
 import type { SessionCapability } from '@shared/types/session-capability'
 import type { SessionLifecycleRequest } from '@shared/types/session-lifecycle'
 import { Context, type Effect } from 'effect'
@@ -29,6 +30,8 @@ export interface PrepareSessionLifecycleInput {
   readonly callerId: string
   readonly callerCapabilities?: readonly SessionCapability[]
   readonly callerAuthorizationCeiling?: AgentAuthorizationMode
+  /** The reach of the caller's authority; absent for the person, who reaches everything. */
+  readonly callerAuthorityScope?: LocalSessionProfileScope
   readonly initiatingWorkingDirectory?: string
   readonly request: SessionLifecycleRequest
   readonly identities: SessionLifecycleAllocatedIdentities

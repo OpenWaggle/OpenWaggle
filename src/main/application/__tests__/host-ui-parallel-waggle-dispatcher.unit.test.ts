@@ -41,6 +41,10 @@ const FakeParallelWaggleServiceLive = Layer.succeed(
   ParallelWaggleService.of({
     listGroups: () => Effect.succeed([]),
     getGroup: () => Effect.succeed(null),
+    groupForKey: () => Effect.succeed(null),
+    inspectGroup: () => Effect.succeed(null),
+    readReplies: () => Effect.succeed([]),
+    askOtherModels: refuseWith('ask-other-models'),
     createGroup: refuseWith('create-group'),
     addAttempt: refuseWith('add-attempt'),
     startFusion: refuseWith('start-fusion'),

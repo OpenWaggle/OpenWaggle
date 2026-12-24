@@ -357,6 +357,25 @@ OpenWaggle works out `nextActor` each time you read, by the same rule the Hive p
 | `exports_wait` | `sessions:export`, `sessions:read` | Waits for a file export to finish. |
 | `exports_watch` | per event | Streams export events. CLI and MCP only. |
 
+## Parallel Waggle
+
+The `hive` tool's `waggle_*` actions run a [Parallel Waggle](/docs/using-openwaggle/waggle-mode#run-a-parallel-waggle) from an agent. They are the [`openwaggle waggle`](/docs/developer-workflow/command-line#waggle) commands and the `openwaggle_waggle` MCP operations, with `waggle_` in front of the name. The tool offers each action to a session that holds the capability in the table below, so a session that cannot launch one can still read, wait for, keep or archive a group. Starting a group needs `sessions:create` and `sessions:start`.
+
+| Action | Capability | What it does |
+| --- | --- | --- |
+| `waggle_run` | `sessions:create`, `sessions:start` (and `sessions:read` with `fromSession`) | Sends `prompt` to `models` or a `lineup`, else the default lineup, and returns the group ID |
+| `waggle_wait` | `sessions:read` | Waits until the attempts settle, for at most `timeoutMs` |
+| `waggle_read` | `sessions:read` | Returns each attempt's status, final reply, lines changed and session ID |
+| `waggle_fuse` | `sessions:create`, `sessions:start` | Starts a fusion of the finished attempts |
+| `waggle_keep` | `sessions:organize` | Keeps one session and archives the others |
+| `waggle_list` | `sessions:discover` | Lists the groups that are not archived |
+| `waggle_archive`, `waggle_rename` | `sessions:organize` | Archives the group, or renames it |
+| `waggle_retry` | `sessions:message` | Sends an attempt's message again |
+
+The attempts are ordinary top-level sessions. They are not the calling session's workers, nothing links them to it, and nothing wakes the agent when they finish. The agent calls `waggle_read`, or `waggle_wait` with a `timeoutMs` of at most 270000, until `settled` is true.
+
+`waggle_run` with `fromSession` and an `idempotencyKey` that fails because no attempt could be sent the message needs a new key to try again. The same key reuses the attempts it forked, which are archived.
+
 ## Scheduled tasks
 
 The `hive` tool's `schedule_list`, `schedule_read` and `schedule_runs` need `schedules:read`. `schedule_create`, `schedule_update`, `schedule_delete` and `schedule_run_now` need `schedules:manage`. So does `schedule_outcome`, except in a Heartbeat run, where the agent can always report that run's outcome.

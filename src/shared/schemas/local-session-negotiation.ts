@@ -76,6 +76,7 @@ const [
   reportWakeCapability,
   parallelWaggleCapability,
   memoryProvidersCapability,
+  parallelWaggleOperationsCapability,
 ] = LOCAL_SESSION_CAPABILITIES
 
 const supportedRevisionListSchema = Schema.Array(
@@ -137,6 +138,7 @@ const currentCapabilitySchema = Schema.Tuple([
   Schema.Literal(reportWakeCapability),
   Schema.Literal(parallelWaggleCapability),
   Schema.Literal(memoryProvidersCapability),
+  Schema.Literal(parallelWaggleOperationsCapability),
 ])
 
 export const localSessionNegotiationResultSchema = Schema.Union([

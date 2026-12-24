@@ -114,6 +114,37 @@ describe('the Parallel Waggle workspaces on Git', { timeout: TEST_TIMEOUT_MS }, 
     expect(Exit.isFailure(exit) && Exit.hasDies(exit)).toBe(true)
   })
 
+  it('still reads an Attempt’s diff once the Session it was forked from is gone', async () => {
+    const repository = await createRepository()
+    // The source Session's worktree, with the turn the Attempt forks before (a Turn checkpoint).
+    const source = await worktreeOf(repository, 'source')
+    await writeFile(path.join(source, 'turn.txt'), 'turn\n')
+    await git(source, ['add', '-A'])
+    await git(source, ['commit', '-m', 'turn'])
+    const checkpoint = (await git(source, ['rev-parse', 'HEAD'])).trim()
+    await git(repository, [
+      'update-ref',
+      'refs/openwaggle/turn-checkpoints/source/turn-1',
+      checkpoint,
+    ])
+    // The Attempt's own worktree starts from that commit, and works.
+    const attempt = path.join(await temporaryFolder(), 'attempt')
+    await git(repository, ['worktree', 'add', '-b', 'attempt', attempt, checkpoint])
+    await writeFile(path.join(attempt, 'fix.txt'), 'fix\n')
+    await git(attempt, ['add', '-A'])
+    await git(attempt, ['commit', '-m', 'fix'])
+    // Deleting the source Session removes its worktree, its branch and its checkpoints.
+    await git(repository, ['worktree', 'remove', '--force', source])
+    await git(repository, ['branch', '-D', 'source'])
+    await git(repository, ['update-ref', '-d', 'refs/openwaggle/turn-checkpoints/source/turn-1'])
+    await git(repository, ['reflog', 'expire', '--expire=now', '--all'])
+    await git(repository, ['gc', '--prune=now', '--quiet'])
+    const stats = await Effect.runPromise(
+      workspaces().diffStats({ workingPath: attempt, baseCommit: checkpoint }),
+    )
+    expect(stats).toEqual({ additions: 1, deletions: 0, files: 1 })
+  })
+
   it('answers null for a folder it cannot measure', async () => {
     const folder = await temporaryFolder()
     const base = await Effect.runPromise(workspaces().resolveBase(folder))

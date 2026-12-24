@@ -60,9 +60,10 @@ export const REPORT_WAKE_MIGRATION_ID = 100
 export const CHANGE_REQUEST_LINK_MIGRATION_ID = 101
 export const PARALLEL_WAGGLE_GROUP_MIGRATION_ID = 102
 export const CHANGE_REQUEST_WATCH_MIGRATION_ID = 103
+export const PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION_ID = 104
 export const SESSION_HOST_FRESH_REVISION = 'fresh-v16'
 export const SESSION_HOST_CUTOVER_REVISION = 'session-host-v2'
 
 // Older binaries must fail closed when a newer migration has touched the target.
 // Newer binaries may still open the baseline and apply their remaining migrations.
-export const SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID = CHANGE_REQUEST_WATCH_MIGRATION_ID
+export const SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID = PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION_ID

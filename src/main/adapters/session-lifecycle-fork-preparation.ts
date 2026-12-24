@@ -27,6 +27,8 @@ interface ForkSourceRow {
   readonly last_active_node_id: string | null
   readonly pi_adopted: number
   readonly pi_cwd: string | null
+  /** The Chat folder a Chat works in; null for any other Session. */
+  readonly chat_folder_path: string | null
 }
 
 function forkError(operation: string, cause: unknown) {
@@ -57,6 +59,10 @@ function sourceDetail(row: ForkSourceRow, command: ForkSessionCommand) {
       ? { piEntryNodeIdPrefix: discoveredPiEntryNodeIdPrefix(command.sourceSessionId) }
       : {}),
     ...(row.pi_cwd ? { piSessionCwd: row.pi_cwd } : {}),
+    // A Chat's Pi session runs in its Chat folder, which the kernel reads from here (ADR 0076).
+    ...(row.project_path === null && row.chat_folder_path
+      ? { chatFolderPath: row.chat_folder_path }
+      : {}),
   }
   return detail
 }
@@ -101,7 +107,13 @@ export function prepareLifecycleFork(input: {
         worktree_base_ref, worktree_start_from_origin,
         authorization_mode_override, last_active_node_id,
         EXISTS (SELECT 1 FROM pi_session_adoptions WHERE session_id = sessions.id) AS pi_adopted,
-        (SELECT cwd FROM pi_session_adoptions WHERE session_id = sessions.id) AS pi_cwd
+        (SELECT cwd FROM pi_session_adoptions WHERE session_id = sessions.id) AS pi_cwd,
+        (
+          SELECT workspace_resources.working_path FROM session_workspace_bindings
+          JOIN workspace_resources ON workspace_resources.id = session_workspace_bindings.workspace_id
+          WHERE session_workspace_bindings.session_id = sessions.id
+            AND workspace_resources.kind = 'chat-folder'
+        ) AS chat_folder_path
       FROM sessions WHERE id = ${input.command.sourceSessionId} LIMIT 1
     `
       const row = rows[0]

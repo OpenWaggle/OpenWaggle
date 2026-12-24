@@ -101,6 +101,7 @@ export function executeSessionLifecycle(input: ExecuteSessionLifecycleCommandInp
       ...(input.callerAuthorizationCeiling
         ? { callerAuthorizationCeiling: input.callerAuthorizationCeiling }
         : {}),
+      ...(input.callerAuthorityScope ? { callerAuthorityScope: input.callerAuthorityScope } : {}),
       ...(input.initiatingWorkingDirectory
         ? { initiatingWorkingDirectory: input.initiatingWorkingDirectory }
         : {}),

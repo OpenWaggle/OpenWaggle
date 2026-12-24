@@ -10,11 +10,18 @@ import type {
   ParallelWaggleRefusalCode,
   ParallelWaggleRefusedOutcome,
 } from '@shared/types/parallel-waggle'
+import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { ParallelWaggleGroupId, ParallelWaggleMemberId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
+import { intersectAuthorityScopes } from '../local-session-authority-limits'
 import type { ParallelWaggleAdmissionShape } from '../../ports/parallel-waggle-admission'
 import type { ParallelWaggleGroupEventsShape } from '../../ports/parallel-waggle-group-events'
-import type { ParallelWaggleGroupRepositoryShape } from '../../ports/parallel-waggle-group-repository'
+import type {
+  ParallelWaggleGroupAuthority,
+  ParallelWaggleGroupRecord,
+  ParallelWaggleGroupRepositoryShape,
+} from '../../ports/parallel-waggle-group-repository'
+import type { ParallelWaggleCommandCaller } from '../../ports/parallel-waggle-service'
 import type { ParallelWaggleSessionsShape } from '../../ports/parallel-waggle-sessions'
 import type { ParallelWaggleSettingsRepositoryShape } from '../../ports/parallel-waggle-settings-repository'
 import type { ParallelWaggleWorkspacesShape } from '../../ports/parallel-waggle-workspaces'
@@ -113,6 +120,96 @@ export function forgetGroupCaches(
   forgetMembers(ctx.caches, [...(ctx.caches.members.get(groupId) ?? []), ...memberIds])
   ctx.caches.members.delete(groupId)
   ctx.caches.published.delete(groupId)
+}
+
+/** The narrower of two ceilings; null is no ceiling at all, the person's. */
+export function narrowerCeiling(
+  left: AgentAuthorizationMode | null | undefined,
+  right: AgentAuthorizationMode | null | undefined,
+) {
+  return left === 'ask-for-approval' || right === 'ask-for-approval'
+    ? ('ask-for-approval' as const)
+    : (left ?? right ?? null)
+}
+
+/** What two callers' authorities both allow; null is no authority at all, the person's. */
+export function narrowerAuthority(
+  left: ParallelWaggleGroupAuthority | null,
+  right: ParallelWaggleGroupAuthority | null | undefined,
+) {
+  if (right === null || right === undefined) return left
+  if (left === null) return right
+  const allowed = new Set(right.capabilities)
+  const narrowed: ParallelWaggleGroupAuthority = {
+    capabilities: left.capabilities.filter((capability) => allowed.has(capability)),
+    scope: intersectAuthorityScopes(left.scope, right.scope),
+    ...(left.workingDirectory === undefined ? {} : { workingDirectory: left.workingDirectory }),
+  }
+  return narrowed
+}
+
+/**
+ * The group as it is held once `caller`'s command is accepted (ADR 0106): nothing is written.
+ *
+ * A caller narrower than the group narrows it for good, so a launch the sweep repeats or an
+ * automatic Fusion is never wider than what the narrowest caller who changed the group was
+ * allowed. What a command narrows depends on what it does:
+ *
+ * - `message` (Retry) only sends a Session its prompt again. It narrows the ceiling, which clamps
+ *   that Run, and leaves the capabilities and scope alone: the caller holds `sessions:message`
+ *   and nothing else, so taking its authority would strip the create and start every later launch
+ *   of the group (a window Fuse, Add model, the sweep's relaunch) makes.
+ * - `create` (Fuse) makes a Session, so its caller reached the project and holds create and start.
+ *   It narrows the ceiling, the capabilities and the scope too.
+ *
+ * A person's group (no authority) never takes a caller's authority on a `message`, and an
+ * unlimited caller never narrows anything.
+ */
+export function narrowedGroup(
+  group: ParallelWaggleGroupRecord,
+  caller: ParallelWaggleCommandCaller | undefined,
+  acting: 'message' | 'create',
+) {
+  const authorizationCeiling = narrowerCeiling(
+    group.authorizationCeiling,
+    caller?.authorizationCeiling,
+  )
+  const authority =
+    acting === 'create' ? narrowerAuthority(group.authority, caller?.authority) : group.authority
+  return { ...group, authorizationCeiling, authority } satisfies ParallelWaggleGroupRecord
+}
+
+/** Stores the hold `narrowed` has over the one `before` had, when it is narrower. */
+export function saveGroupHold(
+  ctx: ParallelWaggleContext,
+  before: ParallelWaggleGroupRecord,
+  narrowed: ParallelWaggleGroupRecord,
+) {
+  return Effect.gen(function* () {
+    if (
+      narrowed.authorizationCeiling === before.authorizationCeiling &&
+      JSON.stringify(narrowed.authority) === JSON.stringify(before.authority)
+    ) {
+      return
+    }
+    yield* ctx.repository.setGroupHold(before.id, {
+      authorizationCeiling: narrowed.authorizationCeiling,
+      authority: narrowed.authority,
+    })
+  })
+}
+
+/** What a new group is held to from the start: what its caller was held to, null for the person. */
+export function callerHold(caller: ParallelWaggleCommandCaller | undefined) {
+  return {
+    authorizationCeiling: caller?.authorizationCeiling ?? null,
+    authority: caller?.authority ?? null,
+  }
+}
+
+/** What a call for the group is held to, as the Host's Sessions take it. */
+export function groupHold(group: ParallelWaggleGroupRecord) {
+  return { authorizationCeiling: group.authorizationCeiling, authority: group.authority }
 }
 
 export function refusal(code: ParallelWaggleRefusalCode, message: string) {

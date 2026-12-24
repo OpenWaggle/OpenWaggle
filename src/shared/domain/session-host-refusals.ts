@@ -246,6 +246,29 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   heartbeat_only: 'conflict',
   wake_check_changed: 'conflict',
   run_not_scheduled: 'conflict',
+  // Parallel Waggle operations (ADR 0106): the group commands' refusals, as `openwaggle waggle`, the
+  // MCP tool and the hive tool report them. The window's own channels use the same codes.
+  'not-implemented': 'internal',
+  'group-not-found': 'not_found',
+  'member-not-found': 'not_found',
+  'member-not-retryable': 'conflict',
+  'invalid-attempt-count': 'usage',
+  'invalid-selection': 'usage',
+  'member-not-finished': 'conflict',
+  'fusion-model-required': 'usage',
+  'model-unavailable': 'not_found',
+  'model-provider-restricted': 'conflict',
+  'project-unavailable': 'not_found',
+  'workspace-unavailable': 'conflict',
+  'group-not-active': 'conflict',
+  'models-required': 'usage',
+  'lineup-not-found': 'not_found',
+  'lineup-ambiguous': 'usage',
+  'prompt-required': 'usage',
+  'project-required': 'usage',
+  'source-not-eligible': 'conflict',
+  'message-not-found': 'not_found',
+  'message-not-resendable': 'conflict',
 } as const satisfies Readonly<Record<string, SessionHostErrorKind>>
 
 export type SessionHostRefusalCode = keyof typeof SESSION_HOST_REFUSAL_KINDS

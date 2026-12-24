@@ -18,6 +18,7 @@ Commands:
   uninstall    Remove the standalone Session Host and its service
   hive         Coordinate Sessions: spawn and message Workers, review Delegations, wait, export
   schedules    Create and manage Scheduled tasks (Heartbeats and Launch schedules)
+  waggle       Run one message on several models at once, then compare, fuse or keep
   agents       Validate, import, explain, and edit Agent definitions
   access       Manage named access profiles for agents and scripts
   mcp          Manage MCP servers, or serve OpenWaggle over MCP

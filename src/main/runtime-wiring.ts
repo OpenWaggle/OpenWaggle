@@ -55,6 +55,10 @@ export function standaloneParallelWaggleLive() {
       ParallelWaggleService.of({
         listGroups: unavailable,
         getGroup: unavailable,
+        groupForKey: unavailable,
+        inspectGroup: unavailable,
+        readReplies: unavailable,
+        askOtherModels: unavailable,
         createGroup: unavailable,
         addAttempt: unavailable,
         startFusion: unavailable,

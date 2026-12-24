@@ -15,6 +15,7 @@ import type {
 import type {
   addParallelWaggleAttemptCommandSchema,
   archiveParallelWaggleGroupCommandSchema,
+  askOtherModelsCommandSchema,
   createParallelWaggleGroupCommandSchema,
   detachParallelWaggleMemberCommandSchema,
   keepParallelWaggleMemberCommandSchema,
@@ -71,6 +72,7 @@ export type ParallelWaggleCreateVariant = SchemaType<typeof parallelWaggleCreate
 export type CreateParallelWaggleGroupCommand = SchemaType<
   typeof createParallelWaggleGroupCommandSchema
 >
+export type AskOtherModelsCommand = SchemaType<typeof askOtherModelsCommandSchema>
 export type AddParallelWaggleAttemptCommand = SchemaType<
   typeof addParallelWaggleAttemptCommandSchema
 >

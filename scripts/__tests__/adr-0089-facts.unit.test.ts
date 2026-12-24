@@ -130,6 +130,14 @@ function valueAfterNewestAdrs(name: string) {
   return change === undefined || now === null ? now : { value: change.from, quantum: now.quantum }
 }
 
+function adrAfter(name: string, index: number) {
+  const now = valueAfterNewestAdrs(name)
+  const [next] = ADRS_AFTER_CHANGES_AFTER_FINAL.slice(index + 1)
+    .flatMap((adr) => budgetGrowths(adr).growths)
+    .filter((growth) => growth.name === name)
+  return next === undefined || now === null ? now : { value: next.from, quantum: now.quantum }
+}
+
 /** The value a budget has before the newest ADRs: where an ADR of them grows it from, else after. */
 function valueBeforeNewestAdrs(name: string) {
   const now = valueAfterNewestAdrs(name)
@@ -310,8 +318,8 @@ describe('ADR 0089', () => {
     expectChangesLeadTo(CHANGES_AFTER_ADRS_AFTER_FINAL, (name) => valueBeforeNewestAdrs(name))
   })
 
-  it('leads each budget a newest ADR grows, in whole quanta, to where a change after it starts', () => {
-    expectAdrsLeadTo(ADRS_AFTER_CHANGES_AFTER_FINAL, (name) => valueAfterNewestAdrs(name))
+  it('leads each budget a newest ADR grows, in whole quanta, to the next newest ADR or to where a change after them starts', () => {
+    expectAdrsLeadTo(ADRS_AFTER_CHANGES_AFTER_FINAL, (name, i) => adrAfter(name, i))
   })
 
   it('leads each budget a change after the newest ADRs moves, in whole quanta, to its value now', () => {

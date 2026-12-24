@@ -250,7 +250,7 @@ New servers go to `~/.openwaggle/mcp.json`, or to `.openwaggle/mcp.json` in the 
 
 You can also go the other way and let another MCP client, such as a different agent tool, work with your OpenWaggle sessions. This is separate from the servers on the **MCP** page, and it does not start with the desktop app.
 
-`openwaggle mcp serve` starts the server. It serves one tool, `openwaggle_hive`, with the same operations as the [`openwaggle hive`](/docs/developer-workflow/hive-cli) command. You decide who the client acts as and what it may reach:
+`openwaggle mcp serve` starts the server. It serves the `openwaggle_hive` tool, with the same operations as the [`openwaggle hive`](/docs/developer-workflow/hive-cli) command. With the grants to launch a session, it also serves `openwaggle_waggle`, which runs a [Parallel Waggle](/docs/using-openwaggle/waggle-mode#run-a-parallel-waggle) in the same way as [`openwaggle waggle`](/docs/developer-workflow/command-line#waggle). You decide who the client acts as and what it may reach:
 
 - Give it an [access profile](/docs/developer-workflow/hive-cli#restricted-external-agent-profiles) with `--profile`, for another agent tool, or your own access as the desktop user with `--owner`. OpenWaggle agents cannot use `--owner`.
 - List the projects or sessions it may reach with `--workspace` or `--session`.

@@ -205,4 +205,44 @@ describe('SQLite Session lifecycle fork persistence', () => {
       operation: 'idempotency-key-reused',
     })
   })
+  // A fork of a Chat makes a Chat folder of its own (`mayMakeChat`): the person, or a Scheduled task
+  // acting for them within limits that reach every project, may. A scope naming projects may not.
+  it.each([
+    ['catalog-wide', { all: true }, 'forked-session'],
+    ['project-scoped', { projectPaths: ['/projects/app'] }, 'rejected'],
+  ] as const)(
+    'answers a fork of a Chat by a %s local user with: %s',
+    async (_name, scope, effect) => {
+      const layer = makeSessionLifecycleTestLayer(path.join(temporaryRoot, 'chat-fork.sqlite'))
+      const input = forkLifecycleInput()
+      const rejected = effect === 'rejected'
+      const outcome = await Effect.runPromise(
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient
+          yield* sql`UPDATE sessions SET project_path = NULL WHERE id = ${'session-parent'}`
+          yield* sql`UPDATE workspace_resources SET project_path = NULL, kind = 'chat-folder'
+            WHERE id = ${'workspace-parent'}`
+          const repository = yield* SessionLifecycleRepository
+          const result = yield* Effect.exit(
+            repository.execute({
+              ...input,
+              callerId: 'local-user:schedule',
+              callerAuthorityScope: scope,
+            }),
+          )
+          const rows = yield* sql<{ readonly authority_scope_snapshot_json: string | null }>`
+            SELECT authority_scope_snapshot_json FROM session_execution_profiles
+            WHERE session_id = ${'session-fork'}`
+          return { result, rows }
+        }).pipe(Effect.provide(layer)),
+      )
+      if (rejected) {
+        expect(outcome.result._tag).toBe('Failure')
+        expect(outcome.rows).toEqual([])
+        return
+      }
+      expect(outcome.result._tag).toBe('Success')
+      expect(outcome.rows).toEqual([{ authority_scope_snapshot_json: null }])
+    },
+  )
 })

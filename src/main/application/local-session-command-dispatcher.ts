@@ -17,6 +17,7 @@ import {
   refreshNamedProfileCaller,
 } from './local-session-command-authorization'
 import { authorizeTargetForCaller } from './local-session-derived-authority'
+import { lifecycleCallerAuthority } from './local-session-lifecycle-caller-authority'
 import { answerMissingTarget } from './local-session-missing-target'
 import type {
   LocalSessionMutationAdmission,
@@ -30,7 +31,10 @@ import {
 } from './local-ui-session-service'
 import { dispatchLocalAccessCommand } from './local-access-command'
 import { dispatchLocalUpdateCommand } from './local-update-command'
-import { executeScheduledTasksRequest } from './scheduled-task-commands'
+import {
+  executeOperationContract,
+  isOperationContractPayload,
+} from './local-session-operation-contracts'
 import {
   preserveOutcomeAfterAttachmentCleanup,
   withSessionAttachmentTransition,
@@ -179,12 +183,8 @@ function dispatchNonHostUiLocalSessionCommandImplementation(
     if (commandPayload.contract === 'local-ui-v1') {
       return yield* executeLocalUiSessionCommand({ caller, payload: commandPayload })
     }
-    if (commandPayload.contract === 'scheduled-tasks-v1') {
-      const response = yield* executeScheduledTasksRequest({
-        caller,
-        request: commandPayload.request,
-      })
-      return { contract: 'scheduled-tasks-v1', response } as const
+    if (isOperationContractPayload(commandPayload)) {
+      return yield* executeOperationContract({ caller, payload: commandPayload }, input.signal)
     }
     if (commandPayload.contract === 'session-query-v2') {
       return yield* dispatchObservedLocalSessionQuery({
@@ -226,14 +226,7 @@ function dispatchNonHostUiLocalSessionCommandImplementation(
       return yield* Effect.gen(function* () {
         const response = yield* executeSessionLifecycleCommand({
           callerId: admittedCaller.callerId,
-          ...(admittedCaller.profileAuthority && callerCapabilities
-            ? {
-                callerCapabilities,
-                callerAuthorizationCeiling: admittedCaller.profileAuthority.authorizationCeiling,
-                callerAuthorityScope:
-                  admittedCaller.baseProfileScope ?? admittedCaller.profileAuthority.scope,
-              }
-            : {}),
+          ...lifecycleCallerAuthority(admittedCaller, callerCapabilities),
           ...(admittedCaller.workingDirectory
             ? { initiatingWorkingDirectory: admittedCaller.workingDirectory }
             : {}),

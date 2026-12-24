@@ -27,6 +27,7 @@ import {
   plannedAttempts,
   refuseAddAttempt,
 } from './parallel-waggle-plan'
+import type { ParallelWaggleCommandCaller } from '../../ports/parallel-waggle-service'
 import { stopMember } from './parallel-waggle-keep'
 import { endGroup, publishGroup } from './parallel-waggle-publish'
 
@@ -71,7 +72,7 @@ export function replayEarlierCommand(
 }
 
 /** A replay of `create-group`: the first command's group, once more launched where it stopped. */
-function replayCreate(ctx: ParallelWaggleContext, groupId: ParallelWaggleGroupId) {
+export function replayCreate(ctx: ParallelWaggleContext, groupId: ParallelWaggleGroupId) {
   return Effect.gen(function* () {
     const group = yield* ctx.repository.getGroup(groupId)
     if (group === null) return refusal('group-not-found', 'The group no longer exists.')
@@ -98,11 +99,12 @@ export function createGroup(
   ctx: ParallelWaggleContext,
   command: CreateParallelWaggleGroupCommand,
   withGroup: GroupLock,
+  caller?: ParallelWaggleCommandCaller,
 ) {
   return Effect.gen(function* () {
     const earlier = yield* ctx.repository.findGroupByKey(command.idempotencyKey)
     if (earlier !== null) return yield* withGroup(earlier.id, replayCreate(ctx, earlier.id))
-    const plan = yield* planGroup(ctx, command)
+    const plan = yield* planGroup(ctx, command, caller)
     if ('status' in plan) return plan
     const { group, attempts } = plan
     let record: ParallelWaggleGroupRecord

@@ -58,6 +58,10 @@ function queryTarget(
 export const SCHEDULED_TASKS_UNAVAILABLE =
   'Scheduled tasks are not available through the Hive MCP adapter: an MCP server holds only transient authority, and a Scheduled task needs a lasting creator whose authority each run revalidates.'
 
+/** Parallel Waggle reaches an MCP client through `openwaggle_waggle`, never this Hive adapter. */
+export const PARALLEL_WAGGLE_UNAVAILABLE =
+  'Parallel Waggle operations are not available through the Hive MCP tool; use openwaggle_waggle.'
+
 function directTarget(payload: LocalSessionCommandPayload) {
   return matchBy(payload, 'contract')
     .with(
@@ -80,6 +84,9 @@ function directTarget(payload: LocalSessionCommandPayload) {
     })
     .with('scheduled-tasks-v1', () => {
       throw new Error(SCHEDULED_TASKS_UNAVAILABLE)
+    })
+    .with('parallel-waggle-v1', () => {
+      throw new Error(PARALLEL_WAGGLE_UNAVAILABLE)
     })
     .with('local-access-v1', () => undefined)
     .with('session-control-v2', controlTarget)
