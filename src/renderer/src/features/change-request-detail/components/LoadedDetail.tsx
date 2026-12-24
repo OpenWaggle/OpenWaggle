@@ -2,11 +2,11 @@ import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
 import { TabReading, useOpenProviderLink } from '@/features/change-request-inspector/components'
-import { useChangeRequestCommits } from '@/queries/change-request-page-sections'
 import {
-  useChangeRequestChecks,
-  useChangeRequestConversation,
-} from '@/queries/change-request-reads'
+  useChangeRequestCommits,
+  useChangeRequestDetailChecks,
+} from '@/queries/change-request-page-sections'
+import { useChangeRequestConversation } from '@/queries/change-request-reads'
 import { useNow } from '@/shared/hooks/useNow'
 import { useDetailTab } from '../hooks/use-detail-tab'
 import type { DetailTab } from '../model/detail-tab'
@@ -40,7 +40,9 @@ export function LoadedDetail({ url, page, onClose, listHidden, onToggleList }: L
   const now = useNow()
   const openLink = useOpenProviderLink('')
   const { tab, select } = useDetailTab()
-  const checks = useChangeRequestChecks(url).outcome
+  // The page's checks read again every minute and on focus. The Checks tab's body reads the same
+  // query, so it shows each new read while the detail is open.
+  const checks = useChangeRequestDetailChecks(url).outcome
   const conversation = useChangeRequestConversation(url).outcome
   const commits = useChangeRequestCommits(url, null).outcome
   const context = pageContext(detail.repository.provider, () => readRequestAgain(queryClient, url))

@@ -16,7 +16,6 @@ const SESSION = 'session-3'
 const mocks = vi.hoisted(() => ({
   readChangeRequest: vi.fn(),
   readChangeRequestLinkedSessions: vi.fn(),
-  listLinkedChangeRequests: vi.fn(),
   prepareAttachmentFromText: vi.fn(),
 }))
 
@@ -24,7 +23,6 @@ vi.mock('@/shared/lib/ipc', async () => ({
   api: (await import('@/test-utils/preload-api')).preloadApi({
     readChangeRequest: mocks.readChangeRequest,
     readChangeRequestLinkedSessions: mocks.readChangeRequestLinkedSessions,
-    listLinkedChangeRequests: mocks.listLinkedChangeRequests,
     prepareAttachmentFromText: mocks.prepareAttachmentFromText,
   }),
 }))
@@ -33,7 +31,7 @@ vi.mock('@/shared/ui/DiffBlock', () => ({
   DiffBlock: ({ patch }: { readonly patch: string }) => <pre>{patch}</pre>,
 }))
 
-function linkedSession() {
+function linkedSession(onRequestBranch = false) {
   return {
     requests: [
       {
@@ -45,6 +43,7 @@ function linkedSession() {
             projectPath: '/work/tools',
             watching: false,
             archived: false,
+            onRequestBranch,
           },
         ],
       },
@@ -52,16 +51,11 @@ function linkedSession() {
   }
 }
 
-function linkFrom(source: 'branch' | 'person') {
-  return [{ sessionId: SESSION, key: KEY, source, linkedAt: 1, snapshot: null }]
-}
-
 beforeEach(() => {
   vi.clearAllMocks()
   useComposerStore.setState(useComposerStore.getInitialState())
   mocks.readChangeRequest.mockImplementation(answerSection)
   mocks.readChangeRequestLinkedSessions.mockResolvedValue(linkedSession())
-  mocks.listLinkedChangeRequests.mockResolvedValue(linkFrom('person'))
   mocks.prepareAttachmentFromText.mockImplementation(
     async (text: string, _operationId: string, name: string) => ({
       id: 'attachment-1',
@@ -135,9 +129,9 @@ describe('ChangeRequestDetail ask the agent', () => {
 })
 
 describe('ChangeRequestDetail open in Changes', () => {
-  it("opens the Session's Changes panel when it linked the request from its branch", async () => {
+  it("opens the Session's Changes panel when its folder is on the request's branch", async () => {
     const user = userEvent.setup()
-    mocks.listLinkedChangeRequests.mockResolvedValue(linkFrom('branch'))
+    mocks.readChangeRequestLinkedSessions.mockResolvedValue(linkedSession(true))
     const { router } = await renderOn('code')
 
     await user.click(await screen.findByRole('button', { name: 'Open in Changes' }))
@@ -146,11 +140,10 @@ describe('ChangeRequestDetail open in Changes', () => {
     expect(router.state.location.search).toEqual({ panel: 'diff' })
   })
 
-  it('is absent when the Session linked the request some other way', async () => {
+  it("is absent while the Session's folder is on another branch", async () => {
     await renderOn('code')
 
     expect(await screen.findByRole('button', { name: 'Open Session' })).toBeVisible()
-    await waitFor(() => expect(mocks.listLinkedChangeRequests).toHaveBeenCalled())
     expect(screen.queryByRole('button', { name: 'Open in Changes' })).toBeNull()
   })
 })
