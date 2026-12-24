@@ -214,6 +214,12 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
+## [1.0.0-beta.59] - 2026-12-24
+
+### Features
+
+- **sidebar:** restore the State strip over listed rows only ([#745](https://github.com/OpenWaggle/OpenWaggle/pull/745))
+
 ## [1.0.0-beta.58] - 2026-12-24
 
 ### Features
