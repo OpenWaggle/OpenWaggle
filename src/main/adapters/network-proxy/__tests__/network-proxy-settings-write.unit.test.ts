@@ -36,6 +36,20 @@ it('reads an existing file that answers empty once more, and keeps every other s
   ])
 })
 
+// An empty file is an empty object, whether Pi left it so or is still writing it after a second read.
+it('writes httpProxy alone when the file reads empty twice, with no third read', async () => {
+  file.reads.push('', '', '{"theme":"dark"}')
+
+  await expect(writeNetworkProxySetting('http://proxy.example:3128')).resolves.toEqual({
+    ok: true,
+    setting: 'http://proxy.example:3128',
+  })
+  expect(file.written.map((content) => JSON.parse(content))).toEqual([
+    { httpProxy: 'http://proxy.example:3128' },
+  ])
+  expect(file.reads).toEqual(['{"theme":"dark"}'])
+})
+
 it('refuses the save when the file holds text that is not a JSON object', async () => {
   file.reads.push('{"theme":')
 
