@@ -1,14 +1,7 @@
-import { SessionId } from '@shared/types/brand'
-import type { ParallelWaggleGroupSummary } from '@shared/types/parallel-waggle'
+import { ParallelWaggleGroupId, SessionId } from '@shared/types/brand'
 import type { WindowRole } from '@shared/window-role-argument'
 import { waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
-import {
-  attempt,
-  createGroup,
-  GPT,
-  OPUS,
-} from '@/features/parallel-waggle/__tests__/parallel-waggle-groups.test-support'
 import { setWindowSize } from '@/test-utils/fake-panel-layout'
 import { popOutBridge, renderPopOutRoot } from './pop-out-root.test-harness'
 
@@ -39,19 +32,22 @@ beforeEach(() => {
   setWindowSize(420, 600)
 })
 
-function publish(group: ParallelWaggleGroupSummary) {
+function publishRemoval() {
   ipc.emit('onSessionHostEvent', {
     cursor: { hostInstanceId: 'host', sequence: 1 },
     timestamp: 1,
-    payload: { kind: 'parallel-waggle-group-changed', event: { type: 'upserted', group } },
+    payload: {
+      kind: 'parallel-waggle-group-changed',
+      event: { type: 'removed', groupId: ParallelWaggleGroupId('group-1'), reason: 'archived' },
+    },
   })
 }
 
-it('reads the held Sessions again when a group the pop-out has not seen is published', async () => {
+it('reads the held Sessions again when a group is removed', async () => {
   await renderPopOutRoot()
   await waitFor(() => expect(ipc.members.listHeldParallelWaggleSessions).toHaveBeenCalledTimes(1))
 
-  publish(createGroup({ members: [attempt('a1', OPUS, 0), attempt('a2', GPT, 1)] }))
+  publishRemoval()
 
   await waitFor(() => expect(ipc.members.listHeldParallelWaggleSessions).toHaveBeenCalledTimes(2))
 })
