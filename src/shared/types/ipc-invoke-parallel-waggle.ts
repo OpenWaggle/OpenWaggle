@@ -1,12 +1,14 @@
-import type { LineupId, ParallelWaggleGroupId } from './brand'
+import type { LineupId, ParallelWaggleGroupId, SessionId } from './brand'
 import type {
   AddParallelWaggleAttemptCommand,
   ArchiveParallelWaggleGroupCommand,
+  AskOtherModelsCommand,
   CreateParallelWaggleGroupCommand,
   DetachParallelWaggleMemberCommand,
   KeepParallelWaggleMemberCommand,
   Lineup,
   LineupInput,
+  ParallelWaggleDefaultLineups,
   ParallelWaggleDefaults,
   ParallelWaggleGroupSummary,
   ParallelWaggleKeepOutcome,
@@ -47,6 +49,28 @@ export interface IpcParallelWaggleInvokeChannelMap {
     args: [defaults: ParallelWaggleDefaults]
     return: ParallelWaggleDefaults
   }
+  /**
+   * Which Lineup is the default: the person's own choice and, with a project path, the project's,
+   * with the Lineup a run resolves to there.
+   */
+  'parallel-waggle:get-default-lineups': {
+    args: [projectPath?: string | null]
+    return: ParallelWaggleDefaultLineups
+  }
+  /**
+   * The Sessions a member row holds, in any group and in any membership: an Attempt or Fusion of an
+   * active group, and one a group keeps as history (Keep, detach, an archived or ended group). The
+   * Host refuses Ask other models for each of them.
+   */
+  'parallel-waggle:list-held-sessions': {
+    args: []
+    return: SessionId[]
+  }
+  /** Chooses the default Lineup, the project's with a project path; `null` clears the choice. */
+  'parallel-waggle:set-default-lineup': {
+    args: [id: LineupId | null, projectPath?: string | null]
+    return: undefined
+  }
   /** Every active group, newest first. */
   'parallel-waggle:list-groups': {
     args: []
@@ -60,6 +84,14 @@ export interface IpcParallelWaggleInvokeChannelMap {
   /** Creates the group and fans out its Attempts, each a root Session started with the prompt. */
   'parallel-waggle:create-group': {
     args: [command: CreateParallelWaggleGroupCommand]
+    return: ParallelWaggleOutcome
+  }
+  /**
+   * Ask other models: starts a group from an existing Session, which joins as an Attempt; each
+   * model forks it just before a message of the person and gets the message again.
+   */
+  'parallel-waggle:ask-other-models': {
+    args: [command: AskOtherModelsCommand]
     return: ParallelWaggleOutcome
   }
   'parallel-waggle:add-attempt': {

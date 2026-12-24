@@ -2,9 +2,13 @@ import type { ProviderInfo } from '@shared/types/llm'
 import type { Settings } from '@shared/types/settings'
 import { GitBranch } from 'lucide-react'
 import { useSelectableModels } from '@/features/providers/hooks'
+import { useDefaultLineups } from '../../../hooks/useDefaultLineups'
 import { useLineups } from '../../../hooks/useLineups'
 import { useParallelWaggleDefaults } from '../../../hooks/useParallelWaggleDefaults'
+import { defaultTag } from '../../../lib/default-lineup'
 import { lineupModelEntry, lineupModelThinkingLevels, newLineupInput } from '../../../lib/lineups'
+import { DefaultLineupControl } from './DefaultLineupControl'
+import { StaleDefaultNotice } from './StaleDefaultNotice'
 import { LineupCards } from './LineupCards'
 import { LineupEditor } from './LineupEditor'
 import { RunningAndFusingPanel } from './RunningAndFusingPanel'
@@ -36,6 +40,7 @@ export function ParallelWaggleSection({
 }) {
   const lineups = useLineups()
   const running = useParallelWaggleDefaults()
+  const defaults = useDefaultLineups()
   // Auto picks a model for each request, so it is neither an Attempt nor a Fusion model.
   const selectableModels = useSelectableModels(settings, providerModels)
   const { selected } = lineups
@@ -56,14 +61,16 @@ export function ParallelWaggleSection({
     <WaggleModeSection
       icon={<GitBranch className="size-4 text-text-tertiary" />}
       title="Parallel Waggle"
-      description="A new Parallel Waggle starts empty. Save lineups here to start from one in the composer."
+      description="A new Parallel Waggle starts empty. Save lineups here to start from one in the composer. The default lineup is where Ask other models starts."
     >
-      <ErrorLine message={lineups.error} />
+      <ErrorLine message={lineups.error ?? defaults.error} />
+      <StaleDefaultNotice defaults={defaults} />
       <LineupCards
         lineups={lineups.lineups}
         providerModels={providerModels}
         selectedId={selected?.id ?? null}
         canCreate={selectableModels.length > 0}
+        tagOf={(lineup) => defaultTag(lineup.id, defaults, defaults.projectPath !== null)}
         onSelect={lineups.select}
         onCreate={createLineup}
       />
@@ -72,6 +79,7 @@ export function ParallelWaggleSection({
           lineup={selected}
           providerModels={providerModels}
           selectableModels={selectableModels}
+          defaultControl={<DefaultLineupControl lineup={selected} defaults={defaults} />}
           onEdit={lineups.edit}
           onDuplicate={() => void lineups.duplicateSelected()}
           onDelete={() => void lineups.deleteSelected()}

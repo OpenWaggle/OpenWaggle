@@ -7,7 +7,12 @@ import {
   MAX_LINEUPS_PER_FILE,
 } from '@shared/constants/parallel-waggle'
 import { LineupId } from '@shared/types/brand'
-import type { Lineup, LineupInput, ParallelWaggleDefaults } from '@shared/types/parallel-waggle'
+import type {
+  Lineup,
+  LineupInput,
+  ParallelWaggleDefaultLineups,
+  ParallelWaggleDefaults,
+} from '@shared/types/parallel-waggle'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { ParallelWaggleSettingsRepository } from '../ports/parallel-waggle-settings-repository'
@@ -27,6 +32,7 @@ import {
   readSettings,
   readTolerantly,
   visibleLineups,
+  type ScopeSettings,
   type StoredEntry,
   type StoredSettings,
 } from './parallel-waggle-settings-files'
@@ -147,6 +153,32 @@ async function deleteLineup(id: LineupId, projectPath?: string | null) {
       lower,
     ),
   )
+  await clearDefaultsNaming(id, projectPath)
+}
+
+/**
+ * Takes the default away from every scope whose `.openwaggle/waggle.json` names `id`, once no
+ * Lineup of that id is left to see, in the scope where the choice is stored: the user's and, with
+ * a project, the project's. A choice kept after a delete would name nothing.
+ */
+async function clearDefaultsNaming(id: LineupId, projectPath?: string | null) {
+  const scopes = await readScopes(projectPath)
+  if (visibleLineups(scopes).some((lineup) => lineup.id === id)) return
+  const files = [
+    userWaggleFiles().openwaggle,
+    ...(projectPath ? [projectWaggleFiles(projectPath).openwaggle] : []),
+  ]
+  await Promise.all(
+    scopes.map(async (scope, index) => {
+      const file = files[index]
+      if (!file || readDefaultLineupId(scope.openwaggle.fields) !== id) return
+      await updateSettings(file, (latest) =>
+        readDefaultLineupId(latest.fields) === id
+          ? { ...latest.fields, [DEFAULT_LINEUP_KEY]: undefined }
+          : latest.fields,
+      )
+    }),
+  )
 }
 
 /**
@@ -174,31 +206,67 @@ function setDefaults(defaults: ParallelWaggleDefaults) {
   )
 }
 
+/** The id a scope's files chose: `.openwaggle` before `.pi`. The legacy file never had one. */
+function chosenIn(scope: ScopeSettings) {
+  return (
+    [scope.openwaggle, scope.pi]
+      .map((layer) => readDefaultLineupId(layer.fields))
+      .find((chosen) => chosen !== null) ?? null
+  )
+}
+
+/**
+ * The Lineup a run resolves to: the highest scope whose choice names a Lineup the scopes can see
+ * (the project's before the user's). A choice that names none is passed over, so a project's
+ * stale id does not shadow the person's own default.
+ */
+function resolveDefault(scopes: readonly ScopeSettings[]) {
+  const visible = new Map(visibleLineups(scopes).map((lineup) => [lineup.id, lineup]))
+  for (const scope of scopes.toReversed()) {
+    const chosen = chosenIn(scope)
+    const lineup = chosen === null ? undefined : visible.get(chosen)
+    if (lineup) return lineup
+  }
+  return null
+}
+
 /**
  * The default Lineup a scope resolves to: the project's own choice (`.openwaggle` over `.pi`)
- * when it made one, else the user's, and then only when that id names a Lineup the scope can see.
- * A default that names none resolves to none; it does not fall back to the other scope's.
+ * when it names a Lineup the scope can see, else the user's under the same rule.
  */
 async function getDefaultLineup(projectPath?: string | null) {
+  return resolveDefault(await readScopes(projectPath))
+}
+
+/**
+ * Each scope's own choice, for the Waggle Mode page, and the Lineup a run resolves to. The
+ * choices are the ids stored, whether or not they still name a listed Lineup; the page shows one
+ * that names none as stale.
+ */
+async function getDefaultLineups(projectPath?: string | null) {
   const scopes = await readScopes(projectPath)
-  // The highest file that chose one: the project's before the user's, `.openwaggle` before `.pi`.
-  // The legacy file never had a default Lineup.
-  const id = scopes
-    .flatMap((scope) => [scope.pi, scope.openwaggle])
-    .toReversed()
-    .map((layer) => readDefaultLineupId(layer.fields))
-    .find((chosen) => chosen !== null)
-  return visibleLineups(scopes).find((lineup) => lineup.id === id) ?? null
+  const [user, project] = scopes
+  const defaults: ParallelWaggleDefaultLineups = {
+    effective: resolveDefault(scopes),
+    ownId: user ? chosenIn(user) : null,
+    projectId: project ? chosenIn(project) : null,
+  }
+  return defaults
 }
 
 /**
  * Makes `id` the default Lineup of the scope, in its `.openwaggle/waggle.json`, or, with `null`,
- * takes the scope's choice away (a project then follows the user's). A Lineup the scope cannot see
- * cannot be the default.
+ * takes the scope's choice away (a project then follows the user's). Only a Lineup the scope's own
+ * files list can be its default: the user's default is one of the user's, and the project's, which
+ * its file shares with the team, one saved in the project, never a personal one.
  */
 async function setDefaultLineup(id: LineupId | null, projectPath?: string | null) {
-  if (id !== null && !(await listLineups(projectPath)).some((lineup) => lineup.id === id)) {
-    throw new Error('Choose a saved Lineup for the default.')
+  if (id !== null) {
+    const files = waggleFilesOf(projectPath)
+    const own = visibleLineups([await readScope(files)])
+    if (!own.some((lineup) => lineup.id === id)) {
+      throw new Error('Choose a saved Lineup of this scope for the default.')
+    }
   }
   // A null id clears the choice: the stored `undefined` is left out of the JSON.
   await updateSettings(waggleFilesOf(projectPath).openwaggle, (current) => ({
@@ -216,6 +284,7 @@ export const SettingsParallelWaggleRepositoryLive = Layer.succeed(
     getDefaults: () => Effect.promise(() => getDefaults()),
     setDefaults: (defaults) => Effect.promise(() => setDefaults(defaults)),
     getDefaultLineup: (projectPath) => Effect.promise(() => getDefaultLineup(projectPath)),
+    getDefaultLineups: (projectPath) => Effect.promise(() => getDefaultLineups(projectPath)),
     setDefaultLineup: (id, projectPath) => Effect.promise(() => setDefaultLineup(id, projectPath)),
   }),
 )

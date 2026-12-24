@@ -18,6 +18,7 @@ import { sendStarterPrompt } from '../lib/starter-prompt-action'
 import type { ChatPanelSections } from '../model'
 import { useComposerProjectPathFrom } from '../state/composer-project-path'
 import { usePendingSend } from '../state/pending-send-store'
+import { useAskOtherModels } from './useAskOtherModels'
 import { useBranchFromMessage } from './useBranchFromMessage'
 import { useBranchSummaryWorkflow } from './useBranchSummaryWorkflow'
 import { useChatPanelEnvironment } from './useChatPanelEnvironment'
@@ -197,6 +198,15 @@ export function useChatPanelSections() {
     showToast,
   })
 
+  const askOtherModels = useAskOtherModels({
+    activeSessionId,
+    activeSession,
+    activeWorkspace,
+    messages,
+    model,
+    showToast,
+  })
+
   const reveal = useTurnReveal(activeSessionId, navigate, turnRefreshToken(messages, isLoading))
 
   const transcript = useTranscriptSection({
@@ -279,13 +289,14 @@ export function useChatPanelSections() {
   })
 
   const sections: ChatPanelSections = {
-    transcript,
+    transcript: { ...transcript, ...askOtherModels.transcript },
     composer,
     agentInteractions,
     agentCustomMessages,
     agentInteractionEvents,
     extensionRegistry,
     extensionProjectPaths,
+    ...askOtherModels.section,
     onRespondAgentInteraction: respondAgentInteraction,
     diff: buildDiffSection({
       activeSession,

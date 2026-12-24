@@ -112,6 +112,7 @@ function applied(group: ParallelWaggleGroupSummary | null, created: readonly num
 export function operationLayers(calls: Calls) {
   const service: ParallelWaggleServiceShape = {
     listGroups: () => Effect.succeed([summary()]),
+    listHeldSessions: () => Effect.succeed([]),
     getGroup: (groupId) => Effect.succeed(groupId === GROUP_ID ? summary() : null),
     groupForKey: (key) => Effect.sync(() => calls.groupsByKey.get(key) ?? null),
     inspectGroup: () =>
@@ -191,6 +192,8 @@ export function operationLayers(calls: Calls) {
           }),
         setDefaults: (defaults) => Effect.succeed(defaults),
         getDefaultLineup: () => Effect.succeed(calls.defaultLineup),
+        getDefaultLineups: () =>
+          Effect.succeed({ effective: calls.defaultLineup, ownId: null, projectId: null }),
         setDefaultLineup: () => Effect.void,
       }),
     ),

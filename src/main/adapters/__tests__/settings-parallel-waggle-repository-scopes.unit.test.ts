@@ -174,13 +174,13 @@ describe('SettingsParallelWaggleRepositoryLive: the default Lineup', () => {
     await expect(readJson(projectFile(project))).resolves.toEqual({ parallel: { lineups: [team] } })
   })
 
-  it('resolves to none, and not to the other scope, when the default names a Lineup it cannot see', async () => {
+  it("falls back to the user's default when the project's names a Lineup nobody can see", async () => {
     const project = await temporaryTestDirectory('parallel-waggle-default-invisible-')
     const mine = await saved('Mine')
     await run((repository) => repository.setDefaultLineup(mine.id))
     await writeJson(projectFile(project), { parallel: { defaultLineup: 'not-saved-anywhere' } })
 
-    await expect(run((repository) => repository.getDefaultLineup(project))).resolves.toBeNull()
+    await expect(run((repository) => repository.getDefaultLineup(project))).resolves.toEqual(mine)
     await expect(run((repository) => repository.getDefaultLineup())).resolves.toEqual(mine)
   })
 
@@ -200,6 +200,7 @@ describe('SettingsParallelWaggleRepositoryLive: the default Lineup', () => {
     await run((repository) => repository.deleteLineup(mine.id))
 
     await expect(run((repository) => repository.getDefaultLineup())).resolves.toBeNull()
+    await expect(readJson(userFile())).resolves.toEqual({ parallel: { lineups: [] } })
   })
 
   it('refuses a default that names no Lineup of the scope, and writes nothing', async () => {
@@ -213,10 +214,89 @@ describe('SettingsParallelWaggleRepositoryLive: the default Lineup', () => {
     await expect(
       run((repository) => repository.setDefaultLineup(LineupId('missing'), project)),
     ).rejects.toThrow(/saved Lineup/u)
-    // The user's Lineups are visible inside a project, so a project may default to one.
-    await run((repository) => repository.setDefaultLineup(mine.id, project))
+    // The project's file is shared with the team, so a personal Lineup of the user cannot be its default.
+    await expect(
+      run((repository) => repository.setDefaultLineup(mine.id, project)),
+    ).rejects.toThrow(/of this scope/u)
 
     await expect(fs.readFile(userFile(), 'utf8')).resolves.toBe(before)
-    await expect(run((repository) => repository.getDefaultLineup(project))).resolves.toEqual(mine)
+    await expect(fs.access(projectFile(project))).rejects.toThrow()
+    await expect(run((repository) => repository.getDefaultLineup(project))).resolves.toBeNull()
+  })
+})
+
+describe('SettingsParallelWaggleRepositoryLive: which Lineup is the default', () => {
+  async function saved(name: string, project?: string) {
+    return run((repository) => repository.saveLineup(lineup(name), project))
+  }
+
+  it('reports none, then the own choice, outside a project', async () => {
+    const mine = await saved('Mine')
+    const none = { effective: null, ownId: null, projectId: null }
+    await expect(run((repository) => repository.getDefaultLineups())).resolves.toEqual(none)
+
+    await run((repository) => repository.setDefaultLineup(mine.id))
+
+    await expect(run((repository) => repository.getDefaultLineups())).resolves.toEqual({
+      effective: mine,
+      ownId: mine.id,
+      projectId: null,
+    })
+  })
+
+  it("reports each scope's own choice, and the project's as the one a run uses there", async () => {
+    const project = await temporaryTestDirectory('parallel-waggle-default-choices-')
+    const mine = await saved('Mine')
+    const team = await saved('Team', project)
+    await run((repository) => repository.setDefaultLineup(mine.id))
+    await run((repository) => repository.setDefaultLineup(team.id, project))
+
+    await expect(run((repository) => repository.getDefaultLineups(project))).resolves.toEqual({
+      effective: team,
+      ownId: mine.id,
+      projectId: team.id,
+    })
+    await expect(run((repository) => repository.getDefaultLineups())).resolves.toEqual({
+      effective: mine,
+      ownId: mine.id,
+      projectId: null,
+    })
+  })
+
+  it('reports the same Lineup in both when the project file names a user Lineup by hand', async () => {
+    const project = await temporaryTestDirectory('parallel-waggle-default-both-')
+    const mine = await saved('Mine')
+    await run((repository) => repository.setDefaultLineup(mine.id))
+    await writeJson(projectFile(project), { parallel: { defaultLineup: mine.id } })
+
+    await expect(run((repository) => repository.getDefaultLineups(project))).resolves.toEqual({
+      effective: mine,
+      ownId: mine.id,
+      projectId: mine.id,
+    })
+  })
+
+  it("keeps a stored choice that names no Lineup, and the user's default is the effective one", async () => {
+    const project = await temporaryTestDirectory('parallel-waggle-default-stale-')
+    const mine = await saved('Mine')
+    await run((repository) => repository.setDefaultLineup(mine.id))
+    await writeJson(projectFile(project), { parallel: { defaultLineup: 'not-saved-anywhere' } })
+
+    await expect(run((repository) => repository.getDefaultLineups(project))).resolves.toEqual({
+      effective: mine,
+      ownId: mine.id,
+      projectId: 'not-saved-anywhere',
+    })
+  })
+
+  it("reads Pi's file under OpenWaggle's, as the default itself does", async () => {
+    const fromPi = { ...lineup('Pi one'), id: 'pi-one', createdAt: 1, updatedAt: 1 }
+    await writeJson(piUserFile(), { parallel: { lineups: [fromPi], defaultLineup: 'pi-one' } })
+
+    await expect(run((repository) => repository.getDefaultLineups())).resolves.toEqual({
+      effective: fromPi,
+      ownId: 'pi-one',
+      projectId: null,
+    })
   })
 })

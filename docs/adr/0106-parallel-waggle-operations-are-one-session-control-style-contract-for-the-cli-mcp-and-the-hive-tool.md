@@ -168,6 +168,46 @@ tree before #719 the largest was the operations service (the Host entry -10.7 KB
 -2.8 KB and the Ask forks and hive payload together -10.4 KB on the Host. None was built, and no raise is dropped.
 Each growth was re-measured and not trimmed.
 
+### Amendment: the window's Ask other models and the default Lineup (v1.1, slice 3)
+
+The window's **Ask other models** (a message action, a lazy picker) and the Waggle Mode page's default Lineup marks add
+four preload methods and four revision-40 channels (`ask-other-models`, `get-default-lineups`, `set-default-lineup`,
+`list-held-sessions`), and the renderer code of the action. Measured on origin/main `1c99fde03` and on this branch, each
+with `OPENWAGGLE_DEV_SLUG=perf-budgets bun run build` and not rounded:
+
+| Budget | main | This change | Budget before | Budget now |
+| --- | --- | --- | --- | --- |
+| `preload.bytes` | 27,645 | 27,885 | 27,648 | 27,904 (+1 × 256) |
+| `renderer.initial.bytes` | 2,022,840 | 2,026,282 | 2,023,424 | 2,031,616 (+1 × 8,192) |
+| `renderer.chat-surface.bytes` | 879,135 | 880,768 | 880,640 | 884,736 (+1 × 4,096) |
+| `renderer.initial.entry.bytes` | 234,399 | 234,465 | 234,496 | 234,496 (none) |
+| `renderer.assets.files` | 583 | 583 | 584 | 584 (none) |
+| `renderer.chat-ready.requests` | 144 | 143 | 144 | 143 (ratcheted, -1) |
+| `renderer.chat-ready.chunks` | 138 | 137 | 138 | 137 (ratcheted, -1) |
+
+`main.*`, `renderer.assets.bytes` and the other budgets do not change. The picker is one lazy chunk, and it adds no chunk to
+the first load. A first build that imported the picker's helpers from the first load's own modules (the providers'
+model list and icons, the group and Lineup queries, the navigation hook, the error-message helper) measured +10 requests,
++9 chunks and +10 files: Rolldown splits every module that a lazy entry and several first-load chunks both reach into a
+chunk of its own, and the first load then imports it. So `AskOtherModelsDialog` now imports only react, lucide and
+leaf `shared/ui` components, and takes everything else as props from `AskOtherModelsHost`, a first-load component that
+holds the one `import()` site. `scripts/__tests__/renderer-ask-other-models-chunk-imports.unit.test.ts` fails a change
+that gives the picker an import outside that set. The remaining growth of the first load is the action's own code: the
+button (+0.6 KB in `UserMessageBubble`), the eligibility rule and hook (about 1.4 KB), the host that reads the models and
+the default Lineup (about 1.4 KB), and the row context's callback. It is not trimmed further: each piece is the work
+the window does before the picker exists.
+
+Review round 1 of PR #737 added code to the first load and the Host (the file reason on the message action, the reset of
+an open request, the stale-default skip, the project-only rule and the default clear on delete, a held-Session check in
+the group event, the pop-out mount), and none of it raised a budget. Re-measured on this branch with
+`OPENWAGGLE_DEV_SLUG=perf-budgets bun run build`: `renderer.initial.bytes` 2,026,666 (+384 against the table above, 4,950
+under its budget), `renderer.chat-surface.bytes` 881,046 (+278, 3,690 under), `preload.bytes` 27,885 (equal),
+`renderer.initial.entry.bytes` 234,465 (equal), `renderer.chat-ready.requests` 143 and `.chunks` 137 (equal),
+`renderer.assets.files` 583 (equal), `main.startup.gui.bytes` 10,211,376 (12,240 under its budget) and
+`main.startup.host-node.bytes` 9,732,922 (31,942 under). Every budget in `performance/perf-budgets.json` is unchanged and
+`bun scripts/perf-gate/budgets.ts check` passes. The picker's chunk still imports only react, lucide and leaf `shared/ui`
+components (`renderer-ask-other-models-chunk-imports.unit.test.ts`).
+
 ## Considered Options
 
 - Extend `parallel-waggle-ui-v1` and let a `gui-only` check stand. Rejected: the CLI, MCP and the agent are not the
