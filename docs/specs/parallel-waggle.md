@@ -231,7 +231,7 @@ CLI, an MCP tool and the agent's `hive` tool). The maintainer's decisions, all f
   id and the project's id), `:list-held-sessions` (read-only: the Sessions a member row holds) and `:set-default-lineup` (`id | null`, with a project path for the project's choice). The
   Waggle Mode page marks a Lineup the default with a **Make default** button on its editor, and with a project open
   a menu of **My default** and **Default for** the project, each clearable. Cards carry a **Default**, **Project
-  default** or **Your default** tag. The composer band still starts empty.
+  default** or **Your default (project wins)** tag. The composer band still starts empty.
 
 ### v1.1 delivery slices
 
