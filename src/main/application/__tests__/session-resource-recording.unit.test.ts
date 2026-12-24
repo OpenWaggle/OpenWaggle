@@ -182,7 +182,6 @@ describe('session Output recording', () => {
         dismiss: () => Effect.succeed(false),
         listForSession: () => Effect.succeed([]),
         listForSessions: () => Effect.succeed([]),
-        sessionsLinking: () => Effect.succeed([]),
         updateSnapshot: () => Effect.succeed([]),
         sessionsInWorktree: () => Effect.succeed([]),
       }),

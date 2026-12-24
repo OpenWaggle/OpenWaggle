@@ -1,8 +1,7 @@
 import type { WorkOnChangeRequestRefusal } from '@shared/types/change-request-work-on'
-import { networkGitOptions } from '../../adapters/git/run-git'
+import { networkGitOptions, runGit } from '../../adapters/git/run-git'
 import { planChangeRequestFetch } from './change-request-refs'
 import { runWithGitNetworkLock } from './mutation-lock'
-import { runGit } from './shared'
 
 /*
  * "Work on this" (issue #702 story 44), its network half: the request's head comes down by the
@@ -66,11 +65,10 @@ async function fetchUnderNetworkLock(
   input: ChangeRequestHeadInput,
   plan: { readonly remoteRef: string; readonly localRef: string },
 ) {
-  const network = networkGitOptions(HEAD_FETCH_TIMEOUT_MS)
   const listed = await runGit(
     input.projectPath,
     ['ls-remote', input.remoteName, `refs/heads/${input.headRef}`],
-    network,
+    networkGitOptions(HEAD_FETCH_TIMEOUT_MS),
   )
   if (listed.code !== 0) return fetchFailed(input, listed.stderr)
   const branchListed = listed.stdout.trim() !== ''
@@ -79,7 +77,11 @@ async function fetchUnderNetworkLock(
     `+${plan.remoteRef}:${plan.localRef}`,
     ...(branchListed ? [`+refs/heads/${input.headRef}:${trackingRef}`] : []),
   ]
-  const fetched = await runGit(input.projectPath, ['fetch', input.remoteName, ...refspecs], network)
+  const fetched = await runGit(
+    input.projectPath,
+    ['fetch', input.remoteName, ...refspecs],
+    networkGitOptions(HEAD_FETCH_TIMEOUT_MS),
+  )
   if (fetched.code !== 0) return fetchFailed(input, fetched.stderr)
   return { branchListed, trackingRef }
 }

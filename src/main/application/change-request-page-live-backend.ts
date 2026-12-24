@@ -1,5 +1,6 @@
-import { LIVE_PULL_REQUEST_TOOL_BACKEND } from '../adapters/pi/pull-request-tools/pull-request-tools-extension'
+import type { PullRequestToolBackend } from '../adapters/pi/pull-request-tools/pull-request-tool-context'
 import { createLogger } from '../logger'
+import { changeRequestProjectPaths } from '../session-host/change-request-page-sources'
 import type {
   ChangeRequestPageBackend,
   ChangeRequestPageHost,
@@ -13,8 +14,8 @@ import { resolutionPreferences } from '../services/source-control/source-control
 
 /*
  * The Host's side of the Pull requests page's reads (issue #702): the hosts OpenWaggle knows and
- * the repositories of the person's projects, which the page's reads in the pull request tools'
- * module cannot import. Both are read offline.
+ * the repositories of the person's projects, both read offline. It loads with the pull request
+ * tools' module; the Session Host installs the project paths (change-request-page-sources.ts).
  */
 
 const logger = createLogger('change-request-page')
@@ -23,18 +24,6 @@ const logger = createLogger('change-request-page')
 const PROJECT_REPOSITORY_TTL_MS = 5 * 60_000
 /** Projects resolved at once: each reads the checkout's Git config. */
 const PROJECT_RESOLUTION_CONCURRENCY = 4
-
-type ProjectPaths = () => Promise<readonly string[]>
-
-let projectPaths: ProjectPaths | null = null
-
-/** The Session Host lists its projects' paths; a process without it lists none. */
-export function installChangeRequestProjectPaths(next: ProjectPaths) {
-  projectPaths = next
-  return () => {
-    if (projectPaths === next) projectPaths = null
-  }
-}
 
 async function liveHosts() {
   const overview = await listSourceControlHosts(sourceControlSettingsAccess())
@@ -72,7 +61,7 @@ async function projectRepository(projectPath: string) {
 }
 
 async function liveProjects() {
-  const paths = (await projectPaths?.()) ?? []
+  const paths = (await changeRequestProjectPaths()?.()) ?? []
   const found: ChangeRequestProjectRepository[] = []
   for (let start = 0; start < paths.length; start += PROJECT_RESOLUTION_CONCURRENCY) {
     const batch = paths.slice(start, start + PROJECT_RESOLUTION_CONCURRENCY)
@@ -83,10 +72,13 @@ async function liveProjects() {
   return found
 }
 
-/** The live backend of the page's reads and writes. */
-export const LIVE_CHANGE_REQUEST_PAGE_BACKEND: ChangeRequestPageBackend = {
-  service: LIVE_PULL_REQUEST_TOOL_BACKEND.service,
-  access: LIVE_PULL_REQUEST_TOOL_BACKEND.access,
-  hosts: liveHosts,
-  projects: liveProjects,
+/** The live backend of the page's reads and writes, over the service the tools use. */
+export function liveChangeRequestPageBackend(tools: PullRequestToolBackend) {
+  const backend: ChangeRequestPageBackend = {
+    service: tools.service,
+    access: tools.access,
+    hosts: liveHosts,
+    projects: liveProjects,
+  }
+  return backend
 }

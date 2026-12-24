@@ -129,13 +129,10 @@ export { readSourceControlStatus } from '../source-control-tool-status'
 export { pullRequestGrants } from './pull-request-tool-grants'
 
 /**
- * A window's reads of change requests: one request's sections by its URL (`change-request:read`),
- * the Pull requests page's list across hosts and the Sidebar's figure, and the page's writes
- * (ADR 0108).
+ * The Pull requests page's channels and a window's read of one request by its URL (ADR 0108): the
+ * reads, the writes, the review drafts, Work on this and the Sessions linked to the page's rows.
  */
 export {
-  listChangeRequestsFromWindow,
-  readChangeRequestFromWindow,
-  readReviewFigure,
-  writeChangeRequestFromWindow,
-} from '../../../services/source-control/change-request-page-api'
+  runChangeRequestPageChannel,
+  runChangeRequestPageRead,
+} from '../../../application/change-request-page-channels'

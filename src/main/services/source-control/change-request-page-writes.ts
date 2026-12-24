@@ -11,7 +11,7 @@ import type {
   ChangeRequestWriteResult,
 } from '@shared/types/change-request-write'
 import { createLogger } from '../../logger'
-import { mergeRefusal } from './change-request-merge-check'
+import { mergeRefusal } from './session-change-request-merge'
 import { applyWrite } from './change-request-page-write-calls'
 import { confirmationOf, needsConfirmation } from './change-request-page-write-confirmation'
 import type { ChangeRequestService } from './change-request-service'

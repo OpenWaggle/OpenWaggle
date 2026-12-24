@@ -1,4 +1,4 @@
-import { isGitRepository } from '../../adapters/git/run-git'
+import { isGitRepository, runGit } from '../../adapters/git/run-git'
 import { branchWorktreeHolder } from '../../adapters/git/worktree-git'
 import { isSameFolder } from '../../adapters/git/worktree-failures'
 import {
@@ -15,7 +15,6 @@ import {
   GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
 } from './git-mutation-bounds'
 import { runWithGitMutationLocks } from './mutation-lock'
-import { runGit } from './shared'
 
 /*
  * "Work on this" (issue #702 story 44), its local half: the branch a new Session's managed

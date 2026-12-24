@@ -65,3 +65,12 @@ export const storedCommentCount = Effect.gen(function* () {
   `
   return row?.count ?? 0
 })
+
+/** The drafts the database holds, for any request. */
+export const storedDraftCount = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  const [row] = yield* sql<{ readonly count: number }>`
+    SELECT COUNT(*) AS count FROM change_request_review_drafts
+  `
+  return row?.count ?? 0
+})

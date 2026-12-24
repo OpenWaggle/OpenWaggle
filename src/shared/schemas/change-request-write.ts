@@ -1,7 +1,7 @@
 /**
  * The Pull requests page's writes (issue #702 stories 28 to 44, ADR 0108): one input per action,
- * told apart by `action`. The Host decodes a window's write with this schema in the pull request
- * tools' module; the main bundle builds it and hands it over, as it does the page's read schemas.
+ * told apart by `action`. The Host builds and decodes it in the pull request tools' module, as it
+ * does the page's read schemas (change-request-page.ts).
  */
 import { Schema, SchemaCheck } from '@shared/schema'
 

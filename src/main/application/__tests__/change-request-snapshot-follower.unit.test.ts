@@ -208,7 +208,6 @@ describe('the linked change request snapshot follower', () => {
         dismiss: () => Effect.succeed(false),
         listForSession: () => Effect.succeed([]),
         listForSessions: () => Effect.succeed([]),
-        sessionsLinking: () => Effect.succeed([]),
         updateSnapshot: (input) =>
           Effect.sync(() => {
             updates.push(input.key)

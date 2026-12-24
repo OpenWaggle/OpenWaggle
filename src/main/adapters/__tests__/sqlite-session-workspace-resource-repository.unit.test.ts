@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SessionLifecycleRepository } from '../../ports/session-lifecycle-repository'
 import { SessionWorkspaceResourceRepository } from '../../ports/session-workspace-resource-repository'
 import { SqliteSessionWorkspaceResourceRepositoryLive } from '../sqlite-session-workspace-resource-repository'
+import { nameWorktreeBranch } from '../sqlite-workspace-worktree-branch'
 import {
   makeSessionLifecycleTestLayer,
   rootLifecycleInput,
@@ -67,9 +68,9 @@ describe('SQLite Session Workspace removal admission', () => {
           SET kind = ${'managed-worktree'}, lifecycle_state = ${'pending'}
           WHERE id = ${'workspace-parent'}
         `
-        const pending = yield* repository.nameWorktreeBranch({ sessionId, branch: 'feature' })
+        const pending = yield* nameWorktreeBranch(sql, { sessionId, branch: 'feature' })
         yield* sql`UPDATE workspace_resources SET lifecycle_state = ${'ready'}`
-        const born = yield* repository.nameWorktreeBranch({ sessionId, branch: 'other' })
+        const born = yield* nameWorktreeBranch(sql, { sessionId, branch: 'other' })
         const bound = yield* repository.getBound(sessionId)
         return { pending, born, branch: bound?.worktreeBranch }
       }).pipe(Effect.provide(layer)),

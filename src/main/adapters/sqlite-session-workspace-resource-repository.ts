@@ -7,7 +7,6 @@ import {
   SessionWorkspaceResourceRepository,
 } from '../ports/session-workspace-resource-repository'
 import { listWorkspaceOccupants } from './sqlite-workspace-occupants'
-import { nameWorktreeBranch } from './sqlite-workspace-worktree-branch'
 
 interface WorkspaceRow {
   readonly id: string
@@ -236,7 +235,6 @@ export const SqliteSessionWorkspaceResourceRepositoryLive = Layer.effect(
           ),
         ),
       listWorkspaceOccupants: () => listWorkspaceOccupants(sql),
-      nameWorktreeBranch: (input) => nameWorktreeBranch(sql, input),
       finalizeManagedWorktreeRemoval: (input) =>
         finalizeManagedWorktreeRemoval(sql, input).pipe(
           Effect.mapError((cause) =>

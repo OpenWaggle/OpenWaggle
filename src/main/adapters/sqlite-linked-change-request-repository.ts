@@ -26,7 +26,6 @@ import {
   storedSnapshot,
   TABLE,
 } from './sqlite-linked-change-request-rows'
-import { sessionsLinking } from './sqlite-change-request-linking-sessions'
 import { decodeSqlRows } from './sqlite-row-schema'
 
 /** How old a link's `readAt` gets before an unchanged read writes it again. */
@@ -234,10 +233,6 @@ function makeRepository(sql: SqlClient.SqlClient) {
       `.pipe(
         Effect.map((rows) => rows.map((row) => SessionId(row.session_id))),
         Effect.mapError(repositoryError('update-change-request-snapshot')),
-      ),
-    sessionsLinking: (keys) =>
-      sessionsLinking(sql, keys).pipe(
-        Effect.mapError(repositoryError('change-request-linking-sessions')),
       ),
     sessionsInWorktree: (workingPath) =>
       sql<{ readonly session_id: string }>`

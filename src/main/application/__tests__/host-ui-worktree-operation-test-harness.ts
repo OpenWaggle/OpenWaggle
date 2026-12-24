@@ -54,7 +54,6 @@ export function workspaceRepository(input: {
       Effect.sync(() => mocks.finalizeRemoval(finalization)),
     getById: () => Effect.succeed(null),
     getBound: () => Effect.succeed(input.boundWorkspace ?? null),
-    nameWorktreeBranch: () => Effect.succeed(false),
     getOwnedChatFolderPath: () => Effect.succeed(null),
     countOwnedChatFolders: () => Effect.succeed(0),
     listWorkspaceOccupants: () => Effect.succeed([]),

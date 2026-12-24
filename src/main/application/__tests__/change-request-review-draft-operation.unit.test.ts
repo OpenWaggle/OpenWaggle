@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { runReviewDraftOperation } from '../change-request-review-draft-operation'
 import {
   HEAD_A,
+  storedDraftCount,
   useDraftDatabase,
   withDraftDatabase,
 } from './change-request-review-drafts.test-support'
@@ -63,11 +64,25 @@ describe("the review draft channel's operations", () => {
     expect(draft).toEqual({ status: 'saved', draft: null })
   })
 
-  it('refuses an address that names no request on a host with a driver', async () => {
+  // The page's reads find the request the same way (change-request-url-target.ts).
+  it.each([
+    ['a page that is no request', 'https://github.com/o/r/issues/7'],
+    ['a host Settings do not say runs GitHub', 'https://example.com/o/r/pull/7'],
+    ['a TanStack Source request', 'https://source.tanstack.com/@o/r/pull/7'],
+  ])('refuses the address of %s', async (_name, url) => {
     const answer = await withDraftDatabase(
-      runReviewDraftOperation({ url: 'https://example.com/o/r/pull/7' }, { op: 'clear' }),
+      Effect.gen(function* () {
+        const refused = yield* runReviewDraftOperation(
+          { url },
+          { op: 'set-body', body: 'Hi', headCommit: HEAD_A },
+        )
+        return { refused, stored: yield* storedDraftCount }
+      }),
     )
 
-    expect(answer).toMatchObject({ status: 'refused', reason: 'unsupported-request' })
+    expect(answer).toEqual({
+      refused: expect.objectContaining({ status: 'refused', reason: 'unsupported-request' }),
+      stored: 0,
+    })
   })
 })

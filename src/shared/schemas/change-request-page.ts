@@ -1,11 +1,12 @@
 /**
  * Inputs of the Pull requests page's sessionless channels (issue #702, ADR 0108). The Host decodes
- * every window argument with these in the pull request tools' module. The main bundle builds them
- * and hands them over (pull-request-tools-module-file.ts): built in the module, they would need all
- * of Effect Schema handed over, which the main bundle would then keep whole (main-bundle.md). Each
- * schema is the one source of its type in `@shared/types/change-request-page`.
+ * every window argument with these in the pull request tools' module, which builds them from the
+ * Schema members the main bundle hands over one by one (pull-request-tools-module-peers-live.ts),
+ * so the main bundle neither holds them nor keeps all of Effect Schema. Each schema is the one
+ * source of its type in `@shared/types/change-request-page`.
  */
 import { Schema, SchemaCheck } from '@shared/schema'
+import { MAX_LINKED_SESSION_KEYS } from '@shared/types/change-request-linked-sessions'
 import type {
   ChangeRequestInvolvement,
   ChangeRequestListState,
@@ -124,3 +125,10 @@ export const changeRequestSectionRequestSchema = Schema.Union([
     query: Schema.NullOr(bounded(MAX_NAME_LENGTH)),
   }),
 ])
+
+const MAX_REQUEST_KEY_LENGTH = 512
+
+/** The request keys `change-requests:linked-sessions` names, up to `MAX_LINKED_SESSION_KEYS`. */
+export const changeRequestLinkedSessionKeysSchema = Schema.Array(
+  bounded(MAX_REQUEST_KEY_LENGTH),
+).pipe(Schema.check(SchemaCheck.maxItems(MAX_LINKED_SESSION_KEYS)))

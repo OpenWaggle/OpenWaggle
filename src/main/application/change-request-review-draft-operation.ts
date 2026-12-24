@@ -4,10 +4,10 @@ import type { changeRequestReviewDraftOperationSchema } from '@shared/schemas/ch
 import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
 import type { ChangeRequestReviewDraftResult } from '@shared/types/change-request-review-draft'
 import type { LinkedChangeRequestTarget } from '@shared/types/linked-change-request'
-import { linkedChangeRequestIdentityOf } from '@shared/utils/change-request-url'
 import * as Effect from 'effect/Effect'
+import { SqliteChangeRequestReviewDraftRepositoryLive } from '../adapters/sqlite-change-request-review-draft-repository'
 import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
-import { settingsGitHubHostTest } from '../services/source-control/source-control-settings-access'
+import { requestTarget } from '../services/source-control/change-request-url-target'
 import {
   clearReviewDraft,
   deleteReviewDraftComment,
@@ -30,21 +30,10 @@ const UNKEYED: ChangeRequestReviewDraftResult = {
     'OpenWaggle cannot keep a review draft for this request because it cannot read its address.',
 }
 
-/** The request an address names on a host with a driver, or null. */
-export function draftTargetOf(target: LinkedChangeRequestTarget) {
-  return Effect.promise(() => sourceControlSettingsAccess().read()).pipe(
-    Effect.map((settings) => {
-      const identity = linkedChangeRequestIdentityOf(target, settingsGitHubHostTest(settings))
-      if (identity === null) return null
-      const { provider, host, owner, repository, number } = identity
-      if (provider !== 'github' && provider !== 'gitlab') return null
-      if (host === null || owner === null || repository === null || number === null) return null
-      const request: ChangeRequestTarget = {
-        repository: { provider, host, owner, repository },
-        number,
-      }
-      return request
-    }),
+/** The request an address names on a host with a driver, as the page's reads find it, or null. */
+function draftTargetOf(target: LinkedChangeRequestTarget) {
+  return Effect.promise(() => requestTarget(target, sourceControlSettingsAccess)).pipe(
+    Effect.map((request) => ('ok' in request ? null : request)),
   )
 }
 
@@ -73,6 +62,10 @@ function run(request: ChangeRequestTarget, operation: DraftOperation) {
   ])
 }
 
+/*
+ * The store loads with the pull request tools' module, so the Host's runtime does not provide it:
+ * each operation provides it over the Host's database.
+ */
 export function runReviewDraftOperation(
   target: LinkedChangeRequestTarget,
   operation: DraftOperation,
@@ -81,5 +74,14 @@ export function runReviewDraftOperation(
     Effect.flatMap((request) =>
       request === null ? Effect.succeed(UNKEYED) : run(request, operation),
     ),
+    Effect.provide(SqliteChangeRequestReviewDraftRepositoryLive),
+  )
+}
+
+/** Clears the draft of the request an address names; an address with no key has none. */
+export function clearReviewDraftOf(target: LinkedChangeRequestTarget) {
+  return draftTargetOf(target).pipe(
+    Effect.flatMap((request) => (request === null ? Effect.void : clearReviewDraft(request))),
+    Effect.provide(SqliteChangeRequestReviewDraftRepositoryLive),
   )
 }

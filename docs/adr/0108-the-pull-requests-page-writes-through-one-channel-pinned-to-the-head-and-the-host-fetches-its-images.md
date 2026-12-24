@@ -12,7 +12,7 @@ Issue #702's Pull requests page (PR 4) lets a person act on any request their ac
 
 - **One write channel.** `change-requests:write` takes the request's address and one `ChangeRequestWrite`, a union discriminated by `action`: comment, edit-comment, reply, resolve-thread, react, update, set-labels, set-reviewers, ready, draft, close, reopen, delete-branch, disable-auto-merge, update-branch, merge, enable-auto-merge, rerun-checks, set-viewed-files and submit-review. The preload has one method for it. Each write goes through the change-request service, so it drops the request's cached reads and tells every window (`change-requests-changed`). It answers a `ChangeRequestWriteResult`: `done`, `refused`, `head-moved`, `cancelled` or `failed`, and never throws to the window.
 - **The desktop app confirms the irreversible ones.** Merge, close and delete-branch are confirmed in the main process with a native dialog whose default is Cancel. The desktop handler asks the Host for a candidate first (`write-candidate`, read-only). The candidate either says the write is ready or returns the confirmation's text, read from the request as it is now. Only after the person confirms does the handler call `write-confirmed`. A window cannot skip the dialog: `change-requests:write` is the only write it can reach, and the Host's two phases are Host UI channels the desktop handler calls, not preload methods. A declined dialog answers `cancelled` with "Nothing was changed."
-- **Pinned to the head.** Merge, enable-auto-merge and submit-review carry `expectedHeadCommit`, the head the person looked at. The Host reads the request fresh before each one. When the head has moved it answers `head-moved` with the new head and writes nothing. The merge checks are the ones the agent's `pull_request_merge` makes (`change-request-merge-check.ts`), so the page and the agent refuse the same merges with the same sentences.
+- **Pinned to the head.** Merge, enable-auto-merge and submit-review carry `expectedHeadCommit`, the head the person looked at. The Host reads the request fresh before each one. When the head has moved it answers `head-moved` with the new head and writes nothing. The merge checks are the ones the agent's `pull_request_merge` makes (`mergeRefusal` in `session-change-request-merge.ts`), so the page and the agent refuse the same merges with the same sentences.
 - **Review drafts live in the Host.** A review's body and line comments are kept per request in the Host's database (migration 105: `change_request_review_drafts`, `change_request_review_draft_comments`), so a draft survives a restart and is shared by every window. Each comment records the head it was written on. Read against another head, it reads `outdated` and is kept until the person deletes it or submits. A submitted review clears its draft. Limits: 200 comments, 65,536 characters each.
 - **Saved views stay in the window.** A saved view is a named list query (view, state, filters) with no Session and no secret. It is kept in the window's localStorage beside the Sidebar's own arrangement, holds at most 30 views, and a view that no longer decodes is dropped on load.
 - **Work on this** makes a branch from the request's head by refs alone, under the repository's mutation lock, and creates a Session whose managed worktree is born on that branch, with the request linked to it (source `person`). The flow is described in `.agents/memory/source-control.md`.
@@ -44,11 +44,12 @@ Issue #702's Pull requests page (PR 4) lets a person act on any request their ac
 - On GitHub Enterprise Server, images on the instance's own host may need a signed-in browser session, which the Host does not have. They then answer `fetch-failed`, and the screen falls back to the alt text and a link.
 - A pinned diff on GitHub shows at most 300 files. A file past them answers with a sentence that sends the person to GitHub.
 - Work on this creates its Session through the Local Session dispatcher. The standalone commands' bundle leaves that flow out, since a command never serves a window.
+- The page's channels load with the pull request tools' module on their first call: their reads, writes, schemas, review drafts and their SQL, Work on this and the linked Sessions read. The startup bundle keeps their routing, the `change-requests-changed` publisher, the write dialog, the migration and the module's peers.
 - Budgets: none recorded here. Against the stored budgets (main after ADR 0101), the branch measures:
-  - `main.startup.{gui,session-host,hive,run,mcp}.bytes` at 10,249,670 (stored 10,223,616).
-  - `main.startup.host-node.bytes` at 9,769,772 (stored 9,764,864).
-  - `main.startup.modules` at 5,374 (stored 5,360).
-  - `main.lazy-modules.bytes` at 11,682,374 (stored 11,665,408).
+  - `main.startup.{gui,session-host,hive,run,mcp}.bytes` at 10,225,690 (stored 10,223,616).
+  - `main.startup.host-node.bytes` at 9,745,817 (stored 9,764,864).
+  - `main.startup.modules` at 5,355 (stored 5,360).
+  - `main.lazy-modules.bytes` at 11,715,217 (stored 11,665,408).
   - `preload.bytes` at 28,123 (stored 27,904).
-  - `main.startup.cli-node.bytes` stays under its budget.
+  - `main.startup.cli-node.bytes` at 9,493,321 (stored 9,502,720).
   The maintainer records the budgets when the branch is integrated.

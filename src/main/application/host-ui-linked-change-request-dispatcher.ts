@@ -19,21 +19,19 @@ import type {
   LinkedChangeRequestTarget,
 } from '@shared/types/linked-change-request'
 import * as Effect from 'effect/Effect'
-import { loadPullRequestTools } from '../adapters/pi/pull-request-tools/pull-request-tools-extension'
 import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../adapters/source-control/github-change-requests/github-change-requests-module'
 import { createLogger } from '../logger'
-import { LIVE_CHANGE_REQUEST_PAGE_BACKEND } from './change-request-page-live-backend'
 import { startChangeRequestWatch, stopChangeRequestWatch } from './change-request-watch'
-import { listChangeRequests, readChangeRequestFigure } from './host-ui-change-request-page-dispatch'
+import {
+  dispatchChangeRequestPageRead,
+  loadChangeRequestPageModule,
+} from './host-ui-change-request-page-channels'
+import { LIVE_PULL_REQUEST_TOOL_BACKEND } from '../adapters/pi/pull-request-tools/pull-request-tools-extension'
 import {
   refreshListedLinkedChangeRequests,
   refreshUnreadLinkedChangeRequests,
 } from './linked-change-request-refresh'
-import {
-  invalidHostUiInput,
-  requireHostUiArgCount,
-  TWO_ARGUMENTS,
-} from './host-ui-operation-validation'
+import { requireHostUiArgCount, TWO_ARGUMENTS } from './host-ui-operation-validation'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
 import {
   linkChangeRequest,
@@ -67,35 +65,22 @@ function requestedSection(raw: unknown) {
 }
 
 /**
- * A window's read of one request's section by its URL (change-request-url-reads.ts), which loads
- * with the pull request tools' module, decodes the section there and reads through the service
- * the tools use. A module that cannot load is logged with its cause and answers as the service
- * does then; a refused section is the Host's usual refusal.
+ * What a window's read of one request's section by its URL answers when the pull request tools'
+ * module, which decodes the section and reads it (change-request-page-channels.ts), cannot load:
+ * what the service answers then, with the cause logged.
  */
-function readChangeRequestSection(target: LinkedChangeRequestTarget, rawSection: unknown) {
-  return Effect.promise(async () => {
-    try {
-      return await (
-        await loadPullRequestTools()
-      ).readChangeRequestFromWindow(target, rawSection, LIVE_CHANGE_REQUEST_PAGE_BACKEND)
-    } catch (cause) {
-      const section = requestedSection(rawSection)
-      logger.warn("Failed to read a change request's section for a window", {
-        url: target.url,
-        section,
-        error: cause instanceof Error ? cause.message : String(cause),
-      })
-      const value: ChangeRequestSectionRead = {
-        section,
-        outcome: { ok: false, code: 'unknown', message: GITHUB_CHANGE_REQUESTS_UNAVAILABLE },
-      }
-      return { ok: true as const, value }
-    }
-  }).pipe(
-    Effect.flatMap((answer) =>
-      answer.ok ? Effect.succeed(answer.value) : invalidHostUiInput(answer.invalid),
-    ),
-  )
+function unreadableSection(target: LinkedChangeRequestTarget, rawSection: unknown, cause: unknown) {
+  const section = requestedSection(rawSection)
+  logger.warn("Failed to read a change request's section for a window", {
+    url: target.url,
+    section,
+    error: cause instanceof Error ? cause.message : String(cause),
+  })
+  const value: ChangeRequestSectionRead = {
+    section,
+    outcome: { ok: false, code: 'unknown', message: GITHUB_CHANGE_REQUESTS_UNAVAILABLE },
+  }
+  return value
 }
 
 export function isHostUiLinkedChangeRequestChannel(
@@ -190,14 +175,21 @@ export function dispatchHostUiLinkedChangeRequestOperation(
     .with('change-request:read', () =>
       requireHostUiArgCount(args, TWO_ARGUMENTS).pipe(
         Effect.andThen(decodeSessionOperationArgument(linkedChangeRequestTargetSchema, args[0])),
-        Effect.flatMap((target) => readChangeRequestSection(target, args[1])),
+        Effect.flatMap((target) =>
+          Effect.gen(function* () {
+            const { api, cause } = yield* loadChangeRequestPageModule
+            if (api === null) return unreadableSection(target, args[1], cause)
+            return yield* api.runChangeRequestPageRead(
+              'change-request:read',
+              args,
+              LIVE_PULL_REQUEST_TOOL_BACKEND,
+            )
+          }),
+        ),
       ),
     )
-    .with('change-requests:list', () =>
-      requireHostUiArgCount(args, 1).pipe(Effect.andThen(listChangeRequests(args[0]))),
-    )
-    .with('change-requests:figure', () =>
-      requireHostUiArgCount(args, 0).pipe(Effect.andThen(readChangeRequestFigure())),
+    .with('change-requests:list', 'change-requests:figure', (named) =>
+      dispatchChangeRequestPageRead(named, args),
     )
     .exhaustive()
 }

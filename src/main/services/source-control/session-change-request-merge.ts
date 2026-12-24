@@ -1,4 +1,5 @@
 import type { SessionId } from '@shared/types/brand'
+import type { ChangeRequestMergeMethod } from '@shared/types/change-request'
 import type {
   ChangeRequestDetailsResult,
   ChangeRequestMergeCandidateResult,
@@ -15,7 +16,6 @@ import type { ChangeRequestDetail } from '@shared/types/change-request-hosted'
 import * as Effect from 'effect/Effect'
 import { GIT_LOCAL_MUTATION_WAIT_LIMIT_MS } from '../git/git-mutation-bounds'
 import { refusedGitMutation, withGitMutationLock } from '../git/mutation-lock'
-import { HEAD_MOVED_MESSAGE, mergeRefusal } from './change-request-merge-check'
 import { changeRequestService } from './change-request-service-runtime'
 import {
   type BoundRequest,
@@ -26,6 +26,40 @@ import {
   sessionRequestContext,
   verifiedDetails,
 } from './session-change-requests'
+
+/** What the person reads when the head moved after they reviewed it, before or during a merge. */
+const HEAD_MOVED_MESSAGE =
+  'The request head changed. Refresh and review the latest commit before merging.'
+
+type MergeRefusal =
+  | { readonly code: 'head-moved'; readonly message: string }
+  | { readonly code: 'rejected'; readonly message: string }
+
+function refusal(code: MergeRefusal['code'], message: string) {
+  const value: MergeRefusal = { code, message }
+  return value
+}
+
+/**
+ * Why a merge of `method` pinned to `expectedHeadCommit` cannot go ahead on the request as just
+ * read, or null: the Session's merge (#736) and the Pull requests page's merge ask the same
+ * question with the same words. The main bundle hands it to the pull request tools' module
+ * (pull-request-tools-module-peers-live.ts).
+ */
+export function mergeRefusal(
+  request: Pick<VcsChangeRequestDetails, 'headCommit' | 'merge'>,
+  method: ChangeRequestMergeMethod,
+  expectedHeadCommit: string,
+) {
+  if (request.headCommit !== expectedHeadCommit) return refusal('head-moved', HEAD_MOVED_MESSAGE)
+  if (!request.merge.allowed) {
+    return refusal('rejected', request.merge.reason ?? 'The provider currently blocks this merge.')
+  }
+  if (!request.merge.methods.includes(method)) {
+    return refusal('rejected', `The provider does not support the selected ${method} merge method.`)
+  }
+  return null
+}
 
 function invalidMerge(message: string) {
   const failure: SourceControlFailure = { ok: false, code: 'invalid-target', message }

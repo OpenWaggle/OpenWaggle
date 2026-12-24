@@ -2,10 +2,19 @@ import { Schema } from '@shared/schema'
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import type * as SqlClient from 'effect/sql/SqlClient'
-import type { ChangeRequestLinkingSession } from '../ports/linked-change-request-repository'
 import { decodeSqlRows } from './sqlite-row-schema'
 
 /* The Sessions that link each of a list's requests, with what a row shows of them (story 37). */
+
+/** One Session that links a request, as the Pull requests page's rows name it. */
+interface ChangeRequestLinkingSession {
+  readonly key: string
+  readonly sessionId: SessionId
+  readonly title: string
+  readonly projectPath: string | null
+  readonly archived: boolean
+  readonly watching: boolean
+}
 
 const linkingRowSchema = Schema.Struct({
   request_key: Schema.String,

@@ -1,6 +1,6 @@
 import type { ChangeRequestsChangedEvent } from '@shared/types/change-request-page'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createChangeRequestEventPublisher } from '../change-request-change-events'
+import { createChangeRequestEventPublisher } from '../change-request-page-sources'
 
 /* The sessionless `change-requests-changed` event (ADR 0108). */
 

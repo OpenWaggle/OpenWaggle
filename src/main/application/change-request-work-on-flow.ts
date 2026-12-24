@@ -6,6 +6,7 @@ import type {
   WorkOnChangeRequestResult,
 } from '@shared/types/change-request-work-on'
 import * as Effect from 'effect/Effect'
+import { boundGeneratedSessionTitle } from '@shared/session-title'
 import {
   prepareChangeRequestBranch,
   projectIsRepository,
@@ -20,6 +21,8 @@ import {
 
 export interface NewChangeRequestSession {
   readonly projectPath: string
+  /** The request's reference and title, so the Sidebar row is findable at once. */
+  readonly title: string
   /** The local branch the worktree is born on; it exists when the Session is created. */
   readonly branch: string
   /** What birth starts from if the branch is gone by the first Run. */
@@ -81,6 +84,7 @@ function startBranch<E, R>(
     if (!prepared.ok) return refused(prepared.reason, prepared.message)
     const sessionId = yield* dependencies.createSession({
       projectPath,
+      title: boundGeneratedSessionTitle(`#${String(detail.number)} ${detail.title.trim()}`),
       branch: prepared.branch,
       baseRef: prepared.baseRef,
     })

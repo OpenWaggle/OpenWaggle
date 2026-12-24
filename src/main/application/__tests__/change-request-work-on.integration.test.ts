@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { SESSION_TITLE_MAX_LENGTH } from '@shared/session-title'
 import { SessionId } from '@shared/types/brand'
 import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
@@ -64,7 +65,7 @@ const FORK = { url: 'https://github.com/acme/app/pull/8', number: 8, headRef: 'p
 
 function page(
   projectPath: string | null,
-  request: typeof SAME_REPOSITORY,
+  request: typeof SAME_REPOSITORY & { readonly title?: string },
   state: 'open' | 'merged' = 'open',
 ) {
   const value: ChangeRequestPageDetail = {
@@ -107,7 +108,7 @@ describe('workOnChangeRequestWith against real Git', () => {
       pushesToRequest: true,
     })
     expect(created).toEqual([
-      { projectPath: project, branch: 'feature', baseRef: 'origin/feature' },
+      { projectPath: project, title: '#7 Fix', branch: 'feature', baseRef: 'origin/feature' },
     ])
     expect(links).toEqual([SAME_REPOSITORY.url])
     expect(await git(project, ['rev-parse', 'feature'])).toBe(feature)
@@ -129,7 +130,7 @@ describe('workOnChangeRequestWith against real Git', () => {
 
   it("gives a fork's head a branch of its own that tracks nothing", async () => {
     const { project, fork } = await repositories()
-    const { run, created } = workOn(page(project, FORK))
+    const { run, created } = workOn(page(project, { ...FORK, title: `  ${'Long '.repeat(200)}` }))
 
     expect(await run).toMatchObject({
       status: 'started',
@@ -140,6 +141,8 @@ describe('workOnChangeRequestWith against real Git', () => {
     expect(await git(project, ['rev-parse', 'pr-8-patch'])).toBe(fork)
     await expect(git(project, ['config', 'branch.pr-8-patch.remote'])).rejects.toThrow()
     expect(created[0]?.baseRef).toBe('refs/openwaggle/change-requests/8')
+    // The Session is named after the request, cut at the longest title a Session takes.
+    expect(created[0]?.title).toBe(`#8 ${'Long '.repeat(200)}`.slice(0, SESSION_TITLE_MAX_LENGTH))
   })
 
   it('refuses a branch another worktree has checked out', async () => {
