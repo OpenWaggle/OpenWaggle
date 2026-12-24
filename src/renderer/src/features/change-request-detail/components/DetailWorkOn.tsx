@@ -45,8 +45,8 @@ function WatchButton({
     }
   }
   const title = session.watching
-    ? `“${session.title}” watches this request. Stop watching.`
-    : `Wake “${session.title}” when checks finish, a review arrives or the request merges.`
+    ? `“${session.title}” is watching this request. Click to stop.`
+    : `Watch until checks finish. “${session.title}” hears when they fail or pass.`
   return (
     <Button
       variant="secondary"
