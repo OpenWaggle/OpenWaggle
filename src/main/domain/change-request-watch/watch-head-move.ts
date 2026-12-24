@@ -7,7 +7,9 @@ import type { WatchObservation } from './watch-observation'
  * started 5 to 30 seconds after a push woke with "passed on commit 13b6255" while the head was
  * already ba4e3b2). While a read says the head is moving, a watch reports nothing about checks,
  * neither wakes nor ends on them, and reads again, fresh, after `WATCH_HEAD_WAIT_MS`. After
- * `WATCH_MAX_HEAD_WAITS` such reads in a row it takes the head the host names.
+ * `WATCH_MAX_HEAD_WAITS` such reads in a row it takes the head the host names, and keeps taking it
+ * until a read says the head has settled: a branch that stays ahead costs one run of waits, not
+ * one after every read that reported.
  */
 
 /** How soon a watch reads again while it waits for the request to reach a push. */
@@ -19,7 +21,9 @@ function waitsOf(state: WatchState | null) {
 
 /** Whether a watch has not read the request yet, or waits for it to reach a push. */
 export function readsFresh(states: readonly (WatchState | null)[]) {
-  return states.some((state) => state === null || waitsOf(state) > 0)
+  return states.some(
+    (state) => state === null || (waitsOf(state) > 0 && waitsOf(state) < WATCH_MAX_HEAD_WAITS),
+  )
 }
 
 /** Whether every watch of the request will wait on this read, and so throw its logs away. */
@@ -47,5 +51,7 @@ export function headMoving(
 export function headWait(observation: WatchObservation, state: WatchState | null) {
   const waits = observation.headMoving && waitsOf(state) < WATCH_MAX_HEAD_WAITS
   const seen: WatchObservation = waits ? { ...observation, checks: null } : observation
-  return { waits, seen, headWaits: waits ? waitsOf(state) + 1 : 0 }
+  // Spent, the count stays at its cap while reads still say the head moves.
+  const headWaits = observation.headMoving ? Math.min(waitsOf(state) + 1, WATCH_MAX_HEAD_WAITS) : 0
+  return { waits, seen, headWaits }
 }

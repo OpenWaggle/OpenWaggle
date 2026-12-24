@@ -110,6 +110,27 @@ describe('a watch started soon after a push', () => {
     expect(harness.wake()?.text).toContain('Every required check passed on commit aaaaaaa')
   })
 
+  it('waits once for a branch that stays ahead, and again only after the head settled', async () => {
+    const request = justPushed('failed')
+    const harness = watchHarness('closed', request)
+    for (let read = 0; read < WATCH_MAX_HEAD_WAITS; read++) {
+      await harness.poll()
+      harness.advance(WATCH_HEAD_WAIT_MS)
+    }
+
+    // The branch is still ahead: every read from here takes the request's head.
+    expect((await harness.poll()).nextReadAt).toBe(harness.now() + WATCH_POLL_MS)
+    harness.advance(WATCH_POLL_MS)
+    expect((await harness.poll()).nextReadAt).toBe(harness.now() + WATCH_POLL_MS)
+
+    catchUp(request)
+    harness.advance(WATCH_POLL_MS)
+    await harness.poll()
+    request.branchCommit = 'ccccccc3'
+    harness.advance(WATCH_POLL_MS)
+    expect((await harness.poll()).nextReadAt).toBe(harness.now() + WATCH_HEAD_WAIT_MS)
+  })
+
   it('still ends on a repository that runs no checks once the head settled', async () => {
     const request = fakeRequest({ branchCommit: 'bbbbbbb2' })
     const harness = watchHarness('checks', request)
