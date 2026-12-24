@@ -38,6 +38,9 @@ export type ReviewDraftWriteResult<
       readonly message: string
     }
 
+/** The most requests with a draft; a new one drops the draft touched longest ago. */
+const MAX_REVIEW_DRAFTS = 500
+
 const REFUSAL_MESSAGES: Readonly<Record<ChangeRequestReviewDraftRefusal, string>> = {
   'unsupported-request':
     'OpenWaggle cannot keep a review draft for this request because it cannot read its address.',
@@ -140,6 +143,7 @@ export function saveReviewDraftComment(
       headCommit: input.headCommit,
       now: yield* Clock.currentTimeMillis,
       maxComments: MAX_REVIEW_DRAFT_COMMENTS,
+      maxDrafts: MAX_REVIEW_DRAFTS,
     })
     if (outcome.status !== 'saved') return refused(outcome.status)
     const saved: ReviewDraftWriteResult<ChangeRequestReviewDraft> = {
@@ -189,6 +193,7 @@ export function setReviewDraftBody(
       request,
       body,
       now: yield* Clock.currentTimeMillis,
+      maxDrafts: MAX_REVIEW_DRAFTS,
     })
     return saved(nullableDraftOf(stored, currentHead))
   })

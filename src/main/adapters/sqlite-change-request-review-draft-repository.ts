@@ -82,6 +82,21 @@ const writeDraft = (sql: Sql, request: ReviewDraftRequest, now: number, body: st
   `
 }
 
+/**
+ * Drops the drafts past `maxDrafts` other than `key`'s, touched longest ago first, with their
+ * comments. Only a write that starts a draft passes the cap, so it drops one; at most 500 rows are
+ * sorted, so no index is needed.
+ */
+const dropOldestDrafts = (sql: Sql, key: string, maxDrafts: number) =>
+  Effect.gen(function* () {
+    const oldest = sql`
+      SELECT request_key FROM change_request_review_drafts WHERE request_key != ${key}
+      ORDER BY updated_at DESC, rowid DESC LIMIT -1 OFFSET ${Math.max(0, maxDrafts - 1)}
+    `
+    yield* sql`DELETE FROM change_request_review_draft_comments WHERE request_key IN (${oldest})`
+    yield* sql`DELETE FROM change_request_review_drafts WHERE request_key IN (${oldest})`
+  })
+
 const touchDraft = (sql: Sql, key: string, now: number) =>
   sql`UPDATE change_request_review_drafts SET updated_at = ${now} WHERE request_key = ${key}`
 
@@ -118,6 +133,7 @@ const addComment = (sql: Sql, input: ReviewDraftCommentWrite) =>
     `
     if ((counted?.count ?? 0) >= input.maxComments) return 'too-many-comments' as const
     yield* writeDraft(sql, input.request, input.now, null)
+    yield* dropOldestDrafts(sql, input.request.key, input.maxDrafts)
     yield* sql`
       INSERT INTO change_request_review_draft_comments (
         id, request_key, path, line, side, start_line, body, head_commit, created_at, updated_at
@@ -161,12 +177,13 @@ function makeRepository(sql: Sql) {
           }),
         )
         .pipe(Effect.mapError(repositoryError('delete-review-draft-comment'))),
-    setBody: ({ request, body, now }) =>
+    setBody: ({ request, body, now, maxDrafts }) =>
       sql
         .withTransaction(
           Effect.gen(function* () {
             yield* writeDraft(sql, request, now, body)
             yield* dropIfEmpty(sql, request.key)
+            if (body !== '') yield* dropOldestDrafts(sql, request.key, maxDrafts)
             return yield* readDraft(sql, request.key)
           }),
         )

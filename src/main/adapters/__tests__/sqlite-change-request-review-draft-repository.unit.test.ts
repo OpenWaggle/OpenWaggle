@@ -7,6 +7,7 @@ import {
   TARGET,
   TARGET_KEY,
   storedCommentCount,
+  storedDraftCount,
   useDraftDatabase,
   withDraftDatabase,
 } from '../../application/__tests__/change-request-review-drafts.test-support'
@@ -18,6 +19,10 @@ import {
   saveReviewDraftComment,
   setReviewDraftBody,
 } from '../../application/change-request-review-drafts'
+import {
+  ChangeRequestReviewDraftRepository,
+  type ReviewDraftRequest,
+} from '../../ports/change-request-review-draft-repository'
 
 const COMMENT: ChangeRequestReviewDraftCommentInput = {
   path: 'src/a.ts',
@@ -146,5 +151,72 @@ describe('Review drafts in the Host database', () => {
     )
 
     expect(result).toEqual({ emptied: { status: 'saved', draft: null }, read: null })
+  })
+
+  // sqlite-change-request-review-draft-repository.ts kept any number of drafts.
+  it('drops the draft touched longest ago when a new one passes the cap, with its comments', async () => {
+    const MAX_DRAFTS = 2
+    const request = (number: number) => {
+      const named: ReviewDraftRequest = {
+        key: `github:github.com/o/r#${String(number)}`,
+        repository: TARGET.repository,
+        number,
+      }
+      return named
+    }
+    const result = await withDraftDatabase(
+      Effect.gen(function* () {
+        const drafts = yield* ChangeRequestReviewDraftRepository
+        const setBody = (number: number, now: number) =>
+          drafts.setBody({ request: request(number), body: 'Draft.', now, maxDrafts: MAX_DRAFTS })
+        yield* drafts.saveComment({
+          ...COMMENT,
+          startLine: null,
+          request: request(1),
+          id: 'c1',
+          replace: false,
+          now: 1,
+          maxComments: 200,
+          maxDrafts: MAX_DRAFTS,
+        })
+        yield* setBody(2, 2)
+        // Touching the first keeps it; the second is now the one untouched longest.
+        yield* setBody(1, 3)
+        yield* setBody(3, 4)
+        return {
+          kept: [yield* drafts.read(request(1).key), yield* drafts.read(request(3).key)].map(
+            (draft) => draft?.key,
+          ),
+          dropped: yield* drafts.read(request(2).key),
+          stored: yield* storedDraftCount,
+        }
+      }),
+    )
+
+    expect(result).toEqual({
+      kept: [request(1).key, request(3).key],
+      dropped: null,
+      stored: MAX_DRAFTS,
+    })
+  })
+
+  it('keeps 500 drafts through the Host, and drops the oldest for the 501st', async () => {
+    const MAX_DRAFTS = 500
+    const stored = await withDraftDatabase(
+      Effect.gen(function* () {
+        for (let number = 1; number <= MAX_DRAFTS + 1; number++) {
+          yield* setReviewDraftBody({ ...TARGET, number }, 'Draft.', HEAD_A)
+        }
+        return {
+          count: yield* storedDraftCount,
+          first: yield* readReviewDraft({ ...TARGET, number: 1 }, HEAD_A),
+          second: yield* readReviewDraft({ ...TARGET, number: 2 }, HEAD_A),
+        }
+      }),
+    )
+
+    expect(stored.count).toBe(MAX_DRAFTS)
+    expect(stored.first).toBeNull()
+    expect(stored.second).not.toBeNull()
   })
 })

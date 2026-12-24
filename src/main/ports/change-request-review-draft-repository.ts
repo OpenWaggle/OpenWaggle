@@ -7,7 +7,7 @@ import type { SessionControlRepositoryError } from '../errors'
 /*
  * Review drafts the Host keeps until they are submitted (issue #702 story 41, ADR 0108), one per
  * change request. A draft with no body and no comments is not kept: the write that empties it
- * deletes it.
+ * deletes it. A write that starts a draft past `maxDrafts` drops the drafts touched longest ago.
  */
 
 /** The request a draft belongs to, with the key `linkedChangeRequestKey` writes for it. */
@@ -52,6 +52,8 @@ export interface ReviewDraftCommentWrite {
   readonly now: number
   /** The most comments the draft may hold once a new one is added. */
   readonly maxComments: number
+  /** The most requests with a draft once this one is kept. */
+  readonly maxDrafts: number
 }
 
 export type ReviewDraftCommentWriteOutcome =
@@ -79,6 +81,7 @@ export interface ChangeRequestReviewDraftRepositoryShape {
     readonly request: ReviewDraftRequest
     readonly body: string
     readonly now: number
+    readonly maxDrafts: number
   }) => Effect.Effect<StoredReviewDraft | null, SessionControlRepositoryError>
   /** Deletes the draft and its comments. */
   readonly clear: (key: string) => Effect.Effect<void, SessionControlRepositoryError>
