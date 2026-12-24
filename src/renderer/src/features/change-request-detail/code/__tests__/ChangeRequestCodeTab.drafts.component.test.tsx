@@ -185,7 +185,11 @@ describe('Code tab draft line comments', () => {
 
   // Checked against `drafts.refusal === null` in use-code-review.ts `lineComments`.
   it('reads only while the Host keeps no drafts', async () => {
-    writes.readRefusal = { status: 'refused', reason: 'invalid-target', message: 'Not ready.' }
+    writes.readRefusal = {
+      status: 'refused',
+      reason: 'unsupported-request',
+      message: 'This request keeps no drafts here.',
+    }
     renderTab({ capabilities: WRITING })
 
     expect(await screen.findByTestId('diff')).toHaveAttribute('data-line-selection', 'false')

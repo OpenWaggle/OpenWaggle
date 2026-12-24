@@ -32,12 +32,15 @@ function WatchButton({
     if (pending) return
     setPending(true)
     onNotice(null)
-    const result = session.watching
-      ? await actions.stopWatch({ url })
-      : await actions.startWatch({ url }, 'checks')
-    setPending(false)
-    if (result.status === 'refused' || result.status === 'failed') {
-      onNotice(result.message ?? 'The watch did not change.')
+    try {
+      const result = session.watching
+        ? await actions.stopWatch({ url })
+        : await actions.startWatch({ url }, 'checks')
+      if (result.status === 'refused' || result.status === 'failed') {
+        onNotice(result.message ?? 'The watch did not change.')
+      }
+    } finally {
+      setPending(false)
     }
   }
   const title = session.watching

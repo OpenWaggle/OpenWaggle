@@ -20,10 +20,10 @@ const METHOD_LABEL: Readonly<Record<ChangeRequestMergeMethod, string>> = {
 /** The methods the host offers, the person may use, and the request allows, in the host's order. */
 function mergeMethods(page: ChangeRequestPageDetail) {
   const { capabilities, permissions, detail } = page
+  const offered = new Set(detail.merge.methods)
+  const allowed = permissions === null ? null : new Set(permissions.mergeMethods)
   return capabilities.mergeMethods.filter(
-    (method) =>
-      detail.merge.methods.includes(method) &&
-      (permissions === null || permissions.mergeMethods.includes(method)),
+    (method) => offered.has(method) && (allowed === null || allowed.has(method)),
   )
 }
 
