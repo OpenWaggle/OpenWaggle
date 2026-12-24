@@ -73,8 +73,8 @@ const RELATIVE_SEGMENTS = new Set(['.', '..'])
 /** A home folder as an SSH path's first segment: `~` (the login's) or `~<login>`. */
 const HOME_SEGMENT = new RegExp(`^~(?<login>(?:${NAME})?)$`, 'u')
 /**
- * The `.git` a server may add to a repository's name, lowercase only: on a case-sensitive server
- * `app.GIT` may be a repository of its own, and keeping it at worst misses a merge.
+ * The `.git` the hosted providers accept after a repository's name, lowercase only. It is
+ * dropped there alone: a self-hosted server may hold `app` and `app.git` as two repositories.
  */
 const TRAILING_GIT = /\.git$/u
 /**
@@ -99,10 +99,10 @@ function pathSegments(path: string) {
 
 /**
  * `host/path`, with `:port` after the host when the remote names a port other than its default,
- * and `~login@` before it for a path in that login's home folder. One `.git` at the end of the
- * path is dropped; null when nothing of its last segment would be left. Off the hosted providers
- * the transport family comes first (`ssh:host/path`, `http:host/path`, `git:host/path`), which no
- * hosted key starts with.
+ * and `~login@` before it for a path in that login's home folder. On a hosted provider one `.git`
+ * at the end of the path is dropped; anywhere, null when that would leave nothing of the last
+ * segment, or `.` or `..`. Off the hosted providers the transport family comes first
+ * (`ssh:host/path`, `http:host/path`, `git:host/path`), which no hosted key starts with.
  */
 function remoteKey(
   family: string,
@@ -111,12 +111,14 @@ function remoteKey(
   segments: readonly string[],
   home: string | null,
 ) {
-  const last = (segments.at(-1) ?? '').replace(TRAILING_GIT, '')
-  if (last === '' || RELATIVE_SEGMENTS.has(last)) return null
-  const path = [...segments.slice(0, -1), last].join('/')
+  const name = segments.at(-1) ?? ''
+  const bare = name.replace(TRAILING_GIT, '')
+  if (bare === '' || RELATIVE_SEGMENTS.has(bare)) return null
+  const hosted = HOSTED_PROVIDERS.has(host)
+  const path = [...segments.slice(0, -1), hosted ? bare : name].join('/')
   const authority = port === '' ? host : `${host}:${port}`
   const key = home === null ? `${authority}/${path}` : `~${home}@${authority}/${path}`
-  return HOSTED_PROVIDERS.has(host) ? key : `${family}:${key}`
+  return hosted ? key : `${family}:${key}`
 }
 
 /** Whether an SSH path's first segment may name a home folder, and whether the path is in one. */
@@ -207,12 +209,13 @@ function scpKey(remote: string) {
  *   the SSH schemes and 9418 for `git`. Any other port stays, `http://h:443` included.
  * - The host is written as the URL parser writes it: lowercase, every IPv4 form dotted, and an
  *   IPv6 address compressed (`[2606:4700:0:0:0:0:0:7]` is `[2606:4700::7]`).
- * - One lowercase `.git` at the end of the path is dropped, so `app` and `app.git` are one
- *   repository. Git's own server side (`enter_repo`, over SSH and `git://`) answers `app` with
- *   `app.git` when no `app` is there, and the hosts serve both names from one repository; a
- *   server holding two repositories that differ only by that suffix is rare enough to merge. No
- *   key is left when nothing of the last segment would remain. `.GIT` stays: on a case-sensitive
- *   server it may be another repository, and keeping it at worst misses a merge.
+ * - On github.com, gitlab.com, bitbucket.org and codeberg.org one lowercase `.git` at the end
+ *   of the path is dropped: each serves `owner/app` and `owner/app.git` as one repository. Off
+ *   them `.git` stays. A self-hosted server may hold `app` and `app.git` as two repositories
+ *   (Git answers `app` with `app.git` only when no `app` is there), so merging the two names
+ *   could merge two repositories, and keeping them apart at worst misses a merge. A last segment
+ *   that is only `.git`, or that would be `.` or `..` without it, gives no key anywhere. `.GIT`
+ *   is never dropped: a case-sensitive server may hold it as another repository.
  * - The path keeps its letter case, since a Git server may tell `Repo` from `repo`.
  * - An SSH path in a home folder keeps the home as `ssh:~login@host/path`, and an SCP-like path
  *   without a leading `/` is in the login's home. A home with no login named gives no key, since

@@ -119,8 +119,8 @@ describe('the host of a Repository identity', () => {
     { host: 'GIT.Example.COM.', key: 'git.example.com' },
   ])('keeps a remote identity on host $host', ({ host, key }) => {
     const keys = FORMS.map((form) => identityOfOrigin(form(host)))
-    expect(keys[0]).toEqual({ kind: 'remote', remote: `http:${key}/team/app` })
-    expect(keys[2]).toEqual({ kind: 'remote', remote: `ssh:${key}/team/app` })
+    expect(keys[0]).toEqual({ kind: 'remote', remote: `http:${key}/team/app.git` })
+    expect(keys[2]).toEqual({ kind: 'remote', remote: `ssh:${key}/team/app.git` })
     expect(keys[3]).toEqual({ kind: 'remote', remote: `ssh:${key}:2222/team/app` })
   })
 })

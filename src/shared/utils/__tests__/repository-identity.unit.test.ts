@@ -66,8 +66,27 @@ describe('repositoryIdentityOf', () => {
       expect(https).toEqual({ kind: 'remote', remote: `${host}/team/app` })
       expect(identityOfOrigin(`git@${host}:team/app.git`)).toEqual(https)
       expect(identityOfOrigin(`ssh://git@${host}/team/app.git`)).toEqual(https)
+      // The hosted providers serve `app` and `app.git` as one repository.
+      expect(identityOfOrigin(`https://${host}/team/app`)).toEqual(https)
+      expect(identityOfOrigin(`git@${host}:team/app`)).toEqual(https)
+      expect(identityOfOrigin(`ssh://git@${host}/team/app`)).toEqual(https)
     },
   )
+
+  // A self-hosted server may hold both `app` and `app.git`: Git answers `app` with `app.git`
+  // only when there is no `app`, so the two names can be two repositories.
+  it.each([
+    { a: 'https://git.example.com/a/app.git', key: 'http:git.example.com/a/app.git' },
+    { a: 'ssh://git@git.example.com/a/app.git', key: 'ssh:git.example.com/a/app.git' },
+    { a: 'git@git.example.com:/a/app.git', key: 'ssh:git.example.com/a/app.git' },
+    { a: 'git://git.example.com/a/app.git', key: 'git:git.example.com/a/app.git' },
+  ])('keeps .git in $a on a self-hosted server', ({ a, key }) => {
+    expect(identityOfOrigin(a)).toEqual({ kind: 'remote', remote: key })
+    expect(identityOfOrigin(a.replace(/\.git$/u, ''))).toEqual({
+      kind: 'remote',
+      remote: key.replace(/\.git$/u, ''),
+    })
+  })
 
   // On a self-hosted server an HTTPS path is a route and an SSH path a folder on its disk.
   it.each([
@@ -86,7 +105,7 @@ describe('repositoryIdentityOf', () => {
   it.each([
     {
       form: 'SCP-like',
-      url: 'git@git.example.com:team/app.git',
+      url: 'git@git.example.com:team/app',
       key: 'ssh:~git@git.example.com/team/app',
     },
     {
