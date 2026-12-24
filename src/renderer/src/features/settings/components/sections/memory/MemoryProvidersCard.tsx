@@ -46,7 +46,7 @@ function SaveDestination(props: {
   const options = writableProviders(props.page)
   const known = options.some((provider) => provider.key === props.page.saveDestination)
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-bg px-4 py-2.5">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-bg-card px-4 py-2.5">
       <label htmlFor={id} className="text-xs font-medium text-text-primary">
         Save new notes to
       </label>

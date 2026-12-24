@@ -152,7 +152,7 @@ export function SessionResourceRow({
   return (
     <div
       className={cn(
-        'group flex w-full items-center rounded-lg border bg-bg transition-colors hover:bg-bg-hover',
+        'group flex w-full items-center rounded-lg border bg-bg-card transition-colors hover:bg-bg-hover',
         selected ? 'border-accent' : 'border-border',
       )}
     >
