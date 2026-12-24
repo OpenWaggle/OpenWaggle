@@ -105,7 +105,7 @@ Everything with colors of its own follows the Appearance: code, Markdown, diffs 
 
 ![The same section in dark, with Dark chosen](/screenshots/settings-appearance-dark.png)
 
-Pick syntax themes for light, dark and high-contrast appearances, set terminal colors, and choose fonts and sizes for the interface, documents, code and the terminal. **Diff layout** switches between **Unified** and **Side by side**, and **Wrap long lines** stops sideways scrolling in diffs. The diff panel's own controls change the same two settings. **Reduce motion** keeps animation to a minimum instead of following your operating system. These choices apply in every project, and no project file can change them.
+Pick syntax themes for light, dark and high-contrast appearances. **Color and syntax** opens on the profile for the Appearance on screen; click another profile to edit it. Set terminal colors and choose fonts and sizes for the interface, documents, code and the terminal. **Diff layout** switches between **Unified** and **Side by side**, and **Wrap long lines** stops sideways scrolling in diffs. The diff panel's own controls change the same two settings. **Reduce motion** keeps animation to a minimum instead of following your operating system. These choices apply in every project, and no project file can change them.
 
 ## Set up the preview browser
 
