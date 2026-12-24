@@ -3,6 +3,7 @@ import { createGithubEtagCache } from './github-api-etag-cache'
 import type { GithubApiAuth, GithubExchangeDependencies } from './github-api-exchange'
 import { type GithubGraphqlRequest, runGithubGraphql } from './github-api-graphql'
 import type { GithubApiFetch } from './github-api-http'
+import { fetchGithubMedia, type GithubMediaRequest } from './github-api-media'
 import {
   createGithubRateLimitBudget,
   type GithubRateLimitResource,
@@ -77,6 +78,8 @@ export function createGithubApiClient(options: GithubApiClientOptions) {
     /** A REST call with a text body, such as a check log, capped from its start or its end. */
     restText: (auth: GithubApiAuth, request: GithubRestTextRequest) =>
       runGithubRestText(dependencies, auth, request),
+    /** An image a description or comment shows, sent with no credential (ADR 0108). */
+    media: (request: GithubMediaRequest) => fetchGithubMedia(options.fetch, request),
     /**
      * Whether a poll should read now with this token: false during a secondary-limit pause or
      * while a quota (`resource`, or every one seen) is in its reserve. A person's click is still

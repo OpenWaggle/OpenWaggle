@@ -33,6 +33,8 @@ import {
   writeLabels,
   writeReviewers,
 } from './github-driver-people'
+import { readDiffFilesAtCommit, readFilePatchAtCommit } from './github-driver-files-at-commit'
+import { readImage } from './github-driver-images'
 import { readPermissions } from './github-driver-permissions'
 import { readDetail, readRepositoryList, readSummary, readViewer } from './github-driver-reads'
 import { findForForkHead, readDefaultBranch, readForkParent } from './github-driver-repository'
@@ -60,10 +62,12 @@ export const GITHUB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   checkLogs: true,
   rerunChecks: true,
   diff: true,
+  diffAtCommit: true,
   commits: true,
   fileContents: true,
   viewedFilesOnHost: true,
   viewerPermissions: true,
+  images: true,
   actions: [
     'merge',
     'ready',
@@ -140,7 +144,13 @@ export function createGithubChangeRequestDriver(options: GithubChangeRequestDriv
     checkLogs: read(readCheckLogs),
     rerunChecks: write(rerunChecks),
     diffFiles: read(readDiffFiles),
+    diffFilesAtCommit: read(readDiffFilesAtCommit),
+    filePatchAtCommit: read(readFilePatchAtCommit),
     commits: read(readCommits),
+    image: (target, input) =>
+      withGithub(options, scopeOf(target), (session) =>
+        readImage(session, options.client, target, input),
+      ),
     filePatch: read(readFilePatch),
     fileContents: read(readFileContents),
     viewedFiles: read(readViewedFiles),

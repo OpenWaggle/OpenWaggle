@@ -44,7 +44,7 @@ export type GithubHttpOutcome =
   | { readonly ok: true; readonly answer: GithubHttpAnswer }
   | { readonly ok: false; readonly failure: GithubApiFailure }
 
-const REDIRECT_STATUSES = new Set<number>([
+export const REDIRECT_STATUSES: ReadonlySet<number> = new Set<number>([
   HTTP_STATUS.MOVED_PERMANENTLY,
   HTTP_STATUS.FOUND,
   HTTP_STATUS.SEE_OTHER,

@@ -25,6 +25,7 @@ import type {
   ChangeRequestTarget,
   ChangeRequestUpdateInput,
 } from '@shared/types/change-request-driver'
+import type { ChangeRequestImage } from '@shared/types/change-request-page'
 import type {
   ChangeRequestCheckLog,
   ChangeRequestCheckRerun,
@@ -151,6 +152,11 @@ export interface ChangeRequestDriver {
     target: ChangeRequestTarget,
     input: ChangeRequestFileInput & { readonly headCommit: string },
   ) => Outcome<ChangeRequestFilePatch>
+  /** `images`: one image of the description (`subjectId` null) or of a comment. */
+  readonly image?: (
+    target: ChangeRequestTarget,
+    input: { readonly source: string; readonly subjectId: string | null },
+  ) => Outcome<ChangeRequestImage>
   /** `commits`: one page of the request's commits, oldest first; `cursor` from the last page. */
   readonly commits?: (
     target: ChangeRequestTarget,

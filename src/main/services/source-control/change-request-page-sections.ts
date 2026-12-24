@@ -146,16 +146,11 @@ export async function readPageSection(
       section,
       outcome: await readByUrl(target, backend, (service, named) => service.labelCandidates(named)),
     }))
-    .with('image', ({ section }) => ({
+    .with('image', async ({ section, source, subjectId }) => ({
       section,
-      outcome: {
-        ok: true,
-        value: {
-          status: 'refused',
-          reason: 'unsupported',
-          message: 'OpenWaggle cannot show this image yet. Open the request on its host to see it.',
-        },
-      },
+      outcome: await readByUrl(target, backend, (service, named) =>
+        service.image(named, { source, subjectId: subjectId ?? null }),
+      ),
     }))
     .exhaustive()
   return read

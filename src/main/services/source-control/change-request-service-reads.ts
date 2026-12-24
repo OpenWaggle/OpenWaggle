@@ -16,6 +16,7 @@ import type {
   ChangeRequestViewedFiles,
   ChangeRequestViewerPermissions,
 } from '@shared/types/change-request-hosted'
+import type { ChangeRequestImage } from '@shared/types/change-request-page'
 import type {
   ChangeRequestCheckLogInput,
   ChangeRequestDriver,
@@ -142,6 +143,26 @@ function diffAtCommitReads(core: ChangeRequestServiceCore) {
   }
 }
 
+/**
+ * `images`: one image of the description or a comment. Not cached here: an image outgrows a
+ * section's share, and the driver keeps the images it read (ADR 0108).
+ */
+function readImage(core: ChangeRequestServiceCore) {
+  const operation = 'show images'
+  return (
+    target: ChangeRequestTarget,
+    input: { readonly source: string; readonly subjectId: string | null },
+  ) => {
+    const prepared = core.prepareRequest(target, operation, 'images')
+    if (!isPrepared(prepared)) {
+      return Promise.resolve<ChangeRequestOutcome<ChangeRequestImage>>(prepared)
+    }
+    return core.invoke(prepared, target.repository.host, operation, (driver) =>
+      driver.image?.(target, input),
+    )
+  }
+}
+
 export function createChangeRequestReads(core: ChangeRequestServiceCore) {
   return {
     summary: plainSection<ChangeRequestSummary>(
@@ -190,6 +211,7 @@ export function createChangeRequestReads(core: ChangeRequestServiceCore) {
       call: (driver, target, cursor) => driver.diffFiles?.(target, cursor),
     }),
     ...diffAtCommitReads(core),
+    image: readImage(core),
     commits: requestSection<ChangeRequestCommits, string | null>(core, {
       section: 'commits',
       operation: 'read commits',

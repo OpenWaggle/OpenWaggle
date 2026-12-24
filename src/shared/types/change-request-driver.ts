@@ -131,6 +131,8 @@ export interface ChangeRequestCapabilities {
    * current head, so a page pinned to the head the person saw keeps showing that diff (story 43).
    */
   readonly diffAtCommit: boolean
+  /** An image a description or comment shows, fetched by the Host (ADR 0108). */
+  readonly images: boolean
   /** The request's commits with their authors, times and checks. */
   readonly commits: boolean
   /** Both sides of one changed file. */
@@ -179,6 +181,7 @@ export const NO_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   rerunChecks: false,
   diff: false,
   diffAtCommit: false,
+  images: false,
   commits: false,
   fileContents: false,
   viewedFilesOnHost: false,

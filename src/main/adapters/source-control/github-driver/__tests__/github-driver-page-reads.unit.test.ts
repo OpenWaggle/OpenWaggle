@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { json } from '../../github-api/__tests__/github-api-fake-server'
 import { data, githubDriver, graphqlBody, summaryRow, TARGET } from './github-driver-fixtures'
 
 /* The Pull requests page's GitHub reads: the filtered host-wide search and the commits (#702). */
@@ -127,5 +128,34 @@ describe('GitHub driver page reads', () => {
         totalCount: 2,
       },
     })
+  })
+
+  it('reads the diff of the base against the head the person saw', async () => {
+    const file = { filename: 'a.ts', status: 'modified', additions: 1, deletions: 0, patch: '@@ x' }
+    const base = () => json({ base: { sha: 'base1' } })
+    const compare = () => json({ files: [file] })
+    const { driver, requests } = githubDriver([base, compare, base, compare])
+    const pinned = 'abc1234'
+
+    const files = await driver.diffFilesAtCommit?.(TARGET, { headCommit: pinned, cursor: null })
+    const patch = await driver.filePatchAtCommit?.(TARGET, { path: 'a.ts', headCommit: pinned })
+
+    expect(new URL(requests[1]?.url ?? '').pathname).toBe('/repos/acme/app/compare/base1...abc1234')
+    expect(files).toMatchObject({
+      ok: true,
+      value: { files: [{ path: 'a.ts', change: 'modified' }], nextCursor: null },
+    })
+    expect(patch).toMatchObject({ ok: true, value: { path: 'a.ts', patch: '@@ x' } })
+  })
+
+  it('answers a file the pinned diff does not change as not found', async () => {
+    const { driver } = githubDriver([
+      () => json({ base: { sha: 'base1' } }),
+      () => json({ files: [] }),
+    ])
+
+    await expect(
+      driver.filePatchAtCommit?.(TARGET, { path: 'b.ts', headCommit: 'abc1234' }),
+    ).resolves.toMatchObject({ ok: false, code: 'not-found' })
   })
 })

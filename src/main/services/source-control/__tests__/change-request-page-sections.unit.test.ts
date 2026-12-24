@@ -1,4 +1,7 @@
-import type { ChangeRequestSectionRequest } from '@shared/types/change-request-page'
+import type {
+  ChangeRequestImage,
+  ChangeRequestSectionRequest,
+} from '@shared/types/change-request-page'
 import { describe, expect, it, vi } from 'vitest'
 import { readChangeRequestFromWindow } from '../change-request-page-api'
 import { pageBackend } from './change-request-page-fixtures'
@@ -51,8 +54,17 @@ function driver() {
         ok({ candidates: [{ name: 'bug', applied: true }], truncated: false }),
       ),
       setLabels: vi.fn(async () => ok(null)),
+      image: vi.fn(async (_target, input: { subjectId: string | null }) => {
+        const refused: ChangeRequestImage = {
+          status: 'refused',
+          reason: 'not-in-item',
+          message: input.subjectId ?? 'description',
+        }
+        return ok(refused)
+      }),
     },
     {
+      images: true,
       viewerPermissions: true,
       diff: true,
       commits: true,
@@ -132,6 +144,23 @@ describe('the Pull requests page sections', () => {
       ok: true,
       value: { section: 'commits', outcome: { ok: false, code: 'unsupported' } },
     })
+  })
+
+  it('asks the driver for an image of the description or of a comment', async () => {
+    const source = 'https://github.com/user-attachments/assets/1'
+
+    await expect(read({ section: 'image', source })).resolves.toMatchObject({
+      outcome: { ok: true, value: { message: 'description' } },
+    })
+    await expect(read({ section: 'image', source, subjectId: 'IC_1' })).resolves.toMatchObject({
+      outcome: { ok: true, value: { message: 'IC_1' } },
+    })
+  })
+
+  it('answers a diff pinned to a commit as unsupported on a host that cannot read one', async () => {
+    await expect(
+      read({ section: 'files', cursor: null, headCommit: 'abc1234' }),
+    ).resolves.toMatchObject({ outcome: { ok: false, code: 'unsupported' } })
   })
 
   it('refuses a section it does not know', async () => {
