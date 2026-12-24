@@ -11,7 +11,11 @@ import {
 import { type ReactNode, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
-import { mergeSentenceLead, mergeSentenceShortLead } from '../model/detail-words'
+import {
+  mergeSentenceLead,
+  mergeSentenceShortLead,
+  NOT_A_PROJECT_EXPLANATION,
+} from '../model/detail-words'
 import { FOLDS_ON_NARROW, ONLY_NARROW } from '../model/header-fold'
 import { DetailActions } from './DetailActions'
 import { DetailTitleRow } from './DetailTitleRow'
@@ -56,7 +60,7 @@ function RepositoryName({ page }: { readonly page: ChangeRequestPageDetail }) {
       {page.projectPath === null ? (
         <span
           className="shrink-0 rounded border border-border px-1 text-xs text-text-tertiary"
-          title="No project here holds this repository. You can read and review the request."
+          title={NOT_A_PROJECT_EXPLANATION}
         >
           Not a project
         </span>

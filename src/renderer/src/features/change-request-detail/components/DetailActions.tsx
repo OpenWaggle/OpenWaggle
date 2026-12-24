@@ -9,7 +9,7 @@ import {
 } from '@/features/change-request-inspector/components'
 import { Button } from '@/shared/ui/Button'
 import { type DetailWrite, useDetailWrite } from '../hooks/use-detail-write'
-import { SHORT_COMMIT, writeFailure } from '../model/detail-actions'
+import { answerSentence } from '../model/detail-actions'
 import { DetailLifecycleMenu } from './DetailLifecycleMenu'
 import { DetailMerge } from './DetailMerge'
 import { DetailWorkOn } from './DetailWorkOn'
@@ -53,31 +53,17 @@ function OpenOnHost({ page }: { readonly page: ChangeRequestPageDetail }) {
  * the head moved names the new head and offers to merge that one, once the person has seen it.
  */
 function ActionsNotice({
-  page,
   write,
   notice,
 }: {
-  readonly page: ChangeRequestPageDetail
   readonly write: DetailWrite
   readonly notice: string | null
 }) {
   const answer = write.answer
-  const sentence = notice ?? (answer === null ? null : writeFailure(answer.result))
-  const moved = notice === null && answer?.result.status === 'head-moved' ? answer.result : null
-  const current = page.detail.headCommit
-  const readsNewHead = moved !== null && moved.headCommit !== null && moved.headCommit === current
+  const sentence = notice ?? (answer === null ? null : answerSentence(answer))
   return (
     <div role="alert" className="mt-2 empty:hidden">
-      {sentence === null ? null : (
-        <p className="flex flex-wrap items-center gap-2 text-xs text-error-text">
-          <span>{sentence}</span>
-          {readsNewHead && current !== null && answer?.action === 'merge' ? (
-            <span className="text-text-secondary">
-              The header now shows {current.slice(0, SHORT_COMMIT)}. Check it, then merge again.
-            </span>
-          ) : null}
-        </p>
-      )}
+      {sentence === null ? null : <p className="text-xs text-error-text">{sentence}</p>}
     </div>
   )
 }
@@ -105,7 +91,7 @@ export function DetailActions({ page }: { readonly page: ChangeRequestPageDetail
         <OpenOnHost page={page} />
         <DetailLifecycleMenu page={page} write={write} />
       </div>
-      <ActionsNotice page={page} write={write} notice={notice} />
+      <ActionsNotice write={write} notice={notice} />
     </div>
   )
 }

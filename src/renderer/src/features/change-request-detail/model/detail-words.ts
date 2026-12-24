@@ -31,3 +31,7 @@ export function mergeSentenceShortLead(state: ChangeRequestState, commits: numbe
   const what = commits === null ? 'Its commits' : commitsText(commits)
   return state === 'merged' ? `${what} merged into` : `${what} into`
 }
+
+/** Why a request outside every project can be read but not worked on (story 45), said one way. */
+export const NOT_A_PROJECT_EXPLANATION =
+  'This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.'

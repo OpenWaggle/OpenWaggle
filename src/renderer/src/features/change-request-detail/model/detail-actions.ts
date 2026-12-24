@@ -1,6 +1,9 @@
 import type { ChangeRequestAction } from '@shared/types/change-request-hosted'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
-import type { ChangeRequestWriteResult } from '@shared/types/change-request-write'
+import type {
+  ChangeRequestWrite,
+  ChangeRequestWriteResult,
+} from '@shared/types/change-request-write'
 
 /* Which of the request's lifecycle actions the header offers, and what a write's answer says. */
 
@@ -40,4 +43,27 @@ export function canSetReviewers(page: ChangeRequestPageDetail) {
 export function writeFailure(result: ChangeRequestWriteResult) {
   if (result.status === 'done' || result.status === 'cancelled') return null
   return result.message
+}
+
+/**
+ * What a write's answer says. A merge or an auto-merge the Host did not run because new commits
+ * arrived names what the person can look at, and the head the Host saw where it says one.
+ */
+export function answerSentence({
+  action,
+  result,
+}: {
+  readonly action: ChangeRequestWrite['action']
+  readonly result: ChangeRequestWriteResult
+}) {
+  if (result.status !== 'head-moved') return writeFailure(result)
+  const head =
+    result.headCommit === null ? '' : ` (now at ${result.headCommit.slice(0, SHORT_COMMIT)})`
+  if (action === 'merge') {
+    return `New commits arrived${head}, so this was not merged. Look at them in Commits or Code, then merge again.`
+  }
+  if (action === 'enable-auto-merge') {
+    return `New commits arrived${head}, so auto-merge was not turned on. Look at them in Commits or Code, then try again.`
+  }
+  return writeFailure(result)
 }

@@ -107,7 +107,8 @@ describe('ChangeRequestDetail merge', () => {
     )
   })
 
-  it('says the head moved, and that the header shows the new one', async () => {
+  // Checked against `New commits arrived${head}, so this was not merged.` in DetailActions.tsx.
+  it('says new commits arrived, at which head, and where to look at them', async () => {
     const user = userEvent.setup()
     const moved = 'b'.repeat(40)
     await renderDetail()
@@ -120,11 +121,10 @@ describe('ChangeRequestDetail merge', () => {
 
     await user.click(screen.getByRole('button', { name: 'Squash and merge' }))
 
-    const alert = await screen.findByText(/New commits arrived after you looked/u)
+    const alert = await screen.findByText(
+      'New commits arrived (now at bbbbbbb), so this was not merged. Look at them in Commits or Code, then merge again.',
+    )
     expect(alert.closest('[role="alert"]')).not.toBeNull()
-    expect(
-      await screen.findByText('The header now shows bbbbbbb. Check it, then merge again.'),
-    ).toBeInTheDocument()
   })
 
   it('turns auto-merge on from the menu with the same pin', async () => {

@@ -62,7 +62,10 @@ describe('ChangeRequestDetail', () => {
     expect(
       within(header).getByRole('button', { name: 'Copy the branch name mk/glab-timeout' }),
     ).toBeInTheDocument()
-    expect(within(header).getByText('Not a project')).toBeInTheDocument()
+    expect(within(header).getByText('Not a project')).toHaveAttribute(
+      'title',
+      'This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.',
+    )
     expect(within(header).getByText('source-control')).toBeInTheDocument()
     expect(await within(header).findByTitle('arivera approved')).toBeInTheDocument()
     expect(within(header).getByTitle('diego has not reviewed yet')).toBeInTheDocument()

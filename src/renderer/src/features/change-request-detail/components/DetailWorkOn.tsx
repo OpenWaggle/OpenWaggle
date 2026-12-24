@@ -7,6 +7,7 @@ import { useLinkedChangeRequestActions } from '@/queries/linked-change-requests'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { useChangeRequestWorkOn } from '../hooks/use-change-request-work-on'
+import { NOT_A_PROJECT_EXPLANATION } from '../model/detail-words'
 
 /*
  * "Work on this" (story 44) and the Session that already works on the request: "Open Session"
@@ -86,7 +87,7 @@ export function DetailWorkOn({
   const session = work.session
   const workTitle =
     projectPath === null
-      ? 'No project here holds this repository. Add it as a project to work on this request.'
+      ? NOT_A_PROJECT_EXPLANATION
       : `Start a Session in a worktree on ${detail.headRef}`
   // The page's one filled action, while it can work: a merged or closed request cannot be worked
   // on (the Host refuses it), and one outside every project draws plain and off.
