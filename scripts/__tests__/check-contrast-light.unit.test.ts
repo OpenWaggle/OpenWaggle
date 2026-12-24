@@ -200,6 +200,8 @@ describe('the light Appearance in the contrast gate', () => {
     expect(
       check(withLight('--color-text-muted: #5b626f;', '--color-text-muted: #656d7b;')),
     ).toEqual([
+      'Light Appearance on a card, textDim on --color-bg-hover is 4.21:1; requires 4.5:1',
+      'Light Appearance on a card, textDim on --color-bg-tertiary is 4.37:1; requires 4.5:1',
       'Light Appearance textDim on surfaceHover is 4.45:1; requires 4.5:1',
       'Light Appearance textDim on surfaceActive is 3.91:1; requires 4.5:1',
     ])
@@ -223,13 +225,13 @@ describe('the light Appearance in the contrast gate', () => {
       CSS,
       ':root[data-theme="dark"] {',
       '--color-bg: #141719;',
-      '--color-bg: #f5a623;',
+      '--color-bg: #141719;\n  --color-on-accent: #f5a623;',
     )
 
-    // Other pairs that read the dark ground fail with it too.
-    expect(check(css)).toContain(
+    expect(check(css)).toEqual([
       'Dark Appearance --color-on-accent on --color-accent-fill is 1.00:1; requires 4.5:1',
-    )
+      'Dark Appearance --color-on-accent on --color-accent-fill-dim is 1.40:1; requires 4.5:1',
+    ])
   })
 
   it('keeps bright amber for fills and tells native controls the scheme', () => {

@@ -1610,6 +1610,17 @@
 }
 
 /*
+ * Hover and wells inside a card (ADR 0105). Light draws a card one step greyer than the page, so
+ * the page's hover and tertiary greys sit on it at 1.04:1 and 1.00:1. Inside a card both step down
+ * once more. Utilities read these variables at runtime, so every descendant follows with no
+ * call-site change. Dark draws a card on the page's own ground and keeps its values.
+ */
+:root[data-theme="light"] .bg-bg-card {
+  --color-bg-hover: #e4e7ec;
+  --color-bg-tertiary: #e9ebef;
+}
+
+/*
  * The sidebar lockup (`SidebarTitleBar`, `StartupSkeleton`): one element whose image the
  * Appearance picks, so the browser fetches only the file of the rule that applies. Light has its
  * own, with dark "Open" lettering. Each rule names its file: Vite rewrites a url() in an ordinary

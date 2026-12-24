@@ -40,6 +40,15 @@ export function parseAppearanceVariables(css: string, appearance: 'light' | 'dar
   return opening === null ? undefined : blockVariables(css, opening, `${appearance} Appearance`)
 }
 
+/**
+ * The custom properties the light Appearance sets inside a card (`.bg-bg-card`), where hover and
+ * wells step down once more, or undefined when the stylesheet has no such block (ADR 0105).
+ */
+export function parseLightCardVariables(css: string) {
+  const opening = /:root\[data-theme="light"\]\s+\.bg-bg-card\s*\{/.exec(css)
+  return opening === null ? undefined : blockVariables(css, opening, 'light card')
+}
+
 export function resolveCssVariable(
   name: string,
   variables: ReadonlyMap<string, string>,

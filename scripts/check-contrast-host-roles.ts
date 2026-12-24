@@ -20,6 +20,12 @@ const ACCENT_FILL_VARIABLES = ['--color-accent-fill', '--color-accent-fill-dim']
 /** Surfaces only the Host draws, which every text role sits on as it does on the contract's. */
 const HOST_SURFACE_VARIABLES = ['--color-bg-card'] as const
 /**
+ * The surfaces a card's own descendants draw: a hovered or selected row and a well. Light steps
+ * them down inside a card (`:root[data-theme="light"] .bg-bg-card`), so text is measured on the
+ * values a card's descendants read.
+ */
+const CARD_SURFACE_VARIABLES = ['--color-bg-hover', '--color-bg-tertiary'] as const
+/**
  * Marks the Host draws on a colour of its own, at the 3:1 of a non-text mark: the thumb of a
  * switch that is off, on its track. An on switch's thumb on the fill is not here: it is under 3:1
  * in both Appearances (dark 1.67:1, light 2.03:1), and the fill against the off track says "on".
@@ -54,12 +60,17 @@ function onAccentIssues(label: string, variables: CssVariables) {
   })
 }
 
-function surfaceIssues(label: string, variables: CssVariables, sourceVariables: ColorValues) {
+function surfaceIssues(
+  label: string,
+  surfaces: readonly string[],
+  variables: CssVariables,
+  sourceVariables: ColorValues,
+) {
   const floors = [
     ...TEXT_COLOR_ROLES.map((role) => [role, TEXT_CONTRAST_FLOOR] as const),
     ...NON_TEXT_COLOR_ROLES.map((role) => [role, NON_TEXT_CONTRAST_FLOOR] as const),
   ]
-  return HOST_SURFACE_VARIABLES.flatMap((surface) => {
+  return surfaces.flatMap((surface) => {
     const background = hexOf(surface, variables)
     if (background === undefined) return [`${label} ${surface} must resolve to hex`]
     return floors.flatMap(([role, floor]) => {
@@ -87,15 +98,27 @@ function markIssues(label: string, variables: CssVariables) {
   })
 }
 
-/** The Host roles' issues in one Appearance, whose variables are the ones a window of it draws. */
+/**
+ * The Host roles' issues in one Appearance, whose variables are the ones a window of it draws.
+ * `cardVariables` are the ones a card's descendants read, when the Appearance changes any there.
+ */
 export function hostRoleIssues(
   label: string,
   variables: CssVariables,
   sourceVariables: ColorValues,
+  cardVariables?: CssVariables,
 ) {
   return [
     ...onAccentIssues(label, variables),
-    ...surfaceIssues(label, variables, sourceVariables),
+    ...surfaceIssues(label, HOST_SURFACE_VARIABLES, variables, sourceVariables),
+    ...(cardVariables === undefined
+      ? []
+      : surfaceIssues(
+          `${label} on a card,`,
+          CARD_SURFACE_VARIABLES,
+          cardVariables,
+          sourceVariables,
+        )),
     ...markIssues(label, variables),
   ]
 }

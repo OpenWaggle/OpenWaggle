@@ -12,6 +12,7 @@ import {
 import { colorFormIssues } from './check-contrast-forms'
 import {
   parseAppearanceVariables,
+  parseLightCardVariables,
   parseThemeStaticVariables,
   resolveCssVariable,
 } from './check-contrast-css'
@@ -40,21 +41,30 @@ export function checkLightAppearance(css: string, sourceVariables: ColorValues) 
   let theme: CssVariables
   let light: CssVariables | undefined
   let dark: CssVariables
+  let card: CssVariables | undefined
   try {
     theme = parseThemeStaticVariables(css)
     light = parseAppearanceVariables(css, 'light')
+    card = parseLightCardVariables(css)
     // The dark block is unlayered, so its values are the ones a dark window draws.
     dark = new Map([...theme, ...(parseAppearanceVariables(css, 'dark') ?? [])])
   } catch (error) {
     return [error instanceof Error ? error.message : String(error)]
   }
   if (light === undefined) return ['Host stylesheet has no light Appearance block']
+  // Light's card is one step greyer than the page, so its hover and wells need their own step.
+  if (card === undefined) return ['Host stylesheet has no light hover for a card (.bg-bg-card)']
 
   const lightVariables = new Map([...theme, ...light])
   const issues = [
     ...colorFormIssues(theme, light),
     ...hostRoleIssues('Dark Appearance', dark, sourceVariables),
-    ...hostRoleIssues('Light Appearance', lightVariables, sourceVariables),
+    ...hostRoleIssues(
+      'Light Appearance',
+      lightVariables,
+      sourceVariables,
+      new Map([...lightVariables, ...card]),
+    ),
   ]
   const colors = roleColors(lightVariables, sourceVariables, issues)
   if (Object.keys(colors).length !== PUBLIC_COLOR_ROLES.length) return issues

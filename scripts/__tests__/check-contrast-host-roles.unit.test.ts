@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { SOURCE_EXTENSION_THEME_CSS_VARIABLES } from '../../packages/extension-sdk/src/theme-data.js'
 import { checkContrastGate } from '../check-contrast'
-import { parseAppearanceVariables, parseThemeStaticVariables } from '../check-contrast-css'
+import {
+  parseAppearanceVariables,
+  parseLightCardVariables,
+  parseThemeStaticVariables,
+} from '../check-contrast-css'
 import { hostRoleIssues } from '../check-contrast-host-roles'
 
 const CSS = readFileSync(
@@ -19,6 +23,15 @@ function lightVariables(overrides: Record<string, string> = {}) {
   ])
 }
 
+/** What a card's descendants read in light: the light values with the card's own on top. */
+function lightCardVariables(overrides: Record<string, string> = {}) {
+  return new Map([
+    ...lightVariables(),
+    ...(parseLightCardVariables(CSS) ?? []),
+    ...Object.entries(overrides),
+  ])
+}
+
 function darkVariables(overrides: Record<string, string> = {}) {
   return new Map([
     ...parseThemeStaticVariables(CSS),
@@ -30,7 +43,28 @@ function darkVariables(overrides: Record<string, string> = {}) {
 describe("the Host's own colour roles in the contrast gate", () => {
   it('passes the stylesheet as it is, in both Appearances', () => {
     expect(hostRoleIssues('Dark Appearance', darkVariables(), SOURCE)).toEqual([])
-    expect(hostRoleIssues('Light Appearance', lightVariables(), SOURCE)).toEqual([])
+    expect(
+      hostRoleIssues('Light Appearance', lightVariables(), SOURCE, lightCardVariables()),
+    ).toEqual([])
+  })
+
+  it('steps hover and wells down inside a light card, and leaves the page and dark as they are', () => {
+    expect(parseLightCardVariables(CSS)).toEqual(
+      new Map([
+        ['--color-bg-hover', '#e4e7ec'],
+        ['--color-bg-tertiary', '#e9ebef'],
+      ]),
+    )
+    expect(lightVariables().get('--color-bg-hover')).toBe('#ebedf1')
+    expect(darkVariables().get('--color-bg-card')).toBe('var(--color-bg)')
+  })
+
+  it('reports a text role under its floor on a hovered row in a card', () => {
+    const card = lightCardVariables({ '--color-bg-hover': '#d0d4db' })
+
+    expect(hostRoleIssues('Light Appearance', lightVariables(), SOURCE, card)).toContain(
+      'Light Appearance on a card, textDim on --color-bg-hover is 4.13:1; requires 4.5:1',
+    )
   })
 
   it('keeps dark as it was: the new roles resolve to the colours dark drew before', () => {
@@ -73,6 +107,14 @@ describe("the Host's own colour roles in the contrast gate", () => {
     expect(hostRoleIssues('Light Appearance', light, SOURCE)).toEqual([
       'Light Appearance --color-bg-card must resolve to hex',
     ])
+  })
+
+  it('fails the gate when light has no hover for a card', () => {
+    const css = CSS.replace(':root[data-theme="light"] .bg-bg-card {', '.card-removed {')
+
+    expect(checkContrastGate(css)).toContain(
+      'Host stylesheet has no light hover for a card (.bg-bg-card)',
+    )
   })
 
   it('is part of the gate the check step runs', () => {
