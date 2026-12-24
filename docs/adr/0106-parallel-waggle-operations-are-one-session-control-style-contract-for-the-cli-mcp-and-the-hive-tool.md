@@ -134,16 +134,19 @@ A Worker of a Chat still cannot be forked.
 
 ## Bundle impact
 
-Measured on origin/main `33f61d596` (after #719, #724, #720, #729 and #731) and on this branch rebased onto it, each with
-`OPENWAGGLE_DEV_SLUG=perf-budgets bun run build` and not rounded:
+Measured on origin/main `8bb901846` (after #719, #724, #720, #729, #731 and #723) and on this branch rebased onto it,
+each with `OPENWAGGLE_DEV_SLUG=perf-budgets bun run build` and not rounded:
 
 | Budget | main | This change | Budget before | Budget now |
 | --- | --- | --- | --- | --- |
-| `main.startup.<entry>.bytes` (window, Session Host, hive, run, mcp) | 10,151,023 | 10,205,936 | 10,158,080 | 10,223,616 (+1 × 65,536) |
-| `main.startup.host-node.bytes` | 9,689,494 | 9,727,834 | 9,699,328 | 9,764,864 (+1 × 65,536) |
-| `main.startup.cli-node.bytes` | 9,411,124 | 9,451,402 | 9,437,184 | 9,502,720 (+1 × 65,536) |
-| `main.startup.modules` | 5,320 | 5,346 | 5,328 | 5,360 (+2 × 16) |
+| `main.startup.<entry>.bytes` (window, Session Host, hive, run, mcp) | 10,151,240 | 10,208,912 | 10,158,080 | 10,223,616 (+1 × 65,536) |
+| `main.startup.host-node.bytes` | 9,689,555 | 9,730,654 | 9,699,328 | 9,764,864 (+1 × 65,536) |
+| `main.startup.cli-node.bytes` | 9,452,069 | 9,493,131 | 9,502,720 | 9,502,720 (no change) |
+| `main.startup.modules` | 5,321 | 5,348 | 5,328 | 5,360 (+2 × 16) |
 | `main.boot.bytes` | 26,602 | 26,696 | 26,624 | 26,880 (+1 × 256) |
+
+The CLI's entry needs no raise of its own: #723 raised `main.startup.cli-node.bytes` to 9,502,720 for `openwaggle update`,
+and the `waggle` CLI fits under it (9,493,131 bytes, 9,589 below the budget).
 
 `main.lazy-modules.bytes` (11,636,555) and the other budgets do not change. The growth is the contract's schemas, the operation
 service, the Ask forks, the `waggle` CLI, the MCP tool and the hive actions. The chain of budget changes in
