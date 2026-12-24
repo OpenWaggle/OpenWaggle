@@ -1,4 +1,3 @@
-import type { ChangeRequestViewerPermissions } from '@shared/types/change-request-hosted'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import type { ChangeRequestWriteResult } from '@shared/types/change-request-write'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -8,7 +7,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRendererQueryClient } from '@/queries/query-client'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { ChangeRequestDetail } from '../ChangeRequestDetail'
-import { answerSectionWith, EDITABLE_PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
+import {
+  ALL_PERMISSIONS,
+  answerSectionWith,
+  EDITABLE_PAGE_DETAIL,
+  REQUEST_URL,
+} from './detail-fixtures'
 
 const NUMBER = `#${String(EDITABLE_PAGE_DETAIL.detail.number)}`
 
@@ -25,17 +29,6 @@ vi.mock('@/shared/lib/ipc', async () => ({
 }))
 
 const DONE: ChangeRequestWriteResult = { status: 'done', detail: null }
-
-const ALL_PERMISSIONS: ChangeRequestViewerPermissions = {
-  actions: [],
-  mergeMethods: [],
-  edit: true,
-  comment: true,
-  resolveThreads: true,
-  reviewVerdicts: [],
-  requestReviewers: true,
-  labels: true,
-}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -113,11 +106,11 @@ describe('the header pickers', () => {
   const base = EDITABLE_PAGE_DETAIL
   it.each([
     {
-      control: 'Edit title and description',
+      control: 'Edit title',
       page: { ...base, capabilities: { ...base.capabilities, edit: false } },
     },
     {
-      control: 'Edit title and description',
+      control: 'Edit title',
       page: { ...base, permissions: { ...ALL_PERMISSIONS, edit: false } },
     },
     {

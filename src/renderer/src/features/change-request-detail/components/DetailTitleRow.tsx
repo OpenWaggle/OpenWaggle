@@ -4,7 +4,7 @@ import {
   getChangeRequestTerminology,
 } from '@shared/utils/source-control-presentation'
 import { Pencil, X } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { DetailEditForm } from './DetailEditForm'
 import { canEditRequest } from '../model/detail-actions'
@@ -14,19 +14,15 @@ type FocusAfterEdit = 'title' | 'edit' | null
 
 /**
  * The header's first row: the title and number, Edit where the person may edit the request, and
- * Close. Edit turns the title into the edit form in place (story 40).
+ * Close. Edit turns the title into the title and base branch form in place (story 40); the
+ * description is edited on its card in the conversation.
  */
 export function DetailTitleRow({
   page,
   onClose,
-  editing,
-  onEditingChange,
 }: {
   readonly page: ChangeRequestPageDetail
   readonly onClose: () => void
-  /** The header holds whether the edit form is open: it gives the form its own place. */
-  readonly editing: boolean
-  readonly onEditingChange: (editing: boolean) => void
 }) {
   const { detail } = page
   const provider = detail.repository.provider
@@ -35,6 +31,9 @@ export function DetailTitleRow({
   const heading = useRef<HTMLHeadingElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
   const focusAfterEdit = useRef<FocusAfterEdit>(null)
+  // While the form is open: the title's height before Edit, which the form keeps at least.
+  const [titleHeight, setTitleHeight] = useState<number | null>(null)
+  const editing = titleHeight !== null
 
   useEffect(() => {
     if (editing) return
@@ -45,13 +44,13 @@ export function DetailTitleRow({
 
   const closeEdit = (saved: boolean) => {
     focusAfterEdit.current = saved ? 'title' : 'edit'
-    onEditingChange(false)
+    setTitleHeight(null)
   }
 
   return (
     <div className="flex min-w-0 items-start gap-2">
       {editing ? (
-        <DetailEditForm page={page} onClose={closeEdit} />
+        <DetailEditForm page={page} titleHeight={titleHeight} onClose={closeEdit} />
       ) : (
         <>
           <h2
@@ -67,9 +66,9 @@ export function DetailTitleRow({
               ref={editButton}
               variant="ghost"
               size="icon-sm"
-              aria-label="Edit title and description"
-              title="Edit title and description"
-              onClick={() => onEditingChange(true)}
+              aria-label="Edit title"
+              title="Edit title"
+              onClick={() => setTitleHeight(heading.current?.offsetHeight ?? 0)}
             >
               <Pencil className="size-3.5" aria-hidden="true" />
             </Button>

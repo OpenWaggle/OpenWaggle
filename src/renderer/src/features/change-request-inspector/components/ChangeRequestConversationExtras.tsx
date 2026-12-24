@@ -13,7 +13,8 @@ import {
   Tag,
   UserPlus,
 } from 'lucide-react'
-import { use } from 'react'
+import { type ReactNode, use, useEffect, useRef, useState } from 'react'
+import { Button } from '@/shared/ui/Button'
 import { inspectorTime, relativeInspectorTime } from '../model/change-request-time'
 import type { InspectorContext } from './inspector-links'
 import { subjectImages } from './ChangeRequestMarkdownImage'
@@ -28,6 +29,11 @@ import { InspectorMarkdownContext, type MarkdownSubject } from './inspector-mark
 export interface ConversationDescription {
   readonly author: string | null
   readonly body: string | null
+  /**
+   * Where the person may edit the description: the form that takes the body's place on the card,
+   * given `close` to put the body back. Absent or null, the card has no Edit.
+   */
+  readonly editor?: ((close: () => void) => ReactNode) | null
 }
 
 const EVENT_ICON: Readonly<Record<ChangeRequestTimelineKind, typeof CircleDot>> = {
@@ -63,6 +69,15 @@ export function ConversationDescriptionEntry({
   const markdown = use(InspectorMarkdownContext)
   const body = description.body?.trim() ?? ''
   const author = description.author ?? 'The author'
+  const editor = description.editor ?? null
+  // `closed`: the form just closed, and focus goes back to Edit, which hides while it is open.
+  const [mode, setMode] = useState<'reading' | 'editing' | 'closed'>('reading')
+  const editing = mode === 'editing'
+  const editButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (mode === 'closed') editButton.current?.focus()
+  }, [mode])
+  const close = () => setMode('closed')
   return (
     <article className="rounded-lg border border-border px-3 py-2">
       <div className="flex min-h-6 min-w-0 items-center gap-2 text-xs text-text-tertiary">
@@ -75,14 +90,31 @@ export function ConversationDescriptionEntry({
         <span className="min-w-0 truncate" title={author}>
           <span className="font-semibold text-text-primary">{author}</span> wrote the description
         </span>
-      </div>
-      <div className="mt-1 pl-7">
-        {body.length > 0 ? (
-          markdown(body, subjectImages(subject, imagesReadable))
-        ) : (
-          <p className="text-sm text-text-tertiary">No description.</p>
+        {editor === null || editing ? null : (
+          <Button
+            ref={editButton}
+            variant="ghost"
+            size="icon-sm"
+            className="ml-auto shrink-0"
+            aria-label="Edit description"
+            title="Edit description"
+            onClick={() => setMode('editing')}
+          >
+            <Pencil className="size-3.5" aria-hidden="true" />
+          </Button>
         )}
       </div>
+      {editor !== null && editing ? (
+        <div className="mt-2 mb-1">{editor(close)}</div>
+      ) : (
+        <div className="mt-1 pl-7">
+          {body.length > 0 ? (
+            markdown(body, subjectImages(subject, imagesReadable))
+          ) : (
+            <p className="text-sm text-text-tertiary">No description.</p>
+          )}
+        </div>
+      )}
     </article>
   )
 }

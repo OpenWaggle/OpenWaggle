@@ -10,9 +10,11 @@ import { useChangeRequestConversation } from '@/queries/change-request-reads'
 import { useNow } from '@/shared/hooks/useNow'
 import { useDetailTab } from '../hooks/use-detail-tab'
 import type { DetailTab } from '../model/detail-tab'
+import { canEditRequest } from '../model/detail-actions'
 import { detailTabCounts } from '../model/detail-tab-counts'
 import { pageContext, readRequestAgain } from '../model/page-context'
 import type { ChangeRequestDetailProps } from './ChangeRequestDetail'
+import { DescriptionEditor } from './DescriptionEditor'
 import { DetailCommitsTab } from './DetailCommitsTab'
 import { DetailFacts } from './DetailFacts'
 import { DetailHeader } from './DetailHeader'
@@ -55,7 +57,13 @@ export function LoadedDetail({ url, page, onClose, listHidden, onToggleList }: L
         <DetailConversationTab
           url={url}
           context={context}
-          description={{ author: detail.author, body: detail.body }}
+          description={{
+            author: detail.author,
+            body: detail.body,
+            editor: canEditRequest(page)
+              ? (close) => <DescriptionEditor page={page} onClose={close} />
+              : null,
+          }}
         />
       )
     }

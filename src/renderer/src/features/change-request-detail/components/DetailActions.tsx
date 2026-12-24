@@ -17,9 +17,10 @@ import { DetailWorkOn } from './DetailWorkOn'
 /*
  * The request's actions, in the order the approved mock-up gives them: Work on this (or Open
  * Session and Watch, when a Session links the request), Merge, the link out to the host and the
- * lifecycle menu. Edit sits on the title (`DetailEditForm`). Each control shows only where the
- * host's capabilities and the person's permissions allow it; a write's refusal or failure shows
- * under the row, beside the controls that asked.
+ * lifecycle menu. Edit sits on the title (`DetailEditForm`) and on the description's card
+ * (`DescriptionEditor`). Each control shows only where the host's capabilities and the person's
+ * permissions allow it; a write's refusal or failure shows under the row, beside the controls
+ * that asked.
  */
 
 function OpenOnHost({ page }: { readonly page: ChangeRequestPageDetail }) {

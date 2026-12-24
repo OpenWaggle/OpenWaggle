@@ -13,6 +13,7 @@ import type {
   ChangeRequestCommits,
   ChangeRequestDetail,
   ChangeRequestFilePatch,
+  ChangeRequestViewerPermissions,
 } from '@shared/types/change-request-hosted'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 
@@ -183,6 +184,18 @@ export const PATCH: ChangeRequestFilePatch = {
 }
 
 /** The request where the host can edit it, set its labels and ask reviewers (story 40). */
+/** A viewer who may do everything the request offers. */
+export const ALL_PERMISSIONS: ChangeRequestViewerPermissions = {
+  actions: [],
+  mergeMethods: [],
+  edit: true,
+  comment: true,
+  resolveThreads: true,
+  reviewVerdicts: [],
+  requestReviewers: true,
+  labels: true,
+}
+
 export const EDITABLE_PAGE_DETAIL: ChangeRequestPageDetail = {
   ...PAGE_DETAIL,
   capabilities: { ...PAGE_DETAIL.capabilities, edit: true, labels: true, reviewers: true },

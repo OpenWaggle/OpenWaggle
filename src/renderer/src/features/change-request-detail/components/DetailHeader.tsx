@@ -8,7 +8,7 @@ import {
   GitPullRequestClosed,
   GitPullRequestDraft,
 } from 'lucide-react'
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { mergeSentenceLead, mergeSentenceShortLead } from '../model/detail-words'
@@ -80,39 +80,24 @@ export interface DetailHeaderProps {
  * it lives, the actions, and (as children) its labels, reviewers and what blocks a merge.
  */
 export function DetailHeader({ page, commitCount, now, onClose, children }: DetailHeaderProps) {
-  const header = useRef<HTMLElement>(null)
-  // While the edit form is open: the header's height before Edit, which the form fills.
-  const [editHeight, setEditHeight] = useState<number | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
-  const editing = editHeight !== null
   return (
     <header
-      ref={header}
       // The header's own width decides what folds (`header-fold.ts`): the list may sit beside it.
       data-details={detailsOpen ? 'open' : 'closed'}
       className={cn(
         'group/header @container/header shrink-0 border-b border-border px-4 pt-3 pb-2.5 @xl/header:pb-3',
       )}
-      // The form takes the header's place at its height, so the tabs stay where they were; it
-      // grows past it only as far as its fields need on a narrow detail.
-      style={editing ? { minHeight: editHeight } : undefined}
     >
-      <DetailTitleRow
+      <DetailTitleRow page={page} onClose={onClose} />
+      <DetailHeaderFacts
         page={page}
-        onClose={onClose}
-        editing={editing}
-        onEditingChange={(next) => setEditHeight(next ? (header.current?.offsetHeight ?? 0) : null)}
-      />
-      {editing ? null : (
-        <DetailHeaderFacts
-          page={page}
-          commitCount={commitCount}
-          now={now}
-          details={{ open: detailsOpen, onToggle: () => setDetailsOpen(!detailsOpen) }}
-        >
-          {children}
-        </DetailHeaderFacts>
-      )}
+        commitCount={commitCount}
+        now={now}
+        details={{ open: detailsOpen, onToggle: () => setDetailsOpen(!detailsOpen) }}
+      >
+        {children}
+      </DetailHeaderFacts>
     </header>
   )
 }
@@ -148,7 +133,7 @@ function DetailsToggle({
   )
 }
 
-/** What the header shows under the title while the request is not being edited. */
+/** What the header shows under the title, also while the title is being edited. */
 function DetailHeaderFacts({
   page,
   commitCount,
