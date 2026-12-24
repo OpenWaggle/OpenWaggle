@@ -33,8 +33,11 @@ On a network that reaches the internet only through a proxy, OpenWaggle did not 
 
 ## Consequences
 
-- With no proxy set, the GUI startup bundle is about 6.5 KB and 8 modules over main (`main.startup.gui.bytes` 10,216,689 → 10,223,241, `main.startup.modules` 5,349 → 5,357), inside its stored budget of 10,223,616 with 375 bytes to spare: the IPC handlers, the loader, the hand-over of Electron's `app` and `session`, the redaction rule, the Run shell's redactor and its check for an address with credentials, the MCP fetch's proxy route, the proxy step of the update, setup and providers commands, the naming of a dead proxy in `fetch` failures and the login-shell probe of the variables. `network-proxy-module.js` is about 12.7 KB, which puts `main.lazy-modules.bytes` at 11,669,820, one 64 KiB step over its stored 11,665,408.
-- One budget changes against origin/main (0b79bbc3d): `preload.bytes` from 27,904 to 28,160, one step of its 256 bytes, for the two preload methods that read and save the Settings field (27,949 measured).
+- With no proxy set, the GUI startup bundle is about 6.5 KB and 8 modules over main (`main.startup.gui.bytes` 10,216,689 → 10,223,241, `main.startup.modules` 5,349 → 5,357), inside its stored budget of 10,223,616 with 375 bytes to spare: the IPC handlers, the loader, the hand-over of Electron's `app` and `session`, the redaction rule, the Run shell's redactor and its check for an address with credentials, the MCP fetch's proxy route, the proxy step of the update, setup and providers commands, the naming of a dead proxy in `fetch` failures and the login-shell probe of the variables. `network-proxy-module.js` is about 12.7 KB, which puts `main.lazy-modules.bytes` at 11,669,820.
+- Three budgets change against main (f2cda15bf), each by one step:
+  - `preload.bytes` from 27,904 to 28,160, for the two preload methods that read and save the Settings field (27,949 measured).
+  - `main.lazy-modules.bytes` from 11,665,408 to 11,730,944, for the proxy's own module (11,669,820 measured; main measured 11,656,933).
+  - `renderer.assets.bytes` from 20,250,624 to 20,316,160, for the Settings section and its query (20,250,750 measured, 126 bytes over the old value; main measured about 20,246,300).
 - `pi-main-bundle:smoke` sets a proxy inside a bundle built with the main configuration and sends a request with the global `fetch` through it, after the undici checks, under Node and Electron as Node.
 - With a proxy, protection against DNS rebinding for an MCP server is the proxy's: OpenWaggle checks what the name resolves to here, and the proxy may resolve it to another address.
 - A proxy that inspects TLS is not covered: nothing here adds its certificate to what the Host trusts.

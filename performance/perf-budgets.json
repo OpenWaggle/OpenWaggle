@@ -54,7 +54,7 @@
       "quantum": 65536
     },
     "main.lazy-modules.bytes": {
-      "value": 11665408,
+      "value": 11730944,
       "quantum": 65536
     },
     "main.startup.modules": {
@@ -102,7 +102,7 @@
       "quantum": 4
     },
     "renderer.assets.bytes": {
-      "value": 20250624,
+      "value": 20316160,
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {
