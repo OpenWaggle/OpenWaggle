@@ -33,6 +33,10 @@ describe('NetworkProxySection', () => {
       'In use: http://shell.example:3128, from your shell.',
     )
     expect(screen.getByText(/with no restart/u)).toBeInTheDocument()
+    expect(screen.getByLabelText('Proxy address')).toHaveAttribute(
+      'placeholder',
+      'http://proxy.example.com:8080',
+    )
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
   })
 
@@ -59,7 +63,8 @@ describe('NetworkProxySection', () => {
     )
     expect(mocks.saveNetworkProxy).toHaveBeenCalledWith('http://ana:secret@proxy.example:8080')
     expect(field).toHaveValue('')
-    expect(field).toHaveAttribute('placeholder', 'http://***@proxy.example:8080')
+    // The example address, not the saved one: the line under the field names that.
+    expect(field).toHaveAttribute('placeholder', 'http://proxy.example.com:8080')
     expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
   })
 
@@ -137,7 +142,7 @@ describe('NetworkProxySection', () => {
     expect(screen.getByText(problem)).toBeInTheDocument()
     expect(screen.getByLabelText('Proxy address')).toHaveAttribute(
       'placeholder',
-      '(not a valid proxy address)',
+      'http://proxy.example.com:8080',
     )
     expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
   })

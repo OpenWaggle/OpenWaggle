@@ -100,7 +100,7 @@ export function NetworkProxySection() {
             readOnly={saving}
             aria-invalid={error === null ? undefined : true}
             aria-describedby={error === null ? undefined : errorId}
-            placeholder={state?.saved ?? PLACEHOLDER}
+            placeholder={PLACEHOLDER}
             className="min-w-0 flex-1 basis-60 aria-invalid:border-error/60"
             value={value}
             onChange={(event) => {

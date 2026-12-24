@@ -34,7 +34,7 @@ With no address saved, OpenWaggle uses `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY
 
 A saved proxy applies to new requests right away, with no restart. A command that is already running keeps the proxy it started with. The address is saved as `httpProxy` in Pi's `~/.pi/agent/settings.json`. The `pi` CLI uses it too, but only when `HTTPS_PROXY` and `HTTP_PROXY` are not set in its terminal.
 
-If `httpProxy` in that file is not a valid address, for example after an edit by hand, OpenWaggle uses no proxy at all, not even your shell's. **Network proxy** then shows **(not a valid proxy address)** in the field and **No proxy is in use** under it, with a message that says what is wrong. Save a valid address, or click **Remove** to go back to your shell's proxy.
+If `httpProxy` in that file is not a valid address, for example after an edit by hand, OpenWaggle uses no proxy at all, not even your shell's. **Network proxy** then shows **No proxy is in use** under the field, with a message that says what is wrong. Save a valid address, or click **Remove** to go back to your shell's proxy.
 
 Behind a proxy, the proxy decides which MCP servers can be reached, as it does for a browser. OpenWaggle still refuses a server whose name it finds on a private network, as it does without a proxy.
 
