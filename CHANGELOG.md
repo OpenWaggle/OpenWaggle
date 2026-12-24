@@ -245,6 +245,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **renderer:** stop a chunk group from blanking the window of every built app ([#741](https://github.com/OpenWaggle/OpenWaggle/pull/741))
 - **host:** run openwaggle setup and uninstall's system commands by loading them with import(), not a lazy module ([#719](https://github.com/OpenWaggle/OpenWaggle/pull/719))
 - **desktop:** start on Linux when XDG_CONFIG_HOME is relative, ignoring it as the standalone Host does ([#724](https://github.com/OpenWaggle/OpenWaggle/pull/724))
 - **terminal:** confirm a closed terminal's exit under load, and fix two flaky tests ([#720](https://github.com/OpenWaggle/OpenWaggle/pull/720))
