@@ -13,11 +13,14 @@ function LineupCard({
   lineup,
   providerModels,
   selected,
+  tag,
   onSelect,
 }: {
   readonly lineup: Lineup
   readonly providerModels: readonly ProviderInfo[]
   readonly selected: boolean
+  /** Its place in the defaults ("Default", "Project default"), when it has one. */
+  readonly tag: string | null
   readonly onSelect: () => void
 }) {
   return (
@@ -33,7 +36,16 @@ function LineupCard({
           : 'border-border-light bg-bg-secondary hover:border-text-muted',
       )}
     >
-      <span className="truncate text-sm font-semibold text-text-primary">{lineupName(lineup)}</span>
+      <span className="flex items-center justify-between gap-2">
+        <span className="truncate text-sm font-semibold text-text-primary">
+          {lineupName(lineup)}
+        </span>
+        {tag ? (
+          <span className="shrink-0 rounded-full border border-border-light px-2 py-px text-xs text-text-tertiary">
+            {tag}
+          </span>
+        ) : null}
+      </span>
       <span className="flex items-center gap-1.5 text-text-secondary">
         {lineupProviders(lineup.models).map((provider) => (
           <ProviderModelIcon key={provider} provider={provider} className="size-3.5" />
@@ -55,6 +67,7 @@ export function LineupCards({
   providerModels,
   selectedId,
   canCreate,
+  tagOf,
   onSelect,
   onCreate,
 }: {
@@ -62,6 +75,8 @@ export function LineupCards({
   readonly providerModels: readonly ProviderInfo[]
   readonly selectedId: string | null
   readonly canCreate: boolean
+  /** What a Lineup's card says about the defaults: "Default" for the one that is, else null. */
+  readonly tagOf: (lineup: Lineup) => string | null
   readonly onSelect: (id: string) => void
   readonly onCreate: () => void
 }) {
@@ -73,6 +88,7 @@ export function LineupCards({
           lineup={lineup}
           providerModels={providerModels}
           selected={lineup.id === selectedId}
+          tag={tagOf(lineup)}
           onSelect={() => onSelect(lineup.id)}
         />
       ))}

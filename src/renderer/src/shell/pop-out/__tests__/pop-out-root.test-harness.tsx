@@ -138,6 +138,8 @@ function invokeMembers(catalog: readonly SessionSummary[]) {
     updateSessionTreeUiState: vi.fn(async () => undefined),
     listTurnCheckpoints: vi.fn(async () => []),
     listPinnedSessions: vi.fn(async () => []),
+    listParallelWaggleGroups: vi.fn(async () => []),
+    listHeldParallelWaggleSessions: vi.fn(async () => []),
     listActiveRuns: vi.fn<() => Promise<readonly ActiveRunInfo[]>>(async () => []),
     getBackgroundRun: vi.fn<() => Promise<BackgroundRunSnapshot | null>>(async () => null),
     getGitStatus: vi.fn(async (_workingPath: string) => gitStatus()),

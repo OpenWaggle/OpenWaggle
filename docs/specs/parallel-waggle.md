@@ -159,8 +159,11 @@ CLI, an MCP tool and the agent's `hive` tool). The maintainer's decisions, all f
    unchanged). With no default and no models, `run` fails with "Name models with --models or
    --lineup, or set a default lineup".
 9. **Default lineup scope.** The person's own default, plus an optional project default committed
-   in the project's file. Inside that project the project default wins. A default that names a
-   Lineup not visible in the current scope resolves to none.
+   in the project's file. Inside that project the project default wins while it names a Lineup the
+   project can see. A default that names a Lineup not visible in the current scope is passed over
+   for the next scope's, so a stale project id does not hide the person's own default. Only a
+   Lineup saved in a scope can be that scope's default, and deleting a Lineup clears a default that
+   names it.
 10. **One settings file.** Sequential presets and Parallel settings live together in one
     `waggle.json` per scope:
 
@@ -214,7 +217,21 @@ CLI, an MCP tool and the agent's `hive` tool). The maintainer's decisions, all f
   when the turn before it has none; the project's current commit, not the source Session's own
   branch, when none does). The outcome does not say which base was used.
   Forking a Chat makes a new Chat in a Chat folder of its own, for the person only.
-- **Not yet.** The window's **Ask other models** and the Default lineup control are slice 3.
+- **The window (slice 3).** **Ask other models** is an action of the person's messages next to Fork
+  (`UserMessageBubble`), offered by `canAskOtherModels` (chat feature): the Session is a root, not archived and not a
+  Hive Worker, and no member row holds it (the active groups, and `parallel-waggle:list-held-sessions` for a Session
+  a group keeps as history: Kept, detached, an archived or ended group). A held Session is not offered the action,
+  which is the Host's rule (`refuseAskSource`), and it can still be forked. While a Run is in progress the action stays and is disabled with
+  "Wait for the current run to finish". It opens a lazy picker (`AskOtherModelsDialog`) of the effective default Lineup's
+  models minus the Session's model (`askPreselection`), where the person removes models, adds one and sets xN, within
+  the 15 Attempts the Session leaves. Confirm calls `askOtherModels`, then opens the group's Overview. A Host refusal
+  shows in the picker, which stays open. The window reaches the Host through person-only channels of Host UI
+  revision 40: `parallel-waggle:ask-other-models` (the same application service as `run --from-session`, called with
+  no caller, so only the window can use it), `:get-default-lineups` (read-only: the effective Lineup, the person's own
+  id and the project's id), `:list-held-sessions` (read-only: the Sessions a member row holds) and `:set-default-lineup` (`id | null`, with a project path for the project's choice). The
+  Waggle Mode page marks a Lineup the default with a **Make default** button on its editor, and with a project open
+  a menu of **My default** and **Default for** the project, each clearable. Cards carry a **Default**, **Project
+  default** or **Your default (project wins)** tag. The composer band still starts empty.
 
 ### v1.1 delivery slices
 

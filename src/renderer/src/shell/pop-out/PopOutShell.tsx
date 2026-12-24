@@ -1,5 +1,6 @@
 import type { SessionId } from '@shared/types/brand'
 import type { ReactNode } from 'react'
+import { useParallelWaggleGroupSync } from '@/features/parallel-waggle'
 import { ToastOverlay } from '../ToastOverlay'
 import { PopOutHeader } from './PopOutHeader'
 import { usePopOutLifecycle } from './usePopOutLifecycle'
@@ -17,6 +18,8 @@ function PopOutShell({
   readonly children: ReactNode
 }) {
   usePopOutLifecycle(sessionId)
+  // Ask other models reads the group list and the held Sessions, which a group's event keeps current.
+  useParallelWaggleGroupSync()
   return (
     <div data-qa="pop-out-shell" className="flex size-full flex-col overflow-hidden bg-bg">
       <PopOutHeader sessionId={sessionId} />

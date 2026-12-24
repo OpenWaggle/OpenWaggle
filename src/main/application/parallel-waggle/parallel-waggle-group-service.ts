@@ -147,6 +147,7 @@ export function makeParallelWaggleGroupService(ctx: ParallelWaggleContext) {
         })
         return summaries.flatMap((summary) => (summary === null ? [] : [summary]))
       }).pipe(Effect.orDie),
+    listHeldSessions: () => ctx.repository.listHeldSessionIds(),
     getGroup: (groupId) =>
       Effect.gen(function* () {
         const group = yield* ctx.repository.getGroup(groupId)

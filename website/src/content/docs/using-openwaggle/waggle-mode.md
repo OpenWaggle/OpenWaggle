@@ -125,6 +125,14 @@ Choose **Keep** on an attempt, or **Keep this** inside its session, and confirm.
 
 An archived attempt's worktree with no changes is removed at once. One with changes stays on disk, and you can restore it from the archived session. Tick **Also remove other worktrees** before you confirm to remove those too. OpenWaggle first saves each one's changes under a hidden Git ref that goes away when you delete the session.
 
+### Ask other models about a message you already sent
+
+You do not have to start in the Parallel Waggle composer. Hover a message of yours in any session or chat and choose **Ask other models**, next to **Fork from here**. A small window lists the models to ask. It starts with the models of your [default lineup](#choose-a-default-lineup), without the model this session uses. Remove a model, add one with **Add a model…**, or set how many attempts it gets, then choose **Ask other models**.
+
+This session joins the group as an attempt, so you can fuse it or keep it with the others. Each model you ask gets a copy of the session from just before that message and works on the same message in its own worktree, or its own chat. OpenWaggle then opens the group's overview. The attempts count against the same limit of 16 as a Parallel Waggle you start from the message box, this session included.
+
+**Ask other models** is dimmed with the tip **Wait for the current run to finish** while the session is running. It does not appear on a worker, an attempt or a fusion. To add a model to a group, use **Add model** on its overview. A session that is in a group, or that a group kept when you kept or detached it, has no **Ask other models**; fork it instead. On a message with files attached, **Ask other models** is dimmed and its tip says why, because another model cannot be sent the files yet. If OpenWaggle refuses, the window says why and stays open.
+
 ### Run a Parallel Waggle from a terminal or an agent
 
 `openwaggle waggle run` starts the same group from a terminal. Name models with `--models`, name a saved lineup with `--lineup`, or name neither to use your default lineup. In a project that sets its own default lineup, that one wins. With `--from-session`, it asks other models about a message you already sent: the session joins the group, and each new model forks the session just before that message and works from the code as that turn left it. The [command line reference](/docs/developer-workflow/command-line#waggle) lists the options. An agent in OpenWaggle uses the `hive` tool's `waggle_run` action, and another agent tool uses the `openwaggle_waggle` [MCP tool](/docs/configuration/mcp-reference#the-openwaggle_waggle-tool). Both return at once. The attempts are ordinary sessions that nothing wakes the agent about, so it reads the group again until it settles.
@@ -144,6 +152,14 @@ The **Waggle Mode** page is where you manage what the message box offers. Open i
 | **Where attempts run** | **Separate worktrees**, **Shared folder** | **Separate worktrees** | Where each attempt works. |
 | **Fuse automatically** | On, off | Off | Starts a fusion when every attempt has finished. |
 | **Fusion model** | A model you turned on | None | The model of an automatic fusion. It shows when **Fuse automatically** is on. |
+
+### Choose a default lineup
+
+Select a lineup and choose **Make default** to use it when a Parallel Waggle starts without naming models. **Ask other models** pre-selects its models, and `openwaggle waggle run` without `--models` or `--lineup` uses it. The message box still starts empty. With no project open, the card shows a **Default** tag, and choosing **Default** again clears it.
+
+With a project open, the button opens a menu with **My default** and **Default for** the project's name. **My default** is for your own lineups, and **Default for** the project's name is only for a lineup saved in that project, because the project's choice saves to the project's `waggle.json`, where your team shares it. Inside that project it wins over yours, so the cards tag it **Project default**, and your own choice **Your default (project wins)**. Clear either one from the same menu.
+
+Deleting a lineup clears a default that names it. If a default names a lineup that is not saved any more, because someone edited the file or deleted the lineup elsewhere, OpenWaggle skips it and uses the next default, and the page shows a short line with **Clear**. So a stale project default never hides yours.
 
 ## Share pairs and lineups with your team
 

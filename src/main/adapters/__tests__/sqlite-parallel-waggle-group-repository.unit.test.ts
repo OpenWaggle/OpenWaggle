@@ -201,6 +201,44 @@ describe('the Parallel Waggle group repository on SQLite', () => {
     expect(result).toEqual({ found: 'm1', unlaunched: ['m2'], active: ['g1'] })
   })
 
+  it('lists the Sessions every member row holds, in any membership (archived and detached included) and group status', async () => {
+    const result = await run(({ repository, sql }) =>
+      Effect.gen(function* () {
+        for (const id of ['active', 'archived', 'detached', 'ended', 'unlaunched']) {
+          if (id !== 'unlaunched') yield* insertSession(sql, `session-${id}`)
+        }
+        yield* repository.insertGroup(groupRecord('g1'), [
+          memberRecord('m-active', 'g1'),
+          memberRecord('m-archived', 'g1', { index: 1 }),
+          memberRecord('m-detached', 'g1', { index: 2 }),
+          memberRecord('m-unlaunched', 'g1', { index: 3 }),
+        ])
+        yield* repository.insertGroup(groupRecord('g2'), [memberRecord('m-ended', 'g2')])
+        for (const id of ['active', 'archived', 'detached']) {
+          yield* repository.setMemberSession(
+            ParallelWaggleMemberId(`m-${id}`),
+            SessionId(`session-${id}`),
+          )
+        }
+        yield* repository.setMemberSession(
+          ParallelWaggleMemberId('m-ended'),
+          SessionId('session-ended'),
+        )
+        yield* repository.setMembership([ParallelWaggleMemberId('m-archived')], 'archived')
+        yield* repository.setMembership([ParallelWaggleMemberId('m-detached')], 'detached')
+        yield* repository.setGroupStatus(ParallelWaggleGroupId('g2'), 'dissolved')
+        return (yield* repository.listHeldSessionIds()).map(String).sort()
+      }),
+    )
+    // A planned member that never got a Session holds none.
+    expect(result).toEqual([
+      'session-active',
+      'session-archived',
+      'session-detached',
+      'session-ended',
+    ])
+  })
+
   it('round-trips prompt variants, member variant labels and group renames', async () => {
     const result = await run(({ repository }) =>
       Effect.gen(function* () {

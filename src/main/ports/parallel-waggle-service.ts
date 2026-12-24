@@ -4,7 +4,7 @@
  * outcome, never as a failure; only a bug or a broken disk fails.
  */
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
-import type { ParallelWaggleGroupId } from '@shared/types/brand'
+import type { ParallelWaggleGroupId, SessionId } from '@shared/types/brand'
 import type {
   AddParallelWaggleAttemptCommand,
   ArchiveParallelWaggleGroupCommand,
@@ -45,6 +45,11 @@ export interface ParallelWaggleCommandCaller {
 export interface ParallelWaggleServiceShape {
   /** Every active group, newest first. */
   readonly listGroups: () => Effect.Effect<readonly ParallelWaggleGroupSummary[]>
+  /**
+   * The Sessions a member row holds, in any group and any membership (Ask other models is refused
+   * for each: `refuseAskSource`).
+   */
+  readonly listHeldSessions: () => Effect.Effect<readonly SessionId[]>
   readonly getGroup: (
     groupId: ParallelWaggleGroupId,
   ) => Effect.Effect<ParallelWaggleGroupSummary | null>

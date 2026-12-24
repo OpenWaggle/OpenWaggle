@@ -2,6 +2,7 @@ import type { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { lazy, Suspense, useCallback } from 'react'
 import { ChatFileDropArea } from '@/features/composer/components'
+import { AskOtherModelsHost } from '@/features/parallel-waggle'
 import {
   SessionMessageResourcesProvider,
   type SessionResourceBrowserTarget,
@@ -240,6 +241,7 @@ export function ChatPanelContent({
             </PanelErrorBoundary>
 
             <ChatTranscriptArea sections={sections} />
+            {sections.askOtherModels ? <AskOtherModelsHost {...sections.askOtherModels} /> : null}
 
             <ArchivedSessionNotice />
             <DeletedPiSessionFileNotice />

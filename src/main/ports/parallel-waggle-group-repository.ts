@@ -137,6 +137,8 @@ export interface ParallelWaggleGroupRepositoryShape {
   readonly findMemberBySession: (
     sessionId: SessionId,
   ) => Effect.Effect<ParallelWaggleMemberRecord | null>
+  /** Every Session a member row holds, whatever its membership or its group's status. */
+  readonly listHeldSessionIds: () => Effect.Effect<readonly SessionId[]>
   /** Planned members of active groups: their Session was never launched. */
   readonly listUnlaunchedMembers: () => Effect.Effect<readonly ParallelWaggleMemberRecord[]>
   readonly setMemberSession: (

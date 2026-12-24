@@ -4,7 +4,14 @@ import type {
   AgentLoopInteraction,
   AgentLoopInteractionResponse,
 } from '@shared/types/agent-loop-interaction'
-import type { RepositoryPath, SessionBranchId, SessionId, WorkingPath } from '@shared/types/brand'
+import type {
+  RepositoryPath,
+  SessionBranchId,
+  SessionId,
+  SessionNodeId,
+  SupportedModelId,
+  WorkingPath,
+} from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import type { ExtensionContributionRegistryView } from '@shared/types/extensions'
 import type { SessionDetail } from '@shared/types/session'
@@ -63,6 +70,8 @@ export interface ChatTranscriptSectionState {
   onForkFromMessage?: (messageId: string) => void
   /** Copies the conversation through a turn's reply into a new Session. Absent in a Chat. */
   onForkFromResponse?: (messageId: string) => void
+  /** Offered by a root Session that is in no Parallel Waggle group (Ask other models). */
+  onAskOtherModels?: (messageId: string) => void
   /**
    * The Host holds the Session, from a send until its Run settles (which outlasts the transcript's
    * own loading state) or while a compaction runs, so no branch or copy is offered.
@@ -120,6 +129,20 @@ export interface ChatDiffSectionState {
   onSendMessage: (content: string) => Promise<void>
 }
 
+/** What the Ask other models picker needs to ask about one message of the open Session. */
+export interface AskOtherModelsRequest {
+  readonly sessionId: SessionId
+  /** The message of the person to ask about. */
+  readonly messageNodeId: SessionNodeId
+  /** The start of that message, so the person sees what is sent. */
+  readonly excerpt: string
+  /** The Session's project, whose default Lineup applies; null for a Chat. */
+  readonly projectPath: string | null
+  /** The Session's own model: it is already in the group as an Attempt, so it is not preselected. */
+  readonly sourceModel: SupportedModelId | null
+  readonly onClose: () => void
+}
+
 export interface ChatPanelSections {
   readonly transcript: ChatTranscriptSectionState
   readonly composer: ChatComposerSectionState
@@ -129,6 +152,8 @@ export interface ChatPanelSections {
   readonly agentInteractionEvents: readonly AgentInteractionEvent[]
   readonly extensionRegistry: ExtensionContributionRegistryView | null
   readonly extensionProjectPaths: readonly string[]
+  /** Ask other models, while its picker is open (`AskOtherModelsDialog`). */
+  readonly askOtherModels?: AskOtherModelsRequest
   onRespondAgentInteraction: (
     interaction: AgentLoopInteraction,
     response: AgentLoopInteractionResponse,
