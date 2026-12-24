@@ -1,6 +1,9 @@
 // A process of its own: it installs the main process's platform services before any main module
 // it loads reads them (ADR 0089), as start-electron-qa.ts and the other launchers run no composition root.
 import '../src/main/install-node-platform-services'
+// No composition root binds the Host shell (ADR 0090) either, and the model runs in a child script
+// started from source, so it binds the runtime the tests use: Bun runs the entry's TypeScript.
+import '../src/main/test-support/child-script-sources'
 import path from 'node:path'
 import {
   MultilingualE5SessionEmbeddingModel,
