@@ -178,9 +178,9 @@
   --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
   --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
-  /* Contact depth for a composer overlapping its setup dock: strong above, restrained below. */
   /*
-   * Shadows drawn for a dark ground. Tailwind writes a shadow's value into its utility, so these
+   * Shadows drawn for a dark ground: the composer's contact depth over its setup dock (strong above,
+   * restrained below) and a notice's. Tailwind writes a shadow's value into its utility, so these
    * read --shadow-strength at runtime: 1 in dark, less in light (ADR 0105).
    */
   --shadow-composer-dock:
