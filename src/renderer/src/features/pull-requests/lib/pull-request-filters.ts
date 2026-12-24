@@ -29,13 +29,18 @@ export const NO_FILTERS: PullRequestFilterChoice = {
   author: null,
 }
 
-/** The filter chips under the tabs, in order; the host is chosen in the page's bar. */
+/** The filters "+ Filter" offers, in order; the host is chosen in the page's bar. */
 export const FILTER_CHIPS = ['project', 'checks', 'draft', 'label', 'author'] as const
 
 export type PullRequestFilterChip = (typeof FILTER_CHIPS)[number]
 
 export function hasFilters(choice: PullRequestFilterChoice) {
-  return Object.values(choice).some((value) => value !== null)
+  return setFilterCount(choice) > 0
+}
+
+/** How many filters are on, the host's included. */
+export function setFilterCount(choice: PullRequestFilterChoice) {
+  return Object.values(choice).filter((value) => value !== null).length
 }
 
 /** The Host's filters for a choice: an absent filter keeps every request. */

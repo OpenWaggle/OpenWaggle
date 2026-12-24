@@ -11,10 +11,12 @@ export function PullRequestRowSkeletons({ rows }: { readonly rows: number }) {
     <ul aria-hidden="true" data-qa="pull-request-skeleton">
       {Array.from({ length: rows }, (_, index) => (
         <li key={index} className="flex gap-2.5 px-2.5 py-2">
-          <span className="mt-0.5 size-3.5 shrink-0 rounded-full bg-bg-hover" />
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="mt-0.75 size-3.5 shrink-0 rounded-full bg-bg-hover" />
+          {/* A one-line title, the repository line and the facts line, as a row draws them. */}
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="h-5 w-3/4 rounded bg-bg-hover" />
             <span className="h-4 w-1/2 rounded bg-bg-tertiary" />
+            <span className="h-4 w-1/3 rounded bg-bg-tertiary" />
           </span>
         </li>
       ))}

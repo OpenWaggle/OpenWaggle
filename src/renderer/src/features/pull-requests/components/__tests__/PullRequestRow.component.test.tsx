@@ -3,7 +3,7 @@ import type { ChangeRequestLinkedSession } from '@shared/types/change-request-li
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageRow } from '../../lib/__tests__/pull-requests.test-utils'
-import { PullRequestRow } from '../PullRequestRow'
+import { NOT_A_PROJECT_HINT, PullRequestRow } from '../PullRequestRow'
 import { linkedSessionsLabel } from '../PullRequestRowSessions'
 
 const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }))
@@ -51,15 +51,30 @@ describe('a request row (story 37)', () => {
     expect(within(button).getByTitle('Checks pass')).toHaveClass('text-success')
     expect(button).toHaveTextContent('Approved')
     expect(button.querySelector('time')).toHaveAttribute('dateTime', '2026-12-17T10:00:00.000Z')
-    expect(button).not.toHaveTextContent('not a project')
 
     fireEvent.click(button)
     expect(onOpen).toHaveBeenCalledWith(pageRow(7).url)
   })
 
-  it('says when no project here has the repository (story 45)', () => {
+  it('gives the title two lines, with the whole title in its tooltip', () => {
+    const title = 'chore(appearance): make every screen read correctly in the light theme'
+    const { button } = renderRow(pageRow(7, { title: `Request 7 ${title}` }))
+    const line = within(button).getByTitle(`Request 7 ${title}`)
+    expect(line).toHaveClass('line-clamp-2')
+  })
+
+  it('marks a repository that is no project here with a quiet glyph and its reason (story 45)', () => {
     const { button } = renderRow(pageRow(7, { projectPath: null }))
-    expect(button).toHaveTextContent('not a project')
+    const mark = within(button).getByTitle(NOT_A_PROJECT_HINT)
+    expect(mark).toHaveClass('text-text-muted')
+    expect(mark).toHaveTextContent(', not a project here')
+    expect(mark.querySelector('svg')).toBeTruthy()
+  })
+
+  it('adds nothing for a repository that is a project here', () => {
+    const { button } = renderRow()
+    expect(within(button).queryByTitle(NOT_A_PROJECT_HINT)).toBeNull()
+    expect(button).not.toHaveTextContent('project')
   })
 
   it('marks a GitLab merge request, and only GitLab', () => {
