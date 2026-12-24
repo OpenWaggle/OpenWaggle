@@ -1,4 +1,8 @@
 import type { ChangeRequestWindowReadOptions } from '@shared/types/change-request-page'
+import {
+  linkedChangeRequestIdentityFromUrl,
+  linkedChangeRequestKey,
+} from '@shared/utils/change-request-url'
 import { type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { changeRequestPageKeys } from './change-request-page-keys'
 import { changeRequestQueryKeys } from './linked-change-request-keys'
@@ -49,10 +53,23 @@ function isReadOf(queryKey: QueryKey, url: string) {
   return queryKey[0] === changeRequestQueryKeys.changeRequestReads[0] && queryKey[1] === url
 }
 
+/** Whether a linked-Sessions read names the request at `url` (they hold no cache to skip). */
+function namesRequest(queryKey: QueryKey, url: string) {
+  const identity = linkedChangeRequestIdentityFromUrl(url)
+  const [root, keys] = queryKey
+  return (
+    identity !== null &&
+    root === changeRequestPageKeys.linkedSessionsRoot[0] &&
+    Array.isArray(keys) &&
+    keys.includes(linkedChangeRequestKey(identity))
+  )
+}
+
 async function refreshRequest(queryClient: QueryClient, url: string) {
   freshUrls.set(url, (freshUrls.get(url) ?? 0) + 1)
   try {
-    const predicate = (query: { readonly queryKey: QueryKey }) => isReadOf(query.queryKey, url)
+    const predicate = (query: { readonly queryKey: QueryKey }) =>
+      isReadOf(query.queryKey, url) || namesRequest(query.queryKey, url)
     // A section shown nowhere is read again, through the cache, when a screen shows it.
     await queryClient.invalidateQueries({ predicate, refetchType: 'none' })
     await queryClient.refetchQueries({ predicate, type: 'active' })
@@ -79,7 +96,8 @@ async function refreshLists(queryClient: QueryClient) {
 
 /**
  * `refresh(url)` reads every shown section of the request at `url` again past the Host's cache
- * (the page's detail, files, commits and the rest, and the checks and conversation) and resolves
+ * (the page's detail, files, commits and the rest, and the checks and conversation), and the
+ * Sessions that link it (whether each is on its branch, for "Open in Changes"), and resolves
  * when they answered. A failure shows in its own section, like the failure of any other read.
  */
 export function useRefreshChangeRequest() {

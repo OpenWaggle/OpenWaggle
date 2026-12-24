@@ -9,7 +9,8 @@ import { changeRequestPageKeys } from './change-request-page-keys'
 
 /*
  * The Sessions that link each of the Pull requests page's rows (story 37), and the detail's
- * "Open Session". Read again when a Session's links or watches change.
+ * "Open Session" and "Open in Changes". Read again when a Session's links or watches change, when
+ * a Session they show gets its worktree (`onRequestBranch` can then turn true), and on Refresh.
  */
 
 const NO_SESSIONS: readonly ChangeRequestLinkedSession[] = []

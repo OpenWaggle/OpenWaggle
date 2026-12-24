@@ -1,3 +1,4 @@
+import type { ChangeRequestLinkedSessions } from '@shared/types/change-request-linked-sessions'
 import {
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
@@ -40,6 +41,43 @@ export function invalidateChangedChangeRequests(queryClient: QueryClient, keys: 
   ])
 }
 
+/** A Session's Workspace is not on disk before these stages of its launch. */
+const BEFORE_WORKTREE: ReadonlySet<string> = new Set([
+  'preparing-workspace',
+  'fetching-base',
+  'checking-out-files',
+])
+
+function showsSession(data: ChangeRequestLinkedSessions | undefined, sessionId: string) {
+  return (
+    data?.requests.some((request) =>
+      request.sessions.some((session) => session.sessionId === sessionId),
+    ) ?? false
+  )
+}
+
+/**
+ * Reads again the linked Sessions that show a Session whose worktree came to be: until then the
+ * Host answers `onRequestBranch` false ("Open in Changes"). Once per Session and worktree path.
+ */
+function followWorktreeLaunches(queryClient: QueryClient) {
+  const born = new Map<string, string>()
+  return api.onWorktreeLaunch(({ sessionId, launch }) => {
+    const path = launch?.worktreePath
+    if (path === undefined || BEFORE_WORKTREE.has(launch?.stage ?? '')) return
+    if (born.get(sessionId) === path) return
+    born.set(sessionId, path)
+    const reads = queryClient.getQueriesData<ChangeRequestLinkedSessions>({
+      queryKey: changeRequestPageKeys.linkedSessionsRoot,
+    })
+    for (const [queryKey, data] of reads) {
+      if (showsSession(data, sessionId)) {
+        void queryClient.invalidateQueries({ queryKey, exact: true })
+      }
+    }
+  })
+}
+
 function subscribe(queryClient: QueryClient) {
   const pending = new Set<string>()
   let scheduled = false
@@ -71,10 +109,12 @@ function subscribe(queryClient: QueryClient) {
     void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.figure })
     void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.linkedSessionsRoot })
   })
+  const stopLaunches = followWorktreeLaunches(queryClient)
   return () => {
     active = false
     stopEvents()
     stopResync()
+    stopLaunches()
     // No event reaches these until a reader mounts again, so that reader reads them again.
     for (const queryKey of [
       changeRequestPageKeys.lists,
