@@ -4,12 +4,16 @@
  * its page paints and while it resizes.
  *
  * Settings come from the Session Host after the window opens, so the window first draws the choice
- * the last start saved (`app-appearance-file.ts`). With none saved, it follows the operating
- * system: a new install's choice, and the renderer's own start-up frame decides between that and
- * an older install's Dark (`startup-interface-scale.ts`) until Settings arrive.
+ * the last start saved (`app-appearance-file.ts`). With none saved, an install from before the
+ * switch draws Dark and a new one follows the operating system, the same rule the settings store
+ * and the renderer's start-up frame (`startup-interface-scale.ts`) apply.
  */
 import type { AppearanceChoice } from '@shared/types/appearance-preferences'
-import { readSavedAppearance, saveAppearance } from './app-appearance-file'
+import {
+  existingInstallAppearance,
+  readSavedAppearance,
+  saveAppearance,
+} from './app-appearance-file'
 import { rendererWindows } from './app-windows'
 import { windowAppearance } from './desktop-shell/window-appearance'
 import type { Unsubscribe } from './ports/desktop-shell/shell-events'
@@ -43,14 +47,24 @@ export function showAppearance(choice: AppearanceChoice) {
   repaintWindowBackgrounds()
 }
 
-/** Before the first window opens: draws the choice the last start saved, if there is one. */
+/**
+ * Before the first window opens: draws the choice the last start saved. With none saved, an install
+ * from before the switch draws Dark, and a new one follows the operating system.
+ */
 export function showSavedAppearance(userDataDirectory: string) {
-  return readSavedAppearance(userDataDirectory).then((choice) => {
-    // Settings that arrived during the read are newer than the file.
-    if (shown !== null) return
-    saved = choice
-    if (choice !== null) showAppearance(choice)
-  })
+  return readSavedAppearance(userDataDirectory)
+    .then((savedChoice) =>
+      (savedChoice === null
+        ? existingInstallAppearance(userDataDirectory)
+        : Promise.resolve(savedChoice)
+      ).then((choice) => ({ savedChoice, choice })),
+    )
+    .then(({ savedChoice, choice }) => {
+      // Settings that arrived during the reads are newer than either.
+      if (shown !== null) return
+      saved = savedChoice
+      if (choice !== null) showAppearance(choice)
+    })
 }
 
 function save(userDataDirectory: string, choice: AppearanceChoice) {
@@ -72,8 +86,12 @@ export function followAppearanceSetting(userDataDirectory: string) {
   })
 }
 
-/** Forgets what this process showed and saved, so each test starts from a new process. */
-export function resetAppAppearanceForTests() {
+/**
+ * Waits for the saves under way, then forgets what this process showed and saved, so each test
+ * starts from a new process and leaves no file behind.
+ */
+export async function resetAppAppearanceForTests() {
+  await saving
   stopRepainting?.()
   stopRepainting = null
   shown = null

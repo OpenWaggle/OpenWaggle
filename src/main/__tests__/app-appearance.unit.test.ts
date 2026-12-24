@@ -110,6 +110,8 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.restoreAllMocks()
+  await modules.appearance.resetAppAppearanceForTests()
   await rm(userData, { recursive: true, force: true })
 })
 
@@ -164,6 +166,28 @@ describe('the Appearance of the app windows', () => {
     expect(shell.state.choice).toBe('system')
     expect(openMainWindow().openedOn).toBe('#141719')
   })
+
+  it.each([
+    ['an install from before the switch opens dark', 60_000, '#141719', 'dark'],
+    [
+      'a new install, whose Host made the database this start, follows the system',
+      -60_000,
+      '#ffffff',
+      'system',
+    ],
+  ] as const)(
+    'with no saved choice, %s',
+    async (_case, startedAfterDatabaseMs, openedOn, choice) => {
+      await writeFile(path.join(userData, 'openwaggle.db'), '')
+      const processStartedAt = Date.now() + startedAfterDatabaseMs
+      vi.spyOn(process, 'uptime').mockReturnValue((Date.now() - processStartedAt) / 1000)
+
+      await modules.appearance.showSavedAppearance(userData)
+
+      expect(shell.state.choice).toBe(choice)
+      expect(openMainWindow().openedOn).toBe(openedOn)
+    },
+  )
 
   it('keeps Settings that arrive while the saved choice is read', async () => {
     await writeFile(savedFile(), JSON.stringify({ appearance: 'light' }))

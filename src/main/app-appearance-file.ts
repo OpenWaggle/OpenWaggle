@@ -4,13 +4,19 @@
  * answers after the window has opened. Only this process writes it, each time the Host's Settings
  * bring a choice it has not saved. A missing or damaged file reads as no choice.
  */
+import { TIME_UNIT } from '@shared/constants/time'
 import { parseJsonUnknown, Schema, safeDecodeUnknown } from '@shared/schema'
 import { appearanceChoiceSchema } from '@shared/schemas/appearance-preferences'
-import type { AppearanceChoice } from '@shared/types/appearance-preferences'
+import {
+  type AppearanceChoice,
+  LEGACY_APPEARANCE_CHOICE,
+} from '@shared/types/appearance-preferences'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
 import { createLogger } from './logger'
 import { platformPath, runPlatformEffect } from './platform/platform-services'
+import { DATABASE_FILE_NAME } from './services/database-constants'
 
 const logger = createLogger('app-appearance')
 
@@ -31,6 +37,34 @@ function decodeSavedAppearance(text: string) {
     logger.warn('Ignoring a saved Appearance that is not JSON', { error: String(error) })
   }
   return null
+}
+
+/** When this process started, in epoch milliseconds. */
+function processStartedAt() {
+  return Date.now() - process.uptime() * TIME_UNIT.MILLISECONDS_PER_SECOND
+}
+
+/**
+ * With no saved choice, the first start after the switch shipped of an install that existed
+ * before it: that install was dark and keeps Dark (`initial-appearance.ts`), so its window opens
+ * dark rather than in a light system's colours. Its settings database was made before this process
+ * started; a new install's is made by the Host this start launched, or does not exist yet. A file
+ * system that keeps no creation time reads as an existing install.
+ */
+export function existingInstallAppearance(
+  userDataDirectory: string,
+  processStartedAtMs = processStartedAt(),
+) {
+  const read = Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const database = yield* fs.stat(platformPath().join(userDataDirectory, DATABASE_FILE_NAME))
+    const createdAtMs = Option.match(database.birthtime, {
+      onNone: () => 0,
+      onSome: (created) => created.getTime(),
+    })
+    return createdAtMs < processStartedAtMs ? LEGACY_APPEARANCE_CHOICE : null
+  })
+  return runPlatformEffect(read.pipe(Effect.orElseSucceed(() => null)))
 }
 
 /** The saved choice, or `null` when there is none to read. */
