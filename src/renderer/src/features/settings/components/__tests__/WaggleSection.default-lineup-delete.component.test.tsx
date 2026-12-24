@@ -1,5 +1,5 @@
 import { LineupId } from '@shared/types/brand'
-import type { ParallelWaggleDefaultLineups } from '@shared/types/parallel-waggle'
+import type { Lineup, ParallelWaggleDefaultLineups } from '@shared/types/parallel-waggle'
 import type { Settings } from '@shared/types/settings'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -40,13 +40,19 @@ const MINE = createLineup({ id: LineupId('mine'), name: 'Mine' })
 const OTHER = createLineup({ id: LineupId('other'), name: 'Other' })
 const STALE_LINE = /not saved any more/u
 
+interface HostState {
+  lineups: Lineup[]
+  ownId: LineupId | null
+  hold: Promise<void> | null
+}
+
 /**
  * The Host as it answers after the default Lineup is deleted: the Lineup and the default are gone.
  * `hold` makes the read of the defaults that follows the delete wait, so the page can be looked at
  * while the Host's answer is on its way.
  */
 function hostWith(ownId: LineupId | null) {
-  const state = { lineups: [MINE, OTHER], ownId, hold: null as Promise<void> | null }
+  const state: HostState = { lineups: [MINE, OTHER], ownId, hold: null }
   mocks.listLineups.mockImplementation(async () => [...state.lineups])
   mocks.getDefaultLineups.mockImplementation(async () => {
     await state.hold

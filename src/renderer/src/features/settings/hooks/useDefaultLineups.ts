@@ -5,13 +5,13 @@ import { usePreferencesStore } from '@/features/settings/state/preferences-store
 import { defaultLineupsQueryOptions, useSetDefaultLineupMutation } from '@/queries/default-lineups'
 import { lineupsQueryOptions } from '@/queries/parallel-waggle'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
-
-const NONE = { ownId: null, projectId: null } as const
+import { defaultChoices } from '../lib/default-lineup'
 
 /**
  * Which Lineup is the default on the Waggle Mode page: the person's own and, with a project open,
- * the project's, which wins inside it while it names a Lineup the page lists. A choice is saved as it is made; the project's goes in the
- * project's `.openwaggle/waggle.json`, so the team shares it.
+
+ * the project's, which wins inside it while it names a Lineup the page lists. A choice is saved as
+ * it is made; the project's goes in the project's `.openwaggle/waggle.json`, so the team shares it.
  */
 export function useDefaultLineups() {
   const projectPath = usePreferencesStore((state) => state.settings.projectPath)
@@ -32,36 +32,18 @@ export function useDefaultLineups() {
     }
   }
 
-  const ownLineupIds = new Set<string>((own.data ?? []).map((lineup) => lineup.id))
-  const listedIds = new Set<string>((listed.data ?? []).map((lineup) => lineup.id))
-  const ownId = query.data?.ownId ?? NONE.ownId
-  const projectId = query.data?.projectId ?? NONE.projectId
   // Only once the Lineups and the choices are known and current: a choice is not stale while they
   // load, or while the Host's answer to a change is on its way.
-  const lineupsKnown =
-    own.data !== undefined &&
-    listed.data !== undefined &&
-    query.data !== undefined &&
-    !query.isFetching &&
-    !own.isFetching &&
-    !listed.isFetching
-  const names = (id: LineupId | null) => id !== null && listedIds.has(id)
+  const settled = [query, own, listed].every((read) => read.data !== undefined && !read.isFetching)
+  const choices = defaultChoices({
+    ownId: query.data?.ownId ?? null,
+    projectId: query.data?.projectId ?? null,
+    ownLineups: own.data ?? [],
+    listedLineups: listed.data ?? [],
+    settled,
+  })
   const loadError = query.error
     ? ipcFailureMessage(query.error, 'Failed to load the default lineup.')
     : null
-  return {
-    projectPath,
-    ownId,
-    projectId,
-    ownLineupIds,
-    // Saved in the project, not the person's: the only Lineups the project's file can name.
-    projectLineupIds: new Set([...listedIds].filter((id) => !ownLineupIds.has(id))),
-    // A stored choice that names no Lineup the page lists; it applies to nothing and can be cleared.
-    ownIsStale: lineupsKnown && ownId !== null && !names(ownId),
-    projectIsStale: lineupsKnown && projectId !== null && !names(projectId),
-    // The project's choice is in force there: a stale one is passed over for the person's.
-    projectWins: projectPath !== null && names(projectId),
-    error: actionError ?? loadError,
-    choose,
-  }
+  return { projectPath, ...choices, error: actionError ?? loadError, choose }
 }
