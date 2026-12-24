@@ -7,7 +7,12 @@ import {
   MAX_LINEUPS_PER_FILE,
 } from '@shared/constants/parallel-waggle'
 import { LineupId } from '@shared/types/brand'
-import type { Lineup, LineupInput, ParallelWaggleDefaults } from '@shared/types/parallel-waggle'
+import type {
+  Lineup,
+  LineupInput,
+  ParallelWaggleDefaultLineups,
+  ParallelWaggleDefaults,
+} from '@shared/types/parallel-waggle'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { ParallelWaggleSettingsRepository } from '../ports/parallel-waggle-settings-repository'
@@ -27,6 +32,7 @@ import {
   readSettings,
   readTolerantly,
   visibleLineups,
+  type ScopeSettings,
   type StoredEntry,
   type StoredSettings,
 } from './parallel-waggle-settings-files'
@@ -179,16 +185,40 @@ function setDefaults(defaults: ParallelWaggleDefaults) {
  * when it made one, else the user's, and then only when that id names a Lineup the scope can see.
  * A default that names none resolves to none; it does not fall back to the other scope's.
  */
+/** The id a scope's files chose: `.openwaggle` before `.pi`. The legacy file never had one. */
+function chosenIn(scope: ScopeSettings) {
+  return (
+    [scope.openwaggle, scope.pi]
+      .map((layer) => readDefaultLineupId(layer.fields))
+      .find((chosen) => chosen !== null) ?? null
+  )
+}
+
 async function getDefaultLineup(projectPath?: string | null) {
   const scopes = await readScopes(projectPath)
-  // The highest file that chose one: the project's before the user's, `.openwaggle` before `.pi`.
-  // The legacy file never had a default Lineup.
+  // The highest scope that chose one: the project's before the user's.
   const id = scopes
-    .flatMap((scope) => [scope.pi, scope.openwaggle])
     .toReversed()
-    .map((layer) => readDefaultLineupId(layer.fields))
+    .map(chosenIn)
     .find((chosen) => chosen !== null)
   return visibleLineups(scopes).find((lineup) => lineup.id === id) ?? null
+}
+
+/**
+ * Each scope's own choice, for the Waggle Mode page, and the Lineup a run resolves to. The
+ * choices are the ids stored, whether or not they still name a listed Lineup.
+ */
+async function getDefaultLineups(projectPath?: string | null) {
+  const [user, project] = await readScopes(projectPath)
+  const scopes = project === undefined ? [user] : [user, project]
+  const chosen = [...scopes].toReversed().map(chosenIn)
+  const id = chosen.find((candidate) => candidate !== null) ?? null
+  const defaults: ParallelWaggleDefaultLineups = {
+    effective: visibleLineups(scopes).find((lineup) => lineup.id === id) ?? null,
+    ownId: user ? chosenIn(user) : null,
+    projectId: project ? chosenIn(project) : null,
+  }
+  return defaults
 }
 
 /**
@@ -216,6 +246,7 @@ export const SettingsParallelWaggleRepositoryLive = Layer.succeed(
     getDefaults: () => Effect.promise(() => getDefaults()),
     setDefaults: (defaults) => Effect.promise(() => setDefaults(defaults)),
     getDefaultLineup: (projectPath) => Effect.promise(() => getDefaultLineup(projectPath)),
+    getDefaultLineups: (projectPath) => Effect.promise(() => getDefaultLineups(projectPath)),
     setDefaultLineup: (id, projectPath) => Effect.promise(() => setDefaultLineup(id, projectPath)),
   }),
 )

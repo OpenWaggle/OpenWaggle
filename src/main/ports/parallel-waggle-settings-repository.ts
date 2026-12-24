@@ -4,7 +4,12 @@
  * next to the Sequential presets (ADR 0103).
  */
 import type { LineupId } from '@shared/types/brand'
-import type { Lineup, LineupInput, ParallelWaggleDefaults } from '@shared/types/parallel-waggle'
+import type {
+  Lineup,
+  LineupInput,
+  ParallelWaggleDefaultLineups,
+  ParallelWaggleDefaults,
+} from '@shared/types/parallel-waggle'
 import { Context, type Effect } from 'effect'
 
 export interface ParallelWaggleSettingsRepositoryShape {
@@ -23,6 +28,13 @@ export interface ParallelWaggleSettingsRepositoryShape {
    * when it names a Lineup the scope can list; none otherwise.
    */
   readonly getDefaultLineup: (projectPath?: string | null) => Effect.Effect<Lineup | null>
+  /**
+   * What the Waggle Mode page shows of the default: the person's own choice, the project's when a
+   * path is given, and the Lineup a run resolves to in that scope.
+   */
+  readonly getDefaultLineups: (
+    projectPath?: string | null,
+  ) => Effect.Effect<ParallelWaggleDefaultLineups>
   /**
    * Chooses the scope's default Lineup, in the project's file when a project path is given;
    * `null` clears it (a project then follows the user's). A Lineup the scope cannot list is

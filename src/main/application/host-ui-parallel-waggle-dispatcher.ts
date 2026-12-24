@@ -1,10 +1,11 @@
 /**
- * Parallel Waggle in the Session Host (ADR 0100, revision 39): Lineups and the page-wide defaults
+ * Parallel Waggle in the Session Host (ADR 0100, revisions 39 and 40): Lineups and the page-wide defaults
  * in Pi files next to the Waggle presets, and the Host-owned group of peer root Sessions. The
  * window relays each channel (`parallel-waggle-handler.ts`); this decodes its arguments and calls
  * the repository or the group service.
  */
 import { match } from '@openwaggle/ts-match'
+import { Schema } from '@shared/schema'
 import {
   lineupIdSchema,
   lineupInputSchema,
@@ -14,6 +15,7 @@ import {
 import {
   addParallelWaggleAttemptCommandSchema,
   archiveParallelWaggleGroupCommandSchema,
+  askOtherModelsCommandSchema,
   createParallelWaggleGroupCommandSchema,
   detachParallelWaggleMemberCommandSchema,
   keepParallelWaggleMemberCommandSchema,
@@ -23,6 +25,7 @@ import {
 } from '@shared/schemas/parallel-waggle-commands'
 import type { HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS } from '@shared/types/host-ui-revision-39'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
+import type { HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS } from '@shared/types/host-ui-revision-40'
 import * as Effect from 'effect/Effect'
 import {
   ParallelWaggleService,
@@ -34,15 +37,18 @@ import { optionalProjectPathArgumentSchema } from './host-ui-argument-schemas'
 import { areaChannelGuard } from './host-ui-area-dispatch'
 import { requireHostUiArgCount, TWO_ARGUMENTS } from './host-ui-operation-validation'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
-import type { Schema } from '@shared/schema'
 
-type ParallelWaggleChannel = (typeof HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS)[number]
+type ParallelWaggleChannel =
+  | (typeof HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS)[number]
+  | (typeof HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS)[number]
 
 export function isHostUiParallelWaggleChannel(
   channel: HostBackedGuiChannel,
 ): channel is ParallelWaggleChannel {
   return channel.startsWith('parallel-waggle:')
 }
+
+const nullableLineupIdSchema = Schema.NullOr(lineupIdSchema)
 
 /** A Lineup's project, when it has one: an existing absolute folder, which Pi's file goes in. */
 function lineupProjectPath(rawProjectPath: unknown) {
@@ -58,6 +64,8 @@ const SETTINGS_CHANNELS = [
   'parallel-waggle:delete-lineup',
   'parallel-waggle:get-defaults',
   'parallel-waggle:set-defaults',
+  'parallel-waggle:get-default-lineups',
+  'parallel-waggle:set-default-lineup',
 ] as const satisfies readonly ParallelWaggleChannel[]
 const isSettingsChannel = areaChannelGuard(SETTINGS_CHANNELS)
 
@@ -121,6 +129,23 @@ function dispatchSettings(channel: (typeof SETTINGS_CHANNELS)[number], args: rea
         return yield* Effect.uninterruptible(repository.setDefaults(defaults))
       }),
     )
+    .with('parallel-waggle:get-default-lineups', () =>
+      Effect.gen(function* () {
+        yield* requireHostUiArgCount(args, 0, 1)
+        const projectPath = yield* lineupProjectPath(args[0])
+        const repository = yield* ParallelWaggleSettingsRepository
+        return yield* repository.getDefaultLineups(projectPath)
+      }),
+    )
+    .with('parallel-waggle:set-default-lineup', () =>
+      Effect.gen(function* () {
+        yield* requireHostUiArgCount(args, 1, TWO_ARGUMENTS)
+        const id = yield* decodeSessionOperationArgument(nullableLineupIdSchema, args[0])
+        const projectPath = yield* lineupProjectPath(args[1])
+        const repository = yield* ParallelWaggleSettingsRepository
+        yield* Effect.uninterruptible(repository.setDefaultLineup(id, projectPath))
+      }),
+    )
     .exhaustive()
 }
 
@@ -147,6 +172,11 @@ function dispatchGroups(
     .with('parallel-waggle:create-group', () =>
       groupCommand(args, createParallelWaggleGroupCommandSchema, (service, command) =>
         service.createGroup(command),
+      ),
+    )
+    .with('parallel-waggle:ask-other-models', () =>
+      groupCommand(args, askOtherModelsCommandSchema, (service, command) =>
+        service.askOtherModels(command),
       ),
     )
     .with('parallel-waggle:add-attempt', () =>

@@ -11,6 +11,7 @@ import { toHostUiJsonValue } from '@shared/host-ui-json'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { hostUiV1RequestSchema } from '@shared/schemas/host-ui-protocol'
 import { HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS } from '@shared/types/host-ui-revision-39'
+import { HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS } from '@shared/types/host-ui-revision-40'
 import { LOCAL_SESSION_PARALLEL_WAGGLE_REVISION } from '@shared/types/local-session-protocol-revisions'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
@@ -21,7 +22,9 @@ import { ParallelWaggleService } from '../../ports/parallel-waggle-service'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
 import { dispatchHostUiRequest } from '../host-ui-request-dispatcher'
 
-type Channel = (typeof HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS)[number]
+type Channel =
+  | (typeof HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS)[number]
+  | (typeof HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS)[number]
 
 const MODEL = 'anthropic/claude-sonnet-4-5'
 const GROUP_REFUSAL = {
@@ -277,7 +280,10 @@ describe('Parallel Waggle groups through the Session Host', () => {
 
 describe('Parallel Waggle channel inventory', () => {
   it('routes every declared channel to an operation that checks its arguments', async () => {
-    for (const channel of HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS) {
+    for (const channel of [
+      ...HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS,
+      ...HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS,
+    ]) {
       // Four arguments are too many for every channel, so each answers with its own refusal.
       const failure = await dispatch(channel, ['a', 'b', 'c', 'd']).then(
         () => '',

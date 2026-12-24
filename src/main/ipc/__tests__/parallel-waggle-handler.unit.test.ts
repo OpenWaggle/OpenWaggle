@@ -4,6 +4,7 @@
  * `application/__tests__/host-ui-parallel-waggle-dispatcher.unit.test.ts`.
  */
 import { HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS } from '@shared/types/host-ui-revision-39'
+import { HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS } from '@shared/types/host-ui-revision-40'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { hostHandleMock, typedHandleMock } = vi.hoisted(() => ({
@@ -21,12 +22,17 @@ describe('registerParallelWaggleHandlers', () => {
     typedHandleMock.mockReset()
   })
 
-  it('relays every channel of revision 39 to the Session Host, and none to the window', () => {
+  it('relays every channel of revisions 39 and 40 to the Session Host, and none to the window', () => {
     registerParallelWaggleHandlers()
 
-    expect(hostHandleMock.mock.calls.map(([channel]) => channel)).toEqual([
-      ...HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS,
-    ])
+    const relayed = hostHandleMock.mock.calls.map(([channel]) => String(channel))
+    expect(new Set(relayed)).toEqual(
+      new Set([
+        ...HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS,
+        ...HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS,
+      ]),
+    )
+    expect(relayed).toHaveLength(new Set(relayed).size)
     expect(typedHandleMock).not.toHaveBeenCalled()
   })
 })

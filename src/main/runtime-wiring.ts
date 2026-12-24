@@ -86,6 +86,7 @@ export function standaloneParallelWaggleLive() {
         getDefaults: unavailable,
         setDefaults: unavailable,
         getDefaultLineup: unavailable,
+        getDefaultLineups: unavailable,
         setDefaultLineup: unavailable,
       }),
     ),

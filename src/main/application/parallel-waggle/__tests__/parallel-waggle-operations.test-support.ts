@@ -191,6 +191,8 @@ export function operationLayers(calls: Calls) {
           }),
         setDefaults: (defaults) => Effect.succeed(defaults),
         getDefaultLineup: () => Effect.succeed(calls.defaultLineup),
+        getDefaultLineups: () =>
+          Effect.succeed({ effective: calls.defaultLineup, ownId: null, projectId: null }),
         setDefaultLineup: () => Effect.void,
       }),
     ),

@@ -3,6 +3,7 @@ import { actionManagementRequestSchema } from '@shared/schemas/action-management
 import { hostUiV1RequestSchema } from '@shared/schemas/host-ui-protocol'
 import { HOST_UI_REVISION_35_SETTLING_CHANNELS } from '@shared/types/host-ui-machine-channels/revision-35'
 import { HOST_UI_REVISION_39_SETTLING_CHANNELS } from '@shared/types/host-ui-revision-39'
+import { HOST_UI_REVISION_40_PARALLEL_WAGGLE_SETTLING_CHANNELS } from '@shared/types/host-ui-revision-40'
 import { isReadOnlyHostUiInvocation } from '../application/host-ui-read-only-invocation'
 
 /**
@@ -67,6 +68,8 @@ const SETTLING_HOST_UI_CHANNELS: ReadonlySet<string> = new Set([
   ...HOST_UI_REVISION_35_SETTLING_CHANNELS,
   // Saving or deleting a Lineup and setting Parallel Waggle's defaults are one file write each.
   ...HOST_UI_REVISION_39_SETTLING_CHANNELS,
+  // Choosing the default Lineup is one file write, too.
+  ...HOST_UI_REVISION_40_PARALLEL_WAGGLE_SETTLING_CHANNELS,
   // Stops Runs for an update the person chose to install now: it ends the work a drain waits for.
   'agent:interrupt-runs-for-update',
 ])
