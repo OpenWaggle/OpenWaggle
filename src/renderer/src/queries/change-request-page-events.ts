@@ -77,8 +77,9 @@ function showsSession(data: ChangeRequestLinkedSessions | undefined, sessionId: 
 }
 
 /**
- * Reads again the linked Sessions that show a Session whose worktree came to be: until then the
- * Host answers `onRequestBranch` false ("Open in Changes"). Once per Session and worktree path.
+ * Reads again the linked Sessions that show a Session whose worktree came to be, and every read
+ * not answered yet: until then the Host answers `onRequestBranch` false ("Open in Changes"). Once
+ * per Session and worktree path.
  */
 function followWorktreeLaunches(queryClient: QueryClient) {
   const born = new Map<string, string>()
@@ -91,8 +92,13 @@ function followWorktreeLaunches(queryClient: QueryClient) {
       queryKey: changeRequestPageKeys.linkedSessionsRoot,
     })
     for (const [queryKey, data] of reads) {
-      if (showsSession(data, sessionId)) {
-        void queryClient.invalidateQueries({ queryKey, exact: true })
+      // A read in flight may have asked Git before the worktree was born, so it reads again. React
+      // Query joins a first read in flight instead of starting another, hence the cancel.
+      const inFlight = queryClient.getQueryState(queryKey)?.fetchStatus === 'fetching'
+      if (inFlight || data === undefined || showsSession(data, sessionId)) {
+        void queryClient
+          .cancelQueries({ queryKey, exact: true })
+          .then(() => queryClient.invalidateQueries({ queryKey, exact: true }))
       }
     }
   })

@@ -80,6 +80,45 @@ describe('Open in Changes', () => {
     expect(mocks.readChangeRequestLinkedSessions).toHaveBeenCalledTimes(2)
   })
 
+  it('reads again a read still in flight when the worktree comes to be', async () => {
+    let answerFirst: (value: unknown) => void = () => undefined
+    mocks.readChangeRequestLinkedSessions
+      .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+      .mockResolvedValue(linked(true))
+    const { result } = renderHookWithQueryClient(() => useChangeRequestLinkedSessions([KEY]))
+    await waitFor(() => expect(mocks.readChangeRequestLinkedSessions).toHaveBeenCalledTimes(1))
+
+    // The first read asked Git before the worktree was born, and answers after it.
+    launched('worker', 'worktree-created', '/worktrees/fix')
+    act(() => answerFirst(linked(false)))
+
+    await waitFor(() => expect(result.current.sessionsOf(KEY)[0]?.onRequestBranch).toBe(true))
+    expect(mocks.readChangeRequestLinkedSessions).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads again a read in flight that does not show the Session yet', async () => {
+    let answerSecond: (value: unknown) => void = () => undefined
+    mocks.readChangeRequestLinkedSessions
+      .mockResolvedValueOnce({ requests: [] })
+      .mockImplementationOnce(() => new Promise((resolve) => (answerSecond = resolve)))
+      .mockResolvedValue(linked(true))
+    const { result, client } = renderHookWithQueryClient(() =>
+      useChangeRequestLinkedSessions([KEY]),
+    )
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+    // Work on this linked the Session: the read that will show it is in flight.
+    await act(async () => {
+      void client.invalidateQueries()
+    })
+    await waitFor(() => expect(mocks.readChangeRequestLinkedSessions).toHaveBeenCalledTimes(2))
+
+    launched('worker', 'worktree-created', '/worktrees/fix')
+    act(() => answerSecond(linked(false)))
+
+    await waitFor(() => expect(result.current.sessionsOf(KEY)[0]?.onRequestBranch).toBe(true))
+    expect(mocks.readChangeRequestLinkedSessions).toHaveBeenCalledTimes(3)
+  })
+
   it("reads the Sessions linking the refreshed request again, and no other request's", async () => {
     mocks.readChangeRequestLinkedSessions.mockResolvedValue(linked(true))
     const { result } = renderHookWithQueryClient(() => ({
