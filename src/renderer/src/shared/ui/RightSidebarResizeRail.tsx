@@ -40,7 +40,7 @@ export function RightSidebarResizeRail({
       className={cn(
         'absolute inset-y-0 z-20 hidden w-4 shrink-0 cursor-col-resize border-0 bg-transparent p-0 transition-[right,opacity] duration-200 ease-out sm:block',
         'after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2 after:bg-transparent after:transition-colors',
-        'hover:after:bg-accent-fill/50 active:after:bg-accent-fill/70',
+        'hover:after:bg-accent/50 active:after:bg-accent/70',
         state.open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
       )}
       style={resizeRailStyle(state.open, state.width, bounds.mainMinWidth)}

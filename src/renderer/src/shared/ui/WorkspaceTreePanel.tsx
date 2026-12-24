@@ -37,9 +37,7 @@ function OpenWorkspaceTreePanel({ children }: Pick<WorkspaceTreePanelProps, 'chi
         onPointerUp={resize.handlePointerUp}
         className={cn(
           'absolute inset-y-0 left-0 z-10 w-1 cursor-col-resize border-0 bg-transparent p-0 transition-colors',
-          resize.isResizing
-            ? 'bg-accent-fill/60'
-            : 'hover:bg-accent-fill/40 focus-visible:bg-accent-fill/60',
+          resize.isResizing ? 'bg-accent/60' : 'hover:bg-accent/40 focus-visible:bg-accent/60',
         )}
       />
       {children}

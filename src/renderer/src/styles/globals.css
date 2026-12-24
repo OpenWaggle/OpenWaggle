@@ -1290,8 +1290,8 @@
 
   .session-tree-active-dot {
     box-shadow:
-      0 0 0 3px color-mix(in srgb, var(--color-accent-fill) 16%, transparent),
-      0 0 10px color-mix(in srgb, var(--color-accent-fill) 10%, transparent);
+      0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent),
+      0 0 10px color-mix(in srgb, var(--color-accent) 10%, transparent);
   }
 
   .session-tree-node-dot:hover {

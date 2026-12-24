@@ -33,7 +33,7 @@ export function SessionTreeNodeDot({
         className={cn(
           'session-tree-node-dot absolute top-1/2 z-10 -translate-y-1/2 rounded-full border transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out group-hover:scale-110',
           highlighted
-            ? 'session-tree-active-dot border-accent-fill bg-accent-fill'
+            ? 'session-tree-active-dot border-accent bg-accent'
             : 'border-border-light bg-diff-bg group-hover:border-text-tertiary',
         )}
         style={style}
