@@ -71,13 +71,19 @@ describe('the Appearance an install starts with', () => {
     },
   )
 
-  it('is Dark from a Host that does not know the choice, one that outlived an update', async () => {
+  it.each([
+    ['a current Host’s System', 'system', 'system'],
+    ['a current Host’s Light', 'light', 'light'],
+    ['Dark from a Host that does not know the choice, one that outlived an update', null, 'dark'],
+  ] as const)('takes %s from the Host', async (_case, sent, shown) => {
     const { getSettings, hydrateSettingsStoreFromHost } = await loadSettingsModule()
-    const { appearance: _unknown, ...olderPreferences } = getSettings().appearancePreferences
+    const { appearance: _current, ...olderPreferences } = getSettings().appearancePreferences
+    const appearancePreferences =
+      sent === null ? olderPreferences : { ...olderPreferences, appearance: sent }
 
-    hydrateSettingsStoreFromHost({ ...getSettings(), appearancePreferences: olderPreferences })
+    hydrateSettingsStoreFromHost({ ...getSettings(), appearancePreferences })
 
-    expect(getSettings().appearancePreferences.appearance).toBe('dark')
+    expect(getSettings().appearancePreferences.appearance).toBe(shown)
   })
 
   it('keeps a choice made on a new install', async () => {

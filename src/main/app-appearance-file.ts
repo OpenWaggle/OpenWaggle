@@ -17,6 +17,7 @@ import * as Option from 'effect/Option'
 import { legacySessionDatabasePath, sessionHostDatabasePath } from './boot/session-host-layout'
 import { createLogger } from './logger'
 import { platformPath, runPlatformEffect } from './platform/platform-services'
+import { legacyDatabaseFileState } from './session-host/legacy-database-file'
 
 const logger = createLogger('app-appearance')
 
@@ -44,7 +45,11 @@ function processStartedAt() {
   return Date.now() - process.uptime() * TIME_UNIT.MILLISECONDS_PER_SECOND
 }
 
-/** Whether `file` exists and was made before `startedAtMs`; no creation time counts as before. */
+/**
+ * Whether `file` exists and was made before `startedAtMs`. Node always gives a birth time: epoch 0
+ * where the file system keeps none, which reads as made before. The `None` branch exists only
+ * because `FileInfo` types the field as an `Option`.
+ */
 function madeBefore(fs: FileSystem.FileSystem, file: string, startedAtMs: number) {
   return fs.stat(file).pipe(
     Effect.map((info) =>
@@ -58,11 +63,23 @@ function madeBefore(fs: FileSystem.FileSystem, file: string, startedAtMs: number
 }
 
 /**
+ * The store from before the Host, when it holds data: an empty leftover holds nothing, as the boot
+ * shim and the cutover judge it (`boot/legacy-database-file-state.ts`).
+ */
+function legacyStoreWithData(userDataDirectory: string) {
+  const legacy = legacySessionDatabasePath(userDataDirectory)
+  return Effect.tryPromise(() => legacyDatabaseFileState(legacy)).pipe(
+    Effect.map((state) => (state === 'present' ? [legacy] : [])),
+    Effect.orElseSucceed(() => []),
+  )
+}
+
+/**
  * With no saved choice, the first start after the switch shipped of an install that existed
  * before it: that install was dark and keeps Dark (`initial-appearance.ts`), so its window opens
  * dark rather than in a light system's colours. Its Session Host database, or the desktop store
- * from before the Host (which the first Host start copies and moves aside), was made before this
- * process started; a new install's is made by the Host this start launched, or does not exist yet.
+ * from before the Host (which the first Host start copies and moves aside) when it holds data, was
+ * made before this process started; a new install's is made by the Host this start launched, or does not exist yet.
  */
 export function existingInstallAppearance(
   userDataDirectory: string,
@@ -72,7 +89,7 @@ export function existingInstallAppearance(
     const fs = yield* FileSystem.FileSystem
     const databases = [
       sessionHostDatabasePath(userDataDirectory),
-      legacySessionDatabasePath(userDataDirectory),
+      ...(yield* legacyStoreWithData(userDataDirectory)),
     ]
     const made = yield* Effect.forEach(
       databases,

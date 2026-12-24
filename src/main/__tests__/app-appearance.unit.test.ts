@@ -99,9 +99,10 @@ function savedFile() {
   return path.join(userData, 'appearance.json')
 }
 
-/** The Session Host's database, or the desktop store from before the Host. */
-async function makeDatabase(kind: 'session-host' | 'pre-host') {
-  if (kind === 'pre-host') return writeFile(path.join(userData, 'openwaggle.db'), '')
+/** The Session Host's database, or the desktop store from before the Host, full or a 0-byte leftover. */
+async function makeDatabase(kind: 'session-host' | 'pre-host' | 'empty pre-host') {
+  if (kind === 'empty pre-host') return writeFile(path.join(userData, 'openwaggle.db'), '')
+  if (kind === 'pre-host') return writeFile(path.join(userData, 'openwaggle.db'), 'SQLite format 3')
   await mkdir(path.join(userData, 'session-host'))
   return writeFile(path.join(userData, 'session-host', 'session-host.sqlite'), '')
 }
@@ -215,6 +216,13 @@ describe('the Appearance of the app windows', () => {
       60_000,
       '#141719',
       'dark',
+    ],
+    [
+      'an empty store an older version left behind is no install, so it follows the system',
+      'empty pre-host',
+      60_000,
+      '#ffffff',
+      'system',
     ],
   ] as const)(
     'with no saved choice, %s',
