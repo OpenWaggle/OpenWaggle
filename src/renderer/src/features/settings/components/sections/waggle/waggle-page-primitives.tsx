@@ -27,19 +27,26 @@ export function WaggleModeSection({
   )
 }
 
-/** The page's card surface: a whisper lighter than the page, with a light border. */
+/** Each panel fill: the card grey, or white for a list set inside a grey panel. */
+const PANEL_FILL = { grey: 'bg-bg-secondary', page: 'bg-bg' } as const
+
+/**
+ * The page's card surface: a whisper lighter than the page, with a light border. In light its
+ * hover and wells step down once more on the grey fill, and step back on a white one (ADR 0105).
+ */
 export function WagglePanel({
   className,
+  fill = 'grey',
   children,
 }: {
   readonly className?: string
+  readonly fill?: keyof typeof PANEL_FILL
   readonly children: ReactNode
 }) {
   return (
-    // Its ghost buttons' hover takes the card's step in light (ADR 0105).
     <div
-      data-surface="card"
-      className={cn('rounded-xl border border-border-light bg-bg-secondary', className)}
+      data-surface={fill === 'grey' ? 'card' : 'page'}
+      className={cn('rounded-xl border border-border-light', PANEL_FILL[fill], className)}
     >
       {children}
     </div>

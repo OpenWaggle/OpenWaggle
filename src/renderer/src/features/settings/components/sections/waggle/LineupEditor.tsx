@@ -90,7 +90,7 @@ export function LineupEditor({
           </Button>
         </div>
       </div>
-      <WagglePanel className="overflow-hidden bg-bg">
+      <WagglePanel fill="page" className="overflow-hidden">
         <LineupModelRows
           models={lineup.models}
           providerModels={providerModels}
