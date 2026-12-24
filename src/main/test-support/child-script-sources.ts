@@ -9,7 +9,8 @@ import type { ChildScriptRuntimeShape } from '../ports/desktop-shell/child-runti
  * Host shell's script runtime (ADR 0090) with one change: it runs that source, which Bun and
  * Node 24 strip the types of. The entries themselves run for real, as child processes; the
  * emitted files are started by scripts/__tests__/main-worker-entries.integration.test.ts and
- * packaged-app:smoke.
+ * packaged-app:smoke. A script run from source with no composition root that starts a child script
+ * imports this module too (scripts/benchmark-session-embedding.ts).
  */
 export const testChildScriptRuntime: ChildScriptRuntimeShape = {
   executable: () => process.execPath,

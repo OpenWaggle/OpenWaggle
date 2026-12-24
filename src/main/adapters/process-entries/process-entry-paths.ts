@@ -1,8 +1,9 @@
 /**
  * Where each process entry in this folder runs from (ADR 0089). The main build emits every entry
  * beside the main bundle (scripts/vite/main-worker-entries.ts), whose one chunk holds this module,
- * so `__dirname` is that folder. Under the test tiers `__dirname` is this source folder, where each
- * entry's TypeScript source sits under the same name (src/main/test-support/child-script-sources.ts).
+ * so `__dirname` is that folder. Under the test tiers and the scripts run from source, `__dirname`
+ * is this source folder, where each entry's TypeScript source sits under the same name
+ * (src/main/test-support/child-script-sources.ts).
  * Each join names its file through a constant, so `check:main-bundle` finds every start
  * (scripts/main-bundle-dirname-joins.ts). The MCP package-runner probe's path is a module of its
  * own (mcp-package-runner-probe-path.ts), so the window's startup graph loads no MCP adapter.
