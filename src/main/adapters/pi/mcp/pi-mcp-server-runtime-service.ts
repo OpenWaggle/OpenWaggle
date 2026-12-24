@@ -22,6 +22,7 @@ import {
   setSessionMcpEnabled,
   UnknownMcpSessionError,
 } from '../../../store/session-mcp-switch'
+import { requestFailureMessage } from '../../../utils/describe-error'
 import { deferredMcpSecret, resolveDeferredMcpSecrets } from '../../mcp/config/mcp-deferred-secrets'
 import { loadMcpRuntimeConfig, mcpLeftOutServerNotice } from '../../mcp/config/mcp-runtime-config'
 import {
@@ -181,7 +182,7 @@ async function connectAndList(entry: McpServerEntry, transport: McpTransportKind
       ...base,
       state: needsSignIn(error) ? 'needs-sign-in' : 'failed',
       tools: [],
-      error: error instanceof Error ? error.message : String(error),
+      error: requestFailureMessage(error),
       ...(stderrTail ? { stderrTail } : {}),
     }
     return inspection
@@ -271,12 +272,8 @@ async function signOut(pool: McpConnectionPool, input: McpServerScopeInput) {
 }
 
 function toConfigurationError(error: unknown) {
-  return error instanceof McpConfigurationError
-    ? error
-    : new McpConfigurationError({
-        reason: 'io',
-        message: error instanceof Error ? error.message : String(error),
-      })
+  if (error instanceof McpConfigurationError) return error
+  return new McpConfigurationError({ reason: 'io', message: requestFailureMessage(error) })
 }
 
 function attempt<A>(operation: () => Promise<A>) {

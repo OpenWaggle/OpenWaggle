@@ -16,6 +16,16 @@ const DISPATCHER_KEYS = [
   Symbol.for('undici.globalDispatcher.2'),
 ]
 
+/** A port nothing listens on: a proxy address there is a wrong one. */
+export async function closedPort() {
+  const server = createServer()
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  await new Promise((resolve) => server.close(resolve))
+  if (address === null || typeof address === 'string') throw new Error('No port.')
+  return address.port
+}
+
 export function snapshotFetchGlobals() {
   const saved = [...INSTALLED_GLOBALS, ...DISPATCHER_KEYS].map(
     (key) => [key, Reflect.get(globalThis, key)] as const,

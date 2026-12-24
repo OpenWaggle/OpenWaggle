@@ -110,6 +110,19 @@ export function errorCauseChain(error: unknown) {
 }
 
 /**
+ * A failed request's message. `fetch` says only "fetch failed", so a cause that names the Host
+ * proxy it could not reach takes its place (ADR 0107); the dispatcher names the proxy only for a
+ * request sent through it.
+ */
+export function requestFailureMessage(error: unknown) {
+  const named = errorCauseChain(error).find(
+    (one) => one instanceof Error && one.message.startsWith('The proxy '),
+  )
+  const shown = named ?? error
+  return shown instanceof Error ? shown.message : String(shown)
+}
+
+/**
  * Error detail that is safe to publish beyond the Host log: to the renderer, the CLI, and
  * feedback reports.
  *

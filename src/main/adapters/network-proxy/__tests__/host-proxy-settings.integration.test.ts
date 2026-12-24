@@ -1,5 +1,4 @@
 import { chmodSync, statSync } from 'node:fs'
-import { createServer } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { liveProcessEnvironment } from '../../../env'
 import { PROXY_VARIABLES } from '../../../host-proxy-environment'
@@ -19,6 +18,7 @@ import {
 } from '../network-proxy-module'
 import { askModel } from '../../pi/__tests__/pi-model-request.test-support'
 import {
+  closedPort,
   closeTestServers,
   GITHUB_HOST,
   MODEL_HOST,
@@ -42,16 +42,6 @@ afterEach(async () => {
   await closeTestServers()
 })
 afterAll(() => restoreFetchGlobals())
-
-/** A port nothing listens on: a proxy address there is a wrong one. */
-async function closedPort() {
-  const server = createServer()
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const address = server.address()
-  await new Promise((resolve) => server.close(resolve))
-  if (address === null || typeof address === 'string') throw new Error('No port.')
-  return address.port
-}
 
 /** Every line the Host's loggers write, as text. */
 function captureLogs() {

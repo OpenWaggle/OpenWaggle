@@ -1,20 +1,10 @@
-import { createServer } from 'node:net'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 import type { HostProxy } from '../../../host-proxy-environment'
 import { loadUndici } from '../../undici/undici'
 import type { UndiciModule } from '../../undici/undici-module'
 import { hostProxyDispatcher } from '../host-proxy-dispatcher'
-
-/** A port nothing listens on. */
-async function closedPort() {
-  const server = createServer()
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const address = server.address()
-  await new Promise((resolve) => server.close(resolve))
-  if (address === null || typeof address === 'string') throw new Error('No port.')
-  return address.port
-}
+import { closedPort } from './host-proxy.test-support'
 
 function proxyAt(address: string) {
   const proxy: HostProxy = {

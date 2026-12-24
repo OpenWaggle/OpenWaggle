@@ -14,6 +14,7 @@ import {
   type CachedExtensionDirectory,
   ExtensionDirectoryRepository,
 } from '../../ports/extension-directory-repository'
+import { requestFailureMessage } from '../../utils/describe-error'
 import { fileText, fileTextIfPresent, writeFileAtomically } from '../platform-file-access'
 
 /** The copy each release ships (`extraResources` in electron-builder.ts). */
@@ -86,10 +87,7 @@ export async function fetchPublishedExtensionDirectory(
         error,
       )
     }
-    throw failure(
-      `Could not reach openwaggle.ai: ${error instanceof Error ? error.message : String(error)}`,
-      error,
-    )
+    throw failure(`Could not reach openwaggle.ai: ${requestFailureMessage(error)}`, error)
   }
   if (!response.ok) {
     throw failure(`openwaggle.ai answered the extension list request with HTTP ${response.status}.`)
