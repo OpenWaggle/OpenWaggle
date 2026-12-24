@@ -1,5 +1,5 @@
+/* No colour scheme here: the bootstrap sets the host's with its tokens (extension-frame-theme.ts). */
 :root {
-  color-scheme: dark;
   font-family: var(--ow-font-family-sans, ui-sans-serif, system-ui, sans-serif);
   background: transparent;
   color: var(--ow-color-text, #e6edf3);

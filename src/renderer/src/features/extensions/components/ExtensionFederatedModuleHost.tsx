@@ -19,6 +19,7 @@ import {
   supportsExtensionFrameRuntimeKind,
 } from '../lib/extension-federated-frame-mount'
 import { EXTENSION_FEDERATED_MODULE_IFRAME_SANDBOX } from '../lib/extension-frame-host'
+import { extensionFrameColorScheme } from '../lib/extension-frame-theme'
 import { createExtensionModuleUrl } from '../lib/extension-module-url'
 
 const DEFAULT_FRAME_AUTO_MIN_HEIGHT = 96
@@ -103,6 +104,23 @@ function useAppearanceMountKey(mountKey: string) {
   return JSON.stringify([mountKey, appearance, syntaxTheme.themeId, appearancePreferences])
 }
 
+/**
+ * The iframe takes the frame's colour scheme, so the frame's canvas stays see-through, and shows
+ * once the frame has mounted: before its tokens arrive the frame has no scheme, and its canvas would
+ * paint light under a dark page.
+ */
+function frameStyle(input: {
+  readonly appearance: string
+  readonly autoHeight: number | null
+  readonly status: MountStatus
+}) {
+  return {
+    colorScheme: extensionFrameColorScheme(input.appearance),
+    ...(input.status.kind === 'loading' ? { visibility: 'hidden' as const } : {}),
+    ...(input.autoHeight === null ? {} : { height: `${input.autoHeight}px` }),
+  }
+}
+
 function sameMountStatus(left: MountStatus, right: MountStatus) {
   if (left.kind !== right.kind) {
     return false
@@ -176,6 +194,7 @@ export function ExtensionFederatedModuleHost({
   const mountKey = useAppearanceMountKey(
     federatedModuleMountKey(entry, moduleUrl, surfacePayloadJson),
   )
+  const appearance = useAppearanceName()
   const shouldAutoHeight = autoHeight && !fill
   const layout = hostLayout({ chrome, fill, shouldAutoHeight })
   const resolvedAutoHeight = clampFrameHeight({
@@ -244,8 +263,6 @@ export function ExtensionFederatedModuleHost({
     )
   }
 
-  const iframeStyle = shouldAutoHeight ? { height: `${resolvedAutoHeight}px` } : undefined
-
   return (
     <div className={cn(layout.containerLayout, layout.containerChrome, className)}>
       <MountStatusBanner status={status} displayRoots={entry.projectPaths} />
@@ -255,7 +272,11 @@ export function ExtensionFederatedModuleHost({
         ref={frameRef}
         referrerPolicy="no-referrer"
         sandbox={EXTENSION_FEDERATED_MODULE_IFRAME_SANDBOX}
-        style={iframeStyle}
+        style={frameStyle({
+          appearance,
+          autoHeight: shouldAutoHeight ? resolvedAutoHeight : null,
+          status,
+        })}
         title={`Extension module: ${entry.title}`}
       />
     </div>
