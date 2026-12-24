@@ -20,7 +20,9 @@
  * An exported function declaration is set before any chunk runs, so reading it early (passing it
  * on, re-exporting it) is safe, but calling it or `new`ing it early runs its body, which can read
  * its own chunk's unset state: such a call is reported. Not followed: the body of a local function
- * the top level calls, so an import that body reads early is not checked.
+ * the top level calls (an import that body reads early is not checked), a call through
+ * `.call`, `.apply` or `(0, fn)()`, which counts only as a read; and the body of an async function
+ * called in place counts whole, past its first `await`, which over-reports.
  */
 import path from 'node:path'
 import { parseSync } from 'vite'
@@ -115,14 +117,21 @@ function parseChunk(file: string, code: string) {
   if (error !== undefined) {
     throw new Error(`Could not parse ${file} to check its evaluation order: ${error.message}`)
   }
-  const requests = program.body.flatMap((statement) => {
-    if (!IMPORTING.has(statement.type) || !('source' in statement) || !statement.source) return []
+  // One request per chunk, in the order of its first import, with the names of every import from it.
+  const requests = new Map<string, Map<string, string>>()
+  for (const statement of program.body) {
+    if (!IMPORTING.has(statement.type) || !('source' in statement) || !statement.source) continue
     const target = requestedFile(file, statement.source.value)
-    const request: ChunkRequest | null =
-      target === null ? null : { file: target, names: importedNames(statement) }
-    return request === null ? [] : [request]
-  })
-  return { program, requests, hoisted: hoistedExports(program) }
+    if (target === null) continue
+    const names = requests.get(target) ?? new Map<string, string>()
+    for (const [local, exported] of importedNames(statement)) names.set(local, exported)
+    requests.set(target, names)
+  }
+  return {
+    program,
+    requests: [...requests].map(([target, names]) => ({ file: target, names })),
+    hoisted: hoistedExports(program),
+  }
 }
 
 /**

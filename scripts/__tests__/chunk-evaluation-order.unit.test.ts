@@ -129,6 +129,21 @@ describe('chunkEvaluationProblems on hoisted functions', () => {
   })
 })
 
+describe('chunkEvaluationProblems on two imports from one chunk', () => {
+  it('reports the names of both import declarations', () => {
+    const chunks = cycleChunks(
+      'import{SupportedModelId as s}from"./state.js";import{Other as o}from"./state.js";const v=[s,o];export{v}',
+      'const t=1,u=2;export{t as SupportedModelId,u as Other}',
+    )
+
+    expect(
+      chunkEvaluationProblems(chunks, ['assets/index.js']).earlyReads.map(
+        (problem) => problem.names,
+      ),
+    ).toEqual([['SupportedModelId', 'Other']])
+  })
+})
+
 describe('chunkEvaluationProblems on a chunk it cannot parse', () => {
   it('throws with the file and the parser error instead of reporting nothing', () => {
     const chunks = new Map([

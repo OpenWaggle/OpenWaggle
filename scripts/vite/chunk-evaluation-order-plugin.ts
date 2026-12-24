@@ -79,11 +79,13 @@ function readChunks(
   const modules = new Map<string, readonly string[]>()
   let entry: string | undefined
   const dynamic = new Set<string>()
-  const isolatedFiles = new Map<string, string>()
+  const isolatedFiles = new Map<string, string[]>()
   for (const [file, chunk] of Object.entries(chunks)) {
     code.set(file, chunk.code)
     modules.set(file, chunk.moduleIds)
-    if (isolated.includes(chunk.name)) isolatedFiles.set(chunk.name, file)
+    if (isolated.includes(chunk.name)) {
+      isolatedFiles.set(chunk.name, [...(isolatedFiles.get(chunk.name) ?? []), file])
+    }
     for (const target of chunk.dynamicImports) dynamic.add(target)
     const facade = chunk.facadeModuleId
     if (chunk.isEntry && facade !== null && comparablePath(facade) === pageId) entry = file
@@ -109,9 +111,17 @@ export function chunkEvaluationOrderFailure(
   if (missing.length > 0) {
     return `No chunk is named ${missing.join(', ')}: a chunk group in scripts/vite/renderer-chunk-groups.ts was renamed or removed, or caught no module.`
   }
+  const shared = [...isolatedFiles].filter(([, files]) => files.length > 1)
+  if (shared.length > 0) {
+    return `More than one chunk carries a name that must sit in no chunk cycle, so the check cannot tell the group's chunk: ${shared.map(([name, files]) => `${name} (${files.join(', ')})`).join('; ')}. Rename the lazy entry or group that took the name.`
+  }
   let problems: Problems
   try {
-    problems = chunkEvaluationProblems(code, [entry, ...dynamic], new Set(isolatedFiles.values()))
+    problems = chunkEvaluationProblems(
+      code,
+      [entry, ...dynamic],
+      new Set([...isolatedFiles.values()].flat()),
+    )
   } catch (error) {
     return error instanceof Error ? error.message : String(error)
   }
