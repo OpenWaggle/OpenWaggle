@@ -109,6 +109,38 @@ function triedEvery<T>(outcome: ChangeRequestOutcome<T>, tried: readonly string[
   return failure
 }
 
+/**
+ * Every member of the driver the retrying driver hands to the plain driver unchanged: what is not
+ * a call, the host-wide read, and every write. Every other member is a read of one repository and
+ * must be in `RepositoryReads`, so a read added to the driver contract fails to compile until it
+ * is retried as the other accounts too, or named here.
+ */
+type PassedThrough =
+  | 'id'
+  | 'capabilities'
+  | 'cachesReads'
+  | 'needsCheckout'
+  | 'listInvolvingViewer'
+  | 'subscribeEvents'
+  | 'rerunChecks'
+  | 'setViewedFiles'
+  | 'runAction'
+  | 'update'
+  | 'comment'
+  | 'updateComment'
+  | 'replyToThread'
+  | 'setThreadResolved'
+  | 'setReaction'
+  | 'submitReview'
+  | 'setReviewers'
+  | 'setLabels'
+  | 'create'
+  | 'checkout'
+
+type RepositoryReads = Required<
+  Pick<ChangeRequestDriver, Exclude<keyof ChangeRequestDriver, PassedThrough>>
+>
+
 function missing() {
   return driverFailure('unknown', 'The GitHub driver has no such read.')
 }
@@ -208,8 +240,7 @@ export function createAccountRetryingDriver(input: {
     return triedEvery(last, tried)
   }
 
-  const driver: ChangeRequestDriver = {
-    ...plain,
+  const reads: RepositoryReads = {
     viewer: (target) => readAs(target, (each) => each.viewer(target)),
     list: (request) => readAs(request.target, (each) => each.list(request)),
     summary: (target) => readAs(target, (each) => each.summary(target)),
@@ -230,6 +261,13 @@ export function createAccountRetryingDriver(input: {
     forkParent: (target) => readAs(target, (each) => each.forkParent?.(target)),
     findForForkHead: (target, head) =>
       readAs(target, (each) => each.findForForkHead?.(target, head)),
+    diffFilesAtCommit: (target, request) =>
+      readAs(target, (each) => each.diffFilesAtCommit?.(target, request)),
+    filePatchAtCommit: (target, request) =>
+      readAs(target, (each) => each.filePatchAtCommit?.(target, request)),
+    image: (target, request) => readAs(target, (each) => each.image?.(target, request)),
+    commits: (target, cursor) => readAs(target, (each) => each.commits?.(target, cursor)),
   }
+  const driver: ChangeRequestDriver = { ...plain, ...reads }
   return driver
 }

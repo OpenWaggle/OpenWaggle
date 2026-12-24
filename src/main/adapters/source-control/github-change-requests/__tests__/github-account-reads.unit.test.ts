@@ -19,6 +19,9 @@ const REPOSITORY: SourceControlRepositoryIdentity = {
   repository: 'app',
 }
 const TARGET: ChangeRequestTarget = { repository: REPOSITORY, number: 7, workingPath: '/work' }
+const HEAD = 'a'.repeat(40)
+
+type Driver = ReturnType<typeof createGithubChangeRequests>['driver']
 
 const ACCOUNTS: readonly GithubCliAccount[] = [
   { login: 'me-personal', active: true },
@@ -225,4 +228,35 @@ describe('reading GitHub as the gh account that can see the repository', () => {
       { host: 'github.com', repository: REPOSITORY, operation: 'write' },
     ])
   })
+
+  // github-account-reads.ts spread `...plain` for these four, so they never tried another account.
+  it.each([
+    ['commits', (driver: Driver) => driver.commits?.(TARGET, null)],
+    [
+      'diffFilesAtCommit',
+      (driver: Driver) => driver.diffFilesAtCommit?.(TARGET, { headCommit: HEAD, cursor: null }),
+    ],
+    [
+      'filePatchAtCommit',
+      (driver: Driver) => driver.filePatchAtCommit?.(TARGET, { path: 'a.ts', headCommit: HEAD }),
+    ],
+    [
+      'image',
+      (driver: Driver) =>
+        driver.image?.(TARGET, { source: 'https://github.com/x.png', subjectId: null }),
+    ],
+  ])(
+    'tries %s as the next gh account when the active one cannot see the repository',
+    async (_name, read) => {
+      const hidden = () => json({ message: 'Not Found' }, { status: 404 })
+      const { driver, server } = github({
+        replies: { [TOKENS['me-personal'] ?? '']: hidden, [TOKENS['me-work'] ?? '']: hidden },
+      })
+
+      await read(driver)
+
+      expect(server.sentWith.at(0)).toBe(TOKENS['me-personal'])
+      expect(server.sentWith).toContain(TOKENS['me-work'])
+    },
+  )
 })
