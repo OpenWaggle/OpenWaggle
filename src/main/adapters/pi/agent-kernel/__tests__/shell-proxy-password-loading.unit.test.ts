@@ -38,3 +38,15 @@ it('never starts a command with a password when the module cannot give its secre
   ).rejects.toThrow('network-proxy-module.js is missing')
   expect(exec).not.toHaveBeenCalled()
 })
+
+it('hands the module the addresses of the proxy variables only', async () => {
+  const { wrapped } = shell()
+  const address = 'http://ana:s3cret@proxy.example:3128'
+
+  await wrapped.exec('ls', '/workspace', {
+    env: { ALL_PROXY: address, npm_config_https_proxy: address, NO_PROXY: 'ana@corp.example' },
+    onData: () => undefined,
+  })
+
+  expect(secretsOf).toHaveBeenCalledWith([address, address])
+})

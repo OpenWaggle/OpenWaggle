@@ -53,11 +53,10 @@ describe("a Run's shell output with a proxy password in its environment", () => 
     expect(given?.env).toBe(env)
   })
 
-  it('builds no redactor when no proxy address has a password', async () => {
+  it('builds no redactor when no proxy address has credentials', async () => {
     for (const env of [
       {},
       { HTTPS_PROXY: 'http://proxy.example:3128', NO_PROXY: 'localhost,127.0.0.1,::1' },
-      { HTTP_PROXY: 'http://ana@proxy.example:3128' },
       { HTTPS_PROXY: 'proxy.example:3128' },
     ]) {
       const { given, options, output } = await run(env, ['proxy.example:3128'])
@@ -99,27 +98,54 @@ describe("what a Run's shell may print of a proxy's credentials", () => {
     expect(output).toBe('[redacted]')
   })
 
-  // It would turn ordinary words into the marker; the header still hides it.
-  it('leaves a password shorter than 4 characters in the text', async () => {
+  // The bare word would turn ordinary words into the marker; its `user:password@` text cannot.
+  it('hides a password shorter than 4 characters with its user name, not alone', async () => {
     const { output } = await run({ HTTPS_PROXY: 'http://ana:abc@proxy.example:8080' }, [
-      `abc ${basic('ana:abc')}`,
+      `abc http://ana:abc@proxy.example:8080 ${basic('ana:abc')}`,
     ])
 
-    expect(output).toBe('abc Proxy-Authorization: Basic [redacted]')
+    expect(output).toBe(
+      'abc http://[redacted]proxy.example:8080 Proxy-Authorization: Basic [redacted]',
+    )
   })
+
+  it('applies the 4-character rule to each form on its own length', async () => {
+    const { output } = await run({ HTTPS_PROXY: 'http://ana:ab%40@proxy.example:8080' }, [
+      'ab%40 ana:ab@@',
+    ])
+
+    expect(output).toBe('[redacted] [redacted]')
+  })
+
+  // A token used as the user name stays in the text (ADR 0107); its header does not.
+  it('hides the Basic credentials of an address with a user name alone', async () => {
+    const { output } = await run({ HTTPS_PROXY: 'http://tok3n-abcd@proxy.example:8080' }, [
+      `tok3n-abcd ${basic('tok3n-abcd:')}`,
+    ])
+
+    expect(output).toBe('tok3n-abcd Proxy-Authorization: Basic [redacted]')
+  })
+
+  it.each(['ALL_PROXY', 'all_proxy', 'npm_config_proxy', 'npm_config_https_proxy'])(
+    'hides the password in %s',
+    async (name) => {
+      const { output } = await run({ [name]: 'http://ana:s3cret@proxy.example:8080' }, ['s3cret'])
+
+      expect(output).toBe('[redacted]')
+    },
+  )
 })
 
 describe('the secrets of the proxy addresses', () => {
-  it('reads each address variable, with or without a scheme, and keeps each form once', () => {
+  it('reads each address, with or without a scheme, and keeps each form once', () => {
     const encoded = (credentials: string) => Buffer.from(credentials).toString('base64')
     expect(
-      proxySecrets({
-        HTTPS_PROXY: ADDRESS,
-        https_proxy: ADDRESS,
-        HTTP_PROXY: 'bo:plain@proxy.example:8080',
-        http_proxy: 'http://cy:bad%zz@proxy.example',
-        NO_PROXY: 'ana:pa%20ss@corp.example',
-      }),
+      proxySecrets([
+        ADDRESS,
+        ADDRESS,
+        'bo:plain@proxy.example:8080',
+        'http://cy:bad%zz@proxy.example',
+      ]),
     ).toEqual([
       'pa%20ss',
       'pa ss',

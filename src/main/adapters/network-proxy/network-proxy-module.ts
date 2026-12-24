@@ -2,7 +2,6 @@ import type { NetworkProxySaveResult } from '@shared/types/network-proxy'
 import { isObjectValue } from '@shared/utils/object-shape'
 import { liveProcessEnvironment } from '../../env'
 import {
-  type Environment,
   PROXY_VARIABLES,
   proxyIsSet,
   recordProxyEnvironment,
@@ -179,7 +178,7 @@ export async function saveNetworkProxy(address: string) {
   return saved
 }
 
-/** What a shell command's output must hide of the proxy credentials in `environment`. */
-export async function proxySecretsOf(environment: Environment) {
-  return (await loadNetworkProxy()).proxySecrets(environment)
+/** What a shell command's output must hide of the credentials in its proxy `addresses`. */
+export async function proxySecretsOf(addresses: readonly string[]) {
+  return (await loadNetworkProxy()).proxySecrets(addresses)
 }
